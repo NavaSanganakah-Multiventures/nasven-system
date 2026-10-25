@@ -1,0 +1,172 @@
+name: Test & Deploy to Zoho Catalyst AppSail
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      target_env:
+        description: 'Select deployment target in Zoho Catalyst'
+        required: true
+        default: 'Development'
+        type: choice
+        options:
+          - 'Development'
+          - 'Production'
+          - 'Test Only (Skip Deployment)'
+
+concurrency:
+  group: appsail-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-validate:
+    name: Automated API Quality Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Run Linter
+        run: npm run lint
+
+      - name: Build Standalone Bundle
+        run: npm run build
+
+      - name: Start Ephemeral Test Server
+        env:
+          NODE_ENV: test
+          PORT: 3000
+        run: |
+          npm run start &
+          echo "Waiting for test server on http://localhost:3000/health..."
+          for i in {1..30}; do
+            if curl -s http://localhost:3000/health | grep -q "UP"; then
+              echo "Ephemeral test server is ready and healthy."
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Execute Core Endpoint Verification Suite
+        run: bash tests/test-all-endpoints.sh
+
+      - name: Execute LMS & Gurukul 16-Table Verification Suite
+        run: bash tests/test-lms-comprehensive.sh
+
+      - name: Teardown Ephemeral Test Server
+        if: always()
+        run: pkill -f "next start" || true
+
+  deploy:
+    name: Deploy to Catalyst AppSail
+    needs: test-and-validate
+    if: ${{ github.event.inputs.target_env != 'Test Only (Skip Deployment)' && !cancelled() && !failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Determine Target Environment
+        id: env_resolver
+        run: |
+          TARGET="${{ github.event.inputs.target_env }}"
+          if [ -z "$TARGET" ]; then
+            TARGET="Development"
+          fi
+          echo "target_env=$TARGET" >> $GITHUB_OUTPUT
+          echo "Configured Catalyst Target Environment: $TARGET"
+
+      - name: Install Project Dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Inject Catalyst Environment Secrets
+        run: |
+          TARGET="${{ steps.env_resolver.outputs.target_env }}"
+          if [ "$TARGET" = "Production" ]; then
+            ENV_MODE="production"
+            DB_URL="${{ secrets.DATABASE_URL }}"
+          else
+            ENV_MODE="development"
+            DB_URL="${{ secrets.DEV_DATABASE_URL || secrets.DATABASE_URL }}"
+          fi
+
+          cat << EOF > .env
+          NODE_ENV=$ENV_MODE
+          DATABASE_URL=$DB_URL
+          DATABASE_SSL=${{ secrets.DATABASE_SSL || 'true' }}
+          DATABASE_POOL_MAX=${{ secrets.DATABASE_POOL_MAX || '20' }}
+          JWT_ACCESS_SECRET=${{ secrets.JWT_ACCESS_SECRET }}
+          JWT_REFRESH_SECRET=${{ secrets.JWT_REFRESH_SECRET }}
+          JWT_ACCESS_EXPIRES_IN=15m
+          JWT_REFRESH_EXPIRES_IN=30d
+          ALLOWED_ORIGINS=${{ secrets.ALLOWED_ORIGINS }}
+          MIGRATION_ADMIN_SECRET=${{ secrets.MIGRATION_ADMIN_SECRET }}
+          STORAGE_DRIVER=local_disk
+          EOF
+          echo "Environment .env configured for $TARGET (NODE_ENV=$ENV_MODE)."
+
+      - name: Build Application for AppSail
+        run: npm run build
+
+      - name: Install Zoho Catalyst CLI
+        run: npm install -g zcatalyst-cli
+
+      - name: Resolve Catalyst Authentication Token
+        id: auth
+        run: |
+          if [ -n "${{ secrets.CATALYST_TOKEN }}" ]; then
+            echo "Using direct CATALYST_TOKEN"
+            echo "token=${{ secrets.CATALYST_TOKEN }}" >> $GITHUB_OUTPUT
+          elif [ -n "${{ secrets.ZOHO_REFRESH_TOKEN }}" ] && [ -n "${{ secrets.ZOHO_CLIENT_ID }}" ] && [ -n "${{ secrets.ZOHO_CLIENT_SECRET }}" ]; then
+            echo "Exchanging ZOHO_REFRESH_TOKEN for Access Token via India OAuth Gateway..."
+            RESPONSE=$(curl -s -X POST "https://accounts.zoho.in/oauth/v2/token" \
+              -d "refresh_token=${{ secrets.ZOHO_REFRESH_TOKEN }}" \
+              -d "client_id=${{ secrets.ZOHO_CLIENT_ID }}" \
+              -d "client_secret=${{ secrets.ZOHO_CLIENT_SECRET }}" \
+              -d "grant_type=refresh_token")
+            ACCESS_TOKEN=$(echo $RESPONSE | jq -r '.access_token // empty')
+            if [ -z "$ACCESS_TOKEN" ]; then
+              echo "Failed to retrieve access token from Zoho OAuth. Response: $RESPONSE"
+              exit 1
+            fi
+            echo "Successfully acquired active Catalyst access token."
+            echo "token=$ACCESS_TOKEN" >> $GITHUB_OUTPUT
+          else
+            echo "Error: Neither CATALYST_TOKEN nor (ZOHO_REFRESH_TOKEN + CLIENT_ID + CLIENT_SECRET) provided in GitHub Secrets."
+            exit 1
+          fi
+
+      - name: Deploy to Catalyst AppSail Target Environment
+        env:
+          PROJECT_ID: ${{ secrets.CATALYST_PROJECT_ID }}
+          AUTH_TOKEN: ${{ steps.auth.outputs.token }}
+          TARGET_ENV: ${{ steps.env_resolver.outputs.target_env }}
+        run: |
+          echo "Executing Deployment to Catalyst AppSail ($TARGET_ENV)..."
+          if [ -n "$PROJECT_ID" ]; then
+            zcatalyst deploy --only appsail --env "$TARGET_ENV" --token "$AUTH_TOKEN" --project "$PROJECT_ID"
+          else
+            zcatalyst deploy --only appsail --env "$TARGET_ENV" --token "$AUTH_TOKEN"
+          fi
+          echo "Deployment to Zoho Catalyst AppSail ($TARGET_ENV) completed successfully."

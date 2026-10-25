@@ -75,19 +75,21 @@ export class LmsCoursesController {
   }
 
   public static async createCourse(c: Context) {
-    const orgId = c.get('orgId') || c.get('user')?.orgId;
+    const user = c.get('user');
+    const orgId = c.get('orgId') || user?.orgId;
     const body = await c.req.json();
 
-    if (!body.title || !body.instructorName) {
+    if (!body.title) {
       return c.json(
-        { success: false, error: { code: 'INVALID_INPUT', message: 'title and instructorName are required' } },
+        { success: false, error: { code: 'INVALID_INPUT', message: 'title is required' } },
         400
       );
     }
 
-    const courseId = `crs_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const courseId = body.courseId || `crs_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const workspaceId = body.workspaceId || 'ws_default';
     const slug = body.slug || `${body.title.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Date.now().toString(36)}`;
+    const instructorName = body.instructorName || user?.fullName || 'Acharya';
 
     try {
       const res = await db.query(
@@ -99,12 +101,13 @@ export class LmsCoursesController {
          RETURNING *`,
         [
           courseId, orgId, workspaceId, body.title, slug, body.subtitle || null, body.description || null,
-          body.thumbnailUrl || null, body.trailerVideoUrl || null, body.instructorName, body.instructorTitle || null,
+          body.thumbnailUrl || null, body.trailerVideoUrl || null, instructorName, body.instructorTitle || null,
           body.category || 'vedic_science', body.difficultyLevel || 'all_levels', body.language || 'hi',
           Number(body.estimatedHours || 0), Boolean(body.isPublished), JSON.stringify(body.tags || []),
         ]
       );
-      return c.json({ success: true, data: res.rows[0] }, 201);
+      const row = res.rows[0] || {};
+      return c.json({ success: true, data: { ...row, id: courseId, course_id: courseId } }, 201);
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'CREATE_COURSE_FAILED', message: err.message } }, 500);
     }

@@ -1,0 +1,53 @@
+# Nasven Backend Complete VPS Stack (Node.js API + PostgreSQL 17)
+# Single command launch: docker compose up -d
+
+services:
+  nasven-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nasven-core-api
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DATABASE_URL=postgres://nasven_user:nasven_secure_password_2026@postgres:5432/nasven_db
+      - DATABASE_SSL=false
+      - DATABASE_POOL_MAX=20
+      - JWT_ACCESS_SECRET=nasven_jwt_access_super_secret_key_2026_prod
+      - JWT_REFRESH_SECRET=nasven_jwt_refresh_super_secret_key_2026_prod
+      - JWT_ACCESS_EXPIRES_IN=15m
+      - JWT_REFRESH_EXPIRES_IN=30d
+      - ALLOWED_ORIGINS=https://dheetantra.nasven.com,https://navasanganakah.com,https://*.nasven.com
+      - MIGRATION_ADMIN_SECRET=nasven-secure-migration-2026
+      - STORAGE_DRIVER=local_disk
+      - STORAGE_LOCAL_PATH=/app/storage_vault
+    volumes:
+      - nasven_media_vault:/app/storage_vault
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: nasven-postgres-db
+    restart: always
+    environment:
+      - POSTGRES_USER=nasven_user
+      - POSTGRES_PASSWORD=nasven_secure_password_2026
+      - POSTGRES_DB=nasven_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - nasven_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nasven_user -d nasven_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  nasven_pgdata:
+  nasven_media_vault:

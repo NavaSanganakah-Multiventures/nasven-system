@@ -45,7 +45,12 @@ export async function corsMiddleware(c: Context, next: Next) {
 
 function checkAllowedOrigin(origin: string): boolean {
   if (env.NODE_ENV !== 'production') {
-    if (origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:')) {
+    if (
+      origin.startsWith('http://localhost:') ||
+      origin.startsWith('http://127.0.0.1:') ||
+      origin.includes('.run.app') ||
+      origin.includes('localhost')
+    ) {
       return true;
     }
   }
@@ -60,7 +65,8 @@ function checkAllowedOrigin(origin: string): boolean {
       host === 'navasanganakah.com' ||
       host.endsWith('.navasanganakah.com') ||
       host === 'onslate.com' ||
-      host.endsWith('.onslate.com')
+      host.endsWith('.onslate.com') ||
+      host.endsWith('.run.app')
     );
   } catch {
     return false;

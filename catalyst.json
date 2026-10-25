@@ -1,0 +1,11 @@
+{
+  "appsail": [
+    {
+      "name": "nasven-backend",
+      "source": ".",
+      "stack": "node20",
+      "command": "npm start",
+      "build": "npm run build"
+    }
+  ]
+}

@@ -12,9 +12,7 @@ const isDbUrlValid = Boolean(
   rawDbUrl.length > 20
 );
 
-const liveDatabaseUrl = isDbUrlValid
-  ? (rawDbUrl as string)
-  : 'postgres://postgres:APDt%409667226916@db.wuxfierqqkrxjgegormp.supabase.co:5432/postgres';
+const liveDatabaseUrl = isDbUrlValid ? (rawDbUrl as string) : '';
 
 export const env = {
   NODE_ENV: process.env.NODE_ENV || 'development',

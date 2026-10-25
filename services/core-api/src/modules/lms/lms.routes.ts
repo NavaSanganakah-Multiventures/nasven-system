@@ -7,6 +7,7 @@
 import { Hono } from 'hono';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { rbacMiddleware } from '../../middlewares/rbac.middleware';
+import { LmsController } from './lms.controller';
 import { LmsCoursesController } from './lms.courses.controller';
 import { LmsStudentController } from './lms.student.controller';
 import { LmsGamificationController } from './lms.gamification.controller';
@@ -26,6 +27,7 @@ lmsRouter.post('/courses', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsCou
 lmsRouter.delete('/courses/:course_id', rbacMiddleware(['OWNER', 'ADMIN']), LmsCoursesController.deleteCourse);
 lmsRouter.post('/courses/:course_id/modules', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsCoursesController.createModule);
 lmsRouter.post('/courses/:course_id/lessons', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsCoursesController.createLesson);
+lmsRouter.post('/terminology', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsController.updateTerminology);
 
 // 2. Student Profile, Enrollment & Progress
 lmsRouter.get('/student/profile', LmsStudentController.getProfile);

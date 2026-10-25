@@ -1,0 +1,8 @@
+{
+  "command": "npm start",
+  "scripts": {
+    "build": "npm run build"
+  },
+  "stack": "node20",
+  "env_variables": {}
+}
