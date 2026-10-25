@@ -14,6 +14,7 @@ import { lmsRouter } from './modules/lms/lms.routes';
 import { booksRouter } from './modules/books/books.routes';
 import { deskRouter } from './modules/desk/desk.routes';
 import { jobsRouter } from './modules/jobs/jobs.routes';
+import { systemRouter } from './modules/system/system.routes';
 import { db } from './core/db/pool';
 
 export const app = new Hono();
@@ -32,6 +33,7 @@ app.get('/', (c) => {
     status: 'OPERATIONAL',
     version: '1.0.0',
     databaseEngine: 'Pure PostgreSQL (Zero Vendor Lock-In)',
+    migrationEngine: 'Enterprise Programmatic DDL Pipeline Active',
     suite: 'Nasven Suite (CRM, LMS/ERP, Books, Desk, Social, Calls, Jobs)',
     timestamp: new Date().toISOString(),
   });
@@ -59,6 +61,7 @@ app.route('/api/v1/lms', lmsRouter);
 app.route('/api/v1/books', booksRouter);
 app.route('/api/v1/desk', deskRouter);
 app.route('/api/v1/jobs', jobsRouter);
+app.route('/api/v1/system', systemRouter);
 
 // Standard 404 Handler
 app.notFound((c) => {

@@ -1,17 +1,19 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * CRM Router
+ * CRM Routes
  */
 
 import { Hono } from 'hono';
 import { CrmController } from './crm.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
-import { requirePermission } from '../../middlewares/rbac.middleware';
+import { rbacMiddleware } from '../../middlewares/rbac.middleware';
 
 export const crmRouter = new Hono();
 
 crmRouter.use('*', authMiddleware);
 
-crmRouter.get('/contacts', requirePermission('crm:read'), CrmController.listContacts);
-crmRouter.post('/contacts', requirePermission('crm:write'), CrmController.createContact);
-crmRouter.patch('/contacts/:id', requirePermission('crm:write'), CrmController.updateContact);
+crmRouter.get('/contacts', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmController.listContacts);
+crmRouter.get('/contacts/:id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmController.getContact);
+crmRouter.post('/contacts', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmController.createContact);
+crmRouter.put('/contacts/:id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmController.updateContact);
+crmRouter.delete('/contacts/:id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), CrmController.deleteContact);

@@ -1,20 +1,29 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Authentication Router
- * Standardized REST endpoints for Auth & Session management.
+ * Auth and User Management Routes
  */
 
 import { Hono } from 'hono';
 import { AuthController } from './auth.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
+import { rbacMiddleware } from '../../middlewares/rbac.middleware';
 
 export const authRouter = new Hono();
 
-authRouter.post('/signup', AuthController.register);
+// Public Authentication Routes
+authRouter.post('/signup', AuthController.signup);
 authRouter.post('/login', AuthController.login);
 authRouter.post('/refresh', AuthController.refresh);
-authRouter.post('/otp/generate', AuthController.generateOtp);
-authRouter.post('/otp/verify', AuthController.verifyOtp);
 
-// Protected routes
-authRouter.get('/me', authMiddleware, AuthController.me);
+// Protected User Routes
+authRouter.use('/me', authMiddleware);
+authRouter.get('/me', AuthController.getProfile);
+
+authRouter.use('/logout', authMiddleware);
+authRouter.post('/logout', AuthController.logout);
+
+// Admin User Management Routes (Strict RBAC: OWNER or ADMIN)
+authRouter.use('/users/*', authMiddleware, rbacMiddleware(['OWNER', 'ADMIN']));
+authRouter.get('/users', authMiddleware, rbacMiddleware(['OWNER', 'ADMIN']), AuthController.listMembers);
+authRouter.post('/users', authMiddleware, rbacMiddleware(['OWNER', 'ADMIN']), AuthController.createMember);
+authRouter.delete('/users/:id', authMiddleware, rbacMiddleware(['OWNER', 'ADMIN']), AuthController.deleteMember);

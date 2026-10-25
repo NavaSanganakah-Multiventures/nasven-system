@@ -1,16 +1,11 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * In-House Authentication Service
- * 100% Custom Authentication, Password Hashing, Session Management
+ * In-House Authentication Service (Live PostgreSQL 17 Direct Engine)
+ * 100% In-House Bcrypt, JWT, Multi-Tenant Session Management
  */
 
 import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
-
-// In-memory fallback stores for testing & resilient boot
-const memUsers = new Map<string, any>();
-const memSessions = new Map<string, any>();
-const memOtps = new Map<string, any>();
 
 export class AuthService {
   public static async register(params: {
@@ -21,167 +16,198 @@ export class AuthService {
     orgName?: string;
   }) {
     const emailNorm = params.email.toLowerCase().trim();
-    const existing = memUsers.get(emailNorm);
-    if (existing) {
-      throw new Error('User already exists with this email');
-    }
-
     const passwordHash = await CryptoEngine.hashPassword(params.password);
-    const userId = `usr_${CryptoEngine.generateSecureToken(8)}`;
-    const orgId = `org_${CryptoEngine.generateSecureToken(8)}`;
+    const orgName = params.orgName || 'Default Workspace';
+    const orgSlug = `${orgName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Date.now().toString(36)}`;
 
-    const newUser = {
-      id: userId,
-      email: emailNorm,
-      fullName: params.fullName,
-      phone: params.phone,
-      passwordHash,
-      orgId,
-      orgName: params.orgName || 'Default Workspace',
-      role: 'OWNER',
-      permissions: ['*'],
-      createdAt: new Date().toISOString(),
-    };
+    try {
+      // 1. Check existing user
+      const existingUser = await db.query('SELECT id FROM users WHERE email = $1', [emailNorm]);
+      if (existingUser.rows.length > 0) {
+        throw new Error('User already exists with this email');
+      }
 
-    memUsers.set(emailNorm, newUser);
+      // 2. Create Organization
+      const orgRes = await db.query(
+        `INSERT INTO organizations (name, slug, org_type)
+         VALUES ($1, $2, 'BUSINESS') RETURNING id, name`,
+        [orgName, orgSlug]
+      );
+      const orgId = orgRes.rows[0].id;
 
-    // Generate tokens
-    const accessToken = CryptoEngine.signAccessToken({
-      userId,
-      email: emailNorm,
-      orgId,
-      role: 'OWNER',
-      permissions: ['*'],
-    });
+      // 3. Create User
+      const userRes = await db.query(
+        `INSERT INTO users (email, phone, password_hash, full_name, is_verified)
+         VALUES ($1, $2, $3, $4, TRUE) RETURNING id, email, full_name`,
+        [emailNorm, params.phone || null, passwordHash, params.fullName]
+      );
+      const userId = userRes.rows[0].id;
 
-    const rawRefreshToken = CryptoEngine.generateSecureToken(32);
-    const refreshHash = CryptoEngine.sha256(rawRefreshToken);
+      // 4. Create Organization Member (OWNER)
+      await db.query(
+        `INSERT INTO organization_members (org_id, user_id, role, permissions)
+         VALUES ($1, $2, 'OWNER', '["*"]'::jsonb)`,
+        [orgId, userId]
+      );
 
-    memSessions.set(refreshHash, {
-      userId,
-      expiresAt: new Date(Date.now() + 30 * 86400000).toISOString(),
-    });
-
-    return {
-      user: {
-        id: userId,
+      // 5. Generate Access & Refresh Tokens
+      const accessToken = CryptoEngine.signAccessToken({
+        userId,
         email: emailNorm,
-        fullName: params.fullName,
         orgId,
         role: 'OWNER',
-      },
-      tokens: {
-        accessToken,
-        refreshToken: rawRefreshToken,
-        expiresIn: '15m',
-      },
-    };
+        permissions: ['*'],
+      });
+
+      const rawRefreshToken = CryptoEngine.generateSecureToken(32);
+      const refreshHash = CryptoEngine.sha256(rawRefreshToken);
+      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+      // 6. Record Session in PostgreSQL
+      await db.query(
+        `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at)
+         VALUES ($1, $2, $3)`,
+        [userId, refreshHash, expiresAt]
+      );
+
+      return {
+        user: { id: userId, email: emailNorm, fullName: params.fullName, orgId, role: 'OWNER' },
+        tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '15m' },
+      };
+    } catch (err: any) {
+      throw new Error(`Registration failed: ${err.message}`);
+    }
   }
 
-  public static async login(email: string, passwordPlain: string) {
-    const user = memUsers.get(email.toLowerCase().trim());
-    if (!user) {
+  public static async login(email: string, pass: string) {
+    const emailNorm = email.toLowerCase().trim();
+    const userRes = await db.query('SELECT * FROM users WHERE email = $1', [emailNorm]);
+    if (userRes.rows.length === 0) {
       throw new Error('Invalid email or password');
     }
 
-    const isValid = await CryptoEngine.comparePassword(
-      passwordPlain,
-      user.passwordHash
-    );
-    if (!isValid) {
+    const user = userRes.rows[0];
+    const match = await CryptoEngine.comparePassword(pass, user.password_hash);
+    if (!match) {
       throw new Error('Invalid email or password');
     }
+
+    const memberRes = await db.query(
+      `SELECT org_id, role, permissions FROM organization_members WHERE user_id = $1 LIMIT 1`,
+      [user.id]
+    );
+
+    const orgId = memberRes.rows[0]?.org_id || 'default_org';
+    const role = memberRes.rows[0]?.role || 'MEMBER';
+    const permissions = memberRes.rows[0]?.permissions || ['*'];
 
     const accessToken = CryptoEngine.signAccessToken({
       userId: user.id,
       email: user.email,
-      orgId: user.orgId,
-      role: user.role,
-      permissions: user.permissions,
+      orgId,
+      role,
+      permissions,
     });
 
     const rawRefreshToken = CryptoEngine.generateSecureToken(32);
     const refreshHash = CryptoEngine.sha256(rawRefreshToken);
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
-    memSessions.set(refreshHash, {
-      userId: user.id,
-      expiresAt: new Date(Date.now() + 30 * 86400000).toISOString(),
-    });
+    await db.query(
+      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at)
+       VALUES ($1, $2, $3)`,
+      [user.id, refreshHash, expiresAt]
+    );
 
     return {
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        orgId: user.orgId,
-        role: user.role,
-      },
-      tokens: {
-        accessToken,
-        refreshToken: rawRefreshToken,
-        expiresIn: '15m',
-      },
+      user: { id: user.id, email: user.email, fullName: user.full_name, orgId, role },
+      tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '15m' },
     };
   }
 
   public static async refreshAccessToken(rawRefreshToken: string) {
     const refreshHash = CryptoEngine.sha256(rawRefreshToken);
-    const session = memSessions.get(refreshHash);
+    const sessionRes = await db.query(
+      `SELECT s.*, u.email FROM user_sessions s
+       JOIN users u ON s.user_id = u.id
+       WHERE s.refresh_token_hash = $1 AND s.expires_at > CURRENT_TIMESTAMP`,
+      [refreshHash]
+    );
 
-    if (!session || new Date(session.expiresAt) < new Date()) {
+    if (sessionRes.rows.length === 0) {
       throw new Error('Invalid or expired refresh token');
     }
 
-    // Find user
-    const user = Array.from(memUsers.values()).find(
-      (u) => u.id === session.userId
+    const session = sessionRes.rows[0];
+    const memberRes = await db.query(
+      `SELECT org_id, role, permissions FROM organization_members WHERE user_id = $1 LIMIT 1`,
+      [session.user_id]
     );
-    if (!user) {
-      throw new Error('User not found');
-    }
+
+    const orgId = memberRes.rows[0]?.org_id || 'default_org';
+    const role = memberRes.rows[0]?.role || 'MEMBER';
+    const permissions = memberRes.rows[0]?.permissions || ['*'];
 
     const newAccessToken = CryptoEngine.signAccessToken({
-      userId: user.id,
-      email: user.email,
-      orgId: user.orgId,
-      role: user.role,
-      permissions: user.permissions,
+      userId: session.user_id,
+      email: session.email,
+      orgId,
+      role,
+      permissions,
     });
 
-    return {
-      accessToken: newAccessToken,
-      expiresIn: '15m',
-    };
+    return { accessToken: newAccessToken, expiresIn: '15m' };
   }
 
-  public static async generateOtp(identifier: string, purpose: string) {
-    const otp = CryptoEngine.generateOtp();
-    const otpHash = CryptoEngine.sha256(otp);
-
-    memOtps.set(`${identifier}_${purpose}`, {
-      otpHash,
-      expiresAt: Date.now() + 10 * 60 * 1000, // 10 minutes
-    });
-
-    return { otp, expiresInMinutes: 10 };
+  public static async logout(userId: string) {
+    await db.query('DELETE FROM user_sessions WHERE user_id = $1', [userId]);
+    return { success: true };
   }
 
-  public static async verifyOtp(
-    identifier: string,
-    purpose: string,
-    inputOtp: string
-  ): Promise<boolean> {
-    const key = `${identifier}_${purpose}`;
-    const record = memOtps.get(key);
-    if (!record || record.expiresAt < Date.now()) {
-      return false;
+  public static async listOrgMembers(orgId: string) {
+    const res = await db.query(
+      `SELECT u.id, u.email, u.full_name, u.phone, om.role, om.joined_at
+       FROM organization_members om
+       JOIN users u ON om.user_id = u.id
+       WHERE om.org_id = $1
+       ORDER BY om.joined_at DESC`,
+      [orgId]
+    );
+    return res.rows;
+  }
+
+  public static async addOrgMember(orgId: string, email: string, fullName: string, role: string) {
+    const emailNorm = email.toLowerCase().trim();
+    let userId: string;
+
+    const existing = await db.query('SELECT id FROM users WHERE email = $1', [emailNorm]);
+    if (existing.rows.length > 0) {
+      userId = existing.rows[0].id;
+    } else {
+      const tempHash = await CryptoEngine.hashPassword(CryptoEngine.generateSecureToken(16));
+      const newUser = await db.query(
+        `INSERT INTO users (email, password_hash, full_name, is_verified)
+         VALUES ($1, $2, $3, TRUE) RETURNING id`,
+        [emailNorm, tempHash, fullName]
+      );
+      userId = newUser.rows[0].id;
     }
 
-    const inputHash = CryptoEngine.sha256(inputOtp);
-    if (inputHash === record.otpHash) {
-      memOtps.delete(key);
-      return true;
-    }
-    return false;
+    await db.query(
+      `INSERT INTO organization_members (org_id, user_id, role, permissions)
+       VALUES ($1, $2, $3, '[]'::jsonb)
+       ON CONFLICT (org_id, user_id) DO UPDATE SET role = EXCLUDED.role`,
+      [orgId, userId, role]
+    );
+
+    return { userId, email: emailNorm, fullName, role };
+  }
+
+  public static async removeOrgMember(orgId: string, userId: string) {
+    const res = await db.query(
+      `DELETE FROM organization_members WHERE org_id = $1 AND user_id = $2 RETURNING user_id`,
+      [orgId, userId]
+    );
+    return res.rows.length > 0;
   }
 }

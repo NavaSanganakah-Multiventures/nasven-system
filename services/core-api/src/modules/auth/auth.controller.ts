@@ -1,36 +1,25 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Authentication Controller
- * Handles incoming HTTP requests for in-house auth.
+ * In-House Authentication & User Management Controller
  */
 
 import { Context } from 'hono';
 import { AuthService } from './auth.service';
 
 export class AuthController {
-  public static async register(c: Context) {
+  public static async signup(c: Context) {
     try {
       const body = await c.req.json();
       if (!body.email || !body.password || !body.fullName) {
         return c.json(
-          {
-            success: false,
-            error: {
-              code: 'VALIDATION_FAILED',
-              message: 'email, password, and fullName are required',
-            },
-          },
+          { success: false, error: { code: 'INVALID_INPUT', message: 'Email, password, and fullName are required' } },
           400
         );
       }
-
       const result = await AuthService.register(body);
       return c.json({ success: true, data: result }, 201);
     } catch (err: any) {
-      return c.json(
-        { success: false, error: { code: 'REGISTRATION_FAILED', message: err.message } },
-        400
-      );
+      return c.json({ success: false, error: { code: 'SIGNUP_FAILED', message: err.message } }, 400);
     }
   }
 
@@ -39,21 +28,14 @@ export class AuthController {
       const body = await c.req.json();
       if (!body.email || !body.password) {
         return c.json(
-          {
-            success: false,
-            error: { code: 'VALIDATION_FAILED', message: 'email and password are required' },
-          },
+          { success: false, error: { code: 'INVALID_INPUT', message: 'Email and password are required' } },
           400
         );
       }
-
       const result = await AuthService.login(body.email, body.password);
       return c.json({ success: true, data: result });
     } catch (err: any) {
-      return c.json(
-        { success: false, error: { code: 'AUTH_FAILED', message: err.message } },
-        401
-      );
+      return c.json({ success: false, error: { code: 'AUTH_FAILED', message: err.message } }, 401);
     }
   }
 
@@ -62,81 +44,81 @@ export class AuthController {
       const body = await c.req.json();
       if (!body.refreshToken) {
         return c.json(
-          {
-            success: false,
-            error: { code: 'MISSING_REFRESH_TOKEN', message: 'refreshToken is required' },
-          },
+          { success: false, error: { code: 'INVALID_INPUT', message: 'refreshToken is required' } },
           400
         );
       }
-
       const result = await AuthService.refreshAccessToken(body.refreshToken);
       return c.json({ success: true, data: result });
     } catch (err: any) {
-      return c.json(
-        { success: false, error: { code: 'REFRESH_FAILED', message: err.message } },
-        401
-      );
+      return c.json({ success: false, error: { code: 'REFRESH_FAILED', message: err.message } }, 401);
     }
   }
 
-  public static async generateOtp(c: Context) {
+  public static async logout(c: Context) {
     try {
-      const body = await c.req.json();
-      if (!body.identifier || !body.purpose) {
-        return c.json(
-          {
-            success: false,
-            error: {
-              code: 'VALIDATION_FAILED',
-              message: 'identifier and purpose are required',
-            },
-          },
-          400
-        );
+      const user = c.get('user');
+      if (user?.userId) {
+        await AuthService.logout(user.userId);
       }
-
-      const result = await AuthService.generateOtp(body.identifier, body.purpose);
-      return c.json({
-        success: true,
-        message: 'OTP dispatched successfully',
-        data: { expiresInMinutes: result.expiresInMinutes, testOtp: result.otp },
-      });
+      return c.json({ success: true, message: 'Logged out successfully' });
     } catch (err: any) {
-      return c.json(
-        { success: false, error: { code: 'OTP_ERROR', message: err.message } },
-        500
-      );
+      return c.json({ success: false, error: { code: 'LOGOUT_FAILED', message: err.message } }, 500);
     }
   }
 
-  public static async verifyOtp(c: Context) {
-    try {
-      const body = await c.req.json();
-      const verified = await AuthService.verifyOtp(
-        body.identifier,
-        body.purpose,
-        body.otp
-      );
-
-      if (!verified) {
-        return c.json(
-          { success: false, error: { code: 'INVALID_OTP', message: 'Invalid or expired OTP' } },
-          400
-        );
-      }
-
-      return c.json({ success: true, message: 'OTP verified successfully' });
-    } catch (err: any) {
-      return c.json(
-        { success: false, error: { code: 'OTP_VERIFY_ERROR', message: err.message } },
-        500
-      );
-    }
-  }
-
-  public static async me(c: Context) {
+  public static async getProfile(c: Context) {
     const user = c.get('user');
-    return c.json({ success: true, data: user });
+    return c.json({
+      success: true,
+      data: {
+        userId: user?.userId,
+        email: user?.email,
+        orgId: user?.orgId,
+        role: user?.role,
+        permissions: user?.permissions,
+      },
+    });
+  }
+
+  public static async listMembers(c: Context) {
+    try {
+      const orgId = c.get('orgId') || c.get('user')?.orgId;
+      const members = await AuthService.listOrgMembers(orgId);
+      return c.json({ success: true, data: { total: members.length, members } });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'LIST_FAILED', message: err.message } }, 500);
+    }
+  }
+
+  public static async createMember(c: Context) {
+    try {
+      const orgId = c.get('orgId') || c.get('user')?.orgId;
+      const body = await c.req.json();
+      if (!body.email || !body.fullName) {
+        return c.json(
+          { success: false, error: { code: 'INVALID_INPUT', message: 'Email and fullName are required' } },
+          400
+        );
+      }
+      const member = await AuthService.addOrgMember(orgId, body.email, body.fullName, body.role || 'MEMBER');
+      return c.json({ success: true, data: member }, 201);
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'CREATE_FAILED', message: err.message } }, 400);
+    }
+  }
+
+  public static async deleteMember(c: Context) {
+    try {
+      const orgId = c.get('orgId') || c.get('user')?.orgId;
+      const targetUserId = c.req.param('id') || '';
+      const removed = await AuthService.removeOrgMember(orgId, targetUserId);
+      if (!removed) {
+        return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Member not found' } }, 404);
+      }
+      return c.json({ success: true, message: 'Member removed successfully' });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: err.message } }, 500);
+    }
   }
 }

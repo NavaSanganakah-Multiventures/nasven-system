@@ -28,11 +28,17 @@ class DatabaseManager {
     try {
       const isSslRequired =
         env.DATABASE_SSL ||
-        env.DATABASE_URL.includes('supabase.com') ||
+        env.DATABASE_URL.includes('supabase.co') ||
         env.DATABASE_URL.includes('pooler.supabase');
 
+      // Strip query params like sslmode=require so rejectUnauthorized takes precedence
+      let cleanUrl = env.DATABASE_URL;
+      if (cleanUrl.includes('?')) {
+        cleanUrl = cleanUrl.split('?')[0];
+      }
+
       this.pool = new Pool({
-        connectionString: env.DATABASE_URL,
+        connectionString: cleanUrl,
         ssl: isSslRequired ? { rejectUnauthorized: false } : false,
         max: env.DATABASE_POOL_MAX,
         idleTimeoutMillis: 30000,

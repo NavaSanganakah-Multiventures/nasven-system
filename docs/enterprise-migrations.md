@@ -1,0 +1,111 @@
+# Enterprise Database Migrations & DDL API Guide
+
+**Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
+**Brand:** NASVEN | **CIN:** U62011MP2026OPC087708  
+**Architecture:** Programmatic Migration Engine | Atomic Transactions (`BEGIN ... COMMIT`) | Zero-Lock-In
+
+---
+
+## 1. Enterprise Principles
+1. **No Manual Dashboard Dependency:** Never rely on manual SQL execution in Supabase or VPS terminals for production schema changes.
+2. **Atomic Rollback Guarantee:** Every migration file runs inside an isolated PostgreSQL transaction. If an error occurs, it rolls back automatically without corrupting existing data.
+3. **Execution History:** PostgreSQL maintains an internal tracking table `_schema_migrations` storing executed versions, checksums, and latency in milliseconds.
+4. **100% VPS Portability:** Uses standard PostgreSQL connection pooling (`pg-pool`). Works identically on Supabase PostgreSQL and Linux VPS PostgreSQL.
+
+---
+
+## 2. Migration Directory Structure
+All versioned SQL files reside in: `/shared/database/migrations/`
+```text
+/shared/database/migrations/
+├── 0001_initial_core_schema.sql         # Master tables (Users, Orgs, CRM, LMS, Books, Desk)
+├── 0002_add_composite_indexes.sql       # Performance B-Tree indexes (org_id, created_at)
+├── 0003_add_maintenance_routines.sql    # Automated cleanup and purge functions
+└── 0004_...sql                          # Your future schema additions / modifications
+```
+
+---
+
+## 3. How to Add a New Migration in the Future
+When you need to add a new table, column, or index:
+1. Create a new numbered file in `/shared/database/migrations/`, e.g., `0004_add_custom_crm_fields.sql`:
+   ```sql
+   ALTER TABLE crm_contacts ADD COLUMN IF NOT EXISTS lead_score INTEGER DEFAULT 0;
+   CREATE INDEX IF NOT EXISTS idx_crm_lead_score ON crm_contacts (org_id, lead_score DESC);
+   ```
+2. Trigger the migration via API: `POST /api/v1/system/migrations/apply`.
+3. The engine detects that `0001`, `0002`, `0003` are already applied, executes only `0004`, and updates `_schema_migrations`.
+
+---
+
+## 4. API Endpoints
+
+### 4.1 Check Migration Status (`GET /api/v1/system/migrations/status`)
+Lists all migration files, indicating which are applied and which are pending.
+
+**cURL Request:**
+```bash
+curl -X GET https://api.nasven.com/api/v1/system/migrations/status
+```
+
+**Response Payload (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "total": 3,
+    "appliedCount": 3,
+    "pendingCount": 0,
+    "migrations": [
+      {
+        "version": "0001",
+        "name": "initial_core_schema",
+        "applied": true,
+        "appliedAt": "2026-10-24T18:00:00.000Z",
+        "executionTimeMs": 42
+      },
+      {
+        "version": "0002",
+        "name": "add_composite_indexes",
+        "applied": true,
+        "appliedAt": "2026-10-24T18:00:01.000Z",
+        "executionTimeMs": 18
+      },
+      {
+        "version": "0003",
+        "name": "add_maintenance_routines",
+        "applied": true,
+        "appliedAt": "2026-10-24T18:00:02.000Z",
+        "executionTimeMs": 12
+      }
+    ]
+  }
+}
+```
+
+---
+
+### 4.2 Apply Pending Migrations (`POST /api/v1/system/migrations/apply`)
+Executes all pending migrations sequentially inside atomic transactions.
+
+**Security:** Protected by header `X-Migration-Secret: <MIGRATION_ADMIN_SECRET>`.
+
+**cURL Request:**
+```bash
+curl -X POST https://api.nasven.com/api/v1/system/migrations/apply \
+  -H "X-Migration-Secret: nasven-migration-secure-key-2026"
+```
+
+**Response Payload (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "message": "Successfully applied 1 database migration(s)",
+  "data": {
+    "appliedCount": 1,
+    "appliedMigrations": [
+      "0004_add_custom_crm_fields"
+    ]
+  }
+}
+```

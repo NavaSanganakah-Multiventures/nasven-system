@@ -1,90 +1,150 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * CRM Module Controller
- * Handles Contacts, Leads, Deals, and Pipelines with strict multi-tenancy.
+ * CRM Controller - Live PostgreSQL 17 Direct Queries
+ * Multi-Tenant Isolated Contacts & Pipeline Engine
  */
 
 import { Context } from 'hono';
-
-const crmContactsStore = new Map<string, any[]>();
+import { db } from '../../core/db/pool';
 
 export class CrmController {
   public static async listContacts(c: Context) {
-    const orgId = c.get('orgId') || c.get('user')?.orgId || 'default_org';
+    const orgId = c.get('orgId') || c.get('user')?.orgId;
     const limit = Number(c.req.query('limit') || 20);
     const offset = Number(c.req.query('offset') || 0);
 
-    const contacts = crmContactsStore.get(orgId) || [];
-    const paginated = contacts.slice(offset, offset + limit);
+    try {
+      const res = await db.query(
+        `SELECT * FROM crm_contacts
+         WHERE org_id = $1
+         ORDER BY created_at DESC
+         LIMIT $2 OFFSET $3`,
+        [orgId, limit, offset]
+      );
 
-    return c.json({
-      success: true,
-      data: {
-        contacts: paginated,
-        pagination: { total: contacts.length, limit, offset },
-      },
-    });
+      const countRes = await db.query(
+        'SELECT count(*) FROM crm_contacts WHERE org_id = $1',
+        [orgId]
+      );
+
+      return c.json({
+        success: true,
+        data: {
+          total: Number(countRes.rows[0]?.count || 0),
+          limit,
+          offset,
+          contacts: res.rows,
+        },
+      });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
+    }
+  }
+
+  public static async getContact(c: Context) {
+    const orgId = c.get('orgId') || c.get('user')?.orgId;
+    const id = c.req.param('id') || '';
+
+    try {
+      const res = await db.query(
+        'SELECT * FROM crm_contacts WHERE org_id = $1 AND id = $2',
+        [orgId, id]
+      );
+      if (res.rows.length === 0) {
+        return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Contact not found' } }, 404);
+      }
+      return c.json({ success: true, data: res.rows[0] });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
+    }
   }
 
   public static async createContact(c: Context) {
-    try {
-      const orgId = c.get('orgId') || c.get('user')?.orgId || 'default_org';
-      const body = await c.req.json();
+    const orgId = c.get('orgId') || c.get('user')?.orgId;
+    const body = await c.req.json();
 
-      if (!body.firstName) {
-        return c.json(
-          { success: false, error: { code: 'VALIDATION_FAILED', message: 'firstName is required' } },
-          400
-        );
-      }
-
-      const newContact = {
-        id: `con_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-        orgId,
-        firstName: body.firstName,
-        lastName: body.lastName || '',
-        email: body.email || '',
-        phone: body.phone || '',
-        leadStatus: body.leadStatus || 'NEW',
-        customFields: body.customFields || {},
-        createdAt: new Date().toISOString(),
-      };
-
-      const existing = crmContactsStore.get(orgId) || [];
-      existing.unshift(newContact);
-      crmContactsStore.set(orgId, existing);
-
-      return c.json({ success: true, data: newContact }, 201);
-    } catch (err: any) {
+    if (!body.firstName) {
       return c.json(
-        { success: false, error: { code: 'CREATE_FAILED', message: err.message } },
+        { success: false, error: { code: 'INVALID_INPUT', message: 'firstName is required' } },
         400
       );
+    }
+
+    try {
+      const res = await db.query(
+        `INSERT INTO crm_contacts (org_id, first_name, last_name, email, phone, lead_status, custom_fields)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         RETURNING *`,
+        [
+          orgId,
+          body.firstName,
+          body.lastName || null,
+          body.email || null,
+          body.phone || null,
+          body.leadStatus || 'NEW',
+          JSON.stringify(body.customFields || {}),
+        ]
+      );
+      return c.json({ success: true, data: res.rows[0] }, 201);
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'INSERT_FAILED', message: err.message } }, 500);
     }
   }
 
   public static async updateContact(c: Context) {
-    const orgId = c.get('orgId') || c.get('user')?.orgId || 'default_org';
+    const orgId = c.get('orgId') || c.get('user')?.orgId;
     const id = c.req.param('id') || '';
     const body = await c.req.json();
 
-    const contacts = crmContactsStore.get(orgId) || [];
-    const index = contacts.findIndex((c) => c.id === id);
-
-    if (index === -1) {
-      return c.json(
-        { success: false, error: { code: 'NOT_FOUND', message: 'Contact not found' } },
-        404
+    try {
+      const res = await db.query(
+        `UPDATE crm_contacts
+         SET first_name = COALESCE($3, first_name),
+             last_name = COALESCE($4, last_name),
+             email = COALESCE($5, email),
+             phone = COALESCE($6, phone),
+             lead_status = COALESCE($7, lead_status),
+             custom_fields = COALESCE($8, custom_fields),
+             updated_at = CURRENT_TIMESTAMP
+         WHERE org_id = $1 AND id = $2
+         RETURNING *`,
+        [
+          orgId,
+          id,
+          body.firstName || null,
+          body.lastName || null,
+          body.email || null,
+          body.phone || null,
+          body.leadStatus || null,
+          body.customFields ? JSON.stringify(body.customFields) : null,
+        ]
       );
+
+      if (res.rows.length === 0) {
+        return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Contact not found' } }, 404);
+      }
+
+      return c.json({ success: true, data: res.rows[0] });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'UPDATE_FAILED', message: err.message } }, 500);
     }
+  }
 
-    const updated = {
-      ...contacts[index],
-      ...body,
-      updatedAt: new Date().toISOString(),
-    };
-    contacts[index] = updated;
+  public static async deleteContact(c: Context) {
+    const orgId = c.get('orgId') || c.get('user')?.orgId;
+    const id = c.req.param('id') || '';
 
-    return c.json({ success: true, data: updated });
+    try {
+      const res = await db.query(
+        'DELETE FROM crm_contacts WHERE org_id = $1 AND id = $2 RETURNING id',
+        [orgId, id]
+      );
+      if (res.rows.length === 0) {
+        return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Contact not found' } }, 404);
+      }
+      return c.json({ success: true, message: 'Contact deleted successfully' });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: err.message } }, 500);
+    }
   }
 }
