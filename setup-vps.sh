@@ -57,7 +57,7 @@ npm install --legacy-peer-deps
 npm run build
 
 pm2 delete nasven-core-api 2>/dev/null || true
-pm2 start npm --name "nasven-core-api" -- start
+pm2 start "npx tsx services/core-api/src/server.ts" --name "nasven-core-api"
 pm2 save
 sudo env PATH=$PATH:/usr/bin pm2 startup systemd -u ubuntu --hp /home/ubuntu 2>/dev/null || true
 

@@ -4,13 +4,18 @@
  */
 
 import { Context } from 'hono';
-import { GoogleGenAI } from '@google/genai';
 
 export class AiController {
-  private static getAiClient(): GoogleGenAI | null {
+  private static async getAiClient() {
     const key = process.env.GEMINI_API_KEY;
     if (!key) return null;
-    return new GoogleGenAI({ apiKey: key });
+    try {
+      const { GoogleGenAI } = await import('@google/genai');
+      return new GoogleGenAI({ apiKey: key });
+    } catch (err: any) {
+      console.warn('[AI-INIT-WARN] Optional GenAI load:', err.message);
+      return null;
+    }
   }
 
   public static async generateText(c: Context) {
@@ -21,7 +26,7 @@ export class AiController {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'prompt is required' } }, 400);
     }
 
-    const ai = AiController.getAiClient();
+    const ai = await AiController.getAiClient();
     if (ai) {
       try {
         const response = await ai.models.generateContent({

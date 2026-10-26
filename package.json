@@ -6,6 +6,7 @@
     "dev": "next dev -p 3000 -H 0.0.0.0",
     "build": "next build",
     "start": "PORT=${X_ZOHO_CATALYST_LISTEN_PORT:-${PORT:-3000}} next start -H 0.0.0.0",
+    "start:server": "PORT=${PORT:-3000} tsx services/core-api/src/server.ts",
     "lint": "eslint .",
     "clean": "next clean"
   },
@@ -27,6 +28,7 @@
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
     "tailwind-merge": "^3.3.1",
+    "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },
   "devDependencies": {
