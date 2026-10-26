@@ -66,6 +66,7 @@ function checkAllowedOrigin(origin: string): boolean {
       host.endsWith('.navasanganakah.com') ||
       host === 'onslate.com' ||
       host.endsWith('.onslate.com') ||
+      host.endsWith('.pages.dev') ||
       host.endsWith('.run.app')
     );
   } catch {

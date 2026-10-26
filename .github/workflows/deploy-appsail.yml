@@ -66,6 +66,9 @@ jobs:
       - name: Execute LMS & Gurukul 16-Table Verification Suite
         run: bash tests/test-lms-comprehensive.sh
 
+      - name: Execute Social, Calls, Marketing & AI Suite
+        run: bash tests/test-suite-expansion.sh
+
       - name: Teardown Ephemeral Test Server
         if: always()
         run: pkill -f "next start" || true

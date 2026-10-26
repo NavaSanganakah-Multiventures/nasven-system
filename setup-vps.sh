@@ -6,6 +6,9 @@ echo "NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN"
 echo "VPS Production Automated Deployment & Database Migrator"
 echo "=================================================================="
 
+APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$APP_DIR"
+
 # 1. Install Node.js 20 & PM2 if not installed
 if ! command -v node &> /dev/null; then
   echo -e "\n[1/5] Installing Node.js 20 LTS..."
@@ -21,12 +24,12 @@ fi
 # 2. Database Migrations
 echo -e "\n[3/5] Applying PostgreSQL Schema & Migrations..."
 export PGPASSWORD='NasvenDB@2026Secure'
-psql -h 127.0.0.1 -U nasven_user -d nasven_db -f shared/database/schema.sql
-psql -h 127.0.0.1 -U nasven_user -d nasven_db -f shared/database/indexes.sql
-for f in shared/database/migrations/*.sql; do
+psql -h 127.0.0.1 -U nasven_user -d nasven_db -f "$APP_DIR/shared/database/schema.sql" || true
+psql -h 127.0.0.1 -U nasven_user -d nasven_db -f "$APP_DIR/shared/database/indexes.sql" || true
+for f in "$APP_DIR"/shared/database/migrations/*.sql; do
   if [ -f "$f" ]; then
     echo "Applying migration: $f"
-    psql -h 127.0.0.1 -U nasven_user -d nasven_db -f "$f"
+    psql -h 127.0.0.1 -U nasven_user -d nasven_db -f "$f" || true
   fi
 done
 
@@ -42,7 +45,7 @@ JWT_ACCESS_SECRET=nasven_jwt_access_super_secret_key_2026_prod
 JWT_REFRESH_SECRET=nasven_jwt_refresh_super_secret_key_2026_prod
 JWT_ACCESS_EXPIRES_IN=15m
 JWT_REFRESH_EXPIRES_IN=30d
-ALLOWED_ORIGINS=https://dheetantra.nasven.com,https://navasanganakah.com,https://*.nasven.com
+ALLOWED_ORIGINS=https://dheetantra.nasven.com,https://navasanganakah.com,https://*.nasven.com,https://*.pages.dev
 MIGRATION_ADMIN_SECRET=nasven-secure-migration-2026
 STORAGE_DRIVER=local_disk
 STORAGE_LOCAL_PATH=/home/ubuntu/nasven_storage

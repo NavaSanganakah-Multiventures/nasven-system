@@ -1,0 +1,13 @@
+# Caddyfile for Nasven Backend Monorepo
+# Self-Hosted, Zero Vendor Lock-in Reverse Proxy with Automatic HTTPS SSL
+# Location on Linux VPS: /etc/caddy/Caddyfile
+
+api.nasven.com {
+    # Reverse proxy to local Node.js server
+    reverse_proxy localhost:3000
+
+    # Max request body limit for FileStore uploads (50MB)
+    request_body {
+        max_size 50MB
+    }
+}
