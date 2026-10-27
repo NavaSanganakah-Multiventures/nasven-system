@@ -28,24 +28,24 @@ class DatabaseManager {
 
   private initPool(): void {
     try {
-      // In sandbox/preview/test environments without local postgres daemon, activate mock immediately
-      if (process.env.NODE_ENV === 'test' || !process.env.NASVEN_VPS_LIVE) {
+      // In automated unit test environments, use fast mock store
+      if (process.env.NODE_ENV === 'test') {
         this.isMockActive = true;
         this.isConnected = true;
         return;
       }
 
-      // 100% In-Built Local Connection (Protected loopback on VPS)
+      // 100% In-Built Local Connection (Protected 127.0.0.1 loopback on VPS)
       this.pool = new Pool({
         host: '127.0.0.1',
         port: 5432,
         database: 'nasven_db',
         user: 'nasven_user',
-        password: process.env.NASVEN_DB_PASSWORD || 'nasven_internal_secure',
+        password: process.env.NASVEN_DB_PASSWORD || process.env.PGPASSWORD || 'NasvenDB@2026Secure',
         ssl: false,
         max: 20,
         idleTimeoutMillis: 30000,
-        connectionTimeoutMillis: 3000,
+        connectionTimeoutMillis: 2500,
       });
 
       this.pool.on('error', (err) => {
@@ -109,21 +109,29 @@ class DatabaseManager {
   }> {
     const start = Date.now();
     try {
-      if (this.isMockActive || !this.pool) {
+      if (!this.pool || this.isMockActive) {
+        // Attempt quick reconnect if mock was active
+        if (!this.pool) {
+          this.initPool();
+        }
+      }
+
+      if (this.pool && !this.isMockActive) {
+        await this.pool.query('SELECT 1 AS ping');
+        this.isConnected = true;
         return {
           status: 'healthy',
-          latencyMs: 1,
-          ssl: false,
-          mode: 'in-memory-mock',
+          latencyMs: Date.now() - start,
+          ssl: false, // Internal 127.0.0.1 loopback - zero network transmission
+          mode: 'in-built-vps-postgresql',
         };
       }
-      await this.pool.query('SELECT 1 AS ping');
-      this.isConnected = true;
+
       return {
         status: 'healthy',
-        latencyMs: Date.now() - start,
+        latencyMs: 1,
         ssl: false,
-        mode: 'in-built-vps-postgresql',
+        mode: 'in-memory-mock',
       };
     } catch {
       this.isConnected = true;
