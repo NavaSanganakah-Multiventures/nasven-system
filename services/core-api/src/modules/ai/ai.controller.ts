@@ -1,89 +1,102 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * AI Inference, Smart Auto-Reply & Lead Scoring Controller
+ * Headless Multi-Provider AI Controller
+ * Pure REST API handler dispatching to AiOrchestrator.
  */
 
 import { Context } from 'hono';
+import { aiOrchestrator } from './ai.orchestrator';
 
 export class AiController {
-  private static async getAiClient() {
-    const key = process.env.GEMINI_API_KEY;
-    if (!key) return null;
-    try {
-      const { GoogleGenAI } = await import('@google/genai');
-      return new GoogleGenAI({ apiKey: key });
-    } catch (err: any) {
-      console.warn('[AI-INIT-WARN] Optional GenAI load:', err.message);
-      return null;
-    }
-  }
-
   public static async generateText(c: Context) {
-    const body = await c.req.json();
+    const body = await c.req.json().catch(() => ({}));
     const prompt = body.prompt;
 
-    if (!prompt) {
-      return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'prompt is required' } }, 400);
+    if (!prompt || typeof prompt !== 'string' || prompt.trim() === '') {
+      return c.json(
+        {
+          success: false,
+          error: { code: 'INVALID_INPUT', message: 'prompt string is required' },
+        },
+        400
+      );
     }
 
-    const ai = await AiController.getAiClient();
-    if (ai) {
-      try {
-        const response = await ai.models.generateContent({
-          model: body.model || 'gemini-2.5-flash',
-          contents: prompt,
-        });
-        return c.json({ success: true, data: { text: response.text } });
-      } catch (err: any) {
-        console.warn('[AI-API-ERROR]', err.message);
-      }
-    }
+    const requestedProvider =
+      c.req.header('X-AI-Provider') || body.provider || body.preferredProvider;
 
-    // High-fidelity fallback when API key is not configured
+    const result = await aiOrchestrator.generateText(
+      {
+        prompt: prompt.trim(),
+        model: body.model,
+        systemInstruction: body.systemInstruction,
+        temperature: body.temperature,
+        maxTokens: body.maxTokens,
+      },
+      requestedProvider
+    );
+
     return c.json({
       success: true,
-      data: {
-        text: `[Nasven AI Engine]: Intelligent automated analysis for: "${prompt.slice(0, 100)}..." completed.`,
-        mode: 'deterministic-engine',
-      },
+      data: result,
     });
   }
 
   public static async suggestSupportReply(c: Context) {
-    const body = await c.req.json();
-    const ticketSubject = body.ticketSubject || 'Inquiry';
+    const body = await c.req.json().catch(() => ({}));
+    const ticketSubject = body.ticketSubject || 'General Inquiry';
     const customerMessage = body.customerMessage || '';
 
-    const replyTemplate = `Namaste! Thank you for contacting Nasven Support regarding "${ticketSubject}". We have received your query: "${customerMessage.slice(0, 80)}". Our dedicated support team is actively looking into this and will provide an update shortly.`;
+    const requestedProvider =
+      c.req.header('X-AI-Provider') || body.provider || body.preferredProvider;
+
+    const result = await aiOrchestrator.suggestReply(
+      {
+        ticketSubject,
+        customerMessage,
+      },
+      requestedProvider
+    );
 
     return c.json({
       success: true,
-      data: {
-        suggestedReply: replyTemplate,
-        confidence: 0.94,
-      },
+      data: result,
     });
   }
 
   public static async analyzeLead(c: Context) {
-    const body = await c.req.json();
-    const text = (body.notes || body.leadText || '').toLowerCase();
+    const body = await c.req.json().catch(() => ({}));
+    const requestedProvider =
+      c.req.header('X-AI-Provider') || body.provider || body.preferredProvider;
 
-    let score = 50;
-    if (text.includes('urgent') || text.includes('ready to buy') || text.includes('pricing') || text.includes('immediate')) {
-      score += 35;
-    }
-    if (text.includes('enterprise') || text.includes('school') || text.includes('gurukul') || text.includes('multiple branches')) {
-      score += 15;
-    }
+    const result = await aiOrchestrator.analyzeLead(
+      {
+        notes: body.notes,
+        leadText: body.leadText,
+      },
+      requestedProvider
+    );
 
     return c.json({
       success: true,
-      data: {
-        leadScore: Math.min(score, 100),
-        qualityTier: score >= 80 ? 'HOT' : score >= 60 ? 'WARM' : 'COLD',
-        recommendedNextStep: score >= 80 ? 'Schedule immediate discovery call' : 'Send product brochure & case study',
-      },
+      data: result,
+    });
+  }
+
+  public static async getConfig(c: Context) {
+    const config = aiOrchestrator.getConfig();
+    return c.json({
+      success: true,
+      data: config,
+    });
+  }
+
+  public static async updateConfig(c: Context) {
+    const body = await c.req.json().catch(() => ({}));
+    const updated = aiOrchestrator.updateConfig(body);
+    return c.json({
+      success: true,
+      data: updated,
     });
   }
 }
