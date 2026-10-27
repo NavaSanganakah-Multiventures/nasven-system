@@ -1,11 +1,13 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * LMS Live Vedika Controller
- * WebRTC & Cloudflare Calls Live Classrooms, Attendance & Interactive Polling
+ * LiveKit WebRTC Live Classrooms, Attendance, Token Generation & Interactive Polling
  */
 
 import { Context } from 'hono';
+import jwt from 'jsonwebtoken';
 import { db } from '../../core/db/pool';
+import { env } from '../../core/config/env';
 
 export class LmsLiveController {
   public static async listSessions(c: Context) {
@@ -26,6 +28,24 @@ export class LmsLiveController {
       return c.json({ success: true, data: { total: res.rows.length, sessions: res.rows } });
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'LIST_SESSIONS_FAILED', message: err.message } }, 500);
+    }
+  }
+
+  public static async getSession(c: Context) {
+    const orgId = c.get('orgId') || c.get('user')?.orgId;
+    const sessionId = c.req.param('session_id') || '';
+
+    try {
+      const res = await db.query(
+        'SELECT * FROM lms_live_sessions WHERE session_id = $1 AND org_id = $2',
+        [sessionId, orgId]
+      );
+      if (res.rows.length === 0) {
+        return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Session not found' } }, 404);
+      }
+      return c.json({ success: true, data: res.rows[0] });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'GET_SESSION_FAILED', message: err.message } }, 500);
     }
   }
 
@@ -64,6 +84,65 @@ export class LmsLiveController {
     }
   }
 
+  public static async generateToken(c: Context) {
+    const user = c.get('user');
+    const orgId = c.get('orgId') || user?.orgId;
+    const sessionId = c.req.param('session_id') || '';
+
+    try {
+      const sessRes = await db.query(
+        'SELECT * FROM lms_live_sessions WHERE session_id = $1 AND org_id = $2',
+        [sessionId, orgId]
+      );
+      if (sessRes.rows.length === 0) {
+        return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Session not found' } }, 404);
+      }
+      const session = sessRes.rows[0];
+
+      const isInstructor = user.role === 'OWNER' || user.role === 'ADMIN' || user.role === 'MANAGER' ||
+        user.fullName === session.instructor_name;
+
+      const payload = {
+        iss: env.LIVEKIT_API_KEY,
+        sub: user.userId,
+        name: user.fullName || user.email,
+        video: {
+          room: session.webrtc_room_id,
+          roomJoin: true,
+          canPublish: isInstructor,
+          canSubscribe: true,
+          canPublishData: true,
+        },
+        metadata: JSON.stringify({
+          role: user.role,
+          orgId,
+          isInstructor,
+        }),
+      };
+
+      const token = jwt.sign(payload, env.LIVEKIT_API_SECRET, {
+        expiresIn: '6h',
+        notBefore: 0,
+      });
+
+      return c.json({
+        success: true,
+        data: {
+          sessionId: session.session_id,
+          roomName: session.webrtc_room_id,
+          livekitUrl: env.LIVEKIT_URL,
+          token,
+          identity: user.userId,
+          participantName: user.fullName || user.email,
+          isInstructor,
+          canPublish: isInstructor,
+        },
+      });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'GENERATE_TOKEN_FAILED', message: err.message } }, 500);
+    }
+  }
+
   public static async joinSession(c: Context) {
     const user = c.get('user');
     const orgId = c.get('orgId') || user?.orgId;
@@ -83,6 +162,27 @@ export class LmsLiveController {
       return c.json({ success: true, data: res.rows[0] });
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'JOIN_SESSION_FAILED', message: err.message } }, 500);
+    }
+  }
+
+  public static async endSession(c: Context) {
+    const orgId = c.get('orgId') || c.get('user')?.orgId;
+    const sessionId = c.req.param('session_id') || '';
+
+    try {
+      const res = await db.query(
+        `UPDATE lms_live_sessions
+         SET status = 'completed', actual_end = CURRENT_TIMESTAMP
+         WHERE session_id = $1 AND org_id = $2
+         RETURNING *`,
+        [sessionId, orgId]
+      );
+      if (res.rows.length === 0) {
+        return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Session not found' } }, 404);
+      }
+      return c.json({ success: true, data: res.rows[0] });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'END_SESSION_FAILED', message: err.message } }, 500);
     }
   }
 

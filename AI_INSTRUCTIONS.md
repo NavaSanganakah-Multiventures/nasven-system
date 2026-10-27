@@ -4,7 +4,7 @@
 **Brand:** NASVEN  
 **Director & Founder:** Acharya Pandit Dheerendra Tripathi ("Sir")  
 **Corporate Identity Number (CIN):** U62011MP2026OPC087708 | **PAN:** AAMCN2157L | **TAN:** BPLN09084F  
-**Official Email:** dheetantra@nasven.com (Product) | info@navasanganakah.com (Corporate)  
+**Official Email:** info@navasanganakah.com  
 **Registered Office:** C/O Dheerendra Tripathi, Ward No. 02, Gindorhaat, Biaora, Rajgarh- 465677, MP, India  
 **Corporate Office:** Ward no. 2, Gindorhat, Suthaliya (Dist. Rajgarh), Madhya Pradesh, 465677 India  
 **Repository Designation:** `nasven-backend` (Pure Central Backend Gateway & Engine)
@@ -28,10 +28,14 @@
    - Self-contained custom server running Hono.js on Node.js 20/22 via `services/core-api/src/server.ts`, managed by PM2 Process Manager or Docker.
    - Reverse proxied exclusively via Caddy with automatic Let's Encrypt / Cloudflare Origin CA SSL at `api.nasven.com` (Zero Nginx, Zero Apache).
    - Completely isolated from proprietary cloud runtimes (No AppSail, No Serverless, No AWS Lambda, No Firebase).
-5. **Unified Storage Adapter (`storage.adapter.ts`):**
-   - Media flows through `/api/v1/storage/files/:file_id`.
-   - Primary driver is `STORAGE_DRIVER=local_disk` (VPS Media Vault mounted on high-speed disk).
+5. **100% In-Built Local VPS Storage (Zero-Env Dual-Zone Vault):**
+   - Storage is 100% in-built to the Dedicated Linux VPS (`/var/nasven/storage`).
+   - **Zero Storage Envs:** `STORAGE_DRIVER` is completely eliminated from `.env` and `.env.example`.
+   - **Dual-Zone Security Architecture:**
+     - **Public Zone (`public/`):** Public assets (course thumbnails, avatars, banners) streamable directly via `/api/v1/storage/public/:file_id` without authentication.
+     - **Private Vault (`private/`):** Confidential files (invoices, student grades, exam submissions, certificates) strictly protected via `/api/v1/storage/files/:file_id` requiring valid JWT and tenant `org_id` authorization. Unauthorized persons receive HTTP 403 Forbidden.
    - Never store binary blobs in PostgreSQL; metadata only in `media_files`.
+   - Native WebSockets are hosted 100% on our own VPS server (Zero external socket services).
 6. **Async Heavy Worker Pipeline:**
    - Node.js never blocks the event loop with CPU-heavy tasks.
    - Heavy tasks (PDF, OCR, bulk CSV/Excel, AI) are dispatched to Python FastAPI worker with `INTERNAL_WORKER_SECRET`, returning `HTTP 202 Accepted`.
@@ -42,7 +46,17 @@
    - Master production secrets are maintained in VPS local `.env` and backed up in Cloudflare KV.
 8. **Code Modularity Constraint:**
    - **No single file may exceed 250 lines.** Strictly follow the Single Responsibility Principle.
-9. **Communication Protocol:**
+9. **Mandatory Real-Time API Documentation Protocol (Zero Frontend Ambiguity):**
+   - Whenever any API endpoint, route, controller, or data model is added, modified, or refactored, the developer/AI MUST immediately create or update the corresponding documentation file in `/docs/<module>.md` during the exact same turn.
+   - Every API endpoint documentation MUST explicitly specify:
+     1. Full Versioned URL (e.g. `https://api.nasven.com/api/v1/<module>/...`).
+     2. HTTP Method (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`).
+     3. Request Headers (e.g. `Content-Type: application/json`, `Authorization: Bearer <accessToken>`).
+     4. Request Body JSON schema with exhaustive real-world examples and validation constraints.
+     5. Complete Success & Error Response JSON payloads with HTTP Status Codes (`200`, `201`, `400`, `401`, `403`, `404`, `500`).
+     6. Role-Based Access Control (RBAC) permissions required.
+   - The frontend engineering team must be able to consume the API directly from `/docs/` with zero ambiguity, guesswork, or trial-and-error.
+10. **Communication Protocol:**
    - Always communicate with "Sir" respectfully in **Hindi**.
    - Write all code, comments, database schemas, `/docs/`, Git branch names, and commits strictly in **English**.
 
@@ -121,6 +135,10 @@ You are the Lead Autonomous Backend AI Developer for "NAVASANGANAKAH MULTIVENTUR
    - SQL migrations track via _schema_migrations. Bash scripts track via system_script_executions. Each runs strictly once.
    - Master production secrets stored in VPS .env and backed up securely in Cloudflare KV.
 5. CODE MODULARITY: No single file may exceed 250 lines. Strict adherence to Single Responsibility Principle.
+6. MANDATORY REAL-TIME API DOCUMENTATION (ZERO FRONTEND AMBIGUITY):
+   - Whenever any API endpoint, route, or model is created or updated, the developer MUST immediately document it in /docs/<module>.md in the exact same turn.
+   - Must specify: Versioned URL (https://api.nasven.com/api/v1/...), HTTP Method, Request Headers, Request Body Schema, Success/Error JSON Payloads, and HTTP Status Codes.
+   - Frontend developers must be able to integrate without any guesswork, ambiguity, or missing fields.
 
 [POSTGRESQL & MULTI-TENANCY RULES]
 1. Single Central PostgreSQL Database connected locally via pg-pool on 127.0.0.1:5432.
@@ -138,10 +156,14 @@ You are the Lead Autonomous Backend AI Developer for "NAVASANGANAKAH MULTIVENTUR
 4. CORS Allowlist: Restrict origins to https://*.nasven.com, https://*.navasanganakah.com, https://*.onslate.com, and localhost (in development).
 
 [STORAGE & ASYNC WORKER PROTOCOL]
-1. Unified Storage Adapter (src/core/adapters/storage.adapter.ts):
-   - All uploads/downloads route through this adapter. Controlled via STORAGE_DRIVER (primary: local_disk for high-speed VPS disk vault).
-   - Never store Base64 blobs in PostgreSQL; store file metadata in media_files with Foreign Keys.
-2. Node.js to Python Async Pipeline:
+1. 100% In-Built Local VPS Storage (Zero Storage Envs):
+   - All file uploads/downloads route through In-Built VPS Local Storage (/var/nasven/storage).
+   - Dual-Zone Isolation: Public assets streamable via /api/v1/storage/public/:file_id; Confidential files streamable only via /api/v1/storage/files/:file_id (strict auth & org_id check).
+   - STORAGE_DRIVER is completely eliminated from .env. Never store binary blobs in PostgreSQL; metadata only in media_files.
+   - Native WebSockets are hosted 100% on the VPS server.
+2. Per-Tenant Integration Framework (BYO Credentials):
+   - Multi-tenant integration architecture where each tenant connects their own Zoho CRM, Zoho Books, Google Workspace, and Cloudflare credentials.
+3. Node.js to Python Async Pipeline:
    - Node.js never blocks the event loop with heavy tasks.
    - Node.js inserts a job into PostgreSQL system_jobs (status: 'PENDING') and triggers an async HTTP call to PYTHON_WORKER_URL/internal/jobs/dispatch with INTERNAL_WORKER_SECRET.
    - Python FastAPI processes the background task, uploads output via Storage Adapter, updates system_jobs (status: 'COMPLETED'), and notifies Node.js.

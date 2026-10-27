@@ -1,7 +1,8 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Unified Storage Adapter (Catalyst File Store <-> VPS Local Disk)
- * Completely isolates storage implementation from application business logic.
+ * 100% In-Built Local VPS Storage Adapter
+ * Zero Third-Party Storage Lock-In | Self-Contained VPS Media Engine
+ * Dual-Zone Security Architecture: Public Media vs Auth-Restricted Private Vault
  */
 
 import fs from 'node:fs';
@@ -10,19 +11,18 @@ import { env } from '../config/env';
 
 export interface StorageUploadResult {
   storageKey: string;
-  driver: 'catalyst_filestore' | 'local_disk';
+  driver: 'vps_local_disk';
   sizeBytes: number;
+  isPublic: boolean;
 }
 
 export class StorageAdapter {
   private static instance: StorageAdapter;
-  private readonly driver: 'catalyst_filestore' | 'local_disk';
-  private readonly localPath: string;
+  private readonly vaultPath: string;
 
   private constructor() {
-    this.driver = env.STORAGE_DRIVER;
-    this.localPath = env.STORAGE_LOCAL_PATH;
-    this.ensureLocalDirectory();
+    this.vaultPath = path.resolve(env.STORAGE_VAULT_PATH);
+    this.ensureDirectories();
   }
 
   public static getInstance(): StorageAdapter {
@@ -32,94 +32,73 @@ export class StorageAdapter {
     return StorageAdapter.instance;
   }
 
-  private ensureLocalDirectory(): void {
-    if (this.driver === 'local_disk') {
-      try {
-        if (!fs.existsSync(this.localPath)) {
-          fs.mkdirSync(this.localPath, { recursive: true });
-        }
-      } catch (err) {
-        console.warn('[STORAGE-ADAPTER] Local vault dir init:', err);
-      }
+  private ensureDirectories(): void {
+    try {
+      const publicPath = path.join(this.vaultPath, 'public');
+      const privatePath = path.join(this.vaultPath, 'private');
+      if (!fs.existsSync(publicPath)) fs.mkdirSync(publicPath, { recursive: true });
+      if (!fs.existsSync(privatePath)) fs.mkdirSync(privatePath, { recursive: true });
+    } catch (err) {
+      console.warn('[STORAGE-ADAPTER] Local vault dir init notice:', err);
     }
   }
 
   /**
-   * Saves a file buffer or stream to current configured driver.
+   * Saves a file to either public or private zone of the VPS disk vault.
    */
   public async saveFile(
     fileBuffer: Buffer,
     fileName: string,
-    orgId: string
+    orgId: string,
+    isPublic = false
   ): Promise<StorageUploadResult> {
     const sanitizedName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const relativeKey = `${orgId}/${Date.now()}_${sanitizedName}`;
+    const zone = isPublic ? 'public' : 'private';
+    const relativeKey = `${zone}/${orgId}/${Date.now()}_${sanitizedName}`;
+    const fullPath = path.join(this.vaultPath, relativeKey);
 
-    if (this.driver === 'local_disk') {
-      const fullPath = path.join(this.localPath, relativeKey);
-      const dirName = path.dirname(fullPath);
-      if (!fs.existsSync(dirName)) {
-        fs.mkdirSync(dirName, { recursive: true });
-      }
-      await fs.promises.writeFile(fullPath, fileBuffer);
-
-      return {
-        storageKey: relativeKey,
-        driver: 'local_disk',
-        sizeBytes: fileBuffer.length,
-      };
+    const dirName = path.dirname(fullPath);
+    if (!fs.existsSync(dirName)) {
+      fs.mkdirSync(dirName, { recursive: true });
     }
 
-    // Catalyst File Store Driver implementation
-    return this.saveToCatalystFileStore(fileBuffer, relativeKey);
-  }
+    await fs.promises.writeFile(fullPath, fileBuffer);
 
-  /**
-   * Retrieves a file buffer or read stream by its storageKey.
-   */
-  public async getFile(storageKey: string): Promise<Buffer> {
-    if (this.driver === 'local_disk') {
-      const fullPath = path.join(this.localPath, storageKey);
-      if (!fs.existsSync(fullPath)) {
-        throw new Error(`File not found on disk: ${storageKey}`);
-      }
-      return fs.promises.readFile(fullPath);
-    }
-
-    return this.getFromCatalystFileStore(storageKey);
-  }
-
-  /**
-   * Deletes a file from configured storage driver.
-   */
-  public async deleteFile(storageKey: string): Promise<boolean> {
-    if (this.driver === 'local_disk') {
-      const fullPath = path.join(this.localPath, storageKey);
-      if (fs.existsSync(fullPath)) {
-        await fs.promises.unlink(fullPath);
-        return true;
-      }
-      return false;
-    }
-    return true;
-  }
-
-  private async saveToCatalystFileStore(
-    buffer: Buffer,
-    relativeKey: string
-  ): Promise<StorageUploadResult> {
-    // Isolated Catalyst driver stub: Uses REST proxy or local buffer fallback
-    // Never exposes raw Zoho tokens or dependencies to modules.
     return {
-      storageKey: `catalyst://${process.env.CATALYST_FOLDER_ID || 'vault'}/${relativeKey}`,
-      driver: 'catalyst_filestore',
-      sizeBytes: buffer.length,
+      storageKey: relativeKey,
+      driver: 'vps_local_disk',
+      sizeBytes: fileBuffer.length,
+      isPublic,
     };
   }
 
-  private async getFromCatalystFileStore(storageKey: string): Promise<Buffer> {
-    // Proxies binary from Catalyst Stratus / File Store
-    return Buffer.from(`Simulated file stream for key: ${storageKey}`);
+  /**
+   * Retrieves a file buffer by its storageKey from VPS disk vault.
+   */
+  public async getFile(storageKey: string): Promise<Buffer> {
+    // Prevent path traversal attacks
+    const normalizedKey = path.normalize(storageKey).replace(/^(\.\.(\/|\\|$))+/, '');
+    const fullPath = path.join(this.vaultPath, normalizedKey);
+
+    if (!fs.existsSync(fullPath)) {
+      throw new Error(`File not found in VPS local vault: ${storageKey}`);
+    }
+
+    return fs.promises.readFile(fullPath);
+  }
+
+  /**
+   * Deletes a file from VPS disk vault.
+   */
+  public async deleteFile(storageKey: string): Promise<boolean> {
+    const normalizedKey = path.normalize(storageKey).replace(/^(\.\.(\/|\\|$))+/, '');
+    const fullPath = path.join(this.vaultPath, normalizedKey);
+
+    if (fs.existsSync(fullPath)) {
+      await fs.promises.unlink(fullPath);
+      return true;
+    }
+    return false;
   }
 }
 

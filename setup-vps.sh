@@ -111,9 +111,12 @@ JWT_ACCESS_EXPIRES_IN=15m
 JWT_REFRESH_EXPIRES_IN=30d
 ALLOWED_ORIGINS=https://dheetantra.nasven.com,https://navasanganakah.com,https://*.nasven.com,https://*.onslate.com
 MIGRATION_ADMIN_SECRET=$MIG_SEC
-STORAGE_DRIVER=local_disk
-STORAGE_LOCAL_PATH=/home/ubuntu/nasven_storage
 EOF
+
+# Ensure In-Built Local Storage Vault Directories
+sudo mkdir -p /var/nasven/storage/public /var/nasven/storage/private
+sudo chown -R $(whoami):$(whoami) /var/nasven/storage 2>/dev/null || true
+chmod -R 750 /var/nasven/storage 2>/dev/null || true
 
 # Install Dependencies, Build & Launch Custom Server
 echo -e "\n[7/7] Installing Dependencies, Building Application & Starting PM2..."

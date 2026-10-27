@@ -22,7 +22,7 @@ serve(
     );
     console.log(`[NASVEN-SUITE] Standalone Custom Server listener active.`);
     console.log(
-      `[NASVEN-SUITE] Unified Storage Driver configured: ${env.STORAGE_DRIVER}`
+      `[NASVEN-SUITE] In-Built VPS Storage Vault configured: ${env.STORAGE_VAULT_PATH}`
     );
   }
 );

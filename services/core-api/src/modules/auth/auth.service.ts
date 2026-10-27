@@ -6,6 +6,7 @@
 
 import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
+import { TwoFactorService } from './two-factor.service';
 
 export class AuthService {
   public static async register(params: {
@@ -90,6 +91,11 @@ export class AuthService {
     const match = await CryptoEngine.comparePassword(pass, user.password_hash);
     if (!match) {
       throw new Error('Invalid email or password');
+    }
+
+    // Two-Factor Authentication Check
+    if (user.is_two_factor_enabled) {
+      return TwoFactorService.generateChallenge(user);
     }
 
     const memberRes = await db.query(

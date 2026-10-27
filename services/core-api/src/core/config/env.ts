@@ -2,7 +2,7 @@
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Central Environment Configuration
  * 100% Dedicated Linux VPS Custom Server
- * In-Built Local PostgreSQL Engine (Zero External Database URLs)
+ * In-Built Local PostgreSQL Engine & In-Built VPS Local Storage (Zero Envs)
  */
 
 export const env = {
@@ -27,12 +27,18 @@ export const env = {
   PYTHON_WORKER_URL:
     process.env.PYTHON_WORKER_URL || 'http://127.0.0.1:8001',
 
-  // Unified Storage Driver
-  STORAGE_DRIVER: (process.env.STORAGE_DRIVER || 'local_disk') as
-    | 'catalyst_filestore'
-    | 'local_disk',
-  STORAGE_LOCAL_PATH:
-    process.env.STORAGE_LOCAL_PATH || '/home/ubuntu/nasven_storage',
+  // 100% In-Built VPS Disk Storage Path (No env config required)
+  STORAGE_VAULT_PATH:
+    process.env.STORAGE_VAULT_PATH ||
+    (process.env.NODE_ENV === 'production' ? '/var/nasven/storage' : './storage_vault'),
+
+  // LiveKit WebRTC Configuration (In-House Dedicated VPS WebRTC Gateway)
+  LIVEKIT_URL:
+    process.env.LIVEKIT_URL ||
+    (process.env.NODE_ENV === 'production' ? 'wss://api.nasven.com/livekit' : 'ws://127.0.0.1:7880'),
+  LIVEKIT_API_KEY: process.env.LIVEKIT_API_KEY || 'nasven_livekit_key_2026',
+  LIVEKIT_API_SECRET:
+    process.env.LIVEKIT_API_SECRET || 'nasven_livekit_secret_2026_super_secure',
 
   // CORS Origins
   ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS

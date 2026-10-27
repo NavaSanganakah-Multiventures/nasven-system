@@ -15,6 +15,7 @@ import { LmsLiveController } from './lms.live.controller';
 import { LmsDoubtsController } from './lms.doubts.controller';
 import { LmsQuizzesController } from './lms.quizzes.controller';
 import { LmsNotesController } from './lms.notes.controller';
+import { LmsWhiteboardController } from './lms.whiteboard.controller';
 
 export const lmsRouter = new Hono();
 
@@ -42,13 +43,23 @@ lmsRouter.post('/gamification/award', LmsGamificationController.awardPoints);
 lmsRouter.get('/gamification/leaderboard', LmsGamificationController.getLeaderboard);
 lmsRouter.post('/gamification/badges', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsGamificationController.awardBadge);
 
-// 4. Live Vedika Sessions & Real-Time Polling
+// 4. Live Vedika Sessions (LiveKit WebRTC & Collaborative Whiteboard)
 lmsRouter.get('/live/sessions', LmsLiveController.listSessions);
+lmsRouter.get('/live/sessions/:session_id', LmsLiveController.getSession);
 lmsRouter.post('/live/sessions', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsLiveController.createSession);
+lmsRouter.post('/live/sessions/:session_id/token', LmsLiveController.generateToken);
 lmsRouter.post('/live/sessions/:session_id/join', LmsLiveController.joinSession);
+lmsRouter.post('/live/sessions/:session_id/end', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsLiveController.endSession);
 lmsRouter.post('/live/sessions/:session_id/raise-hand', LmsLiveController.raiseHand);
 lmsRouter.post('/live/sessions/:session_id/polls', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsLiveController.createPoll);
 lmsRouter.post('/live/polls/:poll_id/vote', LmsLiveController.votePoll);
+
+// 4b. Collaborative Vector Whiteboard (Ultra-Low-RAM)
+lmsRouter.get('/live/sessions/:session_id/whiteboard', LmsWhiteboardController.getWhiteboard);
+lmsRouter.put('/live/sessions/:session_id/whiteboard', LmsWhiteboardController.saveWhiteboard);
+lmsRouter.patch('/live/sessions/:session_id/whiteboard/lock', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsWhiteboardController.lockWhiteboard);
+lmsRouter.post('/live/sessions/:session_id/whiteboard/grant-draw', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsWhiteboardController.grantDrawPermission);
+lmsRouter.post('/live/sessions/:session_id/whiteboard/clear', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsWhiteboardController.clearWhiteboard);
 
 // 5. Doubt Solving Q&A Forum
 lmsRouter.get('/doubts', LmsDoubtsController.listDoubts);

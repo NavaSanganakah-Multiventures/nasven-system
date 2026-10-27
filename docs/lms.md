@@ -49,13 +49,176 @@
 * `GET /api/v1/lms/gamification/leaderboard` - Top students in organization.
 * `POST /api/v1/lms/gamification/badges` - Award badge to student.
 
-### 2.4 Live Vedika (WebRTC Classrooms)
-* `GET /api/v1/lms/live/sessions` - List live classes.
-* `POST /api/v1/lms/live/sessions` - Schedule new live class.
-* `POST /api/v1/lms/live/sessions/:session_id/join` - Join class & record attendance.
-* `POST /api/v1/lms/live/sessions/:session_id/raise-hand` - Toggle hand raise.
-* `POST /api/v1/lms/live/sessions/:session_id/polls` - Create live poll.
-* `POST /api/v1/lms/live/polls/:poll_id/vote` - Submit vote on poll.
+### 2.4 Live Vedika (LiveKit WebRTC Classrooms & Sovereign Live Sessions)
+
+#### 1. Generate LiveKit Access Token
+* **URL:** `POST https://api.nasven.com/api/v1/lms/live/sessions/:session_id/token`
+* **RBAC:** Authenticated (`OWNER`, `ADMIN`, `MANAGER`, `STUDENT`)
+* **Headers:**
+  ```http
+  Authorization: Bearer <accessToken>
+  Content-Type: application/json
+  ```
+* **Success Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "sessionId": "live_1729891234_abcde",
+      "roomName": "room_live_1729891234_abcde",
+      "livekitUrl": "wss://api.nasven.com/livekit",
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+      "identity": "usr_998877",
+      "participantName": "Acharya Pandit Dheerendra Tripathi",
+      "isInstructor": true,
+      "canPublish": true
+    }
+  }
+  ```
+* **Error Response (404 Not Found):**
+  ```json
+  {
+    "success": false,
+    "error": { "code": "NOT_FOUND", "message": "Session not found" }
+  }
+  ```
+
+#### 2. End Live Session
+* **URL:** `POST https://api.nasven.com/api/v1/lms/live/sessions/:session_id/end`
+* **RBAC:** `OWNER`, `ADMIN`, `MANAGER`
+* **Headers:** `Authorization: Bearer <accessToken>`
+* **Success Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "session_id": "live_1729891234_abcde",
+      "status": "completed",
+      "actual_end": "2026-10-27T10:00:00.000Z"
+    }
+  }
+  ```
+
+---
+
+### 2.4b Collaborative Vector Whiteboard Engine (Ultra-Low-RAM)
+
+#### 1. Get Current Whiteboard State & Elements
+* **URL:** `GET https://api.nasven.com/api/v1/lms/live/sessions/:session_id/whiteboard`
+* **RBAC:** Authenticated (`OWNER`, `ADMIN`, `MANAGER`, `STUDENT`)
+* **Headers:** `Authorization: Bearer <accessToken>`
+* **Success Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "sessionId": "live_1729891234_abcde",
+      "title": "Vedic Mathematics & Shrimad Bhagavad Gita",
+      "status": "scheduled",
+      "whiteboardState": {
+        "elements": [
+          { "type": "path", "color": "#FF5722", "width": 3, "points": [[10, 20], [15, 25]] }
+        ],
+        "isLocked": true,
+        "version": 1
+      },
+      "isLocked": true,
+      "updatedAt": "2026-10-27T09:55:00.000Z",
+      "snapshotUrl": null
+    }
+  }
+  ```
+
+#### 2. Save Whiteboard Vector State
+* **URL:** `PUT https://api.nasven.com/api/v1/lms/live/sessions/:session_id/whiteboard`
+* **RBAC:** Instructors or Approved Students (`can_draw = true`)
+* **Headers:**
+  ```http
+  Authorization: Bearer <accessToken>
+  Content-Type: application/json
+  ```
+* **Request Body:**
+  ```json
+  {
+    "elements": [
+      {
+        "id": "elem_1",
+        "type": "path",
+        "color": "#1E88E5",
+        "strokeWidth": 2,
+        "points": [[100, 200], [105, 205], [110, 210]]
+      }
+    ],
+    "isLocked": true
+  }
+  ```
+* **Success Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "sessionId": "live_1729891234_abcde",
+      "elementCount": 1,
+      "version": 2,
+      "updatedAt": "2026-10-27T09:55:30.000Z"
+    }
+  }
+  ```
+* **Error Response (403 Forbidden - When student lacks permission):**
+  ```json
+  {
+    "success": false,
+    "error": { "code": "FORBIDDEN", "message": "Whiteboard is currently locked for students" }
+  }
+  ```
+
+#### 3. Lock / Unlock Whiteboard for Students
+* **URL:** `PATCH https://api.nasven.com/api/v1/lms/live/sessions/:session_id/whiteboard/lock`
+* **RBAC:** `OWNER`, `ADMIN`, `MANAGER`
+* **Request Body:**
+  ```json
+  { "isLocked": true }
+  ```
+* **Success Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "data": { "sessionId": "live_1729891234_abcde", "isLocked": true }
+  }
+  ```
+
+#### 4. Grant Student Drawing Permission
+* **URL:** `POST https://api.nasven.com/api/v1/lms/live/sessions/:session_id/whiteboard/grant-draw`
+* **RBAC:** `OWNER`, `ADMIN`, `MANAGER`
+* **Request Body:**
+  ```json
+  {
+    "studentId": "usr_student_12345",
+    "canDraw": true
+  }
+  ```
+* **Success Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "sessionId": "live_1729891234_abcde",
+      "studentId": "usr_student_12345",
+      "canDraw": true
+    }
+  }
+  ```
+
+#### 5. Clear Whiteboard
+* **URL:** `POST https://api.nasven.com/api/v1/lms/live/sessions/:session_id/whiteboard/clear`
+* **RBAC:** `OWNER`, `ADMIN`, `MANAGER`
+* **Success Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "data": { "sessionId": "live_1729891234_abcde", "cleared": true }
+  }
+  ```
 
 ### 2.5 Doubt Solving & Quizzes
 * `GET /api/v1/lms/doubts` - List doubts.

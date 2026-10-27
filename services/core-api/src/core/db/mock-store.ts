@@ -19,9 +19,7 @@ export class MockDatabaseStore {
   }
 
   public static getInstance(): MockDatabaseStore {
-    if (!MockDatabaseStore.instance) {
-      MockDatabaseStore.instance = new MockDatabaseStore();
-    }
+    if (!MockDatabaseStore.instance) MockDatabaseStore.instance = new MockDatabaseStore();
     return MockDatabaseStore.instance;
   }
 
@@ -39,9 +37,7 @@ export class MockDatabaseStore {
 
   public getTable(name: string): Map<string, any> {
     const norm = name.toLowerCase().trim();
-    if (!this.tables.has(norm)) {
-      this.tables.set(norm, new Map());
-    }
+    if (!this.tables.has(norm)) this.tables.set(norm, new Map());
     return this.tables.get(norm)!;
   }
 
@@ -49,28 +45,14 @@ export class MockDatabaseStore {
     const cleanSql = sql.trim().replace(/\s+/g, ' ');
     const upper = cleanSql.toUpperCase();
 
-    if (upper === 'BEGIN' || upper === 'COMMIT' || upper === 'ROLLBACK') {
-      return { rows: [], rowCount: 0, command: upper };
-    }
-    if (upper.startsWith('CREATE TABLE')) {
-      return { rows: [], rowCount: 0, command: 'CREATE' };
-    }
-    if (upper.includes('SELECT 1')) {
-      return { rows: [{ ping: 1 }], rowCount: 1, command: 'SELECT' };
-    }
+    if (upper === 'BEGIN' || upper === 'COMMIT' || upper === 'ROLLBACK') return { rows: [], rowCount: 0, command: upper };
+    if (upper.startsWith('CREATE TABLE')) return { rows: [], rowCount: 0, command: 'CREATE' };
+    if (upper.includes('SELECT 1')) return { rows: [{ ping: 1 }], rowCount: 1, command: 'SELECT' };
 
-    if (upper.startsWith('INSERT INTO')) {
-      return this.handleInsert(cleanSql, params);
-    }
-    if (upper.startsWith('SELECT')) {
-      return this.handleSelect(cleanSql, params);
-    }
-    if (upper.startsWith('UPDATE')) {
-      return this.handleUpdate(cleanSql, params);
-    }
-    if (upper.startsWith('DELETE')) {
-      return this.handleDelete(cleanSql, params);
-    }
+    if (upper.startsWith('INSERT INTO')) return this.handleInsert(cleanSql, params);
+    if (upper.startsWith('SELECT')) return this.handleSelect(cleanSql, params);
+    if (upper.startsWith('UPDATE')) return this.handleUpdate(cleanSql, params);
+    if (upper.startsWith('DELETE')) return this.handleDelete(cleanSql, params);
 
     return { rows: [], rowCount: 0, command: 'OK' };
   }
@@ -85,6 +67,7 @@ export class MockDatabaseStore {
     const table = this.getTable(tableName);
 
     const record: Record<string, any> = {
+      is_used: false,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -115,13 +98,12 @@ export class MockDatabaseStore {
     record[idKey] = primaryId;
     if (!record.id) record.id = primaryId;
 
-    // Handle ON CONFLICT
     if (sql.toUpperCase().includes('ON CONFLICT')) {
-      const conflictRecord = this.findConflictRecord(tableName, record);
-      if (conflictRecord) {
-        Object.assign(conflictRecord, record);
-        conflictRecord.updated_at = new Date().toISOString();
-        return { rows: [conflictRecord], rowCount: 1, command: 'INSERT' };
+      const conflict = this.findConflictRecord(tableName, record);
+      if (conflict) {
+        Object.assign(conflict, record);
+        conflict.updated_at = new Date().toISOString();
+        return { rows: [conflict], rowCount: 1, command: 'INSERT' };
       }
     }
 
@@ -137,7 +119,6 @@ export class MockDatabaseStore {
     const table = this.getTable(tableName);
     let allRows = Array.from(table.values());
 
-    // Join resolution
     if (sql.toUpperCase().includes('JOIN USERS')) {
       const usersTable = this.getTable('users');
       allRows = allRows.map((r) => {
@@ -153,16 +134,13 @@ export class MockDatabaseStore {
       });
     }
 
-    // Filter by params
     const filtered = allRows.filter((r) => {
       if (sql.includes('is_deleted = FALSE') && r.is_deleted === true) return false;
+      if (sql.includes('is_used = FALSE') && r.is_used === true) return false;
       for (let i = 0; i < params.length; i++) {
         const p = params[i];
         const pIdx = i + 1;
-        // Skip limit and offset parameters from column value matching
-        if (sql.includes(`LIMIT $${pIdx}`) || sql.includes(`OFFSET $${pIdx}`)) {
-          continue;
-        }
+        if (sql.includes(`LIMIT $${pIdx}`) || sql.includes(`OFFSET $${pIdx}`)) continue;
         if (typeof p === 'string' || typeof p === 'number' || typeof p === 'boolean') {
           const vals = Object.values(r);
           const hasMatch = vals.some((v) => v === p || String(v) === String(p));
@@ -172,10 +150,7 @@ export class MockDatabaseStore {
       return true;
     });
 
-    if (sql.toUpperCase().includes('COUNT(*)')) {
-      return { rows: [{ count: filtered.length }], rowCount: 1, command: 'SELECT' };
-    }
-
+    if (sql.toUpperCase().includes('COUNT(*)')) return { rows: [{ count: filtered.length }], rowCount: 1, command: 'SELECT' };
     return { rows: filtered, rowCount: filtered.length, command: 'SELECT' };
   }
 
@@ -186,42 +161,31 @@ export class MockDatabaseStore {
     const tableName = match[1].toLowerCase();
     const table = this.getTable(tableName);
     const rows = Array.from(table.values());
+    const upper = sql.toUpperCase();
 
-    const target = rows.find((r) => {
-      return params.some((p) => Object.values(r).some((v) => v === p || String(v) === String(p)));
-    });
-
+    const target = rows.find((r) => params.some((p) => Object.values(r).some((v) => v === p || String(v) === String(p))));
     if (!target) return { rows: [], rowCount: 0, command: 'UPDATE' };
 
-    if (sql.toUpperCase().includes('IS_DELETED = TRUE')) {
-      target.is_deleted = true;
-      target.deleted_at = new Date().toISOString();
+    if (upper.includes('IS_DELETED = TRUE')) { target.is_deleted = true; target.deleted_at = new Date().toISOString(); }
+    if (upper.includes('IS_TWO_FACTOR_ENABLED = TRUE')) target.is_two_factor_enabled = true;
+    if (upper.includes('IS_TWO_FACTOR_ENABLED = FALSE')) target.is_two_factor_enabled = false;
+    if (upper.includes('IS_USED = TRUE')) target.is_used = true;
+    if (upper.includes("STATUS = 'RESOLVED'")) { target.status = 'resolved'; target.is_resolved = true; }
+    if (upper.includes("STATUS = 'COMPLETED'")) { target.status = 'completed'; target.actual_end = new Date().toISOString(); }
+    if (upper.includes('IS_HAND_RAISED = $1')) target.is_hand_raised = Boolean(params[0]);
+    if (upper.includes('CAN_DRAW = $1')) target.can_draw = Boolean(params[0]);
+    if (upper.includes('WHITEBOARD_STATE = $1')) {
+      try { target.whiteboard_state = typeof params[0] === 'string' ? JSON.parse(params[0]) : params[0]; } catch { target.whiteboard_state = params[0]; }
+      target.whiteboard_updated_at = new Date().toISOString();
     }
-    if (sql.toUpperCase().includes('TOTAL_LESSONS_COUNT + 1')) {
-      target.total_lessons_count = (target.total_lessons_count || 0) + 1;
-    }
-    if (sql.toUpperCase().includes('ENROLLMENT_COUNT + 1')) {
-      target.enrollment_count = (target.enrollment_count || 0) + 1;
-    }
-    if (sql.toUpperCase().includes('ANSWERS_COUNT + 1')) {
-      target.answers_count = (target.answers_count || 0) + 1;
-    }
-    if (sql.toUpperCase().includes('UNLOCKED_BADGES_COUNT + 1')) {
-      target.unlocked_badges_count = (target.unlocked_badges_count || 0) + 1;
-    }
-    if (sql.toUpperCase().includes('TOTAL_QUIZZES_SOLVED + 1')) {
-      target.total_quizzes_solved = (target.total_quizzes_solved || 0) + 1;
-    }
-    if (sql.toUpperCase().includes('IS_ACCEPTED_SOLUTION = TRUE')) {
-      target.is_accepted_solution = true;
-    }
-    if (sql.toUpperCase().includes("STATUS = 'RESOLVED'")) {
-      target.status = 'resolved';
-      target.is_resolved = true;
-    }
+    if (upper.includes('TOTAL_LESSONS_COUNT + 1')) target.total_lessons_count = (target.total_lessons_count || 0) + 1;
+    if (upper.includes('ENROLLMENT_COUNT + 1')) target.enrollment_count = (target.enrollment_count || 0) + 1;
+    if (upper.includes('ANSWERS_COUNT + 1')) target.answers_count = (target.answers_count || 0) + 1;
 
-    // Merge parameterized updates
-    for (const p of params) {
+    for (let i = 0; i < params.length; i++) {
+      const p = params[i];
+      if (upper.includes(`PASSWORD_HASH = $${i + 1}`)) target.password_hash = p;
+      if (upper.includes(`TWO_FACTOR_METHOD = $${i + 1}`)) target.two_factor_method = p;
       if (typeof p === 'string' && (p.startsWith('{') || p.startsWith('['))) {
         try { target.terminology_config = JSON.parse(p); } catch { /* ignore */ }
       }
@@ -235,34 +199,22 @@ export class MockDatabaseStore {
     const match = sql.match(/DELETE\s+FROM\s+(\w+)/i);
     if (!match) return { rows: [], rowCount: 0, command: 'DELETE' };
 
-    const tableName = match[1].toLowerCase();
-    const table = this.getTable(tableName);
-
+    const table = this.getTable(match[1].toLowerCase());
     for (const [key, r] of table.entries()) {
       const isMatch = params.every((p) => Object.values(r).some((v) => v === p || String(v) === String(p)));
       if (isMatch) {
         table.delete(key);
-        return { rows: [{ id: r.id, course_id: r.course_id || r.id, note_id: r.note_id || r.id, user_id: r.user_id || r.id }], rowCount: 1, command: 'DELETE' };
+        return { rows: [{ id: r.id, course_id: r.course_id || r.id, user_id: r.user_id || r.id }], rowCount: 1, command: 'DELETE' };
       }
     }
-
     return { rows: [], rowCount: 0, command: 'DELETE' };
   }
 
-  private getIdKey(tableName: string, record: Record<string, any>): string {
-    if (record.course_id || tableName === 'lms_courses') return 'course_id';
-    if (record.module_id || tableName === 'lms_course_modules') return 'module_id';
-    if (record.lesson_id || tableName === 'lms_course_lessons') return 'lesson_id';
-    if (record.student_id && tableName === 'lms_student_profiles') return 'student_id';
-    if (record.enrollment_id || tableName === 'lms_enrollments') return 'enrollment_id';
-    if (record.session_id || tableName === 'lms_live_sessions') return 'session_id';
-    if (record.poll_id || tableName === 'lms_live_polls') return 'poll_id';
-    if (record.doubt_id || tableName === 'lms_doubts') return 'doubt_id';
-    if (record.answer_id || tableName === 'lms_doubt_answers') return 'answer_id';
-    if (record.quiz_id || tableName === 'lms_quizzes') return 'quiz_id';
-    if (record.question_id || tableName === 'lms_quiz_questions') return 'question_id';
-    if (record.note_id || tableName === 'lms_student_notes') return 'note_id';
-    if (record.path_id || tableName === 'lms_learning_paths') return 'path_id';
+  private getIdKey(table: string, rec: Record<string, any>): string {
+    const keys = ['attendance_id', 'course_id', 'module_id', 'lesson_id', 'student_id', 'enrollment_id', 'session_id', 'poll_id', 'doubt_id', 'answer_id', 'quiz_id', 'question_id', 'note_id', 'path_id'];
+    for (const k of keys) {
+      if (rec[k] || table.includes(k.replace('_id', ''))) return k;
+    }
     return 'id';
   }
 
@@ -270,13 +222,11 @@ export class MockDatabaseStore {
     const table = this.getTable(tableName);
     for (const r of table.values()) {
       if (tableName === 'users' && r.email === record.email) return r;
+      if (tableName === 'organization_members' && r.org_id === record.org_id && r.user_id === record.user_id) return r;
       if (tableName === 'lms_student_profiles' && r.student_id === record.student_id) return r;
       if (tableName === 'lms_enrollments' && r.student_id === record.student_id && r.course_id === record.course_id) return r;
-      if (tableName === 'lms_gamification_profiles' && r.student_id === record.student_id) return r;
-      if (tableName === 'lms_live_attendees' && r.session_id === record.session_id && r.student_id === record.student_id) return r;
-      if (tableName === 'lms_live_poll_votes' && r.poll_id === record.poll_id && r.student_id === record.student_id) return r;
       if (tableName === 'lms_lesson_progress' && r.student_id === record.student_id && r.lesson_id === record.lesson_id) return r;
-      if (tableName === 'organization_members' && r.org_id === record.org_id && r.user_id === record.user_id) return r;
+      if (tableName === 'lms_live_attendees' && r.session_id === record.session_id && r.student_id === record.student_id) return r;
     }
     return null;
   }

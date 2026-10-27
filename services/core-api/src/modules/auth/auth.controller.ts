@@ -1,10 +1,13 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * In-House Authentication & User Management Controller
+ * Handles Signup, Login, 2FA, Password Reset, Sessions & Org Members
  */
 
 import { Context } from 'hono';
 import { AuthService } from './auth.service';
+import { TwoFactorService } from './two-factor.service';
+import { PasswordResetService } from './password-reset.service';
 
 export class AuthController {
   public static async signup(c: Context) {
@@ -36,6 +39,82 @@ export class AuthController {
       return c.json({ success: true, data: result });
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'AUTH_FAILED', message: err.message } }, 401);
+    }
+  }
+
+  public static async verifyTwoFactor(c: Context) {
+    try {
+      const body = await c.req.json();
+      if (!body.twoFactorToken || !body.code) {
+        return c.json(
+          { success: false, error: { code: 'INVALID_INPUT', message: 'twoFactorToken and code are required' } },
+          400
+        );
+      }
+      const result = await TwoFactorService.verifyTwoFactor(body.twoFactorToken, body.code);
+      return c.json({ success: true, data: result });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: '2FA_FAILED', message: err.message } }, 401);
+    }
+  }
+
+  public static async enableTwoFactor(c: Context) {
+    try {
+      const user = c.get('user');
+      const body = await c.req.json().catch(() => ({}));
+      const result = await TwoFactorService.enableTwoFactor(user.userId, body.method || 'EMAIL_OTP');
+      return c.json({ success: true, data: result });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: '2FA_ENABLE_FAILED', message: err.message } }, 400);
+    }
+  }
+
+  public static async disableTwoFactor(c: Context) {
+    try {
+      const user = c.get('user');
+      const body = await c.req.json();
+      if (!body.currentPassword) {
+        return c.json(
+          { success: false, error: { code: 'INVALID_INPUT', message: 'currentPassword is required' } },
+          400
+        );
+      }
+      const result = await TwoFactorService.disableTwoFactor(user.userId, body.currentPassword);
+      return c.json({ success: true, data: result });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: '2FA_DISABLE_FAILED', message: err.message } }, 400);
+    }
+  }
+
+  public static async forgotPassword(c: Context) {
+    try {
+      const body = await c.req.json();
+      if (!body.email) {
+        return c.json(
+          { success: false, error: { code: 'INVALID_INPUT', message: 'email is required' } },
+          400
+        );
+      }
+      const result = await PasswordResetService.forgotPassword(body.email);
+      return c.json({ success: true, data: result });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'FORGOT_FAILED', message: err.message } }, 400);
+    }
+  }
+
+  public static async resetPassword(c: Context) {
+    try {
+      const body = await c.req.json();
+      if (!body.email || !body.otp || !body.newPassword) {
+        return c.json(
+          { success: false, error: { code: 'INVALID_INPUT', message: 'email, otp, and newPassword are required' } },
+          400
+        );
+      }
+      const result = await PasswordResetService.resetPassword(body.email, body.otp, body.newPassword);
+      return c.json({ success: true, data: result });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'RESET_FAILED', message: err.message } }, 400);
     }
   }
 
