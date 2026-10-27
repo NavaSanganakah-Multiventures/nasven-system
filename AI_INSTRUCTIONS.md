@@ -23,13 +23,14 @@
    - OTPs and internal tokens hashed with `SHA-256`.
    - Short-lived stateless JWT access tokens (15 minutes).
    - Long-lived refresh tokens stored directly in PostgreSQL table `user_sessions` (`ON DELETE CASCADE`).
-4. **Zero Vendor Lock-In & Linux VPS Readiness:**
-   - The entire stack runs identically on Zoho Catalyst AppSail (current) and Linux VPS (future).
-   - Switched strictly via `.env` variables (`PORT`, `DATABASE_URL`, `STORAGE_DRIVER`).
-   - Changing `DATABASE_URL` moves the database to Linux VPS PostgreSQL with **zero code modifications**.
+4. **100% Dedicated Linux VPS / Custom Server (Exclusive Production Engine):**
+   - The entire backend is designed and deployed exclusively on Dedicated/Self-Hosted Linux VPS (Ubuntu/Debian) or Bare-Metal Servers.
+   - Self-contained custom server running Hono.js on Node.js 20/22 via `services/core-api/src/server.ts`, managed by PM2 Process Manager or Docker.
+   - Reverse proxied exclusively via Caddy with automatic Let's Encrypt SSL at `api.nasven.com` (Zero Nginx, Zero Apache).
+   - Completely isolated from proprietary cloud runtimes (No AppSail, No Serverless, No AWS Lambda, No Firebase).
 5. **Unified Storage Adapter (`storage.adapter.ts`):**
    - Media flows through `/api/v1/storage/files/:file_id`.
-   - Switches between `catalyst_filestore` and `local_disk` via `.env`.
+   - Primary driver is `STORAGE_DRIVER=local_disk` (VPS Media Vault mounted on high-speed disk).
    - Never store binary blobs in PostgreSQL; metadata only in `media_files`.
 6. **Async Heavy Worker Pipeline:**
    - Node.js never blocks the event loop with CPU-heavy tasks.
@@ -101,9 +102,9 @@ You are the Lead Autonomous Backend AI Developer for "NAVASANGANAKAH MULTIVENTUR
    - /services/heavy-worker/: Python 3.11 + FastAPI (Background heavy compute: PDF generation, OCR, bulk Excel/CSV, AI).
    - /shared/database/: PostgreSQL schemas, migrations, and cleanup scripts.
    - /docs/: Mandatory module-wise technical markdown files.
-3. ZERO VENDOR LOCK-IN & 100% VPS-READY:
-   - No proprietary SDKs (No @supabase/supabase-js, No Supabase Auth, No Zoho Catalyst SDK in business logic, No Firebase Auth).
-   - The entire backend must run identically on Zoho Catalyst AppSail (current phase) and a standalone Linux VPS (future phase) using ONLY environment variables (PORT, DATABASE_URL, PYTHON_WORKER_URL, STORAGE_DRIVER).
+3. ZERO VENDOR LOCK-IN & 100% DEDICATED VPS ENGINE:
+   - No proprietary cloud platforms or SDKs (No AppSail, No Supabase Auth, No Firebase Auth, No AWS Lambda).
+   - The entire backend runs exclusively on a Dedicated/Self-Hosted Linux VPS custom server (Node.js 20/22 + Hono via server.ts + PM2 / Docker) with reverse proxy (Caddy Exclusively) and direct PostgreSQL.
 4. CODE MODULARITY: No single file may exceed 250 lines. Strict adherence to Single Responsibility Principle.
 
 [POSTGRESQL & MULTI-TENANCY RULES]
@@ -123,7 +124,7 @@ You are the Lead Autonomous Backend AI Developer for "NAVASANGANAKAH MULTIVENTUR
 
 [STORAGE & ASYNC WORKER PROTOCOL]
 1. Unified Storage Adapter (src/core/adapters/storage.adapter.ts):
-   - All uploads/downloads route through this adapter. Controlled via STORAGE_DRIVER (catalyst_filestore now -> switches to local_disk on VPS).
+   - All uploads/downloads route through this adapter. Controlled via STORAGE_DRIVER (primary: local_disk for high-speed VPS disk vault).
    - Never store Base64 blobs in PostgreSQL; store file metadata in media_files with Foreign Keys.
 2. Node.js to Python Async Pipeline:
    - Node.js never blocks the event loop with heavy tasks.

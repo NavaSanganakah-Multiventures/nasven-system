@@ -1,13 +1,50 @@
-# Caddyfile for Nasven Backend Monorepo
-# Self-Hosted, Zero Vendor Lock-in Reverse Proxy with Automatic HTTPS SSL
-# Location on Linux VPS: /etc/caddy/Caddyfile
+# ==============================================================================
+# NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+# Exclusive Reverse Proxy: Caddy v2 (Automated TLS / HTTPS SSL)
+# Target Domain: api.nasven.com -> 127.0.0.1:3000
+# File Location on Linux VPS: /etc/caddy/Caddyfile
+# ==============================================================================
 
-api.nasven.com {
-    # Reverse proxy to local Node.js server
-    reverse_proxy localhost:3000
+{
+    # Global options
+    email dheetantra@nasven.com
+    admin off
+}
 
-    # Max request body limit for FileStore uploads (50MB)
+api.nasven.com, http://api.nasven.com {
+    # Automatic compression for ultra-low latency API payloads
+    encode zstd gzip
+
+    # Reverse proxy to local Node.js Hono Core API server on port 3000
+    reverse_proxy 127.0.0.1:3000 {
+        # Pass essential host and client headers
+        header_up Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+
+        # WebSocket & Real-Time Streams support
+        header_up Upgrade {>Upgrade}
+        header_up Connection {>Connection}
+
+        # Upstream timeouts for long-running AI & DB operations
+        transport http {
+            dial_timeout 10s
+            response_header_timeout 300s
+        }
+    }
+
+    # Maximum request body size for FileStore & attachments (50MB)
     request_body {
         max_size 50MB
+    }
+
+    # Core Security Headers
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
     }
 }

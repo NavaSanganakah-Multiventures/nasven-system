@@ -1,8 +1,8 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Central Environment Configuration
- * 100% Pure PostgreSQL Connection with Validated Supabase Cloud Fallback.
- * Dynamic AppSail and Linux VPS Port Bindings.
+ * 100% Dedicated Linux VPS Custom Server
+ * Pure PostgreSQL Connection (Standard TCP/SSL Pool)
  */
 
 const rawDbUrl = process.env.DATABASE_URL?.trim();
@@ -16,9 +16,7 @@ const liveDatabaseUrl = isDbUrlValid ? (rawDbUrl as string) : '';
 
 export const env = {
   NODE_ENV: process.env.NODE_ENV || 'development',
-  PORT: Number(
-    process.env.PORT || process.env.X_ZOHO_CATALYST_LISTEN_PORT || 3000
-  ),
+  PORT: Number(process.env.PORT || 3000),
 
   // Central Pure PostgreSQL Connection (Active Supabase Cloud -> Linux VPS override)
   DATABASE_URL: liveDatabaseUrl,

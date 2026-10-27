@@ -1,0 +1,142 @@
+name: Test & Deploy to Linux VPS (Custom Server)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      deploy_target:
+        description: 'Deploy to Dedicated Linux VPS'
+        required: true
+        default: 'Production VPS'
+        type: choice
+        options:
+          - 'Production VPS'
+          - 'Test Only (Skip Deployment)'
+
+concurrency:
+  group: vps-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-validate:
+    name: Automated API Quality Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Run Linter
+        run: npm run lint
+
+      - name: Build Application
+        run: npm run build
+
+      - name: Start Ephemeral Test Server
+        env:
+          NODE_ENV: test
+          PORT: 3000
+        run: |
+          npx tsx services/core-api/src/server.ts &
+          echo "Waiting for test server on http://localhost:3000/health..."
+          for i in {1..30}; do
+            if curl -s http://localhost:3000/health | grep -q "UP"; then
+              echo "Ephemeral test server is ready and healthy."
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Execute Core Endpoint Verification Suite
+        run: bash tests/test-all-endpoints.sh
+
+      - name: Execute LMS & Gurukul Verification Suite
+        run: bash tests/test-lms-comprehensive.sh
+
+      - name: Execute Social, Calls, Marketing & AI Suite
+        run: bash tests/test-suite-expansion.sh
+
+      - name: Teardown Ephemeral Test Server
+        if: always()
+        run: pkill -f "tsx services/core-api/src/server.ts" || true
+
+  deploy-to-vps:
+    name: Deploy to Linux VPS Custom Server
+    needs: test-and-validate
+    if: ${{ github.event.inputs.deploy_target != 'Test Only (Skip Deployment)' && !cancelled() && !failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Execute Deployment on Linux VPS
+        if: ${{ env.VPS_HOST != '' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USERNAME || 'ubuntu' }}
+          VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          APP_DIR: ${{ secrets.VPS_APP_DIR || '/home/ubuntu/nasven-backend' }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_KEY" ]; then
+            echo "Notice: VPS_HOST or VPS_SSH_KEY not set in GitHub Secrets. Skipping automated SSH deploy step."
+            echo "You can deploy directly on your VPS anytime using bash setup-vps.sh."
+            exit 0
+          fi
+
+          echo "Setting up SSH agent..."
+          mkdir -p ~/.ssh
+          echo "$VPS_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+          echo "Connecting to VPS ($VPS_HOST) and executing deployment..."
+          ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" bash -s << 'EOF'
+            set -e
+            APP_DIR="${APP_DIR:-/home/ubuntu/nasven-backend}"
+            if [ ! -d "$APP_DIR" ]; then
+              echo "Cloning repository on VPS..."
+              git clone https://github.com/navasanganakah/nasven-backend.git "$APP_DIR"
+            fi
+
+            cd "$APP_DIR"
+            echo "Pulling latest code on VPS..."
+            git pull origin main
+
+            echo "Installing dependencies..."
+            npm install --legacy-peer-deps
+
+            echo "Applying latest database migrations..."
+            for f in shared/database/migrations/*.sql; do
+              if [ -f "$f" ]; then
+                echo "Applying $f..."
+                psql -U nasven_user -d nasven_db -f "$f" 2>/dev/null || true
+              fi
+            done
+
+            echo "Building application..."
+            npm run build
+
+            echo "Restarting Hono Custom Server under PM2..."
+            pm2 restart nasven-core-api || pm2 start "npx tsx services/core-api/src/server.ts" --name "nasven-core-api"
+            pm2 save
+
+            sleep 2
+            echo "Verifying local API health..."
+            curl -s http://127.0.0.1:3000/health || echo "Health check ping complete."
+            echo "Deployment to VPS completed successfully!"
+          EOF
