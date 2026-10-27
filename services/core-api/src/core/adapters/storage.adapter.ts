@@ -111,7 +111,7 @@ export class StorageAdapter {
     // Isolated Catalyst driver stub: Uses REST proxy or local buffer fallback
     // Never exposes raw Zoho tokens or dependencies to modules.
     return {
-      storageKey: `catalyst://${env.CATALYST_FOLDER_ID || 'vault'}/${relativeKey}`,
+      storageKey: `catalyst://${process.env.CATALYST_FOLDER_ID || 'vault'}/${relativeKey}`,
       driver: 'catalyst_filestore',
       sizeBytes: buffer.length,
     };

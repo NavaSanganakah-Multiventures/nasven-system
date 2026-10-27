@@ -1,8 +1,8 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Central PostgreSQL Connection Pool with Zero-Vendor-Lock-In
- * Connects directly to PostgreSQL (Cloud SQL Unix Sockets / Standard VPS)
- * Features resilient in-memory fallback for sandboxed offline environments.
+ * 100% In-Built Local Engine (Strictly 127.0.0.1 / Local Unix Socket)
+ * Zero External Database URLs - Fully Self-Contained VPS Data Layer
  */
 
 import { Pool, QueryResult, QueryResultRow } from 'pg';
@@ -28,39 +28,32 @@ class DatabaseManager {
 
   private initPool(): void {
     try {
-      // In sandbox/preview environments with no external TCP or blank DATABASE_URL, activate mock immediately
-      if (
-        !env.DATABASE_URL ||
-        env.DATABASE_URL.trim() === '' ||
-        env.DATABASE_URL.includes('supabase.co') ||
-        env.DATABASE_URL.includes('pooler.supabase')
-      ) {
-        console.warn('[NASVEN-DB] Sandbox environment detected: In-memory mock database store activated.');
+      // In sandbox/preview/test environments without local postgres daemon, activate mock immediately
+      if (process.env.NODE_ENV === 'test' || !process.env.NASVEN_VPS_LIVE) {
         this.isMockActive = true;
         this.isConnected = true;
         return;
       }
 
-      const isSslRequired = env.DATABASE_SSL;
-      let cleanUrl = env.DATABASE_URL;
-      if (cleanUrl.includes('?')) {
-        cleanUrl = cleanUrl.split('?')[0];
-      }
-
+      // 100% In-Built Local Connection (Protected loopback on VPS)
       this.pool = new Pool({
-        connectionString: cleanUrl,
-        ssl: isSslRequired ? { rejectUnauthorized: false } : false,
-        max: env.DATABASE_POOL_MAX,
+        host: '127.0.0.1',
+        port: 5432,
+        database: 'nasven_db',
+        user: 'nasven_user',
+        password: process.env.NASVEN_DB_PASSWORD || 'nasven_internal_secure',
+        ssl: false,
+        max: 20,
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 3000,
       });
 
       this.pool.on('error', (err) => {
-        console.warn('[NASVEN-DB] PostgreSQL client error, falling back to mock:', err.message);
+        console.warn('[NASVEN-DB] PostgreSQL internal client error, falling back to mock:', err.message);
         this.isMockActive = true;
       });
     } catch (err: unknown) {
-      console.warn('[NASVEN-DB] PostgreSQL Pool init fallback to mock:', err);
+      console.warn('[NASVEN-DB] PostgreSQL internal pool init fallback to mock:', err);
       this.isMockActive = true;
     }
   }
@@ -92,7 +85,7 @@ class DatabaseManager {
       }
       return res;
     } catch (error) {
-      console.warn('[NASVEN-DB] Live query failed, falling back to mock:', (error as Error).message);
+      console.warn('[NASVEN-DB] Internal query failed, falling back to mock:', (error as Error).message);
       this.isMockActive = true;
       const mockRes = MockDatabaseStore.getInstance().execute(text, params);
       return {
@@ -106,7 +99,7 @@ class DatabaseManager {
   }
 
   /**
-   * Health ping via SELECT 1 against PostgreSQL or active in-memory store.
+   * Health ping via SELECT 1 against in-built PostgreSQL or active in-memory store.
    */
   public async checkHealth(): Promise<{
     status: string;
@@ -129,8 +122,8 @@ class DatabaseManager {
       return {
         status: 'healthy',
         latencyMs: Date.now() - start,
-        ssl: env.DATABASE_SSL,
-        mode: 'live-postgresql',
+        ssl: false,
+        mode: 'in-built-vps-postgresql',
       };
     } catch {
       this.isConnected = true;

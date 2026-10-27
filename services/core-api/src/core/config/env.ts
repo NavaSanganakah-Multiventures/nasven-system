@@ -2,29 +2,12 @@
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Central Environment Configuration
  * 100% Dedicated Linux VPS Custom Server
- * Pure PostgreSQL Connection (Standard TCP/SSL Pool)
+ * In-Built Local PostgreSQL Engine (Zero External Database URLs)
  */
-
-const rawDbUrl = process.env.DATABASE_URL?.trim();
-const isDbUrlValid = Boolean(
-  rawDbUrl &&
-  (rawDbUrl.startsWith('postgres://') || rawDbUrl.startsWith('postgresql://')) &&
-  rawDbUrl.length > 20
-);
-
-const liveDatabaseUrl = isDbUrlValid ? (rawDbUrl as string) : '';
 
 export const env = {
   NODE_ENV: process.env.NODE_ENV || 'development',
   PORT: Number(process.env.PORT || 3000),
-
-  // Central Pure PostgreSQL Connection (Active Supabase Cloud -> Linux VPS override)
-  DATABASE_URL: liveDatabaseUrl,
-  DATABASE_SSL:
-    process.env.DATABASE_SSL === 'false'
-      ? false
-      : true,
-  DATABASE_POOL_MAX: Number(process.env.DATABASE_POOL_MAX || 20),
 
   // Enterprise Database Migration Secret (Protects /api/v1/system/migrations/*)
   MIGRATION_ADMIN_SECRET:
@@ -49,8 +32,7 @@ export const env = {
     | 'catalyst_filestore'
     | 'local_disk',
   STORAGE_LOCAL_PATH:
-    process.env.STORAGE_LOCAL_PATH || '/tmp/nasven_storage/media_vault',
-  CATALYST_FOLDER_ID: process.env.CATALYST_FOLDER_ID || '',
+    process.env.STORAGE_LOCAL_PATH || '/home/ubuntu/nasven_storage',
 
   // CORS Origins
   ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS
@@ -60,5 +42,6 @@ export const env = {
         'http://127.0.0.1:3000',
         'https://dheetantra.nasven.com',
         'https://navasanganakah.com',
+        'https://api.nasven.com',
       ],
 };

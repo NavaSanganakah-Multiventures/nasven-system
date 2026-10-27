@@ -13,10 +13,10 @@
 
 ## 1. Immutable Architectural Laws
 1. **Pure Backend Only:** Strictly NO frontend, React, HTML, or UI components in this repository. All UI applications reside in dedicated frontend repositories.
-2. **Pure PostgreSQL Database:**
-   - Single central PostgreSQL database connected via connection pooling (`pg-pool`) on port 6543/5432.
-   - Supabase is used strictly as a managed raw PostgreSQL database.
-   - **NO Supabase SDKs:** Never use `@supabase/supabase-js`, Supabase Auth, or Supabase Storage in business logic.
+2. **100% In-Built Local PostgreSQL Database (Zero-Env Architecture):**
+   - Single central PostgreSQL database running locally on the Dedicated Linux VPS (`127.0.0.1:5432` / local Unix Domain Socket).
+   - **Zero Database Envs:** `DATABASE_URL` is completely eliminated from `.env` and `.env.example`. The API server internally connects to the local VPS database.
+   - Strictly isolated: Port 5432 is blocked by UFW from the external internet. All database access occurs exclusively through authenticated REST APIs (`https://api.nasven.com/api/v1/*`).
    - Every operational table MUST include `org_id UUID` with composite B-Tree indexes (`INDEX (org_id, created_at DESC)`).
 3. **100% In-House Authentication & Cryptography:**
    - Passwords hashed with `Bcrypt` (12 rounds) or `Argon2id`.
@@ -26,7 +26,7 @@
 4. **100% Dedicated Linux VPS / Custom Server (Exclusive Production Engine):**
    - The entire backend is designed and deployed exclusively on Dedicated/Self-Hosted Linux VPS (Ubuntu/Debian) or Bare-Metal Servers.
    - Self-contained custom server running Hono.js on Node.js 20/22 via `services/core-api/src/server.ts`, managed by PM2 Process Manager or Docker.
-   - Reverse proxied exclusively via Caddy with automatic Let's Encrypt SSL at `api.nasven.com` (Zero Nginx, Zero Apache).
+   - Reverse proxied exclusively via Caddy with automatic Let's Encrypt / Cloudflare Origin CA SSL at `api.nasven.com` (Zero Nginx, Zero Apache).
    - Completely isolated from proprietary cloud runtimes (No AppSail, No Serverless, No AWS Lambda, No Firebase).
 5. **Unified Storage Adapter (`storage.adapter.ts`):**
    - Media flows through `/api/v1/storage/files/:file_id`.
@@ -35,9 +35,14 @@
 6. **Async Heavy Worker Pipeline:**
    - Node.js never blocks the event loop with CPU-heavy tasks.
    - Heavy tasks (PDF, OCR, bulk CSV/Excel, AI) are dispatched to Python FastAPI worker with `INTERNAL_WORKER_SECRET`, returning `HTTP 202 Accepted`.
-7. **Code Modularity Constraint:**
+7. **Dual Migration System & One-Time Bootstrap Security:**
+   - **One-Time Bootstrap (`setup-vps.sh`):** Strictly restricted to the first initial provisioning. Once executed, it is permanently locked via `/etc/nasven_installed.lock` and database registry to safeguard live data from accidental corruption.
+   - **Schema Migrations (`_schema_migrations`):** Versioned `.sql` files in `shared/database/migrations/` execute inside atomic transactions (`BEGIN...COMMIT`) and run strictly once.
+   - **System Script Migrations (`system_script_executions`):** Versioned `.sh` maintenance scripts in `scripts/system/` run via `scripts/run-scripts.sh`. Any script that has already run is skipped permanently.
+   - Master production secrets are maintained in VPS local `.env` and backed up in Cloudflare KV.
+8. **Code Modularity Constraint:**
    - **No single file may exceed 250 lines.** Strictly follow the Single Responsibility Principle.
-8. **Communication Protocol:**
+9. **Communication Protocol:**
    - Always communicate with "Sir" respectfully in **Hindi**.
    - Write all code, comments, database schemas, `/docs/`, Git branch names, and commits strictly in **English**.
 
@@ -49,10 +54,11 @@
 ├── services/
 │   ├── core-api/                     # Node.js 20/22 + TypeScript + Hono.js
 │   │   ├── src/
-│   │   │   ├── core/config/env.ts    # Central .env parser (AppSail & VPS dynamic port)
+│   │   │   ├── core/config/env.ts    # Central .env parser (Zero Database Envs)
 │   │   │   ├── core/security/        # In-House Bcrypt, SHA-256, JWT Engine
-│   │   │   ├── core/db/pool.ts       # Pure PostgreSQL Pool (pg-pool)
-│   │   │   ├── core/adapters/        # Unified Storage Adapter (Catalyst / VPS Disk)
+│   │   │   ├── core/db/pool.ts       # In-Built Local PostgreSQL Pool (127.0.0.1)
+│   │   │   ├── core/db/migrator.ts   # Atomic Schema Migration Engine
+│   │   │   ├── core/adapters/        # Unified Storage Adapter (VPS Local Disk)
 │   │   │   ├── middlewares/          # In-House Auth, RBAC, CORS
 │   │   │   ├── modules/              # Sub-250 lines modular routes & controllers
 │   │   │   │   ├── auth/             # In-House Auth (Signup, Login, Refresh, OTP)
@@ -73,11 +79,15 @@
 │   └── database/
 │       ├── schema.sql                # Central Multi-Tenant PostgreSQL Schema
 │       ├── indexes.sql               # Composite B-Tree Indexes
-│       └── cleanup-cron.sql          # Auto-Purge Cron for Expired OTPs/Sessions
+│       ├── cleanup-cron.sql          # Auto-Purge Cron for Expired OTPs/Sessions
+│       └── migrations/               # Atomic Incremental SQL Migrations (0001 - 0007+)
+│
+├── scripts/
+│   ├── run-scripts.sh                # Enterprise Script Migration Runner (.sh tracking)
+│   └── system/                       # Versioned One-Time Bash Migrations (0001_...)
 │
 └── docs/                             # Mandatory Technical Documentation
     ├── database-schema.md
-    ├── supabase-integration.md
     ├── auth.md
     ├── storage.md
     ├── crm.md
@@ -101,14 +111,19 @@ You are the Lead Autonomous Backend AI Developer for "NAVASANGANAKAH MULTIVENTUR
    - /services/core-api/: Node.js 20/22 + Hono.js (REST APIs, In-House Auth, RBAC, WebSockets).
    - /services/heavy-worker/: Python 3.11 + FastAPI (Background heavy compute: PDF generation, OCR, bulk Excel/CSV, AI).
    - /shared/database/: PostgreSQL schemas, migrations, and cleanup scripts.
+   - /scripts/: Script migration runner (run-scripts.sh) and versioned bash scripts (scripts/system/).
    - /docs/: Mandatory module-wise technical markdown files.
-3. ZERO VENDOR LOCK-IN & 100% DEDICATED VPS ENGINE:
-   - No proprietary cloud platforms or SDKs (No AppSail, No Supabase Auth, No Firebase Auth, No AWS Lambda).
-   - The entire backend runs exclusively on a Dedicated/Self-Hosted Linux VPS custom server (Node.js 20/22 + Hono via server.ts + PM2 / Docker) with reverse proxy (Caddy Exclusively) and direct PostgreSQL.
-4. CODE MODULARITY: No single file may exceed 250 lines. Strict adherence to Single Responsibility Principle.
+3. 100% DEDICATED VPS ENGINE & ZERO-ENV IN-BUILT POSTGRESQL:
+   - The backend runs exclusively on a Dedicated/Self-Hosted Linux VPS custom server (Node.js 20/22 + Hono via server.ts + PM2 / Docker) with Caddy reverse proxy and internal PostgreSQL.
+   - ZERO DATABASE ENVS: DATABASE_URL is eliminated from all .env files. Database connects internally via 127.0.0.1:5432 and is blocked from external networks.
+4. ONE-TIME BOOTSTRAP & DUAL MIGRATION PROTECTION:
+   - setup-vps.sh runs strictly ONCE on initial server setup. Permanent lock prevents re-execution to safeguard live data.
+   - SQL migrations track via _schema_migrations. Bash scripts track via system_script_executions. Each runs strictly once.
+   - Master production secrets stored in VPS .env and backed up securely in Cloudflare KV.
+5. CODE MODULARITY: No single file may exceed 250 lines. Strict adherence to Single Responsibility Principle.
 
 [POSTGRESQL & MULTI-TENANCY RULES]
-1. Single Central PostgreSQL Database connected exclusively via standard connection pooling (pg-pool). Supabase is used strictly as a managed PostgreSQL database over TCP/SSL port 6543/5432.
+1. Single Central PostgreSQL Database connected locally via pg-pool on 127.0.0.1:5432.
 2. Multi-Tenancy: Every operational table MUST include org_id (UUID) with composite B-Tree indexes (INDEX (org_id, created_at DESC)).
 3. Foreign Keys & Cascades:
    - Use explicit FOREIGN KEY constraints on all relational columns.
