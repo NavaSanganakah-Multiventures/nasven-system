@@ -1,17 +1,17 @@
 # ==============================================================================
 # NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
-# Exclusive Reverse Proxy: Caddy v2 (Cloudflare Universal Compatibility)
+# Exclusive Reverse Proxy: Caddy v2 (Enterprise Cloudflare Origin CA)
 # Target Domain: api.nasven.com -> 127.0.0.1:3000
 # File Location on Linux VPS: /etc/caddy/Caddyfile
-# Supports BOTH Cloudflare "Flexible" (Port 80) and "Full" (Port 443) modes
+# 100% Strict End-to-End Encryption with Cloudflare 15-Year Origin Certificate
 # ==============================================================================
 
 {
     admin off
 }
 
-# 1. HTTP Port 80 Handler (For Cloudflare "Flexible" mode - Zero redirect loop)
-:80, http://api.nasven.com {
+# 1. HTTP Port 80 Handler (Port 80 proxy)
+http://api.nasven.com, :80 {
     encode zstd gzip
 
     reverse_proxy 127.0.0.1:3000 {
@@ -28,9 +28,9 @@
     }
 }
 
-# 2. HTTPS Port 443 Handler (For Cloudflare "Full" mode with Instant TLS)
+# 2. HTTPS Port 443 Handler (Cloudflare 15-Year Origin CA Certificate)
 https://api.nasven.com {
-    tls internal
+    tls /etc/ssl/nasven/cert.pem /etc/ssl/nasven/key.pem
     encode zstd gzip
 
     reverse_proxy 127.0.0.1:3000 {
