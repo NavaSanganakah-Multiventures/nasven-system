@@ -1,64 +1,138 @@
-# Nasven LMS & Gurukul Knowledge Portal Architecture
+# Nasven LMS & Gurukul Suite API Specification
 
 **Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
 **Brand:** NASVEN | **CIN:** U62011MP2026OPC087708  
-**Architecture:** 16 Relational Tables on PostgreSQL 17 | Zero Vendor Lock-in | WebRTC Live Classrooms
+**Architecture:** 100% In-House Dedicated Linux VPS Engine  
+**Live Production Gateway:** `https://api.nasven.com/api/v1/lms`  
+**WebRTC Signaling Gateway:** `wss://api.nasven.com/livekit`  
 
 ---
 
-## 1. Complete Table Architecture (16 Tables)
-1. **`lms_student_profiles`**: Extended profile, preferred language (`hi`, `en`, `sa`), exam goals, timezone.
-2. **`lms_courses`**: Course master with syllabus, instructors, categories, difficulty, hours, and ratings.
-3. **`lms_course_modules`**: Ordered course chapters and estimated minutes.
-4. **`lms_course_lessons`**: Video, audio, article markdown, quizzes, free preview flags.
-5. **`lms_enrollments`**: Student enrollment, completion percentages, certificates.
-6. **`lms_lesson_progress`**: Playback seconds, completion timestamp, last position.
-7. **`lms_gamification_profiles`**: Gyan points (XP), daily streak, tiers (`जिज्ञासु`, `साधक`, `विद्वान`).
-8. **`lms_gamification_logs`**: XP audit trail with reason codes (`LESSON_COMPLETE`, `QUIZ_ACE`).
-9. **`lms_student_badges`**: Badges (`PRATHAM_DIKSHA`, `SURYA_SADHAK`, etc.) with tiers.
-10. **`lms_live_sessions`**: Live Vedika WebRTC & Cloudflare Calls sessions with status.
-11. **`lms_live_attendees`**: Real-time attendance, duration, hand-raise status.
-12. **`lms_live_polls` & `lms_live_poll_votes`**: Real-time classroom polling and voting.
-13. **`lms_doubts` & `lms_doubt_answers`**: Doubt Q&A forum with upvotes and accepted solutions.
-14. **`lms_quizzes`, `lms_quiz_questions`, `lms_quiz_attempts`**: Automated assessment and scoring.
-15. **`lms_student_notes`**: Pinned markdown self-study notes.
-16. **`lms_learning_paths`**: Personalized learning paths with AI feedback summaries.
+## 1. Global Authentication & Header Protocol
 
----
+All LMS API endpoints (except public health checks) require a valid stateless JWT Access Token issued via the central in-house Authentication engine.
 
-## 2. API Endpoints Reference
-
-### 2.1 Courses & Curriculum
-* `GET /api/v1/lms/courses` - List courses (filters: `category`, `published`).
-* `GET /api/v1/lms/courses/:course_id` - Get course details with full module and lesson tree.
-* `POST /api/v1/lms/courses` - Create course (`OWNER`, `ADMIN`, `INSTRUCTOR`).
-* `POST /api/v1/lms/courses/:course_id/modules` - Add chapter/module.
-* `POST /api/v1/lms/courses/:course_id/lessons` - Add video/article lesson.
-* `DELETE /api/v1/lms/courses/:course_id` - Delete course with cascade.
-
-### 2.2 Student & Progress Tracking
-* `GET /api/v1/lms/student/profile` - Get student profile.
-* `POST /api/v1/lms/student/profile` - Upsert student profile.
-* `POST /api/v1/lms/courses/:course_id/enroll` - Enroll in course.
-* `GET /api/v1/lms/student/enrollments` - List my enrolled courses.
-* `POST /api/v1/lms/student/progress` - Save video playback position & completion status.
-
-### 2.3 Gamification Engine (Gyan Points & Tapasya)
-* `GET /api/v1/lms/gamification/profile` - Get XP, streak, tier title, and badges.
-* `POST /api/v1/lms/gamification/award` - Award points (recalculates tier and streak).
-* `GET /api/v1/lms/gamification/leaderboard` - Top students in organization.
-* `POST /api/v1/lms/gamification/badges` - Award badge to student.
-
-### 2.4 Live Vedika (LiveKit WebRTC Classrooms & Sovereign Live Sessions)
-
-#### 1. Generate LiveKit Access Token
-* **URL:** `POST https://api.nasven.com/api/v1/lms/live/sessions/:session_id/token`
-* **RBAC:** Authenticated (`OWNER`, `ADMIN`, `MANAGER`, `STUDENT`)
-* **Headers:**
-  ```http
-  Authorization: Bearer <accessToken>
-  Content-Type: application/json
+### How to Obtain Token:
+* **Endpoint:** `POST https://api.nasven.com/api/v1/auth/login`
+* **Request Body:**
+  ```json
+  {
+    "email": "user@navasanganakah.com",
+    "password": "YourStrongPassword@2026"
+  }
   ```
+* **Success Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "user": { "userId": "usr_123", "email": "user@navasanganakah.com", "role": "OWNER" },
+      "tokens": { "accessToken": "eyJhbGciOiJIUzI1Ni...", "refreshToken": "..." }
+    }
+  }
+  ```
+
+### Standard Request Headers:
+```http
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+```
+
+---
+
+## 2. Live Vedika & LiveKit WebRTC (Live Classrooms)
+
+### 2.1 List Live Sessions
+* **URL:** `GET https://api.nasven.com/api/v1/lms/live/sessions`
+* **Method:** `GET`
+* **RBAC:** Authenticated (`OWNER`, `ADMIN`, `MANAGER`, `STUDENT`)
+* **Headers:** `Authorization: Bearer <accessToken>` (Required)
+* **Query Parameters:**
+  - `status` (Optional, string): Filter by session status (`scheduled`, `live`, `completed`).
+* **Success Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "total": 1,
+      "sessions": [
+        {
+          "session_id": "live_1729891234_abcde",
+          "title": "Live Shastra Shastrarth & Whiteboard Workshop",
+          "topic_description": "Detailed analysis of Vedic Sutras",
+          "instructor_name": "Acharya Pandit Dheerendra Tripathi",
+          "scheduled_start": "2026-10-27T11:00:00.000Z",
+          "scheduled_end": "2026-10-27T12:30:00.000Z",
+          "status": "scheduled",
+          "webrtc_room_id": "room_live_1729891234_abcde",
+          "is_chat_enabled": true
+        }
+      ]
+    }
+  }
+  ```
+
+### 2.2 Create Live Classroom Session
+* **URL:** `POST https://api.nasven.com/api/v1/lms/live/sessions`
+* **Method:** `POST`
+* **RBAC:** `OWNER`, `ADMIN`, `MANAGER`
+* **Headers:**
+  - `Authorization: Bearer <accessToken>` (Required)
+  - `Content-Type: application/json` (Required)
+* **Request Body:**
+  | Field | Type | Requirement | Description |
+  | :--- | :--- | :--- | :--- |
+  | `title` | string | **Required** | Title of the live class |
+  | `instructorName` | string | **Required** | Name of the guru/instructor |
+  | `scheduledStart` | string (ISO-8601) | **Required** | Scheduled start date & time |
+  | `scheduledEnd` | string (ISO-8601) | **Required** | Scheduled end date & time |
+  | `courseId` | string | Optional | Associated course ID |
+  | `topicDescription`| string | Optional | Detailed agenda or syllabus |
+  | `webrtcRoomId` | string | Optional | Custom LiveKit room ID (auto-generated if omitted) |
+  | `isChatEnabled` | boolean | Optional | Enable student chat (default: `true`) |
+  | `isInteractiveDoubtAllowed` | boolean | Optional | Allow live doubt raise (default: `true`) |
+
+* **Example Payload:**
+  ```json
+  {
+    "title": "Vedic Mathematics & Computational Algorithms",
+    "instructorName": "Acharya Pandit Dheerendra Tripathi",
+    "scheduledStart": "2026-10-27T11:00:00.000Z",
+    "scheduledEnd": "2026-10-27T12:30:00.000Z",
+    "topicDescription": "Exploring the 16 Sutras of Vedic Mathematics",
+    "isChatEnabled": true
+  }
+  ```
+* **Success Response (201 Created):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "session_id": "live_1729891234_abcde",
+      "org_id": "org_nasven_1",
+      "title": "Vedic Mathematics & Computational Algorithms",
+      "instructor_name": "Acharya Pandit Dheerendra Tripathi",
+      "status": "scheduled",
+      "webrtc_room_id": "room_live_1729891234_abcde",
+      "created_at": "2026-10-27T10:30:00.000Z"
+    }
+  }
+  ```
+* **Error Response (400 Bad Request):**
+  ```json
+  {
+    "success": false,
+    "error": { "code": "INVALID_INPUT", "message": "title, instructorName, scheduledStart, scheduledEnd required" }
+  }
+  ```
+
+### 2.3 Generate LiveKit Access Token
+* **URL:** `POST https://api.nasven.com/api/v1/lms/live/sessions/:session_id/token`
+* **Method:** `POST`
+* **RBAC:** Authenticated (`OWNER`, `ADMIN`, `MANAGER`, `STUDENT`)
+* **Headers:** `Authorization: Bearer <accessToken>` (Required)
+* **Path Parameters:**
+  - `session_id` (string, Required): The target live session ID.
 * **Success Response (200 OK):**
   ```json
   {
@@ -68,25 +142,58 @@
       "roomName": "room_live_1729891234_abcde",
       "livekitUrl": "wss://api.nasven.com/livekit",
       "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-      "identity": "usr_998877",
+      "identity": "usr_108",
       "participantName": "Acharya Pandit Dheerendra Tripathi",
       "isInstructor": true,
       "canPublish": true
     }
   }
   ```
-* **Error Response (404 Not Found):**
+
+### 2.4 Join Live Session Attendance
+* **URL:** `POST https://api.nasven.com/api/v1/lms/live/sessions/:session_id/join`
+* **Method:** `POST`
+* **RBAC:** Authenticated (`STUDENT`, `OWNER`, `ADMIN`)
+* **Headers:** `Authorization: Bearer <accessToken>` (Required)
+* **Success Response (200 OK):**
   ```json
   {
-    "success": false,
-    "error": { "code": "NOT_FOUND", "message": "Session not found" }
+    "success": true,
+    "data": {
+      "attendance_id": "att_1729891234_xyz",
+      "session_id": "live_1729891234_abcde",
+      "student_id": "usr_student_001",
+      "joined_at": "2026-10-27T11:02:15.000Z"
+    }
   }
   ```
 
-#### 2. End Live Session
+### 2.5 Raise Hand in Live Class
+* **URL:** `POST https://api.nasven.com/api/v1/lms/live/sessions/:session_id/raise-hand`
+* **Method:** `POST`
+* **Headers:** `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
+* **Request Body:**
+  | Field | Type | Requirement | Description |
+  | :--- | :--- | :--- | :--- |
+  | `isHandRaised` | boolean | **Required** | `true` to raise hand, `false` to lower hand |
+* **Success Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "session_id": "live_1729891234_abcde",
+      "student_id": "usr_student_001",
+      "is_hand_raised": true,
+      "hand_raised_at": "2026-10-27T11:15:00.000Z"
+    }
+  }
+  ```
+
+### 2.6 End Live Session
 * **URL:** `POST https://api.nasven.com/api/v1/lms/live/sessions/:session_id/end`
+* **Method:** `POST`
 * **RBAC:** `OWNER`, `ADMIN`, `MANAGER`
-* **Headers:** `Authorization: Bearer <accessToken>`
+* **Headers:** `Authorization: Bearer <accessToken>` (Required)
 * **Success Response (200 OK):**
   ```json
   {
@@ -94,59 +201,64 @@
     "data": {
       "session_id": "live_1729891234_abcde",
       "status": "completed",
-      "actual_end": "2026-10-27T10:00:00.000Z"
+      "actual_end": "2026-10-27T12:30:00.000Z"
     }
   }
   ```
 
 ---
 
-### 2.4b Collaborative Vector Whiteboard Engine (Ultra-Low-RAM)
+## 3. Collaborative Vector Whiteboard (Ultra-Low-RAM)
 
-#### 1. Get Current Whiteboard State & Elements
+### 3.1 Get Current Whiteboard State
 * **URL:** `GET https://api.nasven.com/api/v1/lms/live/sessions/:session_id/whiteboard`
+* **Method:** `GET`
 * **RBAC:** Authenticated (`OWNER`, `ADMIN`, `MANAGER`, `STUDENT`)
-* **Headers:** `Authorization: Bearer <accessToken>`
+* **Headers:** `Authorization: Bearer <accessToken>` (Required)
 * **Success Response (200 OK):**
   ```json
   {
     "success": true,
     "data": {
       "sessionId": "live_1729891234_abcde",
-      "title": "Vedic Mathematics & Shrimad Bhagavad Gita",
+      "title": "Vedic Mathematics & Computational Algorithms",
       "status": "scheduled",
       "whiteboardState": {
         "elements": [
-          { "type": "path", "color": "#FF5722", "width": 3, "points": [[10, 20], [15, 25]] }
+          { "type": "path", "color": "#FF5722", "strokeWidth": 3, "points": [[100, 200], [105, 205]] },
+          { "type": "text", "text": "ॐ श्री गुरुभ्यो नमः", "x": 200, "y": 300, "fontSize": 24 }
         ],
         "isLocked": true,
         "version": 1
       },
       "isLocked": true,
-      "updatedAt": "2026-10-27T09:55:00.000Z",
-      "snapshotUrl": null
+      "updatedAt": "2026-10-27T10:35:00.000Z"
     }
   }
   ```
 
-#### 2. Save Whiteboard Vector State
+### 3.2 Save/Broadcast Whiteboard Vector Elements
 * **URL:** `PUT https://api.nasven.com/api/v1/lms/live/sessions/:session_id/whiteboard`
+* **Method:** `PUT`
 * **RBAC:** Instructors or Approved Students (`can_draw = true`)
 * **Headers:**
-  ```http
-  Authorization: Bearer <accessToken>
-  Content-Type: application/json
-  ```
+  - `Authorization: Bearer <accessToken>` (Required)
+  - `Content-Type: application/json` (Required)
 * **Request Body:**
+  | Field | Type | Requirement | Description |
+  | :--- | :--- | :--- | :--- |
+  | `elements` | array | **Required** | Array of vector shapes (path, rect, circle, text, eraser) |
+  | `isLocked` | boolean | Optional | Lock board for general students (default: `true`) |
+* **Example Payload:**
   ```json
   {
     "elements": [
       {
-        "id": "elem_1",
-        "type": "path",
+        "id": "stroke_001",
+        "tool": "pen",
         "color": "#1E88E5",
         "strokeWidth": 2,
-        "points": [[100, 200], [105, 205], [110, 210]]
+        "points": [[50, 100], [55, 105], [60, 110]]
       }
     ],
     "isLocked": true
@@ -160,11 +272,11 @@
       "sessionId": "live_1729891234_abcde",
       "elementCount": 1,
       "version": 2,
-      "updatedAt": "2026-10-27T09:55:30.000Z"
+      "updatedAt": "2026-10-27T10:36:15.000Z"
     }
   }
   ```
-* **Error Response (403 Forbidden - When student lacks permission):**
+* **Error Response (403 Forbidden - When student lacks draw permission):**
   ```json
   {
     "success": false,
@@ -172,13 +284,14 @@
   }
   ```
 
-#### 3. Lock / Unlock Whiteboard for Students
+### 3.3 Lock / Unlock Whiteboard for Students
 * **URL:** `PATCH https://api.nasven.com/api/v1/lms/live/sessions/:session_id/whiteboard/lock`
+* **Method:** `PATCH`
 * **RBAC:** `OWNER`, `ADMIN`, `MANAGER`
 * **Request Body:**
-  ```json
-  { "isLocked": true }
-  ```
+  | Field | Type | Requirement | Description |
+  | :--- | :--- | :--- | :--- |
+  | `isLocked` | boolean | **Required** | `true` to make read-only for students, `false` to open drawing |
 * **Success Response (200 OK):**
   ```json
   {
@@ -187,30 +300,30 @@
   }
   ```
 
-#### 4. Grant Student Drawing Permission
+### 3.4 Grant Draw Permission to Specific Student
 * **URL:** `POST https://api.nasven.com/api/v1/lms/live/sessions/:session_id/whiteboard/grant-draw`
+* **Method:** `POST`
 * **RBAC:** `OWNER`, `ADMIN`, `MANAGER`
 * **Request Body:**
-  ```json
-  {
-    "studentId": "usr_student_12345",
-    "canDraw": true
-  }
-  ```
+  | Field | Type | Requirement | Description |
+  | :--- | :--- | :--- | :--- |
+  | `studentId` | string | **Required** | The target student's userId |
+  | `canDraw` | boolean | **Required** | `true` to allow drawing, `false` to revoke |
 * **Success Response (200 OK):**
   ```json
   {
     "success": true,
     "data": {
       "sessionId": "live_1729891234_abcde",
-      "studentId": "usr_student_12345",
+      "studentId": "usr_student_001",
       "canDraw": true
     }
   }
   ```
 
-#### 5. Clear Whiteboard
+### 3.5 Clear Whiteboard
 * **URL:** `POST https://api.nasven.com/api/v1/lms/live/sessions/:session_id/whiteboard/clear`
+* **Method:** `POST`
 * **RBAC:** `OWNER`, `ADMIN`, `MANAGER`
 * **Success Response (200 OK):**
   ```json
@@ -220,11 +333,199 @@
   }
   ```
 
-### 2.5 Doubt Solving & Quizzes
-* `GET /api/v1/lms/doubts` - List doubts.
-* `POST /api/v1/lms/doubts` - Ask a question/doubt.
-* `POST /api/v1/lms/doubts/:doubt_id/answers` - Answer a doubt.
-* `POST /api/v1/lms/doubts/:doubt_id/answers/:answer_id/accept` - Mark answer as accepted.
-* `GET /api/v1/lms/quizzes` - List quizzes.
-* `POST /api/v1/lms/quizzes` - Create quiz with questions.
-* `POST /api/v1/lms/quizzes/:quiz_id/attempt` - Submit attempt with automatic scoring & XP.
+---
+
+## 4. Courses & Curriculum Management
+
+### 4.1 List Courses
+* **URL:** `GET https://api.nasven.com/api/v1/lms/courses`
+* **Method:** `GET`
+* **RBAC:** Authenticated
+* **Query Parameters:**
+  - `category` (Optional, string): Filter by course category.
+  - `status` (Optional, string): Filter by status (`PUBLISHED`, `DRAFT`).
+* **Success Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "total": 1,
+      "courses": [
+        {
+          "course_id": "course_12345",
+          "title": "Vedic Mathematics & Computational Algorithms",
+          "slug": "vedic-mathematics-algorithms",
+          "category": "VEDIC_SCIENCE",
+          "status": "PUBLISHED"
+        }
+      ]
+    }
+  }
+  ```
+
+### 4.2 Create Course
+* **URL:** `POST https://api.nasven.com/api/v1/lms/courses`
+* **Method:** `POST`
+* **RBAC:** `OWNER`, `ADMIN`, `MANAGER`
+* **Request Body:**
+  | Field | Type | Requirement | Description |
+  | :--- | :--- | :--- | :--- |
+  | `title` | string | **Required** | Course title |
+  | `description` | string | Optional | Course overview |
+  | `category` | string | Optional | Category (default: `GENERAL`) |
+  | `difficulty` | string | Optional | `BEGINNER`, `INTERMEDIATE`, `ADVANCED` |
+  | `estimatedHours` | number | Optional | Total duration in hours |
+  | `thumbnailUrl` | string | Optional | URL to public course banner |
+* **Success Response (201 Created):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "course_id": "course_12345",
+      "title": "Vedic Mathematics & Computational Algorithms",
+      "slug": "vedic-mathematics-computational-algorithms",
+      "status": "PUBLISHED"
+    }
+  }
+  ```
+
+### 4.3 Add Curriculum Module (Chapter)
+* **URL:** `POST https://api.nasven.com/api/v1/lms/courses/:course_id/modules`
+* **Method:** `POST`
+* **RBAC:** `OWNER`, `ADMIN`, `MANAGER`
+* **Request Body:**
+  | Field | Type | Requirement | Description |
+  | :--- | :--- | :--- | :--- |
+  | `title` | string | **Required** | Module/chapter title |
+  | `description` | string | Optional | Chapter outline |
+  | `orderIndex` | number | Optional | Sort order (default: 1) |
+* **Success Response (201 Created):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "module_id": "mod_123",
+      "course_id": "course_12345",
+      "title": "Sutra 1: Ekadhikena Purvena",
+      "order_index": 1
+    }
+  }
+  ```
+
+---
+
+## 5. Student Enrollment & Gamification (Gyan XP)
+
+### 5.1 Enroll in Course
+* **URL:** `POST https://api.nasven.com/api/v1/lms/courses/:course_id/enroll`
+* **Method:** `POST`
+* **RBAC:** Authenticated Student
+* **Success Response (201 Created):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "enrollment_id": "enr_123",
+      "course_id": "course_12345",
+      "student_id": "usr_student_001",
+      "progress_percentage": 0,
+      "status": "ACTIVE"
+    }
+  }
+  ```
+
+### 5.2 Get Gamification Profile (Gyan Points, Streak & Badges)
+* **URL:** `GET https://api.nasven.com/api/v1/lms/gamification/profile`
+* **Method:** `GET`
+* **RBAC:** Authenticated
+* **Success Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "student_id": "usr_student_001",
+      "gyan_points": 350,
+      "current_streak_days": 7,
+      "tier_title": "जिज्ञासु (Seeker)",
+      "unlocked_badges_count": 2
+    }
+  }
+  ```
+
+### 5.3 Award Gyan XP Points
+* **URL:** `POST https://api.nasven.com/api/v1/lms/gamification/award`
+* **Method:** `POST`
+* **RBAC:** Authenticated / System
+* **Request Body:**
+  | Field | Type | Requirement | Description |
+  | :--- | :--- | :--- | :--- |
+  | `points` | number | **Required** | XP delta to award (e.g. 50) |
+  | `reason` | string | **Required** | Reason code (e.g. `LIVE_CLASS_ATTENDANCE`) |
+  | `referenceId` | string | Optional | Related session or quiz ID |
+* **Success Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "gyan_points": 400,
+      "awarded": 50,
+      "reason": "LIVE_CLASS_ATTENDANCE"
+    }
+  }
+  ```
+
+### 5.4 Organization Leaderboard
+* **URL:** `GET https://api.nasven.com/api/v1/lms/gamification/leaderboard`
+* **Method:** `GET`
+* **RBAC:** Authenticated
+* **Success Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "leaderboard": [
+        { "rank": 1, "student_id": "usr_student_001", "full_name": "Eklavya", "gyan_points": 400 }
+      ]
+    }
+  }
+  ```
+
+---
+
+## 6. Doubts Q&A Forum, Notes & Quizzes
+
+### 6.1 Create Doubt Question
+* **URL:** `POST https://api.nasven.com/api/v1/lms/doubts`
+* **Method:** `POST`
+* **Request Body:**
+  | Field | Type | Requirement | Description |
+  | :--- | :--- | :--- | :--- |
+  | `title` | string | **Required** | Question summary |
+  | `description` | string | **Required** | Detailed query or code |
+  | `courseId` | string | Optional | Linked course ID |
+  | `lessonId` | string | Optional | Linked lesson ID |
+* **Success Response (201 Created):**
+  ```json
+  {
+    "success": true,
+    "data": { "doubt_id": "dbt_123", "title": "...", "status": "open" }
+  }
+  ```
+
+### 6.2 Create Self-Study Note
+* **URL:** `POST https://api.nasven.com/api/v1/lms/notes`
+* **Method:** `POST`
+* **Request Body:**
+  | Field | Type | Requirement | Description |
+  | :--- | :--- | :--- | :--- |
+  | `title` | string | **Required** | Note title |
+  | `contentMarkdown` | string | **Required** | Note body in Markdown format |
+  | `courseId` | string | Optional | Linked course ID |
+  | `colorLabel` | string | Optional | Color label (default: `amber`) |
+* **Success Response (201 Created):**
+  ```json
+  {
+    "success": true,
+    "data": { "note_id": "nt_123", "title": "Revision Notes", "color_label": "amber" }
+  }
+  ```

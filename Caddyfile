@@ -33,13 +33,29 @@ https://api.nasven.com {
     tls /etc/ssl/nasven/cert.pem /etc/ssl/nasven/key.pem
     encode zstd gzip
 
-    reverse_proxy 127.0.0.1:3000 {
-        header_up Host {host}
-        header_up X-Real-IP {remote_host}
-        header_up X-Forwarded-For {remote_host}
-        header_up X-Forwarded-Proto {scheme}
-        header_up Upgrade {>Upgrade}
-        header_up Connection {>Connection}
+    # LiveKit WebRTC Signaling & WebSocket Reverse Proxy
+    handle /livekit* {
+        uri strip_prefix /livekit
+        reverse_proxy 127.0.0.1:7880 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+            header_up Upgrade {>Upgrade}
+            header_up Connection {>Connection}
+        }
+    }
+
+    # Central Core API Reverse Proxy
+    handle {
+        reverse_proxy 127.0.0.1:3000 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+            header_up Upgrade {>Upgrade}
+            header_up Connection {>Connection}
+        }
     }
 
     request_body {
