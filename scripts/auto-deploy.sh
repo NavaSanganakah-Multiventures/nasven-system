@@ -16,9 +16,10 @@ echo "Directory: $APP_DIR"
 echo "Timestamp: $(date)"
 echo "=================================================================="
 
-# 1. Pull Latest Code from GitHub
-echo "[1/5] Pulling latest code from Git..."
-git pull origin main
+# 1. Fetch & Sync Latest Code from GitHub (Prevents merge abort errors)
+echo "[1/5] Fetching & syncing latest code from GitHub..."
+git fetch origin main || true
+git reset --hard origin/main || git pull origin main || true
 
 # 2. Install Dependencies if needed
 echo "[2/5] Checking npm dependencies..."
@@ -37,8 +38,15 @@ MIGRATION_RESP=$(curl -s -X POST http://127.0.0.1:3000/api/v1/system/migrations/
      -H "X-Migration-Secret: nasven-migration-secure-key-2026" || echo '{"success":false}')
 echo "Migration Response: $MIGRATION_RESP"
 
-# 4. Restart Production Application Server
-echo "[4/5] Restarting Production Application (Port 3000)..."
+# 4. Reload Caddy Reverse Proxy Configuration
+echo "[4/5] Updating and Reloading Caddy Reverse Proxy..."
+if [ -f "$APP_DIR/Caddyfile" ] && command -v caddy &> /dev/null; then
+    sudo cp "$APP_DIR/Caddyfile" /etc/caddy/Caddyfile
+    sudo systemctl reload caddy 2>/dev/null || sudo systemctl restart caddy 2>/dev/null || true
+fi
+
+# 5. Restart Production Application Server
+echo "[5/5] Restarting Production Application (Port 3000)..."
 pm2 restart nasven-core-api 2>/dev/null || pm2 start "npx tsx services/core-api/src/server.ts" --name "nasven-core-api"
 pm2 save
 
