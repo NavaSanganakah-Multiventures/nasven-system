@@ -16,6 +16,7 @@ import { LmsDoubtsController } from './lms.doubts.controller';
 import { LmsQuizzesController } from './lms.quizzes.controller';
 import { LmsNotesController } from './lms.notes.controller';
 import { LmsWhiteboardController } from './lms.whiteboard.controller';
+import { LmsLivePollsController } from './lms.live-polls.controller';
 
 export const lmsRouter = new Hono();
 
@@ -50,9 +51,9 @@ lmsRouter.post('/live/sessions', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), 
 lmsRouter.post('/live/sessions/:session_id/token', LmsLiveController.generateToken);
 lmsRouter.post('/live/sessions/:session_id/join', LmsLiveController.joinSession);
 lmsRouter.post('/live/sessions/:session_id/end', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsLiveController.endSession);
-lmsRouter.post('/live/sessions/:session_id/raise-hand', LmsLiveController.raiseHand);
-lmsRouter.post('/live/sessions/:session_id/polls', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsLiveController.createPoll);
-lmsRouter.post('/live/polls/:poll_id/vote', LmsLiveController.votePoll);
+lmsRouter.post('/live/sessions/:session_id/raise-hand', LmsLivePollsController.raiseHand);
+lmsRouter.post('/live/sessions/:session_id/polls', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsLivePollsController.createPoll);
+lmsRouter.post('/live/polls/:poll_id/vote', LmsLivePollsController.votePoll);
 
 // 4b. Collaborative Vector Whiteboard (Ultra-Low-RAM)
 lmsRouter.get('/live/sessions/:session_id/whiteboard', LmsWhiteboardController.getWhiteboard);
