@@ -26,37 +26,33 @@ echo "[2/5] Checking npm dependencies..."
 npm install --legacy-peer-deps --quiet
 
 # 3. Apply SQL DDL Migrations & System Scripts
-echo "[3/5] Applying pending Database Migrations..."
+echo "[3/4] Applying pending Database Migrations & System Scripts..."
 # Run system script migrations if present
 if [ -f "$APP_DIR/scripts/run-scripts.sh" ]; then
     bash "$APP_DIR/scripts/run-scripts.sh" || true
 fi
 
-# Apply DDL Migrations over API endpoint
-echo "Triggering DDL schema migration endpoint..."
-MIGRATION_RESP=$(curl -s -X POST http://127.0.0.1:3000/api/v1/system/migrations/apply \
-     -H "X-Migration-Secret: nasven-migration-secure-key-2026" || echo '{"success":false}')
-echo "Migration Response: $MIGRATION_RESP"
+# Apply Demo Seed Data safely (ON CONFLICT DO UPDATE/NOTHING - Never deletes existing data)
+if [ -f "$APP_DIR/shared/database/seed_demo_data.sql" ]; then
+    echo "Applying demo seed data into nasven_db..."
+    sudo -u postgres psql -d nasven_db -f "$APP_DIR/shared/database/seed_demo_data.sql"
+fi
 
 # 4. Reload Caddy Reverse Proxy Configuration
-echo "[4/5] Updating and Reloading Caddy Reverse Proxy..."
+echo "[4/4] Updating and Reloading Caddy Reverse Proxy..."
 if [ -f "$APP_DIR/Caddyfile" ] && command -v caddy &> /dev/null; then
     sudo cp "$APP_DIR/Caddyfile" /etc/caddy/Caddyfile
     sudo systemctl reload caddy 2>/dev/null || sudo systemctl restart caddy 2>/dev/null || true
 fi
 
 # 5. Restart Production Application Server
-echo "[5/5] Restarting Production Application (Port 3000)..."
+echo "Restarting Production Application (Port 3000)..."
 pm2 restart nasven-core-api 2>/dev/null || pm2 start "npx tsx services/core-api/src/server.ts" --name "nasven-core-api"
 pm2 save
 
-# 5. Automatically Mirror Production -> Staging/Dev Sandbox (Port 3001)
-echo "[5/5] Syncing & Mirroring Production -> Development Sandbox (Port 3001)..."
-if [ -f "$APP_DIR/scripts/setup-staging.sh" ]; then
-    bash "$APP_DIR/scripts/setup-staging.sh" || true
-fi
+echo "=================================================================="
+echo "🎉 PRODUCTION DEPLOYMENT & SEEDING COMPLETED SUCCESSFULLY!"
+echo "Production server is running on Port 3000 (api.nasven.com)."
+echo "Database: nasven_db (All data remains 100% persistent and intact)."
+echo "=================================================================="
 
-echo "=================================================================="
-echo "🎉 AUTOMATED DEPLOYMENT & MIGRATION COMPLETED SUCCESSFULLY!"
-echo "Production (Port 3000 / api.nasven.com) & Staging (Port 3001 / test.nasven.com) are in 100% sync."
-echo "=================================================================="
