@@ -22,20 +22,21 @@ git fetch origin main || true
 git reset --hard origin/main || git pull origin main || true
 
 # 2. Install Dependencies if needed
-echo "[2/5] Checking npm dependencies..."
+echo "[2/4] Checking npm dependencies..."
 npm install --legacy-peer-deps --quiet
 
-# 3. Apply SQL DDL Migrations & System Scripts
-echo "[3/4] Applying pending Database Migrations & System Scripts..."
-# Run system script migrations if present
-if [ -f "$APP_DIR/scripts/run-scripts.sh" ]; then
-    bash "$APP_DIR/scripts/run-scripts.sh" || true
+# 3. Apply SQL Migrations & System Scripts
+echo "[3/4] Running SQL Migrations & System Scripts..."
+# Run SQL schema and seed data migrations strictly once via _schema_migrations
+if [ -f "$APP_DIR/scripts/migrate-db.sh" ]; then
+    chmod +x "$APP_DIR/scripts/migrate-db.sh"
+    bash "$APP_DIR/scripts/migrate-db.sh"
 fi
 
-# Apply Demo Seed Data safely (ON CONFLICT DO UPDATE/NOTHING - Never deletes existing data)
-if [ -f "$APP_DIR/shared/database/seed_demo_data.sql" ]; then
-    echo "Applying demo seed data into nasven_db..."
-    cat "$APP_DIR/shared/database/seed_demo_data.sql" | sudo -u postgres psql -d nasven_db
+# Run System script migrations strictly once via system_script_executions
+if [ -f "$APP_DIR/scripts/run-scripts.sh" ]; then
+    chmod +x "$APP_DIR/scripts/run-scripts.sh"
+    bash "$APP_DIR/scripts/run-scripts.sh" || true
 fi
 
 # 4. Reload Caddy Reverse Proxy Configuration

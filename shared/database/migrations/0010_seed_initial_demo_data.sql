@@ -1,8 +1,7 @@
 -- ==============================================================================
--- NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
--- Corporate Identity Number: U62011MP2026OPC087708
--- Demo Seeder Engine - 100% Schema-Accurate & Safe
--- Never deletes or drops anything. Uses ON CONFLICT to prevent duplicate errors.
+-- Migration: 0010_seed_initial_demo_data.sql
+-- Description: One-time Initial Production & Demo Seed Data
+-- Runs strictly ONCE via _schema_migrations. Guarantees immutable tracking.
 -- ==============================================================================
 
 -- 1. Insert Master Organization
@@ -92,7 +91,7 @@ VALUES
 ON CONFLICT (org_id, user_id) DO UPDATE 
 SET role = EXCLUDED.role, is_active = TRUE;
 
--- 5. CRM Contacts (matching exact schema: id, org_id, first_name, last_name, email, phone, lead_status, custom_fields)
+-- 5. CRM Contacts
 INSERT INTO crm_contacts (id, org_id, first_name, last_name, email, phone, lead_status, custom_fields)
 VALUES
 (
@@ -117,7 +116,7 @@ VALUES
 )
 ON CONFLICT (id) DO NOTHING;
 
--- 6. Books Invoices (matching exact schema: id, org_id, invoice_number, customer_name, total_amount, tax_amount, status, line_items)
+-- 6. Books Invoices
 INSERT INTO books_invoices (id, org_id, invoice_number, customer_name, total_amount, tax_amount, status, line_items)
 VALUES
 (
@@ -132,7 +131,7 @@ VALUES
 )
 ON CONFLICT (org_id, invoice_number) DO NOTHING;
 
--- 7. Desk Tickets (matching exact schema: id, org_id, creator_id, assigned_to, subject, priority, status)
+-- 7. Desk Tickets
 INSERT INTO desk_tickets (id, org_id, creator_id, assigned_to, subject, priority, status)
 VALUES
 (
@@ -146,7 +145,7 @@ VALUES
 )
 ON CONFLICT (id) DO NOTHING;
 
--- 8. LMS Courses (handling both initial schema and 0004 schema safely)
+-- 8. LMS Courses
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'lms_courses' AND column_name = 'course_id') THEN
