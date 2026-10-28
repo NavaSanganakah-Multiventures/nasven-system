@@ -35,7 +35,7 @@ fi
 # Apply Demo Seed Data safely (ON CONFLICT DO UPDATE/NOTHING - Never deletes existing data)
 if [ -f "$APP_DIR/shared/database/seed_demo_data.sql" ]; then
     echo "Applying demo seed data into nasven_db..."
-    sudo -u postgres psql -d nasven_db -f "$APP_DIR/shared/database/seed_demo_data.sql"
+    cat "$APP_DIR/shared/database/seed_demo_data.sql" | sudo -u postgres psql -d nasven_db
 fi
 
 # 4. Reload Caddy Reverse Proxy Configuration
