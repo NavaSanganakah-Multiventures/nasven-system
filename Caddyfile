@@ -1,17 +1,17 @@
 # ==============================================================================
 # NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
-# Exclusive Reverse Proxy: Caddy v2 (Enterprise Cloudflare Origin CA)
-# Target Domain: api.nasven.com -> 127.0.0.1:3000
-# File Location on Linux VPS: /etc/caddy/Caddyfile
-# 100% Strict End-to-End Encryption with Cloudflare 15-Year Origin Certificate
+# Exclusive Master Gateway & Reverse Proxy: Caddy v2 (Enterprise Cloudflare Origin CA)
+# Target Domains: api.nasven.com, www.nasven.com, nasven.com
+# Location on Linux VPS: /etc/caddy/Caddyfile
+# 100% Full (Strict) End-to-End Encryption with Cloudflare 15-Year Origin Certificate
 # ==============================================================================
 
 {
     admin off
 }
 
-# 1. HTTP Port 80 Handler (Port 80 proxy)
-http://api.nasven.com, :80 {
+# 1. HTTP Port 80 Handler (Global HTTP -> HTTPS / Proxy)
+http://api.nasven.com, http://www.nasven.com, http://nasven.com, :80 {
     encode zstd gzip
 
     reverse_proxy 127.0.0.1:3000 {
@@ -28,12 +28,12 @@ http://api.nasven.com, :80 {
     }
 }
 
-# 2. HTTPS Port 443 Handler (Cloudflare 15-Year Origin CA Certificate)
-https://api.nasven.com {
+# 2. HTTPS Port 443 Master Gateway Handler (Cloudflare Origin CA Certificate for Full Strict SSL)
+https://api.nasven.com, https://www.nasven.com, https://nasven.com {
     tls /etc/ssl/nasven/cert.pem /etc/ssl/nasven/key.pem
     encode zstd gzip
 
-    # LiveKit WebRTC Signaling & WebSocket Reverse Proxy
+    # LiveKit WebRTC Signaling & WebSocket Route -> Local LiveKit (Port 7880)
     handle /livekit* {
         uri strip_prefix /livekit
         reverse_proxy 127.0.0.1:7880 {
@@ -46,7 +46,21 @@ https://api.nasven.com {
         }
     }
 
-    # Central Core API Reverse Proxy
+    # Core REST API Router -> VPS Local Node.js / Hono Core API (Port 3000)
+    handle /api/* {
+        reverse_proxy 127.0.0.1:3000 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+            header_up Upgrade {>Upgrade}
+            header_up Connection {>Connection}
+        }
+    }
+
+    # Frontend UI Router:
+    # Current Phase: Proxies to Zoho Catalyst AppSail (or local frontend) to leverage free credits.
+    # Future Phase: Simply point reverse_proxy to 127.0.0.1:3002 when self-hosting UI on VPS.
     handle {
         reverse_proxy 127.0.0.1:3000 {
             header_up Host {host}
@@ -70,3 +84,4 @@ https://api.nasven.com {
         -Server
     }
 }
+

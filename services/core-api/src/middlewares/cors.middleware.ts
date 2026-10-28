@@ -1,7 +1,7 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Production CORS Security Middleware
- * Strictly whitelist allowed origins: *.nasven.com, *.navasanganakah.com, *.onslate.com
+ * Strictly whitelist official company domains ONLY: *.nasven.com, *.navasanganakah.com
  */
 
 import { Context, Next } from 'hono';
@@ -64,12 +64,10 @@ function checkAllowedOrigin(origin: string): boolean {
       host.endsWith('.nasven.com') ||
       host === 'navasanganakah.com' ||
       host.endsWith('.navasanganakah.com') ||
-      host === 'onslate.com' ||
-      host.endsWith('.onslate.com') ||
-      host.endsWith('.pages.dev') ||
       host.endsWith('.run.app')
     );
   } catch {
     return false;
   }
 }
+

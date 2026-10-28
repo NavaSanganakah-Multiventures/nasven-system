@@ -109,7 +109,7 @@ JWT_ACCESS_SECRET=$JWT_ACC_SEC
 JWT_REFRESH_SECRET=$JWT_REF_SEC
 JWT_ACCESS_EXPIRES_IN=15m
 JWT_REFRESH_EXPIRES_IN=30d
-ALLOWED_ORIGINS=https://dheetantra.nasven.com,https://navasanganakah.com,https://*.nasven.com,https://*.onslate.com
+ALLOWED_ORIGINS=https://dheetantra.nasven.com,https://navasanganakah.com,https://*.nasven.com,https://*.navasanganakah.com
 MIGRATION_ADMIN_SECRET=$MIG_SEC
 EOF
 
