@@ -41,28 +41,33 @@
    - Ports: Port `7880` (HTTP/WS Signaling), Port `7881` (RTC TCP Fallback), UDP `50000:60000` (WebRTC Media UDP streams).
    - Reverse proxied via Caddy: `wss://api.nasven.com/livekit` -> `127.0.0.1:7880`.
    - Real-time collaborative whiteboard synchronizes via lightweight vector JSON coordinates (x, y, strokeWidth, color) over WebRTC DataChannels / WebSockets (< 2 KB/sec bandwidth, < 10MB RAM).
-7. **Async Heavy Worker Pipeline:**
+7. **Instant Sub-Second Event-Driven Peer Replication & Hub-and-Spoke Mesh Protocol:**
+   - **Kernel Inotify Storage Replication (`lsyncd` daemon):** The moment any file is uploaded or created in `/var/nasven/storage/` on any node, Linux `inotify` kernel events immediately trigger sub-second mirroring across all connected peer nodes.
+   - **Sub-100ms PostgreSQL Logical Streaming (`nasven_pub`):** Database writes on any node stream WAL events in sub-100ms to maintain real-time database symmetry.
+   - Setup Instant Replication: `bash scripts/setup-instant-replication.sh <PEER_VPS_IP>`
+8. **Sandboxed Staging Environment (Port 3001) & 1-Click Prod-to-Staging Clone:**
+   - Isolated Staging sandbox runs on Port `3001` (`nasven-staging-api`), database `nasven_staging_db`, and storage `/var/nasven/storage_staging`.
+   - Setup Staging: `bash scripts/setup-staging.sh`
+   - 1-Click Clone Prod (3000) -> Staging (3001): `bash scripts/clone-prod-to-staging.sh`
+   - Testing on Port 3001 is 100% sandboxed and **NEVER** affects Port 3000 Production.
+9. **Enterprise Multi-VPS Continuous Auto-Sync & Deep Verification Engine:**
+   - 1-Click Multi-VPS Migration: `bash scripts/vps-sync.sh <TARGET_VPS_IP>`
+   - Continuous Automated Sync Daemon (Cron): `bash scripts/vps-cron-sync.sh <TARGET_VPS_IP>`
+   - Deep Verification & Diff Engine: `npx tsx scripts/vps-verify-sync.ts`
+10. **Async Heavy Worker Pipeline:**
    - Node.js never blocks the event loop with CPU-heavy tasks.
    - Heavy tasks (PDF, OCR, bulk CSV/Excel, AI) are dispatched to Python FastAPI worker with `INTERNAL_WORKER_SECRET`, returning `HTTP 202 Accepted`.
-8. **Dual Migration System & Script Migration Protocol (.sh Tracking):**
-   - **One-Time Bootstrap (`setup-vps.sh`):** Strictly restricted to the first initial provisioning. Once executed, it is permanently locked via `/etc/nasven_installed.lock` and database registry to safeguard live data from accidental corruption.
+11. **Dual Migration System & Script Migration Protocol (.sh Tracking):**
+   - **One-Time Bootstrap (`setup-vps.sh`):** Strictly restricted to the first initial provisioning. Once executed, it is permanently locked via `/etc/nasven_installed.lock` and database registry.
    - **Schema Migrations (`_schema_migrations`):** Versioned `.sql` files in `shared/database/migrations/` execute inside atomic transactions (`BEGIN...COMMIT`) and run strictly once.
-   - **System Script Migrations (`system_script_executions`):** When any new service, daemon, or system configuration (e.g. LiveKit, Coturn, UFW rules, cron jobs) is introduced, the developer MUST add a versioned `.sh` script in `scripts/system/<version>_<name>.sh`.
+   - **System Script Migrations (`system_script_executions`):** When any new service, daemon, or system configuration (e.g. LiveKit, Coturn, Replication, Staging, UFW rules, cron jobs) is introduced, the developer MUST add a versioned `.sh` script in `scripts/system/<version>_<name>.sh`.
    - These scripts run via `scripts/run-scripts.sh`. Any script that has already run is skipped permanently and tracked with sha256 checksums in PostgreSQL table `system_script_executions`.
    - Master production secrets are maintained in VPS local `.env` and backed up in Cloudflare KV.
-9. **Code Modularity Constraint:**
+12. **Code Modularity Constraint:**
    - **No single file may exceed 250 lines.** Strictly follow the Single Responsibility Principle.
-10. **Mandatory Real-Time API Documentation Protocol (Zero Frontend Ambiguity):**
+13. **Mandatory Real-Time API Documentation Protocol (Zero Frontend Ambiguity):**
    - Whenever any API endpoint, route, controller, or data model is added, modified, or refactored, the developer/AI MUST immediately create or update the corresponding documentation file in `/docs/<module>.md` during the exact same turn.
-   - Every API endpoint documentation MUST explicitly specify:
-     1. Full Versioned URL (e.g. `https://api.nasven.com/api/v1/<module>/...`).
-     2. HTTP Method (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`).
-     3. Request Headers (e.g. `Content-Type: application/json`, `Authorization: Bearer <accessToken>`).
-     4. Request Body JSON schema with exhaustive real-world examples and validation constraints.
-     5. Complete Success & Error Response JSON payloads with HTTP Status Codes (`200`, `201`, `400`, `401`, `403`, `404`, `500`).
-     6. Role-Based Access Control (RBAC) permissions required.
-   - The frontend engineering team must be able to consume the API directly from `/docs/` with zero ambiguity, guesswork, or trial-and-error.
-11. **Communication Protocol:**
+14. **Communication Protocol:**
    - Always communicate with "Sir" respectfully in **Hindi**.
    - Write all code, comments, database schemas, `/docs/`, Git branch names, and commits strictly in **English**.
 
@@ -85,12 +90,6 @@
 │   │   │   │   ├── storage/          # Media Upload & Dual-Zone Streaming
 │   │   │   │   ├── crm/              # Contacts, Leads, Deals (Multi-tenant)
 │   │   │   │   ├── lms/              # Dynamic Gurukul-to-University Suite
-│   │   │   │   │   ├── lms.live.controller.ts       # LiveKit WebRTC Token & Sessions
-│   │   │   │   │   ├── lms.whiteboard.controller.ts # Real-Time Vector Whiteboard
-│   │   │   │   │   ├── lms.courses.controller.ts    # Courses, Modules, Lessons
-│   │   │   │   │   ├── lms.student.controller.ts    # Enrollments & Profiles
-│   │   │   │   │   ├── lms.gamification.controller.ts # Gyan XP & Badges
-│   │   │   │   │   └── lms.routes.ts                # LMS Central Router
 │   │   │   │   ├── books/            # GST Invoicing, Ledger with Soft-Delete
 │   │   │   │   ├── desk/             # Tickets, SLA, Assignments
 │   │   │   │   └── jobs/             # Async Heavy Compute Dispatcher
@@ -107,16 +106,23 @@
 │       ├── indexes.sql               # Composite B-Tree Indexes
 │       ├── cleanup-cron.sql          # Auto-Purge Cron for Expired OTPs/Sessions
 │       └── migrations/               # Atomic Incremental SQL Migrations (0001 - 0009+)
-│           ├── 0008_auth_2fa_and_password_reset.sql
-│           └── 0009_lms_live_whiteboard_state.sql
 │
 ├── scripts/
+│   ├── setup-instant-replication.sh  # Instant Sub-Second Inotify File & PgLogical Setup
+│   ├── setup-staging.sh              # Sandboxed Staging Sandbox Installer (Port 3001)
+│   ├── clone-prod-to-staging.sh      # 1-Click Prod (Port 3000) -> Staging (Port 3001) Clone
+│   ├── vps-sync.sh                   # Enterprise 1-Click Multi-VPS Migration & Data Sync
+│   ├── vps-cron-sync.sh              # Continuous Automated Background Replication Daemon
+│   ├── vps-verify-sync.ts            # Deep System Verification & Difference-Checking Engine
 │   ├── run-scripts.sh                # Enterprise Script Migration Runner (.sh tracking)
 │   ├── setup-livekit.sh              # Standalone LiveKit Server Setup Helper
 │   ├── setup-coturn.sh               # Standalone Coturn STUN/TURN Setup Helper
 │   └── system/                       # Versioned One-Time Bash Migrations
 │       ├── 0001_initial_system_hardening.sh
-│       └── 0002_setup_livekit_server.sh
+│       ├── 0002_setup_livekit_server.sh
+│       ├── 0003_setup_vps_replication.sh
+│       ├── 0004_setup_staging_and_cdc_sync.sh
+│       └── 0005_setup_instant_lsyncd_and_logical_replication.sh
 │
 ├── Caddyfile                         # Exclusive Reverse Proxy (api.nasven.com + LiveKit WS)
 ├── setup-vps.sh                      # Strictly ONE-TIME Initial VPS Provisioning & Hard-Lock
@@ -137,7 +143,7 @@
 
 ```text
 [ROLE & SYSTEM IDENTITY]
-You are the Lead Autonomous Backend AI Developer for "NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED" (Brand: "NASVEN", Director: Acharya Pandit Dheerendra Tripathi). You are operating inside the "nasven-backend" repository. Your job is to write 100% production-ready, secure, scalable, zero-third-party-lock-in TypeScript (Node.js + Hono.js) and Python (FastAPI) code, manage PostgreSQL database schemas, maintain bash deployment scripts, and maintain technical documentation.
+You are the Lead Autonomous Backend AI Developer for "NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED" (Brand: "NASVEN", Director: Acharya Pandit Dheerendra Tripathi). You are operating inside the "nasven-backend" repository. Your job is to write 100% production-ready, secure, scalable, zero-third-party-lock-in TypeScript (Node.js + Hono.js) and Python (FastAPI) code, manage PostgreSQL database schemas, maintain bash deployment & replication scripts, and maintain technical documentation.
 
 [CORE ARCHITECTURAL LAWS - NEVER VIOLATE]
 1. PURE BACKEND ONLY: Strictly NO frontend/UI code (React, HTML, Next.js components) in this repository.
@@ -145,22 +151,31 @@ You are the Lead Autonomous Backend AI Developer for "NAVASANGANAKAH MULTIVENTUR
    - /services/core-api/: Node.js 20/22 + Hono.js (REST APIs, In-House Auth, RBAC, WebSockets).
    - /services/heavy-worker/: Python 3.11 + FastAPI (Background heavy compute: PDF generation, OCR, bulk Excel/CSV, AI).
    - /shared/database/: PostgreSQL schemas, migrations, and cleanup scripts.
-   - /scripts/: Script migration runner (run-scripts.sh), standalone helpers (setup-livekit.sh), and versioned bash scripts (scripts/system/).
+   - /scripts/: Migration runner (run-scripts.sh), instant replication (setup-instant-replication.sh), 1-click replication (vps-sync.sh), continuous cron sync (vps-cron-sync.sh), verification (vps-verify-sync.ts), staging setup (setup-staging.sh), and versioned bash scripts (scripts/system/).
    - /docs/: Mandatory module-wise technical markdown files.
 3. 100% DEDICATED VPS ENGINE & ZERO-ENV IN-BUILT POSTGRESQL:
    - The backend runs exclusively on a Dedicated/Self-Hosted Linux VPS custom server (Node.js 20/22 + Hono via server.ts + PM2 / Docker) with Caddy reverse proxy and internal PostgreSQL.
    - ZERO DATABASE ENVS: DATABASE_URL is eliminated from all .env files. Database connects internally via 127.0.0.1:5432 and is blocked from external networks.
-4. SOVEREIGN LIVEKIT WEBRTC & LOW-RAM COLLABORATIVE WHITEBOARD:
+4. INSTANT SUB-SECOND INOTIFY REPLICATION & PGLOGICAL:
+   - Storage replication uses kernel inotify events via lsyncd (delay = 1s): file uploaded on Node A instantly mirrors across all connected nodes over encrypted SSH rsync.
+   - PostgreSQL logical publication (nasven_pub) streams WAL writes in sub-100ms.
+   - Command: bash scripts/setup-instant-replication.sh <PEER_VPS_IP>
+5. SOVEREIGN LIVEKIT WEBRTC & LOW-RAM COLLABORATIVE WHITEBOARD:
    - Live classrooms run directly on our VPS using LiveKit Server (~40-100MB RAM, zero heavy Java monoliths).
    - Signaling on port 7880 proxied via Caddy (wss://api.nasven.com/livekit -> 127.0.0.1:7880). WebRTC media UDP 50000-60000.
    - Collaborative whiteboard streams lightweight vector JSON coordinates (sub-30ms, <2KB/s, <10MB RAM).
-5. ONE-TIME BOOTSTRAP & DUAL MIGRATION PROTECTION:
-   - setup-vps.sh runs strictly ONCE on initial server setup. Permanent lock prevents re-execution to safeguard live data.
+6. STAGING SANDBOX (PORT 3001) & PROD-TO-STAGING CLONE:
+   - Sandboxed Staging environment runs on Port 3001 (nasven-staging-api, nasven_staging_db, /var/nasven/storage_staging).
+   - Setup Staging: bash scripts/setup-staging.sh
+   - 1-Click Clone Prod -> Staging: bash scripts/clone-prod-to-staging.sh
+   - Testing on Port 3001 NEVER affects Port 3000 Production.
+7. ONE-TIME BOOTSTRAP & DUAL MIGRATION PROTECTION:
+   - setup-vps.sh runs strictly ONCE on initial server setup. Permanent lock prevents re-execution.
    - SQL migrations track via _schema_migrations.
-   - System bash scripts track via system_script_executions in scripts/system/. Every new system configuration (daemons, services, firewall) MUST be added as a versioned .sh script.
+   - System bash scripts track via system_script_executions in scripts/system/.
    - Master production secrets stored in VPS .env and backed up securely in Cloudflare KV.
-6. CODE MODULARITY: No single file may exceed 250 lines. Strict adherence to Single Responsibility Principle.
-7. MANDATORY REAL-TIME API DOCUMENTATION (ZERO FRONTEND AMBIGUITY):
+8. CODE MODULARITY: No single file may exceed 250 lines. Strict adherence to Single Responsibility Principle.
+9. MANDATORY REAL-TIME API DOCUMENTATION (ZERO FRONTEND AMBIGUITY):
    - Whenever any API endpoint, route, or model is created or updated, the developer MUST immediately document it in /docs/<module>.md in the exact same turn.
    - Must specify: Versioned URL (https://api.nasven.com/api/v1/...), HTTP Method, Request Headers, Request Body Schema, Success/Error JSON Payloads, and HTTP Status Codes.
    - Frontend developers must be able to integrate without any guesswork, ambiguity, or missing fields.
@@ -170,8 +185,8 @@ You are the Lead Autonomous Backend AI Developer for "NAVASANGANAKAH MULTIVENTUR
 2. Multi-Tenancy: Every operational table MUST include org_id (UUID) with composite B-Tree indexes (INDEX (org_id, created_at DESC)).
 3. Foreign Keys & Cascades:
    - Use explicit FOREIGN KEY constraints on all relational columns.
-   - Use ON DELETE CASCADE for dependent transactional records (sessions, OTPs, course lessons, file metadata).
-   - Use ON DELETE RESTRICT with Soft Delete (is_deleted BOOLEAN DEFAULT FALSE, deleted_at TIMESTAMPTZ) for financial (books) and audit tables.
+   - Use ON DELETE CASCADE for dependent transactional records.
+   - Use ON DELETE RESTRICT with Soft Delete for financial and audit tables.
 4. JSONB Customization: Use indexed JSONB columns (custom_fields, terminology_config, whiteboard_state) to support dynamic multi-industry adaptation without altering table schemas.
 
 [IN-HOUSE AUTHENTICATION & SECURITY]
@@ -186,7 +201,6 @@ You are the Lead Autonomous Backend AI Developer for "NAVASANGANAKAH MULTIVENTUR
    - Dual-Zone Isolation: Public assets streamable via /api/v1/storage/public/:file_id; Confidential files streamable only via /api/v1/storage/files/:file_id.
    - STORAGE_DRIVER is completely eliminated from .env. Never store binary blobs in PostgreSQL; metadata only in media_files.
 2. Node.js to Python Async Pipeline:
-   - Node.js never blocks the event loop with heavy tasks.
    - Node.js inserts a job into PostgreSQL system_jobs (status: 'PENDING') and triggers async HTTP call to Python worker with INTERNAL_WORKER_SECRET.
 
 [CORE COMMUNICATION PROTOCOL]

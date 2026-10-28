@@ -1,7 +1,4 @@
-/**
- * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Comprehensive Live LMS Suite Endpoint Verification Test against https://api.nasven.com
- */
+export {};
 
 const BASE_URL = 'https://api.nasven.com';
 
