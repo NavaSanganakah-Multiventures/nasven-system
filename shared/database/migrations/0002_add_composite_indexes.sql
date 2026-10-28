@@ -23,8 +23,14 @@ CREATE INDEX IF NOT EXISTS idx_crm_org_created ON crm_contacts (org_id, created_
 CREATE INDEX IF NOT EXISTS idx_crm_org_status ON crm_contacts (org_id, lead_status);
 CREATE INDEX IF NOT EXISTS idx_crm_email ON crm_contacts (org_id, email);
 
-CREATE INDEX IF NOT EXISTS idx_lms_org_created ON lms_courses (org_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_lms_code ON lms_courses (org_id, code);
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'lms_courses' AND column_name = 'code') THEN
+        CREATE INDEX IF NOT EXISTS idx_lms_code ON lms_courses (org_id, code);
+    ELSIF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'lms_courses' AND column_name = 'slug') THEN
+        CREATE INDEX IF NOT EXISTS idx_lms_slug ON lms_courses (org_id, slug);
+    END IF;
+END $$;
 
 CREATE INDEX IF NOT EXISTS idx_books_org_created ON books_invoices (org_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_books_org_status ON books_invoices (org_id, status);
