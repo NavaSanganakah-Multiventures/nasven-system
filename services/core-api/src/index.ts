@@ -43,8 +43,36 @@ app.get('/', (c) => {
   });
 });
 
+function getEnvironmentMode(hostHeader?: string): string {
+  if (hostHeader) {
+    const cleanHost = hostHeader.toLowerCase().split(':')[0];
+
+    // Explicit test, dev, staging subdomains, or localhost must always be development
+    if (
+      cleanHost.startsWith('test.') ||
+      cleanHost.startsWith('dev.') ||
+      cleanHost.startsWith('staging.') ||
+      cleanHost.includes('test') ||
+      cleanHost.includes('dev') ||
+      cleanHost.includes('localhost') ||
+      cleanHost.includes('127.0.0.1')
+    ) {
+      return 'development';
+    }
+
+    // ONLY api.nasven.com is treated as production
+    if (cleanHost === 'api.nasven.com') {
+      return 'production';
+    }
+  }
+
+  return process.env.NODE_ENV || 'development';
+}
+
 app.get('/health', async (c) => {
   const dbHealth = await db.checkHealth();
+  const host = c.req.header('host') || c.req.header('x-forwarded-host') || '';
+  const currentEnv = getEnvironmentMode(host);
 
   return c.json({
     status: 'UP',
@@ -52,7 +80,7 @@ app.get('/health', async (c) => {
       engine: 'PostgreSQL (Standard TCP/SSL Pool)',
       ...dbHealth,
     },
-    environment: process.env.NODE_ENV || 'development',
+    environment: currentEnv,
     uptime: process.uptime(),
   });
 });

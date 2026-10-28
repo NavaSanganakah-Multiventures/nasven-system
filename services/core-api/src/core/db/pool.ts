@@ -65,7 +65,8 @@ class DatabaseManager {
     text: string,
     params: any[] = []
   ): Promise<QueryResult<T>> {
-    if (this.isMockActive || !this.pool) {
+    // In test mode, or if pool is completely uninitialized, use mock store
+    if ((process.env.NODE_ENV === 'test' && this.isMockActive) || !this.pool) {
       const mockRes = MockDatabaseStore.getInstance().execute(text, params);
       return {
         rows: mockRes.rows as T[],
@@ -79,6 +80,7 @@ class DatabaseManager {
     const start = Date.now();
     try {
       const res = await this.pool.query<T>(text, params);
+      this.isMockActive = false; // Query succeeded on real DB
       const duration = Date.now() - start;
       if (env.NODE_ENV === 'development' && duration > 200) {
         console.warn(`[NASVEN-DB] Slow query (${duration}ms):`, text.slice(0, 100));
@@ -109,16 +111,15 @@ class DatabaseManager {
   }> {
     const start = Date.now();
     try {
-      if (!this.pool || this.isMockActive) {
-        // Attempt quick reconnect if mock was active
-        if (!this.pool) {
-          this.initPool();
-        }
+      if (!this.pool) {
+        this.initPool();
       }
 
-      if (this.pool && !this.isMockActive) {
+      if (this.pool) {
+        // Attempt ping against real local PostgreSQL
         await this.pool.query('SELECT 1 AS ping');
         this.isConnected = true;
+        this.isMockActive = false; // Successfully pinged real DB, clear mock flag
         return {
           status: 'healthy',
           latencyMs: Date.now() - start,
