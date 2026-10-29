@@ -8,7 +8,7 @@
 
 ## 1. Public Authentication Endpoints
 
-### 1.1 User Registration (`POST /api/v1/auth/signup`)
+### 1.1 Organization Owner Registration (`POST /api/v1/auth/signup`)
 Creates a new tenant account, owner record, and provisions default organization workspace.
 * **Headers:** `Content-Type: application/json`
 * **Request Body:**
@@ -27,6 +27,39 @@ Creates a new tenant account, owner record, and provisions default organization 
   "data": {
     "user": { "id": "usr_uuid", "email": "acharya@nasven.com", "fullName": "Acharya Pandit Dheerendra Tripathi", "orgId": "org_uuid", "role": "OWNER" },
     "tokens": { "accessToken": "eyJhbGciOi...", "refreshToken": "e0117741...", "expiresIn": "15m" }
+  }
+}
+```
+
+### 1.1b Global Student Self-Registration (`POST /api/v1/auth/student/register`)
+Allows students to register independently without needing to create or select an organization. Automatically sets `role: STUDENT`, assigns to the default academy org, and provisions student profile & gamification records.
+* **Headers:** `Content-Type: application/json`
+* **Request Body:**
+```json
+{
+  "email": "student@example.com",
+  "password": "StudentPassword#2026",
+  "fullName": "Aarav Sharma",
+  "phone": "+919876543210"
+}
+```
+* **Success Response (HTTP 201 Created):**
+```json
+{
+  "success": true,
+  "data": {
+    "user": {
+      "id": "usr_uuid",
+      "email": "student@example.com",
+      "fullName": "Aarav Sharma",
+      "orgId": "00000000-0000-0000-0000-000000000001",
+      "role": "STUDENT"
+    },
+    "tokens": {
+      "accessToken": "eyJhbGciOi...",
+      "refreshToken": "7c8e...",
+      "expiresIn": "15m"
+    }
   }
 }
 ```

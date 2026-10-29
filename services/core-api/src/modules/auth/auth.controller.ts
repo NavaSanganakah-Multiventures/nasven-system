@@ -1,15 +1,32 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * In-House Authentication & User Management Controller
- * Handles Signup, Login, 2FA, Password Reset, Sessions & Org Members
+ * Handles Signup, Student Registration, Login, 2FA, Password Reset & Sessions
  */
 
 import { Context } from 'hono';
 import { AuthService } from './auth.service';
 import { TwoFactorService } from './two-factor.service';
 import { PasswordResetService } from './password-reset.service';
+import { StudentAuthService } from './student-auth.service';
 
 export class AuthController {
+  public static async registerStudent(c: Context) {
+    try {
+      const body = await c.req.json();
+      if (!body.email || !body.password || !body.fullName) {
+        return c.json(
+          { success: false, error: { code: 'INVALID_INPUT', message: 'Email, password, and fullName are required' } },
+          400
+        );
+      }
+      const result = await StudentAuthService.registerStudent(body);
+      return c.json({ success: true, message: 'Student registered successfully', data: result }, 201);
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'STUDENT_REGISTRATION_FAILED', message: err.message } }, 400);
+    }
+  }
+
   public static async signup(c: Context) {
     try {
       const body = await c.req.json();
@@ -18,6 +35,11 @@ export class AuthController {
           { success: false, error: { code: 'INVALID_INPUT', message: 'Email, password, and fullName are required' } },
           400
         );
+      }
+      // If no organization name is given and not an owner signup, default to Global Student Registration
+      if (!body.orgName && body.role !== 'OWNER') {
+        const result = await StudentAuthService.registerStudent(body);
+        return c.json({ success: true, message: 'Student registered successfully', data: result }, 201);
       }
       const result = await AuthService.register(body);
       return c.json({ success: true, data: result }, 201);
