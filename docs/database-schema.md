@@ -126,6 +126,47 @@
 | `content` | `TEXT` | NOT NULL | Notice Description |
 | `priority` | `VARCHAR(16)` | NOT NULL DEFAULT `'NORMAL'` | `'LOW'`, `'NORMAL'`, `'HIGH'`, `'URGENT'` |
 
+### `lms_scholar_register` (Statutory Student Scholar Register / दाखिल-खारिज)
+| Column | Type | Constraints | Description |
+|---|---|---|---|
+| `scholar_id` | `VARCHAR(64)` | PRIMARY KEY | Internal Scholar Identifier |
+| `org_id` | `VARCHAR(64)` | NOT NULL | Institution ID |
+| `scholar_number` | `VARCHAR(64)` | NOT NULL | Sequential SR / GR Register No |
+| `udise_pen_number` | `VARCHAR(32)` | NULLABLE | UDISE+ Permanent Education Number |
+| `samagra_id` | `VARCHAR(32)` | NULLABLE | State Student ID |
+| `family_id` | `VARCHAR(32)` | NULLABLE | State Family ID |
+| `first_name` | `VARCHAR(128)` | NOT NULL | Student First Name |
+| `last_name` | `VARCHAR(128)` | NULLABLE | Student Last Name |
+| `father_name` | `VARCHAR(128)` | NOT NULL | Father's Full Name |
+| `mother_name` | `VARCHAR(128)` | NOT NULL | Mother's Full Name |
+| `date_of_birth` | `DATE` | NOT NULL | Date of Birth in figures |
+| `dob_in_words` | `VARCHAR(255)` | NULLABLE | Date of Birth in words |
+| `status` | `VARCHAR(32)` | NOT NULL DEFAULT `'STUDYING'` | `'STUDYING'`, `'TC_ISSUED'`, `'STRUCK_OFF'`, `'ALUMNI'` |
+
+### `lms_transfer_certificates` (Transfer Certificate / TC Master)
+| Column | Type | Constraints | Description |
+|---|---|---|---|
+| `tc_id` | `VARCHAR(64)` | PRIMARY KEY | TC Identifier |
+| `org_id` | `VARCHAR(64)` | NOT NULL | School ID |
+| `scholar_id` | `VARCHAR(64)` | FK `lms_scholar_register(scholar_id)` | Linked Scholar |
+| `tc_number` | `VARCHAR(64)` | NOT NULL | Sequential TC Number (e.g. `TC/2026/0001`) |
+| `issue_date` | `DATE` | NOT NULL | Official issue date |
+| `date_of_leaving` | `DATE` | NOT NULL | Leaving date |
+| `reason_for_leaving` | `TEXT` | NOT NULL | Formal reason |
+| `is_dues_cleared` | `BOOLEAN` | NOT NULL DEFAULT `TRUE` | Dues clearance confirmation |
+| `verification_hash` | `VARCHAR(128)` | NOT NULL | SHA-256 for public QR anti-fraud verification |
+| `status` | `VARCHAR(32)` | NOT NULL DEFAULT `'ISSUED'` | `'APPLIED'`, `'APPROVED'`, `'ISSUED'`, `'CANCELLED'` |
+
+### `lms_student_certificates` (Character & Bonafide Certificates)
+| Column | Type | Constraints | Description |
+|---|---|---|---|
+| `certificate_id` | `VARCHAR(64)` | PRIMARY KEY | Certificate Identifier |
+| `org_id` | `VARCHAR(64)` | NOT NULL | School ID |
+| `scholar_id` | `VARCHAR(64)` | FK `lms_scholar_register(scholar_id)` | Linked Scholar |
+| `certificate_type` | `VARCHAR(64)` | NOT NULL | `'CHARACTER'`, `'BONAFIDE'`, `'FEE_STRUCTURE'` |
+| `certificate_number` | `VARCHAR(64)` | NOT NULL | Sequential Certificate Number |
+| `verification_hash` | `VARCHAR(128)` | NOT NULL | SHA-256 Verification Hash |
+
 ---
 
 ## 3. Maintenance Routine (`cleanup-cron.sql`)

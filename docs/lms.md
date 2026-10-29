@@ -728,3 +728,168 @@ Content-Type: application/json
   }
   ```
 * **List Announcements:** `GET https://api.nasven.com/api/v1/lms/school/announcements`
+
+
+---
+
+## 9. School Scholar Register (दाखिल-खारिज पंजी) & Transfer Certificate (TC) Engine
+
+Compliant with CBSE, State Education Boards (MP Board / UP Board), and UDISE+ Standards.
+
+### 9.1 Register Scholar into Statutory Registry (`POST /api/v1/lms/school/scholars`)
+* **URL:** `POST https://api.nasven.com/api/v1/lms/school/scholars`
+* **RBAC:** `OWNER`, `ADMIN`, `MANAGER`
+* **Headers:** `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
+* **Request Body:**
+```json
+{
+  "firstName": "Devendra",
+  "lastName": "Shukla",
+  "fatherName": "Pt. Ramsevak Shukla",
+  "fatherOccupation": "Adhyapak / Vedic Scholar",
+  "motherName": "Smt. Shanti Devi",
+  "motherOccupation": "Homemaker",
+  "dateOfBirth": "2010-06-15",
+  "dobInWords": "Fifteen June Two Thousand Ten",
+  "gender": "MALE",
+  "category": "GENERAL",
+  "religion": "Hindu",
+  "nationality": "Indian",
+  "admissionClass": "Class 9",
+  "currentClass": "Class 9",
+  "udisePenNumber": "PEN20260987654",
+  "samagraId": "109876543",
+  "familyId": "87654321",
+  "aadharNumber": "432187650987",
+  "contactPhone": "+919876511223",
+  "localAddress": "Ward No 2, Gindorhat, Biaora, Rajgarh, MP",
+  "permanentAddress": "Ward No 2, Gindorhat, Biaora, Rajgarh, MP"
+}
+```
+* **Success Response (HTTP 201 Created):**
+```json
+{
+  "success": true,
+  "data": {
+    "scholar_id": "sch_1793240001_abc",
+    "scholar_number": "SR-2026-0001",
+    "first_name": "Devendra",
+    "last_name": "Shukla",
+    "father_name": "Pt. Ramsevak Shukla",
+    "status": "STUDYING",
+    "udise_pen_number": "PEN20260987654",
+    "samagra_id": "109876543"
+  }
+}
+```
+
+### 9.2 Search & List Scholars (`GET /api/v1/lms/school/scholars`)
+* **URL:** `GET https://api.nasven.com/api/v1/lms/school/scholars?search=Devendra&class=Class 9&status=STUDYING`
+* **Headers:** `Authorization: Bearer <accessToken>`
+* **Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "total": 1,
+    "scholars": [
+      {
+        "scholar_id": "sch_1793240001_abc",
+        "scholar_number": "SR-2026-0001",
+        "first_name": "Devendra",
+        "last_name": "Shukla",
+        "father_name": "Pt. Ramsevak Shukla",
+        "current_class": "Class 9",
+        "status": "STUDYING"
+      }
+    ]
+  }
+}
+```
+
+### 9.3 Get Complete Scholar Dossier (`GET /api/v1/lms/school/scholars/:scholar_id`)
+* **URL:** `GET https://api.nasven.com/api/v1/lms/school/scholars/:scholar_id`
+* **Headers:** `Authorization: Bearer <accessToken>`
+* **Success Response (HTTP 200 OK):** Returns full student admission details, guardian information, statutory national/state IDs, along with any issued Transfer Certificate or character certificates.
+
+### 9.4 Issue Official Transfer Certificate (TC) (`POST /api/v1/lms/school/tc`)
+* **URL:** `POST https://api.nasven.com/api/v1/lms/school/tc`
+* **RBAC:** `OWNER`, `ADMIN`, `MANAGER`
+* **Headers:** `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
+* **Financial Dues Check:** `isDuesCleared` must be `true`. If `false`, returns `400 Bad Request (DUES_PENDING)`.
+* **Request Body:**
+```json
+{
+  "scholarId": "sch_1793240001_abc",
+  "reasonForLeaving": "Admitted to Higher Gurukul Research Academy",
+  "lastClassStudied": "Class 10",
+  "lastExamStatus": "PASSED",
+  "isDuesCleared": true,
+  "totalWorkingDays": 220,
+  "totalPresentDays": 215,
+  "conductAndCharacter": "Exemplary",
+  "generalRemarks": "Passed with First Class Honours in Vedic Mathematics and Shastras"
+}
+```
+* **Success Response (HTTP 201 Created):**
+```json
+{
+  "success": true,
+  "message": "Transfer Certificate generated and recorded successfully",
+  "data": {
+    "tc_id": "tc_1793240002_xyz",
+    "tc_number": "TC/2026/0001",
+    "scholar_id": "sch_1793240001_abc",
+    "status": "ISSUED",
+    "verification_hash": "a1b2c3d4e5f6...",
+    "verificationUrl": "https://api.nasven.com/api/v1/lms/school/tc/verify/TC%2F2026%2F0001"
+  }
+}
+```
+* **Auto Status Transition:** Scholar status in `lms_scholar_register` is automatically updated to `TC_ISSUED` and active batch enrollments are marked inactive.
+
+### 9.5 Public Anti-Fraud QR Verification (`GET /api/v1/lms/school/tc/verify/:tc_number`)
+* **URL:** `GET https://api.nasven.com/api/v1/lms/school/tc/verify/:tc_number`
+* **Authentication:** **None (Public Endpoint for external verification)**
+* **Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "valid": true,
+  "data": {
+    "tc_number": "TC/2026/0001",
+    "school_name": "NAVASANGANAKAH GURUKUL",
+    "first_name": "Devendra",
+    "last_name": "Shukla",
+    "father_name": "Pt. Ramsevak Shukla",
+    "date_of_leaving": "2026-10-29",
+    "status": "ISSUED",
+    "verification_hash": "a1b2c3d4e5f6..."
+  }
+}
+```
+
+### 9.6 Issue Institutional Certificate (`POST /api/v1/lms/school/certificates`)
+* **URL:** `POST https://api.nasven.com/api/v1/lms/school/certificates`
+* **RBAC:** `OWNER`, `ADMIN`, `MANAGER`
+* **Headers:** `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
+* **Request Body:**
+```json
+{
+  "scholarId": "sch_1793240001_abc",
+  "certificateType": "CHARACTER",
+  "purpose": "State Sanskrit Board Olympiad Entry"
+}
+```
+* **Success Response (HTTP 201 Created):**
+```json
+{
+  "success": true,
+  "data": {
+    "certificate_id": "cert_1793240003_ghi",
+    "certificate_type": "CHARACTER",
+    "certificate_number": "CERT/CHARACTER/240003",
+    "verification_hash": "c7d8e9f0..."
+  }
+}
+```
