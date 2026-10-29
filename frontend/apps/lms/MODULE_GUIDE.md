@@ -1,11 +1,25 @@
-# LMS & Gurukul Suite - AI Module Guide
+# Aditya Anveshan Swadhyay Vedika (आदित्य अन्वेषण स्वाध्याय वेदिका) - AI Module Guide
 
+**Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
+**Brand:** NASVEN  
 **Scope:** `frontend/apps/lms`  
-**Backend API Specification:** `backend/docs/lms.md`  
-**Shared Design System:** `@nasven/ui` in `frontend/packages/ui`  
+**Package:** `@nasven/lms`  
+**Backend API Specification:** `backend/docs/lms.md` (`/api/v1/lms/*`)  
 
-## Module Isolation Rules
-1. AI operating in this directory must NEVER modify files in adjacent applications (`crm/`, `books/`, etc.).
-2. Consume endpoints strictly from `backend/docs/lms.md` (`/api/v1/lms/*`).
-3. Core features: Scholar Register (SR Master), Transfer Certificates (TC), Batches, Daily Attendance, Timetable, Live Vedika (LiveKit WebRTC + Whiteboard).
+---
 
+## 1. Module Overview & UI Capabilities
+Aditya Anveshan Swadhyay Vedika is our sovereign LMS portal designed for Gurukuls, Schools, Colleges, and Self-Study Education Centers:
+- **3D Aditya Mandala:** Three.js sacred geometric 3D visualization (`components/AdityaMandala3D.tsx`).
+- **Live Vedika (लाइव वेदिका):** Sovereign real-time video classroom and collaborative whiteboard over LiveKit WebRTC (`components/LiveVedikaView.tsx`).
+- **Course Marketplace & Curriculum:** Modular course viewer with chapters, lessons, video streaming, and completion tracking (`components/CourseViewerModal.tsx`, `components/CourseCard.tsx`).
+- **AI Doubt Solver (जिज्ञासा समाधान):** Real-time student doubt resolver with cognitive explanations (`components/DoubtSolverView.tsx`).
+- **Gamification & Learning Path:** Karma points, badges, milestones, and achievements (`components/GamificationView.tsx`, `components/LearningPathView.tsx`).
+- **Interactive Quiz Engine & Notes Vault:** Formative assessments with instant feedback, notes repository (`components/QuizEngineView.tsx`, `components/NotesVaultView.tsx`).
+
+---
+
+## 2. In-Repo AI Guardrails (Strict Isolation)
+1. **Directory Boundary:** When working on LMS, the AI must STRICTLY operate inside `frontend/apps/lms/`. Never modify files in adjacent applications (`crm/`, `books/`, `astrology/`, etc.) or `backend/`.
+2. **API Alignment:** Always align frontend requests and responses with `backend/docs/lms.md`.
+3. **Authentication:** Bearer JWT Access Token from `localStorage.getItem('nasven_access_token')` with `org_id` context.
