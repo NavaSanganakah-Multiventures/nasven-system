@@ -20,8 +20,13 @@ import { LmsLivePollsController } from './lms.live-polls.controller';
 import { LmsMarketplaceController } from './lms.marketplace.controller';
 import { LmsSchoolController } from './lms.school.controller';
 import { LmsAcademicsController } from './lms.academics.controller';
+import { LmsScholarRegisterController } from './lms.scholar-register.controller';
+import { LmsCertificatesController } from './lms.certificates.controller';
 
 export const lmsRouter = new Hono();
+
+// Public Verification (No Auth Required)
+lmsRouter.get('/school/tc/verify/:tc_number', LmsCertificatesController.verifyTransferCertificate);
 
 // Global Auth Protection
 lmsRouter.use('*', authMiddleware);
@@ -53,6 +58,16 @@ lmsRouter.post('/school/grades', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'S
 lmsRouter.get('/school/grades/my', LmsAcademicsController.getMyGrades);
 lmsRouter.post('/school/announcements', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsAcademicsController.createAnnouncement);
 lmsRouter.get('/school/announcements', LmsAcademicsController.listAnnouncements);
+
+// 3b. Scholar Register (दाखिल-खारिज पंजी) & TC Engine
+lmsRouter.post('/school/scholars', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsScholarRegisterController.registerScholar);
+lmsRouter.get('/school/scholars', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), LmsScholarRegisterController.listScholars);
+lmsRouter.get('/school/scholars/:scholar_id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), LmsScholarRegisterController.getScholar);
+lmsRouter.put('/school/scholars/:scholar_id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsScholarRegisterController.updateScholar);
+lmsRouter.post('/school/tc', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsCertificatesController.issueTransferCertificate);
+lmsRouter.get('/school/tc/:tc_id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), LmsCertificatesController.getTransferCertificate);
+lmsRouter.post('/school/certificates', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsCertificatesController.issueCertificate);
+lmsRouter.get('/school/certificates', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), LmsCertificatesController.listCertificates);
 
 // 4. Student Profile, Enrollment & Progress
 lmsRouter.get('/student/profile', LmsStudentController.getProfile);

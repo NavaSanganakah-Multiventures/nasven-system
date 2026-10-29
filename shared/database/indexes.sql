@@ -61,3 +61,11 @@ CREATE INDEX IF NOT EXISTS idx_timetable_batch_day ON lms_timetable_slots (batch
 CREATE INDEX IF NOT EXISTS idx_exam_grades_student ON lms_exam_grades (student_id, exam_name);
 CREATE INDEX IF NOT EXISTS idx_exam_grades_batch ON lms_exam_grades (batch_id, exam_name);
 CREATE INDEX IF NOT EXISTS idx_announcements_org_date ON lms_school_announcements (org_id, published_at DESC);
+
+-- School Scholar Register & Transfer Certificate (TC) Indexes
+CREATE INDEX IF NOT EXISTS idx_scholar_org_number ON lms_scholar_register (org_id, scholar_number);
+CREATE INDEX IF NOT EXISTS idx_scholar_org_status ON lms_scholar_register (org_id, status, current_class);
+CREATE INDEX IF NOT EXISTS idx_tc_org_number ON lms_transfer_certificates (org_id, tc_number);
+CREATE INDEX IF NOT EXISTS idx_tc_scholar ON lms_transfer_certificates (scholar_id);
+CREATE INDEX IF NOT EXISTS idx_tc_verification ON lms_transfer_certificates (verification_hash);
+CREATE INDEX IF NOT EXISTS idx_cert_org_type ON lms_student_certificates (org_id, certificate_type, issue_date DESC);
