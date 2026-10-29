@@ -22,10 +22,12 @@ export class DatabaseMigrator {
   private readonly migrationsDir: string;
 
   private constructor() {
-    this.migrationsDir = path.resolve(
-      process.cwd(),
-      'shared/database/migrations'
-    );
+    const candidates = [
+      path.resolve(process.cwd(), 'backend/shared/database/migrations'),
+      path.resolve(process.cwd(), 'shared/database/migrations'),
+      path.resolve(__dirname, '../../../../shared/database/migrations')
+    ];
+    this.migrationsDir = candidates.find((c) => fs.existsSync(c)) || candidates[0];
   }
 
   public static getInstance(): DatabaseMigrator {

@@ -1,12 +1,16 @@
 {
-  "name": "ai-studio-applet",
-  "version": "0.1.0",
+  "name": "nasven-system",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000 -H 0.0.0.0",
     "build": "next build",
     "start": "PORT=${PORT:-3000} next start -H 0.0.0.0",
-    "start:server": "tsx services/core-api/src/server.ts",
+    "start:server": "tsx backend/services/core-api/src/server.ts",
+    "test:server": "tsx backend/tests/test-universal-subscriptions-and-smtp.ts",
+    "ci:check-limits": "tsx backend/scripts/ci/check-file-limits.ts",
+    "ci:verify-db": "tsx backend/scripts/ci/verify-database-schema.ts",
+    "ci:run-migrations": "tsx backend/scripts/ci/run-migrations.ts",
     "lint": "eslint .",
     "clean": "next clean"
   },

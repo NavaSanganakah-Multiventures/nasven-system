@@ -37,7 +37,7 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Enforce Rule 12 Modularity (Sub-250 Lines Limit)
-        run: npx tsx scripts/ci/check-file-limits.ts
+        run: npx tsx backend/scripts/ci/check-file-limits.ts
 
       - name: Execute Linter
         run: npm run lint
@@ -83,7 +83,7 @@ jobs:
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
           PGPASSWORD: 'NasvenDB@2026Secure'
-        run: npx tsx scripts/ci/run-migrations.ts
+        run: npx tsx backend/scripts/ci/run-migrations.ts
 
       - name: Run Schema Drift & Symmetry Verifier
         env:
@@ -93,7 +93,7 @@ jobs:
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
           PGPASSWORD: 'NasvenDB@2026Secure'
-        run: npx tsx scripts/ci/verify-database-schema.ts
+        run: npx tsx backend/scripts/ci/verify-database-schema.ts
 
   api-integration-tests:
     name: API Integration & Regression Test Suite
@@ -137,7 +137,7 @@ jobs:
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
           PGPASSWORD: 'NasvenDB@2026Secure'
-        run: npx tsx scripts/ci/run-migrations.ts
+        run: npx tsx backend/scripts/ci/run-migrations.ts
 
       - name: Start Ephemeral Core API Server
         env:
@@ -150,7 +150,7 @@ jobs:
           PGUSER: 'nasven_user'
           PGPASSWORD: 'NasvenDB@2026Secure'
         run: |
-          npx tsx services/core-api/src/server.ts &
+          npx tsx backend/services/core-api/src/server.ts &
           echo "Waiting for Core API Server on http://127.0.0.1:3000/health..."
           for i in {1..30}; do
             if curl -s http://127.0.0.1:3000/health | grep -q '"status":"UP"'; then
@@ -161,20 +161,20 @@ jobs:
           done
 
       - name: Execute Universal Subscriptions & Dual-Zone SMTP Test Suite
-        run: npx tsx tests/test-universal-subscriptions-and-smtp.ts
+        run: npx tsx backend/tests/test-universal-subscriptions-and-smtp.ts
 
       - name: Execute School Scholar Register & TC Engine Test Suite
-        run: npx tsx tests/test-school-scholar-and-tc.ts
+        run: npx tsx backend/tests/test-school-scholar-and-tc.ts
 
       - name: Execute LMS Marketplace & School Management Test Suite
-        run: npx tsx tests/test-marketplace-and-school.ts
+        run: npx tsx backend/tests/test-marketplace-and-school.ts
 
       - name: Execute Comprehensive Endpoint Verification
-        run: bash tests/test-all-endpoints.sh
+        run: bash backend/tests/test-all-endpoints.sh
 
       - name: Execute LMS & Gurukul Suite Shell Tests
-        run: bash tests/test-lms-comprehensive.sh
+        run: bash backend/tests/test-lms-comprehensive.sh
 
       - name: Teardown Ephemeral Test Server
         if: always()
-        run: pkill -f "tsx services/core-api/src/server.ts" || true
+        run: pkill -f "tsx backend/services/core-api/src/server.ts" || true

@@ -3,7 +3,7 @@
  * Health Endpoint Route Handler
  */
 
-import { app } from '@/services/core-api/src/index';
+import { app } from '@/backend/services/core-api/src/index';
 
 export const dynamic = 'force-dynamic';
 

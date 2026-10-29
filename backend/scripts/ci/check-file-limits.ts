@@ -9,7 +9,12 @@ import path from 'node:path';
 
 const MAX_LINES_PER_FILE = 250;
 const WARNING_THRESHOLD = 220;
-const TARGET_DIR = path.resolve(process.cwd(), 'services/core-api/src');
+const candidateDirs = [
+  path.resolve(process.cwd(), 'backend/services/core-api/src'),
+  path.resolve(process.cwd(), 'services/core-api/src'),
+  path.resolve(__dirname, '../../services/core-api/src')
+];
+const TARGET_DIR = candidateDirs.find((d) => fs.existsSync(d)) || candidateDirs[0];
 
 interface FileCheckResult {
   filePath: string;

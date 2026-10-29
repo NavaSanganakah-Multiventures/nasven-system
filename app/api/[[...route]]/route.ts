@@ -4,7 +4,7 @@
  * Allows full-stack dev server & Cloud Run deployment to execute all REST APIs seamlessly.
  */
 
-import { app } from '@/services/core-api/src/index';
+import { app } from '@/backend/services/core-api/src/index';
 
 export const dynamic = 'force-dynamic';
 

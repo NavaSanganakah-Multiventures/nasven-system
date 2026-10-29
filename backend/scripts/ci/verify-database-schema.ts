@@ -89,7 +89,12 @@ async function verifyDatabaseSchema() {
   try {
     // 1. Migration Completeness Check
     console.log('1. Checking Migration Completeness & Checksum Integrity...');
-    const migrationsDir = path.resolve(process.cwd(), 'shared/database/migrations');
+    const candidateDirs = [
+      path.resolve(process.cwd(), 'backend/shared/database/migrations'),
+      path.resolve(process.cwd(), 'shared/database/migrations'),
+      path.resolve(__dirname, '../../shared/database/migrations')
+    ];
+    const migrationsDir = candidateDirs.find((d) => fs.existsSync(d)) || candidateDirs[0];
     const diskFiles = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort();
 
     const dbMigRes = await db.query('SELECT version, name FROM _schema_migrations ORDER BY id ASC');
