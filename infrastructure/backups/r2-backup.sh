@@ -20,3 +20,4 @@ fi
 # Retain last 7 days locally
 find "${BACKUP_DIR}" -type f -name "*.sql.gz" -mtime +7 -delete
 echo "[SUCCESS] Backup complete."
+

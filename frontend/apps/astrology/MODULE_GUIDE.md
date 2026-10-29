@@ -8,3 +8,4 @@
 1. AI operating in this directory must NEVER modify files in adjacent applications.
 2. Consume endpoints strictly from `backend/docs/worker.md` (FastAPI worker for Ephemeris, Kundali, Horoscopes, Panchang).
 3. Core features: Kundali Charts, Dasha calculations, Vedic Panchang, Horoscope matching.
+

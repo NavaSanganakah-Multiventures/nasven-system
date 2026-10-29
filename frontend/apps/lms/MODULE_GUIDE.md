@@ -8,3 +8,4 @@
 1. AI operating in this directory must NEVER modify files in adjacent applications (`crm/`, `books/`, etc.).
 2. Consume endpoints strictly from `backend/docs/lms.md` (`/api/v1/lms/*`).
 3. Core features: Scholar Register (SR Master), Transfer Certificates (TC), Batches, Daily Attendance, Timetable, Live Vedika (LiveKit WebRTC + Whiteboard).
+

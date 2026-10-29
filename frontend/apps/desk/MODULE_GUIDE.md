@@ -8,3 +8,4 @@
 1. AI operating in this directory must NEVER modify files in adjacent applications.
 2. Consume endpoints strictly from `backend/docs/desk.md` (`/api/v1/desk/*`).
 3. Core features: Support Tickets, SLA tracking, Assignments.
+

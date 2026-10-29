@@ -8,3 +8,4 @@
 1. AI operating in this directory must NEVER modify files in adjacent applications.
 2. Consume endpoints strictly from `backend/docs/subscriptions.md` (`/api/v1/subscriptions/*`).
 3. Core features: Dynamic Plans Management, Quotas, Feature Gating, Dual-Zone SMTP Configuration.
+

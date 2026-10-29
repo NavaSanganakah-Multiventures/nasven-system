@@ -4,3 +4,4 @@
 **Brand:** NASVEN  
 
 Authoritative shared TypeScript interfaces, database entity definitions, and API contract types mirroring `backend/docs/`.
+
