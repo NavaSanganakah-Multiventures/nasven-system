@@ -109,3 +109,34 @@ curl -X POST https://api.nasven.com/api/v1/system/migrations/apply \
   }
 }
 ```
+
+
+---
+
+## 5. Automated CI/CD Quality Gate & Database Schema Symmetry Verifier
+
+To prevent database schema drift, missing tables, or broken migrations from entering production, the GitHub Actions CI pipeline enforces automated verification.
+
+### 5.1 Schema Drift & Match/Unmatch Verification (`scripts/ci/verify-database-schema.ts`)
+Run locally or in CI:
+```bash
+npx tsx scripts/ci/verify-database-schema.ts
+```
+
+**Audit Checks Performed:**
+1. **Migration Completeness:** Verifies that all `shared/database/migrations/*.sql` have been executed and recorded in `_schema_migrations`.
+2. **Table Symmetry (Match/Unmatch):** Confirms that all core operational tables exist in PostgreSQL (`organizations`, `users`, `subscription_plans`, `lms_scholar_register`, `lms_transfer_certificates`, etc.).
+3. **Multi-Tenancy Isolation (`org_id`):** Ensures that every operational table enforces `org_id` column for tenant isolation.
+4. **Index Verification:** Validates that composite B-tree indexes defined in `indexes.sql` exist in PostgreSQL.
+
+### 5.2 Rule 12 Modularity & Line-Limit Guard (`scripts/ci/check-file-limits.ts`)
+```bash
+npx tsx scripts/ci/check-file-limits.ts
+```
+Scans all TypeScript source files in `services/core-api/src/` to strictly enforce that no file exceeds the 250-line limit.
+
+### 5.3 GitHub Actions Workflow (`.github/workflows/ci.yml`)
+The workflow automatically runs on `push` to `main` and `feat/**`, as well as on all Pull Requests (`pull_request`), executing:
+* Job 1: `code-quality` (ESLint, `tsc --noEmit`, `check-file-limits.ts`)
+* Job 2: `database-schema-integrity` (Ephemeral PostgreSQL 17 container, migrations runner, schema symmetry verifier)
+* Job 3: `api-integration-tests` (Live endpoint testing, subscription upgrades, TC anti-fraud verification, LMS marketplace)

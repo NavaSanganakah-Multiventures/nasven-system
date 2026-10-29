@@ -1,0 +1,180 @@
+name: Nasven Continuous Quality & Symmetry Gate
+
+on:
+  push:
+    branches:
+      - main
+      - 'feat/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code-quality:
+    name: Code Quality & Modularity Guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Strict TypeScript Compilation Check
+        run: npx tsc --noEmit
+
+      - name: Enforce Rule 12 Modularity (Sub-250 Lines Limit)
+        run: npx tsx scripts/ci/check-file-limits.ts
+
+      - name: Execute Linter
+        run: npm run lint
+
+  database-schema-integrity:
+    name: Database Schema Symmetry & Drift Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: nasven_user
+          POSTGRES_PASSWORD: NasvenDB@2026Secure
+          POSTGRES_DB: nasven_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Execute Database Migration Pipeline
+        env:
+          USE_REAL_DB: 'true'
+          PGHOST: '127.0.0.1'
+          PGPORT: '5432'
+          PGDATABASE: 'nasven_db'
+          PGUSER: 'nasven_user'
+          PGPASSWORD: 'NasvenDB@2026Secure'
+        run: npx tsx scripts/ci/run-migrations.ts
+
+      - name: Run Schema Drift & Symmetry Verifier
+        env:
+          USE_REAL_DB: 'true'
+          PGHOST: '127.0.0.1'
+          PGPORT: '5432'
+          PGDATABASE: 'nasven_db'
+          PGUSER: 'nasven_user'
+          PGPASSWORD: 'NasvenDB@2026Secure'
+        run: npx tsx scripts/ci/verify-database-schema.ts
+
+  api-integration-tests:
+    name: API Integration & Regression Test Suite
+    needs: [code-quality, database-schema-integrity]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: nasven_user
+          POSTGRES_PASSWORD: NasvenDB@2026Secure
+          POSTGRES_DB: nasven_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Execute Database Migration Pipeline
+        env:
+          USE_REAL_DB: 'true'
+          PGHOST: '127.0.0.1'
+          PGPORT: '5432'
+          PGDATABASE: 'nasven_db'
+          PGUSER: 'nasven_user'
+          PGPASSWORD: 'NasvenDB@2026Secure'
+        run: npx tsx scripts/ci/run-migrations.ts
+
+      - name: Start Ephemeral Core API Server
+        env:
+          NODE_ENV: development
+          USE_REAL_DB: 'true'
+          PORT: 3000
+          PGHOST: '127.0.0.1'
+          PGPORT: '5432'
+          PGDATABASE: 'nasven_db'
+          PGUSER: 'nasven_user'
+          PGPASSWORD: 'NasvenDB@2026Secure'
+        run: |
+          npx tsx services/core-api/src/server.ts &
+          echo "Waiting for Core API Server on http://127.0.0.1:3000/health..."
+          for i in {1..30}; do
+            if curl -s http://127.0.0.1:3000/health | grep -q '"status":"UP"'; then
+              echo "Core API server is UP and healthy."
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Execute Universal Subscriptions & Dual-Zone SMTP Test Suite
+        run: npx tsx tests/test-universal-subscriptions-and-smtp.ts
+
+      - name: Execute School Scholar Register & TC Engine Test Suite
+        run: npx tsx tests/test-school-scholar-and-tc.ts
+
+      - name: Execute LMS Marketplace & School Management Test Suite
+        run: npx tsx tests/test-marketplace-and-school.ts
+
+      - name: Execute Comprehensive Endpoint Verification
+        run: bash tests/test-all-endpoints.sh
+
+      - name: Execute LMS & Gurukul Suite Shell Tests
+        run: bash tests/test-lms-comprehensive.sh
+
+      - name: Teardown Ephemeral Test Server
+        if: always()
+        run: pkill -f "tsx services/core-api/src/server.ts" || true

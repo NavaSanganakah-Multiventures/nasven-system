@@ -40,6 +40,15 @@ export const env = {
   LIVEKIT_API_SECRET:
     process.env.LIVEKIT_API_SECRET || 'nasven_livekit_secret_2026_super_secure',
 
+  // Platform Master SMTP Gateway (Zero-Vendor-Lockin Standard SMTP)
+  SMTP_HOST: process.env.SMTP_HOST || '127.0.0.1',
+  SMTP_PORT: Number(process.env.SMTP_PORT || 587),
+  SMTP_SECURE: process.env.SMTP_SECURE === 'true' || process.env.SMTP_PORT === '465',
+  SMTP_USER: process.env.SMTP_USER || '',
+  SMTP_PASS: process.env.SMTP_PASS || '',
+  SMTP_FROM_EMAIL: process.env.SMTP_FROM_EMAIL || 'info@navasanganakah.com',
+  SMTP_FROM_NAME: 'NAVASANGANAKAH MULTIVENTURES (NASVEN)',
+
   // CORS Origins
   ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS
     ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim())

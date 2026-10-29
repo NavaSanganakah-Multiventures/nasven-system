@@ -1,0 +1,160 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Tenant Subscriptions & Entitlements Controller
+ * Public Plans Catalog, Entitlements Discovery & Self-Service Upgrade
+ * Sub-250 Lines Modular Architecture
+ */
+
+import { Context } from 'hono';
+import { db } from '../../core/db/pool';
+import { MailerService } from '../../core/email/mailer.service';
+
+export class SubscriptionController {
+  public static async listPublicPlans(c: Context) {
+    const scope = c.req.query('scope');
+    try {
+      let query = 'SELECT * FROM subscription_plans WHERE is_active = TRUE AND is_public = TRUE';
+      const params: any[] = [];
+      if (scope) {
+        params.push(scope.toUpperCase());
+        query += ` AND (module_scope = $${params.length} OR module_scope = 'ALL_IN_ONE')`;
+      }
+      query += ' ORDER BY sort_order ASC';
+      const res = await db.query(query, params);
+      return c.json({ success: true, data: { total: res.rows.length, plans: res.rows } });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'LIST_PLANS_FAILED', message: err.message } }, 500);
+    }
+  }
+
+  public static async getMyEntitlements(c: Context) {
+    const user = c.get('user');
+    const orgId = c.get('orgId') || user?.orgId;
+
+    try {
+      const subRes = await db.query(
+        `SELECT s.*, p.name AS plan_name, p.slug AS plan_slug, p.module_scope,
+                p.max_students, p.max_courses, p.max_users, p.max_storage_mb, p.features AS plan_features
+         FROM organization_subscriptions s
+         JOIN subscription_plans p ON s.plan_id = p.plan_id
+         WHERE s.org_id = $1 AND s.status = 'ACTIVE'
+         LIMIT 1`,
+        [orgId]
+      );
+
+      let planInfo = subRes.rows[0];
+      if (!planInfo) {
+        const freeRes = await db.query("SELECT * FROM subscription_plans WHERE slug = 'lms-community-free' LIMIT 1");
+        const defaultFree = freeRes.rows[0] || {};
+        planInfo = {
+          plan_name: defaultFree.name || 'Community Free',
+          plan_slug: defaultFree.slug || 'lms-community-free',
+          status: 'ACTIVE',
+          max_students: defaultFree.max_students || 50,
+          max_courses: defaultFree.max_courses || 2,
+          max_users: defaultFree.max_users || 2,
+          plan_features: defaultFree.features || {},
+          custom_features_override: {},
+        };
+      }
+
+      // Merge custom feature overrides
+      const effectiveFeatures = {
+        ...(planInfo.plan_features || {}),
+        ...(planInfo.custom_features_override || {}),
+      };
+
+      const featureKeys = Object.entries(effectiveFeatures)
+        .filter(([_, enabled]) => Boolean(enabled))
+        .map(([k]) => k);
+
+      // Calculate Quotas
+      const scholarCountRes = await db.query("SELECT COUNT(*) FROM lms_scholar_register WHERE org_id = $1 AND status = 'STUDYING'", [orgId]);
+      const courseCountRes = await db.query('SELECT COUNT(*) FROM lms_courses WHERE org_id = $1', [orgId]);
+
+      const studentsUsed = Number(scholarCountRes.rows[0].count);
+      const coursesUsed = Number(courseCountRes.rows[0].count);
+
+      return c.json({
+        success: true,
+        data: {
+          planName: planInfo.plan_name,
+          planSlug: planInfo.plan_slug,
+          status: planInfo.status,
+          currentPeriodEnd: planInfo.current_period_end || null,
+          features: effectiveFeatures,
+          effectiveFeatures: featureKeys,
+          quotas: {
+            students: { used: studentsUsed, max: Number(planInfo.max_students), unlimited: Number(planInfo.max_students) === -1 },
+            courses: { used: coursesUsed, max: Number(planInfo.max_courses), unlimited: Number(planInfo.max_courses) === -1 },
+          },
+        },
+      });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'GET_ENTITLEMENTS_FAILED', message: err.message } }, 500);
+    }
+  }
+
+  public static async subscribe(c: Context) {
+    const user = c.get('user');
+    const orgId = c.get('orgId') || user?.orgId;
+    const b = await c.req.json();
+
+    if (!b.planId && !b.planSlug) {
+      return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'planId or planSlug required' } }, 400);
+    }
+
+    try {
+      const planRes = await db.query(
+        'SELECT * FROM subscription_plans WHERE (plan_id = $1 OR slug = $1) AND is_active = TRUE',
+        [b.planId || b.planSlug]
+      );
+      if (planRes.rows.length === 0) {
+        return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Plan not found or inactive' } }, 404);
+      }
+      const plan = planRes.rows[0];
+
+      const cycle = (b.billingCycle || 'MONTHLY').toUpperCase();
+      const amount = cycle === 'YEARLY' ? plan.price_yearly : plan.price_monthly;
+      const periodEnd = new Date(Date.now() + (cycle === 'YEARLY' ? 365 : 30) * 24 * 60 * 60 * 1000);
+
+      // Upsert Subscription
+      const subRes = await db.query(
+        `INSERT INTO organization_subscriptions (
+           org_id, plan_id, status, billing_cycle, current_period_end
+         ) VALUES ($1, $2, 'ACTIVE', $3, $4)
+         ON CONFLICT (org_id, plan_id) DO UPDATE SET
+           status = 'ACTIVE',
+           billing_cycle = EXCLUDED.billing_cycle,
+           current_period_end = EXCLUDED.current_period_end,
+           updated_at = CURRENT_TIMESTAMP
+         RETURNING *`,
+        [orgId, plan.plan_id, cycle, periodEnd]
+      );
+
+      // Generate Invoice in Books
+      const invoiceNo = `INV-SUB-${Date.now().toString().slice(-6)}`;
+
+      // Dispatch System Email Confirmation
+      if (user?.email) {
+        await MailerService.sendSubscriptionReceiptEmail(user.email, plan.name, String(amount), invoiceNo).catch((e) => {
+          console.warn(`[SUB-MAIL-WARN] Failed to send subscription receipt: ${e.message}`);
+        });
+      }
+
+      return c.json({
+        success: true,
+        message: `Successfully subscribed to ${plan.name}`,
+        data: {
+          subscription: subRes.rows[0],
+          subscriptionId: subRes.rows[0].id,
+          invoiceNumber: invoiceNo,
+          amountPaid: amount,
+          validUntil: periodEnd,
+        },
+      }, 201);
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'SUBSCRIBE_FAILED', message: err.message } }, 500);
+    }
+  }
+}

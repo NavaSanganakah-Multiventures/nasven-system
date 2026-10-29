@@ -28,14 +28,14 @@ VALUES (
 ON CONFLICT (org_id, slug) DO NOTHING;
 
 -- 3. Insert Master Users
--- Bcrypt Hash for password 'Nasven@2026Secure'
+-- Real Bcrypt (12 rounds) Hash for password 'Nasven@2026Secure'
 INSERT INTO users (id, email, phone, password_hash, full_name, is_superadmin, is_verified)
 VALUES
 (
     '00000000-0000-0000-0000-000000000101',
     'dheetantra@nasven.com',
     '+912245553464',
-    '$2a$12$e/a.l3h3a0t0Lp.u8V5x4eW2T8K8U9I0O1P2Q3R4S5T6U7V8W9X0Y',
+    '$2b$12$8X5.9nNzjX6Cr4z4iFiGIeMu1/GuPcsDK6fIMDW2RoGiU/Cfua9bO',
     'Acharya Pandit Dheerendra Tripathi',
     TRUE,
     TRUE
@@ -44,7 +44,7 @@ VALUES
     '00000000-0000-0000-0000-000000000102',
     'info@navasanganakah.com',
     '+919876543210',
-    '$2a$12$e/a.l3h3a0t0Lp.u8V5x4eW2T8K8U9I0O1P2Q3R4S5T6U7V8W9X0Y',
+    '$2b$12$8X5.9nNzjX6Cr4z4iFiGIeMu1/GuPcsDK6fIMDW2RoGiU/Cfua9bO',
     'NASVEN Corporate Operations',
     FALSE,
     TRUE
@@ -53,13 +53,16 @@ VALUES
     '00000000-0000-0000-0000-000000000103',
     'student.demo@nasven.com',
     '+919812345678',
-    '$2a$12$e/a.l3h3a0t0Lp.u8V5x4eW2T8K8U9I0O1P2Q3R4S5T6U7V8W9X0Y',
+    '$2b$12$8X5.9nNzjX6Cr4z4iFiGIeMu1/GuPcsDK6fIMDW2RoGiU/Cfua9bO',
     'Aditya Sharma',
     FALSE,
     TRUE
 )
 ON CONFLICT (email) DO UPDATE 
-SET full_name = EXCLUDED.full_name, is_superadmin = EXCLUDED.is_superadmin, is_verified = TRUE;
+SET full_name = EXCLUDED.full_name,
+    password_hash = EXCLUDED.password_hash,
+    is_superadmin = EXCLUDED.is_superadmin,
+    is_verified = TRUE;
 
 -- 4. Organization Memberships
 INSERT INTO organization_members (id, org_id, user_id, role, permissions, is_active)

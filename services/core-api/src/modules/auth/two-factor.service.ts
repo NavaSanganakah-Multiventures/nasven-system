@@ -8,6 +8,7 @@ import jwt from 'jsonwebtoken';
 import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
+import { MailerService } from '../../core/email/mailer.service';
 
 export class TwoFactorService {
   /**
@@ -41,6 +42,11 @@ export class TwoFactorService {
 
     console.log(`[2FA-DISPATCH] Two-Factor OTP for ${user.email}: ${otp}`);
 
+    // Send via SMTP Mailer (Non-blocking fallback)
+    await MailerService.sendOtpEmail(user.email, otp, 'Two-Factor Authentication').catch((err) => {
+      console.warn(`[2FA-MAIL-WARN] Failed to dispatch 2FA email: ${err.message}`);
+    });
+
     return {
       requiresTwoFactor: true,
       twoFactorToken,
@@ -59,94 +65,108 @@ export class TwoFactorService {
       payload = jwt.verify(twoFactorToken, env.JWT_ACCESS_SECRET, {
         issuer: 'nasven-core-api',
       });
-      if (payload.purpose !== 'two_factor_challenge') {
-        throw new Error('Invalid token purpose');
-      }
     } catch {
-      throw new Error('Two-factor session expired or invalid. Please login again.');
+      throw new Error('Invalid or expired 2FA token');
     }
 
-    const codeHash = CryptoEngine.sha256(code.trim());
+    if (payload.purpose !== 'two_factor_challenge') {
+      throw new Error('Invalid token purpose');
+    }
+
+    const codeHash = CryptoEngine.sha256(code);
     const otpRes = await db.query(
-      `SELECT id FROM user_otps
+      `SELECT * FROM user_otps
        WHERE identifier = $1 AND otp_hash = $2 AND purpose = 'TWO_FACTOR_AUTH'
-         AND is_used = FALSE AND expires_at > CURRENT_TIMESTAMP LIMIT 1`,
+         AND is_used = FALSE AND expires_at > CURRENT_TIMESTAMP
+       ORDER BY created_at DESC LIMIT 1`,
       [payload.email, codeHash]
     );
 
     if (otpRes.rows.length === 0) {
-      throw new Error('Invalid or expired verification code');
+      throw new Error('Invalid or expired OTP code');
     }
 
     // Mark OTP as used
     await db.query('UPDATE user_otps SET is_used = TRUE WHERE id = $1', [otpRes.rows[0].id]);
 
-    // Fetch user details and active organization membership
-    const userRes = await db.query('SELECT * FROM users WHERE id = $1', [payload.userId]);
-    const user = userRes.rows[0];
-
-    const memberRes = await db.query(
-      `SELECT org_id, role, permissions FROM organization_members WHERE user_id = $1 LIMIT 1`,
-      [user.id]
+    // Fetch user and org details
+    const userRes = await db.query(
+      `SELECT u.id, u.email, u.full_name, u.status, m.org_id, m.role
+       FROM users u
+       LEFT JOIN organization_members m ON u.id = m.user_id
+       WHERE u.id = $1`,
+      [payload.userId]
     );
 
-    const orgId = memberRes.rows[0]?.org_id || 'default_org';
-    const role = memberRes.rows[0]?.role || 'MEMBER';
-    const permissions = memberRes.rows[0]?.permissions || ['*'];
+    if (userRes.rows.length === 0) {
+      throw new Error('User account not found');
+    }
 
-    const accessToken = CryptoEngine.signAccessToken({
-      userId: user.id,
-      email: user.email,
-      orgId,
-      role,
-      permissions,
-    });
+    const user = userRes.rows[0];
+    const orgId = user.org_id || '00000000-0000-0000-0000-000000000000';
+    const role = user.role || 'MEMBER';
 
-    const rawRefreshToken = CryptoEngine.generateSecureToken(32);
-    const refreshHash = CryptoEngine.sha256(rawRefreshToken);
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    // Issue Full Access Token (15m) & Long-Lived Refresh Token (30d)
+    const accessToken = jwt.sign(
+      {
+        userId: user.id,
+        email: user.email,
+        fullName: user.full_name,
+        orgId,
+        role,
+      },
+      env.JWT_ACCESS_SECRET,
+      { expiresIn: '15m', issuer: 'nasven-core-api' }
+    );
+
+    const refreshToken = CryptoEngine.generateSecureToken(32);
+    const refreshHash = CryptoEngine.sha256(refreshToken);
+    const refreshExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
     await db.query(
       `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at)
        VALUES ($1, $2, $3)`,
-      [user.id, refreshHash, expiresAt]
+      [user.id, refreshHash, refreshExpiresAt]
     );
 
     return {
-      user: { id: user.id, email: user.email, fullName: user.full_name, orgId, role },
-      tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '15m' },
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.full_name,
+        orgId,
+        role,
+      },
+      tokens: {
+        accessToken,
+        refreshToken,
+        expiresIn: '15m',
+      },
     };
   }
 
-  /**
-   * Enables 2FA for an authenticated user.
-   */
-  public static async enableTwoFactor(userId: string, method: 'EMAIL_OTP' | 'TOTP' = 'EMAIL_OTP') {
+  public static async enableTwoFactor(userId: string, method: string = 'EMAIL_OTP') {
     await db.query(
-      `UPDATE users SET is_two_factor_enabled = TRUE, two_factor_method = $1, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $2`,
-      [method, userId]
+      `UPDATE users SET two_factor_enabled = TRUE, two_factor_method = $2, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1`,
+      [userId, method]
     );
     return { success: true, message: `Two-Factor Authentication (${method}) enabled successfully.` };
   }
 
-  /**
-   * Disables 2FA with current password confirmation.
-   */
-  public static async disableTwoFactor(userId: string, currentPassword: string) {
+  public static async disableTwoFactor(userId: string, currentPass: string) {
     const userRes = await db.query('SELECT password_hash FROM users WHERE id = $1', [userId]);
     if (userRes.rows.length === 0) {
       throw new Error('User not found');
     }
 
-    const match = await CryptoEngine.comparePassword(currentPassword, userRes.rows[0].password_hash);
-    if (!match) {
-      throw new Error('Invalid current password');
+    const isValid = await CryptoEngine.comparePassword(currentPass, userRes.rows[0].password_hash);
+    if (!isValid) {
+      throw new Error('Incorrect current password');
     }
 
     await db.query(
-      `UPDATE users SET is_two_factor_enabled = FALSE, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1`,
+      `UPDATE users SET two_factor_enabled = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
       [userId]
     );
     return { success: true, message: 'Two-Factor Authentication disabled.' };

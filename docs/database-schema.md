@@ -167,6 +167,50 @@
 | `certificate_number` | `VARCHAR(64)` | NOT NULL | Sequential Certificate Number |
 | `verification_hash` | `VARCHAR(128)` | NOT NULL | SHA-256 Verification Hash |
 
+### `subscription_plans` (Universal Plan Definitions)
+| Column | Type | Constraints | Description |
+|---|---|---|---|
+| `id` | `VARCHAR(64)` | PRIMARY KEY | Unique Plan ID (e.g. `plan_lms_gurukul_pro`) |
+| `plan_name` | `VARCHAR(128)` | NOT NULL | Display name |
+| `plan_code` | `VARCHAR(64)` | NOT NULL UNIQUE | Programmatic identifier (`lms-pro`, `all-in-one-master`) |
+| `module_scope` | `VARCHAR(64)` | NOT NULL DEFAULT `'LMS'` | `'LMS'`, `'CRM'`, `'BOOKS'`, `'DESK'`, `'ALL_IN_ONE'` |
+| `billing_cycle` | `VARCHAR(32)` | NOT NULL DEFAULT `'MONTHLY'` | `'MONTHLY'`, `'YEARLY'`, `'LIFETIME'`, `'FREE'` |
+| `price` | `NUMERIC(10,2)` | NOT NULL DEFAULT `0.00` | Plan price |
+| `currency` | `VARCHAR(3)` | NOT NULL DEFAULT `'INR'` | ISO 4217 Currency Code |
+| `is_active` | `BOOLEAN` | NOT NULL DEFAULT `TRUE` | Active / Purchasable flag |
+| `is_public` | `BOOLEAN` | NOT NULL DEFAULT `TRUE` | Visible on pricing table |
+| `features` | `JSONB` | NOT NULL DEFAULT `'[]'` | Enabled feature flags (`string[]`) |
+| `quotas` | `JSONB` | NOT NULL DEFAULT `'{}'` | Usage limits (`max_students`, `storage_mb`, etc.) |
+
+### `organization_subscriptions` (Tenant Subscription State & Overrides)
+| Column | Type | Constraints | Description |
+|---|---|---|---|
+| `id` | `VARCHAR(64)` | PRIMARY KEY | Subscription Record ID |
+| `org_id` | `UUID` | FK `organizations(id)` ON DELETE CASCADE | Subscribed Organization |
+| `plan_id` | `VARCHAR(64)` | FK `subscription_plans(id)` | Linked Plan |
+| `module_scope` | `VARCHAR(64)` | NOT NULL DEFAULT `'LMS'` | Module or `'ALL_IN_ONE'` |
+| `status` | `VARCHAR(32)` | NOT NULL DEFAULT `'ACTIVE'` | `'ACTIVE'`, `'TRIALING'`, `'PAST_DUE'`, `'CANCELLED'` |
+| `billing_cycle` | `VARCHAR(32)` | NOT NULL DEFAULT `'MONTHLY'` | Billing Interval |
+| `start_date` | `TIMESTAMPTZ` | NOT NULL DEFAULT `CURRENT_TIMESTAMP` | Start timestamp |
+| `end_date` | `TIMESTAMPTZ` | NULLABLE | Expiry / Renewal timestamp |
+| `custom_features_override` | `JSONB` | NOT NULL DEFAULT `'[]'` | Tenant-specific unlocked features |
+| `custom_quotas_override` | `JSONB` | NOT NULL DEFAULT `'{}'` | Tenant-specific quota boosts |
+
+### `organization_smtp_settings` (Dual-Zone In-House Tenant SMTP)
+| Column | Type | Constraints | Description |
+|---|---|---|---|
+| `id` | `VARCHAR(64)` | PRIMARY KEY | SMTP Record ID |
+| `org_id` | `UUID` | UNIQUE FK `organizations(id)` ON DELETE CASCADE | Owning Organization |
+| `smtp_host` | `VARCHAR(255)` | NOT NULL | Tenant SMTP Server Hostname |
+| `smtp_port` | `INTEGER` | NOT NULL DEFAULT `587` | Port (587, 465, 25) |
+| `smtp_secure` | `BOOLEAN` | NOT NULL DEFAULT `FALSE` | SSL/TLS Direct handshake |
+| `smtp_user` | `VARCHAR(255)` | NOT NULL | SMTP Auth Username |
+| `smtp_pass_encrypted` | `TEXT` | NOT NULL | AES-256-GCM Encrypted Password (IV + AuthTag + Cipher) |
+| `from_email` | `VARCHAR(255)` | NOT NULL | Sender Email Address |
+| `from_name` | `VARCHAR(255)` | NOT NULL | Sender Display Name |
+| `is_verified` | `BOOLEAN` | NOT NULL DEFAULT `FALSE` | Handshake verified flag |
+| `last_tested_at` | `TIMESTAMPTZ` | NULLABLE | Timestamp of last successful test ping |
+
 ---
 
 ## 3. Maintenance Routine (`cleanup-cron.sql`)

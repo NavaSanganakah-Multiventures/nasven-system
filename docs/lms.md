@@ -893,3 +893,65 @@ Compliant with CBSE, State Education Boards (MP Board / UP Board), and UDISE+ St
   }
 }
 ```
+
+
+---
+
+## 10. Universal Subscriptions & LMS Entitlements
+
+The LMS module integrates seamlessly with the Nasven Universal Subscription Engine.
+Features such as `school_scholar_register`, `school_tc_engine`, and `custom_smtp_server` are dynamically feature-gated.
+
+### 10.1 Check Active Organization Entitlements
+* **URL:** `GET https://api.nasven.com/api/v1/subscriptions/my-entitlements`
+* **RBAC:** `OWNER`, `ADMIN`, `MANAGER`, `MEMBER`
+* **Headers:** `Authorization: Bearer <accessToken>`
+* **Success Response (HTTP 200 OK):** Returns active plan, `effectiveFeatures`, and `quotas`.
+
+### 10.2 Upgrade / Subscribe to Enterprise LMS
+* **URL:** `POST https://api.nasven.com/api/v1/subscriptions/subscribe`
+* **RBAC:** `OWNER`, `ADMIN`
+* **Headers:** `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
+* **Request Body:**
+```json
+{
+  "planId": "plan_lms_school_enterprise",
+  "billingCycle": "YEARLY"
+}
+```
+* **Success Response (HTTP 201 Created):** Activates enterprise features and sends automated confirmation email.
+
+---
+
+## 11. Dual-Zone School Custom SMTP Configuration
+
+Institutions on Enterprise plans can route student communications, report cards, and TC issuances through their own institutional mail servers.
+
+### 11.1 Save Custom SMTP Settings
+* **URL:** `POST https://api.nasven.com/api/v1/settings/smtp`
+* **RBAC:** `OWNER`, `ADMIN` (Requires `custom_smtp_server` feature)
+* **Headers:** `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
+* **Request Body:**
+```json
+{
+  "smtpHost": "smtp.myschool.edu",
+  "smtpPort": 587,
+  "smtpSecure": false,
+  "smtpUser": "admissions@myschool.edu",
+  "smtpPass": "SchoolSecretPass@2026",
+  "fromEmail": "admissions@myschool.edu",
+  "fromName": "Shri Sharda Gurukul Admissions"
+}
+```
+* **Success Response (HTTP 201 Created):** Encrypts password using AES-256-GCM and stores credentials securely.
+
+### 11.2 Send Test Diagnostic Email
+* **URL:** `POST https://api.nasven.com/api/v1/settings/smtp/test`
+* **RBAC:** `OWNER`, `ADMIN`
+* **Request Body:**
+```json
+{
+  "targetEmail": "principal@myschool.edu"
+}
+```
+* **Success Response (HTTP 200 OK):** Performs SMTP handshake and dispatches verification message.

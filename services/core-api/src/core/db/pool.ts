@@ -28,24 +28,24 @@ class DatabaseManager {
 
   private initPool(): void {
     try {
-      // In automated unit test environments, use fast mock store
-      if (process.env.NODE_ENV === 'test') {
+      // In automated unit test environments, use fast mock store unless real DB is explicitly requested
+      if (process.env.NODE_ENV === 'test' && process.env.USE_REAL_DB !== 'true') {
         this.isMockActive = true;
         this.isConnected = true;
         return;
       }
 
-      // 100% In-Built Local Connection (Protected 127.0.0.1 loopback on VPS)
+      // 100% In-Built Local Connection (Protected 127.0.0.1 loopback on VPS or CI container)
       this.pool = new Pool({
-        host: '127.0.0.1',
-        port: 5432,
-        database: 'nasven_db',
-        user: 'nasven_user',
+        host: process.env.PGHOST || '127.0.0.1',
+        port: Number(process.env.PGPORT || 5432),
+        database: process.env.PGDATABASE || 'nasven_db',
+        user: process.env.PGUSER || 'nasven_user',
         password: process.env.NASVEN_DB_PASSWORD || process.env.PGPASSWORD || 'NasvenDB@2026Secure',
         ssl: false,
         max: 20,
         idleTimeoutMillis: 30000,
-        connectionTimeoutMillis: 2500,
+        connectionTimeoutMillis: 5000,
       });
 
       this.pool.on('error', (err) => {
@@ -66,7 +66,7 @@ class DatabaseManager {
     params: any[] = []
   ): Promise<QueryResult<T>> {
     // In test mode, or if pool is completely uninitialized, use mock store
-    if ((process.env.NODE_ENV === 'test' && this.isMockActive) || !this.pool) {
+    if ((process.env.NODE_ENV === 'test' && process.env.USE_REAL_DB !== 'true' && this.isMockActive) || !this.pool) {
       const mockRes = MockDatabaseStore.getInstance().execute(text, params);
       return {
         rows: mockRes.rows as T[],

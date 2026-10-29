@@ -1,0 +1,196 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * CI Database Schema Symmetry & Drift Verification Engine
+ * Validates Migration Completeness, Table Existence (Match/Unmatch),
+ * Multi-Tenancy Column Constraints (org_id), and Composite B-Tree Indexes.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { db } from '../../services/core-api/src/core/db/pool';
+
+interface CheckItem {
+  name: string;
+  category: string;
+  status: 'MATCHED' | 'UNMATCHED';
+  details?: string;
+}
+
+const REQUIRED_TABLES = [
+  // Core & Auth
+  'organizations',
+  'users',
+  'organization_members',
+  'user_sessions',
+  'user_otps',
+  'system_script_executions',
+  'media_files',
+  // Subscriptions & Dual-Zone Mailer
+  'subscription_plans',
+  'organization_subscriptions',
+  'organization_smtp_settings',
+  // LMS & School ERP Suite
+  'lms_courses',
+  'lms_batches',
+  'lms_batch_students',
+  'lms_daily_attendance',
+  'lms_timetable_slots',
+  'lms_exam_grades',
+  'lms_school_announcements',
+  'lms_scholar_register',
+  'lms_transfer_certificates',
+  'lms_student_certificates',
+  // CRM, Books, Desk, Jobs
+  'crm_contacts',
+  'crm_deals',
+  'books_invoices',
+  'desk_tickets',
+  'system_jobs',
+];
+
+// Tables that MUST enforce org_id for multi-tenancy isolation
+const MULTI_TENANT_TABLES = [
+  'organization_members',
+  'organization_subscriptions',
+  'organization_smtp_settings',
+  'lms_courses',
+  'lms_batches',
+  'lms_school_announcements',
+  'lms_scholar_register',
+  'lms_transfer_certificates',
+  'lms_student_certificates',
+  'crm_contacts',
+  'crm_deals',
+  'books_invoices',
+  'desk_tickets',
+  'system_jobs',
+  'media_files',
+];
+
+// High-Performance Composite B-Tree Indexes required by NASVEN
+const EXPECTED_INDEXES = [
+  'idx_orgs_slug',
+  'idx_users_email',
+  'idx_org_members_lookup',
+  'idx_crm_org_created',
+  'idx_courses_marketplace',
+  'idx_batches_org_active',
+  'idx_daily_attendance_batch_date',
+];
+
+async function verifyDatabaseSchema() {
+  console.log('================================================================');
+  console.log('--- NASVEN CI: DATABASE SCHEMA SYMMETRY & DRIFT VERIFIER ---');
+  console.log('================================================================\n');
+
+  let errors = 0;
+  const items: CheckItem[] = [];
+
+  try {
+    // 1. Migration Completeness Check
+    console.log('1. Checking Migration Completeness & Checksum Integrity...');
+    const migrationsDir = path.resolve(process.cwd(), 'shared/database/migrations');
+    const diskFiles = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort();
+
+    const dbMigRes = await db.query('SELECT version, name FROM _schema_migrations ORDER BY id ASC');
+    const appliedVersions = new Set(dbMigRes.rows.map((r: any) => r.version));
+
+    for (const file of diskFiles) {
+      const match = file.match(/^(\d+)_(.+)\.sql$/);
+      const version = match ? match[1] : file;
+      if (appliedVersions.has(version)) {
+        items.push({ name: file, category: 'Migration', status: 'MATCHED' });
+      } else {
+        items.push({ name: file, category: 'Migration', status: 'UNMATCHED', details: 'Not applied to database' });
+        errors++;
+      }
+    }
+
+    // 2. Table Existence & Match/Unmatch Check
+    console.log('2. Verifying Core & Multi-Module Table Symmetry...');
+    const tablesRes = await db.query(`
+      SELECT table_name FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+    `);
+    const liveTables = new Set(tablesRes.rows.map((r: any) => r.table_name));
+
+    for (const t of REQUIRED_TABLES) {
+      if (liveTables.has(t)) {
+        items.push({ name: t, category: 'Table', status: 'MATCHED' });
+      } else {
+        items.push({ name: t, category: 'Table', status: 'UNMATCHED', details: 'Missing from database schema' });
+        errors++;
+      }
+    }
+
+    // 3. Multi-Tenancy Isolation Check (org_id Column Existence)
+    console.log('3. Validating Multi-Tenancy Column Isolation (org_id)...');
+    const colsRes = await db.query(`
+      SELECT table_name, column_name FROM information_schema.columns
+      WHERE table_schema = 'public' AND column_name = 'org_id'
+    `);
+    const tablesWithOrgId = new Set(colsRes.rows.map((r: any) => r.table_name));
+
+    for (const mt of MULTI_TENANT_TABLES) {
+      if (tablesWithOrgId.has(mt)) {
+        items.push({ name: `${mt}.org_id`, category: 'Multi-Tenancy', status: 'MATCHED' });
+      } else {
+        items.push({ name: `${mt}.org_id`, category: 'Multi-Tenancy', status: 'UNMATCHED', details: 'Missing org_id column' });
+        errors++;
+      }
+    }
+
+    // 4. Critical Index Verification
+    console.log('4. Verifying Performance Indexes (B-Tree)...');
+    const idxRes = await db.query(`
+      SELECT indexname FROM pg_indexes
+      WHERE schemaname = 'public'
+    `);
+    const liveIndexes = new Set(idxRes.rows.map((r: any) => r.indexname));
+
+    for (const idx of EXPECTED_INDEXES) {
+      if (liveIndexes.has(idx)) {
+        items.push({ name: idx, category: 'Index', status: 'MATCHED' });
+      } else {
+        items.push({ name: idx, category: 'Index', status: 'UNMATCHED', details: 'Index not found in database' });
+        errors++;
+      }
+    }
+
+    // 5. Formatted Summary Output
+    console.log('\n================================================================');
+    console.log('--- SCHEMA SYMMETRY & MATCH/UNMATCH AUDIT REPORT ---');
+    console.log('================================================================');
+
+    const matched = items.filter((i) => i.status === 'MATCHED').length;
+    const unmatched = items.filter((i) => i.status === 'UNMATCHED').length;
+
+    for (const item of items) {
+      const tag = item.status === 'MATCHED' ? '[MATCHED]  ' : '[UNMATCHED]';
+      const detailStr = item.details ? ` (${item.details})` : '';
+      if (item.status === 'UNMATCHED') {
+        console.error(`${tag} [${item.category.padEnd(14)}] ${item.name}${detailStr}`);
+      } else {
+        console.log(`${tag} [${item.category.padEnd(14)}] ${item.name}`);
+      }
+    }
+
+    console.log('\nAudit Statistics:');
+    console.log(`  Total Components Checked : ${items.length}`);
+    console.log(`  Matched & Verified       : ${matched}`);
+    console.log(`  Unmatched / Missing      : ${unmatched}`);
+
+    if (errors > 0) {
+      console.error(`\n[FATAL] Database Schema Drift Detected! ${errors} component(s) are missing or unmatched.`);
+      process.exit(1);
+    }
+
+    console.log('\n[PASS] Database schema is 100% synchronized and matches application expectations.');
+    process.exit(0);
+  } catch (err: any) {
+    console.error(`\n[FATAL] Schema verification failed with database error: ${err.message}`);
+    process.exit(1);
+  }
+}
+
+verifyDatabaseSchema();

@@ -77,4 +77,32 @@ export class CryptoEngine {
       issuer: 'nasven-core-api',
     }) as TokenPayload;
   }
+
+  /**
+   * Encrypts sensitive credentials (like SMTP passwords) with AES-256-GCM.
+   */
+  public static encryptAes256Gcm(text: string): string {
+    const key = crypto.createHash('sha256').update(env.JWT_ACCESS_SECRET).digest();
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    let enc = cipher.update(text, 'utf8', 'hex');
+    enc += cipher.final('hex');
+    const tag = cipher.getAuthTag().toString('hex');
+    return `${iv.toString('hex')}:${tag}:${enc}`;
+  }
+
+  /**
+   * Decrypts AES-256-GCM encrypted credentials.
+   */
+  public static decryptAes256Gcm(encrypted: string): string {
+    const parts = encrypted.split(':');
+    if (parts.length !== 3) throw new Error('Invalid encrypted payload format');
+    const [ivHex, tagHex, contentHex] = parts;
+    const key = crypto.createHash('sha256').update(env.JWT_ACCESS_SECRET).digest();
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    let dec = decipher.update(contentHex, 'hex', 'utf8');
+    dec += decipher.final('utf8');
+    return dec;
+  }
 }

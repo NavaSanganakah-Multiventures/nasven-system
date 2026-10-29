@@ -7,6 +7,7 @@
 import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
+import { MailerService } from '../../core/email/mailer.service';
 
 export class PasswordResetService {
   /**
@@ -43,6 +44,11 @@ export class PasswordResetService {
     );
 
     console.log(`[PASSWORD-RESET-DISPATCH] Reset OTP for ${emailNorm}: ${otp}`);
+
+    // Send via Central SMTP Mailer (Non-blocking fallback)
+    await MailerService.sendPasswordResetEmail(emailNorm, otp).catch((err) => {
+      console.warn(`[RESET-MAIL-WARN] Failed to send password reset email: ${err.message}`);
+    });
 
     return {
       success: true,

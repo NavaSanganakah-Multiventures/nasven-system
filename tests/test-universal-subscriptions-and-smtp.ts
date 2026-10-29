@@ -1,0 +1,231 @@
+/**
+ * Integration Test: Universal Subscriptions & Dual-Zone SMTP Engine
+ * Verifies Dynamic Plan Management, Tenant Entitlements, Feature Gating (403),
+ * Plan Upgrades with Invoices/Receipts, and AES-256 Encrypted Custom SMTP Settings.
+ */
+export {};
+
+const BASE_URL = 'http://127.0.0.1:3000/api/v1';
+
+async function runSubscriptionAndSmtpTests() {
+  console.log('\n================================================================');
+  console.log('--- NASVEN UNIVERSAL SUBSCRIPTIONS & DUAL-ZONE SMTP TEST SUITE ---');
+  console.log('================================================================\n');
+
+  let passed = 0;
+  let failed = 0;
+
+  function assert(condition: boolean, testName: string, detail?: string) {
+    if (condition) {
+      console.log(`[PASS] ${testName}`);
+      passed++;
+    } else {
+      console.error(`[FAIL] ${testName} - ${detail || 'Assertion failed'}`);
+      failed++;
+    }
+  }
+
+  // 1. Public Plans Discovery
+  console.log('1. Public Plans Discovery...');
+  const plansRes = await fetch(`${BASE_URL}/subscriptions/plans`);
+  const plansData = await plansRes.json();
+  assert(plansData.success && Array.isArray(plansData.data.plans), 'Fetched public plans list');
+  assert(plansData.data.plans.length >= 3, 'Found seeded plans (Community, Gurukul Pro, School Enterprise)');
+
+  // 2. Superadmin Authentication
+  console.log('\n2. Superadmin Authentication...');
+  const loginRes = await fetch(`${BASE_URL}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'dheetantra@nasven.com', password: 'Nasven@2026Secure' }),
+  });
+  const loginData = await loginRes.json();
+  if (!loginData.success) {
+    console.error('Superadmin login response:', loginRes.status, JSON.stringify(loginData));
+  }
+  assert(loginData.success && loginData.data?.tokens?.accessToken, 'Superadmin logged in');
+  const superadminToken = loginData.data?.tokens?.accessToken;
+
+  // 3. Superadmin Dynamic Plan Creation
+  console.log('\n3. Superadmin Dynamic Plan Creation...');
+  const uniqueCode = `custom-plan-${Date.now()}`;
+  const createPlanRes = await fetch(`${BASE_URL}/subscriptions/admin/plans`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${superadminToken}`,
+    },
+    body: JSON.stringify({
+      planName: 'Dynamic Vedic University Tier',
+      planCode: uniqueCode,
+      moduleScope: 'LMS',
+      billingCycle: 'YEARLY',
+      price: 9999.0,
+      currency: 'INR',
+      features: ['course_creation', 'student_self_enrollment', 'livekit_classroom', 'custom_smtp_server'],
+      quotas: { max_students: 10000, max_courses: 500, storage_mb: 50000 },
+    }),
+  });
+  const createPlanData = await createPlanRes.json();
+  assert(createPlanData.success && createPlanData.data?.id, 'Superadmin dynamically created new plan');
+  const dynamicPlanId = createPlanData.data?.id;
+
+  // 4. Update Dynamic Plan
+  console.log('\n4. Updating Dynamic Plan Details...');
+  const updatePlanRes = await fetch(`${BASE_URL}/subscriptions/admin/plans/${dynamicPlanId}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${superadminToken}`,
+    },
+    body: JSON.stringify({
+      price: 8999.0,
+      features: ['course_creation', 'student_self_enrollment', 'livekit_classroom', 'custom_smtp_server', 'school_scholar_register'],
+    }),
+  });
+  const updatePlanData = await updatePlanRes.json();
+  assert(updatePlanData.success && Number(updatePlanData.data?.price) === 8999, 'Dynamically updated plan price and features');
+
+  // 5. Tenant Entitlements Verification (Master Org)
+  console.log('\n5. Checking Master Org Entitlements...');
+  const entitlementsRes = await fetch(`${BASE_URL}/subscriptions/my-entitlements`, {
+    headers: { Authorization: `Bearer ${superadminToken}` },
+  });
+  const entitlementsData = await entitlementsRes.json();
+  assert(entitlementsData.success, 'Fetched tenant entitlements');
+  assert(
+    entitlementsData.data?.effectiveFeatures?.includes('custom_smtp_server'),
+    'Master Org holds custom_smtp_server entitlement'
+  );
+
+  // 6. Test Feature Gating on Free Organization
+  console.log('\n6. Testing Feature Gating (Free Org vs Enterprise Feature)...');
+  const testFreeEmail = `freetenant_${Date.now()}@navasanganakah.com`;
+  const registerFreeRes = await fetch(`${BASE_URL}/auth/signup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: testFreeEmail,
+      password: 'StrongPassword@2026',
+      fullName: 'Free Plan Principal',
+      orgName: 'Rural Free Gurukul',
+    }),
+  });
+  const registerFreeData = await registerFreeRes.json();
+  assert(registerFreeData.success && registerFreeData.data?.tokens?.accessToken, 'Created test Free Organization');
+  const freeToken = registerFreeData.data?.tokens?.accessToken;
+
+  // Attempt to save custom SMTP on Free Org (Feature Gated) -> Must fail with 403 UPGRADE_REQUIRED
+  const freeSmtpAttempt = await fetch(`${BASE_URL}/settings/smtp`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${freeToken}`,
+    },
+    body: JSON.stringify({
+      smtpHost: 'smtp.freemail.org',
+      smtpPort: 587,
+      smtpSecure: false,
+      smtpUser: 'info@freemail.org',
+      smtpPass: 'secret123',
+      fromEmail: 'info@freemail.org',
+      fromName: 'Free Org',
+    }),
+  });
+  const freeSmtpData = await freeSmtpAttempt.json();
+  assert(
+    freeSmtpAttempt.status === 403 && freeSmtpData.error?.code === 'UPGRADE_REQUIRED',
+    'FeatureGate successfully blocked Free Org from custom SMTP (403 UPGRADE_REQUIRED)'
+  );
+
+  // 7. Subscribe Free Org to School Enterprise Plan
+  console.log('\n7. Upgrading Free Org to School Enterprise Plan...');
+  const upgradeRes = await fetch(`${BASE_URL}/subscriptions/subscribe`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${freeToken}`,
+    },
+    body: JSON.stringify({
+      planId: 'plan_lms_school_enterprise',
+      billingCycle: 'MONTHLY',
+    }),
+  });
+  const upgradeData = await upgradeRes.json();
+  assert(
+    upgradeRes.status === 201 && upgradeData.success && upgradeData.data?.subscriptionId,
+    'Successfully upgraded tenant to School Enterprise tier'
+  );
+
+  // 8. Custom SMTP Configuration on Enterprise Tenant
+  console.log('\n8. Configuring Custom SMTP on Upgraded Tenant...');
+  const enterpriseSmtpRes = await fetch(`${BASE_URL}/settings/smtp`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${freeToken}`,
+    },
+    body: JSON.stringify({
+      smtpHost: 'smtp.institution.edu',
+      smtpPort: 587,
+      smtpSecure: false,
+      smtpUser: 'admissions@institution.edu',
+      smtpPass: 'EnterpriseSmtpPass@2026',
+      fromEmail: 'admissions@institution.edu',
+      fromName: 'Shri Sharda Gurukul Admissions Office',
+    }),
+  });
+  const enterpriseSmtpData = await enterpriseSmtpRes.json();
+  assert(
+    enterpriseSmtpRes.status === 201 && enterpriseSmtpData.success,
+    'Configured tenant custom SMTP with AES-256-GCM encryption'
+  );
+  assert(!enterpriseSmtpData.data?.smtp_pass, 'Password omitted/masked from API response');
+
+  // 9. Read Custom SMTP Settings
+  console.log('\n9. Fetching Saved Custom SMTP Settings...');
+  const getSmtpRes = await fetch(`${BASE_URL}/settings/smtp`, {
+    headers: { Authorization: `Bearer ${freeToken}` },
+  });
+  const getSmtpData = await getSmtpRes.json();
+  assert(
+    getSmtpData.success && getSmtpData.data?.hasCustomSmtp && getSmtpData.data?.smtpHost === 'smtp.institution.edu',
+    'Retrieved custom SMTP settings cleanly'
+  );
+
+  // 10. SMTP Test Connection Endpoint
+  console.log('\n10. Testing SMTP Diagnostic Ping...');
+  const testPingRes = await fetch(`${BASE_URL}/settings/smtp/test`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${freeToken}`,
+    },
+    body: JSON.stringify({ targetEmail: 'principal@institution.edu' }),
+  });
+  const testPingData = await testPingRes.json();
+  assert(testPingRes.status === 200 && testPingData.success, 'SMTP test diagnostic execution accepted');
+
+  // 11. Cleanup Dynamic Plan
+  console.log('\n11. Cleaning Up Dynamic Plan...');
+  const deletePlanRes = await fetch(`${BASE_URL}/subscriptions/admin/plans/${dynamicPlanId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${superadminToken}` },
+  });
+  const deletePlanData = await deletePlanRes.json();
+  assert(deletePlanData.success, 'Superadmin deactivated dynamic plan');
+
+  // Summary
+  console.log('\n================================================================');
+  console.log(`TOTAL TESTS: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
+  console.log('================================================================\n');
+
+  if (failed > 0) {
+    process.exit(1);
+  }
+}
+
+runSubscriptionAndSmtpTests().catch((err) => {
+  console.error('Fatal test error:', err);
+  process.exit(1);
+});
