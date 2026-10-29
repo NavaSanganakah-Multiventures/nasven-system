@@ -48,3 +48,16 @@ CREATE INDEX IF NOT EXISTS idx_books_deleted ON books_invoices (org_id, is_delet
 CREATE INDEX IF NOT EXISTS idx_desk_org_created ON desk_tickets (org_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_desk_org_status ON desk_tickets (org_id, status);
 CREATE INDEX IF NOT EXISTS idx_desk_assigned ON desk_tickets (org_id, assigned_to);
+
+
+-- LMS Marketplace & School Management ERP Indexes
+CREATE INDEX IF NOT EXISTS idx_courses_marketplace ON lms_courses (visibility, is_published, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_batches_org_active ON lms_batches (org_id, is_active, academic_year);
+CREATE INDEX IF NOT EXISTS idx_batch_students_student ON lms_batch_students (student_id, org_id);
+CREATE INDEX IF NOT EXISTS idx_batch_students_roll ON lms_batch_students (org_id, roll_number);
+CREATE INDEX IF NOT EXISTS idx_daily_attendance_batch_date ON lms_daily_attendance (batch_id, attendance_date);
+CREATE INDEX IF NOT EXISTS idx_daily_attendance_student ON lms_daily_attendance (student_id, attendance_date DESC);
+CREATE INDEX IF NOT EXISTS idx_timetable_batch_day ON lms_timetable_slots (batch_id, day_of_week, period_number);
+CREATE INDEX IF NOT EXISTS idx_exam_grades_student ON lms_exam_grades (student_id, exam_name);
+CREATE INDEX IF NOT EXISTS idx_exam_grades_batch ON lms_exam_grades (batch_id, exam_name);
+CREATE INDEX IF NOT EXISTS idx_announcements_org_date ON lms_school_announcements (org_id, published_at DESC);

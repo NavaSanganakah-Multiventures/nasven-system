@@ -12,6 +12,7 @@ import { rbacMiddleware } from '../../middlewares/rbac.middleware';
 export const authRouter = new Hono();
 
 // Public Authentication & Password Reset Routes
+authRouter.post('/student/register', AuthController.registerStudent);
 authRouter.post('/signup', AuthController.signup);
 authRouter.post('/login', AuthController.login);
 authRouter.post('/2fa/verify', AuthController.verifyTwoFactor);

@@ -529,3 +529,202 @@ Content-Type: application/json
     "data": { "note_id": "nt_123", "title": "Revision Notes", "color_label": "amber" }
   }
   ```
+
+
+---
+
+## 7. Marketplace, Course Visibility & Purchasing
+
+### 7.1 Global Public Marketplace Catalog
+* **URL:** `GET https://api.nasven.com/api/v1/lms/marketplace`
+* **Method:** `GET`
+* **Access:** Authenticated / Public
+* **Query Parameters:**
+  - `q` (string, optional): Search keyword (title, instructor, description).
+  - `category` (string, optional): e.g. `vedic_science`, `technology`.
+  - `difficulty` (string, optional): `beginner`, `intermediate`, `advanced`, `all_levels`.
+  - `free` (boolean, optional): `true` for free courses, `false` for paid.
+  - `limit` (integer, default: 20): Items per page.
+  - `offset` (integer, default: 0): Pagination offset.
+* **Visibility Rule:** Returns only courses where `is_published = TRUE AND visibility = 'PUBLIC'` across all organizations.
+* **Success Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "total": 1,
+      "courses": [
+        {
+          "course_id": "CRS-1001",
+          "title": "Nasven Enterprise System Architecture Masterclass",
+          "instructor_name": "Acharya Pandit Dheerendra Tripathi",
+          "institution_name": "NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED",
+          "visibility": "PUBLIC",
+          "price": "4999.00",
+          "discount_price": "2499.00",
+          "currency": "INR",
+          "is_free": false
+        }
+      ],
+      "pagination": { "limit": 20, "offset": 0 }
+    }
+  }
+  ```
+
+### 7.2 Purchase / Enroll in Course
+* **URL:** `POST https://api.nasven.com/api/v1/lms/courses/:course_id/purchase`
+* **Method:** `POST`
+* **RBAC:** Authenticated (`STUDENT`, `MEMBER`, `OWNER`, `ADMIN`)
+* **Headers:** `Authorization: Bearer <accessToken>`
+* **Visibility Security:** If course is `PRIVATE`, only students enrolled in that specific institution are permitted (`403 Forbidden` for outsiders).
+* **Success Response (201 Created):**
+  ```json
+  {
+    "success": true,
+    "message": "Course purchased and enrolled successfully",
+    "data": {
+      "enrollment": {
+        "enrollment_id": "enr_1729891234_xyz",
+        "student_id": "usr_student_001",
+        "course_id": "CRS-1001",
+        "status": "active",
+        "completion_percentage": "0.00"
+      },
+      "invoice": {
+        "id": "inv_1729891234_abc",
+        "invoice_number": "INV-891234",
+        "total_amount": "2499.00",
+        "status": "PAID"
+      },
+      "courseTitle": "Nasven Enterprise System Architecture Masterclass",
+      "isFree": false
+    }
+  }
+  ```
+
+### 7.3 Global Student "My Courses" (Cross-Institution Unified Dashboard)
+* **URL:** `GET https://api.nasven.com/api/v1/lms/student/my-courses`
+* **Method:** `GET`
+* **Headers:** `Authorization: Bearer <accessToken>`
+* **Description:** Returns all courses the student has enrolled in or purchased across ANY organization/school on the platform.
+* **Success Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "total": 1,
+      "courses": [
+        {
+          "enrollment_id": "enr_1729891234_xyz",
+          "course_id": "CRS-1001",
+          "course_title": "Nasven Enterprise System Architecture Masterclass",
+          "institution_name": "NAVASANGANAKAH MULTIVENTURES",
+          "completion_percentage": "25.00",
+          "status": "active"
+        }
+      ]
+    }
+  }
+  ```
+
+---
+
+## 8. School Management & Academics ERP
+
+### 8.1 Classes / Batches Management
+* **List Batches:** `GET https://api.nasven.com/api/v1/lms/school/batches`
+* **Create Batch:** `POST https://api.nasven.com/api/v1/lms/school/batches`
+  ```json
+  {
+    "name": "Class 10-A (Shastri)",
+    "gradeLevel": "Grade 10",
+    "academicYear": "2026-2027",
+    "roomNumber": "Hall-101",
+    "classTeacherName": "Acharya Dheerendra Tripathi",
+    "capacity": 40
+  }
+  ```
+* **Enroll Student in Batch with Roll Number:** `POST https://api.nasven.com/api/v1/lms/school/batches/:batch_id/students`
+  ```json
+  {
+    "studentId": "00000000-0000-0000-0000-000000000103",
+    "rollNumber": "2026-042",
+    "admissionNumber": "ADM-108",
+    "guardianName": "Ramesh Sharma",
+    "guardianPhone": "+919876543210",
+    "guardianEmail": "parent@example.com",
+    "dateOfBirth": "2010-05-15",
+    "bloodGroup": "B+",
+    "address": "Biaora, Rajgarh, MP"
+  }
+  ```
+* **List Batch Students:** `GET https://api.nasven.com/api/v1/lms/school/batches/:batch_id/students`
+
+### 8.2 Daily Attendance Management
+* **Mark Daily Attendance (Teacher/Admin):** `POST https://api.nasven.com/api/v1/lms/school/attendance`
+  ```json
+  {
+    "batchId": "bat_1729891234_abc",
+    "date": "2026-10-28",
+    "records": [
+      { "studentId": "00000000-0000-0000-0000-000000000103", "status": "PRESENT" }
+    ]
+  }
+  ```
+* **Student My Attendance & Percentage:** `GET https://api.nasven.com/api/v1/lms/school/attendance/my`
+  ```json
+  {
+    "success": true,
+    "data": {
+      "attendancePercentage": 96.5,
+      "totalDays": 60,
+      "presentDays": 58,
+      "history": [
+        { "attendance_date": "2026-10-28", "status": "PRESENT", "batch_name": "Class 10-A" }
+      ]
+    }
+  }
+  ```
+
+### 8.3 Class Timetable & Period Schedule
+* **Create Timetable Slot (Teacher/Admin):** `POST https://api.nasven.com/api/v1/lms/school/timetable`
+  ```json
+  {
+    "batchId": "bat_1729891234_abc",
+    "dayOfWeek": "MONDAY",
+    "periodNumber": 1,
+    "startTime": "09:00",
+    "endTime": "09:45",
+    "subjectName": "Vedic Mathematics",
+    "teacherName": "Acharya Pandit Dheerendra Tripathi",
+    "roomNumber": "101"
+  }
+  ```
+* **Get Timetable:** `GET https://api.nasven.com/api/v1/lms/school/timetable?day=MONDAY`
+
+### 8.4 Report Cards & Exam Grades
+* **Record Exam Grade (Teacher/Admin):** `POST https://api.nasven.com/api/v1/lms/school/grades`
+  ```json
+  {
+    "studentId": "00000000-0000-0000-0000-000000000103",
+    "batchId": "bat_1729891234_abc",
+    "examName": "Mid-Term Examination 2026",
+    "subjectName": "Vedic Mathematics",
+    "maxMarks": 100,
+    "marksObtained": 95,
+    "gradeLetter": "A+",
+    "teacherRemarks": "Outstanding algorithmic derivation"
+  }
+  ```
+* **Student Report Card:** `GET https://api.nasven.com/api/v1/lms/school/grades/my`
+
+### 8.5 School Notice Board & Announcements
+* **Publish Announcement (Admin):** `POST https://api.nasven.com/api/v1/lms/school/announcements`
+  ```json
+  {
+    "title": "Diwali Vacation Announcement",
+    "content": "The school will remain closed from Nov 1 to Nov 5 for Deepawali.",
+    "priority": "HIGH"
+  }
+  ```
+* **List Announcements:** `GET https://api.nasven.com/api/v1/lms/school/announcements`

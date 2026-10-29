@@ -12,8 +12,8 @@ export class LmsLivePollsController {
     const user = c.get('user');
     const studentId = user?.userId;
     const sessionId = c.req.param('session_id') || '';
-    const body = await c.req.json();
-    const isHandRaised = Boolean(body.isHandRaised);
+    const body = await c.req.json().catch(() => ({}));
+    const isHandRaised = body.isHandRaised !== undefined ? Boolean(body.isHandRaised) : true;
 
     try {
       const res = await db.query(

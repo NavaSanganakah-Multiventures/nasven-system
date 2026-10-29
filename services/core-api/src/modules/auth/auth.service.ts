@@ -8,6 +8,20 @@ import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
 import { TwoFactorService } from './two-factor.service';
 
+/**
+ * Reserved LMS namespace for users who are not a member of any organization.
+ * It is intentionally NOT a row in `organizations`; LMS tables store it as a
+ * plain VARCHAR tenant key. The user id suffix keeps each org-less student's
+ * data isolated from every other org-less student.
+ */
+const ORGLESS_STUDENT_NAMESPACE = 'global_student';
+const ORGLESS_STUDENT_ROLE = 'STUDENT';
+const ORGLESS_STUDENT_PERMISSIONS = ['lms:read'];
+
+function orglessStudentNamespace(userId: string): string {
+  return `${ORGLESS_STUDENT_NAMESPACE}_${userId}`;
+}
+
 export class AuthService {
   public static async register(params: {
     email: string;
@@ -103,9 +117,10 @@ export class AuthService {
       [user.id]
     );
 
-    const orgId = memberRes.rows[0]?.org_id || 'default_org';
-    const role = memberRes.rows[0]?.role || 'MEMBER';
-    const permissions = memberRes.rows[0]?.permissions || ['*'];
+    const membership = memberRes.rows[0];
+    const orgId = membership?.org_id || orglessStudentNamespace(user.id);
+    const role = membership?.role || ORGLESS_STUDENT_ROLE;
+    const permissions = membership?.permissions || ORGLESS_STUDENT_PERMISSIONS;
 
     const accessToken = CryptoEngine.signAccessToken({
       userId: user.id,
@@ -150,9 +165,10 @@ export class AuthService {
       [session.user_id]
     );
 
-    const orgId = memberRes.rows[0]?.org_id || 'default_org';
-    const role = memberRes.rows[0]?.role || 'MEMBER';
-    const permissions = memberRes.rows[0]?.permissions || ['*'];
+    const membership = memberRes.rows[0];
+    const orgId = membership?.org_id || orglessStudentNamespace(session.user_id);
+    const role = membership?.role || ORGLESS_STUDENT_ROLE;
+    const permissions = membership?.permissions || ORGLESS_STUDENT_PERMISSIONS;
 
     const newAccessToken = CryptoEngine.signAccessToken({
       userId: session.user_id,
