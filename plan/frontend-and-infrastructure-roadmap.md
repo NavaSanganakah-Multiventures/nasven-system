@@ -1,4 +1,4 @@
-# Nasven Ecosystem Strategic Architecture & Roadmap
+# NASVEN SOVEREIGN ECOSYSTEM — ENTERPRISE MASTER BLUEPRINT
 
 **Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
 **Brand:** NASVEN  
@@ -7,106 +7,114 @@
 **Official Email:** info@navasanganakah.com  
 **Registered Office:** C/O Dheerendra Tripathi, Ward No. 02, Gindorhaat, Biaora, Rajgarh- 465677, MP, India  
 **Corporate Office:** Ward no. 2, Gindorhat, Suthaliya (Dist. Rajgarh), Madhya Pradesh, 465677 India  
-**Document Classification:** Enterprise Strategic Roadmap & Architectural Knowledge Base
+**Document Classification:** Enterprise Master Blueprint & Strategic Roadmap
 
 ---
 
-## 1. Executive Summary
+## 1. 3-Tier Sovereign Repository Architecture (Monorepo Setup)
 
-This strategic blueprint establishes the foundational architecture for scaling the Nasven digital ecosystem across three sovereign tiers:
-1. **`nasven-backend`:** Pure central headless API gateway, in-built local PostgreSQL database, and asynchronous compute engine.
-2. **`nasven-frontend`:** Modular domain-driven web applications optimized for Google AI Studio with zero cross-module confusion.
-3. **`nasven-infrastructure`:** Dedicated Infrastructure-as-Code (IaC) repository housing Caddy reverse proxies, sovereign LiveKit WebRTC, sub-second file & database replication, and automated disaster recovery.
-
----
-
-## 2. Three-Tier Sovereign Repository Architecture
+The Nasven platform operates across three isolated, sovereign monorepos to guarantee maximum scalability, sub-millisecond execution, and total freedom from third-party vendor lock-in:
 
 ```text
 NASVEN DIGITAL ECOSYSTEM
 ├── nasven-backend/              [Pure Central Backend Gateway & Engine]
-│   ├── services/core-api/       (Node.js 20/22 + TypeScript + Hono.js on Port 3000)
-│   ├── services/heavy-worker/   (Python 3.11 FastAPI Async Worker)
-│   ├── shared/database/         (Central Multi-Tenant PostgreSQL Schema & Migrations 0001-0014+)
+│   ├── services/core-api/       (Node.js 22 + TypeScript + Hono.js on Port 3000)
+│   ├── services/heavy-worker/   (Python 3.11 FastAPI Async Worker for Astrology & PDF)
+│   ├── shared/database/         (Central Multi-Tenant PostgreSQL Schema & Migrations)
 │   └── docs/                    (Authoritative API Specifications - Zero Frontend Guesswork)
 │
-├── nasven-frontend/             [Modular Domain-Driven UI Suite]
-│   ├── shared/                  (Universal Design System: Tailwind, Shadcn, Lucide, Theme, API Client)
-│   ├── lms/                     (Scholar Register, TC Engine, Batches, Attendance, Live Vedika)
-│   ├── crm/                     (Contacts, Leads, Deals Pipeline)
-│   ├── books/                   (GST Invoicing, Accounting Ledger, Payment Receipts)
-│   ├── desk/                    (Support Tickets, SLA Tracking, Assignments)
-│   └── admin/                   (Superadmin Subscription Plans, Quotas, Dual-Zone SMTP Settings)
+├── nasven-frontend/             [Turborepo + pnpm Monorepo Workspace]
+│   ├── turbo.json               (Monorepo build cache orchestration)
+│   ├── pnpm-workspace.yaml      (Workspace package linking)
+│   ├── packages/                (Shared UI, Tailwind Config, API SDK Types)
+│   └── apps/                    (120+ Independent Next.js Apps: LMS, CRM, Books, Astrology, etc.)
 │
-└── nasven-infrastructure/       [Sovereign VPS Engine, WebRTC & High-Availability Mesh]
-    ├── caddy/                   (Caddyfile, Reverse Proxy, Auto-Let's Encrypt / Cloudflare Origin CA)
-    ├── livekit/                 (Standalone Sovereign WebRTC Signaling & Media Server)
-    ├── coturn/                  (Sovereign STUN/TURN Media Relay Server)
-    ├── replication/             (Kernel Inotify lsyncd daemon & PostgreSQL Logical Streaming pub/sub)
-    ├── staging/                 (Sandboxed Port 3001 Staging Installer & 1-Click Prod-to-Staging Clone)
-    ├── backups/                 (Automated PostgreSQL Dumps & Offsite Cloudflare R2 Backups)
+└── nasven-infrastructure/       [Sovereign VPS Engine & High-Availability Mesh]
+    ├── caddy/                   (Caddyfile Reverse Proxy, Auto-SSL via Cloudflare)
+    ├── livekit/                 (Standalone Sovereign WebRTC Media Server for Live Classes)
+    ├── coturn/                  (STUN/TURN Media Relay Server)
+    ├── mesh-network/            (WireGuard / Tailscale Secure Private VPN Mesh)
+    ├── backups/                 (Automated PostgreSQL Dumps & R2 Offsite Sync)
     └── provisioning/            (One-Time VPS Hardening setup-vps.sh, UFW, Fail2ban)
 ```
 
 ---
 
-## 3. Google AI Studio & AI Development Protocol
+## 2. In-Repo AI Guardrails & Governance (`GEMINI.md` & `MODULE_GUIDE.md`)
 
-### 3.1 The 1-Click Repository Import Advantage
-* By maintaining modular domain folders within `nasven-frontend`, developers can import the repository directly into Google AI Studio from any browser or device.
-* Every module contains a dedicated `MODULE_GUIDE.md` anchor file specifying:
-  - Applicable Backend API version (`/api/v1/lms`, `/api/v1/subscriptions`, etc.).
-  - Bound data structures and TypeScript interfaces.
-  - Permitted files to modify, preventing accidental alterations to adjacent modules.
+To enable rapid and reliable AI-assisted engineering across Google AI Studio and IDE agents without risk of regression:
 
-### 3.2 Standard AI Prompting Protocol (Zero Confusion)
-When commanding AI to build or refactor a feature, the standard prompt structure guarantees isolated, high-precision execution:
+1. **Zero Cloud Lock-in Rule:** Strictly no external third-party managed cloud services (Vercel, Supabase Auth, AWS S3 default SDKs) are permitted. Everything runs on our sovereign self-hosted infrastructure.
+2. **Strict Module Isolation:** When commanding AI inside `nasven-frontend/apps/<module>/`, the AI must read `MODULE_GUIDE.md` and is strictly prohibited from altering adjacent modules or shared configurations.
+3. **Additive Database Migrations:** Schema changes in PostgreSQL strictly follow non-breaking additive migrations (`ADD COLUMN IF NOT EXISTS`).
+
+### Standard AI Prompting Protocol (Google AI Studio & Cursor/Antigravity)
 ```text
-"We are working inside frontend/<module>/. Read frontend/<module>/MODULE_GUIDE.md and nasven-backend/docs/<module>.md. 
-Build the <FeatureName> screen using the shared UI components in frontend/shared/. 
+"We are working inside apps/<module>/. Read apps/<module>/MODULE_GUIDE.md and nasven-backend/docs/<module>.md. 
+Build the <FeatureName> screen using the shared UI components in packages/ui/. 
 Do NOT touch or modify any other module."
 ```
 
 ---
 
-## 4. API & Auth Versioning Architecture (`v1`, `v2`, `v3`)
+## 3. High Availability, Replication & Disaster Recovery
 
-### 4.1 Strict Backward Compatibility Guarantee
-* **Immutable `/api/v1/` Policy:** Endpoints in `/api/v1/*` are never modified in a breaking manner. Existing production clients, web apps, and future mobile applications retain 100% uptime.
-* **Coexistence via Route Prefixes:** Major architectural evolutions are mounted side-by-side:
+### 3.1 Dual-Server High Availability (Active-Passive / Standby)
+* **Server A (Primary - Master):** Handles all live Write/Read traffic and processes active API requests on port 3000.
+* **Server B (Replica - Standby):** Maintains real-time data synchronization via PostgreSQL Streaming Replication (`Hot Standby` mode) over the encrypted WireGuard private network (`10.100.0.x`).
+* **Automatic Failover:** Cloudflare DNS health-checks continuously monitor node status, instantly routing traffic to Server B if Server A experiences a failure.
+
+### 3.2 Instant Storage & WAL Replication
+* **Kernel Inotify Storage Replication (`lsyncd` daemon):** Uploads to `/var/nasven/storage/` trigger Linux `inotify` kernel events, mirroring files across standby nodes within sub-second latency over encrypted SSH rsync.
+* **PostgreSQL Logical Streaming (`nasven_pub`):** Database writes stream WAL events in sub-100ms for continuous data symmetry.
+
+---
+
+## 4. Absolute VPS Security & Firewall Hardening
+
+### 4.1 UFW Default Deny
+All incoming ports are strictly blocked by default. Only essential public gates remain open:
+* **Port 80 / 443 (TCP/UDP):** Caddy Reverse Proxy (Web Traffic & SSL).
+* **Port 3478 / 50000-60000 (UDP):** LiveKit & Coturn WebRTC Media Streaming.
+* **Port 51820 (UDP):** WireGuard Private Mesh Inter-Server Tunnel.
+
+### 4.2 Strict Docker IP Binding (Zero Public Exposure)
+All internal services are strictly bound to `127.0.0.1` or the WireGuard private IP (`10.100.0.x`). They are 100% invisible to external port scanners:
+* PostgreSQL: `127.0.0.1:5432` / `10.100.0.x:5432`
+* Redis: `127.0.0.1:6379` / `10.100.0.x:6379`
+* Python Worker (Astrology & PDF): `127.0.0.1:8001`
+* Ollama / Local AI Engine: `127.0.0.1:11434`
+
+---
+
+## 5. API & Auth Versioning Architecture (`v1`, `v2`, `v3`)
+
+### 5.1 Immutable `/api/v1/` Policy
+* Existing endpoints in `/api/v1/*` are never modified with breaking changes. Production clients maintain 100% backward compatibility.
+* Major architectural shifts coexist seamlessly via route prefixes:
   ```typescript
   app.route('/api/v1/lms', lmsV1Router);
-  app.route('/api/v2/lms', lmsV2Router); // Introduced when breaking redesign occurs
+  app.route('/api/v2/lms', lmsV2Router);
   ```
 
-### 4.2 Future-Proof In-House Auth Evolution Roadmap
-1. **Multi-Tenant Organization Switching:** Allow a single verified user to hold memberships across multiple institutions (e.g. Teacher in School A, Parent in School B) with frictionless JWT switching.
-2. **Student & Parent Authentication Gateways:**
-   - Student PIN Login: Admission Number / Scholar Number + Date of Birth (DOB).
-   - Parent Mobile OTP: Instant login via SMS / WhatsApp OTP without password fatigue.
-3. **Institutional SSO Providers:** Modular SAML / OAuth 2.0 adapters for Google Workspace for Education and Microsoft 365.
-4. **Active Session & Device Management:** Track active IP addresses, device user-agents, and grant 1-click global session revocation from PostgreSQL `user_sessions`.
+### 5.2 Auth Evolution Roadmap
+1. **Multi-Tenant Organization Switching:** Instant JWT switching across authorized institutions without credential re-entry.
+2. **Student & Parent Specialized Portals:**
+   - Student PIN Login: Institutional Scholar Number + Date of Birth verification.
+   - Parent Mobile OTP: Zero-password mobile OTP verification.
+3. **Enterprise Education SSO:** Pre-configured Google Workspace for Education and Microsoft 365 OAuth 2.0 / SAML gateways.
+4. **Active Session Governance:** Real-time IP and device tracking with 1-click global session revocation from PostgreSQL `user_sessions`.
 
 ---
 
-## 5. Additive Database Schema Evolution (Zero Data Loss)
+## 6. Execution Milestones & Next Actions
 
-1. **Unified Source of Truth:** Data is never fragmented across isolated versioned tables (e.g. no `lms_v1_students` vs `lms_v2_students`).
-2. **Non-Breaking Schema Migrations:**
-   - All migrations in `shared/database/migrations/` apply additive changes (`ADD COLUMN IF NOT EXISTS`, nullable fields, default values).
-   - Columns are never dropped or renamed in production without formal multi-phase deprecation cycles.
-3. **JSONB Dynamic Extensibility:** Operational tables utilize indexed JSONB columns (`custom_fields`, `terminology_config`) allowing custom fields and dynamic settings without altering core relational structures.
-
----
-
-## 6. Action Plan & Next Milestones
-
-1. **Milestone 1 (Infrastructure Extraction):**
+1. **Milestone 1 (`nasven-infrastructure` Setup):**
    - Initialize GitHub repository `navasanganakah/nasven-infrastructure`.
-   - Transfer Caddy, LiveKit, Coturn, replication, and VPS bootstrap scripts.
-2. **Milestone 2 (Frontend Foundation):**
-   - Initialize `nasven-frontend` structure with shared UI design system and module scaffolding (`lms`, `crm`, `books`, `desk`, `admin`).
-   - Add `MODULE_GUIDE.md` context anchors in every module.
-3. **Milestone 3 (Auth Modernization):**
-   - Implement organization switcher and student PIN login endpoints in `services/core-api/src/modules/auth/`.
-   - Update `docs/auth.md` in real-time.
+   - Setup WireGuard mesh, Caddy configs, LiveKit WebRTC, and PostgreSQL replication playbooks.
+2. **Milestone 2 (`nasven-frontend` Setup):**
+   - Initialize Turborepo + pnpm monorepo with `turbo.json` and `pnpm-workspace.yaml`.
+   - Scaffold `packages/ui` and module apps (`apps/lms`, `apps/crm`, `apps/books`, `apps/astrology`).
+3. **Milestone 3 (`nasven-backend` Modernization):**
+   - Implement organization switcher and student PIN login in `services/core-api/src/modules/auth/`.
+   - Maintain real-time documentation in `docs/auth.md`.
