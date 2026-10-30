@@ -1,4 +1,4 @@
-// @nasven/web — ultra-light static file server (port 3001, loopback only)
+// @nasven/nasven-site — ultra-light static file server (port 3001, loopback only)
 // Zero dependencies. Serves the Next.js static export from ./out
 // Managed by PM2: nasven-site (see infrastructure/pm2/ecosystem.config.js)
 const http = require('http');
@@ -51,4 +51,4 @@ http
       res.end(data);
     });
   })
-  .listen(3001, '127.0.0.1', () => console.log('[@nasven/web] official site on 127.0.0.1:3001'));
+  .listen(3001, '127.0.0.1', () => console.log('[@nasven/nasven-site] official site on 127.0.0.1:3001'));

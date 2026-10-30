@@ -1,4 +1,4 @@
-# Module Guide: NASVEN Official Website (`web`)
+# Module Guide: NASVEN Official Website (`nasven-site`)
 
 ## 1. Domain Scope & Responsibility
 - **Port**: 3001 (`www.nasven.com`; `nasven.com` 301-redirects here via the hosting panel)
@@ -15,9 +15,9 @@ pm2 start server.js --name nasven-site
 ```
 
 ## 3. Deploy flow (production)
-1. `git pull` on the VPS repo (nasven-backend)
-2. `npm --prefix frontend/apps/web install --legacy-peer-deps`
-3. `npm --prefix frontend/apps/web run build`
+1. `git pull` on the VPS repo (nasven-system)
+2. `npm --prefix frontend/apps/nasven-site install --legacy-peer-deps`
+3. `npm --prefix frontend/apps/nasven-site run build`
 4. `pm2 restart nasven-site` (or start via the PM2 ecosystem config)
 
 ## 4. Sovereign AI Guardrails

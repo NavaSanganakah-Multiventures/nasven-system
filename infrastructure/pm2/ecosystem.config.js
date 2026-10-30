@@ -72,7 +72,7 @@ module.exports = {
       name: 'nasven-site',
       script: 'server.js',
       interpreter: 'node',
-      cwd: '/home/ubuntu/nasven-backend/frontend/apps/web',
+      cwd: '/home/ubuntu/nasven-backend/frontend/apps/nasven-site',
       env: {
         NODE_ENV: 'production',
         PORT: 3001,
