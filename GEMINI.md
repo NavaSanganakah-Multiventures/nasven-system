@@ -11,6 +11,16 @@
 
 ---
 
+## 0. THE CONSTITUTION — पहले यह पढ़ें
+
+`rules/00-SAMVIDHAN.md` is the supreme rule-set of this system. EVERY developer
+and EVERY AI agent MUST read the `rules/` folder before doing anything —
+especially `rules/01-branching-and-git.md`: **direct work on `main` is
+forbidden; every task starts on a new branch and merges via pull request.**
+No action may contradict any rule; new situations are added to `rules/` first.
+
+---
+
 ## 1. 3-Tier Sovereign Monorepo Architecture
 
 The entire digital ecosystem is consolidated within this single sovereign monorepo:

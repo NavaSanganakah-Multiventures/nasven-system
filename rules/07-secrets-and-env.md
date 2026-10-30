@@ -1,0 +1,48 @@
+# Rule 07 — Secrets & Environment (गुप्त कुंजियों का संविधान)
+
+## 1. What counts as a secret
+
+JWT secrets, DB passwords, `MIGRATION_ADMIN_SECRET`, `INTERNAL_WORKER_SECRET`,
+LiveKit keys, TURN credentials, SMTP passwords, Cloudflare Origin CA private
+keys, SSH keys, master admin password — **everything** that could authenticate
+or decrypt.
+
+## 2. Creation (बनाना)
+
+1. `openssl rand -hex 32` for tokens/secrets; DB passwords `openssl rand -hex 24`.
+2. Master admin password: alphanumeric 20 chars, generated and rotated by
+   system script 0006 — per VPS, never shared.
+3. Certificates come ONLY from Cloudflare → SSL/TLS → Origin Server.
+
+## 3. Storage (रखना)
+
+1. On the VPS: `~/nasven-backend/.env` (chmod 600, root-owned when setup runs
+   as root). Never in git (gitignored).
+2. TLS keys on disk: `/etc/ssl/nasven/<domain>/key.pem` — `root:caddy 640`.
+3. GitHub: only via **Repository Secrets** for CI (`VPS_SSH_KEY`, etc.), never
+   in workflows or docs.
+
+## 4. Sharing (बाँटना)
+
+1. Secrets are NEVER pasted in chat/PRs/issues. When a certificate must be
+   transferred, it is staged directly on the VPS and files are `shred`-ded
+   immediately after install.
+2. If a secret is ever exposed → **rotate immediately** (new branch flow for
+   code changes; on the VPS, regenerate and redeploy).
+
+## 5. Rotation (बदलना)
+
+| Secret | How |
+| ------ | --- |
+| Master admin password | re-run system script 0006 rotation logic |
+| DB password | `ALTER ROLE ... PASSWORD`, update `.env`, restart API |
+| JWT secrets | regenerate in `.env`, restart API (invalidates sessions) |
+| Origin CA cert | new cert from Cloudflare → panel upload → Apply |
+| SMTP/other | update `.env` values, restart process |
+
+## 6. Env Loading
+
+1. The API loads `.env` via `process.loadEnvFile` (no third-party dotenv
+   dependency); process-provided variables always win.
+2. `.env.example` documents every variable but contains NO real values.
+3. Staging uses `.env.staging` with its own isolated DB/vault.
