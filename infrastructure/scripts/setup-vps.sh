@@ -45,9 +45,24 @@ echo "NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN"
 echo "ONE-TIME VPS PRODUCTION PROVISIONING & SECURITY BOOTSTRAP"
 echo "=================================================================="
 
-# 2. Update APT & Core Tools
-echo -e "\n[1/9] Updating APT package repositories..."
-sudo apt update -y && sudo apt install -y curl wget git jq build-essential
+# 2. Pre-flight: APT must be healthy (one broken third-party source breaks
+# every later step, including NodeSource). Fail with actionable guidance.
+echo -e "\n[1/9] Verifying apt repositories are healthy..."
+APT_LOG="/tmp/nasven_apt_update.log"
+if ! sudo apt update -qq 2>"$APT_LOG"; then
+    echo "=================================================================="
+    echo "🚨 [ERROR] 'apt update' failed. Usually a broken third-party repository."
+    echo "   Recent errors:"
+    grep -E "^E:|^W:" "$APT_LOG" | head -n 5 || true
+    echo "   Find the broken source:"
+    echo "     grep -Rl 'http' /etc/apt/sources.list.d/ 2>/dev/null"
+    echo "   Remove it (example):"
+    echo "     sudo rm -f /etc/apt/sources.list.d/github-cli.list"
+    echo "   Then re-run this script."
+    echo "=================================================================="
+    exit 1
+fi
+sudo apt install -y curl wget git jq build-essential
 
 # 3. Install Node.js 20 LTS (NodeSource) & PM2
 # Robust install: Ubuntu packages nodejs/npm separately, and its default
