@@ -130,7 +130,10 @@ fi
 
 # 5. Database Schema & Grants (fail-fast: no silent errors)
 echo -e "\n[5/9] Applying PostgreSQL Core Schema & Grants..."
+# Export as BOTH names: the TS migration engine's .env loader would otherwise
+# pick the stale NASVEN_DB_PASSWORD from the previous run's .env file.
 export PGPASSWORD="$INTERNAL_DB_PASS"
+export NASVEN_DB_PASSWORD="$INTERNAL_DB_PASS"
 
 # Extensions (uuid-ossp, pgcrypto) are applied by the postgres superuser.
 # NOTE: use stdin redirect instead of psql -f — the postgres OS user cannot
@@ -180,7 +183,7 @@ npm install --legacy-peer-deps
 # 7. Apply Versioned Migrations via the Atomic TS Migration Engine
 # (tracks every file in _schema_migrations; re-runs are strictly skipped)
 echo -e "\n[7/9] Applying versioned database migrations..."
-NODE_ENV=production PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=nasven_db PGUSER=nasven_user \
+NODE_ENV=production PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=nasven_db PGUSER=nasven_user NASVEN_DB_PASSWORD="$INTERNAL_DB_PASS" \
   npx tsx backend/scripts/ci/run-migrations.ts
 
 # Apply performance indexes AFTER migrations: several indexes depend on
