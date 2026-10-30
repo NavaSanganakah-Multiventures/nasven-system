@@ -282,10 +282,10 @@ if [ -f "$APP_DIR/infrastructure/caddy/Caddyfile" ]; then
             echo "✓ Caddy reverse proxy active (systemd)."
         else
             echo "[WARN] systemd restart of caddy failed — falling back to PM2-managed Caddy."
-            # PM2 fallback: caddy runs as this user, so give it the key and
-            # CAP_NET_BIND_SERVICE for ports 80/443 (works without systemd too).
-            sudo chown "$(whoami):$(whoami)" /etc/ssl/nasven/key.pem
-            sudo chmod 600 /etc/ssl/nasven/key.pem
+            # Keep the key root:caddy 640 (same as the systemd path) so that a
+            # later switch back to systemd keeps working. The PM2 process runs
+            # as the deploying user (root in the standard sudo bash flow) and
+            # binds 80/443 via CAP_NET_BIND_SERVICE.
             sudo setcap 'cap_net_bind_service=+ep' "$(command -v caddy)" 2>/dev/null || true
             pm2 delete nasven-caddy 2>/dev/null || true
             pm2 start "caddy run --config /etc/caddy/Caddyfile" --name nasven-caddy
