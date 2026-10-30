@@ -243,9 +243,27 @@ if [ -f "$APP_DIR/infrastructure/caddy/Caddyfile" ]; then
     if ! command -v caddy &> /dev/null; then
         echo "Installing Caddy web server..."
         sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https
-        curl -1sLF 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg 2>/dev/null || true
-        curl -1sLF 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list 2>/dev/null || true
-        sudo apt update -y && sudo apt install -y caddy 2>/dev/null || true
+        # --batch --yes: headless SSH sessions have no /dev/tty for gpg prompts
+        curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --batch --yes --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg 2>/dev/null || true
+        sudo chmod 644 /usr/share/keyrings/caddy-stable-archive-keyring.gpg 2>/dev/null || true
+        curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list 2>/dev/null || true
+        sudo apt update -y 2>/dev/null || true
+        sudo apt install -y caddy 2>/dev/null || true
+    else
+        # Caddy may already exist from Ubuntu repos as old 2.6.2 — upgrade to
+        # official repo (>= 2.7 fixes TLS handshake failures when the same
+        # certificate is loaded for multiple sites, i.e. the panel wildcard flow).
+        sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https 2>/dev/null || true
+        curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --batch --yes --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg 2>/dev/null || true
+        sudo chmod 644 /usr/share/keyrings/caddy-stable-archive-keyring.gpg 2>/dev/null || true
+        curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list 2>/dev/null || true
+        sudo apt update -y 2>/dev/null || true
+        sudo apt install -y --only-upgrade caddy 2>/dev/null || sudo apt install -y caddy 2>/dev/null || true
+    fi
+
+    if command -v caddy &> /dev/null; then
+        CADDY_VER="$(caddy version 2>/dev/null | head -1 | cut -d' ' -f1)"
+        echo "✓ Caddy version: ${CADDY_VER:-unknown} (>= 2.7 recommended for wildcard multi-site TLS)"
     fi
 
     if command -v caddy &> /dev/null; then
