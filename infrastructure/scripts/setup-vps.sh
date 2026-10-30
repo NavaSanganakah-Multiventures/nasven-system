@@ -256,10 +256,13 @@ if [ -f "$APP_DIR/infrastructure/caddy/Caddyfile" ]; then
         if [ ! -f /etc/ssl/nasven/cert.pem ] || [ ! -f /etc/ssl/nasven/key.pem ]; then
             echo "Generating self-signed origin certificate (/etc/ssl/nasven/)..."
             sudo mkdir -p /etc/ssl/nasven
+            # Wildcard SAN (*.nasven.com + nasven.com) so every subdomain is
+            # covered and Caddy does not attempt ACME issuance for the rest.
             sudo openssl req -x509 -nodes -newkey rsa:2048 -days 3650 \
                 -keyout /etc/ssl/nasven/key.pem \
                 -out /etc/ssl/nasven/cert.pem \
-                -subj "/CN=api.nasven.com" 2>/dev/null || true
+                -subj "/CN=*.nasven.com" \
+                -addext "subjectAltName=DNS:*.nasven.com,DNS:nasven.com" 2>/dev/null || true
             echo "⚠ Replace /etc/ssl/nasven/* with Cloudflare Origin CA certs for 'Full (strict)' SSL mode."
         fi
         # Ubuntu runs Caddy as the 'caddy' system user — the TLS key must be
