@@ -12,6 +12,8 @@ import {
   AdminTenant,
   AdminSmtpSettings,
   MigrationStatusData,
+  HostingDomain,
+  HostingStatusData,
 } from '@/lib/admin-api';
 import { useAdminSession } from '@/lib/use-admin-session';
 
@@ -24,6 +26,8 @@ export default function AdminPage() {
   const [tenants, setTenants] = useState<AdminTenant[]>([]);
   const [smtpSettings, setSmtpSettings] = useState<AdminSmtpSettings | null>(null);
   const [migrationsData, setMigrationsData] = useState<MigrationStatusData | null>(null);
+  const [hostingDomains, setHostingDomains] = useState<HostingDomain[]>([]);
+  const [hostingStatus, setHostingStatus] = useState<HostingStatusData | null>(null);
 
   // Modals
   const [isCreatePlanOpen, setIsCreatePlanOpen] = useState(false);
@@ -33,17 +37,21 @@ export default function AdminPage() {
 
   const loadAllData = useCallback(async (authToken: string) => {
     try {
-      const [plansRes, tenantsRes, smtpRes, migRes] = await Promise.all([
+      const [plansRes, tenantsRes, smtpRes, migRes, hostingRes, hostingStatusRes] = await Promise.all([
         adminApi.listPlans(authToken),
         adminApi.listTenants(authToken),
         adminApi.getSmtpSettings(authToken),
         adminApi.getMigrations(),
+        adminApi.listHostingDomains(authToken),
+        adminApi.getHostingStatus(authToken),
       ]);
 
       if (plansRes.success && plansRes.data?.plans) setPlans(plansRes.data.plans);
       if (tenantsRes.success && tenantsRes.data?.tenants) setTenants(tenantsRes.data.tenants);
       if (smtpRes.success && smtpRes.data) setSmtpSettings(smtpRes.data);
       if (migRes.success && migRes.data) setMigrationsData(migRes.data);
+      if (hostingRes.success && hostingRes.data?.domains) setHostingDomains(hostingRes.data.domains);
+      if (hostingStatusRes.success && hostingStatusRes.data) setHostingStatus(hostingStatusRes.data);
     } catch (err) {
       console.error('[NASVEN-ADMIN] Failed to load telemetry:', err);
     }
@@ -58,12 +66,16 @@ export default function AdminPage() {
       adminApi.listTenants(token),
       adminApi.getSmtpSettings(token),
       adminApi.getMigrations(),
-    ]).then(([plansRes, tenantsRes, smtpRes, migRes]) => {
+      adminApi.listHostingDomains(token),
+      adminApi.getHostingStatus(token),
+    ]).then(([plansRes, tenantsRes, smtpRes, migRes, hostingRes, hostingStatusRes]) => {
       if (ignore) return;
       if (plansRes.success && plansRes.data?.plans) setPlans(plansRes.data.plans);
       if (tenantsRes.success && tenantsRes.data?.tenants) setTenants(tenantsRes.data.tenants);
       if (smtpRes.success && smtpRes.data) setSmtpSettings(smtpRes.data);
       if (migRes.success && migRes.data) setMigrationsData(migRes.data);
+      if (hostingRes.success && hostingRes.data?.domains) setHostingDomains(hostingRes.data.domains);
+      if (hostingStatusRes.success && hostingStatusRes.data) setHostingStatus(hostingStatusRes.data);
     }).catch((err) => {
       if (!ignore) console.error('[NASVEN-ADMIN] Sync error:', err);
     });
@@ -140,6 +152,62 @@ export default function AdminPage() {
     return false;
   };
 
+  // --- Sovereign Hosting Panel handlers ---
+
+  const reloadHosting = async () => {
+    if (!token) return;
+    const [domRes, stRes] = await Promise.all([
+      adminApi.listHostingDomains(token),
+      adminApi.getHostingStatus(token),
+    ]);
+    if (domRes.success && domRes.data?.domains) setHostingDomains(domRes.data.domains);
+    if (stRes.success && stRes.data) setHostingStatus(stRes.data);
+  };
+
+  const handleAddHostingDomain = async (data: { domain: string; targetPort: number; notes?: string }) => {
+    if (!token) return false;
+    const res = await adminApi.addHostingDomain(token, data);
+    if (res.success) {
+      await reloadHosting();
+      return true;
+    }
+    return false;
+  };
+
+  const handleToggleHostingDomain = async (id: string, isEnabled: boolean) => {
+    if (!token) return false;
+    const res = await adminApi.updateHostingDomain(token, id, { isEnabled });
+    if (res.success) await reloadHosting();
+    return Boolean(res.success);
+  };
+
+  const handleDeleteHostingDomain = async (id: string) => {
+    if (!token) return;
+    if (!confirm('क्या आप इस डोमेन को हटाना चाहते हैं?')) return;
+    const res = await adminApi.deleteHostingDomain(token, id);
+    if (res.success) await reloadHosting();
+  };
+
+  const handleUploadHostingCert = async (id: string, certPem: string, keyPem: string) => {
+    if (!token) return { ok: false, message: 'Login आवश्यक है।' };
+    const res = await adminApi.uploadHostingCertificate(token, id, certPem, keyPem);
+    if (res.success) await reloadHosting();
+    return { ok: Boolean(res.success), message: res.message || res.error?.message || 'त्रुटि' };
+  };
+
+  const handleApplyHosting = async () => {
+    if (!token) return { ok: false, message: 'Login आवश्यक है।' };
+    const res = await adminApi.applyHostingConfig(token);
+    if (res.success) await reloadHosting();
+    return { ok: Boolean(res.success), message: res.message || res.error?.message || 'त्रुटि' };
+  };
+
+  const handlePreviewHosting = async () => {
+    if (!token) return null;
+    const res = await adminApi.getHostingCaddyfile(token);
+    return res.success && res.data?.caddyfile ? res.data.caddyfile : null;
+  };
+
 
   if (!isMounted) {
     return (
@@ -178,6 +246,8 @@ export default function AdminPage() {
               tenants={tenants}
               smtpSettings={smtpSettings}
               migrationsData={migrationsData}
+              hostingDomains={hostingDomains}
+              hostingStatus={hostingStatus}
               token={token}
               onNavigateTab={setActiveTab}
               onCreatePlan={() => setIsCreatePlanOpen(true)}
@@ -188,6 +258,12 @@ export default function AdminPage() {
               onTriggerTestSmtp={() => setIsTestSmtpOpen(true)}
               onApplyPendingMigrations={handleApplyPendingMigrations}
               onRefreshData={() => loadAllData(token)}
+              onAddHostingDomain={handleAddHostingDomain}
+              onToggleHostingDomain={handleToggleHostingDomain}
+              onDeleteHostingDomain={handleDeleteHostingDomain}
+              onUploadHostingCert={handleUploadHostingCert}
+              onApplyHosting={handleApplyHosting}
+              onPreviewHosting={handlePreviewHosting}
             />
           </div>
         </main>

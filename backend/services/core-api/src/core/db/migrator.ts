@@ -146,12 +146,14 @@ export class DatabaseMigrator {
 
       // Execute inside a REAL atomic PostgreSQL transaction on one connection
       try {
+        const start = Date.now();
         await db.transaction(async (q) => {
           await q(content);
+          const duration = Date.now() - start;
           await q(
             `INSERT INTO _schema_migrations (version, name, checksum, execution_time_ms)
              VALUES ($1, $2, $3, $4)`,
-            [migration.version, migration.name, checksum, Date.now()]
+            [migration.version, migration.name, checksum, duration]
           );
         });
         appliedNames.push(`${migration.version}_${migration.name}`);

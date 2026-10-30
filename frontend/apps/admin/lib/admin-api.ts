@@ -65,6 +65,28 @@ export interface MigrationStatusData {
   migrations: MigrationItem[];
 }
 
+export interface HostingDomain {
+  id: string;
+  domain: string;
+  target_port: number;
+  tls_mode: string;
+  cert_path: string | null;
+  key_path: string | null;
+  notes: string | null;
+  is_enabled: boolean;
+  created_at?: string;
+  updated_at?: string;
+  hasCertificate?: boolean;
+}
+
+export interface HostingStatusData {
+  totalDomains: number;
+  enabledDomains: number;
+  domainsWithCertificates: number;
+  helperInstalled: boolean;
+  lastStatus: any;
+}
+
 export const adminApi = {
   async login(email: string, password: string) {
     const res = await fetch(`${BASE_URL}/auth/login`, {
@@ -158,6 +180,72 @@ export const adminApi = {
     const res = await fetch(`${BASE_URL}/system/migrations/apply`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'X-Migration-Secret': 'nasven-migration-secure-key-2026' },
+    });
+    return res.json();
+  },
+
+  // --- Sovereign Hosting Panel ---
+
+  async listHostingDomains(token: string): Promise<{ success: boolean; data?: { domains: HostingDomain[]; total: number }; error?: any }> {
+    const res = await fetch(`${BASE_URL}/hosting/domains`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.json();
+  },
+
+  async addHostingDomain(token: string, payload: { domain: string; targetPort: number; notes?: string }) {
+    const res = await fetch(`${BASE_URL}/hosting/domains`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+    return res.json();
+  },
+
+  async updateHostingDomain(token: string, id: string, payload: any) {
+    const res = await fetch(`${BASE_URL}/hosting/domains/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+    return res.json();
+  },
+
+  async deleteHostingDomain(token: string, id: string) {
+    const res = await fetch(`${BASE_URL}/hosting/domains/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.json();
+  },
+
+  async uploadHostingCertificate(token: string, id: string, certPem: string, keyPem: string) {
+    const res = await fetch(`${BASE_URL}/hosting/domains/${id}/certificate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ certPem, keyPem }),
+    });
+    return res.json();
+  },
+
+  async applyHostingConfig(token: string) {
+    const res = await fetch(`${BASE_URL}/hosting/apply`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.json();
+  },
+
+  async getHostingStatus(token: string): Promise<{ success: boolean; data?: HostingStatusData; error?: any }> {
+    const res = await fetch(`${BASE_URL}/hosting/status`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.json();
+  },
+
+  async getHostingCaddyfile(token: string): Promise<{ success: boolean; data?: { caddyfile: string }; error?: any }> {
+    const res = await fetch(`${BASE_URL}/hosting/caddyfile`, {
+      headers: { Authorization: `Bearer ${token}` },
     });
     return res.json();
   },

@@ -8,7 +8,9 @@
   - Dynamic Subscription Plans Management (CRUD, pricing, module scope, limits)
   - Multi-Tenant Organization Management and manual plan assignments
   - Dual-Zone AES-256 SMTP Server Routing and live test email pings
-  - Database Migrations Telemetry (0001-0014 DDL audit & apply)
+  - Database Migrations Telemetry (0001-0015 DDL audit & apply)
+  - **Sovereign Hosting Panel** — dynamic domains, Cloudflare Origin CA certificate
+    upload, Caddy sync (see backend/docs/panel.md; helper = system script 0007)
   - Sovereign VPS Port & Service Topology visualizer
 
 ## 2. API Integration
@@ -19,6 +21,9 @@
   - `/api/v1/system/tenants`
   - `/api/v1/settings/smtp`
   - `/api/v1/system/migrations/status` & `/apply`
+  - `/api/v1/hosting/domains` (list/add/update/delete)
+  - `/api/v1/hosting/domains/:id/certificate` (Origin CA upload)
+  - `/api/v1/hosting/caddyfile`, `/api/v1/hosting/apply`, `/api/v1/hosting/status`
 
 ## 3. Sovereign AI Guardrails
 - Strictly zero external managed cloud services (No Supabase, No Vercel, No AWS).

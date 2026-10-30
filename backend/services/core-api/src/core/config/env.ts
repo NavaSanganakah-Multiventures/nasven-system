@@ -93,6 +93,14 @@ export const env = {
     process.env.STORAGE_VAULT_PATH ||
     (process.env.NODE_ENV === 'production' ? '/var/nasven/storage' : './storage_vault'),
 
+  // Sovereign Hosting Panel (dynamic domains, origin certificates, Caddy sync)
+  PANEL_STAGING_DIR:
+    process.env.PANEL_STAGING_DIR ||
+    (process.env.NODE_ENV === 'production' ? '/var/nasven/panel/staging' : './panel_staging'),
+  PANEL_HELPER_PATH: process.env.PANEL_HELPER_PATH || '/usr/local/sbin/nasven-caddy-apply',
+  PANEL_STATUS_FILE:
+    process.env.PANEL_STATUS_FILE || '/var/nasven/panel/status.json',
+
   // LiveKit WebRTC Configuration (In-House Dedicated VPS WebRTC Gateway)
   LIVEKIT_URL:
     process.env.LIVEKIT_URL ||

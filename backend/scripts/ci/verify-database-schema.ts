@@ -46,6 +46,8 @@ const REQUIRED_TABLES = [
   'books_invoices',
   'desk_tickets',
   'system_jobs',
+  // Hosting Panel
+  'hosting_domains',
 ];
 
 // Tables that MUST enforce org_id for multi-tenancy isolation

@@ -21,10 +21,12 @@ nasven-system/
 │   ├── services/
 │   │   ├── core-api/              (Node.js 22 + TypeScript + Hono.js on Port 3000)
 │   │   └── heavy-worker/          (Python 3.11 FastAPI Async Worker on Port 8000)
-│   ├── shared/database/           (In-Built Local PostgreSQL Schema & Migrations 0001-0014)
+│   ├── shared/database/           (In-Built Local PostgreSQL Schema & Migrations 0001-0015)
 │   ├── scripts/ci/                (Quality gates: line limits, DB symmetry, migrations)
 │   ├── tests/                     (End-to-End integration test suites)
 │   └── docs/                      (Authoritative API Specifications - Zero Frontend Guesswork)
+│                                  (panel.md = Sovereign Hosting Panel spec: domains,
+│                                   Origin CA certs, Caddy sync via system script 0007)
 │
 ├── frontend/                      [Turborepo + pnpm Monorepo Workspace]
 │   ├── turbo.json                 (Monorepo build cache orchestration)

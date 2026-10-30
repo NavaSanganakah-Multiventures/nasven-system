@@ -7,11 +7,14 @@ import { TenantsManagementView } from '@/components/admin/views/tenants-manageme
 import { SmtpManagementView } from '@/components/admin/views/smtp-management-view';
 import { MigrationsAuditView } from '@/components/admin/views/migrations-audit-view';
 import { VpsPortsView } from '@/components/admin/views/vps-ports-view';
+import { HostingDomainsView } from '@/components/admin/views/hosting-domains-view';
 import {
   AdminPlan,
   AdminTenant,
   AdminSmtpSettings,
   MigrationStatusData,
+  HostingDomain,
+  HostingStatusData,
 } from '@/lib/admin-api';
 
 interface AdminViewsRouterProps {
@@ -20,6 +23,8 @@ interface AdminViewsRouterProps {
   tenants: AdminTenant[];
   smtpSettings: AdminSmtpSettings | null;
   migrationsData: MigrationStatusData | null;
+  hostingDomains: HostingDomain[];
+  hostingStatus: HostingStatusData | null;
   token: string | null;
   onNavigateTab: (tab: string) => void;
   onCreatePlan: () => void;
@@ -30,6 +35,12 @@ interface AdminViewsRouterProps {
   onTriggerTestSmtp: () => void;
   onApplyPendingMigrations: () => Promise<boolean>;
   onRefreshData: () => void;
+  onAddHostingDomain: (data: { domain: string; targetPort: number; notes?: string }) => Promise<boolean>;
+  onToggleHostingDomain: (id: string, isEnabled: boolean) => Promise<boolean>;
+  onDeleteHostingDomain: (id: string) => Promise<void>;
+  onUploadHostingCert: (id: string, certPem: string, keyPem: string) => Promise<{ ok: boolean; message: string }>;
+  onApplyHosting: () => Promise<{ ok: boolean; message: string }>;
+  onPreviewHosting: () => Promise<string | null>;
 }
 
 export function AdminViewsRouter({
@@ -38,6 +49,8 @@ export function AdminViewsRouter({
   tenants,
   smtpSettings,
   migrationsData,
+  hostingDomains,
+  hostingStatus,
   onNavigateTab,
   onCreatePlan,
   onEditPlan,
@@ -47,6 +60,12 @@ export function AdminViewsRouter({
   onTriggerTestSmtp,
   onApplyPendingMigrations,
   onRefreshData,
+  onAddHostingDomain,
+  onToggleHostingDomain,
+  onDeleteHostingDomain,
+  onUploadHostingCert,
+  onApplyHosting,
+  onPreviewHosting,
 }: AdminViewsRouterProps) {
   switch (activeTab) {
     case 'overview':
@@ -93,6 +112,19 @@ export function AdminViewsRouter({
       );
     case 'vps-ports':
       return <VpsPortsView />;
+    case 'hosting':
+      return (
+        <HostingDomainsView
+          domains={hostingDomains}
+          hostingStatus={hostingStatus}
+          onAddDomain={onAddHostingDomain}
+          onToggleDomain={onToggleHostingDomain}
+          onDeleteDomain={onDeleteHostingDomain}
+          onUploadCert={onUploadHostingCert}
+          onApply={onApplyHosting}
+          onPreview={onPreviewHosting}
+        />
+      );
     default:
       return null;
   }

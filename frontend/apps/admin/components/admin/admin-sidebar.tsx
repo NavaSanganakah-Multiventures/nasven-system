@@ -12,6 +12,7 @@ import {
   Shield,
   Sparkles,
   Server,
+  Globe,
 } from 'lucide-react';
 
 interface AdminSidebarProps {
@@ -26,6 +27,7 @@ export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {
     { id: 'tenants', label: 'Tenant Organizations', icon: Building2 },
     { id: 'smtp', label: 'Dual-Zone SMTP', icon: Mail },
     { id: 'migrations', label: 'Database Migrations', icon: Database },
+    { id: 'hosting', label: 'Hosting & Domains', icon: Globe },
     { id: 'vps-ports', label: 'VPS Services & Ports', icon: Server },
   ];
 

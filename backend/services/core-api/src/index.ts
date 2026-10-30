@@ -19,6 +19,7 @@ import { callsRouter } from './modules/calls/calls.routes';
 import { marketingRouter } from './modules/marketing/marketing.routes';
 import { aiRouter } from './modules/ai/ai.routes';
 import { systemRouter } from './modules/system/system.routes';
+import { hostingRouter } from './modules/hosting/hosting.routes';
 import { subscriptionRouter } from './modules/subscriptions/subscription.routes';
 import { settingsRouter } from './modules/settings/settings.routes';
 import { db } from './core/db/pool';
@@ -105,6 +106,7 @@ app.route('/api/v1/marketing', marketingRouter);
 app.route('/api/v1/ai', aiRouter);
 app.route('/api/v1/jobs', jobsRouter);
 app.route('/api/v1/system', systemRouter);
+app.route('/api/v1/hosting', hostingRouter);
 app.route('/api/v1/subscriptions', subscriptionRouter);
 app.route('/api/v1/settings', settingsRouter);
 
