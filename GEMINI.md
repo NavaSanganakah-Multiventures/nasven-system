@@ -87,30 +87,37 @@ When developing locally or reviewing a specific frontend application without run
 
 ## 3. Core Architectural Laws — Never Violate
 
-1. **Pure Backend Scoping:** Strictly zero UI components inside `backend/`.
-2. **Zero Cloud Lock-in:** Strictly NO external proprietary third-party managed services (No Vercel, No Supabase Auth, No AWS S3 default SDKs). Everything operates on sovereign self-hosted infrastructure.
-3. **100% In-Built Local PostgreSQL Database (Zero-Env Architecture):**
+1. **Mandatory Documentation Reading Law (Zero Blind Coding):**
+   - **Before proposing, writing, or modifying ANY code**, the AI MUST thoroughly read the relevant `.md` documentation files:
+     - Working on a frontend app? Read `frontend/apps/<module>/MODULE_GUIDE.md` and any related `.md` files in that folder.
+     - Working on a backend service? Read `backend/docs/<module>.md` (e.g., `auth.md`, `lms.md`, `crm.md`, `books.md`, `subscriptions.md`, `enterprise-migrations.md`, `database-schema.md`).
+     - Working on deployment or networking? Read `infrastructure/` documentation.
+   - **Strictly No Guesswork:** Guessing schema fields, API parameters, or styling without reading the respective `.md` specification is strictly prohibited.
+2. **Pure Backend Scoping:** Strictly zero UI components inside `backend/`.
+3. **Zero Cloud Lock-in:** Strictly NO external proprietary third-party managed services (No Vercel, No Supabase Auth, No AWS S3 default SDKs). Everything operates on sovereign self-hosted infrastructure.
+4. **100% In-Built Local PostgreSQL Database (Zero-Env Architecture):**
    - Single central PostgreSQL running locally on the Linux VPS (`127.0.0.1:5432`).
    - `DATABASE_URL` is completely banned from `.env` and `.env.example`.
    - Multi-Tenancy: Every operational table MUST include `org_id UUID` with composite B-Tree indexes (`INDEX (org_id, created_at DESC)`).
-4. **Additive Database Migrations:** Non-breaking additive migrations only (`ADD COLUMN IF NOT EXISTS`).
-5. **Code Modularity Constraint (Rule 12):** No single file in the backend may exceed **250 lines**. Strictly adhere to the Single Responsibility Principle.
-6. **Mandatory Real-Time API Documentation (Rule 13):** Whenever an endpoint is added or modified, update `backend/docs/<module>.md` in the exact same turn with URL, Method, Headers, Request Body, and Success/Error JSON payloads.
+5. **Additive Database Migrations:** Non-breaking additive migrations only (`ADD COLUMN IF NOT EXISTS`).
+6. **Code Modularity Constraint (Rule 12):** No single file in the backend may exceed **250 lines**. Strictly adhere to the Single Responsibility Principle.
+7. **Mandatory Real-Time API Documentation (Rule 13):** Whenever an endpoint is added or modified, update `backend/docs/<module>.md` in the exact same turn with URL, Method, Headers, Request Body, and Success/Error JSON payloads.
 
 ---
 
 ## 4. Git & Branching Workflow (Mandatory for all AI Sessions)
 
-1. **No Direct Push to `main`:** All work must be conducted on a feature branch (`feat/<name>`).
-2. **Pre-Commit Verification Suite:** Before pushing, always verify:
+1. **Step 0 — Read Assigned `.md` Documentation:** Thoroughly inspect the relevant module's `MODULE_GUIDE.md` or `backend/docs/<module>.md` before doing any work.
+2. **No Direct Push to `main`:** All work must be conducted on a feature branch (`feat/<name>`).
+3. **Pre-Commit Verification Suite:** Before pushing, always verify:
    ```bash
    npm run ci:check-limits    # Rule 12 (< 250 lines)
    npm run ci:verify-db       # Database Schema Symmetry & Drift
    npm run lint              # ESLint Quality Check
    npx tsc --noEmit          # Root TypeScript Check
    ```
-3. **Remote Pull Request & CI Gate:** Push to `system` remote (`NavaSanganakah-Multiventures/nasven-system`) and create a PR. Wait for all GitHub Actions CI checks to be green.
-4. **Director Consent:** Only merge after Acharya Pandit Dheerendra Tripathi ("Sir") provides explicit consent.
+4. **Remote Pull Request & CI Gate:** Push to `system` remote (`NavaSanganakah-Multiventures/nasven-system`) and create a PR. Wait for all GitHub Actions CI checks to be green.
+5. **Director Consent:** Only merge after Acharya Pandit Dheerendra Tripathi ("Sir") provides explicit consent.
 
 ---
 
