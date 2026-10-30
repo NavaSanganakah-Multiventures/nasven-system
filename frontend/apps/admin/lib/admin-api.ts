@@ -73,6 +73,7 @@ export interface HostingDomain {
   cert_path: string | null;
   key_path: string | null;
   notes: string | null;
+  redirect_to: string | null;
   is_enabled: boolean;
   created_at?: string;
   updated_at?: string;
@@ -193,7 +194,7 @@ export const adminApi = {
     return res.json();
   },
 
-  async addHostingDomain(token: string, payload: { domain: string; targetPort: number; notes?: string }) {
+  async addHostingDomain(token: string, payload: { domain: string; targetPort: number; notes?: string; redirectTo?: string }) {
     const res = await fetch(`${BASE_URL}/hosting/domains`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },

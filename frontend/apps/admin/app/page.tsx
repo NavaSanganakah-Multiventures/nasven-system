@@ -164,7 +164,7 @@ export default function AdminPage() {
     if (stRes.success && stRes.data) setHostingStatus(stRes.data);
   };
 
-  const handleAddHostingDomain = async (data: { domain: string; targetPort: number; notes?: string }) => {
+  const handleAddHostingDomain = async (data: { domain: string; targetPort: number; notes?: string; redirectTo?: string }) => {
     if (!token) return false;
     const res = await adminApi.addHostingDomain(token, data);
     if (res.success) {

@@ -35,7 +35,7 @@ interface AdminViewsRouterProps {
   onTriggerTestSmtp: () => void;
   onApplyPendingMigrations: () => Promise<boolean>;
   onRefreshData: () => void;
-  onAddHostingDomain: (data: { domain: string; targetPort: number; notes?: string }) => Promise<boolean>;
+  onAddHostingDomain: (data: { domain: string; targetPort: number; notes?: string; redirectTo?: string }) => Promise<boolean>;
   onToggleHostingDomain: (id: string, isEnabled: boolean) => Promise<boolean>;
   onDeleteHostingDomain: (id: string) => Promise<void>;
   onUploadHostingCert: (id: string, certPem: string, keyPem: string) => Promise<{ ok: boolean; message: string }>;

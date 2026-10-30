@@ -16,7 +16,7 @@ export class HostingController {
   public static async listDomains(c: Context) {
     try {
       const res = await db.query(
-        `SELECT id, domain, target_port, tls_mode, cert_path, key_path, notes, is_enabled, created_at, updated_at
+        `SELECT id, domain, target_port, tls_mode, cert_path, key_path, notes, redirect_to, is_enabled, created_at, updated_at
          FROM hosting_domains ORDER BY domain ASC`
       );
       const domains = res.rows.map((row: any) => ({
@@ -40,10 +40,23 @@ export class HostingController {
     const domain = (body?.domain || '').trim().toLowerCase();
     const targetPort = Number(body?.targetPort);
     const notes = (body?.notes || '').trim().slice(0, 500);
+    const redirectTo = (body?.redirectTo || '').trim().toLowerCase() || null;
 
     if (!HostingCaddyService.isValidDomain(domain)) {
       return c.json(
         { success: false, error: { code: 'INVALID_DOMAIN', message: 'Provide a valid domain like app.nasven.com' } },
+        400
+      );
+    }
+    if (redirectTo && !HostingCaddyService.isValidDomain(redirectTo)) {
+      return c.json(
+        { success: false, error: { code: 'INVALID_REDIRECT', message: 'redirectTo must be a valid domain' } },
+        400
+      );
+    }
+    if (redirectTo === domain) {
+      return c.json(
+        { success: false, error: { code: 'INVALID_REDIRECT', message: 'redirectTo cannot be the same as the domain' } },
         400
       );
     }
@@ -56,9 +69,9 @@ export class HostingController {
 
     try {
       const res = await db.query(
-        `INSERT INTO hosting_domains (domain, target_port, notes)
-         VALUES ($1, $2, $3) RETURNING id, domain, target_port, tls_mode, notes, is_enabled, created_at`,
-        [domain, targetPort, notes || null]
+        `INSERT INTO hosting_domains (domain, target_port, notes, redirect_to)
+         VALUES ($1, $2, $3, $4) RETURNING id, domain, target_port, tls_mode, notes, redirect_to, is_enabled, created_at`,
+        [domain, targetPort, notes || null, redirectTo]
       );
       return c.json(
         { success: true, message: 'Domain registered. Upload its Origin certificate, then press Apply.', data: res.rows[0] },
@@ -113,6 +126,17 @@ export class HostingController {
       updates.push(`notes = $${idx++}`);
       params.push(String(body.notes).trim().slice(0, 500) || null);
     }
+    if (body?.redirectTo !== undefined) {
+      const redirectVal = String(body.redirectTo || '').trim().toLowerCase() || null;
+      if (redirectVal && !HostingCaddyService.isValidDomain(redirectVal)) {
+        return c.json(
+          { success: false, error: { code: 'INVALID_REDIRECT', message: 'redirectTo must be a valid domain' } },
+          400
+        );
+      }
+      updates.push(`redirect_to = $${idx++}`);
+      params.push(redirectVal);
+    }
 
     if (updates.length === 0) {
       return c.json({ success: false, error: { code: 'NOTHING_TO_UPDATE', message: 'No valid fields provided' } }, 400);
@@ -123,7 +147,7 @@ export class HostingController {
 
     try {
       const res = await db.query(
-        `UPDATE hosting_domains SET ${updates.join(', ')} WHERE id = $${idx} RETURNING id, domain, target_port, tls_mode, notes, is_enabled, updated_at`,
+        `UPDATE hosting_domains SET ${updates.join(', ')} WHERE id = $${idx} RETURNING id, domain, target_port, tls_mode, notes, redirect_to, is_enabled, updated_at`,
         params
       );
       if (res.rowCount === 0) {

@@ -76,15 +76,17 @@ interface AddDomainFormProps {
   domain: string;
   port: string;
   notes: string;
+  redirect: string;
   adding: boolean;
   onDomain: (v: string) => void;
   onPort: (v: string) => void;
   onNotes: (v: string) => void;
+  onRedirect: (v: string) => void;
   onAdd: () => void;
 }
 
-/** Inline add-domain form. */
-export function AddDomainForm({ domain, port, notes, adding, onDomain, onPort, onNotes, onAdd }: AddDomainFormProps) {
+/** Inline add-domain form (optional redirect target). */
+export function AddDomainForm({ domain, port, notes, redirect, adding, onDomain, onPort, onNotes, onRedirect, onAdd }: AddDomainFormProps) {
   return (
     <div className="bg-[#0b101f] border border-slate-800/80 rounded-xl p-4 flex flex-wrap items-end gap-3">
       <div className="flex-1 min-w-[220px]">
@@ -112,6 +114,15 @@ export function AddDomainForm({ domain, port, notes, adding, onDomain, onPort, o
           onChange={(e) => onNotes(e.target.value)}
           placeholder="मेरा नया ऐप"
           className="mt-1 w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:border-amber-500 outline-none"
+        />
+      </div>
+      <div className="flex-1 min-w-[160px]">
+        <label className="text-[10px] font-mono uppercase text-slate-400">Redirect to (optional)</label>
+        <input
+          value={redirect}
+          onChange={(e) => onRedirect(e.target.value)}
+          placeholder="www.nasven.com"
+          className="mt-1 w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 font-mono focus:border-amber-500 outline-none"
         />
       </div>
       <button

@@ -9,7 +9,7 @@ import { HostingBanner, HostingMetrics, AddDomainForm } from './hosting-panel-pa
 interface HostingDomainsViewProps {
   domains: HostingDomain[];
   hostingStatus: HostingStatusData | null;
-  onAddDomain: (data: { domain: string; targetPort: number; notes?: string }) => Promise<boolean>;
+  onAddDomain: (data: { domain: string; targetPort: number; notes?: string; redirectTo?: string }) => Promise<boolean>;
   onToggleDomain: (id: string, isEnabled: boolean) => Promise<boolean>;
   onDeleteDomain: (id: string) => Promise<void>;
   onUploadCert: (id: string, certPem: string, keyPem: string) => Promise<{ ok: boolean; message: string }>;
@@ -30,6 +30,7 @@ export function HostingDomainsView({
   const [domain, setDomain] = useState('');
   const [port, setPort] = useState('3105');
   const [notes, setNotes] = useState('');
+  const [redirect, setRedirect] = useState('');
   const [adding, setAdding] = useState(false);
   const [applying, setApplying] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -43,11 +44,12 @@ export function HostingDomainsView({
 
   const handleAdd = async () => {
     setAdding(true);
-    const ok = await onAddDomain({ domain, targetPort: Number(port), notes });
+    const ok = await onAddDomain({ domain, targetPort: Number(port), notes, redirectTo: redirect || undefined });
     setAdding(false);
     if (ok) {
       setDomain('');
       setNotes('');
+      setRedirect('');
       flash(true, `डोमेन ${domain} जोड़ा गया — certificate upload करके Apply दबाएँ।`);
     } else {
       flash(false, 'डोमेन जोड़ने में त्रुटि (duplicate या invalid)।');
@@ -101,10 +103,12 @@ export function HostingDomainsView({
         domain={domain}
         port={port}
         notes={notes}
+        redirect={redirect}
         adding={adding}
         onDomain={setDomain}
         onPort={setPort}
         onNotes={setNotes}
+        onRedirect={setRedirect}
         onAdd={handleAdd}
       />
 
@@ -127,6 +131,11 @@ export function HostingDomainsView({
                   <td className="py-3 px-4">
                     <p className="font-semibold text-slate-200">{d.domain}</p>
                     <p className="text-[11px] text-slate-500">{d.notes || '—'}</p>
+                    {d.redirect_to && (
+                      <span className="mt-1 inline-block px-2 py-0.5 rounded bg-sky-500/10 border border-sky-500/30 text-sky-300 font-mono text-[10px]">
+                        → {d.redirect_to}
+                      </span>
+                    )}
                   </td>
                   <td className="py-3 px-4">
                     <span className="px-2 py-0.5 rounded font-mono font-bold text-xs bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">

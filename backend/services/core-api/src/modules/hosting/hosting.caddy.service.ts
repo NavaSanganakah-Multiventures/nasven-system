@@ -22,6 +22,7 @@ export interface HostingDomainRow {
   cert_path: string | null;
   key_path: string | null;
   notes: string | null;
+  redirect_to: string | null;
   is_enabled: boolean;
   created_at?: string;
   updated_at?: string;
@@ -92,15 +93,20 @@ export class HostingCaddyService {
 
     for (const d of enabled) {
       const safeDomain = d.domain.toLowerCase();
+      const redirectTarget = (d.redirect_to || '').trim().toLowerCase();
       blocks.push(`# ${d.notes ? d.notes.replace(/\r?\n/g, ' ').trim() : safeDomain} (internal port ${d.target_port})`);
       blocks.push(`https://${safeDomain} {`);
       blocks.push(`    tls /etc/ssl/nasven/${safeDomain}/cert.pem /etc/ssl/nasven/${safeDomain}/key.pem`);
       blocks.push('    encode zstd gzip');
       blocks.push('    import security_headers');
       blocks.push('');
-      blocks.push(`    reverse_proxy 127.0.0.1:${d.target_port} {`);
-      blocks.push('        import proxy_opts');
-      blocks.push('    }');
+      if (redirectTarget) {
+        blocks.push(`    redir https://${redirectTarget}{uri} permanent`);
+      } else {
+        blocks.push(`    reverse_proxy 127.0.0.1:${d.target_port} {`);
+        blocks.push('        import proxy_opts');
+        blocks.push('    }');
+      }
       blocks.push('}');
       blocks.push('');
     }
