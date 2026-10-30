@@ -16,9 +16,11 @@ APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STAGING_ENV_FILE="$APP_DIR/.env.staging"
 STAGING_STORAGE="/var/nasven/storage_staging"
 
-# 1. Create Staging Database (nasven_staging_db)
+# 1. Create Staging Database (nasven_staging_db) — check-then-create pattern
 echo "[1/4] Configuring isolated Staging PostgreSQL Database (nasven_staging_db)..."
-sudo -u postgres psql -c "SELECT 'CREATE DATABASE nasven_staging_db OWNER nasven_user' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'nasven_staging_db')\gexec"
+if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'nasven_staging_db'" | grep -q 1; then
+    sudo -u postgres psql -c "CREATE DATABASE nasven_staging_db OWNER nasven_user"
+fi
 
 # 2. Create Isolated Staging Storage Vault
 echo "[2/4] Setting up isolated Staging Storage Vault ($STAGING_STORAGE)..."

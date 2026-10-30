@@ -123,7 +123,10 @@ echo "Configuring In-Built PostgreSQL database (nasven_user / nasven_db)..."
 INTERNAL_DB_PASS=$(openssl rand -hex 24)
 
 sudo -u postgres psql -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'nasven_user') THEN CREATE ROLE nasven_user WITH LOGIN PASSWORD '$INTERNAL_DB_PASS'; ELSE ALTER ROLE nasven_user WITH LOGIN PASSWORD '$INTERNAL_DB_PASS'; END IF; END \$\$;"
-sudo -u postgres psql -c "SELECT 'CREATE DATABASE nasven_db OWNER nasven_user' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'nasven_db')\gexec"
+# Create the database only when missing (portable check-then-create pattern)
+if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'nasven_db'" | grep -q 1; then
+    sudo -u postgres psql -c "CREATE DATABASE nasven_db OWNER nasven_user"
+fi
 
 # 5. Database Schema & Grants (fail-fast: no silent errors)
 echo -e "\n[5/9] Applying PostgreSQL Core Schema & Grants..."

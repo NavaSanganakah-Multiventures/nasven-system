@@ -46,7 +46,9 @@ fi
 if scp -P "$TARGET_PORT" -q "$DUMP_FILE" "$TARGET_USER@$TARGET_IP:/tmp/" 2>/dev/null; then
     if ! ssh -p "$TARGET_PORT" -q "$TARGET_USER@$TARGET_IP" "
         set -e
-        sudo -u postgres psql -c 'CREATE DATABASE nasven_db OWNER nasven_user;' 2>/dev/null || true
+        if ! sudo -u postgres psql -tAc 'SELECT 1 FROM pg_database WHERE datname = '\''nasven_db'\''' | grep -q 1; then
+            sudo -u postgres psql -c 'CREATE DATABASE nasven_db OWNER nasven_user'
+        fi
         gunzip -c /tmp/nasven_db_cron.sql.gz | sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1
         rm -f /tmp/nasven_db_cron.sql.gz
     "; then

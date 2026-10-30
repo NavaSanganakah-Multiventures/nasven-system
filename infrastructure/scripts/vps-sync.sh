@@ -53,7 +53,9 @@ scp -P "$TARGET_PORT" "$DUMP_FILE" "$TARGET_USER@$TARGET_IP:/tmp/"
 ssh -p "$TARGET_PORT" "$TARGET_USER@$TARGET_IP" "
     set -e
     echo 'Setting up target database...'
-    sudo -u postgres psql -c \"CREATE DATABASE nasven_db OWNER nasven_user;\" 2>/dev/null || true
+    if ! sudo -u postgres psql -tAc \"SELECT 1 FROM pg_database WHERE datname = 'nasven_db'\" | grep -q 1; then
+        sudo -u postgres psql -c \"CREATE DATABASE nasven_db OWNER nasven_user\"
+    fi
     gunzip -c /tmp/$(basename "$DUMP_FILE") | sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1
     rm -f /tmp/$(basename "$DUMP_FILE")
 "
