@@ -35,8 +35,9 @@ fi
 echo "[SYSTEM-0006] Updating master admin password hash in nasven_db..."
 sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1 -c "UPDATE users SET password_hash = crypt('$MASTER_ADMIN_PASS', gen_salt('bf', 12)), is_verified = TRUE WHERE email = 'dheetantra@nasven.com';"
 
-# 3. Lock demo/corporate accounts so no repo-committed password remains active
-sudo -u postgres psql -d nasven_db -c "UPDATE users SET password_hash = NULL, is_verified = FALSE WHERE email IN ('info@navasanganakah.com', 'student.demo@nasven.com');"
+# 3. Lock demo/corporate accounts so no repo-committed password remains active.
+# (password_hash is NOT NULL — a non-bcrypt placeholder can never match a login)
+sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1 -c "UPDATE users SET password_hash = 'LOCKED_ACCOUNT_' || gen_random_uuid()::text, is_verified = FALSE WHERE email IN ('info@navasanganakah.com', 'student.demo@nasven.com');"
 
 # 4. Persist credentials in .env (never in git — .env is gitignored)
 if grep -q "^MASTER_ADMIN_EMAIL=" "$ENV_FILE"; then
