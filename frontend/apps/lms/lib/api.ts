@@ -9,10 +9,10 @@ import {
   DoubtItem,
 } from './lmsData';
 
-// Normalized API Gateway for Zoho Catalyst AppSail & Linux VPS
+// Normalized API Gateway — sovereign NASVEN Core API (zero third-party cloud)
 const RAW_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ||
-  'https://dhitantra-api-50047045241.development.catalystappsail.in'
+  'https://api.nasven.com'
 ).replace(/\/+$/, '');
 
 export const API_BASE_URL = RAW_URL.endsWith('/api') ? RAW_URL : `${RAW_URL}/api`;
