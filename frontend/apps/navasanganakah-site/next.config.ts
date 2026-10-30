@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import path from 'node:path';
 
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -13,6 +14,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // Run as a real Node.js server on a VPS instead of a static export.
   output: 'standalone',
+  // Keep the standalone bundle app-rooted inside the monorepo
+  // (otherwise Next nests it under .next/standalone/<repo-path>/server.js).
+  outputFileTracingRoot: path.resolve(process.cwd()),
   reactStrictMode: true,
   poweredByHeader: false,
   compress: true,
