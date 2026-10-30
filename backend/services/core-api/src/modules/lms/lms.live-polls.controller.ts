@@ -38,7 +38,7 @@ export class LmsLivePollsController {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'questionText and options are required' } }, 400);
     }
 
-    const pollId = `poll_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const pollId = `poll_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     const workspaceId = 'ws_default';
 
     try {
@@ -63,7 +63,7 @@ export class LmsLivePollsController {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'selectedOptionId is required' } }, 400);
     }
 
-    const voteId = `vote_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const voteId = `vote_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
 
     try {
       const res = await db.query(

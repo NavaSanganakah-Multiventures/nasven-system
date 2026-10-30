@@ -23,7 +23,7 @@ export class JobsController {
         );
       }
 
-      const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+      const jobId = `job_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
       const jobRecord = {
         id: jobId,
         orgId,

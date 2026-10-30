@@ -17,7 +17,7 @@ export class LmsScholarRegisterController {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'firstName, fatherName, motherName, dateOfBirth, admissionClass, contactPhone required' } }, 400);
     }
 
-    const scholarId = `sch_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const scholarId = `sch_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     const year = new Date().getFullYear();
 
     // Auto-generate scholar_number if not provided
@@ -53,7 +53,7 @@ export class LmsScholarRegisterController {
         await db.query(
           `INSERT INTO lms_batch_students (id, org_id, batch_id, student_id, roll_number, admission_number, guardian_name, guardian_phone)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (batch_id, student_id) DO NOTHING`,
-          [`bs_${Date.now()}_${Math.random().toString(36).substring(2, 5)}`, orgId, b.currentBatchId, b.studentId, b.rollNumber || null, scholarNum, b.fatherName, b.contactPhone]
+          [`bs_${Date.now()}_${crypto.randomUUID().split('-')[0]}`, orgId, b.currentBatchId, b.studentId, b.rollNumber || null, scholarNum, b.fatherName, b.contactPhone]
         );
       }
 

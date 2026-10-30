@@ -28,7 +28,7 @@ export class LmsSchoolController {
     if (!body.name || !body.gradeLevel) {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'name and gradeLevel required' } }, 400);
     }
-    const batchId = `bat_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const batchId = `bat_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     try {
       const res = await db.query(
         `INSERT INTO lms_batches (batch_id, org_id, name, grade_level, academic_year, room_number, class_teacher_name, capacity)
@@ -49,7 +49,7 @@ export class LmsSchoolController {
     if (!body.studentId) {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'studentId is required' } }, 400);
     }
-    const id = `bs_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const id = `bs_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     try {
       const res = await db.query(
         `INSERT INTO lms_batch_students (
@@ -104,7 +104,7 @@ export class LmsSchoolController {
 
     try {
       for (const rec of records) {
-        const attId = `att_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+        const attId = `att_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
         await db.query(
           `INSERT INTO lms_daily_attendance (attendance_id, org_id, batch_id, student_id, attendance_date, status, remarks, marked_by_user_id)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)

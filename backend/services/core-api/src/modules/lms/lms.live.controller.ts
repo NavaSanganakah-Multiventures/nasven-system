@@ -60,7 +60,7 @@ export class LmsLiveController {
       );
     }
 
-    const sessionId = `live_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const sessionId = `live_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     const workspaceId = body.workspaceId || 'ws_default';
     const webrtcRoomId = body.webrtcRoomId || `room_${sessionId}`;
 
@@ -148,7 +148,7 @@ export class LmsLiveController {
     const orgId = c.get('orgId') || user?.orgId;
     const studentId = user?.userId;
     const sessionId = c.req.param('session_id') || '';
-    const attendanceId = `att_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const attendanceId = `att_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     const workspaceId = 'ws_default';
 
     try {

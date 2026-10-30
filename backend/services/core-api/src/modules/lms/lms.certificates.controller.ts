@@ -41,7 +41,7 @@ export class LmsCertificatesController {
         tcNum = `TC/${year}/${seq}`;
       }
 
-      const tcId = `tc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+      const tcId = `tc_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
       const issueDate = b.issueDate || new Date().toISOString().split('T')[0];
       const verHash = CryptoEngine.sha256(`${orgId}:${tcNum}:${scholar.scholar_number}:${issueDate}`);
 
@@ -151,7 +151,7 @@ export class LmsCertificatesController {
       }
       const scholar = sRes.rows[0];
 
-      const certId = `cert_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+      const certId = `cert_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
       const certNum = b.certificateNumber || `CERT/${b.certificateType.toUpperCase()}/${Date.now().toString().slice(-6)}`;
       const issueDate = b.issueDate || new Date().toISOString().split('T')[0];
       const verHash = CryptoEngine.sha256(`${orgId}:${certNum}:${scholar.scholar_number}:${issueDate}`);

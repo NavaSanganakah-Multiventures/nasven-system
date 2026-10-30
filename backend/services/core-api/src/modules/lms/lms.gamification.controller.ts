@@ -54,7 +54,7 @@ export class LmsGamificationController {
     const pointsDelta = Number(body.pointsDelta || 0);
     const reasonCode = body.reasonCode || 'STUDY_ACTIVITY';
     const description = body.description || 'Completed learning activity';
-    const logId = `glog_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const logId = `glog_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     const workspaceId = 'ws_default';
 
     try {
@@ -143,7 +143,7 @@ export class LmsGamificationController {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'badgeCode and badgeName are required' } }, 400);
     }
 
-    const awardId = `bdg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const awardId = `bdg_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     const workspaceId = 'ws_default';
 
     try {

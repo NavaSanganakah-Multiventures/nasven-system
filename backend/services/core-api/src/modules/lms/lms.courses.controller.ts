@@ -100,7 +100,7 @@ export class LmsCoursesController {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'title is required' } }, 400);
     }
 
-    const courseId = body.courseId || `crs_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const courseId = body.courseId || `crs_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     const workspaceId = body.workspaceId || 'ws_default';
     const slug = body.slug || `${body.title.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Date.now().toString(36)}`;
     const instructorName = body.instructorName || user?.fullName || 'Acharya';
@@ -141,7 +141,7 @@ export class LmsCoursesController {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'title is required' } }, 400);
     }
 
-    const moduleId = `mod_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const moduleId = `mod_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     const workspaceId = body.workspaceId || 'ws_default';
 
     try {
@@ -168,7 +168,7 @@ export class LmsCoursesController {
       );
     }
 
-    const lessonId = `lsn_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const lessonId = `lsn_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     const workspaceId = body.workspaceId || 'ws_default';
 
     try {

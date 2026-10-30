@@ -74,7 +74,7 @@ export class LmsDoubtsController {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'title and description are required' } }, 400);
     }
 
-    const doubtId = `dbt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const doubtId = `dbt_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     const workspaceId = 'ws_default';
 
     try {
@@ -98,7 +98,7 @@ export class LmsDoubtsController {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'answerText is required' } }, 400);
     }
 
-    const answerId = `ans_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const answerId = `ans_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     const authorRole = user?.role === 'OWNER' || user?.role === 'ADMIN' ? 'acharya' : 'mentor';
 
     try {

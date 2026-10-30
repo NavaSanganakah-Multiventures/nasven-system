@@ -19,7 +19,7 @@ export class LmsAcademicsController {
     if (!body.batchId || !subjectName) {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'batchId and subjectName required' } }, 400);
     }
-    const slotId = `slot_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const slotId = `slot_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     try {
       const res = await db.query(
         `INSERT INTO lms_timetable_slots (
@@ -94,7 +94,7 @@ export class LmsAcademicsController {
     if (!body.studentId || !body.batchId || !body.examName || !subjectName) {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'studentId, batchId, examName, subjectName required' } }, 400);
     }
-    const gradeId = `grd_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const gradeId = `grd_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     const maxMarks = Number(body.maxMarks || 100);
     const marksObtained = Number(body.marksObtained || 0);
     const pct = (marksObtained / maxMarks) * 100;
@@ -148,7 +148,7 @@ export class LmsAcademicsController {
     if (!body.title || !body.content) {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'title and content required' } }, 400);
     }
-    const annId = `ann_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const annId = `ann_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     try {
       const res = await db.query(
         `INSERT INTO lms_school_announcements (announcement_id, org_id, batch_id, title, content, priority, author_name, author_id)

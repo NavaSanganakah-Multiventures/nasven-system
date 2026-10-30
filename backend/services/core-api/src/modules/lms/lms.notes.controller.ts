@@ -40,7 +40,7 @@ export class LmsNotesController {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'title and contentMarkdown are required' } }, 400);
     }
 
-    const noteId = `not_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const noteId = `not_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     const workspaceId = 'ws_default';
 
     try {
@@ -104,7 +104,7 @@ export class LmsNotesController {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'targetGoal is required' } }, 400);
     }
 
-    const pathId = `pth_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const pathId = `pth_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     const workspaceId = 'ws_default';
 
     try {

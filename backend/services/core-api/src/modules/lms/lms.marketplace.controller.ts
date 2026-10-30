@@ -116,7 +116,7 @@ export class LmsMarketplaceController {
         });
       }
 
-      const enrollmentId = `enr_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const enrollmentId = `enr_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
       const workspaceId = course.workspace_id || 'ws_default';
       const isFreeCourse = Boolean(course.is_free) || Number(course.price || 0) === 0;
 

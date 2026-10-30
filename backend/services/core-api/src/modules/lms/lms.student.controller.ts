@@ -66,7 +66,7 @@ export class LmsStudentController {
     const orgId = c.get('orgId') || user?.orgId;
     const studentId = user?.userId;
     const courseId = c.req.param('course_id') || '';
-    const enrollmentId = `enr_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const enrollmentId = `enr_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     const workspaceId = 'ws_default';
 
     try {
@@ -123,7 +123,7 @@ export class LmsStudentController {
       );
     }
 
-    const progressId = `prog_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const progressId = `prog_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     const workspaceId = 'ws_default';
     const isCompleted = Boolean(body.isCompleted);
 

@@ -37,7 +37,7 @@ export class LmsQuizzesController {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'title and questions array required' } }, 400);
     }
 
-    const quizId = `qiz_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const quizId = `qiz_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     const workspaceId = body.workspaceId || 'ws_default';
     const totalQuestions = body.questions.length;
 
@@ -55,7 +55,7 @@ export class LmsQuizzesController {
       // Insert Questions
       for (let i = 0; i < body.questions.length; i++) {
         const q = body.questions[i];
-        const qId = `qst_${Date.now()}_${i}_${Math.random().toString(36).substring(2, 6)}`;
+        const qId = `qst_${Date.now()}_${i}_${crypto.randomUUID().split('-')[0]}`;
         await db.query(
           `INSERT INTO lms_quiz_questions (question_id, quiz_id, question_text, question_type, options, correct_option_ids, explanation, points, order_index)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
@@ -142,7 +142,7 @@ export class LmsQuizzesController {
         : 0;
       const isPassed = percentage >= Number(quiz.passing_percentage);
       const xpAwarded = isPassed ? Number(quiz.reward_xp) : 0;
-      const attemptId = `att_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const attemptId = `att_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
 
       const attemptRes = await db.query(
         `INSERT INTO lms_quiz_attempts (

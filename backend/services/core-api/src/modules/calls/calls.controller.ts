@@ -11,7 +11,7 @@ export class CallsController {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
     const body = await c.req.json();
 
-    const roomId = `room_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+    const roomId = `room_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     const callType = body.callType || 'VOICE';
 
     try {

@@ -46,7 +46,7 @@ export class PlansAdminController {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'name/planName and slug/planCode required' } }, 400);
     }
 
-    const planId = b.planId || `plan_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const planId = b.planId || `plan_${Date.now()}_${crypto.randomUUID().split('-')[0]}`;
     const moduleScope = (b.moduleScope || 'LMS').toUpperCase();
     const priceMonthly = b.priceMonthly !== undefined ? Number(b.priceMonthly) : (b.price !== undefined ? Number(b.price) : 0);
     const priceYearly = b.priceYearly !== undefined ? Number(b.priceYearly) : (b.price !== undefined ? Number(b.price) * 10 : 0);
