@@ -49,16 +49,42 @@ echo "=================================================================="
 echo -e "\n[1/9] Updating APT package repositories..."
 sudo apt update -y && sudo apt install -y curl wget git jq build-essential
 
-# 3. Install Node.js 20 LTS & PM2
-if ! command -v node &> /dev/null; then
-    echo -e "\n[2/9] Installing Node.js 20 LTS..."
-    curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-    sudo apt install -y nodejs
+# 3. Install Node.js 20 LTS (NodeSource) & PM2
+# Robust install: Ubuntu packages nodejs/npm separately, and its default
+# nodejs is v18. We explicitly verify Node 20+ and npm exist, and abort
+# loudly instead of silently continuing with an unsupported runtime.
+if ! command -v node &> /dev/null || [ "$(node -v | cut -c2- | cut -d. -f1)" -lt 20 ]; then
+    echo -e "\n[2/9] Installing Node.js 20 LTS (NodeSource)..."
+    if ! curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -; then
+        echo "[WARN] NodeSource setup script failed. Falling back to distribution nodejs."
+        sudo apt install -y nodejs
+    else
+        sudo apt install -y nodejs
+    fi
 fi
+
+# Ubuntu ships npm as a separate package — install it explicitly if missing
+if ! command -v npm &> /dev/null; then
+    echo "Installing npm (separate package on Ubuntu)..."
+    sudo apt install -y npm
+fi
+
+NODE_MAJOR="$(node -v | cut -c2- | cut -d. -f1)"
+if [ "$NODE_MAJOR" -lt 20 ]; then
+    echo "=================================================================="
+    echo "🚨 [ERROR] Node.js 20 LTS is required, but the VPS has $(node -v)."
+    echo "   Fix manually, then re-run this script:"
+    echo "   curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -"
+    echo "   sudo apt install -y nodejs npm"
+    echo "=================================================================="
+    exit 1
+fi
+echo "✓ Node.js $(node -v) & npm $(npm -v) ready."
 
 if ! command -v pm2 &> /dev/null; then
     echo -e "\n[3/9] Installing PM2 Process Manager globally..."
-    sudo npm install -g pm2
+    # Keep user PATH so sudo can resolve the npm binary
+    sudo env "PATH=$PATH" npm install -g pm2
 fi
 
 # 4. Install PostgreSQL Server
