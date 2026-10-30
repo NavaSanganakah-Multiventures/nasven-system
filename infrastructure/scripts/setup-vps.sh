@@ -65,23 +65,30 @@ fi
 sudo apt install -y curl wget git jq build-essential
 
 # 3. Install Node.js 20 LTS (NodeSource) & PM2
-# Robust install: Ubuntu packages nodejs/npm separately, and its default
-# nodejs is v18. We explicitly verify Node 20+ and npm exist, and abort
-# loudly instead of silently continuing with an unsupported runtime.
+# Ubuntu 24.04 ships nodejs v18 which "Conflicts: npm" — installing both the
+# distribution nodejs AND npm together fails with "held broken packages".
+# NodeSource's nodejs 20 bundles npm, so we PURGE the distribution nodejs
+# first and never mix it with the Ubuntu npm package.
 if ! command -v node &> /dev/null || [ "$(node -v | cut -c2- | cut -d. -f1)" -lt 20 ]; then
     echo -e "\n[2/9] Installing Node.js 20 LTS (NodeSource)..."
+    echo "Purging distribution nodejs (v18 conflicts with the npm package)..."
+    sudo apt purge -y nodejs nodejs-doc libnode109 2>/dev/null || true
     if ! curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -; then
-        echo "[WARN] NodeSource setup script failed. Falling back to distribution nodejs."
+        echo "[WARN] NodeSource setup failed. Falling back to distribution nodejs."
         sudo apt install -y nodejs
     else
         sudo apt install -y nodejs
     fi
 fi
 
-# Ubuntu ships npm as a separate package — install it explicitly if missing
+# NodeSource's nodejs bundles npm. Install the distribution npm package only
+# as a rare fallback when node exists but npm is still missing.
 if ! command -v npm &> /dev/null; then
-    echo "Installing npm (separate package on Ubuntu)..."
-    sudo apt install -y npm
+    echo "npm missing — installing distribution npm package (fallback)..."
+    if ! sudo apt install -y npm; then
+        echo "[WARN] Distribution npm package could not be installed (known Ubuntu conflict)."
+        echo "       NodeSource's nodejs 20 normally bundles npm — re-run the NodeSource install."
+    fi
 fi
 
 NODE_MAJOR="$(node -v | cut -c2- | cut -d. -f1)"
