@@ -9,7 +9,8 @@ export default defineConfig([
       "**/dist/**",
       "**/build/**",
       "**/*.d.ts",
-      "infrastructure/**"
+      "infrastructure/**",
+      "frontend/**"
     ],
   },
   ...next,

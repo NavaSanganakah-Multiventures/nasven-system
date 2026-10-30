@@ -110,6 +110,38 @@ curl -X POST https://api.nasven.com/api/v1/system/migrations/apply \
 }
 ```
 
+---
+
+### 4.3 List Organizations & Tenants (`GET /api/v1/system/tenants`)
+Retrieves all registered organizations along with their subscription plan details. Protected by Superadmin JWT (`OWNER` role).
+
+**cURL Request:**
+```bash
+curl -X GET https://api.nasven.com/api/v1/system/tenants \
+  -H "Authorization: Bearer <SUPERADMIN_JWT>"
+```
+
+**Response Payload (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "total": 2,
+    "tenants": [
+      {
+        "id": "00000000-0000-0000-0000-000000000001",
+        "name": "NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED",
+        "slug": "navasanganakah",
+        "org_type": "ENTERPRISE",
+        "is_active": true,
+        "created_at": "2026-10-25T12:00:00.000Z",
+        "plan_id": "plan_all_in_one_enterprise",
+        "subscription_status": "ACTIVE"
+      }
+    ]
+  }
+}
+```
 
 ---
 
@@ -120,7 +152,7 @@ To prevent database schema drift, missing tables, or broken migrations from ente
 ### 5.1 Schema Drift & Match/Unmatch Verification (`scripts/ci/verify-database-schema.ts`)
 Run locally or in CI:
 ```bash
-npx tsx scripts/ci/verify-database-schema.ts
+npx tsx backend/scripts/ci/verify-database-schema.ts
 ```
 
 **Audit Checks Performed:**
@@ -131,9 +163,9 @@ npx tsx scripts/ci/verify-database-schema.ts
 
 ### 5.2 Rule 12 Modularity & Line-Limit Guard (`scripts/ci/check-file-limits.ts`)
 ```bash
-npx tsx scripts/ci/check-file-limits.ts
+npx tsx backend/scripts/ci/check-file-limits.ts
 ```
-Scans all TypeScript source files in `services/core-api/src/` to strictly enforce that no file exceeds the 250-line limit.
+Scans all TypeScript source files in `backend/services/core-api/src/` to strictly enforce that no file exceeds the 250-line limit.
 
 ### 5.3 GitHub Actions Workflow (`.github/workflows/ci.yml`)
 The workflow automatically runs on `push` to `main` and `feat/**`, as well as on all Pull Requests (`pull_request`), executing:

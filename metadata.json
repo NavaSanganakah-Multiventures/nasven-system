@@ -1,6 +1,6 @@
 {
-  "name": "Nasven Backend Monorepo",
-  "description": "Production-grade, zero-lock-in unified backend for Nasven Suite (CRM, LMS/ERP, Books, Desk) by Navasanganakah Multiventures",
+  "name": "Nasven System Monorepo",
+  "description": "Production-grade, zero-lock-in unified 3-tier sovereign ecosystem by Navasanganakah Multiventures",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

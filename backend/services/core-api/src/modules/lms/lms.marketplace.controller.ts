@@ -138,17 +138,16 @@ export class LmsMarketplaceController {
       // 4. If paid, create invoice in Books
       let invoiceRecord = null;
       if (!isFreeCourse) {
-        const invoiceId = `inv_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
         const invoiceNum = `INV-${Date.now().toString().slice(-6)}`;
         const amount = Number(course.discount_price || course.price);
+        const lineItems = JSON.stringify([{ description: course.title, amount, quantity: 1 }]);
 
         const invRes = await db.query(
           `INSERT INTO books_invoices (
-             id, org_id, customer_id, invoice_number, total_amount, balance_due,
-             status, issue_date, due_date
-           ) VALUES ($1, $2, $3, $4, $5, 0.00, 'PAID', CURRENT_DATE, CURRENT_DATE)
+             org_id, invoice_number, customer_name, total_amount, status, line_items
+           ) VALUES ($1, $2, $3, $4, 'PAID', $5::jsonb)
            RETURNING *`,
-          [invoiceId, course.org_id, studentId, invoiceNum, amount]
+          [course.org_id, invoiceNum, user?.fullName || 'Student', amount, lineItems]
         );
         invoiceRecord = invRes.rows[0];
       }

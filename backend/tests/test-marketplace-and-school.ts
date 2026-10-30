@@ -46,7 +46,7 @@ async function runTest() {
       email: studentEmail,
       password: 'StudentPass#2026',
       fullName: 'Aarav Sharma',
-      phone: '+919876543210',
+      phone: `+91${Math.floor(6000000000 + Math.random() * 3000000000)}`,
     }),
   });
   const studentData = await studentRegRes.json();

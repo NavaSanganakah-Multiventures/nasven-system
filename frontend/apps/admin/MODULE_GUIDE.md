@@ -1,11 +1,25 @@
-# Admin & Tenant Control Center - AI Module Guide
+# Module Guide: NASVEN Master Superadmin Console (`admin`)
 
-**Scope:** `frontend/apps/admin`  
-**Backend API Specification:** `backend/docs/subscriptions.md`  
-**Shared Design System:** `@nasven/ui` in `frontend/packages/ui`  
+## 1. Domain Scope & Responsibility
+- **Port**: 3100 (`admin.nasven.com`)
+- **PM2 Process**: `nasven-admin-portal`
+- **Role**: Executive command and telemetry cockpit for Director & Founder Acharya Pandit Dheerendra Tripathi ("Sir").
+- **Key Modules**:
+  - Dynamic Subscription Plans Management (CRUD, pricing, module scope, limits)
+  - Multi-Tenant Organization Management and manual plan assignments
+  - Dual-Zone AES-256 SMTP Server Routing and live test email pings
+  - Database Migrations Telemetry (0001-0014 DDL audit & apply)
+  - Sovereign VPS Port & Service Topology visualizer
 
-## Module Isolation Rules
-1. AI operating in this directory must NEVER modify files in adjacent applications.
-2. Consume endpoints strictly from `backend/docs/subscriptions.md` (`/api/v1/subscriptions/*`).
-3. Core features: Dynamic Plans Management, Quotas, Feature Gating, Dual-Zone SMTP Configuration.
+## 2. API Integration
+- Connects exclusively to NASVEN Core API Gateway on Port 3000 (`/api/v1/*`):
+  - `/api/v1/auth/login` (Superadmin master authentication)
+  - `/api/v1/subscriptions/admin/plans`
+  - `/api/v1/subscriptions/admin/subscriptions/assign`
+  - `/api/v1/system/tenants`
+  - `/api/v1/settings/smtp`
+  - `/api/v1/system/migrations/status` & `/apply`
 
+## 3. Sovereign AI Guardrails
+- Strictly zero external managed cloud services (No Supabase, No Vercel, No AWS).
+- Follow Rule 12: No single file in this app may exceed 250 lines.
