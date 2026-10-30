@@ -54,13 +54,8 @@ if ! command -v caddy &> /dev/null; then
     fail "caddy binary not found on this system"
 fi
 
-# Validate before touching the live configuration
-if ! caddy validate --config "$STAGE/Caddyfile" --adapter caddyfile 2>&1 | tail -n 3; then
-    fail "caddy validate failed (see stderr above)"
-fi
-
-cp "$STAGE/Caddyfile" /etc/caddy/Caddyfile
-
+# Copy certificates FIRST — the generated Caddyfile references
+# /etc/ssl/nasven/<domain>/ paths, so they must exist before validation.
 if [ -d "$STAGE/certs" ]; then
     for certdir in "$STAGE"/certs/*/; do
         [ -d "$certdir" ] || continue
@@ -74,6 +69,13 @@ if [ -d "$STAGE/certs" ]; then
         chmod 640 "/etc/ssl/nasven/$domain/key.pem"
     done
 fi
+
+# Validate before touching the live configuration
+if ! caddy validate --config "$STAGE/Caddyfile" --adapter caddyfile 2>&1 | tail -n 3; then
+    fail "caddy validate failed (see stderr above)"
+fi
+
+cp "$STAGE/Caddyfile" /etc/caddy/Caddyfile
 
 if ! systemctl reload caddy 2>/dev/null; then
     systemctl restart caddy
