@@ -173,6 +173,7 @@ export class DatabaseMigrator {
    * silently change an already-applied schema.
    */
   public async verifyChecksums(): Promise<{ verified: number; drifted: string[] }> {
+    await this.initMigrationTable();
     const files = this.getMigrationFiles();
     try {
       const res = await db.query('SELECT version, name, checksum FROM _schema_migrations');

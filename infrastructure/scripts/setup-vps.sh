@@ -135,8 +135,9 @@ export PGPASSWORD="$INTERNAL_DB_PASS"
 # Extensions (uuid-ossp, pgcrypto) are applied by the postgres superuser.
 # NOTE: use stdin redirect instead of psql -f — the postgres OS user cannot
 # read files inside /home/<user>/ (the shell opens the file instead).
+# NOTE: indexes.sql runs AFTER migrations (many of its indexes reference
+# columns/tables created by migrations 0011/0012, e.g. lms_courses.visibility).
 sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1 < "$APP_DIR/backend/shared/database/schema.sql"
-sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1 < "$APP_DIR/backend/shared/database/indexes.sql"
 
 # Least-privilege grants: app role gets full rights on its DB objects
 # WITHOUT superuser. Future objects created by postgres are covered too.
@@ -157,6 +158,13 @@ npm install --legacy-peer-deps
 echo -e "\n[7/9] Applying versioned database migrations..."
 NODE_ENV=production PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=nasven_db PGUSER=nasven_user \
   npx tsx backend/scripts/ci/run-migrations.ts
+
+# Apply performance indexes AFTER migrations: several indexes depend on
+# columns/tables that only exist once migrations 0011/0012 have run
+# (e.g. lms_courses.visibility, lms_scholar_register). All statements are
+# IF NOT EXISTS, so this is idempotent on every re-run.
+echo -e "\nApplying composite B-Tree performance indexes..."
+sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1 < "$APP_DIR/backend/shared/database/indexes.sql"
 
 # 8. Master admin credentials are hardened by system script 0006
 # (runs once via run-scripts.sh after migrations: rotates the bootstrap
