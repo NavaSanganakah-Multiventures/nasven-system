@@ -149,11 +149,29 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES 
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO nasven_user;
 "
 
-# Transfer ownership of bootstrap-created objects to the app role. The
-# migration engine runs as nasven_user and needs TABLE OWNERSHIP to create
-# indexes / alter tables (GRANT alone is insufficient). REASSIGN OWNED is
-# scoped to the current database (nasven_db) — system databases untouched.
-sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1 -c "REASSIGN OWNED BY postgres TO nasven_user;"
+# Transfer ownership of bootstrap-created tables/sequences to the app role.
+# The migration engine runs as nasven_user and needs TABLE OWNERSHIP to
+# create indexes / alter tables (GRANT alone is insufficient).
+# Per-object loop: extensions (uuid-ossp, pgcrypto) are owned by postgres and
+# are "required by the database system" — REASSIGN OWNED refuses to move
+# them, so we transfer only tables/views/sequences and leave extensions as-is.
+sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1 -c "
+DO \$\$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN
+        SELECT c.oid, c.relname
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public'
+          AND c.relkind IN ('r','p','v','S')
+          AND pg_get_userbyid(c.relowner) = 'postgres'
+    LOOP
+        EXECUTE format('ALTER TABLE public.%I OWNER TO nasven_user', r.relname);
+    END LOOP;
+END
+\$\$;
+"
 
 # 6. Install Dependencies (required before the programmatic migration engine)
 echo -e "\n[6/9] Installing npm dependencies..."
