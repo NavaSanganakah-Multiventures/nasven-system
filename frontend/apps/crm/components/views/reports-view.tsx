@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   BarChart3,
   TrendingUp,
@@ -19,22 +19,25 @@ export function ReportsView() {
   const [selectedTerritory, setSelectedTerritory] = useState('ALL');
 
   // Compute Source Attribution
-  const sourcesMap: Record<string, { count: number; converted: number }> = {};
-  contacts.forEach((c) => {
-    const src = String(c.custom_fields.source || 'Direct Inbound');
-    if (!sourcesMap[src]) sourcesMap[src] = { count: 0, converted: 0 };
-    sourcesMap[src].count++;
-    if (c.lead_status === 'CONVERTED') {
-      sourcesMap[src].converted++;
-    }
-  });
+  // ⚡ Bolt Optimization: Memoize complex source mapping and rate calculation to avoid O(n) work on every render
+  const sourcesList = useMemo(() => {
+    const sourcesMap: Record<string, { count: number; converted: number }> = {};
+    contacts.forEach((c) => {
+      const src = String(c.custom_fields.source || 'Direct Inbound');
+      if (!sourcesMap[src]) sourcesMap[src] = { count: 0, converted: 0 };
+      sourcesMap[src].count++;
+      if (c.lead_status === 'CONVERTED') {
+        sourcesMap[src].converted++;
+      }
+    });
 
-  const sourcesList = Object.entries(sourcesMap).map(([name, data]) => ({
-    name,
-    count: data.count,
-    converted: data.converted,
-    rate: data.count > 0 ? Math.round((data.converted / data.count) * 100) : 0,
-  }));
+    return Object.entries(sourcesMap).map(([name, data]) => ({
+      name,
+      count: data.count,
+      converted: data.converted,
+      rate: data.count > 0 ? Math.round((data.converted / data.count) * 100) : 0,
+    }));
+  }, [contacts]);
 
   // Funnel Stage Step Rates
   const funnelSteps = [

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Search,
   Filter,
@@ -37,32 +37,35 @@ export function ContactsView() {
   const pageSize = 10;
 
   // Filter contacts
-  const filtered = contacts.filter((c) => {
-    // Search query
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const matchName = `${c.first_name} ${c.last_name}`.toLowerCase().includes(q);
-      const matchEmail = c.email.toLowerCase().includes(q);
-      const matchPhone = c.phone.toLowerCase().includes(q);
-      const matchInst = String(c.custom_fields.institutionName || '').toLowerCase().includes(q);
-      const matchCity = String(c.custom_fields.city || '').toLowerCase().includes(q);
-      if (!matchName && !matchEmail && !matchPhone && !matchInst && !matchCity) {
+  // ⚡ Bolt Optimization: Memoize expensive contact filtering to prevent recalculation on every render
+  const filtered = useMemo(() => {
+    return contacts.filter((c) => {
+      // Search query
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchName = `${c.first_name} ${c.last_name}`.toLowerCase().includes(q);
+        const matchEmail = c.email.toLowerCase().includes(q);
+        const matchPhone = c.phone.toLowerCase().includes(q);
+        const matchInst = String(c.custom_fields.institutionName || '').toLowerCase().includes(q);
+        const matchCity = String(c.custom_fields.city || '').toLowerCase().includes(q);
+        if (!matchName && !matchEmail && !matchPhone && !matchInst && !matchCity) {
+          return false;
+        }
+      }
+
+      // Status filter
+      if (statusFilter !== 'ALL' && c.lead_status !== statusFilter) {
         return false;
       }
-    }
 
-    // Status filter
-    if (statusFilter !== 'ALL' && c.lead_status !== statusFilter) {
-      return false;
-    }
+      // City filter
+      if (cityFilter !== 'ALL' && c.custom_fields.city !== cityFilter) {
+        return false;
+      }
 
-    // City filter
-    if (cityFilter !== 'ALL' && c.custom_fields.city !== cityFilter) {
-      return false;
-    }
-
-    return true;
-  });
+      return true;
+    });
+  }, [contacts, searchQuery, statusFilter, cityFilter]);
 
   const totalPages = Math.ceil(filtered.length / pageSize) || 1;
   const paginatedContacts = filtered.slice(
@@ -70,9 +73,12 @@ export function ContactsView() {
     currentPage * pageSize
   );
 
-  const uniqueCities = Array.from(
-    new Set(contacts.map((c) => c.custom_fields.city).filter(Boolean))
-  );
+  // ⚡ Bolt Optimization: Memoize unique cities extraction to avoid mapping and set creation on re-renders
+  const uniqueCities = useMemo(() => {
+    return Array.from(
+      new Set(contacts.map((c) => c.custom_fields.city).filter(Boolean))
+    );
+  }, [contacts]);
 
   const getStatusBadgeStyle = (status: LeadStatus) => {
     switch (status) {
