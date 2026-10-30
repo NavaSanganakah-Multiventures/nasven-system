@@ -110,7 +110,7 @@ jobs:
             APP_DIR="${APP_DIR:-/home/ubuntu/nasven-backend}"
             if [ ! -d "$APP_DIR" ]; then
               echo "Cloning repository on VPS..."
-              git clone https://github.com/navasanganakah/nasven-backend.git "$APP_DIR"
+              git clone https://github.com/NavaSanganakah-Multiventures/nasven-system.git "$APP_DIR"
             fi
 
             cd "$APP_DIR"
