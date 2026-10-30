@@ -69,7 +69,9 @@ if [ -d "$STAGE/certs" ]; then
         cp "$certdir/cert.pem" "/etc/ssl/nasven/$domain/cert.pem"
         cp "$certdir/key.pem"  "/etc/ssl/nasven/$domain/key.pem"
         chmod 644 "/etc/ssl/nasven/$domain/cert.pem"
-        chmod 600 "/etc/ssl/nasven/$domain/key.pem"
+        # Ubuntu runs Caddy as the 'caddy' user — key must be group-readable
+        chown root:caddy "/etc/ssl/nasven/$domain/key.pem" 2>/dev/null || chown root:root "/etc/ssl/nasven/$domain/key.pem"
+        chmod 640 "/etc/ssl/nasven/$domain/key.pem"
     done
 fi
 

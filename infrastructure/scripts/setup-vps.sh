@@ -257,12 +257,30 @@ if [ -f "$APP_DIR/infrastructure/caddy/Caddyfile" ]; then
                 -keyout /etc/ssl/nasven/key.pem \
                 -out /etc/ssl/nasven/cert.pem \
                 -subj "/CN=api.nasven.com" 2>/dev/null || true
-            sudo chmod 600 /etc/ssl/nasven/key.pem
             echo "⚠ Replace /etc/ssl/nasven/* with Cloudflare Origin CA certs for 'Full (strict)' SSL mode."
         fi
+        # Ubuntu runs Caddy as the 'caddy' system user — the TLS key must be
+        # group-readable by caddy, or the service dies at startup.
+        sudo chown root:caddy /etc/ssl/nasven/key.pem 2>/dev/null || sudo chown root:root /etc/ssl/nasven/key.pem
+        sudo chmod 640 /etc/ssl/nasven/key.pem
+        sudo chmod 644 /etc/ssl/nasven/cert.pem
+
         sudo cp "$APP_DIR/infrastructure/caddy/Caddyfile" /etc/caddy/Caddyfile
-        sudo systemctl restart caddy
-        echo "✓ Caddy reverse proxy active."
+
+        if sudo systemctl restart caddy 2>/dev/null; then
+            echo "✓ Caddy reverse proxy active (systemd)."
+        else
+            echo "[WARN] systemd restart of caddy failed — falling back to PM2-managed Caddy."
+            # PM2 fallback: caddy runs as this user, so give it the key and
+            # CAP_NET_BIND_SERVICE for ports 80/443 (works without systemd too).
+            sudo chown "$(whoami):$(whoami)" /etc/ssl/nasven/key.pem
+            sudo chmod 600 /etc/ssl/nasven/key.pem
+            sudo setcap 'cap_net_bind_service=+ep' "$(command -v caddy)" 2>/dev/null || true
+            pm2 delete nasven-caddy 2>/dev/null || true
+            pm2 start "caddy run --config /etc/caddy/Caddyfile" --name nasven-caddy
+            pm2 save
+            echo "✓ Caddy running under PM2 (process: nasven-caddy)."
+        fi
     fi
 else
     echo "⚠ Caddyfile not found at infrastructure/caddy/Caddyfile. Skipping reverse proxy setup."
