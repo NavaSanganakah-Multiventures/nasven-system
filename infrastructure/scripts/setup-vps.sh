@@ -149,6 +149,12 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES 
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO nasven_user;
 "
 
+# Transfer ownership of bootstrap-created objects to the app role. The
+# migration engine runs as nasven_user and needs TABLE OWNERSHIP to create
+# indexes / alter tables (GRANT alone is insufficient). REASSIGN OWNED is
+# scoped to the current database (nasven_db) — system databases untouched.
+sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1 -c "REASSIGN OWNED BY postgres TO nasven_user;"
+
 # 6. Install Dependencies (required before the programmatic migration engine)
 echo -e "\n[6/9] Installing npm dependencies..."
 npm install --legacy-peer-deps
