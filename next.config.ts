@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: false,
   },
-  serverExternalPackages: ['pg', 'bcryptjs', '@google/genai'],
+  serverExternalPackages: ['pg', 'bcryptjs'],
   // Allow access to remote image placeholder.
   images: {
     remotePatterns: [
