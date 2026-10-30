@@ -67,18 +67,21 @@ module.exports = {
       },
     },
 
+    // 5. Public Web Landing Portal (Port 3001) — static export served by server.js
+    {
+      name: 'nasven-site',
+      script: 'server.js',
+      interpreter: 'node',
+      cwd: '/home/ubuntu/nasven-backend/frontend/apps/web',
+      env: {
+        NODE_ENV: 'production',
+        PORT: 3001,
+      },
+    },
+
     // ------------------------------------------------------------------
     // PENDING APPLICATIONS — uncomment when the app code ships:
     // ------------------------------------------------------------------
-
-    // // Public Web Landing Portal (Port 3001) — frontend/apps/web not yet created
-    // {
-    //   name: 'nasven-web-portal',
-    //   script: 'node_modules/next/dist/bin/next',
-    //   args: 'start -p 3001',
-    //   cwd: '/home/ubuntu/nasven-backend/frontend/apps/web',
-    //   env: { NODE_ENV: 'production', PORT: 3001 },
-    // },
 
     // // NASVEN Books & ERP (Port 3103) — frontend/apps/books not yet created
     // {

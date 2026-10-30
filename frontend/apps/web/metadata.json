@@ -1,0 +1,6 @@
+{
+  "name": "Nasven - Central Hub",
+  "description": "Official central hub landing page for Nasven, a visionary enterprise in modern computing and registered unit of NavaSanganakah Multiventures (OPC) Private Limited.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
