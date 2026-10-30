@@ -7,4 +7,6 @@ coverage/
 !.env.example
 storage_vault/
 .agents/
+.aistudio/
+.gemini/
 *.tsbuildinfo
