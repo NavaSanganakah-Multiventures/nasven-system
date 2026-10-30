@@ -132,9 +132,11 @@ fi
 echo -e "\n[5/9] Applying PostgreSQL Core Schema & Grants..."
 export PGPASSWORD="$INTERNAL_DB_PASS"
 
-# Extensions (uuid-ossp, pgcrypto) are applied by the postgres superuser
-sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1 -f "$APP_DIR/backend/shared/database/schema.sql"
-sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1 -f "$APP_DIR/backend/shared/database/indexes.sql"
+# Extensions (uuid-ossp, pgcrypto) are applied by the postgres superuser.
+# NOTE: use stdin redirect instead of psql -f — the postgres OS user cannot
+# read files inside /home/<user>/ (the shell opens the file instead).
+sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1 < "$APP_DIR/backend/shared/database/schema.sql"
+sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1 < "$APP_DIR/backend/shared/database/indexes.sql"
 
 # Least-privilege grants: app role gets full rights on its DB objects
 # WITHOUT superuser. Future objects created by postgres are covered too.
