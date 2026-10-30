@@ -270,6 +270,14 @@ if [ -f "$APP_DIR/infrastructure/caddy/Caddyfile" ]; then
 
         sudo cp "$APP_DIR/infrastructure/caddy/Caddyfile" /etc/caddy/Caddyfile
 
+        # Warn loudly when another reverse proxy (e.g. Coolify/Traefik) owns 80/443
+        if sudo ss -ltn 2>/dev/null | grep -qE ':(80|443)\s'; then
+            echo "⚠ [WARN] Port 80/443 is already in use — another proxy is running:"
+            sudo ss -ltnp 2>/dev/null | grep -E ':(80|443)\s' || true
+            echo "  Stop it first (e.g. Coolify: sudo docker compose -f /data/coolify/source/docker-compose.yml down),"
+            echo "  then run: sudo systemctl restart caddy"
+        fi
+
         if sudo systemctl restart caddy 2>/dev/null; then
             echo "✓ Caddy reverse proxy active (systemd)."
         else
