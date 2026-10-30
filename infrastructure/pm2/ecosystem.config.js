@@ -32,7 +32,7 @@ module.exports = {
     // Requires: npm --prefix frontend/apps/admin install && next build
     {
       name: 'nasven-admin-portal',
-      script: '../../node_modules/next/dist/bin/next',
+      script: 'node_modules/next/dist/bin/next',
       args: 'start -p 3100',
       cwd: '/home/ubuntu/nasven-backend/frontend/apps/admin',
       env: {
@@ -45,7 +45,7 @@ module.exports = {
     // Requires: npm --prefix frontend/apps/lms install && next build
     {
       name: 'nasven-app-lms',
-      script: '../../node_modules/next/dist/bin/next',
+      script: 'node_modules/next/dist/bin/next',
       args: 'start -p 3101',
       cwd: '/home/ubuntu/nasven-backend/frontend/apps/lms',
       env: {
@@ -58,7 +58,7 @@ module.exports = {
     // Requires: npm --prefix frontend/apps/crm install && next build
     {
       name: 'nasven-app-crm',
-      script: '../../node_modules/next/dist/bin/next',
+      script: 'node_modules/next/dist/bin/next',
       args: 'start -p 3102',
       cwd: '/home/ubuntu/nasven-backend/frontend/apps/crm',
       env: {
@@ -74,7 +74,7 @@ module.exports = {
     // // Public Web Landing Portal (Port 3001) — frontend/apps/web not yet created
     // {
     //   name: 'nasven-web-portal',
-    //   script: '../../node_modules/next/dist/bin/next',
+    //   script: 'node_modules/next/dist/bin/next',
     //   args: 'start -p 3001',
     //   cwd: '/home/ubuntu/nasven-backend/frontend/apps/web',
     //   env: { NODE_ENV: 'production', PORT: 3001 },
@@ -83,7 +83,7 @@ module.exports = {
     // // NASVEN Books & ERP (Port 3103) — frontend/apps/books not yet created
     // {
     //   name: 'nasven-app-books',
-    //   script: '../../node_modules/next/dist/bin/next',
+    //   script: 'node_modules/next/dist/bin/next',
     //   args: 'start -p 3103',
     //   cwd: '/home/ubuntu/nasven-backend/frontend/apps/books',
     //   env: { NODE_ENV: 'production', PORT: 3103 },
@@ -92,7 +92,7 @@ module.exports = {
     // // Vedic Astrology Engine (Port 3104) — frontend/apps/astrology not yet created
     // {
     //   name: 'nasven-app-astrology',
-    //   script: '../../node_modules/next/dist/bin/next',
+    //   script: 'node_modules/next/dist/bin/next',
     //   args: 'start -p 3104',
     //   cwd: '/home/ubuntu/nasven-backend/frontend/apps/astrology',
     //   env: { NODE_ENV: 'production', PORT: 3104 },
