@@ -37,13 +37,17 @@
 
 ## 4. GitHub Branch Protection (ताला)
 
-Repository settings → Branches → Add rule → `main`:
-- ✅ Require a pull request before merging
-- ✅ Require status checks to pass (CI)
-- ✅ Block force pushes
+The technical lock on `main` (GitHub branch protection / rulesets) requires a
+paid plan for private repositories. Current status: **Free plan — the lock is
+our rule itself.** Until a Pro/Team plan is active:
 
-This is the technical lock so that no one — not even automation — can push to
-`main` directly. It must be enabled on GitHub and never removed.
+1. The rule in this file IS the binding lock — no direct work on `main`, ever.
+2. Every AI agent and developer follows branch → PR → merge, strictly.
+3. A direct push to `main` (if it happens) is treated as a rule violation:
+   the change is reverted through the proper branch flow.
+
+When the plan allows (Pro/Team), enable: Require pull request before merging,
+required approvals = 1, block force pushes. Never remove it once enabled.
 
 ## 5. What happens if the rule breaks
 
