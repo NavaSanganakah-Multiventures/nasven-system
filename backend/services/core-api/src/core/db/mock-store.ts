@@ -10,6 +10,8 @@ interface MockQueryResult {
   command: string;
 }
 
+import { seedMockDatabase } from './mock-seeds';
+
 export class MockDatabaseStore {
   private static instance: MockDatabaseStore;
   private tables: Map<string, Map<string, any>> = new Map();
@@ -24,15 +26,7 @@ export class MockDatabaseStore {
   }
 
   private seedDefaults() {
-    const orgs = this.getTable('organizations');
-    orgs.set('default_org', {
-      id: 'default_org',
-      name: 'Default Workspace',
-      slug: 'default-workspace',
-      org_type: 'BUSINESS',
-      terminology_config: { course: 'Course', instructor: 'Instructor', student: 'Student' },
-      created_at: new Date().toISOString(),
-    });
+    seedMockDatabase((name) => this.getTable(name));
   }
 
   public getTable(name: string): Map<string, any> {
@@ -133,6 +127,13 @@ export class MockDatabaseStore {
         return { ...r, course_title: c?.title, thumbnail_url: c?.thumbnail_url, instructor_name: c?.instructor_name, total_lessons_count: c?.total_lessons_count || 0 };
       });
     }
+    if (sql.toUpperCase().includes('JOIN SUBSCRIPTION_PLANS')) {
+      const pTable = this.getTable('subscription_plans');
+      allRows = allRows.map((r) => {
+        const p = pTable.get(String(r.plan_id));
+        return { ...r, plan_name: p?.name, plan_slug: p?.slug, module_scope: p?.module_scope || 'ALL_IN_ONE', features: p?.features, plan_features: p?.features, max_students: p?.max_students, max_courses: p?.max_courses, max_users: p?.max_users, max_storage_mb: p?.max_storage_mb };
+      });
+    }
 
     const filtered = allRows.filter((r) => {
       if (sql.includes('is_deleted = FALSE') && r.is_deleted === true) return false;
@@ -143,7 +144,7 @@ export class MockDatabaseStore {
         if (sql.includes(`LIMIT $${pIdx}`) || sql.includes(`OFFSET $${pIdx}`)) continue;
         if (typeof p === 'string' || typeof p === 'number' || typeof p === 'boolean') {
           const vals = Object.values(r);
-          const hasMatch = vals.some((v) => v === p || String(v) === String(p));
+          const hasMatch = vals.some((v) => v === p || String(v) === String(p)) || (sql.toUpperCase().includes("OR MODULE_SCOPE = 'ALL_IN_ONE'") && r.module_scope === 'ALL_IN_ONE');
           if (!hasMatch) return false;
         }
       }
@@ -163,8 +164,17 @@ export class MockDatabaseStore {
     const rows = Array.from(table.values());
     const upper = sql.toUpperCase();
 
-    const target = rows.find((r) => params.some((p) => Object.values(r).some((v) => v === p || String(v) === String(p))));
+    const target = rows.find((r) => params.some((p) => p !== null && p !== undefined && Object.values(r).some((v) => v === p || String(v) === String(p))));
     if (!target) return { rows: [], rowCount: 0, command: 'UPDATE' };
+
+    if (tableName === 'subscription_plans') {
+      if (params[0]) target.name = params[0];
+      if (params[1]) target.description = params[1];
+      if (params[2] !== null && params[2] !== undefined) target.price_monthly = Number(params[2]);
+      if (params[3] !== null && params[3] !== undefined) target.price_yearly = Number(params[3]);
+      if (params[6]) { try { target.features = typeof params[6] === 'string' ? JSON.parse(params[6]) : params[6]; } catch {} }
+      if (upper.includes('IS_ACTIVE = FALSE') || params[7] === false) target.is_active = false;
+    }
 
     if (upper.includes('IS_DELETED = TRUE')) { target.is_deleted = true; target.deleted_at = new Date().toISOString(); }
     if (upper.includes('IS_TWO_FACTOR_ENABLED = TRUE')) target.is_two_factor_enabled = true;
@@ -226,6 +236,8 @@ export class MockDatabaseStore {
       if (tableName === 'lms_student_profiles' && r.student_id === record.student_id) return r;
       if (tableName === 'lms_enrollments' && r.student_id === record.student_id && r.course_id === record.course_id) return r;
       if (tableName === 'lms_lesson_progress' && r.student_id === record.student_id && r.lesson_id === record.lesson_id) return r;
+      if (tableName === 'organization_subscriptions' && r.org_id === record.org_id) return r;
+      if (tableName === 'organization_smtp_settings' && r.org_id === record.org_id) return r;
       if (tableName === 'lms_live_attendees' && r.session_id === record.session_id && r.student_id === record.student_id) return r;
     }
     return null;

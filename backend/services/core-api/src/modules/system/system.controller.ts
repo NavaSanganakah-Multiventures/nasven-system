@@ -7,6 +7,7 @@
 import { Context } from 'hono';
 import { migrator } from '../../core/db/migrator';
 import { env } from '../../core/config/env';
+import { db } from '../../core/db/pool';
 
 export class SystemController {
   /**
@@ -82,4 +83,32 @@ export class SystemController {
       );
     }
   }
+
+  /**
+   * Lists all organizations/tenants with subscription details.
+   */
+  public static async listTenants(c: Context) {
+    try {
+      const res = await db.query(`
+        SELECT o.id, o.name, o.slug, o.org_type, o.is_active, o.created_at,
+               s.plan_id, s.status AS subscription_status
+        FROM organizations o
+        LEFT JOIN organization_subscriptions s ON o.id = s.org_id
+        ORDER BY o.created_at DESC
+      `);
+      return c.json({
+        success: true,
+        data: {
+          total: res.rows.length,
+          tenants: res.rows,
+        },
+      });
+    } catch (err: any) {
+      return c.json(
+        { success: false, error: { code: 'LIST_TENANTS_FAILED', message: err.message } },
+        500
+      );
+    }
+  }
 }
+
