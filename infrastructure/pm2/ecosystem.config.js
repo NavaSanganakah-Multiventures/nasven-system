@@ -2,17 +2,26 @@
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Production Multi-Port PM2 Process Ecosystem for Sovereign Linux VPS
  * Launches each domain project on its dedicated, isolated internal port
+ *
+ * Monorepo layout on VPS: /home/ubuntu/nasven-backend/
+ *   backend/services/core-api/           -> Hono API (Port 3000)
+ *   frontend/apps/<app>/                 -> Next.js apps (Ports 3100+)
+ *   infrastructure/                      -> Caddy, LiveKit, scripts
+ *
+ * NOTE: Entries for apps not yet built (web, books, astrology, desk,
+ *       heavy-worker) are commented out — uncomment only after the app
+ *       exists and `npm install`/`next build` has been run for it.
  */
 
 module.exports = {
   apps: [
-    // 1. Central API Gateway (Port 3000)
+    // 1. Central API Gateway (Port 3000) — runs TypeScript directly via tsx
     {
       name: 'nasven-core-api',
-      script: 'services/core-api/src/server.ts',
+      script: 'node_modules/.bin/tsx',
+      args: 'backend/services/core-api/src/server.ts',
       interpreter: 'node',
-      interpreter_args: '--loader tsx',
-      cwd: '/home/ubuntu/nasven-system/backend',
+      cwd: '/home/ubuntu/nasven-backend',
       env: {
         NODE_ENV: 'production',
         PORT: 3000,
@@ -20,87 +29,83 @@ module.exports = {
     },
 
     // 2. Superadmin Master Console (Port 3100)
+    // Requires: npm --prefix frontend/apps/admin install && next build
     {
       name: 'nasven-admin-portal',
-      script: 'node_modules/next/dist/bin/next',
+      script: '../../node_modules/next/dist/bin/next',
       args: 'start -p 3100',
-      cwd: '/home/ubuntu/nasven-system/frontend/apps/admin',
+      cwd: '/home/ubuntu/nasven-backend/frontend/apps/admin',
       env: {
         NODE_ENV: 'production',
         PORT: 3100,
       },
     },
 
-    // 3. Public Web Landing Portal (Port 3001)
-    {
-      name: 'nasven-web-portal',
-      script: 'node_modules/next/dist/bin/next',
-      args: 'start -p 3001',
-      cwd: '/home/ubuntu/nasven-system/frontend/apps/web',
-      env: {
-        NODE_ENV: 'production',
-        PORT: 3001,
-      },
-    },
-
-    // 4. Adityanveshan LMS (Port 3101)
+    // 3. Adityanveshan LMS (Port 3101)
+    // Requires: npm --prefix frontend/apps/lms install && next build
     {
       name: 'nasven-app-lms',
-      script: 'node_modules/next/dist/bin/next',
+      script: '../../node_modules/next/dist/bin/next',
       args: 'start -p 3101',
-      cwd: '/home/ubuntu/nasven-system/frontend/apps/lms',
+      cwd: '/home/ubuntu/nasven-backend/frontend/apps/lms',
       env: {
         NODE_ENV: 'production',
         PORT: 3101,
       },
     },
 
-    // 5. NASVEN Sovereign CRM (Port 3102)
+    // 4. NASVEN Sovereign CRM (Port 3102)
+    // Requires: npm --prefix frontend/apps/crm install && next build
     {
       name: 'nasven-app-crm',
-      script: 'node_modules/next/dist/bin/next',
+      script: '../../node_modules/next/dist/bin/next',
       args: 'start -p 3102',
-      cwd: '/home/ubuntu/nasven-system/frontend/apps/crm',
+      cwd: '/home/ubuntu/nasven-backend/frontend/apps/crm',
       env: {
         NODE_ENV: 'production',
         PORT: 3102,
       },
     },
 
-    // 6. NASVEN Books & ERP (Port 3103)
-    {
-      name: 'nasven-app-books',
-      script: 'node_modules/next/dist/bin/next',
-      args: 'start -p 3103',
-      cwd: '/home/ubuntu/nasven-system/frontend/apps/books',
-      env: {
-        NODE_ENV: 'production',
-        PORT: 3103,
-      },
-    },
+    // ------------------------------------------------------------------
+    // PENDING APPLICATIONS — uncomment when the app code ships:
+    // ------------------------------------------------------------------
 
-    // 7. Vedic Astrology Engine (Port 3104)
-    {
-      name: 'nasven-app-astrology',
-      script: 'node_modules/next/dist/bin/next',
-      args: 'start -p 3104',
-      cwd: '/home/ubuntu/nasven-system/frontend/apps/astrology',
-      env: {
-        NODE_ENV: 'production',
-        PORT: 3104,
-      },
-    },
+    // // Public Web Landing Portal (Port 3001) — frontend/apps/web not yet created
+    // {
+    //   name: 'nasven-web-portal',
+    //   script: '../../node_modules/next/dist/bin/next',
+    //   args: 'start -p 3001',
+    //   cwd: '/home/ubuntu/nasven-backend/frontend/apps/web',
+    //   env: { NODE_ENV: 'production', PORT: 3001 },
+    // },
 
-    // 8. Python Heavy Compute Worker (Port 8000)
-    {
-      name: 'nasven-heavy-worker',
-      script: 'venv/bin/uvicorn',
-      args: 'main:app --host 127.0.0.1 --port 8000 --workers 4',
-      cwd: '/home/ubuntu/nasven-system/backend/services/heavy-worker',
-      interpreter: 'none',
-      env: {
-        PYTHONPATH: '.',
-      },
-    },
+    // // NASVEN Books & ERP (Port 3103) — frontend/apps/books not yet created
+    // {
+    //   name: 'nasven-app-books',
+    //   script: '../../node_modules/next/dist/bin/next',
+    //   args: 'start -p 3103',
+    //   cwd: '/home/ubuntu/nasven-backend/frontend/apps/books',
+    //   env: { NODE_ENV: 'production', PORT: 3103 },
+    // },
+
+    // // Vedic Astrology Engine (Port 3104) — frontend/apps/astrology not yet created
+    // {
+    //   name: 'nasven-app-astrology',
+    //   script: '../../node_modules/next/dist/bin/next',
+    //   args: 'start -p 3104',
+    //   cwd: '/home/ubuntu/nasven-backend/frontend/apps/astrology',
+    //   env: { NODE_ENV: 'production', PORT: 3104 },
+    // },
+
+    // // Python Heavy Compute Worker (Port 8000) — backend/services/heavy-worker not yet created
+    // {
+    //   name: 'nasven-heavy-worker',
+    //   script: 'venv/bin/uvicorn',
+    //   args: 'main:app --host 127.0.0.1 --port 8000 --workers 4',
+    //   cwd: '/home/ubuntu/nasven-backend/backend/services/heavy-worker',
+    //   interpreter: 'none',
+    //   env: { PYTHONPATH: '.' },
+    // },
   ],
 };

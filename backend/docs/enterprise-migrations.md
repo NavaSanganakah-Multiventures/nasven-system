@@ -15,9 +15,9 @@
 ---
 
 ## 2. Migration Directory Structure
-All versioned SQL files reside in: `/shared/database/migrations/`
+All versioned SQL files reside in: `/backend/shared/database/migrations/`
 ```text
-/shared/database/migrations/
+/backend/shared/database/migrations/
 ├── 0001_initial_core_schema.sql         # Master tables (Users, Orgs, CRM, LMS, Books, Desk)
 ├── 0002_add_composite_indexes.sql       # Performance B-Tree indexes (org_id, created_at)
 ├── 0003_add_maintenance_routines.sql    # Automated cleanup and purge functions
@@ -28,7 +28,7 @@ All versioned SQL files reside in: `/shared/database/migrations/`
 
 ## 3. How to Add a New Migration in the Future
 When you need to add a new table, column, or index:
-1. Create a new numbered file in `/shared/database/migrations/`, e.g., `0004_add_custom_crm_fields.sql`:
+1. Create a new numbered file in `/backend/shared/database/migrations/`, e.g., `0004_add_custom_crm_fields.sql`:
    ```sql
    ALTER TABLE crm_contacts ADD COLUMN IF NOT EXISTS lead_score INTEGER DEFAULT 0;
    CREATE INDEX IF NOT EXISTS idx_crm_lead_score ON crm_contacts (org_id, lead_score DESC);
@@ -156,7 +156,7 @@ npx tsx backend/scripts/ci/verify-database-schema.ts
 ```
 
 **Audit Checks Performed:**
-1. **Migration Completeness:** Verifies that all `shared/database/migrations/*.sql` have been executed and recorded in `_schema_migrations`.
+1. **Migration Completeness:** Verifies that all `backend/shared/database/migrations/*.sql` have been executed and recorded in `_schema_migrations`.
 2. **Table Symmetry (Match/Unmatch):** Confirms that all core operational tables exist in PostgreSQL (`organizations`, `users`, `subscription_plans`, `lms_scholar_register`, `lms_transfer_certificates`, etc.).
 3. **Multi-Tenancy Isolation (`org_id`):** Ensures that every operational table enforces `org_id` column for tenant isolation.
 4. **Index Verification:** Validates that composite B-tree indexes defined in `indexes.sql` exist in PostgreSQL.

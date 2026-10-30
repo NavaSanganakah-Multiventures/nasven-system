@@ -49,7 +49,7 @@ jobs:
           NODE_ENV: test
           PORT: 3000
         run: |
-          npx tsx services/core-api/src/server.ts &
+          npx tsx backend/services/core-api/src/server.ts &
           echo "Waiting for test server on http://localhost:3000/health..."
           for i in {1..30}; do
             if curl -s http://localhost:3000/health | grep -q "UP"; then
@@ -60,17 +60,17 @@ jobs:
           done
 
       - name: Execute Core Endpoint Verification Suite
-        run: bash tests/test-all-endpoints.sh
+        run: bash backend/tests/test-all-endpoints.sh
 
       - name: Execute LMS & Gurukul Verification Suite
-        run: bash tests/test-lms-comprehensive.sh
+        run: bash backend/tests/test-lms-comprehensive.sh
 
       - name: Execute Social, Calls, Marketing & AI Suite
-        run: bash tests/test-suite-expansion.sh
+        run: bash backend/tests/test-suite-expansion.sh
 
       - name: Teardown Ephemeral Test Server
         if: always()
-        run: pkill -f "tsx services/core-api/src/server.ts" || true
+        run: pkill -f "tsx backend/services/core-api/src/server.ts" || true
 
   deploy-to-vps:
     name: Deploy to Linux VPS Custom Server
@@ -94,7 +94,7 @@ jobs:
         run: |
           if [ -z "$VPS_HOST" ] || [ -z "$VPS_KEY" ]; then
             echo "Notice: VPS_HOST or VPS_SSH_KEY not set in GitHub Secrets. Skipping automated SSH deploy step."
-            echo "You can deploy directly on your VPS anytime using bash setup-vps.sh."
+            echo "You can deploy directly on your VPS anytime using bash infrastructure/scripts/setup-vps.sh."
             exit 0
           fi
 
@@ -115,32 +115,25 @@ jobs:
 
             cd "$APP_DIR"
             echo "Pulling latest code on VPS..."
-            git pull origin main
+            git pull --ff-only origin main || { echo "[ERROR] git pull failed (non-fast-forward). Manual intervention required."; exit 1; }
 
             echo "Installing dependencies..."
             npm install --legacy-peer-deps
 
-            echo "Applying latest database migrations..."
-            for f in shared/database/migrations/*.sql; do
-              if [ -f "$f" ]; then
-                echo "Applying $f..."
-                psql -U nasven_user -d nasven_db -f "$f" 2>/dev/null || true
-              fi
-            done
+            echo "Applying latest database migrations (atomic, version-tracked, fail-fast)..."
+            chmod +x infrastructure/scripts/migrate-db.sh
+            bash infrastructure/scripts/migrate-db.sh
 
             echo "Executing unapplied system scripts..."
-            chmod +x scripts/run-scripts.sh
-            bash scripts/run-scripts.sh || true
-
-            echo "Building application..."
-            npm run build
+            chmod +x infrastructure/scripts/run-scripts.sh
+            bash infrastructure/scripts/run-scripts.sh
 
             echo "Restarting Hono Custom Server under PM2..."
-            pm2 restart nasven-core-api || pm2 start "npx tsx services/core-api/src/server.ts" --name "nasven-core-api"
+            pm2 restart nasven-core-api || pm2 start "npx tsx backend/services/core-api/src/server.ts" --name "nasven-core-api"
             pm2 save
 
             sleep 2
             echo "Verifying local API health..."
-            curl -s http://127.0.0.1:3000/health || echo "Health check ping complete."
+            curl -sf http://127.0.0.1:3000/health || { echo "[ERROR] API health check failed after restart."; exit 1; }
             echo "Deployment to VPS completed successfully!"
           EOF

@@ -82,7 +82,7 @@ All incoming ports are strictly blocked by default. Only essential public gates 
 All internal services are strictly bound to `127.0.0.1` or the WireGuard private IP (`10.100.0.x`). They are 100% invisible to external port scanners:
 * PostgreSQL: `127.0.0.1:5432` / `10.100.0.x:5432`
 * Redis: `127.0.0.1:6379` / `10.100.0.x:6379`
-* Python Worker (Astrology & PDF): `127.0.0.1:8001`
+* Python Worker (Astrology & PDF): `127.0.0.1:8000`
 * Ollama / Local AI Engine: `127.0.0.1:11434`
 
 ---
@@ -116,5 +116,5 @@ All internal services are strictly bound to `127.0.0.1` or the WireGuard private
    - Initialize Turborepo + pnpm monorepo with `turbo.json` and `pnpm-workspace.yaml`.
    - Scaffold `packages/ui` and module apps (`apps/lms`, `apps/crm`, `apps/books`, `apps/astrology`).
 3. **Milestone 3 (`nasven-backend` Modernization):**
-   - Implement organization switcher and student PIN login in `services/core-api/src/modules/auth/`.
+   - Implement organization switcher and student PIN login in `backend/services/core-api/src/modules/auth/`.
    - Maintain real-time documentation in `docs/auth.md`.

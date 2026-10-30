@@ -1,5 +1,8 @@
 # NASVEN Sovereign LiveKit WebRTC Configuration
 # Ultra-Low RAM footprint (~40-100MB) for dedicated VPS
+# REFERENCE TEMPLATE ONLY — do not deploy this file as-is.
+# infrastructure/scripts/system/0002_setup_livekit_server.sh generates
+# /etc/livekit/livekit.yaml with cryptographically random keys from .env.
 port: 7880
 rtc:
   tcp_port: 7881
@@ -10,6 +13,5 @@ logging:
   json: true
   level: info
 keys:
-  API_KEY: nasven_livekit_key
-  API_SECRET: nasven_livekit_secret_production
-
+  API_KEY: CHANGE_ME_GENERATED_BY_SYSTEM_0002
+  API_SECRET: CHANGE_ME_GENERATED_BY_SYSTEM_0002

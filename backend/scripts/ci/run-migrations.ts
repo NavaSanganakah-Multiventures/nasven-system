@@ -19,7 +19,11 @@ async function runCiMigrations() {
     const health = await db.checkHealth();
     console.log(`Database Connected: ${health.status} (${health.mode}, latency: ${health.latencyMs}ms)`);
 
-    // 2. Query initial status
+    // 2. Verify no drift on already-applied migrations (immutability guard)
+    const checks = await migrator.verifyChecksums();
+    console.log(`Checksum verification passed for ${checks.verified} applied migration(s).`);
+
+    // 3. Query initial status
     const initialStatus = await migrator.getStatus();
     const pendingBefore = initialStatus.filter((m) => !m.applied);
     console.log(`Discovered ${initialStatus.length} migration files on disk.`);
@@ -37,7 +41,7 @@ async function runCiMigrations() {
       console.log('\nAll migrations are already applied and up to date.');
     }
 
-    // 3. Final verification
+    // 4. Final verification
     const finalStatus = await migrator.getStatus();
     const stillPending = finalStatus.filter((m) => !m.applied);
 

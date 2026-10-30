@@ -15,8 +15,8 @@
 ```text
 nasven-system/
 ├── backend/                     # Pure Central Backend API & Compute Engine
-│   ├── services/core-api/       # Node.js 22 + TypeScript + Hono.js Gateway (Port 3000)
-│   ├── services/heavy-worker/   # Python 3.11 FastAPI Async Worker (Astrology & PDF)
+│   ├── services/core-api/       # Node.js 20 LTS + TypeScript + Hono.js Gateway (Port 3000)
+│   ├── services/heavy-worker/   # Python 3.11 FastAPI Async Worker (Astrology & PDF) [PLANNED — pending]
 │   ├── shared/database/         # PostgreSQL Multi-Tenant Schema & Atomic Migrations
 │   ├── tests/                   # End-to-End API Integration Test Suites
 │   ├── scripts/ci/              # CI Modularity & Schema Symmetry Verifiers

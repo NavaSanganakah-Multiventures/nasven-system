@@ -3,15 +3,16 @@
 # NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
 # 1-Click Remote SSH Deployment & Migration Trigger
 # Runs Deployment, Migrations, and Staging Mirror remotely over SSH
+# Monorepo layout: repo root contains infrastructure/scripts/
 # ==============================================================================
 
-set -e
+set -euo pipefail
 
-if [ -z "$1" ]; then
+if [ -z "${1:-}" ]; then
     echo "=================================================================="
     echo "NASVEN REMOTE SSH DEPLOYMENT TOOL"
-    echo "Usage: bash scripts/remote-deploy.sh <TARGET_VPS_IP> [SSH_USER] [SSH_PORT]"
-    echo "Example: bash scripts/remote-deploy.sh 185.192.x.x ubuntu 22"
+    echo "Usage: bash infrastructure/scripts/remote-deploy.sh <TARGET_VPS_IP> [SSH_USER] [SSH_PORT]"
+    echo "Example: bash infrastructure/scripts/remote-deploy.sh 185.192.x.x ubuntu 22"
     echo "=================================================================="
     exit 1
 fi
@@ -34,7 +35,7 @@ fi
 echo "✓ Connected via SSH. Executing automated auto-deploy.sh on remote server..."
 
 # Trigger remote deployment
-ssh -p "$TARGET_PORT" "$TARGET_USER@$TARGET_IP" "
+ssh -p "$TARGET_PORT" "$TARGET_USER@$TARGET_IP" bash -s << 'EOF'
     set -e
     if [ -d ~/nasven-backend ]; then
         cd ~/nasven-backend
@@ -45,9 +46,9 @@ ssh -p "$TARGET_PORT" "$TARGET_USER@$TARGET_IP" "
         exit 1
     fi
 
-    chmod +x scripts/*.sh 2>/dev/null || true
-    bash scripts/auto-deploy.sh
-"
+    chmod +x infrastructure/scripts/*.sh 2>/dev/null || true
+    bash infrastructure/scripts/auto-deploy.sh
+EOF
 
 echo "=================================================================="
 echo "🎉 REMOTE DEPLOYMENT & MIGRATION TRIGGER COMPLETED!"

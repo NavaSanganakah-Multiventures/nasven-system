@@ -3,24 +3,26 @@
 # NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
 # Enterprise VPS Data Migration & Real-Time Sync Engine
 # Zero-Downtime Multi-VPS Mirroring (PostgreSQL + Dual-Zone Vault + System Config)
+# Monorepo layout: repo root contains backend/ and infrastructure/
 # ==============================================================================
 
-set -e
+set -euo pipefail
 
 echo "=================================================================="
 echo "NASVEN ENTERPRISE VPS MIGRATION & REPLICATION ENGINE"
 echo "=================================================================="
 
-if [ -z "$1" ]; then
-    echo "Usage: bash scripts/vps-sync.sh <TARGET_VPS_IP> [TARGET_SSH_USER] [TARGET_SSH_PORT]"
-    echo "Example: bash scripts/vps-sync.sh 185.192.x.x ubuntu 22"
+if [ -z "${1:-}" ]; then
+    echo "Usage: bash infrastructure/scripts/vps-sync.sh <TARGET_VPS_IP> [TARGET_SSH_USER] [TARGET_SSH_PORT]"
+    echo "Example: bash infrastructure/scripts/vps-sync.sh 185.192.x.x ubuntu 22"
     exit 1
 fi
 
 TARGET_IP="$1"
 TARGET_USER="${2:-ubuntu}"
 TARGET_PORT="${3:-22}"
-APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+REMOTE_APP_DIR="~/nasven-backend"
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
 DUMP_FILE="/tmp/nasven_db_export_${TIMESTAMP}.sql.gz"
 
@@ -52,7 +54,7 @@ ssh -p "$TARGET_PORT" "$TARGET_USER@$TARGET_IP" "
     set -e
     echo 'Setting up target database...'
     sudo -u postgres psql -c \"CREATE DATABASE nasven_db OWNER nasven_user;\" 2>/dev/null || true
-    gunzip -c /tmp/$(basename "$DUMP_FILE") | sudo -u postgres psql -d nasven_db 2>/dev/null || true
+    gunzip -c /tmp/$(basename "$DUMP_FILE") | sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1
     rm -f /tmp/$(basename "$DUMP_FILE")
 "
 rm -f "$DUMP_FILE"
@@ -69,20 +71,21 @@ fi
 
 # 5. Sync Codebase & Trigger Target Setup
 echo -e "\n[5/5] Mirroring Application Code & Launching Auto-Setup on Target VPS..."
-rsync -avz --exclude 'node_modules' --exclude '.next' --exclude '.git' -e "ssh -p $TARGET_PORT" "$APP_DIR/" "$TARGET_USER@$TARGET_IP:~/nasven-backend/"
+rsync -avz --exclude 'node_modules' --exclude '.next' --exclude '.git' --exclude '.env' -e "ssh -p $TARGET_PORT" "$APP_DIR/" "$TARGET_USER@$TARGET_IP:$REMOTE_APP_DIR/"
 
 ssh -p "$TARGET_PORT" "$TARGET_USER@$TARGET_IP" "
-    cd ~/nasven-backend
-    chmod +x setup-vps.sh scripts/run-scripts.sh scripts/setup-livekit.sh scripts/system/*.sh
+    set -e
+    cd $REMOTE_APP_DIR
+    chmod +x infrastructure/scripts/setup-vps.sh infrastructure/scripts/run-scripts.sh infrastructure/scripts/setup-livekit.sh infrastructure/scripts/system/*.sh
     if [ ! -f /etc/nasven_installed.lock ]; then
         echo 'Executing initial VPS setup on Target node...'
-        sudo bash setup-vps.sh
+        sudo bash infrastructure/scripts/setup-vps.sh
     else
         echo 'Applying pending script migrations on Target node...'
-        sudo bash scripts/run-scripts.sh
+        sudo bash infrastructure/scripts/run-scripts.sh
         npm install --legacy-peer-deps
-        npm run build
-        pm2 restart nasven-core-api 2>/dev/null || pm2 start \"npx tsx services/core-api/src/server.ts\" --name \"nasven-core-api\"
+        pm2 restart nasven-core-api 2>/dev/null || pm2 start \"npx tsx backend/services/core-api/src/server.ts\" --name \"nasven-core-api\"
+        pm2 save
     fi
 "
 
@@ -90,5 +93,6 @@ echo -e "\n=================================================================="
 echo "🎉 ENTERPRISE VPS MIGRATION & DATA REPLICATION COMPLETED!"
 echo "Target VPS ($TARGET_IP) is now 100% in sync and fully operational."
 echo "To switch live traffic: Update Cloudflare DNS A-Record -> $TARGET_IP"
-echo "Downtime during switch: ZERO SECONDS (Cloudflare Instant Proxy Switch)"
+echo "NOTE: 'Zero-downtime' DNS switch depends on Cloudflare proxying (orange cloud)"
+echo "and low TTL — verify with health checks before switching."
 echo "=================================================================="

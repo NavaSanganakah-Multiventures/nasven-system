@@ -76,15 +76,20 @@ app.get('/health', async (c) => {
   const host = c.req.header('host') || c.req.header('x-forwarded-host') || '';
   const currentEnv = getEnvironmentMode(host);
 
-  return c.json({
-    status: 'UP',
-    database: {
-      engine: 'PostgreSQL (Standard TCP/SSL Pool)',
-      ...dbHealth,
+  const isDown = dbHealth.status === 'unhealthy';
+
+  return c.json(
+    {
+      status: isDown ? 'DOWN' : 'UP',
+      database: {
+        engine: 'PostgreSQL (Standard TCP/SSL Pool)',
+        ...dbHealth,
+      },
+      environment: currentEnv,
+      uptime: process.uptime(),
     },
-    environment: currentEnv,
-    uptime: process.uptime(),
-  });
+    isDown ? 503 : 200
+  );
 });
 
 // Standardized Modular REST API Routing Protocol

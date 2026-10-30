@@ -3,6 +3,12 @@
  * Central PostgreSQL Connection Pool with Zero-Vendor-Lock-In
  * 100% In-Built Local Engine (Strictly 127.0.0.1 / Local Unix Socket)
  * Zero External Database URLs - Fully Self-Contained VPS Data Layer
+ *
+ * SECURITY / RELIABILITY POLICY:
+ *  - Production NEVER falls back to a hardcoded DB password.
+ *  - Production health reports 'unhealthy' when PostgreSQL is unreachable
+ *    (no fake 'healthy' from the in-memory mock in production).
+ *  - Mock store is a dev/test convenience only.
  */
 
 import { Pool, QueryResult, QueryResultRow } from 'pg';
@@ -14,6 +20,7 @@ class DatabaseManager {
   private pool: Pool | null = null;
   private isConnected = false;
   private isMockActive = false;
+  private isProduction = process.env.NODE_ENV === 'production';
 
   private constructor() {
     this.initPool();
@@ -34,25 +41,36 @@ class DatabaseManager {
         return;
       }
 
+      const dbPassword = process.env.NASVEN_DB_PASSWORD || process.env.PGPASSWORD || '';
+
+      // Fail-fast in production: no credentials => no pool (queries throw loudly)
+      if (!dbPassword && this.isProduction) {
+        console.error(
+          '[NASVEN-DB] FATAL: NASVEN_DB_PASSWORD is not set in production. ' +
+            'Run infrastructure/scripts/setup-vps.sh to provision credentials.'
+        );
+        return;
+      }
+
       this.pool = new Pool({
         host: process.env.PGHOST || '127.0.0.1',
         port: Number(process.env.PGPORT || 5432),
         database: process.env.PGDATABASE || 'nasven_db',
         user: process.env.PGUSER || 'nasven_user',
-        password: process.env.NASVEN_DB_PASSWORD || process.env.PGPASSWORD || 'NasvenDB@2026Secure',
+        password: dbPassword || 'dev-local-password-change-me',
         ssl: false,
-        max: 20,
+        max: Number(process.env.DATABASE_POOL_MAX || 20),
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 5000,
       });
 
       this.pool.on('error', () => {
-        if (process.env.NODE_ENV !== 'production' || process.env.ALLOW_MOCK_FALLBACK === 'true') {
+        if (!this.isProduction || process.env.ALLOW_MOCK_FALLBACK === 'true') {
           this.isMockActive = true;
         }
       });
     } catch {
-      if (process.env.NODE_ENV !== 'production' || process.env.ALLOW_MOCK_FALLBACK === 'true') {
+      if (!this.isProduction || process.env.ALLOW_MOCK_FALLBACK === 'true') {
         this.isMockActive = true;
       }
     }
@@ -66,7 +84,7 @@ class DatabaseManager {
     params: any[] = []
   ): Promise<QueryResult<T>> {
     if (this.isMockActive || !this.pool) {
-      if (process.env.NODE_ENV === 'production' && process.env.ALLOW_MOCK_FALLBACK !== 'true') {
+      if (this.isProduction && process.env.ALLOW_MOCK_FALLBACK !== 'true') {
         throw new Error('[NASVEN-DB] In-built PostgreSQL is not reachable in production mode.');
       }
       const mockRes = MockDatabaseStore.getInstance().execute(text, params);
@@ -89,7 +107,7 @@ class DatabaseManager {
       return res;
     } catch (err: any) {
       const isConnError = ['ECONNREFUSED', 'ETIMEDOUT', '57P01', '57P02', '57P03'].includes(err.code);
-      if (isConnError && (process.env.NODE_ENV !== 'production' || process.env.ALLOW_MOCK_FALLBACK === 'true')) {
+      if (isConnError && (!this.isProduction || process.env.ALLOW_MOCK_FALLBACK === 'true')) {
         this.isMockActive = true;
         const mockRes = MockDatabaseStore.getInstance().execute(text, params);
         return {
@@ -105,7 +123,8 @@ class DatabaseManager {
   }
 
   /**
-   * Health ping via SELECT 1 against in-built PostgreSQL or active in-memory store.
+   * Health ping via SELECT 1 against in-built PostgreSQL.
+   * In production, an unreachable database reports 'unhealthy'.
    */
   public async checkHealth(): Promise<{
     status: string;
@@ -131,11 +150,45 @@ class DatabaseManager {
         };
       }
 
+      if (this.isProduction) {
+        return { status: 'unhealthy', latencyMs: Date.now() - start, ssl: false, mode: 'database-unreachable' };
+      }
+
       return { status: 'healthy', latencyMs: 1, ssl: false, mode: 'in-memory-mock' };
     } catch {
+      if (this.isProduction && process.env.ALLOW_MOCK_FALLBACK !== 'true') {
+        return { status: 'unhealthy', latencyMs: Date.now() - start, ssl: false, mode: 'database-unreachable' };
+      }
       this.isConnected = true;
       this.isMockActive = true;
       return { status: 'healthy', latencyMs: Date.now() - start, ssl: false, mode: 'in-memory-mock' };
+    }
+  }
+
+  /**
+   * Runs a callback inside a real PostgreSQL transaction on a SINGLE
+   * dedicated connection (BEGIN -> work -> COMMIT, ROLLBACK on error).
+   * NOTE: Do NOT use db.query('BEGIN')/('COMMIT') directly — the shared pool
+   * would run those statements on different connections, silently breaking
+   * atomicity.
+   */
+  public async transaction<T>(
+    fn: (q: (text: string, params?: any[]) => Promise<QueryResult>) => Promise<T>
+  ): Promise<T> {
+    if (!this.pool) {
+      throw new Error('[NASVEN-DB] Cannot start transaction: PostgreSQL pool is not available.');
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await fn((text, params) => client.query(text, params));
+      await client.query('COMMIT');
+      return result;
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
     }
   }
 

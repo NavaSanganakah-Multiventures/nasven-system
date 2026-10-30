@@ -2,76 +2,32 @@
 # ==============================================================================
 # NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
 # SQL Schema & Data Migration Runner Engine
-# Tracks migrations in _schema_migrations. Guarantees strictly ONCE execution.
+#
+# Thin wrapper around the ATOMIC TypeScript migration engine
+# (backend/scripts/ci/run-migrations.ts -> DatabaseMigrator).
+# Tracks migrations in _schema_migrations. Guarantees strictly ONCE execution,
+# real transactional application, and checksum drift detection.
 # ==============================================================================
 
-set -e
+set -euo pipefail
 
-APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MIGRATIONS_DIR="$APP_DIR/shared/database/migrations"
-DB_NAME="nasven_db"
+APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$APP_DIR"
 
 echo "=================================================================="
-echo "NASVEN SQL MIGRATION RUNNER"
-echo "Target Directory: $MIGRATIONS_DIR"
+echo "NASVEN SQL MIGRATION RUNNER (Atomic TS Engine)"
 echo "=================================================================="
 
-# Ensure tracking table exists
-sudo -u postgres psql -d "$DB_NAME" -c "
-CREATE TABLE IF NOT EXISTS _schema_migrations (
-    id SERIAL PRIMARY KEY,
-    version VARCHAR(50) NOT NULL UNIQUE,
-    name VARCHAR(255) NOT NULL,
-    checksum VARCHAR(64) NOT NULL,
-    execution_time_ms INTEGER NOT NULL,
-    applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-" 2>/dev/null || true
+# Load in-built DB credentials generated during one-time setup
+export PGPASSWORD="$(grep -E '^NASVEN_DB_PASSWORD=' .env | cut -d= -f2- || true)"
+if [ -z "$PGPASSWORD" ]; then
+    echo "[ERROR] NASVEN_DB_PASSWORD missing in $APP_DIR/.env. Run infrastructure/scripts/setup-vps.sh first."
+    exit 1
+fi
 
-APPLIED=0
-SKIPPED=0
+NODE_ENV=production PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=nasven_db PGUSER=nasven_user \
+  npx tsx backend/scripts/ci/run-migrations.ts
 
-for f in $(ls "$MIGRATIONS_DIR"/*.sql 2>/dev/null | sort); do
-    if [ ! -f "$f" ]; then
-        continue
-    fi
-
-    FNAME="$(basename "$f")"
-    VERSION="$(echo "$FNAME" | cut -d'_' -f1)"
-
-    # Check if migration has already been executed in _schema_migrations
-    ALREADY=$(sudo -u postgres psql -t -A -d "$DB_NAME" -c "SELECT COUNT(*) FROM _schema_migrations WHERE version = '$VERSION';" 2>/dev/null || echo "0")
-
-    if [ "$ALREADY" -gt 0 ]; then
-        echo "[SKIPPED] $FNAME has already been applied previously. Skipping."
-        SKIPPED=$((SKIPPED + 1))
-        continue
-    fi
-
-    echo -e "\n------------------------------------------------------------------"
-    echo "[MIGRATING] Applying migration: $FNAME..."
-    echo "------------------------------------------------------------------"
-
-    START=$(date +%s%3N)
-    CHECKSUM=$(sha256sum "$f" | awk '{print $1}')
-
-    # Execute migration via cat stream to prevent permission issues
-    cat "$f" | sudo -u postgres psql -d "$DB_NAME" -v ON_ERROR_STOP=1
-
-    END=$(date +%s%3N)
-    DURATION=$((END - START))
-
-    # Record in _schema_migrations
-    sudo -u postgres psql -d "$DB_NAME" -c "
-    INSERT INTO _schema_migrations (version, name, checksum, execution_time_ms)
-    VALUES ('$VERSION', '$FNAME', '$CHECKSUM', $DURATION)
-    ON CONFLICT (version) DO NOTHING;
-    " 2>/dev/null || true
-
-    echo "[SUCCESS] Migration $FNAME applied successfully in ${DURATION}ms."
-    APPLIED=$((APPLIED + 1))
-done
-
-echo -e "\n=================================================================="
-echo "SQL MIGRATION SUMMARY: $APPLIED executed, $SKIPPED skipped."
+echo "=================================================================="
+echo "SQL MIGRATION RUN COMPLETED (see summary above)."
 echo "=================================================================="

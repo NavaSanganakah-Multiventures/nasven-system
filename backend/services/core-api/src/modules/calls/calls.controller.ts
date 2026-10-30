@@ -30,12 +30,13 @@ export class CallsController {
             // 1. Primary: Self-Hosted Nasven STUN Server on VPS
             { urls: process.env.STUN_SERVER_URL || 'stun:api.nasven.com:3478' },
             // Optional: Self-Hosted TURN Relay for Strict NATs
+            // (credentials come from TURN_USERNAME / TURN_PASSWORD env — never hardcoded)
             ...(process.env.TURN_SERVER_URL
               ? [
                   {
                     urls: process.env.TURN_SERVER_URL,
                     username: process.env.TURN_USERNAME || 'nasven_turn_user',
-                    credential: process.env.TURN_PASSWORD || 'NasvenTurn@2026Secure',
+                    credential: process.env.TURN_PASSWORD || '',
                   },
                 ]
               : []),

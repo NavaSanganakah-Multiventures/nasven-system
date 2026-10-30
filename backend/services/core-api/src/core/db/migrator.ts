@@ -55,6 +55,18 @@ export class DatabaseMigrator {
   }
 
   /**
+   * Computes a platform-independent SHA-256 checksum: content is normalized
+   * to LF line endings first, so Windows (CRLF) and Linux (LF) checkouts
+   * produce identical checksums.
+   */
+  private computeChecksum(content: string): string {
+    return crypto
+      .createHash('sha256')
+      .update(content.replace(/\r\n/g, '\n'))
+      .digest('hex');
+  }
+
+  /**
    * Retrieves list of all available migration files on disk.
    */
   public getMigrationFiles(): { version: string; name: string; fullPath: string }[] {
@@ -130,31 +142,62 @@ export class DatabaseMigrator {
 
     for (const migration of pending) {
       const content = fs.readFileSync(migration.fullPath, 'utf8');
-      const checksum = crypto.createHash('sha256').update(content).digest('hex');
-      const start = Date.now();
+      const checksum = this.computeChecksum(content);
 
-      // Execute inside atomic PostgreSQL transaction
+      // Execute inside a REAL atomic PostgreSQL transaction on one connection
       try {
-        await db.query('BEGIN');
-        await db.query(content);
-        const duration = Date.now() - start;
-
-        await db.query(
-          `INSERT INTO _schema_migrations (version, name, checksum, execution_time_ms)
-           VALUES ($1, $2, $3, $4)`,
-          [migration.version, migration.name, checksum, duration]
-        );
-        await db.query('COMMIT');
+        await db.transaction(async (q) => {
+          await q(content);
+          await q(
+            `INSERT INTO _schema_migrations (version, name, checksum, execution_time_ms)
+             VALUES ($1, $2, $3, $4)`,
+            [migration.version, migration.name, checksum, Date.now()]
+          );
+        });
         appliedNames.push(`${migration.version}_${migration.name}`);
-        console.log(`[MIGRATOR] Applied migration ${migration.version} in ${duration}ms`);
+        console.log(`[MIGRATOR] Applied migration ${migration.version} atomically`);
       } catch (err) {
-        await db.query('ROLLBACK');
         console.error(`[MIGRATOR] Failed to apply ${migration.version}:`, err);
         throw new Error(`Migration ${migration.version} failed: ${(err as Error).message}`);
       }
     }
 
     return { appliedCount: appliedNames.length, appliedMigrations: appliedNames };
+  }
+
+  /**
+   * Verifies that every already-applied migration still matches its recorded
+   * checksum. Throws on drift — a modified historical migration must never
+   * silently change an already-applied schema.
+   */
+  public async verifyChecksums(): Promise<{ verified: number; drifted: string[] }> {
+    const files = this.getMigrationFiles();
+    try {
+      const res = await db.query('SELECT version, name, checksum FROM _schema_migrations');
+      const recorded = new Map(res.rows.map((r: any) => [r.version, r.checksum]));
+      const drifted: string[] = [];
+
+      for (const m of files) {
+        const stored = recorded.get(m.version);
+        if (!stored) continue;
+        const content = fs.readFileSync(m.fullPath, 'utf8');
+        const current = this.computeChecksum(content);
+        if (stored !== current) {
+          drifted.push(m.version);
+        }
+      }
+
+      if (drifted.length > 0) {
+        throw new Error(
+          `[MIGRATOR] Checksum drift detected on applied migrations: ${drifted.join(', ')}. ` +
+            `Historical migrations are immutable — create a NEW additive migration instead.`
+        );
+      }
+
+      return { verified: res.rowCount || 0, drifted: [] };
+    } catch (err) {
+      throw err;
+    }
   }
 }
 

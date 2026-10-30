@@ -3,11 +3,13 @@
 # NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
 # Automated Local Deployment & Migration Engine
 # Fully Automates: Git Pull -> DDL & Script Migrations -> PM2 Restart -> Staging Mirror
+# Monorepo layout: backend/ | frontend/ | infrastructure/
+# SAFETY: uses --ff-only pull (never wipes local VPS state with reset --hard)
 # ==============================================================================
 
-set -e
+set -euo pipefail
 
-APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$APP_DIR"
 
 echo "=================================================================="
@@ -16,44 +18,51 @@ echo "Directory: $APP_DIR"
 echo "Timestamp: $(date)"
 echo "=================================================================="
 
-# 1. Fetch & Sync Latest Code from GitHub (Prevents merge abort errors)
+# 1. Fetch & Sync Latest Code from GitHub (fast-forward only, zero local-data loss)
 echo "[1/5] Fetching & syncing latest code from GitHub..."
-git fetch origin main || true
-git reset --hard origin/main || git pull origin main || true
+git fetch origin main
+if ! git pull --ff-only origin main; then
+    echo "[ERROR] Fast-forward pull failed. Local VPS changes would be lost — refusing to reset."
+    echo "        Resolve manually on the VPS, then re-run."
+    exit 1
+fi
 
 # 2. Install Dependencies if needed
-echo "[2/4] Checking npm dependencies..."
+echo "[2/5] Checking npm dependencies..."
 npm install --legacy-peer-deps --quiet
 
-# 3. Apply SQL Migrations & System Scripts
-echo "[3/4] Running SQL Migrations & System Scripts..."
+# 3. Apply SQL Migrations & System Scripts (fail-fast, no silent skips)
+echo "[3/5] Running SQL Migrations & System Scripts..."
 # Run SQL schema and seed data migrations strictly once via _schema_migrations
-if [ -f "$APP_DIR/scripts/migrate-db.sh" ]; then
-    chmod +x "$APP_DIR/scripts/migrate-db.sh"
-    bash "$APP_DIR/scripts/migrate-db.sh"
+if [ -f "$APP_DIR/infrastructure/scripts/migrate-db.sh" ]; then
+    chmod +x "$APP_DIR/infrastructure/scripts/migrate-db.sh"
+    bash "$APP_DIR/infrastructure/scripts/migrate-db.sh"
 fi
 
 # Run System script migrations strictly once via system_script_executions
-if [ -f "$APP_DIR/scripts/run-scripts.sh" ]; then
-    chmod +x "$APP_DIR/scripts/run-scripts.sh"
-    bash "$APP_DIR/scripts/run-scripts.sh" || true
+if [ -f "$APP_DIR/infrastructure/scripts/run-scripts.sh" ]; then
+    chmod +x "$APP_DIR/infrastructure/scripts/run-scripts.sh"
+    bash "$APP_DIR/infrastructure/scripts/run-scripts.sh"
 fi
 
 # 4. Reload Caddy Reverse Proxy Configuration
-echo "[4/4] Updating and Reloading Caddy Reverse Proxy..."
-if [ -f "$APP_DIR/Caddyfile" ] && command -v caddy &> /dev/null; then
-    sudo cp "$APP_DIR/Caddyfile" /etc/caddy/Caddyfile
-    sudo systemctl reload caddy 2>/dev/null || sudo systemctl restart caddy 2>/dev/null || true
+echo "[4/5] Updating and Reloading Caddy Reverse Proxy..."
+if [ -f "$APP_DIR/infrastructure/caddy/Caddyfile" ] && command -v caddy &> /dev/null; then
+    sudo cp "$APP_DIR/infrastructure/caddy/Caddyfile" /etc/caddy/Caddyfile
+    sudo systemctl reload caddy 2>/dev/null || sudo systemctl restart caddy
 fi
 
 # 5. Restart Production Application Server
-echo "Restarting Production Application (Port 3000)..."
-pm2 restart nasven-core-api 2>/dev/null || pm2 start "npx tsx services/core-api/src/server.ts" --name "nasven-core-api"
+echo "[5/5] Restarting Production Application (Port 3000)..."
+pm2 restart nasven-core-api || pm2 start "npx tsx backend/services/core-api/src/server.ts" --name "nasven-core-api"
 pm2 save
+
+sleep 2
+echo "Verifying local API health..."
+curl -sf http://127.0.0.1:3000/health || { echo "[ERROR] API health check failed after restart."; exit 1; }
 
 echo "=================================================================="
 echo "🎉 PRODUCTION DEPLOYMENT & SEEDING COMPLETED SUCCESSFULLY!"
 echo "Production server is running on Port 3000 (api.nasven.com)."
 echo "Database: nasven_db (All data remains 100% persistent and intact)."
 echo "=================================================================="
-

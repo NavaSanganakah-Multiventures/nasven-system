@@ -25,7 +25,7 @@
    - Long-lived refresh tokens stored directly in PostgreSQL table `user_sessions` (`ON DELETE CASCADE`).
 4. **100% Dedicated Linux VPS / Custom Server (Exclusive Production Engine):**
    - The entire backend is designed and deployed exclusively on Dedicated/Self-Hosted Linux VPS (Ubuntu/Debian) or Bare-Metal Servers.
-   - Self-contained custom server running Hono.js on Node.js 20/22 via `services/core-api/src/server.ts`, managed by PM2 Process Manager or Docker.
+   - Self-contained custom server running Hono.js on Node.js 20 LTS via `backend/services/core-api/src/server.ts`, managed by PM2 Process Manager or Docker.
    - Reverse proxied exclusively via Caddy with automatic Let's Encrypt / Cloudflare Origin CA SSL at `api.nasven.com` (Zero Nginx, Zero Apache).
    - Completely isolated from proprietary cloud runtimes (No AppSail, No Serverless, No AWS Lambda, No Firebase).
 5. **100% In-Built Local VPS Storage (Zero-Env Dual-Zone Vault):**
@@ -59,9 +59,9 @@
    - Heavy tasks (PDF, OCR, bulk CSV/Excel, AI) are dispatched to Python FastAPI worker with `INTERNAL_WORKER_SECRET`, returning `HTTP 202 Accepted`.
 11. **Dual Migration System & Script Migration Protocol (.sh Tracking):**
    - **One-Time Bootstrap (`setup-vps.sh`):** Strictly restricted to the first initial provisioning. Once executed, it is permanently locked via `/etc/nasven_installed.lock` and database registry.
-   - **Schema Migrations (`_schema_migrations`):** Versioned `.sql` files in `shared/database/migrations/` execute inside atomic transactions (`BEGIN...COMMIT`) and run strictly once.
+   - **Schema Migrations (`_schema_migrations`):** Versioned `.sql` files in `backend/shared/database/migrations/` execute inside atomic transactions and run strictly once.
    - **System Script Migrations (`system_script_executions`):** When any new service, daemon, or system configuration (e.g. LiveKit, Coturn, Replication, Staging, UFW rules, cron jobs) is introduced, the developer MUST add a versioned `.sh` script in `scripts/system/<version>_<name>.sh`.
-   - These scripts run via `scripts/run-scripts.sh`. Any script that has already run is skipped permanently and tracked with sha256 checksums in PostgreSQL table `system_script_executions`.
+   - These scripts run via `infrastructure/scripts/run-scripts.sh`. Any script that has already run is skipped permanently and tracked with sha256 checksums in PostgreSQL table `system_script_executions`.
    - Master production secrets are maintained in VPS local `.env` and backed up in Cloudflare KV.
 12. **Code Modularity Constraint:**
    - **No single file may exceed 250 lines.** Strictly follow the Single Responsibility Principle.

@@ -1,5 +1,10 @@
 # Nasven Backend Complete VPS Stack (Node.js API + PostgreSQL 17)
 # Single command launch: docker compose up -d
+#
+# SECURITY: All secrets are injected via environment (`.env` file or shell env).
+# Required variables (copy from .env.example):
+#   POSTGRES_PASSWORD, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, MIGRATION_ADMIN_SECRET
+# Database is bound to 127.0.0.1 only — never exposed to public interfaces.
 
 services:
   nasven-api:
@@ -9,19 +14,23 @@ services:
     container_name: nasven-core-api
     restart: always
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       - NODE_ENV=production
       - PORT=3000
-      - DATABASE_URL=postgres://nasven_user:nasven_secure_password_2026@postgres:5432/nasven_db
+      - PGHOST=postgres
+      - PGPORT=5432
+      - PGDATABASE=nasven_db
+      - PGUSER=nasven_user
+      - NASVEN_DB_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (set it in .env)}
       - DATABASE_SSL=false
       - DATABASE_POOL_MAX=20
-      - JWT_ACCESS_SECRET=nasven_jwt_access_super_secret_key_2026_prod
-      - JWT_REFRESH_SECRET=nasven_jwt_refresh_super_secret_key_2026_prod
+      - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET is required (set it in .env)}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required (set it in .env)}
       - JWT_ACCESS_EXPIRES_IN=15m
       - JWT_REFRESH_EXPIRES_IN=30d
       - ALLOWED_ORIGINS=https://dheetantra.nasven.com,https://navasanganakah.com,https://*.nasven.com
-      - MIGRATION_ADMIN_SECRET=nasven-secure-migration-2026
+      - MIGRATION_ADMIN_SECRET=${MIGRATION_ADMIN_SECRET:?MIGRATION_ADMIN_SECRET is required (set it in .env)}
       - STORAGE_DRIVER=local_disk
       - STORAGE_LOCAL_PATH=/app/storage_vault
     volumes:
@@ -36,10 +45,10 @@ services:
     restart: always
     environment:
       - POSTGRES_USER=nasven_user
-      - POSTGRES_PASSWORD=nasven_secure_password_2026
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (set it in .env)}
       - POSTGRES_DB=nasven_db
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - nasven_pgdata:/var/lib/postgresql/data
     healthcheck:

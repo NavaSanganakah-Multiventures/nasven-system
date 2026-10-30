@@ -3,12 +3,13 @@
 # NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
 # VPS Production Initial Bootstrap Engine (STRICTLY ONE-TIME EXECUTION)
 # Zero Vendor Lock-In | In-Built Local PostgreSQL | Dual Migration Protection
+# Monorepo layout: backend/ | frontend/ | infrastructure/  (repo root is APP_DIR)
 # ==============================================================================
 
-set -e
+set -euo pipefail
 
 LOCK_FILE="/etc/nasven_installed.lock"
-APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$APP_DIR"
 
 # ------------------------------------------------------------------------------
@@ -19,7 +20,7 @@ if [ -f "$LOCK_FILE" ]; then
     echo "🚨 [SECURITY LOCK ACTIVATED] setup-vps.sh HAS ALREADY BEEN EXECUTED!"
     echo "Re-running setup-vps.sh is permanently BLOCKED to prevent data loss."
     echo "------------------------------------------------------------------"
-    echo "• To apply new system/bash scripts: bash scripts/run-scripts.sh"
+    echo "• To apply new system/bash scripts: bash infrastructure/scripts/run-scripts.sh"
     echo "• To restart the live custom server: pm2 restart nasven-core-api"
     echo "• To check system health: curl http://127.0.0.1:3000/health"
     echo "=================================================================="
@@ -45,60 +46,81 @@ echo "ONE-TIME VPS PRODUCTION PROVISIONING & SECURITY BOOTSTRAP"
 echo "=================================================================="
 
 # 2. Update APT & Core Tools
-echo -e "\n[1/7] Updating APT package repositories..."
+echo -e "\n[1/9] Updating APT package repositories..."
 sudo apt update -y && sudo apt install -y curl wget git jq build-essential
 
 # 3. Install Node.js 20 LTS & PM2
 if ! command -v node &> /dev/null; then
-    echo -e "\n[2/7] Installing Node.js 20 LTS..."
+    echo -e "\n[2/9] Installing Node.js 20 LTS..."
     curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
     sudo apt install -y nodejs
 fi
 
 if ! command -v pm2 &> /dev/null; then
-    echo -e "\n[3/7] Installing PM2 Process Manager globally..."
+    echo -e "\n[3/9] Installing PM2 Process Manager globally..."
     sudo npm install -g pm2
 fi
 
 # 4. Install PostgreSQL Server
 if ! command -v psql &> /dev/null; then
-    echo -e "\n[4/7] Installing PostgreSQL server & contrib..."
+    echo -e "\n[4/9] Installing PostgreSQL server & contrib..."
     sudo apt install -y postgresql postgresql-contrib
     sudo systemctl enable postgresql
     sudo systemctl start postgresql
 fi
 
 # Configure Internal PostgreSQL Engine (Zero External Exposure)
+# Least-privilege application role: LOGIN only. NO SUPERUSER, NO CREATEDB.
 echo "Configuring In-Built PostgreSQL database (nasven_user / nasven_db)..."
 INTERNAL_DB_PASS=$(openssl rand -hex 24)
 
-sudo -u postgres psql -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'nasven_user') THEN CREATE ROLE nasven_user WITH LOGIN PASSWORD '$INTERNAL_DB_PASS' SUPERUSER CREATEDB; END IF; END \$\$;" 2>/dev/null || true
-sudo -u postgres psql -c "SELECT 'CREATE DATABASE nasven_db OWNER nasven_user' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'nasven_db')\gexec" 2>/dev/null || true
+sudo -u postgres psql -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'nasven_user') THEN CREATE ROLE nasven_user WITH LOGIN PASSWORD '$INTERNAL_DB_PASS'; ELSE ALTER ROLE nasven_user WITH LOGIN PASSWORD '$INTERNAL_DB_PASS'; END IF; END \$\$;"
+sudo -u postgres psql -c "SELECT 'CREATE DATABASE nasven_db OWNER nasven_user' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'nasven_db')\gexec"
 
-# 5. Database Schema & Dual Migrations
-echo -e "\n[5/7] Applying PostgreSQL Core Schema & Initial Migrations..."
+# 5. Database Schema & Grants (fail-fast: no silent errors)
+echo -e "\n[5/9] Applying PostgreSQL Core Schema & Grants..."
 export PGPASSWORD="$INTERNAL_DB_PASS"
 
-psql -h 127.0.0.1 -U nasven_user -d nasven_db -f "$APP_DIR/shared/database/schema.sql" || true
-psql -h 127.0.0.1 -U nasven_user -d nasven_db -f "$APP_DIR/shared/database/indexes.sql" || true
+# Extensions (uuid-ossp, pgcrypto) are applied by the postgres superuser
+sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1 -f "$APP_DIR/backend/shared/database/schema.sql"
+sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1 -f "$APP_DIR/backend/shared/database/indexes.sql"
 
-for f in "$APP_DIR"/shared/database/migrations/*.sql; do
-    if [ -f "$f" ]; then
-        echo "Applying initial migration: $(basename "$f")"
-        psql -h 127.0.0.1 -U nasven_user -d nasven_db -f "$f" || true
-    fi
-done
+# Least-privilege grants: app role gets full rights on its DB objects
+# WITHOUT superuser. Future objects created by postgres are covered too.
+sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1 -c "
+GRANT USAGE ON SCHEMA public TO nasven_user;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO nasven_user;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO nasven_user;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO nasven_user;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO nasven_user;
+"
 
-# 6. Setup Local Storage Vault
+# 6. Install Dependencies (required before the programmatic migration engine)
+echo -e "\n[6/9] Installing npm dependencies..."
+npm install --legacy-peer-deps
+
+# 7. Apply Versioned Migrations via the Atomic TS Migration Engine
+# (tracks every file in _schema_migrations; re-runs are strictly skipped)
+echo -e "\n[7/9] Applying versioned database migrations..."
+NODE_ENV=production PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=nasven_db PGUSER=nasven_user \
+  npx tsx backend/scripts/ci/run-migrations.ts
+
+# 8. Master admin credentials are hardened by system script 0006
+# (runs once via run-scripts.sh after migrations: rotates the bootstrap
+#  password to a per-VPS random value and locks demo accounts).
+echo -e "\n[8/9] Master admin credential hardening registered (system script 0006)."
+
+# 9. Setup Local Storage Vault
 STORAGE_PATH="/home/ubuntu/nasven_storage"
 mkdir -p "$STORAGE_PATH"
 chmod 755 "$STORAGE_PATH"
 
-# 7. Generate Production .env (ZERO DATABASE URLS - 100% IN-BUILT)
-echo -e "\n[6/7] Generating Secure Production Environment (.env)..."
+# 10. Generate Production .env (ZERO DATABASE URLS - 100% IN-BUILT)
+echo -e "\n[9/9] Generating Secure Production Environment (.env)..."
 JWT_ACC_SEC=$(openssl rand -hex 32)
 JWT_REF_SEC=$(openssl rand -hex 32)
 MIG_SEC=$(openssl rand -hex 24)
+WORKER_SEC=$(openssl rand -hex 24)
 
 cat << EOF > .env
 NODE_ENV=production
@@ -109,27 +131,27 @@ JWT_ACCESS_SECRET=$JWT_ACC_SEC
 JWT_REFRESH_SECRET=$JWT_REF_SEC
 JWT_ACCESS_EXPIRES_IN=15m
 JWT_REFRESH_EXPIRES_IN=30d
+INTERNAL_WORKER_SECRET=$WORKER_SEC
 ALLOWED_ORIGINS=https://dheetantra.nasven.com,https://navasanganakah.com,https://*.nasven.com,https://*.navasanganakah.com
 MIGRATION_ADMIN_SECRET=$MIG_SEC
 EOF
 
+chmod 600 .env
+
 # Ensure In-Built Local Storage Vault Directories
 sudo mkdir -p /var/nasven/storage/public /var/nasven/storage/private
-sudo chown -R $(whoami):$(whoami) /var/nasven/storage 2>/dev/null || true
+sudo chown -R "$(whoami):$(whoami)" /var/nasven/storage 2>/dev/null || true
 chmod -R 750 /var/nasven/storage 2>/dev/null || true
 
-# Install Dependencies, Build & Launch Custom Server
-echo -e "\n[7/7] Installing Dependencies, Building Application & Starting PM2..."
-npm install --legacy-peer-deps
-npm run build
-
+# Launch Custom Server (TypeScript runs directly via tsx)
+echo -e "\nLaunching PM2 process (nasven-core-api)..."
 pm2 delete nasven-core-api 2>/dev/null || true
-pm2 start "npx tsx services/core-api/src/server.ts" --name "nasven-core-api"
+pm2 start "npx tsx backend/services/core-api/src/server.ts" --name "nasven-core-api"
 pm2 save
-sudo env PATH=$PATH:/usr/bin pm2 startup systemd -u $(whoami) --hp $HOME 2>/dev/null || true
+sudo env PATH=$PATH:/usr/bin pm2 startup systemd -u "$(whoami)" --hp "$HOME" 2>/dev/null || true
 
 # Setup Caddy Reverse Proxy
-if [ -f "$APP_DIR/Caddyfile" ]; then
+if [ -f "$APP_DIR/infrastructure/caddy/Caddyfile" ]; then
     if ! command -v caddy &> /dev/null; then
         echo "Installing Caddy web server..."
         sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https
@@ -139,14 +161,32 @@ if [ -f "$APP_DIR/Caddyfile" ]; then
     fi
 
     if command -v caddy &> /dev/null; then
-        sudo cp "$APP_DIR/Caddyfile" /etc/caddy/Caddyfile
-        sudo systemctl restart caddy 2>/dev/null || true
+        # The Caddyfile expects TLS certs at /etc/ssl/nasven/. If they are not
+        # provided yet, generate a long-lived self-signed ORIGIN certificate so
+        # Caddy can start. For production, replace these with Cloudflare Origin
+        # CA certificates and set Cloudflare SSL mode to "Full (strict)".
+        if [ ! -f /etc/ssl/nasven/cert.pem ] || [ ! -f /etc/ssl/nasven/key.pem ]; then
+            echo "Generating self-signed origin certificate (/etc/ssl/nasven/)..."
+            sudo mkdir -p /etc/ssl/nasven
+            sudo openssl req -x509 -nodes -newkey rsa:2048 -days 3650 \
+                -keyout /etc/ssl/nasven/key.pem \
+                -out /etc/ssl/nasven/cert.pem \
+                -subj "/CN=api.nasven.com" 2>/dev/null || true
+            sudo chmod 600 /etc/ssl/nasven/key.pem
+            echo "⚠ Replace /etc/ssl/nasven/* with Cloudflare Origin CA certs for 'Full (strict)' SSL mode."
+        fi
+        sudo cp "$APP_DIR/infrastructure/caddy/Caddyfile" /etc/caddy/Caddyfile
+        sudo systemctl restart caddy
+        echo "✓ Caddy reverse proxy active."
     fi
+else
+    echo "⚠ Caddyfile not found at infrastructure/caddy/Caddyfile. Skipping reverse proxy setup."
 fi
 
 # Run System Script Migration Runner
-chmod +x "$APP_DIR/scripts/run-scripts.sh"
-bash "$APP_DIR/scripts/run-scripts.sh" || true
+echo -e "\n[10/10] Running system script migration runner..."
+chmod +x "$APP_DIR/infrastructure/scripts/run-scripts.sh"
+bash "$APP_DIR/infrastructure/scripts/run-scripts.sh"
 
 # Record One-Time Completion in Database & Create Local Lockfile
 sudo -u postgres psql -d nasven_db -c "
@@ -161,10 +201,10 @@ sudo chmod 444 "$LOCK_FILE"
 sleep 3
 echo -e "\n=================================================================="
 echo "VERIFYING LOCAL CUSTOM SERVER HEALTH..."
-curl -s http://127.0.0.1:3000/health || true
+curl -sf http://127.0.0.1:3000/health || { echo "[ERROR] API health check failed after setup."; exit 1; }
 echo ""
 echo "=================================================================="
 echo "ONE-TIME VPS SETUP COMPLETED SUCCESSFULLY & PERMANENTLY LOCKED!"
-echo "Master Credentials have been saved in .env"
-echo "Backup your keys to Cloudflare KV: JWT_ACCESS_SECRET, JWT_REFRESH_SECRET"
+echo "Master Credentials have been saved in .env (chmod 600)"
+echo "Backup your keys to a secure vault: JWT_ACCESS_SECRET, JWT_REFRESH_SECRET"
 echo "=================================================================="
