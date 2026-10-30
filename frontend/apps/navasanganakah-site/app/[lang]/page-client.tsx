@@ -1,0 +1,890 @@
+'use client';
+
+import { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { 
+  Code2, 
+  Cpu, 
+  BookOpen, 
+  Cloud, 
+  Star,
+  Globe, 
+  ChevronRight, 
+  Zap, 
+  Sparkles, 
+  Mail, 
+  MapPin, 
+  Clock, 
+  Phone, 
+  Twitter, 
+  Instagram, 
+  Facebook,
+  Building2,
+  ShieldCheck,
+  CheckCircle2,
+  MessageSquare,
+  Copy,
+  Check,
+  ExternalLink
+} from 'lucide-react';
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ScrollToTop } from "@/components/scroll-to-top";
+import { LanguageSwitcher } from "@/components/language-switcher";
+
+export function PageClient({ lang, dict }: { lang: 'en' | 'hi', dict: any }) {
+  const [prompt, setPrompt] = useState('');
+  const [aiResult, setAiResult] = useState('');
+  const [aiError, setAiError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [contactName, setContactName] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [contactMessage, setContactMessage] = useState('');
+  const [contactStatus, setContactStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [contactError, setContactError] = useState('');
+  const [codeCopied, setCodeCopied] = useState(false);
+
+  const sampleNsCode = `// Nava Sanskritam (.ns) Enterprise Example
+varna prathama = "Namaste Vishvam";
+kriya darshaya(prathama);
+
+// AI & Paninian Logic Integration
+buddhi model = AI.load("gemini-pro");
+varna prashna_uttara = model.prashna("Kim samvada?");
+darshaya(prashna_uttara);`;
+
+  const handleCopyCode = () => {
+    navigator.clipboard.writeText(sampleNsCode);
+    setCodeCopied(true);
+    setTimeout(() => setCodeCopied(false), 2000);
+  };
+
+  const handleGenerate = async () => {
+    if (!prompt.trim() || loading) return;
+
+    setLoading(true);
+    setAiError('');
+    setAiResult('');
+
+    try {
+      const res = await fetch('/api/ai/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: prompt.trim() }),
+      });
+      const data = await res.json() as {
+        text?: string;
+        error?: string;
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+
+      if (!res.ok) {
+        setAiError(data.error || 'Error generating content. Please try again.');
+        return;
+      }
+
+      const text = data.text || data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      setAiResult(text || 'No response from AI.');
+    } catch (err) {
+      console.error('Error generating content:', err);
+      setAiError('Error generating content. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleContactSubmit = async () => {
+    if (!contactName.trim() || !contactEmail.trim() || !contactMessage.trim()) return;
+
+    setContactStatus('loading');
+    setContactError('');
+
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: contactName.trim(),
+          email: contactEmail.trim(),
+          message: contactMessage.trim(),
+        }),
+      });
+
+      if (res.ok) {
+        setContactStatus('success');
+        setContactName('');
+        setContactEmail('');
+        setContactMessage('');
+        setTimeout(() => setContactStatus('idle'), 3500);
+      } else {
+        const data = await res.json().catch(() => ({})) as { error?: string };
+        setContactError(data.error || '');
+        setContactStatus('error');
+      }
+    } catch (err) {
+      console.error('Error submitting contact form:', err);
+      setContactStatus('error');
+      setTimeout(() => setContactStatus('idle'), 3500);
+    }
+  };
+
+  const scrollToSection = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-background text-foreground overflow-x-hidden selection:bg-primary/20 selection:text-primary">
+      {/* Top Corporate Legal Announcement Bar */}
+      <div className="bg-gradient-to-r from-amber-600/20 via-primary/20 to-amber-600/20 border-b border-primary/20 text-xs py-2 px-4 text-center">
+        <div className="max-w-7xl mx-auto flex items-center justify-center flex-wrap gap-2 text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+            <Building2 className="w-3.5 h-3.5 text-primary" />
+            <strong className="tracking-wide">NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED</strong>
+          </span>
+          <span className="hidden md:inline">•</span>
+          <span className="hidden md:inline text-amber-400/90 font-medium">Govt. of India (MCA) Registered Entity</span>
+          <span className="hidden md:inline">•</span>
+          <a 
+            href="tel:+919669509950" 
+            className="inline-flex items-center gap-1 text-primary hover:underline font-semibold"
+          >
+            <Phone className="w-3 h-3" />
+            +91 96695 09950 (India)
+          </a>
+        </div>
+      </div>
+
+      {/* Navigation */}
+      <nav className="sticky top-0 w-full z-50 glass border-b border-white/10 backdrop-blur-xl">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 bg-gradient-to-br from-amber-500 to-amber-700 rounded-xl flex items-center justify-center font-serif font-black text-xl text-black shadow-[0_0_25px_rgba(255,153,51,0.4)] border border-amber-300/40">
+              NS
+            </div>
+            <div className="flex flex-col">
+              <span className="font-serif font-bold text-lg sm:text-xl tracking-tight leading-tight">
+                {dict.hero.title}
+              </span>
+              <span className="text-[10px] tracking-wider uppercase text-primary font-medium">
+                Multiventures (OPC) Pvt Ltd
+              </span>
+            </div>
+          </div>
+
+          <div className="hidden lg:flex items-center gap-8 text-sm font-medium text-muted-foreground">
+            <a href="#about" className="hover:text-primary transition-colors">{dict.nav.about}</a>
+            <a href="#services" className="hover:text-primary transition-colors">{dict.nav.services}</a>
+            <a href="#nava-sanskritam" className="hover:text-primary transition-colors">{dict.nav.ns}</a>
+            <a href="#corporate" className="hover:text-primary transition-colors">Corporate Info</a>
+            <a href="#contact" className="hover:text-primary transition-colors">{dict.nav.contact}</a>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <LanguageSwitcher currentLang={lang} />
+            <a 
+              href="https://wa.me/919669509950" 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="hidden sm:inline-flex"
+            >
+              <Button variant="outline" size="sm" className="gap-2 border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-300">
+                <MessageSquare className="w-4 h-4" />
+                WhatsApp
+              </Button>
+            </a>
+            <Button 
+              variant="default" 
+              className="font-semibold shadow-lg shadow-primary/20"
+              onClick={() => scrollToSection('contact')}
+            >
+              {dict.nav.contact}
+            </Button>
+          </div>
+        </div>
+      </nav>
+
+      {/* Hero Section */}
+      <section className="relative pt-24 pb-20 px-6 lg:pt-36 lg:pb-32 overflow-hidden">
+        {/* Ambient Gradient Glows */}
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-gradient-to-tr from-amber-500/20 via-primary/20 to-orange-500/10 rounded-full blur-[140px] opacity-70 pointer-events-none" />
+        <div className="absolute top-1/2 right-10 w-[400px] h-[400px] bg-amber-600/15 rounded-full blur-[120px] pointer-events-none" />
+
+        <div className="max-w-7xl mx-auto relative z-10 text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 25 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, ease: "easeOut" }}
+          >
+            {/* Legal Status Verified Badge */}
+            <div className="inline-flex items-center gap-2 mb-8 px-4 py-2 rounded-full border border-primary/30 bg-primary/10 backdrop-blur-md shadow-[0_0_20px_rgba(255,153,51,0.15)]">
+              <ShieldCheck className="w-4 h-4 text-primary" />
+              <span className="text-xs sm:text-sm font-semibold tracking-wide text-foreground">
+                NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED
+              </span>
+              <span className="text-xs bg-primary/20 text-primary font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
+                India
+              </span>
+            </div>
+
+            <h1 className="font-serif text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-black tracking-tight mb-6 leading-[1.1]">
+              {dict.hero.title} <br className="hidden sm:block" />
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-primary to-orange-300">
+                {dict.hero.subtitle}
+              </span>
+            </h1>
+
+            <p className="max-w-3xl mx-auto text-lg md:text-xl text-muted-foreground mb-10 leading-relaxed font-normal">
+              {dict.hero.description}
+            </p>
+
+            {/* CTAs */}
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 max-w-xl mx-auto">
+              <Button 
+                size="lg" 
+                className="w-full sm:w-auto h-14 px-8 text-base font-semibold group bg-gradient-to-r from-amber-500 to-primary hover:from-amber-600 hover:to-primary/90 text-black shadow-xl shadow-primary/25"
+                onClick={() => scrollToSection('services')}
+              >
+                {dict.hero.cta_explore}
+                <ChevronRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
+              </Button>
+              <a 
+                href="https://wa.me/919669509950" 
+                target="_blank" 
+                rel="noopener noreferrer" 
+                className="w-full sm:w-auto"
+              >
+                <Button 
+                  size="lg" 
+                  variant="outline" 
+                  className="w-full h-14 px-8 text-base font-medium glass border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-300 gap-2"
+                >
+                  <MessageSquare className="w-5 h-5" />
+                  WhatsApp (+91 96695 09950)
+                </Button>
+              </a>
+              <Button 
+                size="lg" 
+                variant="outline" 
+                className="w-full sm:w-auto h-14 px-8 text-base glass border-white/15 hover:border-white/30" 
+                onClick={() => scrollToSection('contact')}
+              >
+                {dict.hero.cta_contact}
+              </Button>
+            </div>
+          </motion.div>
+        </div>
+
+        {/* Floating Trust Metrics */}
+        <div className="mt-20 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-5xl mx-auto px-4 sm:px-6">
+          {[
+            { label: dict.stats.projects, value: "500+", icon: Sparkles },
+            { label: dict.stats.clients, value: "100+", icon: Globe },
+            { label: dict.stats.uptime, value: "99.9%", icon: Cloud },
+            { label: dict.stats.support, value: "24/7", icon: ShieldCheck }
+          ].map((stat, i) => {
+            const IconComponent = stat.icon;
+            return (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 + i * 0.1 }}
+                className="glass p-6 rounded-2xl border border-white/10 hover:border-primary/40 transition-all text-center relative overflow-hidden group shadow-lg"
+              >
+                <div className="absolute top-2 right-2 opacity-10 group-hover:opacity-20 transition-opacity">
+                  <IconComponent className="w-12 h-12 text-primary" />
+                </div>
+                <div className="font-serif text-3xl md:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-primary mb-2">
+                  {stat.value}
+                </div>
+                <div className="text-xs md:text-sm font-medium text-muted-foreground">{stat.label}</div>
+              </motion.div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Corporate Identity & Trust Section */}
+      <section id="corporate" className="py-16 px-6 border-y border-white/10 bg-muted/20 relative">
+        <div className="max-w-7xl mx-auto">
+          <div className="glass p-8 md:p-12 rounded-3xl border border-amber-500/20 relative overflow-hidden bg-gradient-to-br from-black/80 via-black/60 to-amber-950/20 shadow-2xl">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-8 space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge className="bg-amber-500 text-black font-bold">
+                    Official Corporate Registry
+                  </Badge>
+                  <span className="text-xs font-mono px-2.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 font-semibold">
+                    CIN: U62011MP2026OPC087708
+                  </span>
+                  <span className="text-xs text-muted-foreground">Ministry of Corporate Affairs (MCA), India</span>
+                </div>
+                <h2 className="font-serif text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-foreground">
+                  NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED
+                </h2>
+                <p className="text-muted-foreground text-sm md:text-base leading-relaxed">
+                  Registered One Person Company (OPC) under the Companies Act, Republic of India. Empowering global enterprises with sovereign software engineering, AI reasoning engines, Paninian programming languages, and verified cloud infrastructure.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 pt-2">
+                  <div className="flex items-start gap-3">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                    <div className="text-xs">
+                      <p className="font-semibold text-foreground">CIN Registered</p>
+                      <p className="text-muted-foreground font-mono">U62011MP2026OPC087708</p>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                    <div className="text-xs">
+                      <p className="font-semibold text-foreground">Incorporation Date</p>
+                      <p className="text-muted-foreground">16 October 2026</p>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                    <div className="text-xs">
+                      <p className="font-semibold text-foreground">Registered Office</p>
+                      <p className="text-muted-foreground">Biaora, Rajgarh (M.P.)</p>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                    <div className="text-xs">
+                      <p className="font-semibold text-foreground">Direct Helpline</p>
+                      <p className="text-muted-foreground">+91 96695 09950</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="lg:col-span-4 flex flex-col gap-3">
+                <a 
+                  href="tel:+919669509950" 
+                  className="w-full"
+                >
+                  <Button className="w-full h-12 bg-amber-500 hover:bg-amber-600 text-black font-bold gap-2">
+                    <Phone className="w-4 h-4" />
+                    Call Helpline (+91 96695 09950)
+                  </Button>
+                </a>
+                <a 
+                  href="https://wa.me/919669509950" 
+                  target="_blank" 
+                  rel="noopener noreferrer" 
+                  className="w-full"
+                >
+                  <Button variant="outline" className="w-full h-12 border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 gap-2">
+                    <MessageSquare className="w-4 h-4" />
+                    WhatsApp Business Chat
+                  </Button>
+                </a>
+                <a 
+                  href="/.well-known/arattai-domain-verification.txt" 
+                  target="_blank" 
+                  rel="noopener noreferrer" 
+                  className="w-full"
+                >
+                  <Button variant="ghost" size="sm" className="w-full text-xs text-muted-foreground hover:text-primary gap-1">
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    View Arattai Verification Record
+                  </Button>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* About/Services Section */}
+      <section id="services" className="py-24 px-6 relative">
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center mb-20">
+            <Badge variant="outline" className="mb-4 py-1.5 px-4 border-primary/30 text-primary">
+              Core Capabilities
+            </Badge>
+            <h2 className="font-serif text-4xl md:text-5xl font-bold mb-6">{dict.about.title}</h2>
+            <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+              {dict.about.description}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <Card className="glass border-white/10 hover:border-primary/50 transition-all hover:-translate-y-1 group">
+              <CardHeader>
+                <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                  <Code2 className="w-7 h-7 text-primary" />
+                </div>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="font-serif text-2xl">{dict.about.cards.software.title}</CardTitle>
+                  <Badge variant="secondary" className="text-[10px]">Enterprise</Badge>
+                </div>
+                <CardDescription className="text-base mt-2">
+                  {dict.about.cards.software.description}
+                </CardDescription>
+              </CardHeader>
+            </Card>
+
+            <Card className="glass border-white/10 hover:border-primary/50 transition-all hover:-translate-y-1 group">
+              <CardHeader>
+                <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                  <Cpu className="w-7 h-7 text-primary" />
+                </div>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="font-serif text-2xl">{dict.about.cards.ai.title}</CardTitle>
+                  <Badge variant="secondary" className="text-[10px]">Neural Tech</Badge>
+                </div>
+                <CardDescription className="text-base mt-2">
+                  {dict.about.cards.ai.description}
+                </CardDescription>
+              </CardHeader>
+            </Card>
+
+            <Card className="glass border-white/10 hover:border-primary/50 transition-all hover:-translate-y-1 group">
+              <CardHeader>
+                <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                  <BookOpen className="w-7 h-7 text-primary" />
+                </div>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="font-serif text-2xl">{dict.about.cards.publishing.title}</CardTitle>
+                  <Badge variant="secondary" className="text-[10px]">ISBN Provisioning</Badge>
+                </div>
+                <CardDescription className="text-base mt-2">
+                  {dict.about.cards.publishing.description}
+                </CardDescription>
+              </CardHeader>
+            </Card>
+
+            <Card className="glass border-white/10 hover:border-primary/50 transition-all hover:-translate-y-1 group">
+              <CardHeader>
+                <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                  <Cloud className="w-7 h-7 text-primary" />
+                </div>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="font-serif text-2xl">{dict.about.cards.cloud.title}</CardTitle>
+                  <Badge variant="secondary" className="text-[10px]">Cloudflare Edge</Badge>
+                </div>
+                <CardDescription className="text-base mt-2">
+                  {dict.about.cards.cloud.description}
+                </CardDescription>
+              </CardHeader>
+            </Card>
+
+            <Card className="glass border-white/10 hover:border-primary/50 transition-all hover:-translate-y-1 group">
+              <CardHeader>
+                <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                  <Star className="w-7 h-7 text-primary" />
+                </div>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="font-serif text-2xl">{dict.about.cards.astrology.title}</CardTitle>
+                  <Badge variant="secondary" className="text-[10px]">Vedic API</Badge>
+                </div>
+                <CardDescription className="text-base mt-2">
+                  {dict.about.cards.astrology.description}
+                </CardDescription>
+              </CardHeader>
+            </Card>
+
+            <Card className="glass border-white/10 hover:border-primary/50 transition-all hover:-translate-y-1 group">
+              <CardHeader>
+                <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                  <Globe className="w-7 h-7 text-primary" />
+                </div>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="font-serif text-2xl">{dict.about.cards.ns.title}</CardTitle>
+                  <Badge className="bg-primary/20 text-primary border border-primary/30 text-[10px]">Proprietary</Badge>
+                </div>
+                <CardDescription className="text-base mt-2">
+                  {dict.about.cards.ns.description}
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          </div>
+        </div>
+      </section>
+
+      {/* Nava Sanskritam Showcase */}
+      <section id="nava-sanskritam" className="py-24 px-6 border-y border-white/5 relative overflow-hidden bg-gradient-to-b from-amber-950/10 via-background to-background">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+          <motion.div
+            initial={{ opacity: 0, x: -40 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true }}
+          >
+            <Badge className="bg-gradient-to-r from-amber-500 to-primary text-black font-bold mb-6">
+              {dict.ns.badge}
+            </Badge>
+            <h2 className="font-serif text-4xl md:text-6xl font-bold mb-8">
+              {dict.ns.title} <br />
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-amber-200">
+                {dict.ns.subtitle}
+              </span>
+            </h2>
+            <p className="text-lg text-muted-foreground mb-8 leading-relaxed">
+              {dict.ns.description}
+            </p>
+            <ul className="space-y-4 mb-10">
+              {dict.ns.list.map((item: string, i: number) => (
+                <li key={i} className="flex items-start gap-3">
+                  <div className="mt-1 w-5 h-5 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+                    <Zap className="w-3 h-3 text-primary" />
+                  </div>
+                  <span className="text-foreground/90">{item}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap items-center gap-4">
+              <Button size="lg" className="bg-primary text-black font-bold" onClick={() => scrollToSection('contact')}>
+                {dict.ns.cta}
+              </Button>
+              <Button variant="outline" size="lg" className="glass border-white/10" onClick={handleCopyCode}>
+                {codeCopied ? (
+                  <>
+                    <Check className="w-4 h-4 mr-2 text-emerald-400" />
+                    Copied to Clipboard
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4 mr-2 text-primary" />
+                    Copy Code Snippet
+                  </>
+                )}
+              </Button>
+            </div>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            viewport={{ once: true }}
+            className="relative"
+          >
+            <div className="absolute inset-0 bg-primary/20 blur-3xl rounded-full" />
+            <div className="relative glass rounded-2xl border border-white/15 font-mono text-sm overflow-hidden shadow-2xl">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-black/40">
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full bg-red-500/80" />
+                  <div className="w-3 h-3 rounded-full bg-yellow-500/80" />
+                  <div className="w-3 h-3 rounded-full bg-green-500/80" />
+                  <span className="ml-3 text-xs text-muted-foreground">main.ns</span>
+                </div>
+                <button 
+                  onClick={handleCopyCode}
+                  className="text-xs text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
+                >
+                  {codeCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{codeCopied ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+              <pre className="p-6 text-primary overflow-x-auto leading-relaxed bg-black/60">
+                <code>{sampleNsCode}</code>
+              </pre>
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* AI Demo Section */}
+      <section id="ai-demo" className="py-24 px-6 bg-muted/30">
+        <div className="max-w-3xl mx-auto text-center">
+          <Badge variant="outline" className="mb-4 py-1.5 px-4 border-primary/30 text-primary">
+            Live AI Playground
+          </Badge>
+          <h2 className="font-serif text-4xl font-bold mb-4">{dict.ai_demo.title}</h2>
+          <p className="text-muted-foreground mb-10">
+            {dict.ai_demo.description}
+          </p>
+          
+          <div className="glass p-8 rounded-3xl border border-white/10 text-left shadow-2xl">
+            <div className="space-y-4">
+              <label className="text-sm font-medium">{dict.ai_demo.label}</label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <Input 
+                  placeholder={dict.ai_demo.placeholder}
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  maxLength={2000}
+                  className="bg-background/50 h-12"
+                />
+                <Button 
+                  onClick={handleGenerate} 
+                  disabled={loading || !prompt.trim()}
+                  className="h-12 px-6 bg-primary text-black font-semibold shrink-0"
+                >
+                  {loading ? dict.ai_demo.btn_generating : dict.ai_demo.btn_generate}
+                </Button>
+              </div>
+            </div>
+
+            <AnimatePresence>
+              {aiResult && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="mt-8 p-6 bg-background/70 rounded-2xl border border-white/10 overflow-hidden"
+                >
+                  <div className="prose prose-invert max-w-none whitespace-pre-wrap text-sm leading-relaxed">
+                    {aiResult}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {aiError && (
+              <p className="mt-4 text-sm text-red-400 text-center" role="alert">
+                {aiError}
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Contact Section */}
+      <section id="contact" className="py-24 px-6 relative">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-16">
+          <div>
+            <Badge variant="outline" className="mb-4 py-1.5 px-4 border-primary/30 text-primary">
+              Direct Contact & Headquarters
+            </Badge>
+            <h2 className="font-serif text-4xl md:text-5xl font-bold mb-8">
+              {dict.contact.title} <br /> {dict.contact.subtitle}
+            </h2>
+            <p className="text-lg text-muted-foreground mb-10">
+              {dict.contact.description}
+            </p>
+            
+            <div className="space-y-6">
+              {/* Corporate Legal Registration Card */}
+              <div className="glass p-5 rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/10 via-background/60 to-amber-500/10 space-y-3">
+                <div className="flex items-center gap-2 text-primary">
+                  <ShieldCheck className="w-5 h-5 text-amber-500" />
+                  <span className="text-xs uppercase tracking-wider font-semibold">
+                    {dict.contact.legal_entity_label}
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  <p className="font-serif font-bold text-lg text-foreground">
+                    NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono bg-primary/15 text-primary border border-primary/20">
+                      <strong>CIN:</strong> U62011MP2026OPC087708
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-amber-500/15 text-amber-400 border border-amber-500/20">
+                      <strong>{dict.contact.incorp_date_label || "Incorporated"}:</strong> {dict.contact.incorp_date_val || "16 Oct 2026"}
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
+                      <CheckCircle2 className="w-3 h-3" /> MCA Govt. of India
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Primary Mobile (India) */}
+              <div className="glass p-4 rounded-2xl border border-primary/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-primary shrink-0">
+                    <Phone className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <p className="text-xs uppercase tracking-wider text-primary font-semibold">
+                      {dict.contact.phone_label || "Official Mobile / WhatsApp (India)"}
+                    </p>
+                    <a href="tel:+919669509950" className="text-xl font-bold hover:text-primary transition-colors">
+                      +91 96695 09950
+                    </a>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <a href="tel:+919669509950">
+                    <Button size="sm" className="bg-primary text-black font-semibold">
+                      Call Now
+                    </Button>
+                  </a>
+                  <a href="https://wa.me/919669509950" target="_blank" rel="noopener noreferrer">
+                    <Button size="sm" variant="outline" className="border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10">
+                      WhatsApp
+                    </Button>
+                  </a>
+                </div>
+              </div>
+
+              {/* Email */}
+              <div className="flex items-center gap-4 p-2">
+                <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                  <Mail className="w-6 h-6" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">{dict.contact.email_label}</p>
+                  <a href="mailto:info@navasanganakah.com" className="font-medium hover:text-primary transition-colors text-base">
+                    info@navasanganakah.com
+                  </a>
+                </div>
+              </div>
+
+              {/* Address */}
+              <div className="flex items-start gap-4 p-2">
+                <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0 mt-1">
+                  <MapPin className="w-6 h-6" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">{dict.contact.address_label}</p>
+                  <p className="font-medium">{dict.contact.address_val || "C/O Dheerendra Tripathi, Ward No. 02, Gindorhaat, Biaora, Rajgarh - 465677, Madhya Pradesh, India"}</p>
+                  <a 
+                    href="https://www.google.com/maps/search/?api=1&query=Ward+No.+02%2C+Gindorhaat%2C+Biaora%2C+Rajgarh+465677%2C+Madhya+Pradesh" 
+                    target="_blank" 
+                    rel="noopener noreferrer" 
+                    className="text-sm text-primary hover:underline inline-flex items-center gap-1 mt-1"
+                  >
+                    <span>Get Directions on Google Maps</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+
+              {/* Working Hours */}
+              <div className="flex items-center gap-4 p-2">
+                <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                  <Clock className="w-6 h-6" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">{dict.contact.hours_label}</p>
+                  <p className="font-medium">All days: 9:00 AM to 4:00 PM (IST)</p>
+                </div>
+              </div>
+
+              {/* Founder Representative */}
+              <div className="mt-8 p-6 bg-gradient-to-r from-amber-500/10 to-primary/5 rounded-2xl border border-primary/20">
+                <p className="text-xs uppercase tracking-wider text-muted-foreground mb-1">{dict.contact.rep_label}</p>
+                <p className="font-serif text-xl font-bold text-primary">Acharya Pandit Dheerendra Tripathi</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Founder & Director, NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Contact Form */}
+          <Card className="glass border-white/10 shadow-2xl">
+            <CardHeader>
+              <CardTitle className="text-2xl font-serif">{dict.contact.form_title}</CardTitle>
+              <CardDescription>{dict.contact.form_desc}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">{dict.contact.name_label}</label>
+                  <Input 
+                    placeholder={dict.contact.name_placeholder}
+                    className="bg-background/50 h-11" 
+                    value={contactName}
+                    onChange={(e) => setContactName(e.target.value)}
+                    autoComplete="name"
+                    maxLength={120}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">{dict.contact.email_form_label}</label>
+                  <Input 
+                    type="email"
+                    placeholder={dict.contact.email_placeholder}
+                    className="bg-background/50 h-11" 
+                    value={contactEmail}
+                    onChange={(e) => setContactEmail(e.target.value)}
+                    autoComplete="email"
+                    maxLength={254}
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">{dict.contact.msg_label}</label>
+                <Textarea 
+                  placeholder={dict.contact.msg_placeholder}
+                  className="bg-background/50 min-h-[140px]" 
+                  value={contactMessage}
+                  onChange={(e) => setContactMessage(e.target.value)}
+                  maxLength={5000}
+                />
+              </div>
+              <Button 
+                onClick={handleContactSubmit}
+                disabled={contactStatus === 'loading' || !contactName.trim() || !contactEmail.trim() || !contactMessage.trim()}
+                className="w-full h-12 text-base font-semibold bg-gradient-to-r from-amber-500 to-primary text-black"
+              >
+                {contactStatus === 'loading' ? dict.contact.btn_sending : contactStatus === 'success' ? dict.contact.btn_success : dict.contact.btn_send}
+              </Button>
+              {contactStatus === 'error' && (
+                <p className="text-sm text-red-500 mt-2 text-center" role="alert">
+                  {contactError || dict.contact.err_msg}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="py-16 px-6 border-t border-white/10 bg-black/60 relative">
+        <div className="max-w-7xl mx-auto space-y-8">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-8 pb-8 border-b border-white/10">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center font-serif font-bold text-black shadow-[0_0_20px_rgba(255,153,51,0.3)]">
+                NS
+              </div>
+              <div>
+                <span className="font-serif font-bold text-lg block">NAVASANGANAKAH</span>
+                <span className="text-xs text-muted-foreground">MULTIVENTURES (OPC) PRIVATE LIMITED</span>
+              </div>
+            </div>
+            
+            <div className="flex flex-wrap items-center justify-center gap-2.5 text-xs">
+              <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10 font-mono text-muted-foreground">
+                CIN: <span className="text-primary font-semibold">U62011MP2026OPC087708</span>
+              </span>
+              <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-muted-foreground">
+                {dict.footer.incorp_date || "Inc. Date: 16 October 2026"}
+              </span>
+              <span className="px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-medium">
+                MCA Govt. of India Registered
+              </span>
+            </div>
+
+            <div className="flex items-center gap-6 text-muted-foreground">
+              <a href="https://twitter.com/navasanganakah" target="_blank" rel="noopener noreferrer" aria-label="Twitter" className="hover:text-primary transition-colors"><Twitter className="w-5 h-5" /></a>
+              <a href="https://instagram.com/navasanganakah" target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="hover:text-primary transition-colors"><Instagram className="w-5 h-5" /></a>
+              <a href="https://facebook.com/navasanganakah" target="_blank" rel="noopener noreferrer" aria-label="Facebook" className="hover:text-primary transition-colors"><Facebook className="w-5 h-5" /></a>
+            </div>
+
+            <div className="text-sm font-semibold text-primary">
+              <a href="tel:+919669509950" className="hover:underline flex items-center gap-1.5">
+                <Phone className="w-4 h-4" />
+                <span>+91 96695 09950 (Official Helpline)</span>
+              </a>
+            </div>
+          </div>
+
+          <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-muted-foreground text-center md:text-left">
+            <div>
+              <p>
+                © 2025 - {new Date().getFullYear()} NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED. All rights reserved.
+              </p>
+              <p className="mt-1 text-muted-foreground/80">
+                {dict.footer.registered_office || "Registered Office: C/O Dheerendra Tripathi, Ward No. 02, Gindorhaat, Biaora, Rajgarh - 465677, Madhya Pradesh, India"}
+              </p>
+            </div>
+            <p className="text-muted-foreground/80">
+              {dict.footer.legal_note || "Incorporated under Companies Act, 2013 | Ministry of Corporate Affairs, Govt. of India."}
+            </p>
+          </div>
+        </div>
+      </footer>
+      <ScrollToTop />
+    </div>
+  );
+}

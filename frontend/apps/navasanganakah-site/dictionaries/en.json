@@ -1,0 +1,115 @@
+{
+  "nav": {
+    "about": "About",
+    "services": "Services",
+    "ns": "Nava Sanskritam",
+    "contact": "Contact"
+  },
+  "hero": {
+    "badge": "Innovation Meets Tradition",
+    "title": "NavaSanganakah",
+    "subtitle": "Multiventures",
+    "description": "A premier institution blending ancient Sanskrit wisdom with cutting-edge Software Development, AI Research, Book Publishing, and Cloud Infrastructure.",
+    "cta_explore": "Explore Services",
+    "cta_contact": "Contact Us"
+  },
+  "stats": {
+    "projects": "Projects Delivered",
+    "clients": "Happy Clients",
+    "uptime": "Cloud Uptime",
+    "support": "Support"
+  },
+  "about": {
+    "title": "Bridging Eras",
+    "description": "We are pioneers in creating a symbiotic relationship between traditional Indian knowledge systems and modern technology.",
+    "cards": {
+      "software": {
+        "title": "Software Development",
+        "description": "Enterprise-grade frontend and backend solutions tailored for modern businesses."
+      },
+      "ai": {
+        "title": "AI & Machine Learning",
+        "description": "Cutting-edge AI development, including LLMs and custom neural architectures."
+      },
+      "publishing": {
+        "title": "Book Publishing",
+        "description": "Official ISBN provisioning and high-quality publishing services for authors."
+      },
+      "cloud": {
+        "title": "Cloud Hosting",
+        "description": "Secure, high-performance hosting solutions in partnership with Cloudflare."
+      },
+      "astrology": {
+        "title": "Astrology API",
+        "description": "Precise astrological data and insights via our specialized API services."
+      },
+      "ns": {
+        "title": "Nava Sanskritam (.ns)",
+        "description": "The future of programming. A language rooted in logic and ancient wisdom."
+      }
+    }
+  },
+  "ns": {
+    "badge": "Official Language",
+    "title": "Nava Sanskritam",
+    "subtitle": "The `.ns` Extension",
+    "description": "Designed for the next generation of AI and logical computing, Nava Sanskritam bridges the gap between natural language precision and machine efficiency.",
+    "list": [
+      "Zero-ambiguity syntax based on Paninian grammar.",
+      "Native support for AI neural weight mapping.",
+      "High-performance compiler for Cloudflare Workers.",
+      "Built-in Astrology & Mathematical libraries."
+    ],
+    "cta": "Get the SDK"
+  },
+  "ai_demo": {
+    "title": "AI Content Generation",
+    "description": "Experience our personalized AI engine. Generate content or learning paths instantly.",
+    "label": "What would you like to generate?",
+    "placeholder": "e.g. A learning path for Sanskrit programming...",
+    "btn_generate": "Generate",
+    "btn_generating": "Generating..."
+  },
+  "contact": {
+    "title": "Let's Build",
+    "subtitle": "Something Great",
+    "description": "Whether you need a custom AI solution, a high-performance website, or publishing services, our team is ready to help.",
+    "email_label": "Email us at",
+    "rep_label": "Contact Representative",
+    "form_title": "Send a Message",
+    "form_desc": "We'll get back to you within 24 hours.",
+    "name_label": "Name",
+    "name_placeholder": "John Doe",
+    "email_form_label": "Email",
+    "email_placeholder": "john@example.com",
+    "msg_label": "Message",
+    "msg_placeholder": "Tell us about your project...",
+    "btn_send": "Send Message",
+    "btn_sending": "Sending...",
+    "btn_success": "Sent Successfully!",
+    "err_msg": "Failed to send message. Please try again.",
+    "phone_label": "Official Mobile / WhatsApp (India)",
+    "phone_val": "+91 96695 09950",
+    "phone_us_label": "US Representative Line",
+    "phone_us_val": "+1 202 221 3132",
+    "whatsapp_btn": "Chat on WhatsApp",
+    "call_btn": "Call Directly",
+    "legal_entity_label": "Registered Corporate Entity",
+    "legal_entity_val": "NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED",
+    "cin_label": "Corporate Identity Number (CIN)",
+    "cin_val": "U62011MP2026OPC087708",
+    "incorp_date_label": "Date of Incorporation",
+    "incorp_date_val": "16 October 2026",
+    "address_label": "Registered Office",
+    "address_val": "C/O Dheerendra Tripathi, Ward No. 02, Gindorhaat, Biaora, Rajgarh - 465677, Madhya Pradesh, India",
+    "hours_label": "Office Hours"
+  },
+  "footer": {
+    "rights": "NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED. All rights reserved.",
+    "cin": "CIN: U62011MP2026OPC087708",
+    "incorp_date": "Inc. Date: 16 October 2026",
+    "legal_note": "Incorporated under the Companies Act, 2013 | Ministry of Corporate Affairs (MCA), Government of India.",
+    "registered_office": "Registered Office: C/O Dheerendra Tripathi, Ward No. 02, Gindorhaat, Biaora, Rajgarh - 465677, Madhya Pradesh, India",
+    "helpline": "Official Mobile: +91 96695 09950"
+  }
+}
