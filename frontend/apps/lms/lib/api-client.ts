@@ -39,6 +39,8 @@ export const clearTokens = () => {
   localStorage.removeItem('nasven_access_token');
   localStorage.removeItem('nasven_refresh_token');
   localStorage.removeItem('nasven_user');
+  localStorage.removeItem('nasven_memberships');
+  localStorage.removeItem('nasven_active_org');
 };
 
 export const getStoredUser = (): LmsUser | null => {
@@ -55,6 +57,36 @@ export const getStoredUser = (): LmsUser | null => {
 export const setStoredUser = (user: LmsUser) => {
   if (typeof window !== 'undefined') {
     localStorage.setItem('nasven_user', JSON.stringify(user));
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Multi-Org memberships storage (SaaS multi-tenant support)
+// ---------------------------------------------------------------------------
+export interface OrgMembership {
+  orgId: string;
+  orgName: string;
+  orgType: string;
+  role: string;
+  verificationStatus: string;
+  isActiveOrg: boolean;
+  joinedAt: string | null;
+}
+
+export const getStoredMemberships = (): OrgMembership[] | null => {
+  if (typeof window === 'undefined') return null;
+  const raw = localStorage.getItem('nasven_memberships');
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+};
+
+export const setStoredMemberships = (memberships: OrgMembership[]) => {
+  if (typeof window !== 'undefined') {
+    localStorage.setItem('nasven_memberships', JSON.stringify(memberships));
   }
 };
 

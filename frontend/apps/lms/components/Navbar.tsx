@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { StudentProfile } from '@/lib/lmsData';
 import { useAuth } from '@/components/AuthProvider';
+import { OrgSwitcher } from '@/components/OrgSwitcher';
 
 interface NavbarProps {
   currentTab: string;
@@ -84,6 +85,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Gamification Stats HUD */}
           <div className="hidden md:flex items-center space-x-4">
+            {/* Multi-Org Switcher (only when user has >1 org) */}
+            <OrgSwitcher />
+
             {/* Gyan Points */}
             <div
               onClick={() => onTabChange('gamification')}
