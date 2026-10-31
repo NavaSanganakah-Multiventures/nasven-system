@@ -25,6 +25,7 @@ authRouter.post('/refresh', AuthController.refresh);
 // Protected User Profile, Multi-Org & 2FA Management Routes
 authRouter.get('/me', authMiddleware, AuthController.getProfile);
 authRouter.get('/my-orgs', authMiddleware, MultiOrgController.myOrganizations);
+authRouter.post('/create-org', authMiddleware, MultiOrgController.createOrganization);
 authRouter.post('/switch-org', authMiddleware, MultiOrgController.switchOrganization);
 authRouter.post('/logout', authMiddleware, AuthController.logout);
 authRouter.post('/2fa/enable', authMiddleware, AuthController.enableTwoFactor);

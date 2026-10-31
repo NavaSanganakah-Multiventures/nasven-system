@@ -14,6 +14,50 @@ import {
 } from './api-client';
 
 export const orgAPI = {
+  /**
+   * ENTERPRISE IDENTITY MODEL — an existing logged-in account creates a new
+   * organization (and becomes its OWNER). No new user is created.
+   */
+  createOrg: async (data: {
+    name: string;
+    orgType: string;
+    contactEmail?: string;
+    contactPhone?: string;
+  }) => {
+    try {
+      const res = await withRefresh('/auth/create-org', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+      const result = await parseResult(res, 'संस्था नहीं बन सकी।');
+      if (result.success && result.data) {
+        const tokens = result.data.tokens;
+        if (tokens?.accessToken) {
+          setTokens(tokens.accessToken);
+          setStoredUser(result.data.user);
+          const org = result.data.organization;
+          const cached = getStoredMemberships() || [];
+          setStoredMemberships([
+            ...cached.map((m) => ({ ...m, isActiveOrg: false })),
+            {
+              orgId: org.orgId,
+              orgName: org.name,
+              orgType: org.orgType,
+              role: 'OWNER',
+              verificationStatus: org.verificationStatus || 'PENDING',
+              isActiveOrg: true,
+              joinedAt: new Date().toISOString(),
+            },
+          ]);
+        }
+        return { success: true, organization: result.data.organization };
+      }
+      return result;
+    } catch {
+      return networkError();
+    }
+  },
+
   /** Self-service school/gurukul/university registration (org + OWNER). */
   registerOrg: async (data: {
     name: string;
