@@ -7,6 +7,19 @@ import {
 } from './lmsData';
 import { LmsUser } from './api-client';
 
+// Backend category values -> Hindi display labels (Hindi-first UI)
+export const CATEGORY_LABELS: Record<string, string> = {
+  vedic_science: 'वैदिक विज्ञान',
+  astronomy: 'वैदिक खगोल',
+  sanskrit: 'संस्कृत',
+  darshan: 'दर्शन',
+  mathematics: 'वैदिक गणित',
+};
+
+export function categoryLabel(value: string): string {
+  return CATEGORY_LABELS[value] || value || 'वैदिक विज्ञान';
+}
+
 // ---------------------------------------------------------------------------
 // Row mappers — backend DB rows -> frontend UI types (defensive defaults)
 // ---------------------------------------------------------------------------
@@ -19,7 +32,7 @@ export function mapCourse(row: any): Course {
     slug: row.slug || row.code || String(row.course_id ?? row.id ?? ''),
     subtitle: row.subtitle || row.summary || '',
     description: row.description || '',
-    category: row.category || 'Vedic Science',
+    category: categoryLabel(row.category),
     difficulty: row.difficulty || 'Beginner',
     instructor: row.instructor_name || row.instructor || 'आचार्य',
     instructorRole: row.instructor_role || 'आचार्य',

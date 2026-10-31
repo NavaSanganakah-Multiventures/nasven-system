@@ -8,6 +8,7 @@ import {
 import { Course, StudentProfile, DoubtItem, LiveSession } from '@/lib/lmsData';
 import { lmsAPI, getStoredUser, LmsUser } from '@/lib/api';
 import { RoleBadges, DashboardHero, DashboardStats } from '@/components/dashboard-parts';
+import { CourseManagerView } from '@/components/CourseManagerView';
 import { Navbar } from '@/components/Navbar';
 import { CourseCard } from '@/components/CourseCard';
 import { CourseViewerModal } from '@/components/CourseViewerModal';
@@ -88,6 +89,11 @@ export default function DashboardPage() {
     };
   }, [isAuthenticated]);
 
+  const reloadCourses = async () => {
+    const courseRes = await lmsAPI.getCourses();
+    if (courseRes.success && Array.isArray(courseRes.data)) setCourses(courseRes.data);
+  };
+
   if (authLoading) {
     return (
       <div className="min-h-screen bg-[#060913] text-slate-100 flex items-center justify-center">
@@ -165,6 +171,9 @@ export default function DashboardPage() {
               onLive={() => setCurrentTab('live')}
             />
 
+            {/* Manager: course management */}
+            {isManager && <CourseManagerView onChanged={reloadCourses} />}
+
             {/* Courses Section */}
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -176,7 +185,7 @@ export default function DashboardPage() {
                   <p className="text-xs text-slate-400">प्रामाणिक वैदिक विज्ञान, दर्शन, संस्कृत एवं गणितीय ज्ञान-श्रृंखला</p>
                 </div>
                 <div className="flex items-center space-x-1.5 overflow-x-auto text-xs py-1">
-                  {['All', 'Astronomy', 'Sanskrit', 'Darshan', 'Mathematics'].map((cat) => (
+                  {['All', 'वैदिक विज्ञान', 'वैदिक खगोल', 'संस्कृत', 'दर्शन', 'वैदिक गणित'].map((cat) => (
                     <button
                       key={cat}
                       onClick={() => setCategoryFilter(cat)}

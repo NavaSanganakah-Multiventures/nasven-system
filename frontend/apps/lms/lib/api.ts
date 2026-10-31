@@ -33,6 +33,27 @@ export const lmsAPI = {
     }
   },
 
+  createCourse: async (data: Record<string, any>) => {
+    try {
+      const res = await withRefresh('/lms/courses', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+      return parseResult(res, 'पाठ्यक्रम निर्माण विफल।');
+    } catch {
+      return networkError();
+    }
+  },
+
+  deleteCourse: async (courseId: string) => {
+    try {
+      const res = await withRefresh(`/lms/courses/${courseId}`, { method: 'DELETE' });
+      return parseResult(res, 'पाठ्यक्रम हटाने में त्रुटि।');
+    } catch {
+      return networkError();
+    }
+  },
+
   getEnrollments: async () => {
     try {
       const res = await withRefresh('/lms/student/enrollments');

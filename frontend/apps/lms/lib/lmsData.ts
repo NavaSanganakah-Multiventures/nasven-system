@@ -21,7 +21,7 @@ export interface Course {
   slug: string;
   subtitle: string;
   description: string;
-  category: 'Vedic Science' | 'Astronomy' | 'Sanskrit' | 'Darshan' | 'Mathematics';
+  category: string;
   difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
   instructor: string;
   instructorRole: string;
