@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Plus,
   Phone,
@@ -38,16 +38,22 @@ export function PipelineView() {
   const [draggedContactId, setDraggedContactId] = useState<string | null>(null);
   const [filterCity, setFilterCity] = useState<string>('ALL');
 
-  const filteredContacts = contacts.filter((c) => {
-    if (filterCity !== 'ALL' && c.custom_fields.city !== filterCity) {
-      return false;
-    }
-    return true;
-  });
+  // ⚡ Bolt Optimization: Memoize contact filtering for pipeline to prevent redundant processing
+  const filteredContacts = useMemo(() => {
+    return contacts.filter((c) => {
+      if (filterCity !== 'ALL' && c.custom_fields.city !== filterCity) {
+        return false;
+      }
+      return true;
+    });
+  }, [contacts, filterCity]);
 
-  const uniqueCities = Array.from(
-    new Set(contacts.map((c) => c.custom_fields.city).filter(Boolean))
-  );
+  // ⚡ Bolt Optimization: Memoize unique cities array generation to prevent recreating it each render
+  const uniqueCities = useMemo(() => {
+    return Array.from(
+      new Set(contacts.map((c) => c.custom_fields.city).filter(Boolean))
+    );
+  }, [contacts]);
 
   const handleDragStart = (e: React.DragEvent, id: string) => {
     e.dataTransfer.setData('text/plain', id);
