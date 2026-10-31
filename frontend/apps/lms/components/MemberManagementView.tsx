@@ -62,6 +62,8 @@ export function MemberManagementView() {
       setFullName('');
       setPassword('');
       await load();
+    } else if ((res.message || '').includes('सीमा पूर्ण')) {
+      setMessage(`${res.message} अपग्रेड हेतु: /plans पर जाएँ।`);
     } else {
       setMessage(res.message || 'सदस्य निर्माण विफल।');
     }

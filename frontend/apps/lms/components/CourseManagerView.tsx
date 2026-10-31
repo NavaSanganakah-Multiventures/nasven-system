@@ -73,6 +73,8 @@ export function CourseManagerView({ onChanged }: CourseManagerViewProps) {
       setInstructor('');
       await load();
       onChanged();
+    } else if ((res.message || '').includes('सीमा पूर्ण')) {
+      setMessage(`${res.message} अपग्रेड हेतु: /plans पर जाएँ।`);
     } else {
       setMessage(res.message || 'पाठ्यक्रम निर्माण विफल।');
     }

@@ -6,6 +6,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { enforceQuota } from '../subscriptions/quota.service';
 
 export class LmsScholarRegisterController {
   public static async registerScholar(c: Context) {
@@ -16,6 +17,10 @@ export class LmsScholarRegisterController {
     if (!b.firstName || !b.fatherName || !b.motherName || !b.dateOfBirth || !b.admissionClass || !b.contactPhone) {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'firstName, fatherName, motherName, dateOfBirth, admissionClass, contactPhone required' } }, 400);
     }
+
+    // Subscription quota enforcement (Phase 4) — plan max_students limit.
+    const quotaBlock = await enforceQuota(c, orgId, 'students', 'छात्रों');
+    if (quotaBlock) return quotaBlock;
 
     const scholarId = `sch_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
     const year = new Date().getFullYear();
