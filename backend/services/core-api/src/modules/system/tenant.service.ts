@@ -38,10 +38,10 @@ export class TenantService {
       throw new Error('A user with this owner email already exists');
     }
 
-    // 3. Create organization
+    // 3. Create organization — superadmin-created orgs are pre-verified.
     const orgRes = await db.query(
-      `INSERT INTO organizations (name, slug, org_type, is_active)
-       VALUES ($1, $2, $3, TRUE) RETURNING id, name, slug`,
+      `INSERT INTO organizations (name, slug, org_type, verification_status, is_active)
+       VALUES ($1, $2, $3, 'VERIFIED', TRUE) RETURNING id, name, slug`,
       [input.name, slug, orgType]
     );
     const orgId = orgRes.rows[0].id;

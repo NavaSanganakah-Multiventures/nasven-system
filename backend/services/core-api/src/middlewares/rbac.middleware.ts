@@ -24,7 +24,11 @@ export function rbacMiddleware(allowedRoles: string[]) {
       return next();
     }
 
-    const requestedOrgId = c.req.header('x-org-id') || user.orgId;
+    // Security: org context comes ONLY from the verified JWT (issued at
+    // login/refresh/switch-org). The x-org-id header is deliberately IGNORED
+    // for non-superadmins — previously it allowed any OWNER to access another
+    // organization's data without membership verification.
+    const requestedOrgId = user.orgId;
     if (!requestedOrgId) {
       return c.json(
         {
@@ -68,7 +72,9 @@ export function requirePermission(...requiredPermissions: string[]) {
       return next();
     }
 
-    const requestedOrgId = c.req.header('x-org-id') || user.orgId;
+    // Org context comes only from the verified JWT — the x-org-id header is
+    // deliberately ignored here too (same security policy as rbacMiddleware).
+    const requestedOrgId = user.orgId;
     if (!requestedOrgId) {
       return c.json(
         {

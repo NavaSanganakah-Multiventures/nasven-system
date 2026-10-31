@@ -5,6 +5,7 @@
 
 import { Hono } from 'hono';
 import { SystemController } from './system.controller';
+import { TenantVerificationController } from './tenant-verification.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { rbacMiddleware } from '../../middlewares/rbac.middleware';
 
@@ -21,3 +22,9 @@ systemRouter.get('/tenants', authMiddleware, rbacMiddleware(['OWNER']), SystemCo
 
 // New school/gurukul organization onboarding (Superadmin-only, enforced in controller)
 systemRouter.post('/tenants', authMiddleware, SystemController.createTenant);
+
+// Multi-Org SaaS verification lifecycle (Superadmin-only, enforced in controllers)
+systemRouter.get('/tenants/pending', authMiddleware, TenantVerificationController.listPending);
+systemRouter.post('/tenants/:id/verify', authMiddleware, TenantVerificationController.verify);
+systemRouter.post('/tenants/:id/reject', authMiddleware, TenantVerificationController.reject);
+systemRouter.post('/tenants/:id/suspend', authMiddleware, TenantVerificationController.suspend);

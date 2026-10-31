@@ -189,6 +189,19 @@ The new OWNER can then sign in at `lms.nasven.com/login` and manage ONLY their o
 
 ---
 
+### 4.5 Organization Verification Lifecycle (Multi-Org SaaS)
+
+| Endpoint | Method | Purpose |
+| :-- | :-- | :-- |
+| `GET /api/v1/system/tenants/pending` | GET | Superadmin verification queue (PENDING orgs with owner details) |
+| `POST /api/v1/system/tenants/:id/verify` | POST | Mark org `VERIFIED` (public marketplace unlock) |
+| `POST /api/v1/system/tenants/:id/reject` | POST | Mark org `REJECTED` — body: `{ "reason": "..." }` |
+| `POST /api/v1/system/tenants/:id/suspend` | POST | Deactivate org (`is_active = FALSE` — blocks login & marketplace) |
+
+Sab endpoints Superadmin-only hain (`isSuperAdmin` claim enforced inside controllers). Verified orgs ke hi public courses marketplace me aate hain.
+
+---
+
 ## 5. Automated CI/CD Quality Gate & Database Schema Symmetry Verifier
 
 To prevent database schema drift, missing tables, or broken migrations from entering production, the GitHub Actions CI pipeline enforces automated verification.

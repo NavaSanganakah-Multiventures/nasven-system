@@ -26,6 +26,12 @@
 | `terminology_config` | `JSONB` | NOT NULL DEFAULT `'{}'` | Custom vocabulary mapping |
 | `module_settings` | `JSONB` | NOT NULL DEFAULT `'{}'` | Feature toggles per tenant |
 | `is_active` | `BOOLEAN` | NOT NULL DEFAULT `TRUE` | Tenant operational status |
+| `verification_status` | `VARCHAR(20)` | NOT NULL DEFAULT `'PENDING'` | `'PENDING'` / `'VERIFIED'` / `'REJECTED'` (Multi-Org SaaS lifecycle) |
+| `verified_at` | `TIMESTAMPTZ` | NULL | When superadmin verified the org |
+| `verified_by` | `UUID` | NULL | Superadmin user id who verified |
+| `contact_email` | `VARCHAR(255)` | NULL | Organization contact email (verification) |
+| `contact_phone` | `VARCHAR(30)` | NULL | Organization contact phone (verification) |
+| `rejection_reason` | `VARCHAR(500)` | NULL | Why verification was rejected |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT `CURRENT_TIMESTAMP` | Creation timestamp |
 
 ### `users`
@@ -37,6 +43,7 @@
 | `password_hash` | `VARCHAR(255)` | NOT NULL | Bcrypt (12 rounds) or Argon2id |
 | `full_name` | `VARCHAR(150)` | NOT NULL | Full Name |
 | `is_superadmin` | `BOOLEAN` | NOT NULL DEFAULT `FALSE` | Global administrative flag |
+| `last_active_org_id` | `UUID` | NULL | Last active organization (multi-org session restore) |
 
 ### `organization_members`
 | Column | Type | Constraints | Description |
