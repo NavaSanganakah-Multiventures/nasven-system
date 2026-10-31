@@ -151,6 +151,34 @@ Nasven features an enterprise-grade multi-tier licensing and subscription engine
   }
 }
 ```
+* **SaaS Policy (Phase 4):** Only `VERIFIED` organizations may subscribe to paid plans — `ORG_NOT_VERIFIED` (403) otherwise.
+
+---
+
+## 4. Quota Enforcement (Phase 4)
+
+Har write operation par plan quotas enforce hote hain. Limit par:
+```json
+{
+  "success": false,
+  "error": {
+    "code": "QUOTA_EXCEEDED",
+    "quota": "courses",
+    "used": 2,
+    "max": 2,
+    "message": "पाठ्यक्रमों की सीमा पूर्ण हो गई है (2/2) — \"Community Gurukul (Free)\" प्लान में यह सीमा है। कृपया उच्च प्लान में अपग्रेड करें।"
+  }
+}
+```
+HTTP **402 Payment Required** ke saath.
+
+| Operation | Quota | Endpoint |
+| :-- | :-- | :-- |
+| Course create | `max_courses` | `POST /lms/courses` |
+| Member add | `max_users` | `POST /auth/users` |
+| Scholar register | `max_students` | `POST /lms/school/scholars` |
+
+No ACTIVE subscription → **Community Free plan** defaults (2 users, 2 courses, 50 students). `-1` = unlimited. Quota service: `backend/services/core-api/src/modules/subscriptions/quota.service.ts`.
 
 ---
 

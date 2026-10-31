@@ -10,6 +10,7 @@ import { MemberService } from './member.service';
 import { TwoFactorService } from './two-factor.service';
 import { PasswordResetService } from './password-reset.service';
 import { StudentAuthService } from './student-auth.service';
+import { enforceQuota } from '../subscriptions/quota.service';
 
 export class AuthController {
   public static async registerStudent(c: Context) {
@@ -215,6 +216,9 @@ export class AuthController {
           400
         );
       }
+      // Subscription quota enforcement (Phase 4) — plan max_users limit.
+      const quotaBlock = await enforceQuota(c, orgId, 'users', 'सदस्यों');
+      if (quotaBlock) return quotaBlock;
       const member = await MemberService.addOrgMember(
         orgId,
         body.email,

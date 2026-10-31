@@ -105,6 +105,21 @@ export class SubscriptionController {
     }
 
     try {
+      // SaaS policy: only VERIFIED organizations may take paid plans.
+      const orgRes = await db.query('SELECT verification_status FROM organizations WHERE id = $1', [orgId]);
+      const org = orgRes.rows[0];
+      if (org && org.verification_status !== 'VERIFIED') {
+        return c.json(
+          {
+            success: false,
+            error: {
+              code: 'ORG_NOT_VERIFIED',
+              message: 'Paid plans require organization verification. Please contact NASVEN support.',
+            },
+          },
+          403
+        );
+      }
       const planRes = await db.query(
         'SELECT * FROM subscription_plans WHERE (plan_id = $1 OR slug = $1) AND is_active = TRUE',
         [b.planId || b.planSlug]

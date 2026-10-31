@@ -1,16 +1,14 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import {
-  BookOpen,
-  AlertTriangle,
-} from 'lucide-react';
+import { BookOpen, AlertTriangle } from 'lucide-react';
 import { Course, StudentProfile, DoubtItem, LiveSession } from '@/lib/lmsData';
 import { lmsAPI, getStoredUser, LmsUser } from '@/lib/api';
 import { RoleBadges, DashboardHero, DashboardStats } from '@/components/dashboard-parts';
 import { CourseManagerView } from '@/components/CourseManagerView';
 import { MemberManagementView } from '@/components/MemberManagementView';
 import { SchoolErpView } from '@/components/school/SchoolErpView';
+import { EntitlementsStrip } from '@/components/EntitlementsStrip';
 import { getStoredMemberships } from '@/lib/api-client';
 import { Navbar } from '@/components/Navbar';
 import { CourseCard } from '@/components/CourseCard';
@@ -23,6 +21,7 @@ import { LearningPathView } from '@/components/LearningPathView';
 import { GamificationView } from '@/components/GamificationView';
 import { useAuth } from '@/components/AuthProvider';
 import { useRouter } from 'next/navigation';
+import { subscriptionAPI, EntitlementsData } from '@/lib/api-plans';
 
 const EMPTY_PROFILE: StudentProfile = {
   name: 'साधक',
@@ -56,6 +55,7 @@ export default function DashboardPage() {
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [loading, setLoading] = useState(true);
   const [dataError, setDataError] = useState<string | null>(null);
+  const [entitlements, setEntitlements] = useState<EntitlementsData | null>(null);
 
   const { isAuthenticated, loading: authLoading, user } = useAuth();
   const router = useRouter();
@@ -80,6 +80,9 @@ export default function DashboardPage() {
       if (courseRes.success && Array.isArray(courseRes.data)) setCourses(courseRes.data);
       if (liveRes.success && Array.isArray(liveRes.data)) setLiveSessions(liveRes.data);
       if (doubtRes.success && Array.isArray(doubtRes.data)) setDoubts(doubtRes.data);
+      subscriptionAPI.getEntitlements().then((e) => {
+        if (!ignore && e.success && e.data) setEntitlements(e.data);
+      });
       const errors = [profRes, courseRes, liveRes, doubtRes]
         .filter((r) => !r.success)
         .map((r) => (r as any).message)
@@ -168,6 +171,8 @@ export default function DashboardPage() {
             <span>{dataError}</span>
           </div>
         )}
+
+        {entitlements && isManager && <EntitlementsStrip entitlements={entitlements} />}
 
         {currentTab === 'dashboard' && (
           <div className="space-y-8">
