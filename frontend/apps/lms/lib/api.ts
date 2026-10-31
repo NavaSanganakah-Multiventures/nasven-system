@@ -7,27 +7,33 @@ import { mapCourse, mapLiveSession, mapDoubt, mapProfile } from './api-mappers';
 export * from './api-client';
 export { authAPI } from './api-auth';
 
-export const lmsAPI = {
-  getCourses: async () => {
-    try {
-      const res = await withRefresh('/lms/marketplace');
-      const result = await parseResult(res, 'पाठ्यक्रम लोड नहीं हो सके।');
-      if (result.success) {
-        const rows = result.data?.courses || result.data?.rows || [];
-        return { success: true, data: rows.map(mapCourse) };
-      }
-      return result;
-    } catch {
-      return networkError();
+async function fetchCourses(path: string, fallback: string) {
+  try {
+    const res = await withRefresh(path);
+    const result = await parseResult(res, fallback);
+    if (result.success) {
+      const rows = result.data?.courses || result.data?.rows || [];
+      return { success: true, data: rows.map(mapCourse) };
     }
-  },
+    return result;
+  } catch {
+    return networkError();
+  }
+}
+
+export const lmsAPI = {
+  // Org-scoped catalog: a user only sees their own org's courses.
+  // Cross-org browsing stays available via getMarketplace.
+  getCourses: () => fetchCourses('/lms/courses', 'पाठ्यक्रम लोड नहीं हो सके।'),
+
+  // Cross-org public catalog (published PUBLIC courses across institutions).
+  getMarketplace: () => fetchCourses('/lms/marketplace', 'पाठ्यक्रम लोड नहीं हो सके।'),
 
   getCourseDetails: async (courseId: string) => {
     try {
       const res = await withRefresh(`/lms/courses/${courseId}`);
       const result = await parseResult(res, 'पाठ्यक्रम विवरण लोड नहीं हुआ।');
-      if (result.success && result.data) return { success: true, data: mapCourse(result.data) };
-      return result;
+      return result.success && result.data ? { success: true, data: mapCourse(result.data) } : result;
     } catch {
       return networkError();
     }
@@ -95,10 +101,9 @@ export const lmsAPI = {
         body: JSON.stringify(data),
       });
       const result = await parseResult(res, 'प्रोफ़ाइल अद्यतन विफल।');
-      if (result.success && result.data) {
-        return { success: true, data: mapProfile(result.data, getStoredUser()) };
-      }
-      return result;
+      return result.success && result.data
+        ? { success: true, data: mapProfile(result.data, getStoredUser()) }
+        : result;
     } catch {
       return networkError();
     }

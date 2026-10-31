@@ -6,6 +6,7 @@
 
 import { Context } from 'hono';
 import { AuthService } from './auth.service';
+import { MemberService } from './member.service';
 import { TwoFactorService } from './two-factor.service';
 import { PasswordResetService } from './password-reset.service';
 import { StudentAuthService } from './student-auth.service';
@@ -185,7 +186,7 @@ export class AuthController {
   public static async listMembers(c: Context) {
     try {
       const orgId = c.get('orgId') || c.get('user')?.orgId;
-      const members = await AuthService.listOrgMembers(orgId);
+      const members = await MemberService.listOrgMembers(orgId);
       return c.json({ success: true, data: { total: members.length, members } });
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'LIST_FAILED', message: err.message } }, 500);
@@ -202,7 +203,25 @@ export class AuthController {
           400
         );
       }
-      const member = await AuthService.addOrgMember(orgId, body.email, body.fullName, body.role || 'MEMBER');
+      if (body.role && !['OWNER', 'ADMIN', 'MANAGER', 'STAFF', 'STUDENT', 'MEMBER'].includes(body.role)) {
+        return c.json(
+          { success: false, error: { code: 'INVALID_ROLE', message: `Role must be one of OWNER, ADMIN, MANAGER, STAFF, STUDENT, MEMBER` } },
+          400
+        );
+      }
+      if (body.password && body.password.length < 8) {
+        return c.json(
+          { success: false, error: { code: 'WEAK_PASSWORD', message: 'Password must be at least 8 characters long' } },
+          400
+        );
+      }
+      const member = await MemberService.addOrgMember(
+        orgId,
+        body.email,
+        body.fullName,
+        body.role || 'MEMBER',
+        body.password
+      );
       return c.json({ success: true, data: member }, 201);
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'CREATE_FAILED', message: err.message } }, 400);
@@ -213,7 +232,7 @@ export class AuthController {
     try {
       const orgId = c.get('orgId') || c.get('user')?.orgId;
       const targetUserId = c.req.param('id') || '';
-      const removed = await AuthService.removeOrgMember(orgId, targetUserId);
+      const removed = await MemberService.removeOrgMember(orgId, targetUserId);
       if (!removed) {
         return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Member not found' } }, 404);
       }

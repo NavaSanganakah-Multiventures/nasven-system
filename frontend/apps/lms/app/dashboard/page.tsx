@@ -9,6 +9,7 @@ import { Course, StudentProfile, DoubtItem, LiveSession } from '@/lib/lmsData';
 import { lmsAPI, getStoredUser, LmsUser } from '@/lib/api';
 import { RoleBadges, DashboardHero, DashboardStats } from '@/components/dashboard-parts';
 import { CourseManagerView } from '@/components/CourseManagerView';
+import { MemberManagementView } from '@/components/MemberManagementView';
 import { Navbar } from '@/components/Navbar';
 import { CourseCard } from '@/components/CourseCard';
 import { CourseViewerModal } from '@/components/CourseViewerModal';
@@ -149,6 +150,7 @@ export default function DashboardPage() {
         onTabChange={setCurrentTab}
         profile={displayProfile}
         liveNowCount={liveSessions.filter((s) => s.isLive).length}
+        isManager={isManager}
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
@@ -227,6 +229,7 @@ export default function DashboardPage() {
         {currentTab === 'doubts' && <DoubtSolverView doubts={doubts} onAddDoubt={handleAddDoubt} />}
         {currentTab === 'quizzes' && <QuizEngineView onQuizCompleted={handleQuizCompleted} />}
         {currentTab === 'notes' && <NotesVaultView />}
+        {currentTab === 'members' && isManager && <MemberManagementView />}
         {currentTab === 'path' && <LearningPathView profile={displayProfile} />}
         {currentTab === 'gamification' && (
           <GamificationView profile={displayProfile} onClaimDailyBonus={() => undefined} />

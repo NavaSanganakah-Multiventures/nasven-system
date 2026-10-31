@@ -145,6 +145,50 @@ curl -X GET https://api.nasven.com/api/v1/system/tenants \
 
 ---
 
+### 4.4 Create New Organization/Tenant (`POST /api/v1/system/tenants`)
+Creates a new school/gurukul/business organization together with its OWNER account, workspace and membership — one atomic onboarding flow. Restricted to Superadmin JWT only (`isSuperAdmin` claim enforced inside the controller).
+
+**cURL Request:**
+```bash
+curl -X POST https://api.nasven.com/api/v1/system/tenants \
+  -H "Authorization: Bearer <SUPERADMIN_JWT>" \
+  -H "Content-Type: application/json" \
+  -d '{
+        "name": "Aadarsh Gurukul Raisen",
+        "orgType": "SCHOOL",
+        "ownerEmail": "principal@gurukul.com",
+        "ownerName": "Acharya Ram Sharma",
+        "ownerPassword": "SecurePass123",
+        "ownerPhone": "+919811122233"
+      }'
+```
+
+**Response Payload (HTTP 201 Created):**
+```json
+{
+  "success": true,
+  "message": "Organization \"Aadarsh Gurukul Raisen\" created with its OWNER account",
+  "data": {
+    "orgId": "41ddadd9-94f4-467e-afe4-34fa317749ca",
+    "orgName": "Aadarsh Gurukul Raisen",
+    "slug": "aadarsh-gurukul-raisen-xxxx",
+    "orgType": "SCHOOL",
+    "owner": {
+      "userId": "usr_uuid",
+      "email": "principal@gurukul.com",
+      "fullName": "Acharya Ram Sharma",
+      "role": "OWNER"
+    }
+  }
+}
+```
+
+**Validation Errors:** `INVALID_INPUT` (400, missing fields), `WEAK_PASSWORD` (400), `FORBIDDEN` (403, non-superadmin), `CREATE_TENANT_FAILED` (400, duplicate slug/email).
+
+The new OWNER can then sign in at `lms.nasven.com/login` and manage ONLY their organization's courses, members, teachers and students (strict org isolation).
+
+---
+
 ## 5. Automated CI/CD Quality Gate & Database Schema Symmetry Verifier
 
 To prevent database schema drift, missing tables, or broken migrations from entering production, the GitHub Actions CI pipeline enforces automated verification.
