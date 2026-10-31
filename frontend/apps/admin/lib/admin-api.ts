@@ -159,6 +159,30 @@ export const adminApi = {
     return res.json();
   },
 
+  async listPendingTenants(token: string) {
+    const res = await fetch(`${BASE_URL}/system/tenants/pending`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.json();
+  },
+
+  async verifyTenant(token: string, orgId: string) {
+    const res = await fetch(`${BASE_URL}/system/tenants/${orgId}/verify`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.json();
+  },
+
+  async rejectTenant(token: string, orgId: string, reason: string) {
+    const res = await fetch(`${BASE_URL}/system/tenants/${orgId}/reject`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ reason }),
+    });
+    return res.json();
+  },
+
   async getSmtpSettings(token: string): Promise<{ success: boolean; data?: AdminSmtpSettings; error?: any }> {
     const res = await fetch(`${BASE_URL}/settings/smtp`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -225,10 +249,7 @@ export const adminApi = {
   },
 
   async deleteHostingDomain(token: string, id: string) {
-    const res = await fetch(`${BASE_URL}/hosting/domains/${id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const res = await fetch(`${BASE_URL}/hosting/domains/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
     return res.json();
   },
 
@@ -242,24 +263,17 @@ export const adminApi = {
   },
 
   async applyHostingConfig(token: string) {
-    const res = await fetch(`${BASE_URL}/hosting/apply`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const res = await fetch(`${BASE_URL}/hosting/apply`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
     return res.json();
   },
 
   async getHostingStatus(token: string): Promise<{ success: boolean; data?: HostingStatusData; error?: any }> {
-    const res = await fetch(`${BASE_URL}/hosting/status`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const res = await fetch(`${BASE_URL}/hosting/status`, { headers: { Authorization: `Bearer ${token}` } });
     return res.json();
   },
 
   async getHostingCaddyfile(token: string): Promise<{ success: boolean; data?: { caddyfile: string }; error?: any }> {
-    const res = await fetch(`${BASE_URL}/hosting/caddyfile`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const res = await fetch(`${BASE_URL}/hosting/caddyfile`, { headers: { Authorization: `Bearer ${token}` } });
     return res.json();
   },
 };

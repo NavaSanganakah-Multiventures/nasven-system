@@ -13,6 +13,7 @@ import {
   Sparkles,
   Server,
   Globe,
+  Clock3,
 } from 'lucide-react';
 
 interface AdminSidebarProps {
@@ -23,6 +24,7 @@ interface AdminSidebarProps {
 export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {
   const navItems = [
     { id: 'overview', label: 'Master Overview', icon: LayoutDashboard },
+    { id: 'verification', label: 'Verification Queue', icon: Clock3 },
     { id: 'plans', label: 'Subscription Plans', icon: CreditCard },
     { id: 'tenants', label: 'Tenant Organizations', icon: Building2 },
     { id: 'smtp', label: 'Dual-Zone SMTP', icon: Mail },

@@ -23,3 +23,9 @@ Aditya Anveshan Swadhyay Vedika is our sovereign LMS portal designed for Gurukul
 1. **Directory Boundary:** When working on LMS, the AI must STRICTLY operate inside `frontend/apps/lms/`. Never modify files in adjacent applications (`crm/`, `books/`, `astrology/`, etc.) or `backend/`.
 2. **API Alignment:** Always align frontend requests and responses with `backend/docs/lms.md`.
 3. **Authentication:** Bearer JWT Access Token from `localStorage.getItem('nasven_access_token')` with `org_id` context.
+
+## 3. Multi-Org SaaS (Phase 1+2)
+- **Register page:** 2 tabs — "साधक बनें" (student) + "संस्था बनाएँ" (self-service org + OWNER, `POST /auth/register-org`). `?mode=org` direct org tab kholta hai.
+- **Org switcher:** Navbar me `OrgSwitcher` dropdown — ek user multiple orgs ka member ho sakta hai; `POST /auth/switch-org` se active org badalta hai (naya token + page reload). Memberships `nasven_memberships` localStorage key me cache hoti hain.
+- **"मेरी संस्थाएँ" page:** `/organizations` — saari memberships, role, verification status (PENDING/VERIFIED/REJECTED), active org switch.
+- **Org-scoped data:** Dashboard `GET /lms/courses` (org-scoped) use karta hai; cross-org catalog `GET /lms/marketplace` se alag hai.

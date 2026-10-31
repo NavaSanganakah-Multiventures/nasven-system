@@ -5,6 +5,7 @@ import {
   getAccessToken,
   getStoredUser,
   setStoredUser,
+  setStoredMemberships,
   setTokens,
   clearTokens,
   withRefresh,
@@ -67,6 +68,10 @@ export const authAPI = {
             role: result.data.user?.role || 'student',
           };
           setStoredUser(mapped);
+          // Multi-org: persist memberships list from the login response
+          if (Array.isArray(result.data.memberships)) {
+            setStoredMemberships(result.data.memberships);
+          }
           return { success: true, token: tokens.accessToken, user: mapped };
         }
         return { success: false, message: 'प्रमाण-पत्र अप्राप्त — पुनः प्रयास करें।' };

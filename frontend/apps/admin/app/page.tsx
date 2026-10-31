@@ -277,6 +277,7 @@ export default function AdminPage() {
               onApplyHosting={handleApplyHosting}
               onPreviewHosting={handlePreviewHosting}
               onCreateTenant={() => setIsCreateTenantOpen(true)}
+              onVerificationChanged={() => loadAllData(token)}
             />
           </div>
         </main>

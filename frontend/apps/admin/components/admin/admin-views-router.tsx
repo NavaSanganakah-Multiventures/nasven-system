@@ -8,6 +8,7 @@ import { SmtpManagementView } from '@/components/admin/views/smtp-management-vie
 import { MigrationsAuditView } from '@/components/admin/views/migrations-audit-view';
 import { VpsPortsView } from '@/components/admin/views/vps-ports-view';
 import { HostingDomainsView } from '@/components/admin/views/hosting-domains-view';
+import { VerificationQueueView } from '@/components/admin/views/verification-queue-view';
 import {
   AdminPlan,
   AdminTenant,
@@ -42,6 +43,7 @@ interface AdminViewsRouterProps {
   onApplyHosting: () => Promise<{ ok: boolean; message: string }>;
   onPreviewHosting: () => Promise<string | null>;
   onCreateTenant: () => void;
+  onVerificationChanged: () => void;
 }
 
 export function AdminViewsRouter({
@@ -52,6 +54,7 @@ export function AdminViewsRouter({
   migrationsData,
   hostingDomains,
   hostingStatus,
+  token,
   onNavigateTab,
   onCreatePlan,
   onEditPlan,
@@ -68,6 +71,7 @@ export function AdminViewsRouter({
   onApplyHosting,
   onPreviewHosting,
   onCreateTenant,
+  onVerificationChanged,
 }: AdminViewsRouterProps) {
   switch (activeTab) {
     case 'overview':
@@ -79,6 +83,8 @@ export function AdminViewsRouter({
           onNavigateTab={onNavigateTab}
         />
       );
+    case 'verification':
+      return <VerificationQueueView token={token || ''} onChanged={onVerificationChanged} />;
     case 'plans':
       return (
         <PlansManagementView

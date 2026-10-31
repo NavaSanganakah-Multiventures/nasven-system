@@ -1,40 +1,53 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
-import { Sparkles, ArrowRight, Mail, Lock, User } from 'lucide-react';
+import { orgAPI } from '@/lib/api-orgs';
+import { Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { StudentRegisterForm } from '@/components/StudentRegisterForm';
+import { OrgRegisterForm } from '@/components/OrgRegisterForm';
 
 export default function RegisterPage() {
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [tab, setTab] = useState<'student' | 'org'>('student');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const { signup } = useAuth();
   const router = useRouter();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setIsLoading(true);
+  // ?mode=org — direct "संस्था बनाएँ" entry (org switcher / my-orgs link)
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.search.includes('mode=org')) setTab('org');
+  }, []);
 
-    try {
-      const res = await signup({ fullName, email, password });
-      if (!res?.success) {
-        setError(res?.message || 'An error occurred during registration. Please try again.');
-      }
-    } catch {
-      setError('An error occurred during registration. Please try again.');
-    } finally {
-      setIsLoading(false);
+  const handleStudentSubmit = async (data: { fullName: string; email: string; password: string }) => {
+    const res = await signup(data);
+    if (!res?.success) setError(res?.message || 'An error occurred during registration. Please try again.');
+  };
+
+  const handleOrgSubmit = async (data: {
+    name: string;
+    orgType: string;
+    ownerName: string;
+    ownerEmail: string;
+    ownerPhone?: string;
+    ownerPassword: string;
+  }) => {
+    const res = await orgAPI.registerOrg({
+      ...data,
+      contactEmail: data.ownerEmail,
+    });
+    if (res?.success) {
+      // Registered as the new org OWNER — go to the dashboard
+      router.push('/dashboard');
+    } else {
+      setError(res?.message || 'संस्था पंजीकरण विफल रहा। कृपया पुनः प्रयास करें।');
     }
   };
 
   return (
     <div className="min-h-screen bg-[#060913] text-slate-100 flex flex-col justify-center items-center p-4 selection:bg-amber-500 selection:text-slate-950">
-
       <div className="absolute top-8 left-8">
         <Link href="/" className="flex items-center space-x-2 opacity-80 hover:opacity-100 transition">
           <div className="w-8 h-8 rounded-md bg-amber-500/20 flex items-center justify-center text-amber-400 font-serif font-bold text-sm border border-amber-500/30">
@@ -45,13 +58,37 @@ export default function RegisterPage() {
       </div>
 
       <div className="w-full max-w-md">
-        <div className="text-center mb-8">
+        <div className="text-center mb-6">
           <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs font-medium mb-4">
             <Sparkles className="w-3.5 h-3.5 text-amber-400" />
             <span>आरम्भः</span>
           </div>
           <h1 className="text-3xl font-extrabold text-slate-100 font-serif mb-2">Create Account</h1>
-          <p className="text-slate-400 text-sm">Join the Adityanveshan Swadhyaya Vedika today.</p>
+          <p className="text-slate-400 text-sm">Adityanveshan Swadhyaya Vedika me aapka swagat hai.</p>
+        </div>
+
+        {/* Mode Tabs */}
+        <div className="grid grid-cols-2 gap-2 mb-4">
+          <button
+            onClick={() => setTab('student')}
+            className={`py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer border ${
+              tab === 'student'
+                ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                : 'bg-slate-900/60 text-slate-400 border-slate-800 hover:text-slate-200'
+            }`}
+          >
+            🎓 साधक बनें (Student)
+          </button>
+          <button
+            onClick={() => setTab('org')}
+            className={`py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer border ${
+              tab === 'org'
+                ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                : 'bg-slate-900/60 text-slate-400 border-slate-800 hover:text-slate-200'
+            }`}
+          >
+            🏛️ संस्था बनाएँ (School/Gurukul)
+          </button>
         </div>
 
         <div className="bg-slate-900/50 border border-slate-800/80 rounded-2xl p-6 sm:p-8 backdrop-blur-xl shadow-2xl">
@@ -61,69 +98,21 @@ export default function RegisterPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-300 ml-1">Full Name</label>
-              <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                <input
-                  type="text"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/50 transition-all text-slate-200 placeholder:text-slate-600"
-                  placeholder="Aryabhata"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-300 ml-1">Email Address</label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/50 transition-all text-slate-200 placeholder:text-slate-600"
-                  placeholder="vedic@student.com"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-300 ml-1">Password</label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/50 transition-all text-slate-200 placeholder:text-slate-600"
-                  placeholder="Create a strong password"
-                  required
-                  minLength={8}
-                />
-              </div>
-              <p className="text-[10px] text-slate-500 ml-1">Must be at least 8 characters long.</p>
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full mt-6 px-4 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 text-slate-950 font-bold text-sm flex justify-center items-center space-x-2 transition shadow-lg shadow-amber-500/20 disabled:opacity-50"
-            >
-              {isLoading ? (
-                <div className="w-5 h-5 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin"></div>
-              ) : (
-                <>
-                  <span>Create Account</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </form>
+          {tab === 'student' ? (
+            <StudentRegisterForm
+              isLoading={isLoading}
+              onError={setError}
+              onLoading={setIsLoading}
+              onSubmit={handleStudentSubmit}
+            />
+          ) : (
+            <OrgRegisterForm
+              isLoading={isLoading}
+              onError={setError}
+              onLoading={setIsLoading}
+              onSubmit={handleOrgSubmit}
+            />
+          )}
 
           <div className="mt-6 text-center text-xs text-slate-400">
             Already have an account?{' '}
