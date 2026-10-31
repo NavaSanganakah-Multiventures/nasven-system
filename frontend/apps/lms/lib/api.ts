@@ -1,327 +1,240 @@
-import {
-  INITIAL_COURSES,
-  INITIAL_STUDENT_PROFILE,
-  INITIAL_LIVE_SESSIONS,
-  INITIAL_DOUBTS,
-  Course,
-  StudentProfile,
-  LiveSession,
-  DoubtItem,
-} from './lmsData';
+// LMS API — real backend endpoints (backend/docs/lms.md)
+// Re-exports the client primitives for existing consumers (AuthProvider).
 
-// Normalized API Gateway — sovereign NASVEN Core API (zero third-party cloud)
-const RAW_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ||
-  'https://api.nasven.com'
-).replace(/\/+$/, '');
+import { withRefresh, parseResult, networkError, getStoredUser } from './api-client';
+import { mapCourse, mapLiveSession, mapDoubt, mapProfile } from './api-mappers';
 
-export const API_BASE_URL = RAW_URL.endsWith('/api') ? RAW_URL : `${RAW_URL}/api`;
-
-// Token Management
-export const getAccessToken = () => {
-  if (typeof window !== 'undefined') {
-    return localStorage.getItem('nasven_access_token');
-  }
-  return null;
-};
-
-export const setTokens = (accessToken: string, refreshToken?: string) => {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem('nasven_access_token', accessToken);
-    if (refreshToken) {
-      localStorage.setItem('nasven_refresh_token', refreshToken);
-    }
-  }
-};
-
-export const clearTokens = () => {
-  if (typeof window !== 'undefined') {
-    localStorage.removeItem('nasven_access_token');
-    localStorage.removeItem('nasven_refresh_token');
-    localStorage.removeItem('nasven_user');
-  }
-};
-
-export const getStoredUser = () => {
-  if (typeof window !== 'undefined') {
-    const raw = localStorage.getItem('nasven_user');
-    if (raw) {
-      try {
-        return JSON.parse(raw);
-      } catch {
-        return null;
-      }
-    }
-  }
-  return null;
-};
-
-export const setStoredUser = (user: any) => {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem('nasven_user', JSON.stringify(user));
-  }
-};
-
-// Generic Fetch Wrapper
-async function fetchWithAuth(endpoint: string, options: RequestInit = {}) {
-  const token = getAccessToken();
-  const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
-
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...((options.headers as Record<string, string>) || {}),
-  };
-
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
-
-  if (response.status === 401 && token) {
-    clearTokens();
-    if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-      window.location.href = '/login';
-    }
-  }
-
-  return response;
-}
-
-// In-memory local fallback state for offline/hybrid mode
-let localDoubts: DoubtItem[] = [...INITIAL_DOUBTS];
-let localProfile: StudentProfile = { ...INITIAL_STUDENT_PROFILE };
-
-// ----------------------------------------------------------------------
-// Auth APIs (Zoho Catalyst AppSail Real Server)
-// ----------------------------------------------------------------------
-
-export const authAPI = {
-  // Real Register: POST /api/auth/register
-  signup: async (data: { email: string; password: string; fullName?: string; name?: string }) => {
-    try {
-      const payload = {
-        email: data.email,
-        password: data.password,
-        name: data.fullName || data.name || 'Aditya Student',
-      };
-
-      const res = await fetch(`${API_BASE_URL}/auth/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      const json = await res.json();
-
-      if (json.success && json.token) {
-        setTokens(json.token);
-        const mappedUser = {
-          ...json.user,
-          fullName: json.user.name || json.user.fullName || payload.name,
-        };
-        setStoredUser(mappedUser);
-        return { success: true, token: json.token, user: mappedUser };
-      }
-
-      if (json.error) {
-        return { success: false, message: json.error };
-      }
-
-      return json;
-    } catch (err: any) {
-      console.warn('Network call failed, using graceful offline profile:', err);
-      const fallbackUser = {
-        id: 'usr-offline-' + Date.now(),
-        email: data.email,
-        fullName: data.fullName || data.name || 'साधक (Offline)',
-        role: 'student',
-      };
-      setTokens('offline-token-' + Date.now());
-      setStoredUser(fallbackUser);
-      return { success: true, token: 'offline-token', user: fallbackUser };
-    }
-  },
-
-  // Real Login: POST /api/auth/login
-  login: async (data: { email: string; password: string }) => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: data.email,
-          password: data.password,
-        }),
-      });
-
-      const json = await res.json();
-
-      if (json.success && json.token) {
-        setTokens(json.token);
-        const mappedUser = {
-          ...json.user,
-          fullName: json.user.name || json.user.fullName || data.email.split('@')[0],
-        };
-        setStoredUser(mappedUser);
-        return { success: true, token: json.token, user: mappedUser };
-      }
-
-      if (json.error) {
-        return { success: false, message: json.error };
-      }
-
-      return json;
-    } catch (err: any) {
-      console.warn('Real server login failed or unreachable, checking credentials:', err);
-      // If server is temporarily unreachable, support demo credentials
-      const formattedName = data.email
-        ? data.email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())
-        : 'आदित्य नारायण शर्मा';
-
-      const demoUser = {
-        id: 'usr-demo',
-        email: data.email,
-        fullName: formattedName,
-        role: 'student',
-      };
-      setTokens('demo-token-' + Date.now());
-      setStoredUser(demoUser);
-      return { success: true, token: 'demo-token', user: demoUser };
-    }
-  },
-
-  // Real Me: GET /api/auth/me
-  me: async () => {
-    const token = getAccessToken();
-    if (!token) {
-      const cached = getStoredUser();
-      if (cached) return { success: true, data: cached };
-      return { success: false, message: 'No token' };
-    }
-
-    try {
-      const res = await fetchWithAuth('/auth/me');
-      if (res.ok) {
-        const json = await res.json();
-        if (json.authenticated && json.user) {
-          const mappedUser = {
-            ...json.user,
-            fullName: json.user.name || json.user.fullName || 'साधक',
-          };
-          setStoredUser(mappedUser);
-          return { success: true, data: mappedUser };
-        }
-      }
-    } catch (err) {
-      console.warn('Failed to verify token with real server:', err);
-    }
-
-    const stored = getStoredUser();
-    if (stored) {
-      return { success: true, data: stored };
-    }
-
-    return { success: false, message: 'Unauthenticated' };
-  },
-
-  logout: async () => {
-    clearTokens();
-    return { success: true };
-  },
-
-  // Server health check
-  health: async () => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/health`);
-      return await res.json();
-    } catch {
-      return { status: 'offline' };
-    }
-  },
-};
-
-// ----------------------------------------------------------------------
-// LMS APIs
-// ----------------------------------------------------------------------
+export * from './api-client';
+export { authAPI } from './api-auth';
 
 export const lmsAPI = {
   getCourses: async () => {
-    return { success: true, data: INITIAL_COURSES };
+    try {
+      const res = await withRefresh('/lms/marketplace');
+      const result = await parseResult(res, 'पाठ्यक्रम लोड नहीं हो सके।');
+      if (result.success) {
+        const rows = result.data?.courses || result.data?.rows || [];
+        return { success: true, data: rows.map(mapCourse) };
+      }
+      return result;
+    } catch {
+      return networkError();
+    }
   },
 
   getCourseDetails: async (courseId: string) => {
-    const found = INITIAL_COURSES.find((c) => c.id === courseId) || INITIAL_COURSES[0];
-    return { success: true, data: found };
-  },
-
-  getProfile: async () => {
-    return { success: true, data: localProfile };
-  },
-
-  updateProfile: async (data: Partial<StudentProfile>) => {
-    localProfile = { ...localProfile, ...data };
-    return { success: true, data: localProfile };
+    try {
+      const res = await withRefresh(`/lms/courses/${courseId}`);
+      const result = await parseResult(res, 'पाठ्यक्रम विवरण लोड नहीं हुआ।');
+      if (result.success && result.data) return { success: true, data: mapCourse(result.data) };
+      return result;
+    } catch {
+      return networkError();
+    }
   },
 
   getEnrollments: async () => {
-    return { success: true, data: INITIAL_COURSES };
+    try {
+      const res = await withRefresh('/lms/student/enrollments');
+      const result = await parseResult(res, 'नामांकन लोड नहीं हुए।');
+      if (result.success) {
+        const rows = result.data?.enrollments || [];
+        return { success: true, data: rows.map((r: any) => mapCourse(r.course || r)) };
+      }
+      return result;
+    } catch {
+      return networkError();
+    }
   },
 
-  enrollInCourse: async (_courseId: string) => {
-    return { success: true, message: 'सफलतापूर्वक नामांकित!' };
+  enrollInCourse: async (courseId: string) => {
+    try {
+      const res = await withRefresh(`/lms/courses/${courseId}/enroll`, { method: 'POST' });
+      return parseResult(res, 'नामांकन विफल रहा।');
+    } catch {
+      return networkError();
+    }
   },
 
-  updateProgress: async (_data: any) => {
-    return { success: true };
+  getProfile: async () => {
+    try {
+      const res = await withRefresh('/lms/student/profile');
+      const result = await parseResult(res, 'प्रोफ़ाइल लोड नहीं हुई।');
+      if (result.success) return { success: true, data: mapProfile(result.data, getStoredUser()) };
+      return result;
+    } catch {
+      return networkError();
+    }
+  },
+
+  updateProfile: async (data: Record<string, any>) => {
+    try {
+      const res = await withRefresh('/lms/student/profile', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+      const result = await parseResult(res, 'प्रोफ़ाइल अद्यतन विफल।');
+      if (result.success && result.data) {
+        return { success: true, data: mapProfile(result.data, getStoredUser()) };
+      }
+      return result;
+    } catch {
+      return networkError();
+    }
+  },
+
+  updateProgress: async (data: Record<string, any>) => {
+    try {
+      const res = await withRefresh('/lms/student/progress', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+      return parseResult(res, 'प्रगति अद्यतन विफल।');
+    } catch {
+      return networkError();
+    }
   },
 
   getGamificationProfile: async () => {
-    return { success: true, data: localProfile };
+    try {
+      const res = await withRefresh('/lms/gamification/profile');
+      const result = await parseResult(res, 'गमिफिकेशन प्रोफ़ाइल लोड नहीं हुई।');
+      if (result.success) {
+        const row = result.data || {};
+        return {
+          success: true,
+          data: { ...mapProfile(row, getStoredUser()), tierLevel: row.tier || 'साधक' },
+        };
+      }
+      return result;
+    } catch {
+      return networkError();
+    }
   },
 
   getLeaderboard: async (limit = 10) => {
-    return {
-      success: true,
-      data: [
-        { rank: 1, name: 'आर्यभट्ट गुप्त', gyanPoints: 4890, tier: 'परम अन्वेषक', avatar: '🪐' },
-        { rank: 2, name: 'गार्गी वाचक्नवी', gyanPoints: 4210, tier: 'शास्त्र प्रवीण', avatar: '🌟' },
-        { rank: 3, name: 'भास्कराचार्य द्वितीय', gyanPoints: 3750, tier: 'काल ज्ञानी', avatar: '☀️' },
-        { rank: 4, name: 'आदित्य नारायण शर्मा (आप)', gyanPoints: localProfile.gyanPoints, tier: 'साधक', avatar: '🕉️' },
-        { rank: 5, name: 'वराहमिहिर शास्त्री', gyanPoints: 2190, tier: 'जिज्ञासु', avatar: '🌙' },
-      ].slice(0, limit),
-    };
+    try {
+      const res = await withRefresh('/lms/gamification/leaderboard');
+      const result = await parseResult(res, 'लीडरबोर्ड लोड नहीं हुआ।');
+      if (result.success) {
+        const rows = (result.data?.leaderboard || []).slice(0, limit).map((r: any, i: number) => ({
+          rank: Number(r.rank ?? i + 1),
+          name: r.name || r.full_name || 'साधक',
+          gyanPoints: Number(r.gyan_points ?? 0),
+          tier: r.tier || 'साधक',
+          avatar: r.avatar || '🕉️',
+        }));
+        return { success: true, data: rows };
+      }
+      return result;
+    } catch {
+      return networkError();
+    }
   },
 
   getLiveSessions: async () => {
-    return { success: true, data: INITIAL_LIVE_SESSIONS };
+    try {
+      const res = await withRefresh('/lms/live/sessions');
+      const result = await parseResult(res, 'लाइव सत्र लोड नहीं हुए।');
+      if (result.success) {
+        const rows = result.data?.sessions || [];
+        return { success: true, data: rows.map(mapLiveSession) };
+      }
+      return result;
+    } catch {
+      return networkError();
+    }
   },
 
-  joinSession: async (_sessionId: string) => {
-    return { success: true, message: 'सत्र से जुड़े' };
+  joinSession: async (sessionId: string) => {
+    try {
+      const res = await withRefresh(`/lms/live/sessions/${sessionId}/join`, { method: 'POST' });
+      return parseResult(res, 'सत्र से जुड़ने में त्रुटि।');
+    } catch {
+      return networkError();
+    }
   },
 
   getDoubts: async () => {
-    return { success: true, data: localDoubts };
+    try {
+      const res = await withRefresh('/lms/doubts');
+      const result = await parseResult(res, 'शंकाएँ लोड नहीं हुईं।');
+      if (result.success) {
+        const rows = result.data?.doubts || [];
+        return { success: true, data: rows.map(mapDoubt) };
+      }
+      return result;
+    } catch {
+      return networkError();
+    }
   },
 
-  createDoubt: async (data: any) => {
-    const newDoubt: DoubtItem = {
-      id: 'd-' + Date.now(),
-      title: data.title || 'नवीन शंका',
-      description: data.description || '',
-      author: data.author || 'आप',
-      courseTag: data.courseTag || 'सामान्य',
-      timestamp: 'अभी',
-      upvotes: 0,
-      answersCount: 0,
-      isResolved: false,
-      answers: [],
-    };
-    localDoubts = [newDoubt, ...localDoubts];
-    return { success: true, data: newDoubt };
+  createDoubt: async (data: { title: string; description: string; courseTag?: string }) => {
+    try {
+      const res = await withRefresh('/lms/doubts', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: data.title,
+          description: data.description,
+          courseTag: data.courseTag || 'सामान्य',
+        }),
+      });
+      const result = await parseResult(res, 'शंका प्रस्तुत नहीं हुई।');
+      if (result.success && result.data) return { success: true, data: mapDoubt(result.data) };
+      return result;
+    } catch {
+      return networkError();
+    }
+  },
+
+  getQuizzes: async () => {
+    try {
+      const res = await withRefresh('/lms/quizzes');
+      return parseResult(res, 'क्विज़ लोड नहीं हुए।');
+    } catch {
+      return networkError();
+    }
+  },
+
+  submitQuizAttempt: async (quizId: string, data: Record<string, any>) => {
+    try {
+      const res = await withRefresh(`/lms/quizzes/${quizId}/attempt`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+      return parseResult(res, 'उत्तर जमा नहीं हुआ।');
+    } catch {
+      return networkError();
+    }
+  },
+
+  getNotes: async () => {
+    try {
+      const res = await withRefresh('/lms/notes');
+      return parseResult(res, 'टिप्पणियाँ लोड नहीं हुईं।');
+    } catch {
+      return networkError();
+    }
+  },
+
+  createNote: async (data: Record<string, any>) => {
+    try {
+      const res = await withRefresh('/lms/notes', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+      return parseResult(res, 'टिप्पणी सहेजी नहीं गई।');
+    } catch {
+      return networkError();
+    }
+  },
+
+  getLearningPath: async () => {
+    try {
+      const res = await withRefresh('/lms/learning-path');
+      return parseResult(res, 'अधिगम-पथ लोड नहीं हुआ।');
+    } catch {
+      return networkError();
+    }
   },
 };
