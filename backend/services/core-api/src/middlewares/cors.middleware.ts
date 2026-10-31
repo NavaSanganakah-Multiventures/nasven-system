@@ -37,7 +37,10 @@ export async function corsMiddleware(c: Context, next: Next) {
   c.header('Access-Control-Max-Age', '86400');
 
   if (c.req.method === 'OPTIONS') {
-    return new Response(null, { status: 204 });
+    // Use c.body() so the Access-Control-* headers set above are preserved
+    // on the preflight response (a raw new Response() drops context headers,
+    // which made browsers block the actual request with a network error).
+    return c.body(null, 204);
   }
 
   return next();
