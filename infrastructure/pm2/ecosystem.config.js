@@ -93,6 +93,18 @@ module.exports = {
       },
     },
 
+    // 7. Yagya Ashram Official Site (Port 3105) — Next.js server app
+    {
+      name: 'nasven-app-yagya-ashram',
+      script: 'node_modules/next/dist/bin/next',
+      args: 'start -p 3105',
+      cwd: '/home/ubuntu/nasven-backend/frontend/apps/yagya-ashram',
+      env: {
+        NODE_ENV: 'production',
+        PORT: 3105,
+      },
+    },
+
     // ------------------------------------------------------------------
     // PENDING APPLICATIONS — uncomment when the app code ships:
     // ------------------------------------------------------------------
