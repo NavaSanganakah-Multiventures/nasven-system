@@ -337,10 +337,11 @@ Content-Type: application/json
 
 ## 4. Courses & Curriculum Management
 
-### 4.1 List Courses
+### 4.1 List Courses (Org-Scoped)
 * **URL:** `GET https://api.nasven.com/api/v1/lms/courses`
 * **Method:** `GET`
 * **RBAC:** Authenticated
+* **Tenant Isolation:** Returns ONLY the courses belonging to the caller's organization (`org_id` from the JWT or `x-org-id` header). Cross-org browsing is available via `GET /lms/marketplace`.
 * **Query Parameters:**
   - `category` (Optional, string): Filter by course category.
   - `status` (Optional, string): Filter by status (`PUBLISHED`, `DRAFT`).

@@ -5,6 +5,7 @@ import { CreatePlanModal } from '@/components/admin/modals/create-plan-modal';
 import { EditPlanModal } from '@/components/admin/modals/edit-plan-modal';
 import { AssignPlanModal } from '@/components/admin/modals/assign-plan-modal';
 import { TestSmtpModal } from '@/components/admin/modals/test-smtp-modal';
+import { CreateTenantModal } from '@/components/admin/modals/create-tenant-modal';
 import { AdminPlan, AdminTenant } from '@/lib/admin-api';
 
 interface AdminModalHostProps {
@@ -21,6 +22,9 @@ interface AdminModalHostProps {
   isTestSmtpOpen: boolean;
   token: string | null;
   onCloseTestSmtp: () => void;
+  isCreateTenantOpen: boolean;
+  onCloseCreateTenant: () => void;
+  onCreateTenant: (payload: any) => Promise<boolean>;
 }
 
 export function AdminModalHost({
@@ -37,6 +41,9 @@ export function AdminModalHost({
   isTestSmtpOpen,
   token,
   onCloseTestSmtp,
+  isCreateTenantOpen,
+  onCloseCreateTenant,
+  onCreateTenant,
 }: AdminModalHostProps) {
   return (
     <>
@@ -65,6 +72,19 @@ export function AdminModalHost({
         token={token || ''}
         onClose={onCloseTestSmtp}
       />
+      {isCreateTenantOpen && token && (
+        <CreateTenantModal
+          onClose={onCloseCreateTenant}
+          onCreated={() => {
+            onCloseCreateTenant();
+          }}
+          token={token}
+          createTenant={async (_token, payload) => {
+            const ok = await onCreateTenant(payload);
+            return { success: ok, message: ok ? '' : 'संस्था निर्माण विफल।' };
+          }}
+        />
+      )}
     </>
   );
 }

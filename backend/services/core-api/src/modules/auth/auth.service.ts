@@ -128,6 +128,7 @@ export class AuthService {
       orgId,
       role,
       permissions,
+      isSuperAdmin: Boolean(user.is_superadmin),
     });
 
     const rawRefreshToken = CryptoEngine.generateSecureToken(32);
@@ -149,7 +150,7 @@ export class AuthService {
   public static async refreshAccessToken(rawRefreshToken: string) {
     const refreshHash = CryptoEngine.sha256(rawRefreshToken);
     const sessionRes = await db.query(
-      `SELECT s.*, u.email FROM user_sessions s
+      `SELECT s.*, u.email, u.is_superadmin FROM user_sessions s
        JOIN users u ON s.user_id = u.id
        WHERE s.refresh_token_hash = $1 AND s.expires_at > CURRENT_TIMESTAMP`,
       [refreshHash]
@@ -176,6 +177,7 @@ export class AuthService {
       orgId,
       role,
       permissions,
+      isSuperAdmin: Boolean(session.is_superadmin),
     });
 
     return { accessToken: newAccessToken, expiresIn: '15m' };
@@ -184,52 +186,5 @@ export class AuthService {
   public static async logout(userId: string) {
     await db.query('DELETE FROM user_sessions WHERE user_id = $1', [userId]);
     return { success: true };
-  }
-
-  public static async listOrgMembers(orgId: string) {
-    const res = await db.query(
-      `SELECT u.id, u.email, u.full_name, u.phone, om.role, om.joined_at
-       FROM organization_members om
-       JOIN users u ON om.user_id = u.id
-       WHERE om.org_id = $1
-       ORDER BY om.joined_at DESC`,
-      [orgId]
-    );
-    return res.rows;
-  }
-
-  public static async addOrgMember(orgId: string, email: string, fullName: string, role: string) {
-    const emailNorm = email.toLowerCase().trim();
-    let userId: string;
-
-    const existing = await db.query('SELECT id FROM users WHERE email = $1', [emailNorm]);
-    if (existing.rows.length > 0) {
-      userId = existing.rows[0].id;
-    } else {
-      const tempHash = await CryptoEngine.hashPassword(CryptoEngine.generateSecureToken(16));
-      const newUser = await db.query(
-        `INSERT INTO users (email, password_hash, full_name, is_verified)
-         VALUES ($1, $2, $3, TRUE) RETURNING id`,
-        [emailNorm, tempHash, fullName]
-      );
-      userId = newUser.rows[0].id;
-    }
-
-    await db.query(
-      `INSERT INTO organization_members (org_id, user_id, role, permissions)
-       VALUES ($1, $2, $3, '[]'::jsonb)
-       ON CONFLICT (org_id, user_id) DO UPDATE SET role = EXCLUDED.role`,
-      [orgId, userId, role]
-    );
-
-    return { userId, email: emailNorm, fullName, role };
-  }
-
-  public static async removeOrgMember(orgId: string, userId: string) {
-    const res = await db.query(
-      `DELETE FROM organization_members WHERE org_id = $1 AND user_id = $2 RETURNING user_id`,
-      [orgId, userId]
-    );
-    return res.rows.length > 0;
   }
 }

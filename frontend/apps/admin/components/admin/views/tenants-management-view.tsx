@@ -1,19 +1,21 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Search, Building2, CheckCircle, ShieldAlert, Award } from 'lucide-react';
+import { Search, Building2, CheckCircle, ShieldAlert, Award, Plus } from 'lucide-react';
 import { AdminTenant, AdminPlan } from '@/lib/admin-api';
 
 interface TenantsManagementViewProps {
   tenants: AdminTenant[];
   plans: AdminPlan[];
   onAssignPlan: (tenant: AdminTenant) => void;
+  onCreateTenant: () => void;
 }
 
 export function TenantsManagementView({
   tenants,
   plans,
   onAssignPlan,
+  onCreateTenant,
 }: TenantsManagementViewProps) {
   const [search, setSearch] = useState('');
 
@@ -34,15 +36,25 @@ export function TenantsManagementView({
           </p>
         </div>
 
-        <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="संस्था या स्लग खोजें..."
-            className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-amber-500/50"
-          />
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onCreateTenant}
+            className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 text-slate-950 font-semibold text-xs flex items-center gap-2 transition shadow-lg shadow-amber-500/20 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            नई संस्था
+          </button>
+
+          <div className="relative w-full sm:w-72">
+            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="संस्था या स्लग खोजें..."
+              className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-amber-500/50"
+            />
+          </div>
         </div>
       </div>
 

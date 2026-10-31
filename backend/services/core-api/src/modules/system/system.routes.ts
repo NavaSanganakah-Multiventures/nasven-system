@@ -18,3 +18,6 @@ systemRouter.post('/migrations/apply', SystemController.applyMigrations);
 
 // Tenant directory inspection (protected by Superadmin)
 systemRouter.get('/tenants', authMiddleware, rbacMiddleware(['OWNER']), SystemController.listTenants);
+
+// New school/gurukul organization onboarding (Superadmin-only, enforced in controller)
+systemRouter.post('/tenants', authMiddleware, SystemController.createTenant);

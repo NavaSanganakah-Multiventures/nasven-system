@@ -34,6 +34,7 @@ export default function AdminPage() {
   const [editingPlan, setEditingPlan] = useState<AdminPlan | null>(null);
   const [assigningTenant, setAssigningTenant] = useState<AdminTenant | null>(null);
   const [isTestSmtpOpen, setIsTestSmtpOpen] = useState(false);
+  const [isCreateTenantOpen, setIsCreateTenantOpen] = useState(false);
 
   const loadAllData = useCallback(async (authToken: string) => {
     try {
@@ -128,6 +129,17 @@ export default function AdminPage() {
       await loadAllData(token);
       return true;
     }
+    return false;
+  };
+
+  const handleCreateTenant = async (payload: any) => {
+    if (!token) return false;
+    const res = await adminApi.createTenant(token, payload);
+    if (res.success) {
+      await loadAllData(token);
+      return true;
+    }
+    alert(res.message || res.error?.message || 'संस्था निर्माण विफल।');
     return false;
   };
 
@@ -264,6 +276,7 @@ export default function AdminPage() {
               onUploadHostingCert={handleUploadHostingCert}
               onApplyHosting={handleApplyHosting}
               onPreviewHosting={handlePreviewHosting}
+              onCreateTenant={() => setIsCreateTenantOpen(true)}
             />
           </div>
         </main>
@@ -283,6 +296,9 @@ export default function AdminPage() {
         isTestSmtpOpen={isTestSmtpOpen}
         token={token}
         onCloseTestSmtp={() => setIsTestSmtpOpen(false)}
+        isCreateTenantOpen={isCreateTenantOpen}
+        onCloseCreateTenant={() => setIsCreateTenantOpen(false)}
+        onCreateTenant={handleCreateTenant}
       />
     </div>
   );

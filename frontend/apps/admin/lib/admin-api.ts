@@ -147,6 +147,18 @@ export const adminApi = {
     return res.json();
   },
 
+  async createTenant(
+    token: string,
+    payload: { name: string; orgType?: string; ownerEmail: string; ownerName: string; ownerPassword: string; ownerPhone?: string }
+  ) {
+    const res = await fetch(`${BASE_URL}/system/tenants`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+    return res.json();
+  },
+
   async getSmtpSettings(token: string): Promise<{ success: boolean; data?: AdminSmtpSettings; error?: any }> {
     const res = await fetch(`${BASE_URL}/settings/smtp`, {
       headers: { Authorization: `Bearer ${token}` },

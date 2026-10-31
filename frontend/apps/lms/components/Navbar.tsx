@@ -15,6 +15,7 @@ import {
   Bell,
   Sparkles,
   LogOut,
+  Users,
 } from 'lucide-react';
 import { StudentProfile } from '@/lib/lmsData';
 import { useAuth } from '@/components/AuthProvider';
@@ -24,6 +25,7 @@ interface NavbarProps {
   onTabChange: (tab: string) => void;
   profile: StudentProfile;
   liveNowCount: number;
+  isManager: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -31,6 +33,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onTabChange,
   profile,
   liveNowCount,
+  isManager,
 }) => {
   const { logout } = useAuth();
   const navItems = [
@@ -46,6 +49,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'notes', label: 'ज्ञान पत्रिका', icon: FileText },
     { id: 'path', label: 'शिक्षण पथ व रिपोर्ट', icon: MapPin },
     { id: 'gamification', label: 'साधना रैंकिंग', icon: TrendingUp },
+    ...(isManager ? [{ id: 'members', label: 'सदस्य प्रबंधन', icon: Users }] : []),
   ];
 
   return (

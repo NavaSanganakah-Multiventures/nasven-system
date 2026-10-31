@@ -41,6 +41,7 @@ interface AdminViewsRouterProps {
   onUploadHostingCert: (id: string, certPem: string, keyPem: string) => Promise<{ ok: boolean; message: string }>;
   onApplyHosting: () => Promise<{ ok: boolean; message: string }>;
   onPreviewHosting: () => Promise<string | null>;
+  onCreateTenant: () => void;
 }
 
 export function AdminViewsRouter({
@@ -66,6 +67,7 @@ export function AdminViewsRouter({
   onUploadHostingCert,
   onApplyHosting,
   onPreviewHosting,
+  onCreateTenant,
 }: AdminViewsRouterProps) {
   switch (activeTab) {
     case 'overview':
@@ -92,6 +94,7 @@ export function AdminViewsRouter({
           tenants={tenants}
           plans={plans}
           onAssignPlan={onAssignPlan}
+          onCreateTenant={onCreateTenant}
         />
       );
     case 'smtp':

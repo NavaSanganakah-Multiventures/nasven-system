@@ -188,8 +188,11 @@ Permanently revokes all active database sessions in `user_sessions` for the call
 ```
 
 ### 3.2 Add Member (`POST /api/v1/auth/users`)
-* **Request Body:** `{ "email": "staff@nasven.com", "fullName": "Staff Member", "role": "STAFF" }`
+* **Request Body:** `{ "email": "staff@nasven.com", "fullName": "Staff Member", "role": "STAFF", "password": "SecurePass123" }`
+* **`role` (required):** One of `OWNER`, `ADMIN`, `MANAGER`, `STAFF`, `STUDENT`, `MEMBER`.
+* **`password` (optional):** Minimum 8 characters. When provided, it becomes the member's login password (new user) or resets an existing member's password. Omitting it creates a login-less placeholder account.
 * **Success Response (HTTP 201 Created):** `{ "success": true, "data": { "userId": "usr_uuid", "email": "staff@nasven.com", "role": "STAFF" } }`
+* **Errors:** `INVALID_ROLE` (400), `WEAK_PASSWORD` (400)
 
 ### 3.3 Remove Member (`DELETE /api/v1/auth/users/:id`)
 * **Success Response (HTTP 200 OK):** `{ "success": true, "message": "Member removed successfully" }`
