@@ -124,7 +124,7 @@ export const SOVEREIGN_VPS_PORT_TOPOLOGY: VpsServiceConfig[] = [
     category: 'frontend',
     port: 3105,
     protocol: 'HTTP',
-    subdomain: 'yagya-ashram.nasven.com',
+    subdomain: 'www.yagyaashram.com',
     internalHost: '127.0.0.1:3105',
     directory: 'frontend/apps/yagya-ashram',
     runtime: 'Next.js 15',

@@ -21,7 +21,7 @@
 | 3102 | CRM | crm.nasven.com |
 | 3103 | Books (planned) | books.nasven.com |
 | 3104 | Astrology (planned) | astrology.nasven.com |
-| 3105 | Yagya Ashram site | yagya-ashram.nasven.com |
+| 3105 | Yagya Ashram site | www.yagyaashram.com |
 | 7880 | LiveKit | livekit.nasven.com |
 | 8000 | Python worker (planned) | internal |
 

@@ -5,7 +5,8 @@
 - **Type:** Next.js 15 Frontend Application (App Router)
 - **Port:** 3105 (internal loopback only — see `rules/03-infrastructure-vps.md`)
 - **PM2 Process:** `nasven-app-yagya-ashram` (see `infrastructure/pm2/ecosystem.config.js`)
-- **Public Domain:** `yagya-ashram.nasven.com` (managed via the hosting panel)
+- **Public Domain:** `www.yagyaashram.com` (`yagyaashram.com` redirects to www —
+  both managed via the hosting panel)
 - **Language:** Hindi (User Interface), English (Code/Commits)
 - **Brand:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED / NASVEN
 
@@ -37,8 +38,9 @@ npm run lint
 2. `npm --prefix frontend/apps/yagya-ashram install --legacy-peer-deps`
 3. `npm --prefix frontend/apps/yagya-ashram run build`
 4. `pm2 restart nasven-app-yagya-ashram` (or start via ecosystem config)
-5. Domains managed via the hosting panel (`yagya-ashram.nasven.com` -> 3105,
-   with the `*.nasven.com` Origin CA certificate).
+5. Domains managed via the hosting panel (`www.yagyaashram.com` -> 3105,
+   `yagyaashram.com` -> redirect to www, with the domain's Origin CA
+   certificate — same flow as nasven.com/navasanganakah.com).
 
 ## 6. Integration
 - Ensure all API endpoints match the documented specs in `backend/docs/*.md`.
