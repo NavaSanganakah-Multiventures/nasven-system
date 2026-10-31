@@ -29,3 +29,12 @@ Aditya Anveshan Swadhyay Vedika is our sovereign LMS portal designed for Gurukul
 - **Org switcher:** Navbar me `OrgSwitcher` dropdown — ek user multiple orgs ka member ho sakta hai; `POST /auth/switch-org` se active org badalta hai (naya token + page reload). Memberships `nasven_memberships` localStorage key me cache hoti hain.
 - **"मेरी संस्थाएँ" page:** `/organizations` — saari memberships, role, verification status (PENDING/VERIFIED/REJECTED), active org switch.
 - **Org-scoped data:** Dashboard `GET /lms/courses` (org-scoped) use karta hai; cross-org catalog `GET /lms/marketplace` se alag hai.
+
+## 4. School ERP Mode (Phase 3)
+- **School-type orgs** (`SCHOOL`/`COLLEGE`/`UNIVERSITY`) ke dashboard me "विद्यालय प्रबंधन" tab dikhta hai — `SchoolErpView` with sub-tabs:
+  - कक्षाएँ (`SchoolBatchesView`) — batch create/list + student enrollment
+  - उपस्थिति (`AttendancePanel`) — daily marking (PRESENT/ABSENT/LATE) + own history
+  - समय-सारणी (`TimetablePanel`) — period slots per batch
+  - अंक/रिपोर्ट (`GradesPanel`) — exam grades + student report card
+  - सूचना-पट्ट (`NoticesPanel`) — school announcements
+- APIs in `lib/api-school.ts` (`/lms/school/*`) — sab org-scoped backend par.
