@@ -10,6 +10,8 @@ import { lmsAPI, getStoredUser, LmsUser } from '@/lib/api';
 import { RoleBadges, DashboardHero, DashboardStats } from '@/components/dashboard-parts';
 import { CourseManagerView } from '@/components/CourseManagerView';
 import { MemberManagementView } from '@/components/MemberManagementView';
+import { SchoolErpView } from '@/components/school/SchoolErpView';
+import { getStoredMemberships } from '@/lib/api-client';
 import { Navbar } from '@/components/Navbar';
 import { CourseCard } from '@/components/CourseCard';
 import { CourseViewerModal } from '@/components/CourseViewerModal';
@@ -108,6 +110,10 @@ export default function DashboardPage() {
   const roleLabel = ROLE_LABELS[stored?.role || user?.role || 'STUDENT'] || 'साधक';
   const isManager = ['OWNER', 'ADMIN', 'MANAGER', 'STAFF'].includes(stored?.role || user?.role || '');
   const displayProfile = user?.fullName ? { ...profile, name: user.fullName } : profile;
+
+  // School ERP mode: active org type SCHOOL/COLLEGE/UNIVERSITY par dikhega
+  const activeMembership = getStoredMemberships()?.find((m) => m.isActiveOrg);
+  const isSchoolMode = ['SCHOOL', 'COLLEGE', 'UNIVERSITY'].includes(activeMembership?.orgType || '');
 
   const handleLessonComplete = (courseId: string, lessonId: string) => {
     setCourses((prev) =>
@@ -230,6 +236,7 @@ export default function DashboardPage() {
         {currentTab === 'quizzes' && <QuizEngineView onQuizCompleted={handleQuizCompleted} />}
         {currentTab === 'notes' && <NotesVaultView />}
         {currentTab === 'members' && isManager && <MemberManagementView />}
+        {currentTab === 'school' && isSchoolMode && <SchoolErpView isManager={isManager} />}
         {currentTab === 'path' && <LearningPathView profile={displayProfile} />}
         {currentTab === 'gamification' && (
           <GamificationView profile={displayProfile} onClaimDailyBonus={() => undefined} />

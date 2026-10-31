@@ -16,10 +16,12 @@ import {
   Sparkles,
   LogOut,
   Users,
+  GraduationCap,
 } from 'lucide-react';
 import { StudentProfile } from '@/lib/lmsData';
 import { useAuth } from '@/components/AuthProvider';
 import { OrgSwitcher } from '@/components/OrgSwitcher';
+import { getStoredMemberships } from '@/lib/api-client';
 
 interface NavbarProps {
   currentTab: string;
@@ -37,6 +39,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   isManager,
 }) => {
   const { logout } = useAuth();
+  const activeOrg = getStoredMemberships()?.find((m) => m.isActiveOrg);
+  const isSchoolMode = ['SCHOOL', 'COLLEGE', 'UNIVERSITY'].includes(activeOrg?.orgType || '');
   const navItems = [
     { id: 'dashboard', label: 'स्वाध्याय कक्ष', icon: BookOpen },
     {
@@ -50,6 +54,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'notes', label: 'ज्ञान पत्रिका', icon: FileText },
     { id: 'path', label: 'शिक्षण पथ व रिपोर्ट', icon: MapPin },
     { id: 'gamification', label: 'साधना रैंकिंग', icon: TrendingUp },
+    ...(isSchoolMode ? [{ id: 'school', label: 'विद्यालय प्रबंधन', icon: GraduationCap }] : []),
     ...(isManager ? [{ id: 'members', label: 'सदस्य प्रबंधन', icon: Users }] : []),
   ];
 
