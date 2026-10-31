@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nasven-official-site",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-09-15",
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS"
+  },
+  // D1 database for inquiries, OTP codes, sessions, and waitlist.
+  // Create it with: npx wrangler d1 create nasven-db
+  // Then replace the database_id below with the id printed by that command.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "nasven-db",
+      "database_id": "7620bf60-bccb-4c5d-b291-1e07ed2f767f",
+      "migrations_dir": "db_migrations"
+    }
+  ],
+  // Cloudflare Email Service binding for OTP dispatch. The sending domain must
+  // be onboarded and verified in the Cloudflare dashboard.
+  "send_email": [
+    {
+      "name": "EMAIL"
+    }
+  ],
+  "vars": {
+    "ENVIRONMENT": "production",
+    "OTP_FROM_ADDRESS": "auth@nasven.com"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

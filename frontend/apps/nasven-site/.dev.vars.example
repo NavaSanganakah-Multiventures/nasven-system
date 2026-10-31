@@ -1,0 +1,6 @@
+# Cloudflare Worker Local Environment Secrets (.dev.vars)
+# Add your environment secrets here for local development. Never commit real credentials.
+ENVIRONMENT=development
+
+# The verified "From" address used by the Email Service binding for OTP mail.
+OTP_FROM_ADDRESS="auth@nasven.com"

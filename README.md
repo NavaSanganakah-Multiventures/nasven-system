@@ -46,6 +46,8 @@ nasven-system/
 │   └── scripts/                 # VPS Hardening, Replication & Staging Scripts
 │
 ├── plan/                        # Enterprise Roadmap & Architecture Knowledge Base
+├── rules/                       # THE CONSTITUTION — supreme rules of the system
+│                                 # (branching, security, infra, DB, deploy, AI)
 ├── .github/workflows/           # GitHub Actions Quality & Drift Pipeline
 └── GEMINI.md                    # Root AI Guardrails & Governance Standard
 ```

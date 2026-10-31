@@ -7,7 +7,22 @@
 **Official Email:** info@navasanganakah.com  
 **Registered Office:** C/O Dheerendra Tripathi, Ward No. 02, Gindorhaat, Biaora, Rajgarh- 465677, MP, India  
 **Corporate Office:** Ward no. 2, Gindorhat, Suthaliya (Dist. Rajgarh), Madhya Pradesh, 465677 India  
-**Repository Designation:** `nasven-backend` (Pure Central Backend Gateway & Engine)
+**Repository Designation:** `nasven-system` (Master Sovereign Monorepo)
+
+---
+
+## 0. THE CONSTITUTION — पहले यह पढ़ें
+
+Before doing ANY work, read the `rules/` folder — it is the constitution of
+this system (`rules/00-SAMVIDHAN.md` first). Absolute rules:
+- **No direct work on `main`** — every task starts on a new branch and merges
+  via pull request (`rules/01-branching-and-git.md`).
+- No hardcoded secrets; production fails fast; least privilege
+  (`rules/02-security.md`).
+- Caddy/domains/certs are managed ONLY through the hosting panel
+  (`rules/03-infrastructure-vps.md`).
+- Additive migrations only; never edit applied migrations
+  (`rules/04-database-migrations.md`).
 
 ---
 
