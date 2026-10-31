@@ -46,6 +46,30 @@ Ek SaaS platform jisme:
 
 ---
 
+## 2b. Enterprise Identity Model (Sir ka nirdesh — IMMUTABLE PRINCIPLE)
+
+**"Pehle hamesha user account banna chahiye; organization create karne ke liye user ka account pehle se hona zaroori hai."**
+
+```
+User Account (identity)  ← hamesha pehle banta hai (email + password)
+      │
+      ├── Organization A (OWNER — khud banayi)
+      ├── Organization B (TEACHER — kisi school ne joda)
+      └── Organization C (STUDENT — admission liya)
+```
+
+| Rule | Detail |
+| :-- | :-- |
+| R1 | **Account first:** koi bhi org create karne se pehle user ka email+password account hona chahiye |
+| R2 | **Org creation authenticated:** `POST /auth/create-org` sirf logged-in user ke liye — org banate hi wo us org ka OWNER ban jata hai |
+| R3 | **Org delete ≠ account delete:** org hatne par sirf membership hat-ti hai, user account zinda rehta hai (identity alag, membership alag) |
+| R4 | **Ek account = N orgs:** ek hi email se kai orgs me OWNER/TEACHER/STUDENT roles |
+| R5 | **Naya user school kholna chahe:** (1) account banaye (student register hi kaafi hai), (2) login karke "नई संस्था बनाएँ" kare |
+
+**Legacy cleanup:** `POST /auth/register-org` (account+org ek saath) ko 2-step me badal diya jayega — frontend ab pehle account banayega, phir `create-org` call karega. `signup` with `orgName` bhi deprecated hoga (org create ab sirf authenticated path se).
+
+---
+
 ## 3. Data Model Changes (Additive Migration 0011)
 
 ### 3.1 `organizations` — new columns

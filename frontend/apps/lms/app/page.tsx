@@ -77,18 +77,18 @@ export default function LandingPage() {
 
             <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-4">
               <Link
-                href="/register"
+                href="/register?mode=org"
                 className="w-full sm:w-auto px-8 py-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 text-slate-950 font-bold text-sm flex items-center justify-center space-x-2 transition shadow-lg shadow-amber-500/20"
               >
-                <span>Start Learning Free</span>
+                <span>अपना विद्यालय/गुरुकुल बनाएँ</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
-                href="#features"
+                href="/register"
                 className="w-full sm:w-auto px-8 py-4 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-sm font-semibold flex items-center justify-center space-x-2 transition"
               >
                 <PlayCircle className="w-4 h-4 text-amber-400" />
-                <span>Explore Features</span>
+                <span>साधक के रूप में जुड़ें</span>
               </Link>
             </div>
           </div>

@@ -204,23 +204,45 @@ Permanently revokes all active database sessions in `user_sessions` for the call
 Ek user account multiple organizations ka member ho sakta hai. Har login par `memberships` list aur `activeOrgId` milta hai; active org sirf verified `switch-org` se badalta hai. **`x-org-id` header ab ignored hai** (security) — org context sirf JWT se aata hai.
 
 ### 3b.1 Self-Service Organization Registration (`POST /api/v1/auth/register-org`)
-Koi bhi vyakti apna School/Gurukul/University/Business register kar sakta hai. Org `PENDING` verification ke saath banta hai aur registrant us org ka OWNER ban jaata hai.
+**Legacy (deprecated):** account+org ek saath banata hai. Naye flow me ise use NAHI karein — enterprise identity model ke mutabik pehle account banta hai, phir org.
 
+### 3b.1b Create Organization for Existing Account (`POST /api/v1/auth/create-org`)
+**Enterprise Identity Model — "pehle account, phir organization".** Logged-in user apne EXISTING account se nayi organization banata hai aur us org ka OWNER ban jata hai. Koi naya user create nahi hota — ek account kai orgs ka malik ho sakta hai.
+
+* **Headers:** `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
 * **Request Body:**
 ```json
 {
   "name": "Aadarsh Gurukul",
   "orgType": "SCHOOL",
-  "ownerEmail": "principal@gurukul.com",
-  "ownerName": "Acharya Ram Sharma",
-  "ownerPassword": "SecurePass123",
-  "ownerPhone": "+919811122233",
   "contactEmail": "office@gurukul.com",
   "contactPhone": "+919811122244"
 }
 ```
-* **Success (201):** org details + OWNER account + tokens. `verificationStatus: "PENDING"` — public marketplace listing locked until superadmin verification.
-* **Errors:** `INVALID_INPUT` (400), `WEAK_PASSWORD` (400), `ORG_REGISTRATION_FAILED` (400).
+* **Success (201):**
+```json
+{
+  "success": true,
+  "data": {
+    "user": { "id": "usr_uuid", "email": "principal@gurukul.com", "orgId": "org_uuid", "role": "OWNER" },
+    "organization": {
+      "orgId": "org_uuid",
+      "name": "Aadarsh Gurukul",
+      "slug": "aadarsh-gurukul-xxxx",
+      "orgType": "SCHOOL",
+      "verificationStatus": "PENDING",
+      "message": "Organization created. Verification is pending — public marketplace listing unlocks after superadmin verification."
+    },
+    "tokens": { "accessToken": "...", "expiresIn": "15m" }
+  }
+}
+```
+* Active org automatically nayi org par switch ho jati hai (`last_active_org_id`).
+* **Errors:** `INVALID_INPUT` (400 — name required), `ORG_CREATE_FAILED` (400 — duplicate slug).
+
+**Flow (frontend):**
+1. Logged-in user → seedha `/auth/create-org`
+2. Naya user → pehle student account (`/auth/student/register`), phir `/auth/create-org`
 
 ### 3b.2 My Organizations (`GET /api/v1/auth/my-orgs`)
 * **Success (200):** `{ "data": { "memberships": [{ "orgId", "orgName", "orgType", "role", "verificationStatus", "isActiveOrg", "joinedAt" }], "activeOrgId" } }`

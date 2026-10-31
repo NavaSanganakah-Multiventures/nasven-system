@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Building2, ChevronDown, CheckCircle2, Clock3, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
+import { Building2, ChevronDown, CheckCircle2, Clock3, RefreshCw, Plus } from 'lucide-react';
 import { OrgMembership, getStoredMemberships } from '@/lib/api-client';
 import { orgAPI } from '@/lib/api-orgs';
 
@@ -128,6 +129,13 @@ export function OrgSwitcher({ activeOrgName }: OrgSwitcherProps) {
             ))}
           </div>
           {message && <div className="px-4 py-2 border-t border-slate-800 text-[11px] text-rose-300">{message}</div>}
+          <Link
+            href="/register?mode=org"
+            onClick={() => setOpen(false)}
+            className="w-full flex items-center gap-2 px-4 py-2.5 border-t border-slate-800 text-xs text-amber-400 hover:bg-slate-800/60 transition cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" /> नई संस्था बनाएँ
+          </Link>
         </div>
       )}
     </div>

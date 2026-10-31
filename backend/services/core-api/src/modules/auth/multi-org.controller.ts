@@ -6,6 +6,7 @@
 
 import { Context } from 'hono';
 import { MultiOrgService } from './multi-org.service';
+import { OrgSwitchService } from './org-switch.service';
 
 export class MultiOrgController {
   public static async registerOrganization(c: Context) {
@@ -69,6 +70,34 @@ export class MultiOrgController {
     }
   }
 
+  /** Enterprise identity model: existing logged-in user creates a new org (OWNER). */
+  public static async createOrganization(c: Context) {
+    try {
+      const user = c.get('user');
+      const body = await c.req.json();
+      if (!body.name) {
+        return c.json(
+          { success: false, error: { code: 'INVALID_INPUT', message: 'name is required' } },
+          400
+        );
+      }
+      const result = await MultiOrgService.createOrgForUser(user.userId, body);
+      return c.json(
+        {
+          success: true,
+          message: 'Organization created. Verification is pending — public marketplace listing unlocks after superadmin verification.',
+          data: result,
+        },
+        201
+      );
+    } catch (err: any) {
+      return c.json(
+        { success: false, error: { code: 'ORG_CREATE_FAILED', message: err.message } },
+        400
+      );
+    }
+  }
+
   public static async switchOrganization(c: Context) {
     try {
       const user = c.get('user');
@@ -79,7 +108,7 @@ export class MultiOrgController {
           400
         );
       }
-      const result = await MultiOrgService.switchOrg(user.userId, body.orgId);
+      const result = await OrgSwitchService.switchOrg(user.userId, body.orgId);
       return c.json({
         success: true,
         message: 'Active organization switched successfully',

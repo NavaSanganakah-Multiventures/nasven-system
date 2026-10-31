@@ -7,13 +7,13 @@ import { orgAPI } from '@/lib/api-orgs';
 import { Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { StudentRegisterForm } from '@/components/StudentRegisterForm';
-import { OrgRegisterForm } from '@/components/OrgRegisterForm';
+import { OrgRegisterForm, OrgFormResult } from '@/components/OrgRegisterForm';
 
 export default function RegisterPage() {
   const [tab, setTab] = useState<'student' | 'org'>('student');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const { signup } = useAuth();
+  const { signup, isAuthenticated, loading: authLoading } = useAuth();
   const router = useRouter();
 
   // ?mode=org — direct "संस्था बनाएँ" entry (org switcher / my-orgs link)
@@ -26,20 +26,31 @@ export default function RegisterPage() {
     if (!res?.success) setError(res?.message || 'An error occurred during registration. Please try again.');
   };
 
-  const handleOrgSubmit = async (data: {
-    name: string;
-    orgType: string;
-    ownerName: string;
-    ownerEmail: string;
-    ownerPhone?: string;
-    ownerPassword: string;
-  }) => {
-    const res = await orgAPI.registerOrg({
-      ...data,
-      contactEmail: data.ownerEmail,
+  /**
+   * ENTERPRISE IDENTITY MODEL:
+   * 1. Logged-in user → seedha /auth/create-org (naya org + OWNER membership)
+   * 2. Naya user → pehle student account, phir /auth/create-org
+   * Account hamesha pehle; org sirf logged-in account se.
+   */
+  const handleOrgSubmit = async (data: OrgFormResult) => {
+    if (!isAuthenticated && data.accountEmail && data.accountPassword) {
+      const accRes = await signup({
+        fullName: data.accountName || data.accountEmail,
+        email: data.accountEmail,
+        password: data.accountPassword,
+      });
+      if (!accRes?.success) {
+        setError(accRes?.message || 'खाता बनाने में त्रुटि हुई।');
+        return;
+      }
+    }
+    const res = await orgAPI.createOrg({
+      name: data.name,
+      orgType: data.orgType,
+      contactEmail: data.contactEmail,
+      contactPhone: data.contactPhone,
     });
     if (res?.success) {
-      // Registered as the new org OWNER — go to the dashboard
       router.push('/dashboard');
     } else {
       setError(res?.message || 'संस्था पंजीकरण विफल रहा। कृपया पुनः प्रयास करें।');
@@ -108,6 +119,7 @@ export default function RegisterPage() {
           ) : (
             <OrgRegisterForm
               isLoading={isLoading}
+              isLoggedIn={isAuthenticated && !authLoading}
               onError={setError}
               onLoading={setIsLoading}
               onSubmit={handleOrgSubmit}
