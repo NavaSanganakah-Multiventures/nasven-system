@@ -24,7 +24,7 @@ export const authAPI = {
         body: JSON.stringify({
           email: data.email,
           password: data.password,
-          name: data.fullName || data.name || 'साधक',
+          fullName: data.fullName || data.name || 'साधक',
         }),
       });
       const result = await parseResult(res, 'पंजीकरण विफल रहा।');
