@@ -147,7 +147,7 @@ export class TwoFactorService {
 
   public static async enableTwoFactor(userId: string, method: string = 'EMAIL_OTP') {
     await db.query(
-      `UPDATE users SET two_factor_enabled = TRUE, two_factor_method = $2, updated_at = CURRENT_TIMESTAMP
+      `UPDATE users SET is_two_factor_enabled = TRUE, two_factor_method = $2, updated_at = CURRENT_TIMESTAMP
        WHERE id = $1`,
       [userId, method]
     );
@@ -166,7 +166,7 @@ export class TwoFactorService {
     }
 
     await db.query(
-      `UPDATE users SET two_factor_enabled = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
+      `UPDATE users SET is_two_factor_enabled = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
       [userId]
     );
     return { success: true, message: 'Two-Factor Authentication disabled.' };
