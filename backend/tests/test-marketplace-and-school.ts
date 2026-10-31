@@ -111,6 +111,33 @@ async function runTest() {
 
   // 6. Marketplace Discovery & Cross-Org Isolation
   console.log('\n6. Marketplace Discovery & Privacy Isolation...');
+  // 6a. New SaaS policy: PENDING orgs are hidden from the public marketplace
+  const preVerifyRes = await fetch(`${BASE_URL}/lms/marketplace?search=Panini`, {
+    headers: { Authorization: `Bearer ${studentToken}` },
+  });
+  const preVerifyData = await preVerifyRes.json();
+  assert(
+    preVerifyData.success && !preVerifyData.data.courses.some((c: any) => c.course_id === org2PublicCourseId),
+    'PENDING org course is hidden from marketplace until verification'
+  );
+
+  // 6b. Superadmin verification lifecycle unlocks the marketplace
+  console.log('\n6b. Superadmin verification lifecycle...');
+  const pendingRes = await fetch(`${BASE_URL}/system/tenants/pending`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  const pendingData = await pendingRes.json();
+  assert(
+    pendingData.success && pendingData.data.tenants.some((t: any) => t.id === org2Id),
+    'Org 2 appears in the superadmin PENDING verification queue'
+  );
+  const verifyRes = await fetch(`${BASE_URL}/system/tenants/${org2Id}/verify`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  const verifyData = await verifyRes.json();
+  assert(verifyData.success, 'Superadmin verifies Org 2 (VERIFIED)');
+
   const marketplaceRes = await fetch(`${BASE_URL}/lms/marketplace?search=Panini`, {
     headers: { Authorization: `Bearer ${studentToken}` },
   });
