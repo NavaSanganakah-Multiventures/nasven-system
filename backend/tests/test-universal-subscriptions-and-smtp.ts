@@ -114,6 +114,17 @@ async function runSubscriptionAndSmtpTests() {
   const registerFreeData = await registerFreeRes.json();
   assert(registerFreeData.success && registerFreeData.data?.tokens?.accessToken, 'Created test Free Organization');
   const freeToken = registerFreeData.data?.tokens?.accessToken;
+  const freeOrgId = registerFreeData.data?.user?.orgId;
+
+  // 6b. New SaaS lifecycle: self-signed-up orgs start PENDING and paid
+  //     subscriptions require superadmin verification.
+  console.log('\n6b. Superadmin verifies the free org (SaaS lifecycle)...');
+  const freeOrgVerifyRes = await fetch(`${BASE_URL}/system/tenants/${freeOrgId}/verify`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${superadminToken}` },
+  });
+  const freeOrgVerifyData = await freeOrgVerifyRes.json();
+  assert(freeOrgVerifyData.success, 'Superadmin verified the free org (VERIFIED)');
 
   // Attempt to save custom SMTP on Free Org (Feature Gated) -> Must fail with 403 UPGRADE_REQUIRED
   const freeSmtpAttempt = await fetch(`${BASE_URL}/settings/smtp`, {
