@@ -10,6 +10,16 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: false,
   },
+  // Friendly aliases: both /plan and /plans open the plans page.
+  async redirects() {
+    return [
+      {
+        source: '/plan',
+        destination: '/plans',
+        permanent: true,
+      },
+    ];
+  },
   // Allow access to remote image placeholder and unoptimize for static export.
   images: {
     unoptimized: true,
