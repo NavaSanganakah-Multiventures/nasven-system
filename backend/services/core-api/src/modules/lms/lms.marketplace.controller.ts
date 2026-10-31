@@ -24,7 +24,10 @@ export class LmsMarketplaceController {
         SELECT c.*, o.name AS institution_name, o.slug AS institution_slug
         FROM lms_courses c
         JOIN organizations o ON c.org_id::text = o.id::text
-        WHERE c.is_published = TRUE AND c.visibility = 'PUBLIC'
+        WHERE c.is_published = TRUE
+          AND c.visibility = 'PUBLIC'
+          AND o.is_active = TRUE
+          AND o.verification_status = 'VERIFIED'
       `;
       const params: any[] = [];
 

@@ -199,6 +199,42 @@ Permanently revokes all active database sessions in `user_sessions` for the call
 
 ---
 
+## 3b. Multi-Org SaaS (Self-Service Organizations)
+
+Ek user account multiple organizations ka member ho sakta hai. Har login par `memberships` list aur `activeOrgId` milta hai; active org sirf verified `switch-org` se badalta hai. **`x-org-id` header ab ignored hai** (security) — org context sirf JWT se aata hai.
+
+### 3b.1 Self-Service Organization Registration (`POST /api/v1/auth/register-org`)
+Koi bhi vyakti apna School/Gurukul/University/Business register kar sakta hai. Org `PENDING` verification ke saath banta hai aur registrant us org ka OWNER ban jaata hai.
+
+* **Request Body:**
+```json
+{
+  "name": "Aadarsh Gurukul",
+  "orgType": "SCHOOL",
+  "ownerEmail": "principal@gurukul.com",
+  "ownerName": "Acharya Ram Sharma",
+  "ownerPassword": "SecurePass123",
+  "ownerPhone": "+919811122233",
+  "contactEmail": "office@gurukul.com",
+  "contactPhone": "+919811122244"
+}
+```
+* **Success (201):** org details + OWNER account + tokens. `verificationStatus: "PENDING"` — public marketplace listing locked until superadmin verification.
+* **Errors:** `INVALID_INPUT` (400), `WEAK_PASSWORD` (400), `ORG_REGISTRATION_FAILED` (400).
+
+### 3b.2 My Organizations (`GET /api/v1/auth/my-orgs`)
+* **Success (200):** `{ "data": { "memberships": [{ "orgId", "orgName", "orgType", "role", "verificationStatus", "isActiveOrg", "joinedAt" }], "activeOrgId" } }`
+
+### 3b.3 Switch Active Organization (`POST /api/v1/auth/switch-org`)
+* **Request Body:** `{ "orgId": "uuid" }`
+* Membership verify karke naya access token deta hai (15m) jisme naya active orgId hai. Superadmin kisi bhi org me switch kar sakta hai; normal users sirf apni active membership wale org me.
+* **Errors:** `SWITCH_ORG_FAILED` (403 — "You are not an active member of this organization")
+
+### 3b.4 Login Response (extended)
+`POST /auth/login` ab `user`, `memberships`, `activeOrgId` aur `tokens` return karta hai — frontend isi se org switcher banata hai. Purane fields (`user.orgId`, `user.role`) backward-compatible rahenge.
+
+---
+
 ## 4. Standard Error Codes
 | Status Code | Error Code | Description |
 |:---|:---|:---|

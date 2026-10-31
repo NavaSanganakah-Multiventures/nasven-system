@@ -7,6 +7,7 @@
 import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
 import { TwoFactorService } from './two-factor.service';
+import { MultiOrgService } from './multi-org.service';
 
 /**
  * Reserved LMS namespace for users who are not a member of any organization.
@@ -20,6 +21,27 @@ const ORGLESS_STUDENT_PERMISSIONS = ['lms:read'];
 
 function orglessStudentNamespace(userId: string): string {
   return `${ORGLESS_STUDENT_NAMESPACE}_${userId}`;
+}
+
+/** Picks the active org: last-used org if still a member, else first membership. */
+async function resolveActiveMembership(
+  userId: string,
+  lastActiveOrgId: string | null
+): Promise<{ orgId: string; role: string; permissions: string[] }> {
+  const memberRes = await db.query(
+    `SELECT om.org_id, om.role, om.permissions
+     FROM organization_members om
+     JOIN organizations o ON o.id = om.org_id AND o.is_active = TRUE
+     WHERE om.user_id = $1 AND om.is_active = TRUE
+     ORDER BY (om.org_id = $2) DESC, om.joined_at ASC LIMIT 1`,
+    [userId, lastActiveOrgId]
+  );
+  const membership = memberRes.rows[0];
+  return {
+    orgId: membership?.org_id || orglessStudentNamespace(userId),
+    role: membership?.role || ORGLESS_STUDENT_ROLE,
+    permissions: membership?.permissions || ORGLESS_STUDENT_PERMISSIONS,
+  };
 }
 
 export class AuthService {
@@ -112,15 +134,8 @@ export class AuthService {
       return TwoFactorService.generateChallenge(user);
     }
 
-    const memberRes = await db.query(
-      `SELECT org_id, role, permissions FROM organization_members WHERE user_id = $1 LIMIT 1`,
-      [user.id]
-    );
-
-    const membership = memberRes.rows[0];
-    const orgId = membership?.org_id || orglessStudentNamespace(user.id);
-    const role = membership?.role || ORGLESS_STUDENT_ROLE;
-    const permissions = membership?.permissions || ORGLESS_STUDENT_PERMISSIONS;
+    const active = await resolveActiveMembership(user.id, user.last_active_org_id || null);
+    const { orgId, role, permissions } = active;
 
     const accessToken = CryptoEngine.signAccessToken({
       userId: user.id,
@@ -141,8 +156,12 @@ export class AuthService {
       [user.id, refreshHash, expiresAt]
     );
 
+    const memberships = await MultiOrgService.listMemberships(user.id, orgId);
+
     return {
       user: { id: user.id, email: user.email, fullName: user.full_name, orgId, role },
+      memberships,
+      activeOrgId: orgId,
       tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '15m' },
     };
   }
@@ -150,7 +169,7 @@ export class AuthService {
   public static async refreshAccessToken(rawRefreshToken: string) {
     const refreshHash = CryptoEngine.sha256(rawRefreshToken);
     const sessionRes = await db.query(
-      `SELECT s.*, u.email, u.is_superadmin FROM user_sessions s
+      `SELECT s.*, u.email, u.is_superadmin, u.last_active_org_id FROM user_sessions s
        JOIN users u ON s.user_id = u.id
        WHERE s.refresh_token_hash = $1 AND s.expires_at > CURRENT_TIMESTAMP`,
       [refreshHash]
@@ -161,15 +180,8 @@ export class AuthService {
     }
 
     const session = sessionRes.rows[0];
-    const memberRes = await db.query(
-      `SELECT org_id, role, permissions FROM organization_members WHERE user_id = $1 LIMIT 1`,
-      [session.user_id]
-    );
-
-    const membership = memberRes.rows[0];
-    const orgId = membership?.org_id || orglessStudentNamespace(session.user_id);
-    const role = membership?.role || ORGLESS_STUDENT_ROLE;
-    const permissions = membership?.permissions || ORGLESS_STUDENT_PERMISSIONS;
+    const active = await resolveActiveMembership(session.user_id, session.last_active_org_id || null);
+    const { orgId, role, permissions } = active;
 
     const newAccessToken = CryptoEngine.signAccessToken({
       userId: session.user_id,
