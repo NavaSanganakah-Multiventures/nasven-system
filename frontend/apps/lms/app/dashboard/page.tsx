@@ -1,29 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Sun,
-  PlayCircle,
-  Video,
-  Award,
   BookOpen,
-  HelpCircle,
-  TrendingUp,
-  Clock,
-  Sparkles,
-  ChevronRight,
-  Filter,
+  AlertTriangle,
 } from 'lucide-react';
-import {
-  INITIAL_COURSES,
-  INITIAL_STUDENT_PROFILE,
-  INITIAL_LIVE_SESSIONS,
-  INITIAL_DOUBTS,
-  Course,
-  StudentProfile,
-  DoubtItem,
-} from '@/lib/lmsData';
-import { AdityaMandala3D } from '@/components/AdityaMandala3D';
+import { Course, StudentProfile, DoubtItem, LiveSession } from '@/lib/lmsData';
+import { lmsAPI, getStoredUser, LmsUser } from '@/lib/api';
+import { RoleBadges, DashboardHero, DashboardStats } from '@/components/dashboard-parts';
 import { Navbar } from '@/components/Navbar';
 import { CourseCard } from '@/components/CourseCard';
 import { CourseViewerModal } from '@/components/CourseViewerModal';
@@ -36,29 +20,73 @@ import { GamificationView } from '@/components/GamificationView';
 import { useAuth } from '@/components/AuthProvider';
 import { useRouter } from 'next/navigation';
 
+const EMPTY_PROFILE: StudentProfile = {
+  name: 'साधक',
+  title: 'साधक',
+  studentId: '—',
+  gyanPoints: 0,
+  streakDays: 0,
+  tierLevel: 'साधक',
+  coursesEnrolled: 0,
+  coursesCompleted: 0,
+  studyHours: 0,
+  badges: [],
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  OWNER: 'स्वामी',
+  ADMIN: 'व्यवस्थापक',
+  MANAGER: 'प्रबंधक',
+  STAFF: 'आचार्य-सहायक',
+  STUDENT: 'साधक',
+  MEMBER: 'सदस्य',
+};
+
 export default function DashboardPage() {
   const [currentTab, setCurrentTab] = useState<string>('dashboard');
-  const [profile, setProfile] = useState<StudentProfile>(INITIAL_STUDENT_PROFILE);
-  const [courses, setCourses] = useState<Course[]>(INITIAL_COURSES);
-  const [liveSessions, setLiveSessions] = useState(INITIAL_LIVE_SESSIONS);
-  const [doubts, setDoubts] = useState<DoubtItem[]>(INITIAL_DOUBTS);
+  const [profile, setProfile] = useState<StudentProfile>(EMPTY_PROFILE);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [liveSessions, setLiveSessions] = useState<LiveSession[]>([]);
+  const [doubts, setDoubts] = useState<DoubtItem[]>([]);
   const [selectedCourseViewer, setSelectedCourseViewer] = useState<Course | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
+  const [loading, setLoading] = useState(true);
+  const [dataError, setDataError] = useState<string | null>(null);
 
   const { isAuthenticated, loading: authLoading, user } = useAuth();
   const router = useRouter();
 
-  React.useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
-      router.push('/login');
-    }
+  useEffect(() => {
+    if (!authLoading && !isAuthenticated) router.push('/login');
   }, [isAuthenticated, authLoading, router]);
 
-  // Update profile name based on auth user
-  // (Moving out of effect to avoid setState in effect, computing it directly if available)
-  const displayProfile = user && user.fullName
-    ? { ...profile, name: user.fullName }
-    : profile;
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let ignore = false;
+    (async () => {
+      setLoading(true);
+      const [profRes, courseRes, liveRes, doubtRes] = await Promise.all([
+        lmsAPI.getProfile(),
+        lmsAPI.getCourses(),
+        lmsAPI.getLiveSessions(),
+        lmsAPI.getDoubts(),
+      ]);
+      if (ignore) return;
+      if (profRes.success && profRes.data) setProfile(profRes.data);
+      if (courseRes.success && Array.isArray(courseRes.data)) setCourses(courseRes.data);
+      if (liveRes.success && Array.isArray(liveRes.data)) setLiveSessions(liveRes.data);
+      if (doubtRes.success && Array.isArray(doubtRes.data)) setDoubts(doubtRes.data);
+      const errors = [profRes, courseRes, liveRes, doubtRes]
+        .filter((r) => !r.success)
+        .map((r) => (r as any).message)
+        .join(' ');
+      setDataError(errors || null);
+      setLoading(false);
+    })();
+    return () => {
+      ignore = true;
+    };
+  }, [isAuthenticated]);
 
   if (authLoading) {
     return (
@@ -67,62 +95,40 @@ export default function DashboardPage() {
       </div>
     );
   }
-
   if (!isAuthenticated) return null;
 
-  // Handle lesson completion with dynamic recalculation of course progress
+  const stored = getStoredUser() as LmsUser | null;
+  const roleLabel = ROLE_LABELS[stored?.role || user?.role || 'STUDENT'] || 'साधक';
+  const isManager = ['OWNER', 'ADMIN', 'MANAGER', 'STAFF'].includes(stored?.role || user?.role || '');
+  const displayProfile = user?.fullName ? { ...profile, name: user.fullName } : profile;
+
   const handleLessonComplete = (courseId: string, lessonId: string) => {
-    setCourses((prevCourses) =>
-      prevCourses.map((c) => {
+    setCourses((prev) =>
+      prev.map((c) => {
         if (c.id !== courseId) return c;
         let total = 0;
         let completed = 0;
-        const updatedModules = c.modules.map((m) => {
-          const updatedLessons = m.lessons.map((l) => {
+        const updatedModules = c.modules.map((m) => ({
+          ...m,
+          lessons: m.lessons.map((l) => {
             total += 1;
-            if (l.id === lessonId || l.completed) {
-              completed += 1;
-              return { ...l, completed: true };
-            }
-            return l;
-          });
-          return { ...m, lessons: updatedLessons };
-        });
-
-        const newPercent = Math.round((completed / (total || 1)) * 100);
-        return { ...c, modules: updatedModules, progressPercent: newPercent };
+            if (l.id === lessonId || l.completed) completed += 1;
+            return l.id === lessonId ? { ...l, completed: true } : l;
+          }),
+        }));
+        return { ...c, modules: updatedModules, progressPercent: Math.round((completed / (total || 1)) * 100) };
       })
     );
-
-    // Award Gyan Points (+30 XP)
-    setProfile((prev) => ({
-      ...prev,
-      gyanPoints: prev.gyanPoints + 30,
-      studyHours: +(prev.studyHours + 0.4).toFixed(1),
-    }));
+    lmsAPI.updateProgress({ courseId, moduleId: 'course', lessonId, progressPercent: 100 }).catch(() => undefined);
   };
 
-  const handleQuizCompleted = (percentage: number, xpEarned: number) => {
-    setProfile((prev) => ({
-      ...prev,
-      gyanPoints: prev.gyanPoints + xpEarned,
-    }));
+  const handleQuizCompleted = async () => {
+    const g = await lmsAPI.getGamificationProfile();
+    if (g.success && g.data) setProfile({ ...profile, gyanPoints: g.data.gyanPoints, streakDays: g.data.streakDays });
   };
 
-  const handleClaimDailyBonus = () => {
-    setProfile((prev) => ({
-      ...prev,
-      gyanPoints: prev.gyanPoints + 50,
-      streakDays: prev.streakDays + 1,
-    }));
-  };
-
-  const handleAddDoubt = (newDoubt: DoubtItem) => {
+  const handleAddDoubt = async (newDoubt: DoubtItem) => {
     setDoubts([newDoubt, ...doubts]);
-    setProfile((prev) => ({
-      ...prev,
-      gyanPoints: prev.gyanPoints + 10,
-    }));
   };
 
   const filteredCourses =
@@ -132,69 +138,32 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-[#060913] text-slate-100 flex flex-col justify-between selection:bg-amber-500 selection:text-slate-950">
-      {/* Top Navigation */}
       <Navbar
         currentTab={currentTab}
         onTabChange={setCurrentTab}
-        profile={profile}
+        profile={displayProfile}
         liveNowCount={liveSessions.filter((s) => s.isLive).length}
       />
 
-      {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
-        {/* VIEW 1: DASHBOARD & COURSES */}
+        <RoleBadges roleLabel={roleLabel} isManager={isManager} />
+
+        {dataError && (
+          <div className="px-4 py-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+            <span>{dataError}</span>
+          </div>
+        )}
+
         {currentTab === 'dashboard' && (
           <div className="space-y-8">
-            {/* Hero Banner with 3D Mandala & Quick Resume */}
-            <div className="relative rounded-3xl bg-gradient-to-r from-slate-950 via-[#0a0f24] to-[#131b38] border border-slate-800/80 p-6 sm:p-8 overflow-hidden shadow-2xl">
-              <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                {/* Left: Greeting & Mission */}
-                <div className="lg:col-span-8 space-y-4">
-                  <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs font-medium">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                    <span>स्वाध्यायान्मा प्रमदः • आत्म-अन्वेषण वेदिका</span>
-                  </div>
-
-                  <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-100 tracking-tight font-serif leading-tight">
-                    प्रणाम, <span className="text-amber-400">{displayProfile.name}</span>!
-                  </h1>
-
-                  <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-                    आदित्यान्वेषण स्वाध्याय वेदिका में आपका स्वागत है। आज का आपका अध्ययन लक्ष्य:{' '}
-                    <strong className="text-amber-300">&ldquo;सूर्य सिद्धान्त: अयनांश एवं भचक्र&rdquo;</strong>{' '}
-                    सत्र पूर्ण करना है।
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-3 pt-2">
-                    <button
-                      onClick={() => setSelectedCourseViewer(courses[0])}
-                      className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 text-slate-950 font-bold text-xs flex items-center space-x-2 transition shadow-lg shadow-amber-500/20 cursor-pointer"
-                    >
-                      <PlayCircle className="w-4 h-4" />
-                      <span>दैनिक स्वाध्याय जारी रखें</span>
-                    </button>
-
-                    <button
-                      onClick={() => setCurrentTab('live')}
-                      className="px-4 py-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-semibold flex items-center space-x-2 transition cursor-pointer"
-                    >
-                      <Video className="w-4 h-4 text-rose-400 animate-pulse" />
-                      <span>लाइव वेदिका में प्रवेश करें</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Right: 3D Celestial Gyroscope / Aditya Mandala */}
-                <div className="lg:col-span-4 flex items-center justify-center">
-                  <div className="relative group">
-                    <AdityaMandala3D size={240} />
-                    <div className="text-center text-[10px] text-amber-400/80 font-mono tracking-wider mt-1">
-                      आदित्य ज्ञान-मण्डल • 3D INTERACTIVE
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <DashboardHero
+              profile={displayProfile}
+              isManager={isManager}
+              courses={courses}
+              onResume={() => setSelectedCourseViewer(courses[0])}
+              onLive={() => setCurrentTab('live')}
+            />
 
             {/* Courses Section */}
             <div className="space-y-4">
@@ -202,14 +171,10 @@ export default function DashboardPage() {
                 <div>
                   <h2 className="text-xl font-bold text-slate-100 font-serif flex items-center space-x-2">
                     <BookOpen className="w-5 h-5 text-amber-400" />
-                    <span>नामांकित स्वाध्याय पाठ्यक्रम (Courses)</span>
+                    <span>स्वाध्याय पाठ्यक्रम</span>
                   </h2>
-                  <p className="text-xs text-slate-400">
-                    प्रामाणिक वैदिक विज्ञान, दर्शन, संस्कृत एवं गणितीय ज्ञान-श्रृंखला
-                  </p>
+                  <p className="text-xs text-slate-400">प्रामाणिक वैदिक विज्ञान, दर्शन, संस्कृत एवं गणितीय ज्ञान-श्रृंखला</p>
                 </div>
-
-                {/* Category Filters */}
                 <div className="flex items-center space-x-1.5 overflow-x-auto text-xs py-1">
                   {['All', 'Astronomy', 'Sanskrit', 'Darshan', 'Mathematics'].map((cat) => (
                     <button
@@ -227,72 +192,56 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              {/* Course Cards Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                {filteredCourses.map((course) => (
-                  <CourseCard
-                    key={course.id}
-                    course={course}
-                    onOpenViewer={setSelectedCourseViewer}
-                  />
-                ))}
-              </div>
+              {loading ? (
+                <div className="py-16 flex justify-center">
+                  <div className="w-8 h-8 border-4 border-amber-500/30 border-t-amber-500 rounded-full animate-spin"></div>
+                </div>
+              ) : filteredCourses.length === 0 ? (
+                <div className="py-16 text-center text-slate-400 text-sm border border-dashed border-slate-800 rounded-2xl">
+                  अभी कोई पाठ्यक्रम उपलब्ध नहीं है — शीघ्र ही नई ज्ञान-श्रृंखला प्रारंभ होगी।
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                  {filteredCourses.map((course) => (
+                    <CourseCard key={course.id} course={course} onOpenViewer={setSelectedCourseViewer} />
+                  ))}
+                </div>
+              )}
             </div>
+
+            {/* Quick stats */}
+            <DashboardStats profile={displayProfile} />
           </div>
         )}
 
-        {/* VIEW 2: LIVE VEDIKA */}
         {currentTab === 'live' && <LiveVedikaView sessions={liveSessions} />}
-
-        {/* VIEW 3: DOUBTS SOLVING */}
-        {currentTab === 'doubts' && (
-          <DoubtSolverView doubts={doubts} onAddDoubt={handleAddDoubt} />
-        )}
-
-        {/* VIEW 4: QUIZZES */}
-        {currentTab === 'quizzes' && (
-          <QuizEngineView onQuizCompleted={handleQuizCompleted} />
-        )}
-
-        {/* VIEW 5: NOTES VAULT */}
+        {currentTab === 'doubts' && <DoubtSolverView doubts={doubts} onAddDoubt={handleAddDoubt} />}
+        {currentTab === 'quizzes' && <QuizEngineView onQuizCompleted={handleQuizCompleted} />}
         {currentTab === 'notes' && <NotesVaultView />}
-
-        {/* VIEW 6: LEARNING PATH */}
         {currentTab === 'path' && <LearningPathView profile={displayProfile} />}
-
-        {/* VIEW 7: GAMIFICATION */}
         {currentTab === 'gamification' && (
-          <GamificationView profile={displayProfile} onClaimDailyBonus={handleClaimDailyBonus} />
+          <GamificationView profile={displayProfile} onClaimDailyBonus={() => undefined} />
         )}
       </main>
 
-      {/* Course Lesson Viewer Modal */}
       <CourseViewerModal
         course={selectedCourseViewer}
         onClose={() => setSelectedCourseViewer(null)}
         onLessonComplete={handleLessonComplete}
       />
 
-      {/* Footer */}
       <footer className="w-full border-t border-slate-800/80 bg-[#04060d] py-6 mt-12 text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center space-x-3">
-            <div className="w-6 h-6 rounded-md bg-amber-500/20 flex items-center justify-center text-amber-400 font-serif font-bold text-xs border border-amber-500/30">
-              आ
-            </div>
+            <div className="w-6 h-6 rounded-md bg-amber-500/20 flex items-center justify-center text-amber-400 font-serif font-bold text-xs border border-amber-500/30">आ</div>
             <div>
-              <span className="font-semibold text-slate-300">
-                NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED
-              </span>
-              <span className="text-[11px] text-slate-500 block">
-                Trade Name: &ldquo;NASVEN&rdquo; • CIN: U62011MP2026OPC087708 | PAN: AAMCN2157L
-              </span>
+              <span className="font-semibold text-slate-300">NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED</span>
+              <span className="text-[11px] text-slate-500 block">Trade Name: &ldquo;NASVEN&rdquo; • CIN: U62011MP2026OPC087708 | PAN: AAMCN2157L</span>
             </div>
           </div>
-
           <div className="flex items-center space-x-6 text-[11px]">
-            <span>Zoho Catalyst Datastore (India DC)</span>
-            <span>Zoho Catalyst AppSail & Linux VPS Engine</span>
+            <span>NASVEN Sovereign VPS Engine (India)</span>
+            <span>100% Self-Hosted PostgreSQL</span>
             <span>DPDP Act 2023 Compliant</span>
           </div>
         </div>

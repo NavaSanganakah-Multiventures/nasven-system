@@ -229,6 +229,15 @@ export const lmsAPI = {
     }
   },
 
+  deleteNote: async (noteId: string) => {
+    try {
+      const res = await withRefresh(`/lms/notes/${noteId}`, { method: 'DELETE' });
+      return parseResult(res, 'टिप्पणी हटाई नहीं गई।');
+    } catch {
+      return networkError();
+    }
+  },
+
   getLearningPath: async () => {
     try {
       const res = await withRefresh('/lms/learning-path');
