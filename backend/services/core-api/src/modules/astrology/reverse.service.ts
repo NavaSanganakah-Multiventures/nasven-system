@@ -10,6 +10,7 @@ export interface ReverseInput {
   targetDegrees?: Record<string, number>;
   targetRashis?: Record<string, number>;
   targetNakshatras?: Record<string, number>;
+  targetPadas?: Record<string, number>;
   startYear: number;
   endYear: number;
   latitude?: number;
@@ -18,7 +19,7 @@ export interface ReverseInput {
 }
 
 export function calculateReverse(input: ReverseInput): ReverseResult {
-  const { targetDegrees, targetRashis, targetNakshatras, startYear, endYear, latitude = 0, longitude = 0, margin } = input;
+  const { targetDegrees, targetRashis, targetNakshatras, targetPadas, startYear, endYear, latitude = 0, longitude = 0, margin } = input;
 
   if ((!targetDegrees && !targetRashis && !targetNakshatras) || !startYear || !endYear) {
     throw new Error(
@@ -36,7 +37,7 @@ export function calculateReverse(input: ReverseInput): ReverseResult {
   }
 
   const customMargin = margin !== undefined ? parseFloat(String(margin)) : null;
-  const criteria: ReverseCriteria = { targetDegrees, targetRashis, targetNakshatras };
+  const criteria: ReverseCriteria = { targetDegrees, targetRashis, targetNakshatras, targetPadas };
 
   return findDateFromCriteria(
     criteria,

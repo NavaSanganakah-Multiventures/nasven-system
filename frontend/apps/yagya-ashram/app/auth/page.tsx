@@ -1,104 +1,192 @@
+'use client';
+
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Yagya Ashram Sovereign Portal — Universal Authentication & SSO
+ */
+
+import React, { useState } from 'react';
 import Link from 'next/link';
+import { Flame, Lock, Mail, User, ArrowRight, ShieldCheck, Phone } from 'lucide-react';
 
 export default function AuthPage() {
+  const [isRegister, setIsRegister] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setMessage(null);
+
+    const endpoint = isRegister ? '/api/v1/auth/register' : '/api/v1/auth/login';
+    const body = isRegister ? { email, password, fullName, phone } : { email, password };
+
+    try {
+      const res = await fetch(`https://api.nasven.com${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      setLoading(false);
+
+      if (data.success) {
+        setMessage({
+          ok: true,
+          text: isRegister
+            ? 'पंजीकरण सफल! आप अब अपने खाते में प्रवेश कर सकते हैं।'
+            : `स्वागत है, ${data.data?.user?.fullName || 'यजमान'} जी! आप सफलतापूर्वक प्रमाणित हो चुके हैं।`,
+        });
+        if (isRegister) setIsRegister(false);
+      } else {
+        setMessage({ ok: false, text: data.error?.message || 'प्रमाणीकरण विफल रहा। कृपया पुनः प्रयास करें।' });
+      }
+    } catch (err: any) {
+      setLoading(false);
+      setMessage({ ok: false, text: 'गेटवे से संपर्क स्थापित नहीं हो सका। कृपया इंटरनेट जांचें।' });
+    }
+  };
+
+  const inputCls = 'w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-600 outline-none focus:border-amber-500 transition';
+
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50">
-      <header className="bg-orange-600 text-white py-4 shadow-md">
-        <div className="container mx-auto px-4">
-          <h1 className="text-2xl font-bold"><Link href="/">यज्ञ आश्रम</Link></h1>
-        </div>
+    <div className="min-h-screen bg-[#080c16] text-slate-100 flex flex-col justify-between font-sans selection:bg-amber-500 selection:text-black">
+      {/* Mini Header */}
+      <header className="p-6 border-b border-slate-900 flex items-center justify-between max-w-7xl mx-auto w-full">
+        <Link href="/" className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-orange-600/20 border border-orange-500/40 flex items-center justify-center text-orange-400">
+            <Flame className="w-5 h-5" />
+          </div>
+          <span className="font-serif text-xl font-bold text-white tracking-wide">यज्ञ आश्रम</span>
+        </Link>
+        <Link href="/" className="text-xs text-slate-400 hover:text-amber-400 transition">
+          ← आश्रम मुख्य पृष्ठ पर लौटें
+        </Link>
       </header>
 
-      <main className="flex-grow flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-md w-full space-y-8 bg-white p-10 rounded-xl shadow-lg">
-          <div>
-            <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-              अपने खाते में प्रवेश करें
+      {/* Main Auth Card */}
+      <main className="flex items-center justify-center p-4 my-8">
+        <div className="w-full max-w-md rounded-3xl bg-[#090e1c] border border-amber-500/30 p-8 shadow-2xl relative overflow-hidden">
+          <div className="text-center mb-6">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold mb-2">
+              <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+              <span>NASVEN यूनिवर्सल सिंगल-साइन-ऑन</span>
+            </div>
+            <h2 className="font-serif text-2xl font-bold text-white">
+              {isRegister ? 'नया यजमान पंजीकरण' : 'यज्ञ आश्रम सदस्य प्रवेश'}
             </h2>
-            <p className="mt-2 text-center text-sm text-gray-600">
-              यज्ञ आश्रम के आध्यात्मिक परिवार का हिस्सा बनें
+            <p className="text-xs text-slate-400 mt-1">
+              {isRegister
+                ? 'आश्रम के आध्यात्मिक व सेवा परिवार से जुड़ें'
+                : 'अपने खाते द्वारा संकल्प एवं अनुष्ठान विवरण देखें'}
             </p>
           </div>
 
-          <form className="mt-8 space-y-6" action="#" method="POST">
-            <div className="rounded-md shadow-sm -space-y-px">
-              <div>
-                <label htmlFor="phone-number" className="sr-only">फ़ोन नंबर</label>
-                <input
-                  id="phone-number"
-                  name="phone"
-                  type="tel"
-                  autoComplete="tel"
-                  required
-                  className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-orange-500 focus:border-orange-500 focus:z-10 sm:text-sm"
-                  placeholder="फ़ोन नंबर दर्ज करें"
-                />
-              </div>
-              <div>
-                <label htmlFor="password" className="sr-only">पासवर्ड</label>
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-orange-500 focus:border-orange-500 focus:z-10 sm:text-sm"
-                  placeholder="पासवर्ड दर्ज करें"
-                />
-              </div>
+          {message && (
+            <div
+              className={`p-3 rounded-xl border text-xs mb-4 text-center ${
+                message.ok
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                  : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+              }`}
+            >
+              {message.text}
             </div>
+          )}
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center">
-                <input
-                  id="remember-me"
-                  name="remember-me"
-                  type="checkbox"
-                  className="h-4 w-4 text-orange-600 focus:ring-orange-500 border-gray-300 rounded"
-                />
-                <label htmlFor="remember-me" className="ml-2 block text-sm text-gray-900">
-                  मुझे याद रखें
-                </label>
+          <form onSubmit={handleSubmit} className="space-y-3.5">
+            {isRegister && (
+              <div>
+                <label className="block text-[11px] font-medium text-slate-300 mb-1">पूरा नाम *</label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+                  <input
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="उदा. आचार्य धीरेंद्र त्रिपाठी"
+                    className={`pl-9.5 ${inputCls}`}
+                  />
+                </div>
               </div>
-
-              <div className="text-sm">
-                <a href="#" className="font-medium text-orange-600 hover:text-orange-500">
-                  पासवर्ड भूल गए?
-                </a>
-              </div>
-            </div>
+            )}
 
             <div>
-              <button
-                type="submit"
-                className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-orange-600 hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500"
-              >
-                लॉग इन करें
-              </button>
+              <label className="block text-[11px] font-medium text-slate-300 mb-1">ईमेल पता *</label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+                <input
+                  required
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="उदा. devotee@yagyaashram.com"
+                  className={`pl-9.5 ${inputCls}`}
+                />
+              </div>
             </div>
+
+            {isRegister && (
+              <div>
+                <label className="block text-[11px] font-medium text-slate-300 mb-1">मोबाइल नंबर (WhatsApp)</label>
+                <div className="relative">
+                  <Phone className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+91 98765 43210"
+                    className={`pl-9.5 ${inputCls}`}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-[11px] font-medium text-slate-300 mb-1">पासवर्ड *</label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+                <input
+                  required
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className={`pl-9.5 ${inputCls}`}
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-orange-600 via-amber-500 to-amber-400 hover:from-orange-500 hover:to-amber-300 text-black font-bold text-xs uppercase tracking-wider transition cursor-pointer disabled:opacity-50 mt-4 flex items-center justify-center gap-1.5"
+            >
+              <span>{loading ? 'प्रमाणीकरण हो रहा है...' : isRegister ? 'खाता बनाएँ' : 'प्रवेश करें'}</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
           </form>
 
-          <div className="mt-6">
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-gray-300" />
-              </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="px-2 bg-white text-gray-500">या</span>
-              </div>
-            </div>
-
-            <div className="mt-6">
-              <a
-                href="#"
-                className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-orange-600 bg-orange-50 hover:bg-orange-100"
-              >
-                नया खाता बनाएँ
-              </a>
-            </div>
+          <div className="pt-5 mt-5 border-t border-slate-800 text-center">
+            <button
+              onClick={() => { setIsRegister(!isRegister); setMessage(null); }}
+              className="text-xs text-amber-400 hover:text-amber-300 transition cursor-pointer font-semibold"
+            >
+              {isRegister ? 'पहले से खाता है? यहाँ लॉग इन करें' : 'नया यजमान खाता बनाना चाहते हैं? यहाँ क्लिक करें'}
+            </button>
           </div>
         </div>
       </main>
+
+      {/* Mini Footer */}
+      <footer className="p-4 border-t border-slate-900 text-center text-[10px] text-slate-500">
+        © {new Date().getFullYear()} यज्ञ आश्रम • नवसङ्गणकः मल्टीवेंचर्स (ओपीसी) प्राइवेट लिमिटेड
+      </footer>
     </div>
   );
 }

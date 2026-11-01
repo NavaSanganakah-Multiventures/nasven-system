@@ -31,6 +31,14 @@ export function getNakshatra(longitude: number): number {
   return Math.floor(longitude / (360 / 27)) + 1;
 }
 
+export function getNakshatraPada(longitude: number): { nakshatra: number; pada: number } {
+  const norm = normalizeAngle(longitude);
+  const totalPada = Math.floor(norm / (360 / 108)) + 1;
+  const nakshatra = Math.floor(norm / (360 / 27)) + 1;
+  const pada = ((totalPada - 1) % 4) + 1;
+  return { nakshatra, pada };
+}
+
 export function getNirayanaLongitude(body: Body, time: AstroTime, observer: Observer): number {
   const eq = Equator(body, time, observer, true, true);
   const ecl = Ecliptic(eq.vec);
@@ -74,6 +82,7 @@ export interface SearchContext {
   target: Record<string, number>;
   isRashiSearch: boolean;
   isNakshatraSearch: boolean;
+  targetPadas?: Record<string, number>;
   observer: Observer;
   MARGIN: number;
   DAILY_MARGIN: number;
@@ -86,7 +95,14 @@ export interface SearchContext {
 export function matchesTarget(ctx: SearchContext, key: string, lon: number, margin: number): boolean {
   const { target, isRashiSearch, isNakshatraSearch } = ctx;
   if (isRashiSearch) return getRashi(lon) === target[key];
-  if (isNakshatraSearch) return getNakshatra(lon) === target[key];
+  if (isNakshatraSearch) {
+    if (getNakshatra(lon) !== target[key]) return false;
+    if (ctx.targetPadas && ctx.targetPadas[key] !== undefined) {
+      const { pada } = getNakshatraPada(lon);
+      if (pada !== ctx.targetPadas[key]) return false;
+    }
+    return true;
+  }
   return angularDistance(lon, target[key]) <= margin;
 }
 

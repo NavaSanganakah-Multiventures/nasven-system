@@ -106,9 +106,13 @@ export const calcNumerology = (input: { year: number; month: number; day: number
 export const calcReverse = (input: {
   targetRashis?: Record<string, number>;
   targetNakshatras?: Record<string, number>;
+  targetPadas?: Record<string, number>;
   targetDegrees?: Record<string, number>;
   startYear: number;
   endYear: number;
+  latitude?: number;
+  longitude?: number;
+  margin?: number;
 }) =>
   astroCall<{ matches?: Array<{ matchedDate: string; accuracy: string }>; totalFound?: number }>(
     '/reverse',

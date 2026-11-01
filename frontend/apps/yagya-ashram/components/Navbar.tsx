@@ -1,0 +1,125 @@
+'use client';
+
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Yagya Ashram Sovereign Portal — Primary Navigation Bar
+ */
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { Flame, Menu, X, User, HeartHandshake } from 'lucide-react';
+
+interface NavbarProps {
+  onOpenBooking: () => void;
+  onOpenDonation: () => void;
+}
+
+export function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <nav className="sticky top-0 z-40 bg-[#080c16]/95 backdrop-blur-md border-b border-amber-500/20 shadow-xl">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-20">
+          {/* Logo & Title */}
+          <Link href="/" className="flex items-center gap-3 group">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-orange-600 via-amber-500 to-amber-300 p-0.5 shadow-lg shadow-orange-500/20 group-hover:scale-105 transition">
+              <div className="w-full h-full bg-[#090d19] rounded-[14px] flex items-center justify-center">
+                <Flame className="w-6 h-6 text-amber-400 animate-pulse" />
+              </div>
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-serif text-xl sm:text-2xl font-bold tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-orange-400">
+                  यज्ञ आश्रम
+                </span>
+                <span className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-mono uppercase bg-amber-500/10 border border-amber-500/30 text-amber-300 rounded-full">
+                  वैदिक पीठ
+                </span>
+              </div>
+              <p className="text-[10px] font-sans text-amber-200/60 tracking-wider">
+                सत्यं वद धर्मं चर • नवसङ्गणकः मल्टीवेंचर्स
+              </p>
+            </div>
+          </Link>
+
+          {/* Desktop Nav Links */}
+          <div className="hidden lg:flex items-center gap-6 text-xs font-semibold text-slate-300">
+            <a href="#services" className="hover:text-amber-300 transition">यज्ञ अनुष्ठान</a>
+            <a href="#projects" className="hover:text-amber-300 transition">आश्रम सेवा प्रकल्प</a>
+            <a href="#panchang" className="hover:text-amber-300 transition">यज्ञ मुहूर्त व पंचांग</a>
+            <a href="#donation" className="hover:text-amber-300 transition">सहयोग एवं दान</a>
+            <a href="#contact" className="hover:text-amber-300 transition">संपर्क</a>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="hidden sm:flex items-center gap-3">
+            <button
+              onClick={onOpenDonation}
+              className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <HeartHandshake className="w-4 h-4 text-amber-400" />
+              <span>सहयोग</span>
+            </button>
+            <button
+              onClick={onOpenBooking}
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-black text-xs font-bold shadow-lg shadow-orange-600/30 transition cursor-pointer flex items-center gap-1.5"
+            >
+              <Flame className="w-4 h-4" />
+              <span>यज्ञ संकल्प</span>
+            </button>
+            <Link
+              href="/auth"
+              className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-amber-400 transition"
+              title="सदस्य प्रवेश (SSO Login)"
+            >
+              <User className="w-4 h-4" />
+            </Link>
+          </div>
+
+          {/* Mobile Hamburger */}
+          <div className="flex sm:hidden items-center gap-2">
+            <button
+              onClick={onOpenBooking}
+              className="px-3 py-1.5 rounded-lg bg-amber-500 text-black text-xs font-bold"
+            >
+              संकल्प
+            </button>
+            <button
+              onClick={() => setIsOpen(!isOpen)}
+              className="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300"
+            >
+              {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile Menu */}
+      {isOpen && (
+        <div className="sm:hidden bg-[#090e1c] border-b border-amber-500/20 px-4 pt-3 pb-6 space-y-3 text-sm font-semibold text-slate-200">
+          <a href="#services" onClick={() => setIsOpen(false)} className="block py-2 hover:text-amber-400">यज्ञ अनुष्ठान</a>
+          <a href="#projects" onClick={() => setIsOpen(false)} className="block py-2 hover:text-amber-400">आश्रम सेवा प्रकल्प</a>
+          <a href="#panchang" onClick={() => setIsOpen(false)} className="block py-2 hover:text-amber-400">यज्ञ मुहूर्त व पंचांग</a>
+          <a href="#donation" onClick={() => setIsOpen(false)} className="block py-2 hover:text-amber-400">सहयोग एवं दान</a>
+          <a href="#contact" onClick={() => setIsOpen(false)} className="block py-2 hover:text-amber-400">संपर्क</a>
+          <div className="pt-3 border-t border-slate-800 flex flex-col gap-2">
+            <button
+              onClick={() => { setIsOpen(false); onOpenDonation(); }}
+              className="w-full py-2.5 rounded-xl bg-slate-900 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5"
+            >
+              <HeartHandshake className="w-4 h-4" /> आश्रम सहयोग
+            </button>
+            <Link
+              href="/auth"
+              onClick={() => setIsOpen(false)}
+              className="w-full py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold text-center"
+            >
+              सदस्य प्रवेश (SSO Login)
+            </Link>
+          </div>
+        </div>
+      )}
+    </nav>
+  );
+}
