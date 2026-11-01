@@ -9,11 +9,10 @@ import { AuthService } from './auth.service';
 import { MemberService } from './member.service';
 import { TwoFactorService } from './two-factor.service';
 import { PasswordResetService } from './password-reset.service';
-import { StudentAuthService } from './student-auth.service';
 import { enforceQuota } from '../subscriptions/quota.service';
 
 export class AuthController {
-  public static async registerStudent(c: Context) {
+  public static async register(c: Context) {
     try {
       const body = await c.req.json();
       if (!body.email || !body.password || !body.fullName) {
@@ -22,32 +21,19 @@ export class AuthController {
           400
         );
       }
-      const result = await StudentAuthService.registerStudent(body);
-      return c.json({ success: true, message: 'Student registered successfully', data: result }, 201);
+      const result = await AuthService.register(body);
+      return c.json({ success: true, message: 'User registered successfully', data: result }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'STUDENT_REGISTRATION_FAILED', message: err.message } }, 400);
+      return c.json({ success: false, error: { code: 'REGISTRATION_FAILED', message: err.message } }, 400);
     }
   }
 
+  public static async registerStudent(c: Context) {
+    return AuthController.register(c);
+  }
+
   public static async signup(c: Context) {
-    try {
-      const body = await c.req.json();
-      if (!body.email || !body.password || !body.fullName) {
-        return c.json(
-          { success: false, error: { code: 'INVALID_INPUT', message: 'Email, password, and fullName are required' } },
-          400
-        );
-      }
-      // If no organization name is given and not an owner signup, default to Global Student Registration
-      if (!body.orgName && body.role !== 'OWNER') {
-        const result = await StudentAuthService.registerStudent(body);
-        return c.json({ success: true, message: 'Student registered successfully', data: result }, 201);
-      }
-      const result = await AuthService.register(body);
-      return c.json({ success: true, data: result }, 201);
-    } catch (err: any) {
-      return c.json({ success: false, error: { code: 'SIGNUP_FAILED', message: err.message } }, 400);
-    }
+    return AuthController.register(c);
   }
 
   public static async login(c: Context) {

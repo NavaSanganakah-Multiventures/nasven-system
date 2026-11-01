@@ -19,7 +19,7 @@ import {
 export const authAPI = {
   signup: async (data: { email: string; password: string; fullName?: string; name?: string }) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/auth/student/register`, {
+      const res = await fetch(`${API_BASE_URL}/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

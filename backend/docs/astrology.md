@@ -3,7 +3,8 @@
 **Base URL:** `https://api.nasven.com/api/v1/astrology`  
 **Brand:** NASVEN — Vedic Jyotish & Ephemeris Engine  
 **Origin:** Rewritten from `NavaSanganakah-Multiventures/astrology-api` per NASVEN rules.  
-**SSO Integration:** Unified Single Sign-On across all `*.nasven.com` applications (`lms.nasven.com`, `astro.nasven.com`, `crm.nasven.com`, `admin.nasven.com`).
+**SSO Integration:** Unified Single Sign-On across all `*.nasven.com` applications (`lms.nasven.com`, `astro.nasven.com`, `crm.nasven.com`, `admin.nasven.com`).  
+**Constitutional Rule 02.5:** Universal Identity & Single User Table Law — All accounts reside strictly in `users`. Obsolete `astrology_users` dropped via Migration `0020`.
 
 All calculation endpoints require credentials:
 - **Public API:** `x-api-key: <api_key>` header (registered user, monthly quota)
@@ -17,17 +18,18 @@ Quota exhaustion returns HTTP 402 (`QUOTA_EXCEEDED`).
 
 ## 1. Unified Authentication & Single Sign-On (SSO)
 
-Astrology accounts are 100% harmonized with the central `users` table via Migration `0019`:
-1. **LMS Student / Central User Auto-Provisioning:**
-   - Any user registered via LMS (`lms.nasven.com`) or Central Auth (`/api/v1/auth/*`) is automatically recognized by the Astrology API.
-   - When an authenticated LMS user calls Astrology endpoints or logs in, the system automatically JIT-provisions their corresponding `astrology_users` record with matching `UUID`, assigns a default `free` plan, and activates an API key in `astrology_api_keys`.
-2. **Astrology Self-Registration Sync:**
-   - Registering via `POST /api/v1/astrology/auth/register` creates records in both `users` and `astrology_users` with matching `UUID`, granting instant access across both LMS and Astrology portals.
-3. **Cross-Subdomain SSO Cookie:**
-   - Auth endpoints attach the `nasven_access_token` cookie with `Domain=.nasven.com; Path=/; SameSite=Lax; Secure; Max-Age=2592000`.
-   - Any app under `*.nasven.com` automatically discovers active sessions without re-authenticating.
+Astrology accounts are 100% harmonized with the central `users` table:
+1. **Universal User Table Law (Rule 02.5):**
+   - No separate user tables. All accounts exist exclusively in `users`.
+   - Domain-specific extensions like API keys and usage tracking reside in `astrology_api_keys`, `astrology_api_usage`, and `astrology_kundlis`, all referencing `users(id) ON DELETE CASCADE`.
+2. **Instant Cross-Portal Zero-Click SSO:**
+   - Any user registered via LMS (`lms.nasven.com`) or Central Auth (`/api/v1/auth/*`) is automatically provisioned with an active `astrology_api_keys` row and default `'free'` plan tier.
+   - Cross-subdomain cookie `nasven_access_token` (`Domain=.nasven.com`) enables seamless login across `lms.nasven.com` and `astro.nasven.com` without re-entering credentials.
+3. **Astrology Self-Registration & Login Endpoints:**
+   - `POST /api/v1/auth/register` and `POST /api/v1/auth/login` serve as universal endpoints.
+   - `POST /api/v1/astrology/auth/register` and `POST /api/v1/astrology/auth/login` serve as module-level aliases backed by central `AuthService`.
 
-### `POST /auth/register`
+### `POST /auth/register` (Module Alias)
 - **Headers:** `Content-Type: application/json`
 - **Body:** `{ "name": "Pandit Ji", "email": "user@nasven.com", "password": "securePassword123" }`
 - **Status:** `201 Created`
@@ -42,7 +44,7 @@ Astrology accounts are 100% harmonized with the central `users` table via Migrat
   }
   ```
 
-### `POST /auth/login`
+### `POST /auth/login` (Module Alias)
 - **Headers:** `Content-Type: application/json`
 - **Body:** `{ "email": "user@nasven.com", "password": "securePassword123" }`
 - **Status:** `200 OK`
@@ -64,7 +66,7 @@ Astrology accounts are 100% harmonized with the central `users` table via Migrat
   }
   ```
 
-### `GET /auth/me` (Bearer Token or SSO Cookie)
+### `GET /auth/me`
 - **Headers:** `Authorization: Bearer <access_token>`
 - **Status:** `200 OK`
 - **Response:**
@@ -81,63 +83,49 @@ Astrology accounts are 100% harmonized with the central `users` table via Migrat
         "api_key": "sk_live_...",
         "api_key_status": "active"
       },
-      "limits": { "dashboard": 100, "api": 50 },
-      "usage": { "month": "2026-11", "api_calls": 0, "dashboard_calls": 3 }
+      "limits": {
+        "dashboard": 100,
+        "api": 50
+      },
+      "usage": {
+        "month": "2026-11",
+        "api_calls": 3,
+        "dashboard_calls": 12
+      }
     }
   }
   ```
 
-### `GET /plans`
-→ 200 `{ success, data: { plans: [{ name, dashboard_limit, api_limit, price_inr }] } }`
-
-### `POST /admin/report-error`
-Body: `{ message, source, lineno, colno, errorStack, userAgent, url }`
-Sends an admin email via the in-house SMTP gateway.
-
-### `POST /kundli` (Bearer)
-Body: `{ name, dateOfBirth, timeOfBirth, latitude, longitude, timezone, chartData }`
-→ 201 saved kundli summary.
-
-### `GET /kundli` (Bearer)
-→ 200 list of saved kundlis (newest first).
-
 ---
 
-## 2. Calculation Endpoints
+## 2. Calculation Endpoints Summary
 
-Common date input (all POST, JSON body):
-
-```json
-{ "year": 1990, "month": 1, "day": 1, "hour": 10, "minute": 30,
-  "timezoneOffset": 5.5, "latitude": 28.6139, "longitude": 77.2090 }
-```
-
-| Endpoint | Description | Extra body fields |
-| --- | --- | --- |
-| `POST /astro` | Planetary positions (Lahiri nirayana, rashi, nakshatra, bhav) | — |
-| `POST /dasha` | Vimshottari dasha tree (5 levels) | `targetDate`, `currentMahadashaOnly` |
-| `POST /dasha/ashtottari` | Ashtottari dasha (108 yrs, 28 nakshatras) | `targetDate` |
-| `POST /dasha/yogini` | Yogini dasha (36 yrs) | `targetDate` |
-| `POST /gochar` | Transit vs natal (lagna + moon based bhavs) | `targetDate` |
-| `POST /transit/rashi` | Exact planet ingress time into a rashi | `planet`, `rashiIndex` (0-11), `startYear` |
-| `POST /transit/nakshatra` | Exact planet ingress time into a nakshatra | `planet`, `nakshatraIndex` (0-26), `startYear` |
-| `POST /varga` | Divisional charts (D1 to D60) | `varga` (1, 2, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60) |
-| `POST /panchang` | Tithi, Vaar, Nakshatra, Yoga, Karana, Rahukal, Gulika | — |
-| `POST /ephemeris` | Ephemeris positions for range of dates | `startDate`, `endDate`, `stepDays` |
-| `POST /ashtakvarga` | Sarvashtakavarga & Bhinnashtakavarga scores | — |
-| `POST /shadbala` | 6-fold planetary strength analysis | — |
-| `POST /bhavachalit` | Equal/Sripati house cusps & planet placements | `system` ('placidus', 'equal', 'sripati') |
-| `POST /sankranti` | Sun solar ingress dates and timings | `year` |
-| `POST /lalkitab` | Lal Kitab planetary aspects & debt analysis | — |
-| `POST /mandochch` | Slow moving apogee points & calculations | — |
-| `POST /numerology` | Pythagorean & Chaldean name/birth number breakdown | `fullName` |
-| `POST /reverse` | Reverse search birth time from planetary positions | `positions` |
-| `POST /chart/svg` | Render South/North Indian Kundli SVG | `chartType`, `varga` |
-| `POST /matchmaking/ashtakoot` | 36-point Guna Milan matching | `boyDetails`, `girlDetails` |
-| `POST /matchmaking/synastry` | Western planetary aspect synastry | `partnerDetails` |
-| `POST /muhurat/vivah` | Auspicious wedding muhurat windows | `startMonth`, `endMonth` |
-| `POST /weather/rain` | Astro-meteorology rainfall predictions | `region` |
-| `POST /weather/saptnadi` | Sapt Nadi planetary cloud/wind indicators | — |
-| `POST /bnn/yogas` | Bhrigu Nandi Nadi combination yogas | — |
-| `POST /bnn/timing` | BNN event timing via Jupiter-Saturn progression | `eventYears` |
-| `POST /bnn/career-marriage` | BNN career and relationship indicators | — |
+| Endpoint | Method | Description |
+|---|---|---|
+| `/astro` | POST | Planetary positions, house cusps, ascendant, ayanamsa |
+| `/dasha` | POST | Vimshottari Mahadasha / Antardasha |
+| `/dasha/ashtottari` | POST | Ashtottari Dasha system (108 yrs) |
+| `/dasha/yogini` | POST | Yogini Dasha system (36 yrs) |
+| `/gochar` | POST | Transit analysis against natal chart |
+| `/transit/rashi` | POST | Rashi entry/exit search |
+| `/transit/nakshatra` | POST | Nakshatra entry/exit search |
+| `/varga` | POST | Divisional charts (D2, D3, D7, D9, D10, D12, D16, D20, D24, D27, D30, D60) |
+| `/panchang` | POST | Tithi, Vaar, Nakshatra, Yoga, Karana |
+| `/ephemeris` | POST | Daily planetary positions |
+| `/ashtakvarga` | POST | Sarvashtakavarga & Bhinnashtakavarga tables |
+| `/shadbala` | POST | 6-fold planetary strength calculation |
+| `/bhavachalit` | POST | Equal / Sripati bhava chalit cusps |
+| `/sankranti` | POST | Solar ingress into rashis |
+| `/lalkitab` | POST | Lal Kitab planetary debits/credits & remedies |
+| `/mandochch` | POST | Aphelion/perihelion & apsis points |
+| `/numerology` | POST | Mulank, Bhagyank, Name number |
+| `/reverse` | POST | Reverse date search from planetary positions |
+| `/chart/svg` | POST | North/South Indian kundli SVG chart |
+| `/matchmaking/ashtakoot` | POST | 36-point Guna Milan |
+| `/matchmaking/synastry` | POST | Western planetary aspect comparison |
+| `/muhurat/vivah` | POST | Auspicious wedding muhurat windows |
+| `/weather/rain` | POST | Classical astro-meteorology rainfall forecast |
+| `/weather/saptnadi` | POST | Sapta Nadi chakra analysis |
+| `/bnn/yogas` | POST | Bhrigu Nandi Nadi combination yogas |
+| `/bnn/timing` | POST | BNN progression timing |
+| `/bnn/career-marriage` | POST | BNN life focus predictions |

@@ -13,6 +13,7 @@ import { ssoAttachCookieMiddleware, ssoClearCookieMiddleware } from '../../middl
 export const authRouter = new Hono();
 
 // Public Authentication & Password Reset Routes with SSO Cookies
+authRouter.post('/register', ssoAttachCookieMiddleware, AuthController.register);
 authRouter.post('/student/register', ssoAttachCookieMiddleware, AuthController.registerStudent);
 authRouter.post('/register-org', ssoAttachCookieMiddleware, MultiOrgController.registerOrganization);
 authRouter.post('/signup', ssoAttachCookieMiddleware, AuthController.signup);

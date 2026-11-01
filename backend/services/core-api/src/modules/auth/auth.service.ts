@@ -1,7 +1,7 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * In-House Authentication Service (Live PostgreSQL 17 Direct Engine)
- * 100% In-House Bcrypt, JWT, Multi-Tenant Session Management & Universal SSO
+ * Enforces Rule 02.5: Strictly single `users` table for all monorepo portals.
  */
 
 import { CryptoEngine } from '../../core/security/crypto';
@@ -44,117 +44,100 @@ export class AuthService {
     fullName: string;
     phone?: string;
     orgName?: string;
+    role?: string;
+    portal?: string;
   }) {
     const emailNorm = params.email.toLowerCase().trim();
     const passwordHash = await CryptoEngine.hashPassword(params.password);
-    const orgName = params.orgName || 'Default Workspace';
-    const orgSlug = `${orgName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Date.now().toString(36)}`;
 
-    try {
-      const existingUser = await db.query('SELECT id FROM users WHERE email = $1', [emailNorm]);
-      if (existingUser.rows.length > 0) {
-        throw new Error('User already exists with this email');
-      }
-
-      const orgRes = await db.query(
-        `INSERT INTO organizations (name, slug, org_type)
-         VALUES ($1, $2, 'BUSINESS') RETURNING id, name`,
-        [orgName, orgSlug]
-      );
-      const orgId = orgRes.rows[0].id;
-
-      const userRes = await db.query(
-        `INSERT INTO users (email, phone, password_hash, full_name, is_verified)
-         VALUES ($1, $2, $3, $4, TRUE) RETURNING id, email, full_name`,
-        [emailNorm, params.phone || null, passwordHash, params.fullName]
-      );
-      const userId = userRes.rows[0].id;
-
-      await db.query(
-        `INSERT INTO organization_members (org_id, user_id, role, permissions)
-         VALUES ($1, $2, 'OWNER', '["*"]'::jsonb)`,
-        [orgId, userId]
-      );
-
-      // Provision Astrology Profile & API key for universal single sign-on
-      try {
-        await db.query(
-          `INSERT INTO astrology_users (id, name, email, password_hash, plan_type)
-           VALUES ($1, $2, $3, $4, 'free')
-           ON CONFLICT (id) DO NOTHING
-           ON CONFLICT (email) DO UPDATE SET id = EXCLUDED.id`,
-          [userId, params.fullName, emailNorm, passwordHash]
-        );
-        const astroApiKey = 'sk_live_' + CryptoEngine.generateSecureToken(24);
-        await db.query(
-          `INSERT INTO astrology_api_keys (user_id, api_key, status)
-           VALUES ($1, $2, 'active') ON CONFLICT DO NOTHING`,
-          [userId, astroApiKey]
-        );
-      } catch {
-        // Non-blocking
-      }
-
-      const accessToken = CryptoEngine.signAccessToken({
-        userId,
-        email: emailNorm,
-        orgId,
-        role: 'OWNER',
-        permissions: ['*'],
-      });
-
-      const rawRefreshToken = CryptoEngine.generateSecureToken(32);
-      const refreshHash = CryptoEngine.sha256(rawRefreshToken);
-      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-
-      await db.query(
-        `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at)
-         VALUES ($1, $2, $3)`,
-        [userId, refreshHash, expiresAt]
-      );
-
-      return {
-        user: { id: userId, email: emailNorm, fullName: params.fullName, orgId, role: 'OWNER' },
-        tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '15m' },
-      };
-    } catch (err: any) {
-      throw new Error(`Registration failed: ${err.message}`);
+    const existingUser = await db.query('SELECT id FROM users WHERE email = $1', [emailNorm]);
+    if (existingUser.rows.length > 0) {
+      throw new Error('An account already exists with this email address');
     }
+
+    let orgId: string;
+    const role = params.orgName ? 'OWNER' : 'STUDENT';
+    let permissions = role === 'OWNER' ? ['*'] : ['lms:read', 'lms:student'];
+
+    if (params.orgName) {
+      const orgSlug = `${params.orgName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Date.now().toString(36)}`;
+      const orgRes = await db.query(
+        `INSERT INTO organizations (name, slug, org_type) VALUES ($1, $2, 'BUSINESS') RETURNING id`,
+        [params.orgName, orgSlug]
+      );
+      orgId = orgRes.rows[0].id;
+    } else {
+      const masterOrg = await db.query(
+        `SELECT id FROM organizations WHERE slug = 'navasanganakah' OR is_active = TRUE ORDER BY created_at ASC LIMIT 1`
+      );
+      orgId = masterOrg.rows[0]?.id || '00000000-0000-0000-0000-000000000001';
+    }
+
+    const userRes = await db.query(
+      `INSERT INTO users (email, phone, password_hash, full_name, is_verified)
+       VALUES ($1, $2, $3, $4, TRUE) RETURNING id, email, full_name`,
+      [emailNorm, params.phone || null, passwordHash, params.fullName]
+    );
+    const userId = userRes.rows[0].id;
+
+    await db.query(
+      `INSERT INTO organization_members (org_id, user_id, role, permissions)
+       VALUES ($1, $2, $3, $4::jsonb) ON CONFLICT (org_id, user_id) DO NOTHING`,
+      [orgId, userId, role, JSON.stringify(permissions)]
+    );
+
+    // Modular Domain Extensions (Universal Baseline)
+    await db.query(
+      `INSERT INTO lms_student_profiles (student_id, org_id, workspace_id, full_name, email, phone)
+       VALUES ($1, $2, 'ws_default', $3, $4, $5)
+       ON CONFLICT (student_id) DO UPDATE SET full_name = EXCLUDED.full_name`,
+      [userId, orgId, params.fullName, emailNorm, params.phone || null]
+    );
+    await db.query(
+      `INSERT INTO lms_gamification_profiles (student_id, org_id, workspace_id, gyan_points, tier_level, tier_title)
+       VALUES ($1, $2, 'ws_default', 0, 1, 'जिज्ञासु (Seeker)')
+       ON CONFLICT (student_id) DO NOTHING`,
+      [userId, orgId]
+    );
+    const astroApiKey = 'sk_live_' + CryptoEngine.generateSecureToken(24);
+    await db.query(
+      `INSERT INTO astrology_api_keys (user_id, api_key, status)
+       VALUES ($1, $2, 'active') ON CONFLICT DO NOTHING`,
+      [userId, astroApiKey]
+    );
+
+    const accessToken = CryptoEngine.signAccessToken({
+      userId,
+      email: emailNorm,
+      orgId,
+      role,
+      permissions,
+      isSuperAdmin: false,
+    });
+
+    const rawRefreshToken = CryptoEngine.generateSecureToken(32);
+    const refreshHash = CryptoEngine.sha256(rawRefreshToken);
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+    await db.query(
+      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at)
+       VALUES ($1, $2, $3)`,
+      [userId, refreshHash, expiresAt]
+    );
+
+    return {
+      user: { id: userId, email: emailNorm, fullName: params.fullName, orgId, role },
+      tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '15m' },
+      astrologyApiKey: astroApiKey,
+    };
   }
 
   public static async login(email: string, pass: string) {
     const emailNorm = email.toLowerCase().trim();
     const userRes = await db.query('SELECT * FROM users WHERE email = $1', [emailNorm]);
-    let user = userRes.rows[0];
+    const user = userRes.rows[0];
 
-    // JIT-provision from astrology_users if not found in core users
-    if (!user) {
-      const astroRes = await db.query('SELECT * FROM astrology_users WHERE email = $1', [emailNorm]);
-      const astroUser = astroRes.rows[0];
-      if (astroUser && (await CryptoEngine.comparePassword(pass, astroUser.password_hash))) {
-        const createdUser = await db.query(
-          `INSERT INTO users (id, email, password_hash, full_name, is_verified)
-           VALUES ($1, $2, $3, $4, TRUE) RETURNING *`,
-          [astroUser.id, emailNorm, astroUser.password_hash, astroUser.name]
-        );
-        user = createdUser.rows[0];
-        const masterOrg = await db.query(
-          `SELECT id FROM organizations WHERE slug = 'navasanganakah' OR is_active = TRUE ORDER BY created_at ASC LIMIT 1`
-        );
-        const defaultOrgId = masterOrg.rows[0]?.id || '00000000-0000-0000-0000-000000000001';
-        await db.query(
-          `INSERT INTO organization_members (org_id, user_id, role, permissions)
-           VALUES ($1, $2, 'STUDENT', '["lms:read", "lms:student"]'::jsonb)
-           ON CONFLICT (org_id, user_id) DO NOTHING`,
-          [defaultOrgId, user.id]
-        );
-      } else {
-        throw new Error('Invalid email or password');
-      }
-    }
-
-    const match = await CryptoEngine.comparePassword(pass, user.password_hash);
-    if (!match) {
+    if (!user || !(await CryptoEngine.comparePassword(pass, user.password_hash))) {
       throw new Error('Invalid email or password');
     }
 

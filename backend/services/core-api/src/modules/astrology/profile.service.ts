@@ -6,15 +6,6 @@
 import { db } from '../../core/db/pool';
 import { generateApiKey } from './usage.service';
 
-interface AstrologyUserRow {
-  id: string;
-  name: string;
-  email: string;
-  password_hash: string;
-  plan_type: string;
-  created_at: string;
-}
-
 export interface MeResponse {
   user: {
     id: string;
@@ -30,59 +21,35 @@ export interface MeResponse {
 }
 
 export async function getMe(userId: string): Promise<MeResponse> {
-  let userRes = await db.query<AstrologyUserRow & { dashboard_limit: number | null; api_limit: number | null }>(
-    `SELECT u.id, u.name, u.email, u.plan_type, u.created_at, p.dashboard_limit, p.api_limit
-       FROM astrology_users u
-       LEFT JOIN astrology_plans p ON u.plan_type = p.name
-      WHERE u.id = $1`,
+  const userRes = await db.query<{ id: string; full_name: string; email: string; created_at: string }>(
+    'SELECT id, full_name, email, created_at FROM users WHERE id = $1',
     [userId]
   );
-  let user = userRes.rows[0];
+  const user = userRes.rows[0];
+  if (!user) throw new Error('User not found');
 
-  if (!user) {
-    const coreUserRes = await db.query<{ id: string; full_name: string; email: string; password_hash: string }>(
-      'SELECT id, full_name, email, password_hash FROM users WHERE id = $1',
-      [userId]
-    );
-    const coreUser = coreUserRes.rows[0];
-    if (!coreUser) throw new Error('User not found');
-
-    const apiKey = generateApiKey();
-    await db.transaction(async (q) => {
-      await q(
-        `INSERT INTO astrology_users (id, name, email, password_hash, plan_type)
-         VALUES ($1, $2, $3, $4, 'free')
-         ON CONFLICT (email) DO UPDATE SET id = EXCLUDED.id, password_hash = EXCLUDED.password_hash`,
-        [coreUser.id, coreUser.full_name, coreUser.email.toLowerCase(), coreUser.password_hash]
-      );
-      await q(
-        `INSERT INTO astrology_api_keys (user_id, api_key, status) VALUES ($1, $2, 'active')
-         ON CONFLICT DO NOTHING`,
-        [coreUser.id, apiKey]
-      );
-    });
-
-    userRes = await db.query<AstrologyUserRow & { dashboard_limit: number | null; api_limit: number | null }>(
-      `SELECT u.id, u.name, u.email, u.plan_type, u.created_at, p.dashboard_limit, p.api_limit
-         FROM astrology_users u
-         LEFT JOIN astrology_plans p ON u.plan_type = p.name
-        WHERE u.id = $1`,
-      [userId]
-    );
-    user = userRes.rows[0];
-  }
-
-  let keyRes = await db.query<{ api_key: string; status: string }>(
-    `SELECT api_key, status FROM astrology_api_keys WHERE user_id = $1 AND status = 'active' ORDER BY created_at ASC LIMIT 1`,
+  const keyRes = await db.query<{ api_key: string; status: string; plan_type: string }>(
+    `SELECT api_key, status, plan_type FROM astrology_api_keys WHERE user_id = $1 AND status = 'active' ORDER BY created_at ASC LIMIT 1`,
     [userId]
   );
-  let apiKey = keyRes.rows[0]?.api_key || null;
-  let keyStatus = keyRes.rows[0]?.status || 'active';
+  const keyRow = keyRes.rows[0];
+  let apiKey = keyRow?.api_key || null;
+  const keyStatus = keyRow?.status || 'active';
+  const planType = keyRow?.plan_type || 'free';
 
   if (!apiKey) {
     apiKey = generateApiKey();
-    await db.query(`INSERT INTO astrology_api_keys (user_id, api_key, status) VALUES ($1, $2, 'active')`, [userId, apiKey]);
+    await db.query(
+      `INSERT INTO astrology_api_keys (user_id, api_key, status, plan_type) VALUES ($1, $2, 'active', 'free')`,
+      [userId, apiKey]
+    );
   }
+
+  const planRes = await db.query<{ dashboard_limit: number; api_limit: number }>(
+    'SELECT dashboard_limit, api_limit FROM astrology_plans WHERE name = $1',
+    [planType]
+  );
+  const planLimits = planRes.rows[0] || { dashboard_limit: 100, api_limit: 50 };
 
   const month = new Date().toISOString().substring(0, 7);
   const usageRes = await db.query<{ source: string; count: string }>(
@@ -100,16 +67,16 @@ export async function getMe(userId: string): Promise<MeResponse> {
   return {
     user: {
       id: user.id,
-      name: user.name,
+      name: user.full_name,
       email: user.email,
-      plan: user.plan_type,
+      plan: planType,
       joined_at: user.created_at,
       api_key: apiKey,
       api_key_status: keyStatus,
     },
     limits: {
-      dashboard: user.dashboard_limit !== null ? Number(user.dashboard_limit) : 100,
-      api: user.api_limit !== null ? Number(user.api_limit) : 50,
+      dashboard: Number(planLimits.dashboard_limit ?? 100),
+      api: Number(planLimits.api_limit ?? 50),
     },
     usage: { month, api_calls: apiCalls, dashboard_calls: dashboardCalls },
   };
