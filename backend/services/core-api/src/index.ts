@@ -22,6 +22,7 @@ import { systemRouter } from './modules/system/system.routes';
 import { hostingRouter } from './modules/hosting/hosting.routes';
 import { subscriptionRouter } from './modules/subscriptions/subscription.routes';
 import { settingsRouter } from './modules/settings/settings.routes';
+import { astrologyRouter } from './modules/astrology/astrology.routes';
 import { db } from './core/db/pool';
 
 export const app = new Hono();
@@ -109,6 +110,7 @@ app.route('/api/v1/system', systemRouter);
 app.route('/api/v1/hosting', hostingRouter);
 app.route('/api/v1/subscriptions', subscriptionRouter);
 app.route('/api/v1/settings', settingsRouter);
+app.route('/api/v1/astrology', astrologyRouter);
 
 // Standard 404 Handler
 app.notFound((c) => {

@@ -1,0 +1,53 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Astrology NASA Module — Usage & Calculation History Logging
+ * Fire-and-forget audit logging; failures never break the API response.
+ */
+
+import crypto from 'node:crypto';
+import { db } from '../../core/db/pool';
+import type { AstrologyAuthContext } from './astrology-auth.middleware';
+
+export function currentMonthKey(): string {
+  return new Date().toISOString().substring(0, 7);
+}
+
+export function logApiUsage(
+  authCtx: AstrologyAuthContext,
+  endpoint: string,
+  requestParams: string,
+  ipAddress: string
+): void {
+  db.query(
+    `INSERT INTO astrology_api_usage (user_id, api_key_id, endpoint, source, year_month, request_params, ip_address)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [authCtx.userId, authCtx.apiKeyId, endpoint, authCtx.source, currentMonthKey(), requestParams, ipAddress]
+  ).catch((err: unknown) => {
+    console.error('[ASTROLOGY-NASA] Failed to log API usage:', err);
+  });
+}
+
+export function logCalculationHistory(
+  endpoint: string,
+  requestParams: unknown,
+  responseData: unknown,
+  ipAddress: string
+): void {
+  db.query(
+    `INSERT INTO astrology_calculation_history (endpoint, request_params, response_data, ip_address)
+     VALUES ($1, $2, $3, $4)`,
+    [endpoint, JSON.stringify(requestParams), JSON.stringify(responseData), ipAddress]
+  ).catch((err: unknown) => {
+    console.error('[ASTROLOGY-NASA] Failed to log calculation history:', err);
+  });
+}
+
+/** API key generation: 'ak_' + 32 random bytes hex (matches reference format). */
+export function generateApiKey(): string {
+  return 'ak_' + crypto.randomBytes(32).toString('hex');
+}
+
+/** Client IP resolution behind Caddy (no third-party header dependency). */
+export function resolveIpAddress(c: { req: { header(name: string): string | undefined } }): string {
+  return c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || c.req.header('x-real-ip') || 'unknown';
+}

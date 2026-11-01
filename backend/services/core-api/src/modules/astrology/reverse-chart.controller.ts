@@ -1,0 +1,42 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Astrology NASA Module — Reverse / Chart SVG Controllers
+ */
+
+import { Context } from 'hono';
+import { calculateReverse, ReverseInput } from './reverse.service';
+import { calculateChartSvg, ChartInput } from './chart.service';
+import { ok, fail, logCalculation, logHistory } from './controller-utils';
+
+export class ReverseController {
+  public static async calculate(c: Context) {
+    try {
+      const body = (await c.req.json()) as ReverseInput;
+      const result = calculateReverse(body);
+      if (result.error) {
+        return fail(c, 'REVERSE_SEARCH_FAILED', result.error, 404);
+      }
+      logCalculation(c, '/api/v1/astrology/reverse', body);
+      logHistory('/api/v1/astrology/reverse', body, result, c);
+      return ok(c, result);
+    } catch (err: any) {
+      return fail(c, 'REVERSE_SEARCH_FAILED', err.message, 400);
+    }
+  }
+}
+
+export class ChartController {
+  public static async svg(c: Context) {
+    try {
+      const body = (await c.req.json()) as ChartInput;
+      const svgContent = calculateChartSvg(body);
+      logCalculation(c, '/api/v1/astrology/chart/svg', body);
+      return c.body(svgContent, 200, {
+        'Content-Type': 'image/svg+xml',
+        'Cache-Control': 'public, max-age=86400',
+      });
+    } catch (err: any) {
+      return fail(c, 'CHART_GENERATION_FAILED', err.message, 400);
+    }
+  }
+}
