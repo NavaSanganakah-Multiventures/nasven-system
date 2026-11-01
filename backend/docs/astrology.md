@@ -119,7 +119,51 @@ Astrology accounts are 100% harmonized with the central `users` table:
 | `/lalkitab` | POST | Lal Kitab planetary debits/credits & remedies |
 | `/mandochch` | POST | Aphelion/perihelion & apsis points |
 | `/numerology` | POST | Mulank, Bhagyank, Name number |
-| `/reverse` | POST | Reverse date search from planetary positions |
+| `/reverse` | POST | Reverse date search (Nashta Jataka) from Nakshatras, Padas, Rashis or Degrees |
+
+### 2.1 Reverse Calculation (नष्ट जातक — Nashta Jataka) Endpoint Specification
+
+- **URL:** `https://api.nasven.com/api/v1/astrology/reverse`
+- **Method:** `POST`
+- **Headers:** `Content-Type: application/json`
+- **Request Body Parameters:**
+  - `targetNakshatras` *(optional object)*: Map of body (`sun`, `moon`, `mars`, `mercury`, `jupiter`, `venus`, `saturn`, `rahu`, `ketu`, `lagna`) to Nakshatra number (1 to 27, Ashwini to Revati).
+  - `targetPadas` *(optional object)*: Map of body to Nakshatra Pada / Charan (1 to 4). Narrowing search to a 3°20' arc.
+  - `targetRashis` *(optional object)*: Map of body to Rashi number (1 to 12, Mesha to Meena).
+  - `targetDegrees` *(optional object)*: Map of body to absolute Nirayana degrees (0.0 to 360.0).
+  - `startYear` *(number, required)*: Earliest calendar year to scan (e.g. 1995).
+  - `endYear` *(number, required)*: Latest calendar year to scan (e.g. 2005).
+  - `latitude` *(number, optional)*: Geographic latitude of birth place (required if `lagna` is used).
+  - `longitude` *(number, optional)*: Geographic longitude of birth place (required if `lagna` is used).
+  - `margin` *(number, optional)*: Degree tolerance margin for degree search (default: 1.0°).
+
+- **Sample Request Payload:**
+```json
+{
+  "targetNakshatras": { "moon": 4, "sun": 1 },
+  "targetPadas": { "moon": 2 },
+  "startYear": 1995,
+  "endYear": 2005,
+  "latitude": 28.6139,
+  "longitude": 77.2090
+}
+```
+
+- **Success Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "totalFound": 2,
+    "matches": [
+      {
+        "matchedDate": "1997-04-18T08:00:00.000Z",
+        "accuracy": "Exact Nakshatra & Pada match"
+      }
+    ]
+  }
+}
+```
 | `/chart/svg` | POST | North/South Indian kundli SVG chart |
 | `/matchmaking/ashtakoot` | POST | 36-point Guna Milan |
 | `/matchmaking/synastry` | POST | Western planetary aspect comparison |

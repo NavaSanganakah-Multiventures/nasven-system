@@ -17,6 +17,7 @@ export interface ReverseCriteria {
   targetDegrees?: Record<string, number>;
   targetRashis?: Record<string, number>;
   targetNakshatras?: Record<string, number>;
+  targetPadas?: Record<string, number>;
 }
 
 export interface ReverseMatch {
@@ -59,6 +60,7 @@ export function findDateFromCriteria(
     target,
     isRashiSearch,
     isNakshatraSearch,
+    targetPadas: criteria.targetPadas,
     observer,
     MARGIN,
     DAILY_MARGIN,
@@ -67,7 +69,7 @@ export function findDateFromCriteria(
     accuracyLabel: isRashiSearch
       ? 'Exact Rashi match started'
       : isNakshatraSearch
-        ? 'Exact Nakshatra match started'
+        ? (criteria.targetPadas && Object.keys(criteria.targetPadas).length > 0 ? 'Exact Nakshatra & Pada match' : 'Exact Nakshatra match started')
         : `Within ${MARGIN} degree margin`,
     currentlyInMatchPeriod: false,
   };
