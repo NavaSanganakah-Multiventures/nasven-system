@@ -2,7 +2,7 @@
 
 **App:** `frontend/apps/astrology` (`@nasven/astrology`)
 **Port:** 3104 (rule 03 port table: "Astrology (planned)")
-**Domain:** `astrology.nasven.com` (hosting panel me add karna hai — panel → domains)
+**Domain:** `astro.nasven.com` (and `astrology.nasven.com`)
 **PM2 name:** `nasven-app-astrology` (ecosystem entry active)
 **Backend:** `backend/services/core-api/src/modules/astrology/` — API doc `backend/docs/astrology.md`
 

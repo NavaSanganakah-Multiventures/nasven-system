@@ -117,7 +117,7 @@ https://books.nasven.com {
 }
 
 # 8. Vedic Astrology & Jyotish Engine (Port 3104)
-https://astrology.nasven.com {
+https://astro.nasven.com, https://astrology.nasven.com {
     tls /etc/ssl/nasven/cert.pem /etc/ssl/nasven/key.pem
     encode zstd gzip
     import security_headers

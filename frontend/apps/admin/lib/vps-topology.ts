@@ -110,7 +110,7 @@ export const SOVEREIGN_VPS_PORT_TOPOLOGY: VpsServiceConfig[] = [
     category: 'frontend',
     port: 3104,
     protocol: 'HTTP',
-    subdomain: 'astrology.nasven.com',
+    subdomain: 'astro.nasven.com',
     internalHost: '127.0.0.1:3104',
     directory: 'frontend/apps/astrology',
     runtime: 'Next.js 15',
