@@ -137,3 +137,24 @@ https://livekit.nasven.com {
         import proxy_opts
     }
 }
+
+# 10. NAVASANGANAKAH Corporate Site (Port 3002) & Astro Alias (Port 3104)
+https://navasanganakah.com, https://www.navasanganakah.com {
+    tls /etc/ssl/nasven/navasanganakah.com/cert.pem /etc/ssl/nasven/navasanganakah.com/key.pem
+    encode zstd gzip
+    import security_headers
+
+    reverse_proxy 127.0.0.1:3002 {
+        import proxy_opts
+    }
+}
+
+https://astro.navasanganakah.com {
+    tls /etc/ssl/nasven/navasanganakah.com/cert.pem /etc/ssl/nasven/navasanganakah.com/key.pem
+    encode zstd gzip
+    import security_headers
+
+    reverse_proxy 127.0.0.1:3104 {
+        import proxy_opts
+    }
+}

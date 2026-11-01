@@ -16,7 +16,7 @@ const USER_KEY = 'astrology_nasa_user';
 const API_KEY_KEY = 'astrology_nasa_api_key';
 
 // ---------------------------------------------------------------------------
-// Cross-Subdomain SSO Cookie Utilities (*.nasven.com)
+// Cross-Subdomain SSO Cookie Utilities (*.nasven.com, *.navasanganakah.com)
 // ---------------------------------------------------------------------------
 export function getCookieDomain(): string {
   if (typeof window === 'undefined') return '';
@@ -154,10 +154,17 @@ export async function astroCall<T>(
     const data = await res.json().catch(() => null);
 
     if (!res.ok) {
-      const msg =
+      let msg =
         data?.error?.message ||
         data?.message ||
         `HTTP Error ${res.status}: ${res.statusText}`;
+
+      if (data?.error?.code === 'MISSING_CREDENTIALS' || res.status === 401) {
+        msg = data?.error?.message || 'कृपया गणना के लिए लॉगिन करें या API Key दर्ज करें।';
+      } else if (data?.error?.code === 'QUOTA_EXCEEDED' || res.status === 402) {
+        msg = data?.error?.message || 'आपकी मासिक गणना सीमा समाप्त हो गई है। कृपया प्लान अपग्रेड करें।';
+      }
+
       return {
         success: false,
         error: { code: data?.error?.code || 'REQUEST_FAILED', message: msg },
@@ -174,7 +181,9 @@ export async function astroCall<T>(
       success: false,
       error: {
         code: 'NETWORK_ERROR',
-        message: err?.message || 'Failed to connect to Astrology API.',
+        message: err?.message
+          ? `नेटवर्क त्रुटि: ${err.message}`
+          : 'नेटवर्क त्रुटि — API से सम्पर्क नहीं हो सका। कृपया पुनः प्रयास करें।',
       },
     };
   }

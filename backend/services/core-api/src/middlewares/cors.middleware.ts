@@ -2,10 +2,10 @@
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Production CORS Security Middleware
  * Strictly whitelist official company domains ONLY: *.nasven.com, *.navasanganakah.com
+ * Supports localhost development and x-api-key for Astrology & Public API consumers.
  */
 
 import { Context, Next } from 'hono';
-import { env } from '../core/config/env';
 
 export async function corsMiddleware(c: Context, next: Next) {
   const origin = c.req.header('Origin');
@@ -32,7 +32,11 @@ export async function corsMiddleware(c: Context, next: Next) {
 
   c.header('Access-Control-Allow-Origin', origin);
   c.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-  c.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-org-id, x-client-version');
+  c.header(
+    'Access-Control-Allow-Headers',
+    'Content-Type, Authorization, x-api-key, x-org-id, x-client-version, Accept, X-Requested-With'
+  );
+  c.header('Access-Control-Expose-Headers', 'Content-Length, Content-Type, x-request-id');
   c.header('Access-Control-Allow-Credentials', 'true');
   c.header('Access-Control-Max-Age', '86400');
 
@@ -47,15 +51,14 @@ export async function corsMiddleware(c: Context, next: Next) {
 }
 
 function checkAllowedOrigin(origin: string): boolean {
-  if (env.NODE_ENV !== 'production') {
-    if (
-      origin.startsWith('http://localhost:') ||
-      origin.startsWith('http://127.0.0.1:') ||
-      origin.includes('.run.app') ||
-      origin.includes('localhost')
-    ) {
-      return true;
-    }
+  if (
+    origin.startsWith('http://localhost:') ||
+    origin === 'http://localhost' ||
+    origin.startsWith('http://127.0.0.1:') ||
+    origin === 'http://127.0.0.1' ||
+    origin.includes('.run.app')
+  ) {
+    return true;
   }
 
   try {
@@ -73,4 +76,3 @@ function checkAllowedOrigin(origin: string): boolean {
     return false;
   }
 }
-
