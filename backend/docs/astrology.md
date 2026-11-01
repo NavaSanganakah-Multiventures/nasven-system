@@ -1,12 +1,13 @@
 # Astrology NASA API Documentation
 
-**Base URL:** `https://api.nasven.com/api/v1/astrology`
-**Brand:** NASVEN — Vedic Jyotish & Ephemeris Engine
-**Origin:** Rewritten from `NavaSanganakah-Multiventures/astrology-api` per NASVEN rules.
+**Base URL:** `https://api.nasven.com/api/v1/astrology`  
+**Brand:** NASVEN — Vedic Jyotish & Ephemeris Engine  
+**Origin:** Rewritten from `NavaSanganakah-Multiventures/astrology-api` per NASVEN rules.  
+**SSO Integration:** Unified Single Sign-On across all `*.nasven.com` applications (`lms.nasven.com`, `astro.nasven.com`, `crm.nasven.com`, `admin.nasven.com`).
 
 All calculation endpoints require credentials:
 - **Public API:** `x-api-key: <api_key>` header (registered user, monthly quota)
-- **Dashboard:** `Authorization: Bearer <access_token>`
+- **Dashboard & Cross-App:** `Authorization: Bearer <access_token>` or SSO Cookie `nasven_access_token` on `Domain=.nasven.com`.
 
 Errors use the NASVEN envelope:
 `{ "success": false, "error": { "code": "...", "message": "..." } }`.
@@ -14,16 +15,77 @@ Quota exhaustion returns HTTP 402 (`QUOTA_EXCEEDED`).
 
 ---
 
-## 1. Public Endpoints
+## 1. Unified Authentication & Single Sign-On (SSO)
+
+Astrology accounts are 100% harmonized with the central `users` table via Migration `0019`:
+1. **LMS Student / Central User Auto-Provisioning:**
+   - Any user registered via LMS (`lms.nasven.com`) or Central Auth (`/api/v1/auth/*`) is automatically recognized by the Astrology API.
+   - When an authenticated LMS user calls Astrology endpoints or logs in, the system automatically JIT-provisions their corresponding `astrology_users` record with matching `UUID`, assigns a default `free` plan, and activates an API key in `astrology_api_keys`.
+2. **Astrology Self-Registration Sync:**
+   - Registering via `POST /api/v1/astrology/auth/register` creates records in both `users` and `astrology_users` with matching `UUID`, granting instant access across both LMS and Astrology portals.
+3. **Cross-Subdomain SSO Cookie:**
+   - Auth endpoints attach the `nasven_access_token` cookie with `Domain=.nasven.com; Path=/; SameSite=Lax; Secure; Max-Age=2592000`.
+   - Any app under `*.nasven.com` automatically discovers active sessions without re-authenticating.
 
 ### `POST /auth/register`
-Body: `{ name, email, password }` → 201 `{ success, data: { message, apiKey } }`
+- **Headers:** `Content-Type: application/json`
+- **Body:** `{ "name": "Pandit Ji", "email": "user@nasven.com", "password": "securePassword123" }`
+- **Status:** `201 Created`
+- **Response:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "message": "User registered successfully. You can now login.",
+      "apiKey": "sk_live_..."
+    }
+  }
+  ```
 
 ### `POST /auth/login`
-Body: `{ email, password }` → 200 `{ success, data: { token, user } }`
+- **Headers:** `Content-Type: application/json`
+- **Body:** `{ "email": "user@nasven.com", "password": "securePassword123" }`
+- **Status:** `200 OK`
+- **Response Headers:** `Set-Cookie: nasven_access_token=<jwt>; Domain=.nasven.com; Path=/; SameSite=Lax; Secure`
+- **Response:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "token": "eyJhbGciOi...",
+      "user": {
+        "id": "e32f23bd-3b28-400f-b2f2-f4d211057d4e",
+        "name": "Pandit Ji",
+        "email": "user@nasven.com",
+        "plan": "free",
+        "api_key": "sk_live_..."
+      }
+    }
+  }
+  ```
 
-### `GET /auth/me` (Bearer)
-→ 200 `{ success, data: { user, limits, usage } }`
+### `GET /auth/me` (Bearer Token or SSO Cookie)
+- **Headers:** `Authorization: Bearer <access_token>`
+- **Status:** `200 OK`
+- **Response:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "user": {
+        "id": "e32f23bd-3b28-400f-b2f2-f4d211057d4e",
+        "name": "Pandit Ji",
+        "email": "user@nasven.com",
+        "plan": "free",
+        "joined_at": "2026-11-01T10:00:00Z",
+        "api_key": "sk_live_...",
+        "api_key_status": "active"
+      },
+      "limits": { "dashboard": 100, "api": 50 },
+      "usage": { "month": "2026-11", "api_calls": 0, "dashboard_calls": 3 }
+    }
+  }
+  ```
 
 ### `GET /plans`
 → 200 `{ success, data: { plans: [{ name, dashboard_limit, api_limit, price_inr }] } }`
@@ -58,40 +120,24 @@ Common date input (all POST, JSON body):
 | `POST /dasha/yogini` | Yogini dasha (36 yrs) | `targetDate` |
 | `POST /gochar` | Transit vs natal (lagna + moon based bhavs) | `targetDate` |
 | `POST /transit/rashi` | Exact planet ingress time into a rashi | `planet`, `rashiIndex` (0-11), `startYear` |
-| `POST /transit/nakshatra` | Exact planet ingress into a nakshatra | `planet`, `nakshatraIndex` (0-26), `startYear` |
-| `POST /varga` | 16 divisional charts (D1..D60) | `method: "parashari"` |
-| `POST /panchang` | Tithi, nakshatra, yoga, karana, vaar, rise/set | — |
-| `POST /ephemeris` | RA/Dec, ecliptic lon/lat, distance, retrograde | — |
-| `POST /ashtakvarga` | Bhinna + Sarva ashtakvarga bindus | — |
-| `POST /shadbala` | Six-fold strength (virupas/rupas) | — |
-| `POST /bhavachalit` | Sri Pati (Porphyry) house boundaries + planets | — |
-| `POST /sankranti` | Solar ingress into a rashi | `{ year, rashiIndex }` |
-| `POST /lalkitab` | Lal Kitab houses (from lagna) | `dateIST` or date fields |
-| `POST /mandochch` | Apogee/perigee planetary states | `{ dateString: "YYYY-MM-DD" }` |
-| `POST /numerology` | Moolank / Bhagyank / Namank | `name` optional |
-| `POST /reverse` | Nashta Jataka reverse date search | `targetRashis` / `targetNakshatras` / `targetDegrees`, `startYear`, `endYear`, `margin` |
-| `POST /chart/svg` | Kundli SVG (north/south style, any varga) | `style`, `varga` — returns `image/svg+xml` |
-| `POST /matchmaking/ashtakoot` | 8-koota gun milan (36 points) | `{ boyProfile, girlProfile }` with `dateIST` |
-| `POST /matchmaking/synastry` | Deep synastry + saptamesh analysis | `{ boyProfile, girlProfile }` with `dateIST` |
-| `POST /muhurat/vivah` | Vivah muhurat days (green/yellow/red) | `{ boyDetails, girlDetails, startDate, endDate, latitude, longitude }` |
-| `POST /weather/rain` | Vedic rain probability (Megh Garbha, 195-day rule) | `{ dateIST, lat, lon }` |
-| `POST /weather/saptnadi` | Sapt Nadi Chakra mapping of all 9 grahas | `{ dateIST }` |
-| `POST /bnn/yogas` | Bhrigu Nandi Nadi yogas | `{ dateString }` |
-| `POST /bnn/timing` | BNN progressed Jupiter timing | `{ dateString, targetAge }` |
-| `POST /bnn/career-marriage` | BNN career + marriage prediction | `{ dateString, gender }` |
-
-### `dateIST` format
-`"DD/MM/YYYY, HH:MM:SS AM/PM"` — e.g. `"25/06/1990, 10:30:00 AM"`.
-
----
-
-## 3. Database
-
-Tables (all prefixed `astrology_*` in `nasven_db`, migration `0018`):
-
-- `astrology_plans` — free / pro / enterprise limits
-- `astrology_users` — API product users (bcrypt hashes)
-- `astrology_api_keys` — `ak_…` keys with active/revoked status
-- `astrology_api_usage` — monthly quota counters (indexed)
-- `astrology_calculation_history` — full request/response audit
-- `astrology_kundlis` — saved kundlis per user
+| `POST /transit/nakshatra` | Exact planet ingress time into a nakshatra | `planet`, `nakshatraIndex` (0-26), `startYear` |
+| `POST /varga` | Divisional charts (D1 to D60) | `varga` (1, 2, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60) |
+| `POST /panchang` | Tithi, Vaar, Nakshatra, Yoga, Karana, Rahukal, Gulika | — |
+| `POST /ephemeris` | Ephemeris positions for range of dates | `startDate`, `endDate`, `stepDays` |
+| `POST /ashtakvarga` | Sarvashtakavarga & Bhinnashtakavarga scores | — |
+| `POST /shadbala` | 6-fold planetary strength analysis | — |
+| `POST /bhavachalit` | Equal/Sripati house cusps & planet placements | `system` ('placidus', 'equal', 'sripati') |
+| `POST /sankranti` | Sun solar ingress dates and timings | `year` |
+| `POST /lalkitab` | Lal Kitab planetary aspects & debt analysis | — |
+| `POST /mandochch` | Slow moving apogee points & calculations | — |
+| `POST /numerology` | Pythagorean & Chaldean name/birth number breakdown | `fullName` |
+| `POST /reverse` | Reverse search birth time from planetary positions | `positions` |
+| `POST /chart/svg` | Render South/North Indian Kundli SVG | `chartType`, `varga` |
+| `POST /matchmaking/ashtakoot` | 36-point Guna Milan matching | `boyDetails`, `girlDetails` |
+| `POST /matchmaking/synastry` | Western planetary aspect synastry | `partnerDetails` |
+| `POST /muhurat/vivah` | Auspicious wedding muhurat windows | `startMonth`, `endMonth` |
+| `POST /weather/rain` | Astro-meteorology rainfall predictions | `region` |
+| `POST /weather/saptnadi` | Sapt Nadi planetary cloud/wind indicators | — |
+| `POST /bnn/yogas` | Bhrigu Nandi Nadi combination yogas | — |
+| `POST /bnn/timing` | BNN event timing via Jupiter-Saturn progression | `eventYears` |
+| `POST /bnn/career-marriage` | BNN career and relationship indicators | — |

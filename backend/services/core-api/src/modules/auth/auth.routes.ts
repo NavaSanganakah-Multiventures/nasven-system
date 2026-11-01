@@ -1,7 +1,6 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Auth and User Management Routes
- * Includes 2FA Verification and Password Reset Lifecycles
+ * Auth and User Management Routes with Universal SSO Cookie Support
  */
 
 import { Hono } from 'hono';
@@ -9,25 +8,26 @@ import { AuthController } from './auth.controller';
 import { MultiOrgController } from './multi-org.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { rbacMiddleware } from '../../middlewares/rbac.middleware';
+import { ssoAttachCookieMiddleware, ssoClearCookieMiddleware } from '../../middlewares/sso-cookie.middleware';
 
 export const authRouter = new Hono();
 
-// Public Authentication & Password Reset Routes
-authRouter.post('/student/register', AuthController.registerStudent);
-authRouter.post('/register-org', MultiOrgController.registerOrganization);
-authRouter.post('/signup', AuthController.signup);
-authRouter.post('/login', AuthController.login);
-authRouter.post('/2fa/verify', AuthController.verifyTwoFactor);
+// Public Authentication & Password Reset Routes with SSO Cookies
+authRouter.post('/student/register', ssoAttachCookieMiddleware, AuthController.registerStudent);
+authRouter.post('/register-org', ssoAttachCookieMiddleware, MultiOrgController.registerOrganization);
+authRouter.post('/signup', ssoAttachCookieMiddleware, AuthController.signup);
+authRouter.post('/login', ssoAttachCookieMiddleware, AuthController.login);
+authRouter.post('/2fa/verify', ssoAttachCookieMiddleware, AuthController.verifyTwoFactor);
 authRouter.post('/forgot-password', AuthController.forgotPassword);
 authRouter.post('/reset-password', AuthController.resetPassword);
-authRouter.post('/refresh', AuthController.refresh);
+authRouter.post('/refresh', ssoAttachCookieMiddleware, AuthController.refresh);
 
 // Protected User Profile, Multi-Org & 2FA Management Routes
 authRouter.get('/me', authMiddleware, AuthController.getProfile);
 authRouter.get('/my-orgs', authMiddleware, MultiOrgController.myOrganizations);
 authRouter.post('/create-org', authMiddleware, MultiOrgController.createOrganization);
 authRouter.post('/switch-org', authMiddleware, MultiOrgController.switchOrganization);
-authRouter.post('/logout', authMiddleware, AuthController.logout);
+authRouter.post('/logout', authMiddleware, ssoClearCookieMiddleware, AuthController.logout);
 authRouter.post('/2fa/enable', authMiddleware, AuthController.enableTwoFactor);
 authRouter.post('/2fa/disable', authMiddleware, AuthController.disableTwoFactor);
 

@@ -14,6 +14,12 @@ export function useIsMounted(): boolean {
   );
 }
 
+function getCookie(name: string): string | null {
+  if (typeof window === 'undefined') return null;
+  const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
+  return match ? decodeURIComponent(match[2]) : null;
+}
+
 function subscribeAuth(callback: () => void) {
   if (typeof window === 'undefined') return () => {};
   window.addEventListener(AUTH_EVENT, callback);
@@ -28,6 +34,7 @@ export function setAdminSession(token: string | null, user: unknown = null) {
   if (typeof window === 'undefined') return;
   if (token) {
     localStorage.setItem('nasven_admin_token', token);
+    localStorage.setItem('nasven_access_token', token);
     if (user) {
       localStorage.setItem('nasven_admin_user', JSON.stringify(user));
     }
@@ -45,7 +52,11 @@ export function useAdminSession() {
     subscribeAuth,
     () => {
       try {
-        return localStorage.getItem('nasven_admin_token');
+        return (
+          localStorage.getItem('nasven_admin_token') ||
+          localStorage.getItem('nasven_access_token') ||
+          getCookie('nasven_access_token')
+        );
       } catch {
         return null;
       }
@@ -57,7 +68,7 @@ export function useAdminSession() {
     subscribeAuth,
     () => {
       try {
-        const u = localStorage.getItem('nasven_admin_user');
+        const u = localStorage.getItem('nasven_admin_user') || localStorage.getItem('nasven_user');
         return u ? JSON.parse(u) : null;
       } catch {
         return null;

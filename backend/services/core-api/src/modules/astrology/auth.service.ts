@@ -1,13 +1,14 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Astrology NASA Module — Auth Service (register / login / me)
- * bcrypt hashing + in-house CryptoEngine JWT (reference used plain SHA-256,
- * upgraded per Rule 02 security constitution).
+ * Astrology NASA Module — Auth Service (Unified SSO & Master User Sync)
+ * 100% In-house Bcrypt, CryptoEngine JWT, bidirectional core `users` synchronization.
  */
 
 import { db } from '../../core/db/pool';
 import { CryptoEngine, TokenPayload } from '../../core/security/crypto';
 import { generateApiKey } from './usage.service';
+export { getMe } from './profile.service';
+export type { MeResponse } from './profile.service';
 
 interface AstrologyUserRow {
   id: string;
@@ -30,9 +31,11 @@ export async function registerUser(
 ): Promise<{ message: string; apiKey: string }> {
   const emailNorm = email.trim().toLowerCase();
 
-  const existing = await db.query('SELECT id FROM astrology_users WHERE email = $1', [emailNorm]);
-  if (existing.rows.length > 0) {
-    throw new Error('User with this email already exists.');
+  const existingAstro = await db.query('SELECT id FROM astrology_users WHERE email = $1', [emailNorm]);
+  const existingCore = await db.query('SELECT id FROM users WHERE email = $1', [emailNorm]);
+
+  if (existingAstro.rows.length > 0 || existingCore.rows.length > 0) {
+    throw new Error('User with this email already exists. Please login.');
   }
 
   const passwordHash = await CryptoEngine.hashPassword(password);
@@ -40,13 +43,31 @@ export async function registerUser(
 
   await db.transaction(async (q) => {
     const userRes = await q(
-      `INSERT INTO astrology_users (name, email, password_hash, plan_type)
-       VALUES ($1, $2, $3, 'free') RETURNING id`,
-      [name.trim(), emailNorm, passwordHash]
+      `INSERT INTO users (email, password_hash, full_name, is_verified)
+       VALUES ($1, $2, $3, TRUE) RETURNING id`,
+      [emailNorm, passwordHash, name.trim()]
+    );
+    const userId = userRes.rows[0].id;
+
+    const masterOrg = await q(
+      `SELECT id FROM organizations WHERE slug = 'navasanganakah' OR is_active = TRUE ORDER BY created_at ASC LIMIT 1`
+    );
+    const orgId = masterOrg.rows[0]?.id || '00000000-0000-0000-0000-000000000001';
+    await q(
+      `INSERT INTO organization_members (org_id, user_id, role, permissions)
+       VALUES ($1, $2, 'STUDENT', '["lms:read", "lms:student"]'::jsonb)
+       ON CONFLICT (org_id, user_id) DO NOTHING`,
+      [orgId, userId]
+    );
+
+    await q(
+      `INSERT INTO astrology_users (id, name, email, password_hash, plan_type)
+       VALUES ($1, $2, $3, 'free')`,
+      [userId, name.trim(), emailNorm, passwordHash]
     );
     await q(
       `INSERT INTO astrology_api_keys (user_id, api_key, status) VALUES ($1, $2, 'active')`,
-      [userRes.rows[0].id, apiKey]
+      [userId, apiKey]
     );
   });
 
@@ -59,13 +80,57 @@ export async function loginUser(
 ): Promise<{ token: string; user: { id: string; name: string; email: string; plan: string; api_key: string | null } }> {
   const emailNorm = email.trim().toLowerCase();
 
-  const userRes = await db.query<AstrologyUserRow>(
+  let userRes = await db.query<AstrologyUserRow>(
     'SELECT id, name, email, password_hash, plan_type, created_at FROM astrology_users WHERE email = $1',
     [emailNorm]
   );
-  const user = userRes.rows[0];
-  if (!user || !(await CryptoEngine.comparePassword(password, user.password_hash))) {
-    throw new Error('Invalid email or password.');
+  let user = userRes.rows[0];
+
+  if (!user) {
+    const coreUserRes = await db.query<{ id: string; full_name: string; email: string; password_hash: string }>(
+      'SELECT id, full_name, email, password_hash FROM users WHERE email = $1',
+      [emailNorm]
+    );
+    const coreUser = coreUserRes.rows[0];
+    if (!coreUser || !(await CryptoEngine.comparePassword(password, coreUser.password_hash))) {
+      throw new Error('Invalid email or password.');
+    }
+
+    const apiKey = generateApiKey();
+    await db.transaction(async (q) => {
+      await q(
+        `INSERT INTO astrology_users (id, name, email, password_hash, plan_type)
+         VALUES ($1, $2, $3, $4, 'free')
+         ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash`,
+        [coreUser.id, coreUser.full_name, emailNorm, coreUser.password_hash]
+      );
+      await q(
+        `INSERT INTO astrology_api_keys (user_id, api_key, status) VALUES ($1, $2, 'active')
+         ON CONFLICT DO NOTHING`,
+        [coreUser.id, apiKey]
+      );
+    });
+
+    user = {
+      id: coreUser.id,
+      name: coreUser.full_name,
+      email: coreUser.email,
+      password_hash: coreUser.password_hash,
+      plan_type: 'free',
+      created_at: new Date().toISOString(),
+    };
+  } else {
+    let match = await CryptoEngine.comparePassword(password, user.password_hash);
+    if (!match) {
+      const coreUser = await db.query<{ password_hash: string }>('SELECT password_hash FROM users WHERE email = $1', [emailNorm]);
+      if (coreUser.rows[0] && await CryptoEngine.comparePassword(password, coreUser.rows[0].password_hash)) {
+        match = true;
+        await db.query('UPDATE astrology_users SET password_hash = $1 WHERE id = $2', [coreUser.rows[0].password_hash, user.id]);
+      }
+    }
+    if (!match) {
+      throw new Error('Invalid email or password.');
+    }
   }
 
   const token = CryptoEngine.signAccessToken({
@@ -73,10 +138,15 @@ export async function loginUser(
     email: user.email,
   } as TokenPayload);
 
-  const keyRes = await db.query<{ api_key: string }>(
+  let keyRes = await db.query<{ api_key: string }>(
     `SELECT api_key FROM astrology_api_keys WHERE user_id = $1 AND status = 'active' ORDER BY created_at ASC LIMIT 1`,
     [user.id]
   );
+  let apiKey = keyRes.rows[0]?.api_key || null;
+  if (!apiKey) {
+    apiKey = generateApiKey();
+    await db.query(`INSERT INTO astrology_api_keys (user_id, api_key, status) VALUES ($1, $2, 'active')`, [user.id, apiKey]);
+  }
 
   return {
     token,
@@ -85,68 +155,7 @@ export async function loginUser(
       name: user.name,
       email: user.email,
       plan: user.plan_type,
-      api_key: keyRes.rows[0]?.api_key || null,
+      api_key: apiKey,
     },
-  };
-}
-
-export interface MeResponse {
-  user: {
-    id: string;
-    name: string;
-    email: string;
-    plan: string;
-    joined_at: string;
-    api_key: string | null;
-    api_key_status: string | null;
-  };
-  limits: { dashboard: number; api: number };
-  usage: { month: string; api_calls: number; dashboard_calls: number };
-}
-
-export async function getMe(userId: string): Promise<MeResponse> {
-  const userRes = await db.query<AstrologyUserRow & { dashboard_limit: number | null; api_limit: number | null }>(
-    `SELECT u.id, u.name, u.email, u.plan_type, u.created_at, p.dashboard_limit, p.api_limit
-       FROM astrology_users u
-       LEFT JOIN astrology_plans p ON u.plan_type = p.name
-      WHERE u.id = $1`,
-    [userId]
-  );
-  const user = userRes.rows[0];
-  if (!user) throw new Error('User not found');
-
-  const keyRes = await db.query<{ api_key: string; status: string }>(
-    `SELECT api_key, status FROM astrology_api_keys WHERE user_id = $1 AND status = 'active' ORDER BY created_at ASC LIMIT 1`,
-    [userId]
-  );
-
-  const month = new Date().toISOString().substring(0, 7);
-  const usageRes = await db.query<{ source: string; count: string }>(
-    'SELECT source, COUNT(*) AS count FROM astrology_api_usage WHERE user_id = $1 AND year_month = $2 GROUP BY source',
-    [userId, month]
-  );
-
-  let apiCalls = 0;
-  let dashboardCalls = 0;
-  for (const row of usageRes.rows) {
-    if (row.source === 'api') apiCalls = Number(row.count);
-    if (row.source === 'dashboard') dashboardCalls = Number(row.count);
-  }
-
-  return {
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      plan: user.plan_type,
-      joined_at: user.created_at,
-      api_key: keyRes.rows[0]?.api_key || null,
-      api_key_status: keyRes.rows[0]?.status || null,
-    },
-    limits: {
-      dashboard: user.dashboard_limit !== null ? Number(user.dashboard_limit) : 100,
-      api: user.api_limit !== null ? Number(user.api_limit) : 50,
-    },
-    usage: { month, api_calls: apiCalls, dashboard_calls: dashboardCalls },
   };
 }

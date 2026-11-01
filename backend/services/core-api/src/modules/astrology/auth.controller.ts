@@ -6,6 +6,7 @@
 import { Context } from 'hono';
 import { registerUser, loginUser, getMe } from './auth.service';
 import { AstrologyAuthContext } from './astrology-auth.middleware';
+import { attachSsoCookie } from '../../core/security/sso-cookie';
 
 export class AstrologyAuthController {
   public static async register(c: Context) {
@@ -39,6 +40,9 @@ export class AstrologyAuthController {
         );
       }
       const result = await loginUser(email, password);
+      if (result.token) {
+        attachSsoCookie(c, result.token);
+      }
       return c.json({ success: true, data: result });
     } catch (err: any) {
       return c.json(

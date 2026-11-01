@@ -8,6 +8,37 @@ import {
 } from './types';
 import { INITIAL_CONTACTS, INITIAL_USER } from './mock-data';
 
+
+function getCookieDomain(): string {
+  if (typeof window === 'undefined') return '';
+  const hostname = window.location.hostname;
+  if (hostname.endsWith('.nasven.com') || hostname === 'nasven.com') return '.nasven.com';
+  if (hostname.endsWith('.navasanganakah.com') || hostname === 'navasanganakah.com') return '.navasanganakah.com';
+  return '';
+}
+
+function getCookie(name: string): string | null {
+  if (typeof window === 'undefined') return null;
+  const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
+  return match ? decodeURIComponent(match[2]) : null;
+}
+
+function setCookie(name: string, value: string, days = 30): void {
+  if (typeof window === 'undefined') return;
+  const domain = getCookieDomain();
+  const domainStr = domain ? '; domain=' + domain : '';
+  const expires = new Date(Date.now() + days * 864e5).toUTCString();
+  const secureStr = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = name + '=' + encodeURIComponent(value) + '; path=/; expires=' + expires + '; SameSite=Lax' + domainStr + secureStr;
+}
+
+function clearCookie(name: string): void {
+  if (typeof window === 'undefined') return;
+  const domain = getCookieDomain();
+  const domainStr = domain ? '; domain=' + domain : '';
+  document.cookie = name + '=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax' + domainStr;
+}
+
 const DEFAULT_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || 'https://api.nasven.com';
 
@@ -23,7 +54,7 @@ class NasvenApiClient {
   constructor(baseUrl: string = DEFAULT_BASE_URL) {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
     if (typeof window !== 'undefined') {
-      this.accessToken = localStorage.getItem('nasven_access_token');
+      this.accessToken = localStorage.getItem('nasven_access_token') || getCookie('nasven_access_token');
       this.refreshToken = localStorage.getItem('nasven_refresh_token');
       this.initFallbackStorage();
     }
@@ -45,8 +76,8 @@ class NasvenApiClient {
   public setTokens(access: string | null, refresh?: string | null) {
     this.accessToken = access;
     if (typeof window !== 'undefined') {
-      if (access) localStorage.setItem('nasven_access_token', access);
-      else localStorage.removeItem('nasven_access_token');
+      if (access) { localStorage.setItem('nasven_access_token', access); setCookie('nasven_access_token', access); }
+      else { localStorage.removeItem('nasven_access_token'); clearCookie('nasven_access_token'); }
 
       if (refresh !== undefined) {
         this.refreshToken = refresh;
