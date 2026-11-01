@@ -30,7 +30,11 @@ export default function KundliSvg({ input }: { input: BirthInput | null }) {
         setSvg(res.svg);
       } else {
         setSvg('');
-        setError('कुंडली SVG प्राप्त नहीं हो सका — कृपया गणना पहले करें।');
+        if (res.status === 401) {
+          setError('कुंडली SVG देखने के लिए कृपया लॉगिन करें।');
+        } else {
+          setError('कुंडली SVG प्राप्त नहीं हो सका — कृपया पुनः प्रयास करें।');
+        }
       }
     });
 

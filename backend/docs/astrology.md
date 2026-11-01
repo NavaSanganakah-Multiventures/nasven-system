@@ -129,3 +129,30 @@ Astrology accounts are 100% harmonized with the central `users` table:
 | `/bnn/yogas` | POST | Bhrigu Nandi Nadi combination yogas |
 | `/bnn/timing` | POST | BNN progression timing |
 | `/bnn/career-marriage` | POST | BNN life focus predictions |
+
+
+---
+
+## 3. CORS, Domains & Preflight Security Specification
+
+Astrology endpoints can be called from browser frontend single-page apps (`astro.nasven.com`, `astro.navasanganakah.com`, local development `localhost:3104`) as well as third-party API keys:
+
+1. **Allowed Preflight Headers (`Access-Control-Allow-Headers`):**
+   - `Content-Type`: Mandatory for JSON payloads (`application/json`).
+   - `x-api-key`: API key for automated or public consumers.
+   - `Authorization`: Bearer JWT token for dashboard and cross-portal SSO sessions.
+   - `x-org-id`: Multi-tenant organization context.
+   - `x-client-version`: Application client version tracking.
+   - `Accept`: Content negotiation header.
+   - `X-Requested-With`: Standard AJAX indicator.
+
+2. **Allowed Preflight Methods (`Access-Control-Allow-Methods`):**
+   - `GET, POST, PUT, PATCH, DELETE, OPTIONS`
+
+3. **Domain & Origin Whitelist (`checkAllowedOrigin`):**
+   - Production domains: `*.nasven.com`, `nasven.com`, `*.navasanganakah.com`, `navasanganakah.com`.
+   - Development environments: `http://localhost:*`, `http://127.0.0.1:*`.
+
+4. **Production Routing (Caddy v2):**
+   - `https://astro.nasven.com` & `https://astrology.nasven.com` -> Port 3104 (TLS via `/etc/ssl/nasven/cert.pem`)
+   - `https://astro.navasanganakah.com` -> Port 3104 (TLS via `/etc/ssl/nasven/navasanganakah.com/cert.pem`)
