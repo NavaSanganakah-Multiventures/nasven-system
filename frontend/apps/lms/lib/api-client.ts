@@ -1,4 +1,4 @@
-// Core API client: base URL, token/session storage, request wrapper.
+// Core API client: base URL, token/session storage, request wrapper with Universal SSO support.
 // No mock fallback — failures return { success: false, message } honestly.
 
 const RAW_URL = (
@@ -20,10 +20,52 @@ export interface LmsUser {
 }
 
 // ---------------------------------------------------------------------------
-// Token & session storage
+// Cross-Subdomain SSO Cookie Utilities (*.nasven.com)
 // ---------------------------------------------------------------------------
-export const getAccessToken = () =>
-  typeof window !== 'undefined' ? localStorage.getItem('nasven_access_token') : null;
+export function getCookieDomain(): string {
+  if (typeof window === 'undefined') return '';
+  const hostname = window.location.hostname;
+  if (hostname.endsWith('.nasven.com') || hostname === 'nasven.com') return '.nasven.com';
+  if (hostname.endsWith('.navasanganakah.com') || hostname === 'navasanganakah.com') return '.navasanganakah.com';
+  return '';
+}
+
+export function getCookie(name: string): string | null {
+  if (typeof window === 'undefined') return null;
+  const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
+  return match ? decodeURIComponent(match[2]) : null;
+}
+
+export function setCookie(name: string, value: string, days = 30): void {
+  if (typeof window === 'undefined') return;
+  const domain = getCookieDomain();
+  const domainStr = domain ? `; domain=${domain}` : '';
+  const expires = new Date(Date.now() + days * 864e5).toUTCString();
+  const secureStr = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `${name}=${encodeURIComponent(value)}; path=/; expires=${expires}; SameSite=Lax${domainStr}${secureStr}`;
+}
+
+export function clearCookie(name: string): void {
+  if (typeof window === 'undefined') return;
+  const domain = getCookieDomain();
+  const domainStr = domain ? `; domain=${domain}` : '';
+  document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax${domainStr}`;
+}
+
+// ---------------------------------------------------------------------------
+// Token & session storage (Unified SSO)
+// ---------------------------------------------------------------------------
+export const getAccessToken = () => {
+  if (typeof window === 'undefined') return null;
+  const local = localStorage.getItem('nasven_access_token');
+  if (local) return local;
+  const cookie = getCookie('nasven_access_token');
+  if (cookie) {
+    localStorage.setItem('nasven_access_token', cookie);
+    return cookie;
+  }
+  return null;
+};
 
 export const getRefreshToken = () =>
   typeof window !== 'undefined' ? localStorage.getItem('nasven_refresh_token') : null;
@@ -31,12 +73,14 @@ export const getRefreshToken = () =>
 export const setTokens = (accessToken: string, refreshToken?: string) => {
   if (typeof window === 'undefined') return;
   localStorage.setItem('nasven_access_token', accessToken);
+  setCookie('nasven_access_token', accessToken);
   if (refreshToken) localStorage.setItem('nasven_refresh_token', refreshToken);
 };
 
 export const clearTokens = () => {
   if (typeof window === 'undefined') return;
   localStorage.removeItem('nasven_access_token');
+  clearCookie('nasven_access_token');
   localStorage.removeItem('nasven_refresh_token');
   localStorage.removeItem('nasven_user');
   localStorage.removeItem('nasven_memberships');

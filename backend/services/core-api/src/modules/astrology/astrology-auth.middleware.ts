@@ -1,10 +1,9 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Astrology NASA Module — API Access Middleware
- * Ported from astrology-api reference _middleware.js:
  *  - Flow 1: x-api-key header (public API consumers)
- *  - Flow 2: Bearer JWT (dashboard users, verified via CryptoEngine)
- *  - Monthly plan quota enforcement (HTTP 402 when exhausted)
+ *  - Flow 2: Bearer JWT (dashboard & SSO cross-app users)
+ *  - Quota enforcement with core `users` table auto-provisioning
  */
 
 import { Context, Next } from 'hono';
@@ -34,6 +33,30 @@ const DEFAULT_FREE_LIMITS: PlanLimitRow = { dashboard_limit: 100, api_limit: 50 
 
 function currentMonth(): string {
   return new Date().toISOString().substring(0, 7);
+}
+
+async function resolvePlanType(userId: string): Promise<string | null> {
+  const planRes = await db.query<{ plan_type: string }>(
+    'SELECT plan_type FROM astrology_users WHERE id = $1',
+    [userId]
+  );
+  if (planRes.rows.length > 0) return planRes.rows[0].plan_type || 'free';
+
+  const coreUser = await db.query<{ id: string; full_name: string; email: string; password_hash: string }>(
+    'SELECT id, full_name, email, password_hash FROM users WHERE id = $1',
+    [userId]
+  );
+  if (!coreUser.rows[0]) return null;
+
+  const u = coreUser.rows[0];
+  await db.query(
+    `INSERT INTO astrology_users (id, name, email, password_hash, plan_type)
+     VALUES ($1, $2, $3, $4, 'free')
+     ON CONFLICT (id) DO NOTHING
+     ON CONFLICT (email) DO UPDATE SET id = EXCLUDED.id`,
+    [u.id, u.full_name, u.email.toLowerCase(), u.password_hash]
+  );
+  return 'free';
 }
 
 async function enforceQuota(
@@ -100,11 +123,8 @@ export async function astrologyAuthMiddleware(c: Context, next: Next) {
     const token = authHeader.split(' ')[1];
     try {
       const payload = CryptoEngine.verifyAccessToken(token);
-      const planRes = await db.query<{ plan_type: string }>(
-        'SELECT plan_type FROM astrology_users WHERE id = $1',
-        [payload.userId]
-      );
-      if (planRes.rows.length === 0) {
+      const planType = await resolvePlanType(payload.userId);
+      if (!planType) {
         return c.json(
           { success: false, error: { code: 'INVALID_TOKEN', message: 'Unauthorized: user no longer exists' } },
           401
@@ -112,7 +132,7 @@ export async function astrologyAuthMiddleware(c: Context, next: Next) {
       }
       authCtx = {
         userId: payload.userId,
-        planType: planRes.rows[0].plan_type || 'free',
+        planType,
         apiKeyId: null,
         source: 'dashboard',
       };
@@ -155,11 +175,8 @@ export async function astrologyUserMiddleware(c: Context, next: Next) {
 
   try {
     const payload = CryptoEngine.verifyAccessToken(authHeader.split(' ')[1]);
-    const planRes = await db.query<{ plan_type: string }>(
-      'SELECT plan_type FROM astrology_users WHERE id = $1',
-      [payload.userId]
-    );
-    if (planRes.rows.length === 0) {
+    const planType = await resolvePlanType(payload.userId);
+    if (!planType) {
       return c.json(
         { success: false, error: { code: 'INVALID_TOKEN', message: 'Unauthorized: user no longer exists' } },
         401
@@ -167,7 +184,7 @@ export async function astrologyUserMiddleware(c: Context, next: Next) {
     }
     c.set('astrologyAuth', {
       userId: payload.userId,
-      planType: planRes.rows[0].plan_type || 'free',
+      planType,
       apiKeyId: null,
       source: 'dashboard',
     } as AstrologyAuthContext);

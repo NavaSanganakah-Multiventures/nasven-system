@@ -1,7 +1,7 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * In-House Authentication Service (Live PostgreSQL 17 Direct Engine)
- * 100% In-House Bcrypt, JWT, Multi-Tenant Session Management
+ * 100% In-House Bcrypt, JWT, Multi-Tenant Session Management & Universal SSO
  */
 
 import { CryptoEngine } from '../../core/security/crypto';
@@ -9,12 +9,6 @@ import { db } from '../../core/db/pool';
 import { TwoFactorService } from './two-factor.service';
 import { MultiOrgService } from './multi-org.service';
 
-/**
- * Reserved LMS namespace for users who are not a member of any organization.
- * It is intentionally NOT a row in `organizations`; LMS tables store it as a
- * plain VARCHAR tenant key. The user id suffix keeps each org-less student's
- * data isolated from every other org-less student.
- */
 const ORGLESS_STUDENT_NAMESPACE = 'global_student';
 const ORGLESS_STUDENT_ROLE = 'STUDENT';
 const ORGLESS_STUDENT_PERMISSIONS = ['lms:read'];
@@ -23,7 +17,6 @@ function orglessStudentNamespace(userId: string): string {
   return `${ORGLESS_STUDENT_NAMESPACE}_${userId}`;
 }
 
-/** Picks the active org: last-used org if still a member, else first membership. */
 async function resolveActiveMembership(
   userId: string,
   lastActiveOrgId: string | null
@@ -58,13 +51,11 @@ export class AuthService {
     const orgSlug = `${orgName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Date.now().toString(36)}`;
 
     try {
-      // 1. Check existing user
       const existingUser = await db.query('SELECT id FROM users WHERE email = $1', [emailNorm]);
       if (existingUser.rows.length > 0) {
         throw new Error('User already exists with this email');
       }
 
-      // 2. Create Organization
       const orgRes = await db.query(
         `INSERT INTO organizations (name, slug, org_type)
          VALUES ($1, $2, 'BUSINESS') RETURNING id, name`,
@@ -72,7 +63,6 @@ export class AuthService {
       );
       const orgId = orgRes.rows[0].id;
 
-      // 3. Create User
       const userRes = await db.query(
         `INSERT INTO users (email, phone, password_hash, full_name, is_verified)
          VALUES ($1, $2, $3, $4, TRUE) RETURNING id, email, full_name`,
@@ -80,14 +70,31 @@ export class AuthService {
       );
       const userId = userRes.rows[0].id;
 
-      // 4. Create Organization Member (OWNER)
       await db.query(
         `INSERT INTO organization_members (org_id, user_id, role, permissions)
          VALUES ($1, $2, 'OWNER', '["*"]'::jsonb)`,
         [orgId, userId]
       );
 
-      // 5. Generate Access & Refresh Tokens
+      // Provision Astrology Profile & API key for universal single sign-on
+      try {
+        await db.query(
+          `INSERT INTO astrology_users (id, name, email, password_hash, plan_type)
+           VALUES ($1, $2, $3, $4, 'free')
+           ON CONFLICT (id) DO NOTHING
+           ON CONFLICT (email) DO UPDATE SET id = EXCLUDED.id`,
+          [userId, params.fullName, emailNorm, passwordHash]
+        );
+        const astroApiKey = 'sk_live_' + CryptoEngine.generateSecureToken(24);
+        await db.query(
+          `INSERT INTO astrology_api_keys (user_id, api_key, status)
+           VALUES ($1, $2, 'active') ON CONFLICT DO NOTHING`,
+          [userId, astroApiKey]
+        );
+      } catch {
+        // Non-blocking
+      }
+
       const accessToken = CryptoEngine.signAccessToken({
         userId,
         email: emailNorm,
@@ -100,7 +107,6 @@ export class AuthService {
       const refreshHash = CryptoEngine.sha256(rawRefreshToken);
       const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
-      // 6. Record Session in PostgreSQL
       await db.query(
         `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at)
          VALUES ($1, $2, $3)`,
@@ -119,17 +125,39 @@ export class AuthService {
   public static async login(email: string, pass: string) {
     const emailNorm = email.toLowerCase().trim();
     const userRes = await db.query('SELECT * FROM users WHERE email = $1', [emailNorm]);
-    if (userRes.rows.length === 0) {
-      throw new Error('Invalid email or password');
+    let user = userRes.rows[0];
+
+    // JIT-provision from astrology_users if not found in core users
+    if (!user) {
+      const astroRes = await db.query('SELECT * FROM astrology_users WHERE email = $1', [emailNorm]);
+      const astroUser = astroRes.rows[0];
+      if (astroUser && (await CryptoEngine.comparePassword(pass, astroUser.password_hash))) {
+        const createdUser = await db.query(
+          `INSERT INTO users (id, email, password_hash, full_name, is_verified)
+           VALUES ($1, $2, $3, $4, TRUE) RETURNING *`,
+          [astroUser.id, emailNorm, astroUser.password_hash, astroUser.name]
+        );
+        user = createdUser.rows[0];
+        const masterOrg = await db.query(
+          `SELECT id FROM organizations WHERE slug = 'navasanganakah' OR is_active = TRUE ORDER BY created_at ASC LIMIT 1`
+        );
+        const defaultOrgId = masterOrg.rows[0]?.id || '00000000-0000-0000-0000-000000000001';
+        await db.query(
+          `INSERT INTO organization_members (org_id, user_id, role, permissions)
+           VALUES ($1, $2, 'STUDENT', '["lms:read", "lms:student"]'::jsonb)
+           ON CONFLICT (org_id, user_id) DO NOTHING`,
+          [defaultOrgId, user.id]
+        );
+      } else {
+        throw new Error('Invalid email or password');
+      }
     }
 
-    const user = userRes.rows[0];
     const match = await CryptoEngine.comparePassword(pass, user.password_hash);
     if (!match) {
       throw new Error('Invalid email or password');
     }
 
-    // Two-Factor Authentication Check
     if (user.is_two_factor_enabled) {
       return TwoFactorService.generateChallenge(user);
     }

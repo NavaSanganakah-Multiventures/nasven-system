@@ -1,10 +1,4 @@
-// Astrology NASA — API client.
-// ---------------------------------------------------------------------------
-// DESIGN NOTE (भविष्य की गणित सेवा के लिए):
-// Saare calculation calls isi file se hote hain. Jab hamari ALAG GANIT
-// SERVICE (apna khud ka ganit code) banti hai, to sirf ASTRO_API_BASE_URL
-// ya calculationBase() badalna hoga — UI me koi change nahi lagega.
-// ---------------------------------------------------------------------------
+// Astrology NASA — API client with Universal SSO cookie & token synchronization.
 
 import type { ApiEnvelope } from './types';
 
@@ -14,21 +8,71 @@ const RAW_URL = (
 
 export const ASTRO_API_BASE_URL = RAW_URL;
 
-// Storage keys (module-specific — core LMS tokens se alag)
-const ACCESS_TOKEN_KEY = 'astrology_nasa_access_token';
+// Unified storage keys across NASVEN apps
+const NASVEN_ACCESS_TOKEN_KEY = 'nasven_access_token';
+const ASTRO_ACCESS_TOKEN_KEY = 'astrology_nasa_access_token';
 const USER_KEY = 'astrology_nasa_user';
 const API_KEY_KEY = 'astrology_nasa_api_key';
 
 // ---------------------------------------------------------------------------
-// Auth state storage
+// Cross-Subdomain SSO Cookie Utilities (*.nasven.com)
 // ---------------------------------------------------------------------------
-export const getAccessToken = () =>
-  typeof window !== 'undefined' ? localStorage.getItem(ACCESS_TOKEN_KEY) : null;
+export function getCookieDomain(): string {
+  if (typeof window === 'undefined') return '';
+  const hostname = window.location.hostname;
+  if (hostname.endsWith('.nasven.com') || hostname === 'nasven.com') return '.nasven.com';
+  if (hostname.endsWith('.navasanganakah.com') || hostname === 'navasanganakah.com') return '.navasanganakah.com';
+  return '';
+}
 
-export const setAccessToken = (token: string | null) => {
+export function getCookie(name: string): string | null {
+  if (typeof window === 'undefined') return null;
+  const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
+  return match ? decodeURIComponent(match[2]) : null;
+}
+
+export function setCookie(name: string, value: string, days = 30): void {
   if (typeof window === 'undefined') return;
-  if (token) localStorage.setItem(ACCESS_TOKEN_KEY, token);
-  else localStorage.removeItem(ACCESS_TOKEN_KEY);
+  const domain = getCookieDomain();
+  const domainStr = domain ? `; domain=${domain}` : '';
+  const expires = new Date(Date.now() + days * 864e5).toUTCString();
+  const secureStr = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `${name}=${encodeURIComponent(value)}; path=/; expires=${expires}; SameSite=Lax${domainStr}${secureStr}`;
+}
+
+export function clearCookie(name: string): void {
+  if (typeof window === 'undefined') return;
+  const domain = getCookieDomain();
+  const domainStr = domain ? `; domain=${domain}` : '';
+  document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax${domainStr}`;
+}
+
+// ---------------------------------------------------------------------------
+// Auth state storage (Unified SSO)
+// ---------------------------------------------------------------------------
+export const getAccessToken = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  const local = localStorage.getItem(NASVEN_ACCESS_TOKEN_KEY);
+  if (local) return local;
+  const cookie = getCookie(NASVEN_ACCESS_TOKEN_KEY);
+  if (cookie) {
+    localStorage.setItem(NASVEN_ACCESS_TOKEN_KEY, cookie);
+    return cookie;
+  }
+  return localStorage.getItem(ASTRO_ACCESS_TOKEN_KEY);
+};
+
+export const setAccessToken = (token: string | null): void => {
+  if (typeof window === 'undefined') return;
+  if (token) {
+    localStorage.setItem(NASVEN_ACCESS_TOKEN_KEY, token);
+    localStorage.setItem(ASTRO_ACCESS_TOKEN_KEY, token);
+    setCookie(NASVEN_ACCESS_TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(NASVEN_ACCESS_TOKEN_KEY);
+    localStorage.removeItem(ASTRO_ACCESS_TOKEN_KEY);
+    clearCookie(NASVEN_ACCESS_TOKEN_KEY);
+  }
 };
 
 export const getApiKey = () =>

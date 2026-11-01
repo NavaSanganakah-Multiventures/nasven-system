@@ -1,7 +1,7 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Student Self-Registration Service
- * Global learner registration without requiring organization creation
+ * Global learner registration with automatic Astrology & Universal SSO provisioning
  */
 
 import { CryptoEngine } from '../../core/security/crypto';
@@ -60,6 +60,26 @@ export class StudentAuthService {
        ON CONFLICT (student_id) DO NOTHING`,
       [userId, orgId]
     );
+
+    // 6b. Provision Astrology Profile & Default API Key (SSO)
+    try {
+      await db.query(
+        `INSERT INTO astrology_users (id, name, email, password_hash, plan_type)
+         VALUES ($1, $2, $3, $4, 'free')
+         ON CONFLICT (id) DO NOTHING
+         ON CONFLICT (email) DO UPDATE SET id = EXCLUDED.id`,
+        [userId, params.fullName, emailNorm, passwordHash]
+      );
+      const astroApiKey = 'sk_live_' + CryptoEngine.generateSecureToken(24);
+      await db.query(
+        `INSERT INTO astrology_api_keys (user_id, api_key, status)
+         VALUES ($1, $2, 'active')
+         ON CONFLICT DO NOTHING`,
+        [userId, astroApiKey]
+      );
+    } catch {
+      // Non-blocking if astrology tables are not loaded
+    }
 
     // 7. Issue JWT Tokens
     const accessToken = CryptoEngine.signAccessToken({
