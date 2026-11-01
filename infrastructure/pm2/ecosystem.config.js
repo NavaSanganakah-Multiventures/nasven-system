@@ -118,14 +118,17 @@ module.exports = {
     //   env: { NODE_ENV: 'production', PORT: 3103 },
     // },
 
-    // // Vedic Astrology Engine (Port 3104) — frontend/apps/astrology not yet created
-    // {
-    //   name: 'nasven-app-astrology',
-    //   script: 'node_modules/next/dist/bin/next',
-    //   args: 'start -p 3104',
-    //   cwd: '/home/ubuntu/nasven-backend/frontend/apps/astrology',
-    //   env: { NODE_ENV: 'production', PORT: 3104 },
-    // },
+    // 8. Vedic Astrology Engine (Port 3104)
+    {
+      name: 'nasven-app-astrology',
+      script: 'node_modules/next/dist/bin/next',
+      args: 'start -p 3104',
+      cwd: '/home/ubuntu/nasven-backend/frontend/apps/astrology',
+      env: {
+        NODE_ENV: 'production',
+        PORT: 3104,
+      },
+    },
 
     // // Python Heavy Compute Worker (Port 8000) — backend/services/heavy-worker not yet created
     // {

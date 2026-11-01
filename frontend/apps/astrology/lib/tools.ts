@@ -1,0 +1,181 @@
+// Astrology NASA — Tool service layer.
+// Har calculation endpoint ka typed wrapper. UI sirf in functions ko bulata hai.
+// भविष्य की अलग गणित सेवा yahin integrate hogi (api-client base badal kar).
+
+import { astroCall, astroFetchRaw } from './api-client';
+import type {
+  ApiEnvelope,
+  AstroResult,
+  BirthInput,
+  DashaResult,
+  PanchangResult,
+  GocharResult,
+  AshtakootResult,
+  SynastryResult,
+  MuhuratDay,
+  RainPrediction,
+  NumerologyResult,
+  PlanRow,
+  SavedKundli,
+} from './types';
+
+// ---------------------------------------------------------------------------
+// Auth / Account
+// ---------------------------------------------------------------------------
+export const listPlans = () => astroCall<{ plans: PlanRow[] }>('/plans', {}, 'public');
+
+export const listKundlis = () => astroCall<SavedKundli[]>('/kundli', {}, 'bearer');
+
+export const saveKundli = (payload: {
+  name: string;
+  dateOfBirth: string;
+  timeOfBirth: string;
+  latitude: number;
+  longitude: number;
+  timezone: number;
+  chartData: unknown;
+}) => astroCall<{ name: string; dateOfBirth: string }>('/kundli', { method: 'POST', body: JSON.stringify(payload) }, 'bearer');
+
+// ---------------------------------------------------------------------------
+// Calculations (sab authMode 'auto' — API key ya Bearer jo available ho)
+// ---------------------------------------------------------------------------
+export const calcAstro = (input: BirthInput) =>
+  astroCall<AstroResult>('/astro', { method: 'POST', body: JSON.stringify(input) });
+
+export const calcDasha = (input: BirthInput & { targetDate?: string; currentMahadashaOnly?: boolean }, system: 'vimshottari' | 'ashtottari' | 'yogini') => {
+  const path = system === 'vimshottari' ? '/dasha' : `/dasha/${system}`;
+  return astroCall<DashaResult>(path, { method: 'POST', body: JSON.stringify(input) });
+};
+
+export const calcPanchang = (input: BirthInput) =>
+  astroCall<PanchangResult>('/panchang', { method: 'POST', body: JSON.stringify(input) });
+
+export const calcGochar = (input: BirthInput & { targetDate?: string }) =>
+  astroCall<GocharResult>('/gochar', { method: 'POST', body: JSON.stringify(input) });
+
+export const calcEphemeris = (input: BirthInput) =>
+  astroCall<Record<string, unknown>>('/ephemeris', { method: 'POST', body: JSON.stringify(input) });
+
+export const calcAshtakvarga = (input: BirthInput) =>
+  astroCall<Record<string, unknown>>('/ashtakvarga', { method: 'POST', body: JSON.stringify(input) });
+
+export const calcShadbala = (input: BirthInput) =>
+  astroCall<Record<string, unknown>>('/shadbala', { method: 'POST', body: JSON.stringify(input) });
+
+export const calcBhavachalit = (input: BirthInput) =>
+  astroCall<Array<{ house: number; cusp: number; planets: Array<{ name: string; degree: number }> }>>(
+    '/bhavachalit',
+    { method: 'POST', body: JSON.stringify(input) }
+  );
+
+export const calcVarga = (input: BirthInput & { method?: string }) =>
+  astroCall<Record<string, { vargaName: string; vargaNum: number; planets: Record<string, { name: string; rashiNum: number | null; rashiName: string | null }> }>>(
+    '/varga',
+    { method: 'POST', body: JSON.stringify(input) }
+  );
+
+export const calcTransit = (input: {
+  planet: string;
+  rashiIndex?: number;
+  nakshatraIndex?: number;
+  startYear: number;
+}, target: 'rashi' | 'nakshatra') =>
+  astroCall<{ planet: string; targetName: string; actualLongitude: number; timestampUTC: string; timestampIST: string }>(
+    `/transit/${target}`,
+    { method: 'POST', body: JSON.stringify(input) }
+  );
+
+export const calcSankranti = (input: { year: number; rashiIndex: number }) =>
+  astroCall<{ rashiName: string; timestampUTC: string }>('/sankranti', { method: 'POST', body: JSON.stringify(input) });
+
+export const calcMandochch = (input: { dateString: string }) =>
+  astroCall<Record<string, { name: string; astronomicalState: string; astrologicalEffect: string }>>(
+    '/mandochch',
+    { method: 'POST', body: JSON.stringify(input) }
+  );
+
+export const calcLalKitab = (input: BirthInput) =>
+  astroCall<{ planets: Record<string, { name: string; house: number }> }>(
+    '/lalkitab',
+    { method: 'POST', body: JSON.stringify(input) }
+  );
+
+export const calcNumerology = (input: { year: number; month: number; day: number; name?: string }) =>
+  astroCall<NumerologyResult>('/numerology', { method: 'POST', body: JSON.stringify(input) });
+
+export const calcReverse = (input: {
+  targetRashis?: Record<string, number>;
+  targetNakshatras?: Record<string, number>;
+  targetDegrees?: Record<string, number>;
+  startYear: number;
+  endYear: number;
+}) =>
+  astroCall<{ matches?: Array<{ matchedDate: string; accuracy: string }>; totalFound?: number }>(
+    '/reverse',
+    { method: 'POST', body: JSON.stringify(input) }
+  );
+
+export const calcAshtakoot = (input: { boyProfile: MatchProfileInput; girlProfile: MatchProfileInput }) =>
+  astroCall<AshtakootResult>('/matchmaking/ashtakoot', { method: 'POST', body: JSON.stringify(input) });
+
+export const calcSynastry = (input: { boyProfile: MatchProfileInput; girlProfile: MatchProfileInput }) =>
+  astroCall<SynastryResult>('/matchmaking/synastry', { method: 'POST', body: JSON.stringify(input) });
+
+export interface MatchProfileInput {
+  dateIST: string;
+  lat: number;
+  lon: number;
+}
+
+export const calcVivahMuhurat = (input: {
+  boyDetails: { rashiNum?: number; name?: string };
+  girlDetails: { rashiNum?: number; name?: string };
+  startDate: string;
+  endDate: string;
+  latitude: number;
+  longitude: number;
+}) => astroCall<MuhuratDay[]>('/muhurat/vivah', { method: 'POST', body: JSON.stringify(input) });
+
+export const calcRain = (input: { dateIST: string; lat: number; lon: number }) =>
+  astroCall<RainPrediction>('/weather/rain', { method: 'POST', body: JSON.stringify(input) });
+
+export const calcSaptNadi = (input: { dateIST: string }) =>
+  astroCall<{ planets: Array<{ planet: string; nakshatra: string; nadi: string; isLordInOwnNadi: boolean; effect: string }> }>(
+    '/weather/saptnadi',
+    { method: 'POST', body: JSON.stringify(input) }
+  );
+
+export const calcBnnYogas = (input: { dateString: string }) =>
+  astroCall<{ bhriguYogas: Array<{ planetsInvolved: string; relationship: string; yogaName: string; prediction: string }> }>(
+    '/bnn/yogas',
+    { method: 'POST', body: JSON.stringify(input) }
+  );
+
+export const calcBnnTiming = (input: { dateString: string; targetAge: number }) =>
+  astroCall<{ progressedJupiterSign: string; impactingPlanets: Array<{ planet: string; effect: string }>; prediction: string }>(
+    '/bnn/timing',
+    { method: 'POST', body: JSON.stringify(input) }
+  );
+
+export const calcBnnCareerMarriage = (input: { dateString: string; gender: 'male' | 'female' }) =>
+  astroCall<{ career: { prediction: string }; marriage: { prediction: string } }>(
+    '/bnn/career-marriage',
+    { method: 'POST', body: JSON.stringify(input) }
+  );
+
+// ---------------------------------------------------------------------------
+// SVG Kundli (raw response — image/svg+xml)
+// ---------------------------------------------------------------------------
+export async function fetchChartSvg(
+  input: BirthInput & { style?: 'north' | 'south'; varga?: string; method?: string }
+): Promise<{ ok: boolean; svg: string; status: number }> {
+  try {
+    const res = await astroFetchRaw('/chart/svg', { method: 'POST', body: JSON.stringify(input) });
+    const svg = await res.text();
+    return { ok: res.ok, svg, status: res.status };
+  } catch {
+    return { ok: false, svg: '', status: 0 };
+  }
+}
+
+export type { ApiEnvelope };
