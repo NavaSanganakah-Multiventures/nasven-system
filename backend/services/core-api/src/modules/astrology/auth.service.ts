@@ -62,7 +62,7 @@ export async function registerUser(
 
     await q(
       `INSERT INTO astrology_users (id, name, email, password_hash, plan_type)
-       VALUES ($1, $2, $3, 'free')`,
+       VALUES ($1, $2, $3, $4, 'free')`,
       [userId, name.trim(), emailNorm, passwordHash]
     );
     await q(
