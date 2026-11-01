@@ -37,6 +37,16 @@ file, the PM2 ecosystem, the hosting panel domain, and the firewall in one PR.
 3. Redirects (`nasven.com → www.nasven.com`) are panel-managed
    (`redirect_to`), never hard-coded in files.
 
+### 3.1 Canonical Apex-to-WWW Redirection Law (कैनोनिकल Apex-से-WWW रीडायरेक्शन नियम)
+
+1. **Naked/Apex Root Domains (`domain.com`):**
+   - Every naked/root apex domain without a subdomain (e.g. `nasven.com`, `navasanganakah.com`, `yagyaashram.com`) MUST ALWAYS permanently redirect (`HTTP 301`) to its canonical `www.` counterpart (`www.nasven.com`, `www.navasanganakah.com`, `www.yagyaashram.com`).
+   - In table `hosting_domains`, the apex record MUST specify `redirect_to = 'www.<domain>'`.
+2. **Canonical Service Host (`www.domain.com`):**
+   - The actual frontend application or static portal strictly binds and serves traffic on `www.domain.com` (`redirect_to = NULL`, reverse proxied to its dedicated internal loopback port).
+3. **Subdomains Exemption:**
+   - Dedicated application subdomains (e.g. `api.nasven.com`, `admin.nasven.com`, `lms.nasven.com`, `crm.nasven.com`, `astrology.nasven.com`, `livekit.nasven.com`) do NOT use `www.` and serve traffic directly on their designated subdomains.
+
 ## 4. Process Management (PM2)
 
 1. Production processes run under PM2 (`ecosystem.config.js`) with fixed names:
