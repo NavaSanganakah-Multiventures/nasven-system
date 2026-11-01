@@ -51,7 +51,20 @@ Table `hosting_domains` (migration 0015):
 
 Default seed (standard sovereign topology):
 `api.nasven.com→3000`, `admin.nasven.com→3100`, `nasven.com/www→3001`,
-`lms→3101`, `crm→3102`, `books→3103`, `astrology→3104`, `livekit→7880`.
+`navasanganakah.com/www→3002`, `lms→3101`, `crm→3102`, `books→3103`,
+`astrology→3104`, `yagyaashram.com/www→3105`, `livekit→7880`.
+
+### 2.1 Canonical Apex-to-WWW Redirection Law (कैनोनिकल Apex-से-WWW नियम)
+
+Every apex root domain (`domain.com` without subdomain) MUST permanently redirect (`HTTP 301`) to its canonical `www.` counterpart:
+- `nasven.com` ──(301)──► `https://www.nasven.com`
+- `navasanganakah.com` ──(301)──► `https://www.navasanganakah.com`
+- `yagyaashram.com` ──(301)──► `https://www.yagyaashram.com`
+
+In the `hosting_domains` database:
+1. Apex record (`yagyaashram.com`): `redirect_to = 'www.yagyaashram.com'` (generates Caddy `redir https://www.yagyaashram.com{uri} permanent`).
+2. Canonical host (`www.yagyaashram.com`): `redirect_to = NULL` (generates Caddy `reverse_proxy 127.0.0.1:3105`).
+3. Application subdomains (`api.`, `admin.`, `lms.`, `crm.`, `astrology.`, `livekit.`) do NOT use `www.` and serve traffic directly.
 
 ## 3. API Endpoints
 
