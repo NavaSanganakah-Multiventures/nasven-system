@@ -7,7 +7,7 @@ import { Hono } from 'hono';
 import { SystemController } from './system.controller';
 import { TenantVerificationController } from './tenant-verification.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
-import { rbacMiddleware } from '../../middlewares/rbac.middleware';
+import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
 
 export const systemRouter = new Hono();
 
@@ -17,14 +17,14 @@ systemRouter.get('/migrations/status', SystemController.getMigrationStatus);
 // Migration execution (protected by X-Migration-Secret)
 systemRouter.post('/migrations/apply', SystemController.applyMigrations);
 
-// Tenant directory inspection (protected by Superadmin)
-systemRouter.get('/tenants', authMiddleware, rbacMiddleware(['OWNER']), SystemController.listTenants);
+// Tenant directory inspection (protected by Superadmin strictly)
+systemRouter.get('/tenants', authMiddleware, superAdminOnlyMiddleware(), SystemController.listTenants);
 
 // New school/gurukul organization onboarding (Superadmin-only, enforced in controller)
-systemRouter.post('/tenants', authMiddleware, SystemController.createTenant);
+systemRouter.post('/tenants', authMiddleware, superAdminOnlyMiddleware(), SystemController.createTenant);
 
 // Multi-Org SaaS verification lifecycle (Superadmin-only, enforced in controllers)
-systemRouter.get('/tenants/pending', authMiddleware, TenantVerificationController.listPending);
-systemRouter.post('/tenants/:id/verify', authMiddleware, TenantVerificationController.verify);
-systemRouter.post('/tenants/:id/reject', authMiddleware, TenantVerificationController.reject);
-systemRouter.post('/tenants/:id/suspend', authMiddleware, TenantVerificationController.suspend);
+systemRouter.get('/tenants/pending', authMiddleware, superAdminOnlyMiddleware(), TenantVerificationController.listPending);
+systemRouter.post('/tenants/:id/verify', authMiddleware, superAdminOnlyMiddleware(), TenantVerificationController.verify);
+systemRouter.post('/tenants/:id/reject', authMiddleware, superAdminOnlyMiddleware(), TenantVerificationController.reject);
+systemRouter.post('/tenants/:id/suspend', authMiddleware, superAdminOnlyMiddleware(), TenantVerificationController.suspend);

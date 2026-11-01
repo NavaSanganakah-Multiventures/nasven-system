@@ -14,12 +14,6 @@ export function useIsMounted(): boolean {
   );
 }
 
-function getCookie(name: string): string | null {
-  if (typeof window === 'undefined') return null;
-  const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
-  return match ? decodeURIComponent(match[2]) : null;
-}
-
 function subscribeAuth(callback: () => void) {
   if (typeof window === 'undefined') return () => {};
   window.addEventListener(AUTH_EVENT, callback);
@@ -30,14 +24,11 @@ function subscribeAuth(callback: () => void) {
   };
 }
 
-export function setAdminSession(token: string | null, user: unknown = null) {
+export function setAdminSession(token: string | null, user: any = null) {
   if (typeof window === 'undefined') return;
-  if (token) {
+  if (token && user?.isSuperAdmin) {
     localStorage.setItem('nasven_admin_token', token);
-    localStorage.setItem('nasven_access_token', token);
-    if (user) {
-      localStorage.setItem('nasven_admin_user', JSON.stringify(user));
-    }
+    localStorage.setItem('nasven_admin_user', JSON.stringify(user));
   } else {
     localStorage.removeItem('nasven_admin_token');
     localStorage.removeItem('nasven_admin_user');
@@ -48,15 +39,14 @@ export function setAdminSession(token: string | null, user: unknown = null) {
 export function useAdminSession() {
   const isMounted = useIsMounted();
 
-  const token = useSyncExternalStore(
+  const adminUser = useSyncExternalStore<Record<string, any> | null>(
     subscribeAuth,
     () => {
       try {
-        return (
-          localStorage.getItem('nasven_admin_token') ||
-          localStorage.getItem('nasven_access_token') ||
-          getCookie('nasven_access_token')
-        );
+        const u = localStorage.getItem('nasven_admin_user');
+        if (!u) return null;
+        const parsed = JSON.parse(u);
+        return parsed?.isSuperAdmin ? parsed : null;
       } catch {
         return null;
       }
@@ -64,12 +54,15 @@ export function useAdminSession() {
     () => null
   );
 
-  const adminUser = useSyncExternalStore<Record<string, any> | null>(
+  const token = useSyncExternalStore(
     subscribeAuth,
     () => {
       try {
-        const u = localStorage.getItem('nasven_admin_user') || localStorage.getItem('nasven_user');
-        return u ? JSON.parse(u) : null;
+        const adminToken = localStorage.getItem('nasven_admin_token');
+        const u = localStorage.getItem('nasven_admin_user');
+        if (!adminToken || !u) return null;
+        const parsed = JSON.parse(u);
+        return parsed?.isSuperAdmin ? adminToken : null;
       } catch {
         return null;
       }
