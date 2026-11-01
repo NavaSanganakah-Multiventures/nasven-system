@@ -7,6 +7,7 @@ const RAW_URL = (
 ).replace(/\/+$/, '');
 
 export const ASTRO_API_BASE_URL = RAW_URL;
+export const CORE_API_BASE_URL = RAW_URL.replace(/\/astrology\/?$/, '');
 
 // Unified storage keys across NASVEN apps
 const NASVEN_ACCESS_TOKEN_KEY = 'nasven_access_token';
@@ -119,47 +120,61 @@ async function astroFetch(
 ): Promise<Response> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...((options.headers as Record<string, string>) || {}),
+    ...(options.headers as Record<string, string>),
   };
 
-  if (authMode !== 'public') {
-    const apiKey = getApiKey();
+  if (authMode === 'api-key') {
+    const key = getApiKey();
+    if (key) headers['x-api-key'] = key;
+  } else if (authMode === 'bearer') {
     const token = getAccessToken();
-
-    if (authMode === 'api-key' || (authMode === 'auto' && apiKey)) {
-      headers['x-api-key'] = apiKey as string;
-    } else if (authMode === 'bearer' || (authMode === 'auto' && token)) {
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+  } else if (authMode === 'auto') {
+    const key = getApiKey();
+    const token = getAccessToken();
+    if (key) {
+      headers['x-api-key'] = key;
+    } else if (token) {
       headers['Authorization'] = `Bearer ${token}`;
     }
   }
 
-  return fetch(`${ASTRO_API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`, {
-    ...options,
-    headers,
-  });
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  const url = `${ASTRO_API_BASE_URL}${cleanPath}`;
+  return fetch(url, { ...options, headers });
 }
 
-export async function astroCall<T = unknown>(
+export async function astroCall<T>(
   path: string,
   options: RequestInit = {},
   authMode: AuthMode = 'auto'
 ): Promise<ApiEnvelope<T>> {
   try {
     const res = await astroFetch(path, options, authMode);
-    const json = (await res.json()) as ApiEnvelope<T>;
+    const data = await res.json().catch(() => null);
+
     if (!res.ok) {
+      const msg =
+        data?.error?.message ||
+        data?.message ||
+        `HTTP Error ${res.status}: ${res.statusText}`;
       return {
         success: false,
-        error: json.error || { code: `HTTP_${res.status}`, message: 'API request failed' },
+        error: { code: data?.error?.code || 'REQUEST_FAILED', message: msg },
       };
     }
-    return json;
-  } catch {
+
+    if (data && typeof data === 'object' && 'success' in data) {
+      return data as ApiEnvelope<T>;
+    }
+
+    return { success: true, data: data as T };
+  } catch (err: any) {
     return {
       success: false,
       error: {
         code: 'NETWORK_ERROR',
-        message: 'नेटवर्क त्रुटि — API से सम्पर्क नहीं हो सका। कृपया पुनः प्रयास करें।',
+        message: err?.message || 'Failed to connect to Astrology API.',
       },
     };
   }

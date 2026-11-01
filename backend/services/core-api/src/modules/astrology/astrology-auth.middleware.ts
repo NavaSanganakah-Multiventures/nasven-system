@@ -9,6 +9,7 @@
 import { Context, Next } from 'hono';
 import { db } from '../../core/db/pool';
 import { CryptoEngine } from '../../core/security/crypto';
+import { generateApiKey } from './usage.service';
 
 export interface AstrologyAuthContext {
   userId: string;
@@ -36,25 +37,26 @@ function currentMonth(): string {
 }
 
 async function resolvePlanType(userId: string): Promise<string | null> {
-  const planRes = await db.query<{ plan_type: string }>(
-    'SELECT plan_type FROM astrology_users WHERE id = $1',
+  const keyRes = await db.query<{ plan_type: string }>(
+    "SELECT plan_type FROM astrology_api_keys WHERE user_id = $1 AND status = 'active' ORDER BY created_at ASC LIMIT 1",
     [userId]
   );
-  if (planRes.rows.length > 0) return planRes.rows[0].plan_type || 'free';
+  if (keyRes.rows.length > 0 && keyRes.rows[0].plan_type) {
+    return keyRes.rows[0].plan_type;
+  }
 
-  const coreUser = await db.query<{ id: string; full_name: string; email: string; password_hash: string }>(
-    'SELECT id, full_name, email, password_hash FROM users WHERE id = $1',
+  const coreUser = await db.query<{ id: string }>(
+    'SELECT id FROM users WHERE id = $1',
     [userId]
   );
   if (!coreUser.rows[0]) return null;
 
-  const u = coreUser.rows[0];
+  const apiKey = generateApiKey();
   await db.query(
-    `INSERT INTO astrology_users (id, name, email, password_hash, plan_type)
-     VALUES ($1, $2, $3, $4, 'free')
-     ON CONFLICT (id) DO NOTHING
-     ON CONFLICT (email) DO UPDATE SET id = EXCLUDED.id`,
-    [u.id, u.full_name, u.email.toLowerCase(), u.password_hash]
+    `INSERT INTO astrology_api_keys (user_id, api_key, status, plan_type)
+     VALUES ($1, $2, 'active', 'free')
+     ON CONFLICT DO NOTHING`,
+    [userId, apiKey]
   );
   return 'free';
 }
@@ -99,9 +101,8 @@ export async function astrologyAuthMiddleware(c: Context, next: Next) {
 
   if (apiKey) {
     const keyRes = await db.query<ApiKeyRow>(
-      `SELECT ak.id, ak.user_id, ak.status, u.plan_type
+      `SELECT ak.id, ak.user_id, ak.status, ak.plan_type
          FROM astrology_api_keys ak
-         JOIN astrology_users u ON ak.user_id = u.id
         WHERE ak.api_key = $1`,
       [apiKey]
     );
