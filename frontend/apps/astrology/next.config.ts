@@ -12,6 +12,15 @@ const nextConfig: NextConfig = {
     unoptimized: true,
   },
   output: 'standalone',
+  async rewrites() {
+    const backendUrl = process.env.INTERNAL_BACKEND_URL || 'http://127.0.0.1:3000';
+    return [
+      {
+        source: '/api/v1/:path*',
+        destination: `${backendUrl}/api/v1/:path*`,
+      },
+    ];
+  },
   webpack: (config, {dev}) => {
     // HMR is disabled in AI Studio via DISABLE_HMR env var.
     if (dev && process.env.DISABLE_HMR === 'true') {

@@ -1,8 +1,7 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Production CORS Security Middleware
- * Strictly whitelist official company domains ONLY: *.nasven.com, *.navasanganakah.com
- * Supports localhost development and x-api-key for Astrology & Public API consumers.
+ * Whitelists official company domains, cloud previews & B2B API key consumers.
  */
 
 import { Context, Next } from 'hono';
@@ -15,7 +14,7 @@ export async function corsMiddleware(c: Context, next: Next) {
     return next();
   }
 
-  const isAllowed = checkAllowedOrigin(origin);
+  const isAllowed = isOriginPermitted(origin, c);
 
   if (!isAllowed) {
     return c.json(
@@ -41,38 +40,68 @@ export async function corsMiddleware(c: Context, next: Next) {
   c.header('Access-Control-Max-Age', '86400');
 
   if (c.req.method === 'OPTIONS') {
-    // Use c.body() so the Access-Control-* headers set above are preserved
-    // on the preflight response (a raw new Response() drops context headers,
-    // which made browsers block the actual request with a network error).
+    // Preserve context headers on 204 preflight response
     return c.body(null, 204);
   }
 
   return next();
 }
 
-function checkAllowedOrigin(origin: string): boolean {
+function isOriginPermitted(origin: string, c: Context): boolean {
+  // 1. Always allow localhost and loopback ports
   if (
     origin.startsWith('http://localhost:') ||
     origin === 'http://localhost' ||
     origin.startsWith('http://127.0.0.1:') ||
-    origin === 'http://127.0.0.1' ||
-    origin.includes('.run.app')
+    origin === 'http://127.0.0.1'
   ) {
+    return true;
+  }
+
+  // 2. Allow API Key consumers (Astrology B2B & Public API integrations)
+  const apiKey = c.req.header('x-api-key');
+  const reqHeaders = c.req.header('Access-Control-Request-Headers') || '';
+  if (apiKey || reqHeaders.toLowerCase().includes('x-api-key')) {
     return true;
   }
 
   try {
     const url = new URL(origin);
-    const host = url.hostname;
+    const host = url.hostname.toLowerCase();
 
-    return (
+    // 3. Official Corporate & Product Domains
+    if (
       host === 'nasven.com' ||
       host.endsWith('.nasven.com') ||
       host === 'navasanganakah.com' ||
       host.endsWith('.navasanganakah.com') ||
-      host.endsWith('.run.app')
-    );
+      host === 'yagyaashram.com' ||
+      host.endsWith('.yagyaashram.com')
+    ) {
+      return true;
+    }
+
+    // 4. Cloud Previews (Google Cloud Run & AI Studio Web Preview)
+    if (
+      host.endsWith('.run.app') ||
+      host.endsWith('.googleusercontent.com') ||
+      host.endsWith('.usercontent.goog')
+    ) {
+      return true;
+    }
+
+    // 5. Configured ALLOWED_ORIGINS env list
+    const envOrigins = process.env.ALLOWED_ORIGINS?.split(',').map((o) => o.trim()) || [];
+    for (const entry of envOrigins) {
+      if (!entry) continue;
+      if (entry === origin || entry === '*' || (entry.startsWith('https://*.') && host.endsWith(entry.replace('https://*.', '.')))) {
+        return true;
+      }
+    }
+
+    return false;
   } catch {
     return false;
   }
 }
+

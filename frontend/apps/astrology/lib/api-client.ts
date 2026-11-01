@@ -2,12 +2,31 @@
 
 import type { ApiEnvelope } from './types';
 
-const RAW_URL = (
-  process.env.NEXT_PUBLIC_ASTROLOGY_API_BASE_URL || 'https://api.nasven.com/api/v1/astrology'
-).replace(/\/+$/, '');
+export function getAstroApiBaseUrl(): string {
+  if (typeof window !== 'undefined') {
+    // In browser: use relative /api/v1/astrology for Next.js rewrite (100% same-origin, zero CORS)
+    return process.env.NEXT_PUBLIC_ASTROLOGY_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1/astrology';
+  }
+  return (
+    process.env.INTERNAL_BACKEND_URL
+      ? `${process.env.INTERNAL_BACKEND_URL}/api/v1/astrology`
+      : 'http://127.0.0.1:3000/api/v1/astrology'
+  );
+}
 
-export const ASTRO_API_BASE_URL = RAW_URL;
-export const CORE_API_BASE_URL = RAW_URL.replace(/\/astrology\/?$/, '');
+export function getCoreApiBaseUrl(): string {
+  if (typeof window !== 'undefined') {
+    return process.env.NEXT_PUBLIC_CORE_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1';
+  }
+  return (
+    process.env.INTERNAL_BACKEND_URL
+      ? `${process.env.INTERNAL_BACKEND_URL}/api/v1`
+      : 'http://127.0.0.1:3000/api/v1'
+  );
+}
+
+export const ASTRO_API_BASE_URL = typeof window !== 'undefined' ? '/api/v1/astrology' : 'http://127.0.0.1:3000/api/v1/astrology';
+export const CORE_API_BASE_URL = typeof window !== 'undefined' ? '/api/v1' : 'http://127.0.0.1:3000/api/v1';
 
 // Unified storage keys across NASVEN apps
 const NASVEN_ACCESS_TOKEN_KEY = 'nasven_access_token';
@@ -140,7 +159,8 @@ async function astroFetch(
   }
 
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
-  const url = `${ASTRO_API_BASE_URL}${cleanPath}`;
+  const baseUrl = getAstroApiBaseUrl();
+  const url = `${baseUrl}${cleanPath}`;
   return fetch(url, { ...options, headers });
 }
 
@@ -163,6 +183,8 @@ export async function astroCall<T>(
         msg = data?.error?.message || 'कृपया गणना के लिए लॉगिन करें या API Key दर्ज करें।';
       } else if (data?.error?.code === 'QUOTA_EXCEEDED' || res.status === 402) {
         msg = data?.error?.message || 'आपकी मासिक गणना सीमा समाप्त हो गई है। कृपया प्लान अपग्रेड करें।';
+      } else if (data?.error?.code === 'GUEST_LIMIT_REACHED' || res.status === 429) {
+        msg = data?.error?.message || 'निःशुल्क अतिथि गणना सीमा समाप्त हो गई है। कृपया लॉगिन करें।';
       }
 
       return {
