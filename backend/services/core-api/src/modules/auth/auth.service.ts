@@ -56,7 +56,7 @@ export class AuthService {
     }
 
     let orgId: string;
-    let role = params.role || (params.orgName ? 'OWNER' : 'STUDENT');
+    const role = params.orgName ? 'OWNER' : 'STUDENT';
     let permissions = role === 'OWNER' ? ['*'] : ['lms:read', 'lms:student'];
 
     if (params.orgName) {
