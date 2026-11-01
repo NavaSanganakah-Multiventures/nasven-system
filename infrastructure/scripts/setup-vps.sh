@@ -288,6 +288,19 @@ if [ -f "$APP_DIR/infrastructure/caddy/Caddyfile" ]; then
         sudo chown root:caddy /etc/ssl/nasven/key.pem 2>/dev/null || sudo chown root:root /etc/ssl/nasven/key.pem
         sudo chmod 640 /etc/ssl/nasven/key.pem
         sudo chmod 644 /etc/ssl/nasven/cert.pem
+        # Provision navasanganakah.com certificate directory if absent
+        if [ ! -f /etc/ssl/nasven/navasanganakah.com/cert.pem ] || [ ! -f /etc/ssl/nasven/navasanganakah.com/key.pem ]; then
+            echo "Generating fallback certificate for navasanganakah.com..."
+            sudo mkdir -p /etc/ssl/nasven/navasanganakah.com
+            sudo openssl req -x509 -nodes -newkey rsa:2048 -days 3650 \
+                -keyout /etc/ssl/nasven/navasanganakah.com/key.pem \
+                -out /etc/ssl/nasven/navasanganakah.com/cert.pem \
+                -subj "/CN=*.navasanganakah.com" \
+                -addext "subjectAltName=DNS:*.navasanganakah.com,DNS:navasanganakah.com" 2>/dev/null || true
+            sudo chown root:caddy /etc/ssl/nasven/navasanganakah.com/key.pem 2>/dev/null || sudo chown root:root /etc/ssl/nasven/navasanganakah.com/key.pem
+            sudo chmod 640 /etc/ssl/nasven/navasanganakah.com/key.pem
+            sudo chmod 644 /etc/ssl/nasven/navasanganakah.com/cert.pem
+        fi
 
         sudo cp "$APP_DIR/infrastructure/caddy/Caddyfile" /etc/caddy/Caddyfile
 
