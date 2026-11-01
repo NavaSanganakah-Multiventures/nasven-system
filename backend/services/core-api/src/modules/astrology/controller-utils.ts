@@ -31,7 +31,7 @@ export function logCalculation(
 ): void {
   const authCtx = authCtxOf(c);
   const ip = resolveIpAddress(c);
-  if (authCtx) {
+  if (authCtx && authCtx.userId !== '00000000-0000-0000-0000-000000000000') {
     logApiUsage(authCtx, endpoint, JSON.stringify(requestBody), ip);
   }
 }

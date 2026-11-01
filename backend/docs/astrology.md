@@ -6,9 +6,15 @@
 **SSO Integration:** Unified Single Sign-On across all `*.nasven.com` applications (`lms.nasven.com`, `astro.nasven.com`, `crm.nasven.com`, `admin.nasven.com`).  
 **Constitutional Rule 02.5:** Universal Identity & Single User Table Law — All accounts reside strictly in `users`. Obsolete `astrology_users` dropped via Migration `0020`.
 
-All calculation endpoints require credentials:
-- **Public API:** `x-api-key: <api_key>` header (registered user, monthly quota)
+All calculation endpoints support:
+- **Public API:** `x-api-key: <api_key>` header (registered user, monthly quota, allowed from any origin)
 - **Dashboard & Cross-App:** `Authorization: Bearer <access_token>` or SSO Cookie `nasven_access_token` on `Domain=.nasven.com`.
+- **Public Guest Access:** Portal visitors without credentials receive an IP-rate-limited guest quota (50 calculations/day per IP) for basic calculators (Panchang, Kundli, Reverse, etc.). Exceeding guest quota returns HTTP 429 (`GUEST_LIMIT_REACHED`).
+
+### CORS & Origin Security Policy
+- Official domains (`*.nasven.com`, `*.navasanganakah.com`, `*.yagyaashram.com`), local loopbacks (`localhost`, `127.0.0.1`), and cloud preview environments (`*.run.app`, `*.googleusercontent.com`, `*.usercontent.goog`) are whitelisted.
+- Public B2B/B2C API consumers sending `x-api-key` are allowed from any origin.
+- The official frontend (`frontend/apps/astrology`) uses Next.js server-side rewrites (`/api/v1/:path*` -> `http://127.0.0.1:3000/api/v1/:path*`), ensuring 100% same-origin requests in the browser with zero CORS overhead.
 
 Errors use the NASVEN envelope:
 `{ "success": false, "error": { "code": "...", "message": "..." } }`.

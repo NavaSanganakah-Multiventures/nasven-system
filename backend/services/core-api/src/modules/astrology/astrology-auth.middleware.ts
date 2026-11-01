@@ -9,7 +9,7 @@
 import { Context, Next } from 'hono';
 import { db } from '../../core/db/pool';
 import { CryptoEngine } from '../../core/security/crypto';
-import { generateApiKey } from './usage.service';
+import { generateApiKey, resolveIpAddress } from './usage.service';
 
 export interface AstrologyAuthContext {
   userId: string;
@@ -144,21 +144,38 @@ export async function astrologyAuthMiddleware(c: Context, next: Next) {
       );
     }
   } else {
-    return c.json(
-      {
-        success: false,
-        error: {
-          code: 'MISSING_CREDENTIALS',
-          message:
-            'Unauthorized: Missing credentials. Provide an x-api-key header for API access or Authorization Bearer token for Dashboard access.',
+    const ip = resolveIpAddress(c);
+    const guestRes = await db.query<{ count: string }>(
+      `SELECT COUNT(*) AS count FROM astrology_calculation_history WHERE ip_address = $1 AND created_at >= NOW() - INTERVAL '24 hours'`,
+      [ip]
+    ).catch(() => ({ rows: [{ count: '0' }] }));
+    const count = Number(guestRes.rows[0]?.count || 0);
+
+    if (count >= 50) {
+      return c.json(
+        {
+          success: false,
+          error: {
+            code: 'GUEST_LIMIT_REACHED',
+            message: 'निःशुल्क अतिथि गणना सीमा समाप्त हो गई है। कृपया असीमित गणना हेतु लॉगिन करें।',
+          },
         },
-      },
-      401
-    );
+        429
+      );
+    }
+
+    authCtx = {
+      userId: '00000000-0000-0000-0000-000000000000',
+      planType: 'free',
+      apiKeyId: null,
+      source: 'dashboard',
+    };
   }
 
-  const quotaError = await enforceQuota(c, authCtx);
-  if (quotaError) return quotaError;
+  if (authCtx.userId !== '00000000-0000-0000-0000-000000000000') {
+    const quotaError = await enforceQuota(c, authCtx);
+    if (quotaError) return quotaError;
+  }
 
   c.set('astrologyAuth', authCtx);
   await next();
