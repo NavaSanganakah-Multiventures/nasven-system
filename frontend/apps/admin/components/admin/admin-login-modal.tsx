@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Shield, Sparkles, ArrowRight, Lock, Mail } from 'lucide-react';
+import { Shield, ArrowRight, Lock, Mail } from 'lucide-react';
 import { adminApi } from '@/lib/admin-api';
 
 interface AdminLoginModalProps {
@@ -14,32 +14,31 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleLogin = async (e?: React.FormEvent, customCreds?: { email: string; pass: string }) => {
+  const handleLogin = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setError(null);
     setIsLoading(true);
 
-    const loginEmail = customCreds ? customCreds.email : email;
-    const loginPass = customCreds ? customCreds.pass : password;
-
     try {
-      const res = await adminApi.login(loginEmail, loginPass);
+      const res = await adminApi.login(email.trim(), password);
       if (res.success && res.data?.tokens?.accessToken) {
-        onSuccess(res.data.tokens.accessToken, res.data.user);
+        const user = res.data.user;
+
+        // Strict Superadmin authorization guard (Zero Bypass)
+        if (!user?.isSuperAdmin) {
+          setError('पहुँच अस्वीकृत: यह खाता सिस्टम ओनर (Superadmin) नहीं है। केवल अधिकृत सुपरएडमिन ही प्रवेश कर सकते हैं।');
+          return;
+        }
+
+        onSuccess(res.data.tokens.accessToken, user);
       } else {
-        setError(res.error?.message || 'Invalid superadmin credentials. Please verify your access.');
+        setError(res.error?.message || 'अमान्य सुपरएडमिन क्रेडेंशियल्स। कृपया अपनी जानकारी जाँचें।');
       }
     } catch (err: any) {
-      setError(err.message || 'Connection failure to NASVEN Core Gateway.');
+      setError(err.message || 'NASVEN कोर गेटवे से संपर्क विफल।');
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const triggerMasterAccess = () => {
-    setEmail('dheetantra@nasven.com');
-    setPassword('Nasven@2026Secure');
-    handleLogin(undefined, { email: 'dheetantra@nasven.com', pass: 'Nasven@2026Secure' });
   };
 
   return (
@@ -66,7 +65,7 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
           </div>
         )}
 
-        <form onSubmit={(e) => handleLogin(e)} className="space-y-4">
+        <form onSubmit={handleLogin} className="space-y-4">
           <div>
             <label className="block text-[11px] font-medium text-slate-300 mb-1.5">
               Superadmin Email Address
@@ -78,7 +77,7 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="dheetantra@nasven.com"
+                placeholder="admin@nasven.com"
                 className="w-full pl-9 pr-3 py-2.5 bg-slate-950/80 border border-slate-800 rounded-xl text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-amber-500/60 transition"
               />
             </div>
@@ -110,18 +109,6 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </form>
-
-        <div className="mt-4 pt-4 border-t border-slate-800/80">
-          <button
-            type="button"
-            onClick={triggerMasterAccess}
-            disabled={isLoading}
-            className="w-full py-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-amber-500/25 text-amber-300 text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>त्वरित सुपरएडमिन प्रवेश (1-Click Master Demo Access)</span>
-          </button>
-        </div>
       </div>
     </div>
   );

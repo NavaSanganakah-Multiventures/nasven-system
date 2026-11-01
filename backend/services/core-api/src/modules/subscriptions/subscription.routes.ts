@@ -6,7 +6,7 @@
 
 import { Hono } from 'hono';
 import { authMiddleware } from '../../middlewares/auth.middleware';
-import { rbacMiddleware } from '../../middlewares/rbac.middleware';
+import { rbacMiddleware, superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
 import { PlansAdminController } from './plans-admin.controller';
 import { SubscriptionController } from './subscription.controller';
 
@@ -22,11 +22,10 @@ subscriptionRouter.use('*', authMiddleware);
 subscriptionRouter.get('/my-entitlements', SubscriptionController.getMyEntitlements);
 subscriptionRouter.post('/subscribe', rbacMiddleware(['OWNER', 'ADMIN']), SubscriptionController.subscribe);
 
-// Superadmin Dynamic Plan Management
-subscriptionRouter.get('/admin/plans', rbacMiddleware(['OWNER']), PlansAdminController.listAllPlans);
-subscriptionRouter.post('/admin/plans', rbacMiddleware(['OWNER']), PlansAdminController.createPlan);
-subscriptionRouter.get('/admin/plans/:plan_id', rbacMiddleware(['OWNER']), PlansAdminController.getPlan);
-subscriptionRouter.put('/admin/plans/:plan_id', rbacMiddleware(['OWNER']), PlansAdminController.updatePlan);
-subscriptionRouter.delete('/admin/plans/:plan_id', rbacMiddleware(['OWNER']), PlansAdminController.deletePlan);
-subscriptionRouter.post('/admin/subscriptions/assign', rbacMiddleware(['OWNER']), PlansAdminController.assignPlanToOrg);
-
+// Superadmin Dynamic Plan Management (Strictly Superadmin only)
+subscriptionRouter.get('/admin/plans', superAdminOnlyMiddleware(), PlansAdminController.listAllPlans);
+subscriptionRouter.post('/admin/plans', superAdminOnlyMiddleware(), PlansAdminController.createPlan);
+subscriptionRouter.get('/admin/plans/:plan_id', superAdminOnlyMiddleware(), PlansAdminController.getPlan);
+subscriptionRouter.put('/admin/plans/:plan_id', superAdminOnlyMiddleware(), PlansAdminController.updatePlan);
+subscriptionRouter.delete('/admin/plans/:plan_id', superAdminOnlyMiddleware(), PlansAdminController.deletePlan);
+subscriptionRouter.post('/admin/subscriptions/assign', superAdminOnlyMiddleware(), PlansAdminController.assignPlanToOrg);

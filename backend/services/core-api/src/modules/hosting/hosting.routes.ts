@@ -1,19 +1,19 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Sovereign Hosting Panel Router
- * All panel endpoints are protected by Superadmin (OWNER) JWT.
+ * Strictly restricted to Platform Superadmin (isSuperAdmin = true).
  */
 
 import { Hono } from 'hono';
 import { HostingController } from './hosting.controller';
 import { HostingCertificatesController } from './hosting.certificates.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
-import { rbacMiddleware } from '../../middlewares/rbac.middleware';
+import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
 
 export const hostingRouter = new Hono();
 
-// Every hosting-panel route requires an authenticated OWNER (Superadmin)
-hostingRouter.use('*', authMiddleware, rbacMiddleware(['OWNER']));
+// Every hosting-panel route strictly requires an authenticated Superadmin
+hostingRouter.use('*', authMiddleware, superAdminOnlyMiddleware());
 
 // Domains registry
 hostingRouter.get('/domains', HostingController.listDomains);

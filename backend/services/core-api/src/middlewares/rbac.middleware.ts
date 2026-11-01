@@ -55,6 +55,38 @@ export function rbacMiddleware(allowedRoles: string[]) {
 }
 
 /**
+ * Strictly restricts access to System Superadmin (OWNER of platform) only.
+ * Normal tenant owners, school admins, and students are immediately blocked with HTTP 403.
+ */
+export function superAdminOnlyMiddleware() {
+  return async (c: Context, next: Next) => {
+    const user: AuthenticatedUser | undefined = c.get('user');
+
+    if (!user) {
+      return c.json(
+        { success: false, error: { code: 'UNAUTHORIZED', message: 'Authentication required' } },
+        401
+      );
+    }
+
+    if (!user.isSuperAdmin) {
+      return c.json(
+        {
+          success: false,
+          error: {
+            code: 'FORBIDDEN_SUPERADMIN_ONLY',
+            message: 'Access denied: Master System Superadmin privileges required.',
+          },
+        },
+        403
+      );
+    }
+
+    return next();
+  };
+}
+
+/**
  * Ensures user has specific granular permissions.
  */
 export function requirePermission(...requiredPermissions: string[]) {
