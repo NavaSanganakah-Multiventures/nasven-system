@@ -8,6 +8,7 @@
     "dev:lms": "npm --prefix frontend/apps/lms run dev -- -p 3101",
     "dev:crm": "npm --prefix frontend/apps/crm run dev -- -p 3102",
     "dev:admin": "npm --prefix frontend/apps/admin run dev -- -p 3100",
+    "dev:astrology": "npm --prefix frontend/apps/astrology run dev -- -p 3104",
     "build": "next build",
     "start": "PORT=${PORT:-3000} next start -H 0.0.0.0",
     "start:server": "tsx backend/services/core-api/src/server.ts",

@@ -1,0 +1,84 @@
+'use client';
+
+// Astrology NASA — Kundli SVG renderer (north/south style + varga selector)
+// SVG seedhe API (POST /chart/svg) se aata hai aur yahan display hota hai.
+
+import { useState, useEffect } from 'react';
+import { RefreshCw } from 'lucide-react';
+import { fetchChartSvg } from '@/lib/tools';
+import type { BirthInput } from '@/lib/types';
+
+const VARGA_OPTIONS = ['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60'];
+
+export default function KundliSvg({ input }: { input: BirthInput | null }) {
+  const [style, setStyle] = useState<'north' | 'south'>('north');
+  const [varga, setVarga] = useState('D1');
+  const [svg, setSvg] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!input) return;
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+
+    fetchChartSvg({ ...input, style, varga }).then((res) => {
+      if (cancelled) return;
+      setLoading(false);
+      if (res.ok && res.svg.startsWith('<svg')) {
+        setSvg(res.svg);
+      } else {
+        setSvg('');
+        setError('कुंडली SVG प्राप्त नहीं हो सका — कृपया गणना पहले करें।');
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [input, style, varga]);
+
+  return (
+    <div className="rounded-xl border border-amber-500/20 bg-slate-900/40 p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold text-amber-300">🕉️ कुंडली चक्र</h3>
+        <div className="flex flex-wrap gap-2">
+          <select
+            value={style}
+            onChange={(e) => setStyle(e.target.value as 'north' | 'south')}
+            className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-slate-200"
+          >
+            <option value="north">उत्तर भारतीय शैली</option>
+            <option value="south">दक्षिण भारतीय शैली</option>
+          </select>
+          <select
+            value={varga}
+            onChange={(e) => setVarga(e.target.value)}
+            className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-slate-200"
+          >
+            {VARGA_OPTIONS.map((v) => (
+              <option key={v} value={v}>{v}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="flex h-64 items-center justify-center text-slate-400">
+          <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> कुंडली बन रही है…
+        </div>
+      ) : svg ? (
+        <div className="flex justify-center">
+          <div
+            className="kundli-svg-box"
+            // SVG hamare apne API se aata hai (image/svg+xml) — trusted source
+            dangerouslySetInnerHTML={{ __html: svg }}
+          />
+        </div>
+      ) : (
+        <div className="flex h-40 items-center justify-center text-sm text-slate-500">{error || 'गणना करने पर कुंडली यहाँ दिखेगी।'}</div>
+      )}
+    </div>
+  );
+}
