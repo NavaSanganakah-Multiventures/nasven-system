@@ -12,11 +12,13 @@
 > "हर भारतीय संस्था और startup को स्वदेशी, सस्ती और पूर्ण डिजिटल अवसंरचना —
 > बिना किसी विदेशी निर्भरता के।"
 
-1. **Data 100% India me rahe** — servers, AI, cloud, sab kuch desh ke andar. Data ka koi khatara nahi.
+1. **Data 100% India me rahe** — servers, AI, cloud, sab kuch desh ke andar. Data ka koi khatara nahi, 100% data safe.
 2. **Zoho/AWS/Google se sasta aur aasaan** — complete product, bina zyada configuration ke.
 3. **Startups ko khud ka server + management** — jo apne liye server rakhna chahte hain unhe seedha support.
 4. **Khud ka GPU models aur server hardware** — kharcha kam, desh poori tarah atmanirbhar.
-5. **Primary focus: Atmanirbhar Bharat** — software se hardware tak, sab swadeshi.
+5. **Manushya ka mastishk + machine ki buddhi — dono majboot** — education (LMS/School ERP) se human mind, sovereign AI se intelligence system.
+6. **Videsh me sevaon ka vistaar** — foreign duniya NASVEN se hi services khareede; Indian developers Bharat me rehkar hi develop karein (brain drain rokein).
+7. **Primary focus: Atmanirbhar Bharat** — software se hardware tak, sab swadeshi, high-level security ke saath.
 
 ---
 
@@ -44,16 +46,29 @@
 
 > Har phase apne aap me profitable hona chahiye — agla phase pichhle ki kamai se fund ho.
 
+**Aaj ki sthiti (Current State):** Abhi NASVEN AWS Mumbai region ke VPS par chal raha hai (temporary vyavastha). Lakshya: jald se jald **apne hardware servers par 100% host karna** — taaki jyada se jyada services, saste me, behtar quality, aur 100% data safety mil sake. AWS se migration ka raasta: P4 hardware se pehle bhi — khud ke khareede gaye servers par VPS stack (Caddy, PostgreSQL, mesh) ko directly chalana.
+
+---
+
+## 3b. Videshi Vistaar (Global Export Vision)
+
+1. **Reverse brain drain** — jo developers videsh jaate hain, unhe Bharat me hi develop karne ka mauka — NASVEN par kaam karke videshi clients ko services dena, bina desh chhode.
+2. **Foreign duniya hamari grahak** — security-first, sasta aur complete platform isliye videshi companies bhi NASVEN se hi services khareedein.
+3. **Technology high level par** — security focus itna majboot ki duniya bhar ka data NASVEN par bharosa kare.
+4. **Ek hi platform, dono bazar** — Bharat me Atmanirbhar, videsh me niryaat (export).
+
 ---
 
 ## 4. Principles (SAMVIDHAN se judte hain)
 
-1. **Zero third-party lock-in** — Rule 01 ki tarah, cloud/AI/hardware sab me.
+1. **Zero third-party lock-in** — Rule 01 ki tarah, cloud/AI/hardware sab me (AWS sirf temporary, apne hardware par permanent).
 2. **Data sovereignty** — saara data India ke andar (Rule 02).
 3. **Hindi-first / Indic-first** — har product ki pehli bhasha Hindi.
 4. **Sasta + Aasaan** — foreign giants se kam keemat, kam configuration.
-5. **Systematic execution** — branch → PR → CI → deploy (Rule 01/05), koi ad-hoc nahi.
-6. **Ek hi jagah** — poora ecosystem ek NASVEN account ke under (multi-org model jaisa).
+5. **Security paramount** — 100% data safe, high-level security, secure system hamesha sabse upar.
+6. **Manav + Machine** — har technology dono ko majboot kare: insaan ka dimaag aur system ki buddhi.
+7. **Systematic execution** — branch → PR → CI → deploy (Rule 01/05), koi ad-hoc nahi.
+8. **Ek hi jagah** — poora ecosystem ek NASVEN account ke under (multi-org model jaisa).
 
 ---
 
@@ -66,6 +81,7 @@
 | AI | API tokens (self-hosted GPU), model fine-tuning service |
 | ISP | Monthly internet plans, bundled suite+cloud plans |
 | Hardware | GPU/server hardware sale + warranty (P4) |
+| Export (Videsh) | Videshi grahakon ko Suite/Cloud/AI subscriptions — USD billing |
 
 ---
 
