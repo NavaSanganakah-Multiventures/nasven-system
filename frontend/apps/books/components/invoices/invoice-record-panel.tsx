@@ -1,9 +1,9 @@
 import Link from 'next/link';
-import { CalendarClock, Landmark, Printer, ShieldCheck, Trash2 } from 'lucide-react';
+import { CalendarClock, CheckCircle, Landmark, Printer, ShieldCheck, Trash2, Send } from 'lucide-react';
 import { Button, buttonStyles } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/status-badge';
-import type { Invoice } from '@/lib/types';
+import type { Invoice, InvoiceStatus } from '@/lib/types';
 import {
   ageLabel,
   formatDateTime,
@@ -13,7 +13,15 @@ import {
   toNumber,
 } from '@/lib/format';
 
-export function InvoiceRecordPanel({ invoice, onDelete }: { invoice: Invoice; onDelete: () => void }) {
+export function InvoiceRecordPanel({
+  invoice,
+  onDelete,
+  onStatusChange,
+}: {
+  invoice: Invoice;
+  onDelete: () => void;
+  onStatusChange?: (status: InvoiceStatus) => void;
+}) {
   return (
     <div className="space-y-4">
       <Card className="p-5">
@@ -58,6 +66,30 @@ export function InvoiceRecordPanel({ invoice, onDelete }: { invoice: Invoice; on
           server at the time the invoice is recorded.
         </p>
         <div className="mt-4 space-y-2">
+          {onStatusChange && !invoice.is_deleted && invoice.status !== 'PAID' ? (
+            <Button
+              variant="secondary"
+              size="md"
+              className="w-full text-emerald-400 hover:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/10"
+              onClick={() => onStatusChange('PAID')}
+            >
+              <CheckCircle className="h-4 w-4" />
+              Mark as Paid
+            </Button>
+          ) : null}
+
+          {onStatusChange && !invoice.is_deleted && invoice.status === 'DRAFT' ? (
+            <Button
+              variant="secondary"
+              size="md"
+              className="w-full text-brass-400 hover:text-brass-300 border-brass-500/30"
+              onClick={() => onStatusChange('ISSUED')}
+            >
+              <Send className="h-4 w-4" />
+              Issue Invoice
+            </Button>
+          ) : null}
+
           <Button variant="secondary" size="md" className="w-full" onClick={() => window.print()}>
             <Printer className="h-4 w-4" />
             Print / save as PDF
@@ -111,7 +143,7 @@ export function InvoiceRecordPanel({ invoice, onDelete }: { invoice: Invoice; on
               <p className="text-[10px] font-medium text-slate-300">Record active</p>
               <p className="mt-0.5 text-[9px] text-slate-600">
                 {invoice.status === 'PAID'
-                  ? 'PAID status · settlement timestamp not exposed'
+                  ? 'PAID status · settlement timestamp recorded'
                   : `Current status ${invoice.status}`}
               </p>
             </li>

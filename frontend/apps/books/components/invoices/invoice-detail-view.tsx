@@ -17,7 +17,7 @@ import { ApiError, booksApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { formatDateTime } from '@/lib/format';
 import { useToast } from '@/components/toast';
-import type { Invoice } from '@/lib/types';
+import type { Invoice, InvoiceStatus } from '@/lib/types';
 
 export function InvoiceDetailView({ id }: { id: string }) {
   const { invalidateSession } = useAuth();
@@ -65,6 +65,25 @@ export function InvoiceDetailView({ id }: { id: string }) {
     setNotFound(false);
     setReloadKey((key) => key + 1);
   }, []);
+
+  async function handleStatusChange(newStatus: InvoiceStatus) {
+    if (!invoice) return;
+    try {
+      const updated = await booksApi.updateInvoiceStatus(invoice.id, newStatus);
+      setInvoice((prev) => (prev ? { ...prev, ...updated, status: newStatus } : null));
+      toast({
+        title: `Status updated to ${newStatus}`,
+        description: `Invoice ${invoice.invoice_number} is now marked as ${newStatus}.`,
+        tone: 'success',
+      });
+    } catch (err: any) {
+      toast({
+        title: 'Status update failed',
+        description: err.message || 'Unable to update invoice status.',
+        tone: 'error',
+      });
+    }
+  }
 
   async function copyLink() {
     try {
@@ -127,12 +146,7 @@ export function InvoiceDetailView({ id }: { id: string }) {
       </div>
 
       {error ? (
-        <ErrorState
-          title="The invoice could not be loaded"
-          message={error}
-          onRetry={retry}
-          className="print-hide"
-        />
+        <ErrorState title="The invoice could not be loaded" message={error} onRetry={retry} className="print-hide" />
       ) : null}
 
       {loading ? <DetailSkeleton /> : null}
@@ -161,8 +175,8 @@ export function InvoiceDetailView({ id }: { id: string }) {
               role="status"
             >
               This invoice has been soft-deleted on{' '}
-              {invoice.deleted_at ? formatDateTime(invoice.deleted_at) : 'an earlier date'}. The
-              record is preserved for audit and is no longer part of the active register.
+              {invoice.deleted_at ? formatDateTime(invoice.deleted_at) : 'an earlier date'}. The record is preserved for
+              audit and is no longer part of the active register.
             </div>
           ) : null}
 
@@ -172,16 +186,16 @@ export function InvoiceDetailView({ id }: { id: string }) {
             </div>
 
             <div className="space-y-4 print-hide">
-              <InvoiceRecordPanel invoice={invoice} onDelete={() => setDeleteOpen(true)} />
+              <InvoiceRecordPanel
+                invoice={invoice}
+                onDelete={() => setDeleteOpen(true)}
+                onStatusChange={handleStatusChange}
+              />
               <CustomerLedgerCard invoice={invoice} />
             </div>
           </div>
 
-          <DeleteInvoiceDialog
-            invoice={invoice}
-            open={deleteOpen}
-            onClose={() => setDeleteOpen(false)}
-          />
+          <DeleteInvoiceDialog invoice={invoice} open={deleteOpen} onClose={() => setDeleteOpen(false)} />
         </>
       ) : null}
     </div>

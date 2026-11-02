@@ -1,0 +1,138 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Books Module — Service Layer (Direct PostgreSQL Pool)
+ */
+
+import { db } from '../../core/db/pool';
+import type {
+  BooksInvoice,
+  CreateInvoiceInput,
+  UpdateInvoiceStatusInput,
+  InvoiceFilters,
+} from './books.types';
+
+export class BooksService {
+  public static async listInvoices(
+    orgId: string,
+    filters?: InvoiceFilters
+  ): Promise<{ total: number; invoices: BooksInvoice[] }> {
+    let sql = `
+      SELECT * FROM books_invoices
+      WHERE org_id = $1 AND is_deleted = FALSE
+    `;
+    const params: any[] = [orgId];
+    let pIdx = 2;
+
+    if (filters?.status) {
+      sql += ` AND status = $${pIdx++}`;
+      params.push(filters.status);
+    }
+
+    if (filters?.q) {
+      sql += ` AND (customer_name ILIKE $${pIdx} OR invoice_number ILIKE $${pIdx})`;
+      params.push(`%${filters.q}%`);
+      pIdx++;
+    }
+
+    sql += ' ORDER BY created_at DESC';
+
+    const res = await db.query(sql, params);
+    return {
+      total: res.rows.length,
+      invoices: res.rows as BooksInvoice[],
+    };
+  }
+
+  public static async getInvoice(
+    orgId: string,
+    id: string
+  ): Promise<BooksInvoice | null> {
+    const res = await db.query(
+      `SELECT * FROM books_invoices
+       WHERE org_id = $1 AND (id::text = $2 OR invoice_number = $2)`,
+      [orgId, id]
+    );
+    if (res.rows.length === 0) return null;
+    return res.rows[0] as BooksInvoice;
+  }
+
+  public static async createInvoice(
+    orgId: string,
+    input: CreateInvoiceInput
+  ): Promise<BooksInvoice> {
+    const items = input.items || [];
+    const subtotal = items.reduce(
+      (sum, it) => sum + Number(it.qty || 1) * Number(it.unitPrice || 0),
+      0
+    );
+    const tax = Number((subtotal * 0.18).toFixed(2));
+    const invoiceNumber =
+      input.invoiceNumber?.trim() ||
+      `INV-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`;
+
+    const res = await db.query(
+      `INSERT INTO books_invoices (
+        org_id, invoice_number, customer_name, customer_gstin,
+        customer_email, customer_phone, billing_address, due_date,
+        subtotal_amount, total_amount, tax_amount, status,
+        line_items, notes, terms
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+      RETURNING *`,
+      [
+        orgId,
+        invoiceNumber,
+        input.customerName.trim(),
+        input.customerGstin?.trim() || null,
+        input.customerEmail?.trim() || null,
+        input.customerPhone?.trim() || null,
+        input.billingAddress?.trim() || null,
+        input.dueDate || null,
+        subtotal,
+        subtotal,
+        tax,
+        input.status || 'ISSUED',
+        JSON.stringify(items),
+        input.notes || null,
+        input.terms || null,
+      ]
+    );
+
+    return res.rows[0] as BooksInvoice;
+  }
+
+  public static async updateInvoiceStatus(
+    orgId: string,
+    id: string,
+    input: UpdateInvoiceStatusInput
+  ): Promise<BooksInvoice | null> {
+    const isPaid = input.status === 'PAID';
+    const res = await db.query(
+      `UPDATE books_invoices
+       SET status = $1,
+           paid_at = CASE WHEN $1 = 'PAID' THEN COALESCE(paid_at, CURRENT_TIMESTAMP) ELSE NULL END,
+           payment_method = CASE WHEN $1 = 'PAID' THEN COALESCE($2, payment_method) ELSE payment_method END,
+           notes = COALESCE($3, notes),
+           updated_at = CURRENT_TIMESTAMP
+       WHERE org_id = $4 AND id::text = $5 AND is_deleted = FALSE
+       RETURNING *`,
+      [input.status, input.paymentMethod || null, input.notes || null, orgId, id]
+    );
+
+    if (res.rows.length === 0) return null;
+    return res.rows[0] as BooksInvoice;
+  }
+
+  public static async softDeleteInvoice(
+    orgId: string,
+    id: string
+  ): Promise<boolean> {
+    const res = await db.query(
+      `UPDATE books_invoices
+       SET is_deleted = TRUE, deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+       WHERE org_id = $1 AND id::text = $2 AND is_deleted = FALSE
+       RETURNING id`,
+      [orgId, id]
+    );
+    return res.rows.length > 0;
+  }
+}

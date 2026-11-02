@@ -109,14 +109,17 @@ module.exports = {
     // PENDING APPLICATIONS — uncomment when the app code ships:
     // ------------------------------------------------------------------
 
-    // // NASVEN Books & ERP (Port 3103) — frontend/apps/books not yet created
-    // {
-    //   name: 'nasven-app-books',
-    //   script: 'node_modules/next/dist/bin/next',
-    //   args: 'start -p 3103',
-    //   cwd: '/home/ubuntu/nasven-backend/frontend/apps/books',
-    //   env: { NODE_ENV: 'production', PORT: 3103 },
-    // },
+    // 7. NASVEN Books & ERP (Port 3103)
+    {
+      name: 'nasven-app-books',
+      script: 'node_modules/next/dist/bin/next',
+      args: 'start -p 3103',
+      cwd: '/home/ubuntu/nasven-backend/frontend/apps/books',
+      env: {
+        NODE_ENV: 'production',
+        PORT: 3103,
+      },
+    },
 
     // 8. Vedic Astrology Engine (Port 3104)
     {
