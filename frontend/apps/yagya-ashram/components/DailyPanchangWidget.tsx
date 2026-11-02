@@ -2,105 +2,143 @@
 
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Yagya Ashram Sovereign Portal — Daily Panchang & Havan Muhurat Widget
+ * Yagya Ashram Sovereign Portal — Real-Time Astronomical Panchang & Muhurat Widget
  */
 
-import React, { useState, useEffect } from 'react';
-import { Calendar, Sun, Moon, Flame, Clock, Sparkles } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { Calendar, Sun, Moon, Flame, Sparkles } from 'lucide-react';
+import { computeDailyPanchang } from '@/lib/panchang-calc';
 
 export function DailyPanchangWidget() {
-  const [now, setNow] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
 
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60000);
-    return () => clearInterval(timer);
-  }, []);
+  const panchang = useMemo(() => {
+    return computeDailyPanchang(selectedDate);
+  }, [selectedDate]);
 
-  const dateStr = now.toLocaleDateString('hi-IN', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
+  const isToday = useMemo(() => {
+    const now = new Date();
+    return (
+      selectedDate.getDate() === now.getDate() &&
+      selectedDate.getMonth() === now.getMonth() &&
+      selectedDate.getFullYear() === now.getFullYear()
+    );
+  }, [selectedDate]);
 
-  const panchangData = {
-    samvat: 'विक्रम संवत २०८३ • कालयुक्त संवत्सर',
-    ayana: 'सूर्य उत्तरायण • वसंत/ग्रीष्म ऋतु',
-    tithi: 'शुक्ल पक्ष • एकादशी तिथि (सर्वकल्याणकारी)',
-    nakshatra: 'रोहिणी नक्षत्र (ब्रह्म देव अधिपति)',
-    yoga: 'सिद्धि योग (सर्व-कार्य सिद्धिदायक)',
-    karana: 'वणिज करण',
-    agnivas: 'पृथ्वी पर वास (हवन एवं यज्ञ हेतु अति-शुभ एवं मंगलकारी)',
-    pratahHavan: 'प्रातः ०६:१२ से ०७:४५ तक (सूर्योदय काल)',
-    sayamHavan: 'सायं ०६:३५ से ०७:२० तक (गोधूलि वेला)',
+  const handleDateChange = (daysOffset: number) => {
+    const nextDate = new Date(selectedDate);
+    nextDate.setDate(nextDate.getDate() + daysOffset);
+    setSelectedDate(nextDate);
+  };
+
+  const handleResetToday = () => {
+    setSelectedDate(new Date());
   };
 
   return (
     <section id="panchang" className="py-20 bg-gradient-to-b from-[#080c16] via-[#0b101e] to-[#080c16] relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
+        <div className="text-center max-w-2xl mx-auto mb-10 space-y-3">
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
             <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>वैदिक काल-गणना</span>
+            <span>प्रत्यक्ष वैदिक काल-गणना</span>
           </div>
           <h2 className="font-serif text-3xl sm:text-4xl font-bold text-white tracking-wide">
-            दैनिक पंचांग एवं यज्ञ-हवन मुहूर्त
+            दैनिक पंचांग एवं हवन मुहूर्त
           </h2>
-          <p className="text-xs sm:text-sm text-slate-400">
-            शास्त्रानुसार अग्निहोत्र एवं अनुष्ठान सदैव शुभ लग्न, अग्निवास एवं वेला का विचार
-            करके ही संपन्न किए जाने चाहिए।
+          <p className="text-xs sm:text-sm text-slate-300">
+            शास्त्रानुसार नित्य अग्निहोत्र एवं काम्य अनुष्ठान सदैव शुभ लग्न, नक्षत्र एवं
+            अग्निवास का सम्यक विचार करके ही किए जाने चाहिए।
           </p>
         </div>
 
         <div className="max-w-4xl mx-auto rounded-3xl bg-[#090e1c] border border-amber-500/30 p-6 sm:p-10 shadow-2xl relative overflow-hidden">
-          {/* Top Date Header */}
+          {/* Top Date Header & Navigation */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-slate-800 gap-4">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
                 <Calendar className="w-6 h-6" />
               </div>
               <div>
-                <p className="text-sm font-bold text-amber-300">{dateStr}</p>
-                <p className="text-xs text-slate-400 font-serif">{panchangData.samvat}</p>
+                <div className="flex items-center gap-2">
+                  <p className="text-sm sm:text-base font-bold text-amber-300">{panchang.dateStr}</p>
+                  {isToday && (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-mono border border-emerald-500/30">
+                      आज
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-400 font-serif">{panchang.samvat}</p>
               </div>
             </div>
-            <div className="text-left sm:text-right">
-              <span className="inline-block px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
-                अग्निहोत्र वेला अनुकूल
-              </span>
-              <p className="text-[11px] text-slate-400 mt-1 font-sans">{panchangData.ayana}</p>
+
+            {/* Date Switcher Controls */}
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => handleDateChange(-1)}
+                className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-500/40 text-slate-300 text-xs hover:text-white transition cursor-pointer"
+                title="पिछला दिन"
+              >
+                ← पूर्व दिवस
+              </button>
+              {!isToday && (
+                <button
+                  onClick={handleResetToday}
+                  className="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/40 text-amber-300 text-xs font-semibold hover:bg-amber-500 hover:text-black transition cursor-pointer"
+                >
+                  आज का दिन
+                </button>
+              )}
+              <button
+                onClick={() => handleDateChange(1)}
+                className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-500/40 text-slate-300 text-xs hover:text-white transition cursor-pointer"
+                title="अगला दिन"
+              >
+                आगामी दिवस →
+              </button>
             </div>
           </div>
 
           {/* 4 Pillars of Panchang */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 my-8">
-            <div className="p-4 rounded-xl bg-slate-900/50 border border-slate-800">
+            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800">
               <span className="text-[10px] font-mono text-slate-400 block mb-1">तिथि</span>
-              <p className="text-xs sm:text-sm font-bold text-slate-100">{panchangData.tithi}</p>
+              <p className="text-xs sm:text-sm font-bold text-slate-100">{panchang.tithi}</p>
+              <span className="text-[10px] text-amber-300/80 block mt-1">{panchang.tithiPaksha}</span>
             </div>
-            <div className="p-4 rounded-xl bg-slate-900/50 border border-slate-800">
+            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800">
               <span className="text-[10px] font-mono text-slate-400 block mb-1">नक्षत्र</span>
-              <p className="text-xs sm:text-sm font-bold text-amber-400">{panchangData.nakshatra}</p>
+              <p className="text-xs sm:text-sm font-bold text-amber-400">{panchang.nakshatra}</p>
+              <span className="text-[10px] text-slate-400 block mt-1">{panchang.nakshatraDeity}</span>
             </div>
-            <div className="p-4 rounded-xl bg-slate-900/50 border border-slate-800">
+            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800">
               <span className="text-[10px] font-mono text-slate-400 block mb-1">योग</span>
-              <p className="text-xs sm:text-sm font-bold text-slate-100">{panchangData.yoga}</p>
+              <p className="text-xs sm:text-sm font-bold text-slate-100">{panchang.yoga}</p>
+              <span className="text-[10px] text-emerald-400/90 block mt-1">शुभ प्रभाव</span>
             </div>
-            <div className="p-4 rounded-xl bg-slate-900/50 border border-slate-800">
+            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800">
               <span className="text-[10px] font-mono text-slate-400 block mb-1">करण</span>
-              <p className="text-xs sm:text-sm font-bold text-slate-100">{panchangData.karana}</p>
+              <p className="text-xs sm:text-sm font-bold text-slate-100">{panchang.karana}</p>
+              <span className="text-[10px] text-slate-400 block mt-1">कार्य सिद्धि</span>
             </div>
           </div>
 
           {/* Agni-Vaas Special Callout */}
           <div className="p-4 rounded-2xl bg-gradient-to-r from-orange-950/40 via-amber-950/30 to-transparent border border-orange-500/30 flex items-start gap-3.5 mb-6">
-            <div className="p-2 rounded-xl bg-orange-500/20 text-orange-400 shrink-0">
-              <Flame className="w-5 h-5" />
+            <div className={`p-2 rounded-xl shrink-0 ${panchang.isAgniAuspicious ? 'bg-emerald-500/20 text-emerald-400' : 'bg-orange-500/20 text-orange-400'}`}>
+              <Flame className="w-5 h-5 animate-pulse" />
             </div>
-            <div>
-              <p className="text-xs font-bold text-orange-300">अग्निवास विचार (Agni-Vaas Calculation):</p>
-              <p className="text-xs text-slate-200 mt-0.5">{panchangData.agnivas}</p>
-              <p className="text-[10px] text-slate-400 mt-1 italic font-serif">
+            <div className="flex-grow">
+              <div className="flex items-center gap-2">
+                <p className="text-xs font-bold text-orange-300">
+                  अग्निवास विचार (Agni-Vaas Consideration):
+                </p>
+                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${panchang.isAgniAuspicious ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'}`}>
+                  {panchang.agnivasStatus}
+                </span>
+              </div>
+              <p className="text-xs text-slate-200 mt-1">{panchang.agnivasDesc}</p>
+              <p className="text-[10px] text-amber-200/60 mt-1.5 italic font-serif">
                 “होमे च सर्वकार्येषु अग्निवासो विधीयते। पृथिव्यां वर्तते वह्निः सर्वसिद्धिकरो भवेत्॥”
               </p>
             </div>
@@ -108,18 +146,24 @@ export function DailyPanchangWidget() {
 
           {/* Muhurat Timing Badges */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-800/80">
-            <div className="flex items-center gap-3 p-3.5 rounded-xl bg-slate-900/30 border border-slate-800">
-              <Sun className="w-5 h-5 text-amber-400 shrink-0" />
+            <div className="flex items-center gap-3.5 p-4 rounded-xl bg-slate-900/40 border border-slate-800">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
+                <Sun className="w-5 h-5" />
+              </div>
               <div>
-                <span className="text-[10px] uppercase font-mono text-slate-400">प्रातः अग्निहोत्र मुहूर्त:</span>
-                <p className="text-xs font-bold text-slate-100">{panchangData.pratahHavan}</p>
+                <span className="text-[10px] uppercase font-mono text-slate-400 block">प्रातः अग्निहोत्र वेला:</span>
+                <p className="text-xs font-bold text-slate-100 mt-0.5">{panchang.pratahHavanStr}</p>
+                <span className="text-[10px] text-amber-400/80">{panchang.sunriseStr}</span>
               </div>
             </div>
-            <div className="flex items-center gap-3 p-3.5 rounded-xl bg-slate-900/30 border border-slate-800">
-              <Moon className="w-5 h-5 text-sky-400 shrink-0" />
+            <div className="flex items-center gap-3.5 p-4 rounded-xl bg-slate-900/40 border border-slate-800">
+              <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400 shrink-0">
+                <Moon className="w-5 h-5" />
+              </div>
               <div>
-                <span className="text-[10px] uppercase font-mono text-slate-400">सायं अग्निहोत्र मुहूर्त:</span>
-                <p className="text-xs font-bold text-slate-100">{panchangData.sayamHavan}</p>
+                <span className="text-[10px] uppercase font-mono text-slate-400 block">सायं अग्निहोत्र वेला:</span>
+                <p className="text-xs font-bold text-slate-100 mt-0.5">{panchang.sayamHavanStr}</p>
+                <span className="text-[10px] text-sky-400/80">{panchang.sunsetStr}</span>
               </div>
             </div>
           </div>
