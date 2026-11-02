@@ -8,13 +8,18 @@
 import React, { useState } from 'react';
 import { Navbar } from '@/components/Navbar';
 import { HeroSection } from '@/components/HeroSection';
-import { YagyaServices } from '@/components/YagyaServices';
-import { AshramProjects } from '@/components/AshramProjects';
 import { DailyPanchangWidget } from '@/components/DailyPanchangWidget';
+import { AgnihotraVidhi } from '@/components/AgnihotraVidhi';
+import { YagyaServices } from '@/components/YagyaServices';
+import { AshramDarshan } from '@/components/AshramDarshan';
+import { AshramSchedule } from '@/components/AshramSchedule';
+import { AshramProjects } from '@/components/AshramProjects';
+import { YajmanTestimonials } from '@/components/YajmanTestimonials';
 import { YagyaFaq } from '@/components/YagyaFaq';
-import { YagyaBookingModal } from '@/components/YagyaBookingModal';
 import { DonationSection } from '@/components/DonationSection';
 import { Footer } from '@/components/Footer';
+import { MobileQuickBar } from '@/components/MobileQuickBar';
+import { YagyaBookingModal } from '@/components/YagyaBookingModal';
 
 export default function Home() {
   const [bookingOpen, setBookingOpen] = useState(false);
@@ -31,7 +36,7 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-[#080c16] text-slate-100 flex flex-col font-sans selection:bg-amber-500 selection:text-black">
+    <div className="min-h-screen bg-[#080c16] text-slate-100 flex flex-col font-sans selection:bg-amber-500 selection:text-black pb-16 md:pb-0">
       {/* 1. Header Navigation */}
       <Navbar
         onOpenBooking={() => handleOpenBooking()}
@@ -46,11 +51,23 @@ export default function Home() {
         {/* Live Astronomical Daily Panchang & Havan Muhurat */}
         <DailyPanchangWidget />
 
-        {/* Vedic Yagyas & Anushthans */}
+        {/* Daily Agnihotra Step-by-Step Vidhi & Vedic Mantras */}
+        <AgnihotraVidhi />
+
+        {/* Vedic Yagyas & Anushthans Catalog */}
         <YagyaServices onSelectYagya={(id) => handleOpenBooking(id)} />
 
-        {/* Flagship Ashram Projects (Gurukul, Goshala, Annakshetra, Sadhana) */}
+        {/* Sacred Ashram Pilgrimage Grounds & Darshan */}
+        <AshramDarshan />
+
+        {/* Vedic Daily Schedule (Brahmamuhurta to Shayan) */}
+        <AshramSchedule />
+
+        {/* Flagship Ashram Seva Projects */}
         <AshramProjects onOpenDonation={handleScrollToDonation} />
+
+        {/* Devotee Testimonials & Faith Experiences */}
+        <YajmanTestimonials />
 
         {/* Vedic FAQs & Scientific Shastriya Samadhan */}
         <YagyaFaq />
@@ -62,7 +79,13 @@ export default function Home() {
       {/* 3. Divine Footer */}
       <Footer />
 
-      {/* 4. Interactive Booking Modal */}
+      {/* 4. Mobile Sticky Quick Action Bar */}
+      <MobileQuickBar
+        onOpenBooking={() => handleOpenBooking()}
+        onOpenDonation={handleScrollToDonation}
+      />
+
+      {/* 5. Interactive Booking Modal */}
       <YagyaBookingModal
         isOpen={bookingOpen}
         initialYagyaId={selectedYagyaId}
