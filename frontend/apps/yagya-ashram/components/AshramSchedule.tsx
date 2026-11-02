@@ -6,13 +6,13 @@
  */
 
 import React from 'react';
-import { Clock, Sun, Moon, Flame, Heart, BookOpen, Utensils, Sparkles } from 'lucide-react';
+import { Clock, Moon, Flame, Heart, BookOpen, Utensils, Sparkles, type LucideIcon } from 'lucide-react';
 
 interface ScheduleSlot {
   time: string;
   title: string;
   desc: string;
-  icon: any;
+  icon: LucideIcon;
   highlight?: boolean;
 }
 

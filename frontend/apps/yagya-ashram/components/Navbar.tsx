@@ -75,6 +75,7 @@ export function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
               href="/auth"
               className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-amber-400 transition"
               title="सदस्य प्रवेश (SSO Login)"
+              aria-label="सदस्य प्रवेश"
             >
               <User className="w-4 h-4" />
             </Link>
@@ -90,6 +91,9 @@ export function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
             </button>
             <button
               onClick={() => setIsOpen(!isOpen)}
+              aria-expanded={isOpen}
+              aria-controls="mobile-nav-drawer"
+              aria-label={isOpen ? 'मेन्यू बंद करें' : 'मेन्यू खोलें'}
               className="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300"
             >
               {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -100,7 +104,7 @@ export function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
 
       {/* Mobile Drawer Menu */}
       {isOpen && (
-        <div className="xl:hidden bg-[#090e1c] border-b border-amber-500/20 px-4 pt-3 pb-6 space-y-2.5 text-sm font-semibold text-slate-200">
+        <div id="mobile-nav-drawer" className="xl:hidden bg-[#090e1c] border-b border-amber-500/20 px-4 pt-3 pb-6 space-y-2.5 text-sm font-semibold text-slate-200">
           <a href="#services" onClick={() => setIsOpen(false)} className="block py-1 hover:text-amber-400">यज्ञ अनुष्ठान</a>
           <a href="#panchang" onClick={() => setIsOpen(false)} className="block py-1 hover:text-amber-400">पंचांग व मुहूर्त</a>
           <a href="#vidhi" onClick={() => setIsOpen(false)} className="block py-1 hover:text-amber-400">अग्निहोत्र विधि व मन्त्र</a>

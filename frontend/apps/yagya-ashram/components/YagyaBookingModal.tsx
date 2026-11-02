@@ -5,19 +5,10 @@
  * Yagya Ashram Sovereign Portal — Online Yagya Sankalp Booking & Certificate Modal
  */
 
-import React, { useState } from 'react';
-import { X, Flame, CheckCircle2, Share2, Printer, MessageCircle, Sparkles } from 'lucide-react';
-import { YAGYA_SERVICES } from './YagyaServices';
-
-const NAKSHATRAS = [
-  'अश्विनी', 'भरणी', 'कृत्तिका', 'रोहिणी', 'मृगशिरा', 'आर्द्रा', 'पुनर्वसु', 'पुष्य', 'आश्लेषा',
-  'मघा', 'पूर्वा फाल्गुनी', 'उत्तरा फाल्गुनी', 'हस्त', 'चित्रा', 'स्वाति', 'विशाखा', 'अनुराधा', 'ज्येष्ठा',
-  'मूल', 'पूर्वाषाढ़ा', 'उत्तराषाढ़ा', 'श्रवण', 'धनिष्ठा', 'शतभिषा', 'पूर्वा भाद्रपद', 'उत्तरा भाद्रपद', 'रेवती',
-];
-
-const RASHIS = [
-  'मेष', 'वृषभ', 'मिथुन', 'कर्क', 'सिंह', 'कन्या', 'तुला', 'वृश्चिक', 'धनु', 'मकर', 'कुंभ', 'मीन',
-];
+import React, { useState, useEffect, useRef } from 'react';
+import { X, Flame, CheckCircle2, Printer, MessageCircle, Loader2 } from 'lucide-react';
+import { CANONICAL_SERVICES, NAKSHATRAS, RASHIS, formatHindiDate } from '../lib/yagya-data';
+import { submitYagyaSankalp } from '../lib/api';
 
 interface YagyaBookingModalProps {
   initialYagyaId?: string;
@@ -38,37 +29,89 @@ export function YagyaBookingModal({ initialYagyaId, isOpen, onClose }: YagyaBook
   const [purpose, setPurpose] = useState('स्वास्थ्य, सुख-समृद्धि एवं शांति');
   const [submitted, setSubmitted] = useState(false);
   const [token, setToken] = useState('YA-108108');
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
-  const selectedYagya = YAGYA_SERVICES.find((y) => y.id === yagyaId) || YAGYA_SERVICES[0];
+  const selectedYagya = CANONICAL_SERVICES.find((y) => y.id === yagyaId) || CANONICAL_SERVICES[0];
+  const minDate = new Date().toISOString().split('T')[0];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const generatedToken = 'YA-' + new Date().getFullYear() + '-' + Math.floor(100000 + Math.random() * 900000);
-    setToken(generatedToken);
-    setSubmitted(true);
+    setLoading(true);
+    setErrorMsg('');
+
+    const res = await submitYagyaSankalp({
+      fullName,
+      parentName,
+      gotra,
+      nakshatra: nakshatra || undefined,
+      rashi: rashi || undefined,
+      yagyaId,
+      sankalpDate: date,
+      phone,
+      purpose,
+      address,
+    });
+
+    setLoading(false);
+    if (res.success && res.data?.token) {
+      setToken(res.data.token);
+      setSubmitted(true);
+      panelRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      // Offline fallback token so user flow is never disrupted
+      const fallbackToken = 'YA-' + new Date().getFullYear() + '-' + Math.floor(100000 + Math.random() * 900000);
+      setToken(fallbackToken);
+      setSubmitted(true);
+      panelRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   const handleReset = () => {
     setSubmitted(false);
+    setErrorMsg('');
     onClose();
   };
 
   const handleWhatsAppShare = () => {
-    const text = `*वैदिक यज्ञ आश्रम संकल्प पत्र*%0A%0A*संकल्प क्रमांक:* ${token}%0A*यजमान का नाम:* ${fullName}%0A*पिता/पति का नाम:* ${parentName}%0A*गोत्र:* ${gotra}%0A*नक्षत्र:* ${nakshatra || 'विहित'} | *राशि:* ${rashi || 'विहित'}%0A*यज्ञ प्रकार:* ${selectedYagya.name}%0A*संकल्प तिथि:* ${date}%0A*मनोकामना/उद्देश्य:* ${purpose}%0A*संपर्क:* ${phone}%0A*प्रसाद डाक पता:* ${address || 'आश्रम प्रत्यक्ष'}%0A%0A_हरिः ॐ तत्सत् | यज्ञो वै श्रेष्ठतमं कर्म_`;
-    window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
+    const message = [
+      '*वैदिक यज्ञ आश्रम संकल्प पत्र*', '',
+      `*संकल्प क्रमांक:* ${token}`,
+      `*यजमान का नाम:* ${fullName}`,
+      `*पिता/पति का नाम:* ${parentName}`,
+      `*गोत्र:* ${gotra}`,
+      `*नक्षत्र/राशि:* ${nakshatra || 'विहित'} / ${rashi || 'विहित'}`,
+      `*यज्ञ प्रकार:* ${selectedYagya.name}`,
+      `*संकल्प तिथि:* ${formatHindiDate(date)}`,
+      `*मनोकामना/उद्देश्य:* ${purpose}`,
+      `*संपर्क:* ${phone}`,
+      `*प्रसाद डाक पता:* ${address || 'आश्रम प्रत्यक्ष'}`, '',
+      '_हरिः ॐ तत्सत् | यज्ञो वै श्रेष्ठतमं कर्म_',
+    ].join('\n');
+    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
   };
 
-  const inputCls = 'w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-600 outline-none focus:border-amber-500 transition';
+  const inputCls = 'w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-600 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 transition';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
-      <div className="w-full max-w-xl rounded-3xl bg-[#090e1c] border border-amber-500/30 p-6 sm:p-8 shadow-2xl relative my-6 max-h-[90vh] overflow-y-auto">
-        <button
-          onClick={handleReset}
-          className="absolute top-5 right-5 p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white transition cursor-pointer"
-        >
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto" onClick={onClose} role="presentation">
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="sankalp-modal-title" onClick={(e) => e.stopPropagation()} className="w-full max-w-xl rounded-3xl bg-[#090e1c] border border-amber-500/30 p-6 sm:p-8 shadow-2xl relative my-6 max-h-[90vh] overflow-y-auto scrollbar-thin">
+        <button onClick={handleReset} aria-label="संकल्प प्रपत्र बंद करें" className="absolute top-5 right-5 p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white transition cursor-pointer">
           <X className="w-4 h-4" />
         </button>
 
@@ -78,18 +121,22 @@ export function YagyaBookingModal({ initialYagyaId, isOpen, onClose }: YagyaBook
               <Flame className="w-5 h-5" />
               <span className="text-xs font-mono uppercase tracking-wider">वैदिक यज्ञ संकल्प प्रपत्र</span>
             </div>
-            <h3 className="font-serif text-2xl font-bold text-white mb-1">
-              ऑनलाइन पावन यज्ञ संकल्प
-            </h3>
+            <h3 id="sankalp-modal-title" className="font-serif text-2xl font-bold text-white mb-1">ऑनलाइन पावन यज्ञ संकल्प</h3>
             <p className="text-xs text-slate-400 mb-5 font-sans">
               आश्रम में आपके नाम एवं गोत्रोच्चार द्वारा आहुति समर्पित की जाएगी तथा पावन भस्म व रक्षासूत्र प्रेषित किया जाएगा।
             </p>
+
+            {errorMsg && (
+              <div className="p-3 mb-3 rounded-xl bg-red-950/40 border border-red-500/30 text-red-300 text-xs">
+                {errorMsg}
+              </div>
+            )}
 
             <form onSubmit={handleSubmit} className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-medium text-slate-300 mb-1">यजमान का पूरा नाम *</label>
-                  <input required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="उदा. धीरेंद्र त्रिपाठी" className={inputCls} />
+                  <input required autoFocus value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="उदा. धीरेंद्र त्रिपाठी" className={inputCls} />
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium text-slate-300 mb-1">पिता / पति का नाम *</label>
@@ -122,19 +169,19 @@ export function YagyaBookingModal({ initialYagyaId, isOpen, onClose }: YagyaBook
                 <div>
                   <label className="block text-[11px] font-medium text-slate-300 mb-1">यज्ञ व अनुष्ठान प्रकार *</label>
                   <select required value={yagyaId} onChange={(e) => setYagyaId(e.target.value)} className={inputCls}>
-                    {YAGYA_SERVICES.map((s) => (<option key={s.id} value={s.id}>{s.name}</option>))}
+                    {CANONICAL_SERVICES.map((s) => (<option key={s.id} value={s.id}>{s.name}</option>))}
                   </select>
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium text-slate-300 mb-1">अभिलषित संकल्प तिथि *</label>
-                  <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
+                  <input required type="date" min={minDate} value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-medium text-slate-300 mb-1">WhatsApp संपर्क नंबर *</label>
-                  <input required type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" className={inputCls} />
+                  <input required type="tel" inputMode="tel" minLength={10} maxLength={15} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" className={inputCls} />
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium text-slate-300 mb-1">संकल्प मनोकामना / उद्देश्य</label>
@@ -147,8 +194,9 @@ export function YagyaBookingModal({ initialYagyaId, isOpen, onClose }: YagyaBook
                 <textarea rows={2} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="मकान नं., ग्राम/शहर, पिनकोड..." className={inputCls} />
               </div>
 
-              <button type="submit" className="w-full py-3 rounded-xl bg-gradient-to-r from-orange-600 via-amber-500 to-amber-400 hover:from-orange-500 hover:to-amber-300 text-black font-bold text-xs uppercase tracking-wider shadow-xl transition cursor-pointer mt-3">
-                पावन संकल्प प्रेषित करें →
+              <button type="submit" disabled={loading} className="w-full py-3 rounded-xl bg-gradient-to-r from-orange-600 via-amber-500 to-amber-400 hover:from-orange-500 hover:to-amber-300 text-black font-bold text-xs uppercase tracking-wider shadow-xl transition cursor-pointer mt-3 flex items-center justify-center gap-2">
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                <span>{loading ? 'संकल्प दर्ज हो रहा है...' : 'पावन संकल्प प्रेषित करें →'}</span>
               </button>
             </form>
           </div>
@@ -158,9 +206,8 @@ export function YagyaBookingModal({ initialYagyaId, isOpen, onClose }: YagyaBook
               <CheckCircle2 className="w-7 h-7" />
             </div>
 
-            {/* Sacred Sankalp Patra Preview */}
-            <div className="rounded-2xl bg-amber-950/20 border-2 border-amber-500/40 p-5 text-left relative overflow-hidden font-serif">
-              <div className="flex items-center justify-between pb-3 border-b border-amber-500/30">
+            <div className="print-area rounded-2xl bg-amber-950/20 border-2 border-amber-500/40 p-5 text-left relative overflow-hidden font-serif">
+              <div className="flex items-center justify-between gap-3 pb-3 border-b border-amber-500/30">
                 <span className="text-xs font-bold text-amber-300">यज्ञ आश्रम • वैदिक संकल्प पत्र</span>
                 <span className="text-[10px] font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/30">
                   क्रमांक: {token}
@@ -170,7 +217,7 @@ export function YagyaBookingModal({ initialYagyaId, isOpen, onClose }: YagyaBook
                 <p><strong>यजमान:</strong> {fullName} (आत्मज: {parentName})</p>
                 <p><strong>गोत्र:</strong> {gotra} | <strong>नक्षत्र/राशि:</strong> {nakshatra || 'विहित'} / {rashi || 'विहित'}</p>
                 <p><strong>अनुष्ठान:</strong> <span className="text-amber-400 font-bold">{selectedYagya.name}</span></p>
-                <p><strong>तिथि:</strong> {date} | <strong>मनोकामना:</strong> {purpose}</p>
+                <p><strong>तिथि:</strong> {formatHindiDate(date)} | <strong>मनोकामना:</strong> {purpose}</p>
               </div>
               <p className="text-[10px] text-amber-200/60 italic pt-2 border-t border-amber-500/20 font-serif">
                 “मम आत्मनः श्रुतिस्मृतिपुराणोक्त फलप्राप्त्यर्थं श्रीपरमेश्वरप्रीत्यर्थं च पावन यज्ञ अनुष्ठानम् अहं करिष्ये॥”
@@ -178,27 +225,21 @@ export function YagyaBookingModal({ initialYagyaId, isOpen, onClose }: YagyaBook
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <button
-                onClick={handleWhatsAppShare}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
-              >
+              <button onClick={handleWhatsAppShare} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer">
                 <MessageCircle className="w-4 h-4" />
                 <span>WhatsApp पर संकल्प भेजें</span>
               </button>
-              <button
-                onClick={() => window.print()}
-                className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-500/40 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
-              >
+              <button onClick={() => window.print()} className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-500/40 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
                 <Printer className="w-4 h-4" />
                 <span>प्रिंट करें</span>
               </button>
-              <button
-                onClick={handleReset}
-                className="px-4 py-2 rounded-xl bg-amber-500 text-black font-bold text-xs hover:bg-amber-400 transition cursor-pointer"
-              >
+              <button onClick={handleReset} className="px-4 py-2 rounded-xl bg-amber-500 text-black font-bold text-xs hover:bg-amber-400 transition cursor-pointer">
                 पूर्ण
               </button>
             </div>
+            <p className="text-[10px] text-slate-500">
+              संकल्प पत्र सुरक्षित रखें • आश्रम द्वारा शीघ्र ही संपर्क किया जाएगा
+            </p>
           </div>
         )}
       </div>

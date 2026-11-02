@@ -1,3 +1,145 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * यज्ञ आश्रम — Sovereign Vedic Portal
+ * Tailwind CSS v4 theme tokens (do not switch back to @tailwind directives).
+ */
+@theme {
+  --font-sans: "Noto Sans Devanagari", "Nirmala UI", "Mangal", ui-sans-serif,
+    system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Noto Serif Devanagari", "Tiro Devanagari Hindi", "Mangal",
+    "Nirmala UI", ui-serif, Georgia, Cambria, "Times New Roman", serif;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: #080c16;
+    color: #e2e8f0;
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Sticky header clearance for in-page anchors */
+  section[id],
+  footer[id] {
+    scroll-margin-top: 6rem;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background-color: #f59e0b;
+    color: #000;
+  }
+
+  :focus-visible {
+    outline: 2px solid #f59e0b;
+    outline-offset: 2px;
+  }
+
+  select option {
+    background-color: #0f172a;
+    color: #e2e8f0;
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.75) sepia(0.4) saturate(4) hue-rotate(345deg);
+    cursor: pointer;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #070b14;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #334155;
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #b45309;
+  }
+}
+
+@layer utilities {
+  .bg-grid-pattern {
+    background-size: 44px 44px;
+    background-image:
+      linear-gradient(to right, rgba(245, 158, 11, 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(245, 158, 11, 0.05) 1px, transparent 1px);
+  }
+
+  .text-glow-amber {
+    text-shadow: 0 0 28px rgba(245, 158, 11, 0.35);
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: #b45309 #070b14;
+  }
+}
+
+/* Sankalp certificate printing: print only the certificate, not the whole portal */
+@media print {
+  body {
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+
+  .print-area {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    border: 2px solid #b45309 !important;
+    background: #fffaf0 !important;
+    color: #111827 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-area * {
+    color: #111827 !important;
+    border-color: #b45309 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

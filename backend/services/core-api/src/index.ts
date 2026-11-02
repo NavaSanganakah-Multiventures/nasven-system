@@ -23,6 +23,7 @@ import { hostingRouter } from './modules/hosting/hosting.routes';
 import { subscriptionRouter } from './modules/subscriptions/subscription.routes';
 import { settingsRouter } from './modules/settings/settings.routes';
 import { astrologyRouter } from './modules/astrology/astrology.routes';
+import { yagyaRouter } from './modules/yagya/yagya.routes';
 import { db } from './core/db/pool';
 
 export const app = new Hono();
@@ -42,7 +43,7 @@ app.get('/', (c) => {
     version: '1.0.0',
     databaseEngine: 'Pure PostgreSQL (Zero Vendor Lock-In)',
     migrationEngine: 'Enterprise Programmatic DDL Pipeline Active',
-    suite: 'Nasven Suite (CRM, LMS/ERP, Books, Desk, Social, Calls, Marketing, AI, Jobs, Subscriptions)',
+    suite: 'Nasven Suite (CRM, LMS/ERP, Books, Desk, Social, Calls, Marketing, AI, Jobs, Subscriptions, Yagya)',
     timestamp: new Date().toISOString(),
   });
 });
@@ -77,7 +78,6 @@ app.get('/health', async (c) => {
   const dbHealth = await db.checkHealth();
   const host = c.req.header('host') || c.req.header('x-forwarded-host') || '';
   const currentEnv = getEnvironmentMode(host);
-
   const isDown = dbHealth.status === 'unhealthy';
 
   return c.json(
@@ -111,6 +111,7 @@ app.route('/api/v1/hosting', hostingRouter);
 app.route('/api/v1/subscriptions', subscriptionRouter);
 app.route('/api/v1/settings', settingsRouter);
 app.route('/api/v1/astrology', astrologyRouter);
+app.route('/api/v1/yagya', yagyaRouter);
 
 // Standard 404 Handler
 app.notFound((c) => {

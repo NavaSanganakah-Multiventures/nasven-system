@@ -26,7 +26,7 @@ export default function Home() {
   const [selectedYagyaId, setSelectedYagyaId] = useState('agnihotra');
 
   const handleOpenBooking = (yagyaId?: string) => {
-    if (yagyaId) setSelectedYagyaId(yagyaId);
+    setSelectedYagyaId(yagyaId || 'agnihotra');
     setBookingOpen(true);
   };
 
@@ -37,6 +37,13 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-[#080c16] text-slate-100 flex flex-col font-sans selection:bg-amber-500 selection:text-black pb-16 md:pb-0">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-amber-500 focus:text-black focus:text-sm focus:font-bold"
+      >
+        मुख्य सामग्री पर जाएँ
+      </a>
+
       {/* 1. Header Navigation */}
       <Navbar
         onOpenBooking={() => handleOpenBooking()}
@@ -44,7 +51,7 @@ export default function Home() {
       />
 
       {/* 2. Main Body Content */}
-      <main className="flex-grow">
+      <main id="main-content" className="flex-grow">
         {/* Divine Hero */}
         <HeroSection onOpenBooking={() => handleOpenBooking()} />
 
@@ -87,6 +94,7 @@ export default function Home() {
 
       {/* 5. Interactive Booking Modal */}
       <YagyaBookingModal
+        key={selectedYagyaId}
         isOpen={bookingOpen}
         initialYagyaId={selectedYagyaId}
         onClose={() => setBookingOpen(false)}

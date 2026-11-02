@@ -6,7 +6,7 @@
  */
 
 import React, { useState } from 'react';
-import { HelpCircle, ChevronDown, Flame, BookOpen, ShieldCheck } from 'lucide-react';
+import { HelpCircle, ChevronDown, Flame } from 'lucide-react';
 
 interface FaqItem {
   q: string;
@@ -62,7 +62,7 @@ export function YagyaFaq() {
             <HelpCircle className="w-3.5 h-3.5 text-amber-400" />
             <span>जिज्ञासा एवं समाधान</span>
           </div>
-          <h2 className="font-serif text-3xl sm:text-4xl font-bold text-white tracking-wide">
+          <h2 className="text-balance font-serif text-3xl sm:text-4xl font-bold text-white tracking-wide">
             यज्ञ-विज्ञान एवं शास्त्रीय जिज्ञासाएँ
           </h2>
           <p className="text-xs sm:text-sm text-slate-300">
@@ -80,6 +80,8 @@ export function YagyaFaq() {
               >
                 <button
                   onClick={() => toggleFaq(idx)}
+                  aria-expanded={isOpen}
+                  aria-controls={`faq-panel-${idx}`}
                   className="w-full p-5 text-left flex items-center justify-between gap-4 hover:bg-slate-900/40 transition cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
@@ -98,7 +100,7 @@ export function YagyaFaq() {
                 </button>
 
                 {isOpen && (
-                  <div className="px-5 pb-5 pt-1 text-xs sm:text-sm text-slate-300 leading-relaxed font-sans border-t border-slate-800/60 bg-black/20">
+                  <div id={`faq-panel-${idx}`} className="px-5 pb-5 pt-1 text-xs sm:text-sm text-slate-300 leading-relaxed font-sans border-t border-slate-800/60 bg-black/20">
                     <p className="mb-2.5">{faq.a}</p>
                     {faq.ref && (
                       <span className="inline-block px-2.5 py-1 rounded bg-amber-500/10 text-amber-300 text-[10px] font-mono border border-amber-500/20">

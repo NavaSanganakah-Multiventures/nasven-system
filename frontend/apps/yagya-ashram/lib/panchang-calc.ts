@@ -10,10 +10,13 @@ export interface PanchangInfo {
   ritu: string;
   tithi: string;
   tithiPaksha: string;
+  tithiNumber: number;
   nakshatra: string;
   nakshatraDeity: string;
   yoga: string;
+  isYogaAuspicious: boolean;
   karana: string;
+  isKaranaAuspicious: boolean;
   agnivasStatus: string;
   agnivasDesc: string;
   isAgniAuspicious: boolean;
@@ -26,10 +29,7 @@ export interface PanchangInfo {
 const TITHI_NAMES = [
   'प्रतिपदा', 'द्वितीया', 'तृतीया', 'चतुर्थी', 'पञ्चमी',
   'षष्ठी', 'सप्तमी', 'अष्टमी', 'नवमी', 'दशमी',
-  'एकादशी', 'द्वादशी', 'त्रयोदशी', 'चतुर्दशी', 'पूर्णिमा',
-  'प्रतिपदा', 'द्वितीया', 'तृतीया', 'चतुर्थी', 'पञ्चमी',
-  'षष्ठी', 'सप्तमी', 'अष्टमी', 'नवमी', 'दशमी',
-  'एकादशी', 'द्वादशी', 'त्रयोदशी', 'चतुर्दशी', 'अमावस्या',
+  'एकादशी', 'द्वादशी', 'त्रयोदशी', 'चतुर्दशी',
 ];
 
 const NAKSHATRAS = [
@@ -69,13 +69,66 @@ const YOGAS = [
   'साध्य', 'शुभ', 'शुक्ल', 'ब्रह्म', 'इन्द्र', 'वैधृति',
 ];
 
+const INAUSPICIOUS_YOGAS = new Set([
+  'विष्कम्भ', 'अतिगण्ड', 'शूल', 'गण्ड', 'व्याघात', 'वज्र', 'व्यतीपात', 'परिघ', 'वैधृति',
+]);
+
 const KARANAS = [
   'बव', 'बालव', 'कौलव', 'तैतिल', 'गर', 'वणिज', 'विष्टि (भद्रा)',
   'शकुनि', 'चतुष्पाद', 'नाग', 'किंस्तुघ्न',
 ];
 
+const HINDI_DIGITS = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
+
+export function toHindiDigits(value: string | number): string {
+  return String(value).replace(/\d/g, (digit) => HINDI_DIGITS[Number(digit)]);
+}
+
 function deg2rad(d: number): number {
   return (d * Math.PI) / 180;
+}
+
+/** Sunrise/sunset for Suthaliya, Rajgarh (M.P.) using the NOAA solar algorithm. */
+function computeSunTimes(date: Date) {
+  const rad = Math.PI / 180;
+  const dayMs = 86400000;
+  const J1970 = 2440588;
+  const J2000 = 2451545;
+  const lng = 77.5;
+  const lat = 23.83;
+  const lw = rad * -lng;
+  const phi = rad * lat;
+  const target = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 6, 0, 0);
+  const d = target / dayMs - 0.5 + J1970 - J2000;
+  const n = Math.round(d - 0.0009 - lw / (2 * Math.PI));
+  const ds = 0.0009 + lw / (2 * Math.PI) + n;
+  const M = rad * (357.5291 + 0.98560028 * ds);
+  const C = rad * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+  const L = M + C + rad * 102.9372 + Math.PI;
+  const dec = Math.asin(Math.sin(rad * 23.4397) * Math.sin(L));
+  const Jnoon = J2000 + ds + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
+  const h0 = -0.833 * rad;
+  const cosW = (Math.sin(h0) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec));
+  const w = Math.acos(Math.max(-1, Math.min(1, cosW)));
+  const Jset = J2000 + (0.0009 + (w + lw) / (2 * Math.PI) + n) + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
+  const Jrise = Jnoon - (Jset - Jnoon);
+  return {
+    sunrise: new Date((Jrise + 0.5 - J1970) * dayMs),
+    sunset: new Date((Jset + 0.5 - J1970) * dayMs),
+  };
+}
+
+function formatIstTime(date: Date): string {
+  const ist = new Date(date.getTime() + 5.5 * 3600000);
+  const hours = ist.getUTCHours();
+  const minutes = ist.getUTCMinutes();
+  const period = hours < 12 ? 'प्रातः' : 'सायं';
+  const h12 = hours % 12 === 0 ? 12 : hours % 12;
+  return `${toHindiDigits(String(h12).padStart(2, '0'))}:${toHindiDigits(String(minutes).padStart(2, '0'))} ${period}`;
+}
+
+function addMinutes(date: Date, minutes: number): Date {
+  return new Date(date.getTime() + minutes * 60000);
 }
 
 export function computeDailyPanchang(date: Date = new Date()): PanchangInfo {
@@ -102,7 +155,8 @@ export function computeDailyPanchang(date: Date = new Date()): PanchangInfo {
   const tithiNum = Math.floor(diff / 12) + 1; // 1 to 30
   const isShukla = tithiNum <= 15;
   const tithiPaksha = isShukla ? 'शुक्ल पक्ष' : 'कृष्ण पक्ष';
-  const tithiName = TITHI_NAMES[(tithiNum - 1) % 30];
+  const tithiName =
+    tithiNum === 15 ? 'पूर्णिमा' : tithiNum === 30 ? 'अमावस्या' : TITHI_NAMES[(tithiNum - 1) % 15];
 
   // Nakshatra calculation (13 deg 20 min = 13.3333 deg)
   const nakIdx = Math.floor(nirayanaMoon / (360 / 27)) % 27;
@@ -127,8 +181,7 @@ export function computeDailyPanchang(date: Date = new Date()): PanchangInfo {
   // Agni-Vaas Calculation (शास्त्रोक्त अग्निवास विचार)
   // नियम: (तिथि + वार क्रमांक + 1) / 4
   // 0 या 3 = पृथ्वी पर वास (अति शुभ एवं सर्वसिद्धिकर)
-  // 1 = पाताल में वास (साधना हेतु ग्राह्य)
-  // 2 = स्वर्ग में वास (केवल नित्य कर्म)
+  // 1 = पाताल में वास, 2 = स्वर्ग में वास
   const weekday = date.getDay(); // 0 = Sun, 1 = Mon ...
   const agniRem = (tithiNum + weekday + 1) % 4;
   let agnivasStatus = 'पृथ्वी पर वास';
@@ -137,7 +190,7 @@ export function computeDailyPanchang(date: Date = new Date()): PanchangInfo {
 
   if (agniRem === 1) {
     agnivasStatus = 'पाताल में वास';
-    agnivasDesc = 'नित्य साधना व अग्निहोत्र अनुष्ठेय • काम्य अनुष्ठान हेतु विशेष संकल्पावश्यक।';
+    agnivasDesc = 'नित्य साधना व अग्निहोत्र अनुष्ठेय • काम्य अनुष्ठान हेतु विशेष संकल्प आवश्यक।';
     isAgniAuspicious = false;
   } else if (agniRem === 2) {
     agnivasStatus = 'स्वर्ग में वास';
@@ -145,36 +198,43 @@ export function computeDailyPanchang(date: Date = new Date()): PanchangInfo {
     isAgniAuspicious = false;
   }
 
-  // Vikram Samvat calculation (Approx Gregorian + 57)
-  const currentYear = date.getFullYear();
-  const samvatYear = currentYear + 57;
+  const samvatYear = date.getFullYear() + 57;
 
-  // Formatted date string in Hindi
-  const dateStr = date.toLocaleDateString('hi-IN', {
+  // Formatted date string in Hindi (IST, not server timezone)
+  const dateStr = new Intl.DateTimeFormat('hi-IN-u-nu-deva', {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
     day: 'numeric',
-  });
+    timeZone: 'Asia/Kolkata',
+  }).format(date);
+
+  const { sunrise, sunset } = computeSunTimes(date);
+  const pratahStart = addMinutes(sunrise, -10);
+  const pratahEnd = addMinutes(sunrise, 75);
+  const sayamStart = addMinutes(sunset, -10);
+  const sayamEnd = addMinutes(sunset, 45);
 
   return {
     dateStr,
-    samvat: `विक्रम संवत ${samvatYear} • श्री कालयुक्त संवत्सर`,
+    samvat: `विक्रम संवत ${toHindiDigits(samvatYear)} • श्री कालयुक्त संवत्सर`,
     ayana: 'सूर्य दक्षिणायन/उत्तरायण गति',
     ritu: 'हेमंत/शिशिर/वसंत ऋतु',
-    tithi: `${tithiPaksha} • ${tithiName} (तिथि सं. ${tithiNum})`,
+    tithi: tithiName,
     tithiPaksha,
+    tithiNumber: tithiNum,
     nakshatra: `${currentNak.name} नक्षत्र`,
     nakshatraDeity: `अधिपति देव: ${currentNak.deity}`,
     yoga: `${currentYoga} योग`,
+    isYogaAuspicious: !INAUSPICIOUS_YOGAS.has(currentYoga),
     karana: `${karanaName} करण`,
+    isKaranaAuspicious: karanaName !== KARANAS[6],
     agnivasStatus,
     agnivasDesc,
     isAgniAuspicious,
-    sunriseStr: '०६:३५ प्रातः (सूर्योदय)',
-    sunsetStr: '०५:४५ सायं (सूर्यास्त)',
-    pratahHavanStr: 'प्रातः ०६:२५ से ०७:४० तक (अरुणोदय व सूर्योदय काल)',
-    sayamHavanStr: 'सायं ०५:३५ से ०६:३० तक (गोधूलि वेला)',
+    sunriseStr: `${formatIstTime(sunrise)} (सूर्योदय)`,
+    sunsetStr: `${formatIstTime(sunset)} (सूर्यास्त)`,
+    pratahHavanStr: `${formatIstTime(pratahStart)} से ${formatIstTime(pratahEnd)} तक (अरुणोदय व सूर्योदय काल)`,
+    sayamHavanStr: `${formatIstTime(sayamStart)} से ${formatIstTime(sayamEnd)} तक (गोधूलि वेला)`,
   };
 }
-
