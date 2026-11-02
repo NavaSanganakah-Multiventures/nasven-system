@@ -47,7 +47,12 @@ export interface CustomerSummary {
   name: string;
   invoiceCount: number;
   billed: number;
+  paid: number;
   outstanding: number;
+  draft: number;
+  tax: number;
+  averageInvoice: number;
+  firstInvoiceAt: string;
   lastInvoiceAt: string;
 }
 
@@ -149,16 +154,33 @@ export function buildCustomerSummaries(invoices: Invoice[]): CustomerSummary[] {
       name,
       invoiceCount: 0,
       billed: 0,
+      paid: 0,
       outstanding: 0,
+      draft: 0,
+      tax: 0,
+      averageInvoice: 0,
+      firstInvoiceAt: invoice.created_at,
       lastInvoiceAt: invoice.created_at,
     };
     current.invoiceCount += 1;
-    if (isBilled(invoice)) current.billed += grandTotal(invoice);
+    if (isBilled(invoice)) {
+      current.billed += grandTotal(invoice);
+      current.tax += toNumber(invoice.tax_amount);
+    }
+    if (invoice.status === 'PAID') current.paid += grandTotal(invoice);
     if (isOutstanding(invoice)) current.outstanding += grandTotal(invoice);
+    if (invoice.status === 'DRAFT') current.draft += grandTotal(invoice);
     if (new Date(invoice.created_at).getTime() > new Date(current.lastInvoiceAt).getTime()) {
       current.lastInvoiceAt = invoice.created_at;
     }
+    if (new Date(invoice.created_at).getTime() < new Date(current.firstInvoiceAt).getTime()) {
+      current.firstInvoiceAt = invoice.created_at;
+    }
     map.set(key, current);
+  }
+
+  for (const customer of map.values()) {
+    customer.averageInvoice = customer.invoiceCount > 0 ? customer.billed / customer.invoiceCount : 0;
   }
 
   return Array.from(map.values()).sort((a, b) => b.billed - a.billed);

@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { BrandMark } from './brand-mark';
 import { Sidebar } from './sidebar';
 import { Topbar } from './topbar';
+import { CommandPalette } from './shell/command-palette';
 import { AuthProvider, useAuth } from '@/lib/auth-context';
 import { InvoicesProvider } from '@/lib/invoices-context';
 import { ToastProvider } from './toast';
@@ -30,11 +31,25 @@ function BootScreen({ message = 'Opening the ledger' }: { message?: string }) {
 function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const openPalette = useCallback(() => setPaletteOpen(true), []);
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((value) => !value);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   return (
     <div className="flex min-h-screen">
       <div className="print-hide sticky top-0 hidden h-screen lg:block">
-        <Sidebar />
+        <Sidebar onOpenSearch={openPalette} />
       </div>
 
       {mobileOpen ? (
@@ -46,19 +61,24 @@ function Shell({ children }: { children: React.ReactNode }) {
             aria-label="Close navigation overlay"
           />
           <div className="animate-fade absolute inset-y-0 left-0 shadow-2xl">
-            <Sidebar onNavigate={() => setMobileOpen(false)} />
+            <Sidebar
+              onNavigate={() => setMobileOpen(false)}
+              onOpenSearch={openPalette}
+            />
           </div>
         </div>
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar onMenu={() => setMobileOpen(true)} />
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <div key={pathname} className="animate-fade mx-auto w-full max-w-[1480px]">
+        <Topbar onMenu={() => setMobileOpen(true)} onOpenSearch={openPalette} />
+        <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-7 lg:py-7">
+          <div key={pathname} className="animate-fade mx-auto w-full max-w-[1560px]">
             {children}
           </div>
         </main>
       </div>
+
+      <CommandPalette open={paletteOpen} onClose={closePalette} />
     </div>
   );
 }

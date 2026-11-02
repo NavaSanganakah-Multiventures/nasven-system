@@ -19,19 +19,32 @@ responses.
 Screens:
 
 - `/login` — real NASVEN sign-in with two-factor challenge support.
-- `/` — financial overview: receivable position, KPIs, monthly billing chart,
-  ageing panel, recent invoices and customer concentration.
-- `/invoices` — searchable, filterable, sortable invoice register with paginated
-  results and CSV export of the loaded records.
+- `/` — finance command centre: period-filtered KPIs with sparklines, billing and
+  collections chart, cash-position ring, outstanding-ageing donut, attention
+  panel, recent invoices and customer concentration.
+- `/invoices` — invoice register with URL-backed search (`?q=`), status filters
+  (`?status=`), live status counts, sort, density and page-size controls,
+  filtered totals and CSV export.
 - `/invoices/new` — create invoice with dynamic line items and server-computed GST.
-- `/invoices/[id]` — live record detail, printable A4 GST document, metadata and
-  soft-delete confirmation.
+- `/invoices/[id]` — live record detail, printable A4 GST document, record
+  metadata, customer ledger, audit trail, copy-link action and soft-delete.
 - `/receivables` — outstanding ledger with ageing buckets, customer exposure and
   oldest-first open invoice table.
+- `/customers` — customer directory derived from invoices, with search, sort,
+  selectable account table, profile figures and recent activity.
+- `/payments` — settled-receipts view built from `PAID` invoices, with settlement
+  totals, monthly trend, search, sort and CSV export.
+- `/reports` — period-selectable GST summary, status composition, customer value
+  report, ageing and CSV exports.
+- `/settings` — live identity, organisation, API connection, ledger policy and
+  session actions.
 
-Derived values (ageing, monthly series, collection rate, customer totals) are
-computed in the browser from the invoice list returned by the API. No analytics
-endpoint is invented.
+The shell also provides a `⌘K` command palette with live invoice/customer search,
+notifications derived from overdue/open/draft invoices and an account menu.
+
+Derived values (ageing, monthly series, collection rate, GST summaries, customer
+totals, attention items) are computed in the browser from the invoice list
+returned by the API. No analytics or payments endpoint is invented.
 
 ---
 
@@ -87,14 +100,23 @@ Contract rules:
 
 ```text
 app/                  routes, root layout, global design tokens
-components/ui/        buttons, cards, fields, modal, badges, skeletons
-components/dashboard/ overview widgets
-components/invoices/  register, creation, printable document, delete flow
+components/ui/        buttons, cards, fields, modal, badges, skeletons,
+                      period selector and summary tile
+components/shell/     command palette and shell overlays
+components/dashboard/ command-centre widgets and overview orchestration
+components/invoices/  register, creation, printable document, ledger cards,
+                      register summary and delete flow
 components/receivables/ ageing, exposure and open-invoice views
+components/customers/ customer directory, profile and account table
+components/payments/  settled-receipt table and settlement trend
+components/reports/   GST, status, customer and ageing reports
+components/settings/  identity, organisation, API and policy panels
+components/nav-config.ts grouped navigation model
 lib/api.ts            typed Core API client, refresh and session storage
 lib/auth-context.tsx  session restore, login, 2FA, logout
 lib/invoices-context.tsx live invoice state, create/delete/refresh
 lib/analytics.ts      derived metrics, ageing and customer summaries
+lib/reporting.ts      period filtering, GST rows, period series, attention items
 lib/format.ts         INR/date formatting, amount-in-words, CSV helper
 lib/constants.ts      corporate details, status metadata, GST rate
 ```
@@ -114,7 +136,29 @@ lib/constants.ts      corporate details, status metadata, GST rate
 
 ---
 
-## 6. Environment & Commands
+## 6. Reporting, Settlement and Date Semantics
+
+- Periods (`6M`, `12M`, `YTD`, `All`) filter invoices by `created_at` and drive
+  the dashboard and reports. Open ageing always reflects the current all-time
+  receivable position, not the selected period.
+- GST rows are derived by grouping billed invoices (`ISSUED` and `PAID`) by
+  month. Draft and cancelled records never contribute to billed, taxable, GST or
+  settled totals.
+- `PAID` is the only settlement signal exposed by the Books API. The invoice
+  model has no payment timestamp, so `/payments` shows invoice dates and labels
+  the distinction explicitly. Never infer or fabricate a receipt date.
+- Customers are not a separate API resource. The directory, profiles and recent
+  activity are grouped from `customer_name` on live invoices; no contact fields
+  are invented.
+- The attention panel and notifications are derived from overdue `ISSUED`,
+  open balances and `DRAFT` records. Empty states are shown when nothing needs
+  attention.
+- CSV exports contain only records currently loaded from the API and reflect the
+  active filters on the exporting screen.
+
+---
+
+## 7. Environment & Commands
 
 `NEXT_PUBLIC_CORE_API_URL` is the only public configuration. When unset, the
 client resolves `http://localhost:3000` on localhost and
@@ -134,7 +178,7 @@ public API URL injected at build time.
 
 ---
 
-## 7. AI Guardrails (Strict Isolation)
+## 8. AI Guardrails (Strict Isolation)
 
 1. Operate strictly inside `frontend/apps/books/`. Never modify adjacent apps,
    shared packages, backend code or infrastructure from this module.

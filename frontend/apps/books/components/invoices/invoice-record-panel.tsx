@@ -15,7 +15,7 @@ import {
 
 export function InvoiceRecordPanel({ invoice, onDelete }: { invoice: Invoice; onDelete: () => void }) {
   return (
-    <aside className="space-y-4 print-hide xl:sticky xl:top-24">
+    <div className="space-y-4">
       <Card className="p-5">
         <CardHeader
           title="Record metadata"
@@ -85,7 +85,40 @@ export function InvoiceRecordPanel({ invoice, onDelete }: { invoice: Invoice; on
           Soft deletion preserves the row and its audit timestamp permanently.
         </p>
       </Card>
-    </aside>
+
+      <Card className="p-5">
+        <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+          <ShieldCheck className="h-3.5 w-3.5 text-brass-400/70" />
+          Audit trail
+        </div>
+        <ol className="mt-3 space-y-3 border-l border-white/[0.08] pl-4">
+          <li className="relative">
+            <span className="absolute -left-[21px] top-1 h-2 w-2 rounded-full border border-brass-400/40 bg-ink-900" />
+            <p className="text-[10px] font-medium text-slate-300">Record created</p>
+            <p className="mt-0.5 text-[9px] text-slate-600">{formatDateTime(invoice.created_at)}</p>
+          </li>
+          {invoice.is_deleted ? (
+            <li className="relative">
+              <span className="absolute -left-[21px] top-1 h-2 w-2 rounded-full border border-danger/50 bg-ink-900" />
+              <p className="text-[10px] font-medium text-danger/90">Soft-deleted</p>
+              <p className="mt-0.5 text-[9px] text-slate-600">
+                {invoice.deleted_at ? formatDateTime(invoice.deleted_at) : 'Deletion timestamp unavailable'}
+              </p>
+            </li>
+          ) : (
+            <li className="relative">
+              <span className="absolute -left-[21px] top-1 h-2 w-2 rounded-full border border-paid/40 bg-ink-900" />
+              <p className="text-[10px] font-medium text-slate-300">Record active</p>
+              <p className="mt-0.5 text-[9px] text-slate-600">
+                {invoice.status === 'PAID'
+                  ? 'PAID status · settlement timestamp not exposed'
+                  : `Current status ${invoice.status}`}
+              </p>
+            </li>
+          )}
+        </ol>
+      </Card>
+    </div>
   );
 }
 

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, FileQuestion, Printer, Trash2 } from 'lucide-react';
+import { ArrowLeft, Copy, FileQuestion, Printer, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { Button, buttonStyles } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -11,14 +11,17 @@ import { ErrorState } from '@/components/error-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { InvoiceDocument } from './invoice-document';
 import { InvoiceRecordPanel } from './invoice-record-panel';
+import { CustomerLedgerCard } from './customer-ledger-card';
 import { DeleteInvoiceDialog } from './delete-invoice-dialog';
 import { ApiError, booksApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { formatDateTime } from '@/lib/format';
+import { useToast } from '@/components/toast';
 import type { Invoice } from '@/lib/types';
 
 export function InvoiceDetailView({ id }: { id: string }) {
   const { invalidateSession } = useAuth();
+  const { toast } = useToast();
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +66,23 @@ export function InvoiceDetailView({ id }: { id: string }) {
     setReloadKey((key) => key + 1);
   }, []);
 
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      toast({
+        title: 'Invoice link copied',
+        description: 'The record URL is now on your clipboard.',
+        tone: 'success',
+      });
+    } catch {
+      toast({
+        title: 'Link could not be copied',
+        description: 'Your browser blocked clipboard access. Copy the address bar instead.',
+        tone: 'error',
+      });
+    }
+  }
+
   return (
     <div className="space-y-5">
       <div className="print-hide">
@@ -82,6 +102,10 @@ export function InvoiceDetailView({ id }: { id: string }) {
               </Link>
               {invoice ? (
                 <>
+                  <Button variant="secondary" size="md" onClick={() => void copyLink()}>
+                    <Copy className="h-4 w-4" />
+                    Copy link
+                  </Button>
                   <Button variant="secondary" size="md" onClick={() => window.print()}>
                     <Printer className="h-4 w-4" />
                     Print / PDF
@@ -147,7 +171,10 @@ export function InvoiceDetailView({ id }: { id: string }) {
               <InvoiceDocument invoice={invoice} />
             </div>
 
-            <InvoiceRecordPanel invoice={invoice} onDelete={() => setDeleteOpen(true)} />
+            <div className="space-y-4 print-hide">
+              <InvoiceRecordPanel invoice={invoice} onDelete={() => setDeleteOpen(true)} />
+              <CustomerLedgerCard invoice={invoice} />
+            </div>
           </div>
 
           <DeleteInvoiceDialog

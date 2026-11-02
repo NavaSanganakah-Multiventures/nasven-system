@@ -3,43 +3,74 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronRight, Download, FileText, Plus, SearchX } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, FileText, Plus, RefreshCw, SearchX } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { Button, buttonStyles } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/error-state';
-import { InvoiceFilters, type InvoiceStatusFilter } from './invoice-filters';
+import {
+  InvoiceFilters,
+  type InvoiceStatusFilter,
+  type TableDensity,
+} from './invoice-filters';
 import { InvoiceTable } from './invoice-table';
+import { RegisterSummary } from './register-summary';
 import type { InvoiceSort } from '@/lib/analytics';
-import { computeMetrics, filterAndSortInvoices } from '@/lib/analytics';
+import { isBilled, filterAndSortInvoices } from '@/lib/analytics';
 import { useInvoices } from '@/lib/invoices-context';
-import { downloadCsv, formatDateTime, formatINR, grandTotal, toNumber } from '@/lib/format';
-import type { Invoice } from '@/lib/types';
+import { downloadCsv, formatDateTime, grandTotal, toNumber } from '@/lib/format';
+import { STATUS_OPTIONS } from '@/lib/constants';
 import { useToast } from '@/components/toast';
 
-const PAGE_SIZE = 12;
-
-export function InvoicesView({ initialQuery = '' }: { initialQuery?: string }) {
+export function InvoicesView({
+  initialQuery = '',
+  initialStatus = 'ALL',
+}: {
+  initialQuery?: string;
+  initialStatus?: InvoiceStatusFilter;
+}) {
   const router = useRouter();
-  const { invoices, loading, error, refresh, lastUpdated } = useInvoices();
+  const { invoices, loading, refreshing, error, refresh, lastUpdated } = useInvoices();
   const { toast } = useToast();
   const [query, setQuery] = useState(initialQuery);
-  const [status, setStatus] = useState<InvoiceStatusFilter>('ALL');
+  const [status, setStatus] = useState<InvoiceStatusFilter>(initialStatus);
   const [sort, setSort] = useState<InvoiceSort>('newest');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(12);
+  const [density, setDensity] = useState<TableDensity>('comfortable');
 
   const filtered = useMemo(
     () => filterAndSortInvoices(invoices, query, status, sort),
     [invoices, query, status, sort]
   );
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const queryScope = useMemo(
+    () => filterAndSortInvoices(invoices, query, 'ALL', 'newest'),
+    [invoices, query]
+  );
+  const counts = useMemo(() => {
+    const base: Record<InvoiceStatusFilter, number> = {
+      ALL: queryScope.length,
+      DRAFT: 0,
+      ISSUED: 0,
+      PAID: 0,
+      CANCELLED: 0,
+    };
+    for (const invoice of queryScope) base[invoice.status] += 1;
+    return base;
+  }, [queryScope]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
-  const rows = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-  const metrics = useMemo(() => computeMetrics(invoices), [invoices]);
-  const filteredTotal = filtered.reduce((sum, invoice) => sum + grandTotal(invoice), 0);
-  const filteredOutstanding = filtered
+  const rows = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const billedRows = filtered.filter(isBilled);
+  const taxable = billedRows.reduce((sum, invoice) => sum + toNumber(invoice.total_amount), 0);
+  const tax = billedRows.reduce((sum, invoice) => sum + toNumber(invoice.tax_amount), 0);
+  const outstanding = filtered
     .filter((invoice) => invoice.status === 'ISSUED')
+    .reduce((sum, invoice) => sum + grandTotal(invoice), 0);
+  const settled = filtered
+    .filter((invoice) => invoice.status === 'PAID')
     .reduce((sum, invoice) => sum + grandTotal(invoice), 0);
 
   function clearFilters() {
@@ -50,44 +81,29 @@ export function InvoicesView({ initialQuery = '' }: { initialQuery?: string }) {
     router.replace('/invoices');
   }
 
-  function handleQueryChange(value: string) {
+  function updateQuery(value: string) {
     setQuery(value);
     setPage(1);
   }
 
-  function handleStatusChange(value: InvoiceStatusFilter) {
+  function updateStatus(value: InvoiceStatusFilter) {
     setStatus(value);
-    setPage(1);
-  }
-
-  function handleSortChange(value: InvoiceSort) {
-    setSort(value);
     setPage(1);
   }
 
   function exportCsv() {
     if (filtered.length === 0) return;
-    const header = [
-      'Invoice Number',
-      'Customer',
-      'Invoice Date',
-      'Status',
-      'Taxable Amount',
-      'GST Amount',
-      'Grand Total',
-    ];
-    const body = filtered.map((invoice) => [
-      invoice.invoice_number,
-      invoice.customer_name,
-      invoice.created_at,
-      invoice.status,
-      toNumber(invoice.total_amount).toFixed(2),
-      toNumber(invoice.tax_amount).toFixed(2),
-      grandTotal(invoice).toFixed(2),
-    ]);
     downloadCsv(`nasven-books-invoices-${new Date().toISOString().slice(0, 10)}.csv`, [
-      header,
-      ...body,
+      ['Invoice Number', 'Customer', 'Invoice Date', 'Status', 'Taxable Amount', 'GST Amount', 'Grand Total'],
+      ...filtered.map((invoice) => [
+        invoice.invoice_number,
+        invoice.customer_name,
+        invoice.created_at,
+        invoice.status,
+        toNumber(invoice.total_amount).toFixed(2),
+        toNumber(invoice.tax_amount).toFixed(2),
+        grandTotal(invoice).toFixed(2),
+      ]),
     ]);
     toast({
       title: 'Invoice register exported',
@@ -97,17 +113,21 @@ export function InvoicesView({ initialQuery = '' }: { initialQuery?: string }) {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="GST invoice register"
         title="Every invoice, in order."
         description={
           lastUpdated
-            ? `Live register, last synced ${formatDateTime(lastUpdated)}. Search, filter and inspect the records held by the Books API.`
+            ? `Live register, last synced ${formatDateTime(lastUpdated)}. Search, filter and inspect records held by the Books API.`
             : 'Search, filter and inspect the live records held by the Books API.'
         }
         actions={
           <>
+            <Button variant="secondary" size="sm" onClick={() => void refresh()} loading={refreshing}>
+              <RefreshCw className="h-3.5 w-3.5" />
+              Sync
+            </Button>
             <Button variant="secondary" size="md" onClick={exportCsv} disabled={filtered.length === 0}>
               <Download className="h-4 w-4" />
               Export CSV
@@ -124,34 +144,31 @@ export function InvoicesView({ initialQuery = '' }: { initialQuery?: string }) {
 
       <InvoiceFilters
         query={query}
-        onQueryChange={handleQueryChange}
+        onQueryChange={updateQuery}
         status={status}
-        onStatusChange={handleStatusChange}
+        onStatusChange={updateStatus}
         sort={sort}
-        onSortChange={handleSortChange}
+        onSortChange={(value) => {
+          setSort(value);
+          setPage(1);
+        }}
+        counts={counts}
+        pageSize={pageSize}
+        onPageSizeChange={(value) => {
+          setPageSize(value);
+          setPage(1);
+        }}
+        density={density}
+        onDensityChange={setDensity}
       />
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
-        <span>
-          <span className="font-medium text-slate-300">{filtered.length}</span> matching{' '}
-          {filtered.length === 1 ? 'invoice' : 'invoices'}
-        </span>
-        <span className="hidden sm:inline text-slate-700">·</span>
-        <span>
-          Value <span className="tabular font-medium text-slate-300">{formatINR(filteredTotal)}</span>
-        </span>
-        <span className="hidden sm:inline text-slate-700">·</span>
-        <span>
-          Outstanding{' '}
-          <span className="tabular font-medium text-due/80">{formatINR(filteredOutstanding)}</span>
-        </span>
-        {metrics.draftCount > 0 ? (
-          <>
-            <span className="hidden sm:inline text-slate-700">·</span>
-            <span>{metrics.draftCount} drafts held back</span>
-          </>
-        ) : null}
-      </div>
+      <RegisterSummary
+        count={filtered.length}
+        taxable={taxable}
+        tax={tax}
+        outstanding={outstanding}
+        settled={settled}
+      />
 
       {loading ? (
         <TableSkeleton rows={8} />
@@ -184,14 +201,15 @@ export function InvoicesView({ initialQuery = '' }: { initialQuery?: string }) {
         </div>
       ) : (
         <>
-          <InvoiceTable invoices={rows} />
+          <InvoiceTable invoices={rows} density={density} />
           <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-            <p className="text-[11px] text-slate-600">
+            <p className="text-[10px] text-slate-600">
               Showing{' '}
               <span className="text-slate-400">
-                {(safePage - 1) * PAGE_SIZE + 1}–{(safePage - 1) * PAGE_SIZE + rows.length}
+                {(safePage - 1) * pageSize + 1}–{(safePage - 1) * pageSize + rows.length}
               </span>{' '}
-              of <span className="text-slate-400">{filtered.length}</span>
+              of <span className="text-slate-400">{filtered.length}</span> · totals exclude draft and
+              cancelled records
             </p>
             <div className="flex items-center gap-2">
               <Button
