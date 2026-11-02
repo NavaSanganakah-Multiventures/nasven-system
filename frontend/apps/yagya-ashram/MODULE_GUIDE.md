@@ -42,14 +42,16 @@ npm run lint
    `yagyaashram.com` -> redirect to www, with the domain's Origin CA
    certificate — same flow as nasven.com/navasanganakah.com).
 
-## 6. Integration
-- Ensure all API endpoints match the documented specs in `backend/docs/*.md`.
-- Shared UI components should be sourced from `frontend/packages/ui` if available.
-
-## 7. Component Architecture
+## 6. Component Architecture
 - `lib/panchang-calc.ts`: Sovereign zero-dependency astronomical Panchang & Agni-Vaas engine. Computes Tithi, Paksha, Nakshatra, Yoga, Karana, and auspicious Agni-Vaas determination.
 - `DailyPanchangWidget.tsx`: Interactive Panchang viewer with date-shifting and Agni-Vaas status indicators.
+- `AgnihotraVidhi.tsx`: Step-by-step Agnihotra manual, 4 sacred ingredients, and Pratah/Sayam Vedic mantras.
 - `YagyaServices.tsx`: 8 flagship Vedic Mahayagyas categorized into daily, health, graha-shanti, and wealth-prosperity tabs.
-- `YagyaBookingModal.tsx`: Digital Sankalp booking with formal certificate preview, WhatsApp share link, and print support.
+- `AshramDarshan.tsx`: Pilgrimage grounds darshan showcasing Yagyashala, Goshala, Gurukul, Annakshetra, and herbal garden.
+- `AshramSchedule.tsx`: Authentic Vedic daily routine (Brahmamuhurta 04:30 AM to Shayan 09:30 PM).
+- `AshramProjects.tsx`: Flagship social-spiritual projects (Veda Gurukul, Surabhi Goshala, Akhand Bhandara).
+- `YajmanTestimonials.tsx`: Real devotee experiences and faith stories with WhatsApp submission.
 - `YagyaFaq.tsx`: Shastriya FAQ addressing scriptural authentications, proxy sankalp (प्रतिनिधि विधान), and Agni-Vaas rules.
 - `DonationSection.tsx`: Transparent donation tiers with instant UPI app integration (`upi://pay?pa=info@navasanganakah.com...`) and corporate trust verification.
+- `MobileQuickBar.tsx`: Responsive bottom navigation bar for mobile devices.
+- `YagyaBookingModal.tsx`: Digital Sankalp booking with formal certificate preview, WhatsApp share link, and print support.
