@@ -48,6 +48,11 @@ const REQUIRED_TABLES = [
   'system_jobs',
   // Hosting Panel
   'hosting_domains',
+  // Yagya Ashram Sovereign Suite
+  'yagya_services',
+  'yagya_sankalps',
+  'yagya_donations',
+  'yagya_testimonials',
 ];
 
 // Tables that MUST enforce org_id for multi-tenancy isolation
@@ -78,6 +83,7 @@ const EXPECTED_INDEXES = [
   'idx_courses_marketplace',
   'idx_batches_org_active',
   'idx_daily_attendance_batch_date',
+  'idx_yagya_sankalps_status_created',
 ];
 
 async function verifyDatabaseSchema() {

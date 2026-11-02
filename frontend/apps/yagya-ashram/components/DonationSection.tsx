@@ -3,10 +3,19 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Yagya Ashram Sovereign Portal — Transparent Seva & Donation Section
+ * Seamlessly registers seva intents in core-api before initiating UPI payments.
  */
 
 import React, { useState } from 'react';
-import { HeartHandshake, ShieldCheck, QrCode, Check, Copy, ArrowUpRight, Sparkles } from 'lucide-react';
+import { HeartHandshake, ShieldCheck, QrCode, Check, Copy, ArrowUpRight } from 'lucide-react';
+import { submitSevaDonation } from '../lib/api';
+
+const SEWAS = [
+  { title: 'सुरभि गोमाता नित्य आहार सेवा', desc: 'गोवंश हेतु हरा चारा, भूसा, चोकर व औषध सेवा।', value: 501, unit: 'प्रति गोमाता' },
+  { title: 'वेद पाठशाला बटुक विद्यादान', desc: 'बटुकों के आवास, सात्विक भोजन, वस्त्र व ग्रंथ व्यवस्था।', value: 1100, unit: 'प्रति मास' },
+  { title: 'अखंड यज्ञ हविष्य व गोघृत सेवा', desc: 'नित्य हवन हेतु देशी गाय का घृत, समिधा व जड़ी-बूटियाँ।', value: 2100, unit: 'प्रति आहुति' },
+  { title: 'अन्नपूर्णा महाप्रसाद भंडारा', desc: 'साधु, संत एवं आगंतुक भक्तों हेतु एक समय का संपूर्ण भंडारा।', value: 5100, unit: 'प्रति दिवस' },
+];
 
 export function DonationSection() {
   const [copied, setCopied] = useState(false);
@@ -15,20 +24,29 @@ export function DonationSection() {
   const upiId = 'info@navasanganakah.com';
 
   const finalAmount = customAmount ? customAmount : selectedAmount;
-  const upiPayLink = `upi://pay?pa=${upiId}&pn=Yagya%20Ashram%20Navasanganakah&am=${finalAmount}&cu=INR&tn=Ashram%20Seva%20Sankalp`;
+  const safeAmount = Number(finalAmount) > 0 ? finalAmount : '1100';
+  const upiPayLink = `upi://pay?pa=${upiId}&pn=Yagya%20Ashram%20Navasanganakah&am=${safeAmount}&cu=INR&tn=Ashram%20Seva%20Sankalp`;
 
-  const copyUpi = () => {
-    navigator.clipboard.writeText(upiId);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const activeSeva = SEWAS.find((s) => String(s.value) === selectedAmount) || SEWAS[1];
+
+  const handleUpiClick = () => {
+    submitSevaDonation({
+      donorName: 'सादर यजमान',
+      amount: Number(safeAmount),
+      sevaType: activeSeva.title,
+      paymentMethod: 'UPI',
+    }).catch(() => {});
   };
 
-  const sewas = [
-    { title: 'सुरभि गोमाता नित्य आहार सेवा', desc: 'गोवंश हेतु हरा चारा, भूसा, चोकर व औषध सेवा।', amount: '५०१', unit: 'प्रति गोमाता' },
-    { title: 'वेद पाठशाला बटुक विद्यादान', desc: 'बटुकों के आवास, सात्विक भोजन, वस्त्र व ग्रंथ व्यवस्था।', amount: '११००', unit: 'प्रति मास' },
-    { title: 'अखंड यज्ञ हविष्य व गोघृत सेवा', desc: 'नित्य हवन हेतु देशी गाय का घृत, समिधा व जड़ी-बूटियाँ।', amount: '२१००', unit: 'प्रति आहुति' },
-    { title: 'अन्नपूर्णा महाप्रसाद भंडारा', desc: 'साधु, संत एवं आगंतुक भक्तों हेतु एक समय का संपूर्ण भंडारा।', amount: '५१००', unit: 'प्रति दिवस' },
-  ];
+  const copyUpi = async () => {
+    try {
+      await navigator.clipboard.writeText(upiId);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   return (
     <section id="donation" className="py-20 bg-[#070b14] border-t border-slate-800 relative">
@@ -49,11 +67,15 @@ export function DonationSection() {
 
         {/* Seva Categories Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-12">
-          {sewas.map((s, idx) => (
+          {SEWAS.map((s, idx) => (
             <div
               key={idx}
-              onClick={() => { setSelectedAmount(s.amount.replace(/[^\d]/g, '') || '1100'); setCustomAmount(''); }}
-              className="rounded-2xl bg-[#090e1c] border border-slate-800 hover:border-amber-500/40 p-5 flex flex-col justify-between transition cursor-pointer group"
+              onClick={() => { setSelectedAmount(String(s.value)); setCustomAmount(''); }}
+              className={`rounded-2xl border p-5 flex flex-col justify-between transition cursor-pointer group ${
+                String(s.value) === selectedAmount && !customAmount
+                  ? 'bg-amber-950/20 border-amber-500/60 shadow-lg shadow-amber-500/10'
+                  : 'bg-[#090e1c] border-slate-800 hover:border-amber-500/40'
+              }`}
             >
               <div>
                 <span className="text-[10px] font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
@@ -63,7 +85,7 @@ export function DonationSection() {
                 <p className="text-xs text-slate-400 leading-relaxed font-sans">{s.desc}</p>
               </div>
               <div className="pt-3 mt-3 border-t border-slate-800 flex items-center justify-between">
-                <span className="text-xs font-bold text-amber-300 font-mono">₹ {s.amount}</span>
+                <span className="text-xs font-bold text-amber-300 font-mono">₹ {s.value}</span>
                 <span className="text-[10px] text-slate-400">{s.unit}</span>
               </div>
             </div>
@@ -81,7 +103,6 @@ export function DonationSection() {
             </p>
           </div>
 
-          {/* Quick Amount Buttons */}
           <div className="flex flex-wrap gap-2.5 mb-6">
             {['501', '1100', '2100', '5100', '11000'].map((amt) => (
               <button
@@ -98,9 +119,13 @@ export function DonationSection() {
             ))}
             <input
               type="number"
+              inputMode="numeric"
+              min={1}
+              max={999999}
               placeholder="अन्य राशि (₹)"
+              aria-label="अन्य सहयोग राशि"
               value={customAmount}
-              onChange={(e) => setCustomAmount(e.target.value)}
+              onChange={(e) => setCustomAmount(e.target.value.replace(/\D/g, '').slice(0, 6))}
               className="w-32 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-600 outline-none focus:border-amber-500 font-mono"
             />
           </div>
@@ -122,7 +147,6 @@ export function DonationSection() {
               </p>
             </div>
 
-            {/* UPI ID & Instant Pay */}
             <div className="flex flex-col items-center p-4 rounded-2xl bg-black/50 border border-slate-800 shrink-0">
               <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-2">
                 <QrCode className="w-5 h-5" />
@@ -137,9 +161,10 @@ export function DonationSection() {
               </button>
               <a
                 href={upiPayLink}
+                onClick={handleUpiClick}
                 className="w-full py-1.5 px-3 rounded-lg bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-black text-[11px] font-bold text-center flex items-center justify-center gap-1 transition"
               >
-                <span>UPI ऐप से दें (₹{finalAmount})</span>
+                <span>UPI ऐप से दें (₹{safeAmount})</span>
                 <ArrowUpRight className="w-3 h-3" />
               </a>
             </div>

@@ -7,12 +7,14 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Flame, Lock, Mail, User, ArrowRight, ShieldCheck, Phone } from 'lucide-react';
+import { Flame, Lock, Mail, User, ArrowRight, ShieldCheck, Phone, Eye, EyeOff } from 'lucide-react';
+import { toHindiDigits } from '@/lib/panchang-calc';
 
 export default function AuthPage() {
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
@@ -46,13 +48,13 @@ export default function AuthPage() {
       } else {
         setMessage({ ok: false, text: data.error?.message || 'प्रमाणीकरण विफल रहा। कृपया पुनः प्रयास करें।' });
       }
-    } catch (err: any) {
+    } catch {
       setLoading(false);
       setMessage({ ok: false, text: 'गेटवे से संपर्क स्थापित नहीं हो सका। कृपया इंटरनेट जांचें।' });
     }
   };
 
-  const inputCls = 'w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-600 outline-none focus:border-amber-500 transition';
+  const inputCls = 'w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-600 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 transition';
 
   return (
     <div className="min-h-screen bg-[#080c16] text-slate-100 flex flex-col justify-between font-sans selection:bg-amber-500 selection:text-black">
@@ -110,7 +112,8 @@ export default function AuthPage() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="उदा. आचार्य धीरेंद्र त्रिपाठी"
-                    className={`pl-9.5 ${inputCls}`}
+                    autoComplete="name"
+                    className={`pl-10 ${inputCls}`}
                   />
                 </div>
               </div>
@@ -126,7 +129,8 @@ export default function AuthPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="उदा. devotee@yagyaashram.com"
-                  className={`pl-9.5 ${inputCls}`}
+                  autoComplete="email"
+                  className={`pl-10 ${inputCls}`}
                 />
               </div>
             </div>
@@ -141,7 +145,8 @@ export default function AuthPage() {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+91 98765 43210"
-                    className={`pl-9.5 ${inputCls}`}
+                    autoComplete="tel"
+                    className={`pl-10 ${inputCls}`}
                   />
                 </div>
               </div>
@@ -153,12 +158,22 @@ export default function AuthPage() {
                 <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
                 <input
                   required
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
+                  minLength={8}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className={`pl-9.5 ${inputCls}`}
+                  autoComplete={isRegister ? 'new-password' : 'current-password'}
+                  className={`pl-10 pr-10 ${inputCls}`}
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'पासवर्ड छिपाएँ' : 'पासवर्ड दिखाएँ'}
+                  className="absolute right-2.5 top-2 p-1 text-slate-500 hover:text-amber-400 transition"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
             </div>
 
@@ -185,7 +200,7 @@ export default function AuthPage() {
 
       {/* Mini Footer */}
       <footer className="p-4 border-t border-slate-900 text-center text-[10px] text-slate-500">
-        © {new Date().getFullYear()} यज्ञ आश्रम • नवसङ्गणकः मल्टीवेंचर्स (ओपीसी) प्राइवेट लिमिटेड
+        © {toHindiDigits(new Date().getFullYear())} यज्ञ आश्रम • नवसङ्गणकः मल्टीवेंचर्स (ओपीसी) प्राइवेट लिमिटेड
       </footer>
     </div>
   );

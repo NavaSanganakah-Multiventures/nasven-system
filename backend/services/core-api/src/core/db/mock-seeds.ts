@@ -4,6 +4,8 @@
  * Synchronized with Database Migrations 0010, 0013, and 0014
  */
 
+import { seedYagyaMockDatabase } from './mock-seeds-yagya';
+
 export function seedMockDatabase(getTable: (tableName: string) => Map<string, any>): void {
   const orgs = getTable('organizations');
   orgs.set('00000000-0000-0000-0000-000000000001', {
@@ -212,4 +214,6 @@ export function seedMockDatabase(getTable: (tableName: string) => Map<string, an
     auto_renew: true,
     created_at: new Date().toISOString(),
   });
+
+  seedYagyaMockDatabase(getTable);
 }

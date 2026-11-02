@@ -6,7 +6,7 @@
  */
 
 import React from 'react';
-import { Flame, Sparkles, BookOpen, Heart, ArrowRight } from 'lucide-react';
+import { Flame, BookOpen } from 'lucide-react';
 
 interface HeroSectionProps {
   onOpenBooking: () => void;
@@ -15,15 +15,19 @@ interface HeroSectionProps {
 export function HeroSection({ onOpenBooking }: HeroSectionProps) {
   return (
     <section className="relative overflow-hidden py-16 lg:py-24 bg-gradient-to-b from-[#080c16] via-[#0d1322] to-[#080c16]">
-      {/* Background Sacred Glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[650px] h-[650px] bg-orange-600/10 blur-[140px] rounded-full pointer-events-none" />
-      <div className="absolute top-1/4 right-1/4 w-[400px] h-[400px] bg-amber-500/10 blur-[120px] rounded-full pointer-events-none" />
+      {/* Background Sacred Glow & Geometry */}
+      <div aria-hidden className="absolute inset-0 bg-grid-pattern opacity-60 [mask-image:radial-gradient(ellipse_at_center,black,transparent_72%)]" />
+      <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center select-none">
+        <span className="font-serif text-[22rem] sm:text-[30rem] leading-none text-amber-500/[0.04]">ॐ</span>
+      </div>
+      <div aria-hidden className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[650px] h-[650px] bg-orange-600/10 blur-[140px] rounded-full pointer-events-none" />
+      <div aria-hidden className="absolute top-1/4 right-1/4 w-[400px] h-[400px] bg-amber-500/10 blur-[120px] rounded-full pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="text-center max-w-3xl mx-auto space-y-6">
           {/* Sacred Live Status */}
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-serif shadow-inner">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block" />
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px] sm:text-xs font-serif shadow-inner leading-relaxed text-left">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block shrink-0" />
             <span>अखण्ड वैदिक अग्निहोत्र तीर्थ • ऋग्वेद मन्त्र १.१.१ • यज्ञो वै श्रेष्ठतमं कर्म</span>
           </div>
 
@@ -39,7 +43,7 @@ export function HeroSection({ onOpenBooking }: HeroSectionProps) {
           </div>
 
           {/* Main Title */}
-          <h1 className="font-serif text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white leading-tight">
+          <h1 className="text-balance text-glow-amber font-serif text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white leading-tight">
             सनातन वैदिक यज्ञ एवं<br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-orange-500">
               आध्यात्मिक साधना का पावन धाम

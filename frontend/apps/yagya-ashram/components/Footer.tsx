@@ -7,7 +7,8 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Flame, MapPin, Mail, Shield, Heart } from 'lucide-react';
+import { Flame, MapPin, Mail } from 'lucide-react';
+import { toHindiDigits } from '@/lib/panchang-calc';
 
 export function Footer() {
   return (
@@ -83,7 +84,7 @@ export function Footer() {
 
         {/* Bottom Rights */}
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[10px] text-slate-500">
-          <p>© {new Date().getFullYear()} यज्ञ आश्रम • नवसङ्गणकः मल्टीवेंचर्स (ओपीसी) प्राइवेट लिमिटेड। सर्वाधिकार सुरक्षित।</p>
+          <p>© {toHindiDigits(new Date().getFullYear())} यज्ञ आश्रम • नवसङ्गणकः मल्टीवेंचर्स (ओपीसी) प्राइवेट लिमिटेड। सर्वाधिकार सुरक्षित।</p>
           <div className="flex items-center gap-4">
             <span className="text-amber-400/80">संस्थापक व निदेशक: आचार्य पंडित धीरेंद्र त्रिपाठी जी</span>
           </div>

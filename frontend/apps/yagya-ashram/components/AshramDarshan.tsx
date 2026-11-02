@@ -6,14 +6,14 @@
  */
 
 import React from 'react';
-import { Eye, Flame, Heart, BookOpen, Utensils, Trees, Compass } from 'lucide-react';
+import { Eye, Flame, Heart, BookOpen, Utensils, Trees, Compass, type LucideIcon } from 'lucide-react';
 
 interface DarshanItem {
   id: string;
   name: string;
   subtitle: string;
   desc: string;
-  icon: any;
+  icon: LucideIcon;
   metric: string;
   tag: string;
 }

@@ -3,12 +3,15 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Yagya Ashram Sovereign Portal — Devotee Testimonials & Faith Experiences
+ * Connects to core-api testimonials endpoint with canonical offline fallback.
  */
 
-import React from 'react';
-import { MessageSquareQuote, Star, Flame, Sparkles, MessageCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { MessageSquareQuote, Star, MessageCircle } from 'lucide-react';
+import { fetchYagyaTestimonials, type ApiTestimonial } from '../lib/api';
 
-interface Testimonial {
+interface TestimonialItem {
+  id?: string;
   name: string;
   location: string;
   yagya: string;
@@ -16,7 +19,7 @@ interface Testimonial {
   impact: string;
 }
 
-const TESTIMONIALS: Testimonial[] = [
+const CANONICAL_TESTIMONIALS: TestimonialItem[] = [
   {
     name: 'डॉ. आलोक शर्मा',
     location: 'भोपाल, म.प्र.',
@@ -48,6 +51,29 @@ const TESTIMONIALS: Testimonial[] = [
 ];
 
 export function YajmanTestimonials() {
+  const [testimonials, setTestimonials] = useState<TestimonialItem[]>(CANONICAL_TESTIMONIALS);
+
+  useEffect(() => {
+    let active = true;
+    fetchYagyaTestimonials()
+      .then((data: ApiTestimonial[]) => {
+        if (active && data.length > 0) {
+          setTestimonials(
+            data.map((t) => ({
+              id: t.id,
+              name: t.name,
+              location: t.location,
+              yagya: t.yagya_name,
+              quote: t.quote,
+              impact: t.impact,
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   const handleShareExperience = () => {
     const text = encodeURIComponent('नमस्ते आचार्य जी, मैं यज्ञ आश्रम से जुड़े अपने अनुभव व श्रद्धा-सुमन साझा करना चाहता हूँ...');
     window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
@@ -71,9 +97,9 @@ export function YajmanTestimonials() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
-          {TESTIMONIALS.map((t, idx) => (
+          {testimonials.map((t, idx) => (
             <div
-              key={idx}
+              key={t.id || idx}
               className="rounded-2xl bg-[#090e1c] border border-slate-800 hover:border-amber-500/30 p-6 flex flex-col justify-between transition group"
             >
               <div>
@@ -119,4 +145,3 @@ export function YajmanTestimonials() {
     </section>
   );
 }
-

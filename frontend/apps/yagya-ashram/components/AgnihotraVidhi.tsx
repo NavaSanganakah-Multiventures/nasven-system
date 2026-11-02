@@ -6,7 +6,7 @@
  */
 
 import React, { useState } from 'react';
-import { Flame, Sun, Moon, Sparkles, CheckCircle2, BookOpen, ShieldCheck } from 'lucide-react';
+import { Flame, Sun, Moon, CheckCircle2, BookOpen } from 'lucide-react';
 
 export function AgnihotraVidhi() {
   const [activeTab, setActiveTab] = useState<'pratah' | 'sayam'>('pratah');
