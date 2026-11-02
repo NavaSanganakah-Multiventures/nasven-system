@@ -45,3 +45,11 @@ npm run lint
 ## 6. Integration
 - Ensure all API endpoints match the documented specs in `backend/docs/*.md`.
 - Shared UI components should be sourced from `frontend/packages/ui` if available.
+
+## 7. Component Architecture
+- `lib/panchang-calc.ts`: Sovereign zero-dependency astronomical Panchang & Agni-Vaas engine. Computes Tithi, Paksha, Nakshatra, Yoga, Karana, and auspicious Agni-Vaas determination.
+- `DailyPanchangWidget.tsx`: Interactive Panchang viewer with date-shifting and Agni-Vaas status indicators.
+- `YagyaServices.tsx`: 8 flagship Vedic Mahayagyas categorized into daily, health, graha-shanti, and wealth-prosperity tabs.
+- `YagyaBookingModal.tsx`: Digital Sankalp booking with formal certificate preview, WhatsApp share link, and print support.
+- `YagyaFaq.tsx`: Shastriya FAQ addressing scriptural authentications, proxy sankalp (प्रतिनिधि विधान), and Agni-Vaas rules.
+- `DonationSection.tsx`: Transparent donation tiers with instant UPI app integration (`upi://pay?pa=info@navasanganakah.com...`) and corporate trust verification.

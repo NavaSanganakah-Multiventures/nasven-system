@@ -11,6 +11,7 @@ import { HeroSection } from '@/components/HeroSection';
 import { YagyaServices } from '@/components/YagyaServices';
 import { AshramProjects } from '@/components/AshramProjects';
 import { DailyPanchangWidget } from '@/components/DailyPanchangWidget';
+import { YagyaFaq } from '@/components/YagyaFaq';
 import { YagyaBookingModal } from '@/components/YagyaBookingModal';
 import { DonationSection } from '@/components/DonationSection';
 import { Footer } from '@/components/Footer';
@@ -42,14 +43,17 @@ export default function Home() {
         {/* Divine Hero */}
         <HeroSection onOpenBooking={() => handleOpenBooking()} />
 
-        {/* Live Daily Panchang & Havan Muhurat */}
+        {/* Live Astronomical Daily Panchang & Havan Muhurat */}
         <DailyPanchangWidget />
 
         {/* Vedic Yagyas & Anushthans */}
         <YagyaServices onSelectYagya={(id) => handleOpenBooking(id)} />
 
-        {/* Flagship Ashram Projects (Gurukul, Goshala, Annakshetra) */}
+        {/* Flagship Ashram Projects (Gurukul, Goshala, Annakshetra, Sadhana) */}
         <AshramProjects onOpenDonation={handleScrollToDonation} />
+
+        {/* Vedic FAQs & Scientific Shastriya Samadhan */}
+        <YagyaFaq />
 
         {/* Transparent Seva & Contribution */}
         <DonationSection />

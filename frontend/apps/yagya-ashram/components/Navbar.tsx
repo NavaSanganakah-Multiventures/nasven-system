@@ -44,16 +44,17 @@ export function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
           </Link>
 
           {/* Desktop Nav Links */}
-          <div className="hidden lg:flex items-center gap-6 text-xs font-semibold text-slate-300">
+          <div className="hidden lg:flex items-center gap-5 text-xs font-semibold text-slate-300">
             <a href="#services" className="hover:text-amber-300 transition">यज्ञ अनुष्ठान</a>
             <a href="#projects" className="hover:text-amber-300 transition">आश्रम सेवा प्रकल्प</a>
-            <a href="#panchang" className="hover:text-amber-300 transition">यज्ञ मुहूर्त व पंचांग</a>
+            <a href="#panchang" className="hover:text-amber-300 transition">दैनिक पंचांग व मुहूर्त</a>
+            <a href="#faq" className="hover:text-amber-300 transition">शास्त्रीय समाधान</a>
             <a href="#donation" className="hover:text-amber-300 transition">सहयोग एवं दान</a>
             <a href="#contact" className="hover:text-amber-300 transition">संपर्क</a>
           </div>
 
           {/* Action Buttons */}
-          <div className="hidden sm:flex items-center gap-3">
+          <div className="hidden sm:flex items-center gap-2.5">
             <button
               onClick={onOpenDonation}
               className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
@@ -98,11 +99,12 @@ export function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
       {/* Mobile Menu */}
       {isOpen && (
         <div className="sm:hidden bg-[#090e1c] border-b border-amber-500/20 px-4 pt-3 pb-6 space-y-3 text-sm font-semibold text-slate-200">
-          <a href="#services" onClick={() => setIsOpen(false)} className="block py-2 hover:text-amber-400">यज्ञ अनुष्ठान</a>
-          <a href="#projects" onClick={() => setIsOpen(false)} className="block py-2 hover:text-amber-400">आश्रम सेवा प्रकल्प</a>
-          <a href="#panchang" onClick={() => setIsOpen(false)} className="block py-2 hover:text-amber-400">यज्ञ मुहूर्त व पंचांग</a>
-          <a href="#donation" onClick={() => setIsOpen(false)} className="block py-2 hover:text-amber-400">सहयोग एवं दान</a>
-          <a href="#contact" onClick={() => setIsOpen(false)} className="block py-2 hover:text-amber-400">संपर्क</a>
+          <a href="#services" onClick={() => setIsOpen(false)} className="block py-1.5 hover:text-amber-400">यज्ञ अनुष्ठान</a>
+          <a href="#projects" onClick={() => setIsOpen(false)} className="block py-1.5 hover:text-amber-400">आश्रम सेवा प्रकल्प</a>
+          <a href="#panchang" onClick={() => setIsOpen(false)} className="block py-1.5 hover:text-amber-400">दैनिक पंचांग व मुहूर्त</a>
+          <a href="#faq" onClick={() => setIsOpen(false)} className="block py-1.5 hover:text-amber-400">शास्त्रीय समाधान</a>
+          <a href="#donation" onClick={() => setIsOpen(false)} className="block py-1.5 hover:text-amber-400">सहयोग एवं दान</a>
+          <a href="#contact" onClick={() => setIsOpen(false)} className="block py-1.5 hover:text-amber-400">संपर्क</a>
           <div className="pt-3 border-t border-slate-800 flex flex-col gap-2">
             <button
               onClick={() => { setIsOpen(false); onOpenDonation(); }}
