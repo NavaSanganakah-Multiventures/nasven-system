@@ -84,6 +84,7 @@ const EXPECTED_INDEXES = [
   'idx_batches_org_active',
   'idx_daily_attendance_batch_date',
   'idx_yagya_sankalps_status_created',
+  'idx_books_invoices_org_status',
 ];
 
 async function verifyDatabaseSchema() {

@@ -1,0 +1,215 @@
+import type {
+  AuthProfile,
+  AuthTokens,
+  CreateInvoiceInput,
+  HealthData,
+  Invoice,
+  InvoiceStatus,
+  LoginData,
+  TwoFactorData,
+} from './types';
+
+const ACCESS_TOKEN_KEY = 'nasven_books_access_token';
+const REFRESH_TOKEN_KEY = 'nasven_books_refresh_token';
+
+export class ApiError extends Error {
+  code: string;
+  status: number;
+
+  constructor(message: string, code = 'API_ERROR', status = 0) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export function apiBaseUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_CORE_API_URL?.trim();
+  if (configured) return configured.replace(/\/+$/, '');
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') return 'http://localhost:3000';
+  }
+  return 'https://api.nasven.com';
+}
+
+const isBrowser = () => typeof window !== 'undefined';
+export const getAccessToken = (): string | null => (isBrowser() ? window.localStorage.getItem(ACCESS_TOKEN_KEY) : null);
+export const getRefreshToken = (): string | null => (isBrowser() ? window.localStorage.getItem(REFRESH_TOKEN_KEY) : null);
+export const hasStoredSession = (): boolean => Boolean(getAccessToken());
+
+export function storeTokens(tokens: AuthTokens): void {
+  if (!isBrowser()) return;
+  window.localStorage.setItem(ACCESS_TOKEN_KEY, tokens.accessToken);
+  window.localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
+}
+
+export function storeAccessToken(token: string): void {
+  if (isBrowser()) window.localStorage.setItem(ACCESS_TOKEN_KEY, token);
+}
+
+export function clearSession(): void {
+  if (!isBrowser()) return;
+  window.localStorage.removeItem(ACCESS_TOKEN_KEY);
+  window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+}
+
+async function readJson(response: Response): Promise<Record<string, unknown>> {
+  const text = await response.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    throw new ApiError('The NASVEN Core API returned an unreadable response.', 'INVALID_RESPONSE', response.status);
+  }
+}
+
+function errorFromPayload(payload: Record<string, unknown>, status: number): ApiError {
+  const error = (payload.error ?? {}) as { code?: string; message?: string };
+  return new ApiError(error.message || `API request failed with status ${status}.`, error.code || 'API_ERROR', status);
+}
+
+async function refreshAccessToken(): Promise<string> {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) {
+    clearSession();
+    throw new ApiError('Your session has expired. Please sign in again.', 'SESSION_EXPIRED', 401);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${apiBaseUrl()}/api/v1/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    });
+  } catch {
+    throw new ApiError('Unable to reach the NASVEN Core API. Check network connection.', 'NETWORK_ERROR', 0);
+  }
+
+  const payload = await readJson(response);
+  const data = payload.data as { accessToken?: string } | undefined;
+  if (!response.ok || payload.success === false || !data?.accessToken) {
+    clearSession();
+    throw new ApiError('Your session has expired. Please sign in again.', 'SESSION_EXPIRED', 401);
+  }
+
+  storeAccessToken(data.accessToken);
+  return data.accessToken;
+}
+
+interface RequestOptions {
+  auth?: boolean;
+  retry?: boolean;
+  unwrap?: boolean;
+}
+
+async function request<T>(path: string, init: RequestInit = {}, options: RequestOptions = {}): Promise<T> {
+  const { auth = true, retry = true, unwrap = true } = options;
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+    ...((init.headers as Record<string, string> | undefined) ?? {}),
+  };
+
+  if (auth) {
+    const token = getAccessToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${apiBaseUrl()}${path}`, { ...init, headers });
+  } catch {
+    throw new ApiError('Unable to reach the NASVEN Core API. Check network connection.', 'NETWORK_ERROR', 0);
+  }
+
+  if (response.status === 401 && auth && retry) {
+    await refreshAccessToken();
+    return request<T>(path, init, { auth, retry: false, unwrap });
+  }
+
+  const payload = await readJson(response);
+  if (!response.ok || payload.success === false) {
+    throw errorFromPayload(payload, response.status);
+  }
+
+  return (unwrap ? payload.data : payload) as T;
+}
+
+export const booksApi = {
+  async login(email: string, password: string): Promise<LoginData> {
+    const data = await request<LoginData>('/api/v1/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }, { auth: false, retry: false });
+    if (data.tokens) storeTokens(data.tokens);
+    return data;
+  },
+
+  async verifyTwoFactor(twoFactorToken: string, code: string): Promise<TwoFactorData> {
+    const data = await request<TwoFactorData>('/api/v1/auth/2fa/verify', { method: 'POST', body: JSON.stringify({ twoFactorToken, code }) }, { auth: false, retry: false });
+    if (data.tokens) storeTokens(data.tokens);
+    return data;
+  },
+
+  async me(): Promise<AuthProfile> {
+    return request<AuthProfile>('/api/v1/auth/me', { method: 'GET' });
+  },
+
+  async logout(): Promise<void> {
+    try {
+      if (getAccessToken()) await request('/api/v1/auth/logout', { method: 'POST' });
+    } finally {
+      clearSession();
+    }
+  },
+
+  async listInvoices(params?: { status?: string; q?: string }): Promise<Invoice[]> {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set('status', params.status);
+    if (params?.q) qs.set('q', params.q);
+    const queryStr = qs.toString() ? `?${qs.toString()}` : '';
+    const data = await request<{ total: number; invoices: Invoice[] }>(`/api/v1/books/invoices${queryStr}`, { method: 'GET' });
+    if (!Array.isArray(data?.invoices)) {
+      throw new ApiError('Invoice data was not returned in the expected format.', 'INVALID_RESPONSE');
+    }
+    return data.invoices;
+  },
+
+  async getInvoice(id: string): Promise<Invoice> {
+    return request<Invoice>(`/api/v1/books/invoices/${encodeURIComponent(id)}`, { method: 'GET' });
+  },
+
+  async createInvoice(input: CreateInvoiceInput): Promise<Invoice> {
+    return request<Invoice>('/api/v1/books/invoices', {
+      method: 'POST',
+      body: JSON.stringify({
+        customerName: input.customerName.trim(),
+        invoiceNumber: input.invoiceNumber?.trim() || undefined,
+        status: input.status,
+        items: input.items.map((it) => ({
+          description: it.description.trim(),
+          qty: Number(it.qty),
+          unitPrice: Number(it.unitPrice),
+        })),
+      }),
+    });
+  },
+
+  async updateInvoiceStatus(id: string, status: InvoiceStatus, paymentMethod?: string): Promise<Invoice> {
+    const res = await request<{ data: Invoice; message?: string }>(
+      `/api/v1/books/invoices/${encodeURIComponent(id)}/status`,
+      { method: 'PATCH', body: JSON.stringify({ status, paymentMethod }) },
+      { unwrap: false }
+    );
+    return (res as any).data || (res as any);
+  },
+
+  async deleteInvoice(id: string): Promise<string> {
+    const data = await request<{ message?: string }>(`/api/v1/books/invoices/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    return data?.message || 'Invoice soft-deleted safely.';
+  },
+
+  async health(): Promise<HealthData> {
+    return request<HealthData>('/health', { method: 'GET' }, { auth: false, retry: false, unwrap: false });
+  },
+};

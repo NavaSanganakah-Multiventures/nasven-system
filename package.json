@@ -17,7 +17,8 @@
     "ci:verify-db": "tsx backend/scripts/ci/verify-database-schema.ts",
     "ci:run-migrations": "tsx backend/scripts/ci/run-migrations.ts",
     "lint": "eslint .",
-    "clean": "next clean"
+    "clean": "next clean",
+    "dev:books": "npm --prefix frontend/apps/books run dev -- -p 3103"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.5",

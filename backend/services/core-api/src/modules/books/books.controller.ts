@@ -1,23 +1,21 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Books Controller - Financial & GST Invoicing Engine
- * Live PostgreSQL 17 Direct Queries & Soft Delete Ledger Protection
+ * Books Controller — GST Invoicing & Ledger API Controller
  */
 
 import { Context } from 'hono';
-import { db } from '../../core/db/pool';
+import { BooksService } from './books.service';
+import type { CreateInvoiceInput, UpdateInvoiceStatusInput, InvoiceStatus } from './books.types';
 
 export class BooksController {
   public static async listInvoices(c: Context) {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
+    const status = c.req.query('status') as InvoiceStatus | undefined;
+    const q = c.req.query('q');
+
     try {
-      const res = await db.query(
-        `SELECT * FROM books_invoices
-         WHERE org_id = $1 AND is_deleted = FALSE
-         ORDER BY created_at DESC`,
-        [orgId]
-      );
-      return c.json({ success: true, data: { total: res.rows.length, invoices: res.rows } });
+      const data = await BooksService.listInvoices(orgId, { status, q });
+      return c.json({ success: true, data });
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
     }
@@ -28,14 +26,11 @@ export class BooksController {
     const id = c.req.param('id') || '';
 
     try {
-      const res = await db.query(
-        'SELECT * FROM books_invoices WHERE org_id = $1 AND id = $2',
-        [orgId, id]
-      );
-      if (res.rows.length === 0) {
+      const invoice = await BooksService.getInvoice(orgId, id);
+      if (!invoice) {
         return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Invoice not found' } }, 404);
       }
-      return c.json({ success: true, data: res.rows[0] });
+      return c.json({ success: true, data: invoice });
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
     }
@@ -43,42 +38,41 @@ export class BooksController {
 
   public static async createInvoice(c: Context) {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
-    const body = await c.req.json();
+    const body = (await c.req.json()) as CreateInvoiceInput;
 
-    if (!body.customerName) {
-      return c.json(
-        { success: false, error: { code: 'INVALID_INPUT', message: 'customerName is required' } },
-        400
-      );
+    if (!body?.customerName?.trim()) {
+      return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'customerName is required' } }, 400);
     }
 
-    const items = body.items || [];
-    const totalAmount = items.reduce(
-      (sum: number, it: any) => sum + (Number(it.qty || 1) * Number(it.unitPrice || 0)),
-      0
-    );
-    const taxAmount = Number((totalAmount * 0.18).toFixed(2));
-    const invoiceNumber = body.invoiceNumber || `INV-${Date.now().toString().slice(-6)}`;
+    try {
+      const invoice = await BooksService.createInvoice(orgId, body);
+      return c.json({ success: true, data: invoice }, 201);
+    } catch (err: any) {
+      if (err.code === '23505') {
+        return c.json({ success: false, error: { code: 'DUPLICATE_INVOICE_NUMBER', message: 'Invoice number already exists for this organization.' } }, 409);
+      }
+      return c.json({ success: false, error: { code: 'INSERT_FAILED', message: err.message } }, 500);
+    }
+  }
+
+  public static async updateStatus(c: Context) {
+    const orgId = c.get('orgId') || c.get('user')?.orgId;
+    const id = c.req.param('id') || '';
+    const body = (await c.req.json()) as UpdateInvoiceStatusInput;
+
+    const validStatuses: InvoiceStatus[] = ['DRAFT', 'ISSUED', 'PAID', 'CANCELLED'];
+    if (!body?.status || !validStatuses.includes(body.status)) {
+      return c.json({ success: false, error: { code: 'INVALID_STATUS', message: 'Valid status must be DRAFT, ISSUED, PAID, or CANCELLED' } }, 400);
+    }
 
     try {
-      const res = await db.query(
-        `INSERT INTO books_invoices
-         (org_id, invoice_number, customer_name, total_amount, tax_amount, status, line_items)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         RETURNING *`,
-        [
-          orgId,
-          invoiceNumber,
-          body.customerName,
-          totalAmount,
-          taxAmount,
-          body.status || 'ISSUED',
-          JSON.stringify(items),
-        ]
-      );
-      return c.json({ success: true, data: res.rows[0] }, 201);
+      const updated = await BooksService.updateInvoiceStatus(orgId, id, body);
+      if (!updated) {
+        return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Invoice not found or already deleted' } }, 404);
+      }
+      return c.json({ success: true, message: `Invoice status updated to ${body.status}`, data: updated });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'INSERT_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'UPDATE_FAILED', message: err.message } }, 500);
     }
   }
 
@@ -87,22 +81,11 @@ export class BooksController {
     const id = c.req.param('id') || '';
 
     try {
-      const res = await db.query(
-        `UPDATE books_invoices
-         SET is_deleted = TRUE, deleted_at = CURRENT_TIMESTAMP
-         WHERE org_id = $1 AND id = $2
-         RETURNING id`,
-        [orgId, id]
-      );
-
-      if (res.rows.length === 0) {
-        return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Invoice not found' } }, 404);
+      const deleted = await BooksService.softDeleteInvoice(orgId, id);
+      if (!deleted) {
+        return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Invoice not found or already deleted' } }, 404);
       }
-
-      return c.json({
-        success: true,
-        message: 'Invoice soft-deleted safely. Ledger historical integrity preserved.',
-      });
+      return c.json({ success: true, message: 'Invoice soft-deleted safely. Ledger historical integrity preserved.' });
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'DELETE_FAILED', message: err.message } }, 500);
     }

@@ -1,0 +1,123 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * NASVEN Books — Midnight Ledger
+ * Tailwind CSS v4 theme tokens. Keep all application styling on these tokens.
+ */
+@theme {
+  --font-sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, -apple-system,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia,
+    "Times New Roman", serif;
+  --font-mono: "SFMono-Regular", "Cascadia Code", "Roboto Mono", Consolas,
+    "Liberation Mono", monospace;
+
+  --color-ink-950: #060a11;
+  --color-ink-900: #09101a;
+  --color-ink-850: #0c1420;
+  --color-ink-800: #101a28;
+  --color-ink-700: #172335;
+  --color-ink-600: #223247;
+  --color-ink-500: #33465e;
+
+  --color-brass-100: #fdf5e4;
+  --color-brass-200: #f8e6bd;
+  --color-brass-300: #f0d296;
+  --color-brass-400: #e2b664;
+  --color-brass-500: #c9953f;
+  --color-brass-600: #a9762c;
+
+  --color-paid: #4ade80;
+  --color-due: #fbbf24;
+  --color-issued: #7dd3fc;
+  --color-danger: #fb7185;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: var(--color-ink-950);
+    background-image:
+      radial-gradient(70rem 42rem at 8% -10%, rgba(201, 149, 63, 0.11), transparent 60%),
+      radial-gradient(56rem 36rem at 102% 4%, rgba(125, 211, 252, 0.07), transparent 64%),
+      radial-gradient(48rem 32rem at 50% 120%, rgba(74, 222, 128, 0.05), transparent 70%);
+    background-attachment: fixed;
+    color: #e7edf5;
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background-color: rgba(226, 182, 100, 0.35);
+    color: #fffaf0;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brass-400);
+    outline-offset: 2px;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+  }
+
+  select option {
+    background-color: var(--color-ink-900);
+    color: #e7edf5;
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.8) sepia(0.25) saturate(3) hue-rotate(345deg);
+    cursor: pointer;
+  }
+
+  ::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #070c14;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #26364b;
+    border-radius: 9999px;
+    border: 2px solid #070c14;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #455c78;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
