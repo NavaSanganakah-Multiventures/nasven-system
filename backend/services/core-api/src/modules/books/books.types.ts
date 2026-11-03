@@ -63,3 +63,4 @@ export interface InvoiceFilters {
   limit?: number;
   offset?: number;
 }
+

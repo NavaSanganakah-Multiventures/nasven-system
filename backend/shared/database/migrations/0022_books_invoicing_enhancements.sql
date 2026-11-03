@@ -33,3 +33,4 @@ CREATE INDEX IF NOT EXISTS idx_books_invoices_org_customer
 CREATE INDEX IF NOT EXISTS idx_books_invoices_due_date
     ON books_invoices (org_id, due_date)
     WHERE is_deleted = FALSE AND status = 'ISSUED';
+
