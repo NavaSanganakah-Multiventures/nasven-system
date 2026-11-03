@@ -132,4 +132,5 @@
 | `plan/multi-org-saas-platform-plan.md` | Suite ka multi-org SaaS core |
 | `plan/universal-subscription-and-smtp-plan.md` | Subscriptions + email engine |
 | `plan/isp-and-connectivity-plan.md` | ISP detail (licensing, network, phases) |
+| `plan/nasven-cloud-datacenter-plan.md` | Sovereign AWS-class cloud + datacenter detail (Pillar 2/4) |
 | `plan/frontend-and-infrastructure-roadmap.md` | Monorepo + VPS HA blueprint |
