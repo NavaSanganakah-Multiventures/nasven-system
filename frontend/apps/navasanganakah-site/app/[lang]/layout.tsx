@@ -6,6 +6,8 @@ import { SITE_URL } from '@/lib/site';
 const supportedLocales = ['en', 'hi'] as const;
 type Locale = (typeof supportedLocales)[number];
 
+const OG_IMAGE = `${SITE_URL}/og-image.png`;
+
 export async function generateMetadata(
   props: { params: Promise<{ lang: 'en' | 'hi' }> }
 ): Promise<Metadata> {
@@ -13,16 +15,30 @@ export async function generateMetadata(
   const baseUrl = SITE_URL;
 
   const title = params.lang === 'hi'
-    ? 'NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | नवसंगणकः'
-    : 'NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Elite Software & AI';
+    ? 'नवसंगणकः मल्टीवेंचर्स | आईटी सेवाएं और उत्पाद विकास'
+    : 'NavaSanganakah Multiventures | IT Services & Product Development';
 
   const description = params.lang === 'hi'
-    ? 'NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED - सॉफ्टवेयर विकास, एआई अनुसंधान, पुस्तक प्रकाशन और क्लाउड होस्टिंग का आधिकारिक पोर्टल। नव संस्कृतम् (.ns) का घर।'
-    : 'NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED - Official enterprise platform for Software Development, AI Research, Book Publishing, and Cloud Infrastructure. Home of Nava Sanskritam (.ns).';
+    ? 'DPIIT मान्यता प्राप्त स्टार्टअप (स्टार्टअप इंडिया) — सॉफ्टवेयर विकास, एआई और मशीन लर्निंग, वेब-मोबाइल ऐप्स और क्लाउड इंफ्रास्ट्रक्चर सेवाएं।'
+    : 'DPIIT-recognized startup (Startup India) delivering software development, AI & machine learning, web and mobile apps, and cloud infrastructure across India.';
 
   return {
     title,
     description,
+    keywords: [
+      'IT services',
+      'software development',
+      'product development',
+      'AI',
+      'machine learning',
+      'cloud hosting',
+      'web development',
+      'mobile apps',
+      'Startup India',
+      'DPIIT',
+      'Navasanganakah',
+      'Madhya Pradesh',
+    ],
     metadataBase: new URL(baseUrl),
     alternates: {
       canonical: `${baseUrl}/${params.lang}`,
@@ -32,18 +48,31 @@ export async function generateMetadata(
         'x-default': `${baseUrl}/en`,
       },
     },
+    icons: {
+      icon: '/icon.svg',
+      apple: '/apple-icon.png',
+    },
     openGraph: {
       title,
       description,
       url: `${baseUrl}/${params.lang}`,
-      siteName: 'NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED',
+      siteName: 'NavaSanganakah Multiventures',
       locale: params.lang === 'hi' ? 'hi_IN' : 'en_US',
       type: 'website',
+      images: [
+        {
+          url: OG_IMAGE,
+          width: 1200,
+          height: 630,
+          alt: 'NavaSanganakah Multiventures — IT Services & Product Development',
+        },
+      ],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
+      images: [OG_IMAGE],
     },
     robots: {
       index: true,
@@ -89,7 +118,8 @@ export default async function RootLayout(
               url: SITE_URL,
               email: "info@navasanganakah.com",
               telephone: "+91-9669509950",
-              description: "NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED - Elite Software, AI Solutions, Vedic Computing, Publishing, and Cloud Infrastructure.",
+              description: "IT Services and Product Development startup recognized by DPIIT, Government of India (Startup India). Software development, AI & machine learning, web and mobile apps, and cloud infrastructure.",
+              award: "DPIIT Startup India Recognition — Certificate No. DIPP291795 (issued 03-11-2026, valid up to 15-10-2036)",
               address: {
                 "@type": "PostalAddress",
                 streetAddress: "C/O Dheerendra Tripathi, Ward No. 02, Gindorhaat",
@@ -129,18 +159,7 @@ export default async function RootLayout(
                   "https://www.google.com/search?kgmid=/g/11v1b2r1d6&hl=en-IN&q=Acharya+Pandit+Dheerendra+Tripathi",
                   "https://www.google.com/search?kgmid=/g/11qpxllj79&hl=en-IN&q=Acharya+Pandit+Dheerendra+Tripathi",
                 ],
-                knowsAbout: ["Sanskrit Programming", "Nava Engine", "Vedic Sciences"],
-              },
-              subOrganization: {
-                "@type": "Organization",
-                "@id": "https://www.yagyaashram.com/#organization",
-                name: "Yagya Ashram",
-                url: "https://www.yagyaashram.com/",
-                sameAs: [
-                  "https://twitter.com/yagyaashram",
-                  "https://instagram.com/yagyaashram",
-                  "https://facebook.com/yagyaashram",
-                ],
+                knowsAbout: ["Sanskrit Programming", "Nava Engine", "Software Engineering", "Artificial Intelligence"],
               },
             }),
           }}

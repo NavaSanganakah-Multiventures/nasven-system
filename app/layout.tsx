@@ -3,16 +3,16 @@ import './globals.css'; // Global styles
 
 export const metadata: Metadata = {
   title: 'Nasven Backend Monorepo | Navasanganakah Multiventures',
-  description: 'Production-grade, zero-lock-in unified backend for Nasven Suite (CRM, LMS/ERP, Books, Desk) by Navasanganakah Multiventures',
+  description: 'Backend status gateway for the Nasven Suite (CRM, LMS/ERP, Books, Desk) — IT Services & Product Development by Navasanganakah Multiventures (OPC) Private Limited, a DPIIT-recognized startup.',
   openGraph: {
     title: 'Nasven Backend Monorepo | Navasanganakah Multiventures',
-    description: 'Production-grade, zero-lock-in unified backend for Nasven Suite (CRM, LMS/ERP, Books, Desk) by Navasanganakah Multiventures',
+    description: 'Backend status gateway for the Nasven Suite (CRM, LMS/ERP, Books, Desk) — IT Services & Product Development by Navasanganakah Multiventures (OPC) Private Limited, a DPIIT-recognized startup.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Nasven Backend Monorepo | Navasanganakah Multiventures',
-    description: 'Production-grade, zero-lock-in unified backend for Nasven Suite (CRM, LMS/ERP, Books, Desk) by Navasanganakah Multiventures',
+    description: 'Backend status gateway for the Nasven Suite (CRM, LMS/ERP, Books, Desk) — IT Services & Product Development by Navasanganakah Multiventures (OPC) Private Limited, a DPIIT-recognized startup.',
   },
 };
 

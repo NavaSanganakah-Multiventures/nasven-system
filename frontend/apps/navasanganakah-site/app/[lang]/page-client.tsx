@@ -5,13 +5,13 @@ import { motion, AnimatePresence } from 'motion/react';
 import { 
   Code2, 
   Cpu, 
-  BookOpen, 
-  Cloud, 
-  Star,
+  Smartphone,
+  Rocket,
   Globe, 
+  Cloud,
   ChevronRight, 
   Zap, 
-  Sparkles, 
+  Award,
   Mail, 
   MapPin, 
   Clock, 
@@ -228,7 +228,7 @@ darshaya(prashna_uttara);`;
                 NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED
               </span>
               <span className="text-xs bg-primary/20 text-primary font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
-                India
+                Startup India
               </span>
             </div>
 
@@ -282,13 +282,9 @@ darshaya(prashna_uttara);`;
 
         {/* Floating Trust Metrics */}
         <div className="mt-20 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-5xl mx-auto px-4 sm:px-6">
-          {[
-            { label: dict.stats.projects, value: "500+", icon: Sparkles },
-            { label: dict.stats.clients, value: "100+", icon: Globe },
-            { label: dict.stats.uptime, value: "99.9%", icon: Cloud },
-            { label: dict.stats.support, value: "24/7", icon: ShieldCheck }
-          ].map((stat, i) => {
-            const IconComponent = stat.icon;
+          {dict.stats.items.map((stat: { label: string; value: string }, i: number) => {
+            const statIcons = [Award, Code2, Cpu, Building2];
+            const IconComponent = statIcons[i] ?? Award;
             return (
               <motion.div
                 key={i}
@@ -300,7 +296,7 @@ darshaya(prashna_uttara);`;
                 <div className="absolute top-2 right-2 opacity-10 group-hover:opacity-20 transition-opacity">
                   <IconComponent className="w-12 h-12 text-primary" />
                 </div>
-                <div className="font-serif text-3xl md:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-primary mb-2">
+                <div className="font-serif text-2xl md:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-primary mb-2">
                   {stat.value}
                 </div>
                 <div className="text-xs md:text-sm font-medium text-muted-foreground">{stat.label}</div>
@@ -320,6 +316,9 @@ darshaya(prashna_uttara);`;
                   <Badge className="bg-amber-500 text-black font-bold">
                     Official Corporate Registry
                   </Badge>
+                  <Badge className="bg-emerald-500 text-black font-bold">
+                    DPIIT Startup India Recognized
+                  </Badge>
                   <span className="text-xs font-mono px-2.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 font-semibold">
                     CIN: U62011MP2026OPC087708
                   </span>
@@ -329,8 +328,22 @@ darshaya(prashna_uttara);`;
                   NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED
                 </h2>
                 <p className="text-muted-foreground text-sm md:text-base leading-relaxed">
-                  Registered One Person Company (OPC) under the Companies Act, Republic of India. Empowering global enterprises with sovereign software engineering, AI reasoning engines, Paninian programming languages, and verified cloud infrastructure.
+                  Registered One Person Company (OPC) under the Companies Act, 2013, and a DPIIT-recognized startup under Startup India. We deliver software development, AI &amp; machine learning, web and mobile apps, and cloud infrastructure to businesses in India and worldwide.
                 </p>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
+                    <Award className="w-3.5 h-3.5" /> Cert. No. DIPP291795
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-primary/10 text-primary border border-primary/20">
+                    Valid Upto: 15 Oct 2036
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-primary/10 text-primary border border-primary/20">
+                    Industry: IT Services
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-primary/10 text-primary border border-primary/20">
+                    Sector: Product Development
+                  </span>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 pt-2">
                   <div className="flex items-start gap-3">
                     <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
@@ -356,8 +369,8 @@ darshaya(prashna_uttara);`;
                   <div className="flex items-start gap-3">
                     <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
                     <div className="text-xs">
-                      <p className="font-semibold text-foreground">Direct Helpline</p>
-                      <p className="text-muted-foreground">+91 96695 09950</p>
+                      <p className="font-semibold text-foreground">DPIIT Startup Recognition</p>
+                      <p className="text-muted-foreground font-mono">DIPP291795</p>
                     </div>
                   </div>
                 </div>
@@ -382,17 +395,6 @@ darshaya(prashna_uttara);`;
                   <Button variant="outline" className="w-full h-12 border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 gap-2">
                     <MessageSquare className="w-4 h-4" />
                     WhatsApp Business Chat
-                  </Button>
-                </a>
-                <a 
-                  href="/.well-known/arattai-domain-verification.txt" 
-                  target="_blank" 
-                  rel="noopener noreferrer" 
-                  className="w-full"
-                >
-                  <Button variant="ghost" size="sm" className="w-full text-xs text-muted-foreground hover:text-primary gap-1">
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    View Arattai Verification Record
                   </Button>
                 </a>
               </div>
@@ -448,14 +450,14 @@ darshaya(prashna_uttara);`;
             <Card className="glass border-white/10 hover:border-primary/50 transition-all hover:-translate-y-1 group">
               <CardHeader>
                 <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                  <BookOpen className="w-7 h-7 text-primary" />
+                  <Smartphone className="w-7 h-7 text-primary" />
                 </div>
                 <div className="flex items-center justify-between">
-                  <CardTitle className="font-serif text-2xl">{dict.about.cards.publishing.title}</CardTitle>
-                  <Badge variant="secondary" className="text-[10px]">ISBN Provisioning</Badge>
+                  <CardTitle className="font-serif text-2xl">{dict.about.cards.web.title}</CardTitle>
+                  <Badge variant="secondary" className="text-[10px]">Responsive</Badge>
                 </div>
                 <CardDescription className="text-base mt-2">
-                  {dict.about.cards.publishing.description}
+                  {dict.about.cards.web.description}
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -467,7 +469,7 @@ darshaya(prashna_uttara);`;
                 </div>
                 <div className="flex items-center justify-between">
                   <CardTitle className="font-serif text-2xl">{dict.about.cards.cloud.title}</CardTitle>
-                  <Badge variant="secondary" className="text-[10px]">Cloudflare Edge</Badge>
+                  <Badge variant="secondary" className="text-[10px]">Cloud &amp; DevOps</Badge>
                 </div>
                 <CardDescription className="text-base mt-2">
                   {dict.about.cards.cloud.description}
@@ -478,14 +480,14 @@ darshaya(prashna_uttara);`;
             <Card className="glass border-white/10 hover:border-primary/50 transition-all hover:-translate-y-1 group">
               <CardHeader>
                 <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                  <Star className="w-7 h-7 text-primary" />
+                  <Rocket className="w-7 h-7 text-primary" />
                 </div>
                 <div className="flex items-center justify-between">
-                  <CardTitle className="font-serif text-2xl">{dict.about.cards.astrology.title}</CardTitle>
-                  <Badge variant="secondary" className="text-[10px]">Vedic API</Badge>
+                  <CardTitle className="font-serif text-2xl">{dict.about.cards.product.title}</CardTitle>
+                  <Badge variant="secondary" className="text-[10px]">Startup Core</Badge>
                 </div>
                 <CardDescription className="text-base mt-2">
-                  {dict.about.cards.astrology.description}
+                  {dict.about.cards.product.description}
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -686,6 +688,32 @@ darshaya(prashna_uttara);`;
                 </div>
               </div>
 
+              {/* DPIIT Startup India Recognition Card */}
+              <div className="glass p-5 rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-background/60 to-primary/10 space-y-3">
+                <div className="flex items-center gap-2 text-emerald-400">
+                  <Award className="w-5 h-5" />
+                  <span className="text-xs uppercase tracking-wider font-semibold">
+                    {dict.contact.dpiit_label}
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  <p className="font-serif font-bold text-lg text-foreground">
+                    {dict.contact.dpiit_val}
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
+                      <strong>{dict.contact.valid_upto_label}:</strong> {dict.contact.valid_upto_val}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-primary/15 text-primary border border-primary/20">
+                      IT Services • Product Development
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
+                      <CheckCircle2 className="w-3 h-3" /> DPIIT Govt. of India
+                    </span>
+                  </div>
+                </div>
+              </div>
+
               {/* Primary Mobile (India) */}
               <div className="glass p-4 rounded-2xl border border-primary/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
@@ -853,6 +881,9 @@ darshaya(prashna_uttara);`;
               <span className="px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-medium">
                 MCA Govt. of India Registered
               </span>
+              <span className="px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 font-medium">
+                {dict.footer.startup_note || "DPIIT Recognized Startup | Cert. No. DIPP291795"}
+              </span>
             </div>
 
             <div className="flex items-center gap-6 text-muted-foreground">
@@ -872,7 +903,7 @@ darshaya(prashna_uttara);`;
           <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-muted-foreground text-center md:text-left">
             <div>
               <p>
-                © 2025 - {new Date().getFullYear()} NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED. All rights reserved.
+                © {new Date().getFullYear()} NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED. All rights reserved.
               </p>
               <p className="mt-1 text-muted-foreground/80">
                 {dict.footer.registered_office || "Registered Office: C/O Dheerendra Tripathi, Ward No. 02, Gindorhaat, Biaora, Rajgarh - 465677, Madhya Pradesh, India"}

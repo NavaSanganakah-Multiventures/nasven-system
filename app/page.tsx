@@ -18,6 +18,14 @@ export default function RootPage() {
     databaseEngine: 'Pure PostgreSQL (Zero Vendor Lock-In)',
     migrationEngine: 'Enterprise Programmatic DDL Pipeline Active',
     suite: 'Nasven Suite (CRM, LMS/ERP, Books, Desk, Social, Calls, Marketing, AI, Jobs)',
+    dpiit: {
+      recognition: 'DPIIT STARTUP INDIA — RECOGNIZED',
+      certificate: 'DIPP291795',
+      issued: '2026-11-03',
+      validUpto: '2036-10-15',
+      industry: 'IT Services',
+      sector: 'Product Development',
+    },
     timestamp: new Date().toISOString(),
   };
 
