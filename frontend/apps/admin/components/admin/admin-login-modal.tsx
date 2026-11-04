@@ -25,7 +25,19 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
         const user = res.data.user;
 
         // Strict Superadmin authorization guard (Zero Bypass)
-        if (!user?.isSuperAdmin) {
+        // Primary check: user object. Fallback: decode the JWT payload itself
+        // (older backend builds omitted isSuperAdmin from the user object).
+        let isSuperAdmin = user?.isSuperAdmin === true;
+        if (!isSuperAdmin) {
+          try {
+            const token = res.data.tokens.accessToken;
+            const payload = JSON.parse(atob(token.split('.')[1]));
+            isSuperAdmin = payload?.isSuperAdmin === true;
+          } catch {
+            isSuperAdmin = false;
+          }
+        }
+        if (!isSuperAdmin) {
           setError('पहुँच अस्वीकृत: यह खाता सिस्टम ओनर (Superadmin) नहीं है। केवल अधिकृत सुपरएडमिन ही प्रवेश कर सकते हैं।');
           return;
         }

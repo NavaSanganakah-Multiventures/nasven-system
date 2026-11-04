@@ -170,7 +170,14 @@ export class AuthService {
     const memberships = await MultiOrgService.listMemberships(user.id, orgId);
 
     return {
-      user: { id: user.id, email: user.email, fullName: user.full_name, orgId, role },
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.full_name,
+        orgId,
+        role,
+        isSuperAdmin: Boolean(user.is_superadmin),
+      },
       memberships,
       activeOrgId: orgId,
       tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '15m' },
