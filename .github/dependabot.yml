@@ -17,12 +17,15 @@ updates:
       # TypeScript 7 removes the baseUrl compiler option; requires migration.
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
-      # Unused root dependency; pending cleanup.
+      # Types must track the Node runtime major (20 in CI, 22 locally).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # Unused root dependencies; all real usage lives in frontend apps that
+      # declare their own versions. Ignore until they are removed in cleanup.
       - dependency-name: "motion"
-        update-types: ["version-update:semver-major"]
-      # Unused root dependency; pending cleanup.
       - dependency-name: "@hookform/resolvers"
-        update-types: ["version-update:semver-major"]
+      - dependency-name: "three"
+      - dependency-name: "lucide-react"
 
   - package-ecosystem: "npm"
     directory: "/frontend"
@@ -50,6 +53,9 @@ updates:
       # TypeScript 7 requires a baseUrl migration.
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
+      # Types must track the Node runtime major.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "npm"
     directory: "/frontend/apps/navasanganakah-site"
@@ -66,6 +72,12 @@ updates:
         update-types: ["version-update:semver-major"]
       # lucide-react 1.x removed the brand icons this app imports.
       - dependency-name: "lucide-react"
+        update-types: ["version-update:semver-major"]
+      # Types must track the Node runtime major (20/22).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # Verify eslint-config-next compatibility before the next ESLint major.
+      - dependency-name: "eslint"
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
