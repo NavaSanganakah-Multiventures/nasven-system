@@ -139,6 +139,17 @@ jobs:
           PGPASSWORD: 'NasvenDB@2026Secure'
         run: npx tsx backend/scripts/ci/run-migrations.ts
 
+      - name: Restore CI-only Master Admin Fixture
+        env:
+          PGPASSWORD: 'NasvenDB@2026Secure'
+        run: |
+          psql -h 127.0.0.1 -U nasven_user -d nasven_db -v ON_ERROR_STOP=1 -c "
+            UPDATE users
+            SET password_hash = crypt('Nasven@2026Secure', gen_salt('bf', 12)),
+                is_verified = TRUE
+            WHERE email = 'dheetantra@nasven.com';
+          "
+
       - name: Start Ephemeral Core API Server
         env:
           NODE_ENV: development
