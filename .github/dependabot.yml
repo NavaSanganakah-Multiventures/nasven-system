@@ -30,6 +30,17 @@ updates:
     labels:
       - "dependencies"
       - "security"
+    ignore:
+      # lucide-react 1.x removed brand icons still used by navasanganakah-site.
+      - dependency-name: "lucide-react"
+        update-types: ["version-update:semver-major"]
+      # Motion 14 needs per-app build verification across the workspace.
+      - dependency-name: "motion"
+        update-types: ["version-update:semver-major"]
+      # Unused in crm/lms; remove in cleanup instead of bumping.
+      - dependency-name: "@hookform/resolvers"
+      # three updates require manual 3D app build verification.
+      - dependency-name: "three"
 
   - package-ecosystem: "npm"
     directory: "/frontend/apps/books"
@@ -49,6 +60,9 @@ updates:
         update-types: ["version-update:semver-major"]
       # Types must track the Node runtime major.
       - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # lucide major upgrades need an app build check.
+      - dependency-name: "lucide-react"
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "npm"
