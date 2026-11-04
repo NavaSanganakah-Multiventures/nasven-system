@@ -10,10 +10,6 @@ updates:
       - "dependencies"
       - "security"
     ignore:
-      # eslint-config-next bundles an eslint-plugin-react that is incompatible
-      # with ESLint 10. Re-enable after Next.js adds support.
-      - dependency-name: "eslint"
-        update-types: ["version-update:semver-major"]
       # TypeScript 7 removes the baseUrl compiler option; requires migration.
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
@@ -24,12 +20,6 @@ updates:
       # Types must track the Node runtime major (20 in CI, 22 locally).
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
-      # Unused root dependencies; all real usage lives in frontend apps that
-      # declare their own versions. Ignore until they are removed in cleanup.
-      - dependency-name: "motion"
-      - dependency-name: "@hookform/resolvers"
-      - dependency-name: "three"
-      - dependency-name: "lucide-react"
 
   - package-ecosystem: "npm"
     directory: "/frontend"

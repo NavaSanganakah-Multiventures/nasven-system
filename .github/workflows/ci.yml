@@ -52,6 +52,38 @@ jobs:
       - name: Execute Linter
         run: npm run lint
 
+  frontend-site:
+    name: Frontend Site Build, Typecheck & Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: frontend/apps/navasanganakah-site
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: frontend/apps/navasanganakah-site/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Strict TypeScript Compilation Check
+        run: npm run typecheck
+
+      - name: Execute Linter
+        run: npm run lint
+
+      - name: Build Production Bundle
+        run: npm run build
+
   database-schema-integrity:
     name: Database Schema Symmetry & Drift Check
     runs-on: ubuntu-latest
