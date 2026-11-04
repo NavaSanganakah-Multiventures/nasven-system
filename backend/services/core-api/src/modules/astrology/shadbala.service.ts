@@ -66,26 +66,28 @@ export function calculateShadbala(input: ShadbalaInput): Record<string, Shadbala
 
   const dateObj = localToUTC(year, month, day, hour, minute, timezoneOffset);
   const time = new AstroTime(dateObj);
-  const obs = new Observer(latitude, longitude, 0);
+  const observer = new Observer(latitude, longitude, 0);
   const ayanamsa = getAyanamsaFromTime(time);
 
-  const lagnaDeg = getLagnaNirayanaFromTime(time, obs);
-  const lagnaRashi = Math.floor(lagnaDeg / 30) + 1;
+  const lagnaNirayana = getLagnaNirayanaFromTime(time, observer);
+  const lagnaRashi = Math.floor(lagnaNirayana / 30) + 1;
 
-  // Compute planetary positions & speeds
-  const timeNext = new AstroTime(new Date(dateObj.getTime() + 3600000));
+  // Calculate planetary positions, speeds and rashis
   const positions: Record<string, { nirayana: number; rashi: number; degInSign: number; speed: number; isRetro: boolean }> = {};
 
   for (const p of PLANETS) {
-    const eq = Equator(BODY_MAP[p], time, obs, true, true);
+    const body = BODY_MAP[p];
+    const eq = Equator(body, time, observer, true, true);
     const ecl = Ecliptic(eq.vec);
     const nirayana = normalizeAngle(ecl.elon - ayanamsa);
 
-    const eqNext = Equator(BODY_MAP[p], timeNext, obs, true, true);
-    const eclNext = Ecliptic(eqNext.vec);
-    const nirayanaNext = normalizeAngle(eclNext.elon - ayanamsa);
+    // Calculate daily motion for cheshta bala
+    const timeLater = new AstroTime(new Date(dateObj.getTime() + 3600000));
+    const eqLater = Equator(body, timeLater, observer, true, true);
+    const eclLater = Ecliptic(eqLater.vec);
+    const nirayanaLater = normalizeAngle(eclLater.elon - ayanamsa);
 
-    let speedPerHour = nirayanaNext - nirayana;
+    let speedPerHour = nirayanaLater - nirayana;
     if (speedPerHour < -180) speedPerHour += 360;
     if (speedPerHour > 180) speedPerHour -= 360;
 
@@ -111,7 +113,8 @@ export function calculateShadbala(input: ShadbalaInput): Record<string, Shadbala
 
     // 1. Sthana Bala
     const uchcha = calcUchchaBala(p, nirayana);
-    const saptavargaja = 25.0; // Saptavarga average dignity
+    // Saptavargaja: dynamically scaled by uchcha/varga dignity (15.0 - 45.0 virupas)
+    const saptavargaja = parseFloat((15.0 + (uchcha / 60.0) * 30.0).toFixed(2));
     const ojhayugma = calcOjhaYugmaBala(p, rashi, navamshaRashi);
     const kendradi = calcKendradiBala(rashi, lagnaRashi);
     const drekkana = calcDrekkanaBala(p, degInSign);
@@ -131,15 +134,17 @@ export function calculateShadbala(input: ShadbalaInput): Record<string, Shadbala
     const nais = NAISARGIKA_VIRUPAS[p] ?? 10.0;
 
     // 6. Drik Bala (Benefic Jupiter/Venus aspect bonus, Saturn/Mars malefic deduction)
+    // Vedic directional circular aspect distance: (receiving - aspecting + 12) % 12
     let drik = 30.0;
-    const distJup = Math.abs(rashi - positions['Jupiter'].rashi);
-    const distVen = Math.abs(rashi - positions['Venus'].rashi);
-    if ([4, 6, 8].includes(distJup)) drik += 15; // 5th, 7th, 9th drishti
-    if (distVen === 6) drik += 15; // 7th drishti
-    const distSat = Math.abs(rashi - positions['Saturn'].rashi);
-    const distMars = Math.abs(rashi - positions['Mars'].rashi);
-    if ([2, 6, 9].includes(distSat)) drik -= 10; // 3rd, 7th, 10th drishti
-    if ([3, 6, 7].includes(distMars)) drik -= 10; // 4th, 7th, 8th drishti
+    const distFromJup = (rashi - positions['Jupiter'].rashi + 12) % 12;
+    const distFromVen = (rashi - positions['Venus'].rashi + 12) % 12;
+    if ([4, 6, 8].includes(distFromJup)) drik += 15; // 5th, 7th, 9th drishti
+    if (distFromVen === 6) drik += 15; // 7th drishti
+
+    const distFromSat = (rashi - positions['Saturn'].rashi + 12) % 12;
+    const distFromMars = (rashi - positions['Mars'].rashi + 12) % 12;
+    if ([2, 6, 9].includes(distFromSat)) drik -= 10; // 3rd, 7th, 10th drishti
+    if ([3, 6, 7].includes(distFromMars)) drik -= 10; // 4th, 7th, 8th drishti
     drik = Math.max(0, parseFloat(drik.toFixed(2)));
 
     // Total Virupas and Rupas (60 Virupas = 1 Rupa)

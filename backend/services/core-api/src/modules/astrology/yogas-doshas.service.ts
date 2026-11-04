@@ -57,8 +57,9 @@ function getPositions(input: YogasDoshasInput) {
 
   const map: PlanetaryPositionsMap = {};
   for (const [k, v] of Object.entries(positions)) {
-    if (v && v.nirayana !== undefined) {
-      map[k.toLowerCase()] = {
+    // Only process real lowercase planet entries; avoid zeroed capitalized aliases
+    if (k === k.toLowerCase() && v && v.nirayana !== undefined) {
+      map[k] = {
         rashi: v.rashi,
         nirayana: v.nirayana,
         name: v.name,

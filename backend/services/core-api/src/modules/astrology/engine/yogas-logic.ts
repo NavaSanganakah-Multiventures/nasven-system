@@ -143,9 +143,11 @@ export function detectParashariYogas(
   }
 
   // 5. Viparita Raja Yogas (Harsha, Sarala, Vimala)
-  const lord6 = RASHI_LORDS[(lagnaRashi + 5) % 12];
-  const lord8 = RASHI_LORDS[(lagnaRashi + 7) % 12];
-  const lord12 = RASHI_LORDS[(lagnaRashi + 11) % 12];
+  // lagnaRashi is 1-based (1..12). RASHI_LORDS is 0-indexed (0..11).
+  // House h lord index is ((lagnaRashi - 1) + (h - 1)) % 12
+  const lord6 = RASHI_LORDS[(lagnaRashi + 4) % 12];
+  const lord8 = RASHI_LORDS[(lagnaRashi + 6) % 12];
+  const lord12 = RASHI_LORDS[(lagnaRashi + 10) % 12];
 
   const planetKeys = ['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn'];
   const p6 = planetKeys[lord6];
@@ -185,9 +187,11 @@ export function detectParashariYogas(
     });
   }
 
-  // 6. Kendra-Trikona Raja Yoga (Lords of 1, 4, 7, 10 with 5, 9)
-  const lord9 = RASHI_LORDS[(lagnaRashi + 8) % 12];
-  const lord10 = RASHI_LORDS[(lagnaRashi + 9) % 12];
+  // 6. Kendra-Trikona Raja Yoga (Lords of 9 and 10)
+  // House 9 lord index: (lagnaRashi - 1 + 8) % 12 = (lagnaRashi + 7) % 12
+  // House 10 lord index: (lagnaRashi - 1 + 9) % 12 = (lagnaRashi + 8) % 12
+  const lord9 = RASHI_LORDS[(lagnaRashi + 7) % 12];
+  const lord10 = RASHI_LORDS[(lagnaRashi + 8) % 12];
   const p9 = planetKeys[lord9];
   const p10 = planetKeys[lord10];
 

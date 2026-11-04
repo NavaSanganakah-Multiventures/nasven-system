@@ -106,3 +106,4 @@ export default function CitySearchInput({ onSelect, selectedCityName }: CitySear
     </div>
   );
 }
+

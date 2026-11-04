@@ -130,6 +130,22 @@ export function getLagnaNirayanaFromTime(
   return toNirayana(lagnaSayana, ayanamsa);
 }
 
+/** Nirayana (sidereal) Midheaven (MC / 10th cusp) from AstroTime + Observer. */
+export function getMcNirayanaFromTime(
+  time: Astronomy.AstroTime,
+  observer: Astronomy.Observer
+): number {
+  const T = time.tt / 36525.0;
+  const ayanamsa = getAyanamsaFromTime(time);
+  const gmst = Astronomy.SiderealTime(time);
+  const lst = (gmst + observer.longitude / 15.0) % 24.0;
+  const ramcRad = (lst * 15.0 * Math.PI) / 180.0;
+  const oblRad = (getObliquityDegrees(T) * Math.PI) / 180.0;
+  let mcSayana = (Math.atan2(Math.sin(ramcRad), Math.cos(ramcRad) * Math.cos(oblRad)) * 180.0) / Math.PI;
+  if (mcSayana < 0) mcSayana += 360.0;
+  return toNirayana(mcSayana, ayanamsa);
+}
+
 /** Has a body crossed a target longitude between two readings (funnel search). */
 export function hasCrossedTarget(
   prevLon: number,

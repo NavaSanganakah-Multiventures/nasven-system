@@ -57,17 +57,17 @@ export function getKpSubLord(nirayana: number): { subLord: string; subSubLord: s
     accumulated += span;
   }
 
-  // Sub-Sub Lord
+  // Sub-sub lord
+  let subSubAccumulated = 0;
   let subSubLord = KP_LORDS[subLordIdx];
-  let subAcc = 0;
   for (let j = 0; j < 9; j++) {
-    const sidx = (subLordIdx + j) % 9;
-    const sspan = (KP_YEARS[sidx] / TOTAL_YEARS) * subArc;
-    if (degInSub >= subAcc && degInSub < subAcc + sspan) {
-      subSubLord = KP_LORDS[sidx];
+    const ssIdx = (subLordIdx + j) % 9;
+    const ssSpan = (KP_YEARS[ssIdx] / TOTAL_YEARS) * subArc;
+    if (degInSub >= subSubAccumulated && degInSub < subSubAccumulated + ssSpan) {
+      subSubLord = KP_LORDS[ssIdx];
       break;
     }
-    subAcc += sspan;
+    subSubAccumulated += ssSpan;
   }
 
   return { subLord, subSubLord };
@@ -78,6 +78,47 @@ export function getKpDetails(nirayana: number): KpPosition {
   const starLord = getKpStarLord(nirayana);
   const { subLord, subSubLord } = getKpSubLord(nirayana);
   return { nirayana, signLord, starLord, subLord, subSubLord };
+}
+
+export function calculatePlacidusCusps(
+  lagnaNirayana: number,
+  mcNirayana: number
+): Array<{ house: number; cusp: number }> {
+  const norm = (d: number) => {
+    let r = d % 360;
+    if (r < 0) r += 360;
+    return r;
+  };
+
+  // Quadrant 4: from MC (House 10) to Ascendant (House 1)
+  let arc10To1 = lagnaNirayana - mcNirayana;
+  if (arc10To1 < 0) arc10To1 += 360;
+  const d10 = arc10To1 / 3.0;
+
+  // Quadrant 1: from Ascendant (House 1) to IC (House 4)
+  const icNirayana = norm(mcNirayana + 180);
+  let arc1To4 = icNirayana - lagnaNirayana;
+  if (arc1To4 < 0) arc1To4 += 360;
+  const d1 = arc1To4 / 3.0;
+
+  const c10 = mcNirayana;
+  const c11 = norm(c10 + d10);
+  const c12 = norm(c11 + d10);
+  const c1 = lagnaNirayana;
+  const c2 = norm(c1 + d1);
+  const c3 = norm(c2 + d1);
+  const c4 = icNirayana;
+  const c5 = norm(c11 + 180);
+  const c6 = norm(c12 + 180);
+  const c7 = norm(c1 + 180);
+  const c8 = norm(c2 + 180);
+  const c9 = norm(c3 + 180);
+
+  const raw = [c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12];
+  return raw.map((cusp, idx) => ({
+    house: idx + 1,
+    cusp: parseFloat(cusp.toFixed(4)),
+  }));
 }
 
 export interface KpRulingPlanets {

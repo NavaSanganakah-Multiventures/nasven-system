@@ -81,9 +81,9 @@ export function calculateVarsheshwara(
   const varshLagnaLord = RASHI_LORDS[varshLagnaRashi - 1];
   const munthaLord = RASHI_LORDS[munthaRashi - 1];
   const dinaRatriLord = isDayBirth ? 'Sun' : 'Moon';
-  const trirashiLord = RASHI_LORDS[((varshLagnaRashi - 1 + 4) % 12)]; // Triplicity lord
+  const trirashiLord = RASHI_LORDS[((varshLagnaRashi - 1 + 4) % 12)];
 
-  const candidates = {
+  const candidates: Record<string, string> = {
     janmaLagnaLord,
     varshLagnaLord,
     munthaLord,
@@ -91,9 +91,25 @@ export function calculateVarsheshwara(
     trirashiLord,
   };
 
-  // Preference order: Varsh Lagna Lord or Muntha Lord
-  const varsheshwara = varshLagnaLord;
-  const reason = `वर्ष लग्न (${RASHI_NAMES_HINDI[varshLagnaRashi - 1]}) के स्वामी ${varshLagnaLord} सर्वाधिक बली होकर वर्षेश (Lord of the Year) निर्धारित हुए हैं।`;
+  // Score candidate eligibility among the 5 Pancha Adhikaris
+  const scores: Record<string, number> = {};
+  for (const role of Object.values(candidates)) {
+    scores[role] = (scores[role] ?? 0) + 1;
+  }
+  // Varsh Lagna Lord and Muntha Lord have natural priority in Tajika shastra
+  scores[varshLagnaLord] = (scores[varshLagnaLord] ?? 0) + 1.5;
+  scores[munthaLord] = (scores[munthaLord] ?? 0) + 1.2;
+
+  let varsheshwara = varshLagnaLord;
+  let maxScore = -1;
+  for (const [cand, sc] of Object.entries(scores)) {
+    if (sc > maxScore) {
+      maxScore = sc;
+      varsheshwara = cand;
+    }
+  }
+
+  const reason = `ताजिक नीलकंठी पंच-अधिकार विचार: ${varsheshwara} सर्वाधिक पंचवर्गीय अधिकार प्राप्त कर वर्षेश (Lord of the Year) निर्धारित हुए हैं।`;
 
   return { varsheshwara, candidates, reason };
 }
@@ -123,7 +139,7 @@ export function detectTajikaYogas(
 
   for (const asp of aspects) {
     if (Math.abs(angleDiff - asp.target) <= orbs) {
-      const isApplying = fast.nirayana < slow.nirayana; // Fast planet approaching slow planet
+      const isApplying = fast.nirayana < slow.nirayana;
       if (isApplying) {
         yogas.push({
           name: 'इत्थशाल योग (Ithasala / Muthashila)',
@@ -155,7 +171,9 @@ export function calculateSahams(
   sunNirayana: number,
   moonNirayana: number,
   lagnaNirayana: number,
-  isDay: boolean
+  isDay: boolean,
+  marsNirayana?: number,
+  mercuryNirayana?: number
 ): SahamItem[] {
   const norm = (d: number) => {
     let r = d % 360;
@@ -163,16 +181,22 @@ export function calculateSahams(
     return r;
   };
 
-  // Punya Saham: Moon - Sun + Lagna (Day)
+  // Punya Saham: Moon - Sun + Lagna (Day) / Sun - Moon + Lagna (Night)
   const punya = isDay
     ? norm(moonNirayana - sunNirayana + lagnaNirayana)
     : norm(sunNirayana - moonNirayana + lagnaNirayana);
 
-  // Vidya Saham: Sun - Moon + Lagna
-  const vidya = norm(sunNirayana - moonNirayana + lagnaNirayana);
+  // Vidya Saham: Sun - Moon + Lagna (Day) / Moon - Sun + Lagna (Night)
+  const vidya = isDay
+    ? norm(sunNirayana - moonNirayana + lagnaNirayana)
+    : norm(moonNirayana - sunNirayana + lagnaNirayana);
 
-  // Karma Saham: Mars - Mercury + Lagna
-  const karma = norm(moonNirayana - sunNirayana + lagnaNirayana);
+  // Karma Saham: Mars - Mercury + Lagna (Day) / Mercury - Mars + Lagna (Night)
+  const mars = marsNirayana ?? (sunNirayana + 60);
+  const merc = mercuryNirayana ?? (sunNirayana + 15);
+  const karma = isDay
+    ? norm(mars - merc + lagnaNirayana)
+    : norm(merc - mars + lagnaNirayana);
 
   const sahams = [
     { name: 'Punya Saham', hindi: 'पुण्य सहम (भाग्य)', deg: punya, sig: 'समस्त शुभ फल, दैवीय कृपा एवं भाग्य संवर्धन' },

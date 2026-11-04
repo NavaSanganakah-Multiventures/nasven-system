@@ -5,11 +5,12 @@
  * Rule 12 compliant: Sub-250 lines modular service.
  */
 
-import { calculateBhavachalit } from './bhavachalit.service';
+import { AstroTime, Observer } from 'astronomy-engine';
 import { getPlanetaryPositions } from './engine/astro-logic';
-import { localToUTC } from './engine/astro-engine-core';
+import { localToUTC, getLagnaNirayanaFromTime, getMcNirayanaFromTime } from './engine/astro-engine-core';
 import {
   getKpDetails,
+  calculatePlacidusCusps,
   calculateRulingPlanets,
   calculateKpSignificators,
   KpPosition,
@@ -45,9 +46,14 @@ export function calculateKpService(input: KpInput): KpResponse {
   const dateObj = localToUTC(year, month, day, hour, minute, timezoneOffset);
   const weekday = dateObj.getUTCDay();
 
-  // 1. Placidus / Sripati cusps
-  const houses = calculateBhavachalit(input);
-  const cusps = houses.map((h) => ({
+  const time = new AstroTime(dateObj);
+  const observer = new Observer(latitude, longitude, 0);
+  const lagnaNirayana = getLagnaNirayanaFromTime(time, observer);
+  const mcNirayana = getMcNirayanaFromTime(time, observer);
+
+  // 1. Authentic Placidus Cusps for KP
+  const placidusHouses = calculatePlacidusCusps(lagnaNirayana, mcNirayana);
+  const cusps = placidusHouses.map((h) => ({
     house: h.house,
     cusp: parseFloat(h.cusp.toFixed(4)),
     kp: getKpDetails(h.cusp),
@@ -73,7 +79,6 @@ export function calculateKpService(input: KpInput): KpResponse {
   }
 
   // 3. Ruling Planets
-  const lagnaNirayana = rawPlanets['lagna']?.nirayana ?? cusps[0].cusp;
   const moonNirayana = rawPlanets['moon']?.nirayana ?? 0;
   const rulingPlanets = calculateRulingPlanets(lagnaNirayana, moonNirayana, weekday);
 

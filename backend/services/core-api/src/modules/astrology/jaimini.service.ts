@@ -47,8 +47,9 @@ export function calculateJaiminiService(input: JaiminiInput): JaiminiResponse {
 
   const map: PlanetaryPositionsMap = {};
   for (const [k, v] of Object.entries(positions)) {
-    if (v && v.nirayana !== undefined) {
-      map[k.toLowerCase()] = {
+    // Only process real lowercase planet entries; avoid zeroed capitalized aliases
+    if (k === k.toLowerCase() && v && v.nirayana !== undefined) {
+      map[k] = {
         rashi: v.rashi,
         nirayana: v.nirayana,
         name: v.name,
@@ -57,8 +58,10 @@ export function calculateJaiminiService(input: JaiminiInput): JaiminiResponse {
   }
 
   const karakas = calculateCharaKarakas(map);
-  const ak = karakas[0];
-  const karakamsha = calculateKarakamsha(ak);
+  const ak = karakas.length > 0 ? karakas[0] : undefined;
+  const karakamsha = ak
+    ? calculateKarakamsha(ak)
+    : { signIndex: 0, signName: 'मेष (Aries)', navamshaPada: 1 };
   const arudhaPadas = calculateArudhaPadas(lagnaRashi, map);
 
   return {
