@@ -9,6 +9,20 @@ updates:
     labels:
       - "dependencies"
       - "security"
+    ignore:
+      # eslint-config-next bundles an eslint-plugin-react that is incompatible
+      # with ESLint 10. Re-enable after Next.js adds support.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      # TypeScript 7 removes the baseUrl compiler option; requires migration.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # Unused root dependency; pending cleanup.
+      - dependency-name: "motion"
+        update-types: ["version-update:semver-major"]
+      # Unused root dependency; pending cleanup.
+      - dependency-name: "@hookform/resolvers"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "npm"
     directory: "/frontend"
@@ -29,6 +43,13 @@ updates:
     labels:
       - "dependencies"
       - "security"
+    ignore:
+      # Blocked on the ESLint 10 / Next.js tooling compatibility work.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      # TypeScript 7 requires a baseUrl migration.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "npm"
     directory: "/frontend/apps/navasanganakah-site"
@@ -39,6 +60,13 @@ updates:
     labels:
       - "dependencies"
       - "security"
+    ignore:
+      # TypeScript 7 requires a baseUrl migration (tsconfig.json line 28).
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # lucide-react 1.x removed the brand icons this app imports.
+      - dependency-name: "lucide-react"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
