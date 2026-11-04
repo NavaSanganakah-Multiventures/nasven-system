@@ -32,7 +32,7 @@
     "canvas-confetti": "^1.9.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "hono": "^4.13.13",
+    "hono": "^4.13.16",
     "jsonwebtoken": "^9.0.3",
     "lucide-react": "^0.553.0",
     "motion": "^12.23.24",
