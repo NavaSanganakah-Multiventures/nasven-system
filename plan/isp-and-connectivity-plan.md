@@ -19,13 +19,23 @@
 
 ## 2. Regulatory Path (India — DoT)
 
-| Option | Kya hai | Entry cost | Fit |
-| :-- | :-- | :-- | :-- |
-| **UL-VNO (Virtual Network Operator)** | Kisi bade telco (BSNL/Reliance/Airtel) se bandwidth lease karke apne brand me bechna | Kam (bank guarantee ₹ lakhs me) | ✅ **Pehla kadam — yahi shuru karein** |
-| **Full ISP License (UL)** | Khud ka network, khud ka AS number, IP pool, peering | Zyada (bank guarantee ₹ crores scale ke hisab se) | 🔵 Baad me, VNO se revenue ke baad |
+> ⚠️ **Eligibility gate (2026 Rules):** `Telecom Authorisation Rules, 2026` (G.S.R. 513(E)) ke Rule 5
+> ke under **sirf company apply kar sakti hai — One Person Company (OPC) excluded hai**.
+> NAVASANGANAKAH is an OPC, isliye **pehla regulatory kadam entity conversion hai**:
+> OPC → Private Limited (Companies Act ke mandatory conversion trigger — paid-up capital
+> ₹50 lakh ya turnover ₹2 crore — ke pehle hi, ISP ke liye khud se karna hoga).
+> Conversion ke baad hi neeche ka route applicable hoga.
 
-**Shuruaati route:** UL-VNO → revenue + customer base → full UL ISP.
-(DoT NCR / DoT MP circle me application; vishesh license advisor se process confirm karein — ye document regulatory advice nahi hai.)
+| Option | Kya hai | Entry cost (paid-up equity) | Fit |
+| :-- | :-- | :-- | :-- |
+| **ISA-VNO (Internet Service Authorisation — VNO)** | Kisi bade telco (BSNL/Reliance/Airtel) ke network par apne brand me internet bechna | ₹1 lakh (circle/metro) / ₹10 lakh (national) | ✅ **Pehla kadam — Pvt Ltd conversion ke baad yahi shuru karein** |
+| **ISA-NSO (Internet Service Authorisation — NSO)** | Khud ka network, khud ka AS number, IP pool, DNS, peering | ₹1 lakh (circle/metro) / ₹10 lakh (national) | 🔵 Baad me, VNO se revenue ke baad |
+
+**Shuruaati route:** OPC → Pvt Ltd conversion → ISA-VNO → revenue + customer base → ISA-NSO.
+(2026 Rules ne purane "UL-VNO/ISP license" ko "Service Authorisation" me badal diya hai —
+Internet Service Authorisation VNO/NSO, 20 saal ki validity. Telecom eServices Portal se
+online application; vishesh license advisor se process confirm karein — ye document
+regulatory advice nahi hai.)
 
 ---
 
@@ -68,10 +78,11 @@
 
 | Phase | Samay | Content |
 | :-- | :-- | :-- |
-| **P1** | VNO license ke baad | 1 taluka pilot (Rajgarh/Biaora area), 100–200 gharak, WISP se |
+| **P0** | Turant | OPC → Private Limited conversion (2026 Rules eligibility ke liye) |
+| **P1** | ISA-VNO authorisation ke baad | 1 taluka pilot (Rajgarh/Biaora area), 100–200 gharak, WISP se |
 | **P2** | +6–12 mahine | District expansion, Fiber in town, bundle plans live |
-| **P3** | +1–2 saal | MP circle me vistaar, NIXI peering, full UL ISP ki taiyari |
-| **P4** | +2 saal | Full ISP license, khud ka AS number, national vision |
+| **P3** | +1–2 saal | MP circle me vistaar, NIXI peering, ISA-NSO ki taiyari |
+| **P4** | +2 saal | ISA-NSO (full ISP), khud ka AS number, national vision |
 
 > P3/P4 master roadmap ke anusar 3–5 saal ki window me fit hote hain.
 
@@ -81,7 +92,8 @@
 
 | Risk | Mitigation |
 | :-- | :-- |
-| License process lamba / reject | UL-VNO entry (aasaan), advisor ke saath file karna |
+| OPC eligibility (2026 Rules) | P0: OPC → Pvt Ltd conversion pehle; ISA-VNO application uske baad hi |
+| License process lamba / reject | ISA-VNO entry (sabse halka: ₹1 lakh circle/metro equity), advisor ke saath file karna |
 | Jio/Airtel se competition | Rural first + bundle value + local service (Sir ki bhumika: local trust) |
 | Capex (fiber/poles) | WISP wireless se shuru — kam nivesh, ROI jaldi |
 | Uptime/reliability | Redundant upstream (2 telco), backup wireless link, existing HA mesh |

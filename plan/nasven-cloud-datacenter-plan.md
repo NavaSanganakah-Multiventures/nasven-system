@@ -40,7 +40,12 @@
 
 ## 3. Hardware Ladder (बड़े से बड़ा server — dheere-dheere)
 
-### Tier 1 — Shuruaat (2–4 servers, khud ka rack)
+### Tier 1 — Shuruaat (3–4 servers, khud ka rack)
+
+> Ceph 3-replica ke liye 3 storage hosts minimum (upar Section 4 ka niyam dekhein).
+> 3 servers ka compact start: compute+OSD, compute+OSD, storage+OSD — har node par
+> Ceph OSD co-located, 3-host failure domain banayein.
+
 | Node type | Spec (reference) | Kaam |
 | :-- | :-- | :-- |
 | Compute node | 2× AMD EPYC 32-core, 512GB RAM, 2× 2TB NVMe | VMs/containers (Suite + customers) |
@@ -66,12 +71,17 @@
 
 | Phase | Samay | Content | Branch idea |
 | :-- | :-- | :-- | :-- |
-| **C1** | 0–6 mahine | 1–2 apne servers (colocation ya office), Proxmox + Ceph cluster, Suite ko AWS se migrate | `feat/cloud-c1-own-servers` |
+| **C1** | 0–6 mahine | **3 apne servers** (colocation ya office) — Proxmox + Ceph 3-replica (host failure domain), Suite ko AWS se migrate | `feat/cloud-c1-own-servers` |
 | **C2** | 6–12 mahine | Cloud Console beta — VM/storage/DB self-service (pehle khud ke customers + startups) | `feat/cloud-c2-console` |
 | **C3** | 12–18 mahine | GPU node cluster + NASVEN AI APIs (inference as service) | `feat/cloud-c3-gpu-ai` |
 | **C4** | 18–24 mahine | Full rack + metering/billing live + backup/disaster-recovery automated | `feat/cloud-c4-production` |
 | **C5** | 2–5 saal | Apna datacenter building + BGP/NIXI + full public cloud | `feat/cloud-c5-datacenter` |
 
+> **Ceph niyam:** Default 3-replica pool ko `active+clean` state ke liye kam se kam **3 hosts**
+> chahiye (har host par OSD; production guidance me 3 replicas ke liye 4 nodes recommended hai).
+> 1–2 servers se shuru karna ho to pehle **ZFS replication** use karein — Ceph tabhi when 3 host
+> ready ho jayein. Isliye C1 me 3 servers fixed hain.
+>
 > Har phase ke baad: cost review + next phase fund pichhli kamai se (vision ka niyam).
 
 ---

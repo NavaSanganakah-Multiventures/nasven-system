@@ -119,7 +119,7 @@
 | :-- | :-- |
 | Capital (capex) | Phase-wise; har phase apni kamai se agla fund karta hai |
 | Cloud competition (AWS/GCP) | Price + simplicity + data-in-India + Hindi support |
-| ISP licensing (DoT) | UL-VNO entry (kam guarantee), phir full UL — alag plan me detail |
+| ISP licensing (DoT) | Pehle OPC → Pvt Ltd conversion (2026 Rules: OPC excluded), phir ISA-VNO entry — alag plan me detail |
 | Hardware manufacturing | P4 me hi shuru — pehle software/cloud se credibility + revenue |
 | AI compute cost | Own GPUs (P4) se pehle leased/own-servers inference, baad me hardware khud |
 
