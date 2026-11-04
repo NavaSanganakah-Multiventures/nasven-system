@@ -193,10 +193,10 @@ NODE_ENV=production PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=nasven_db PGUSER=nas
 echo -e "\nApplying composite B-Tree performance indexes..."
 sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1 < "$APP_DIR/backend/shared/database/indexes.sql"
 
-# 8. Master admin credentials are hardened by system script 0006
-# (runs once via run-scripts.sh after migrations: rotates the bootstrap
+# 8. Master admin credentials are hardened by system scripts 0006/0008
+# (run once via run-scripts.sh after migrations: rotates the bootstrap
 #  password to a per-VPS random value and locks demo accounts).
-echo -e "\n[8/9] Master admin credential hardening registered (system script 0006)."
+echo -e "\n[8/9] Master admin credential hardening registered (system scripts 0006/0008)."
 
 # 9. Setup Local Storage Vault
 STORAGE_PATH="/home/ubuntu/nasven_storage"
