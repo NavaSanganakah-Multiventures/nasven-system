@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.5",
-    "@hookform/resolvers": "^5.2.1",
+    "@hookform/resolvers": "^7.0.1",
     "@types/canvas-confetti": "^1.9.0",
     "@types/nodemailer": "^8.0.2",
     "@types/three": "^0.186.0",
