@@ -1,0 +1,169 @@
+'use client';
+
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Astrology NASA Frontend — Tajika Varshphal Studio
+ * Rule 06 / Rule 12 compliant: Sub-250 lines.
+ */
+
+import { useState } from 'react';
+import ToolShell from '@/components/ToolShell';
+import CitySearchInput from '@/components/CitySearchInput';
+import { calcVarshphal } from '@/lib/tools';
+import { Calendar, Sun, Award, Sparkles } from 'lucide-react';
+
+export default function VarshphalToolPage() {
+  const [birthYear, setBirthYear] = useState(1990);
+  const [birthMonth, setBirthMonth] = useState(1);
+  const [birthDay, setBirthDay] = useState(1);
+  const [targetYear, setTargetYear] = useState(2026);
+  const [lat, setLat] = useState(28.6139);
+  const [lon, setLon] = useState(77.209);
+  const [city, setCity] = useState('New Delhi');
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [data, setData] = useState<any>(null);
+
+  const inputCls =
+    'w-full rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-amber-500';
+
+  const run = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const res = await calcVarshphal({
+        birthYear,
+        birthMonth,
+        birthDay,
+        targetYear,
+        latitude: lat,
+        longitude: lon,
+      });
+      if (res.success && res.data) {
+        setData(res.data);
+      } else {
+        setError(res.error?.message || 'वर्षफल गणना विफल रही।');
+      }
+    } catch {
+      setError('सर्वर से संपर्क नहीं हो सका।');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <ToolShell
+      title="ताजिक वर्षफल (Annual Solar Return)"
+      subtitle="ताजिक नीलकण्ठी के अनुसार वार्षिक मुन्था, वर्षेश (Lord of the Year), ताजिक योग एवं महत्वपूर्ण सहम।"
+    >
+      <form onSubmit={run} className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5 space-y-4">
+        <div>
+          <label className="mb-1 block text-xs text-slate-400">जन्म स्थान नगर:</label>
+          <CitySearchInput
+            selectedCityName={city}
+            onSelect={(c) => {
+              setLat(c.lat);
+              setLon(c.lon);
+              setCity(c.name);
+            }}
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <label className="block">
+            <span className="mb-1 block text-xs text-slate-400">जन्म वर्ष</span>
+            <input type="number" className={inputCls} value={birthYear} onChange={(e) => setBirthYear(Number(e.target.value))} required />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs text-slate-400">जन्म माह</span>
+            <input type="number" min={1} max={12} className={inputCls} value={birthMonth} onChange={(e) => setBirthMonth(Number(e.target.value))} required />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs text-slate-400">जन्म दिनांक</span>
+            <input type="number" min={1} max={31} className={inputCls} value={birthDay} onChange={(e) => setBirthDay(Number(e.target.value))} required />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs text-amber-400 font-semibold">फलादेश वर्ष (Target Year)</span>
+            <input type="number" className={inputCls} value={targetYear} onChange={(e) => setTargetYear(Number(e.target.value))} required />
+          </label>
+        </div>
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full rounded-lg bg-amber-500 py-2.5 text-sm font-semibold text-black transition hover:bg-amber-400 disabled:opacity-50"
+        >
+          {loading ? 'वर्षफल निकाला जा रहा है…' : 'वर्षफल देखें'}
+        </button>
+      </form>
+
+      {error && <p className="mb-6 text-sm text-red-400">{error}</p>}
+
+      {data && (
+        <div className="space-y-6">
+          {/* Muntha & Varsheshwara Banner */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
+              <span className="text-xs text-slate-400 uppercase tracking-wider">मुन्था स्थिति</span>
+              <h3 className="text-lg font-bold text-white mt-1">
+                {data.muntha.munthaRashiName} (भाव {data.muntha.munthaHouse})
+              </h3>
+              <p className="mt-2 text-xs text-slate-300 leading-relaxed">{data.muntha.prediction}</p>
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
+              <span className="text-xs text-slate-400 uppercase tracking-wider">वर्षेश (Lord of the Year)</span>
+              <h3 className="text-lg font-bold text-amber-300 mt-1">
+                {data.varsheshwara.varsheshwara}
+              </h3>
+              <p className="mt-2 text-xs text-slate-300 leading-relaxed">{data.varsheshwara.reason}</p>
+            </div>
+          </div>
+
+          {/* Tajika Yogas */}
+          {data.tajikaYogas?.length > 0 && (
+            <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+              <h3 className="mb-3 flex items-center gap-2 font-semibold text-white">
+                <Sparkles className="h-5 w-5 text-amber-400" /> सक्रिय ताजिक योग (Ithasala / Esharpha)
+              </h3>
+              <div className="space-y-3">
+                {data.tajikaYogas.map((y: any, idx: number) => (
+                  <div key={idx} className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs">
+                    <div className="flex items-center justify-between font-semibold text-amber-300 mb-1">
+                      <span>{y.name}</span>
+                      <span className={`rounded px-2 py-0.5 text-[10px] ${y.isFavorable ? 'bg-emerald-950 text-emerald-300' : 'bg-red-950 text-red-300'}`}>
+                        {y.isFavorable ? 'शुभ / कार्य सिद्धि' : 'प्रयास साध्य'}
+                      </span>
+                    </div>
+                    <p className="text-slate-300">{y.meaning}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Sahams */}
+          {data.sahams?.length > 0 && (
+            <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+              <h3 className="mb-3 flex items-center gap-2 font-semibold text-white">
+                <Award className="h-5 w-5 text-amber-400" /> ताजिक सहम बिंदु (Sensitive Lots)
+              </h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {data.sahams.map((s: any, idx: number) => (
+                  <div key={idx} className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs">
+                    <h4 className="font-semibold text-amber-300">{s.nameHindi}</h4>
+                    <p className="text-slate-400 mt-1">{s.rashiName} ({s.nirayana}°)</p>
+                    <p className="text-[11px] text-slate-500 mt-2">{s.significance}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </ToolShell>
+  );
+}
+

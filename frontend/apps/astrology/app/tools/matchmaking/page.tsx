@@ -1,34 +1,39 @@
 'use client';
 
-// Astrology NASA — Matchmaking tool (Ashtakoot + Synastry)
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Astrology NASA Frontend — Authentic Ashtakoot & Synastry Milan Studio
+ * Rule 06 / Rule 12 compliant: Sub-250 lines.
+ */
 
 import { useState } from 'react';
 import ToolShell from '@/components/ToolShell';
+import CitySearchInput, { CityLocation } from '@/components/CitySearchInput';
 import { calcAshtakoot, calcSynastry, MatchProfileInput } from '@/lib/tools';
 import type { AshtakootResult, SynastryResult } from '@/lib/types';
+import { HeartHandshake, CheckCircle2, AlertTriangle, ShieldCheck } from 'lucide-react';
 
 const KOOTA_LABELS: Record<string, string> = {
-  varna: 'वर्ण',
-  vashya: 'वश्य',
-  tara: 'तारा',
-  yoni: 'योनि',
-  grahaMaitri: 'ग्रह मैत्री',
-  gana: 'गण',
-  bhakoot: 'भकूट',
-  nadi: 'नाड़ी',
+  varna: 'वर्ण (1)',
+  vashya: 'वश्य (2)',
+  tara: 'तारा (3)',
+  yoni: 'योनि (4)',
+  grahaMaitri: 'ग्रह मैत्री (5)',
+  gana: 'गण (6)',
+  bhakoot: 'भकूट (7)',
+  nadi: 'नाड़ी (8)',
 };
-
-function profileInput(dateIST: string, lat: number, lon: number): MatchProfileInput {
-  return { dateIST, lat, lon };
-}
 
 export default function MatchmakingToolPage() {
   const [boyDateIST, setBoyDateIST] = useState('01/01/1990, 10:30:00 AM');
   const [boyLat, setBoyLat] = useState(28.6139);
   const [boyLon, setBoyLon] = useState(77.209);
+  const [boyCity, setBoyCity] = useState('New Delhi');
+
   const [girlDateIST, setGirlDateIST] = useState('15/03/1993, 02:15:00 PM');
   const [girlLat, setGirlLat] = useState(22.7196);
   const [girlLon, setGirlLon] = useState(75.8577);
+  const [girlCity, setGirlCity] = useState('Indore');
 
   const [ashtakoot, setAshtakoot] = useState<AshtakootResult | null>(null);
   const [synastry, setSynastry] = useState<SynastryResult | null>(null);
@@ -41,58 +46,81 @@ export default function MatchmakingToolPage() {
   const run = async () => {
     setLoading(true);
     setError('');
-    const boyProfile = profileInput(boyDateIST, boyLat, boyLon);
-    const girlProfile = profileInput(girlDateIST, girlLat, girlLon);
+    const boyProfile: MatchProfileInput = { dateIST: boyDateIST, lat: boyLat, lon: boyLon };
+    const girlProfile: MatchProfileInput = { dateIST: girlDateIST, lat: girlLat, lon: girlLon };
 
-    const [aRes, sRes] = await Promise.all([
-      calcAshtakoot({ boyProfile, girlProfile }),
-      calcSynastry({ boyProfile, girlProfile }),
-    ]);
-    setLoading(false);
-
-    if (aRes.success && aRes.data) setAshtakoot(aRes.data);
-    else setError(aRes.error?.message || 'मिलान गणना विफल रही।');
-    if (sRes.success && sRes.data) setSynastry(sRes.data);
+    try {
+      const [aRes, sRes] = await Promise.all([
+        calcAshtakoot({ boyProfile, girlProfile }),
+        calcSynastry({ boyProfile, girlProfile }),
+      ]);
+      if (aRes.success && aRes.data) setAshtakoot(aRes.data);
+      else setError(aRes.error?.message || 'मिलान गणना विफल रही।');
+      if (sRes.success && sRes.data) setSynastry(sRes.data);
+    } catch {
+      setError('सर्वर से संपर्क नहीं हो सका।');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <ToolShell
-      title="कुंडली मिलान"
-      subtitle="वर-वधु की जन्म तिथियाँ (DD/MM/YYYY, HH:MM:SS AM/PM) — अष्टकूट 36 गुण + गहन सिनेस्ट्री।"
+      title="वैदिक कुंडली मिलान एवं अष्टकूट विचार"
+      subtitle="वर-वधु की जन्म तिथियां — 36-गुण अष्टकूट मिलान, नाड़ी/भकूट दोष परिहार एवं गहन सिनेस्ट्री।"
     >
       <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+        {/* Boy Profile */}
         <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-          <h3 className="mb-3 text-sm font-semibold text-amber-300">वर (लड़का)</h3>
-          <label className="mb-2 block">
-            <span className="mb-1 block text-xs text-slate-400">जन्म समय (IST)</span>
-            <input className={inputCls} value={boyDateIST} onChange={(e) => setBoyDateIST(e.target.value)} placeholder="DD/MM/YYYY, HH:MM:SS AM/PM" />
-          </label>
-          <div className="grid grid-cols-2 gap-2">
+          <h3 className="mb-3 text-sm font-semibold text-amber-300">वर (लड़का) का विवरण</h3>
+          <div className="space-y-3">
             <label className="block">
-              <span className="mb-1 block text-xs text-slate-400">अक्षांश</span>
-              <input type="number" step="any" className={inputCls} value={boyLat} onChange={(e) => setBoyLat(Number(e.target.value))} />
+              <span className="mb-1 block text-xs text-slate-400">जन्म समय (DD/MM/YYYY, HH:MM:SS AM/PM)</span>
+              <input
+                className={inputCls}
+                value={boyDateIST}
+                onChange={(e) => setBoyDateIST(e.target.value)}
+                placeholder="DD/MM/YYYY, HH:MM:SS AM/PM"
+              />
             </label>
-            <label className="block">
-              <span className="mb-1 block text-xs text-slate-400">देशांतर</span>
-              <input type="number" step="any" className={inputCls} value={boyLon} onChange={(e) => setBoyLon(Number(e.target.value))} />
-            </label>
+            <div>
+              <span className="mb-1 block text-xs text-slate-400">जन्म स्थान नगर:</span>
+              <CitySearchInput
+                selectedCityName={boyCity}
+                onSelect={(c) => {
+                  setBoyLat(c.lat);
+                  setBoyLon(c.lon);
+                  setBoyCity(c.name);
+                }}
+              />
+            </div>
           </div>
         </div>
+
+        {/* Girl Profile */}
         <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-          <h3 className="mb-3 text-sm font-semibold text-amber-300">वधु (लड़की)</h3>
-          <label className="mb-2 block">
-            <span className="mb-1 block text-xs text-slate-400">जन्म समय (IST)</span>
-            <input className={inputCls} value={girlDateIST} onChange={(e) => setGirlDateIST(e.target.value)} placeholder="DD/MM/YYYY, HH:MM:SS AM/PM" />
-          </label>
-          <div className="grid grid-cols-2 gap-2">
+          <h3 className="mb-3 text-sm font-semibold text-amber-300">वधु (लड़की) का विवरण</h3>
+          <div className="space-y-3">
             <label className="block">
-              <span className="mb-1 block text-xs text-slate-400">अक्षांश</span>
-              <input type="number" step="any" className={inputCls} value={girlLat} onChange={(e) => setGirlLat(Number(e.target.value))} />
+              <span className="mb-1 block text-xs text-slate-400">जन्म समय (DD/MM/YYYY, HH:MM:SS AM/PM)</span>
+              <input
+                className={inputCls}
+                value={girlDateIST}
+                onChange={(e) => setGirlDateIST(e.target.value)}
+                placeholder="DD/MM/YYYY, HH:MM:SS AM/PM"
+              />
             </label>
-            <label className="block">
-              <span className="mb-1 block text-xs text-slate-400">देशांतर</span>
-              <input type="number" step="any" className={inputCls} value={girlLon} onChange={(e) => setGirlLon(Number(e.target.value))} />
-            </label>
+            <div>
+              <span className="mb-1 block text-xs text-slate-400">जन्म स्थान नगर:</span>
+              <CitySearchInput
+                selectedCityName={girlCity}
+                onSelect={(c) => {
+                  setGirlLat(c.lat);
+                  setGirlLon(c.lon);
+                  setGirlCity(c.name);
+                }}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -100,55 +128,83 @@ export default function MatchmakingToolPage() {
       <button
         onClick={run}
         disabled={loading}
-        className="mb-6 w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-400 disabled:opacity-50"
+        className="mb-6 w-full rounded-lg bg-amber-500 py-2.5 text-sm font-semibold text-black hover:bg-amber-400 disabled:opacity-50"
       >
-        {loading ? 'मिलान हो रहा है…' : 'मिलान करें'}
+        {loading ? 'मिलान हो रहा है…' : 'कुंडली मिलान करें'}
       </button>
+
       {error && <p className="mb-6 text-sm text-red-400">{error}</p>}
 
       {ashtakoot && (
-        <div className="mb-6 rounded-xl border border-amber-500/25 bg-slate-900/40 p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-lg font-bold text-white">अष्टकूट मिलान</h3>
-            <div className="text-center">
-              <p className="text-3xl font-bold text-amber-400">{ashtakoot.totalScore}<span className="text-sm text-slate-500"> / 36</span></p>
+        <div className="mb-6 rounded-xl border border-amber-500/30 bg-slate-900/50 p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+            <div>
+              <h3 className="text-lg font-bold text-white">अष्टकूट गुण मिलान</h3>
+              <p className="text-xs text-slate-400">
+                वर: {ashtakoot.boyDetails.moonSign} ({ashtakoot.boyDetails.nakshatra} पाद {ashtakoot.boyDetails.pada}) • 
+                वधु: {ashtakoot.girlDetails.moonSign} ({ashtakoot.girlDetails.nakshatra} पाद {ashtakoot.girlDetails.pada})
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <span
+                className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                  ashtakoot.totalScore >= 28
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : ashtakoot.totalScore >= 18
+                      ? 'bg-amber-500/20 text-amber-300'
+                      : 'bg-red-500/20 text-red-300'
+                }`}
+              >
+                {ashtakoot.totalScore >= 28 ? 'अति उत्तम मिलान' : ashtakoot.totalScore >= 18 ? 'मध्यम/स्वीकार्य' : 'अशुभ मिलान'}
+              </span>
+              <p className="text-3xl font-bold text-amber-400 font-mono">
+                {ashtakoot.totalScore}<span className="text-sm text-slate-500"> / 36</span>
+              </p>
             </div>
           </div>
+
+          {/* 8 Kootas */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {Object.entries(ashtakoot.ashtakootScore).map(([key, k]) => (
-              <div key={key} className="rounded-lg border border-slate-800 bg-black/30 p-3 text-center">
+              <div key={key} className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-center">
                 <p className="text-xs text-slate-400">{KOOTA_LABELS[key] || key}</p>
-                <p className={`text-lg font-bold ${k.hasDosha ? 'text-red-400' : 'text-white'}`}>
+                <p className={`text-xl font-bold font-mono my-1 ${k.hasDosha ? 'text-red-400' : 'text-white'}`}>
                   {k.score}<span className="text-xs text-slate-500">/{k.max}</span>
                 </p>
-                {k.pariharaApplied && <p className="text-[10px] text-emerald-400">परिहार ✓</p>}
+                {k.pariharaApplied ? (
+                  <span className="inline-flex items-center gap-0.5 rounded bg-emerald-950/50 px-1.5 py-0.5 text-[10px] text-emerald-400">
+                    <ShieldCheck className="h-3 w-3" /> परिहार लागू
+                  </span>
+                ) : k.hasDosha ? (
+                  <span className="inline-flex items-center gap-0.5 rounded bg-red-950/50 px-1.5 py-0.5 text-[10px] text-red-400">
+                    <AlertTriangle className="h-3 w-3" /> दोष
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-slate-500">शुभ</span>
+                )}
               </div>
             ))}
           </div>
-          <p className="mt-4 rounded-lg bg-black/30 p-3 text-sm leading-relaxed text-slate-300">{ashtakoot.finalConclusion}</p>
+
+          <div className="mt-4 rounded-lg bg-black/40 p-3 text-sm leading-relaxed text-slate-200 border border-slate-800">
+            <strong className="block text-amber-300 mb-1">ज्योतिषीय निष्कर्ष:</strong>
+            {ashtakoot.finalConclusion}
+          </div>
         </div>
       )}
 
       {synastry && (
         <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-lg font-bold text-white">गहन सिनेस्ट्री</h3>
-            <p className="text-2xl font-bold text-emerald-400">{synastry.percentageScore}%</p>
+          <div className="mb-3 flex items-center justify-between border-b border-slate-800 pb-2">
+            <h3 className="text-base font-semibold text-white">ग्रह दृष्टि साम्य (Synastry)</h3>
+            <span className="text-xl font-bold text-emerald-400 font-mono">{synastry.percentageScore}% सामंजस्य</span>
           </div>
-          {synastry.specialYogas.length > 0 && (
-            <ul className="mb-4 space-y-1">
+          {synastry.specialYogas?.length > 0 && (
+            <ul className="mb-3 space-y-1">
               {synastry.specialYogas.map((y, i) => (
-                <li key={i} className="text-sm text-slate-300">✦ {y}</li>
+                <li key={i} className="text-xs text-slate-300">✦ {y}</li>
               ))}
             </ul>
-          )}
-          {synastry.planetsInSameHouse.length > 0 && (
-            <div className="rounded-lg bg-black/30 p-3">
-              <p className="mb-2 text-xs font-semibold text-amber-300">समान भाव में ग्रह</p>
-              {synastry.planetsInSameHouse.map((p, i) => (
-                <p key={i} className="text-xs text-slate-400">{p.description}</p>
-              ))}
-            </div>
           )}
         </div>
       )}

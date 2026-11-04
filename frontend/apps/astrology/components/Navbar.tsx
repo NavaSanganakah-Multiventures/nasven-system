@@ -10,8 +10,9 @@ import { useAuth } from './AuthProvider';
 const TOOL_LINKS = [
   { href: '/tools', label: 'उपकरण' },
   { href: '/tools/astro', label: 'कुंडली' },
-  { href: '/tools/dasha', label: 'दशा' },
-  { href: '/tools/panchang', label: 'पंचांग' },
+  { href: '/tools/yogas', label: 'योग-दोष' },
+  { href: '/tools/sadesati', label: 'साढ़े साती' },
+  { href: '/tools/choghadiya', label: 'चौघड़िया' },
   { href: '/tools/matchmaking', label: 'मिलान' },
 ];
 

@@ -168,6 +168,92 @@ export const calcBnnCareerMarriage = (input: { dateString: string; gender: 'male
   );
 
 // ---------------------------------------------------------------------------
+// Enhanced Vedic Calculations (Yogas, Doshas, KP, Jaimini, Sade Sati, Choghadiya)
+// ---------------------------------------------------------------------------
+export const calcYogas = (input: BirthInput) =>
+  astroCall<{ totalYogasFound: number; yogas: Array<{ name: string; category: string; description: string; fruits: string; strength: string }> }>(
+    '/yogas',
+    { method: 'POST', body: JSON.stringify(input) }
+  );
+
+export const calcDoshas = (input: BirthInput) =>
+  astroCall<{
+    manglik: { hasManglik: boolean; severity: string; effectiveConclusion: string; pariharas: string[] };
+    kaalSarp: { hasKaalSarp: boolean; type: string; category: string; description: string; remedy: string };
+    generalDoshas: { kemdruma: { hasDosha: boolean; isCancelled: boolean; note: string } };
+  }>('/doshas', { method: 'POST', body: JSON.stringify(input) });
+
+export const calcComprehensive = (input: BirthInput) =>
+  astroCall<{ lagnaRashi: number; yogas: { totalYogasFound: number; yogas: any[] }; doshas: any }>(
+    '/kundli/comprehensive',
+    { method: 'POST', body: JSON.stringify(input) }
+  );
+
+export const calcJaimini = (input: BirthInput) =>
+  astroCall<{
+    lagnaRashi: number;
+    karakas: Array<{ code: string; nameHindi: string; planet: string; significance: string; signName: string; degreeInSign: number }>;
+    karakamsha: { signIndex: number; signName: string; navamshaPada: number };
+    arudhaPadas: Array<{ house: number; code: string; name: string; signName: string; signLord: string }>;
+  }>('/jaimini', { method: 'POST', body: JSON.stringify(input) });
+
+export const calcKp = (input: BirthInput) =>
+  astroCall<{
+    cusps: Array<{ house: number; cusp: number; kp: { signLord: string; starLord: string; subLord: string; subSubLord: string } }>;
+    planets: Record<string, { nirayana: number; kp: { signLord: string; starLord: string; subLord: string } }>;
+    rulingPlanets: { ascendantSignLord: string; ascendantStarLord: string; moonSignLord: string; moonStarLord: string; dayLord: string };
+  }>('/kp', { method: 'POST', body: JSON.stringify(input) });
+
+export const calcSadeSati = (input: BirthInput & { transitYear?: number }) =>
+  astroCall<{
+    natalMoonRashi: number;
+    natalMoonRashiName: string;
+    currentStatus: { isUnderSadeSati: boolean; isUnderDhaiya: boolean; statusText: string; currentPhase: string | null; recommendations: string[] };
+    lifecycleCycles: Array<{ cycleNumber: number; cycleName: string; ageSpan: string; phases: Array<{ phaseName: string; signName: string; approxStartYear: number; approxEndYear: number; description: string }> }>;
+  }>('/sadesati', { method: 'POST', body: JSON.stringify(input) });
+
+export const calcChoghadiya = (input: { year: number; month: number; day: number; timezoneOffset?: number; latitude?: number; longitude?: number }) =>
+  astroCall<{
+    date: string;
+    sunrise: string;
+    sunset: string;
+    dayChoghadiya: Array<{ name: string; type: string; ruler: string; isAuspicious: boolean; startTime: string; endTime: string }>;
+    nightChoghadiya: Array<{ name: string; type: string; ruler: string; isAuspicious: boolean; startTime: string; endTime: string }>;
+  }>('/muhurat/choghadiya', { method: 'POST', body: JSON.stringify(input) });
+
+export const calcAdvancedMuhurta = (input: { year: number; month: number; day: number; timezoneOffset?: number; latitude?: number; longitude?: number }) =>
+  astroCall<{
+    date: string;
+    sunrise: string;
+    sunset: string;
+    timings: {
+      rahuKaal: { start: string; end: string };
+      yamaghanta: { start: string; end: string };
+      gulikaKaal: { start: string; end: string };
+      abhijitMuhurta: { start: string; end: string; isAuspicious: boolean };
+      brahmaMuhurta: { start: string; end: string };
+    };
+    dayChoghadiya: any[];
+    horas: Array<{ horaNumber: number; ruler: string; rulerHindi: string; isBenefic: boolean; startTime: string; endTime: string }>;
+  }>('/muhurat/advanced', { method: 'POST', body: JSON.stringify(input) });
+
+export const calcVarshphal = (input: { birthYear: number; birthMonth: number; birthDay: number; targetYear: number; latitude?: number; longitude?: number }) =>
+  astroCall<{
+    muntha: { munthaRashiName: string; munthaHouse: number; isFavorable: boolean; prediction: string };
+    varsheshwara: { varsheshwara: string; reason: string };
+    tajikaYogas: Array<{ name: string; fastPlanet: string; slowPlanet: string; meaning: string; isFavorable: boolean }>;
+    sahams: Array<{ nameHindi: string; rashiName: string; significance: string }>;
+  }>('/varshphal', { method: 'POST', body: JSON.stringify(input) });
+
+export const calcPrashna = (input: { questionCategory: 'career' | 'marriage' | 'health' | 'wealth' | 'general'; latitude?: number; longitude?: number }) =>
+  astroCall<{
+    queryCategory: string;
+    karyaBhava: string;
+    prashnaTimeUTC: string;
+    prediction: string;
+  }>('/prashna', { method: 'POST', body: JSON.stringify(input) });
+
+// ---------------------------------------------------------------------------
 // SVG Kundli (raw response — image/svg+xml)
 // ---------------------------------------------------------------------------
 export async function fetchChartSvg(
