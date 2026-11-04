@@ -1,7 +1,10 @@
-import type {NextConfig} from 'next';
+import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  output: 'standalone',
+  outputFileTracingRoot: process.cwd(),
+  poweredByHeader: false,
   eslint: {
     ignoreDuringBuilds: true,
   },
@@ -11,7 +14,6 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
-  output: 'standalone',
   async rewrites() {
     const backendUrl = process.env.INTERNAL_BACKEND_URL || 'http://127.0.0.1:3000';
     return [
@@ -21,7 +23,7 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  webpack: (config, {dev}) => {
+  webpack: (config, { dev }) => {
     // HMR is disabled in AI Studio via DISABLE_HMR env var.
     if (dev && process.env.DISABLE_HMR === 'true') {
       config.watchOptions = {

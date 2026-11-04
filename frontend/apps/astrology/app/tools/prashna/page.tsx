@@ -1,0 +1,133 @@
+'use client';
+
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Astrology NASA Frontend — Horary / Prashna Kundli Studio
+ * Rule 06 / Rule 12 compliant: Sub-250 lines.
+ */
+
+import { useState } from 'react';
+import ToolShell from '@/components/ToolShell';
+import CitySearchInput from '@/components/CitySearchInput';
+import { calcPrashna } from '@/lib/tools';
+import { HelpCircle, CheckCircle, Clock } from 'lucide-react';
+
+const CATEGORIES = [
+  { id: 'career', label: '💼 आजीविका / नौकरी / पदोन्नति', house: 'दशम भाव' },
+  { id: 'marriage', label: '💍 विवाह / प्रेम / साझेदारी', house: 'सप्तम भाव' },
+  { id: 'wealth', label: '💰 धन / संपत्ति / व्यापारिक लाभ', house: 'द्वितीय व एकादश भाव' },
+  { id: 'health', label: '🩺 स्वास्थ्य / रोग निवृत्ति', house: 'लग्न व षष्ठ भाव' },
+  { id: 'general', label: '✨ अन्य सामान्य कार्य सिद्धि', house: 'लग्न भाव' },
+];
+
+export default function PrashnaToolPage() {
+  const [category, setCategory] = useState<'career' | 'marriage' | 'health' | 'wealth' | 'general'>('career');
+  const [lat, setLat] = useState(28.6139);
+  const [lon, setLon] = useState(77.209);
+  const [city, setCity] = useState('New Delhi');
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState<any>(null);
+
+  const run = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await calcPrashna({
+        questionCategory: category,
+        latitude: lat,
+        longitude: lon,
+      });
+      if (res.success && res.data) {
+        setResult(res.data);
+      } else {
+        setError(res.error?.message || 'प्रश्न गणना विफल रही।');
+      }
+    } catch {
+      setError('सर्वर से संपर्क नहीं हो सका।');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <ToolShell
+      title="तात्कालिक प्रश्न कुंडली (Horary Astrology)"
+      subtitle="जिस क्षण मन में प्रश्न उत्पन्न हुआ हो, उस क्षण के ग्रह गोचर से कार्य सिद्धि एवं फल विचार।"
+    >
+      <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5 space-y-4">
+        <div>
+          <label className="mb-1 block text-xs text-slate-400">प्रश्न कर्ता का वर्तमान स्थान:</label>
+          <CitySearchInput
+            selectedCityName={city}
+            onSelect={(c) => {
+              setLat(c.lat);
+              setLon(c.lon);
+              setCity(c.name);
+            }}
+          />
+        </div>
+
+        <div>
+          <label className="mb-2 block text-xs font-semibold text-slate-300">प्रश्न का विषय चुनें:</label>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {CATEGORIES.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setCategory(c.id as any)}
+                className={`flex items-center justify-between rounded-lg border p-3 text-left text-xs transition ${
+                  category === c.id
+                    ? 'border-amber-500/60 bg-amber-500/15 text-amber-300'
+                    : 'border-slate-800 bg-slate-950/40 text-slate-400 hover:border-slate-700 hover:text-white'
+                }`}
+              >
+                <span>{c.label}</span>
+                <span className="text-[10px] text-slate-500 font-mono">{c.house}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={run}
+          disabled={loading}
+          className="w-full rounded-lg bg-amber-500 py-2.5 text-sm font-semibold text-black transition hover:bg-amber-400 disabled:opacity-50"
+        >
+          {loading ? 'प्रश्न लग्न निकाला जा रहा है…' : 'तत्काल प्रश्न विचार करें'}
+        </button>
+      </div>
+
+      {error && <p className="mb-6 text-sm text-red-400">{error}</p>}
+
+      {result && (
+        <div className="rounded-xl border border-amber-500/30 bg-slate-900/60 p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <div>
+              <span className="text-xs uppercase text-slate-400">कार्य भाव</span>
+              <h3 className="text-lg font-bold text-white">{result.karyaBhava}</h3>
+            </div>
+            <div className="text-right">
+              <span className="text-xs uppercase text-slate-400">प्रश्न लग्न राशि</span>
+              <p className="text-sm font-semibold text-amber-400 font-mono">राशि क्रमांक: {result.prashnaLagnaRashi}</p>
+            </div>
+          </div>
+
+          <div className="rounded-lg bg-emerald-950/20 border border-emerald-500/30 p-4">
+            <h4 className="flex items-center gap-2 font-semibold text-emerald-300 text-sm mb-1">
+              <CheckCircle className="h-4 w-4" /> ज्योतिषीय फलादेश
+            </h4>
+            <p className="text-xs text-slate-200 leading-relaxed">{result.prediction}</p>
+          </div>
+
+          <div className="flex items-center gap-2 text-[11px] text-slate-500">
+            <Clock className="h-3.5 w-3.5" />
+            प्रश्न काल: {new Date(result.prashnaTimeUTC).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (IST)
+          </div>
+        </div>
+      )}
+    </ToolShell>
+  );
+}
