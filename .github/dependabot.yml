@@ -17,6 +17,10 @@ updates:
       # TypeScript 7 removes the baseUrl compiler option; requires migration.
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
+      # Next 16 needs config migration and removal of the books file:../../..
+      # junction before Turbopack can build the root app.
+      - dependency-name: "next"
+        update-types: ["version-update:semver-major"]
       # Types must track the Node runtime major (20 in CI, 22 locally).
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
