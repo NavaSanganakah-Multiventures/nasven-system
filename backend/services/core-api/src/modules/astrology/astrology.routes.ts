@@ -2,6 +2,8 @@
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Astrology NASA Module — Routes (mounted at /api/v1/astrology)
  * Ported from astrology-api reference (Cloudflare Functions) to core-api Hono.
+ * Enhanced with authentic Parashari, Jaimini, KP, Tajika & Muhurta engines.
+ * Rule 12 compliant: Sub-250 lines.
  */
 
 import { Hono } from 'hono';
@@ -37,6 +39,10 @@ import {
   BnnController,
 } from './matchmaking-weather.controller';
 import { AstrologyReportErrorController } from './report-error.controller';
+import { YogasDoshasController } from './yogas-doshas.controller';
+import { JaiminiKpController } from './jaimini-kp.controller';
+import { SadesatiVarshphalController } from './sadesati-varshphal.controller';
+import { MuhurtaAdvancedController } from './muhurat-advanced.controller';
 
 export const astrologyRouter = new Hono();
 
@@ -79,3 +85,16 @@ astrologyRouter.post('/weather/saptnadi', astrologyAuthMiddleware, WeatherContro
 astrologyRouter.post('/bnn/yogas', astrologyAuthMiddleware, BnnController.yogas);
 astrologyRouter.post('/bnn/timing', astrologyAuthMiddleware, BnnController.timing);
 astrologyRouter.post('/bnn/career-marriage', astrologyAuthMiddleware, BnnController.careerMarriage);
+
+// Enhanced Vedic Astrology Endpoints
+astrologyRouter.post('/yogas', astrologyAuthMiddleware, YogasDoshasController.yogas);
+astrologyRouter.post('/doshas', astrologyAuthMiddleware, YogasDoshasController.doshas);
+astrologyRouter.post('/kundli/comprehensive', astrologyAuthMiddleware, YogasDoshasController.comprehensive);
+astrologyRouter.post('/jaimini', astrologyAuthMiddleware, JaiminiKpController.jaimini);
+astrologyRouter.post('/kp', astrologyAuthMiddleware, JaiminiKpController.kp);
+astrologyRouter.post('/sadesati', astrologyAuthMiddleware, SadesatiVarshphalController.sadesati);
+astrologyRouter.post('/varshphal', astrologyAuthMiddleware, SadesatiVarshphalController.varshphal);
+astrologyRouter.post('/prashna', astrologyAuthMiddleware, SadesatiVarshphalController.prashna);
+astrologyRouter.post('/muhurat/advanced', astrologyAuthMiddleware, MuhurtaAdvancedController.advanced);
+astrologyRouter.post('/muhurat/choghadiya', astrologyAuthMiddleware, MuhurtaAdvancedController.choghadiya);
+astrologyRouter.post('/muhurat/timings', astrologyAuthMiddleware, MuhurtaAdvancedController.timings);

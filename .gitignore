@@ -11,3 +11,4 @@ panel_staging/
 .aistudio/
 .gemini/
 *.tsbuildinfo
+.backups/

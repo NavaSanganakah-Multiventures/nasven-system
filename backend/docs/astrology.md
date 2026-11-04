@@ -119,57 +119,13 @@ Astrology accounts are 100% harmonized with the central `users` table:
 | `/panchang` | POST | Tithi, Vaar, Nakshatra, Yoga, Karana |
 | `/ephemeris` | POST | Daily planetary positions |
 | `/ashtakvarga` | POST | Sarvashtakavarga & Bhinnashtakavarga tables |
-| `/shadbala` | POST | 6-fold planetary strength calculation |
+| `/shadbala` | POST | Authentic Parashari 6-fold planetary strength calculation (BPHS) |
 | `/bhavachalit` | POST | Equal / Sripati bhava chalit cusps |
 | `/sankranti` | POST | Solar ingress into rashis |
 | `/lalkitab` | POST | Lal Kitab planetary debits/credits & remedies |
 | `/mandochch` | POST | Aphelion/perihelion & apsis points |
 | `/numerology` | POST | Mulank, Bhagyank, Name number |
 | `/reverse` | POST | Reverse date search (Nashta Jataka) from Nakshatras, Padas, Rashis or Degrees |
-
-### 2.1 Reverse Calculation (नष्ट जातक — Nashta Jataka) Endpoint Specification
-
-- **URL:** `https://api.nasven.com/api/v1/astrology/reverse`
-- **Method:** `POST`
-- **Headers:** `Content-Type: application/json`
-- **Request Body Parameters:**
-  - `targetNakshatras` *(optional object)*: Map of body (`sun`, `moon`, `mars`, `mercury`, `jupiter`, `venus`, `saturn`, `rahu`, `ketu`, `lagna`) to Nakshatra number (1 to 27, Ashwini to Revati).
-  - `targetPadas` *(optional object)*: Map of body to Nakshatra Pada / Charan (1 to 4). Narrowing search to a 3°20' arc.
-  - `targetRashis` *(optional object)*: Map of body to Rashi number (1 to 12, Mesha to Meena).
-  - `targetDegrees` *(optional object)*: Map of body to absolute Nirayana degrees (0.0 to 360.0).
-  - `startYear` *(number, required)*: Earliest calendar year to scan (e.g. 1995).
-  - `endYear` *(number, required)*: Latest calendar year to scan (e.g. 2005).
-  - `latitude` *(number, optional)*: Geographic latitude of birth place (required if `lagna` is used).
-  - `longitude` *(number, optional)*: Geographic longitude of birth place (required if `lagna` is used).
-  - `margin` *(number, optional)*: Degree tolerance margin for degree search (default: 1.0°).
-
-- **Sample Request Payload:**
-```json
-{
-  "targetNakshatras": { "moon": 4, "sun": 1 },
-  "targetPadas": { "moon": 2 },
-  "startYear": 1995,
-  "endYear": 2005,
-  "latitude": 28.6139,
-  "longitude": 77.2090
-}
-```
-
-- **Success Response (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "totalFound": 2,
-    "matches": [
-      {
-        "matchedDate": "1997-04-18T08:00:00.000Z",
-        "accuracy": "Exact Nakshatra & Pada match"
-      }
-    ]
-  }
-}
-```
 | `/chart/svg` | POST | North/South Indian kundli SVG chart |
 | `/matchmaking/ashtakoot` | POST | 36-point Guna Milan |
 | `/matchmaking/synastry` | POST | Western planetary aspect comparison |
@@ -179,11 +135,201 @@ Astrology accounts are 100% harmonized with the central `users` table:
 | `/bnn/yogas` | POST | Bhrigu Nandi Nadi combination yogas |
 | `/bnn/timing` | POST | BNN progression timing |
 | `/bnn/career-marriage` | POST | BNN life focus predictions |
-
+| **`/yogas`** | POST | **Classical Parashari Raja, Dhana, Mahapurusha & Viparita Yogas** |
+| **`/doshas`** | POST | **Manglik (with Pariharas), Kaal Sarp (12 types), Kemdruma & Pitra Doshas** |
+| **`/kundli/comprehensive`** | POST | **All-in-one Kundli analysis combining Yogas and Doshas** |
+| **`/jaimini`** | POST | **7 Chara Karakas (AK to DK), Karakamsha Lagna & 12 Arudha Padas (AL, UL)** |
+| **`/kp`** | POST | **KP Placidus Cusps, Sub-Lords, 4-Fold Significators & Ruling Planets** |
+| **`/sadesati`** | POST | **Shani Sade Sati 3-phase timeline, Kantaka/Ashtama Dhaiya & Lifecycle Cycles** |
+| **`/varshphal`** | POST | **Tajika Solar Return, Muntha, Varsheshwara, Tajika Yogas & Sahams** |
+| **`/prashna`** | POST | **Instant Horary (Prashna Kundli) query outcome analysis** |
+| **`/muhurat/choghadiya`** | POST | **Real-time Day & Night Choghadiya (Amrit, Shubh, Labh, Char, Kaal)** |
+| **`/muhurat/advanced`** | POST | **Planetary Horas, Rahu Kaal, Yamaghanta, Abhijit & Brahma Muhurta** |
 
 ---
 
-## 3. CORS, Domains & Preflight Security Specification
+## 3. Comprehensive Vedic Endpoints Specifications
+
+### 3.1 Parashari Yogas (`POST /yogas`)
+- **URL:** `https://api.nasven.com/api/v1/astrology/yogas`
+- **Method:** `POST`
+- **Headers:** `Content-Type: application/json`, `x-api-key: <key>` or `Authorization: Bearer <jwt>`
+- **Request Body:**
+  ```json
+  {
+    "year": 1990, "month": 1, "day": 1, "hour": 10, "minute": 30,
+    "timezoneOffset": 5.5, "latitude": 28.6139, "longitude": 77.209
+  }
+  ```
+- **Response (`200 OK`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "totalYogasFound": 3,
+      "yogas": [
+        {
+          "name": "बुधादित्य योग (Budhaditya Yoga)",
+          "category": "Raja",
+          "planets": ["Sun", "Mercury"],
+          "description": "सूर्य और बुध एक ही राशि में स्थित हैं।",
+          "fruits": "प्रखर प्रशासनिक क्षमता, बौद्धिक वर्चस्व व सम्मान।",
+          "strength": "High"
+        }
+      ]
+    }
+  }
+  ```
+
+### 3.2 Vedic Doshas & Pariharas (`POST /doshas`)
+- **URL:** `https://api.nasven.com/api/v1/astrology/doshas`
+- **Method:** `POST`
+- **Request Body:** Same as `/yogas`.
+- **Response (`200 OK`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "manglik": {
+        "hasManglik": false,
+        "severity": "None",
+        "pariharas": ["मेष राशि में लग्नस्थ मंगल होने से दोष निरस्त होता है।"],
+        "effectiveConclusion": "यद्यपि मंगल भाव स्थिति से मांगलिक लक्षण हैं, परंतु परिहार लागू होने से प्रभाव क्षीण है।"
+      },
+      "kaalSarp": {
+        "hasKaalSarp": false,
+        "type": "None",
+        "category": "None",
+        "description": "ग्रह संतुलित रूप से वितरित हैं।",
+        "remedy": "शुभ।"
+      },
+      "generalDoshas": {
+        "kemdruma": { "hasDosha": false, "isCancelled": true, "note": "केंद्र में शुभ ग्रह होने से परिहार हो गया।" }
+      }
+    }
+  }
+  ```
+
+### 3.3 Jaimini Karakas & Arudha Padas (`POST /jaimini`)
+- **URL:** `https://api.nasven.com/api/v1/astrology/jaimini`
+- **Method:** `POST`
+- **Request Body:** Same as `/yogas`.
+- **Response (`200 OK`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "lagnaRashi": 11,
+      "karakas": [
+        {
+          "code": "AK",
+          "nameHindi": "आत्मकारक",
+          "nameEn": "Atmakaraka",
+          "planet": "JUPITER",
+          "degreeInSign": 28.45,
+          "signName": "मिथुन",
+          "significance": "आत्मा, जीवन लक्ष्य, सर्वोच्च आध्यात्मिक मार्गदर्शक"
+        }
+      ],
+      "karakamsha": { "signIndex": 9, "signName": "धनु", "navamshaPada": 9 },
+      "arudhaPadas": [
+        { "house": 1, "code": "AL", "name": "आरूढ़ लग्न (Arudha Lagna)", "signName": "मकर", "signLord": "शनि" },
+        { "house": 12, "code": "UL", "name": "उपपद लग्न (Upapada Lagna)", "signName": "कन्या", "signLord": "बुध" }
+      ]
+    }
+  }
+  ```
+
+### 3.4 KP Astrology Sub-Lords & Significators (`POST /kp`)
+- **URL:** `https://api.nasven.com/api/v1/astrology/kp`
+- **Method:** `POST`
+- **Request Body:** Same as `/yogas`.
+- **Response (`200 OK`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "cusps": [
+        {
+          "house": 1, "cusp": 321.45,
+          "kp": { "signLord": "Saturn", "starLord": "Jupiter", "subLord": "Mercury", "subSubLord": "Venus" }
+        }
+      ],
+      "rulingPlanets": {
+        "ascendantSignLord": "Saturn",
+        "ascendantStarLord": "Jupiter",
+        "moonSignLord": "Saturn",
+        "moonStarLord": "Rahu",
+        "dayLord": "Moon",
+        "primaryRulingPlanets": ["Saturn", "Jupiter", "Rahu", "Moon"]
+      }
+    }
+  }
+  ```
+
+### 3.5 Shani Sade Sati & Dhaiya Tracker (`POST /sadesati`)
+- **URL:** `https://api.nasven.com/api/v1/astrology/sadesati`
+- **Method:** `POST`
+- **Request Body:**
+  ```json
+  {
+    "year": 1990, "month": 1, "day": 1, "hour": 10, "minute": 30,
+    "timezoneOffset": 5.5, "latitude": 28.6139, "longitude": 77.209,
+    "transitYear": 2026
+  }
+  ```
+- **Response (`200 OK`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "natalMoonRashi": 11,
+      "natalMoonRashiName": "कुंभ",
+      "birthYear": 1990,
+      "currentStatus": {
+        "isUnderSadeSati": true,
+        "isUnderDhaiya": false,
+        "statusText": "जातक पर वर्तमान में शनि साढ़े साती का द्वितीय चरण (शिखर) चल रहा है।",
+        "currentPhase": "द्वितीय चरण (Peak / शिखर)",
+        "recommendations": ["प्रतिदिन हनुमान चालीसा का पाठ करें।", "शनिवार को पीपल में दीपक लगाएं।"]
+      },
+      "lifecycleCycles": [
+        {
+          "cycleNumber": 1,
+          "cycleName": "प्रथम चक्र (बाल्यावस्था/युवावस्था)",
+          "phases": [
+            { "phaseName": "प्रथम चरण (उदय / Rising Phase)", "signName": "मकर", "approxStartYear": 2020, "approxEndYear": 2023 },
+            { "phaseName": "द्वितीय चरण (शिखर / Peak Phase)", "signName": "कुंभ", "approxStartYear": 2023, "approxEndYear": 2025 }
+          ]
+        }
+      ]
+    }
+  }
+  ```
+
+### 3.6 Day & Night Choghadiya (`POST /muhurat/choghadiya`)
+- **URL:** `https://api.nasven.com/api/v1/astrology/muhurat/choghadiya`
+- **Method:** `POST`
+- **Request Body:** `{ "year": 2026, "month": 11, "day": 4, "latitude": 28.6139, "longitude": 77.209 }`
+- **Response (`200 OK`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "date": "2026-11-04",
+      "sunrise": "2026-11-04T01:06:00.000Z",
+      "sunset": "2026-11-04T12:02:00.000Z",
+      "dayChoghadiya": [
+        { "name": "लाभ (लाभप्रद)", "type": "Labh", "ruler": "Mercury", "isAuspicious": true, "startTime": "...", "endTime": "..." },
+        { "name": "अमृत (सर्वोत्तम)", "type": "Amrit", "ruler": "Moon", "isAuspicious": true, "startTime": "...", "endTime": "..." }
+      ]
+    }
+  }
+  ```
+
+---
+
+## 4. CORS, Domains & Preflight Security Specification
 
 Astrology endpoints can be called from browser frontend single-page apps (`astro.nasven.com`, `astro.navasanganakah.com`, local development `localhost:3104`) as well as third-party API keys:
 

@@ -13,11 +13,19 @@ import {
   Search,
   Hash,
   TrendingUp,
+  Sparkles,
+  Shield,
+  Sun,
+  Compass,
 } from 'lucide-react';
 import ToolShell from '@/components/ToolShell';
 
 const TOOLS = [
   { href: '/tools/astro', icon: Orbit, title: 'कुंडली व ग्रह', desc: 'ग्रह स्थिति + SVG कुंडली चक्र (उत्तर/दक्षिण शैली, D1-D60)' },
+  { href: '/tools/yogas', icon: Sparkles, title: 'वैदिक योग व दोष', desc: 'पंचमहापुरुष, राजयोग, धनयोग, मांगलिक व कालसर्प दोष परिहार' },
+  { href: '/tools/sadesati', icon: Shield, title: 'शनि साढ़े साती व ढैया', desc: 'साढ़े साती के 3 चरण, कंटक/अष्टम शनि व जीवन चक्र' },
+  { href: '/tools/choghadiya', icon: Sun, title: 'चौघड़िया व होरा', desc: 'दिन/रात चौघड़िया, 24 होरा, राहुकाल व शुभ मुहूर्त' },
+  { href: '/tools/kp-jaimini', icon: Compass, title: 'के.पी. व जैमिनी ज्योतिष', desc: 'सब-लॉर्ड, 4-स्तरीय कारक, आत्मकारक (AK) व आरूढ़ पद' },
   { href: '/tools/dasha', icon: Moon, title: 'दशा गणना', desc: 'विम्शोत्तरी, अष्टोत्तरी, योगिनी' },
   { href: '/tools/panchang', icon: CalendarDays, title: 'पंचांग', desc: 'तिथि, नक्षत्र, योग, करण, वार' },
   { href: '/tools/matchmaking', icon: HeartHandshake, title: 'कुंडली मिलान', desc: 'अष्टकूट + सिनेस्ट्री' },
