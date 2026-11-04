@@ -10,6 +10,12 @@
 #
 # This script is idempotent from the runner's perspective: it is recorded in
 # system_script_executions and skipped on later deploys.
+#
+# Recovery after restoring a database backup onto a replacement VPS:
+# the restored system_script_executions row makes run-scripts.sh skip this
+# script while the new VPS .env has no MASTER_ADMIN_PASSWORD. Run it manually:
+#   bash infrastructure/scripts/system/0008_rotate_bootstrap_admin.sh
+# It will generate a new password, update the restored DB, and write it to .env.
 # ==============================================================================
 
 set -euo pipefail
@@ -47,11 +53,12 @@ fi
 
 NEEDS_ROTATION=0
 
-case "$CURRENT_HASH" in
-    LOCKED_ACCOUNT_*|"$BOOTSTRAP_HASH")
-        NEEDS_ROTATION=1
-        ;;
-esac
+# Quoted expansions are literal in [[ ]]; only the LOCKED_ACCOUNT_ prefix is
+# treated as a glob. This detects both the migration placeholder and the exact
+# repo-committed bootstrap hash.
+if [ "$CURRENT_HASH" = "$BOOTSTRAP_HASH" ] || [[ "$CURRENT_HASH" == LOCKED_ACCOUNT_* ]]; then
+    NEEDS_ROTATION=1
+fi
 
 if [ -z "$ENV_PASSWORD" ]; then
     NEEDS_ROTATION=1

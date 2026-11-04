@@ -139,6 +139,8 @@ jobs:
           PGPASSWORD: 'NasvenDB@2026Secure'
         run: npx tsx backend/scripts/ci/run-migrations.ts
 
+      # CI-only fixture: this database is an ephemeral service container that
+      # is destroyed with the job and is never populated with production data.
       - name: Restore CI-only Master Admin Fixture
         env:
           PGPASSWORD: 'NasvenDB@2026Secure'

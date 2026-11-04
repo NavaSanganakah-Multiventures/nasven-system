@@ -10,6 +10,11 @@
 -- This additive migration is a fail-safe: it locks every account that still
 -- uses the committed hash. System script 0008 then rotates the master admin
 -- password to a per-VPS random value and stores it only in the VPS .env file.
+--
+-- NOTE: The TypeScript migration engine wraps each migration file in a single
+-- BEGIN...COMMIT transaction. Do not add explicit BEGIN/COMMIT here. If this
+-- file is ever applied ad-hoc, use `psql -1 -f` so the lockdown and its
+-- verification stay atomic.
 -- ==============================================================================
 
 UPDATE users
