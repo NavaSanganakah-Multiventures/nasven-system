@@ -144,17 +144,25 @@ async function astroFetch(
 
   if (authMode === 'api-key') {
     const key = getApiKey();
-    if (key) headers['x-api-key'] = key;
-  } else if (authMode === 'bearer') {
-    const token = getAccessToken();
-    if (token) headers['Authorization'] = `Bearer ${token}`;
-  } else if (authMode === 'auto') {
-    const key = getApiKey();
-    const token = getAccessToken();
     if (key) {
       headers['x-api-key'] = key;
-    } else if (token) {
+      headers['x-nasven-source'] = 'api';
+    }
+  } else if (authMode === 'bearer') {
+    const token = getAccessToken();
+    if (token) {
       headers['Authorization'] = `Bearer ${token}`;
+      headers['x-nasven-source'] = 'dashboard';
+    }
+  } else if (authMode === 'auto') {
+    const token = getAccessToken();
+    const key = getApiKey();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+      headers['x-nasven-source'] = 'dashboard';
+    } else if (key) {
+      headers['x-api-key'] = key;
+      headers['x-nasven-source'] = 'api';
     }
   }
 

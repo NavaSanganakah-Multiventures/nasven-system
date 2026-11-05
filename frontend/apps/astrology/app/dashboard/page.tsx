@@ -90,18 +90,27 @@ export default function DashboardPage() {
                 <span className="font-semibold capitalize text-white">{me?.user.plan}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">API कॉल (इस माह)</span>
-                <span className="text-white">
-                  {me?.usage.api_calls} / {me?.limits.api}
-                </span>
-              </div>
-              <div className="flex justify-between">
                 <span className="text-slate-400">डैशबोर्ड गणनाएँ (इस माह)</span>
                 <span className="text-white">
                   {me?.usage.dashboard_calls} / {me?.limits.dashboard}
                 </span>
               </div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-800">
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-emerald-500"
+                  style={{
+                    width: `${Math.min(100, me ? (me.usage.dashboard_calls / Math.max(1, me.limits.dashboard)) * 100 : 0)}%`,
+                  }}
+                />
+              </div>
+
+              <div className="flex justify-between pt-2">
+                <span className="text-slate-400">API कॉल (इस माह)</span>
+                <span className="text-white">
+                  {me?.usage.api_calls} / {me?.limits.api}
+                </span>
+              </div>
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-800">
                 <div
                   className="h-full rounded-full bg-amber-500"
                   style={{
