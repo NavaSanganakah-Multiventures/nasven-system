@@ -23,7 +23,7 @@ export interface Invoice {
 export interface AuthTokens {
   accessToken: string;
   refreshToken: string;
-  expiresIn: string;
+  expiresIn?: string;
 }
 
 export interface AuthUser {

@@ -89,7 +89,7 @@ async function refreshAccessToken(): Promise<string> {
         body: JSON.stringify({ refreshToken }),
       });
       const payload = await readJson(response);
-      const data = payload.data as { accessToken?: string; refreshToken?: string } | undefined;
+      const data = payload.data as { accessToken?: string; refreshToken?: string; expiresIn?: string } | undefined;
       if (!response.ok || payload.success === false || !data?.accessToken) {
         clearSession();
         throw new ApiError('Your session has expired. Please sign in again.', 'SESSION_EXPIRED', 401);
@@ -97,7 +97,7 @@ async function refreshAccessToken(): Promise<string> {
 
       storeAccessToken(data.accessToken);
       if (data.refreshToken) {
-        storeTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken });
+        storeTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken, expiresIn: data.expiresIn });
       }
       return data.accessToken;
     } catch (err: any) {
