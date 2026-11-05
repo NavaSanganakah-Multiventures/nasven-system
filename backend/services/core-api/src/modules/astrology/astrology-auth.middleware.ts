@@ -108,7 +108,6 @@ async function enforceQuota(
 export async function astrologyAuthMiddleware(c: Context, next: Next) {
   const authHeader = c.req.header('Authorization');
   const apiKey = c.req.header('x-api-key');
-  const sourceHeader = c.req.header('x-nasven-source')?.toLowerCase();
 
   let authCtx: AstrologyAuthContext;
 
@@ -127,7 +126,7 @@ export async function astrologyAuthMiddleware(c: Context, next: Next) {
         userId: payload.userId,
         planType: planInfo.planType,
         apiKeyId: planInfo.apiKeyId,
-        source: sourceHeader === 'api' ? 'api' : 'dashboard',
+        source: 'dashboard',
       };
     } catch {
       return c.json(
