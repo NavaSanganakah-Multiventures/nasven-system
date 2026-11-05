@@ -5,6 +5,54 @@
 
 const BASE_URL = '/api/v1';
 
+let adminRefreshPromise: Promise<string | null> | null = null;
+
+export async function refreshAdminToken(): Promise<string | null> {
+  if (adminRefreshPromise) return adminRefreshPromise;
+  adminRefreshPromise = (async () => {
+    try {
+      if (typeof window === 'undefined') return null;
+      const refreshToken = localStorage.getItem('nasven_admin_refresh_token');
+      const res = await fetch(`${BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ refreshToken }),
+      });
+      const data = await res.json().catch(() => null);
+      const newAccess = data?.data?.accessToken || data?.data?.tokens?.accessToken;
+      const newRefresh = data?.data?.refreshToken || refreshToken;
+      if (res.ok && newAccess) {
+        localStorage.setItem('nasven_admin_token', newAccess);
+        if (newRefresh) localStorage.setItem('nasven_admin_refresh_token', newRefresh);
+        window.dispatchEvent(new Event('nasven_admin_auth_event'));
+        return newAccess;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      adminRefreshPromise = null;
+    }
+  })();
+  return adminRefreshPromise;
+}
+
+async function adminFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const reqInit: RequestInit = { credentials: 'include', ...init };
+  let res = await fetch(url, reqInit);
+  if (res.status === 401 && typeof window !== 'undefined') {
+    const newToken = await refreshAdminToken();
+    if (newToken) {
+      const headers = new Headers(reqInit.headers || {});
+      headers.set('Authorization', `Bearer ${newToken}`);
+      reqInit.headers = headers;
+      res = await fetch(url, reqInit);
+    }
+  }
+  return res;
+}
+
 export interface AdminPlan {
   plan_id: string;
   name: string;
@@ -90,7 +138,7 @@ export interface HostingStatusData {
 
 export const adminApi = {
   async login(email: string, password: string) {
-    const res = await fetch(`${BASE_URL}/auth/login`, {
+    const res = await adminFetch(`${BASE_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
@@ -99,14 +147,14 @@ export const adminApi = {
   },
 
   async listPlans(token: string): Promise<{ success: boolean; data?: { plans: AdminPlan[]; total: number }; error?: any }> {
-    const res = await fetch(`${BASE_URL}/subscriptions/admin/plans`, {
+    const res = await adminFetch(`${BASE_URL}/subscriptions/admin/plans`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     return res.json();
   },
 
   async createPlan(token: string, payload: any) {
-    const res = await fetch(`${BASE_URL}/subscriptions/admin/plans`, {
+    const res = await adminFetch(`${BASE_URL}/subscriptions/admin/plans`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload),
@@ -115,7 +163,7 @@ export const adminApi = {
   },
 
   async updatePlan(token: string, planId: string, payload: any) {
-    const res = await fetch(`${BASE_URL}/subscriptions/admin/plans/${planId}`, {
+    const res = await adminFetch(`${BASE_URL}/subscriptions/admin/plans/${planId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload),
@@ -124,7 +172,7 @@ export const adminApi = {
   },
 
   async deletePlan(token: string, planId: string) {
-    const res = await fetch(`${BASE_URL}/subscriptions/admin/plans/${planId}`, {
+    const res = await adminFetch(`${BASE_URL}/subscriptions/admin/plans/${planId}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -132,7 +180,7 @@ export const adminApi = {
   },
 
   async assignPlan(token: string, payload: { orgId: string; planId: string; billingCycle: string }) {
-    const res = await fetch(`${BASE_URL}/subscriptions/admin/subscriptions/assign`, {
+    const res = await adminFetch(`${BASE_URL}/subscriptions/admin/subscriptions/assign`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload),
@@ -141,7 +189,7 @@ export const adminApi = {
   },
 
   async listTenants(token: string): Promise<{ success: boolean; data?: { tenants: AdminTenant[]; total: number }; error?: any }> {
-    const res = await fetch(`${BASE_URL}/system/tenants`, {
+    const res = await adminFetch(`${BASE_URL}/system/tenants`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     return res.json();
@@ -151,7 +199,7 @@ export const adminApi = {
     token: string,
     payload: { name: string; orgType?: string; ownerEmail: string; ownerName: string; ownerPassword: string; ownerPhone?: string }
   ) {
-    const res = await fetch(`${BASE_URL}/system/tenants`, {
+    const res = await adminFetch(`${BASE_URL}/system/tenants`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload),
@@ -160,14 +208,14 @@ export const adminApi = {
   },
 
   async listPendingTenants(token: string) {
-    const res = await fetch(`${BASE_URL}/system/tenants/pending`, {
+    const res = await adminFetch(`${BASE_URL}/system/tenants/pending`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     return res.json();
   },
 
   async verifyTenant(token: string, orgId: string) {
-    const res = await fetch(`${BASE_URL}/system/tenants/${orgId}/verify`, {
+    const res = await adminFetch(`${BASE_URL}/system/tenants/${orgId}/verify`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -175,7 +223,7 @@ export const adminApi = {
   },
 
   async rejectTenant(token: string, orgId: string, reason: string) {
-    const res = await fetch(`${BASE_URL}/system/tenants/${orgId}/reject`, {
+    const res = await adminFetch(`${BASE_URL}/system/tenants/${orgId}/reject`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ reason }),
@@ -184,14 +232,14 @@ export const adminApi = {
   },
 
   async getSmtpSettings(token: string): Promise<{ success: boolean; data?: AdminSmtpSettings; error?: any }> {
-    const res = await fetch(`${BASE_URL}/settings/smtp`, {
+    const res = await adminFetch(`${BASE_URL}/settings/smtp`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     return res.json();
   },
 
   async saveSmtpSettings(token: string, payload: any) {
-    const res = await fetch(`${BASE_URL}/settings/smtp`, {
+    const res = await adminFetch(`${BASE_URL}/settings/smtp`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload),
@@ -200,7 +248,7 @@ export const adminApi = {
   },
 
   async testSmtpPing(token: string, targetEmail: string) {
-    const res = await fetch(`${BASE_URL}/settings/smtp/test`, {
+    const res = await adminFetch(`${BASE_URL}/settings/smtp/test`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ targetEmail }),
@@ -209,12 +257,12 @@ export const adminApi = {
   },
 
   async getMigrations(): Promise<{ success: boolean; data?: MigrationStatusData; error?: any }> {
-    const res = await fetch(`${BASE_URL}/system/migrations/status`);
+    const res = await adminFetch(`${BASE_URL}/system/migrations/status`);
     return res.json();
   },
 
   async applyMigrations(token: string) {
-    const res = await fetch(`${BASE_URL}/system/migrations/apply`, {
+    const res = await adminFetch(`${BASE_URL}/system/migrations/apply`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'X-Migration-Secret': 'nasven-migration-secure-key-2026' },
     });
@@ -224,14 +272,14 @@ export const adminApi = {
   // --- Sovereign Hosting Panel ---
 
   async listHostingDomains(token: string): Promise<{ success: boolean; data?: { domains: HostingDomain[]; total: number }; error?: any }> {
-    const res = await fetch(`${BASE_URL}/hosting/domains`, {
+    const res = await adminFetch(`${BASE_URL}/hosting/domains`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     return res.json();
   },
 
   async addHostingDomain(token: string, payload: { domain: string; targetPort: number; notes?: string; redirectTo?: string }) {
-    const res = await fetch(`${BASE_URL}/hosting/domains`, {
+    const res = await adminFetch(`${BASE_URL}/hosting/domains`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload),
@@ -240,7 +288,7 @@ export const adminApi = {
   },
 
   async updateHostingDomain(token: string, id: string, payload: any) {
-    const res = await fetch(`${BASE_URL}/hosting/domains/${id}`, {
+    const res = await adminFetch(`${BASE_URL}/hosting/domains/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload),
@@ -249,12 +297,12 @@ export const adminApi = {
   },
 
   async deleteHostingDomain(token: string, id: string) {
-    const res = await fetch(`${BASE_URL}/hosting/domains/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+    const res = await adminFetch(`${BASE_URL}/hosting/domains/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
     return res.json();
   },
 
   async uploadHostingCertificate(token: string, id: string, certPem: string, keyPem: string) {
-    const res = await fetch(`${BASE_URL}/hosting/domains/${id}/certificate`, {
+    const res = await adminFetch(`${BASE_URL}/hosting/domains/${id}/certificate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ certPem, keyPem }),
@@ -263,17 +311,17 @@ export const adminApi = {
   },
 
   async applyHostingConfig(token: string) {
-    const res = await fetch(`${BASE_URL}/hosting/apply`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    const res = await adminFetch(`${BASE_URL}/hosting/apply`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
     return res.json();
   },
 
   async getHostingStatus(token: string): Promise<{ success: boolean; data?: HostingStatusData; error?: any }> {
-    const res = await fetch(`${BASE_URL}/hosting/status`, { headers: { Authorization: `Bearer ${token}` } });
+    const res = await adminFetch(`${BASE_URL}/hosting/status`, { headers: { Authorization: `Bearer ${token}` } });
     return res.json();
   },
 
   async getHostingCaddyfile(token: string): Promise<{ success: boolean; data?: { caddyfile: string }; error?: any }> {
-    const res = await fetch(`${BASE_URL}/hosting/caddyfile`, { headers: { Authorization: `Bearer ${token}` } });
+    const res = await adminFetch(`${BASE_URL}/hosting/caddyfile`, { headers: { Authorization: `Bearer ${token}` } });
     return res.json();
   },
 };

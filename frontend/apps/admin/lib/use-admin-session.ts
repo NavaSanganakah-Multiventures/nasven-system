@@ -24,14 +24,16 @@ function subscribeAuth(callback: () => void) {
   };
 }
 
-export function setAdminSession(token: string | null, user: any = null) {
+export function setAdminSession(token: string | null, user: any = null, refreshToken?: string | null) {
   if (typeof window === 'undefined') return;
   if (token && user?.isSuperAdmin) {
     localStorage.setItem('nasven_admin_token', token);
     localStorage.setItem('nasven_admin_user', JSON.stringify(user));
+    if (refreshToken) localStorage.setItem('nasven_admin_refresh_token', refreshToken);
   } else {
     localStorage.removeItem('nasven_admin_token');
     localStorage.removeItem('nasven_admin_user');
+    localStorage.removeItem('nasven_admin_refresh_token');
   }
   window.dispatchEvent(new Event(AUTH_EVENT));
 }
@@ -74,7 +76,8 @@ export function useAdminSession() {
     isMounted,
     token,
     adminUser,
-    login: (authToken: string, user: unknown) => setAdminSession(authToken, user),
+    login: (authToken: string, user: unknown, refreshToken?: string | null) =>
+      setAdminSession(authToken, user, refreshToken),
     logout: () => setAdminSession(null, null),
   };
 }

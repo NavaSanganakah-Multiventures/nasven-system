@@ -5,7 +5,7 @@ import { Shield, ArrowRight, Lock, Mail } from 'lucide-react';
 import { adminApi } from '@/lib/admin-api';
 
 interface AdminLoginModalProps {
-  onSuccess: (token: string, user: any) => void;
+  onSuccess: (token: string, user: any, refreshToken?: string) => void;
 }
 
 export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
@@ -42,7 +42,7 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
           return;
         }
 
-        onSuccess(res.data.tokens.accessToken, user);
+        onSuccess(res.data.tokens.accessToken, user, res.data.tokens?.refreshToken);
       } else {
         setError(res.error?.message || 'अमान्य सुपरएडमिन क्रेडेंशियल्स। कृपया अपनी जानकारी जाँचें।');
       }

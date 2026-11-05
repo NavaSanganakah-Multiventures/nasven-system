@@ -14,17 +14,29 @@ export async function ssoAttachCookieMiddleware(c: Context, next: Next): Promise
       const body = await cloned.json();
       const token =
         body?.data?.tokens?.accessToken ||
+        body?.data?.accessToken ||
         body?.data?.token ||
         body?.tokens?.accessToken;
-      if (token && typeof token === 'string') {
-        const host = c.req.header('host') || '';
-        let domain = '';
-        if (host.includes('nasven.com')) domain = '; Domain=.nasven.com';
-        else if (host.includes('navasanganakah.com')) domain = '; Domain=.navasanganakah.com';
+      const refreshToken =
+        body?.data?.tokens?.refreshToken ||
+        body?.data?.refreshToken ||
+        body?.tokens?.refreshToken;
 
+      const host = c.req.header('host') || '';
+      let domain = '';
+      if (host.includes('nasven.com')) domain = '; Domain=.nasven.com';
+      else if (host.includes('navasanganakah.com')) domain = '; Domain=.navasanganakah.com';
+
+      if (token && typeof token === 'string') {
         c.res.headers.append(
           'Set-Cookie',
           `nasven_access_token=${token}; Path=/; Max-Age=2592000; SameSite=Lax; Secure${domain}`
+        );
+      }
+      if (refreshToken && typeof refreshToken === 'string') {
+        c.res.headers.append(
+          'Set-Cookie',
+          `nasven_refresh_token=${refreshToken}; Path=/; Max-Age=2592000; SameSite=Lax; Secure${domain}`
         );
       }
     } catch {
@@ -43,5 +55,9 @@ export async function ssoClearCookieMiddleware(c: Context, next: Next): Promise<
   c.res.headers.append(
     'Set-Cookie',
     `nasven_access_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; Secure${domain}`
+  );
+  c.res.headers.append(
+    'Set-Cookie',
+    `nasven_refresh_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; Secure${domain}`
   );
 }

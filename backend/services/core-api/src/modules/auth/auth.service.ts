@@ -210,7 +210,11 @@ export class AuthService {
       isSuperAdmin: Boolean(session.is_superadmin),
     });
 
-    return { accessToken: newAccessToken, expiresIn: '15m' };
+    return {
+      accessToken: newAccessToken,
+      refreshToken: rawRefreshToken,
+      expiresIn: '15m',
+    };
   }
 
   public static async logout(userId: string) {

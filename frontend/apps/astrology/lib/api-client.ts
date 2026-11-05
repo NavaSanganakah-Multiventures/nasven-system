@@ -30,7 +30,9 @@ export const CORE_API_BASE_URL = typeof window !== 'undefined' ? '/api/v1' : 'ht
 
 // Unified storage keys across NASVEN apps
 const NASVEN_ACCESS_TOKEN_KEY = 'nasven_access_token';
+const NASVEN_REFRESH_TOKEN_KEY = 'nasven_refresh_token';
 const ASTRO_ACCESS_TOKEN_KEY = 'astrology_nasa_access_token';
+const ASTRO_REFRESH_TOKEN_KEY = 'astrology_nasa_refresh_token';
 const USER_KEY = 'astrology_nasa_user';
 const API_KEY_KEY = 'astrology_nasa_api_key';
 
@@ -95,6 +97,31 @@ export const setAccessToken = (token: string | null): void => {
   }
 };
 
+export const getRefreshToken = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  const local = localStorage.getItem(NASVEN_REFRESH_TOKEN_KEY);
+  if (local) return local;
+  const cookie = getCookie(NASVEN_REFRESH_TOKEN_KEY);
+  if (cookie) {
+    localStorage.setItem(NASVEN_REFRESH_TOKEN_KEY, cookie);
+    return cookie;
+  }
+  return localStorage.getItem(ASTRO_REFRESH_TOKEN_KEY);
+};
+
+export const setRefreshToken = (token: string | null): void => {
+  if (typeof window === 'undefined') return;
+  if (token) {
+    localStorage.setItem(NASVEN_REFRESH_TOKEN_KEY, token);
+    localStorage.setItem(ASTRO_REFRESH_TOKEN_KEY, token);
+    setCookie(NASVEN_REFRESH_TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(NASVEN_REFRESH_TOKEN_KEY);
+    localStorage.removeItem(ASTRO_REFRESH_TOKEN_KEY);
+    clearCookie(NASVEN_REFRESH_TOKEN_KEY);
+  }
+};
+
 export const getApiKey = () =>
   typeof window !== 'undefined' ? localStorage.getItem(API_KEY_KEY) : null;
 
@@ -123,6 +150,7 @@ export const setStoredUser = <T>(user: T | null) => {
 
 export const clearAuthState = () => {
   setAccessToken(null);
+  setRefreshToken(null);
   setApiKey(null);
   setStoredUser(null);
 };
@@ -172,13 +200,60 @@ async function astroFetch(
   return fetch(url, { ...options, headers });
 }
 
+let refreshPromise: Promise<string | null> | null = null;
+
+export async function refreshAuthSession(): Promise<string | null> {
+  if (refreshPromise) return refreshPromise;
+
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) {
+    clearAuthState();
+    return null;
+  }
+
+  refreshPromise = (async () => {
+    try {
+      const res = await fetch(`${CORE_API_BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success && json?.data?.accessToken) {
+        const newAccessToken = json.data.accessToken;
+        setAccessToken(newAccessToken);
+        if (json.data.refreshToken) {
+          setRefreshToken(json.data.refreshToken);
+        }
+        return newAccessToken;
+      }
+      clearAuthState();
+      return null;
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
 export async function astroCall<T>(
   path: string,
   options: RequestInit = {},
   authMode: AuthMode = 'auto'
 ): Promise<ApiEnvelope<T>> {
   try {
-    const res = await astroFetch(path, options, authMode);
+    let res = await astroFetch(path, options, authMode);
+
+    if (res.status === 401 && (authMode === 'auto' || authMode === 'bearer')) {
+      const refreshed = await refreshAuthSession();
+      if (refreshed) {
+        res = await astroFetch(path, options, authMode);
+      }
+    }
+
     const data = await res.json().catch(() => null);
 
     if (!res.ok) {
@@ -225,5 +300,12 @@ export async function astroFetchRaw(
   options: RequestInit = {},
   authMode: AuthMode = 'auto'
 ): Promise<Response> {
-  return astroFetch(path, options, authMode);
+  let res = await astroFetch(path, options, authMode);
+  if (res.status === 401 && (authMode === 'auto' || authMode === 'bearer')) {
+    const refreshed = await refreshAuthSession();
+    if (refreshed) {
+      res = await astroFetch(path, options, authMode);
+    }
+  }
+  return res;
 }

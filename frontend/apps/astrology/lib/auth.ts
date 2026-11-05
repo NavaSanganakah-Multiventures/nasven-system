@@ -5,6 +5,7 @@ import {
   CORE_API_BASE_URL,
   astroCall,
   setAccessToken,
+  setRefreshToken,
   setApiKey,
   setStoredUser,
   clearAuthState,
@@ -31,6 +32,9 @@ export async function registerAccount(
     if (json.success && json.data) {
       if (json.data.tokens?.accessToken) {
         setAccessToken(json.data.tokens.accessToken);
+      }
+      if (json.data.tokens?.refreshToken) {
+        setRefreshToken(json.data.tokens.refreshToken);
       }
       if (json.data.astrologyApiKey) {
         setApiKey(json.data.astrologyApiKey);
@@ -81,6 +85,8 @@ export async function loginAccount(
     if (json.success && json.data) {
       const token = json.data.tokens?.accessToken;
       if (token) setAccessToken(token);
+      const refresh = json.data.tokens?.refreshToken;
+      if (refresh) setRefreshToken(refresh);
 
       // Hydrate user profile & astrology details
       const meRes = await fetchMe();

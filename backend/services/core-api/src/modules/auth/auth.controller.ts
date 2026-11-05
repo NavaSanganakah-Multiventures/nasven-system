@@ -130,14 +130,14 @@ export class AuthController {
 
   public static async refresh(c: Context) {
     try {
-      const body = await c.req.json();
-      if (!body.refreshToken) {
-        return c.json(
-          { success: false, error: { code: 'INVALID_INPUT', message: 'refreshToken is required' } },
-          400
-        );
+      const body = await c.req.json().catch(() => ({}));
+      const cookie = c.req.header('cookie') || '';
+      const m = cookie.match(/nasven_refresh_token=([^;]+)/);
+      const token = body?.refreshToken || (m ? decodeURIComponent(m[1].trim()) : null);
+      if (!token) {
+        return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'refreshToken is required' } }, 400);
       }
-      const result = await AuthService.refreshAccessToken(body.refreshToken);
+      const result = await AuthService.refreshAccessToken(token);
       return c.json({ success: true, data: result });
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'REFRESH_FAILED', message: err.message } }, 401);
