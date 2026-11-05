@@ -7,8 +7,8 @@
 **Constitutional Rule 02.5:** Universal Identity & Single User Table Law — All accounts reside strictly in `users`. Obsolete `astrology_users` dropped via Migration `0020`.
 
 All calculation endpoints support:
-- **Public API:** `x-api-key: <api_key>` header (registered user, monthly quota, allowed from any origin)
-- **Dashboard & Cross-App:** `Authorization: Bearer <access_token>` or SSO Cookie `nasven_access_token` on `Domain=.nasven.com`.
+- **Dashboard & Cross-App Portal:** `Authorization: Bearer <access_token>` header (or cross-domain SSO cookie). Attributed as `source: 'dashboard'` and consumes the user's monthly `dashboard_limit` (100 calculations/month on Free tier). Also supports optional explicit header `x-nasven-source: dashboard`.
+- **External Public API:** `x-api-key: <api_key>` header (without Bearer token, or with `x-nasven-source: api`). Attributed as `source: 'api'` and consumes the user's monthly `api_limit` (50 calls/month on Free tier).
 - **Public Guest Access:** Portal visitors without credentials receive an IP-rate-limited guest quota (50 calculations/day per IP) for basic calculators (Panchang, Kundli, Reverse, etc.). Exceeding guest quota returns HTTP 429 (`GUEST_LIMIT_REACHED`).
 
 ### CORS & Origin Security Policy

@@ -36,13 +36,21 @@ function currentMonth(): string {
   return new Date().toISOString().substring(0, 7);
 }
 
-async function resolvePlanType(userId: string): Promise<string | null> {
-  const keyRes = await db.query<{ plan_type: string }>(
-    "SELECT plan_type FROM astrology_api_keys WHERE user_id = $1 AND status = 'active' ORDER BY created_at ASC LIMIT 1",
+interface UserPlanInfo {
+  planType: string;
+  apiKeyId: string | null;
+}
+
+async function resolvePlanInfo(userId: string): Promise<UserPlanInfo | null> {
+  const keyRes = await db.query<{ id: string; plan_type: string }>(
+    "SELECT id, plan_type FROM astrology_api_keys WHERE user_id = $1 AND status = 'active' ORDER BY created_at ASC LIMIT 1",
     [userId]
   );
   if (keyRes.rows.length > 0 && keyRes.rows[0].plan_type) {
-    return keyRes.rows[0].plan_type;
+    return {
+      planType: keyRes.rows[0].plan_type,
+      apiKeyId: keyRes.rows[0].id,
+    };
   }
 
   const coreUser = await db.query<{ id: string }>(
@@ -52,13 +60,17 @@ async function resolvePlanType(userId: string): Promise<string | null> {
   if (!coreUser.rows[0]) return null;
 
   const apiKey = generateApiKey();
-  await db.query(
+  const insertRes = await db.query<{ id: string }>(
     `INSERT INTO astrology_api_keys (user_id, api_key, status, plan_type)
      VALUES ($1, $2, 'active', 'free')
-     ON CONFLICT DO NOTHING`,
+     ON CONFLICT DO NOTHING
+     RETURNING id`,
     [userId, apiKey]
   );
-  return 'free';
+  return {
+    planType: 'free',
+    apiKeyId: insertRes.rows[0]?.id || null,
+  };
 }
 
 async function enforceQuota(
@@ -94,12 +106,35 @@ async function enforceQuota(
 }
 
 export async function astrologyAuthMiddleware(c: Context, next: Next) {
-  const apiKey = c.req.header('x-api-key');
   const authHeader = c.req.header('Authorization');
+  const apiKey = c.req.header('x-api-key');
 
   let authCtx: AstrologyAuthContext;
 
-  if (apiKey) {
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.split(' ')[1];
+    try {
+      const payload = CryptoEngine.verifyAccessToken(token);
+      const planInfo = await resolvePlanInfo(payload.userId);
+      if (!planInfo) {
+        return c.json(
+          { success: false, error: { code: 'INVALID_TOKEN', message: 'Unauthorized: user no longer exists' } },
+          401
+        );
+      }
+      authCtx = {
+        userId: payload.userId,
+        planType: planInfo.planType,
+        apiKeyId: planInfo.apiKeyId,
+        source: 'dashboard',
+      };
+    } catch {
+      return c.json(
+        { success: false, error: { code: 'INVALID_TOKEN', message: 'Unauthorized: invalid or expired JWT token' } },
+        401
+      );
+    }
+  } else if (apiKey) {
     const keyRes = await db.query<ApiKeyRow>(
       `SELECT ak.id, ak.user_id, ak.status, ak.plan_type
          FROM astrology_api_keys ak
@@ -119,30 +154,12 @@ export async function astrologyAuthMiddleware(c: Context, next: Next) {
         403
       );
     }
-    authCtx = { userId: keyRow.user_id, planType: keyRow.plan_type || 'free', apiKeyId: keyRow.id, source: 'api' };
-  } else if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.split(' ')[1];
-    try {
-      const payload = CryptoEngine.verifyAccessToken(token);
-      const planType = await resolvePlanType(payload.userId);
-      if (!planType) {
-        return c.json(
-          { success: false, error: { code: 'INVALID_TOKEN', message: 'Unauthorized: user no longer exists' } },
-          401
-        );
-      }
-      authCtx = {
-        userId: payload.userId,
-        planType,
-        apiKeyId: null,
-        source: 'dashboard',
-      };
-    } catch {
-      return c.json(
-        { success: false, error: { code: 'INVALID_TOKEN', message: 'Unauthorized: invalid or expired JWT token' } },
-        401
-      );
-    }
+    authCtx = {
+      userId: keyRow.user_id,
+      planType: keyRow.plan_type || 'free',
+      apiKeyId: keyRow.id,
+      source: 'api',
+    };
   } else {
     const ip = resolveIpAddress(c);
     const guestRes = await db.query<{ count: string }>(
@@ -193,8 +210,8 @@ export async function astrologyUserMiddleware(c: Context, next: Next) {
 
   try {
     const payload = CryptoEngine.verifyAccessToken(authHeader.split(' ')[1]);
-    const planType = await resolvePlanType(payload.userId);
-    if (!planType) {
+    const planInfo = await resolvePlanInfo(payload.userId);
+    if (!planInfo) {
       return c.json(
         { success: false, error: { code: 'INVALID_TOKEN', message: 'Unauthorized: user no longer exists' } },
         401
@@ -202,8 +219,8 @@ export async function astrologyUserMiddleware(c: Context, next: Next) {
     }
     c.set('astrologyAuth', {
       userId: payload.userId,
-      planType,
-      apiKeyId: null,
+      planType: planInfo.planType,
+      apiKeyId: planInfo.apiKeyId,
       source: 'dashboard',
     } as AstrologyAuthContext);
   } catch {
