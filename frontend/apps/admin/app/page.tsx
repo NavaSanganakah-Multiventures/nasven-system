@@ -86,8 +86,8 @@ export default function AdminPage() {
     };
   }, [token]);
 
-  const handleLoginSuccess = (authToken: string, user: any) => {
-    login(authToken, user);
+  const handleLoginSuccess = (authToken: string, user: any, refreshToken?: string) => {
+    login(authToken, user, refreshToken);
     loadAllData(authToken);
   };
 

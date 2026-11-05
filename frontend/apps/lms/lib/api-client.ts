@@ -159,28 +159,46 @@ async function apiRequest(path: string, options: RequestInit = {}): Promise<Resp
   });
 }
 
+let lmsRefreshPromise: Promise<string | null> | null = null;
+
+async function executeLmsTokenRefresh(): Promise<string | null> {
+  if (lmsRefreshPromise) return lmsRefreshPromise;
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return null;
+
+  lmsRefreshPromise = (async () => {
+    try {
+      const r = await fetch(`${API_BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+      });
+      if (r.ok) {
+        const json = await r.json();
+        const accessToken = json.data?.accessToken;
+        if (accessToken) {
+          setTokens(accessToken, json.data?.refreshToken || refreshToken);
+          return accessToken;
+        }
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      lmsRefreshPromise = null;
+    }
+  })();
+
+  return lmsRefreshPromise;
+}
+
 export async function withRefresh(path: string, options: RequestInit = {}): Promise<Response> {
   const res = await apiRequest(path, options);
   if (res.status !== 401) return res;
 
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return res;
-  try {
-    const r = await fetch(`${API_BASE_URL}/auth/refresh`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken }),
-    });
-    if (r.ok) {
-      const json = await r.json();
-      const accessToken = json.data?.accessToken;
-      if (accessToken) {
-        setTokens(accessToken, refreshToken);
-        return apiRequest(path, options);
-      }
-    }
-  } catch {
-    // fall through to the original response
+  const newAccessToken = await executeLmsTokenRefresh();
+  if (newAccessToken) {
+    return apiRequest(path, options);
   }
   return res;
 }

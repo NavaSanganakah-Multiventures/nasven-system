@@ -70,33 +70,45 @@ function errorFromPayload(payload: Record<string, unknown>, status: number): Api
   return new ApiError(error.message || `API request failed with status ${status}.`, error.code || 'API_ERROR', status);
 }
 
+let booksRefreshPromise: Promise<string> | null = null;
+
 async function refreshAccessToken(): Promise<string> {
+  if (booksRefreshPromise) return booksRefreshPromise;
+
   const refreshToken = getRefreshToken();
   if (!refreshToken) {
     clearSession();
     throw new ApiError('Your session has expired. Please sign in again.', 'SESSION_EXPIRED', 401);
   }
 
-  let response: Response;
-  try {
-    response = await fetch(`${apiBaseUrl()}/api/v1/auth/refresh`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ refreshToken }),
-    });
-  } catch {
-    throw new ApiError('Unable to reach the NASVEN Core API. Check network connection.', 'NETWORK_ERROR', 0);
-  }
+  booksRefreshPromise = (async () => {
+    try {
+      const response = await fetch(`${apiBaseUrl()}/api/v1/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+      });
+      const payload = await readJson(response);
+      const data = payload.data as { accessToken?: string; refreshToken?: string } | undefined;
+      if (!response.ok || payload.success === false || !data?.accessToken) {
+        clearSession();
+        throw new ApiError('Your session has expired. Please sign in again.', 'SESSION_EXPIRED', 401);
+      }
 
-  const payload = await readJson(response);
-  const data = payload.data as { accessToken?: string } | undefined;
-  if (!response.ok || payload.success === false || !data?.accessToken) {
-    clearSession();
-    throw new ApiError('Your session has expired. Please sign in again.', 'SESSION_EXPIRED', 401);
-  }
+      storeAccessToken(data.accessToken);
+      if (data.refreshToken) {
+        storeTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken });
+      }
+      return data.accessToken;
+    } catch (err: any) {
+      if (err instanceof ApiError) throw err;
+      throw new ApiError('Unable to reach the NASVEN Core API. Check network connection.', 'NETWORK_ERROR', 0);
+    } finally {
+      booksRefreshPromise = null;
+    }
+  })();
 
-  storeAccessToken(data.accessToken);
-  return data.accessToken;
+  return booksRefreshPromise;
 }
 
 interface RequestOptions {

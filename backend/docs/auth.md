@@ -107,6 +107,28 @@ Authenticates email and password against `users`. Issues JWT tokens and cross-su
 }
 ```
 
+### 1.3 Refresh Access Token (`POST /api/v1/auth/refresh`)
+Transparently refreshes the short-lived 15-minute access token. Supports either JSON body or automatic HttpOnly cross-subdomain cookie `nasven_refresh_token`.
+* **Headers:** `Content-Type: application/json`
+* **Request Body (Optional if Cookie present):**
+```json
+{
+  "refreshToken": "e0117741..."
+}
+```
+* **Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "accessToken": "eyJhbGciOi...",
+    "refreshToken": "e0117741...",
+    "expiresIn": "15m"
+  }
+}
+```
+* **Cookies Set:** `nasven_access_token` and `nasven_refresh_token` on `Domain=.nasven.com`.
+
 ---
 
 ## 2. Protected Profile & Session Verification

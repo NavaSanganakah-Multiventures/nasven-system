@@ -1,0 +1,139 @@
+/**
+ * Integration Test: Universal Auto-Refresh Token & Cookie Lifecycle
+ * Verifies that:
+ * 1. Register/Login returns accessToken, refreshToken, and sets SSO cookies.
+ * 2. POST /api/v1/auth/refresh works via JSON body { refreshToken }.
+ * 3. POST /api/v1/auth/refresh works via Cookie header (nasven_refresh_token).
+ * 4. Refresh response provides new accessToken and returns fresh SSO cookies.
+ * 5. Invalid / missing refresh token correctly rejects with HTTP 401.
+ * 6. Logout clears both nasven_access_token and nasven_refresh_token cookies.
+ */
+
+import { app } from '../services/core-api/src/index';
+
+let passed = 0;
+let failed = 0;
+
+function assert(condition: boolean, testName: string, detail?: string) {
+  if (condition) {
+    console.log(`[PASS] ${testName}`);
+    passed++;
+  } else {
+    console.error(`[FAIL] ${testName} - ${detail || 'Assertion failed'}`);
+    failed++;
+  }
+}
+
+async function run() {
+  console.log('\n===== RUNNING UNIVERSAL AUTO-REFRESH & SSO COOKIE TEST SUITE =====\n');
+  const stamp = Date.now();
+  const email = `refresh.test.${stamp}@nasven.com`;
+  const password = 'RefreshPassword@1234';
+
+  // 1. User Registration
+  const regRes = await app.request('/api/v1/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fullName: 'Universal Refresh Tester', email, password }),
+  });
+  const regJson = await regRes.json();
+  assert(regRes.status === 201 && regJson.success, 'Registration succeeded (201)');
+
+  const accessToken = regJson.data?.tokens?.accessToken;
+  const refreshToken = regJson.data?.tokens?.refreshToken;
+  assert(Boolean(accessToken), 'Registration returned accessToken');
+  assert(Boolean(refreshToken), 'Registration returned refreshToken');
+
+  // Verify registration Set-Cookie headers
+  const regCookies = regRes.headers.get('set-cookie') || '';
+  assert(regCookies.includes('nasven_access_token'), 'Registration set-cookie includes nasven_access_token');
+  assert(regCookies.includes('nasven_refresh_token'), 'Registration set-cookie includes nasven_refresh_token');
+
+  // 2. Refresh via JSON Body
+  const refBodyRes = await app.request('/api/v1/auth/refresh', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken }),
+  });
+  const refBodyJson = await refBodyRes.json();
+  assert(refBodyRes.status === 200 && refBodyJson.success, 'POST /auth/refresh via JSON body succeeded (200)');
+  assert(Boolean(refBodyJson.data?.accessToken), 'Refresh returned new accessToken');
+  assert(Boolean(refBodyJson.data?.refreshToken), 'Refresh returned refreshToken');
+
+  const refBodyCookies = refBodyRes.headers.get('set-cookie') || '';
+  assert(refBodyCookies.includes('nasven_access_token'), 'Refresh response sets updated nasven_access_token cookie');
+  assert(refBodyCookies.includes('nasven_refresh_token'), 'Refresh response sets updated nasven_refresh_token cookie');
+
+  // 3. Refresh via Cookie Header (Zero body)
+  const refCookieRes = await app.request('/api/v1/auth/refresh', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      cookie: `nasven_refresh_token=${refreshToken}`,
+    },
+    body: JSON.stringify({}),
+  });
+  const refCookieJson = await refCookieRes.json();
+  assert(refCookieRes.status === 200 && refCookieJson.success, 'POST /auth/refresh via Cookie header succeeded (200)');
+  assert(Boolean(refCookieJson.data?.accessToken), 'Cookie refresh returned fresh accessToken');
+
+  // 4. User Login sets both tokens and cookies
+  const loginRes = await app.request('/api/v1/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  const loginJson = await loginRes.json();
+  assert(loginRes.status === 200 && loginJson.success, 'Login succeeded (200)');
+  const loginCookies = loginRes.headers.get('set-cookie') || '';
+  assert(loginCookies.includes('nasven_access_token'), 'Login set-cookie includes nasven_access_token');
+  assert(loginCookies.includes('nasven_refresh_token'), 'Login set-cookie includes nasven_refresh_token');
+
+  // 5. Invalid / Non-existent Refresh Token returns 401
+  const badRefRes = await app.request('/api/v1/auth/refresh', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken: 'invalid-non-existent-refresh-token-xyz' }),
+  });
+  assert(badRefRes.status === 401, 'Invalid refresh token rejected with 401 Unauthorized');
+
+  // 6. Missing Refresh Token returns 400 or 401
+  const emptyRefRes = await app.request('/api/v1/auth/refresh', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+  assert(emptyRefRes.status === 400 || emptyRefRes.status === 401, 'Empty refresh token rejected appropriately');
+
+  // 7. Logout clears cookies
+  const logoutRes = await app.request('/api/v1/auth/logout', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+  const logoutCookies = logoutRes.headers.get('set-cookie') || '';
+  assert(
+    logoutCookies.includes('nasven_access_token=;') || logoutCookies.includes('Max-Age=0'),
+    'Logout clears nasven_access_token cookie'
+  );
+  assert(
+    logoutCookies.includes('nasven_refresh_token=;') || logoutCookies.includes('Max-Age=0'),
+    'Logout clears nasven_refresh_token cookie'
+  );
+
+  console.log(`\n==================================================`);
+  console.log(`TOTAL PASSED: ${passed}`);
+  console.log(`TOTAL FAILED: ${failed}`);
+  console.log(`==================================================\n`);
+
+  if (failed > 0) {
+    process.exit(1);
+  }
+}
+
+run().catch((err) => {
+  console.error('Fatal test error:', err);
+  process.exit(1);
+});
