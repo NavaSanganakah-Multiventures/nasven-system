@@ -10,6 +10,7 @@ import { authMiddleware } from '../../middlewares/auth.middleware';
 export const jobsRouter = new Hono();
 
 // Client job trigger and status checks
+jobsRouter.get('/', authMiddleware, JobsController.listJobs);
 jobsRouter.post('/dispatch', authMiddleware, JobsController.dispatchJob);
 jobsRouter.get('/:job_id', authMiddleware, JobsController.getJobStatus);
 

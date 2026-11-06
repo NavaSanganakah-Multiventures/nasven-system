@@ -1,17 +1,26 @@
 # Async Heavy Compute Worker Pipeline Documentation
 
-**Modules:** `/api/v1/jobs` (Node.js Core) & `/internal/jobs/dispatch` (Python FastAPI)  
+**Modules:** `/api/v1/jobs` (Node.js Core) & `/internal/jobs/dispatch` (Python FastAPI on Port 8000)  
 **Brand:** NASVEN  
-**Security:** Secured via `INTERNAL_WORKER_SECRET` header validation
+**Security:** Secured via `INTERNAL_WORKER_SECRET` header validation (`X-Internal-Secret`)  
+**Storage Integration:** In-Built Dedicated VPS Dual-Zone Vault (`/var/nasven/storage`)
 
 ---
 
 ## 1. Architectural Pipeline
-1. Node.js Core API never executes CPU-heavy operations (PDF generation, OCR, bulk Excel/CSV, AI).
-2. Client sends request to `POST /api/v1/jobs/dispatch`.
-3. Node.js inserts a job in `system_jobs` (`status: 'PENDING'`), fires an asynchronous non-blocking HTTP call to Python FastAPI, and immediately returns `HTTP 202 Accepted` to the client.
-4. Python FastAPI processes the background task, uploads the resulting file via the Storage Adapter, and notifies Node.js via `POST /api/v1/jobs/internal/callback`.
-5. Node.js updates PostgreSQL job status to `'COMPLETED'` and broadcasts live status to client WebSockets.
+1. **Zero Node.js Event Loop Blocking:** Node.js Core API offloads all CPU-heavy tasks (PDF rendering, OCR extraction, bulk CSV/Excel ingestion, deep Vedic calculations) to the Python 3.11+ FastAPI Heavy Worker.
+2. **Atomic Dispatch (`POST /api/v1/jobs/dispatch`):**
+   - Node.js inserts the initial job record into PostgreSQL `system_jobs` (`status: 'PENDING'`).
+   - Node.js fires an asynchronous, non-blocking HTTP request to the Python FastAPI worker (`POST http://127.0.0.1:8000/internal/jobs/dispatch`).
+   - Node.js returns `HTTP 202 Accepted` immediately with the unique `jobId` and `statusEndpoint`.
+3. **Background Execution:**
+   - The Python FastAPI worker validates `X-Internal-Secret` and adds the task to `BackgroundTasks`.
+   - The task runs independently with multi-worker concurrency.
+4. **Internal Webhook Callback (`POST /api/v1/jobs/internal/callback`):**
+   - Upon task completion or failure, the Python worker sends a authenticated callback to Node.js Core API.
+   - Node.js updates PostgreSQL `system_jobs` to `status: 'COMPLETED'` or `FAILED`, recording `result`, `output_file_id`, and `error_message`.
+5. **Live Polling & Inspection (`GET /api/v1/jobs/:job_id` & `GET /api/v1/jobs`):**
+   - Authorized clients can poll job progress or list past jobs for their tenant organization.
 
 ---
 
@@ -23,13 +32,13 @@
 ```bash
 curl -X POST https://api.nasven.com/api/v1/jobs/dispatch \
   -H "Authorization: Bearer <ACCESS_TOKEN>" \
-  -H "x-org-id: org_48ae92fc01" \
   -H "Content-Type: application/json" \
   -d '{
     "jobType": "PDF_INVOICE",
     "payload": {
-      "invoiceId": "inv_1729780300_44f",
-      "template": "gst_formal_v2"
+      "invoiceId": "INV-2026-0001",
+      "customerName": "Shri Ram Infotech Solutions",
+      "totalAmount": 70800.00
     }
   }'
 ```
@@ -40,9 +49,9 @@ curl -X POST https://api.nasven.com/api/v1/jobs/dispatch \
   "success": true,
   "message": "Job dispatched to background worker pipeline",
   "data": {
-    "jobId": "job_1729780500_8fa",
+    "jobId": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
     "status": "PENDING",
-    "statusEndpoint": "/api/v1/jobs/job_1729780500_8fa"
+    "statusEndpoint": "/api/v1/jobs/f47ac10b-58cc-4372-a567-0e02b2c3d479"
   }
 }
 ```
@@ -53,7 +62,7 @@ curl -X POST https://api.nasven.com/api/v1/jobs/dispatch \
 
 **cURL Request:**
 ```bash
-curl -X GET https://api.nasven.com/api/v1/jobs/job_1729780500_8fa \
+curl -X GET https://api.nasven.com/api/v1/jobs/f47ac10b-58cc-4372-a567-0e02b2c3d479 \
   -H "Authorization: Bearer <ACCESS_TOKEN>"
 ```
 
@@ -62,15 +71,93 @@ curl -X GET https://api.nasven.com/api/v1/jobs/job_1729780500_8fa \
 {
   "success": true,
   "data": {
-    "id": "job_1729780500_8fa",
-    "orgId": "org_48ae92fc01",
-    "jobType": "PDF_INVOICE",
+    "id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+    "org_id": "0df0c883-9336-4d2c-8069-42b7cf53f18b",
+    "job_type": "PDF_INVOICE",
     "status": "COMPLETED",
-    "outputFileId": "file_1729780502_output",
+    "output_file_id": null,
+    "payload": {
+      "invoiceId": "INV-2026-0001",
+      "customerName": "Shri Ram Infotech Solutions",
+      "totalAmount": 70800.00
+    },
     "result": {
-      "processedAt": "2026-10-24T17:25:02Z",
-      "summary": "Successfully completed PDF_INVOICE"
-    }
+      "file_path": "/var/nasven/storage/private/invoices/invoice_INV-2026-0001_1762412891.pdf",
+      "file_name": "invoice_INV-2026-0001_1762412891.pdf",
+      "file_size": 2840,
+      "invoice_id": "INV-2026-0001",
+      "customer_name": "Shri Ram Infotech Solutions"
+    },
+    "error_message": null,
+    "created_at": "2026-11-06T02:28:11.000Z",
+    "updated_at": "2026-11-06T02:28:12.000Z"
   }
 }
 ```
+
+---
+
+### 2.3 List Organization Jobs (`GET /api/v1/jobs`)
+
+**cURL Request:**
+```bash
+curl -X GET https://api.nasven.com/api/v1/jobs \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+**Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "total": 1,
+  "data": [
+    {
+      "id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+      "org_id": "0df0c883-9336-4d2c-8069-42b7cf53f18b",
+      "job_type": "PDF_INVOICE",
+      "status": "COMPLETED",
+      "created_at": "2026-11-06T02:28:11.000Z"
+    }
+  ]
+}
+```
+
+---
+
+### 2.4 Internal Worker Callback (`POST /api/v1/jobs/internal/callback`)
+
+*Invoked strictly by Python Heavy Worker with `X-Internal-Secret`.*
+
+**Request Payload:**
+```json
+{
+  "jobId": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+  "status": "COMPLETED",
+  "result": {
+    "file_path": "/var/nasven/storage/private/invoices/invoice_INV-2026-0001_1762412891.pdf",
+    "file_size": 2840
+  },
+  "outputFileId": null,
+  "errorMessage": null
+}
+```
+
+**Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "message": "Job status updated",
+  "data": { "id": "f47ac10b-58cc-4372-a567-0e02b2c3d479", "status": "COMPLETED" }
+}
+```
+
+---
+
+## 3. Supported Job Types
+| Job Type | Description | Output |
+|---|---|---|
+| `PDF_INVOICE` | GST Tax Invoice PDF generation | PDF file written to `/var/nasven/storage/private/invoices/` |
+| `PDF_REPORT` | Custom Financial / Academic report | Branded PDF file |
+| `BULK_IMPORT` | Bulk CSV/Excel student/contact ingestion | Summary statistics & validation error report |
+| `OCR_EXTRACT` | Document and receipt optical character recognition | Extracted JSON text and confidence scores |
+| `ASTROLOGY_DEEP_REPORT` | 50+ page comprehensive Vedic Horoscope | Detailed Mahadasha, transit, and gemstone payload |
