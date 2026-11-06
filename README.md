@@ -72,7 +72,13 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Zero-Env Database Law:** `DATABASE_URL` is permanently eliminated. PostgreSQL connects locally via `127.0.0.1:5432` and is blocked by UFW from the external internet.
 * **Dual-Zone Storage Vault:** Public assets streamable via `/api/v1/storage/public/:file_id`; confidential records protected under `/api/v1/storage/files/:file_id` requiring valid JWT and tenant authorization.
 
-### D. Code Modularity & Documentation Duties (Rule 06, 12, 13, 14)
+### D. Sovereign Disaster Recovery & Encrypted Backups (Rule 11)
+* **3-2-1 Backup Strategy:** Primary VPS + Local 7-day snapshot cache (`/var/nasven/backups`) + Off-site Cloudflare R2 Vault (`nasven-backups/snapshots`).
+* **Zero-Knowledge Military Encryption:** Snapshots are encrypted with `OpenSSL AES-256-CBC` and PBKDF2 (100,000 iterations). Raw database dumps, file vaults, and secrets are unreadable without the Master Passphrase.
+* **1-Command Outbound Pull Restore:** Brand-new Ubuntu VPS instances restore in under 5 minutes with zero cloud lock-in via `sudo bash infrastructure/scripts/vps-disaster-restore.sh`.
+* **Superadmin Control APIs:** `POST /api/v1/system/backups/trigger`, `GET /api/v1/system/backups`, and `GET /api/v1/system/backups/status`.
+
+### E. Code Modularity & Documentation Duties (Rule 06, 12, 13, 14)
 * **Rule 12 (Sub-250 Lines):** No single file in `backend/services/core-api/src` may exceed 250 lines. Modularity is enforced by CI.
 * **Rule 13 (Real-Time API Docs):** Whenever an endpoint is added or modified, `backend/docs/<module>.md` MUST be updated in the exact same turn.
 * **Rule 14 (README Synchronization):** Whenever major architectural laws, modules, or capabilities are introduced, the root `README.md` MUST be updated in the exact same turn.
@@ -116,6 +122,7 @@ npx tsx backend/tests/test-org-scoped-roles-and-limits.ts      # Org-Scoped Role
 npx tsx backend/tests/test-books-payments-and-pdf.ts           # Books GST Invoicing & Payments
 npx tsx backend/tests/test-crm-deals-and-desk-sla.ts           # CRM Deals Pipeline & Desk SLA
 npx tsx backend/tests/test-astrology-deep-reports.ts           # Ephemeris & Worker Dispatch
+npx tsx backend/tests/test-backup-and-disaster-recovery.ts        # Sovereign Backup & Disaster Recovery API
 ```
 
 ---

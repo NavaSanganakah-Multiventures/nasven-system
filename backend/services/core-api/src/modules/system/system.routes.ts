@@ -6,6 +6,7 @@
 import { Hono } from 'hono';
 import { SystemController } from './system.controller';
 import { TenantVerificationController } from './tenant-verification.controller';
+import { BackupController } from './backup.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
 
@@ -16,6 +17,11 @@ systemRouter.get('/migrations/status', SystemController.getMigrationStatus);
 
 // Migration execution (protected by X-Migration-Secret)
 systemRouter.post('/migrations/apply', SystemController.applyMigrations);
+
+// Sovereign Backup & Disaster Recovery (Superadmin-only)
+systemRouter.get('/backups/status', authMiddleware, superAdminOnlyMiddleware(), BackupController.getStatus);
+systemRouter.get('/backups', authMiddleware, superAdminOnlyMiddleware(), BackupController.listSnapshots);
+systemRouter.post('/backups/trigger', authMiddleware, superAdminOnlyMiddleware(), BackupController.triggerBackup);
 
 // Tenant directory inspection (protected by Superadmin strictly)
 systemRouter.get('/tenants', authMiddleware, superAdminOnlyMiddleware(), SystemController.listTenants);
