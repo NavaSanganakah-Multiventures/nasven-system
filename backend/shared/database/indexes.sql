@@ -28,6 +28,9 @@ CREATE INDEX IF NOT EXISTS idx_jobs_status_type ON system_jobs (status, job_type
 CREATE INDEX IF NOT EXISTS idx_crm_org_created ON crm_contacts (org_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_crm_org_status ON crm_contacts (org_id, lead_status);
 CREATE INDEX IF NOT EXISTS idx_crm_email ON crm_contacts (org_id, email);
+CREATE INDEX IF NOT EXISTS idx_crm_deals_org_created ON crm_deals (org_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_crm_deals_org_stage ON crm_deals (org_id, pipeline_stage);
+CREATE INDEX IF NOT EXISTS idx_crm_deals_contact ON crm_deals (org_id, contact_id);
 
 -- LMS Module Indexes
 DO $$
@@ -48,6 +51,7 @@ CREATE INDEX IF NOT EXISTS idx_books_deleted ON books_invoices (org_id, is_delet
 CREATE INDEX IF NOT EXISTS idx_desk_org_created ON desk_tickets (org_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_desk_org_status ON desk_tickets (org_id, status);
 CREATE INDEX IF NOT EXISTS idx_desk_assigned ON desk_tickets (org_id, assigned_to);
+CREATE INDEX IF NOT EXISTS idx_desk_messages_ticket ON desk_ticket_messages (org_id, ticket_id, created_at ASC);
 
 
 -- LMS Marketplace & School Management ERP Indexes

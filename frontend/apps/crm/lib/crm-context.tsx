@@ -1,14 +1,30 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, useMemo } from 'react';
-import { Contact, CreateContactInput, LeadStatus, UpdateContactInput, AiAnalysisResult } from './types';
+import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react';
+import {
+  Contact,
+  CreateContactInput,
+  LeadStatus,
+  UpdateContactInput,
+  AiAnalysisResult,
+  Deal,
+  CreateDealInput,
+  DealStage,
+  PipelineSummary,
+  DeskTicket,
+  CreateTicketInput,
+  TicketStatus,
+} from './types';
 import { apiClient } from './api-client';
 
 interface CrmContextType {
   contacts: Contact[];
+  deals: Deal[];
+  dealSummary: PipelineSummary | null;
+  tickets: DeskTicket[];
   isLoading: boolean;
-  activeTab: 'dashboard' | 'pipeline' | 'contacts' | 'reports';
-  setActiveTab: (tab: 'dashboard' | 'pipeline' | 'contacts' | 'reports') => void;
+  activeTab: 'dashboard' | 'pipeline' | 'contacts' | 'reports' | 'desk';
+  setActiveTab: (tab: 'dashboard' | 'pipeline' | 'contacts' | 'reports' | 'desk') => void;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
   statusFilter: LeadStatus | 'ALL';
@@ -19,6 +35,8 @@ interface CrmContextType {
   setActiveContact: (c: Contact | null) => void;
   isCreateModalOpen: boolean;
   setIsCreateModalOpen: (b: boolean) => void;
+  isCreateDealModalOpen: boolean;
+  setIsCreateDealModalOpen: (b: boolean) => void;
   editingContact: Contact | null;
   setEditingContact: (c: Contact | null) => void;
   deletingContact: Contact | null;
@@ -31,6 +49,14 @@ interface CrmContextType {
   deleteContact: (id: string) => Promise<void>;
   runAiAnalysis: (contact: Contact) => Promise<AiAnalysisResult>;
   exportCsv: () => void;
+  createDeal: (input: CreateDealInput) => Promise<Deal>;
+  updateDealStage: (id: string, newStage: DealStage) => Promise<void>;
+  deleteDeal: (id: string) => Promise<void>;
+  refreshDeals: () => Promise<void>;
+  createTicket: (input: CreateTicketInput) => Promise<DeskTicket>;
+  updateTicketStatus: (id: string, status: TicketStatus, assignedTo?: string) => Promise<void>;
+  escalateTicket: (id: string) => Promise<void>;
+  refreshTickets: () => Promise<void>;
   stats: {
     total: number;
     new: number;
@@ -42,6 +68,10 @@ interface CrmContextType {
     conversionRate: number;
     aiAnalyzedCount: number;
     hotLeadsCount: number;
+    totalDeals: number;
+    totalPipelineValue: number;
+    openTickets: number;
+    breachedTickets: number;
   };
 }
 
@@ -49,37 +79,70 @@ const CrmContext = createContext<CrmContextType | undefined>(undefined);
 
 export function CrmProvider({ children }: { children: React.ReactNode }) {
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [deals, setDeals] = useState<Deal[]>([]);
+  const [dealSummary, setDealSummary] = useState<PipelineSummary | null>(null);
+  const [tickets, setTickets] = useState<DeskTicket[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'pipeline' | 'contacts' | 'reports'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'pipeline' | 'contacts' | 'reports' | 'desk'>('dashboard');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<LeadStatus | 'ALL'>('ALL');
   const [cityFilter, setCityFilter] = useState<string>('ALL');
   const [activeContact, setActiveContact] = useState<Contact | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
+  const [isCreateDealModalOpen, setIsCreateDealModalOpen] = useState<boolean>(false);
   const [editingContact, setEditingContact] = useState<Contact | null>(null);
   const [deletingContact, setDeletingContact] = useState<Contact | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
     setTimeout(() => {
       setToastMessage((prev) => (prev === msg ? null : prev));
     }, 3500);
-  };
+  }, []);
+
+  const refreshDeals = useCallback(async () => {
+    try {
+      const [dealsRes, summaryRes] = await Promise.all([
+        apiClient.listDeals(),
+        apiClient.getDealSummary(),
+      ]);
+      setDeals(dealsRes.deals);
+      setDealSummary(summaryRes);
+    } catch {
+      showToast('Deals sync offline (using sandbox)');
+    }
+  }, [showToast]);
+
+  const refreshTickets = useCallback(async () => {
+    try {
+      const ticketsRes = await apiClient.listTickets();
+      setTickets(ticketsRes.tickets);
+    } catch {
+      showToast('Desk sync offline (using sandbox)');
+    }
+  }, [showToast]);
 
   useEffect(() => {
     let isMounted = true;
-    apiClient
-      .listContacts(100, 0)
-      .then((res) => {
+    Promise.all([
+      apiClient.listContacts(100, 0),
+      apiClient.listDeals().catch(() => ({ total: 0, deals: [] })),
+      apiClient.getDealSummary().catch(() => null),
+      apiClient.listTickets().catch(() => ({ total: 0, tickets: [] })),
+    ])
+      .then(([contactsRes, dealsRes, summaryRes, ticketsRes]) => {
         if (isMounted) {
-          setContacts(res.contacts);
+          setContacts(contactsRes.contacts);
+          setDeals(dealsRes.deals);
+          setDealSummary(summaryRes);
+          setTickets(ticketsRes.tickets);
           setIsLoading(false);
         }
       })
       .catch(() => {
         if (isMounted) {
-          showToast('Failed to load contacts from VPS');
+          showToast('Failed to load data from VPS');
           setIsLoading(false);
         }
       });
@@ -87,7 +150,7 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [showToast]);
 
   const createContact = async (input: CreateContactInput): Promise<Contact> => {
     const created = await apiClient.createContact(input);
@@ -97,7 +160,6 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateContactStatus = async (id: string, newStatus: LeadStatus) => {
-    // Optimistic update
     const previous = [...contacts];
     setContacts((prev) =>
       prev.map((c) => (c.id === id ? { ...c, lead_status: newStatus, updated_at: new Date().toISOString() } : c))
@@ -118,114 +180,153 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
     if (activeContact?.id === id) {
       setActiveContact(updated);
     }
-    showToast(`Lead details updated for ${updated.first_name}`);
+    showToast(`Lead updated: ${updated.first_name}`);
     return updated;
   };
 
-  const deleteContact = async (id: string) => {
+  const deleteContact = async (id: string): Promise<void> => {
     await apiClient.deleteContact(id);
     setContacts((prev) => prev.filter((c) => c.id !== id));
     if (activeContact?.id === id) setActiveContact(null);
-    showToast('Lead removed from CRM');
+    showToast('Contact deleted successfully');
   };
 
   const runAiAnalysis = async (contact: Contact): Promise<AiAnalysisResult> => {
-    const leadText = `${contact.custom_fields.institutionName || ''} in ${contact.custom_fields.city || ''}. Contact: ${contact.first_name} ${contact.last_name}.`;
-    const notes = `${contact.custom_fields.notes || ''}`;
-    const result = await apiClient.analyzeLead(leadText, notes);
-
-    // Save score and tier into contact
+    const text = `${contact.first_name} ${contact.last_name} ${contact.custom_fields.notes || ''} ${contact.custom_fields.institutionName || ''}`;
+    const result = await apiClient.analyzeLead(text, contact.custom_fields.notes);
     await updateContact(contact.id, {
       customFields: {
         ...contact.custom_fields,
         leadScore: result.leadScore,
         qualityTier: result.qualityTier,
-        recommendedNextStep: result.recommendedNextStep,
       },
     });
-
-    showToast(`AI Analysis complete: Score ${result.leadScore}/100 (${result.qualityTier})`);
+    showToast(`AI Analysis Complete: Score ${result.leadScore} (${result.qualityTier})`);
     return result;
   };
 
   const exportCsv = () => {
-    if (contacts.length === 0) {
-      showToast('No contacts to export');
-      return;
-    }
-
-    const headers = [
-      'ID',
-      'First Name',
-      'Last Name',
-      'Email',
-      'Phone',
-      'Status',
-      'Institution',
-      'City',
-      'Source',
-      'Lead Score',
-      'Quality Tier',
-      'Created At',
-    ];
-
+    const headers = ['First Name', 'Last Name', 'Email', 'Phone', 'Status', 'City', 'Institution'];
     const rows = contacts.map((c) => [
-      c.id,
-      `"${c.first_name}"`,
-      `"${c.last_name}"`,
-      `"${c.email}"`,
-      `"${c.phone}"`,
-      `"${c.lead_status}"`,
-      `"${c.custom_fields.institutionName || ''}"`,
-      `"${c.custom_fields.city || ''}"`,
-      `"${c.custom_fields.source || ''}"`,
-      c.custom_fields.leadScore ?? '',
-      c.custom_fields.qualityTier ?? '',
-      `"${c.created_at}"`,
+      c.first_name,
+      c.last_name,
+      c.email,
+      c.phone,
+      c.lead_status,
+      c.custom_fields.city || '',
+      c.custom_fields.institutionName || '',
     ]);
 
-    const csvContent = [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `nasven_crm_leads_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `nasven_contacts_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToast('Exported CSV report successfully');
+    showToast('Contacts CSV exported successfully');
+  };
+
+  // Deals operations
+  const createDeal = async (input: CreateDealInput): Promise<Deal> => {
+    const created = await apiClient.createDeal(input);
+    setDeals((prev) => [created, ...prev]);
+    showToast(`Deal created: ${created.title}`);
+    refreshDeals();
+    return created;
+  };
+
+  const updateDealStage = async (id: string, newStage: DealStage) => {
+    const previous = [...deals];
+    setDeals((prev) =>
+      prev.map((d) => (d.id === id ? { ...d, pipeline_stage: newStage, updated_at: new Date().toISOString() } : d))
+    );
+
+    try {
+      await apiClient.updateDealStage(id, newStage);
+      showToast(`Deal stage updated to ${newStage}`);
+      refreshDeals();
+    } catch {
+      setDeals(previous);
+      showToast('Failed to update deal stage');
+    }
+  };
+
+  const deleteDeal = async (id: string): Promise<void> => {
+    await apiClient.deleteDeal(id);
+    setDeals((prev) => prev.filter((d) => d.id !== id));
+    showToast('Deal removed successfully');
+    refreshDeals();
+  };
+
+  // Desk operations
+  const createTicket = async (input: CreateTicketInput): Promise<DeskTicket> => {
+    const created = await apiClient.createTicket(input);
+    setTickets((prev) => [created, ...prev]);
+    showToast(`Support Ticket #${created.id.slice(0, 8)} created`);
+    return created;
+  };
+
+  const updateTicketStatus = async (id: string, status: TicketStatus, assignedTo?: string) => {
+    const updated = await apiClient.updateTicketStatus(id, status, assignedTo);
+    setTickets((prev) => prev.map((t) => (t.id === id ? updated : t)));
+    showToast(`Ticket status updated to ${status}`);
+  };
+
+  const escalateTicket = async (id: string) => {
+    const escalated = await apiClient.escalateTicket(id);
+    setTickets((prev) => prev.map((t) => (t.id === id ? escalated : t)));
+    showToast(`Ticket #${id.slice(0, 8)} ESCALATED to ${escalated.priority}!`);
   };
 
   const stats = useMemo(() => {
     const total = contacts.length;
-    const newCount = contacts.filter((c) => c.lead_status === 'NEW').length;
-    const contacted = contacts.filter((c) => c.lead_status === 'CONTACTED').length;
-    const qualified = contacts.filter((c) => c.lead_status === 'QUALIFIED').length;
-    const proposalSent = contacts.filter((c) => c.lead_status === 'PROPOSAL_SENT').length;
-    const converted = contacts.filter((c) => c.lead_status === 'CONVERTED').length;
-    const lost = contacts.filter((c) => c.lead_status === 'LOST').length;
-    const conversionRate = total > 0 ? Math.round((converted / total) * 100) : 0;
-    const aiAnalyzedCount = contacts.filter((c) => c.custom_fields.leadScore !== undefined).length;
-    const hotLeadsCount = contacts.filter((c) => c.custom_fields.qualityTier === 'HOT' || (c.custom_fields.leadScore || 0) >= 80).length;
+    let n = 0, c = 0, q = 0, p = 0, cv = 0, l = 0, ai = 0, hot = 0;
+
+    for (const item of contacts) {
+      if (item.lead_status === 'NEW') n++;
+      else if (item.lead_status === 'CONTACTED') c++;
+      else if (item.lead_status === 'QUALIFIED') q++;
+      else if (item.lead_status === 'PROPOSAL_SENT') p++;
+      else if (item.lead_status === 'CONVERTED') cv++;
+      else if (item.lead_status === 'LOST') l++;
+
+      if (item.custom_fields.leadScore !== undefined) ai++;
+      if (item.custom_fields.qualityTier === 'HOT' || (item.custom_fields.leadScore && item.custom_fields.leadScore >= 80)) hot++;
+    }
+
+    const conversionRate = total > 0 ? Math.round((cv / total) * 100) : 0;
+    const totalDeals = deals.length;
+    const totalPipelineValue = deals.reduce((acc, curr) => acc + Number(curr.amount || 0), 0);
+    const openTickets = tickets.filter((t) => t.status === 'OPEN' || t.status === 'IN_PROGRESS').length;
+    const breachedTickets = tickets.filter((t) => t.sla?.isBreached).length;
 
     return {
       total,
-      new: newCount,
-      contacted,
-      qualified,
-      proposalSent,
-      converted,
-      lost,
+      new: n,
+      contacted: c,
+      qualified: q,
+      proposalSent: p,
+      converted: cv,
+      lost: l,
       conversionRate,
-      aiAnalyzedCount,
-      hotLeadsCount,
+      aiAnalyzedCount: ai,
+      hotLeadsCount: hot,
+      totalDeals,
+      totalPipelineValue,
+      openTickets,
+      breachedTickets,
     };
-  }, [contacts]);
+  }, [contacts, deals, tickets]);
 
   return (
     <CrmContext.Provider
       value={{
         contacts,
+        deals,
+        dealSummary,
+        tickets,
         isLoading,
         activeTab,
         setActiveTab,
@@ -239,6 +340,8 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
         setActiveContact,
         isCreateModalOpen,
         setIsCreateModalOpen,
+        isCreateDealModalOpen,
+        setIsCreateDealModalOpen,
         editingContact,
         setEditingContact,
         deletingContact,
@@ -251,6 +354,14 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
         deleteContact,
         runAiAnalysis,
         exportCsv,
+        createDeal,
+        updateDealStage,
+        deleteDeal,
+        refreshDeals,
+        createTicket,
+        updateTicketStatus,
+        escalateTicket,
+        refreshTickets,
         stats,
       }}
     >
