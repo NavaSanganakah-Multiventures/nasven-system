@@ -59,3 +59,17 @@
 1. Production health checks report the TRUTH: DB unreachable = HTTP 503.
 2. Silent `|| true` on migration/DB operations is forbidden in production paths.
 3. Failure is loud and logged; failures are never masked by mock fallback in production.
+
+## 7. Zero-Env Database Law & Network Isolation
+
+1. **Permanent DATABASE_URL Elimination:** `DATABASE_URL` is permanently eliminated from all `.env` and `.env.example` files.
+2. **Localhost Unix Domain / Loopback Only:** Database connects internally via `127.0.0.1:5432` / local Unix domain socket.
+3. **Strict Firewall Isolation:** Port 5432 is permanently blocked by UFW from the external internet. All external access occurs exclusively through authenticated REST APIs (`https://api.nasven.com/api/v1/*`). Direct external DB connections are forbidden.
+
+## 8. Organization-Scoped RBAC Boundaries & Dual-Zone Storage Vault
+
+1. **Strict Context Boundaries:** All permissions are evaluated strictly within the context of the active `(org_id, user_id)` in `organization_members`. A user who is enrolled as `STUDENT` in an educational institute CANNOT access that organization's financial ledgers, GST invoicing, or administrative settings (enforced via `rbacMiddleware` returning HTTP 403 Forbidden).
+2. **Sovereign Multi-Org Provisioning:** Any authenticated user may 1-click auto-provision their separate `BUSINESS` organization (`POST /api/v1/auth/ensure-business-org`) where they are `OWNER` with full Books and CRM permissions, with 100% mathematical data isolation between the two distinct `org_id` UUIDs.
+3. **Dual-Zone Vault Storage Security:** In-built VPS local storage (`/var/nasven/storage`) is strictly partitioned:
+   - **Public Zone (`public/`):** Streamable directly via `/api/v1/storage/public/:file_id` without authentication (avatars, banners, course thumbnails).
+   - **Private Vault (`private/`):** Strictly protected under `/api/v1/storage/files/:file_id` requiring valid JWT and tenant `org_id` authorization. Unauthorized callers receive HTTP 403 Forbidden. Zero external cloud storage lock-in.

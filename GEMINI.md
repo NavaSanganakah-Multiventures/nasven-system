@@ -127,6 +127,8 @@ When developing locally or reviewing a specific frontend application without run
    - Every operational table MUST include `org_id UUID` with composite B-Tree indexes (`INDEX (org_id, created_at DESC)`) to bound RAM search depth to 3-4 hops (~0.1-0.2ms lookup), sustaining billions (अरबों) of records without performance degradation.
    - High-volume transactional tables leverage PostgreSQL Declarative Partitioning (Hash by `org_id` or Range by `created_at`).
    - Heavy compute tasks (PDFs, OCR, bulk exports, AI) are dispatched to the standalone Python FastAPI Heavy Worker (`HTTP 202 Accepted`), preserving primary database availability.
+11. **Mandatory Real-Time README.md Synchronization Duty (Rule 14):**
+   - Whenever architectural laws, new modules, major capabilities, or constitutional rules are added, modified, or refactored, the developer/AI MUST immediately update the root `README.md` in the exact same turn to reflect system architecture, active services, and operational guides.
 
 ---
 
