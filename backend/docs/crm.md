@@ -204,3 +204,36 @@ curl -X DELETE https://api.nasven.com/api/v1/crm/deals/8c42289f-8566-4c4c-bbf9-7
   -H "Authorization: Bearer <ACCESS_TOKEN>" \
   -H "x-org-id: org_48ae92fc01"
 ```
+
+---
+
+### 2.8 Universal 360° Profile (`GET /api/v1/crm/contacts/:id/profile-360`)
+Sovereign Cross-Module Mesh (Rule 09): Merges CRM contact information, Books invoices & ledger balances, LMS enrolled courses, and Desk support tickets in a single sub-millisecond call.
+
+**cURL Request:**
+```bash
+curl -X GET https://api.nasven.com/api/v1/crm/contacts/con_1729780100_9b2/profile-360 \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+**Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "contact": { "id": "con_1729780100_9b2", "fullName": "Ramesh Sharma", "email": "ramesh@example.com" },
+    "metrics": {
+      "totalBilled": 75000,
+      "totalPaid": 50000,
+      "outstandingBalance": 25000,
+      "openTicketsCount": 1,
+      "activeCoursesCount": 2,
+      "dealsCount": 1
+    },
+    "books": { "invoices": [...] },
+    "lms": { "enrollments": [...] },
+    "desk": { "tickets": [...] },
+    "crm": { "deals": [...] }
+  }
+}
+```

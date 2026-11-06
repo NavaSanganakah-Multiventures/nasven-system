@@ -37,6 +37,7 @@
 | `06-code-quality.md` | Rule 12, type/lint gates, module isolation |
 | `07-secrets-and-env.md` | Secret lifecycle (create, store, rotate) |
 | `08-ai-governance.md` | AI/agent guardrails |
+| `09-sovereign-cross-module-data-mesh.md` | Sovereign in-database cross-module mesh (zero-copy sync, multi-module orgs) |
 
 ## 4. Enforcement (नियम लागू करना)
 

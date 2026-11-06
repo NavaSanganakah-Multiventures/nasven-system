@@ -231,3 +231,29 @@ Verifies if a student can legally be enrolled in a target school/gurukul without
   "allow_concurrent_coaching": true
 }
 ```
+
+---
+
+### 3.4 Organization Multi-Module Enablement (`GET / PUT /api/v1/auth/org-modules`)
+Sovereign Cross-Module Mesh (Rule 09): Allows organizations to dynamically enable/disable suite modules (`lms`, `books`, `crm`, `astrology`, `desk`, `yagya`) under a single sovereign `org_id`.
+* **GET /org-modules:** Retrieves active modules for the organization.
+* **PUT /org-modules:** Updates enabled modules (requires `OWNER` or `ADMIN`).
+* **Request Body:**
+```json
+{
+  "enabledModules": ["lms", "books", "crm", "astrology", "desk"]
+}
+```
+* **Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "message": "Organization modules updated successfully",
+  "data": {
+    "orgId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+    "orgName": "Aditya Gurukul & Vedic Sansthan",
+    "orgType": "GURUKUL",
+    "enabledModules": ["lms", "books", "crm", "astrology", "desk"]
+  }
+}
+```
