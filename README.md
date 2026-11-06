@@ -71,6 +71,7 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **1-Click Business Provisioning (`POST /api/v1/auth/ensure-business-org`):** Authenticated users (including students) can activate their separate business workspace where they are `OWNER` with Books/CRM rights, guaranteeing 100% mathematical data isolation from educational organizations.
 * **Zero-Env Database Law:** `DATABASE_URL` is permanently eliminated. PostgreSQL connects locally via `127.0.0.1:5432` and is blocked by UFW from the external internet.
 * **Dual-Zone Storage Vault:** Public assets streamable via `/api/v1/storage/public/:file_id`; confidential records protected under `/api/v1/storage/files/:file_id` requiring valid JWT and tenant authorization.
+* **Superadmin Perimeter IP Guard & Access Hardening (Rule 02.9):** Dual-layer IP allowlist (`ADMIN_ALLOWED_IPS`) with CIDR subnet and wildcard matching on Next.js (`frontend/apps/admin/middleware.ts`) and Core API (`superAdminOnlyMiddleware`). Unauthorized IPs are blocked with HTTP 403 `FORBIDDEN_IP_RESTRICTED`. Includes emergency rescue key (`ADMIN_EMERGENCY_KEY`) for secure bypass during dynamic IP reassignment.
 
 ### D. Sovereign Disaster Recovery & Encrypted Backups (Rule 11)
 * **3-2-1 Backup Strategy:** Primary VPS + Local 7-day snapshot cache (`/var/nasven/backups`) + Off-site Cloudflare R2 Vault (`nasven-backups/snapshots`).

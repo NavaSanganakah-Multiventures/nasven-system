@@ -30,7 +30,7 @@
 | File | Topic |
 | ---- | ----- |
 | `01-branching-and-git.md` | Branch workflow — **direct work on main is FORBIDDEN** |
-| `02-security.md` | Security constitution (universal single users table, least privilege, TLS) |
+| `02-security.md` | Security constitution (universal single users table, least privilege, TLS, superadmin IP allowlist) |
 | `03-infrastructure-vps.md` | VPS, Caddy, ports, hosting panel |
 | `04-database-migrations.md` | Additive migrations, immutability |
 | `05-deployment.md` | Deploy and release discipline |

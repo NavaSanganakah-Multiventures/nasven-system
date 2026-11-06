@@ -257,3 +257,49 @@ Sovereign Cross-Module Mesh (Rule 09): Allows organizations to dynamically enabl
   }
 }
 ```
+
+---
+
+## 4. Superadmin Access Hardening & IP Allowlist Protection
+
+### 4.1 Overview & Architecture (Rule 02.9)
+Access to the Superadmin Master Console (`admin.nasven.com`) and all platform-level administrative API endpoints (`/api/v1/system/*`, `/api/v1/hosting/*`, `/api/v1/subscriptions/admin/*`) is strictly constrained to authorized administrative networks via dual-layer enforcement:
+1. **Next.js Perimeter Guard (`frontend/apps/admin/middleware.ts`):** Rejects unauthorized browser connections before rendering the admin console.
+2. **Core API RBAC Guard (`backend/services/core-api/src/middlewares/rbac.middleware.ts`):** Validates client IP on every administrative API request.
+
+### 4.2 Configuration Parameters
+* `ADMIN_ALLOWED_IPS`: Comma-separated list of permitted IPv4/IPv6 addresses, CIDR subnets (e.g. `103.21.0.0/16`), or prefix wildcards (`103.21.*`). When empty or containing `*`, all IPs are allowed (development mode). Loopback addresses (`127.0.0.1`, `::1`) are permanently allowed for internal automation.
+* `ADMIN_EMERGENCY_KEY`: High-entropy cryptographic secret. When provided via request header or query parameter, safely bypasses IP restrictions if an administrator's IP changes unexpectedly.
+
+### 4.3 Headers & Detection
+* **IP Detection Precedence:**
+  1. `cf-connecting-ip` (Cloudflare Edge IP)
+  2. `x-real-ip` (Caddy reverse proxy IP)
+  3. `x-forwarded-for` (First proxy hop)
+  4. Loopback (`127.0.0.1`)
+* **Emergency Bypass Header:** `x-admin-rescue-key: <ADMIN_EMERGENCY_KEY>`
+* **Emergency Bypass Query Parameter:** `?admin_rescue_key=<ADMIN_EMERGENCY_KEY>`
+
+### 4.4 Error Responses
+* **IP Restricted (HTTP 403 Forbidden):**
+```json
+{
+  "success": false,
+  "error": {
+    "code": "FORBIDDEN_IP_RESTRICTED",
+    "message": "Access denied: Client IP 203.0.113.199 is not authorized for administrative operations.",
+    "clientIp": "203.0.113.199"
+  }
+}
+```
+
+* **Superadmin Privilege Required (HTTP 403 Forbidden):**
+```json
+{
+  "success": false,
+  "error": {
+    "code": "FORBIDDEN_SUPERADMIN_ONLY",
+    "message": "Access denied: Master System Superadmin privileges required."
+  }
+}
+```
