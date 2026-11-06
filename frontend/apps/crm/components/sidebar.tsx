@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   LogOut,
   ChevronRight,
+  LifeBuoy,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useCrm } from '@/lib/crm-context';
@@ -27,15 +28,21 @@ export function Sidebar() {
     },
     {
       id: 'pipeline' as const,
-      label: 'Pipeline Funnel',
+      label: 'Deals & Pipeline',
       icon: GitPullRequest,
-      count: stats.qualified + stats.new,
+      count: stats.totalDeals,
     },
     {
       id: 'contacts' as const,
       label: 'Contacts & Leads',
       icon: Users,
       count: stats.total,
+    },
+    {
+      id: 'desk' as const,
+      label: 'Desk Support & SLA',
+      icon: LifeBuoy,
+      count: stats.openTickets,
     },
     {
       id: 'reports' as const,

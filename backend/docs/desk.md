@@ -6,24 +6,76 @@
 
 ---
 
-## 1. Table Schema (`desk_tickets`)
+## 1. Table Schemas
+
+### 1.1 `desk_tickets`
 * **Foreign Keys:**
   * `org_id REFERENCES organizations(id) ON DELETE CASCADE`
   * `creator_id REFERENCES users(id) ON DELETE CASCADE`
   * `assigned_to REFERENCES users(id) ON DELETE SET NULL`
-* **Indexes:** Composite `INDEX (org_id, created_at DESC)`, `INDEX (org_id, status)`
+* **Indexes:** Composite `INDEX (org_id, created_at DESC)`, `INDEX (org_id, status)`, `INDEX (org_id, assigned_to)`
+* **Priority Levels & SLA Targets:**
+  * `URGENT`: 2 Hours SLA
+  * `HIGH`: 8 Hours SLA
+  * `MEDIUM`: 24 Hours SLA
+  * `LOW`: 48 Hours SLA
+
+### 1.2 `desk_ticket_messages`
+* **Foreign Keys:**
+  * `org_id REFERENCES organizations(id) ON DELETE CASCADE`
+  * `ticket_id REFERENCES desk_tickets(id) ON DELETE CASCADE`
+  * `sender_id REFERENCES users(id) ON DELETE CASCADE`
+* **Indexes:** Composite `INDEX (org_id, ticket_id, created_at ASC)`
 
 ---
 
 ## 2. API Endpoints
 
 ### 2.1 List Tickets (`GET /api/v1/desk/tickets`)
+Query Parameters: `status` (`'OPEN'`, `'IN_PROGRESS'`, `'RESOLVED'`, `'CLOSED'`), `priority`, `sla` (`'breached'`, `'active'`).
 
 **cURL Request:**
 ```bash
-curl -X GET https://api.nasven.com/api/v1/desk/tickets \
+curl -X GET "https://api.nasven.com/api/v1/desk/tickets?status=OPEN&sla=breached" \
   -H "Authorization: Bearer <ACCESS_TOKEN>" \
   -H "x-org-id: org_48ae92fc01"
+```
+
+**Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "total": 1,
+    "tickets": [
+      {
+        "id": "tkt_1729780400_33a",
+        "org_id": "00000000-0000-0000-0000-000000000001",
+        "creator_id": "00000000-0000-0000-0000-000000000101",
+        "assigned_to": "00000000-0000-0000-0000-000000000102",
+        "subject": "Inquiry regarding Gurukul batch scheduling",
+        "description": "Please assist in configuring evening slot attendance.",
+        "priority": "HIGH",
+        "status": "OPEN",
+        "sla_due_at": "2026-11-06T18:00:00.000Z",
+        "is_escalated": false,
+        "resolved_at": null,
+        "created_at": "2026-11-06T10:00:00.000Z",
+        "updated_at": "2026-11-06T10:00:00.000Z",
+        "creator_name": "Acharya Pandit Dheerendra Tripathi",
+        "creator_email": "admin@navasanganakah.com",
+        "assigned_name": "Support Staff",
+        "assigned_email": "support@nasven.com",
+        "sla": {
+          "slaHours": 8,
+          "slaDueAt": "2026-11-06T18:00:00.000Z",
+          "isBreached": false,
+          "hoursRemaining": 7.5
+        }
+      }
+    ]
+  }
+}
 ```
 
 ---
@@ -38,26 +90,9 @@ curl -X POST https://api.nasven.com/api/v1/desk/tickets \
   -H "Content-Type: application/json" \
   -d '{
     "subject": "Inquiry regarding Gurukul batch scheduling",
-    "priority": "HIGH",
-    "description": "Please assist in configuring evening slot attendance."
+    "description": "Please assist in configuring evening slot attendance.",
+    "priority": "HIGH"
   }'
-```
-
-**Success Response (HTTP 201 Created):**
-```json
-{
-  "success": true,
-  "data": {
-    "id": "tkt_1729780400_33a",
-    "orgId": "org_48ae92fc01",
-    "creatorId": "usr_99bf21ab45",
-    "subject": "Inquiry regarding Gurukul batch scheduling",
-    "priority": "HIGH",
-    "status": "OPEN",
-    "assignedTo": null,
-    "createdAt": "2026-10-24T17:20:00.000Z"
-  }
-}
 ```
 
 ---
@@ -72,6 +107,41 @@ curl -X PATCH https://api.nasven.com/api/v1/desk/tickets/tkt_1729780400_33a/stat
   -H "Content-Type: application/json" \
   -d '{
     "status": "RESOLVED",
-    "assignedTo": "usr_support_agent_01"
+    "assignedTo": "00000000-0000-0000-0000-000000000102"
+  }'
+```
+
+---
+
+### 2.4 Escalate Ticket SLA (`PATCH /api/v1/desk/tickets/:id/escalate`)
+Marks ticket `is_escalated = true` and boosts priority level.
+
+**cURL Request:**
+```bash
+curl -X PATCH https://api.nasven.com/api/v1/desk/tickets/tkt_1729780400_33a/escalate \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "x-org-id: org_48ae92fc01"
+```
+
+---
+
+### 2.5 Ticket Messages & Conversations (`GET / POST /api/v1/desk/tickets/:id/messages`)
+
+**List Messages:**
+```bash
+curl -X GET https://api.nasven.com/api/v1/desk/tickets/tkt_1729780400_33a/messages \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "x-org-id: org_48ae92fc01"
+```
+
+**Add Reply / Message:**
+```bash
+curl -X POST https://api.nasven.com/api/v1/desk/tickets/tkt_1729780400_33a/messages \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "x-org-id: org_48ae92fc01" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "message": "We have resolved the timetable slot conflict. Please verify on your portal.",
+    "isInternal": false
   }'
 ```

@@ -6,10 +6,22 @@
 
 ---
 
-## 1. Table Schema (`crm_contacts`)
+## 1. Table Schemas
+
+### 1.1 `crm_contacts`
 * **Foreign Key:** `org_id REFERENCES organizations(id) ON DELETE CASCADE`
 * **Indexes:** Composite B-Tree `INDEX (org_id, created_at DESC)`, `INDEX (org_id, lead_status)`
 * **JSONB Fields:** `custom_fields` for custom lead attributes
+
+### 1.2 `crm_deals`
+* **Foreign Keys:**
+  * `org_id REFERENCES organizations(id) ON DELETE CASCADE`
+  * `contact_id REFERENCES crm_contacts(id) ON DELETE SET NULL`
+* **Indexes:**
+  * `INDEX (org_id, created_at DESC)`
+  * `INDEX (org_id, pipeline_stage)`
+  * `INDEX (org_id, contact_id)`
+* **Pipeline Stages:** `'QUALIFICATION'`, `'PROPOSAL'`, `'NEGOTIATION'`, `'CLOSED_WON'`, `'CLOSED_LOST'`
 
 ---
 
@@ -66,4 +78,129 @@ curl -X POST https://api.nasven.com/api/v1/crm/contacts \
     "leadStatus": "QUALIFIED",
     "customFields": { "city": "Biaora", "source": "Website Form" }
   }'
+```
+
+---
+
+### 2.3 List Deals (`GET /api/v1/crm/deals`)
+Query Parameters: `stage` (e.g. `'QUALIFICATION'`, `'PROPOSAL'`, etc.), `contactId`, `limit` (default: 50), `offset` (default: 0).
+
+**cURL Request:**
+```bash
+curl -X GET "https://api.nasven.com/api/v1/crm/deals?stage=QUALIFICATION" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "x-org-id: org_48ae92fc01"
+```
+
+**Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "total": 1,
+    "limit": 50,
+    "offset": 0,
+    "deals": [
+      {
+        "id": "8c42289f-8566-4c4c-bbf9-715a9ffc5d01",
+        "org_id": "00000000-0000-0000-0000-000000000001",
+        "title": "Gurukul ERP Implementation - Suthaliya",
+        "contact_id": "con_1729780100_9b2",
+        "pipeline_stage": "QUALIFICATION",
+        "amount": 250000.00,
+        "currency": "INR",
+        "probability": 40,
+        "expected_close_date": "2026-12-15",
+        "notes": "Decision maker meeting scheduled",
+        "custom_fields": { "territory": "MP-Central" },
+        "contact_first_name": "Ramesh",
+        "contact_last_name": "Sharma",
+        "contact_email": "ramesh@example.com",
+        "contact_phone": "+919876543210",
+        "created_at": "2026-11-06T10:00:00.000Z",
+        "updated_at": "2026-11-06T10:00:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+---
+
+### 2.4 Get Deals Summary (`GET /api/v1/crm/deals/summary`)
+Returns aggregated metrics grouped by pipeline stage, total valuation, and win rate.
+
+**cURL Request:**
+```bash
+curl -X GET https://api.nasven.com/api/v1/crm/deals/summary \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "x-org-id: org_48ae92fc01"
+```
+
+**Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "stages": {
+      "QUALIFICATION": { "count": 3, "totalAmount": 750000.00 },
+      "PROPOSAL": { "count": 2, "totalAmount": 500000.00 },
+      "NEGOTIATION": { "count": 1, "totalAmount": 300000.00 },
+      "CLOSED_WON": { "count": 4, "totalAmount": 1200000.00 },
+      "CLOSED_LOST": { "count": 1, "totalAmount": 150000.00 }
+    },
+    "totalDeals": 11,
+    "totalValue": 2900000.00,
+    "wonValue": 1200000.00,
+    "wonCount": 4,
+    "winRate": 36
+  }
+}
+```
+
+---
+
+### 2.5 Create Deal (`POST /api/v1/crm/deals`)
+
+**cURL Request:**
+```bash
+curl -X POST https://api.nasven.com/api/v1/crm/deals \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "x-org-id: org_48ae92fc01" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Aditya Gurukul Multi-Branch ERP",
+    "contactId": "con_1729780100_9b2",
+    "pipelineStage": "QUALIFICATION",
+    "amount": 350000,
+    "currency": "INR",
+    "probability": 50,
+    "expectedCloseDate": "2026-12-31",
+    "notes": "Custom Vedic calendar module requested"
+  }'
+```
+
+---
+
+### 2.6 Update Deal Stage (`PATCH /api/v1/crm/deals/:id/stage`)
+Optimized for Kanban drag-and-drop operations.
+
+**cURL Request:**
+```bash
+curl -X PATCH https://api.nasven.com/api/v1/crm/deals/8c42289f-8566-4c4c-bbf9-715a9ffc5d01/stage \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "x-org-id: org_48ae92fc01" \
+  -H "Content-Type: application/json" \
+  -d '{ "stage": "PROPOSAL" }'
+```
+
+---
+
+### 2.7 Delete Deal (`DELETE /api/v1/crm/deals/:id`)
+
+**cURL Request:**
+```bash
+curl -X DELETE https://api.nasven.com/api/v1/crm/deals/8c42289f-8566-4c4c-bbf9-715a9ffc5d01 \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "x-org-id: org_48ae92fc01"
 ```

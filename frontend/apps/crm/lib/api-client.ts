@@ -5,8 +5,18 @@ import {
   CreateContactInput,
   UpdateContactInput,
   User,
+  Deal,
+  CreateDealInput,
+  UpdateDealInput,
+  DealStage,
+  PipelineSummary,
+  DeskTicket,
+  CreateTicketInput,
+  TicketStatus,
+  TicketPriority,
+  TicketMessage,
 } from './types';
-import { INITIAL_CONTACTS, INITIAL_USER } from './mock-data';
+import { INITIAL_CONTACTS, INITIAL_USER, INITIAL_DEALS, INITIAL_TICKETS } from './mock-data';
 
 
 function getCookieDomain(): string {
@@ -50,6 +60,8 @@ class NasvenApiClient {
   private refreshSubscribers: ((token: string) => void)[] = [];
   private fallbackStoreKey = 'nasven_crm_contacts_v1';
   private fallbackUserKey = 'nasven_crm_user_v1';
+  private fallbackDealsKey = 'nasven_crm_deals_v1';
+  private fallbackTicketsKey = 'nasven_crm_tickets_v1';
 
   constructor(baseUrl: string = DEFAULT_BASE_URL) {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
@@ -70,6 +82,12 @@ class NasvenApiClient {
     }
     if (!localStorage.getItem(this.fallbackUserKey)) {
       localStorage.setItem(this.fallbackUserKey, JSON.stringify(INITIAL_USER));
+    }
+    if (!localStorage.getItem(this.fallbackDealsKey)) {
+      localStorage.setItem(this.fallbackDealsKey, JSON.stringify(INITIAL_DEALS));
+    }
+    if (!localStorage.getItem(this.fallbackTicketsKey)) {
+      localStorage.setItem(this.fallbackTicketsKey, JSON.stringify(INITIAL_TICKETS));
     }
   }
 
@@ -346,6 +364,122 @@ class NasvenApiClient {
       return { data: result as unknown as T, isFallback: true };
     }
 
+    // /api/v1/crm/deals/summary
+    if (endpoint.includes('/api/v1/crm/deals/summary')) {
+      const deals: Deal[] = JSON.parse(localStorage.getItem(this.fallbackDealsKey) || '[]');
+      const stages: Record<string, { count: number; totalAmount: number }> = {};
+      let totalDeals = 0;
+      let totalValue = 0;
+      let wonValue = 0;
+      let wonCount = 0;
+
+      for (const d of deals) {
+        totalDeals++;
+        const amt = Number(d.amount || 0);
+        totalValue += amt;
+        if (!stages[d.pipeline_stage]) stages[d.pipeline_stage] = { count: 0, totalAmount: 0 };
+        stages[d.pipeline_stage].count++;
+        stages[d.pipeline_stage].totalAmount += amt;
+        if (d.pipeline_stage === 'CLOSED_WON') {
+          wonCount++;
+          wonValue += amt;
+        }
+      }
+
+      const summary: PipelineSummary = {
+        stages,
+        totalDeals,
+        totalValue,
+        wonValue,
+        wonCount,
+        winRate: totalDeals > 0 ? Math.round((wonCount / totalDeals) * 100) : 0,
+      };
+      return { data: summary as unknown as T, isFallback: true };
+    }
+
+    // /api/v1/crm/deals
+    if (endpoint.includes('/api/v1/crm/deals')) {
+      let deals: Deal[] = JSON.parse(localStorage.getItem(this.fallbackDealsKey) || '[]');
+
+      if (method === 'GET') {
+        return { data: { total: deals.length, limit: 50, offset: 0, deals } as unknown as T, isFallback: true };
+      }
+
+      if (method === 'POST') {
+        const body = options.body ? JSON.parse(options.body as string) : {};
+        const newDeal: Deal = {
+          id: 'deal_' + Date.now(),
+          org_id: 'org_default',
+          title: body.title,
+          contact_id: body.contactId || null,
+          pipeline_stage: body.pipelineStage || 'QUALIFICATION',
+          amount: Number(body.amount || 0),
+          currency: body.currency || 'INR',
+          probability: Number(body.probability || 20),
+          expected_close_date: body.expectedCloseDate || null,
+          notes: body.notes || null,
+          custom_fields: body.customFields || {},
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        };
+        deals.unshift(newDeal);
+        localStorage.setItem(this.fallbackDealsKey, JSON.stringify(deals));
+        return { data: newDeal as unknown as T, isFallback: true };
+      }
+
+      if (method === 'PATCH' && endpoint.includes('/stage')) {
+        const parts = endpoint.split('/');
+        const id = parts[parts.length - 2];
+        const body = options.body ? JSON.parse(options.body as string) : {};
+        deals = deals.map((d) => (d.id === id ? { ...d, pipeline_stage: body.stage, updated_at: new Date().toISOString() } : d));
+        localStorage.setItem(this.fallbackDealsKey, JSON.stringify(deals));
+        const updated = deals.find((d) => d.id === id);
+        return { data: updated as unknown as T, isFallback: true };
+      }
+
+      if (method === 'DELETE') {
+        const parts = endpoint.split('/');
+        const id = parts[parts.length - 1];
+        deals = deals.filter((d) => d.id !== id);
+        localStorage.setItem(this.fallbackDealsKey, JSON.stringify(deals));
+        return { data: { success: true } as unknown as T, isFallback: true };
+      }
+    }
+
+    // /api/v1/desk/tickets
+    if (endpoint.includes('/api/v1/desk/tickets')) {
+      let tickets: DeskTicket[] = JSON.parse(localStorage.getItem(this.fallbackTicketsKey) || '[]');
+
+      if (method === 'GET') {
+        return { data: { total: tickets.length, tickets } as unknown as T, isFallback: true };
+      }
+
+      if (method === 'POST') {
+        const body = options.body ? JSON.parse(options.body as string) : {};
+        const newTicket: DeskTicket = {
+          id: 'tkt_' + Date.now(),
+          org_id: 'org_default',
+          creator_id: 'usr_default',
+          subject: body.subject,
+          description: body.description || null,
+          priority: body.priority || 'MEDIUM',
+          status: 'OPEN',
+          is_escalated: false,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          sla: {
+            slaHours: 24,
+            slaDueAt: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+            isBreached: false,
+            hoursRemaining: 24,
+          },
+        };
+        tickets.unshift(newTicket);
+        localStorage.setItem(this.fallbackTicketsKey, JSON.stringify(tickets));
+        return { data: newTicket as unknown as T, isFallback: true };
+      }
+    }
+
     throw new Error(`Endpoint fallback not configured: ${endpoint}`);
   }
 
@@ -426,6 +560,99 @@ class NasvenApiClient {
     const res = await this.request<AiAnalysisResult>('/api/v1/ai/analyze-lead', {
       method: 'POST',
       body: JSON.stringify({ leadText, notes }),
+    });
+    return res.data;
+  }
+
+  // --------------------------------------------------------------------------
+  // Deals Pipeline SDK
+  // --------------------------------------------------------------------------
+  public async listDeals(stage?: string): Promise<{ total: number; deals: Deal[] }> {
+    const query = stage && stage !== 'ALL' ? `?stage=${stage}` : '';
+    const res = await this.request<{ total: number; limit: number; offset: number; deals: Deal[] }>(
+      `/api/v1/crm/deals${query}`,
+      { method: 'GET' }
+    );
+    return { total: res.data.total, deals: res.data.deals };
+  }
+
+  public async getDealSummary(): Promise<PipelineSummary> {
+    const res = await this.request<PipelineSummary>('/api/v1/crm/deals/summary', { method: 'GET' });
+    return res.data;
+  }
+
+  public async createDeal(input: CreateDealInput): Promise<Deal> {
+    const res = await this.request<Deal>('/api/v1/crm/deals', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    return res.data;
+  }
+
+  public async updateDealStage(id: string, stage: DealStage): Promise<Deal> {
+    const res = await this.request<Deal>(`/api/v1/crm/deals/${id}/stage`, {
+      method: 'PATCH',
+      body: JSON.stringify({ stage }),
+    });
+    return res.data;
+  }
+
+  public async deleteDeal(id: string): Promise<{ success: boolean }> {
+    const res = await this.request<{ success: boolean }>(`/api/v1/crm/deals/${id}`, {
+      method: 'DELETE',
+    });
+    return res.data;
+  }
+
+  // --------------------------------------------------------------------------
+  // Desk & SLA Support SDK
+  // --------------------------------------------------------------------------
+  public async listTickets(status?: string, priority?: string, sla?: string): Promise<{ total: number; tickets: DeskTicket[] }> {
+    const params = new URLSearchParams();
+    if (status && status !== 'ALL') params.set('status', status);
+    if (priority && priority !== 'ALL') params.set('priority', priority);
+    if (sla) params.set('sla', sla);
+    const query = params.toString() ? `?${params.toString()}` : '';
+    const res = await this.request<{ total: number; tickets: DeskTicket[] }>(`/api/v1/desk/tickets${query}`, {
+      method: 'GET',
+    });
+    return res.data;
+  }
+
+  public async createTicket(input: CreateTicketInput): Promise<DeskTicket> {
+    const res = await this.request<DeskTicket>('/api/v1/desk/tickets', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    return res.data;
+  }
+
+  public async updateTicketStatus(id: string, status: TicketStatus, assignedTo?: string): Promise<DeskTicket> {
+    const res = await this.request<DeskTicket>(`/api/v1/desk/tickets/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, assignedTo }),
+    });
+    return res.data;
+  }
+
+  public async escalateTicket(id: string): Promise<DeskTicket> {
+    const res = await this.request<DeskTicket>(`/api/v1/desk/tickets/${id}/escalate`, {
+      method: 'PATCH',
+    });
+    return res.data;
+  }
+
+  public async listTicketMessages(id: string): Promise<{ total: number; messages: TicketMessage[] }> {
+    const res = await this.request<{ total: number; messages: TicketMessage[] }>(`/api/v1/desk/tickets/${id}/messages`, {
+      method: 'GET',
+    });
+    return res.data;
+  }
+
+  public async createTicketMessage(id: string, message: string, isInternal = false): Promise<TicketMessage> {
+    const res = await this.request<TicketMessage>(`/api/v1/desk/tickets/${id}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ message, isInternal }),
     });
     return res.data;
   }

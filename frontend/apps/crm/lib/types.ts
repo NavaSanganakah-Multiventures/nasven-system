@@ -84,3 +84,121 @@ export interface AiAnalysisResult {
   provider: string;
   latencyMs: number;
 }
+
+// ----------------------------------------------------------------------------
+// CRM Deals & Sales Pipeline Architecture
+// ----------------------------------------------------------------------------
+
+export type DealStage =
+  | 'QUALIFICATION'
+  | 'PROPOSAL'
+  | 'NEGOTIATION'
+  | 'CLOSED_WON'
+  | 'CLOSED_LOST';
+
+export interface Deal {
+  id: string;
+  org_id: string;
+  title: string;
+  contact_id?: string | null;
+  pipeline_stage: DealStage;
+  amount: number;
+  currency: string;
+  probability: number;
+  expected_close_date?: string | null;
+  notes?: string | null;
+  custom_fields?: Record<string, unknown>;
+  contact_first_name?: string | null;
+  contact_last_name?: string | null;
+  contact_email?: string | null;
+  contact_phone?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateDealInput {
+  title: string;
+  contactId?: string | null;
+  pipelineStage?: DealStage;
+  amount?: number;
+  currency?: string;
+  probability?: number;
+  expectedCloseDate?: string | null;
+  notes?: string | null;
+  customFields?: Record<string, unknown>;
+}
+
+export interface UpdateDealInput {
+  title?: string;
+  contactId?: string | null;
+  pipelineStage?: DealStage;
+  amount?: number;
+  currency?: string;
+  probability?: number;
+  expectedCloseDate?: string | null;
+  notes?: string | null;
+  customFields?: Record<string, unknown>;
+}
+
+export interface PipelineSummary {
+  stages: Record<string, { count: number; totalAmount: number }>;
+  totalDeals: number;
+  totalValue: number;
+  wonValue: number;
+  wonCount: number;
+  winRate: number;
+}
+
+// ----------------------------------------------------------------------------
+// Desk (Support, Helpdesk & SLA Escalation) Architecture
+// ----------------------------------------------------------------------------
+
+export type TicketPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+export type TicketStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
+
+export interface DeskTicketSla {
+  slaHours: number;
+  slaDueAt: string;
+  isBreached: boolean;
+  hoursRemaining: number;
+}
+
+export interface DeskTicket {
+  id: string;
+  org_id: string;
+  creator_id: string;
+  assigned_to?: string | null;
+  subject: string;
+  description?: string | null;
+  priority: TicketPriority;
+  status: TicketStatus;
+  sla_due_at?: string | null;
+  is_escalated: boolean;
+  resolved_at?: string | null;
+  created_at: string;
+  updated_at: string;
+  creator_name?: string | null;
+  creator_email?: string | null;
+  assigned_name?: string | null;
+  assigned_email?: string | null;
+  sla?: DeskTicketSla;
+}
+
+export interface CreateTicketInput {
+  subject: string;
+  description?: string;
+  priority?: TicketPriority;
+}
+
+export interface TicketMessage {
+  id: string;
+  org_id: string;
+  ticket_id: string;
+  sender_id: string;
+  message: string;
+  is_internal: boolean;
+  created_at: string;
+  sender_name?: string | null;
+  sender_email?: string | null;
+  sender_role?: string | null;
+}

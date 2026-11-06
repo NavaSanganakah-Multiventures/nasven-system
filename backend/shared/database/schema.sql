@@ -171,8 +171,40 @@ CREATE TABLE IF NOT EXISTS desk_tickets (
     creator_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     assigned_to UUID REFERENCES users(id) ON DELETE SET NULL,
     subject VARCHAR(255) NOT NULL,
+    description TEXT,
     priority VARCHAR(20) NOT NULL DEFAULT 'MEDIUM', -- 'LOW', 'MEDIUM', 'HIGH', 'URGENT'
     status VARCHAR(30) NOT NULL DEFAULT 'OPEN', -- 'OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'
+    sla_due_at TIMESTAMPTZ,
+    is_escalated BOOLEAN NOT NULL DEFAULT FALSE,
+    resolved_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Desk Ticket Messages & Audit
+CREATE TABLE IF NOT EXISTS desk_ticket_messages (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    ticket_id UUID NOT NULL REFERENCES desk_tickets(id) ON DELETE CASCADE,
+    sender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    message TEXT NOT NULL,
+    is_internal BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- CRM Deals & Pipelines
+CREATE TABLE IF NOT EXISTS crm_deals (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    title VARCHAR(200) NOT NULL,
+    contact_id UUID REFERENCES crm_contacts(id) ON DELETE SET NULL,
+    pipeline_stage VARCHAR(50) NOT NULL DEFAULT 'QUALIFICATION',
+    amount NUMERIC(15, 2) NOT NULL DEFAULT 0.00,
+    currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+    probability INT NOT NULL DEFAULT 20,
+    expected_close_date DATE,
+    notes TEXT,
+    custom_fields JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

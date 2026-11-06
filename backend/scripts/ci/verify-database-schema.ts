@@ -46,6 +46,7 @@ const REQUIRED_TABLES = [
   'books_invoices',
   'books_payments',
   'desk_tickets',
+  'desk_ticket_messages',
   'system_jobs',
   // Hosting Panel
   'hosting_domains',
@@ -72,6 +73,7 @@ const MULTI_TENANT_TABLES = [
   'books_invoices',
   'books_payments',
   'desk_tickets',
+  'desk_ticket_messages',
   'system_jobs',
   'media_files',
 ];

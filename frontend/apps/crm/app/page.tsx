@@ -9,8 +9,10 @@ import { DashboardView } from '@/components/views/dashboard-view';
 import { PipelineView } from '@/components/views/pipeline-view';
 import { ContactsView } from '@/components/views/contacts-view';
 import { ReportsView } from '@/components/views/reports-view';
+import { DeskView } from '@/components/views/desk-view';
 import { LoginView } from '@/components/views/login-view';
 import { CreateContactModal } from '@/components/modals/create-contact-modal';
+import { CreateDealModal } from '@/components/modals/create-deal-modal';
 import { EditContactModal } from '@/components/modals/edit-contact-modal';
 import { DeleteConfirmDialog } from '@/components/modals/delete-confirm-dialog';
 import { ContactDetailDrawer } from '@/components/drawers/contact-detail-drawer';
@@ -48,6 +50,7 @@ function MainAppContent() {
             {activeTab === 'dashboard' && <DashboardView />}
             {activeTab === 'pipeline' && <PipelineView />}
             {activeTab === 'contacts' && <ContactsView />}
+            {activeTab === 'desk' && <DeskView />}
             {activeTab === 'reports' && <ReportsView />}
           </div>
         </main>
@@ -55,6 +58,7 @@ function MainAppContent() {
 
       {/* Modals & Slide-out Drawers */}
       <CreateContactModal />
+      <CreateDealModal />
       <EditContactModal />
       <DeleteConfirmDialog />
       <ContactDetailDrawer />

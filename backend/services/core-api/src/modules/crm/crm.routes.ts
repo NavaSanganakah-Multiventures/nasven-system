@@ -5,6 +5,8 @@
 
 import { Hono } from 'hono';
 import { CrmController } from './crm.controller';
+import { CrmDealsController } from './crm.deals.controller';
+import { CrmDealsPipelineController } from './crm.deals.pipeline.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { rbacMiddleware } from '../../middlewares/rbac.middleware';
 
@@ -12,8 +14,18 @@ export const crmRouter = new Hono();
 
 crmRouter.use('*', authMiddleware);
 
+// Contacts & Leads
 crmRouter.get('/contacts', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmController.listContacts);
 crmRouter.get('/contacts/:id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmController.getContact);
 crmRouter.post('/contacts', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmController.createContact);
 crmRouter.put('/contacts/:id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmController.updateContact);
 crmRouter.delete('/contacts/:id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), CrmController.deleteContact);
+
+// Deals & Sales Pipeline
+crmRouter.get('/deals/summary', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmDealsPipelineController.getDealSummary);
+crmRouter.get('/deals', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmDealsController.listDeals);
+crmRouter.get('/deals/:id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmDealsController.getDeal);
+crmRouter.post('/deals', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmDealsController.createDeal);
+crmRouter.put('/deals/:id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmDealsController.updateDeal);
+crmRouter.patch('/deals/:id/stage', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmDealsPipelineController.updateDealStage);
+crmRouter.delete('/deals/:id', rbacMiddleware(['OWNER', 'ADMIN']), CrmDealsController.deleteDeal);
