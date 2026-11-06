@@ -3,12 +3,13 @@
  * Books Module — Type Definitions & Contracts
  */
 
-export type InvoiceStatus = 'DRAFT' | 'ISSUED' | 'PAID' | 'CANCELLED';
+export type InvoiceStatus = 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID' | 'CANCELLED';
 
 export interface InvoiceLineItem {
   description: string;
   qty: number;
   unitPrice: number;
+  hsnCode?: string;
 }
 
 export interface BooksInvoice {
@@ -28,12 +29,59 @@ export interface BooksInvoice {
   subtotal_amount: number | string;
   total_amount: number | string;
   tax_amount: number | string;
+  paid_amount: number | string;
   status: InvoiceStatus;
   line_items: InvoiceLineItem[] | string;
   is_deleted: boolean;
   deleted_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface BooksPayment {
+  id: string;
+  org_id: string;
+  invoice_id: string;
+  amount: number | string;
+  currency: string;
+  payment_method: string;
+  transaction_reference: string;
+  receipt_number: string | null;
+  notes: string | null;
+  status: string;
+  paid_at: string;
+  created_at: string;
+}
+
+export interface RecordPaymentInput {
+  amount: number;
+  paymentMethod: string;
+  transactionReference?: string;
+  receiptNumber?: string;
+  notes?: string;
+  paidAt?: string;
+}
+
+export interface CustomerLedgerSummary {
+  customerName: string;
+  customerGstin: string | null;
+  customerEmail: string | null;
+  customerPhone: string | null;
+  totalBilled: number;
+  totalPaid: number;
+  outstandingBalance: number;
+  invoicesCount: number;
+}
+
+export interface GstReportSummary {
+  period: string;
+  totalInvoices: number;
+  taxableTurnover: number;
+  totalCgst: number;
+  totalSgst: number;
+  totalIgst: number;
+  totalTax: number;
+  grossTurnover: number;
 }
 
 export interface CreateInvoiceInput {

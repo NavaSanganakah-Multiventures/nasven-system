@@ -140,12 +140,28 @@ CREATE TABLE IF NOT EXISTS books_invoices (
     customer_name VARCHAR(150) NOT NULL,
     total_amount NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
     tax_amount NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
-    status VARCHAR(30) NOT NULL DEFAULT 'DRAFT', -- 'DRAFT', 'ISSUED', 'PAID', 'CANCELLED'
+    paid_amount NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    status VARCHAR(30) NOT NULL DEFAULT 'DRAFT', -- 'DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'CANCELLED'
     line_items JSONB NOT NULL DEFAULT '[]'::jsonb,
     is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
     deleted_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_org_invoice_no UNIQUE (org_id, invoice_number)
+);
+
+-- Books / Invoice Payment Receipts
+CREATE TABLE IF NOT EXISTS books_payments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE RESTRICT,
+    invoice_id UUID NOT NULL REFERENCES books_invoices(id) ON DELETE RESTRICT,
+    payment_number VARCHAR(80) NOT NULL,
+    amount NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    payment_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    payment_method VARCHAR(50) NOT NULL DEFAULT 'BANK_TRANSFER',
+    reference_number VARCHAR(100),
+    notes TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_org_payment_no UNIQUE (org_id, payment_number)
 );
 
 -- Desk / Support Tickets

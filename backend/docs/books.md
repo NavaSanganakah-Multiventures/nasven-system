@@ -167,3 +167,139 @@ Authorization: Bearer <ACCESS_TOKEN>
   "message": "Invoice soft-deleted safely. Ledger historical integrity preserved."
 }
 ```
+
+---
+
+### 2.6 Render / Download GST Tax Invoice PDF / HTML
+`GET https://api.nasven.com/api/v1/books/invoices/:id/pdf`
+
+**Query Parameters:**
+* `print` (optional): Set to `true` to trigger automatic browser print window on load.
+
+**Response:**
+* Content-Type: `text/html; charset=utf-8`
+* Official sovereign A4 printable GST tax invoice with company details, SAC/HSN codes, CGST/SGST breakdown, and authorized signature.
+
+---
+
+### 2.7 Record Payment Receipt on Invoice
+`POST https://api.nasven.com/api/v1/books/invoices/:id/payments`
+
+**Request Body:**
+```json
+{
+  "amount": 25000.00,
+  "paymentMethod": "UPI",
+  "transactionReference": "UPI-IND-88492019",
+  "receiptNumber": "RCP-2026-0010",
+  "notes": "Advance settlement received via PhonePe"
+}
+```
+
+**Success Response (HTTP 201 Created):**
+```json
+{
+  "success": true,
+  "message": "Payment recorded and invoice balance updated successfully",
+  "data": {
+    "payment": {
+      "id": "e98e4c70-1a2c-473d-8e4a-9ef5d72f2044",
+      "invoice_id": "b71a8a80-1a2c-473d-8e4a-9ef5d72f1021",
+      "amount": 25000.00,
+      "payment_method": "UPI",
+      "transaction_reference": "UPI-IND-88492019",
+      "receipt_number": "RCP-2026-0010",
+      "status": "COMPLETED",
+      "created_at": "2026-11-06T07:30:00.000Z"
+    },
+    "invoice": {
+      "id": "b71a8a80-1a2c-473d-8e4a-9ef5d72f1021",
+      "invoice_number": "INV-2026-0042",
+      "paid_amount": 25000.00,
+      "status": "PARTIALLY_PAID"
+    }
+  }
+}
+```
+
+---
+
+### 2.8 List Payment Receipts
+`GET https://api.nasven.com/api/v1/books/payments`
+
+**Query Parameters:**
+* `invoiceId` (optional): Filter payments for a specific invoice UUID or number.
+
+**Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "total": 1,
+    "payments": [
+      {
+        "id": "e98e4c70-1a2c-473d-8e4a-9ef5d72f2044",
+        "invoice_number": "INV-2026-0042",
+        "customer_name": "Dheetantra Enterprise Solutions",
+        "amount": 25000.00,
+        "payment_method": "UPI",
+        "transaction_reference": "UPI-IND-88492019",
+        "receipt_number": "RCP-2026-0010",
+        "created_at": "2026-11-06T07:30:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+---
+
+### 2.9 Customer Ledger Directory
+`GET https://api.nasven.com/api/v1/books/customers`
+
+**Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "total": 1,
+    "customers": [
+      {
+        "customerName": "Dheetantra Enterprise Solutions",
+        "customerGstin": "23AAMCN2157L1Z5",
+        "customerEmail": "billing@dheetantra.com",
+        "customerPhone": "+919876543210",
+        "invoicesCount": 3,
+        "totalBilled": 150000.00,
+        "totalPaid": 100000.00,
+        "outstandingBalance": 50000.00
+      }
+    ]
+  }
+}
+```
+
+---
+
+### 2.10 GST GSTR-1 Summary Report
+`GET https://api.nasven.com/api/v1/books/reports/gst?period=2026-11`
+
+**Query Parameters:**
+* `period` (optional): `YYYY-MM` (defaults to current month)
+
+**Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "period": "2026-11",
+    "totalInvoices": 12,
+    "taxableTurnover": 450000.00,
+    "totalCgst": 40500.00,
+    "totalSgst": 40500.00,
+    "totalIgst": 0.00,
+    "totalTax": 81000.00,
+    "grossTurnover": 531000.00
+  }
+}
+```

@@ -1,4 +1,4 @@
-export type InvoiceStatus = 'DRAFT' | 'ISSUED' | 'PAID' | 'CANCELLED';
+export type InvoiceStatus = 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID' | 'CANCELLED';
 
 export interface InvoiceLineItem {
   description: string;
@@ -11,13 +11,68 @@ export interface Invoice {
   org_id: string;
   invoice_number: string;
   customer_name: string;
+  customer_gstin?: string | null;
+  customer_email?: string | null;
+  customer_phone?: string | null;
+  billing_address?: string | null;
+  due_date?: string | null;
+  paid_at?: string | null;
+  payment_method?: string | null;
+  subtotal_amount?: string | number;
   total_amount: string | number;
   tax_amount: string | number;
+  paid_amount?: string | number;
   status: InvoiceStatus;
   line_items: InvoiceLineItem[] | string | null;
   is_deleted: boolean;
   deleted_at: string | null;
   created_at: string;
+}
+
+export interface PaymentReceipt {
+  id: string;
+  invoice_id: string;
+  invoice_number?: string;
+  customer_name?: string;
+  amount: number | string;
+  currency: string;
+  payment_method: string;
+  transaction_reference: string;
+  receipt_number: string | null;
+  notes: string | null;
+  status: string;
+  paid_at: string;
+  created_at: string;
+}
+
+export interface RecordPaymentPayload {
+  amount: number;
+  paymentMethod: string;
+  transactionReference?: string;
+  receiptNumber?: string;
+  notes?: string;
+}
+
+export interface CustomerLedgerItem {
+  customerName: string;
+  customerGstin: string | null;
+  customerEmail: string | null;
+  customerPhone: string | null;
+  invoicesCount: number;
+  totalBilled: number;
+  totalPaid: number;
+  outstandingBalance: number;
+}
+
+export interface GstReportData {
+  period: string;
+  totalInvoices: number;
+  taxableTurnover: number;
+  totalCgst: number;
+  totalSgst: number;
+  totalIgst: number;
+  totalTax: number;
+  grossTurnover: number;
 }
 
 export interface AuthTokens {

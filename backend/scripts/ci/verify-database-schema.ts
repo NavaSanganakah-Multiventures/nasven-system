@@ -44,6 +44,7 @@ const REQUIRED_TABLES = [
   'crm_contacts',
   'crm_deals',
   'books_invoices',
+  'books_payments',
   'desk_tickets',
   'system_jobs',
   // Hosting Panel
@@ -69,6 +70,7 @@ const MULTI_TENANT_TABLES = [
   'crm_contacts',
   'crm_deals',
   'books_invoices',
+  'books_payments',
   'desk_tickets',
   'system_jobs',
   'media_files',
@@ -85,6 +87,7 @@ const EXPECTED_INDEXES = [
   'idx_daily_attendance_batch_date',
   'idx_yagya_sankalps_status_created',
   'idx_books_invoices_org_status',
+  'idx_books_payments_org_created',
 ];
 
 async function verifyDatabaseSchema() {

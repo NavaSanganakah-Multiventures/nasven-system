@@ -53,6 +53,7 @@ export function InvoicesView({
       ALL: queryScope.length,
       DRAFT: 0,
       ISSUED: 0,
+      PARTIALLY_PAID: 0,
       PAID: 0,
       CANCELLED: 0,
     };
@@ -67,11 +68,10 @@ export function InvoicesView({
   const taxable = billedRows.reduce((sum, invoice) => sum + toNumber(invoice.total_amount), 0);
   const tax = billedRows.reduce((sum, invoice) => sum + toNumber(invoice.tax_amount), 0);
   const outstanding = filtered
-    .filter((invoice) => invoice.status === 'ISSUED')
-    .reduce((sum, invoice) => sum + grandTotal(invoice), 0);
+    .filter((invoice) => invoice.status === 'ISSUED' || invoice.status === 'PARTIALLY_PAID')
+    .reduce((sum, invoice) => sum + (grandTotal(invoice) - toNumber(invoice.paid_amount || 0)), 0);
   const settled = filtered
-    .filter((invoice) => invoice.status === 'PAID')
-    .reduce((sum, invoice) => sum + grandTotal(invoice), 0);
+    .reduce((sum, invoice) => sum + toNumber(invoice.paid_amount || (invoice.status === 'PAID' ? grandTotal(invoice) : 0)), 0);
 
   function clearFilters() {
     setQuery('');
