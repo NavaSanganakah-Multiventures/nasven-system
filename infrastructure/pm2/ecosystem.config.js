@@ -133,14 +133,17 @@ module.exports = {
       },
     },
 
-    // // Python Heavy Compute Worker (Port 8000) — backend/services/heavy-worker not yet created
-    // {
-    //   name: 'nasven-heavy-worker',
-    //   script: 'venv/bin/uvicorn',
-    //   args: 'main:app --host 127.0.0.1 --port 8000 --workers 4',
-    //   cwd: '/home/ubuntu/nasven-backend/backend/services/heavy-worker',
-    //   interpreter: 'none',
-    //   env: { PYTHONPATH: '.' },
-    // },
+    // 9. Python Heavy Compute Worker (Port 8000) — Standalone FastAPI Background Engine
+    {
+      name: 'nasven-heavy-worker',
+      script: 'venv/bin/uvicorn',
+      args: 'app.main:app --host 127.0.0.1 --port 8000 --workers 2',
+      cwd: '/home/ubuntu/nasven-backend/backend/services/heavy-worker',
+      interpreter: 'none',
+      env: {
+        PYTHONPATH: '.',
+        PORT: 8000,
+      },
+    },
   ],
 };

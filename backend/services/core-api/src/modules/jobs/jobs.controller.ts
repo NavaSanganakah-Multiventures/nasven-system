@@ -1,58 +1,87 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Jobs Controller (Node.js -> Python Heavy Worker Dispatch Pipeline)
- * Enforces non-blocking event loop by offloading CPU-heavy tasks.
+ * Enforces non-blocking event loop by offloading CPU-heavy tasks to Python FastAPI.
  */
 
 import { Context } from 'hono';
+import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 
-const jobsCatalog = new Map<string, any>();
-
 export class JobsController {
+  public static async listJobs(c: Context) {
+    const user = c.get('user');
+    const orgId = c.get('orgId') || user?.orgId;
+
+    if (!orgId && !user?.isSuperAdmin) {
+      return c.json(
+        { success: false, error: { code: 'ORG_REQUIRED', message: 'Organization context required' } },
+        400
+      );
+    }
+
+    try {
+      const sql = user?.isSuperAdmin
+        ? 'SELECT * FROM system_jobs ORDER BY created_at DESC LIMIT 100'
+        : 'SELECT * FROM system_jobs WHERE org_id = $1 ORDER BY created_at DESC LIMIT 50';
+      const params = user?.isSuperAdmin ? [] : [orgId];
+
+      const res = await db.query(sql, params);
+      return c.json({ success: true, total: res.rows.length, data: res.rows });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
+    }
+  }
+
   public static async dispatchJob(c: Context) {
     try {
       const user = c.get('user');
-      const orgId = c.get('orgId') || user?.orgId || 'org_system';
+      const orgId = c.get('orgId') || user?.orgId;
       const body = await c.req.json();
 
-      if (!body.jobType) {
+      if (!orgId) {
+        return c.json(
+          { success: false, error: { code: 'ORG_REQUIRED', message: 'Organization ID required' } },
+          400
+        );
+      }
+
+      if (!body?.jobType || typeof body.jobType !== 'string') {
         return c.json(
           { success: false, error: { code: 'VALIDATION_FAILED', message: 'jobType is required' } },
           400
         );
       }
 
-      const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-      const jobRecord = {
-        id: jobId,
-        orgId,
-        jobType: body.jobType, // 'PDF_INVOICE', 'OCR_EXTRACT', 'BULK_IMPORT', 'AI_REPORT'
-        status: 'PENDING',
-        payload: body.payload || {},
-        result: {},
-        outputFileId: null,
-        errorMessage: null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
+      // 1. Insert initial job record in PostgreSQL
+      const insertRes = await db.query(
+        `INSERT INTO system_jobs (org_id, job_type, payload, status)
+         VALUES ($1, $2, $3, 'PENDING')
+         RETURNING *`,
+        [orgId, body.jobType.trim(), JSON.stringify(body.payload || {})]
+      );
 
-      jobsCatalog.set(jobId, jobRecord);
+      const job = insertRes.rows[0];
+      const jobId = job.id;
 
-      // In-process asynchronous task execution replacing external Python worker
-      setTimeout(() => {
-        const job = jobsCatalog.get(jobId);
-        if (job) {
-          job.status = 'COMPLETED';
-          job.result = {
-            processedAt: new Date().toISOString(),
-            summary: `Successfully completed ${job.jobType}`,
-            details: job.payload,
-          };
-          job.outputFileId = `file_${Date.now()}_output`;
-          job.updatedAt = new Date().toISOString();
-        }
-      }, 500);
+      // 2. Dispatch non-blocking asynchronous call to Python Heavy Worker
+      fetch(`${env.PYTHON_WORKER_URL}/internal/jobs/dispatch`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Internal-Secret': env.INTERNAL_WORKER_SECRET,
+        },
+        body: JSON.stringify({
+          jobId,
+          orgId,
+          jobType: body.jobType.trim(),
+          payload: body.payload || {},
+        }),
+        signal: AbortSignal.timeout(5000),
+      }).catch((dispatchErr) => {
+        // Log worker communication error without interrupting the client response
+        console.warn(`[JOBS] Heavy worker dispatch notice for job ${jobId}: ${dispatchErr.message}`);
+      });
 
       return c.json(
         {
@@ -75,21 +104,35 @@ export class JobsController {
   }
 
   public static async getJobStatus(c: Context) {
+    const user = c.get('user');
+    const orgId = c.get('orgId') || user?.orgId;
     const jobId = c.req.param('job_id') || '';
-    const job = jobsCatalog.get(jobId);
 
-    if (!job) {
+    try {
+      const sql = user?.isSuperAdmin
+        ? 'SELECT * FROM system_jobs WHERE id = $1'
+        : 'SELECT * FROM system_jobs WHERE id = $1 AND org_id = $2';
+      const params = user?.isSuperAdmin ? [jobId] : [jobId, orgId];
+
+      const res = await db.query(sql, params);
+      if (res.rows.length === 0) {
+        return c.json(
+          { success: false, error: { code: 'NOT_FOUND', message: 'Job not found' } },
+          404
+        );
+      }
+
+      return c.json({ success: true, data: res.rows[0] });
+    } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'NOT_FOUND', message: 'Job not found' } },
-        404
+        { success: false, error: { code: 'QUERY_FAILED', message: err.message } },
+        500
       );
     }
-
-    return c.json({ success: true, data: job });
   }
 
   /**
-   * Internal webhook callback invoked by Python FastAPI upon task completion.
+   * Internal webhook callback invoked by Python FastAPI worker upon task completion.
    */
   public static async workerCallback(c: Context) {
     const secret = c.req.header('X-Internal-Secret');
@@ -97,16 +140,40 @@ export class JobsController {
       return c.json({ success: false, error: 'Unauthorized internal call' }, 403);
     }
 
-    const body = await c.req.json();
-    const job = jobsCatalog.get(body.jobId);
-    if (job) {
-      job.status = body.status || 'COMPLETED';
-      job.result = body.result || {};
-      job.outputFileId = body.outputFileId || null;
-      job.errorMessage = body.errorMessage || null;
-      job.updatedAt = new Date().toISOString();
-    }
+    try {
+      const body = await c.req.json();
+      const jobId = body?.jobId;
+      if (!jobId) {
+        return c.json({ success: false, error: 'jobId is required' }, 400);
+      }
 
-    return c.json({ success: true, message: 'Job status updated' });
+      const status = body?.status === 'FAILED' ? 'FAILED' : 'COMPLETED';
+      const result = body?.result || {};
+      const outputFileId = body?.outputFileId || null;
+      const errorMessage = body?.errorMessage || null;
+
+      const res = await db.query(
+        `UPDATE system_jobs
+         SET status = $1,
+             result = $2,
+             output_file_id = $3,
+             error_message = $4,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $5
+         RETURNING *`,
+        [status, JSON.stringify(result), outputFileId, errorMessage, jobId]
+      );
+
+      if (res.rows.length === 0) {
+        return c.json({ success: false, error: 'Job not found' }, 404);
+      }
+
+      return c.json({ success: true, message: 'Job status updated', data: res.rows[0] });
+    } catch (err: any) {
+      return c.json(
+        { success: false, error: { code: 'UPDATE_FAILED', message: err.message } },
+        500
+      );
+    }
   }
 }
