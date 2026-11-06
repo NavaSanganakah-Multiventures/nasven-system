@@ -26,7 +26,13 @@ async function resolveActiveMembership(
      FROM organization_members om
      JOIN organizations o ON o.id = om.org_id AND o.is_active = TRUE
      WHERE om.user_id = $1 AND om.is_active = TRUE
-     ORDER BY (om.org_id = $2) DESC, om.joined_at ASC LIMIT 1`,
+     ORDER BY (om.org_id = $2) DESC,
+              (om.role = 'OWNER') DESC,
+              (om.role = 'ADMIN') DESC,
+              (om.role = 'MANAGER') DESC,
+              (om.role = 'STAFF') DESC,
+              om.joined_at ASC
+     LIMIT 1`,
     [userId, lastActiveOrgId]
   );
   const membership = memberRes.rows[0];
