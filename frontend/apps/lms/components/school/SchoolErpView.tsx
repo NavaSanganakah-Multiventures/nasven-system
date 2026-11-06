@@ -1,19 +1,21 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CalendarDays, Megaphone, ClipboardList, Award } from 'lucide-react';
+import { CalendarDays, Megaphone, ClipboardList, Award, Users } from 'lucide-react';
 import { SchoolBatchesView } from './SchoolBatchesView';
 import { AttendancePanel } from './AttendancePanel';
 import { TimetablePanel } from './TimetablePanel';
 import { GradesPanel } from './GradesPanel';
 import { NoticesPanel } from './NoticesPanel';
+import { ScholarRegisterPanel } from './ScholarRegisterPanel';
 
-/** विद्यालय प्रबंधन (School ERP) — Batches, Attendance, Timetable, Grades, Notices */
+/** विद्यालय प्रबंधन (School ERP) — Batches, Attendance, Timetable, Grades, Notices, Scholar Register */
 export function SchoolErpView({ isManager }: { isManager: boolean }) {
   const [subTab, setSubTab] = useState('batches');
 
   const tabs = [
     { id: 'batches', label: 'कक्षाएँ', icon: ClipboardList },
+    { id: 'scholars', label: 'दाखिल-खारिज पंजी', icon: Users },
     { id: 'attendance', label: 'उपस्थिति', icon: CalendarDays },
     { id: 'timetable', label: 'समय-सारणी', icon: CalendarDays },
     { id: 'grades', label: 'अंक / रिपोर्ट', icon: Award },
@@ -54,6 +56,7 @@ export function SchoolErpView({ isManager }: { isManager: boolean }) {
       </div>
 
       {subTab === 'batches' && <SchoolBatchesView isManager={isManager} />}
+      {subTab === 'scholars' && <ScholarRegisterPanel isManager={isManager} />}
       {subTab === 'attendance' && <AttendancePanel isManager={isManager} />}
       {subTab === 'timetable' && <TimetablePanel isManager={isManager} />}
       {subTab === 'grades' && <GradesPanel isManager={isManager} />}

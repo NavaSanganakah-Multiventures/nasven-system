@@ -33,8 +33,12 @@ Aditya Anveshan Swadhyay Vedika is our sovereign LMS portal designed for Gurukul
 ## 4. School ERP Mode (Phase 3)
 - **School-type orgs** (`SCHOOL`/`COLLEGE`/`UNIVERSITY`) ke dashboard me "विद्यालय प्रबंधन" tab dikhta hai — `SchoolErpView` with sub-tabs:
   - कक्षाएँ (`SchoolBatchesView`) — batch create/list + student enrollment
+  - दाखिल-खारिज पंजी (`ScholarRegisterPanel`) — statutory student register, UDISE+, Samagra ID, admission records & cryptographic Transfer Certificate (TC) issuance
   - उपस्थिति (`AttendancePanel`) — daily marking (PRESENT/ABSENT/LATE) + own history
   - समय-सारणी (`TimetablePanel`) — period slots per batch
   - अंक/रिपोर्ट (`GradesPanel`) — exam grades + student report card
   - सूचना-पट्ट (`NoticesPanel`) — school announcements
+- **Live Vedika (लाइव वेदिका):**
+  - WebRTC live classroom powered by sovereign LiveKit server
+  - S-Class Low-RAM Collaborative Vector Whiteboard (`WhiteboardCanvas.tsx`) streaming lightweight JSON vector coordinates (< 2 KB/sec)
 - APIs in `lib/api-school.ts` (`/lms/school/*`) — sab org-scoped backend par.

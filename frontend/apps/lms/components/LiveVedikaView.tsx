@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Video,
+  VideoOff,
   Users,
   Hand,
   Send,
@@ -13,8 +14,14 @@ import {
   Sparkles,
   Radio,
   Smile,
+  Mic,
+  MicOff,
+  PenTool,
+  Monitor,
 } from 'lucide-react';
 import { LiveSession } from '@/lib/lmsData';
+import { lmsAPI } from '@/lib/api';
+import { WhiteboardCanvas } from './WhiteboardCanvas';
 import confetti from 'canvas-confetti';
 
 interface LiveVedikaViewProps {
@@ -23,10 +30,30 @@ interface LiveVedikaViewProps {
 
 export const LiveVedikaView: React.FC<LiveVedikaViewProps> = ({ sessions }) => {
   const currentLive = sessions.find((s) => s.isLive) || sessions[0];
+  const [activeTab, setActiveTab] = useState<'video' | 'whiteboard'>('video');
   const [isHandRaised, setIsHandRaised] = useState(false);
+  const [isMuted, setIsMuted] = useState(true);
+  const [isCamOff, setIsCamOff] = useState(false);
   const [selectedPollOption, setSelectedPollOption] = useState<number | null>(null);
   const [pollVoted, setPollVoted] = useState(false);
   const [pollData, setPollData] = useState(currentLive.activePoll);
+  const [livekitInfo, setLivekitInfo] = useState<{ roomName?: string; livekitUrl?: string; token?: string } | null>(null);
+
+  useEffect(() => {
+    async function fetchToken() {
+      if (currentLive?.id) {
+        try {
+          const res = await lmsAPI.getSessionToken(currentLive.id);
+          if (res.success && res.data) {
+            setLivekitInfo(res.data);
+          }
+        } catch {
+          // Token retrieval non-blocking
+        }
+      }
+    }
+    fetchToken();
+  }, [currentLive?.id]);
 
   const [chatMessages, setChatMessages] = useState([
     {
@@ -109,7 +136,59 @@ export const LiveVedikaView: React.FC<LiveVedikaViewProps> = ({ sessions }) => {
           <p className="text-xs text-slate-400 mt-1">{currentLive.topic}</p>
         </div>
 
-        <div className="mt-4 md:mt-0 flex items-center space-x-3">
+        <div className="mt-4 md:mt-0 flex flex-wrap items-center gap-2">
+          {/* Mode Switcher */}
+          <div className="flex items-center p-1 rounded-xl bg-slate-900 border border-slate-800 text-xs">
+            <button
+              onClick={() => setActiveTab('video')}
+              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                activeTab === 'video'
+                  ? 'bg-amber-500 text-slate-950 font-bold'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Video className="w-3.5 h-3.5" />
+              <span>सजीव व्याख्यान</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('whiteboard')}
+              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                activeTab === 'whiteboard'
+                  ? 'bg-amber-500 text-slate-950 font-bold'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <PenTool className="w-3.5 h-3.5" />
+              <span>सजीव श्वेतपट्ट</span>
+            </button>
+          </div>
+
+          {/* Media Controls */}
+          <div className="flex items-center space-x-1">
+            <button
+              onClick={() => setIsMuted(!isMuted)}
+              className={`p-2 rounded-xl text-xs transition cursor-pointer border ${
+                isMuted
+                  ? 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+                  : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+              }`}
+              title={isMuted ? 'माइक चालू करें (Unmute)' : 'माइक बंद करें (Mute)'}
+            >
+              {isMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+            </button>
+            <button
+              onClick={() => setIsCamOff(!isCamOff)}
+              className={`p-2 rounded-xl text-xs transition cursor-pointer border ${
+                isCamOff
+                  ? 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+                  : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+              }`}
+              title={isCamOff ? 'कैमरा चालू करें' : 'कैमरा बंद करें'}
+            >
+              {isCamOff ? <VideoOff className="w-4 h-4" /> : <Video className="w-4 h-4" />}
+            </button>
+          </div>
+
           <div className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-300">
             <Users className="w-4 h-4 text-sky-400" />
             <span className="font-semibold">{currentLive.attendeesCount}</span>
@@ -125,16 +204,19 @@ export const LiveVedikaView: React.FC<LiveVedikaViewProps> = ({ sessions }) => {
             }`}
           >
             <Hand className={`w-4 h-4 ${isHandRaised ? 'animate-bounce' : ''}`} />
-            <span>{isHandRaised ? 'हाथ उठाया गया (कतार: 2)' : 'हाथ उठाएं (Raise Hand)'}</span>
+            <span>{isHandRaised ? 'हाथ उठाया गया (कतार: 2)' : 'हाथ उठाएं'}</span>
           </button>
         </div>
       </div>
 
-      {/* Main Studio Grid: Video Left, Interactive Right */}
+      {/* Main Studio Grid: Video/Whiteboard Left, Interactive Right */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column: Live Video Canvas */}
+        {/* Left Column: Live Video Canvas OR Whiteboard */}
         <div className="lg:col-span-2 space-y-4">
-          <div className="relative aspect-video w-full rounded-2xl bg-black border border-slate-800 overflow-hidden flex flex-col justify-between p-4 shadow-2xl">
+          {activeTab === 'whiteboard' ? (
+            <WhiteboardCanvas sessionId={currentLive.id} isInstructor={true} />
+          ) : (
+            <div className="relative aspect-video w-full rounded-2xl bg-black border border-slate-800 overflow-hidden flex flex-col justify-between p-4 shadow-2xl">
             {/* Live Indicator Overlay */}
             <div className="flex items-center justify-between text-xs">
               <span className="flex items-center space-x-2 px-3 py-1 rounded-md bg-black/70 backdrop-blur-md text-amber-400 border border-amber-500/30">
@@ -163,11 +245,12 @@ export const LiveVedikaView: React.FC<LiveVedikaViewProps> = ({ sessions }) => {
             <div className="flex items-center justify-between text-xs text-slate-400 pt-3 border-t border-slate-800/80 bg-black/40 -mx-4 -mb-4 px-4 py-2">
               <div className="flex items-center space-x-2">
                 <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-                <span>WebRTC Secure Link (Live Vedika AppSail & VPS Engine)</span>
+                <span>WebRTC Secure Link {livekitInfo?.roomName ? `(${livekitInfo.roomName})` : '(LiveKit Sovereign VPS Engine)'}</span>
               </div>
               <span>गुणवत्ता: 1080p 60fps</span>
             </div>
           </div>
+          )}
 
           {/* Interactive Live Instant Poll Widget */}
           {pollData && (
