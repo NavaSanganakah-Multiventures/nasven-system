@@ -38,6 +38,7 @@
 | `07-secrets-and-env.md` | Secret lifecycle (create, store, rotate) |
 | `08-ai-governance.md` | AI/agent guardrails |
 | `09-sovereign-cross-module-data-mesh.md` | Sovereign in-database cross-module mesh (zero-copy sync, multi-module orgs) |
+| `10-hyper-scale-performance.md` | Hyper-scale performance & billion-record laws (B-Tree RAM bounds, partitioning, async worker) |
 
 ## 4. Enforcement (नियम लागू करना)
 

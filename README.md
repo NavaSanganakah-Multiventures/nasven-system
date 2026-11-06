@@ -7,66 +7,150 @@
 **Official Email:** info@navasanganakah.com  
 **Registered Office:** C/O Dheerendra Tripathi, Ward No. 02, Gindorhaat, Biaora, Rajgarh- 465677, MP, India  
 **Corporate Office:** Ward no. 2, Gindorhat, Suthaliya (Dist. Rajgarh), Madhya Pradesh, 465677 India  
+**Primary Production VPS:** Dedicated Linux Engine (`api.nasven.com` on `3.6.15.179`)
 
 ---
 
-## Architecture Overview
+## 1. 3-Tier Sovereign Monorepo Architecture
+
+The entire digital ecosystem is consolidated within this single sovereign monorepo without third-party vendor lock-in:
 
 ```text
 nasven-system/
-├── backend/                     # Pure Central Backend API & Compute Engine
-│   ├── services/core-api/       # Node.js 20 LTS + TypeScript + Hono.js Gateway (Port 3000)
-│   ├── services/heavy-worker/   # Python 3.11 FastAPI Async Worker (Astrology & PDF) [PLANNED — pending]
-│   ├── shared/database/         # PostgreSQL Multi-Tenant Schema & Atomic Migrations
-│   ├── tests/                   # End-to-End API Integration Test Suites
-│   ├── scripts/ci/              # CI Modularity & Schema Symmetry Verifiers
-│   └── docs/                    # Authoritative API Specifications
+├── backend/                       [Pure Central Backend Gateway & Compute Engine]
+│   ├── services/
+│   │   ├── core-api/              (Node.js 22 LTS + TypeScript + Hono.js on Port 3000)
+│   │   └── heavy-worker/          (Python 3.11 FastAPI Standalone Async Worker on Port 8000)
+│   ├── shared/database/           (In-Built Local PostgreSQL Schemas & Migrations 0001-0027)
+│   ├── scripts/ci/                (Automated Modularity, Line-Limit & Schema Symmetry Verifiers)
+│   ├── tests/                     (End-to-End API Integration & Regression Test Suites)
+│   └── docs/                      (Authoritative Technical API Specifications - Zero Guesswork)
 │
-├── frontend/                    # Turborepo + pnpm Workspace Suite
-│   ├── turbo.json               # Monorepo Build Cache Orchestration
-│   ├── pnpm-workspace.yaml      # Monorepo Workspace Package Linking
-│   ├── packages/                # Shared Design System, SDK, and Types
-│   │   ├── ui/                  # @nasven/ui (Universal Tailwind & Component Primitives)
-│   │   ├── types/               # @nasven/types (Authoritative TypeScript Contracts)
-│   │   └── sdk/                 # @nasven/sdk (Client-side API SDK)
-│   └── apps/                    # 120+ Domain Applications
-│       ├── lms/                 # Scholar Register, TC Engine, Live Classes
-│       ├── crm/                 # Contacts, Leads, Deals Pipeline
-│       ├── books/               # GST Invoicing, Financial Ledger
-│       ├── desk/                # Support Tickets & SLA Management
-│       ├── astrology/           # Kundali, Vedic Panchang, Ephemeris
-│       └── admin/               # Subscriptions, Quotas, SMTP Hub
+├── frontend/                      [Turborepo + pnpm Sovereign Monorepo Workspace]
+│   ├── turbo.json                 (Monorepo build cache orchestration)
+│   ├── pnpm-workspace.yaml        (Workspace package linking)
+│   ├── packages/                  (Shared Design System, Tailwind Primitives, SDK & Types)
+│   └── apps/                      (120+ Independent Sovereign Next.js Apps)
+│       ├── admin/                 (@nasven/admin - Superadmin Command Console on Port 3100)
+│       ├── lms/                   (@nasven/lms - Aditya Anveshan Swadhyay Vedika on Port 3101)
+│       ├── crm/                   (@nasven/crm - NASVEN Sovereign CRM on Port 3102)
+│       ├── books/                 (@nasven/books - Sovereign Accounting & ERP on Port 3103)
+│       ├── astrology/             (@nasven/astrology - Vedic Jyotish & Ephemeris on Port 3104)
+│       ├── yagya-ashram/          (@nasven/yagya-ashram - Yagya Ashram Sovereign Portal on Port 3105)
+│       └── nasven-site/           (@nasven/nasven-site - Corporate & Public Portal on Port 3001)
 │
-├── infrastructure/              # Sovereign VPS Engine, WebRTC & High-Availability Mesh
-│   ├── caddy/                   # Caddyfile Reverse Proxy (Auto-SSL via Cloudflare)
-│   ├── livekit/                 # Sovereign LiveKit WebRTC Engine
-│   ├── coturn/                  # STUN/TURN Media Relay
-│   ├── mesh-network/            # WireGuard Private Mesh (10.100.0.x)
-│   ├── backups/                 # PostgreSQL Automated Dumps & Cloudflare R2 Sync
-│   └── scripts/                 # VPS Hardening, Replication & Staging Scripts
-│
-├── plan/                        # Enterprise Roadmap & Architecture Knowledge Base
-├── rules/                       # THE CONSTITUTION — supreme rules of the system
-│                                 # (branching, security, infra, DB, deploy, AI)
-├── .github/workflows/           # GitHub Actions Quality & Drift Pipeline
-└── GEMINI.md                    # Root AI Guardrails & Governance Standard
+└── infrastructure/                [Sovereign VPS Engine & High-Availability Mesh]
+    ├── caddy/                     (Caddyfile Reverse Proxy with Automatic SSL via Cloudflare)
+    ├── pm2/                       (Production Multi-Port Ecosystem - ecosystem.config.js)
+    ├── livekit/                   (Standalone Sovereign WebRTC Media Server on Port 7880)
+    ├── coturn/                    (STUN/TURN Media Relay Server on Port 3478)
+    ├── mesh-network/              (WireGuard 10.100.0.x Secure Private VPN Mesh on Port 51820)
+    └── scripts/                   (VPS Provisioning setup-vps.sh, instant lsyncd replication, staging)
 ```
 
 ---
 
-## Getting Started
+## 2. Supreme Architectural Laws & Constitution
 
-### 1. Backend Core API
+All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
+
+### A. Sovereign In-Database Cross-Module Mesh (Rule 09)
+* **Zoho-Antithesis Law:** Strictly reject Zoho's fragmented multi-database model with fragile webhooks, API rate limits, and duplicate customer tables. All modules (LMS, Books, CRM, Astrology, Desk, Yagya) operate on the single unified PostgreSQL database on `127.0.0.1:5432`.
+* **Zero-Copy In-Database Linking:** Student enrollments, Books invoices, CRM leads, and Desk tickets link in sub-millisecond atomic transactions (`< 1ms` latency, 0% background sync overhead).
+* **Multi-Module Organizations:** An organization can dynamically activate any combination of modules (`enabled_modules` in `organizations.module_settings`). A user with `role = 'OWNER'` exercises sovereign administrative ownership across all enabled modules under that `org_id`.
+* **Universal 360° Profile:** `GET /api/v1/crm/contacts/:id/profile-360` merges CRM deals, Books invoices/ledgers, LMS enrolled courses, and Desk tickets in a single high-performance query.
+
+### B. Hyper-Scale Billion-Record Performance Laws (Rule 10)
+* **B-Tree RAM Bounds:** Every operational table MUST include `org_id UUID` with composite B-Tree indexes (`INDEX (org_id, created_at DESC)`). In a table of 1,000,000,000 (एक अरब) rows, RAM tree depth is bounded to 3-4 hops (~0.1-0.2ms lookup).
+* **Declarative Partitioning:** High-volume tables (`books_invoices`, `lms_daily_attendance`, `desk_ticket_messages`) are partitioned (`PARTITION BY HASH (org_id)` or `RANGE (created_at)`), enabling partition pruning to ignore 99% of data slices.
+* **Heavy Worker Pipeline:** CPU-heavy tasks (PDF generation, OCR, bulk exports, ephemeris calculations) are asynchronously offloaded to the Python FastAPI Heavy Worker (`HTTP 202 Accepted`), preserving primary database availability.
+
+### C. In-House Security & Role Isolation (Rule 02)
+* **Single Universal Identity:** All users reside strictly in `users`. Roles are strictly isolated per organization in `organization_members` (`uq_org_user`).
+* **Educational Single-School Limit (Default ON):** Schools/Gurukuls enforce statutory single regular enrollment limits requiring Transfer Certificates (TC), while permitting custom coaching policies.
+* **1-Click Business Provisioning (`POST /api/v1/auth/ensure-business-org`):** Authenticated users (including students) can activate their separate business workspace where they are `OWNER` with Books/CRM rights, guaranteeing 100% mathematical data isolation from educational organizations.
+* **Zero-Env Database Law:** `DATABASE_URL` is permanently eliminated. PostgreSQL connects locally via `127.0.0.1:5432` and is blocked by UFW from the external internet.
+* **Dual-Zone Storage Vault:** Public assets streamable via `/api/v1/storage/public/:file_id`; confidential records protected under `/api/v1/storage/files/:file_id` requiring valid JWT and tenant authorization.
+
+### D. Code Modularity & Documentation Duties (Rule 06, 12, 13, 14)
+* **Rule 12 (Sub-250 Lines):** No single file in `backend/services/core-api/src` may exceed 250 lines. Modularity is enforced by CI.
+* **Rule 13 (Real-Time API Docs):** Whenever an endpoint is added or modified, `backend/docs/<module>.md` MUST be updated in the exact same turn.
+* **Rule 14 (README Synchronization):** Whenever major architectural laws, modules, or capabilities are introduced, the root `README.md` MUST be updated in the exact same turn.
+
+---
+
+## 3. Getting Started & Development Commands
+
+### Running Individual Services Locally
 ```bash
-npm install
-npm run start:server
-```
-API runs on `http://127.0.0.1:3000`. Health check: `curl http://127.0.0.1:3000/health`.
+# Backend Core API (Port 3000)
+npm run dev:backend
 
-### 2. Verification Suite
+# Python FastAPI Heavy Worker (Port 8000)
+npm run start:worker
+
+# Individual Frontend Applications
+npm run dev:admin       # Superadmin Command Console (Port 3100)
+npm run dev:lms         # LMS / Aditya Anveshan Vedika (Port 3101)
+npm run dev:crm         # Sovereign CRM (Port 3102)
+npm run dev:books       # Sovereign Accounting & ERP (Port 3103)
+npm run dev:astrology   # Vedic Jyotish & Ephemeris (Port 3104)
+```
+
+---
+
+## 4. Pre-Commit Verification Suite
+
+Before pushing to any branch, developers and AI agents must run:
 ```bash
-npm run ci:check-limits
-npm run ci:verify-db
-npm run test:server
+npm run ci:check-limits    # Enforces Rule 12 (< 250 lines per backend file)
+npm run ci:verify-db       # Database Schema Symmetry & Drift Verifier (86/86 components)
+npx tsc --noEmit          # Root TypeScript Quality Check
+npm run lint              # ESLint Quality Gate
 ```
 
+### Running Automated Test Suites
+```bash
+npx tsx backend/tests/test-sovereign-cross-module-mesh.ts      # Rule 09 Mesh & 360° Profile
+npx tsx backend/tests/test-org-scoped-roles-and-limits.ts      # Org-Scoped Roles & TC Limits
+npx tsx backend/tests/test-books-payments-and-pdf.ts           # Books GST Invoicing & Payments
+npx tsx backend/tests/test-crm-deals-and-desk-sla.ts           # CRM Deals Pipeline & Desk SLA
+npx tsx backend/tests/test-astrology-deep-reports.ts           # Ephemeris & Worker Dispatch
+```
+
+---
+
+## 5. Deployment Protocol & Zero-Downtime Releases
+
+All production releases occur on the Dedicated Linux VPS (`3.6.15.179`) via PM2 and Caddy:
+```bash
+# 1. Pull latest code on main branch
+git pull origin main
+
+# 2. Execute incremental database migrations atomically
+npx tsx backend/scripts/ci/run-migrations.ts
+
+# 3. Reload PM2 services gracefully
+sudo pm2 restart nasven-core-api nasven-app-books nasven-app-crm && sudo pm2 save
+
+# 4. Verify live production health
+curl -s http://127.0.0.1:3000/health
+```
+
+Production services status:
+```text
+┌────┬────────────────────────────┬─────────┬─────────┬──────────┬────────┬──────────┐
+│ id │ name                       │ version │ mode    │ pid      │ status │ mem      │
+├────┼────────────────────────────┼─────────┼─────────┼──────────┼────────┼──────────┤
+│ 0  │ nasven-core-api            │ N/A     │ fork    │ 231013   │ online │ 61.2mb   │
+│ 1  │ nasven-admin-portal        │ 15.5.28 │ fork    │ 222340   │ online │ 167.3mb  │
+│ 2  │ nasven-app-lms             │ 15.5.28 │ fork    │ 222351   │ online │ 176.0mb  │
+│ 3  │ nasven-app-crm             │ 15.5.29 │ fork    │ 222352   │ online │ 169.2mb  │
+│ 4  │ navasanganakah-site        │ 0.1.0   │ fork    │ 222359   │ online │ 57.7mb   │
+│ 5  │ nasven-site                │ 0.1.0   │ fork    │ 222365   │ online │ 58.3mb   │
+│ 6  │ nasven-app-astrology       │ 15.5.28 │ fork    │ 225340   │ online │ 177.9mb  │
+│ 7  │ nasven-app-yagya-ashram    │ 15.5.28 │ fork    │ 222378   │ online │ 182.8mb  │
+│ 8  │ nasven-app-books           │ 15.5.28 │ fork    │ 228916   │ online │ 172.2mb  │
+│ 9  │ nasven-heavy-worker        │ 1.0.0   │ fork    │ 225338   │ online │ 26.0mb   │
+└────┴────────────────────────────┴─────────┴─────────┴──────────┴────────┴──────────┘
+```

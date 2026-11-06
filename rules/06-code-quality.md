@@ -26,6 +26,7 @@
 1. New module/app → `MODULE_GUIDE.md` (scope, port, PM2 name, API, deploy flow).
 2. New backend endpoint → update the authoritative doc in `backend/docs/`.
 3. New rule or changed behavior → update the relevant `rules/*.md` in the SAME PR.
+4. Architectural & System Milestones → Whenever architectural laws, new modules, major capabilities, or constitutional rules are added or updated, the developer/AI MUST update the root `README.md` during the exact same turn.
 
 ## 5. Tests
 
