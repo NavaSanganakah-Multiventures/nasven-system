@@ -7,6 +7,7 @@ import { Hono } from 'hono';
 import { CrmController } from './crm.controller';
 import { CrmDealsController } from './crm.deals.controller';
 import { CrmDealsPipelineController } from './crm.deals.pipeline.controller';
+import { CrmProfile360Controller } from './crm.profile-360.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { rbacMiddleware } from '../../middlewares/rbac.middleware';
 
@@ -20,6 +21,7 @@ crmRouter.get('/contacts/:id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STA
 crmRouter.post('/contacts', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmController.createContact);
 crmRouter.put('/contacts/:id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmController.updateContact);
 crmRouter.delete('/contacts/:id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), CrmController.deleteContact);
+crmRouter.get('/contacts/:id/profile-360', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmProfile360Controller.getProfile360);
 
 // Deals & Sales Pipeline
 crmRouter.get('/deals/summary', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmDealsPipelineController.getDealSummary);

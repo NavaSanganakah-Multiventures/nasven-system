@@ -32,6 +32,8 @@ export interface BooksInvoice {
   paid_amount: number | string;
   status: InvoiceStatus;
   line_items: InvoiceLineItem[] | string;
+  source_module?: string;
+  source_ref_id?: string | null;
   is_deleted: boolean;
   deleted_at: string | null;
   created_at: string;
@@ -95,6 +97,8 @@ export interface CreateInvoiceInput {
   notes?: string;
   terms?: string;
   status?: InvoiceStatus;
+  sourceModule?: string;
+  sourceRefId?: string;
   items?: InvoiceLineItem[];
 }
 

@@ -75,8 +75,8 @@ export class BooksService {
         org_id, invoice_number, customer_name, customer_gstin,
         customer_email, customer_phone, billing_address, due_date,
         subtotal_amount, total_amount, tax_amount, status,
-        line_items, notes, terms
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+        line_items, notes, terms, source_module, source_ref_id
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
       RETURNING *`,
       [
         orgId,
@@ -94,6 +94,8 @@ export class BooksService {
         JSON.stringify(items),
         input.notes || null,
         input.terms || null,
+        input.sourceModule || 'MANUAL',
+        input.sourceRefId || null,
       ]
     );
 
