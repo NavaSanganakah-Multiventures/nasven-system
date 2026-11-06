@@ -256,4 +256,58 @@ export const booksApi = {
   async health(): Promise<HealthData> {
     return request<HealthData>('/health', { method: 'GET' }, { auth: false, retry: false, unwrap: false });
   },
+
+  async ensureBusinessOrg(orgName?: string): Promise<{
+    isNew: boolean;
+    orgId: string;
+    orgName: string;
+    role: string;
+    accessToken: string;
+  }> {
+    const data = await request<{
+      isNew: boolean;
+      orgId: string;
+      orgName: string;
+      role: string;
+      accessToken: string;
+    }>('/api/v1/auth/ensure-business-org', {
+      method: 'POST',
+      body: JSON.stringify({ orgName }),
+    });
+    if (data?.accessToken) {
+      storeAccessToken(data.accessToken);
+    }
+    return data;
+  },
+
+  async listMyOrgs(): Promise<Array<{
+    orgId: string;
+    orgName: string;
+    orgType: string;
+    role: string;
+    isActiveOrg: boolean;
+  }>> {
+    const data = await request<{
+      memberships: Array<{
+        orgId: string;
+        orgName: string;
+        orgType: string;
+        role: string;
+        isActiveOrg: boolean;
+      }>;
+      activeOrgId: string;
+    }>('/api/v1/auth/my-orgs', { method: 'GET' });
+    return data?.memberships || [];
+  },
+
+  async switchOrg(orgId: string): Promise<{ accessToken: string; activeOrgId: string; role: string }> {
+    const data = await request<{ accessToken: string; activeOrgId: string; role: string }>('/api/v1/auth/switch-org', {
+      method: 'POST',
+      body: JSON.stringify({ orgId }),
+    });
+    if (data?.accessToken) {
+      storeAccessToken(data.accessToken);
+    }
+    return data;
+  },
 };

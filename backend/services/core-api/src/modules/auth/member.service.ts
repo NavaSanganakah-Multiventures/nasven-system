@@ -6,6 +6,7 @@
 
 import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
+import { InstitutionalPolicyService } from './institutional-policy.service';
 
 export class MemberService {
   public static async listOrgMembers(orgId: string) {
@@ -52,6 +53,13 @@ export class MemberService {
         [emailNorm, passwordHash, fullName]
       );
       userId = newUser.rows[0].id;
+    }
+
+    if (role === 'STUDENT') {
+      const eligibility = await InstitutionalPolicyService.checkEnrollmentEligibility(userId, orgId);
+      if (!eligibility.allowed) {
+        throw new Error(eligibility.reason || 'Institutional enrollment limit reached');
+      }
     }
 
     await db.query(

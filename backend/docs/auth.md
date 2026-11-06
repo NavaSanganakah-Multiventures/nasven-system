@@ -160,3 +160,74 @@ Revokes session and clears cross-subdomain SSO cookie.
   "message": "Logged out successfully"
 }
 ```
+
+---
+
+## 3. Organization-Scoped Roles, Business Auto-Provisioning & Institutional Limits
+
+### 3.1 1-Click Personal Business Org Provisioning (`POST /api/v1/auth/ensure-business-org`)
+Enables any authenticated user (including students) to activate or provision their own business organization for Books, CRM & Invoicing without separate accounts.
+* **Headers:** `Authorization: Bearer <access_token>`, `Content-Type: application/json`
+* **Request Body (Optional):**
+```json
+{
+  "orgName": "Tripathi Enterprises"
+}
+```
+* **Success Response (`201 Created` if newly provisioned, `200 OK` if switched to existing):**
+```json
+{
+  "success": true,
+  "message": "Personal business organization created successfully",
+  "data": {
+    "isNew": true,
+    "orgId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+    "orgName": "Tripathi Enterprises",
+    "role": "OWNER",
+    "accessToken": "eyJhbGciOi...",
+    "expiresIn": "15m"
+  }
+}
+```
+
+### 3.2 Check Institutional Enrollment Eligibility (`GET /api/v1/auth/institutional-rules/eligibility`)
+Verifies if a student can legally be enrolled in a target school/gurukul without violating statutory single-school enrollment rules (Transfer Certificate requirement).
+* **Headers:** `Authorization: Bearer <access_token>`
+* **Query Parameters:** `orgId=<target_org_id>&userId=<target_user_id>`
+* **Success Response (Eligible - `200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "allowed": true,
+    "currentEnrollmentsCount": 0,
+    "enforcedLimit": 1
+  }
+}
+```
+* **Rejection Response (Limit Exceeded - `200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "allowed": false,
+    "reason": "छात्र पहले से 'आदित्य गुरुकुल' में नियमित रूप से अध्ययनरत है। नए विद्यालय में नियमित प्रवेश हेतु पूर्व विद्यालय से स्थानांतरण प्रमाण पत्र (TC) अथवा विमुक्ति आवश्यक है।",
+    "existingSchoolName": "आदित्य गुरुकुल",
+    "existingOrgId": "00000000-0000-0000-0000-000000000001",
+    "enforcedLimit": 1,
+    "currentEnrollmentsCount": 1
+  }
+}
+```
+
+### 3.3 Institutional Rules Configuration (`GET / PUT /api/v1/auth/institutional-rules`)
+* **GET /institutional-rules:** Retrieves policy settings for the active educational organization.
+* **PUT /institutional-rules:** Updates settings (requires `OWNER` or `ADMIN`).
+* **Payload:**
+```json
+{
+  "enforce_single_school_enrollment": true,
+  "max_concurrent_institute_enrollments": 1,
+  "allow_concurrent_coaching": true
+}
+```

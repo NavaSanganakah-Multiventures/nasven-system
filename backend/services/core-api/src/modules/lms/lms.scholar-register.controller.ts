@@ -7,6 +7,7 @@
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { enforceQuota } from '../subscriptions/quota.service';
+import { InstitutionalPolicyService } from '../auth/institutional-policy.service';
 
 export class LmsScholarRegisterController {
   public static async registerScholar(c: Context) {
@@ -21,6 +22,25 @@ export class LmsScholarRegisterController {
     // Subscription quota enforcement (Phase 4) — plan max_students limit.
     const quotaBlock = await enforceQuota(c, orgId, 'students', 'छात्रों');
     if (quotaBlock) return quotaBlock;
+
+    // Institutional single regular school enrollment policy enforcement
+    if (b.studentId) {
+      const eligibility = await InstitutionalPolicyService.checkEnrollmentEligibility(b.studentId, orgId);
+      if (!eligibility.allowed) {
+        return c.json(
+          {
+            success: false,
+            error: {
+              code: 'ENROLLMENT_LIMIT_EXCEEDED',
+              message: eligibility.reason,
+              existingSchoolName: eligibility.existingSchoolName,
+              existingOrgId: eligibility.existingOrgId,
+            },
+          },
+          400
+        );
+      }
+    }
 
     const scholarId = `sch_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
     const year = new Date().getFullYear();

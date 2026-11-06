@@ -6,6 +6,7 @@ import { Menu, Plus, Search } from 'lucide-react';
 import { BrandMark } from './brand-mark';
 import { NotificationMenu } from './shell/notification-menu';
 import { UserMenu } from './shell/user-menu';
+import { OrgSwitcher } from './shell/org-switcher';
 import { activeNavItem, navGroupFor } from './nav-config';
 import { buttonStyles } from './ui/button';
 
@@ -76,6 +77,7 @@ export function Topbar({
           INR · GST
         </div>
 
+        <OrgSwitcher />
         <NotificationMenu />
         <UserMenu onOpenSearch={onOpenSearch} />
 
