@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Copy, FileQuestion, Printer, Trash2 } from 'lucide-react';
+import { ArrowLeft, Copy, CreditCard, FileQuestion, Printer, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { Button, buttonStyles } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -13,6 +13,7 @@ import { InvoiceDocument } from './invoice-document';
 import { InvoiceRecordPanel } from './invoice-record-panel';
 import { CustomerLedgerCard } from './customer-ledger-card';
 import { DeleteInvoiceDialog } from './delete-invoice-dialog';
+import { RecordPaymentDialog } from './record-payment-dialog';
 import { ApiError, booksApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { formatDateTime } from '@/lib/format';
@@ -28,6 +29,7 @@ export function InvoiceDetailView({ id }: { id: string }) {
   const [notFound, setNotFound] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [paymentOpen, setPaymentOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -121,13 +123,23 @@ export function InvoiceDetailView({ id }: { id: string }) {
               </Link>
               {invoice ? (
                 <>
+                  {invoice.status !== 'PAID' && !invoice.is_deleted ? (
+                    <Button variant="primary" size="md" onClick={() => setPaymentOpen(true)}>
+                      <CreditCard className="h-4 w-4" />
+                      Record payment
+                    </Button>
+                  ) : null}
                   <Button variant="secondary" size="md" onClick={() => void copyLink()}>
                     <Copy className="h-4 w-4" />
                     Copy link
                   </Button>
-                  <Button variant="secondary" size="md" onClick={() => window.print()}>
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    onClick={() => window.open(booksApi.getInvoicePdfUrl(invoice.id, true), '_blank')}
+                  >
                     <Printer className="h-4 w-4" />
-                    Print / PDF
+                    Tax Invoice PDF
                   </Button>
                   <Button
                     variant="danger"
@@ -196,6 +208,12 @@ export function InvoiceDetailView({ id }: { id: string }) {
           </div>
 
           <DeleteInvoiceDialog invoice={invoice} open={deleteOpen} onClose={() => setDeleteOpen(false)} />
+          <RecordPaymentDialog
+            invoice={invoice}
+            open={paymentOpen}
+            onClose={() => setPaymentOpen(false)}
+            onSuccess={(updated) => setInvoice(updated)}
+          />
         </>
       ) : null}
     </div>

@@ -33,6 +33,13 @@ export const STATUS_META: Record<
     dot: 'bg-issued',
     stamp: 'border-sky-600/50 text-sky-700',
   },
+  PARTIALLY_PAID: {
+    label: 'Partially Paid',
+    description: 'Part payment received; awaiting remaining balance.',
+    badge: 'border-amber-400/25 bg-amber-400/10 text-amber-400',
+    dot: 'bg-amber-400',
+    stamp: 'border-amber-600/50 text-amber-700',
+  },
   PAID: {
     label: 'Paid',
     description: 'Settlement received in full.',
@@ -49,7 +56,7 @@ export const STATUS_META: Record<
   },
 };
 
-export const STATUS_OPTIONS: InvoiceStatus[] = ['DRAFT', 'ISSUED', 'PAID', 'CANCELLED'];
+export const STATUS_OPTIONS: InvoiceStatus[] = ['DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'CANCELLED'];
 
 export function statusMeta(status: string) {
   return STATUS_META[(status as InvoiceStatus) in STATUS_META ? (status as InvoiceStatus) : 'DRAFT'];

@@ -5,7 +5,15 @@
 
 import { Context } from 'hono';
 import { BooksService } from './books.service';
-import type { CreateInvoiceInput, UpdateInvoiceStatusInput, InvoiceStatus } from './books.types';
+import { BooksPaymentsService } from './books.payments.service';
+import { BooksReportsService } from './books.reports.service';
+import { BooksPdfService } from './books.pdf.service';
+import type {
+  CreateInvoiceInput,
+  UpdateInvoiceStatusInput,
+  InvoiceStatus,
+  RecordPaymentInput,
+} from './books.types';
 
 export class BooksController {
   public static async listInvoices(c: Context) {
@@ -36,6 +44,23 @@ export class BooksController {
     }
   }
 
+  public static async getInvoicePdf(c: Context) {
+    const orgId = c.get('orgId') || c.get('user')?.orgId;
+    const id = c.req.param('id') || '';
+    const autoPrint = c.req.query('print') === 'true';
+
+    try {
+      const invoice = await BooksService.getInvoice(orgId, id);
+      if (!invoice) {
+        return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Invoice not found' } }, 404);
+      }
+      const html = BooksPdfService.renderInvoiceHtml(invoice, autoPrint);
+      return c.html(html);
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'RENDER_FAILED', message: err.message } }, 500);
+    }
+  }
+
   public static async createInvoice(c: Context) {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
     const body = (await c.req.json()) as CreateInvoiceInput;
@@ -60,9 +85,9 @@ export class BooksController {
     const id = c.req.param('id') || '';
     const body = (await c.req.json()) as UpdateInvoiceStatusInput;
 
-    const validStatuses: InvoiceStatus[] = ['DRAFT', 'ISSUED', 'PAID', 'CANCELLED'];
+    const validStatuses: InvoiceStatus[] = ['DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'CANCELLED'];
     if (!body?.status || !validStatuses.includes(body.status)) {
-      return c.json({ success: false, error: { code: 'INVALID_STATUS', message: 'Valid status must be DRAFT, ISSUED, PAID, or CANCELLED' } }, 400);
+      return c.json({ success: false, error: { code: 'INVALID_STATUS', message: 'Valid status must be DRAFT, ISSUED, PARTIALLY_PAID, PAID, or CANCELLED' } }, 400);
     }
 
     try {
@@ -73,6 +98,58 @@ export class BooksController {
       return c.json({ success: true, message: `Invoice status updated to ${body.status}`, data: updated });
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'UPDATE_FAILED', message: err.message } }, 500);
+    }
+  }
+
+  public static async recordPayment(c: Context) {
+    const orgId = c.get('orgId') || c.get('user')?.orgId;
+    const id = c.req.param('id') || '';
+    const body = (await c.req.json()) as RecordPaymentInput;
+
+    if (!body?.amount || Number(body.amount) <= 0 || !body?.paymentMethod?.trim()) {
+      return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'amount (>0) and paymentMethod are required' } }, 400);
+    }
+
+    try {
+      const result = await BooksPaymentsService.recordPayment(orgId, id, body);
+      return c.json({ success: true, message: 'Payment recorded and invoice balance updated successfully', data: result }, 201);
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'PAYMENT_FAILED', message: err.message } }, 500);
+    }
+  }
+
+  public static async listPayments(c: Context) {
+    const orgId = c.get('orgId') || c.get('user')?.orgId;
+    const invoiceId = c.req.query('invoiceId');
+
+    try {
+      const data = await BooksPaymentsService.listPayments(orgId, invoiceId);
+      return c.json({ success: true, data });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
+    }
+  }
+
+  public static async getCustomerLedger(c: Context) {
+    const orgId = c.get('orgId') || c.get('user')?.orgId;
+
+    try {
+      const data = await BooksReportsService.getCustomerLedger(orgId);
+      return c.json({ success: true, data });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
+    }
+  }
+
+  public static async getGstReport(c: Context) {
+    const orgId = c.get('orgId') || c.get('user')?.orgId;
+    const period = c.req.query('period');
+
+    try {
+      const data = await BooksReportsService.getGstReport(orgId, period);
+      return c.json({ success: true, data });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
     }
   }
 

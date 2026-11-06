@@ -2,10 +2,14 @@ import type {
   AuthProfile,
   AuthTokens,
   CreateInvoiceInput,
+  CustomerLedgerItem,
+  GstReportData,
   HealthData,
   Invoice,
   InvoiceStatus,
   LoginData,
+  PaymentReceipt,
+  RecordPaymentPayload,
   TwoFactorData,
 } from './types';
 
@@ -219,6 +223,34 @@ export const booksApi = {
   async deleteInvoice(id: string): Promise<string> {
     const data = await request<{ message?: string }>(`/api/v1/books/invoices/${encodeURIComponent(id)}`, { method: 'DELETE' });
     return data?.message || 'Invoice soft-deleted safely.';
+  },
+
+  getInvoicePdfUrl(id: string, print = false): string {
+    return `${apiBaseUrl()}/api/v1/books/invoices/${encodeURIComponent(id)}/pdf${print ? '?print=true' : ''}`;
+  },
+
+  async recordPayment(id: string, payload: RecordPaymentPayload): Promise<{ payment: PaymentReceipt; invoice: Invoice }> {
+    return request<{ payment: PaymentReceipt; invoice: Invoice }>(
+      `/api/v1/books/invoices/${encodeURIComponent(id)}/payments`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  async listPayments(invoiceId?: string): Promise<{ total: number; payments: PaymentReceipt[] }> {
+    const query = invoiceId ? `?invoiceId=${encodeURIComponent(invoiceId)}` : '';
+    return request<{ total: number; payments: PaymentReceipt[] }>(`/api/v1/books/payments${query}`, { method: 'GET' });
+  },
+
+  async getCustomerLedger(): Promise<{ total: number; customers: CustomerLedgerItem[] }> {
+    return request<{ total: number; customers: CustomerLedgerItem[] }>('/api/v1/books/customers', { method: 'GET' });
+  },
+
+  async getGstReport(period?: string): Promise<GstReportData> {
+    const query = period ? `?period=${encodeURIComponent(period)}` : '';
+    return request<GstReportData>(`/api/v1/books/reports/gst${query}`, { method: 'GET' });
   },
 
   async health(): Promise<HealthData> {
