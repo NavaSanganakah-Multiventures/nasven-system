@@ -24,6 +24,8 @@
 **Query Parameters:**
 * `status` (optional): `DRAFT`, `ISSUED`, `PAID`, `CANCELLED`
 * `q` (optional): Case-insensitive search on `customer_name` or `invoice_number`
+* `limit` (optional, default: 50, max: 100): Bounded pagination limit
+* `offset` (optional, default: 0): Pagination offset
 
 **Headers:**
 ```http

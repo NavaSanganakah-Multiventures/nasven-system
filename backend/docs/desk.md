@@ -32,7 +32,7 @@
 ## 2. API Endpoints
 
 ### 2.1 List Tickets (`GET /api/v1/desk/tickets`)
-Query Parameters: `status` (`'OPEN'`, `'IN_PROGRESS'`, `'RESOLVED'`, `'CLOSED'`), `priority`, `sla` (`'breached'`, `'active'`).
+Query Parameters: `status` (`'OPEN'`, `'IN_PROGRESS'`, `'RESOLVED'`, `'CLOSED'`), `priority`, `sla` (`'breached'`, `'active'`), `limit` (default: 50, max: 100), `offset` (default: 0).
 
 **cURL Request:**
 ```bash

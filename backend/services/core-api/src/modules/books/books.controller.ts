@@ -20,9 +20,11 @@ export class BooksController {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
     const status = c.req.query('status') as InvoiceStatus | undefined;
     const q = c.req.query('q');
+    const limit = c.req.query('limit') ? Number(c.req.query('limit')) : undefined;
+    const offset = c.req.query('offset') ? Number(c.req.query('offset')) : undefined;
 
     try {
-      const data = await BooksService.listInvoices(orgId, { status, q });
+      const data = await BooksService.listInvoices(orgId, { status, q, limit, offset });
       return c.json({ success: true, data });
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);

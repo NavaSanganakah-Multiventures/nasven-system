@@ -19,11 +19,11 @@
 | 3100 | Admin console | admin.nasven.com |
 | 3101 | LMS | lms.nasven.com |
 | 3102 | CRM | crm.nasven.com |
-| 3103 | Books (planned) | books.nasven.com |
-| 3104 | Astrology (planned) | astrology.nasven.com |
+| 3103 | Books | books.nasven.com |
+| 3104 | Astrology | astrology.nasven.com |
 | 3105 | Yagya Ashram site | www.yagyaashram.com |
 | 7880 | LiveKit | livekit.nasven.com |
-| 8000 | Python worker (planned) | internal |
+| 8000 | Python Heavy Worker | internal (127.0.0.1:8000) |
 
 All Node services bind `127.0.0.1` only. Adding a port requires updating this
 file, the PM2 ecosystem, the hosting panel domain, and the firewall in one PR.
@@ -50,9 +50,9 @@ file, the PM2 ecosystem, the hosting panel domain, and the firewall in one PR.
 ## 4. Process Management (PM2)
 
 1. Production processes run under PM2 (`ecosystem.config.js`) with fixed names:
-   `nasven-core-api`, `nasven-site`, `navasanganakah-site`,
+   `nasven-core-api`, `nasven-heavy-worker`, `nasven-site`, `navasanganakah-site`,
    `nasven-admin-portal`, `nasven-app-lms`, `nasven-app-crm`,
-   `nasven-app-yagya-ashram`.
+   `nasven-app-books`, `nasven-app-astrology`, `nasven-app-yagya-ashram`.
 2. `pm2 save` after every change; processes survive reboot via `pm2 startup`.
 3. Caddy runs under systemd when available; PM2 fallback only when systemd is
    unavailable (key permissions stay `root:caddy 640` either way).
