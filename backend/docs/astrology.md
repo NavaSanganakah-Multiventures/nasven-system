@@ -327,6 +327,85 @@ Astrology accounts are 100% harmonized with the central `users` table:
   }
   ```
 
+### 3.7 Deep Vedic Astrology Report & PDF Async Export (`POST /reports/deep`)
+- **URL:** `https://api.nasven.com/api/v1/astrology/reports/deep`
+- **Method:** `POST`
+- **Headers:** `Content-Type: application/json`, `Authorization: Bearer <jwt>` (or `x-api-key: <key>`)
+- **Request Body:**
+  ```json
+  {
+    "nativeName": "Acharya Pandit Dheerendra Tripathi",
+    "year": 1990,
+    "month": 5,
+    "day": 15,
+    "hour": 14,
+    "minute": 30,
+    "place": "Biaora, Rajgarh, MP",
+    "latitude": 23.9167,
+    "longitude": 76.9167,
+    "timezoneOffset": 5.5,
+    "exportPdf": true
+  }
+  ```
+- **Synchronous Response (`200 OK` when `exportPdf` is false or omitted):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "nativeName": "Acharya Pandit Dheerendra Tripathi",
+      "dob": "1990-05-15",
+      "tob": "14:30",
+      "place": "Biaora, Rajgarh, MP",
+      "lagnaRashi": 6,
+      "ayanamsa": { "name": "Lahiri", "value": 23.73 },
+      "planets": { ... },
+      "yogas": [ ... ],
+      "totalYogas": 8,
+      "doshas": { "manglik": { ... }, "kaalSarp": { ... }, "generalDoshas": { ... } },
+      "dashaTree": { ... },
+      "lifeStone": "Panna (Emerald)",
+      "beneficStone": "Neelam (Blue Sapphire)"
+    }
+  }
+  ```
+- **Asynchronous Accepted Response (`202 Accepted` when `exportPdf` is true):**
+  ```json
+  {
+    "success": true,
+    "message": "Astrology deep report generated; PDF export dispatched to background worker.",
+    "data": {
+      "jobId": "f78d91c2-9014-41e9-9184-b91c890204ab",
+      "status": "PENDING",
+      "statusEndpoint": "/api/v1/astrology/reports/f78d91c2-9014-41e9-9184-b91c890204ab",
+      "report": { ... }
+    }
+  }
+  ```
+
+### 3.8 Deep Report PDF Generation Job Status (`GET /reports/:job_id`)
+- **URL:** `https://api.nasven.com/api/v1/astrology/reports/:job_id`
+- **Method:** `GET`
+- **Headers:** `Authorization: Bearer <jwt>` (or `x-api-key: <key>`)
+- **Response (`200 OK`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "jobId": "f78d91c2-9014-41e9-9184-b91c890204ab",
+      "status": "COMPLETED",
+      "downloadUrl": "/api/v1/storage/public/horoscope_f78d91c2-9014-41e9-9184-b91c890204ab_1730876543.pdf",
+      "result": {
+        "file_name": "horoscope_f78d91c2-9014-41e9-9184-b91c890204ab_1730876543.pdf",
+        "file_size": 24580,
+        "native_name": "Acharya Pandit Dheerendra Tripathi",
+        "download_url": "/api/v1/storage/public/horoscope_f78d91c2-9014-41e9-9184-b91c890204ab_1730876543.pdf"
+      },
+      "createdAt": "2026-11-06T05:40:00.000Z",
+      "updatedAt": "2026-11-06T05:40:02.000Z"
+    }
+  }
+  ```
+
 ---
 
 ## 4. CORS, Domains & Preflight Security Specification
