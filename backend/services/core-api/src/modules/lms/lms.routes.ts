@@ -87,6 +87,7 @@ lmsRouter.get('/live/sessions', LmsLiveController.listSessions);
 lmsRouter.get('/live/sessions/:session_id', LmsLiveController.getSession);
 lmsRouter.post('/live/sessions', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsLiveController.createSession);
 lmsRouter.post('/live/sessions/:session_id/token', LmsLiveController.generateToken);
+lmsRouter.get('/live/sessions/:session_id/token', LmsLiveController.generateToken);
 lmsRouter.post('/live/sessions/:session_id/join', LmsLiveController.joinSession);
 lmsRouter.post('/live/sessions/:session_id/end', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsLiveController.endSession);
 lmsRouter.post('/live/sessions/:session_id/raise-hand', LmsLivePollsController.raiseHand);

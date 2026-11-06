@@ -181,6 +181,36 @@ export const lmsAPI = {
     }
   },
 
+  getSessionToken: async (sessionId: string) => {
+    try {
+      const res = await withRefresh(`/lms/live/sessions/${sessionId}/token`, { method: 'POST' });
+      return parseResult(res, 'लाइवकिट टोकन प्राप्त नहीं हुआ।');
+    } catch {
+      return networkError();
+    }
+  },
+
+  getWhiteboard: async (sessionId: string) => {
+    try {
+      const res = await withRefresh(`/lms/live/sessions/${sessionId}/whiteboard`);
+      return parseResult(res, 'श्वेतपट्ट लोड नहीं हुआ।');
+    } catch {
+      return networkError();
+    }
+  },
+
+  saveWhiteboard: async (sessionId: string, elements: any[]) => {
+    try {
+      const res = await withRefresh(`/lms/live/sessions/${sessionId}/whiteboard`, {
+        method: 'PUT',
+        body: JSON.stringify({ elements }),
+      });
+      return parseResult(res, 'श्वेतपट्ट सुरक्षित नहीं हो सका।');
+    } catch {
+      return networkError();
+    }
+  },
+
   getDoubts: async () => {
     try {
       const res = await withRefresh('/lms/doubts');
