@@ -115,6 +115,18 @@ When developing locally or reviewing a specific frontend application without run
 5. **Additive Database Migrations:** Non-breaking additive migrations only (`ADD COLUMN IF NOT EXISTS`).
 6. **Code Modularity Constraint (Rule 12):** No single file in the backend may exceed **250 lines**. Strictly adhere to the Single Responsibility Principle.
 7. **Mandatory Real-Time API Documentation (Rule 13):** Whenever an endpoint is added or modified, update `backend/docs/<module>.md` in the exact same turn with URL, Method, Headers, Request Body, and Success/Error JSON payloads.
+8. **Sovereign In-Database Cross-Module Mesh Law (Rule 09):**
+   - Strictly reject Zoho's fragmented, siloed multi-database model with lagging webhooks and duplicate records.
+   - All modules (LMS, Books, CRM, Astrology, Desk, Yagya) operate on the single unified PostgreSQL database via zero-copy relational linking and sub-millisecond atomic transactions.
+   - Organizations are multi-module (`enabled_modules` in `module_settings`). A user with `role = 'OWNER'` in an organization exercises sovereign ownership across all active modules under that `org_id`.
+9. **Universal Single User Identity with Organization-Scoped Roles & Institutional Limits:**
+   - Single universal identity in `users` table; roles are strictly scoped per organization in `organization_members` (`uq_org_user`).
+   - Educational institutes (`SCHOOL`, `GURUKUL`, `COLLEGE`) enforce statutory single regular school enrollment limit (Default ON, requiring Transfer Certificate / TC), while allowing custom coaching policies.
+   - 1-Click Business Organization Provisioning (`POST /api/v1/auth/ensure-business-org`) enables any user (including students) to activate their separate private business workspace where they are `OWNER` with Books/CRM rights, guaranteeing 100% mathematical data isolation from educational organizations.
+10. **Billion-Scale Hyper-Tenancy & Performance Guardrails:**
+   - Every operational table MUST include `org_id UUID` with composite B-Tree indexes (`INDEX (org_id, created_at DESC)`) to bound RAM search depth to 3-4 hops (~0.1-0.2ms lookup), sustaining billions (अरबों) of records without performance degradation.
+   - High-volume transactional tables leverage PostgreSQL Declarative Partitioning (Hash by `org_id` or Range by `created_at`).
+   - Heavy compute tasks (PDFs, OCR, bulk exports, AI) are dispatched to the standalone Python FastAPI Heavy Worker (`HTTP 202 Accepted`), preserving primary database availability.
 
 ---
 
