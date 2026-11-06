@@ -254,6 +254,29 @@ export const calcPrashna = (input: { questionCategory: 'career' | 'marriage' | '
   }>('/prashna', { method: 'POST', body: JSON.stringify(input) });
 
 // ---------------------------------------------------------------------------
+// Deep Horoscope Reports & Async PDF Pipeline
+// ---------------------------------------------------------------------------
+export const generateDeepReport = (input: BirthInput & { nativeName?: string; place?: string; exportPdf?: boolean }) =>
+  astroCall<{
+    jobId?: string;
+    status?: string;
+    statusEndpoint?: string;
+    report?: any;
+    [key: string]: any;
+  }>('/reports/deep', { method: 'POST', body: JSON.stringify(input) });
+
+export const getReportStatus = (jobId: string) =>
+  astroCall<{
+    jobId: string;
+    status: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+    downloadUrl: string | null;
+    result: any;
+    errorMessage?: string | null;
+    createdAt: string;
+    updatedAt: string;
+  }>(`/reports/${jobId}`, { method: 'GET' });
+
+// ---------------------------------------------------------------------------
 // SVG Kundli (raw response — image/svg+xml)
 // ---------------------------------------------------------------------------
 export async function fetchChartSvg(

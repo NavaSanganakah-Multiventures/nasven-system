@@ -19,10 +19,12 @@ import {
   Compass,
   Calendar,
   HelpCircle,
+  FileText,
 } from 'lucide-react';
 import ToolShell from '@/components/ToolShell';
 
 const TOOLS = [
+  { href: '/tools/report', icon: FileText, title: 'सम्पूर्ण जन्मपत्रिका PDF', desc: 'नासा परिशुद्ध लग्न, महादशा, शुभ योग, दोष परिहार व रत्न परामर्श PDF' },
   { href: '/tools/astro', icon: Orbit, title: 'कुंडली व ग्रह स्पष्ट', desc: 'ग्रह स्थिति, षड्बल, भाव चलित + SVG चक्र (D1-D60)' },
   { href: '/tools/yogas', icon: Sparkles, title: 'वैदिक योग व दोष', desc: 'पंचमहापुरुष, राजयोग, धनयोग, मांगलिक व कालसर्प दोष परिहार' },
   { href: '/tools/sadesati', icon: Shield, title: 'शनि साढ़े साती व ढैया', desc: 'साढ़े साती के 3 चरण, कंटक/अष्टम शनि व जीवन चक्र' },

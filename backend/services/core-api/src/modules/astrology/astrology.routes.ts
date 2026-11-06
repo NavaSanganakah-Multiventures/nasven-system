@@ -43,6 +43,7 @@ import { YogasDoshasController } from './yogas-doshas.controller';
 import { JaiminiKpController } from './jaimini-kp.controller';
 import { SadesatiVarshphalController } from './sadesati-varshphal.controller';
 import { MuhurtaAdvancedController } from './muhurat-advanced.controller';
+import { AstrologyReportsController } from './astrology.reports.controller';
 
 export const astrologyRouter = new Hono();
 
@@ -98,3 +99,7 @@ astrologyRouter.post('/prashna', astrologyAuthMiddleware, SadesatiVarshphalContr
 astrologyRouter.post('/muhurat/advanced', astrologyAuthMiddleware, MuhurtaAdvancedController.advanced);
 astrologyRouter.post('/muhurat/choghadiya', astrologyAuthMiddleware, MuhurtaAdvancedController.choghadiya);
 astrologyRouter.post('/muhurat/timings', astrologyAuthMiddleware, MuhurtaAdvancedController.timings);
+
+// Deep Vedic Astrology Reports & PDF Dispatch Pipeline
+astrologyRouter.post('/reports/deep', astrologyAuthMiddleware, AstrologyReportsController.generateDeepReport);
+astrologyRouter.get('/reports/:job_id', astrologyAuthMiddleware, AstrologyReportsController.getReportStatus);

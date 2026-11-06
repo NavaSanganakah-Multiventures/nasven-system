@@ -16,7 +16,7 @@ from .tasks.data_tasks import (
     process_bulk_import,
     process_ocr_extract,
 )
-from .tasks.pdf_tasks import generate_invoice_pdf
+from .tasks.pdf_tasks import generate_invoice_pdf, generate_astrology_report_pdf
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("heavy-worker")
@@ -47,7 +47,7 @@ async def execute_heavy_job(job_id: str, org_id: str, job_type: str, payload: Di
         elif job_type == "OCR_EXTRACT":
             result = process_ocr_extract(job_id, payload)
         elif job_type in ("ASTROLOGY_REPORT", "ASTROLOGY_DEEP_REPORT"):
-            result = process_astrology_deep_report(job_id, payload)
+            result = generate_astrology_report_pdf(job_id, payload)
         else:
             result = {
                 "message": f"Processed generic job type {job_type}",

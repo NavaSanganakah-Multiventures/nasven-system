@@ -149,7 +149,9 @@ export class JobsController {
 
       const status = body?.status === 'FAILED' ? 'FAILED' : 'COMPLETED';
       const result = body?.result || {};
-      const outputFileId = body?.outputFileId || null;
+      const isUuid = typeof body?.outputFileId === 'string' &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.outputFileId);
+      const outputFileId = isUuid ? body.outputFileId : null;
       const errorMessage = body?.errorMessage || null;
 
       const res = await db.query(
