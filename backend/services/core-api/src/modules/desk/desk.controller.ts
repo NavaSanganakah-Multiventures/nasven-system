@@ -31,6 +31,8 @@ export class DeskController {
     const status = c.req.query('status');
     const priority = c.req.query('priority');
     const slaFilter = c.req.query('sla'); // 'breached' | 'active'
+    const limit = Math.min(Number(c.req.query('limit') || 50), 100);
+    const offset = Math.max(Number(c.req.query('offset') || 0), 0);
 
     try {
       const conditions: string[] = ['t.org_id = $1'];
@@ -46,6 +48,8 @@ export class DeskController {
         conditions.push(`t.priority = $${params.length}`);
       }
 
+      params.push(limit, offset);
+
       const query = `
         SELECT 
           t.id, t.org_id, t.creator_id, t.assigned_to, t.subject, t.description,
@@ -60,9 +64,15 @@ export class DeskController {
         LEFT JOIN users u_assigned ON t.assigned_to = u_assigned.id
         WHERE ${conditions.join(' AND ')}
         ORDER BY t.created_at DESC
+        LIMIT $${params.length - 1} OFFSET $${params.length}
       `;
 
       const res = await db.query(query, params);
+      const countRes = await db.query(
+        `SELECT COUNT(*) FROM desk_tickets t WHERE ${conditions.join(' AND ')}`,
+        params.slice(0, params.length - 2)
+      );
+
       let tickets = res.rows.map((ticket: any) => ({
         ...ticket,
         sla: calculateTicketSla(ticket),
@@ -74,7 +84,15 @@ export class DeskController {
         tickets = tickets.filter((t: any) => !t.sla.isBreached && t.status !== 'RESOLVED' && t.status !== 'CLOSED');
       }
 
-      return c.json({ success: true, data: { total: tickets.length, tickets } });
+      return c.json({
+        success: true,
+        data: {
+          total: Number(countRes.rows[0]?.count || 0),
+          limit,
+          offset,
+          tickets,
+        },
+      });
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
     }

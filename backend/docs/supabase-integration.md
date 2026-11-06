@@ -1,5 +1,11 @@
 # Pure PostgreSQL Database Architecture (Supabase Now -> Linux VPS Later)
 
+> [!CAUTION]
+> **ARCHIVED / HISTORICAL DOCUMENTATION (PHASE 1 ONLY):**  
+> This document details the legacy Phase 1 architecture used prior to VPS cutover.  
+> Under **Rule 02.7 (Zero-Env Database Law)**, NASVEN runs **100% on dedicated Linux VPS with in-built local PostgreSQL (`127.0.0.1:5432`)**.  
+> `DATABASE_URL` is permanently eliminated. Refer to [database-schema.md](file:///backend/docs/database-schema.md) and [enterprise-migrations.md](file:///backend/docs/enterprise-migrations.md) for authoritative database specifications.
+
 **Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
 **Brand:** NASVEN | **CIN:** U62011MP2026OPC087708  
 **Architecture:** 100% Pure PostgreSQL Connection Pooling (`pg-pool`) | Zero SDKs | Zero Vendor Lock-In

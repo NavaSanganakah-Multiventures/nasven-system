@@ -34,11 +34,18 @@ export class BooksService {
       pIdx++;
     }
 
-    sql += ' ORDER BY created_at DESC';
+    const limit = Math.min(Number(filters?.limit || 50), 100);
+    const offset = Math.max(Number(filters?.offset || 0), 0);
+
+    const countSql = sql.replace('SELECT *', 'SELECT count(*)');
+    const countRes = await db.query(countSql, params);
+
+    sql += ` ORDER BY created_at DESC LIMIT $${pIdx++} OFFSET $${pIdx++}`;
+    params.push(limit, offset);
 
     const res = await db.query(sql, params);
     return {
-      total: res.rows.length,
+      total: Number(countRes.rows[0]?.count || 0),
       invoices: res.rows as BooksInvoice[],
     };
   }
@@ -66,6 +73,7 @@ export class BooksService {
       0
     );
     const tax = Number((subtotal * 0.18).toFixed(2));
+    const grandTotal = Number((subtotal + tax).toFixed(2));
     const invoiceNumber =
       input.invoiceNumber?.trim() ||
       `INV-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`;
