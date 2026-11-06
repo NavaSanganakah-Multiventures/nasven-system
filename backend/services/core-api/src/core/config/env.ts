@@ -131,4 +131,10 @@ export const env = {
         'https://navasanganakah.com',
         'https://api.nasven.com',
       ],
+
+  // Superadmin IP Whitelisting & Access Hardening
+  ADMIN_ALLOWED_IPS: process.env.ADMIN_ALLOWED_IPS
+    ? process.env.ADMIN_ALLOWED_IPS.split(',').map((ip) => ip.trim()).filter(Boolean)
+    : [],
+  ADMIN_EMERGENCY_KEY: process.env.ADMIN_EMERGENCY_KEY || '',
 };

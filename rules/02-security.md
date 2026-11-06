@@ -73,3 +73,17 @@
 3. **Dual-Zone Vault Storage Security:** In-built VPS local storage (`/var/nasven/storage`) is strictly partitioned:
    - **Public Zone (`public/`):** Streamable directly via `/api/v1/storage/public/:file_id` without authentication (avatars, banners, course thumbnails).
    - **Private Vault (`private/`):** Strictly protected under `/api/v1/storage/files/:file_id` requiring valid JWT and tenant `org_id` authorization. Unauthorized callers receive HTTP 403 Forbidden. Zero external cloud storage lock-in.
+
+## 9. Superadmin IP Allowlist & Access Hardening Law
+
+1. **Defense-in-Depth Administrative Perimeter:**
+   Access to the Superadmin Master Console (`admin.nasven.com`) and all platform-level administrative API endpoints (`/api/v1/system/*`, `/api/v1/hosting/*`, `/api/v1/subscriptions/admin/*`) is strictly constrained to authorized administrative networks.
+2. **Network Allowlist Enforcement (`ADMIN_ALLOWED_IPS`):**
+   - The production environment defines a comma-separated list of allowed IPs, CIDR subnets (e.g. `103.21.0.0/16`), or wildcard prefixes (`103.21.*`) in `ADMIN_ALLOWED_IPS`.
+   - Client IP is extracted reliably from Cloudflare headers (`cf-connecting-ip`), reverse proxy headers (`x-real-ip`, first hop of `x-forwarded-for`), and internal socket connections. Loopback (`127.0.0.1`, `::1`) is always permitted for internal inter-service automation.
+   - Any request originating from an unauthorized IP is instantly rejected with **HTTP 403 Forbidden** (`FORBIDDEN_IP_RESTRICTED`), even if the caller possesses valid superadmin credentials.
+3. **Emergency Rescue Key Protocol (`ADMIN_EMERGENCY_KEY`):**
+   - To guard against accidental administrator lockout during travel or dynamic ISP IP reassignment, the system supports an emergency cryptographic rescue bypass key configured in `ADMIN_EMERGENCY_KEY`.
+   - Supplying this key via HTTP header `x-admin-rescue-key` or query parameter `admin_rescue_key` safely bypasses the IP filter while maintaining all other cryptographic and role verification checks (`is_superadmin = true`).
+4. **Dual-Layer Enforcement:**
+   - Both the Next.js Superadmin web gateway (`frontend/apps/admin/middleware.ts`) and the Core API RBAC engine (`backend/services/core-api/src/middlewares/rbac.middleware.ts`) enforce identical allowlist rules. Unauthorized callers can neither render the admin interface nor execute administrative API operations.

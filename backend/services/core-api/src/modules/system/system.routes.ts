@@ -8,15 +8,15 @@ import { SystemController } from './system.controller';
 import { TenantVerificationController } from './tenant-verification.controller';
 import { BackupController } from './backup.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
-import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
+import { superAdminOnlyMiddleware, adminIpGuardMiddleware } from '../../middlewares/rbac.middleware';
 
 export const systemRouter = new Hono();
 
 // Status can be inspected by authorized administrators
 systemRouter.get('/migrations/status', SystemController.getMigrationStatus);
 
-// Migration execution (protected by X-Migration-Secret)
-systemRouter.post('/migrations/apply', SystemController.applyMigrations);
+// Migration execution (protected by X-Migration-Secret and IP Guard)
+systemRouter.post('/migrations/apply', adminIpGuardMiddleware(), SystemController.applyMigrations);
 
 // Sovereign Backup & Disaster Recovery (Superadmin-only)
 systemRouter.get('/backups/status', authMiddleware, superAdminOnlyMiddleware(), BackupController.getStatus);

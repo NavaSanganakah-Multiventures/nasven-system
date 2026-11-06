@@ -5,6 +5,8 @@
 
 import { Context, Next } from 'hono';
 import { AuthenticatedUser } from './auth.middleware';
+import { env } from '../core/config/env';
+import { extractClientIp, isIpAllowed, verifyEmergencyRescueKey } from '../core/security/ip-guard';
 
 /**
  * Ensures user role is within the allowed roles list.
@@ -55,8 +57,37 @@ export function rbacMiddleware(allowedRoles: string[]) {
 }
 
 /**
+ * Enforces IP whitelisting on administrative gateways.
+ * If client IP is not in ADMIN_ALLOWED_IPS (and rescue key is not provided), rejects with 403.
+ */
+export function adminIpGuardMiddleware() {
+  return async (c: Context, next: Next) => {
+    const clientIp = extractClientIp(c);
+    const isAllowed = isIpAllowed(clientIp, env.ADMIN_ALLOWED_IPS);
+
+    if (!isAllowed && !verifyEmergencyRescueKey(c)) {
+      return c.json(
+        {
+          success: false,
+          error: {
+            code: 'FORBIDDEN_IP_RESTRICTED',
+            message: `Access denied: Client IP ${clientIp} is not authorized for administrative operations.`,
+            clientIp,
+          },
+        },
+        403
+      );
+    }
+
+    c.set('clientIp', clientIp);
+    return next();
+  };
+}
+
+/**
  * Strictly restricts access to System Superadmin (OWNER of platform) only.
  * Normal tenant owners, school admins, and students are immediately blocked with HTTP 403.
+ * Also verifies client IP against ADMIN_ALLOWED_IPS (Defense in Depth).
  */
 export function superAdminOnlyMiddleware() {
   return async (c: Context, next: Next) => {
@@ -82,6 +113,24 @@ export function superAdminOnlyMiddleware() {
       );
     }
 
+    // IP Whitelist Check for Superadmin
+    const clientIp = extractClientIp(c);
+    const isAllowed = isIpAllowed(clientIp, env.ADMIN_ALLOWED_IPS);
+    if (!isAllowed && !verifyEmergencyRescueKey(c)) {
+      return c.json(
+        {
+          success: false,
+          error: {
+            code: 'FORBIDDEN_IP_RESTRICTED',
+            message: `Access denied: Client IP ${clientIp} is not authorized for administrative operations.`,
+            clientIp,
+          },
+        },
+        403
+      );
+    }
+
+    c.set('clientIp', clientIp);
     return next();
   };
 }

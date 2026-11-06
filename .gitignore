@@ -12,3 +12,4 @@ panel_staging/
 .gemini/
 *.tsbuildinfo
 .backups/
+tmp_backups/
