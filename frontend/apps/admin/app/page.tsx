@@ -262,6 +262,7 @@ export default function AdminPage() {
               hostingDomains={hostingDomains}
               hostingStatus={hostingStatus}
               token={token}
+              adminEmail={adminUser?.email || 'dheetantra@nasven.com'}
               onNavigateTab={setActiveTab}
               onCreatePlan={() => setIsCreatePlanOpen(true)}
               onEditPlan={(plan) => setEditingPlan(plan)}

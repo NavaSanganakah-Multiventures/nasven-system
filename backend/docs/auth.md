@@ -137,6 +137,24 @@ When `is_two_factor_enabled` is true, `/api/v1/auth/login` dispatches an OTP ema
 }
 ```
 
+### 1.2c Two-Factor Resend OTP (`POST /api/v1/auth/2fa/resend`)
+Dispatches a fresh 6-digit OTP to the user's email with a 45-second rate-limit cooldown to prevent SMTP spamming.
+* **Headers:** `Content-Type: application/json`
+* **Request Body:**
+```json
+{
+  "twoFactorToken": "eyJhbGciOi..."
+}
+```
+* **Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "message": "New verification OTP dispatched successfully.",
+  "expiresIn": "5m"
+}
+```
+
 ### 1.3 Refresh Access Token (`POST /api/v1/auth/refresh`)
 Transparently refreshes the short-lived 15-minute access token. Supports either JSON body or automatic HttpOnly cross-subdomain cookie `nasven_refresh_token`.
 * **Headers:** `Content-Type: application/json`
@@ -284,6 +302,56 @@ Sovereign Cross-Module Mesh (Rule 09): Allows organizations to dynamically enabl
     "orgName": "Aditya Gurukul & Vedic Sansthan",
     "orgType": "GURUKUL",
     "enabledModules": ["lms", "books", "crm", "astrology", "desk"]
+  }
+}
+```
+
+### 3.5 List Active User Sessions (`GET /api/v1/auth/sessions`)
+Retrieves all non-expired active sessions across devices for the authenticated user, identifying IP address, user agent, client device summary, and creation timestamp.
+* **Headers:** `Authorization: Bearer <accessToken>`
+* **Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "total": 2,
+    "sessions": [
+      {
+        "id": "session_uuid",
+        "userId": "usr_uuid",
+        "ipAddress": "103.21.244.1",
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)...",
+        "deviceSummary": "Google Chrome • Windows 10/11",
+        "isCurrent": true,
+        "createdAt": "2026-11-07T14:40:00.000Z",
+        "expiresAt": "2026-12-07T14:40:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+### 3.6 Revoke Specific Session (`DELETE /api/v1/auth/sessions/:id`)
+Terminates a specific session ID belonging to the user.
+* **Headers:** `Authorization: Bearer <accessToken>`
+* **Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "message": "Session revoked successfully"
+}
+```
+
+### 3.7 Revoke All Other Sessions (`POST /api/v1/auth/sessions/revoke-others`)
+Terminates all sessions for the user across all devices except the current active session.
+* **Headers:** `Authorization: Bearer <accessToken>`
+* **Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "message": "1 other session(s) revoked successfully. Current session remains active.",
+  "data": {
+    "revokedCount": 1
   }
 }
 ```

@@ -9,6 +9,7 @@ import { MultiOrgController } from './multi-org.controller';
 import { BusinessOrgController } from './business-org.controller';
 import { InstitutionalPolicyController } from './institutional-policy.controller';
 import { OrgModulesController } from './org-modules.controller';
+import { SessionController } from './session.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { rbacMiddleware } from '../../middlewares/rbac.middleware';
 import { ssoAttachCookieMiddleware, ssoClearCookieMiddleware } from '../../middlewares/sso-cookie.middleware';
@@ -22,6 +23,7 @@ authRouter.post('/register-org', ssoAttachCookieMiddleware, MultiOrgController.r
 authRouter.post('/signup', ssoAttachCookieMiddleware, AuthController.signup);
 authRouter.post('/login', ssoAttachCookieMiddleware, AuthController.login);
 authRouter.post('/2fa/verify', ssoAttachCookieMiddleware, AuthController.verifyTwoFactor);
+authRouter.post('/2fa/resend', AuthController.resendTwoFactor);
 authRouter.post('/forgot-password', AuthController.forgotPassword);
 authRouter.post('/reset-password', AuthController.resetPassword);
 authRouter.post('/refresh', ssoAttachCookieMiddleware, AuthController.refresh);
@@ -40,6 +42,11 @@ authRouter.put('/org-modules', authMiddleware, rbacMiddleware(['OWNER', 'ADMIN']
 authRouter.post('/logout', authMiddleware, ssoClearCookieMiddleware, AuthController.logout);
 authRouter.post('/2fa/enable', authMiddleware, AuthController.enableTwoFactor);
 authRouter.post('/2fa/disable', authMiddleware, AuthController.disableTwoFactor);
+
+// Protected Multi-Device Session Management Routes
+authRouter.get('/sessions', authMiddleware, SessionController.listSessions);
+authRouter.delete('/sessions/:id', authMiddleware, SessionController.revokeSession);
+authRouter.post('/sessions/revoke-others', authMiddleware, SessionController.revokeOtherSessions);
 
 // Admin User Management Routes (Strict RBAC: OWNER or ADMIN)
 authRouter.get('/users', authMiddleware, rbacMiddleware(['OWNER', 'ADMIN']), AuthController.listMembers);

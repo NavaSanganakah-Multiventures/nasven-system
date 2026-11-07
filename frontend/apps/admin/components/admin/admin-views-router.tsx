@@ -13,6 +13,7 @@ import { VedicOsView } from '@/components/admin/views/vedic-os-view';
 import { IntegrationsView } from '@/components/admin/views/integrations-view';
 import { DisasterRecoveryView } from '@/components/admin/views/disaster-recovery-view';
 import { JobsTelemetryView } from '@/components/admin/views/jobs-telemetry-view';
+import { SecuritySessionsView } from '@/components/admin/views/security-sessions-view';
 import {
   AdminPlan,
   AdminTenant,
@@ -31,6 +32,7 @@ interface AdminViewsRouterProps {
   hostingDomains: HostingDomain[];
   hostingStatus: HostingStatusData | null;
   token: string | null;
+  adminEmail?: string;
   onNavigateTab: (tab: string) => void;
   onCreatePlan: () => void;
   onEditPlan: (plan: AdminPlan) => void;
@@ -59,6 +61,7 @@ export function AdminViewsRouter({
   hostingDomains,
   hostingStatus,
   token,
+  adminEmail,
   onNavigateTab,
   onCreatePlan,
   onEditPlan,
@@ -125,6 +128,8 @@ export function AdminViewsRouter({
           onTriggerTestPing={onTriggerTestSmtp}
         />
       );
+    case 'security-sessions':
+      return <SecuritySessionsView token={token} adminEmail={adminEmail || 'dheetantra@nasven.com'} />;
     case 'migrations':
       return (
         <MigrationsAuditView

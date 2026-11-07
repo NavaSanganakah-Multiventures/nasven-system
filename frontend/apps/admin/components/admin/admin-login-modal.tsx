@@ -97,6 +97,27 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
     }
   };
 
+  const handleResendOtp = async () => {
+    if (!twoFactorToken) {
+      handleCredentialsSubmit();
+      return;
+    }
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await adminApi.resendTwoFactor(twoFactorToken);
+      if (res.success) {
+        setCountdown(300);
+      } else {
+        setError(res.error?.message || 'OTP पुनः भेजने में त्रुटि आई।');
+      }
+    } catch {
+      setError('सर्वर से संपर्क नहीं हो सका।');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const formatTime = (secs: number) => {
     const m = Math.floor(secs / 60).toString().padStart(2, '0');
     const s = (secs % 60).toString().padStart(2, '0');
@@ -208,7 +229,7 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
               <button
                 type="button"
                 disabled={isLoading}
-                onClick={() => handleCredentialsSubmit()}
+                onClick={handleResendOtp}
                 className="text-amber-400 hover:text-amber-300 flex items-center gap-1 transition cursor-pointer"
               >
                 <RefreshCw className="w-3 h-3" /> पुनः OTP भेजें

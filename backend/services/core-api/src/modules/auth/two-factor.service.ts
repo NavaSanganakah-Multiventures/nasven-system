@@ -9,6 +9,7 @@ import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { MailerService } from '../../core/email/mailer.service';
+import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
 
 export class TwoFactorService {
   /**
@@ -19,17 +20,12 @@ export class TwoFactorService {
     const otpHash = CryptoEngine.sha256(otp);
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
 
-    // Invalidate prior active 2FA OTPs for this user
     await db.query(
-      `UPDATE user_otps SET is_used = TRUE
-       WHERE identifier = $1 AND purpose = 'TWO_FACTOR_AUTH' AND is_used = FALSE`,
+      `UPDATE user_otps SET is_used = TRUE WHERE identifier = $1 AND purpose = 'TWO_FACTOR_AUTH' AND is_used = FALSE`,
       [user.email]
     );
-
-    // Record new 2FA OTP in database
     await db.query(
-      `INSERT INTO user_otps (identifier, otp_hash, purpose, expires_at)
-       VALUES ($1, $2, 'TWO_FACTOR_AUTH', $3)`,
+      `INSERT INTO user_otps (identifier, otp_hash, purpose, expires_at) VALUES ($1, $2, 'TWO_FACTOR_AUTH', $3)`,
       [user.email, otpHash, expiresAt]
     );
 
@@ -59,7 +55,11 @@ export class TwoFactorService {
   /**
    * Verifies the 2FA code and issues the full session tokens.
    */
-  public static async verifyTwoFactor(twoFactorToken: string, code: string) {
+  public static async verifyTwoFactor(
+    twoFactorToken: string,
+    code: string,
+    clientContext?: { ipAddress?: string; userAgent?: string }
+  ) {
     let payload: any;
     try {
       payload = jwt.verify(twoFactorToken, env.JWT_ACCESS_SECRET, {
@@ -73,6 +73,11 @@ export class TwoFactorService {
       throw new Error('Invalid token purpose');
     }
 
+    const lockout = LoginRateLimiter.checkLockout(payload.email);
+    if (lockout.locked) {
+      throw new Error(`अत्यधिक असफल प्रयास। सुरक्षा कारणों से यह खाता ${lockout.waitSeconds} सेकंड के लिए अवरुद्ध है।`);
+    }
+
     const codeHash = CryptoEngine.sha256(code);
     const otpRes = await db.query(
       `SELECT * FROM user_otps
@@ -83,8 +88,14 @@ export class TwoFactorService {
     );
 
     if (otpRes.rows.length === 0) {
+      const lockRes = LoginRateLimiter.recordFailure(payload.email);
+      if (lockRes.isNowLocked) {
+        throw new Error(`अमान्य OTP कोड। 5 असफल प्रयासों के कारण खाता 15 मिनट के लिए अवरुद्ध कर दिया गया है।`);
+      }
       throw new Error('Invalid or expired OTP code');
     }
+
+    LoginRateLimiter.recordSuccess(payload.email);
 
     // Mark OTP as used
     await db.query('UPDATE user_otps SET is_used = TRUE WHERE id = $1', [otpRes.rows[0].id]);
@@ -126,9 +137,9 @@ export class TwoFactorService {
     const refreshExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
     await db.query(
-      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at)
-       VALUES ($1, $2, $3)`,
-      [user.id, refreshHash, refreshExpiresAt]
+      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, ip_address, user_agent)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [user.id, refreshHash, refreshExpiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null]
     );
 
     return {
@@ -145,6 +156,63 @@ export class TwoFactorService {
         refreshToken: rawRefreshToken,
         expiresIn: '15m',
       },
+    };
+  }
+
+  /**
+   * Resends a fresh two-factor OTP with 45s rate-limit cooldown.
+   */
+  public static async resendTwoFactor(twoFactorToken: string) {
+    let payload: any;
+    try {
+      payload = jwt.verify(twoFactorToken, env.JWT_ACCESS_SECRET, {
+        issuer: 'nasven-core-api',
+      });
+    } catch {
+      throw new Error('Invalid or expired 2FA token');
+    }
+
+    if (payload.purpose !== 'two_factor_challenge') {
+      throw new Error('Invalid token purpose');
+    }
+
+    const recentRes = await db.query(
+      `SELECT created_at FROM user_otps
+       WHERE identifier = $1 AND purpose = 'TWO_FACTOR_AUTH'
+       ORDER BY created_at DESC LIMIT 1`,
+      [payload.email]
+    );
+    if (recentRes.rows.length > 0) {
+      const elapsedMs = Date.now() - new Date(recentRes.rows[0].created_at).getTime();
+      if (elapsedMs < 45 * 1000) {
+        const waitSec = Math.ceil((45 * 1000 - elapsedMs) / 1000);
+        throw new Error(`कृपया पुनः OTP भेजने से पहले ${waitSec} सेकंड प्रतीक्षा करें।`);
+      }
+    }
+
+    const otp = CryptoEngine.generateOtp();
+    const otpHash = CryptoEngine.sha256(otp);
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+
+    await db.query(
+      `UPDATE user_otps SET is_used = TRUE WHERE identifier = $1 AND purpose = 'TWO_FACTOR_AUTH' AND is_used = FALSE`,
+      [payload.email]
+    );
+    await db.query(
+      `INSERT INTO user_otps (identifier, otp_hash, purpose, expires_at) VALUES ($1, $2, 'TWO_FACTOR_AUTH', $3)`,
+      [payload.email, otpHash, expiresAt]
+    );
+
+    console.log(`[2FA-RESEND] Dispatched fresh OTP for ${payload.email}: ${otp}`);
+
+    await MailerService.sendOtpEmail(payload.email, otp, 'Two-Factor Authentication').catch((err) => {
+      console.warn(`[2FA-MAIL-WARN] Failed to dispatch resend email: ${err.message}`);
+    });
+
+    return {
+      success: true,
+      message: 'New verification OTP dispatched successfully.',
+      expiresIn: '5m',
     };
   }
 

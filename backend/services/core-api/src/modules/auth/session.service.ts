@@ -1,0 +1,105 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Sovereign User Session & Device Management Service
+ * Multi-Device Audit, IP Geolocation/Client Tracking, and Revocation Engine
+ * Sub-250 Lines Modular Architecture
+ */
+
+import { db } from '../../core/db/pool';
+
+export interface UserSessionRecord {
+  id: string;
+  userId: string;
+  ipAddress: string;
+  userAgent: string;
+  deviceSummary: string;
+  isCurrent: boolean;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export class SessionService {
+  /**
+   * Summarizes user agent string into friendly human-readable browser/OS label.
+   */
+  public static parseDeviceSummary(ua?: string): string {
+    if (!ua) return 'अज्ञात उपकरण (Unknown Device)';
+    let browser = 'Web Browser';
+    let os = 'Device';
+
+    if (ua.includes('Edg/')) browser = 'Microsoft Edge';
+    else if (ua.includes('Chrome/')) browser = 'Google Chrome';
+    else if (ua.includes('Safari/') && !ua.includes('Chrome')) browser = 'Apple Safari';
+    else if (ua.includes('Firefox/')) browser = 'Mozilla Firefox';
+    else if (ua.includes('curl')) browser = 'CLI API (curl)';
+    else if (ua.includes('Postman')) browser = 'Postman Client';
+
+    if (ua.includes('Windows NT 10.0')) os = 'Windows 10/11';
+    else if (ua.includes('Windows')) os = 'Windows';
+    else if (ua.includes('Mac OS X')) os = 'macOS';
+    else if (ua.includes('Android')) os = 'Android Mobile';
+    else if (ua.includes('iPhone')) os = 'Apple iPhone';
+    else if (ua.includes('iPad')) os = 'Apple iPad';
+    else if (ua.includes('Linux')) os = 'Linux Server/Desktop';
+
+    return `${browser} • ${os}`;
+  }
+
+  /**
+   * Retrieves active, non-expired sessions for a user.
+   */
+  public static async listActiveSessions(userId: string, currentSessionId?: string): Promise<UserSessionRecord[]> {
+    const res = await db.query(
+      `SELECT id, user_id, ip_address, user_agent, expires_at, created_at
+       FROM user_sessions
+       WHERE user_id = $1 AND expires_at > CURRENT_TIMESTAMP
+       ORDER BY created_at DESC LIMIT 50`,
+      [userId]
+    );
+
+    return res.rows.map((row: any, idx: number) => ({
+      id: row.id,
+      userId: row.user_id,
+      ipAddress: row.ip_address || '127.0.0.1',
+      userAgent: row.user_agent || 'Unknown Client',
+      deviceSummary: this.parseDeviceSummary(row.user_agent),
+      isCurrent: currentSessionId ? row.id === currentSessionId : idx === 0,
+      createdAt: row.created_at,
+      expiresAt: row.expires_at,
+    }));
+  }
+
+  /**
+   * Revokes a specific session by ID for a user.
+   */
+  public static async revokeSession(userId: string, sessionId: string): Promise<boolean> {
+    const res = await db.query(
+      `DELETE FROM user_sessions WHERE id = $1 AND user_id = $2 RETURNING id`,
+      [sessionId, userId]
+    );
+    return res.rows.length > 0;
+  }
+
+  /**
+   * Revokes all other sessions for a user except the given session ID.
+   */
+  public static async revokeAllOtherSessions(userId: string, keepSessionId?: string): Promise<number> {
+    let res;
+    if (keepSessionId) {
+      res = await db.query(
+        `DELETE FROM user_sessions WHERE user_id = $1 AND id != $2 RETURNING id`,
+        [userId, keepSessionId]
+      );
+    } else {
+      res = await db.query(
+        `DELETE FROM user_sessions
+         WHERE user_id = $1 AND id NOT IN (
+           SELECT id FROM user_sessions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1
+         ) RETURNING id`,
+        [userId]
+      );
+    }
+    return res.rows.length;
+  }
+}
+
