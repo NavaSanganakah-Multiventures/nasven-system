@@ -37,27 +37,29 @@ export class MailerService {
   }
 
   public static async resolveTransporter(orgId?: string): Promise<{ transporter: Transporter; from: string }> {
-    if (orgId) {
-      try {
-        const res = await db.query(
-          'SELECT * FROM organization_smtp_settings WHERE org_id = $1 AND is_active = TRUE LIMIT 1',
-          [orgId]
-        );
-        if (res.rows.length > 0) {
-          const s = res.rows[0];
-          const pass = CryptoEngine.decryptAes256Gcm(s.auth_password_enc);
-          const t = nodemailer.createTransport({
-            host: s.host,
-            port: Number(s.port),
-            secure: Boolean(s.secure),
-            auth: { user: s.auth_user, pass },
-          });
-          const from = s.from_name ? `"${s.from_name}" <${s.from_email}>` : s.from_email;
-          return { transporter: t, from };
-        }
-      } catch (err: any) {
-        console.warn(`[MAILER] Custom SMTP lookup failed for org ${orgId}: ${err.message}. Falling back to System Master Mailer.`);
+    try {
+      const q = orgId
+        ? 'SELECT * FROM organization_smtp_settings WHERE org_id = $1 AND is_active = TRUE LIMIT 1'
+        : `SELECT * FROM organization_smtp_settings WHERE is_active = TRUE ORDER BY (org_id = '00000000-0000-0000-0000-000000000001') DESC, created_at ASC LIMIT 1`;
+      const params = orgId ? [orgId] : [];
+      const res = await db.query(q, params);
+      if (res.rows.length > 0) {
+        const s = res.rows[0];
+        const pass = CryptoEngine.decryptAes256Gcm(s.auth_password_enc);
+        const authUser = (s.host && s.host.includes('zeptomail') && s.auth_user !== 'emailapikey')
+          ? 'emailapikey'
+          : s.auth_user;
+        const t = nodemailer.createTransport({
+          host: s.host,
+          port: Number(s.port),
+          secure: Boolean(s.secure),
+          auth: { user: authUser, pass },
+        });
+        const from = s.from_name ? `"${s.from_name}" <${s.from_email}>` : s.from_email;
+        return { transporter: t, from };
       }
+    } catch (err: any) {
+      console.warn(`[MAILER] Custom SMTP lookup failed for org ${orgId || 'system'}: ${err.message}. Falling back to System Master Mailer.`);
     }
 
     // Default System Master Mailer

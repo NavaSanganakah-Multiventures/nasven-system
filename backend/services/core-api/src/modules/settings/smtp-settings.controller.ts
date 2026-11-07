@@ -52,7 +52,8 @@ export class SmtpSettingsController {
     const b = await c.req.json();
 
     const host = (b.host || b.smtpHost || '').trim();
-    const authUser = (b.authUser || b.smtpUser || '').trim();
+    let authUser = (b.authUser || b.smtpUser || '').trim();
+    if (host.includes('zeptomail') && authUser !== 'emailapikey') authUser = 'emailapikey';
     const fromEmail = (b.fromEmail || '').trim();
     const authPassword = b.authPassword || b.smtpPass;
     const port = Number(b.port || b.smtpPort || 587);
@@ -142,6 +143,10 @@ export class SmtpSettingsController {
         authUser = s.auth_user;
         pass = CryptoEngine.decryptAes256Gcm(s.auth_password_enc);
         fromEmail = s.from_email;
+      }
+
+      if (host && host.includes('zeptomail') && authUser !== 'emailapikey') {
+        authUser = 'emailapikey';
       }
 
       const targetEmail = b.targetEmail || user?.email || fromEmail;
