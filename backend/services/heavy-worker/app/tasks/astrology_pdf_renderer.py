@@ -256,3 +256,4 @@ def render_horoscope_html(payload: Dict[str, Any]) -> str:
 </html>
 """
     return html
+
