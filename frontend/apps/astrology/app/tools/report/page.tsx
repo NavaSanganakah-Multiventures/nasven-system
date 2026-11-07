@@ -128,40 +128,14 @@ export default function DeepReportToolPage() {
           />
         </div>
 
-        <BirthDetailsForm onSubmit={runCalculation} loading={loading} buttonLabel="विस्तृत गणना देखें" />
-
-        <div className="mt-3 flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              const defaultBirth: BirthInput = {
-                year: 1990,
-                month: 1,
-                day: 1,
-                hour: 10,
-                minute: 30,
-                timezoneOffset: 5.5,
-                latitude: 28.6139,
-                longitude: 77.209,
-              };
-              runPdfExport(defaultBirth);
-            }}
-            disabled={pdfGenerating}
-            className="flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-500 disabled:opacity-50"
-          >
-            {pdfGenerating ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span>PDF तैयार हो रहा है...</span>
-              </>
-            ) : (
-              <>
-                <Download className="h-4 w-4" />
-                <span>PDF जन्मपत्रिका डाउनलोड करें</span>
-              </>
-            )}
-          </button>
-        </div>
+        <BirthDetailsForm
+          onSubmit={runCalculation}
+          onExportPdf={runPdfExport}
+          loading={loading}
+          pdfLoading={pdfGenerating}
+          buttonLabel="विस्तृत गणना देखें"
+          showPdfButton={true}
+        />
 
         {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
       </div>

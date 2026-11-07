@@ -85,16 +85,32 @@ export class StorageController {
     const fileId = c.req.param('file_id') || '';
 
     try {
-      const res = await db.query(
-        'SELECT * FROM media_files WHERE id = $1',
-        [fileId]
-      );
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(fileId);
+      const res = isUuid
+        ? await db.query('SELECT * FROM media_files WHERE id = $1', [fileId])
+        : await db.query('SELECT * FROM media_files WHERE file_name = $1 AND is_public = true LIMIT 1', [fileId]);
 
-      if (res.rows.length === 0) {
+      let record = res.rows[0];
+
+      // Fallback: check if public file exists on disk directly
+      if (!record) {
+        const potentialKeys = [`public/astrology_reports/${fileId}`, `public/${fileId}`];
+        for (const key of potentialKeys) {
+          try {
+            const buffer = await storageAdapter.getFile(key);
+            const mimeType = fileId.endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream';
+            c.header('Content-Type', mimeType);
+            c.header('Content-Disposition', `inline; filename="${encodeURIComponent(fileId)}"`);
+            c.header('Content-Length', buffer.length.toString());
+            c.header('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+            return c.body(new Uint8Array(buffer));
+          } catch {
+            // continue checking
+          }
+        }
         return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'File not found' } }, 404);
       }
 
-      const record = res.rows[0];
       if (!record.is_public) {
         return c.json(
           { success: false, error: { code: 'FORBIDDEN', message: 'This file is private. Authorization token required.' } },

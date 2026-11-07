@@ -108,7 +108,7 @@ Astrology accounts are 100% harmonized with the central `users` table:
 
 | Endpoint | Method | Description |
 |---|---|---|
-| `/astro` | POST | Planetary positions, house cusps, ascendant, ayanamsa |
+| `/astro` | POST | Planetary positions, house cusps, ascendant, selectable Ayanamsha & Geocentric/Topocentric frame |
 | `/dasha` | POST | Vimshottari Mahadasha / Antardasha |
 | `/dasha/ashtottari` | POST | Ashtottari Dasha system (108 yrs) |
 | `/dasha/yogini` | POST | Yogini Dasha system (36 yrs) |
@@ -145,6 +145,79 @@ Astrology accounts are 100% harmonized with the central `users` table:
 | **`/prashna`** | POST | **Instant Horary (Prashna Kundli) query outcome analysis** |
 | **`/muhurat/choghadiya`** | POST | **Real-time Day & Night Choghadiya (Amrit, Shubh, Labh, Char, Kaal)** |
 | **`/muhurat/advanced`** | POST | **Planetary Horas, Rahu Kaal, Yamaghanta, Abhijit & Brahma Muhurta** |
+
+---
+
+## 2.1 Ayanamsha Systems & Observer Coordinate Frames
+
+The NASVEN astrology engine supports classical Vedic astronomical frameworks with complete precision:
+
+### 1. Supported Ayanamsha Systems (`ayanamsa`)
+| Key | System Name | Classical Standard / Baseline | Approx Value (2026) |
+|---|---|---|---|
+| `LAHIRI` (default) | Chitra Paksha (N.C. Lahiri) | Indian Astronomical Ephemeris Standard (Spica at 180° / Libra 0°) | 24° 13' 15" (~24.221°) |
+| `RAMAN` | B.V. Raman | Sri B.V. Raman classical ephemeris | 22° 46' 08" (~22.769°) |
+| `KP` | Krishnamurti Padhdhati (KP) | K.S. Krishnamurti stellar system | 24° 08' 35" (~24.143°) |
+| `YUKTESHWAR` | Sri Yukteshwar | Holy Science (Kaivalya Darsanam) equinoctial model | 21° 27' 07" (~21.452°) |
+| `TRUE_CHITRA` | True Chitra Paksha | Real-time observation of Spica (Alpha Virginis) | ~24.234° |
+| `SURYA_SIDDHANTA` | Surya Siddhanta | Traditional canonical Surya Siddhanta rate | ~23.865° |
+| `SAYANA` | Sayana / Tropical | Western Tropical zodiac (Ayanamsha = 0.0°) | 0° 00' 00" (0.000°) |
+
+### 2. Observer Coordinate Frames (`observerType` / `calculationMode`)
+- **`geocentric` (Recommended Default):** Calculations originate from the center of Earth. This is the classical Brihat Parashara Hora Shastra (BPHS) standard across traditional Vedic astrology.
+- **`topocentric`:** Calculations incorporate local observer coordinates, altitude, and diurnal parallax. Moon positions shift by up to ~1.0° relative to geocentric coordinates due to the Moon's proximity to Earth.
+
+---
+
+## 2.2 Core Planetary Calculations (`POST /astro`)
+
+- **URL:** `https://api.nasven.com/api/v1/astrology/astro`
+- **Method:** `POST`
+- **Headers:** `Content-Type: application/json`, `x-api-key: <key>` or `Authorization: Bearer <jwt>`
+- **Request Body:**
+  ```json
+  {
+    "year": 1990,
+    "month": 5,
+    "day": 15,
+    "hour": 14,
+    "minute": 30,
+    "second": 0,
+    "latitude": 23.9167,
+    "longitude": 76.9167,
+    "timezoneOffset": 5.5,
+    "ayanamsa": "LAHIRI",
+    "observerType": "geocentric"
+  }
+  ```
+- **Response (`200 OK`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "ayanamsa": {
+        "name": "Lahiri (Chitra Paksha)",
+        "key": "LAHIRI",
+        "value": 23.7314,
+        "formatted": "23° 43' 53\""
+      },
+      "calculationMode": "geocentric",
+      "lagna": {
+        "degree": 162.45,
+        "sign": "Virgo",
+        "signIndex": 6,
+        "nakshatra": "Hasta",
+        "pada": 1
+      },
+      "planets": {
+        "Sun": { "rashi": 2, "degree": 30.55, "isRetrograde": false, "nakshatra": "Krittika" },
+        "Moon": { "rashi": 10, "degree": 284.12, "isRetrograde": false, "nakshatra": "Shravana" }
+      }
+    }
+  }
+  ```
+
+---
 
 ---
 
@@ -344,6 +417,8 @@ Astrology accounts are 100% harmonized with the central `users` table:
     "latitude": 23.9167,
     "longitude": 76.9167,
     "timezoneOffset": 5.5,
+    "ayanamsa": "LAHIRI",
+    "observerType": "geocentric",
     "exportPdf": true
   }
   ```
@@ -357,7 +432,8 @@ Astrology accounts are 100% harmonized with the central `users` table:
       "tob": "14:30",
       "place": "Biaora, Rajgarh, MP",
       "lagnaRashi": 6,
-      "ayanamsa": { "name": "Lahiri", "value": 23.73 },
+      "ayanamsa": { "name": "Lahiri (Chitra Paksha)", "key": "LAHIRI", "value": 23.7314, "formatted": "23° 43' 53\"" },
+      "calculationMode": "geocentric",
       "planets": { ... },
       "yogas": [ ... ],
       "totalYogas": 8,
@@ -394,7 +470,27 @@ Astrology accounts are 100% harmonized with the central `users` table:
       "jobId": "f78d91c2-9014-41e9-9184-b91c890204ab",
       "status": "COMPLETED",
       "downloadUrl": "/api/v1/storage/public/horoscope_f78d91c2-9014-41e9-9184-b91c890204ab_1730876543.pdf",
+      "outputFileId": "ed8bd474-f10e-49eb-b3db-5315fd5e63ab",
       "result": {
+        "file_name": "horoscope_f78d91c2-9014-41e9-9184-b91c890204ab_1730876543.pdf",
+        "file_size": 24580,
+        "native_name": "Acharya Pandit Dheerendra Tripathi",
+        "download_url": "/api/v1/storage/public/horoscope_f78d91c2-9014-41e9-9184-b91c890204ab_1730876543.pdf",
+        "storage_key": "public/astrology_reports/horoscope_f78d91c2-9014-41e9-9184-b91c890204ab_1730876543.pdf",
+        "is_public": true
+      },
+      "createdAt": "2026-11-06T05:40:00.000Z",
+      "updatedAt": "2026-11-06T05:40:02.000Z"
+    }
+  }
+  ```
+- **PDF Generation Specifications:**
+  - Standard Vedic Janma Kundli layout with company branding (**NAVASANGANAKAH MULTIVENTURES / NASVEN**).
+  - Prominently displays selected Ayanamsa name & degrees along with Calculation Frame (`Geocentric` vs `Topocentric`).
+  - High-precision North Indian Diamond Kundli Chart (लग्न कुण्डली चक्र) diagram with 12 houses and planetary placements.
+  - Planetary Nirayana degrees, Signs, Nakshatras, and Houses table.
+  - Classical Parashari Yogas, Manglik/Kaal Sarp Dosha status & Vedic Pariharas, and Gemstone recommendations.
+  - Automatically indexed in PostgreSQL `media_files` table, streamable via UUID (`/api/v1/storage/public/:outputFileId`) or filename (`/api/v1/storage/public/:filename`).
         "file_name": "horoscope_f78d91c2-9014-41e9-9184-b91c890204ab_1730876543.pdf",
         "file_size": 24580,
         "native_name": "Acharya Pandit Dheerendra Tripathi",

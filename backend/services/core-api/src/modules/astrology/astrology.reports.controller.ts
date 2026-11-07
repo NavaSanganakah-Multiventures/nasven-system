@@ -45,6 +45,9 @@ export class AstrologyReportsController {
         timezoneOffset: body.timezoneOffset !== undefined ? Number(body.timezoneOffset) : 5.5,
         latitude: body.latitude !== undefined ? Number(body.latitude) : 23.2599,
         longitude: body.longitude !== undefined ? Number(body.longitude) : 77.4126,
+        ayanamsa: body.ayanamsa || 'LAHIRI',
+        observerType: body.observerType || body.calculationMode || 'geocentric',
+        calculationMode: body.calculationMode || body.observerType || 'geocentric',
       };
 
       const nativeName = body.nativeName || 'Seeker';
@@ -77,6 +80,7 @@ export class AstrologyReportsController {
         longitude: input.longitude,
         lagnaRashi: comprehensive.lagnaRashi,
         ayanamsa: astro.ayanamsa,
+        calculationMode: astro.calculationMode,
         planets: astro.planets,
         yogas: comprehensive.yogas.yogas,
         totalYogas: comprehensive.yogas.totalYogasFound,

@@ -21,6 +21,9 @@ export interface BirthInput {
   timezoneOffset: number;
   latitude: number;
   longitude: number;
+  ayanamsa?: 'LAHIRI' | 'RAMAN' | 'KP' | 'YUKTESHWAR' | 'TRUE_CHITRA' | 'SURYA_SIDDHANTA' | 'SAYANA' | string;
+  observerType?: 'geocentric' | 'topocentric';
+  calculationMode?: 'geocentric' | 'topocentric';
 }
 
 export interface AstroBody {
@@ -38,7 +41,8 @@ export interface AstroBody {
 
 export interface AstroResult {
   julianDay: number;
-  ayanamsa: { name: string; value: number };
+  ayanamsa: { name: string; value: number; system?: string };
+  calculationMode?: 'geocentric' | 'topocentric';
   planets: Record<string, AstroBody>;
 }
 

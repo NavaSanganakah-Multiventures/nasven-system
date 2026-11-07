@@ -84,6 +84,11 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Rule 13 (Real-Time API Docs):** Whenever an endpoint is added or modified, `backend/docs/<module>.md` MUST be updated in the exact same turn.
 * **Rule 14 (README Synchronization):** Whenever major architectural laws, modules, or capabilities are introduced, the root `README.md` MUST be updated in the exact same turn.
 
+### F. Sovereign Vedic Astrology & Ephemeris Engine (Rule 09.5)
+* **Selectable Ayanamsha Systems:** Mathematical support for 7 classical and modern ephemeris standards: Lahiri (Chitra Paksha), B.V. Raman, KP (Krishnamurti Padhdhati), Sri Yukteshwar, True Chitra Paksha, Surya Siddhanta, and Sayana (Tropical 0°).
+* **Geocentric vs Topocentric Coordinate Frames:** Classical Vedic Earth-center calculation frame (`geocentric`, Brihat Parashara Hora Shastra standard) vs surface observer with lunar and diurnal parallax (`topocentric`).
+* **High-Precision Janma Kundli PDF Pipeline:** Asynchronously offloaded to Python Heavy Worker (`POST /reports/deep`), generating branded Janma Patrika with authentic North Indian diamond chart grid, planetary nirayana positions, nakshatra padas, yogas, doshas & pariharas, automatically indexed into `media_files` for dual-zone streaming.
+
 ---
 
 ## 3. Getting Started & Development Commands
@@ -123,7 +128,9 @@ npx tsx backend/tests/test-org-scoped-roles-and-limits.ts      # Org-Scoped Role
 npx tsx backend/tests/test-books-payments-and-pdf.ts           # Books GST Invoicing & Payments
 npx tsx backend/tests/test-crm-deals-and-desk-sla.ts           # CRM Deals Pipeline & Desk SLA
 npx tsx backend/tests/test-astrology-deep-reports.ts           # Ephemeris & Worker Dispatch
-npx tsx backend/tests/test-backup-and-disaster-recovery.ts        # Sovereign Backup & Disaster Recovery API
+npx tsx backend/tests/test-astrology-ayanamsa-and-pdf.ts       # Ayanamsha Systems, Geocentric Frame & PDF
+npx tsx backend/tests/test-backup-and-disaster-recovery.ts     # Sovereign Backup & Disaster Recovery API
+npx tsx backend/tests/test-admin-ip-allowlist.ts               # Superadmin IP Guard & Perimeter Testing
 ```
 
 ---

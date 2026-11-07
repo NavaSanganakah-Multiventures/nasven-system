@@ -12,14 +12,20 @@ import CitySearchInput, { CityLocation } from './CitySearchInput';
 
 export interface BirthDetailsFormProps {
   onSubmit: (input: BirthInput) => void;
+  onExportPdf?: (input: BirthInput) => void;
   loading?: boolean;
+  pdfLoading?: boolean;
   buttonLabel?: string;
+  showPdfButton?: boolean;
 }
 
 export default function BirthDetailsForm({
   onSubmit,
+  onExportPdf,
   loading,
+  pdfLoading,
   buttonLabel = 'गणना करें',
+  showPdfButton = false,
 }: BirthDetailsFormProps) {
   const [year, setYear] = useState(1990);
   const [month, setMonth] = useState(1);
@@ -30,6 +36,9 @@ export default function BirthDetailsForm({
   const [latitude, setLatitude] = useState(28.6139);
   const [longitude, setLongitude] = useState(77.209);
   const [selectedCity, setSelectedCity] = useState('New Delhi');
+  const [ayanamsa, setAyanamsa] = useState<string>('LAHIRI');
+  const [observerType, setObserverType] = useState<'geocentric' | 'topocentric'>('geocentric');
+  const [showAdvancedSettings, setShowAdvancedSettings] = useState(false);
 
   const handleCitySelect = (city: CityLocation) => {
     setLatitude(city.lat);
@@ -38,6 +47,20 @@ export default function BirthDetailsForm({
     setSelectedCity(city.name);
   };
 
+  const getFormInput = (): BirthInput => ({
+    year,
+    month,
+    day,
+    hour,
+    minute,
+    timezoneOffset,
+    latitude,
+    longitude,
+    ayanamsa,
+    observerType,
+    calculationMode: observerType,
+  });
+
   const inputCls =
     'w-full rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-amber-500';
 
@@ -45,16 +68,7 @@ export default function BirthDetailsForm({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit({
-          year,
-          month,
-          day,
-          hour,
-          minute,
-          timezoneOffset,
-          latitude,
-          longitude,
-        });
+        onSubmit(getFormInput());
       }}
       className="space-y-4"
     >
@@ -157,13 +171,71 @@ export default function BirthDetailsForm({
         </label>
       </div>
 
-      <button
-        type="submit"
-        disabled={loading}
-        className="w-full rounded-lg bg-amber-500 py-2.5 text-sm font-semibold text-black transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {loading ? 'गणना हो रही है…' : buttonLabel}
-      </button>
+      {/* Advanced Calculation Settings: Ayanamsha & Geocentric/Topocentric Frame */}
+      <div className="rounded-lg border border-slate-800 bg-slate-900/40 p-3">
+        <button
+          type="button"
+          onClick={() => setShowAdvancedSettings(!showAdvancedSettings)}
+          className="flex w-full items-center justify-between text-xs font-medium text-amber-400 hover:text-amber-300"
+        >
+          <span>⚙️ गणना सेटिंग्स (अयनांश एवं जियोसेंट्रिक/टोपोसेंट्रिक चयन)</span>
+          <span>{showAdvancedSettings ? '▲ छुपाएं' : '▼ बदलें'}</span>
+        </button>
+
+        {showAdvancedSettings && (
+          <div className="mt-3 grid grid-cols-1 gap-3 pt-2 border-t border-slate-800 md:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs text-slate-300 font-medium">अयनांश प्रणाली (Ayanamsha System):</label>
+              <select
+                value={ayanamsa}
+                onChange={(e) => setAyanamsa(e.target.value)}
+                className={inputCls}
+              >
+                <option value="LAHIRI">लाहिरी / चित्रापक्ष (Lahiri - राष्ट्रीय मानक)</option>
+                <option value="RAMAN">बी. वी. रमण (B.V. Raman Ayanamsha)</option>
+                <option value="KP">के. पी. पद्धति (Krishnamurti Padhdhati)</option>
+                <option value="YUKTESHWAR">श्री युक्तेश्वर (Sri Yukteshwar)</option>
+                <option value="TRUE_CHITRA">वास्तविक चित्रा (True Chitra Star 180°)</option>
+                <option value="SURYA_SIDDHANTA">सूर्य सिद्धांत (Surya Siddhanta)</option>
+                <option value="SAYANA">सायान / वेस्टर्न (Tropical / Zero Ayanamsa)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs text-slate-300 font-medium">गणना आधार / दृष्टि बिंदु (Observer Frame):</label>
+              <select
+                value={observerType}
+                onChange={(e) => setObserverType(e.target.value as 'geocentric' | 'topocentric')}
+                className={inputCls}
+              >
+                <option value="geocentric">जियोसेंट्रिक (Geocentric - पृथ्वी केंद्र / वैदिक मानक)</option>
+                <option value="topocentric">टोपोसेंट्रिक (Topocentric - जन्म स्थान की सतह / लंबन सहित)</option>
+              </select>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <button
+          type="submit"
+          disabled={loading}
+          className="flex-1 rounded-lg bg-amber-500 py-2.5 text-sm font-semibold text-black transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {loading ? 'गणना हो रही है…' : buttonLabel}
+        </button>
+
+        {showPdfButton && onExportPdf && (
+          <button
+            type="button"
+            disabled={pdfLoading || loading}
+            onClick={() => onExportPdf(getFormInput())}
+            className="flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {pdfLoading ? 'PDF तैयार हो रहा है...' : '📄 PDF डाउनलोड करें'}
+          </button>
+        )}
+      </div>
     </form>
   );
 }
