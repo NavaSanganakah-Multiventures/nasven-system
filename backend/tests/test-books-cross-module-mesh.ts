@@ -49,16 +49,16 @@ async function runTests() {
     method: 'POST',
     headers: authHeaders,
     body: JSON.stringify({
-      first_name: 'Pandit',
-      last_name: 'Tripathi',
-      company_name: 'Nava Sanganakah Vedic Labs',
+      firstName: 'Pandit',
+      lastName: 'Tripathi',
       email: `client.${stamp}@example.com`,
       phone: '+919876543210',
-      tax_id: '23AAMCN2157L1Z5',
-      address: 'Ward 2, Gindorhaat',
-      city: 'Biaora',
-      state: 'Madhya Pradesh',
-      lead_status: 'CUSTOMER',
+      leadStatus: 'CUSTOMER',
+      customFields: {
+        company_name: 'Nava Sanganakah Vedic Labs',
+        tax_id: '23AAMCN2157L1Z5',
+        address: 'Ward 2, Gindorhaat, Biaora, Madhya Pradesh',
+      },
     }),
   });
   assert.equal(crmRes.status, 201, 'CRM contact should be created (201)');
