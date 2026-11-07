@@ -10,24 +10,22 @@ import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { MailerService } from '../../core/email/mailer.service';
 import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
+import { SecurityAuditService } from './security-audit.service';
 
 export class TwoFactorService {
   /**
    * Generates a two-factor challenge during login.
    */
-  public static async generateChallenge(user: { id: string; email: string; full_name: string; two_factor_method?: string }) {
+  public static async generateChallenge(
+    user: { id: string; email: string; full_name: string; two_factor_method?: string },
+    clientContext?: { ipAddress?: string; userAgent?: string }
+  ) {
     const otp = CryptoEngine.generateOtp();
     const otpHash = CryptoEngine.sha256(otp);
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
 
-    await db.query(
-      `UPDATE user_otps SET is_used = TRUE WHERE identifier = $1 AND purpose = 'TWO_FACTOR_AUTH' AND is_used = FALSE`,
-      [user.email]
-    );
-    await db.query(
-      `INSERT INTO user_otps (identifier, otp_hash, purpose, expires_at) VALUES ($1, $2, 'TWO_FACTOR_AUTH', $3)`,
-      [user.email, otpHash, expiresAt]
-    );
+    await db.query(`UPDATE user_otps SET is_used = TRUE WHERE identifier = $1 AND purpose = 'TWO_FACTOR_AUTH' AND is_used = FALSE`, [user.email]);
+    await db.query(`INSERT INTO user_otps (identifier, otp_hash, purpose, expires_at) VALUES ($1, $2, 'TWO_FACTOR_AUTH', $3)`, [user.email, otpHash, expiresAt]);
 
     // Sign temporary 2FA verification token (5m validity)
     const twoFactorToken = jwt.sign(
@@ -37,6 +35,15 @@ export class TwoFactorService {
     );
 
     console.log(`[2FA-DISPATCH] Two-Factor OTP for ${user.email}: ${otp}`);
+
+    SecurityAuditService.recordEvent({
+      userId: user.id,
+      email: user.email,
+      eventType: '2FA_CHALLENGE',
+      severity: 'INFO',
+      ipAddress: clientContext?.ipAddress,
+      userAgent: clientContext?.userAgent,
+    }).catch(() => {});
 
     // Send via SMTP Mailer (Non-blocking fallback)
     await MailerService.sendOtpEmail(user.email, otp, 'Two-Factor Authentication').catch((err) => {
@@ -89,6 +96,7 @@ export class TwoFactorService {
 
     if (otpRes.rows.length === 0) {
       const lockRes = LoginRateLimiter.recordFailure(payload.email);
+      SecurityAuditService.recordEvent({ userId: payload.userId, email: payload.email, eventType: '2FA_FAILED', severity: 'WARNING', ipAddress: clientContext?.ipAddress, userAgent: clientContext?.userAgent }).catch(() => {});
       if (lockRes.isNowLocked) {
         throw new Error(`अमान्य OTP कोड। 5 असफल प्रयासों के कारण खाता 15 मिनट के लिए अवरुद्ध कर दिया गया है।`);
       }
@@ -102,13 +110,9 @@ export class TwoFactorService {
 
     // Fetch user and active org details
     const userRes = await db.query(
-      `SELECT u.id, u.email, u.full_name, u.is_superadmin, u.last_active_org_id,
-              m.org_id, m.role, m.permissions
-       FROM users u
-       LEFT JOIN organization_members m ON u.id = m.user_id AND m.is_active = TRUE
-       WHERE u.id = $1
-       ORDER BY (m.role = 'OWNER') DESC, (m.role = 'ADMIN') DESC, m.joined_at ASC
-       LIMIT 1`,
+      `SELECT u.id, u.email, u.full_name, u.is_superadmin, u.last_active_org_id, m.org_id, m.role, m.permissions
+       FROM users u LEFT JOIN organization_members m ON u.id = m.user_id AND m.is_active = TRUE
+       WHERE u.id = $1 ORDER BY (m.role = 'OWNER') DESC, (m.role = 'ADMIN') DESC, m.joined_at ASC LIMIT 1`,
       [payload.userId]
     );
 
@@ -141,6 +145,16 @@ export class TwoFactorService {
        VALUES ($1, $2, $3, $4, $5)`,
       [user.id, refreshHash, refreshExpiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null]
     );
+
+    SecurityAuditService.recordEvent({
+      userId: user.id,
+      orgId,
+      email: user.email,
+      eventType: '2FA_VERIFIED',
+      severity: 'INFO',
+      ipAddress: clientContext?.ipAddress,
+      userAgent: clientContext?.userAgent,
+    }).catch(() => {});
 
     return {
       user: {
@@ -194,14 +208,8 @@ export class TwoFactorService {
     const otpHash = CryptoEngine.sha256(otp);
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
 
-    await db.query(
-      `UPDATE user_otps SET is_used = TRUE WHERE identifier = $1 AND purpose = 'TWO_FACTOR_AUTH' AND is_used = FALSE`,
-      [payload.email]
-    );
-    await db.query(
-      `INSERT INTO user_otps (identifier, otp_hash, purpose, expires_at) VALUES ($1, $2, 'TWO_FACTOR_AUTH', $3)`,
-      [payload.email, otpHash, expiresAt]
-    );
+    await db.query(`UPDATE user_otps SET is_used = TRUE WHERE identifier = $1 AND purpose = 'TWO_FACTOR_AUTH' AND is_used = FALSE`, [payload.email]);
+    await db.query(`INSERT INTO user_otps (identifier, otp_hash, purpose, expires_at) VALUES ($1, $2, 'TWO_FACTOR_AUTH', $3)`, [payload.email, otpHash, expiresAt]);
 
     console.log(`[2FA-RESEND] Dispatched fresh OTP for ${payload.email}: ${otp}`);
 
@@ -217,29 +225,16 @@ export class TwoFactorService {
   }
 
   public static async enableTwoFactor(userId: string, method: string = 'EMAIL_OTP') {
-    await db.query(
-      `UPDATE users SET is_two_factor_enabled = TRUE, two_factor_method = $2, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1`,
-      [userId, method]
-    );
+    await db.query(`UPDATE users SET is_two_factor_enabled = TRUE, two_factor_method = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [userId, method]);
     return { success: true, message: `Two-Factor Authentication (${method}) enabled successfully.` };
   }
 
   public static async disableTwoFactor(userId: string, currentPass: string) {
     const userRes = await db.query('SELECT password_hash FROM users WHERE id = $1', [userId]);
-    if (userRes.rows.length === 0) {
-      throw new Error('User not found');
-    }
-
-    const isValid = await CryptoEngine.comparePassword(currentPass, userRes.rows[0].password_hash);
-    if (!isValid) {
+    if (userRes.rows.length === 0 || !(await CryptoEngine.comparePassword(currentPass, userRes.rows[0].password_hash))) {
       throw new Error('Incorrect current password');
     }
-
-    await db.query(
-      `UPDATE users SET is_two_factor_enabled = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
-      [userId]
-    );
+    await db.query(`UPDATE users SET is_two_factor_enabled = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [userId]);
     return { success: true, message: 'Two-Factor Authentication disabled.' };
   }
 }

@@ -147,6 +147,19 @@ export interface AdminSession {
   expiresAt: string;
 }
 
+export interface AdminAuditLog {
+  id: string;
+  orgId?: string;
+  userId?: string;
+  email: string;
+  eventType: string;
+  severity: 'INFO' | 'WARNING' | 'CRITICAL';
+  ipAddress: string;
+  deviceSummary: string;
+  metadata: any;
+  createdAt: string;
+}
+
 export const adminApi = {
   async login(email: string, password: string) {
     const res = await adminFetch(`${BASE_URL}/auth/login`, {
@@ -391,6 +404,31 @@ export const adminApi = {
     const res = await adminFetch(`${BASE_URL}/auth/sessions/revoke-others`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.json();
+  },
+
+  async getSecurityAuditLogs(token: string, limit: number = 50): Promise<{ success: boolean; data?: { logs: AdminAuditLog[]; count: number }; error?: any }> {
+    const res = await adminFetch(`${BASE_URL}/auth/security/audit-logs?limit=${limit}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.json();
+  },
+
+  async changePassword(token: string, currentPassword: string, newPassword: string) {
+    const res = await adminFetch(`${BASE_URL}/auth/security/change-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    return res.json();
+  },
+
+  async toggleTwoFactor(token: string, enable: boolean, currentPassword: string) {
+    const res = await adminFetch(`${BASE_URL}/auth/security/toggle-2fa`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ enable, currentPassword }),
     });
     return res.json();
   },

@@ -10,6 +10,7 @@ import { BusinessOrgController } from './business-org.controller';
 import { InstitutionalPolicyController } from './institutional-policy.controller';
 import { OrgModulesController } from './org-modules.controller';
 import { SessionController } from './session.controller';
+import { SecuritySettingsController } from './security-settings.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { rbacMiddleware } from '../../middlewares/rbac.middleware';
 import { ssoAttachCookieMiddleware, ssoClearCookieMiddleware } from '../../middlewares/sso-cookie.middleware';
@@ -47,6 +48,12 @@ authRouter.post('/2fa/disable', authMiddleware, AuthController.disableTwoFactor)
 authRouter.get('/sessions', authMiddleware, SessionController.listSessions);
 authRouter.delete('/sessions/:id', authMiddleware, SessionController.revokeSession);
 authRouter.post('/sessions/revoke-others', authMiddleware, SessionController.revokeOtherSessions);
+
+// Protected In-House Security Controls & Audit Trail
+authRouter.get('/security/overview', authMiddleware, SecuritySettingsController.getOverview);
+authRouter.get('/security/audit-logs', authMiddleware, SecuritySettingsController.getAuditLogs);
+authRouter.post('/security/change-password', authMiddleware, SecuritySettingsController.changePassword);
+authRouter.post('/security/toggle-2fa', authMiddleware, SecuritySettingsController.toggleTwoFactor);
 
 // Admin User Management Routes (Strict RBAC: OWNER or ADMIN)
 authRouter.get('/users', authMiddleware, rbacMiddleware(['OWNER', 'ADMIN']), AuthController.listMembers);

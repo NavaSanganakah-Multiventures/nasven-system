@@ -145,5 +145,39 @@ export class MailerService {
       </div>`;
     return this.sendMail({ orgId, to, subject: `Admission Confirmed - Scholar No: ${scholarNumber}`, html });
   }
+
+  public static async sendSecurityAlertEmail(to: string, title: string, details: { ipAddress?: string; device?: string; time?: string }): Promise<any> {
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
+        <h2 style="color: #dc2626; margin-top: 0;">🛡️ NASVEN सुरक्षा अलर्ट: ${title}</h2>
+        <p style="color: #334155; font-size: 14px;">आपके खाते में एक नया लॉगिन या गतिविधि दर्ज की गई है:</p>
+        <div style="background: #f8fafc; border-left: 4px solid #dc2626; padding: 12px 16px; margin: 16px 0; border-radius: 4px;">
+          <p style="margin: 4px 0; font-size: 13px;"><strong>उपकरण (Device):</strong> ${details.device || 'Unknown'}</p>
+          <p style="margin: 4px 0; font-size: 13px;"><strong>IP पता (IP Address):</strong> ${details.ipAddress || 'Unknown'}</p>
+          <p style="margin: 4px 0; font-size: 13px;"><strong>समय (Timestamp):</strong> ${details.time || new Date().toISOString()}</p>
+        </div>
+        <p style="color: #64748b; font-size: 13px;">यदि यह आप नहीं हैं, तो कृपया तुरंत अपने अन्य सत्रों को समाप्त करें और अपना पासवर्ड बदलें।</p>
+        <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
+        <p style="font-size: 11px; color: #94a3b8; text-align: center;">NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | CIN: U62011MP2026OPC087708</p>
+      </div>`;
+    return this.sendMail({ to, subject: `[सुरक्षा चेतावनी] ${title} - NASVEN`, html });
+  }
+
+  public static async sendPasswordChangeConfirmationEmail(to: string, details: { ipAddress?: string; device?: string; time?: string }): Promise<any> {
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
+        <h2 style="color: #16a34a; margin-top: 0;">🔒 पासवर्ड परिवर्तन सफल (Password Changed)</h2>
+        <p style="color: #334155; font-size: 14px;">आपके NASVEN खाते का पासवर्ड सफलतापूर्वक बदल दिया गया है।</p>
+        <div style="background: #f8fafc; border-left: 4px solid #16a34a; padding: 12px 16px; margin: 16px 0; border-radius: 4px;">
+          <p style="margin: 4px 0; font-size: 13px;"><strong>उपकरण (Device):</strong> ${details.device || 'Unknown'}</p>
+          <p style="margin: 4px 0; font-size: 13px;"><strong>IP पता:</strong> ${details.ipAddress || 'Unknown'}</p>
+          <p style="margin: 4px 0; font-size: 13px;"><strong>समय:</strong> ${details.time || new Date().toISOString()}</p>
+        </div>
+        <p style="color: #dc2626; font-size: 13px;">यदि आपने यह परिवर्तन नहीं किया है, तो कृपया तुरंत व्यवस्थापक से संपर्क करें।</p>
+        <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
+        <p style="font-size: 11px; color: #94a3b8; text-align: center;">NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | CIN: U62011MP2026OPC087708</p>
+      </div>`;
+    return this.sendMail({ to, subject: `सुरक्षा सूचना: पासवर्ड बदल दिया गया है - NASVEN`, html });
+  }
 }
 

@@ -300,3 +300,18 @@ CREATE TABLE IF NOT EXISTS enterprise_muhurta_logs (
     calculated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Centralized Security Audit Trail & Threat Monitoring Engine
+CREATE TABLE IF NOT EXISTS security_audit_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id UUID REFERENCES organizations(id) ON DELETE SET NULL,
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    email VARCHAR(255) NOT NULL,
+    event_type VARCHAR(64) NOT NULL,
+    severity VARCHAR(20) NOT NULL DEFAULT 'INFO',
+    ip_address VARCHAR(128),
+    user_agent TEXT,
+    device_summary VARCHAR(128),
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

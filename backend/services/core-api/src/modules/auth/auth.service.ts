@@ -9,6 +9,7 @@ import { db } from '../../core/db/pool';
 import { TwoFactorService } from './two-factor.service';
 import { MultiOrgService } from './multi-org.service';
 import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
+import { SecurityAuditService } from './security-audit.service';
 
 const ORGLESS_STUDENT_NAMESPACE = 'global_student';
 const ORGLESS_STUDENT_ROLE = 'STUDENT';
@@ -94,24 +95,10 @@ export class AuthService {
     );
 
     // Modular Domain Extensions (Universal Baseline)
-    await db.query(
-      `INSERT INTO lms_student_profiles (student_id, org_id, workspace_id, full_name, email, phone)
-       VALUES ($1, $2, 'ws_default', $3, $4, $5)
-       ON CONFLICT (student_id) DO UPDATE SET full_name = EXCLUDED.full_name`,
-      [userId, orgId, params.fullName, emailNorm, params.phone || null]
-    );
-    await db.query(
-      `INSERT INTO lms_gamification_profiles (student_id, org_id, workspace_id, gyan_points, tier_level, tier_title)
-       VALUES ($1, $2, 'ws_default', 0, 1, 'जिज्ञासु (Seeker)')
-       ON CONFLICT (student_id) DO NOTHING`,
-      [userId, orgId]
-    );
+    await db.query(`INSERT INTO lms_student_profiles (student_id, org_id, workspace_id, full_name, email, phone) VALUES ($1, $2, 'ws_default', $3, $4, $5) ON CONFLICT (student_id) DO UPDATE SET full_name = EXCLUDED.full_name`, [userId, orgId, params.fullName, emailNorm, params.phone || null]);
+    await db.query(`INSERT INTO lms_gamification_profiles (student_id, org_id, workspace_id, gyan_points, tier_level, tier_title) VALUES ($1, $2, 'ws_default', 0, 1, 'जिज्ञासु (Seeker)') ON CONFLICT (student_id) DO NOTHING`, [userId, orgId]);
     const astroApiKey = 'sk_live_' + CryptoEngine.generateSecureToken(24);
-    await db.query(
-      `INSERT INTO astrology_api_keys (user_id, api_key, status)
-       VALUES ($1, $2, 'active') ON CONFLICT DO NOTHING`,
-      [userId, astroApiKey]
-    );
+    await db.query(`INSERT INTO astrology_api_keys (user_id, api_key, status) VALUES ($1, $2, 'active') ON CONFLICT DO NOTHING`, [userId, astroApiKey]);
 
     const accessToken = CryptoEngine.signAccessToken({
       userId,
@@ -143,6 +130,7 @@ export class AuthService {
     const emailNorm = email.toLowerCase().trim();
     const lockout = LoginRateLimiter.checkLockout(emailNorm);
     if (lockout.locked) {
+      SecurityAuditService.recordEvent({ email: emailNorm, eventType: 'RATE_LIMIT_LOCKOUT', severity: 'CRITICAL', ipAddress: clientContext?.ipAddress, userAgent: clientContext?.userAgent }).catch(() => {});
       throw new Error(`अत्यधिक असफल प्रयास। सुरक्षा कारणों से यह खाता ${lockout.waitSeconds} सेकंड के लिए अवरुद्ध है।`);
     }
 
@@ -151,13 +139,14 @@ export class AuthService {
 
     if (!user || !(await CryptoEngine.comparePassword(pass, user.password_hash))) {
       LoginRateLimiter.recordFailure(emailNorm);
+      SecurityAuditService.recordEvent({ email: emailNorm, eventType: 'LOGIN_FAILED', severity: 'WARNING', ipAddress: clientContext?.ipAddress, userAgent: clientContext?.userAgent }).catch(() => {});
       throw new Error('Invalid email or password');
     }
 
     LoginRateLimiter.recordSuccess(emailNorm);
 
     if (user.is_two_factor_enabled) {
-      return TwoFactorService.generateChallenge(user);
+      return TwoFactorService.generateChallenge(user, clientContext);
     }
 
     const active = await resolveActiveMembership(user.id, user.last_active_org_id || null);
@@ -181,6 +170,16 @@ export class AuthService {
        VALUES ($1, $2, $3, $4, $5)`,
       [user.id, refreshHash, expiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null]
     );
+
+    SecurityAuditService.recordEvent({
+      userId: user.id,
+      orgId,
+      email: user.email,
+      eventType: 'LOGIN_SUCCESS',
+      severity: 'INFO',
+      ipAddress: clientContext?.ipAddress,
+      userAgent: clientContext?.userAgent,
+    }).catch(() => {});
 
     const memberships = await MultiOrgService.listMemberships(user.id, orgId);
 

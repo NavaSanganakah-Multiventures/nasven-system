@@ -63,6 +63,8 @@ const REQUIRED_TABLES = [
   'organization_vastu_zones',
   'user_triguna_profiles',
   'enterprise_muhurta_logs',
+  // Central Security Audit Suite
+  'security_audit_logs',
 ];
 
 // Tables that MUST enforce org_id for multi-tenancy isolation
@@ -90,6 +92,7 @@ const MULTI_TENANT_TABLES = [
   'organization_vastu_zones',
   'user_triguna_profiles',
   'enterprise_muhurta_logs',
+  'security_audit_logs',
 ];
 
 // High-Performance Composite B-Tree Indexes required by NASVEN
@@ -109,6 +112,7 @@ const EXPECTED_INDEXES = [
   'idx_vastu_zones_org',
   'idx_triguna_profiles_org',
   'idx_muhurta_logs_org',
+  'idx_security_audit_org',
 ];
 
 async function verifyDatabaseSchema() {
