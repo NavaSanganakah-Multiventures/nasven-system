@@ -4,6 +4,7 @@
  */
 
 import { db } from '../../core/db/pool';
+import { WebhooksService } from '../integrations/webhooks.service';
 import type {
   BooksInvoice,
   CreateInvoiceInput,
@@ -112,7 +113,9 @@ export class BooksService {
       ]
     );
 
-    return res.rows[0] as BooksInvoice;
+    const invoice = res.rows[0] as BooksInvoice;
+    WebhooksService.dispatchWebhookEvent(orgId, 'invoice.created', invoice).catch(() => {});
+    return invoice;
   }
 
   public static async updateInvoiceStatus(
@@ -134,7 +137,11 @@ export class BooksService {
     );
 
     if (res.rows.length === 0) return null;
-    return res.rows[0] as BooksInvoice;
+    const invoice = res.rows[0] as BooksInvoice;
+    if (isPaid) {
+      WebhooksService.dispatchWebhookEvent(orgId, 'invoice.paid', invoice).catch(() => {});
+    }
+    return invoice;
   }
 
   public static async softDeleteInvoice(

@@ -6,6 +6,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { WebhooksService } from '../integrations/webhooks.service';
 
 export class CrmDealsPipelineController {
   public static async getDealSummary(c: Context) {
@@ -83,7 +84,12 @@ export class CrmDealsPipelineController {
         return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Deal not found' } }, 404);
       }
 
-      return c.json({ success: true, data: res.rows[0] });
+      const updatedDeal = res.rows[0];
+      if (body.stage === 'CLOSED_WON') {
+        WebhooksService.dispatchWebhookEvent(orgId, 'deal.won', updatedDeal).catch(() => {});
+      }
+
+      return c.json({ success: true, data: updatedDeal });
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'UPDATE_FAILED', message: err.message } }, 500);
     }

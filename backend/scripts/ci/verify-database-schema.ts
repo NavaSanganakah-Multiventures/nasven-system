@@ -55,6 +55,10 @@ const REQUIRED_TABLES = [
   'yagya_sankalps',
   'yagya_donations',
   'yagya_testimonials',
+  // Custom Integrations & Webhooks Suite
+  'organization_api_keys',
+  'organization_webhooks',
+  'organization_webhook_logs',
 ];
 
 // Tables that MUST enforce org_id for multi-tenancy isolation
@@ -76,6 +80,9 @@ const MULTI_TENANT_TABLES = [
   'desk_ticket_messages',
   'system_jobs',
   'media_files',
+  'organization_api_keys',
+  'organization_webhooks',
+  'organization_webhook_logs',
 ];
 
 // High-Performance Composite B-Tree Indexes required by NASVEN
@@ -90,6 +97,8 @@ const EXPECTED_INDEXES = [
   'idx_yagya_sankalps_status_created',
   'idx_books_invoices_org_status',
   'idx_books_payments_org_created',
+  'idx_org_api_keys_org',
+  'idx_org_webhooks_org',
 ];
 
 async function verifyDatabaseSchema() {
