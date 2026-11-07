@@ -237,3 +237,106 @@ curl -X GET https://api.nasven.com/api/v1/crm/contacts/con_1729780100_9b2/profil
   }
 }
 ```
+
+---
+
+### 2.9 Bulk Import Contacts (`POST /api/v1/crm/contacts/bulk`)
+Allows educational institutions and enterprise businesses to bulk import leads/contacts via CSV or JSON payloads.
+
+**cURL Request:**
+```bash
+curl -X POST https://api.nasven.com/api/v1/crm/contacts/bulk \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "contacts": [
+      {
+        "firstName": "Acharya",
+        "lastName": "Dheerendra",
+        "email": "dheerendra@navasanganakah.com",
+        "phone": "+919876543210",
+        "leadStatus": "QUALIFIED",
+        "customFields": { "institution": "Aditya Vedika", "city": "Biaora" }
+      }
+    ]
+  }'
+```
+
+**Success Response (HTTP 201 Created):**
+```json
+{
+  "success": true,
+  "data": {
+    "importedCount": 1,
+    "contacts": [
+      {
+        "id": "6ec6f09e-f4d7-4c24-ba84-ace0af44057c",
+        "first_name": "Acharya",
+        "last_name": "Dheerendra",
+        "email": "dheerendra@navasanganakah.com",
+        "phone": "+919876543210",
+        "lead_status": "QUALIFIED",
+        "custom_fields": { "institution": "Aditya Vedika", "city": "Biaora" },
+        "created_at": "2026-11-07T03:50:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+---
+
+### 2.10 Update Deal Details (`PUT /api/v1/crm/deals/:id`)
+Updates valuation amount, title, probability, expected close date, and notes.
+
+**cURL Request:**
+```bash
+curl -X PUT https://api.nasven.com/api/v1/crm/deals/ca556a01-7d3b-4a3f-96f8-3e597429bf8e \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Aditya Gurukul Multi-Branch ERP",
+    "amount": 175000,
+    "probability": 85,
+    "pipelineStage": "NEGOTIATION",
+    "notes": "Approved by academic board"
+  }'
+```
+
+---
+
+### 2.11 1-Click Deal to Books GST Invoice Conversion (`POST /api/v1/crm/deals/:id/convert-to-invoice`)
+Sovereign Cross-Module Mesh (Rule 09): Converts a won CRM deal into an official Books GST invoice. Automatically advances deal stage to `CLOSED_WON` and tags invoice with `source_module: 'crm'` and `source_ref_id: deal.id`.
+
+**cURL Request:**
+```bash
+curl -X POST https://api.nasven.com/api/v1/crm/deals/ca556a01-7d3b-4a3f-96f8-3e597429bf8e/convert-to-invoice \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+**Success Response (HTTP 201 Created):**
+```json
+{
+  "success": true,
+  "data": {
+    "message": "Deal successfully converted to Books Invoice",
+    "deal": {
+      "id": "ca556a01-7d3b-4a3f-96f8-3e597429bf8e",
+      "pipeline_stage": "CLOSED_WON",
+      "custom_fields": {
+        "invoiceId": "55c4d39f-22a1-432c-b26a-29774ba1024e",
+        "invoiceNumber": "INV-2026-60802",
+        "convertedAt": "2026-11-07T03:52:00.000Z"
+      }
+    },
+    "invoice": {
+      "id": "55c4d39f-22a1-432c-b26a-29774ba1024e",
+      "invoice_number": "INV-2026-60802",
+      "total_amount": 175000.00,
+      "status": "ISSUED",
+      "source_module": "crm",
+      "source_ref_id": "ca556a01-7d3b-4a3f-96f8-3e597429bf8e"
+    }
+  }
+}
+```

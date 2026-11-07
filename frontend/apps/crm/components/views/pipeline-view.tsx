@@ -54,6 +54,7 @@ export function PipelineView() {
     updateDealStage,
     deleteDeal,
     setActiveContact,
+    setEditingDeal,
     setIsCreateModalOpen,
     setIsCreateDealModalOpen,
     stats,
@@ -249,16 +250,28 @@ export function PipelineView() {
                       >
                         {/* Title & Valuation */}
                         <div className="flex items-start justify-between gap-1">
-                          <h4 className="font-bold text-neutral-900 dark:text-white leading-tight">
+                          <h4
+                            onClick={() => setEditingDeal(deal)}
+                            className="font-bold text-neutral-900 dark:text-white leading-tight cursor-pointer hover:text-sky-500 transition-colors"
+                          >
                             {deal.title}
                           </h4>
-                          <button
-                            onClick={() => deleteDeal(deal.id)}
-                            className="p-1 rounded text-neutral-400 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity"
-                            title="Delete Deal"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
+                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button
+                              onClick={() => setEditingDeal(deal)}
+                              className="p-1 rounded text-neutral-400 hover:text-sky-500"
+                              title="Edit Deal"
+                            >
+                              <Layers className="w-3 h-3" />
+                            </button>
+                            <button
+                              onClick={() => deleteDeal(deal.id)}
+                              className="p-1 rounded text-neutral-400 hover:text-rose-500"
+                              title="Delete Deal"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
                         </div>
 
                         {/* Amount & Probability Badge */}

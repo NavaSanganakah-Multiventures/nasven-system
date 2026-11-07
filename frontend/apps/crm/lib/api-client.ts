@@ -15,6 +15,7 @@ import {
   TicketStatus,
   TicketPriority,
   TicketMessage,
+  Profile360Result,
 } from './types';
 import { INITIAL_CONTACTS, INITIAL_USER, INITIAL_DEALS, INITIAL_TICKETS } from './mock-data';
 
@@ -302,6 +303,95 @@ class NasvenApiClient {
         };
       }
 
+      // Bulk Import POST /api/v1/crm/contacts/bulk
+      if (endpoint.includes('/bulk') && method === 'POST') {
+        const body = options.body ? JSON.parse(options.body as string) : {};
+        const incoming = Array.isArray(body.contacts) ? body.contacts : [];
+        const newContacts: Contact[] = incoming.map((c: any) => ({
+          id: 'lead_' + Math.random().toString(36).substring(2, 10),
+          org_id: INITIAL_USER.orgId,
+          first_name: c.firstName || 'Lead',
+          last_name: c.lastName || '',
+          email: c.email || '',
+          phone: c.phone || '',
+          lead_status: c.leadStatus || 'NEW',
+          custom_fields: c.customFields || {},
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        }));
+        contacts.unshift(...newContacts);
+        localStorage.setItem(this.fallbackStoreKey, JSON.stringify(contacts));
+        return { data: { importedCount: newContacts.length, contacts: newContacts } as unknown as T, isFallback: true };
+      }
+
+      // 360 Profile GET /api/v1/crm/contacts/:id/profile-360
+      if (endpoint.includes('/profile-360')) {
+        const parts = endpoint.split('/');
+        const contactId = parts[parts.length - 2];
+        const contact = contacts.find((c) => c.id === contactId) || contacts[0];
+        const deals: Deal[] = JSON.parse(localStorage.getItem(this.fallbackDealsKey) || '[]');
+        const tickets: DeskTicket[] = JSON.parse(localStorage.getItem(this.fallbackTicketsKey) || '[]');
+        const contactDeals = deals.filter((d) => d.contact_id === contactId);
+        const contactTickets = tickets.filter((t) => t.creator_id === contactId || t.subject.includes(contact?.first_name || ''));
+
+        const profile360: Profile360Result = {
+          contact,
+          metrics: {
+            totalBilled: 125000,
+            totalPaid: 75000,
+            outstandingBalance: 50000,
+            openTicketsCount: contactTickets.filter((t) => t.status === 'OPEN').length,
+            activeCoursesCount: 1,
+            dealsCount: contactDeals.length,
+          },
+          books: {
+            invoices: [
+              {
+                id: 'inv_mesh_1',
+                invoice_number: 'INV-2026-0089',
+                total_amount: 125000,
+                paid_amount: 75000,
+                status: 'PARTIAL',
+                due_date: '2026-12-15',
+                source_module: 'crm',
+                created_at: new Date().toISOString(),
+              },
+            ],
+          },
+          lms: {
+            enrollments: [
+              {
+                batch_id: 'batch_mesh_1',
+                batch_name: 'Aditya Sanskrit Shloka & Vedanta Cohort',
+                grade_level: 'Advanced Acharya',
+                is_active: true,
+                enrolled_date: '2026-10-15',
+              },
+            ],
+          },
+          desk: {
+            tickets: contactTickets.map((t) => ({
+              id: t.id,
+              subject: t.subject,
+              status: t.status,
+              priority: t.priority,
+              created_at: t.created_at,
+            })),
+          },
+          crm: {
+            deals: contactDeals.map((d) => ({
+              id: d.id,
+              title: d.title,
+              amount: d.amount,
+              stage: d.pipeline_stage,
+              expected_close_date: d.expected_close_date,
+              created_at: d.created_at,
+            })),
+          },
+        };
+        return { data: profile360 as unknown as T, isFallback: true };
+      }
+
       // Create POST /api/v1/crm/contacts
       if (method === 'POST') {
         const body: CreateContactInput = options.body
@@ -437,6 +527,35 @@ class NasvenApiClient {
         return { data: updated as unknown as T, isFallback: true };
       }
 
+      if (endpoint.includes('/convert-to-invoice') && method === 'POST') {
+        const parts = endpoint.split('/');
+        const id = parts[parts.length - 2];
+        deals = deals.map((d) => (d.id === id ? { ...d, pipeline_stage: 'CLOSED_WON', updated_at: new Date().toISOString() } : d));
+        localStorage.setItem(this.fallbackDealsKey, JSON.stringify(deals));
+        const updated = deals.find((d) => d.id === id) || deals[0];
+        const invoice = {
+          id: 'inv_' + Date.now(),
+          invoice_number: `INV-2026-${Date.now().toString().slice(-4)}`,
+          customer_name: updated.title,
+          total_amount: updated.amount,
+          status: 'ISSUED',
+          source_module: 'crm',
+          source_ref_id: id,
+          created_at: new Date().toISOString(),
+        };
+        return { data: { deal: updated, invoice } as unknown as T, isFallback: true };
+      }
+
+      if (method === 'PUT') {
+        const parts = endpoint.split('/');
+        const id = parts[parts.length - 1];
+        const body = options.body ? JSON.parse(options.body as string) : {};
+        deals = deals.map((d) => (d.id === id ? { ...d, ...body, updated_at: new Date().toISOString() } : d));
+        localStorage.setItem(this.fallbackDealsKey, JSON.stringify(deals));
+        const updated = deals.find((d) => d.id === id);
+        return { data: updated as unknown as T, isFallback: true };
+      }
+
       if (method === 'DELETE') {
         const parts = endpoint.split('/');
         const id = parts[parts.length - 1];
@@ -526,6 +645,21 @@ class NasvenApiClient {
     return res.data;
   }
 
+  public async getProfile360(id: string): Promise<Profile360Result> {
+    const res = await this.request<Profile360Result>(`/api/v1/crm/contacts/${id}/profile-360`, {
+      method: 'GET',
+    });
+    return res.data;
+  }
+
+  public async bulkImportContacts(contacts: CreateContactInput[]): Promise<{ importedCount: number; contacts: Contact[] }> {
+    const res = await this.request<{ importedCount: number; contacts: Contact[] }>('/api/v1/crm/contacts/bulk', {
+      method: 'POST',
+      body: JSON.stringify({ contacts }),
+    });
+    return res.data;
+  }
+
   public async createContact(input: CreateContactInput): Promise<Contact> {
     const res = await this.request<Contact>('/api/v1/crm/contacts', {
       method: 'POST',
@@ -595,6 +729,21 @@ class NasvenApiClient {
       body: JSON.stringify({ stage }),
     });
     return res.data;
+  }
+
+  public async updateDeal(id: string, input: UpdateDealInput): Promise<Deal> {
+    const res = await this.request<Deal>(`/api/v1/crm/deals/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    });
+    return res.data;
+  }
+
+  public async convertDealToInvoice(id: string): Promise<{ deal: Deal; invoice: any }> {
+    const res = await this.request<{ message: string; deal: Deal; invoice: any }>(`/api/v1/crm/deals/${id}/convert-to-invoice`, {
+      method: 'POST',
+    });
+    return { deal: res.data.deal, invoice: res.data.invoice };
   }
 
   public async deleteDeal(id: string): Promise<{ success: boolean }> {

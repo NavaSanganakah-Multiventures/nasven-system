@@ -10,12 +10,26 @@ import {
   Calendar,
   Sparkles,
   Edit2,
-  ExternalLink,
+  Receipt,
+  GraduationCap,
+  LifeBuoy,
+  GitPullRequest,
+  CheckCircle2,
+  Clock,
+  Layers,
   MessageCircle,
 } from 'lucide-react';
 import { useCrm } from '@/lib/crm-context';
 import { LeadStatus } from '@/lib/types';
 import { AiCognitiveCore3D } from '../3d/ai-cognitive-core-3d';
+
+function formatInr(val: number): string {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0,
+  }).format(val);
+}
 
 export function ContactDetailDrawer() {
   const {
@@ -24,8 +38,11 @@ export function ContactDetailDrawer() {
     setEditingContact,
     updateContactStatus,
     runAiAnalysis,
+    profile360,
+    isLoadingProfile360,
   } = useCrm();
 
+  const [drawerTab, setDrawerTab] = useState<'profile' | 'mesh'>('profile');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
   if (!activeContact) return null;
@@ -45,7 +62,7 @@ export function ContactDetailDrawer() {
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/40 backdrop-blur-xs">
-      <div className="w-full max-w-md h-full bg-white dark:bg-neutral-900 border-l border-neutral-200 dark:border-neutral-800 shadow-2xl flex flex-col justify-between overflow-y-auto">
+      <div className="w-full max-w-lg h-full bg-white dark:bg-neutral-900 border-l border-neutral-200 dark:border-neutral-800 shadow-2xl flex flex-col justify-between overflow-y-auto">
         {/* Top Header */}
         <div>
           <div className="p-4 border-b border-neutral-200 dark:border-neutral-800 flex items-start justify-between">
@@ -77,165 +94,386 @@ export function ContactDetailDrawer() {
             </button>
           </div>
 
+          {/* Navigation Tabs Strip */}
+          <div className="flex border-b border-neutral-200 dark:border-neutral-800 px-4 bg-neutral-50/50 dark:bg-neutral-900/50 text-xs font-medium">
+            <button
+              onClick={() => setDrawerTab('profile')}
+              className={`py-2.5 px-3 border-b-2 flex items-center gap-1.5 transition-colors ${
+                drawerTab === 'profile'
+                  ? 'border-sky-500 text-sky-600 dark:text-sky-400 font-bold'
+                  : 'border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-white'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Profile & AI Score</span>
+            </button>
+            <button
+              onClick={() => setDrawerTab('mesh')}
+              className={`py-2.5 px-3 border-b-2 flex items-center gap-1.5 transition-colors ${
+                drawerTab === 'mesh'
+                  ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400 font-bold'
+                  : 'border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-white'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>360° Data Mesh (Rule 09)</span>
+              {Boolean(profile360?.metrics?.outstandingBalance) && (
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+              )}
+            </button>
+          </div>
+
           <div className="p-4 space-y-4 text-xs">
-            {/* Institution & Status Row */}
-            <div className="p-3 rounded-lg bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-800">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-neutral-500 font-medium">Pipeline Stage</span>
-                <select
-                  value={activeContact.lead_status}
-                  onChange={(e) =>
-                    updateContactStatus(activeContact.id, e.target.value as LeadStatus)
-                  }
-                  className="px-2 py-1 rounded border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white font-mono text-[11px] outline-none"
-                >
-                  <option value="NEW">NEW</option>
-                  <option value="CONTACTED">CONTACTED</option>
-                  <option value="QUALIFIED">QUALIFIED</option>
-                  <option value="PROPOSAL_SENT">PROPOSAL_SENT</option>
-                  <option value="CONVERTED">CONVERTED</option>
-                  <option value="LOST">LOST</option>
-                </select>
-              </div>
-
-              {Boolean(activeContact.custom_fields.institutionName) && (
-                <div className="flex items-start gap-2 text-neutral-700 dark:text-neutral-300 mt-2 pt-2 border-t border-neutral-200 dark:border-neutral-700/60">
-                  <Building className="w-3.5 h-3.5 text-neutral-400 shrink-0 mt-0.5" />
-                  <span className="font-medium text-neutral-900 dark:text-white">
-                    {String(activeContact.custom_fields.institutionName)}
-                  </span>
-                </div>
-              )}
-
-              {Boolean(activeContact.custom_fields.city) && (
-                <div className="flex items-center gap-2 text-neutral-500 mt-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-                  <span>{String(activeContact.custom_fields.city)}</span>
-                </div>
-              )}
-            </div>
-
-            {/* Quick Actions Strip */}
-            <div className="grid grid-cols-3 gap-2">
-              <a
-                href={`tel:${activeContact.phone}`}
-                className="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-sky-500 text-neutral-700 dark:text-neutral-300 transition-colors"
-              >
-                <Phone className="w-3.5 h-3.5 text-sky-500" />
-                <span>Call</span>
-              </a>
-              <a
-                href={`https://wa.me/${cleanPhone}`}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-emerald-500 text-neutral-700 dark:text-neutral-300 transition-colors"
-              >
-                <MessageCircle className="w-3.5 h-3.5 text-emerald-500" />
-                <span>WhatsApp</span>
-              </a>
-              <a
-                href={`mailto:${activeContact.email}`}
-                className="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-indigo-500 text-neutral-700 dark:text-neutral-300 transition-colors"
-              >
-                <Mail className="w-3.5 h-3.5 text-indigo-500" />
-                <span>Email</span>
-              </a>
-            </div>
-
-            {/* 3D AI Lead Scoring & Cognitive Core Engine */}
-            <div className="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-900/90 text-white space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 font-semibold text-xs text-sky-400">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>AI Smart Lead Scoring Engine</span>
-                </div>
-                <button
-                  onClick={handleRunAi}
-                  disabled={isAnalyzing}
-                  className="px-2.5 py-1 text-[11px] font-medium rounded bg-sky-600 hover:bg-sky-500 text-white transition-colors disabled:opacity-50"
-                >
-                  {isAnalyzing ? 'Analyzing...' : 'Run Analysis'}
-                </button>
-              </div>
-
-              {/* 3D Interactive Core */}
-              <AiCognitiveCore3D
-                score={leadScore ?? 75}
-                qualityTier={qualityTier}
-                isAnalyzing={isAnalyzing}
-              />
-
-              {leadScore !== undefined && (
-                <div className="space-y-2 pt-1 border-t border-neutral-800">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-neutral-400">Lead Score:</span>
-                    <span className="font-mono tabular-nums font-bold text-white">
-                      {leadScore} / 100
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-neutral-400">Quality Classification:</span>
-                    <span
-                      className={`font-mono text-xs font-bold ${
-                        qualityTier === 'HOT'
-                          ? 'text-emerald-400'
-                          : qualityTier === 'WARM'
-                          ? 'text-amber-400'
-                          : 'text-neutral-400'
-                      }`}
+            {/* ============================================================= */}
+            {/* TAB 1: PROFILE & AI SCORING                                   */}
+            {/* ============================================================= */}
+            {drawerTab === 'profile' && (
+              <>
+                {/* Institution & Status Row */}
+                <div className="p-3 rounded-lg bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-800">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-neutral-500 font-medium">Pipeline Stage</span>
+                    <select
+                      value={activeContact.lead_status}
+                      onChange={(e) =>
+                        updateContactStatus(activeContact.id, e.target.value as LeadStatus)
+                      }
+                      className="px-2 py-1 rounded border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white font-mono text-[11px] outline-none"
                     >
-                      {qualityTier} LEAD
-                    </span>
+                      <option value="NEW">NEW</option>
+                      <option value="CONTACTED">CONTACTED</option>
+                      <option value="QUALIFIED">QUALIFIED</option>
+                      <option value="PROPOSAL_SENT">PROPOSAL_SENT</option>
+                      <option value="CONVERTED">CONVERTED</option>
+                      <option value="LOST">LOST</option>
+                    </select>
                   </div>
 
-                  {Boolean(activeContact.custom_fields.recommendedNextStep) && (
-                    <div className="p-2 rounded bg-neutral-950/70 border border-neutral-800 text-[11px] text-neutral-300 leading-relaxed">
-                      <strong className="text-sky-400 block mb-0.5">Recommended Next Action:</strong>
-                      {String(activeContact.custom_fields.recommendedNextStep)}
+                  {Boolean(activeContact.custom_fields.institutionName) && (
+                    <div className="flex items-start gap-2 text-neutral-700 dark:text-neutral-300 mt-2 pt-2 border-t border-neutral-200 dark:border-neutral-700/60">
+                      <Building className="w-3.5 h-3.5 text-neutral-400 shrink-0 mt-0.5" />
+                      <span className="font-medium text-neutral-900 dark:text-white">
+                        {String(activeContact.custom_fields.institutionName)}
+                      </span>
+                    </div>
+                  )}
+
+                  {Boolean(activeContact.custom_fields.city) && (
+                    <div className="flex items-center gap-2 text-neutral-500 mt-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                      <span>{String(activeContact.custom_fields.city)}</span>
                     </div>
                   )}
                 </div>
-              )}
-            </div>
 
-            {/* Custom Fields Breakdown */}
-            <div className="space-y-2">
-              <h3 className="font-semibold text-neutral-900 dark:text-white">
-                Detailed Information & Notes
-              </h3>
-              <div className="rounded-lg border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800">
-                <div className="p-2.5 flex justify-between">
-                  <span className="text-neutral-500">Lead Source</span>
-                  <span className="font-medium text-neutral-900 dark:text-white">
-                    {String(activeContact.custom_fields.source || 'Direct Referral')}
-                  </span>
+                {/* Quick Actions Strip */}
+                <div className="grid grid-cols-3 gap-2">
+                  <a
+                    href={`tel:${activeContact.phone}`}
+                    className="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-sky-500 text-neutral-700 dark:text-neutral-300 transition-colors"
+                  >
+                    <Phone className="w-3.5 h-3.5 text-sky-500" />
+                    <span>Call</span>
+                  </a>
+                  <a
+                    href={`https://wa.me/${cleanPhone}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-emerald-500 text-neutral-700 dark:text-neutral-300 transition-colors"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>WhatsApp</span>
+                  </a>
+                  <a
+                    href={`mailto:${activeContact.email}`}
+                    className="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-indigo-500 text-neutral-700 dark:text-neutral-300 transition-colors"
+                  >
+                    <Mail className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>Email</span>
+                  </a>
                 </div>
-                {Boolean(activeContact.custom_fields.budget) && (
-                  <div className="p-2.5 flex justify-between">
-                    <span className="text-neutral-500">Budget</span>
-                    <span className="font-mono text-neutral-900 dark:text-white">
-                      {String(activeContact.custom_fields.budget)}
-                    </span>
+
+                {/* 3D AI Lead Scoring & Cognitive Core Engine */}
+                <div className="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-900/90 text-white space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 font-semibold text-xs text-sky-400">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>AI Smart Lead Scoring Engine</span>
+                    </div>
+                    <button
+                      onClick={handleRunAi}
+                      disabled={isAnalyzing}
+                      className="px-2.5 py-1 text-[11px] font-medium rounded bg-sky-600 hover:bg-sky-500 text-white transition-colors disabled:opacity-50"
+                    >
+                      {isAnalyzing ? 'Analyzing...' : 'Run Analysis'}
+                    </button>
+                  </div>
+
+                  <AiCognitiveCore3D
+                    score={leadScore ?? 75}
+                    qualityTier={qualityTier}
+                    isAnalyzing={isAnalyzing}
+                  />
+
+                  {leadScore !== undefined && (
+                    <div className="space-y-2 pt-1 border-t border-neutral-800">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-neutral-400">Lead Score:</span>
+                        <span className="font-mono tabular-nums font-bold text-white">
+                          {leadScore} / 100
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-neutral-400">Quality Classification:</span>
+                        <span
+                          className={`font-mono text-xs font-bold ${
+                            qualityTier === 'HOT'
+                              ? 'text-emerald-400'
+                              : qualityTier === 'WARM'
+                              ? 'text-amber-400'
+                              : 'text-neutral-400'
+                          }`}
+                        >
+                          {qualityTier} LEAD
+                        </span>
+                      </div>
+
+                      {Boolean(activeContact.custom_fields.recommendedNextStep) && (
+                        <div className="p-2 rounded bg-neutral-950/70 border border-neutral-800 text-[11px] text-neutral-300 leading-relaxed">
+                          <strong className="text-sky-400 block mb-0.5">Recommended Next Action:</strong>
+                          {String(activeContact.custom_fields.recommendedNextStep)}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Custom Fields Breakdown */}
+                <div className="space-y-2">
+                  <h3 className="font-semibold text-neutral-900 dark:text-white">
+                    Detailed Information & Notes
+                  </h3>
+                  <div className="rounded-lg border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-200 dark:divide-neutral-800">
+                    <div className="p-2.5 flex justify-between">
+                      <span className="text-neutral-500">Lead Source</span>
+                      <span className="font-medium text-neutral-900 dark:text-white">
+                        {String(activeContact.custom_fields.source || 'Direct Referral')}
+                      </span>
+                    </div>
+                    {Boolean(activeContact.custom_fields.budget) && (
+                      <div className="p-2.5 flex justify-between">
+                        <span className="text-neutral-500">Budget</span>
+                        <span className="font-mono text-neutral-900 dark:text-white">
+                          {String(activeContact.custom_fields.budget)}
+                        </span>
+                      </div>
+                    )}
+                    {Boolean(activeContact.custom_fields.studentCount) && (
+                      <div className="p-2.5 flex justify-between">
+                        <span className="text-neutral-500">Student Capacity</span>
+                        <span className="font-mono text-neutral-900 dark:text-white">
+                          {String(activeContact.custom_fields.studentCount)}
+                        </span>
+                      </div>
+                    )}
+                    {Boolean(activeContact.custom_fields.notes) && (
+                      <div className="p-2.5">
+                        <span className="text-neutral-500 block mb-1">Notes</span>
+                        <p className="text-neutral-700 dark:text-neutral-300 leading-relaxed">
+                          {String(activeContact.custom_fields.notes)}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* ============================================================= */}
+            {/* TAB 2: SOVEREIGN 360° DATA MESH (RULE 09)                     */}
+            {/* ============================================================= */}
+            {drawerTab === 'mesh' && (
+              <div className="space-y-4">
+                {isLoadingProfile360 && (
+                  <div className="py-10 text-center font-mono text-neutral-500">
+                    Aggregating Books, LMS, Desk & CRM Data Mesh...
                   </div>
                 )}
-                {Boolean(activeContact.custom_fields.studentCount) && (
-                  <div className="p-2.5 flex justify-between">
-                    <span className="text-neutral-500">Student Capacity</span>
-                    <span className="font-mono text-neutral-900 dark:text-white">
-                      {String(activeContact.custom_fields.studentCount)}
-                    </span>
-                  </div>
-                )}
-                {Boolean(activeContact.custom_fields.notes) && (
-                  <div className="p-2.5">
-                    <span className="text-neutral-500 block mb-1">Notes</span>
-                    <p className="text-neutral-700 dark:text-neutral-300 leading-relaxed">
-                      {String(activeContact.custom_fields.notes)}
-                    </p>
-                  </div>
+
+                {!isLoadingProfile360 && (
+                  <>
+                    {/* Financial KPI Banner */}
+                    <div className="grid grid-cols-3 gap-2 p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-center">
+                      <div>
+                        <div className="text-[10px] text-neutral-500">Total Billed</div>
+                        <div className="text-xs font-bold font-mono text-neutral-900 dark:text-white mt-0.5">
+                          {formatInr(profile360?.metrics?.totalBilled || 0)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-neutral-500">Total Paid</div>
+                        <div className="text-xs font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">
+                          {formatInr(profile360?.metrics?.totalPaid || 0)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-neutral-500">Outstanding</div>
+                        <div className={`text-xs font-bold font-mono mt-0.5 ${
+                          (profile360?.metrics?.outstandingBalance || 0) > 0
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : 'text-neutral-400'
+                        }`}>
+                          {formatInr(profile360?.metrics?.outstandingBalance || 0)}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Books Invoices List */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-1.5 font-semibold text-neutral-900 dark:text-white">
+                          <Receipt className="w-3.5 h-3.5 text-indigo-500" />
+                          <span>Books Invoices ({profile360?.books?.invoices?.length || 0})</span>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        {(profile360?.books?.invoices || []).map((inv) => (
+                          <div
+                            key={inv.id}
+                            className="p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex items-center justify-between"
+                          >
+                            <div>
+                              <div className="font-mono font-bold text-neutral-900 dark:text-white text-[11px]">
+                                {inv.invoice_number}
+                              </div>
+                              <div className="text-[10px] text-neutral-500">
+                                Due: {inv.due_date || 'On Receipt'} · Module: {inv.source_module || 'MANUAL'}
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <div className="font-mono font-bold text-neutral-900 dark:text-white">
+                                {formatInr(Number(inv.total_amount))}
+                              </div>
+                              <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-semibold ${
+                                inv.status === 'PAID'
+                                  ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400'
+                                  : 'bg-amber-50 dark:bg-amber-950 text-amber-600 dark:text-amber-400'
+                              }`}>
+                                {inv.status}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                        {(!profile360?.books?.invoices || profile360.books.invoices.length === 0) && (
+                          <div className="p-3 text-center text-neutral-400 border border-dashed border-neutral-200 dark:border-neutral-800 rounded-lg text-[11px]">
+                            No billing records in Books
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* LMS Academic Enrollments */}
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-1.5 font-semibold text-neutral-900 dark:text-white">
+                        <GraduationCap className="w-3.5 h-3.5 text-sky-500" />
+                        <span>LMS Academics ({profile360?.lms?.enrollments?.length || 0})</span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {(profile360?.lms?.enrollments || []).map((enr, i) => (
+                          <div
+                            key={i}
+                            className="p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex items-center justify-between"
+                          >
+                            <div>
+                              <div className="font-medium text-neutral-900 dark:text-white text-[11px]">
+                                {enr.batch_name}
+                              </div>
+                              <div className="text-[10px] text-neutral-500">
+                                Level: {enr.grade_level || 'General'} · Enrolled: {new Date(enr.enrolled_date).toLocaleDateString()}
+                              </div>
+                            </div>
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950 text-sky-600 font-mono">
+                              {enr.is_active ? 'ACTIVE' : 'INACTIVE'}
+                            </span>
+                          </div>
+                        ))}
+                        {(!profile360?.lms?.enrollments || profile360.lms.enrollments.length === 0) && (
+                          <div className="p-3 text-center text-neutral-400 border border-dashed border-neutral-200 dark:border-neutral-800 rounded-lg text-[11px]">
+                            No LMS course enrollments
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Desk Tickets */}
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-1.5 font-semibold text-neutral-900 dark:text-white">
+                        <LifeBuoy className="w-3.5 h-3.5 text-amber-500" />
+                        <span>Desk Support Tickets ({profile360?.desk?.tickets?.length || 0})</span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {(profile360?.desk?.tickets || []).map((tkt) => (
+                          <div
+                            key={tkt.id}
+                            className="p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex items-center justify-between"
+                          >
+                            <div>
+                              <div className="font-medium text-neutral-900 dark:text-white text-[11px]">
+                                {tkt.subject}
+                              </div>
+                              <div className="text-[10px] text-neutral-500 font-mono">
+                                Priority: {tkt.priority}
+                              </div>
+                            </div>
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 font-mono">
+                              {tkt.status}
+                            </span>
+                          </div>
+                        ))}
+                        {(!profile360?.desk?.tickets || profile360.desk.tickets.length === 0) && (
+                          <div className="p-3 text-center text-neutral-400 border border-dashed border-neutral-200 dark:border-neutral-800 rounded-lg text-[11px]">
+                            No support tickets logged
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Linked Deals */}
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-1.5 font-semibold text-neutral-900 dark:text-white">
+                        <GitPullRequest className="w-3.5 h-3.5 text-purple-500" />
+                        <span>CRM Deals ({profile360?.crm?.deals?.length || 0})</span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {(profile360?.crm?.deals || []).map((dl) => (
+                          <div
+                            key={dl.id}
+                            className="p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex items-center justify-between"
+                          >
+                            <div>
+                              <div className="font-medium text-neutral-900 dark:text-white text-[11px]">
+                                {dl.title}
+                              </div>
+                              <div className="text-[10px] text-neutral-500 font-mono">
+                                Stage: {dl.stage}
+                              </div>
+                            </div>
+                            <div className="font-mono font-bold text-sky-600 dark:text-sky-400">
+                              {formatInr(Number(dl.amount))}
+                            </div>
+                          </div>
+                        ))}
+                        {(!profile360?.crm?.deals || profile360.crm.deals.length === 0) && (
+                          <div className="p-3 text-center text-neutral-400 border border-dashed border-neutral-200 dark:border-neutral-800 rounded-lg text-[11px]">
+                            No deals associated with this contact
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </>
                 )}
               </div>
-            </div>
+            )}
           </div>
         </div>
 

@@ -9,11 +9,13 @@ import {
   AiAnalysisResult,
   Deal,
   CreateDealInput,
+  UpdateDealInput,
   DealStage,
   PipelineSummary,
   DeskTicket,
   CreateTicketInput,
   TicketStatus,
+  Profile360Result,
 } from './types';
 import { apiClient } from './api-client';
 
@@ -33,24 +35,34 @@ interface CrmContextType {
   setCityFilter: (c: string) => void;
   activeContact: Contact | null;
   setActiveContact: (c: Contact | null) => void;
+  profile360: Profile360Result | null;
+  isLoadingProfile360: boolean;
+  refreshProfile360: () => Promise<void>;
   isCreateModalOpen: boolean;
   setIsCreateModalOpen: (b: boolean) => void;
   isCreateDealModalOpen: boolean;
   setIsCreateDealModalOpen: (b: boolean) => void;
+  isImportModalOpen: boolean;
+  setIsImportModalOpen: (b: boolean) => void;
   editingContact: Contact | null;
   setEditingContact: (c: Contact | null) => void;
+  editingDeal: Deal | null;
+  setEditingDeal: (d: Deal | null) => void;
   deletingContact: Contact | null;
   setDeletingContact: (c: Contact | null) => void;
   toastMessage: string | null;
   showToast: (msg: string) => void;
   createContact: (input: CreateContactInput) => Promise<Contact>;
+  bulkImportContacts: (items: CreateContactInput[]) => Promise<number>;
   updateContactStatus: (id: string, newStatus: LeadStatus) => Promise<void>;
   updateContact: (id: string, input: UpdateContactInput) => Promise<Contact>;
   deleteContact: (id: string) => Promise<void>;
   runAiAnalysis: (contact: Contact) => Promise<AiAnalysisResult>;
   exportCsv: () => void;
   createDeal: (input: CreateDealInput) => Promise<Deal>;
+  updateDeal: (id: string, input: UpdateDealInput) => Promise<Deal>;
   updateDealStage: (id: string, newStage: DealStage) => Promise<void>;
+  convertDealToInvoice: (dealId: string) => Promise<void>;
   deleteDeal: (id: string) => Promise<void>;
   refreshDeals: () => Promise<void>;
   createTicket: (input: CreateTicketInput) => Promise<DeskTicket>;
@@ -88,9 +100,13 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
   const [statusFilter, setStatusFilter] = useState<LeadStatus | 'ALL'>('ALL');
   const [cityFilter, setCityFilter] = useState<string>('ALL');
   const [activeContact, setActiveContact] = useState<Contact | null>(null);
+  const [profile360, setProfile360] = useState<Profile360Result | null>(null);
+  const [isLoadingProfile360, setIsLoadingProfile360] = useState<boolean>(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
   const [isCreateDealModalOpen, setIsCreateDealModalOpen] = useState<boolean>(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
   const [editingContact, setEditingContact] = useState<Contact | null>(null);
+  const [editingDeal, setEditingDeal] = useState<Deal | null>(null);
   const [deletingContact, setDeletingContact] = useState<Contact | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -122,6 +138,27 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
       showToast('Desk sync offline (using sandbox)');
     }
   }, [showToast]);
+
+  const refreshProfile360 = useCallback(async () => {
+    if (!activeContact) return;
+    setIsLoadingProfile360(true);
+    try {
+      const res = await apiClient.getProfile360(activeContact.id);
+      setProfile360(res);
+    } catch {
+      // Graceful fallback
+    } finally {
+      setIsLoadingProfile360(false);
+    }
+  }, [activeContact]);
+
+  useEffect(() => {
+    if (!activeContact) {
+      setProfile360(null);
+      return;
+    }
+    refreshProfile360();
+  }, [activeContact, refreshProfile360]);
 
   useEffect(() => {
     let isMounted = true;
@@ -157,6 +194,13 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
     setContacts((prev) => [created, ...prev]);
     showToast(`Lead created: ${created.first_name} ${created.last_name}`);
     return created;
+  };
+
+  const bulkImportContacts = async (items: CreateContactInput[]): Promise<number> => {
+    const res = await apiClient.bulkImportContacts(items);
+    setContacts((prev) => [...res.contacts, ...prev]);
+    showToast(`Bulk imported ${res.importedCount} contacts successfully`);
+    return res.importedCount;
   };
 
   const updateContactStatus = async (id: string, newStatus: LeadStatus) => {
@@ -253,6 +297,28 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const updateDeal = async (id: string, input: UpdateDealInput): Promise<Deal> => {
+    const updated = await apiClient.updateDeal(id, input);
+    setDeals((prev) => prev.map((d) => (d.id === id ? updated : d)));
+    showToast(`Deal updated: ${updated.title}`);
+    refreshDeals();
+    return updated;
+  };
+
+  const convertDealToInvoice = async (dealId: string): Promise<void> => {
+    try {
+      const res = await apiClient.convertDealToInvoice(dealId);
+      setDeals((prev) => prev.map((d) => (d.id === dealId ? res.deal : d)));
+      showToast(`Deal Won! Books Invoice #${res.invoice?.invoice_number || 'Generated'}`);
+      refreshDeals();
+      if (activeContact) {
+        refreshProfile360();
+      }
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to convert deal to Books invoice');
+    }
+  };
+
   const deleteDeal = async (id: string): Promise<void> => {
     await apiClient.deleteDeal(id);
     setDeals((prev) => prev.filter((d) => d.id !== id));
@@ -338,24 +404,34 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
         setCityFilter,
         activeContact,
         setActiveContact,
+        profile360,
+        isLoadingProfile360,
+        refreshProfile360,
         isCreateModalOpen,
         setIsCreateModalOpen,
         isCreateDealModalOpen,
         setIsCreateDealModalOpen,
+        isImportModalOpen,
+        setIsImportModalOpen,
         editingContact,
         setEditingContact,
+        editingDeal,
+        setEditingDeal,
         deletingContact,
         setDeletingContact,
         toastMessage,
         showToast,
         createContact,
+        bulkImportContacts,
         updateContactStatus,
         updateContact,
         deleteContact,
         runAiAnalysis,
         exportCsv,
         createDeal,
+        updateDeal,
         updateDealStage,
+        convertDealToInvoice,
         deleteDeal,
         refreshDeals,
         createTicket,
