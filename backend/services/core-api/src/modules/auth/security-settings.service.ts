@@ -1,0 +1,164 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Security Settings & Credentials Management Service
+ * Password updates, 2FA toggle enforcement, and account integrity
+ * Sub-250 Lines Modular Architecture (Rule 12 compliant)
+ */
+
+import { db } from '../../core/db/pool';
+import { CryptoEngine } from '../../core/security/crypto';
+import { MailerService } from '../../core/email/mailer.service';
+import { SecurityAuditService } from './security-audit.service';
+import { SessionService } from './session.service';
+
+export class SecuritySettingsService {
+  /**
+   * Updates user password after rigorous credential verification.
+   */
+  public static async changePassword(
+    userId: string,
+    currentPass: string,
+    newPass: string,
+    clientContext?: { ipAddress?: string; userAgent?: string }
+  ) {
+    if (!newPass || newPass.length < 8) {
+      throw new Error('नया पासवर्ड कम से कम 8 अक्षरों का होना चाहिए (Minimum 8 characters required)');
+    }
+    if (currentPass === newPass) {
+      throw new Error('नया पासवर्ड वर्तमान पासवर्ड से भिन्न होना चाहिए (New password must be different)');
+    }
+
+    const userRes = await db.query('SELECT id, email, password_hash, full_name FROM users WHERE id = $1', [userId]);
+    if (userRes.rows.length === 0) {
+      throw new Error('User not found');
+    }
+    const user = userRes.rows[0];
+
+    const isMatch = await CryptoEngine.comparePassword(currentPass, user.password_hash);
+    if (!isMatch) {
+      SecurityAuditService.recordEvent({
+        userId: user.id,
+        email: user.email,
+        eventType: 'PASSWORD_CHANGE_FAILED',
+        severity: 'WARNING',
+        ipAddress: clientContext?.ipAddress,
+        userAgent: clientContext?.userAgent,
+      }).catch(() => {});
+      throw new Error('वर्तमान पासवर्ड गलत है (Incorrect current password)');
+    }
+
+    const newHash = await CryptoEngine.hashPassword(newPass);
+    await db.query('UPDATE users SET password_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [
+      newHash,
+      user.id,
+    ]);
+
+    // Revoke all other active sessions for security
+    await db.query('DELETE FROM user_sessions WHERE user_id = $1', [user.id]);
+
+    const device = SessionService.parseDeviceSummary(clientContext?.userAgent);
+    await SecurityAuditService.recordEvent({
+      userId: user.id,
+      email: user.email,
+      eventType: 'PASSWORD_CHANGED',
+      severity: 'INFO',
+      ipAddress: clientContext?.ipAddress,
+      userAgent: clientContext?.userAgent,
+      deviceSummary: device,
+    });
+
+    MailerService.sendPasswordChangeConfirmationEmail(user.email, {
+      ipAddress: clientContext?.ipAddress,
+      device,
+      time: new Date().toLocaleString('hi-IN'),
+    }).catch((err) => console.warn(`[SECURITY] Failed to send password change email: ${err.message}`));
+
+    return {
+      success: true,
+      message: 'पासवर्ड सफलतापूर्वक बदल दिया गया है। सुरक्षा कारणों से अन्य सभी सत्र समाप्त कर दिए गए हैं।',
+    };
+  }
+
+  /**
+   * Toggles 2FA authentication method.
+   */
+  public static async toggleTwoFactor(
+    userId: string,
+    enable: boolean,
+    currentPass: string,
+    clientContext?: { ipAddress?: string; userAgent?: string }
+  ) {
+    const userRes = await db.query('SELECT id, email, password_hash FROM users WHERE id = $1', [userId]);
+    if (userRes.rows.length === 0) {
+      throw new Error('User not found');
+    }
+    const user = userRes.rows[0];
+
+    const isMatch = await CryptoEngine.comparePassword(currentPass, user.password_hash);
+    if (!isMatch) {
+      throw new Error('वर्तमान पासवर्ड गलत है। सुरक्षा सत्यापन विफल रहा।');
+    }
+
+    await db.query(
+      `UPDATE users SET is_two_factor_enabled = $1, two_factor_method = 'EMAIL_OTP', updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2`,
+      [enable, userId]
+    );
+
+    const eventType = enable ? '2FA_ENABLED' : '2FA_DISABLED';
+    await SecurityAuditService.recordEvent({
+      userId: user.id,
+      email: user.email,
+      eventType,
+      severity: enable ? 'INFO' : 'WARNING',
+      ipAddress: clientContext?.ipAddress,
+      userAgent: clientContext?.userAgent,
+    });
+
+    return {
+      success: true,
+      isTwoFactorEnabled: enable,
+      message: enable
+        ? 'टू-फैक्टर प्रमाणीकरण (2FA) सफलतापूर्वक सक्रिय किया गया।'
+        : 'टू-फैक्टर प्रमाणीकरण (2FA) निष्क्रिय कर दिया गया।',
+    };
+  }
+
+  /**
+   * Fetches high-level security summary.
+   */
+  public static async getSecurityOverview(userId: string, isSuperadmin: boolean) {
+    const userRes = await db.query(
+      `SELECT id, email, is_two_factor_enabled, two_factor_method, created_at, updated_at
+       FROM users WHERE id = $1`,
+      [userId]
+    );
+    if (userRes.rows.length === 0) {
+      throw new Error('User not found');
+    }
+    const user = userRes.rows[0];
+
+    const sessionRes = await db.query(
+      `SELECT COUNT(*)::int as count FROM user_sessions WHERE user_id = $1 AND expires_at > CURRENT_TIMESTAMP`,
+      [userId]
+    );
+
+    const recentLogs = await SecurityAuditService.listLogs({
+      userId: user.id,
+      email: user.email,
+      isSuperadmin,
+      limit: 10,
+    });
+
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        isTwoFactorEnabled: Boolean(user.is_two_factor_enabled),
+        twoFactorMethod: user.two_factor_method || 'EMAIL_OTP',
+      },
+      activeSessionsCount: sessionRes.rows[0]?.count || 0,
+      recentAuditLogs: recentLogs,
+    };
+  }
+}

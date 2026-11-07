@@ -6,6 +6,7 @@
 
 import { Context } from 'hono';
 import { SessionService } from './session.service';
+import { SecurityAuditService } from './security-audit.service';
 
 export class SessionController {
   public static async listSessions(c: Context) {
@@ -43,6 +44,13 @@ export class SessionController {
       if (!ok) {
         return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Session not found or already revoked' } }, 404);
       }
+      SecurityAuditService.recordEvent({
+        userId: user.userId,
+        email: user.email,
+        eventType: 'SESSION_REVOKED',
+        severity: 'INFO',
+        metadata: { sessionId },
+      }).catch(() => {});
       return c.json({ success: true, message: 'Session revoked successfully' });
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'REVOKE_FAILED', message: err.message } }, 500);
@@ -57,6 +65,13 @@ export class SessionController {
 
     try {
       const revokedCount = await SessionService.revokeAllOtherSessions(user.userId);
+      SecurityAuditService.recordEvent({
+        userId: user.userId,
+        email: user.email,
+        eventType: 'SESSION_REVOKED_OTHERS',
+        severity: 'INFO',
+        metadata: { revokedCount },
+      }).catch(() => {});
       return c.json({
         success: true,
         message: `${revokedCount} other session(s) revoked successfully. Current session remains active.`,

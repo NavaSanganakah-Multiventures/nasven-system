@@ -1,0 +1,96 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Security Settings & Audit Controller
+ * Sub-250 Lines Modular Architecture (Rule 12 compliant)
+ */
+
+import { Context } from 'hono';
+import { SecuritySettingsService } from './security-settings.service';
+import { SecurityAuditService } from './security-audit.service';
+import { extractClientContext } from '../../core/security/client-context';
+
+export class SecuritySettingsController {
+  public static async getOverview(c: Context) {
+    try {
+      const user = c.get('user');
+      if (!user) return c.json({ success: false, error: { message: 'Unauthorized' } }, 401);
+
+      const overview = await SecuritySettingsService.getSecurityOverview(user.userId, Boolean(user.isSuperAdmin));
+      return c.json({ success: true, data: overview });
+    } catch (err: any) {
+      return c.json({ success: false, error: { message: err.message } }, 400);
+    }
+  }
+
+  public static async getAuditLogs(c: Context) {
+    try {
+      const user = c.get('user');
+      if (!user) return c.json({ success: false, error: { message: 'Unauthorized' } }, 401);
+
+      const limit = Number(c.req.query('limit')) || 50;
+      const offset = Number(c.req.query('offset')) || 0;
+
+      const logs = await SecurityAuditService.listLogs({
+        userId: user.isSuperAdmin ? undefined : user.userId,
+        email: user.isSuperAdmin ? undefined : user.email,
+        isSuperadmin: Boolean(user.isSuperAdmin),
+        limit,
+        offset,
+      });
+
+      return c.json({ success: true, data: { logs, count: logs.length } });
+    } catch (err: any) {
+      return c.json({ success: false, error: { message: err.message } }, 400);
+    }
+  }
+
+  public static async changePassword(c: Context) {
+    try {
+      const user = c.get('user');
+      if (!user) return c.json({ success: false, error: { message: 'Unauthorized' } }, 401);
+
+      const body = await c.req.json();
+      const { currentPassword, newPassword } = body;
+      if (!currentPassword || !newPassword) {
+        return c.json({ success: false, error: { message: 'वर्तमान और नया पासवर्ड दोनों अनिवार्य हैं।' } }, 400);
+      }
+
+      const clientContext = extractClientContext(c);
+      const result = await SecuritySettingsService.changePassword(
+        user.userId,
+        currentPassword,
+        newPassword,
+        clientContext
+      );
+
+      return c.json({ success: true, message: result.message });
+    } catch (err: any) {
+      return c.json({ success: false, error: { message: err.message } }, 400);
+    }
+  }
+
+  public static async toggleTwoFactor(c: Context) {
+    try {
+      const user = c.get('user');
+      if (!user) return c.json({ success: false, error: { message: 'Unauthorized' } }, 401);
+
+      const body = await c.req.json();
+      const { enable, currentPassword } = body;
+      if (typeof enable !== 'boolean' || !currentPassword) {
+        return c.json({ success: false, error: { message: 'सत्यापन के लिए वर्तमान पासवर्ड आवश्यक है।' } }, 400);
+      }
+
+      const clientContext = extractClientContext(c);
+      const result = await SecuritySettingsService.toggleTwoFactor(
+        user.userId,
+        enable,
+        currentPassword,
+        clientContext
+      );
+
+      return c.json({ success: true, data: result });
+    } catch (err: any) {
+      return c.json({ success: false, error: { message: err.message } }, 400);
+    }
+  }
+}

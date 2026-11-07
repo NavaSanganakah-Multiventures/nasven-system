@@ -356,6 +356,84 @@ Terminates all sessions for the user across all devices except the current activ
 }
 ```
 
+### 3.8 Security Audit Trail (`GET /api/v1/auth/security/audit-logs`)
+Retrieves the immutable security audit log for the current user or platform superadmin.
+* **Headers:** `Authorization: Bearer <accessToken>`
+* **Query Parameters:**
+  * `limit` (optional): Maximum records to retrieve (default: `50`, max: `100`).
+  * `offset` (optional): Pagination offset (default: `0`).
+* **Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "count": 2,
+    "logs": [
+      {
+        "id": "e305e9ce-b86a-45c1-9034-75ceb3ee73df",
+        "email": "dheetantra@nasven.com",
+        "eventType": "LOGIN_SUCCESS",
+        "severity": "INFO",
+        "ipAddress": "2401:4900:1c68:8c14:...",
+        "deviceSummary": "Google Chrome • Windows 10/11",
+        "metadata": {},
+        "createdAt": "2026-11-07T15:45:00.000Z"
+      },
+      {
+        "id": "f516a2ef-99bb-41a2-8b43-88ecb2cc92ab",
+        "email": "dheetantra@nasven.com",
+        "eventType": "2FA_VERIFIED",
+        "severity": "INFO",
+        "ipAddress": "2401:4900:1c68:8c14:...",
+        "deviceSummary": "Google Chrome • Windows 10/11",
+        "metadata": {},
+        "createdAt": "2026-11-07T15:45:10.000Z"
+      }
+    ]
+  }
+}
+```
+
+### 3.9 Change Password with Session Revocation (`POST /api/v1/auth/security/change-password`)
+Safely updates the user's password, invalidates all other active sessions across devices, records an immutable audit log, and dispatches a security notification email.
+* **Headers:** `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
+* **Request Body:**
+```json
+{
+  "currentPassword": "OldPassword#2026",
+  "newPassword": "NewStrongPassword#2026"
+}
+```
+* **Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "message": "पासवर्ड सफलतापूर्वक बदल दिया गया है। सुरक्षा कारणों से अन्य सभी सत्र समाप्त कर दिए गए हैं।"
+}
+```
+
+### 3.10 Toggle 2FA Authentication (`POST /api/v1/auth/security/toggle-2fa`)
+Enables or disables Two-Factor Authentication with mandatory password verification.
+* **Headers:** `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
+* **Request Body:**
+```json
+{
+  "enable": true,
+  "currentPassword": "CurrentPassword#2026"
+}
+```
+* **Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "success": true,
+    "isTwoFactorEnabled": true,
+    "message": "टू-फैक्टर प्रमाणीकरण (2FA) सफलतापूर्वक सक्रिय किया गया।"
+  }
+}
+```
+
 ---
 
 ## 4. Superadmin Access Hardening & IP Allowlist Protection
@@ -401,3 +479,23 @@ Access to the Superadmin Master Console (`admin.nasven.com`) and all platform-le
   }
 }
 ```
+
+---
+
+## 5. Security Audit Trail & Threat Monitoring Architecture
+
+### 5.1 Architecture & Event Types
+All authentication events are logged to the PostgreSQL table `security_audit_logs`:
+* `LOGIN_SUCCESS`: Issued on successful credential validation or 2FA challenge completion.
+* `LOGIN_FAILED`: Recorded when a bad password is submitted.
+* `2FA_CHALLENGE`: Dispatched when an OTP code is generated and sent via SMTP.
+* `2FA_VERIFIED`: Issued when an OTP is correctly verified within the 5-minute validity window.
+* `2FA_FAILED`: Recorded when an invalid OTP is entered.
+* `RATE_LIMIT_LOCKOUT`: Triggered when an account exceeds 5 failed attempts in 15 minutes.
+* `SESSION_REVOKED`: Recorded when a user revokes an active session.
+* `SESSION_REVOKED_OTHERS`: Recorded when all other sessions are terminated.
+* `PASSWORD_CHANGED`: Recorded upon successful password update.
+* `2FA_ENABLED` / `2FA_DISABLED`: Recorded on two-factor status toggles.
+
+### 5.2 Anomalous IP & New Device Detection
+When a user logs in (`LOGIN_SUCCESS` or `2FA_VERIFIED`), the system queries previous logins for that user. If the connecting IP address has never been seen before, an automated security alert email is immediately dispatched via `MailerService` alerting the user of the new device, IP address, and timestamp with guidance to revoke sessions if unauthorized.
