@@ -14,6 +14,8 @@ import { LoginView } from '@/components/views/login-view';
 import { CreateContactModal } from '@/components/modals/create-contact-modal';
 import { CreateDealModal } from '@/components/modals/create-deal-modal';
 import { EditContactModal } from '@/components/modals/edit-contact-modal';
+import { EditDealModal } from '@/components/modals/edit-deal-modal';
+import { ImportContactsModal } from '@/components/modals/import-contacts-modal';
 import { DeleteConfirmDialog } from '@/components/modals/delete-confirm-dialog';
 import { ContactDetailDrawer } from '@/components/drawers/contact-detail-drawer';
 import { Toast } from '@/components/toast';
@@ -60,6 +62,8 @@ function MainAppContent() {
       <CreateContactModal />
       <CreateDealModal />
       <EditContactModal />
+      <EditDealModal />
+      <ImportContactsModal />
       <DeleteConfirmDialog />
       <ContactDetailDrawer />
       <Toast />

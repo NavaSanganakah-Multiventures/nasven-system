@@ -147,4 +147,51 @@ export class CrmController {
       return c.json({ success: false, error: { code: 'DELETE_FAILED', message: err.message } }, 500);
     }
   }
+
+  public static async bulkImportContacts(c: Context) {
+    const orgId = c.get('orgId') || c.get('user')?.orgId;
+    const body = await c.req.json();
+    const rawList = Array.isArray(body?.contacts) ? body.contacts : [];
+
+    if (rawList.length === 0) {
+      return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'contacts array cannot be empty' } }, 400);
+    }
+    if (rawList.length > 500) {
+      return c.json({ success: false, error: { code: 'LIMIT_EXCEEDED', message: 'Maximum 500 contacts per bulk import batch' } }, 400);
+    }
+
+    try {
+      const inserted: any[] = [];
+      for (const item of rawList) {
+        if (!item.firstName && !item.name) continue;
+        const firstName = item.firstName || (item.name ? item.name.split(' ')[0] : 'Lead');
+        const lastName = item.lastName || (item.name && item.name.split(' ').length > 1 ? item.name.split(' ').slice(1).join(' ') : null);
+        const res = await db.query(
+          `INSERT INTO crm_contacts (org_id, first_name, last_name, email, phone, lead_status, custom_fields)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           RETURNING id, first_name, last_name, email, phone, lead_status, custom_fields, created_at`,
+          [
+            orgId,
+            firstName,
+            lastName,
+            item.email || null,
+            item.phone || null,
+            item.leadStatus || 'NEW',
+            JSON.stringify(item.customFields || {}),
+          ]
+        );
+        inserted.push(res.rows[0]);
+      }
+
+      return c.json({
+        success: true,
+        data: {
+          importedCount: inserted.length,
+          contacts: inserted,
+        },
+      }, 201);
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'BULK_IMPORT_FAILED', message: err.message } }, 500);
+    }
+  }
 }

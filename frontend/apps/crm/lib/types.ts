@@ -202,3 +202,69 @@ export interface TicketMessage {
   sender_email?: string | null;
   sender_role?: string | null;
 }
+
+// ----------------------------------------------------------------------------
+// Sovereign Cross-Module Data Mesh (Rule 09) — 360° Unified Client Profile
+// ----------------------------------------------------------------------------
+
+export interface Profile360Invoice {
+  id: string;
+  invoice_number: string;
+  total_amount: number;
+  paid_amount: number;
+  status: string;
+  due_date?: string | null;
+  source_module?: string;
+  created_at: string;
+}
+
+export interface Profile360Enrollment {
+  batch_id: string;
+  batch_name: string;
+  grade_level?: string;
+  is_active: boolean;
+  enrolled_date: string;
+}
+
+export interface Profile360Ticket {
+  id: string;
+  subject: string;
+  status: string;
+  priority: string;
+  created_at: string;
+}
+
+export interface Profile360Deal {
+  id: string;
+  title: string;
+  amount: number;
+  stage: DealStage;
+  expected_close_date?: string | null;
+  created_at: string;
+}
+
+export interface Profile360Metrics {
+  totalBilled: number;
+  totalPaid: number;
+  outstandingBalance: number;
+  openTicketsCount: number;
+  activeCoursesCount: number;
+  dealsCount: number;
+}
+
+export interface Profile360Result {
+  contact: Contact;
+  metrics: Profile360Metrics;
+  books: {
+    invoices: Profile360Invoice[];
+  };
+  lms: {
+    enrollments: Profile360Enrollment[];
+  };
+  desk: {
+    tickets: Profile360Ticket[];
+  };
+  crm: {
+    deals: Profile360Deal[];
+  };
+}

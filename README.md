@@ -58,7 +58,9 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Zoho-Antithesis Law:** Strictly reject Zoho's fragmented multi-database model with fragile webhooks, API rate limits, and duplicate customer tables. All modules (LMS, Books, CRM, Astrology, Desk, Yagya) operate on the single unified PostgreSQL database on `127.0.0.1:5432`.
 * **Zero-Copy In-Database Linking:** Student enrollments, Books invoices, CRM leads, and Desk tickets link in sub-millisecond atomic transactions (`< 1ms` latency, 0% background sync overhead).
 * **Multi-Module Organizations:** An organization can dynamically activate any combination of modules (`enabled_modules` in `organizations.module_settings`). A user with `role = 'OWNER'` exercises sovereign administrative ownership across all enabled modules under that `org_id`.
-* **Universal 360° Profile:** `GET /api/v1/crm/contacts/:id/profile-360` merges CRM deals, Books invoices/ledgers, LMS enrolled courses, and Desk tickets in a single high-performance query.
+* **Universal 360° Profile:** `GET /api/v1/crm/contacts/:id/profile-360` merges CRM deals, Books invoices/ledgers, LMS enrolled courses, and Desk tickets in a single high-performance query, rendered in real time via the dual-tab 360° Data Mesh slideout drawer in the CRM frontend.
+* **1-Click Deal-to-Invoice Conversion (`POST /api/v1/crm/deals/:id/convert-to-invoice`):** Won sales deals in CRM automatically convert into official Books GST invoices with zero-latency in-database linking (`source_module: 'crm'`), instantly updating ledger balances without webhooks.
+* **Bulk Contact Import (`POST /api/v1/crm/contacts/bulk`):** Atomic CSV parser and batch ingestion for institutional leads, contacts, and corporate partners.
 
 ### B. Hyper-Scale Billion-Record Performance Laws (Rule 10)
 * **B-Tree RAM Bounds:** Every operational table MUST include `org_id UUID` with composite B-Tree indexes (`INDEX (org_id, created_at DESC)`). In a table of 1,000,000,000 (एक अरब) rows, RAM tree depth is bounded to 3-4 hops (~0.1-0.2ms lookup).
@@ -127,6 +129,7 @@ npx tsx backend/tests/test-sovereign-cross-module-mesh.ts      # Rule 09 Mesh & 
 npx tsx backend/tests/test-org-scoped-roles-and-limits.ts      # Org-Scoped Roles & TC Limits
 npx tsx backend/tests/test-books-payments-and-pdf.ts           # Books GST Invoicing & Payments
 npx tsx backend/tests/test-crm-deals-and-desk-sla.ts           # CRM Deals Pipeline & Desk SLA
+npx tsx backend/tests/test-crm-360-and-deals.ts               # CRM 360° Data Mesh & Deal-to-Invoice Conversion
 npx tsx backend/tests/test-astrology-deep-reports.ts           # Ephemeris & Worker Dispatch
 npx tsx backend/tests/test-astrology-ayanamsa-and-pdf.ts       # Ayanamsha Systems, Geocentric Frame & PDF
 npx tsx backend/tests/test-backup-and-disaster-recovery.ts     # Sovereign Backup & Disaster Recovery API
