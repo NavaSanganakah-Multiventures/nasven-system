@@ -35,18 +35,19 @@ export function InvoicesView({
   const { toast } = useToast();
   const [query, setQuery] = useState(initialQuery);
   const [status, setStatus] = useState<InvoiceStatusFilter>(initialStatus);
+  const [sourceModule, setSourceModule] = useState<string>('ALL');
   const [sort, setSort] = useState<InvoiceSort>('newest');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(12);
   const [density, setDensity] = useState<TableDensity>('comfortable');
 
   const filtered = useMemo(
-    () => filterAndSortInvoices(invoices, query, status, sort),
-    [invoices, query, status, sort]
+    () => filterAndSortInvoices(invoices, query, status, sort, sourceModule),
+    [invoices, query, status, sort, sourceModule]
   );
   const queryScope = useMemo(
-    () => filterAndSortInvoices(invoices, query, 'ALL', 'newest'),
-    [invoices, query]
+    () => filterAndSortInvoices(invoices, query, 'ALL', 'newest', sourceModule),
+    [invoices, query, sourceModule]
   );
   const counts = useMemo(() => {
     const base: Record<InvoiceStatusFilter, number> = {
@@ -76,6 +77,7 @@ export function InvoicesView({
   function clearFilters() {
     setQuery('');
     setStatus('ALL');
+    setSourceModule('ALL');
     setSort('newest');
     setPage(1);
     router.replace('/invoices');
@@ -160,6 +162,11 @@ export function InvoicesView({
         }}
         density={density}
         onDensityChange={setDensity}
+        sourceModule={sourceModule}
+        onSourceModuleChange={(value) => {
+          setSourceModule(value);
+          setPage(1);
+        }}
       />
 
       <RegisterSummary

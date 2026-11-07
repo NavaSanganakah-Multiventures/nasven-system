@@ -147,8 +147,25 @@ export class SubscriptionController {
         [orgId, plan.plan_id, cycle, periodEnd]
       );
 
-      // Generate Invoice in Books
+      // Generate Invoice in Books (Rule 09 Cross-Module Mesh)
       const invoiceNo = `INV-SUB-${Date.now().toString().slice(-6)}`;
+      const subtotal = Number(amount || 0);
+      const taxAmount = Number((subtotal * 0.18).toFixed(2));
+      const lineItems = JSON.stringify([
+        { description: `NASVEN ${plan.name} Plan (${cycle})`, qty: 1, unitPrice: subtotal }
+      ]);
+      await db.query(
+        `INSERT INTO books_invoices (
+           org_id, invoice_number, customer_name, customer_email,
+           subtotal_amount, total_amount, tax_amount, paid_amount,
+           status, line_items, source_module, source_ref_id,
+           paid_at, payment_method
+         ) VALUES ($1, $2, $3, $4, $5, $5, $6, $5, 'PAID', $7::jsonb, 'subscriptions', $8, CURRENT_TIMESTAMP, 'ONLINE')
+         ON CONFLICT (org_id, invoice_number) DO NOTHING`,
+        [orgId, invoiceNo, user?.fullName || 'Sovereign Tenant', user?.email || null, subtotal, taxAmount, lineItems, subRes.rows[0].id]
+      ).catch((e: any) => {
+        console.warn(`[SUB-INVOICE-WARN] Failed to insert invoice in Books: ${e.message}`);
+      });
 
       // Dispatch System Email Confirmation
       if (user?.email) {

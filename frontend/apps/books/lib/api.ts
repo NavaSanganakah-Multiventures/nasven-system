@@ -2,6 +2,7 @@ import type {
   AuthProfile,
   AuthTokens,
   CreateInvoiceInput,
+  CrmContactOption,
   CustomerLedgerItem,
   GstReportData,
   HealthData,
@@ -179,10 +180,11 @@ export const booksApi = {
     }
   },
 
-  async listInvoices(params?: { status?: string; q?: string }): Promise<Invoice[]> {
+  async listInvoices(params?: { status?: string; q?: string; source_module?: string }): Promise<Invoice[]> {
     const qs = new URLSearchParams();
     if (params?.status) qs.set('status', params.status);
     if (params?.q) qs.set('q', params.q);
+    if (params?.source_module) qs.set('source_module', params.source_module);
     const queryStr = qs.toString() ? `?${qs.toString()}` : '';
     const data = await request<{ total: number; invoices: Invoice[] }>(`/api/v1/books/invoices${queryStr}`, { method: 'GET' });
     if (!Array.isArray(data?.invoices)) {
@@ -201,7 +203,16 @@ export const booksApi = {
       body: JSON.stringify({
         customerName: input.customerName.trim(),
         invoiceNumber: input.invoiceNumber?.trim() || undefined,
+        customerGstin: input.customerGstin?.trim() || undefined,
+        customerEmail: input.customerEmail?.trim() || undefined,
+        customerPhone: input.customerPhone?.trim() || undefined,
+        billingAddress: input.billingAddress?.trim() || undefined,
+        dueDate: input.dueDate || undefined,
+        notes: input.notes || undefined,
+        terms: input.terms || undefined,
         status: input.status,
+        sourceModule: input.sourceModule || 'MANUAL',
+        sourceRefId: input.sourceRefId || undefined,
         items: input.items.map((it) => ({
           description: it.description.trim(),
           qty: Number(it.qty),
@@ -209,6 +220,18 @@ export const booksApi = {
         })),
       }),
     });
+  },
+
+  async listCrmContacts(): Promise<CrmContactOption[]> {
+    try {
+      const data = await request<any>('/api/v1/crm/contacts', { method: 'GET' });
+      if (Array.isArray(data)) return data;
+      if (data && Array.isArray(data.contacts)) return data.contacts;
+      if (data && data.data && Array.isArray(data.data.contacts)) return data.data.contacts;
+      return [];
+    } catch {
+      return [];
+    }
   },
 
   async updateInvoiceStatus(id: string, status: InvoiceStatus, paymentMethod?: string): Promise<Invoice> {

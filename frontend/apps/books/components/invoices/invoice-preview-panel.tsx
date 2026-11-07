@@ -1,6 +1,7 @@
 import { ReceiptText, ShieldCheck, Sparkles } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { SourceBadge } from '@/components/ui/source-badge';
 import { formatDate, formatINR } from '@/lib/format';
 import type { InvoiceStatus } from '@/lib/types';
 
@@ -13,11 +14,17 @@ export interface InvoicePreviewTotals {
 export function InvoicePreviewPanel({
   invoiceNumber,
   customerName,
+  customerGstin,
+  customerEmail,
+  sourceModule,
   status,
   totals,
 }: {
   invoiceNumber: string;
   customerName: string;
+  customerGstin?: string;
+  customerEmail?: string;
+  sourceModule?: string;
   status: InvoiceStatus;
   totals: InvoicePreviewTotals;
 }) {
@@ -35,7 +42,10 @@ export function InvoicePreviewPanel({
                 {invoiceNumber.trim() || 'Auto-generated number'}
               </p>
             </div>
-            <StatusBadge status={status} />
+            <div className="flex flex-col items-end gap-1.5">
+              <StatusBadge status={status} />
+              <SourceBadge source={sourceModule || 'MANUAL'} />
+            </div>
           </div>
 
           <dl className="mt-5 space-y-2.5 border-t border-white/[0.06] pt-4 text-xs">
@@ -45,6 +55,18 @@ export function InvoicePreviewPanel({
                 {customerName.trim() || 'Not entered'}
               </dd>
             </div>
+            {customerEmail ? (
+              <div className="flex items-center justify-between gap-4">
+                <dt className="text-slate-600">Email</dt>
+                <dd className="truncate text-right text-slate-400">{customerEmail}</dd>
+              </div>
+            ) : null}
+            {customerGstin ? (
+              <div className="flex items-center justify-between gap-4">
+                <dt className="text-slate-600">GSTIN</dt>
+                <dd className="font-mono text-slate-300">{customerGstin}</dd>
+              </div>
+            ) : null}
             <div className="flex items-center justify-between gap-4">
               <dt className="text-slate-600">Recorded date</dt>
               <dd className="text-slate-400">{formatDate(new Date())}</dd>
@@ -83,16 +105,16 @@ export function InvoicePreviewPanel({
           </li>
           <li className="flex items-start gap-2">
             <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-brass-400/60" />
-            Deletion is soft and preserves the audit trail.
+            Cross-module linkage connects Deals, Courses & Subscriptions.
           </li>
           <li className="flex items-start gap-2">
             <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-brass-400/60" />
-            JWT authorization is enforced by the Core API.
+            Deletion is soft and preserves the audit trail.
           </li>
         </ul>
         <div className="mt-4 flex items-center gap-2 rounded-lg border border-white/[0.05] bg-white/[0.02] px-3 py-2 text-[10px] text-slate-600">
           <ReceiptText className="h-3.5 w-3.5" />
-          GST rate is fixed by the Books engine.
+          GST rate is fixed at 18% by Books engine.
         </div>
       </Card>
     </div>

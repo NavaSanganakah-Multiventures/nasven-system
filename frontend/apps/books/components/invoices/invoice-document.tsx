@@ -69,6 +69,17 @@ export function InvoiceDocument({ invoice }: { invoice: Invoice }) {
               Billed to
             </p>
             <p className="mt-2 text-sm font-semibold text-[#1c2430]">{invoice.customer_name}</p>
+            {invoice.customer_gstin ? (
+              <p className="mt-0.5 font-mono text-[10px] text-[#4b5563]">GSTIN: {invoice.customer_gstin}</p>
+            ) : null}
+            {invoice.billing_address ? (
+              <p className="mt-0.5 text-[10px] text-[#4b5563]">{invoice.billing_address}</p>
+            ) : null}
+            {invoice.customer_email || invoice.customer_phone ? (
+              <p className="mt-0.5 text-[10px] text-[#6b7280]">
+                {[invoice.customer_email, invoice.customer_phone].filter(Boolean).join(' · ')}
+              </p>
+            ) : null}
             <p className="mt-1 text-[10px] text-[#8a7a60]">Customer account · organization ledger</p>
           </div>
           <div className="sm:text-right">

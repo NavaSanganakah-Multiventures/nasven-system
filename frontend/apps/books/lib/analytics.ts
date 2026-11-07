@@ -201,15 +201,19 @@ export function filterAndSortInvoices(
   invoices: Invoice[],
   query: string,
   status: InvoiceStatus | 'ALL',
-  sort: InvoiceSort
+  sort: InvoiceSort,
+  sourceModule?: string
 ): Invoice[] {
   const needle = query.trim().toLowerCase();
+  const sourceNeedle = sourceModule && sourceModule !== 'ALL' ? sourceModule.toLowerCase() : null;
   const filtered = invoices.filter((invoice) => {
     if (status !== 'ALL' && invoice.status !== status) return false;
+    if (sourceNeedle && (invoice.source_module || 'MANUAL').toLowerCase() !== sourceNeedle) return false;
     if (!needle) return true;
     return (
       invoice.invoice_number.toLowerCase().includes(needle) ||
-      invoice.customer_name.toLowerCase().includes(needle)
+      invoice.customer_name.toLowerCase().includes(needle) ||
+      (invoice.source_module && invoice.source_module.toLowerCase().includes(needle))
     );
   });
 

@@ -138,19 +138,23 @@ export class LmsMarketplaceController {
         [courseId]
       );
 
-      // 4. If paid, create invoice in Books
+      // 4. If paid, create invoice in Books (Rule 09 Cross-Module Mesh)
       let invoiceRecord = null;
       if (!isFreeCourse) {
-        const invoiceNum = `INV-${Date.now().toString().slice(-6)}`;
+        const invoiceNum = `INV-LMS-${Date.now().toString().slice(-6)}`;
         const amount = Number(course.discount_price || course.price);
-        const lineItems = JSON.stringify([{ description: course.title, amount, quantity: 1 }]);
+        const taxAmount = Number((amount * 0.18).toFixed(2));
+        const lineItems = JSON.stringify([{ description: course.title, qty: 1, unitPrice: amount }]);
 
         const invRes = await db.query(
           `INSERT INTO books_invoices (
-             org_id, invoice_number, customer_name, total_amount, status, line_items
-           ) VALUES ($1, $2, $3, $4, 'PAID', $5::jsonb)
+             org_id, invoice_number, customer_name, customer_email,
+             subtotal_amount, total_amount, tax_amount, paid_amount,
+             status, line_items, source_module, source_ref_id,
+             paid_at, payment_method
+           ) VALUES ($1, $2, $3, $4, $5, $5, $6, $5, 'PAID', $7::jsonb, 'lms', $8, CURRENT_TIMESTAMP, 'ONLINE')
            RETURNING *`,
-          [course.org_id, invoiceNum, user?.fullName || 'Student', amount, lineItems]
+          [course.org_id, invoiceNum, user?.fullName || 'Student', user?.email || null, amount, taxAmount, lineItems, course.id]
         );
         invoiceRecord = invRes.rows[0];
       }

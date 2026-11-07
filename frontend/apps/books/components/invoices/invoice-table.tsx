@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowUpRight } from 'lucide-react';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { SourceBadge } from '@/components/ui/source-badge';
 import type { Invoice } from '@/lib/types';
 import type { TableDensity } from './invoice-filters';
 import {
@@ -31,7 +32,7 @@ export function InvoiceTable({
   return (
     <div className="surface overflow-hidden rounded-2xl">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[920px] text-left">
+        <table className="w-full min-w-[960px] text-left">
           <thead>
             <tr
               className={cn(
@@ -43,6 +44,7 @@ export function InvoiceTable({
               <th className="px-3 font-medium">Customer</th>
               <th className="px-3 font-medium">Date</th>
               <th className="px-3 font-medium">Status</th>
+              <th className="px-3 font-medium">Source</th>
               <th className="px-3 text-right font-medium">Items</th>
               <th className="px-3 text-right font-medium">Taxable</th>
               <th className="px-3 text-right font-medium">GST</th>
@@ -83,9 +85,16 @@ export function InvoiceTable({
                       >
                         {initials(invoice.customer_name)}
                       </span>
-                      <span className="max-w-[220px] truncate text-[11px] text-slate-300">
-                        {invoice.customer_name}
-                      </span>
+                      <div className="max-w-[200px]">
+                        <span className="block truncate text-[11px] text-slate-300">
+                          {invoice.customer_name}
+                        </span>
+                        {invoice.customer_gstin ? (
+                          <span className="block font-mono text-[9px] text-slate-500">
+                            GST: {invoice.customer_gstin}
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
                   </td>
                   <td className={cn('px-3 text-[10px] text-slate-500', pad)}>
@@ -95,6 +104,12 @@ export function InvoiceTable({
                     <StatusBadge
                       status={invoice.status}
                       className={compact ? 'px-2 py-0.5 text-[9px]' : 'px-2 py-0.5 text-[9px]'}
+                    />
+                  </td>
+                  <td className={cn('px-3', pad)}>
+                    <SourceBadge
+                      source={invoice.source_module}
+                      className={compact ? 'px-1.5 py-0.5 text-[8px]' : 'px-2 py-0.5 text-[9px]'}
                     />
                   </td>
                   <td className={cn('tabular px-3 text-right text-[10px] text-slate-600', pad)}>
@@ -114,8 +129,8 @@ export function InvoiceTable({
                   >
                     {formatINR(grandTotal(invoice))}
                   </td>
-                  <td className={cn('px-3', pad)}>
-                    <ArrowUpRight className="h-3.5 w-3.5 text-slate-700 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brass-300" />
+                  <td className="px-3 text-right">
+                    <ArrowUpRight className="ml-auto h-3.5 w-3.5 text-slate-700 transition-colors group-hover:text-brass-300" />
                   </td>
                 </tr>
               );
