@@ -91,7 +91,7 @@ export class TwoFactorService {
 
     // Fetch user and active org details
     const userRes = await db.query(
-      `SELECT u.id, u.email, u.full_name, u.status, u.is_superadmin, u.last_active_org_id,
+      `SELECT u.id, u.email, u.full_name, u.is_superadmin, u.last_active_org_id,
               m.org_id, m.role, m.permissions
        FROM users u
        LEFT JOIN organization_members m ON u.id = m.user_id AND m.is_active = TRUE
