@@ -15,6 +15,8 @@ import {
   Globe,
   Clock3,
   Key,
+  HardDriveDownload,
+  Cpu,
 } from 'lucide-react';
 
 interface AdminSidebarProps {
@@ -26,10 +28,12 @@ export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {
   const navItems = [
     { id: 'overview', label: 'Master Overview', icon: LayoutDashboard },
     { id: 'vedic-os', label: 'वैदिक V-OS Engine', icon: Sparkles },
+    { id: 'tenants', label: 'Tenant Organizations', icon: Building2 },
+    { id: 'disaster-recovery', label: 'Disaster Recovery', icon: HardDriveDownload },
+    { id: 'jobs-telemetry', label: 'Heavy-Worker Queue', icon: Cpu },
     { id: 'integrations', label: 'Custom Integrations', icon: Key },
     { id: 'verification', label: 'Verification Queue', icon: Clock3 },
     { id: 'plans', label: 'Subscription Plans', icon: CreditCard },
-    { id: 'tenants', label: 'Tenant Organizations', icon: Building2 },
     { id: 'smtp', label: 'Dual-Zone SMTP', icon: Mail },
     { id: 'migrations', label: 'Database Migrations', icon: Database },
     { id: 'hosting', label: 'Hosting & Domains', icon: Globe },

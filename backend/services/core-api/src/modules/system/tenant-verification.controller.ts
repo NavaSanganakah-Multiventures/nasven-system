@@ -145,4 +145,36 @@ export class TenantVerificationController {
       );
     }
   }
+
+  /** Activates (un-suspends) an organization (superadmin action). */
+  public static async activate(c: Context) {
+    if (!isSuperadmin(c)) {
+      return c.json(
+        { success: false, error: { code: 'FORBIDDEN', message: 'Only a superadmin may activate organizations' } },
+        403
+      );
+    }
+    const orgId = c.req.param('id');
+    try {
+      const res = await db.query(
+        `UPDATE organizations SET is_active = TRUE, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1
+         RETURNING id, name, is_active`,
+        [orgId]
+      );
+      if (res.rows.length === 0) {
+        return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Organization not found' } }, 404);
+      }
+      return c.json({
+        success: true,
+        message: `Organization "${res.rows[0].name}" activated successfully`,
+        data: res.rows[0],
+      });
+    } catch (err: any) {
+      return c.json(
+        { success: false, error: { code: 'ACTIVATE_TENANT_FAILED', message: err.message } },
+        500
+      );
+    }
+  }
 }

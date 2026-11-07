@@ -6,9 +6,11 @@
 - **Role**: Executive command and telemetry cockpit for Director & Founder Acharya Pandit Dheerendra Tripathi ("Sir").
 - **Key Modules**:
   - Dynamic Subscription Plans Management (CRUD, pricing, module scope, limits)
-  - Multi-Tenant Organization Management and manual plan assignments
+  - Multi-Tenant Organization Management, Module Mesh activation (LMS, Books, CRM, Astrology, Desk, Yagya), and 1-click Suspension/Reactivation
+  - Sovereign Disaster Recovery & Encrypted Snapshots (1-click trigger, AES-256-CBC, R2 sync)
+  - Heavy-Worker Async Pipeline Telemetry (Python FastAPI Port 8000 queue monitor)
   - Dual-Zone AES-256 SMTP Server Routing and live test email pings
-  - Database Migrations Telemetry (0001-0015 DDL audit & apply)
+  - Database Migrations Telemetry (0001-0029 DDL audit & apply)
   - **Sovereign Hosting Panel** — dynamic domains, Cloudflare Origin CA certificate
     upload, Caddy sync (see backend/docs/panel.md; helper = system script 0007)
   - Sovereign VPS Port & Service Topology visualizer
@@ -16,6 +18,10 @@
 ## 2. API Integration
 - Connects exclusively to NASVEN Core API Gateway on Port 3000 (`/api/v1/*`):
   - `/api/v1/auth/login` (Superadmin master authentication)
+  - `/api/v1/auth/org-modules` (Cross-Module Mesh get/update)
+  - `/api/v1/system/tenants/:id/suspend` & `/activate` (Tenant lifecycle)
+  - `/api/v1/system/backups`, `/backups/status`, `/backups/trigger` (Disaster recovery)
+  - `/api/v1/jobs` (Heavy worker async job telemetry)
   - `/api/v1/subscriptions/admin/plans`
   - `/api/v1/subscriptions/admin/subscriptions/assign`
   - `/api/v1/system/tenants`

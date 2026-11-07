@@ -11,6 +11,8 @@ import { HostingDomainsView } from '@/components/admin/views/hosting-domains-vie
 import { VerificationQueueView } from '@/components/admin/views/verification-queue-view';
 import { VedicOsView } from '@/components/admin/views/vedic-os-view';
 import { IntegrationsView } from '@/components/admin/views/integrations-view';
+import { DisasterRecoveryView } from '@/components/admin/views/disaster-recovery-view';
+import { JobsTelemetryView } from '@/components/admin/views/jobs-telemetry-view';
 import {
   AdminPlan,
   AdminTenant,
@@ -105,10 +107,16 @@ export function AdminViewsRouter({
         <TenantsManagementView
           tenants={tenants}
           plans={plans}
+          token={token}
           onAssignPlan={onAssignPlan}
           onCreateTenant={onCreateTenant}
+          onRefresh={onRefreshData}
         />
       );
+    case 'disaster-recovery':
+      return <DisasterRecoveryView token={token} />;
+    case 'jobs-telemetry':
+      return <JobsTelemetryView token={token} />;
     case 'smtp':
       return (
         <SmtpManagementView
