@@ -151,8 +151,59 @@ export class JobsController {
       const result = body?.result || {};
       const isUuid = typeof body?.outputFileId === 'string' &&
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.outputFileId);
-      const outputFileId = isUuid ? body.outputFileId : null;
+      let outputFileId = isUuid ? body.outputFileId : null;
       const errorMessage = body?.errorMessage || null;
+
+      // Automatically register generated file in media_files vault
+      if (!outputFileId && status === 'COMPLETED' && result?.file_name) {
+        try {
+          const jobRes = await db.query('SELECT org_id, job_type, payload FROM system_jobs WHERE id = $1', [jobId]);
+          const jobOrgId = jobRes.rows[0]?.org_id || '00000000-0000-0000-0000-000000000001';
+          const jobPayload = jobRes.rows[0]?.payload || {};
+
+          let uploaderId = jobPayload.userId || jobPayload.uploadedBy;
+          if (!uploaderId) {
+            const memberRes = await db.query(
+              'SELECT user_id FROM organization_members WHERE org_id = $1 LIMIT 1',
+              [jobOrgId]
+            );
+            uploaderId = memberRes.rows[0]?.user_id;
+          }
+          if (!uploaderId) {
+            const userRes = await db.query('SELECT id FROM users LIMIT 1');
+            uploaderId = userRes.rows[0]?.id;
+          }
+
+          if (uploaderId) {
+            const isPublic = result.is_public ?? true;
+            const storageKey =
+              result.storage_key ||
+              (isPublic
+                ? `public/astrology_reports/${result.file_name}`
+                : `private/invoices/${result.file_name}`);
+            const mediaInsert = await db.query(
+              `INSERT INTO media_files (org_id, uploaded_by, file_name, file_size, mime_type, storage_driver, storage_key, is_public)
+               VALUES ($1, $2, $3, $4, 'application/pdf', 'vps_local_disk', $5, $6)
+               RETURNING id`,
+              [
+                jobOrgId,
+                uploaderId,
+                result.file_name,
+                Number(result.file_size) || 0,
+                storageKey,
+                isPublic,
+              ]
+            );
+            if (mediaInsert.rows.length > 0) {
+              outputFileId = mediaInsert.rows[0].id;
+              result.file_id = outputFileId;
+              result.download_url = `/api/v1/storage/public/${outputFileId}`;
+            }
+          }
+        } catch (mediaErr) {
+          console.warn('[JOBS_CALLBACK] media_files indexing notice:', mediaErr);
+        }
+      }
 
       const res = await db.query(
         `UPDATE system_jobs

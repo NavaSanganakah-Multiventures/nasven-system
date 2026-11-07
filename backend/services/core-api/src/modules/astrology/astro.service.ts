@@ -4,7 +4,7 @@
  * Ported from astrology-api reference: functions/api/astro.js
  */
 
-import { AstroTime, Observer, Equator, Ecliptic, Body } from 'astronomy-engine';
+import { AstroTime, Observer, Body } from 'astronomy-engine';
 import {
   RASHI_NAMES_HINDI,
   NAKSHATRA_NAMES_HINDI,
@@ -12,9 +12,11 @@ import {
 } from './engine/constants';
 import {
   normalizeAngle,
-  getAyanamsaFromTime,
   getRahuSayana,
   getLagnaNirayanaFromTime,
+  getAyanamsaInfo,
+  getBodyEcliptic,
+  normalizeCalculationFrame,
 } from './engine/astro-engine-core';
 
 export interface AstroInput {
@@ -26,6 +28,9 @@ export interface AstroInput {
   timezoneOffset?: number;
   latitude?: number;
   longitude?: number;
+  ayanamsa?: string;
+  observerType?: 'geocentric' | 'topocentric' | string;
+  calculationMode?: 'geocentric' | 'topocentric' | string;
 }
 
 export interface AstroBodyResult {
@@ -56,7 +61,8 @@ const PLANETS: Array<{ eng: string; hin: string; body: Body }> = [
 
 export function calculateAstro(input: AstroInput): {
   julianDay: number;
-  ayanamsa: { name: string; value: number };
+  ayanamsa: { name: string; value: number; system: string };
+  calculationMode: 'geocentric' | 'topocentric';
   planets: Record<string, AstroBodyResult>;
 } {
   const {
@@ -68,6 +74,9 @@ export function calculateAstro(input: AstroInput): {
     timezoneOffset = 0,
     latitude = 0,
     longitude = 0,
+    ayanamsa: ayanamsaInput,
+    observerType,
+    calculationMode: calcModeInput,
   } = input;
 
   const tzHours = Math.floor(timezoneOffset);
@@ -78,9 +87,11 @@ export function calculateAstro(input: AstroInput): {
   const observer = new Observer(latitude, longitude, 0);
 
   const T = time.tt / 36525.0;
-  const ayanamsa = getAyanamsaFromTime(time);
+  const calculationMode = normalizeCalculationFrame(calcModeInput || observerType || 'geocentric');
+  const ayanamsaInfo = getAyanamsaInfo(time, ayanamsaInput || 'LAHIRI');
+  const ayanamsa = ayanamsaInfo.value;
 
-  const lagnaNirayana = getLagnaNirayanaFromTime(time, observer);
+  const lagnaNirayana = getLagnaNirayanaFromTime(time, observer, ayanamsaInfo.system);
   const lagnaRashi = Math.floor(lagnaNirayana / 30) + 1;
 
   function getVedicDetails(nirayanaLon: number): Omit<AstroBodyResult, 'name' | 'sayana' | 'nirayana'> {
@@ -107,8 +118,7 @@ export function calculateAstro(input: AstroInput): {
   };
 
   for (const p of PLANETS) {
-    const eq = Equator(p.body, time, observer, true, true);
-    const ecl = Ecliptic(eq.vec);
+    const ecl = getBodyEcliptic(p.body, time, observer, calculationMode);
     const sayana = ecl.elon;
     const nirayana = normalizeAngle(sayana - ayanamsa);
 
@@ -143,7 +153,8 @@ export function calculateAstro(input: AstroInput): {
 
   return {
     julianDay: time.ut,
-    ayanamsa: { name: 'Lahiri', value: ayanamsa },
+    ayanamsa: ayanamsaInfo,
+    calculationMode,
     planets: positions,
   };
 }

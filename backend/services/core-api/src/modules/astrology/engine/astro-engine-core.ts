@@ -8,7 +8,22 @@
  */
 
 import * as Astronomy from 'astronomy-engine';
-import { LAHIRI_J2000, RAHU_MEAN, OBLIQUITY } from './constants';
+import { RAHU_MEAN, OBLIQUITY } from './constants';
+import {
+  getAyanamsaFromTime,
+  getAyanamsaInfo,
+  getBodyEcliptic,
+  normalizeAyanamsaKey,
+  normalizeCalculationFrame,
+} from './ayanamsa-logic';
+
+export {
+  getAyanamsaFromTime,
+  getAyanamsaInfo,
+  getBodyEcliptic,
+  normalizeAyanamsaKey,
+  normalizeCalculationFrame,
+};
 
 export function normalizeAngle(angle: number): number {
   let result = angle % 360;
@@ -21,16 +36,9 @@ export function toNirayana(sayanaLon: number, ayanamsa: number): number {
 }
 
 /** Lahiri ayanamsa approximation for a JS Date (reference-port formula). */
-export function getLahiriAyanamsa(date: Date): number {
-  const j2000 = new Date(Date.UTC(2000, 0, 1, 12, 0, 0));
-  const yearsSinceJ2000 = (date.getTime() - j2000.getTime()) / (1000 * 60 * 60 * 24 * 365.25);
-  return 23.85 + yearsSinceJ2000 * 0.0139694;
-}
-
-/** Lahiri ayanamsa from Astronomy.AstroTime (tt-based, reference-port formula). */
-export function getAyanamsaFromTime(time: Astronomy.AstroTime): number {
-  const T = time.tt / 36525.0;
-  return LAHIRI_J2000 + T * (1.39656 - 0.00009 * T);
+export function getLahiriAyanamsa(date: Date, system = 'LAHIRI'): number {
+  const time = new Astronomy.AstroTime(date);
+  return getAyanamsaFromTime(time, system);
 }
 
 export function getObliquityDegrees(T: number): number {
@@ -106,10 +114,11 @@ export function getTopocentricSiderealLongitude(
 /** Nirayana (sidereal) lagna from an AstroTime + Observer (astro.js reference path). */
 export function getLagnaNirayanaFromTime(
   time: Astronomy.AstroTime,
-  observer: Astronomy.Observer
+  observer: Astronomy.Observer,
+  ayanamsaSystem = 'LAHIRI'
 ): number {
   const T = time.tt / 36525.0;
-  const ayanamsa = getAyanamsaFromTime(time);
+  const ayanamsa = getAyanamsaFromTime(time, ayanamsaSystem);
 
   const gmst = Astronomy.SiderealTime(time);
   const lst = (gmst + observer.longitude / 15.0) % 24.0;
@@ -133,10 +142,11 @@ export function getLagnaNirayanaFromTime(
 /** Nirayana (sidereal) Midheaven (MC / 10th cusp) from AstroTime + Observer. */
 export function getMcNirayanaFromTime(
   time: Astronomy.AstroTime,
-  observer: Astronomy.Observer
+  observer: Astronomy.Observer,
+  ayanamsaSystem = 'LAHIRI'
 ): number {
   const T = time.tt / 36525.0;
-  const ayanamsa = getAyanamsaFromTime(time);
+  const ayanamsa = getAyanamsaFromTime(time, ayanamsaSystem);
   const gmst = Astronomy.SiderealTime(time);
   const lst = (gmst + observer.longitude / 15.0) % 24.0;
   const ramcRad = (lst * 15.0 * Math.PI) / 180.0;

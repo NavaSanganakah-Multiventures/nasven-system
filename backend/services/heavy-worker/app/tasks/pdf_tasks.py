@@ -81,7 +81,8 @@ def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[
     """
     Renders comprehensive Vedic Astrology Janma Patrika / Horoscope Report PDF.
     Includes Lagna, planetary positions, Vimshottari Mahadasha timeline,
-    classical Parashari Yogas, Manglik/Kaal Sarp Doshas, and gemstone recommendations.
+    classical Parashari Yogas, Manglik/Kaal Sarp Doshas, North Indian Kundli diagram,
+    and gemstone recommendations. Supports Geocentric/Topocentric & custom Ayanamsas.
     """
     native_name = payload.get("nativeName", "Seeker")
     dob = payload.get("dob", "1990-01-01")
@@ -93,6 +94,17 @@ def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[
     yogas = payload.get("yogas", [])
     doshas = payload.get("doshas", {})
     planets = payload.get("planets", {})
+
+    ayanamsa_info = payload.get("ayanamsa", {})
+    if isinstance(ayanamsa_info, dict):
+        ayanamsa_name = ayanamsa_info.get("name", "Lahiri (Chitrapaksha)")
+        ayanamsa_deg = f"{float(ayanamsa_info.get('value', 24.0)):.2f}°"
+    else:
+        ayanamsa_name = str(ayanamsa_info or "Lahiri (Chitrapaksha)")
+        ayanamsa_deg = ""
+
+    calc_mode = str(payload.get("calculationMode", "geocentric")).lower()
+    calc_mode_str = "Geocentric (Vedic Earth-Center)" if calc_mode == "geocentric" else "Topocentric (Local Surface Parallax)"
 
     vault_dir = Path(STORAGE_VAULT_PATH) / "public" / "astrology_reports"
     vault_dir.mkdir(parents=True, exist_ok=True)
@@ -108,64 +120,90 @@ def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[
         width, height = letter
 
         # Branded Header
-        c.setFont("Helvetica-Bold", 16)
-        c.setFillColor(colors.HexColor("#7c3aed"))
-        c.drawString(50, height - 50, "NAVASANGANAKAH MULTIVENTURES (OPC) PVT LTD")
-        c.setFont("Helvetica", 10)
+        c.setFont("Helvetica-Bold", 15)
+        c.setFillColor(colors.HexColor("#6d28d9"))
+        c.drawString(50, height - 45, "NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED")
+        c.setFont("Helvetica", 9)
         c.setFillColor(colors.HexColor("#475569"))
-        c.drawString(50, height - 66, "Aditya Sovereign Vedic Ephemeris & Kundli Horoscope (NASA JPL Precision)")
+        c.drawString(50, height - 60, "Aditya Sovereign Vedic Ephemeris & Kundli Horoscope | NASA JPL Ephemeris Precision")
 
         c.setStrokeColor(colors.HexColor("#7c3aed"))
         c.setLineWidth(1.5)
-        c.line(50, height - 76, width - 50, height - 76)
+        c.line(50, height - 68, width - 50, height - 68)
 
         # Native Information Box
         c.setFillColor(colors.HexColor("#f8fafc"))
-        c.rect(50, height - 145, width - 100, 60, fill=1, stroke=0)
+        c.setStrokeColor(colors.HexColor("#e2e8f0"))
+        c.rect(50, height - 135, width - 100, 58, fill=1, stroke=1)
         c.setFillColor(colors.HexColor("#1e293b"))
-        c.setFont("Helvetica-Bold", 12)
-        c.drawString(65, height - 100, f"Native: {native_name}")
-        c.setFont("Helvetica", 9)
-        c.drawString(65, height - 116, f"Birth Date: {dob}  |  Time: {tob}  |  Place: {place} ({lat:.2f}N, {lon:.2f}E)")
-        c.drawString(65, height - 132, f"Ayanamsa: Chitrapaksha / Lahiri  |  Ascendant (Lagna): Rashi {lagna_rashi}")
+        c.setFont("Helvetica-Bold", 11)
+        c.drawString(62, height - 90, f"Jataka (Native): {native_name}")
+        c.setFont("Helvetica", 8.5)
+        c.drawString(62, height - 106, f"Birth: {dob} at {tob}  |  Place: {place} ({lat:.2f}°N, {lon:.2f}°E)  |  Lagna: Rashi {lagna_rashi}")
+        c.drawString(62, height - 122, f"Ayanamsa: {ayanamsa_name} {ayanamsa_deg}  |  Calculation Frame: {calc_mode_str}")
+
+        # North Indian Kundli Grid ( लग्न कुण्डली चक्र )
+        chart_x = width - 180
+        chart_y = height - 295
+        chart_s = 130
+        c.setStrokeColor(colors.HexColor("#7c3aed"))
+        c.setLineWidth(1.2)
+        c.rect(chart_x, chart_y, chart_s, chart_s, fill=0, stroke=1)
+        c.line(chart_x, chart_y, chart_x + chart_s, chart_y + chart_s)
+        c.line(chart_x, chart_y + chart_s, chart_x + chart_s, chart_y)
+        mid_x = chart_x + chart_s / 2
+        mid_y = chart_y + chart_s / 2
+        c.line(mid_x, chart_y + chart_s, chart_x, mid_y)
+        c.line(chart_x, mid_y, mid_x, chart_y)
+        c.line(mid_x, chart_y, chart_x + chart_s, mid_y)
+        c.line(chart_x + chart_s, mid_y, mid_x, chart_y + chart_s)
+
+        # Center Lagna Label
+        c.setFont("Helvetica-Bold", 8)
+        c.setFillColor(colors.HexColor("#6d28d9"))
+        c.drawString(mid_x - 12, mid_y + 16, f"Lagna {lagna_rashi}")
+        c.setFont("Helvetica", 7)
+        c.setFillColor(colors.HexColor("#475569"))
+        c.drawString(mid_x - 18, chart_y - 10, "लग्न कुण्डली (D1)")
 
         # Planetary Positions Table Summary
-        y_pos = height - 175
-        c.setFont("Helvetica-Bold", 11)
+        y_pos = height - 155
+        c.setFont("Helvetica-Bold", 10.5)
         c.setFillColor(colors.HexColor("#0f172a"))
         c.drawString(50, y_pos, "Vedic Planetary Positions (Nirayana Longitudes):")
-        y_pos -= 18
+        y_pos -= 15
 
-        c.setFont("Helvetica-Bold", 8)
+        c.setFont("Helvetica-Bold", 7.5)
         c.setFillColor(colors.HexColor("#64748b"))
         c.drawString(50, y_pos, "PLANET")
-        c.drawString(130, y_pos, "RASHI")
-        c.drawString(220, y_pos, "LONGITUDE")
-        c.drawString(320, y_pos, "NAKSHATRA")
-        c.drawString(420, y_pos, "STATUS")
-        y_pos -= 12
+        c.drawString(115, y_pos, "RASHI")
+        c.drawString(185, y_pos, "LONGITUDE")
+        c.drawString(260, y_pos, "NAKSHATRA")
+        c.drawString(335, y_pos, "BHAV")
+        y_pos -= 11
 
-        c.setFont("Helvetica", 8)
+        c.setFont("Helvetica", 7.5)
         c.setFillColor(colors.black)
         planet_list = planets if isinstance(planets, list) else list(planets.values()) if isinstance(planets, dict) else []
         for p in planet_list[:9]:
-            name = str(p.get("name", "Unknown")).upper()
+            name = str(p.get("name", "Unknown"))
             rashi = str(p.get("rashiName", f"Rashi {p.get('rashi', 1)}"))
             nirayana = f"{float(p.get('nirayana', 0)):.2f}°"
             nakshatra = str(p.get("nakshatraName", "-"))
-            status = "Direct"
+            bhav = str(p.get("bhav", "-"))
             c.drawString(50, y_pos, name)
-            c.drawString(130, y_pos, rashi)
-            c.drawString(220, y_pos, nirayana)
-            c.drawString(320, y_pos, nakshatra)
-            c.drawString(420, y_pos, status)
-            y_pos -= 14
+            c.drawString(115, y_pos, rashi)
+            c.drawString(185, y_pos, nirayana)
+            c.drawString(260, y_pos, nakshatra)
+            c.drawString(335, y_pos, f"H{bhav}")
+            y_pos -= 12
 
         # Classical Yogas Summary
-        y_pos -= 10
-        c.setFont("Helvetica-Bold", 11)
-        c.drawString(50, y_pos, "Classical Yogas & Auspicious Formations:")
-        y_pos -= 16
+        y_pos = height - 325
+        c.setFont("Helvetica-Bold", 10.5)
+        c.setFillColor(colors.HexColor("#0f172a"))
+        c.drawString(50, y_pos, "Classical Vedic Yogas & Formations:")
+        y_pos -= 15
 
         c.setFont("Helvetica", 8)
         yoga_list = yogas if isinstance(yogas, list) else []
@@ -173,48 +211,48 @@ def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[
             for yg in yoga_list[:5]:
                 yg_name = yg.get("name", "Vedic Yoga") if isinstance(yg, dict) else str(yg)
                 yg_desc = yg.get("description", "") if isinstance(yg, dict) else ""
-                c.drawString(60, y_pos, f"• {yg_name}: {yg_desc[:65]}")
+                c.drawString(60, y_pos, f"• {yg_name}: {yg_desc[:75]}")
                 y_pos -= 13
         else:
-            c.drawString(60, y_pos, "• Authentic Parashari configurations analyzed.")
+            c.drawString(60, y_pos, "• Standard Parashari auspicious planetary configurations analyzed.")
             y_pos -= 13
 
-        # Doshas & Remedies
-        y_pos -= 10
-        c.setFont("Helvetica-Bold", 11)
-        c.drawString(50, y_pos, "Dosha Analysis & Classical Remedies:")
-        y_pos -= 16
+        # Doshas & Pariharas
+        y_pos -= 8
+        c.setFont("Helvetica-Bold", 10.5)
+        c.drawString(50, y_pos, "Dosha Analysis & Astrological Remedies:")
+        y_pos -= 15
 
         c.setFont("Helvetica", 8)
         manglik = doshas.get("manglik", {}) if isinstance(doshas, dict) else {}
         has_manglik = manglik.get("hasManglik", False)
-        c.drawString(60, y_pos, f"• Manglik (Kuja) Dosha: {'Present - Classical remedies advised' if has_manglik else 'Free from Manglik blemish (Doshamukta)'}")
-        y_pos -= 14
+        c.drawString(60, y_pos, f"• Manglik (Kuja) Dosha: {'Present - Classical Vedic remedies advised' if has_manglik else 'Free from Manglik blemish (Doshamukta)'}")
+        y_pos -= 13
 
         kaalsarp = doshas.get("kaalSarp", {}) if isinstance(doshas, dict) else {}
         has_kaalsarp = kaalsarp.get("hasKaalSarp", False)
         c.drawString(60, y_pos, f"• Kaal Sarp Yoga: {kaalsarp.get('category', 'Analyzed') if has_kaalsarp else 'Free from Kaal Sarp constraint'}")
-        y_pos -= 14
+        y_pos -= 13
 
-        # Gemstone Recommendations
-        y_pos -= 10
-        c.setFont("Helvetica-Bold", 11)
+        # Gemstone & Spiritual Guidance
+        y_pos -= 8
+        c.setFont("Helvetica-Bold", 10.5)
         c.drawString(50, y_pos, "Auspicious Ratna (Gemstone) Recommendations:")
-        y_pos -= 16
+        y_pos -= 15
         c.setFont("Helvetica", 8)
         c.drawString(60, y_pos, f"• Primary Life Stone (Bhagyaratna): {payload.get('lifeStone', 'Panna (Emerald) / Manikya (Ruby)')}")
-        y_pos -= 14
+        y_pos -= 13
         c.drawString(60, y_pos, f"• Supporting Benefic Stone: {payload.get('beneficStone', 'Pukhraj (Yellow Sapphire)')}")
 
         # Footer
-        c.setFont("Helvetica-Oblique", 8)
+        c.setFont("Helvetica-Oblique", 7.5)
         c.setFillColor(colors.HexColor("#64748b"))
-        c.drawString(50, 30, "Digitally computed by NASVEN Sovereign Planetary Engine. Certified NASA Ephemeris alignment.")
+        c.drawString(50, 30, "Digitally calculated by NASVEN Planetary Compute Engine. 100% Zero-Cloud-Lock-in Sovereign Architecture.")
         c.save()
 
         file_size = os.path.getsize(str(file_path))
     except ImportError:
-        raw_content = f"%PDF-1.4\n% NASVEN Sovereign Vedic Horoscope\nNative: {native_name}\nDOB: {dob} {tob}\n%%EOF"
+        raw_content = f"%PDF-1.4\n% NASVEN Sovereign Vedic Horoscope\nNative: {native_name}\nDOB: {dob} {tob}\nAyanamsa: {ayanamsa_name}\nFrame: {calc_mode_str}\n%%EOF"
         with open(file_path, "w", encoding="utf-8") as f:
             f.write(raw_content)
         file_size = len(raw_content)
@@ -224,6 +262,8 @@ def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[
         "file_name": file_name,
         "file_size": file_size,
         "native_name": native_name,
+        "storage_key": f"public/astrology_reports/{file_name}",
+        "is_public": True,
         "download_url": f"/api/v1/storage/public/{file_name}",
         "completed_at": time.strftime("%Y-%m-%d %H:%M:%S"),
     }

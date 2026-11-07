@@ -37,6 +37,20 @@ export const PLANET_NAMES_HINDI = [
 /** Lahiri Ayanamsa at J2000.0 (degrees) — reference-port value. */
 export const LAHIRI_J2000 = 23.853056;
 
+/** Standard Ayanamsa Offsets at Epoch J2000.0 (Degrees) */
+export const AYANAMSA_OFFSETS_J2000 = {
+  LAHIRI: 23.853056,
+  RAMAN: 22.400556,
+  KP: 23.774444,
+  YUKTESHWAR: 21.083333,
+  TRUE_CHITRA: 23.858333,
+  SURYA_SIDDHANTA: 22.000000,
+  SAYANA: 0.000000,
+} as const;
+
+export type AyanamsaSystem = keyof typeof AYANAMSA_OFFSETS_J2000;
+export type CalculationFrame = 'geocentric' | 'topocentric';
+
 /** Mean Rahu longitude polynomial coefficients (Meeus mean node). */
 export const RAHU_MEAN = {
   a0: 125.04452,

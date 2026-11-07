@@ -4,7 +4,7 @@
  * Ported from astrology-api reference: functions/utils/astroLogic.js
  */
 
-import { AstroTime, Observer, Equator, Ecliptic, SiderealTime, Body } from 'astronomy-engine';
+import { AstroTime, Observer, SiderealTime, Body } from 'astronomy-engine';
 import {
   RASHI_NAMES_HINDI,
   NAKSHATRA_NAMES_HINDI,
@@ -12,7 +12,14 @@ import {
   DEG_PER_RASHI,
   DEG_PER_NAKSHATRA,
 } from './constants';
-import { normalizeAngle, toNirayana, getAyanamsaFromTime, getRahuSayana, getObliquityDegrees } from './astro-engine-core';
+import {
+  normalizeAngle,
+  toNirayana,
+  getAyanamsaFromTime,
+  getRahuSayana,
+  getObliquityDegrees,
+  getBodyEcliptic,
+} from './astro-engine-core';
 
 export interface VedicPosition {
   name: string;
@@ -56,12 +63,17 @@ function getDetails(nirayana: number, includeNakshatra: boolean): Omit<VedicPosi
   return base;
 }
 
-/** Nirayana (sidereal) lagna for a date, latitude and longitude. */
-export function getLagnaNirayana(dateObj: Date, latitude: number, longitude: number): number {
+/** Nirayana (sidereal) lagna for a date, latitude and longitude with selectable ayanamsa. */
+export function getLagnaNirayana(
+  dateObj: Date,
+  latitude: number,
+  longitude: number,
+  ayanamsaSystem = 'LAHIRI'
+): number {
   const time = new AstroTime(dateObj);
   const observer = new Observer(latitude, longitude, 0);
   const T = time.tt / 36525.0;
-  const ayanamsa = getAyanamsaFromTime(time);
+  const ayanamsa = getAyanamsaFromTime(time, ayanamsaSystem);
 
   const gmst = SiderealTime(time);
   const lst = (gmst + observer.longitude / 15.0) % 24.0;
@@ -83,21 +95,24 @@ export function getLagnaNirayana(dateObj: Date, latitude: number, longitude: num
 
 /**
  * Full planetary position map for a UTC date + observer coordinates.
- * Mirrors the reference getPlanetaryPositions: keys include lowercase ids,
- * capitalized ids (rashiNum only) plus 'lagna', 'rahu', 'ketu'.
+ * Supports configurable ayanamsa (default Lahiri) and coordinate frame (default Geocentric).
  */
 export function getPlanetaryPositions(
   dateObj: Date,
   latitude: number,
-  longitude: number
+  longitude: number,
+  options?: { ayanamsa?: string; observerFrame?: string }
 ): PlanetaryPositions {
+  const ayanamsaSystem = options?.ayanamsa || 'LAHIRI';
+  const observerFrame = (options?.observerFrame || 'geocentric') as any;
+
   const time = new AstroTime(dateObj);
   const observer = new Observer(latitude, longitude, 0);
 
   const T = time.tt / 36525.0;
-  const ayanamsa = getAyanamsaFromTime(time);
+  const ayanamsa = getAyanamsaFromTime(time, ayanamsaSystem);
 
-  const lagnaNirayana = getLagnaNirayana(dateObj, latitude, longitude);
+  const lagnaNirayana = getLagnaNirayana(dateObj, latitude, longitude, ayanamsaSystem);
   const rahuNirayana = toNirayana(getRahuSayana(T), ayanamsa);
   const ketuNirayana = toNirayana(getRahuSayana(T) + 180.0, ayanamsa);
 
@@ -117,8 +132,7 @@ export function getPlanetaryPositions(
   };
 
   for (const p of PLANETS) {
-    const eq = Equator(p.obj, time, observer, true, true);
-    const ecl = Ecliptic(eq.vec);
+    const ecl = getBodyEcliptic(p.obj, time, observer, observerFrame);
     const nirayana = toNirayana(ecl.elon, ayanamsa);
     positions[p.id.toLowerCase()] = { name: p.name, ...getDetails(nirayana, true) };
     positions[p.id] = {
