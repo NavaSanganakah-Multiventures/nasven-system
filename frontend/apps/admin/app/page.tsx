@@ -247,6 +247,7 @@ export default function AdminPage() {
           activeTab={activeTab}
           adminName={adminUser?.fullName || 'Acharya Pandit Dheerendra Tripathi'}
           adminEmail={adminUser?.email || 'dheetantra@nasven.com'}
+          token={token}
           onLogout={handleLogout}
         />
 

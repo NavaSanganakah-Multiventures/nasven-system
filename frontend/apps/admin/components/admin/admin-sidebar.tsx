@@ -14,6 +14,7 @@ import {
   Server,
   Globe,
   Clock3,
+  Key,
 } from 'lucide-react';
 
 interface AdminSidebarProps {
@@ -24,6 +25,8 @@ interface AdminSidebarProps {
 export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {
   const navItems = [
     { id: 'overview', label: 'Master Overview', icon: LayoutDashboard },
+    { id: 'vedic-os', label: 'वैदिक V-OS Engine', icon: Sparkles },
+    { id: 'integrations', label: 'Custom Integrations', icon: Key },
     { id: 'verification', label: 'Verification Queue', icon: Clock3 },
     { id: 'plans', label: 'Subscription Plans', icon: CreditCard },
     { id: 'tenants', label: 'Tenant Organizations', icon: Building2 },
