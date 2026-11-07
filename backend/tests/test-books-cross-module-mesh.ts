@@ -63,7 +63,7 @@ async function runTests() {
   });
   assert.equal(crmRes.status, 201, 'CRM contact should be created (201)');
   const crmData = await crmRes.json();
-  const contactId = crmData.data.contact.id;
+  const contactId = crmData.data?.id;
   assert.ok(contactId, 'Contact ID must be present');
   console.log('   CRM Contact created with id:', contactId);
 
