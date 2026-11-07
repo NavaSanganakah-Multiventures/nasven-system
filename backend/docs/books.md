@@ -23,6 +23,7 @@
 
 **Query Parameters:**
 * `status` (optional): `DRAFT`, `ISSUED`, `PAID`, `CANCELLED`
+* `source_module` (optional): Filter by origin module (`CRM`, `LMS`, `SUBSCRIPTIONS`, `ASTROLOGY`, `YAGYA`, `MANUAL`)
 * `q` (optional): Case-insensitive search on `customer_name` or `invoice_number`
 * `limit` (optional, default: 50, max: 100): Bounded pagination limit
 * `offset` (optional, default: 0): Pagination offset
@@ -106,6 +107,8 @@ Authorization: Bearer <ACCESS_TOKEN>
   "billingAddress": "Indore, MP",
   "dueDate": "2026-11-20",
   "status": "ISSUED",
+  "sourceModule": "CRM",
+  "sourceRefId": "c8a14bc0-1a2c-473d-8e4a-9ef5d72f1055",
   "items": [
     { "description": "Nasven Suite ERP License", "qty": 1, "unitPrice": 45000.00 },
     { "description": "Cloud Hosting & Support", "qty": 12, "unitPrice": 2500.00 }

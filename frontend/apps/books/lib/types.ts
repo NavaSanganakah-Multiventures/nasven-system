@@ -24,6 +24,8 @@ export interface Invoice {
   paid_amount?: string | number;
   status: InvoiceStatus;
   line_items: InvoiceLineItem[] | string | null;
+  source_module?: string;
+  source_ref_id?: string | null;
   is_deleted: boolean;
   deleted_at: string | null;
   created_at: string;
@@ -116,8 +118,31 @@ export interface TwoFactorData {
 export interface CreateInvoiceInput {
   customerName: string;
   invoiceNumber?: string;
+  customerGstin?: string;
+  customerEmail?: string;
+  customerPhone?: string;
+  billingAddress?: string;
+  dueDate?: string;
+  notes?: string;
+  terms?: string;
   status: InvoiceStatus;
+  sourceModule?: string;
+  sourceRefId?: string;
   items: InvoiceLineItem[];
+}
+
+export interface CrmContactOption {
+  id: string;
+  first_name: string;
+  last_name?: string | null;
+  company_name?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  tax_id?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  status?: string;
 }
 
 export interface HealthData {

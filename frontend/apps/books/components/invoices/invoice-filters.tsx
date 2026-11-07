@@ -31,6 +31,8 @@ export function InvoiceFilters({
   onPageSizeChange,
   density,
   onDensityChange,
+  sourceModule = 'ALL',
+  onSourceModuleChange,
 }: {
   query: string;
   onQueryChange: (value: string) => void;
@@ -43,6 +45,8 @@ export function InvoiceFilters({
   onPageSizeChange: (value: number) => void;
   density: TableDensity;
   onDensityChange: (value: TableDensity) => void;
+  sourceModule?: string;
+  onSourceModuleChange?: (value: string) => void;
 }) {
   const filters: Array<{ value: InvoiceStatusFilter; label: string }> = [
     { value: 'ALL', label: 'All' },
@@ -110,6 +114,28 @@ export function InvoiceFilters({
       </div>
 
       <div className="flex flex-wrap items-center gap-3 border-t border-white/[0.05] px-3 py-2">
+        {onSourceModuleChange ? (
+          <>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[9px] uppercase tracking-[0.12em] text-slate-600">Source</span>
+              <select
+                value={sourceModule}
+                onChange={(e) => onSourceModuleChange(e.target.value)}
+                className="h-7 rounded-md border border-white/[0.06] bg-ink-950/40 px-2 text-[10px] text-slate-300 focus:border-brass-400/40 focus:outline-none"
+              >
+                <option value="ALL">All Sources</option>
+                <option value="MANUAL">Direct / Manual</option>
+                <option value="CRM">CRM Deals</option>
+                <option value="LMS">LMS Courses</option>
+                <option value="SUBSCRIPTIONS">Subscriptions</option>
+                <option value="ASTROLOGY">Astrology</option>
+                <option value="YAGYA">Yagya Ashram</option>
+              </select>
+            </div>
+            <span className="h-4 w-px bg-white/[0.06]" aria-hidden="true" />
+          </>
+        ) : null}
+
         <div className="flex items-center gap-1.5">
           <span className="text-[9px] uppercase tracking-[0.12em] text-slate-600">Density</span>
           <div className="flex gap-0.5 rounded-md border border-white/[0.06] bg-ink-950/40 p-0.5">

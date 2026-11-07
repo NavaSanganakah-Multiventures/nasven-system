@@ -111,6 +111,7 @@ export interface UpdateInvoiceStatusInput {
 export interface InvoiceFilters {
   status?: InvoiceStatus;
   customerName?: string;
+  sourceModule?: string;
   q?: string;
   limit?: number;
   offset?: number;

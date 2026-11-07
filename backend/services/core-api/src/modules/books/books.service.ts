@@ -28,6 +28,11 @@ export class BooksService {
       params.push(filters.status);
     }
 
+    if (filters?.sourceModule) {
+      sql += ` AND source_module ILIKE $${pIdx++}`;
+      params.push(filters.sourceModule);
+    }
+
     if (filters?.q) {
       sql += ` AND (customer_name ILIKE $${pIdx} OR invoice_number ILIKE $${pIdx})`;
       params.push(`%${filters.q}%`);

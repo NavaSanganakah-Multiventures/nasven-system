@@ -23,9 +23,12 @@ Screens:
   collections chart, cash-position ring, outstanding-ageing donut, attention
   panel, recent invoices and customer concentration.
 - `/invoices` — invoice register with URL-backed search (`?q=`), status filters
-  (`?status=`), live status counts, sort, density and page-size controls,
-  filtered totals and CSV export.
-- `/invoices/new` — create invoice with dynamic line items and server-computed GST.
+  (`?status=`), source-module filter (`?source_module=`), origin badge indicator
+  (CRM Deal, LMS Course, Subscription, Astrology, Direct), live status counts,
+  sort, density and page-size controls, filtered totals and CSV export.
+- `/invoices/new` — create invoice with dynamic line items, server-computed GST,
+  and 1-click CRM Contact quick selection to automatically populate legal customer
+  identity (company, GSTIN, email, phone, billing address) and origin module.
 - `/invoices/[id]` — live record detail, printable A4 GST document, record
   metadata, customer ledger, audit trail, copy-link action and soft-delete.
 - `/receivables` — outstanding ledger with ageing buckets, customer exposure and

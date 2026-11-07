@@ -3,6 +3,7 @@ import { CalendarClock, CheckCircle, Landmark, Printer, ShieldCheck, Trash2, Sen
 import { Button, buttonStyles } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { SourceBadge } from '@/components/ui/source-badge';
 import type { Invoice, InvoiceStatus } from '@/lib/types';
 import {
   ageLabel,
@@ -28,16 +29,30 @@ export function InvoiceRecordPanel({
         <CardHeader
           title="Record metadata"
           description="Values exactly as returned by the live Books API."
-          action={<StatusBadge status={invoice.status} />}
+          action={
+            <div className="flex items-center gap-1.5">
+              <StatusBadge status={invoice.status} />
+              <SourceBadge source={invoice.source_module} />
+            </div>
+          }
         />
         <dl className="mt-5 space-y-2.5 text-[11px]">
           <MetaRow label="Invoice number" value={invoice.invoice_number} mono />
           <MetaRow label="Customer" value={invoice.customer_name} />
+          {invoice.customer_email ? <MetaRow label="Email" value={invoice.customer_email} /> : null}
+          {invoice.customer_phone ? <MetaRow label="Phone" value={invoice.customer_phone} /> : null}
+          {invoice.customer_gstin ? <MetaRow label="GSTIN" value={invoice.customer_gstin} mono /> : null}
+          {invoice.source_ref_id ? (
+            <MetaRow label="Source Ref" value={shortId(invoice.source_ref_id)} mono />
+          ) : null}
           <MetaRow label="Recorded" value={formatDateTime(invoice.created_at)} />
           <MetaRow label="Age" value={ageLabel(invoice.created_at)} />
           <MetaRow label="Taxable value" value={formatINR(toNumber(invoice.total_amount))} />
           <MetaRow label="GST · 18%" value={formatINR(toNumber(invoice.tax_amount))} />
           <MetaRow label="Grand total" value={formatINR(grandTotal(invoice))} strong />
+          {invoice.payment_method ? (
+            <MetaRow label="Payment method" value={invoice.payment_method} />
+          ) : null}
           <MetaRow label="Deletion state" value={invoice.is_deleted ? 'Soft-deleted' : 'Active'} />
         </dl>
         <div className="mt-4 space-y-2 border-t border-white/[0.06] pt-4 text-[10px] text-slate-600">
@@ -99,23 +114,20 @@ export function InvoiceRecordPanel({
             className={buttonStyles({ variant: 'ghost', size: 'md', className: 'w-full' })}
           >
             <CalendarClock className="h-4 w-4" />
-            Review receivables
+            View receivables ledger
           </Link>
-          <Button
-            variant="danger"
-            size="md"
-            className="w-full"
-            onClick={onDelete}
-            disabled={invoice.is_deleted}
-          >
-            <Trash2 className="h-4 w-4" />
-            Soft-delete record
-          </Button>
+          {!invoice.is_deleted ? (
+            <Button
+              variant="ghost"
+              size="md"
+              className="w-full text-danger/80 hover:text-danger"
+              onClick={onDelete}
+            >
+              <Trash2 className="h-4 w-4" />
+              Soft-delete record
+            </Button>
+          ) : null}
         </div>
-        <p className="mt-4 flex items-start gap-2 text-[10px] leading-relaxed text-slate-600">
-          <ShieldCheck className="mt-0.5 h-3 w-3 shrink-0 text-brass-400/60" />
-          Soft deletion preserves the row and its audit timestamp permanently.
-        </p>
       </Card>
 
       <Card className="p-5">
@@ -123,29 +135,29 @@ export function InvoiceRecordPanel({
           <ShieldCheck className="h-3.5 w-3.5 text-brass-400/70" />
           Audit trail
         </div>
-        <ol className="mt-3 space-y-3 border-l border-white/[0.08] pl-4">
-          <li className="relative">
-            <span className="absolute -left-[21px] top-1 h-2 w-2 rounded-full border border-brass-400/40 bg-ink-900" />
-            <p className="text-[10px] font-medium text-slate-300">Record created</p>
-            <p className="mt-0.5 text-[9px] text-slate-600">{formatDateTime(invoice.created_at)}</p>
+        <ol className="mt-4 space-y-3 text-[11px] text-slate-400">
+          <li className="flex items-start gap-2.5">
+            <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-brass-400/70" />
+            <div>
+              <p className="text-slate-300">Invoice recorded</p>
+              <p className="text-[10px] text-slate-600">{formatDateTime(invoice.created_at)}</p>
+            </div>
           </li>
-          {invoice.is_deleted ? (
-            <li className="relative">
-              <span className="absolute -left-[21px] top-1 h-2 w-2 rounded-full border border-danger/50 bg-ink-900" />
-              <p className="text-[10px] font-medium text-danger/90">Soft-deleted</p>
-              <p className="mt-0.5 text-[9px] text-slate-600">
-                {invoice.deleted_at ? formatDateTime(invoice.deleted_at) : 'Deletion timestamp unavailable'}
-              </p>
+          {invoice.is_deleted && invoice.deleted_at ? (
+            <li className="flex items-start gap-2.5">
+              <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-danger/80" />
+              <div>
+                <p className="text-danger/90">Soft-deleted</p>
+                <p className="text-[10px] text-slate-600">{formatDateTime(invoice.deleted_at)}</p>
+              </div>
             </li>
           ) : (
-            <li className="relative">
-              <span className="absolute -left-[21px] top-1 h-2 w-2 rounded-full border border-paid/40 bg-ink-900" />
-              <p className="text-[10px] font-medium text-slate-300">Record active</p>
-              <p className="mt-0.5 text-[9px] text-slate-600">
-                {invoice.status === 'PAID'
-                  ? 'PAID status · settlement timestamp recorded'
-                  : `Current status ${invoice.status}`}
-              </p>
+            <li className="flex items-start gap-2.5">
+              <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-700" />
+              <div>
+                <p className="text-slate-500">Record active in ledger</p>
+                <p className="text-[10px] text-slate-600">Preserved under ON DELETE RESTRICT</p>
+              </div>
             </li>
           )}
         </ol>

@@ -60,6 +60,8 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Multi-Module Organizations:** An organization can dynamically activate any combination of modules (`enabled_modules` in `organizations.module_settings`). A user with `role = 'OWNER'` exercises sovereign administrative ownership across all enabled modules under that `org_id`.
 * **Universal 360° Profile:** `GET /api/v1/crm/contacts/:id/profile-360` merges CRM deals, Books invoices/ledgers, LMS enrolled courses, and Desk tickets in a single high-performance query, rendered in real time via the dual-tab 360° Data Mesh slideout drawer in the CRM frontend.
 * **1-Click Deal-to-Invoice Conversion (`POST /api/v1/crm/deals/:id/convert-to-invoice`):** Won sales deals in CRM automatically convert into official Books GST invoices with zero-latency in-database linking (`source_module: 'crm'`), instantly updating ledger balances without webhooks.
+* **Books Cross-Module Mesh & CRM Contact Auto-Selection:** Creating an invoice in Books seamlessly links to CRM contacts (`GET /api/v1/crm/contacts`), populating legal customer identity, GSTIN, phone, email, and billing address in 1 click.
+* **Unified Revenue & Origin Tracking:** Invoices record `source_module` (`CRM`, `LMS`, `SUBSCRIPTIONS`, `ASTROLOGY`, `YAGYA`, `MANUAL`) with color-coded badges and bounded filtering (`GET /api/v1/books/invoices?source_module=...`). Subscriptions and paid LMS course enrollments automatically write official GST records into `books_invoices`.
 * **Bulk Contact Import (`POST /api/v1/crm/contacts/bulk`):** Atomic CSV parser and batch ingestion for institutional leads, contacts, and corporate partners.
 
 ### B. Hyper-Scale Billion-Record Performance Laws (Rule 10)
