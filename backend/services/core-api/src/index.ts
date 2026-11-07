@@ -25,6 +25,7 @@ import { settingsRouter } from './modules/settings/settings.routes';
 import { astrologyRouter } from './modules/astrology/astrology.routes';
 import { yagyaRouter } from './modules/yagya/yagya.routes';
 import { integrationsRouter } from './modules/integrations/integrations.routes';
+import { vedicOsRouter } from './modules/vedic-os/vedic-os.routes';
 import { db } from './core/db/pool';
 
 export const app = new Hono();
@@ -114,6 +115,7 @@ app.route('/api/v1/settings', settingsRouter);
 app.route('/api/v1/astrology', astrologyRouter);
 app.route('/api/v1/yagya', yagyaRouter);
 app.route('/api/v1/integrations', integrationsRouter);
+app.route('/api/v1/vedic-os', vedicOsRouter);
 
 // Standard 404 Handler
 app.notFound((c) => {
