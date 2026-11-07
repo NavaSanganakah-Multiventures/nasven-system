@@ -9,6 +9,31 @@ from pathlib import Path
 # Resolve base directories
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Load environment variables from root or local .env if present
+def _load_env_file():
+    candidates = [
+        BASE_DIR.parent.parent / ".env",
+        Path("/home/ubuntu/nasven-backend/.env"),
+        Path.cwd() / ".env",
+    ]
+    for env_path in candidates:
+        if env_path.is_file():
+            try:
+                with open(env_path, "r", encoding="utf-8") as f:
+                    for line in f:
+                        line = line.strip()
+                        if line and not line.startswith("#") and "=" in line:
+                            k, v = line.split("=", 1)
+                            k = k.strip()
+                            v = v.strip().strip("'\"")
+                            if k and k not in os.environ:
+                                os.environ[k] = v
+            except Exception:
+                pass
+            break
+
+_load_env_file()
+
 # Secrets & Authentication
 INTERNAL_WORKER_SECRET = os.getenv(
     "INTERNAL_WORKER_SECRET",
