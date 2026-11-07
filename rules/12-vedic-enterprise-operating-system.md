@@ -54,3 +54,4 @@ We strictly reject the fragmented, multi-database, asynchronous synced approache
 2. **Row-Level Security (RLS) & Multi-Tenancy:** Every table contains `org_id UUID` with composite B-Tree indexes `INDEX (org_id, created_at DESC)`.
 3. **Declarative Partitioning:** High-volume operational tables partitioned by hash of `org_id` or range of `created_at`.
 4. **FastAPI Heavy Worker Pipeline:** CPU-heavy astronomical ephemeris, PDF chart rendering, and AI compute offloaded asynchronously with `HTTP 202 Accepted`.
+

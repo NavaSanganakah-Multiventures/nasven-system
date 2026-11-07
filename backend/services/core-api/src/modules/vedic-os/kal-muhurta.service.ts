@@ -131,3 +131,4 @@ export class KalMuhurtaService {
     return res.rows;
   }
 }
+

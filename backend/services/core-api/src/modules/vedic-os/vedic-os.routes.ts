@@ -67,3 +67,4 @@ vedicOsRouter.post(
   rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']),
   VedicOsController.paninianValidate
 );
+

@@ -16,6 +16,7 @@
     "ci:check-limits": "tsx backend/scripts/ci/check-file-limits.ts",
     "ci:verify-db": "tsx backend/scripts/ci/verify-database-schema.ts",
     "ci:run-migrations": "tsx backend/scripts/ci/run-migrations.ts",
+    "test:vedic": "tsx backend/scripts/verify-vedic-os.ts",
     "lint": "eslint .",
     "clean": "next clean",
     "dev:books": "npm --prefix frontend/apps/books run dev -- -p 3103"

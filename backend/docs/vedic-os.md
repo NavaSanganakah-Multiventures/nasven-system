@@ -193,3 +193,4 @@ Authorization: Bearer <JWT_ACCESS_TOKEN>
   }
 }
 ```
+
