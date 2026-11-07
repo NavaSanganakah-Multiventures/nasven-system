@@ -107,6 +107,36 @@ Authenticates email and password against `users`. Issues JWT tokens and cross-su
 }
 ```
 
+### 1.2b Two-Factor Challenge & Verification (`POST /api/v1/auth/2fa/verify`)
+When `is_two_factor_enabled` is true, `/api/v1/auth/login` dispatches an OTP email and responds with `requiresTwoFactor: true` and a temporary `twoFactorToken` (5-minute validity).
+* **Headers:** `Content-Type: application/json`
+* **Request Body:**
+```json
+{
+  "twoFactorToken": "eyJhbGciOi...",
+  "code": "123456"
+}
+```
+* **Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "user": {
+      "id": "usr_uuid",
+      "email": "dheetantra@nasven.com",
+      "fullName": "Acharya Pandit Dheerendra Tripathi",
+      "isSuperAdmin": true
+    },
+    "tokens": {
+      "accessToken": "eyJhbGciOi...",
+      "refreshToken": "e0117741...",
+      "expiresIn": "15m"
+    }
+  }
+}
+```
+
 ### 1.3 Refresh Access Token (`POST /api/v1/auth/refresh`)
 Transparently refreshes the short-lived 15-minute access token. Supports either JSON body or automatic HttpOnly cross-subdomain cookie `nasven_refresh_token`.
 * **Headers:** `Content-Type: application/json`

@@ -146,6 +146,33 @@ export const adminApi = {
     return res.json();
   },
 
+  async verifyTwoFactor(twoFactorToken: string, code: string) {
+    const res = await adminFetch(`${BASE_URL}/auth/2fa/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ twoFactorToken, code }),
+    });
+    return res.json();
+  },
+
+  async enableTwoFactor(token: string) {
+    const res = await adminFetch(`${BASE_URL}/auth/2fa/enable`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ method: 'EMAIL_OTP' }),
+    });
+    return res.json();
+  },
+
+  async disableTwoFactor(token: string, currentPassword: string) {
+    const res = await adminFetch(`${BASE_URL}/auth/2fa/disable`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ currentPassword }),
+    });
+    return res.json();
+  },
+
   async listPlans(token: string): Promise<{ success: boolean; data?: { plans: AdminPlan[]; total: number }; error?: any }> {
     const res = await adminFetch(`${BASE_URL}/subscriptions/admin/plans`, {
       headers: { Authorization: `Bearer ${token}` },

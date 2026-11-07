@@ -211,3 +211,4 @@ export function JobsTelemetryView({ token }: JobsTelemetryViewProps) {
     </div>
   );
 }
+

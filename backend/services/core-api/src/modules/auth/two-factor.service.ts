@@ -89,12 +89,15 @@ export class TwoFactorService {
     // Mark OTP as used
     await db.query('UPDATE user_otps SET is_used = TRUE WHERE id = $1', [otpRes.rows[0].id]);
 
-    // Fetch user and org details
+    // Fetch user and active org details
     const userRes = await db.query(
-      `SELECT u.id, u.email, u.full_name, u.status, m.org_id, m.role
+      `SELECT u.id, u.email, u.full_name, u.status, u.is_superadmin, u.last_active_org_id,
+              m.org_id, m.role, m.permissions
        FROM users u
-       LEFT JOIN organization_members m ON u.id = m.user_id
-       WHERE u.id = $1`,
+       LEFT JOIN organization_members m ON u.id = m.user_id AND m.is_active = TRUE
+       WHERE u.id = $1
+       ORDER BY (m.role = 'OWNER') DESC, (m.role = 'ADMIN') DESC, m.joined_at ASC
+       LIMIT 1`,
       [payload.userId]
     );
 
@@ -104,23 +107,22 @@ export class TwoFactorService {
 
     const user = userRes.rows[0];
     const orgId = user.org_id || '00000000-0000-0000-0000-000000000000';
-    const role = user.role || 'MEMBER';
+    const isSuperAdmin = Boolean(user.is_superadmin);
+    const role = user.role || (isSuperAdmin ? 'OWNER' : 'MEMBER');
+    const permissions = user.permissions || (isSuperAdmin ? ['*'] : ['lms:read']);
 
-    // Issue Full Access Token (15m) & Long-Lived Refresh Token (30d)
-    const accessToken = jwt.sign(
-      {
-        userId: user.id,
-        email: user.email,
-        fullName: user.full_name,
-        orgId,
-        role,
-      },
-      env.JWT_ACCESS_SECRET,
-      { expiresIn: '15m', issuer: 'nasven-core-api' }
-    );
+    // Issue Full Access Token (15m) & Long-Lived Refresh Token (30d) with Superadmin Claim
+    const accessToken = CryptoEngine.signAccessToken({
+      userId: user.id,
+      email: user.email,
+      orgId,
+      role,
+      permissions,
+      isSuperAdmin,
+    });
 
-    const refreshToken = CryptoEngine.generateSecureToken(32);
-    const refreshHash = CryptoEngine.sha256(refreshToken);
+    const rawRefreshToken = CryptoEngine.generateSecureToken(32);
+    const refreshHash = CryptoEngine.sha256(rawRefreshToken);
     const refreshExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
     await db.query(
@@ -136,10 +138,11 @@ export class TwoFactorService {
         fullName: user.full_name,
         orgId,
         role,
+        isSuperAdmin,
       },
       tokens: {
         accessToken,
-        refreshToken,
+        refreshToken: rawRefreshToken,
         expiresIn: '15m',
       },
     };
