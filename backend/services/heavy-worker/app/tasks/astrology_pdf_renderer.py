@@ -186,7 +186,7 @@ def render_horoscope_html(payload: Dict[str, Any]) -> str:
 <meta charset="utf-8">
 <style>
   @page {{ size: A4; margin: 10mm 12mm; }}
-  body {{ font-family: "Gargi", "Lohit Devanagari", "Nakula", "Sahadeva", sans-serif; font-size: 9.5pt; color: #1e293b; line-height: 1.35; }}
+  body {{ font-family: "Noto Sans Devanagari", "Lohit Devanagari", "DejaVu Sans", sans-serif; font-size: 9.5pt; color: #1e293b; line-height: 1.35; }}
   .header {{ display: flex; justify-content: space-between; border-bottom: 2px solid #7c3aed; padding-bottom: 4px; margin-bottom: 8px; }}
   .brand {{ font-size: 13.5pt; font-weight: bold; color: #6d28d9; }}
   .sub-brand {{ font-size: 8pt; color: #64748b; }}

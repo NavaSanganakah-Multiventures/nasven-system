@@ -27,9 +27,9 @@ sudo apt-get update -y
 
 echo "[SYSTEM-0009] Installing Devanagari fonts and Pango libraries..."
 sudo apt-get install -y \
-  fonts-deva \
+  fonts-noto-core \
   fonts-lohit-deva \
-  fonts-gargi \
+  fonts-deva \
   libpango-1.0-0 \
   libpangocairo-1.0-0 \
   libpangoft2-1.0-0 \
