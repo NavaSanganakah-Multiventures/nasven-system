@@ -71,3 +71,4 @@ CREATE INDEX IF NOT EXISTS idx_webhook_logs_webhook
     ON organization_webhook_logs (webhook_id, created_at DESC);
 
 COMMIT;
+

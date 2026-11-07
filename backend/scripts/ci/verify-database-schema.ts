@@ -59,6 +59,10 @@ const REQUIRED_TABLES = [
   'organization_api_keys',
   'organization_webhooks',
   'organization_webhook_logs',
+  // Vedic Enterprise Operating System Suite
+  'organization_vastu_zones',
+  'user_triguna_profiles',
+  'enterprise_muhurta_logs',
 ];
 
 // Tables that MUST enforce org_id for multi-tenancy isolation
@@ -83,6 +87,9 @@ const MULTI_TENANT_TABLES = [
   'organization_api_keys',
   'organization_webhooks',
   'organization_webhook_logs',
+  'organization_vastu_zones',
+  'user_triguna_profiles',
+  'enterprise_muhurta_logs',
 ];
 
 // High-Performance Composite B-Tree Indexes required by NASVEN
@@ -99,6 +106,9 @@ const EXPECTED_INDEXES = [
   'idx_books_payments_org_created',
   'idx_org_api_keys_org',
   'idx_org_webhooks_org',
+  'idx_vastu_zones_org',
+  'idx_triguna_profiles_org',
+  'idx_muhurta_logs_org',
 ];
 
 async function verifyDatabaseSchema() {

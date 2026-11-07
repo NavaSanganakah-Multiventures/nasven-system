@@ -21,7 +21,7 @@ nasven-system/
 │   ├── services/
 │   │   ├── core-api/              (Node.js 22 LTS + TypeScript + Hono.js on Port 3000)
 │   │   └── heavy-worker/          (Python 3.11 FastAPI Standalone Async Worker on Port 8000)
-│   ├── shared/database/           (In-Built Local PostgreSQL Schemas & Migrations 0001-0028)
+│   ├── shared/database/           (In-Built Local PostgreSQL Schemas & Migrations 0001-0029)
 │   ├── scripts/ci/                (Automated Modularity, Line-Limit & Schema Symmetry Verifiers)
 │   ├── tests/                     (End-to-End API Integration & Regression Test Suites)
 │   └── docs/                      (Authoritative Technical API Specifications - Zero Guesswork)
@@ -98,6 +98,12 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Outbound Event-Driven Webhooks (`/api/v1/integrations/webhooks`):** Automatic event dispatch for `invoice.created`, `invoice.paid`, `contact.created`, and `deal.won`. Every outbound payload is cryptographically signed with HMAC SHA-256 (`X-Nasven-Signature: sha256=...`) for tamper-proof consumer verification.
 * **Cryptographic Delivery Audit Trail (`organization_webhook_logs`):** Sub-millisecond latency tracking, HTTP status codes, and response bodies logged for full observability and debugging.
 * **Zero-Auth Inbound Ingestion (`POST /api/v1/integrations/incoming/:token`):** Secure tokenized webhook endpoints allowing third-party services (Typeform, Google Forms, WooCommerce, Shopify, Zapier) to ingest leads directly into `crm_contacts` or support tickets into `desk_tickets` without exposing user credentials.
+
+### H. Navasanganakah Vedic Enterprise Operating System (V-OS) (Rule 12)
+* **Kaal-Jnana & Muhurta Engine (`/api/v1/vedic-os/muhurta`):** Real-time in-memory calculation of Choghadiya (Amrit, Shubh, Labh, Char, etc.) and Planetary Horas without database latency. Automatically synchronizes enterprise actions (invoice settlements, high-value deal signing, academic batches) with auspicious planetary timings.
+* **Samkhya Tri-Guna Psychometrics (`/api/v1/vedic-os/triguna`):** Analyzes workforce behavioral dynamics across Sattva (wisdom/clarity), Rajas (velocity/execution), and Tamas (stability/archival). Ingests task velocity and accuracy telemetry to dynamically generate Triguna Profile Scores and recommend optimal task allocation.
+* **Vastu Shastra Spatial Intelligence (`/api/v1/vedic-os/vastu`):** Maps campus and office quadrants into 16 cardinal/inter-cardinal zones. Cross-analyzes Books receivables (Agneya/Fire & Uttar/Water) and Desk employee stress (Nairritya/Earth & Vayavya/Air) to produce automated architectural and environmental energy remediation insights.
+* **Paninian Deterministic Grammar Parser (`/api/v1/vedic-os/parser`):** Computational Sanskrit-inspired linear $O(n)$ context-free state-machine parsers replacing catastrophic backtracking regex for corporate identifiers (PAN, GSTIN, CIN) in sub-100 microsecond execution time.
 
 ---
 

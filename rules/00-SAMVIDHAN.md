@@ -40,6 +40,7 @@
 | `09-sovereign-cross-module-data-mesh.md` | Sovereign in-database cross-module mesh (zero-copy sync, multi-module orgs) |
 | `10-hyper-scale-performance.md` | Hyper-scale performance & billion-record laws (B-Tree RAM bounds, partitioning, async worker) |
 | `11-disaster-recovery.md` | Sovereign disaster recovery & encrypted backups (3-2-1 R2 vault, 1-command restore) |
+| `12-vedic-enterprise-operating-system.md` | Navasanganakah V-OS (Kal-Znyana Muhurta engine, Triguna psychometrics, Vastu spatial intelligence, Paninian CFG parsing) |
 
 ## 4. Enforcement (नियम लागू करना)
 

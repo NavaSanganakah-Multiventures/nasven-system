@@ -99,3 +99,4 @@ export interface WebhookEnvelope<T = any> {
   timestamp: string;
   data: T;
 }
+

@@ -275,3 +275,4 @@ Authorization: Bearer nas_live_dbbde48a7350714b1b365287f32997184e9301daec95e4e8
 ### 2.8 Webhook Test Dispatch & Delivery Logs
 * `POST https://api.nasven.com/api/v1/integrations/webhooks/:id/test`: Fires a `test.ping` envelope and records the delivery result.
 * `GET https://api.nasven.com/api/v1/integrations/webhooks/logs?webhookId=:id`: Retrieves delivery history including status codes, latency in ms, and response bodies.
+
