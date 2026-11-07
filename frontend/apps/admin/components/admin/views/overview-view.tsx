@@ -119,27 +119,48 @@ export function OverviewView({ plans, tenants, migrationsData, onNavigateTab }: 
               <span>प्रशासनिक त्वरित क्रियाएं (Quick Management Actions)</span>
             </h3>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <button
-              onClick={() => onNavigateTab('plans')}
-              className="p-4 rounded-xl bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-amber-500/30 text-left transition cursor-pointer"
-            >
-              <p className="text-xs font-bold text-slate-200">योजना प्रबंधन</p>
-              <p className="text-[11px] text-slate-400 mt-1">नई योजना बनाएं अथवा मूल्य में संशोधन करें</p>
-            </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <button
               onClick={() => onNavigateTab('tenants')}
-              className="p-4 rounded-xl bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-amber-500/30 text-left transition cursor-pointer"
+              className="p-3.5 rounded-xl bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-amber-500/30 text-left transition cursor-pointer"
             >
-              <p className="text-xs font-bold text-slate-200">संस्था सूची</p>
-              <p className="text-[11px] text-slate-400 mt-1">पंजीकृत स्कूलों व गुरुकुलों का स्तर बदलें</p>
+              <p className="text-xs font-bold text-slate-200">संस्था व मॉड्यूल प्रबंधन</p>
+              <p className="text-[11px] text-slate-400 mt-1">LMS, Books, CRM मॉड्यूल्स व स्थिति बदलें</p>
+            </button>
+            <button
+              onClick={() => onNavigateTab('disaster-recovery')}
+              className="p-3.5 rounded-xl bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-emerald-500/30 text-left transition cursor-pointer"
+            >
+              <p className="text-xs font-bold text-emerald-400">आपदा रिकवरी (Snapshots)</p>
+              <p className="text-[11px] text-slate-400 mt-1">डेटाबेस व वॉल्ट का तत्काल स्नैपशॉट लें</p>
+            </button>
+            <button
+              onClick={() => onNavigateTab('jobs-telemetry')}
+              className="p-3.5 rounded-xl bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-cyan-500/30 text-left transition cursor-pointer"
+            >
+              <p className="text-xs font-bold text-cyan-400">हेवी-वर्कर कतार (Jobs)</p>
+              <p className="text-[11px] text-slate-400 mt-1">FastAPI वर्कर के कार्यों की स्थिति देखें</p>
+            </button>
+            <button
+              onClick={() => onNavigateTab('plans')}
+              className="p-3.5 rounded-xl bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-amber-500/30 text-left transition cursor-pointer"
+            >
+              <p className="text-xs font-bold text-slate-200">योजना प्रबंधन</p>
+              <p className="text-[11px] text-slate-400 mt-1">सब्सक्रिप्शन योजना बनाएं या संशोधित करें</p>
             </button>
             <button
               onClick={() => onNavigateTab('smtp')}
-              className="p-4 rounded-xl bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-amber-500/30 text-left transition cursor-pointer"
+              className="p-3.5 rounded-xl bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-amber-500/30 text-left transition cursor-pointer"
             >
               <p className="text-xs font-bold text-slate-200">मेलर टेस्ट</p>
               <p className="text-[11px] text-slate-400 mt-1">लाइव डायग्नोस्टिक ईमेल पिंग चलाएं</p>
+            </button>
+            <button
+              onClick={() => onNavigateTab('vedic-os')}
+              className="p-3.5 rounded-xl bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-purple-500/30 text-left transition cursor-pointer"
+            >
+              <p className="text-xs font-bold text-purple-400">वैदिक V-OS इंजन</p>
+              <p className="text-[11px] text-slate-400 mt-1">मुहूर्त, त्रिगुण, व वास्तु एनालिटिक्स</p>
             </button>
           </div>
         </div>

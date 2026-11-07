@@ -197,6 +197,7 @@ The new OWNER can then sign in at `lms.nasven.com/login` and manage ONLY their o
 | `POST /api/v1/system/tenants/:id/verify` | POST | Mark org `VERIFIED` (public marketplace unlock) |
 | `POST /api/v1/system/tenants/:id/reject` | POST | Mark org `REJECTED` — body: `{ "reason": "..." }` |
 | `POST /api/v1/system/tenants/:id/suspend` | POST | Deactivate org (`is_active = FALSE` — blocks login & marketplace) |
+| `POST /api/v1/system/tenants/:id/activate` | POST | Reactivate org (`is_active = TRUE` — restores tenant operations) |
 
 Sab endpoints Superadmin-only hain (`isSuperAdmin` claim enforced inside controllers). Verified orgs ke hi public courses marketplace me aate hain.
 

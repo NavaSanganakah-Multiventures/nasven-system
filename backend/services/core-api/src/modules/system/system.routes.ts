@@ -34,3 +34,4 @@ systemRouter.get('/tenants/pending', authMiddleware, superAdminOnlyMiddleware(),
 systemRouter.post('/tenants/:id/verify', authMiddleware, superAdminOnlyMiddleware(), TenantVerificationController.verify);
 systemRouter.post('/tenants/:id/reject', authMiddleware, superAdminOnlyMiddleware(), TenantVerificationController.reject);
 systemRouter.post('/tenants/:id/suspend', authMiddleware, superAdminOnlyMiddleware(), TenantVerificationController.suspend);
+systemRouter.post('/tenants/:id/activate', authMiddleware, superAdminOnlyMiddleware(), TenantVerificationController.activate);
