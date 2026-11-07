@@ -69,7 +69,7 @@ export function middleware(request: NextRequest) {
     request.headers.get('cf-connecting-ip') ||
     request.headers.get('x-real-ip') ||
     request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    request.ip ||
+    (request as any).ip ||
     '127.0.0.1';
 
   // Check emergency rescue key bypass

@@ -2,23 +2,27 @@
 
 import React from 'react';
 import { ShieldCheck, LogOut, Cpu, Database } from 'lucide-react';
+import { VedicMuhurtaBar } from './vedic-muhurta-bar';
 
 interface AdminTopbarProps {
   activeTab: string;
   adminName: string;
   adminEmail: string;
+  token?: string | null;
   onLogout: () => void;
 }
 
 const TAB_TITLES: Record<string, string> = {
   overview: 'Executive Dashboard & Platform Telemetry',
+  'vedic-os': 'नवसंगणकः वैदिक V-OS Telemetry & Control Cockpit',
+  integrations: 'Custom Integrations, Scoped API Keys & Webhooks Engine',
   plans: 'Dynamic Subscription Plans & Quota Engine',
   tenants: 'Tenant Institutions & Organization Governance',
   smtp: 'Dual-Zone Enterprise SMTP Mailer Control',
   migrations: 'PostgreSQL DDL Migration Auditing & Schemas',
 };
 
-export function AdminTopbar({ activeTab, adminName, adminEmail, onLogout }: AdminTopbarProps) {
+export function AdminTopbar({ activeTab, adminName, adminEmail, token, onLogout }: AdminTopbarProps) {
   return (
     <header className="h-16 px-6 bg-[#0a0f1d] border-b border-slate-800/80 flex items-center justify-between gap-8 shrink-0 select-none">
       <div className="flex items-center gap-3">
@@ -28,6 +32,9 @@ export function AdminTopbar({ activeTab, adminName, adminEmail, onLogout }: Admi
       </div>
 
       <div className="flex items-center gap-4">
+        {/* Live Kaal-Jnana Auspicious Aura Bar */}
+        <VedicMuhurtaBar token={token || null} />
+
         <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono">
           <Database className="w-3.5 h-3.5 text-emerald-400" />
           <span>PostgreSQL Active</span>

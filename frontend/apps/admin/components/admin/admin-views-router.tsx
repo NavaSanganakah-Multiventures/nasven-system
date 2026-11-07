@@ -9,6 +9,8 @@ import { MigrationsAuditView } from '@/components/admin/views/migrations-audit-v
 import { VpsPortsView } from '@/components/admin/views/vps-ports-view';
 import { HostingDomainsView } from '@/components/admin/views/hosting-domains-view';
 import { VerificationQueueView } from '@/components/admin/views/verification-queue-view';
+import { VedicOsView } from '@/components/admin/views/vedic-os-view';
+import { IntegrationsView } from '@/components/admin/views/integrations-view';
 import {
   AdminPlan,
   AdminTenant,
@@ -83,6 +85,10 @@ export function AdminViewsRouter({
           onNavigateTab={onNavigateTab}
         />
       );
+    case 'vedic-os':
+      return <VedicOsView token={token} />;
+    case 'integrations':
+      return <IntegrationsView token={token} />;
     case 'verification':
       return <VerificationQueueView token={token || ''} onChanged={onVerificationChanged} />;
     case 'plans':
