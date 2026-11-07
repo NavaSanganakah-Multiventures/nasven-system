@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Shield, ArrowRight, Lock, Mail } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Shield, ArrowRight, Lock, Mail, KeyRound, ArrowLeft, Loader2, RefreshCw } from 'lucide-react';
 import { adminApi } from '@/lib/admin-api';
 
 interface AdminLoginModalProps {
@@ -9,40 +9,61 @@ interface AdminLoginModalProps {
 }
 
 export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
+  const [step, setStep] = useState<'CREDENTIALS' | 'OTP'>('CREDENTIALS');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [twoFactorToken, setTwoFactorToken] = useState<string | null>(null);
+  const [otpCode, setOtpCode] = useState('');
+  const [countdown, setCountdown] = useState(300);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const otpInputRef = useRef<HTMLInputElement>(null);
 
-  const handleLogin = async (e?: React.FormEvent) => {
+  useEffect(() => {
+    let timer: NodeJS.Timeout;
+    if (step === 'OTP' && countdown > 0) {
+      timer = setInterval(() => setCountdown((c) => c - 1), 1000);
+    }
+    return () => clearInterval(timer);
+  }, [step, countdown]);
+
+  useEffect(() => {
+    if (step === 'OTP') {
+      setTimeout(() => otpInputRef.current?.focus(), 100);
+    }
+  }, [step]);
+
+  const verifyAndProceed = (token: string, user: any, refreshToken?: string) => {
+    let isSuperAdmin = user?.isSuperAdmin === true;
+    if (!isSuperAdmin) {
+      try {
+        const payload = JSON.parse(atob(token.split('.')[1]));
+        isSuperAdmin = payload?.isSuperAdmin === true;
+      } catch {
+        isSuperAdmin = false;
+      }
+    }
+    if (!isSuperAdmin) {
+      setError('पहुँच अस्वीकृत: यह खाता सिस्टम ओनर (Superadmin) नहीं है। केवल अधिकृत सुपरएडमिन ही प्रवेश कर सकते हैं।');
+      return;
+    }
+    onSuccess(token, user, refreshToken);
+  };
+
+  const handleCredentialsSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setError(null);
     setIsLoading(true);
 
     try {
       const res = await adminApi.login(email.trim(), password);
-      if (res.success && res.data?.tokens?.accessToken) {
-        const user = res.data.user;
-
-        // Strict Superadmin authorization guard (Zero Bypass)
-        // Primary check: user object. Fallback: decode the JWT payload itself
-        // (older backend builds omitted isSuperAdmin from the user object).
-        let isSuperAdmin = user?.isSuperAdmin === true;
-        if (!isSuperAdmin) {
-          try {
-            const token = res.data.tokens.accessToken;
-            const payload = JSON.parse(atob(token.split('.')[1]));
-            isSuperAdmin = payload?.isSuperAdmin === true;
-          } catch {
-            isSuperAdmin = false;
-          }
-        }
-        if (!isSuperAdmin) {
-          setError('पहुँच अस्वीकृत: यह खाता सिस्टम ओनर (Superadmin) नहीं है। केवल अधिकृत सुपरएडमिन ही प्रवेश कर सकते हैं।');
-          return;
-        }
-
-        onSuccess(res.data.tokens.accessToken, user, res.data.tokens?.refreshToken);
+      if (res.data?.requiresTwoFactor && res.data?.twoFactorToken) {
+        setTwoFactorToken(res.data.twoFactorToken);
+        setStep('OTP');
+        setCountdown(300);
+        setOtpCode('');
+      } else if (res.success && res.data?.tokens?.accessToken) {
+        verifyAndProceed(res.data.tokens.accessToken, res.data.user, res.data.tokens?.refreshToken);
       } else {
         setError(res.error?.message || 'अमान्य सुपरएडमिन क्रेडेंशियल्स। कृपया अपनी जानकारी जाँचें।');
       }
@@ -53,21 +74,51 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
     }
   };
 
+  const handleOtpSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!twoFactorToken || !otpCode.trim()) {
+      setError('कृपया 6-अंकीय OTP कोड दर्ज करें।');
+      return;
+    }
+    setError(null);
+    setIsLoading(true);
+
+    try {
+      const res = await adminApi.verifyTwoFactor(twoFactorToken, otpCode.trim());
+      if (res.success && res.data?.tokens?.accessToken) {
+        verifyAndProceed(res.data.tokens.accessToken, res.data.user, res.data.tokens?.refreshToken);
+      } else {
+        setError(res.error?.message || 'अमान्य अथवा समय-समाप्त OTP कोड। कृपया पुनः प्रयास करें।');
+      }
+    } catch (err: any) {
+      setError(err.message || 'OTP सत्यापन विफल।');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const formatTime = (secs: number) => {
+    const m = Math.floor(secs / 60).toString().padStart(2, '0');
+    const s = (secs % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
       <div className="w-full max-w-md rounded-2xl bg-[#090e1c] border border-amber-500/30 p-8 shadow-2xl relative overflow-hidden">
-        {/* Decorative Top Accent */}
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600" />
 
-        <div className="text-center space-y-3 mb-6">
+        <div className="text-center space-y-2 mb-6">
           <div className="w-12 h-12 mx-auto rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shadow-inner">
-            <Shield className="w-6 h-6 text-amber-400" />
+            {step === 'OTP' ? <KeyRound className="w-6 h-6 text-amber-400 animate-pulse" /> : <Shield className="w-6 h-6 text-amber-400" />}
           </div>
           <h2 className="text-xl font-bold font-serif text-slate-100 tracking-tight">
-            NASVEN मास्टर सुपरएडमिन कंसोल
+            {step === 'OTP' ? 'द्वि-चरणीय सुरक्षा सत्यापन (2FA OTP)' : 'NASVEN मास्टर सुपरएडमिन कंसोल'}
           </h2>
           <p className="text-xs text-slate-400 leading-relaxed">
-            नवसंगणकः मल्टीवेंचर्स (ओपीसी) प्राइवेट लिमिटेड के केंद्रीय प्रबंधन पोर्टल में प्रवेश हेतु अधिकृत क्रेडेंशियल्स दर्ज करें।
+            {step === 'OTP'
+              ? `आपके अधिकृत ईमेल (${email.trim()}) पर भेजा गया 6-अंकीय सत्यापन कोड दर्ज करें।`
+              : 'नवसंगणकः मल्टीवेंचर्स (ओपीसी) प्राइवेट लिमिटेड के केंद्रीय प्रबंधन पोर्टल में प्रवेश हेतु अधिकृत क्रेडेंशियल्स दर्ज करें।'}
           </p>
         </div>
 
@@ -77,50 +128,94 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
           </div>
         )}
 
-        <form onSubmit={handleLogin} className="space-y-4">
-          <div>
-            <label className="block text-[11px] font-medium text-slate-300 mb-1.5">
-              Superadmin Email Address
-            </label>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+        {step === 'CREDENTIALS' ? (
+          <form onSubmit={handleCredentialsSubmit} className="space-y-4">
+            <div>
+              <label className="block text-[11px] font-medium text-slate-300 mb-1.5">Superadmin Email Address</label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@nasven.com"
+                  className="w-full pl-9 pr-3 py-2.5 bg-slate-950/80 border border-slate-800 rounded-xl text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-amber-500/60 transition"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-slate-300 mb-1.5">Master Password</label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••••••"
+                  className="w-full pl-9 pr-3 py-2.5 bg-slate-950/80 border border-slate-800 rounded-xl text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-amber-500/60 transition"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition cursor-pointer disabled:opacity-50"
+            >
+              {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <>सुरक्षित प्रवेश करें <ArrowRight className="w-3.5 h-3.5" /></>}
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleOtpSubmit} className="space-y-4">
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-[11px] font-medium text-slate-300">6-Digit Email OTP</label>
+                <span className={`text-[10px] font-mono ${countdown < 60 ? 'text-rose-400' : 'text-amber-400'}`}>
+                  शेष समय: {formatTime(countdown)}
+                </span>
+              </div>
               <input
-                type="email"
+                ref={otpInputRef}
+                type="text"
                 required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@nasven.com"
-                className="w-full pl-9 pr-3 py-2.5 bg-slate-950/80 border border-slate-800 rounded-xl text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-amber-500/60 transition"
+                maxLength={6}
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
+                placeholder="000000"
+                className="w-full text-center py-3 bg-slate-950 border border-amber-500/40 rounded-xl text-xl font-mono font-bold tracking-[0.5em] text-amber-300 placeholder:text-slate-700 focus:outline-none focus:border-amber-400 transition shadow-inner"
               />
             </div>
-          </div>
 
-          <div>
-            <label className="block text-[11px] font-medium text-slate-300 mb-1.5">
-              Master Password
-            </label>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••••••"
-                className="w-full pl-9 pr-3 py-2.5 bg-slate-950/80 border border-slate-800 rounded-xl text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-amber-500/60 transition"
-              />
+            <button
+              type="submit"
+              disabled={isLoading || otpCode.length !== 6 || countdown === 0}
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition cursor-pointer disabled:opacity-50"
+            >
+              {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <>सत्यापित करें एवं प्रवेश करें <ArrowRight className="w-3.5 h-3.5" /></>}
+            </button>
+
+            <div className="flex items-center justify-between pt-2 text-xs">
+              <button
+                type="button"
+                onClick={() => { setStep('CREDENTIALS'); setOtpCode(''); setError(null); }}
+                className="text-slate-400 hover:text-slate-200 flex items-center gap-1 transition cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" /> वापस जाएं
+              </button>
+              <button
+                type="button"
+                disabled={isLoading}
+                onClick={() => handleCredentialsSubmit()}
+                className="text-amber-400 hover:text-amber-300 flex items-center gap-1 transition cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" /> पुनः OTP भेजें
+              </button>
             </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition cursor-pointer disabled:opacity-50"
-          >
-            {isLoading ? 'सत्यापन जारी है...' : 'सुरक्षित प्रवेश करें'}
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </form>
+          </form>
+        )}
       </div>
     </div>
   );

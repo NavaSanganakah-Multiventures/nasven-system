@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ShieldCheck, LogOut, Cpu, Database } from 'lucide-react';
+import { ShieldCheck, LogOut, Cpu, Database, KeyRound } from 'lucide-react';
 import { VedicMuhurtaBar } from './vedic-muhurta-bar';
 
 interface AdminTopbarProps {
@@ -43,6 +43,11 @@ export function AdminTopbar({ activeTab, adminName, adminEmail, token, onLogout 
         <div className="hidden md:flex items-center gap-2 px-3 py-1 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-mono">
           <Cpu className="w-3.5 h-3.5 text-amber-400" />
           <span>Sovereign Core VPS</span>
+        </div>
+
+        <div className="hidden xl:flex items-center gap-1.5 px-3 py-1 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-mono">
+          <KeyRound className="w-3.5 h-3.5 text-amber-400" />
+          <span>2FA OTP Active ✓</span>
         </div>
 
         <div className="flex items-center gap-3 pl-2 border-l border-slate-800">
