@@ -21,7 +21,7 @@ nasven-system/
 │   ├── services/
 │   │   ├── core-api/              (Node.js 22 LTS + TypeScript + Hono.js on Port 3000)
 │   │   └── heavy-worker/          (Python 3.11 FastAPI Standalone Async Worker on Port 8000)
-│   ├── shared/database/           (In-Built Local PostgreSQL Schemas & Migrations 0001-0027)
+│   ├── shared/database/           (In-Built Local PostgreSQL Schemas & Migrations 0001-0028)
 │   ├── scripts/ci/                (Automated Modularity, Line-Limit & Schema Symmetry Verifiers)
 │   ├── tests/                     (End-to-End API Integration & Regression Test Suites)
 │   └── docs/                      (Authoritative Technical API Specifications - Zero Guesswork)
@@ -92,6 +92,12 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Selectable Ayanamsha Systems:** Mathematical support for 7 classical and modern ephemeris standards: Lahiri (Chitra Paksha), B.V. Raman, KP (Krishnamurti Padhdhati), Sri Yukteshwar, True Chitra Paksha, Surya Siddhanta, and Sayana (Tropical 0°).
 * **Geocentric vs Topocentric Coordinate Frames:** Classical Vedic Earth-center calculation frame (`geocentric`, Brihat Parashara Hora Shastra standard) vs surface observer with lunar and diurnal parallax (`topocentric`).
 * **High-Precision Janma Kundli PDF Pipeline:** Asynchronously offloaded to Python Heavy Worker (`POST /reports/deep`), generating branded Janma Patrika with authentic North Indian diamond chart grid, planetary nirayana positions, nakshatra padas, yogas, doshas & pariharas, automatically indexed into `media_files` for dual-zone streaming.
+
+### G. Sovereign Custom Integrations & Webhooks Engine (Rule 09.8)
+* **Inbound Scoped API Keys (`/api/v1/integrations/api-keys`):** Cryptographic 24-byte hex keys (`nas_live_...`) with fine-grained scopes (`crm:read`, `crm:write`, `books:read`, `books:write`, `desk:read`, `desk:write`, `lms:read`, `lms:write`, or `all`). Stored strictly as one-way SHA-256 hashes (`key_hash`) with automatic `last_used_at` telemetry.
+* **Outbound Event-Driven Webhooks (`/api/v1/integrations/webhooks`):** Automatic event dispatch for `invoice.created`, `invoice.paid`, `contact.created`, and `deal.won`. Every outbound payload is cryptographically signed with HMAC SHA-256 (`X-Nasven-Signature: sha256=...`) for tamper-proof consumer verification.
+* **Cryptographic Delivery Audit Trail (`organization_webhook_logs`):** Sub-millisecond latency tracking, HTTP status codes, and response bodies logged for full observability and debugging.
+* **Zero-Auth Inbound Ingestion (`POST /api/v1/integrations/incoming/:token`):** Secure tokenized webhook endpoints allowing third-party services (Typeform, Google Forms, WooCommerce, Shopify, Zapier) to ingest leads directly into `crm_contacts` or support tickets into `desk_tickets` without exposing user credentials.
 
 ---
 

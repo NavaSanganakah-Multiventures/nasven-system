@@ -8,6 +8,7 @@
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { BooksService } from '../books/books.service';
+import { WebhooksService } from '../integrations/webhooks.service';
 
 export class CrmDealsConversionController {
   /**
@@ -83,11 +84,14 @@ export class CrmDealsConversionController {
         [orgId, dealId, JSON.stringify(updatedCustom)]
       );
 
+      const wonDeal = updatedDealRes.rows[0];
+      WebhooksService.dispatchWebhookEvent(orgId, 'deal.won', { deal: wonDeal, invoice }).catch(() => {});
+
       return c.json({
         success: true,
         data: {
           message: 'Deal successfully converted to Books Invoice',
-          deal: updatedDealRes.rows[0],
+          deal: wonDeal,
           invoice,
         },
       }, 201);

@@ -6,6 +6,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { WebhooksService } from '../integrations/webhooks.service';
 
 export class CrmController {
   public static async listContacts(c: Context) {
@@ -85,7 +86,9 @@ export class CrmController {
           JSON.stringify(body.customFields || {}),
         ]
       );
-      return c.json({ success: true, data: res.rows[0] }, 201);
+      const contact = res.rows[0];
+      WebhooksService.dispatchWebhookEvent(orgId, 'contact.created', contact).catch(() => {});
+      return c.json({ success: true, data: contact }, 201);
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'INSERT_FAILED', message: err.message } }, 500);
     }
