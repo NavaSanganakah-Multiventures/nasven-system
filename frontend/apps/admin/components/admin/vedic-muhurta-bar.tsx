@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
-import { Sparkles, Sun, Moon, Zap, Shield, AlertTriangle, RefreshCw } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Sparkles, Sun, RefreshCw } from 'lucide-react';
 import { vedicApi, VedicMuhurta } from '@/lib/vedic-api';
 
 interface VedicMuhurtaBarProps {
@@ -32,21 +32,31 @@ export function VedicMuhurtaBar({ token }: VedicMuhurtaBarProps) {
   const [muhurta, setMuhurta] = useState<VedicMuhurta | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const fetchMuhurta = useCallback(async () => {
-    if (!token) return;
-    setLoading(true);
-    const res = await vedicApi.getCurrentMuhurta(token);
-    if (res.success && res.data?.muhurta) {
-      setMuhurta(res.data.muhurta);
-    }
-    setLoading(false);
-  }, [token]);
-
   useEffect(() => {
-    fetchMuhurta();
-    const interval = setInterval(fetchMuhurta, 60000);
-    return () => clearInterval(interval);
-  }, [fetchMuhurta]);
+    if (!token) return;
+    let ignore = false;
+
+    async function load() {
+      setLoading(true);
+      try {
+        const res = await vedicApi.getCurrentMuhurta(token as string);
+        if (!ignore && res.success && res.data?.muhurta) {
+          setMuhurta(res.data.muhurta);
+        }
+      } catch {
+        // Ignored in bar
+      } finally {
+        if (!ignore) setLoading(false);
+      }
+    }
+
+    load();
+    const interval = setInterval(load, 60000);
+    return () => {
+      ignore = true;
+      clearInterval(interval);
+    };
+  }, [token]);
 
   if (!muhurta) return null;
 
@@ -54,6 +64,17 @@ export function VedicMuhurtaBar({ token }: VedicMuhurtaBarProps) {
     hi: muhurta.choghadiya,
     isGood: muhurta.isAuspicious,
     color: 'text-slate-300 bg-slate-800 border-slate-700',
+  };
+
+  const handleManualRefresh = async () => {
+    if (!token || loading) return;
+    setLoading(true);
+    try {
+      const res = await vedicApi.getCurrentMuhurta(token);
+      if (res.success && res.data?.muhurta) setMuhurta(res.data.muhurta);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -90,7 +111,7 @@ export function VedicMuhurtaBar({ token }: VedicMuhurtaBarProps) {
 
       {/* Manual refresh button */}
       <button
-        onClick={fetchMuhurta}
+        onClick={handleManualRefresh}
         disabled={loading}
         title="ताज़ा करें (Refresh Vedic Muhurta)"
         className="p-1 rounded-md text-slate-400 hover:text-amber-400 hover:bg-slate-800 transition"

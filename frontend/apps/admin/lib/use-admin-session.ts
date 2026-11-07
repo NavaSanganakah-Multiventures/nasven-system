@@ -24,6 +24,57 @@ function subscribeAuth(callback: () => void) {
   };
 }
 
+let cachedUserRaw: string | null = null;
+let cachedUserSnapshot: Record<string, any> | null = null;
+
+function getAdminUserSnapshot(): Record<string, any> | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const u = localStorage.getItem('nasven_admin_user');
+    if (u === cachedUserRaw) {
+      return cachedUserSnapshot;
+    }
+    cachedUserRaw = u;
+    if (!u) {
+      cachedUserSnapshot = null;
+      return null;
+    }
+    const parsed = JSON.parse(u);
+    cachedUserSnapshot = parsed?.isSuperAdmin ? parsed : null;
+    return cachedUserSnapshot;
+  } catch {
+    cachedUserSnapshot = null;
+    return null;
+  }
+}
+
+let cachedTokenRaw: string | null = null;
+let cachedTokenUserRaw: string | null = null;
+let cachedTokenSnapshot: string | null = null;
+
+function getAdminTokenSnapshot(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const adminToken = localStorage.getItem('nasven_admin_token');
+    const u = localStorage.getItem('nasven_admin_user');
+    if (adminToken === cachedTokenRaw && u === cachedTokenUserRaw) {
+      return cachedTokenSnapshot;
+    }
+    cachedTokenRaw = adminToken;
+    cachedTokenUserRaw = u;
+    if (!adminToken || !u) {
+      cachedTokenSnapshot = null;
+      return null;
+    }
+    const parsed = JSON.parse(u);
+    cachedTokenSnapshot = parsed?.isSuperAdmin ? adminToken : null;
+    return cachedTokenSnapshot;
+  } catch {
+    cachedTokenSnapshot = null;
+    return null;
+  }
+}
+
 export function setAdminSession(token: string | null, user: any = null, refreshToken?: string | null) {
   if (typeof window === 'undefined') return;
   if (token && user?.isSuperAdmin) {
@@ -35,6 +86,12 @@ export function setAdminSession(token: string | null, user: any = null, refreshT
     localStorage.removeItem('nasven_admin_user');
     localStorage.removeItem('nasven_admin_refresh_token');
   }
+  // Invalidate snapshot cache
+  cachedUserRaw = null;
+  cachedUserSnapshot = null;
+  cachedTokenRaw = null;
+  cachedTokenUserRaw = null;
+  cachedTokenSnapshot = null;
   window.dispatchEvent(new Event(AUTH_EVENT));
 }
 
@@ -43,32 +100,13 @@ export function useAdminSession() {
 
   const adminUser = useSyncExternalStore<Record<string, any> | null>(
     subscribeAuth,
-    () => {
-      try {
-        const u = localStorage.getItem('nasven_admin_user');
-        if (!u) return null;
-        const parsed = JSON.parse(u);
-        return parsed?.isSuperAdmin ? parsed : null;
-      } catch {
-        return null;
-      }
-    },
+    getAdminUserSnapshot,
     () => null
   );
 
   const token = useSyncExternalStore(
     subscribeAuth,
-    () => {
-      try {
-        const adminToken = localStorage.getItem('nasven_admin_token');
-        const u = localStorage.getItem('nasven_admin_user');
-        if (!adminToken || !u) return null;
-        const parsed = JSON.parse(u);
-        return parsed?.isSuperAdmin ? adminToken : null;
-      } catch {
-        return null;
-      }
-    },
+    getAdminTokenSnapshot,
     () => null
   );
 

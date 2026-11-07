@@ -143,3 +143,4 @@ export function WebhooksPanel({ token, webhooks, logs, activeSubTab, onRefresh }
     </div>
   );
 }
+
