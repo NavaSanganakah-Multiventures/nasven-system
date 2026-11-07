@@ -19,6 +19,7 @@ const TAB_TITLES: Record<string, string> = {
   plans: 'Dynamic Subscription Plans & Quota Engine',
   tenants: 'Tenant Institutions & Organization Governance',
   smtp: 'Dual-Zone Enterprise SMTP Mailer Control',
+  'security-sessions': 'सत्र एवं 2FA सुरक्षा नियंत्रण (Active Sessions & 2FA Guard)',
   migrations: 'PostgreSQL DDL Migration Auditing & Schemas',
 };
 

@@ -136,6 +136,17 @@ export interface HostingStatusData {
   lastStatus: any;
 }
 
+export interface AdminSession {
+  id: string;
+  userId: string;
+  ipAddress: string;
+  userAgent: string;
+  deviceSummary: string;
+  isCurrent: boolean;
+  createdAt: string;
+  expiresAt: string;
+}
+
 export const adminApi = {
   async login(email: string, password: string) {
     const res = await adminFetch(`${BASE_URL}/auth/login`, {
@@ -349,6 +360,38 @@ export const adminApi = {
 
   async getHostingCaddyfile(token: string): Promise<{ success: boolean; data?: { caddyfile: string }; error?: any }> {
     const res = await adminFetch(`${BASE_URL}/hosting/caddyfile`, { headers: { Authorization: `Bearer ${token}` } });
+    return res.json();
+  },
+
+  async resendTwoFactor(twoFactorToken: string) {
+    const res = await adminFetch(`${BASE_URL}/auth/2fa/resend`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ twoFactorToken }),
+    });
+    return res.json();
+  },
+
+  async getActiveSessions(token: string): Promise<{ success: boolean; data?: { total: number; sessions: AdminSession[] }; error?: any }> {
+    const res = await adminFetch(`${BASE_URL}/auth/sessions`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.json();
+  },
+
+  async revokeSession(token: string, sessionId: string) {
+    const res = await adminFetch(`${BASE_URL}/auth/sessions/${sessionId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.json();
+  },
+
+  async revokeOtherSessions(token: string) {
+    const res = await adminFetch(`${BASE_URL}/auth/sessions/revoke-others`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
     return res.json();
   },
 };

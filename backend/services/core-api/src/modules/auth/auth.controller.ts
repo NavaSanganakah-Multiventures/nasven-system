@@ -7,8 +7,9 @@
 import { Context } from 'hono';
 import { AuthService } from './auth.service';
 import { MemberService } from './member.service';
-import { TwoFactorService } from './two-factor.service';
 import { PasswordResetService } from './password-reset.service';
+import { TwoFactorController } from './two-factor.controller';
+import { extractClientContext } from '../../core/security/client-context';
 import { enforceQuota } from '../subscriptions/quota.service';
 
 export class AuthController {
@@ -45,7 +46,8 @@ export class AuthController {
           400
         );
       }
-      const result = await AuthService.login(body.email, body.password);
+      const clientCtx = extractClientContext(c);
+      const result = await AuthService.login(body.email, body.password, clientCtx);
       return c.json({ success: true, data: result });
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'AUTH_FAILED', message: err.message } }, 401);
@@ -53,47 +55,19 @@ export class AuthController {
   }
 
   public static async verifyTwoFactor(c: Context) {
-    try {
-      const body = await c.req.json();
-      if (!body.twoFactorToken || !body.code) {
-        return c.json(
-          { success: false, error: { code: 'INVALID_INPUT', message: 'twoFactorToken and code are required' } },
-          400
-        );
-      }
-      const result = await TwoFactorService.verifyTwoFactor(body.twoFactorToken, body.code);
-      return c.json({ success: true, data: result });
-    } catch (err: any) {
-      return c.json({ success: false, error: { code: '2FA_FAILED', message: err.message } }, 401);
-    }
+    return TwoFactorController.verify(c);
+  }
+
+  public static async resendTwoFactor(c: Context) {
+    return TwoFactorController.resend(c);
   }
 
   public static async enableTwoFactor(c: Context) {
-    try {
-      const user = c.get('user');
-      const body = await c.req.json().catch(() => ({}));
-      const result = await TwoFactorService.enableTwoFactor(user.userId, body.method || 'EMAIL_OTP');
-      return c.json({ success: true, data: result });
-    } catch (err: any) {
-      return c.json({ success: false, error: { code: '2FA_ENABLE_FAILED', message: err.message } }, 400);
-    }
+    return TwoFactorController.enable(c);
   }
 
   public static async disableTwoFactor(c: Context) {
-    try {
-      const user = c.get('user');
-      const body = await c.req.json();
-      if (!body.currentPassword) {
-        return c.json(
-          { success: false, error: { code: 'INVALID_INPUT', message: 'currentPassword is required' } },
-          400
-        );
-      }
-      const result = await TwoFactorService.disableTwoFactor(user.userId, body.currentPassword);
-      return c.json({ success: true, data: result });
-    } catch (err: any) {
-      return c.json({ success: false, error: { code: '2FA_DISABLE_FAILED', message: err.message } }, 400);
-    }
+    return TwoFactorController.disable(c);
   }
 
   public static async forgotPassword(c: Context) {

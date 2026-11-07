@@ -17,6 +17,7 @@ import {
   Key,
   HardDriveDownload,
   Cpu,
+  ShieldCheck,
 } from 'lucide-react';
 
 interface AdminSidebarProps {
@@ -35,6 +36,7 @@ export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {
     { id: 'verification', label: 'Verification Queue', icon: Clock3 },
     { id: 'plans', label: 'Subscription Plans', icon: CreditCard },
     { id: 'smtp', label: 'Dual-Zone SMTP', icon: Mail },
+    { id: 'security-sessions', label: 'सत्र व 2FA सुरक्षा', icon: ShieldCheck },
     { id: 'migrations', label: 'Database Migrations', icon: Database },
     { id: 'hosting', label: 'Hosting & Domains', icon: Globe },
     { id: 'vps-ports', label: 'VPS Services & Ports', icon: Server },

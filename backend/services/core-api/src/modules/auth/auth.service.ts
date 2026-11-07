@@ -8,6 +8,7 @@ import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
 import { TwoFactorService } from './two-factor.service';
 import { MultiOrgService } from './multi-org.service';
+import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
 
 const ORGLESS_STUDENT_NAMESPACE = 'global_student';
 const ORGLESS_STUDENT_ROLE = 'STUDENT';
@@ -138,14 +139,22 @@ export class AuthService {
     };
   }
 
-  public static async login(email: string, pass: string) {
+  public static async login(email: string, pass: string, clientContext?: { ipAddress?: string; userAgent?: string }) {
     const emailNorm = email.toLowerCase().trim();
+    const lockout = LoginRateLimiter.checkLockout(emailNorm);
+    if (lockout.locked) {
+      throw new Error(`अत्यधिक असफल प्रयास। सुरक्षा कारणों से यह खाता ${lockout.waitSeconds} सेकंड के लिए अवरुद्ध है।`);
+    }
+
     const userRes = await db.query('SELECT * FROM users WHERE email = $1', [emailNorm]);
     const user = userRes.rows[0];
 
     if (!user || !(await CryptoEngine.comparePassword(pass, user.password_hash))) {
+      LoginRateLimiter.recordFailure(emailNorm);
       throw new Error('Invalid email or password');
     }
+
+    LoginRateLimiter.recordSuccess(emailNorm);
 
     if (user.is_two_factor_enabled) {
       return TwoFactorService.generateChallenge(user);
@@ -168,9 +177,9 @@ export class AuthService {
     const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
     await db.query(
-      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at)
-       VALUES ($1, $2, $3)`,
-      [user.id, refreshHash, expiresAt]
+      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, ip_address, user_agent)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [user.id, refreshHash, expiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null]
     );
 
     const memberships = await MultiOrgService.listMemberships(user.id, orgId);
