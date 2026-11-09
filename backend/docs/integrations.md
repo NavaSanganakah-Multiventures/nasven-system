@@ -276,3 +276,62 @@ Authorization: Bearer nas_live_dbbde48a7350714b1b365287f32997184e9301daec95e4e8
 * `POST https://api.nasven.com/api/v1/integrations/webhooks/:id/test`: Fires a `test.ping` envelope and records the delivery result.
 * `GET https://api.nasven.com/api/v1/integrations/webhooks/logs?webhookId=:id`: Retrieves delivery history including status codes, latency in ms, and response bodies.
 
+
+---
+
+### 2.9 Webhook Delivery Retries, Backoff & Attempt Telemetry (Migration 0034)
+
+Outbound webhooks are no longer single-shot. `WebhookDispatcher` (`modules/integrations/webhook.dispatcher.ts`) owns the delivery lifecycle while `WebhookSender` (`modules/integrations/webhook.sender.ts`) owns the transport.
+
+**Retry policy**
+
+| Condition | Retried? | Reason |
+| :-- | :-- | :-- |
+| Network error / DNS failure | ✅ | Transient by nature |
+| Timeout (`AbortError`, recorded as `408`) | ✅ | Slow receiver, worth another try |
+| `408`, `425`, `429` | ✅ | Explicit "try later" signals |
+| `5xx` | ✅ | Receiver-side fault |
+| Any other `4xx` | ❌ | Contract error — the receiver rejected the payload |
+
+**Schedule**
+
+1. Attempt 1 is **awaited** by the caller (no added latency for the API request that triggered the event).
+2. If attempt 1 fails with a retryable outcome, attempts 2 and 3 run **in the background** after a 1 s and 5 s backoff (`WEBHOOK_MAX_ATTEMPTS` can raise the cap to 5; `WEBHOOK_MAX_ATTEMPTS=1` disables retries).
+3. A manual test ping (`POST /webhooks/:id/test`) is always a **single-shot probe** — the operator sees the endpoint's real answer immediately, with no hidden retries.
+
+**Headers sent on every attempt**
+
+| Header | Meaning |
+| :-- | :-- |
+| `X-Nasven-Event` | Event name (`invoice.created`, `deal.won`, …) |
+| `X-Nasven-Signature` | `sha256=<HMAC-SHA256(secret, raw body)>` — identical on every retry |
+| `X-Nasven-Delivery` | Delivery id, **stable across attempts** — receivers should de-duplicate on this |
+| `X-Nasven-Attempt` | `n/max`, e.g. `2/3` |
+
+**Audit trail — `organization_webhook_logs` (one row per attempt)**
+
+| Column | Meaning |
+| :-- | :-- |
+| `attempt` | 1-based attempt number that produced this row |
+| `max_attempts` | Attempts allowed for this delivery |
+| `delivery_id` | Shared id across every attempt of the same envelope |
+| `next_retry_at` | Due time of the next attempt; `NULL` when the delivery is finished |
+| `is_success`, `response_status`, `response_body`, `duration_ms` | Unchanged from the original audit trail |
+
+**Operator queries**
+
+```sql
+-- Every attempt of one delivery, in order
+SELECT attempt, response_status, duration_ms, is_success, next_retry_at, created_at
+FROM organization_webhook_logs
+WHERE delivery_id = '<delivery-uuid>'
+ORDER BY attempt;
+
+-- Deliveries still owing an attempt
+SELECT delivery_id, webhook_id, MAX(attempt) AS attempts_done, MIN(next_retry_at) AS next_due
+FROM organization_webhook_logs
+WHERE is_success = FALSE AND next_retry_at IS NOT NULL
+GROUP BY delivery_id, webhook_id;
+```
+
+**Metrics:** `nasven_webhook_attempts_total{outcome}` and `nasven_webhook_deliveries_total{outcome}` — see `backend/docs/observability.md`.

@@ -224,6 +224,14 @@ jobs:
       - name: Execute LMS Marketplace & School Management Test Suite
         run: npx tsx backend/tests/test-marketplace-and-school.ts
 
+      # Observability & webhook retry suite runs on the in-memory mock store:
+      # it exercises /metrics access control, correlation ids and the retry
+      # backoff without touching production-shaped data.
+      - name: Execute Observability & Webhook Retry Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-observability-and-webhook-retry.ts
+
       - name: Execute Comprehensive Endpoint Verification
         run: bash backend/tests/test-all-endpoints.sh
 
