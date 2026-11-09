@@ -185,4 +185,31 @@ export class LmsLiveController {
       return c.json({ success: false, error: { code: 'END_SESSION_FAILED', message: err.message } }, 500);
     }
   }
+
+  public static async listAttendees(c: Context) {
+    const sessionId = c.req.param('session_id') || '';
+
+    try {
+      const res = await db.query(
+        `SELECT a.attendance_id, a.session_id, a.student_id, a.joined_at, a.left_at,
+                a.is_hand_raised, a.hand_raised_at, a.can_draw,
+                u.full_name as student_name, u.email as student_email
+         FROM lms_live_attendees a
+         LEFT JOIN users u ON a.student_id = u.id::text
+         WHERE a.session_id = $1
+         ORDER BY a.is_hand_raised DESC, a.joined_at ASC`,
+        [sessionId]
+      );
+      return c.json({
+        success: true,
+        data: {
+          total: res.rows.length,
+          attendees: res.rows,
+          handRaisedCount: res.rows.filter((r) => r.is_hand_raised).length,
+        },
+      });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'LIST_ATTENDEES_FAILED', message: err.message } }, 500);
+    }
+  }
 }

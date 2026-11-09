@@ -22,6 +22,7 @@ import {
 import { LiveSession } from '@/lib/lmsData';
 import { lmsAPI } from '@/lib/api';
 import { WhiteboardCanvas } from './WhiteboardCanvas';
+import { LiveKitRoomView } from './LiveKitRoomView';
 import confetti from 'canvas-confetti';
 
 interface LiveVedikaViewProps {
@@ -37,12 +38,13 @@ export const LiveVedikaView: React.FC<LiveVedikaViewProps> = ({ sessions }) => {
   const [selectedPollOption, setSelectedPollOption] = useState<number | null>(null);
   const [pollVoted, setPollVoted] = useState(false);
   const [pollData, setPollData] = useState(currentLive.activePoll);
-  const [livekitInfo, setLivekitInfo] = useState<{ roomName?: string; livekitUrl?: string; token?: string } | null>(null);
+  const [livekitInfo, setLivekitInfo] = useState<{ roomName?: string; livekitUrl?: string; token?: string; isInstructor?: boolean } | null>(null);
 
   useEffect(() => {
     async function fetchToken() {
       if (currentLive?.id) {
         try {
+          lmsAPI.joinSession(currentLive.id).catch(() => {});
           const res = await lmsAPI.getSessionToken(currentLive.id);
           if (res.success && res.data) {
             setLivekitInfo(res.data);
@@ -54,6 +56,14 @@ export const LiveVedikaView: React.FC<LiveVedikaViewProps> = ({ sessions }) => {
     }
     fetchToken();
   }, [currentLive?.id]);
+
+  const handleRaiseHand = async () => {
+    const nextState = !isHandRaised;
+    setIsHandRaised(nextState);
+    if (currentLive?.id) {
+      await lmsAPI.raiseHand(currentLive.id, nextState).catch(() => {});
+    }
+  };
 
   const [chatMessages, setChatMessages] = useState([
     {
@@ -196,7 +206,7 @@ export const LiveVedikaView: React.FC<LiveVedikaViewProps> = ({ sessions }) => {
           </div>
 
           <button
-            onClick={() => setIsHandRaised(!isHandRaised)}
+            onClick={handleRaiseHand}
             className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center space-x-2 transition cursor-pointer ${
               isHandRaised
                 ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/30'
@@ -204,7 +214,7 @@ export const LiveVedikaView: React.FC<LiveVedikaViewProps> = ({ sessions }) => {
             }`}
           >
             <Hand className={`w-4 h-4 ${isHandRaised ? 'animate-bounce' : ''}`} />
-            <span>{isHandRaised ? 'हाथ उठाया गया (कतार: 2)' : 'हाथ उठाएं'}</span>
+            <span>{isHandRaised ? 'हाथ उठाया गया (कतार: 1)' : 'हाथ उठाएं'}</span>
           </button>
         </div>
       </div>
@@ -214,42 +224,16 @@ export const LiveVedikaView: React.FC<LiveVedikaViewProps> = ({ sessions }) => {
         {/* Left Column: Live Video Canvas OR Whiteboard */}
         <div className="lg:col-span-2 space-y-4">
           {activeTab === 'whiteboard' ? (
-            <WhiteboardCanvas sessionId={currentLive.id} isInstructor={true} />
+            <WhiteboardCanvas sessionId={currentLive.id} isInstructor={Boolean(livekitInfo?.isInstructor)} />
           ) : (
-            <div className="relative aspect-video w-full rounded-2xl bg-black border border-slate-800 overflow-hidden flex flex-col justify-between p-4 shadow-2xl">
-            {/* Live Indicator Overlay */}
-            <div className="flex items-center justify-between text-xs">
-              <span className="flex items-center space-x-2 px-3 py-1 rounded-md bg-black/70 backdrop-blur-md text-amber-400 border border-amber-500/30">
-                <Radio className="w-3.5 h-3.5 text-rose-500 animate-pulse" />
-                <span>लाइव व्याख्यान कक्ष • {currentLive.acharya}</span>
-              </span>
-              <span className="px-2.5 py-1 rounded bg-black/60 text-slate-300 text-[11px] font-mono">
-                Ultra-Low Latency (48ms)
-              </span>
-            </div>
-
-            {/* Simulated Live Visual Stream */}
-            <div className="text-center my-auto p-6">
-              <div className="w-20 h-20 rounded-full bg-amber-500/10 border-2 border-amber-500/40 flex items-center justify-center mx-auto mb-4 animate-pulse">
-                <Video className="w-10 h-10 text-amber-400" />
-              </div>
-              <h3 className="text-base sm:text-lg font-semibold text-slate-200 font-serif">
-                {currentLive.acharya} जी का सजीव व्याख्यान प्रसारित हो रहा है
-              </h3>
-              <p className="text-xs text-slate-400 max-w-md mx-auto mt-2">
-                &ldquo;सूर्य सिद्धान्त के मध्यमाधिकार एवं अयनचलन सूत्रों का प्रत्यक्ष गणितीय विश्लेषण...&rdquo;
-              </p>
-            </div>
-
-            {/* Stream Footer */}
-            <div className="flex items-center justify-between text-xs text-slate-400 pt-3 border-t border-slate-800/80 bg-black/40 -mx-4 -mb-4 px-4 py-2">
-              <div className="flex items-center space-x-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-                <span>WebRTC Secure Link {livekitInfo?.roomName ? `(${livekitInfo.roomName})` : '(LiveKit Sovereign VPS Engine)'}</span>
-              </div>
-              <span>गुणवत्ता: 1080p 60fps</span>
-            </div>
-          </div>
+            <LiveKitRoomView
+              livekitUrl={livekitInfo?.livekitUrl}
+              token={livekitInfo?.token}
+              roomName={livekitInfo?.roomName}
+              isInstructor={Boolean(livekitInfo?.isInstructor)}
+              acharyaName={currentLive.acharya}
+              title={currentLive.title}
+            />
           )}
 
           {/* Interactive Live Instant Poll Widget */}

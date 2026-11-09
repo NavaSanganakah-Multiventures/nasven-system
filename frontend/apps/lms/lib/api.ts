@@ -211,6 +211,60 @@ export const lmsAPI = {
     }
   },
 
+  raiseHand: async (sessionId: string, isHandRaised: boolean = true) => {
+    try {
+      const res = await withRefresh(`/lms/live/sessions/${sessionId}/raise-hand`, {
+        method: 'POST',
+        body: JSON.stringify({ isHandRaised }),
+      });
+      return parseResult(res, 'हाथ उठाने की सूचना दर्ज नहीं हो सकी।');
+    } catch {
+      return networkError();
+    }
+  },
+
+  getSessionAttendees: async (sessionId: string) => {
+    try {
+      const res = await withRefresh(`/lms/live/sessions/${sessionId}/attendees`);
+      return parseResult(res, 'उपस्थित छात्रों की सूची लोड नहीं हुई।');
+    } catch {
+      return networkError();
+    }
+  },
+
+  lockWhiteboard: async (sessionId: string, isLocked: boolean) => {
+    try {
+      const res = await withRefresh(`/lms/live/sessions/${sessionId}/whiteboard/lock`, {
+        method: 'POST',
+        body: JSON.stringify({ isLocked }),
+      });
+      return parseResult(res, 'श्वेतपट्ट लॉक स्थिति नहीं बदली जा सकी।');
+    } catch {
+      return networkError();
+    }
+  },
+
+  grantDrawPermission: async (sessionId: string, studentId: string, canDraw: boolean) => {
+    try {
+      const res = await withRefresh(`/lms/live/sessions/${sessionId}/whiteboard/grant-draw`, {
+        method: 'POST',
+        body: JSON.stringify({ studentId, canDraw }),
+      });
+      return parseResult(res, 'चित्रण अनुमति अपडेट नहीं हो सकी।');
+    } catch {
+      return networkError();
+    }
+  },
+
+  endLiveSession: async (sessionId: string) => {
+    try {
+      const res = await withRefresh(`/lms/live/sessions/${sessionId}/end`, { method: 'POST' });
+      return parseResult(res, 'सत्र समाप्त करने में त्रुटि।');
+    } catch {
+      return networkError();
+    }
+  },
+
   getDoubts: async () => {
     try {
       const res = await withRefresh('/lms/doubts');
