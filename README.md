@@ -37,6 +37,7 @@ nasven-system/
 │       ├── books/                 (@nasven/books - Sovereign Accounting & ERP on Port 3103)
 │       ├── astrology/             (@nasven/astrology - Vedic Jyotish & Ephemeris on Port 3104)
 │       ├── yagya-ashram/          (@nasven/yagya-ashram - Yagya Ashram Sovereign Portal on Port 3105)
+│       ├── marketplace/           (@nasven/marketplace - Sovereign App & Integration Directory on Port 3106)
 │       └── nasven-site/           (@nasven/nasven-site - Corporate & Public Portal on Port 3001)
 │
 └── infrastructure/                [Sovereign VPS Engine & High-Availability Mesh]
@@ -105,6 +106,13 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Vastu Shastra Spatial Intelligence (`/api/v1/vedic-os/vastu`):** Maps campus and office quadrants into 16 cardinal/inter-cardinal zones. Cross-analyzes Books receivables (Agneya/Fire & Uttar/Water) and Desk employee stress (Nairritya/Earth & Vayavya/Air) to produce automated architectural and environmental energy remediation insights.
 * **Paninian Deterministic Grammar Parser (`/api/v1/vedic-os/parser`):** Computational Sanskrit-inspired linear $O(n)$ context-free state-machine parsers replacing catastrophic backtracking regex for corporate identifiers (PAN, GSTIN, CIN) in sub-100 microsecond execution time.
 
+### I. Zero-Impact Marketplace & Extension Ecosystem (Rule 13)
+* **Zero Core Pollution Law:** External communication tools (WhatsApp Cloud API, Plivo Telephony, Arattai) never contaminate core business logic. They connect via abstract provider interfaces (`IMessagingProvider`, `IVoiceCallProvider`) registered in `ExtensionProviderRegistry`.
+* **Write Once, Serve Everywhere:** Extensions written once are accessible across CRM (Click-to-Call, Send-WhatsApp), LMS (batch broadcasts, exam notifications), Books (payment reminders), and Desk (ticket status alerts).
+* **AES-256-GCM Sovereign Credential Vault:** Tenant configurations and vendor API secrets stored in `organization_extensions` are encrypted using in-house AES-256-GCM. Decryption occurs only at the instant of outbound dispatch.
+* **Sub-10ms Inbound Webhook Ingestion:** Inbound webhooks (`POST /api/v1/marketplace/webhooks/:slug`) verify HMAC-SHA256 signatures, parse inbound messages, and log to `extension_activity_logs` in sub-10ms.
+* **Dedicated Marketplace Portal (`frontend/apps/marketplace` on Port 3106):** 1-Click browsing, credential configuration, webhook endpoint display, and real-time communication audit trail at `marketplace.nasven.com`.
+
 ---
 
 ## 3. Getting Started & Development Commands
@@ -123,6 +131,7 @@ npm run dev:lms         # LMS / Aditya Anveshan Vedika (Port 3101)
 npm run dev:crm         # Sovereign CRM (Port 3102)
 npm run dev:books       # Sovereign Accounting & ERP (Port 3103)
 npm run dev:astrology   # Vedic Jyotish & Ephemeris (Port 3104)
+npm run dev:marketplace # Sovereign App Directory (Port 3106)
 ```
 
 ---

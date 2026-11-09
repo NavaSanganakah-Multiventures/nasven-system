@@ -22,6 +22,7 @@
 | 3103 | Books | books.nasven.com |
 | 3104 | Astrology | astrology.nasven.com |
 | 3105 | Yagya Ashram site | www.yagyaashram.com |
+| 3106 | Marketplace console | marketplace.nasven.com |
 | 7880 | LiveKit | livekit.nasven.com |
 | 8000 | Python Heavy Worker | internal (127.0.0.1:8000) |
 

@@ -9,6 +9,7 @@ import { CrmDealsController } from './crm.deals.controller';
 import { CrmDealsPipelineController } from './crm.deals.pipeline.controller';
 import { CrmDealsConversionController } from './crm.deals.conversion.controller';
 import { CrmProfile360Controller } from './crm.profile-360.controller';
+import { CrmCommsController } from './crm.comms.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { rbacMiddleware } from '../../middlewares/rbac.middleware';
 
@@ -24,6 +25,8 @@ crmRouter.post('/contacts/bulk', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), 
 crmRouter.put('/contacts/:id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmController.updateContact);
 crmRouter.delete('/contacts/:id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), CrmController.deleteContact);
 crmRouter.get('/contacts/:id/profile-360', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmProfile360Controller.getProfile360);
+crmRouter.post('/contacts/:id/call', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmCommsController.callContact);
+crmRouter.post('/contacts/:id/whatsapp', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmCommsController.sendWhatsApp);
 
 // Deals & Sales Pipeline
 crmRouter.get('/deals/summary', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmDealsPipelineController.getDealSummary);

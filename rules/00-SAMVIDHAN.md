@@ -41,6 +41,7 @@
 | `10-hyper-scale-performance.md` | Hyper-scale performance & billion-record laws (B-Tree RAM bounds, partitioning, async worker) |
 | `11-disaster-recovery.md` | Sovereign disaster recovery & encrypted backups (3-2-1 R2 vault, 1-command restore) |
 | `12-vedic-enterprise-operating-system.md` | Navasanganakah V-OS (Kal-Znyana Muhurta engine, Triguna psychometrics, Vastu spatial intelligence, Paninian CFG parsing) |
+| `13-marketplace-and-extensions-framework.md` | Marketplace & Zero-Impact Extension Framework (WhatsApp, Arattai, Plivo, unified provider adapters) |
 
 ## 4. Enforcement (नियम लागू करना)
 

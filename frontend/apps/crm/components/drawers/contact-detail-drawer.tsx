@@ -44,6 +44,8 @@ export function ContactDetailDrawer() {
 
   const [drawerTab, setDrawerTab] = useState<'profile' | 'mesh'>('profile');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [commsLoading, setCommsLoading] = useState<'call' | 'whatsapp' | null>(null);
+  const [commsNotice, setCommsNotice] = useState<string | null>(null);
 
   if (!activeContact) return null;
 
@@ -59,6 +61,58 @@ export function ContactDetailDrawer() {
   const cleanPhone = activeContact.phone.replace(/[^0-9]/g, '');
   const leadScore = activeContact.custom_fields.leadScore;
   const qualityTier = activeContact.custom_fields.qualityTier || (leadScore && leadScore >= 80 ? 'HOT' : 'WARM');
+
+  const handleCloudCall = async () => {
+    setCommsLoading('call');
+    setCommsNotice(null);
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('nasven_access_token') : null;
+      const res = await fetch(`/api/v1/crm/contacts/${activeContact.id}/call`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ sayText: `Connecting with ${activeContact.first_name}` }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setCommsNotice('Cloud Call initiated via Telephony extension!');
+      } else {
+        window.location.href = `tel:${activeContact.phone}`;
+      }
+    } catch {
+      window.location.href = `tel:${activeContact.phone}`;
+    } finally {
+      setCommsLoading(null);
+    }
+  };
+
+  const handleCloudWhatsApp = async () => {
+    setCommsLoading('whatsapp');
+    setCommsNotice(null);
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('nasven_access_token') : null;
+      const res = await fetch(`/api/v1/crm/contacts/${activeContact.id}/whatsapp`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ message: `Namaste ${activeContact.first_name} ji! Thank you for reaching out.` }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setCommsNotice('WhatsApp message sent via Cloud API extension!');
+      } else {
+        window.open(`https://wa.me/${cleanPhone}`, '_blank');
+      }
+    } catch {
+      window.open(`https://wa.me/${cleanPhone}`, '_blank');
+    } finally {
+      setCommsLoading(null);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/40 backdrop-blur-xs">
@@ -166,31 +220,39 @@ export function ContactDetailDrawer() {
                   )}
                 </div>
 
-                {/* Quick Actions Strip */}
-                <div className="grid grid-cols-3 gap-2">
-                  <a
-                    href={`tel:${activeContact.phone}`}
-                    className="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-sky-500 text-neutral-700 dark:text-neutral-300 transition-colors"
-                  >
-                    <Phone className="w-3.5 h-3.5 text-sky-500" />
-                    <span>Call</span>
-                  </a>
-                  <a
-                    href={`https://wa.me/${cleanPhone}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-emerald-500 text-neutral-700 dark:text-neutral-300 transition-colors"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5 text-emerald-500" />
-                    <span>WhatsApp</span>
-                  </a>
-                  <a
-                    href={`mailto:${activeContact.email}`}
-                    className="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-indigo-500 text-neutral-700 dark:text-neutral-300 transition-colors"
-                  >
-                    <Mail className="w-3.5 h-3.5 text-indigo-500" />
-                    <span>Email</span>
-                  </a>
+                {/* Quick Actions Strip (Marketplace Telephony & WhatsApp Extensions) */}
+                <div className="space-y-1.5">
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      onClick={handleCloudCall}
+                      disabled={commsLoading !== null}
+                      className="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-sky-500 text-neutral-700 dark:text-neutral-300 transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-sky-500" />
+                      <span>{commsLoading === 'call' ? 'Calling...' : 'Call'}</span>
+                    </button>
+                    <button
+                      onClick={handleCloudWhatsApp}
+                      disabled={commsLoading !== null}
+                      className="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-emerald-500 text-neutral-700 dark:text-neutral-300 transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>{commsLoading === 'whatsapp' ? 'Sending...' : 'WhatsApp'}</span>
+                    </button>
+                    <a
+                      href={`mailto:${activeContact.email}`}
+                      className="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-indigo-500 text-neutral-700 dark:text-neutral-300 transition-colors"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-indigo-500" />
+                      <span>Email</span>
+                    </a>
+                  </div>
+                  {commsNotice && (
+                    <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 flex items-center justify-between">
+                      <span>{commsNotice}</span>
+                      <button onClick={() => setCommsNotice(null)} className="text-neutral-400 hover:text-neutral-200 ml-1 text-xs">×</button>
+                    </div>
+                  )}
                 </div>
 
                 {/* 3D AI Lead Scoring & Cognitive Core Engine */}
