@@ -8,6 +8,7 @@ import { Context } from 'hono';
 import { SecuritySettingsService } from './security-settings.service';
 import { SecurityAuditService } from './security-audit.service';
 import { extractClientContext } from '../../core/security/client-context';
+import { extractClientIp } from '../../core/security/ip-guard';
 
 export class SecuritySettingsController {
   public static async getOverview(c: Context) {
@@ -89,6 +90,43 @@ export class SecuritySettingsController {
       );
 
       return c.json({ success: true, data: result });
+    } catch (err: any) {
+      return c.json({ success: false, error: { message: err.message } }, 400);
+    }
+  }
+
+  public static async getIpPerimeter(c: Context) {
+    try {
+      const user = c.get('user');
+      if (!user) return c.json({ success: false, error: { message: 'Unauthorized' } }, 401);
+      if (!user.isSuperAdmin) {
+        return c.json({ success: false, error: { message: 'Superadmin privileges required' } }, 403);
+      }
+
+      const clientIp = extractClientIp(c);
+      const data = SecuritySettingsService.getIpPerimeterStatus(clientIp);
+      return c.json({ success: true, data });
+    } catch (err: any) {
+      return c.json({ success: false, error: { message: err.message } }, 400);
+    }
+  }
+
+  public static async testIp(c: Context) {
+    try {
+      const user = c.get('user');
+      if (!user) return c.json({ success: false, error: { message: 'Unauthorized' } }, 401);
+      if (!user.isSuperAdmin) {
+        return c.json({ success: false, error: { message: 'Superadmin privileges required' } }, 403);
+      }
+
+      const body = await c.req.json();
+      const ip = body?.ip?.trim();
+      if (!ip) {
+        return c.json({ success: false, error: { message: 'जाँच हेतु IP पता अनिवार्य है।' } }, 400);
+      }
+
+      const data = SecuritySettingsService.testIp(ip);
+      return c.json({ success: true, data });
     } catch (err: any) {
       return c.json({ success: false, error: { message: err.message } }, 400);
     }

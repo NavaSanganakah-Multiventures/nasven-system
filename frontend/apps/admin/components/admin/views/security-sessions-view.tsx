@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, Laptop, Smartphone, Trash2, RefreshCw, AlertTriangle, KeyRound, Lock, CheckCircle2, Shield, Key } from 'lucide-react';
+import { ShieldCheck, Laptop, Smartphone, Trash2, RefreshCw, AlertTriangle, KeyRound, Lock, CheckCircle2, Shield, Key, Globe } from 'lucide-react';
 import { adminApi, AdminSession } from '@/lib/admin-api';
 import { SecurityAuditTable } from './security-audit-table';
 import { SecurityCredentialsForm } from './security-credentials-form';
+import { SecurityIpPerimeter } from './security-ip-perimeter';
 
 interface SecuritySessionsViewProps {
   token: string | null;
@@ -12,7 +13,7 @@ interface SecuritySessionsViewProps {
 }
 
 export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsViewProps) {
-  const [activeTab, setActiveTab] = useState<'sessions' | 'audit' | 'credentials'>('sessions');
+  const [activeTab, setActiveTab] = useState<'sessions' | 'ip-perimeter' | 'audit' | 'credentials'>('sessions');
   const [sessions, setSessions] = useState<AdminSession[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [actionMessage, setActionMessage] = useState<{ text: string; isError: boolean } | null>(null);
@@ -151,6 +152,12 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
           <Laptop className="w-3.5 h-3.5" /> सक्रिय सत्र ({sessions.length})
         </button>
         <button
+          onClick={() => setActiveTab('ip-perimeter')}
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${activeTab === 'ip-perimeter' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'text-slate-400 hover:text-slate-200'}`}
+        >
+          <Globe className="w-3.5 h-3.5" /> IP परिधि सुरक्षा
+        </button>
+        <button
           onClick={() => setActiveTab('audit')}
           className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${activeTab === 'audit' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'text-slate-400 hover:text-slate-200'}`}
         >
@@ -218,10 +225,13 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
         </div>
       )}
 
-      {/* Tab 2: Security Audit Logs */}
+      {/* Tab 2: IP Perimeter Guard */}
+      {activeTab === 'ip-perimeter' && <SecurityIpPerimeter token={token} />}
+
+      {/* Tab 3: Security Audit Logs */}
       {activeTab === 'audit' && <SecurityAuditTable token={token} />}
 
-      {/* Tab 3: Password & Credentials */}
+      {/* Tab 4: Password & Credentials */}
       {activeTab === 'credentials' && <SecurityCredentialsForm token={token} adminEmail={adminEmail} />}
     </div>
   );
