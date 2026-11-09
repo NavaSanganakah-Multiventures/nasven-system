@@ -135,6 +135,18 @@ export class MarketplaceController {
     }
   }
 
+  public static async getStats(c: Context) {
+    const orgId = c.get('orgId') || c.get('user')?.orgId;
+    if (!orgId) return c.json({ success: false, error: 'Organization context required' }, 400);
+
+    try {
+      const stats = await MarketplaceService.getStats(orgId);
+      return c.json({ success: true, data: stats });
+    } catch (err: any) {
+      return c.json({ success: false, error: err.message }, 500);
+    }
+  }
+
   public static async handleWebhookGet(c: Context) {
     const slug = c.req.param('slug');
     const mode = c.req.query('hub.mode');

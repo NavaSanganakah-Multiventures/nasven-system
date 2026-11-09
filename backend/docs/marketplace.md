@@ -76,7 +76,33 @@ curl -X GET "https://api.nasven.com/api/v1/marketplace/catalog"
 
 ---
 
-### 2.2 Get Installed Extensions (`GET /api/v1/marketplace/installed`)
+### 2.2 Get Marketplace Activity Stats (`GET /api/v1/marketplace/stats`)
+Requires JWT authentication with active `org_id`. Returns organization aggregated communication telemetry.
+
+**cURL Request:**
+```bash
+curl -X GET "https://api.nasven.com/api/v1/marketplace/stats" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "x-org-id: <ORG_ID>"
+```
+
+**Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "totalCatalog": 3,
+    "activeInstalled": 2,
+    "messagesDispatched": 142,
+    "voiceCallsConnected": 49,
+    "webhooksIngested": 88
+  }
+}
+```
+
+---
+
+### 2.3 Get Installed Extensions (`GET /api/v1/marketplace/installed`)
 Requires JWT authentication with active `org_id`. Returns tenant's installed extensions without exposing raw decrypted secrets.
 
 **cURL Request:**
