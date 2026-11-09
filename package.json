@@ -19,6 +19,7 @@
     "test:vedic": "tsx backend/scripts/verify-vedic-os.ts",
     "test:observability": "tsx backend/tests/test-observability-and-webhook-retry.ts",
     "test:ai-staff": "tsx backend/tests/test-ai-staff-foundation.ts",
+    "test:ai-staff-approvals": "tsx backend/tests/test-ai-staff-approvals.ts",
     "lint": "eslint .",
     "clean": "next clean",
     "dev:books": "npm --prefix frontend/apps/books run dev -- -p 3103",

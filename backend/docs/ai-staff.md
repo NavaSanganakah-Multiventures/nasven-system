@@ -104,8 +104,39 @@ Queries are org-scoped from the caller's context (never from the policy body), c
 | `/api/v1/ai-staff/policies/:id/status` | POST | `{ "status": "ACTIVE" \| "PAUSED" \| "DRAFT" }` |
 | `/api/v1/ai-staff/policies/:id/dry-run` | POST | Re-run the preview for a saved policy |
 | `/api/v1/ai-staff/actions` | GET | Action ledger (what the AI proposed/did) |
+| `/api/v1/ai-staff/approvals` | GET | Approval inbox (`?status=PENDING`) |
+| `/api/v1/ai-staff/approvals/:id/decide` | POST | `{ "decision": "APPROVE" \| "REJECT", "note"?: string }` |
+| `/api/v1/ai-staff/approvals/expire` | POST | Sweep stale pending approvals to `EXPIRED` |
+| `/api/v1/ai-staff/policies/:id/run` | POST | Manual execution of one policy (dashboard "run now") |
 
 Error codes: `POLICY_INVALID` (400), `POLICY_NOT_FOUND` (404), `AI_KILL_SWITCH_ON` (409).
+
+---
+
+## 5b. Approval inbox (Phase 1, slice 1)
+
+Because the default ceiling is `APPROVE`, every write action must wait for a human. `approval_requests` (migration `0037`) is that waiting room.
+
+| Rule | Behaviour |
+| :-- | :-- |
+| When a request is created | `resolveExecution` says a human is needed: `APPROVE` autonomy, a tool pinned to `APPROVE` (parent calls), or an amount above the tool threshold (₹25,000) |
+| Deadline | 48 hours from creation (`expires_at`) |
+| Decision | `APPROVE` → linked action becomes `READY` (slice 2 sends it) · `REJECT` → action becomes `SKIPPED` |
+| Double decide | Refused — `assertDecidable` rejects anything not `PENDING` or already expired |
+| Expiry | `POST /approvals/expire` (or a cron) sweeps stale rows to `EXPIRED` and skips their actions |
+| Audit | `decided_by`, `decided_at`, `decision_note` are stored on the row |
+
+**Executor order** (`policy.executor.ts`) — the same for manual, scheduled and event-triggered runs:
+
+1. kill switch → run `BLOCKED`, nothing else
+2. dry-run → `affected` and `totalAmountPaise`
+3. `affected === 0` → run `DONE`, clean no-op
+4. quiet hours (outreach tools only) → run `BLOCKED`
+5. daily action cap → run `BLOCKED`, owner must notice
+6. autonomy mapping → `SUGGESTED` / `PENDING_APPROVAL` / `READY`
+7. ledger row + approval row (when needed)
+
+Slice 1 stops at `READY` on purpose: no message leaves the platform until the sender in slice 2 exists.
 
 ---
 
@@ -135,7 +166,7 @@ The suite asserts the safety properties, not just the happy path: default ceilin
 
 ## 8. Next (Phase 1 / Phase 2)
 
-1. Absence pack: send WhatsApp (marketplace `IMessagingProvider`), SMS fallback, per-parent dedupe, opt-out register, `max_per_day` enforcement, quiet hours.
+1. Absence pack (slice 2): a sender that consumes `READY` actions — WhatsApp via the marketplace `IMessagingProvider`, SMS fallback, per-parent dedupe, opt-out register, `max_per_day` enforcement.
 2. Fees ladder: 5 stages, `stop_when: payment.received`, partial-payment handling.
 3. Dashboard: "aaj AI ne kya kiya / aapke faisle ka intezaar / kya kaam aaya" using `/actions`, `/policies` and `/settings`.
 4. Outcome attribution: `action_outcomes` written from `payment.received` and next-day attendance.

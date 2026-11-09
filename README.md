@@ -85,6 +85,7 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Kill switch:** `POST /api/v1/ai-staff/kill-switch` pauses every policy at once; activation is refused (HTTP 409 `AI_KILL_SWITCH_ON`) while it is on.
 * **Internal event bus:** `event_outbox` + `EventDispatcher` (outbox pattern, `FOR UPDATE SKIP LOCKED`, squared backoff) turns domain events into policy runs; `attendance.marked` is the first producer. Phase 0 records what it *would* do (`agent_actions`, `PENDING_APPROVAL`) — message sending starts in Phase 1.
 * **Ledger:** `agent_actions` and `action_outcomes` power the dashboard ("aaj kya kiya") and the closed loop ("kya kaam aaya").
+* **Approval inbox:** `approval_requests` (migration 0037) holds every action that needs a human — `APPROVE`-level policies, approval-pinned tools (parent calls) and amounts above ₹25,000 even at `AUTO`/`FULL`. `GET /api/v1/ai-staff/approvals` + `POST /approvals/:id/decide`; approve moves the action to `READY`, reject to `SKIPPED`, 48-hour deadline, double-decide refused.
 
 ### C. In-House Security & Role Isolation (Rule 02)
 * **Single Universal Identity:** All users reside strictly in `users`. Roles are strictly isolated per organization in `organization_members` (`uq_org_user`).
