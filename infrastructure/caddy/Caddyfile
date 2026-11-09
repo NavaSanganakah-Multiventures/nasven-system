@@ -158,3 +158,14 @@ https://astro.navasanganakah.com {
         import proxy_opts
     }
 }
+
+# 11. NASVEN Marketplace & Extension Directory (Port 3106)
+https://marketplace.nasven.com {
+    tls /etc/ssl/nasven/cert.pem /etc/ssl/nasven/key.pem
+    encode zstd gzip
+    import security_headers
+
+    reverse_proxy 127.0.0.1:3106 {
+        import proxy_opts
+    }
+}

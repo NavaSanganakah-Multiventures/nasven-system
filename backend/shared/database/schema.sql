@@ -316,3 +316,48 @@ CREATE TABLE IF NOT EXISTS security_audit_logs (
     metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Master Marketplace Extensions Directory
+CREATE TABLE IF NOT EXISTS marketplace_extensions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    slug VARCHAR(64) NOT NULL UNIQUE,
+    name VARCHAR(128) NOT NULL,
+    category VARCHAR(64) NOT NULL,
+    provider VARCHAR(64) NOT NULL,
+    description TEXT,
+    icon_url VARCHAR(255),
+    required_fields JSONB NOT NULL DEFAULT '[]'::jsonb,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tenant-Scoped Installed Extensions with Encrypted Credentials
+CREATE TABLE IF NOT EXISTS organization_extensions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    extension_id UUID NOT NULL REFERENCES marketplace_extensions(id) ON DELETE CASCADE,
+    is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    config_encrypted TEXT NOT NULL,
+    webhook_secret VARCHAR(128),
+    installed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    installed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_org_extension UNIQUE (org_id, extension_id)
+);
+
+-- Unified Activity & Call/Message Audit Log
+CREATE TABLE IF NOT EXISTS extension_activity_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    extension_id UUID NOT NULL REFERENCES marketplace_extensions(id) ON DELETE CASCADE,
+    channel VARCHAR(64) NOT NULL,
+    direction VARCHAR(20) NOT NULL,
+    recipient VARCHAR(255),
+    sender VARCHAR(255),
+    status VARCHAR(50) NOT NULL DEFAULT 'SENT',
+    duration_seconds INTEGER DEFAULT 0,
+    external_reference_id VARCHAR(128),
+    recording_url TEXT,
+    payload_summary JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

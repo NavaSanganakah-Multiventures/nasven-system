@@ -340,3 +340,62 @@ curl -X POST https://api.nasven.com/api/v1/crm/deals/ca556a01-7d3b-4a3f-96f8-3e5
   }
 }
 ```
+
+
+---
+
+## 5. Extension-Powered Communication Quick Actions (Rule 13)
+
+### 5.1 Click-to-Call Contact (`POST /api/v1/crm/contacts/:id/call`)
+Initiates an outbound telephony call to the contact's phone number using the installed Marketplace telephony extension (e.g., Plivo).
+
+**cURL Request:**
+```bash
+curl -X POST "https://api.nasven.com/api/v1/crm/contacts/ca556a01-7d3b-4a3f-96f8-3e597429bf8e/call" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "x-org-id: <ORG_ID>" \
+  -H "Content-Type: application/json" \
+  -d '{"sayText": "Connecting with our senior academic counselor"}'
+```
+
+**Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "message": "Call initiated to Ramesh (+919876543210)",
+  "data": {
+    "callUuid": "e7b02941-8c41-482a-bc91-20941fa9dae2",
+    "status": "INITIATED",
+    "provider": "Plivo Telephony Engine",
+    "startedAt": "2026-11-09T09:36:00.000Z"
+  }
+}
+```
+
+---
+
+### 5.2 Send WhatsApp to Contact (`POST /api/v1/crm/contacts/:id/whatsapp`)
+Sends an official Meta WhatsApp Cloud message to the contact's phone number using the installed Marketplace WhatsApp extension.
+
+**cURL Request:**
+```bash
+curl -X POST "https://api.nasven.com/api/v1/crm/contacts/ca556a01-7d3b-4a3f-96f8-3e597429bf8e/whatsapp" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "x-org-id: <ORG_ID>" \
+  -H "Content-Type: application/json" \
+  -d '{"message": "Namaste Ramesh ji! Your admission details have been processed."}'
+```
+
+**Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "message": "WhatsApp message sent to Ramesh (+919876543210)",
+  "data": {
+    "messageId": "wamid.HBgLMzkxOTgyNzM...",
+    "status": "SENT",
+    "provider": "Meta WhatsApp Cloud API",
+    "sentAt": "2026-11-09T09:35:00.000Z"
+  }
+}
+```

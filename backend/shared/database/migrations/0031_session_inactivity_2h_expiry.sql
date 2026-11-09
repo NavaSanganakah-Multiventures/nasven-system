@@ -18,4 +18,3 @@ CREATE INDEX IF NOT EXISTS idx_sessions_last_active
     ON user_sessions (last_active_at DESC);
 
 COMMIT;
-

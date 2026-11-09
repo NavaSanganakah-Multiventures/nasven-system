@@ -19,7 +19,8 @@
     "test:vedic": "tsx backend/scripts/verify-vedic-os.ts",
     "lint": "eslint .",
     "clean": "next clean",
-    "dev:books": "npm --prefix frontend/apps/books run dev -- -p 3103"
+    "dev:books": "npm --prefix frontend/apps/books run dev -- -p 3103",
+    "dev:marketplace": "npm --prefix frontend/apps/marketplace run dev -- -p 3106"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.5",

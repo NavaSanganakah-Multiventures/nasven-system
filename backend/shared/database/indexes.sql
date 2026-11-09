@@ -75,3 +75,12 @@ CREATE INDEX IF NOT EXISTS idx_tc_org_number ON lms_transfer_certificates (org_i
 CREATE INDEX IF NOT EXISTS idx_tc_scholar ON lms_transfer_certificates (scholar_id);
 CREATE INDEX IF NOT EXISTS idx_tc_verification ON lms_transfer_certificates (verification_hash);
 CREATE INDEX IF NOT EXISTS idx_cert_org_type ON lms_student_certificates (org_id, certificate_type, issue_date DESC);
+
+-- Marketplace & Integration Framework Indexes
+CREATE INDEX IF NOT EXISTS idx_marketplace_extensions_slug ON marketplace_extensions (slug);
+CREATE INDEX IF NOT EXISTS idx_marketplace_extensions_cat ON marketplace_extensions (category, is_active);
+CREATE INDEX IF NOT EXISTS idx_org_extensions_org ON organization_extensions (org_id, is_enabled);
+CREATE INDEX IF NOT EXISTS idx_org_extensions_ext ON organization_extensions (extension_id);
+CREATE INDEX IF NOT EXISTS idx_extension_logs_org ON extension_activity_logs (org_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_extension_logs_channel ON extension_activity_logs (channel, status);
+CREATE INDEX IF NOT EXISTS idx_extension_logs_ref ON extension_activity_logs (external_reference_id);
