@@ -4,9 +4,9 @@
 
 1. No TypeScript file in `backend/services/core-api/src` may exceed **250 lines**
    (CI-enforced by `ci:check-limits`). Warnings start at 220.
-3. **No exemptions.** AI, observability and event modules obey the same limit — split
+2. **No exemptions.** AI, observability and event modules obey the same limit — split
    by concern (`*.parser.ts`, `*.compiler.ts`, `*.store.ts`) instead of raising the cap.
-2. Frontend apps follow the same limit as stated in their MODULE_GUIDE —
+3. Frontend apps follow the same limit as stated in their MODULE_GUIDE —
    split into sub-modules (`*parts.tsx`, `*modals.tsx`) before exceeding it.
 
 ## 2. Type & Lint Gates
