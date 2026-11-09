@@ -1,6 +1,7 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * CRM Routes
+ * Rule 12 — Sub-250 Lines Modular Implementation | Rule 13 — Zero-Impact Extensibility
  */
 
 import { Hono } from 'hono';
@@ -25,7 +26,11 @@ crmRouter.post('/contacts/bulk', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), 
 crmRouter.put('/contacts/:id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmController.updateContact);
 crmRouter.delete('/contacts/:id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), CrmController.deleteContact);
 crmRouter.get('/contacts/:id/profile-360', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmProfile360Controller.getProfile360);
+
+// Communications Quick Actions (Click-to-Call, Bridge, SMS, WhatsApp)
 crmRouter.post('/contacts/:id/call', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmCommsController.callContact);
+crmRouter.post('/contacts/:id/bridge-call', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmCommsController.bridgeCallContact);
+crmRouter.post('/contacts/:id/sms', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmCommsController.sendSms);
 crmRouter.post('/contacts/:id/whatsapp', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmCommsController.sendWhatsApp);
 
 // Deals & Sales Pipeline
