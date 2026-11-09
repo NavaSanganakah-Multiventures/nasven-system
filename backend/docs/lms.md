@@ -206,6 +206,36 @@ Content-Type: application/json
   }
   ```
 
+### 2.7 List Session Attendees & Hand-Raise Queue
+* **URL:** `GET https://api.nasven.com/api/v1/lms/live/sessions/:session_id/attendees`
+* **Method:** `GET`
+* **RBAC:** Authenticated (`OWNER`, `ADMIN`, `MANAGER`, `STUDENT`)
+* **Headers:** `Authorization: Bearer <accessToken>` (Required)
+* **Success Response (200 OK):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "total": 1,
+      "handRaisedCount": 1,
+      "attendees": [
+        {
+          "attendance_id": "att_1729891234_xyz",
+          "session_id": "live_1729891234_abcde",
+          "student_id": "usr_student_001",
+          "student_name": "Aditya Narayan Sharma",
+          "student_email": "student@nasven.com",
+          "is_hand_raised": true,
+          "hand_raised_at": "2026-10-27T11:15:00.000Z",
+          "can_draw": false,
+          "joined_at": "2026-10-27T11:02:15.000Z",
+          "left_at": null
+        }
+      ]
+    }
+  }
+  ```
+
 ---
 
 ## 3. Collaborative Vector Whiteboard (Ultra-Low-RAM)

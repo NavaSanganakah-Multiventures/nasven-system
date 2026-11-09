@@ -85,6 +85,7 @@ lmsRouter.post('/gamification/badges', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGE
 // 6. Live Vedika Sessions (LiveKit WebRTC & Collaborative Whiteboard)
 lmsRouter.get('/live/sessions', LmsLiveController.listSessions);
 lmsRouter.get('/live/sessions/:session_id', LmsLiveController.getSession);
+lmsRouter.get('/live/sessions/:session_id/attendees', LmsLiveController.listAttendees);
 lmsRouter.post('/live/sessions', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsLiveController.createSession);
 lmsRouter.post('/live/sessions/:session_id/token', LmsLiveController.generateToken);
 lmsRouter.get('/live/sessions/:session_id/token', LmsLiveController.generateToken);

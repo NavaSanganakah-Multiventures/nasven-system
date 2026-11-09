@@ -13,6 +13,7 @@ import {
   Palette,
   CheckCircle2,
   Lock,
+  Unlock,
 } from 'lucide-react';
 import { lmsAPI } from '@/lib/api';
 
@@ -47,6 +48,7 @@ export const WhiteboardCanvas: React.FC<WhiteboardCanvasProps> = ({
   const [isDrawing, setIsDrawing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
+  const [isLocked, setIsLocked] = useState(true);
 
   const colors = [
     { label: 'Gold', value: '#f59e0b' },
@@ -141,6 +143,9 @@ export const WhiteboardCanvas: React.FC<WhiteboardCanvasProps> = ({
         if (res.success && res.data?.whiteboardState?.elements) {
           setElements(res.data.whiteboardState.elements);
         }
+        if (res.success && res.data?.isLocked !== undefined) {
+          setIsLocked(res.data.isLocked);
+        }
       } catch (e) {
         console.warn('Failed to fetch initial whiteboard state:', e);
       }
@@ -213,6 +218,16 @@ export const WhiteboardCanvas: React.FC<WhiteboardCanvasProps> = ({
       setSaveStatus('त्रुटि हुई');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleToggleLock = async () => {
+    const nextLocked = !isLocked;
+    setIsLocked(nextLocked);
+    try {
+      await lmsAPI.lockWhiteboard(sessionId, nextLocked);
+    } catch {
+      // Non-blocking
     }
   };
 
@@ -316,6 +331,21 @@ export const WhiteboardCanvas: React.FC<WhiteboardCanvasProps> = ({
 
           {isInstructor && (
             <button
+              onClick={handleToggleLock}
+              className={`flex items-center space-x-1 px-2.5 py-1 rounded-lg text-[11px] cursor-pointer border ${
+                isLocked
+                  ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                  : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+              }`}
+              title={isLocked ? 'छात्रों के लिए अनलॉक करें' : 'छात्रों के लिए लॉक करें'}
+            >
+              {isLocked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+              <span>{isLocked ? 'छात्र लॉक' : 'चित्रण खुला'}</span>
+            </button>
+          )}
+
+          {isInstructor && (
+            <button
               onClick={handleSave}
               disabled={isSaving}
               className="flex items-center space-x-1 px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-[11px] cursor-pointer"
@@ -343,6 +373,8 @@ export const WhiteboardCanvas: React.FC<WhiteboardCanvasProps> = ({
         <div className="absolute bottom-3 left-3 flex items-center space-x-2 px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-md border border-slate-800 text-[10px] text-slate-400">
           <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
           <span>वेक्टर श्वेतपट्ट • अवयव संख्या: {elements.length}</span>
+          <span className="text-slate-600">|</span>
+          <span className="text-amber-400">{isLocked ? 'छात्र केवल दृश्य (Read-Only)' : 'छात्र चित्रण सक्रिय'}</span>
           <span className="text-slate-600">|</span>
           <span>बैंडविड्थ: &lt; 2 KB/s</span>
         </div>
