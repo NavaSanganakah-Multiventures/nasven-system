@@ -1,0 +1,141 @@
+# AI Staff — Phase 0 Foundation Specification
+
+**Module:** `/api/v1/ai-staff`
+**Brand:** NASVEN
+**Parent Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED
+**RBAC:** `OWNER`, `ADMIN` (org-scoped; org comes from the verified JWT, never a header)
+**Tables:** `org_ai_settings`, `agent_policies`, `policy_versions`, `policy_runs`, `agent_actions`, `action_outcomes`, `event_outbox` (migration `0036_ai_staff_foundation.sql`)
+
+---
+
+## 1. What Phase 0 delivers
+
+AI Staff is the layer where the platform works on its own: an organization writes its rule in plain Hindi/English, NASVEN AI compiles it into a machine-readable policy, shows exactly what it would do today, and then keeps doing it — within the autonomy the organization allowed.
+
+Phase 0 builds the foundation only:
+
+| Capability | Status in Phase 0 |
+| :-- | :-- |
+| Autonomy ceiling + quiet hours + caps per org | ✅ Done |
+| Kill switch (pause every policy at once) | ✅ Done |
+| Natural-language policy compiler (deterministic + AI fallback) | ✅ Done |
+| Policy validation against a fixed tool/event catalogue | ✅ Done |
+| Dry-run preview (how many, how much, which names) | ✅ Done (fees, absence, call) |
+| Policy lifecycle (DRAFT → ACTIVE → PAUSED) + immutable versions | ✅ Done |
+| Internal event bus (outbox) + dispatcher matching policies | ✅ Done |
+| Action ledger + outcome table | ✅ Done (write paths; sending is Phase 1) |
+| **Actually sending WhatsApp/SMS/calls** | ⛔ Phase 1 (absence pack) / Phase 2 (fees ladder) |
+| Dashboard UI | ⛔ Phase 1 (API is ready for it) |
+
+**Important:** the dispatcher records what it *would* do (`agent_actions.status = PENDING_APPROVAL`, `payload.phase = 0`). No message leaves the platform in Phase 0 — this is deliberate, so the loop can be observed safely before it is allowed to speak to parents.
+
+---
+
+## 2. Autonomy model
+
+Autonomy is a **ceiling**, not a global switch. The org sets a ceiling; every policy picks a level inside it. Two hard caps sit above both:
+
+1. **Tool ceiling** — some tools can never exceed a level (parent calls = `APPROVE`, refunds/plan changes do not exist as tools at all).
+2. **Org ceiling** — set by the OWNER via `PUT /settings`.
+
+| Level | Behaviour |
+| :-- | :-- |
+| `SUGGEST` | Proposals only; a human does everything |
+| `APPROVE` | Fully prepared, one click to execute (default) |
+| `AUTO` | Runs inside limits, daily digest to the owner |
+| `FULL` | Runs autonomously, only exceptions raise alerts |
+
+Defaults are conservative on purpose: ceiling `APPROVE`, quiet hours `21:00–09:00`, 200 actions/day, 20 calls/day, ₹1,000 monthly AI cost cap.
+
+---
+
+## 3. Policy compiler
+
+Two paths, in this order:
+
+1. **Deterministic parser** (`policy.parser.ts`) — regex + vocabulary for the phrasings owners actually type. Free, instant, predictable. Understands Hinglish and Devanagari:
+   * `har Somwar subah 9 baje bakaya fees ka reminder bhejo` → `lms.send_fee_reminder`, cron `0 09 * * 1`
+   * `jo bachche lagatar teen din nahi aaye unke ghar call karo` → `lms.propose_parent_call`, `APPROVE`
+   * `har Ravivar shaam 6 baje report bhejo` → `lms.send_weekly_digest`, cron `0 18 * * 0`
+2. **AI fallback** — the existing `AiOrchestrator` (Gemini / Cloudflare / Catalyst / deterministic adapters) with a strict JSON instruction listing the allowed tools and triggers. If the model replies `{"unsupported": true}` the API returns a clear "samajh nahi paya" with an example instead of guessing.
+
+**Neither path is trusted.** Every result goes through `validatePolicy`, which enforces:
+
+* `PolicySchema` (zod) — shape, cron present for `schedule`, event/field present for the other trigger types
+* tool exists in `policy.catalog.ts`
+* event name exists in the event catalogue; threshold field is supported
+* autonomy ≤ tool ceiling **and** ≤ org ceiling
+
+Failures raise `PolicyValidationError` → HTTP 400 with a `details[]` array explaining exactly which rule failed.
+
+---
+
+## 4. Dry-run preview
+
+`POST /policies/preview` and `POST /policies/:id/dry-run` return:
+
+```json
+{
+  "supported": true,
+  "tool": "lms.send_fee_reminder",
+  "affected": 18,
+  "totalAmountPaise": 46200000,
+  "samples": [{ "label": "Aarav Sharma", "detail": "INV-2026-0114 · ₹12,500" }],
+  "note": null
+}
+```
+
+Queries are org-scoped from the caller's context (never from the policy body), capped at 200 rows, and return only 5 samples. Supported today: fee reminder, invoice reminder, absence alert, absentees list, parent-call proposal. Other tools return `supported: false` rather than a misleading zero.
+
+---
+
+## 5. API
+
+| Endpoint | Method | Purpose |
+| :-- | :-- | :-- |
+| `/api/v1/ai-staff/settings` | GET | Read ceiling, quiet hours, caps, kill switch |
+| `/api/v1/ai-staff/settings` | PUT | Update settings (validated + clamped) |
+| `/api/v1/ai-staff/kill-switch` | POST | `{ "on": true }` pauses every policy |
+| `/api/v1/ai-staff/catalog` | GET | Tools, events, threshold fields (for the dashboard) |
+| `/api/v1/ai-staff/policies/preview` | POST | `{ "text": "..." }` → understood policy + dry run |
+| `/api/v1/ai-staff/policies` | POST | `{ "text": "...", "activate": false }` → save (DRAFT) |
+| `/api/v1/ai-staff/policies` | GET | List policies of the org |
+| `/api/v1/ai-staff/policies/:id` | GET | One policy |
+| `/api/v1/ai-staff/policies/:id/status` | POST | `{ "status": "ACTIVE" \| "PAUSED" \| "DRAFT" }` |
+| `/api/v1/ai-staff/policies/:id/dry-run` | POST | Re-run the preview for a saved policy |
+| `/api/v1/ai-staff/actions` | GET | Action ledger (what the AI proposed/did) |
+
+Error codes: `POLICY_INVALID` (400), `POLICY_NOT_FOUND` (404), `AI_KILL_SWITCH_ON` (409).
+
+---
+
+## 6. Internal event bus
+
+Producers write to `event_outbox`; `EventDispatcher` (in-process loop, started from `server.ts`, stopped on SIGTERM) claims a batch with `FOR UPDATE SKIP LOCKED`, matches the org's `ACTIVE` event-triggered policies, writes a `policy_runs` row and records the action.
+
+* Retries: squared backoff, `max_attempts` (5) then `DEAD`.
+* Kill switch on: runs are recorded as `BLOCKED` and nothing else happens.
+* First producer shipped: `attendance.marked` from `lms.school.controller.ts` (`markAttendance`). It is fire-and-forget, so the request never waits.
+
+Event catalogue lives in `policy.catalog.ts` (`EVENT_CATALOG`). Adding an event means adding it there **and** in the producer — a policy naming an unlisted event is rejected at compile time.
+
+---
+
+## 7. Verification
+
+```bash
+npx tsx backend/tests/test-ai-staff-foundation.ts   # no database needed (mock store)
+npm run ci:check-limits
+npx tsc --noEmit && npm run lint
+```
+
+The suite asserts the safety properties, not just the happy path: default ceiling, clamping, rejection of unknown tools/events/levels, tool-ceiling vs org-ceiling precedence, kill-switch blocking, and that the dispatcher tolerates an empty or unreadable outbox.
+
+---
+
+## 8. Next (Phase 1 / Phase 2)
+
+1. Absence pack: send WhatsApp (marketplace `IMessagingProvider`), SMS fallback, per-parent dedupe, opt-out register, `max_per_day` enforcement, quiet hours.
+2. Fees ladder: 5 stages, `stop_when: payment.received`, partial-payment handling.
+3. Dashboard: "aaj AI ne kya kiya / aapke faisle ka intezaar / kya kaam aaya" using `/actions`, `/policies` and `/settings`.
+4. Outcome attribution: `action_outcomes` written from `payment.received` and next-day attendance.

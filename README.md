@@ -78,6 +78,14 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Correlation IDs:** Every response carries `X-Request-Id` (generated with `crypto.randomUUID()` or propagated when supplied) and the 500 handler echoes it as `error.requestId`. All request logs are single-line JSON (`event: "http_request"` with `request_id`, `route`, `status`, `duration_ms`, `org_id`, `user_id`) — filterable with `jq` and ready for any log collector.
 * **Webhook Delivery Retries:** Outbound webhooks retry transient failures (network error, timeout, `408`, `425`, `429`, `5xx`) with exponential backoff (1s, 5s; max 3 attempts by default, `WEBHOOK_MAX_ATTEMPTS` override) while `4xx` contract errors stay final. Attempt 1 is awaited; retries run in the background so an API response never waits on a slow subscriber. Every attempt is logged in `organization_webhook_logs` with `attempt`, `max_attempts`, a shared `delivery_id` (`X-Nasven-Delivery`, for receiver de-duplication), `next_retry_at`, and the `X-Nasven-Attempt: n/max` header.
 
+### B3. AI Staff — Proactive Agent Foundation (Rule 09.9)
+* **Autonomy as a ceiling:** `PUT /api/v1/ai-staff/settings` sets the org ceiling (`SUGGEST` | `APPROVE` | `AUTO` | `FULL`, default `APPROVE`) plus quiet hours, daily action/call caps and a monthly AI cost cap. No policy can run above the ceiling, and specific tools (parent calls) are pinned lower still.
+* **Natural-language policies:** `POST /api/v1/ai-staff/policies/preview` takes a Hindi/English sentence ("har Somwar subah 9 baje bakaya fees ka reminder bhejo") and returns the machine-readable policy it understood **plus a dry-run** (how many entities, how much money, real sample names). A deterministic parser handles common phrasings with no model call; the existing AI orchestrator handles the rest.
+* **Nothing runs untrusted:** every policy is validated against a fixed tool/event catalogue (`policy.catalog.ts`), the tool's own ceiling and the org ceiling before it can be saved.
+* **Kill switch:** `POST /api/v1/ai-staff/kill-switch` pauses every policy at once; activation is refused (HTTP 409 `AI_KILL_SWITCH_ON`) while it is on.
+* **Internal event bus:** `event_outbox` + `EventDispatcher` (outbox pattern, `FOR UPDATE SKIP LOCKED`, squared backoff) turns domain events into policy runs; `attendance.marked` is the first producer. Phase 0 records what it *would* do (`agent_actions`, `PENDING_APPROVAL`) — message sending starts in Phase 1.
+* **Ledger:** `agent_actions` and `action_outcomes` power the dashboard ("aaj kya kiya") and the closed loop ("kya kaam aaya").
+
 ### C. In-House Security & Role Isolation (Rule 02)
 * **Single Universal Identity:** All users reside strictly in `users`. Roles are strictly isolated per organization in `organization_members` (`uq_org_user`).
 * **Educational Single-School Limit (Default ON):** Schools/Gurukuls enforce statutory single regular enrollment limits requiring Transfer Certificates (TC), while permitting custom coaching policies.
@@ -168,6 +176,7 @@ npx tsx backend/tests/test-admin-ip-allowlist.ts               # Superadmin IP G
 npx tsx backend/tests/test-plivo-telephony-and-sms.ts          # Plivo Telephony & SMS Provider Engine
 npx tsx backend/tests/test-books-crm-sync-and-plivo-ui.ts      # Books <-> CRM Unified Sync & Telephony Bridge
 npx tsx backend/tests/test-observability-and-webhook-retry.ts   # /metrics, Correlation IDs & Webhook Retry Backoff
+npx tsx backend/tests/test-ai-staff-foundation.ts              # AI Staff: autonomy, policy compiler, dry-run, kill switch, event bus
 ```
 
 ---
