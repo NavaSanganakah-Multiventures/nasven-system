@@ -104,6 +104,7 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Rule 12 (Sub-250 Lines):** No single file in `backend/services/core-api/src` may exceed 250 lines. Modularity is enforced by CI.
 * **Rule 13 (Real-Time API Docs):** Whenever an endpoint is added or modified, `backend/docs/<module>.md` MUST be updated in the exact same turn.
 * **Rule 14 (README Synchronization):** Whenever major architectural laws, modules, or capabilities are introduced, the root `README.md` MUST be updated in the exact same turn.
+* **Rules 14 & 15 (Autonomous Agents, Observability):** `rules/14-autonomous-agents.md` governs AI Staff (autonomy ceiling, tool catalogue, approval classes, kill switch, voice, coding agents); `rules/15-observability.md` governs metrics, logs, correlation ids and the `/metrics` lockdown.
 
 ### F. Sovereign Vedic Astrology & Ephemeris Engine (Rule 09.5)
 * **Selectable Ayanamsha Systems:** Mathematical support for 7 classical and modern ephemeris standards: Lahiri (Chitra Paksha), B.V. Raman, KP (Krishnamurti Padhdhati), Sri Yukteshwar, True Chitra Paksha, Surya Siddhanta, and Sayana (Tropical 0°).
