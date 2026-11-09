@@ -251,6 +251,10 @@ CREATE TABLE IF NOT EXISTS organization_webhook_logs (
     response_body TEXT,
     duration_ms INTEGER,
     is_success BOOLEAN NOT NULL DEFAULT FALSE,
+    attempt SMALLINT NOT NULL DEFAULT 1,
+    max_attempts SMALLINT NOT NULL DEFAULT 3,
+    delivery_id UUID,
+    next_retry_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

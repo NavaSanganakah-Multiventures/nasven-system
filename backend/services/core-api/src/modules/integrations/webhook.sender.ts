@@ -1,0 +1,99 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Webhook Sender — single-attempt transport with HMAC signing
+ *
+ * Keeps the transport concern (HTTP, timeout, signature, retryability
+ * classification) separate from the delivery orchestration in
+ * `webhook.dispatcher.ts`. Rule 12 compliant.
+ */
+
+import crypto from 'crypto';
+import type { WebhookEnvelope, WebhookRecord } from './integrations.types';
+
+export interface AttemptOutcome {
+  status: number | null;
+  bodyText: string | null;
+  isSuccess: boolean;
+  durationMs: number;
+  retryable: boolean;
+}
+
+export const DEFAULT_TIMEOUT_MS = 8000;
+/** Delay inserted BEFORE attempt N+1 (index 0 = before attempt 2). */
+export const BACKOFF_MS = [1000, 5000];
+
+export const backoffFor = (nextAttempt: number): number =>
+  BACKOFF_MS[Math.min(nextAttempt - 2, BACKOFF_MS.length - 1)] ?? BACKOFF_MS[BACKOFF_MS.length - 1];
+
+/** 408 (timeout), 425 (too early), 429 (rate limited) and 5xx are worth retrying. */
+export const isRetryableStatus = (status: number | null): boolean => {
+  if (status === null) return true; // network error / timeout
+  if (status === 408 || status === 425 || status === 429) return true;
+  return status >= 500;
+};
+
+export class WebhookSender {
+  public static sign(secret: string, payload: string): string {
+    return crypto.createHmac('sha256', secret).update(payload).digest('hex');
+  }
+
+  public static headers(
+    envelope: WebhookEnvelope,
+    signature: string,
+    attempt: number,
+    maxAttempts: number
+  ): Record<string, string> {
+    return {
+      'Content-Type': 'application/json',
+      'User-Agent': 'Nasven-Webhooks/1.0',
+      'X-Nasven-Event': String(envelope.event),
+      'X-Nasven-Signature': `sha256=${signature}`,
+      'X-Nasven-Delivery': envelope.id,
+      'X-Nasven-Attempt': `${attempt}/${maxAttempts}`,
+    };
+  }
+
+  /** Performs exactly one HTTP attempt. Never throws. */
+  public static async sendOnce(
+    webhook: WebhookRecord,
+    envelope: WebhookEnvelope,
+    signature: string,
+    attempt: number,
+    maxAttempts: number,
+    timeoutMs: number = DEFAULT_TIMEOUT_MS
+  ): Promise<AttemptOutcome> {
+    const serialized = JSON.stringify(envelope);
+    const start = Date.now();
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const response = await fetch(webhook.url, {
+        method: 'POST',
+        headers: this.headers(envelope, signature, attempt, maxAttempts),
+        body: serialized,
+        signal: controller.signal,
+      });
+
+      const bodyText = (await response.text()).slice(0, 1000);
+      return {
+        status: response.status,
+        bodyText,
+        isSuccess: response.ok,
+        durationMs: Date.now() - start,
+        retryable: !response.ok && isRetryableStatus(response.status),
+      };
+    } catch (err: any) {
+      const isTimeout = err?.name === 'AbortError';
+      return {
+        status: isTimeout ? 408 : 502,
+        bodyText: `Delivery Error: ${err?.message || 'unknown error'}`.slice(0, 1000),
+        isSuccess: false,
+        durationMs: Date.now() - start,
+        retryable: true,
+      };
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+}
