@@ -6,10 +6,14 @@
 
 import { Hono } from 'hono';
 import { MarketplaceController } from './marketplace.controller';
+import { plivoRouter } from './plivo.routes';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { rbacMiddleware } from '../../middlewares/rbac.middleware';
 
 export const marketplaceRouter = new Hono();
+
+// Plivo Specialized Telephony & SMS Sub-Router
+marketplaceRouter.route('/plivo', plivoRouter);
 
 // Public / Webhook Endpoints (External callers: Meta, Plivo, Arattai)
 marketplaceRouter.get('/catalog', MarketplaceController.getCatalog);
@@ -43,4 +47,3 @@ marketplaceRouter.get(
   rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']),
   MarketplaceController.getActivityLogs
 );
-

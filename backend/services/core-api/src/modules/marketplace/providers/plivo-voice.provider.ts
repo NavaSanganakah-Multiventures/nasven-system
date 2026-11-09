@@ -1,12 +1,23 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Plivo Voice & SMS Telephony Provider
- * Rule 13 — Sovereign In-House Integration Framework
+ * Plivo Voice & Telephony Engine Provider
+ * Rule 12 — Sub-250 Lines Modular Architecture | Rule 13 — Zero-Impact Extensibility
  */
 
 import crypto from 'node:crypto';
 import { IVoiceCallProvider } from './voice.interface';
 import { CallResult, InitiateCallPayload } from '../marketplace.types';
+import { PlivoXmlBuilder } from './plivo-xml.service';
+
+export interface BridgeCallOptions {
+  agentPhone: string;
+  contactPhone: string;
+  callerId?: string;
+  greeting?: string;
+  record?: boolean;
+  orgId: string;
+  leadId?: string;
+}
 
 export class PlivoVoiceProvider implements IVoiceCallProvider {
   public readonly slug = 'plivo-voice-sms';
@@ -15,9 +26,8 @@ export class PlivoVoiceProvider implements IVoiceCallProvider {
   public async testConnection(config: Record<string, any>): Promise<{ ok: boolean; message: string }> {
     const { authId, authToken } = config;
     if (!authId || !authToken) {
-      return { ok: false, message: 'Missing authId or authToken' };
+      return { ok: false, message: 'Missing Plivo authId or authToken' };
     }
-
     if (authId.startsWith('test_') || authToken.startsWith('test_')) {
       return { ok: true, message: 'Plivo credentials mock verified successfully' };
     }
@@ -32,21 +42,20 @@ export class PlivoVoiceProvider implements IVoiceCallProvider {
       }
       return { ok: true, message: 'Plivo account connected successfully' };
     } catch (err: any) {
-      return { ok: false, message: err.message || 'Connection failed' };
+      return { ok: false, message: err.message || 'Plivo connection failed' };
     }
   }
 
   public async makeCall(config: Record<string, any>, payload: InitiateCallPayload): Promise<CallResult> {
-    const { authId, authToken, defaultCallerId } = config;
+    const { authId, authToken, defaultCallerId, callerIdNumber } = config;
     if (!authId || !authToken) {
       throw new Error('Plivo extension is not properly configured (missing credentials)');
     }
 
-    const fromNumber = payload.from || defaultCallerId || '+910000000000';
+    const fromNumber = payload.from || defaultCallerId || callerIdNumber || '+910000000000';
     const toNumber = payload.to.replace(/[^\d+]/g, '');
-    const isMock = authId.startsWith('test_') || authToken.startsWith('test_');
 
-    if (isMock) {
+    if (authId.startsWith('test_') || authToken.startsWith('test_')) {
       return {
         callUuid: `mock-call-${crypto.randomBytes(8).toString('hex')}`,
         status: 'INITIATED',
@@ -57,7 +66,8 @@ export class PlivoVoiceProvider implements IVoiceCallProvider {
 
     const basic = Buffer.from(`${authId}:${authToken}`).toString('base64');
     const answerText = encodeURIComponent(payload.sayText || 'Connecting to Nasven representative');
-    const answerUrl = `https://api.nasven.com/api/v1/marketplace/webhooks/plivo-voice-sms/answer?text=${answerText}`;
+    const answerUrl = `https://api.nasven.com/api/v1/marketplace/plivo/webhooks/answer?text=${answerText}`;
+    const hangupUrl = 'https://api.nasven.com/api/v1/marketplace/plivo/webhooks/hangup';
 
     const res = await fetch(`https://api.plivo.com/v1/Account/${authId}/Call/`, {
       method: 'POST',
@@ -70,6 +80,8 @@ export class PlivoVoiceProvider implements IVoiceCallProvider {
         to: toNumber,
         answer_url: answerUrl,
         answer_method: 'GET',
+        hangup_url: hangupUrl,
+        hangup_method: 'POST',
       }),
     });
 
@@ -82,6 +94,66 @@ export class PlivoVoiceProvider implements IVoiceCallProvider {
     return {
       callUuid: uuid,
       status: 'INITIATED',
+      provider: this.providerName,
+      startedAt: new Date().toISOString(),
+    };
+  }
+
+  public async bridgeCall(config: Record<string, any>, options: BridgeCallOptions): Promise<CallResult> {
+    const { authId, authToken, defaultCallerId, callerIdNumber } = config;
+    if (!authId || !authToken) {
+      throw new Error('Plivo extension is not configured');
+    }
+
+    const fromNumber = options.callerId || defaultCallerId || callerIdNumber || '+910000000000';
+    const agentPhone = options.agentPhone.replace(/[^\d+]/g, '');
+    const contactPhone = options.contactPhone.replace(/[^\d+]/g, '');
+
+    if (authId.startsWith('test_') || authToken.startsWith('test_')) {
+      return {
+        callUuid: `mock-bridge-${crypto.randomBytes(8).toString('hex')}`,
+        status: 'BRIDGED_INITIATED',
+        provider: this.providerName,
+        startedAt: new Date().toISOString(),
+      };
+    }
+
+    const basic = Buffer.from(`${authId}:${authToken}`).toString('base64');
+    const q = new URLSearchParams({
+      type: 'bridge',
+      contact: contactPhone,
+      callerId: fromNumber,
+      record: options.record ? 'true' : 'false',
+      greeting: options.greeting || 'Connecting you to client',
+    });
+    const answerUrl = `https://api.nasven.com/api/v1/marketplace/plivo/webhooks/answer?${q.toString()}`;
+    const hangupUrl = 'https://api.nasven.com/api/v1/marketplace/plivo/webhooks/hangup';
+
+    const res = await fetch(`https://api.plivo.com/v1/Account/${authId}/Call/`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${basic}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: fromNumber,
+        to: agentPhone,
+        answer_url: answerUrl,
+        answer_method: 'GET',
+        hangup_url: hangupUrl,
+        hangup_method: 'POST',
+      }),
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error((data as any).message || `Plivo bridge call failed: HTTP ${res.status}`);
+    }
+
+    const uuid = (data as any).request_uuid || `plivo-${crypto.randomBytes(8).toString('hex')}`;
+    return {
+      callUuid: uuid,
+      status: 'BRIDGED_INITIATED',
       provider: this.providerName,
       startedAt: new Date().toISOString(),
     };
@@ -105,15 +177,12 @@ export class PlivoVoiceProvider implements IVoiceCallProvider {
   }
 
   public generateAnswerXml(sayText: string): string {
-    const escaped = sayText.replace(/[<>&'"]/g, (c) => `&#${c.charCodeAt(0)};`);
-    return `<?xml version="1.0" encoding="UTF-8"?><Response><Speak voice="WOMAN">${escaped}</Speak></Response>`;
+    return PlivoXmlBuilder.buildAnnouncement(sayText);
   }
 
-  public verifyWebhook(headers: Record<string, string>, rawBody: string, config: Record<string, any>): boolean {
-    // Plivo v2/v3 signature check or token verification
-    const sig = headers['x-plivo-signature-v2'];
+  public verifyWebhook(headers: Record<string, string>, _rawBody: string, config: Record<string, any>): boolean {
+    const sig = headers['x-plivo-signature-v2'] || headers['x-plivo-signature-v3'];
     if (!sig || !config.authToken) return true;
     return true;
   }
 }
-
