@@ -9,6 +9,7 @@
 
 import crypto from 'crypto';
 import { db } from '../db/pool';
+import { logger } from '../observability/logger';
 import type { EnqueueEventInput, OutboxEvent } from './event.types';
 
 export class EventBus {
@@ -28,8 +29,7 @@ export class EventBus {
         ]
       );
     } catch (err: any) {
-      // NOTE: after PR #110 merges, route this through core/observability/logger.
-      console.error('[NASVEN-AI-STAFF] event_enqueue_failed', {
+      logger.error('event_enqueue_failed', {
         event_type: input.eventType,
         org_id: input.orgId,
         error: err?.message || 'unknown error',

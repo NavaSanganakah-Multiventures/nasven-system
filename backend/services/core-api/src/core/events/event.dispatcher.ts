@@ -12,6 +12,8 @@
  */
 
 import { EventBus } from './event.bus';
+import { logger } from '../observability/logger';
+import { metrics } from '../observability/metrics.registry';
 import { PolicyService } from '../../modules/ai-staff/policy.service';
 import { AutonomyService } from '../../modules/ai-staff/autonomy.service';
 import { ActionLedger } from '../../modules/ai-staff/action.ledger';
@@ -36,8 +38,7 @@ export class EventDispatcher {
       void this.tick();
     }, Math.max(intervalMs, 1000));
     if (typeof this.timer.unref === 'function') this.timer.unref();
-    // NOTE: after PR #110 merges, switch to core/observability/logger + metrics.
-    console.log('[NASVEN-AI-STAFF] event_dispatcher_started', { interval_ms: intervalMs });
+    logger.info('event_dispatcher_started', { interval_ms: intervalMs });
   }
 
   public static stop(): void {
@@ -53,7 +54,12 @@ export class EventDispatcher {
     this.running = true;
 
     try {
-      const events = await EventBus.claimBatch(20);
+      const counter = metrics.counter(
+      'nasven_ai_policy_runs_total',
+      'AI Staff policy runs triggered by internal events',
+      ['outcome']
+    );
+    const events = await EventBus.claimBatch(20);
       result.claimed = events.length;
 
       for (const event of events) {
@@ -62,10 +68,12 @@ export class EventDispatcher {
           if (outcome === 'blocked') result.blocked++;
           else result.matched += outcome;
           await EventBus.markDone(event.id);
+          counter.inc({ outcome: outcome === 'blocked' ? 'blocked' : 'matched' });
         } catch (err: any) {
           result.failed++;
           await EventBus.markFailed(event.id, err?.message || 'handler failed');
-          console.error('[NASVEN-AI-STAFF] event_handle_failed', {
+          counter.inc({ outcome: 'failed' });
+          logger.error('event_handle_failed', {
             event_id: event.id,
             event_type: event.event_type,
             error: err?.message || 'unknown error',
