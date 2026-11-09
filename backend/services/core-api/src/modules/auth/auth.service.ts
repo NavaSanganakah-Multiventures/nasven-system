@@ -15,9 +15,7 @@ const ORGLESS_STUDENT_NAMESPACE = 'global_student';
 const ORGLESS_STUDENT_ROLE = 'STUDENT';
 const ORGLESS_STUDENT_PERMISSIONS = ['lms:read'];
 
-function orglessStudentNamespace(userId: string): string {
-  return `${ORGLESS_STUDENT_NAMESPACE}_${userId}`;
-}
+const orglessStudentNamespace = (userId: string) => `${ORGLESS_STUDENT_NAMESPACE}_${userId}`;
 
 async function resolveActiveMembership(
   userId: string,
@@ -47,13 +45,7 @@ async function resolveActiveMembership(
 
 export class AuthService {
   public static async register(params: {
-    email: string;
-    password: string;
-    fullName: string;
-    phone?: string;
-    orgName?: string;
-    role?: string;
-    portal?: string;
+    email: string; password: string; fullName: string; phone?: string; orgName?: string; role?: string; portal?: string;
   }) {
     const emailNorm = params.email.toLowerCase().trim();
     const passwordHash = await CryptoEngine.hashPassword(params.password);
@@ -100,28 +92,30 @@ export class AuthService {
     const astroApiKey = 'sk_live_' + CryptoEngine.generateSecureToken(24);
     await db.query(`INSERT INTO astrology_api_keys (user_id, api_key, status) VALUES ($1, $2, 'active') ON CONFLICT DO NOTHING`, [userId, astroApiKey]);
 
+    const rawRefreshToken = CryptoEngine.generateSecureToken(32);
+    const refreshHash = CryptoEngine.sha256(rawRefreshToken);
+    const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
+
+    const sessionRes = await db.query(
+      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, last_active_at)
+       VALUES ($1, $2, $3, CURRENT_TIMESTAMP) RETURNING id`,
+      [userId, refreshHash, expiresAt]
+    );
+    const sessionId = sessionRes.rows[0].id;
+
     const accessToken = CryptoEngine.signAccessToken({
       userId,
       email: emailNorm,
+      sessionId,
       orgId,
       role,
       permissions,
       isSuperAdmin: false,
     });
 
-    const rawRefreshToken = CryptoEngine.generateSecureToken(32);
-    const refreshHash = CryptoEngine.sha256(rawRefreshToken);
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-
-    await db.query(
-      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at)
-       VALUES ($1, $2, $3)`,
-      [userId, refreshHash, expiresAt]
-    );
-
     return {
       user: { id: userId, email: emailNorm, fullName: params.fullName, orgId, role },
-      tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '15m' },
+      tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '2h' },
       astrologyApiKey: astroApiKey,
     };
   }
@@ -152,24 +146,26 @@ export class AuthService {
     const active = await resolveActiveMembership(user.id, user.last_active_org_id || null);
     const { orgId, role, permissions } = active;
 
+    const rawRefreshToken = CryptoEngine.generateSecureToken(32);
+    const refreshHash = CryptoEngine.sha256(rawRefreshToken);
+    const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
+
+    const sessionRes = await db.query(
+      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, ip_address, user_agent, last_active_at)
+       VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP) RETURNING id`,
+      [user.id, refreshHash, expiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null]
+    );
+    const sessionId = sessionRes.rows[0].id;
+
     const accessToken = CryptoEngine.signAccessToken({
       userId: user.id,
       email: user.email,
+      sessionId,
       orgId,
       role,
       permissions,
       isSuperAdmin: Boolean(user.is_superadmin),
     });
-
-    const rawRefreshToken = CryptoEngine.generateSecureToken(32);
-    const refreshHash = CryptoEngine.sha256(rawRefreshToken);
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-
-    await db.query(
-      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, ip_address, user_agent)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [user.id, refreshHash, expiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null]
-    );
 
     SecurityAuditService.recordEvent({
       userId: user.id,
@@ -184,17 +180,8 @@ export class AuthService {
     const memberships = await MultiOrgService.listMemberships(user.id, orgId);
 
     return {
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.full_name,
-        orgId,
-        role,
-        isSuperAdmin: Boolean(user.is_superadmin),
-      },
-      memberships,
-      activeOrgId: orgId,
-      tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '15m' },
+      user: { id: user.id, email: user.email, fullName: user.full_name, orgId, role, isSuperAdmin: Boolean(user.is_superadmin) },
+      memberships, activeOrgId: orgId, tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '2h' },
     };
   }
 
@@ -203,7 +190,7 @@ export class AuthService {
     const sessionRes = await db.query(
       `SELECT s.*, u.email, u.is_superadmin, u.last_active_org_id FROM user_sessions s
        JOIN users u ON s.user_id = u.id
-       WHERE s.refresh_token_hash = $1 AND s.expires_at > CURRENT_TIMESTAMP`,
+       WHERE s.refresh_token_hash = $1`,
       [refreshHash]
     );
 
@@ -212,12 +199,25 @@ export class AuthService {
     }
 
     const session = sessionRes.rows[0];
+    const now = Date.now();
+    const lastActive = new Date(session.last_active_at || session.created_at).getTime();
+    if (now - lastActive > 2 * 60 * 60 * 1000 || new Date(session.expires_at).getTime() < now) {
+      await db.query('DELETE FROM user_sessions WHERE id = $1', [session.id]);
+      throw new Error('सत्र अक्रियता (2 घंटे) के कारण समाप्त हो चुका है। (Session expired due to 2 hours of inactivity)');
+    }
+
+    await db.query(
+      `UPDATE user_sessions SET last_active_at = CURRENT_TIMESTAMP, expires_at = CURRENT_TIMESTAMP + INTERVAL '2 hours' WHERE id = $1`,
+      [session.id]
+    );
+
     const active = await resolveActiveMembership(session.user_id, session.last_active_org_id || null);
     const { orgId, role, permissions } = active;
 
     const newAccessToken = CryptoEngine.signAccessToken({
       userId: session.user_id,
       email: session.email,
+      sessionId: session.id,
       orgId,
       role,
       permissions,
@@ -227,7 +227,7 @@ export class AuthService {
     return {
       accessToken: newAccessToken,
       refreshToken: rawRefreshToken,
-      expiresIn: '15m',
+      expiresIn: '2h',
     };
   }
 

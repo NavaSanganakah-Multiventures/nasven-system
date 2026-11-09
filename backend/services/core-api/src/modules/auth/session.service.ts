@@ -15,6 +15,7 @@ export interface UserSessionRecord {
   deviceSummary: string;
   isCurrent: boolean;
   createdAt: string;
+  lastActiveAt: string;
   expiresAt: string;
 }
 
@@ -50,10 +51,12 @@ export class SessionService {
    */
   public static async listActiveSessions(userId: string, currentSessionId?: string): Promise<UserSessionRecord[]> {
     const res = await db.query(
-      `SELECT id, user_id, ip_address, user_agent, expires_at, created_at
+      `SELECT id, user_id, ip_address, user_agent, last_active_at, expires_at, created_at
        FROM user_sessions
-       WHERE user_id = $1 AND expires_at > CURRENT_TIMESTAMP
-       ORDER BY created_at DESC LIMIT 50`,
+       WHERE user_id = $1
+         AND expires_at > CURRENT_TIMESTAMP
+         AND last_active_at >= CURRENT_TIMESTAMP - INTERVAL '2 hours'
+       ORDER BY last_active_at DESC LIMIT 50`,
       [userId]
     );
 
@@ -65,6 +68,7 @@ export class SessionService {
       deviceSummary: this.parseDeviceSummary(row.user_agent),
       isCurrent: currentSessionId ? row.id === currentSessionId : idx === 0,
       createdAt: row.created_at,
+      lastActiveAt: row.last_active_at || row.created_at,
       expiresAt: row.expires_at,
     }));
   }

@@ -2,7 +2,7 @@
 
 **Base Gateway URL:** `https://api.nasven.com/api/v1/auth`  
 **API Version:** `v1` | **Protocol:** 100% In-House Cryptography & Token Engine  
-**Corporate Standards:** Bcrypt 12 Rounds, Stateless JWT (15m), SHA-256 OTPs, Multi-Device Revocation  
+**Corporate Standards:** Bcrypt 12 Rounds, Stateless JWT (2h Sliding Window with Inactivity Expiry), SHA-256 OTPs, Multi-Device Revocation  
 **Constitutional Rule 02.5:** Universal Identity & Single User Table Law — All accounts reside strictly in `users`.
 
 ---
@@ -39,7 +39,7 @@ Creates an account in `users`, sets default master organization membership, base
     "tokens": {
       "accessToken": "eyJhbGciOi...",
       "refreshToken": "7c8e...",
-      "expiresIn": "15m"
+      "expiresIn": "2h"
     },
     "astrologyApiKey": "sk_live_..."
   }
@@ -65,7 +65,7 @@ Alias / forwarder to `/api/v1/auth/register` with organization name support.
   "message": "User registered successfully",
   "data": {
     "user": { "id": "usr_uuid", "email": "acharya@nasven.com", "fullName": "Acharya Pandit Dheerendra Tripathi", "orgId": "org_uuid", "role": "OWNER" },
-    "tokens": { "accessToken": "eyJhbGciOi...", "refreshToken": "e0117741...", "expiresIn": "15m" }
+    "tokens": { "accessToken": "eyJhbGciOi...", "refreshToken": "e0117741...", "expiresIn": "2h" }
   }
 }
 ```
@@ -96,7 +96,7 @@ Authenticates email and password against `users`. Issues JWT tokens and cross-su
     "tokens": {
       "accessToken": "eyJhbGciOi...",
       "refreshToken": "e0117741...",
-      "expiresIn": "15m"
+      "expiresIn": "2h"
     },
     "activeOrg": {
       "id": "org_uuid",
@@ -131,7 +131,7 @@ When `is_two_factor_enabled` is true, `/api/v1/auth/login` dispatches an OTP ema
     "tokens": {
       "accessToken": "eyJhbGciOi...",
       "refreshToken": "e0117741...",
-      "expiresIn": "15m"
+      "expiresIn": "2h"
     }
   }
 }
@@ -156,7 +156,9 @@ Dispatches a fresh 6-digit OTP to the user's email with a 45-second rate-limit c
 ```
 
 ### 1.3 Refresh Access Token (`POST /api/v1/auth/refresh`)
-Transparently refreshes the short-lived 15-minute access token. Supports either JSON body or automatic HttpOnly cross-subdomain cookie `nasven_refresh_token`.
+Transparently refreshes the 2-hour access token using sliding window inactivity semantics. Supports either JSON body or automatic HttpOnly cross-subdomain cookie `nasven_refresh_token`.
+
+* **2-Hour Inactivity Policy:** Sessions expire exactly 2 hours after their `last_active_at` timestamp. If a user is active within the 2-hour window, refreshing slides the expiration window forward by another 2 hours. If a user remains completely inactive for > 2 hours, the session is purged from PostgreSQL `user_sessions`, and all subsequent requests or refresh attempts fail with `HTTP 401 Unauthorized` (`SESSION_INACTIVE_EXPIRED`), requiring the user to re-authenticate.
 * **Headers:** `Content-Type: application/json`
 * **Request Body (Optional if Cookie present):**
 ```json
@@ -171,7 +173,7 @@ Transparently refreshes the short-lived 15-minute access token. Supports either 
   "data": {
     "accessToken": "eyJhbGciOi...",
     "refreshToken": "e0117741...",
-    "expiresIn": "15m"
+    "expiresIn": "2h"
   }
 }
 ```
@@ -233,7 +235,7 @@ Enables any authenticated user (including students) to activate or provision the
     "orgName": "Tripathi Enterprises",
     "role": "OWNER",
     "accessToken": "eyJhbGciOi...",
-    "expiresIn": "15m"
+    "expiresIn": "2h"
   }
 }
 ```
@@ -324,7 +326,8 @@ Retrieves all non-expired active sessions across devices for the authenticated u
         "deviceSummary": "Google Chrome • Windows 10/11",
         "isCurrent": true,
         "createdAt": "2026-11-07T14:40:00.000Z",
-        "expiresAt": "2026-12-07T14:40:00.000Z"
+        "lastActiveAt": "2026-11-09T13:20:00.000Z",
+        "expiresAt": "2026-11-09T15:20:00.000Z"
       }
     ]
   }

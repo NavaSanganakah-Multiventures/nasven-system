@@ -1,15 +1,19 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * In-House Authentication Middleware
- * Enforces JWT Access Token validation and populates security context.
+ * Enforces JWT Access Token validation and 2-Hour Inactivity Session Expiry.
  */
 
 import { Context, Next } from 'hono';
 import { CryptoEngine, TokenPayload } from '../core/security/crypto';
+import { db } from '../core/db/pool';
 
 export interface AuthenticatedUser extends TokenPayload {
   token: string;
 }
+
+const INACTIVITY_TIMEOUT_MS = 2 * 60 * 60 * 1000; // 2 hours
+const ACTIVITY_THROTTLE_MS = 60 * 1000; // 1 minute throttled DB update
 
 export async function authMiddleware(c: Context, next: Next) {
   const authHeader = c.req.header('Authorization');
@@ -31,6 +35,57 @@ export async function authMiddleware(c: Context, next: Next) {
 
   try {
     const payload = CryptoEngine.verifyAccessToken(token);
+
+    // Enforce 2-Hour Inactivity Session Window when sessionId is present
+    if (payload.sessionId) {
+      const sessionRes = await db.query(
+        `SELECT last_active_at, expires_at FROM user_sessions WHERE id = $1`,
+        [payload.sessionId]
+      );
+
+      if (sessionRes.rows.length === 0) {
+        return c.json(
+          {
+            success: false,
+            error: {
+              code: 'SESSION_REVOKED',
+              message: 'Session has been revoked or expired. Please log in again.',
+            },
+          },
+          401
+        );
+      }
+
+      const { last_active_at, expires_at } = sessionRes.rows[0];
+      const now = Date.now();
+      const lastActiveTime = new Date(last_active_at).getTime();
+
+      if (now - lastActiveTime > INACTIVITY_TIMEOUT_MS || new Date(expires_at).getTime() < now) {
+        db.query(`DELETE FROM user_sessions WHERE id = $1`, [payload.sessionId]).catch(() => {});
+        return c.json(
+          {
+            success: false,
+            error: {
+              code: 'SESSION_INACTIVE_EXPIRED',
+              message: 'Auth token has expired due to 2 hours of inactivity. Please log in again.',
+            },
+          },
+          401
+        );
+      }
+
+      // Slide inactivity window: update last_active_at if more than 1 minute has elapsed
+      if (now - lastActiveTime > ACTIVITY_THROTTLE_MS) {
+        db.query(
+          `UPDATE user_sessions
+           SET last_active_at = CURRENT_TIMESTAMP,
+               expires_at = CURRENT_TIMESTAMP + INTERVAL '2 hours'
+           WHERE id = $1`,
+          [payload.sessionId]
+        ).catch(() => {});
+      }
+    }
+
     c.set('user', { ...payload, token });
     await next();
   } catch (error: any) {
@@ -41,7 +96,7 @@ export async function authMiddleware(c: Context, next: Next) {
         error: {
           code: isExpired ? 'TOKEN_EXPIRED' : 'INVALID_TOKEN',
           message: isExpired
-            ? 'Access token has expired. Please refresh using your refresh token.'
+            ? 'Access token has expired due to inactivity or timeout. Please log in again.'
             : 'Access token is invalid or corrupted.',
         },
       },
