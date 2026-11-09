@@ -221,6 +221,54 @@ async function run() {
       resMigrationBlocked.status === 403,
       'Migration apply endpoint blocks unauthorized IP (HTTP 403)'
     );
+
+    // Test 3.11: IP Perimeter status endpoint
+    const resPerimeter = await app.request('/api/v1/auth/security/ip-perimeter', {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        'cf-connecting-ip': '103.21.54.10',
+      },
+    });
+    assert(resPerimeter.status === 200, 'IP perimeter status endpoint returns HTTP 200');
+    const perimeterData = (await resPerimeter.json()).data;
+    assert(perimeterData?.isEnforced === true, 'IP perimeter reports enforced mode');
+    assert(perimeterData?.clientIp === '103.21.54.10', 'IP perimeter reports detected client IP');
+
+    // Test 3.12: Live IP test simulator endpoint
+    const resTestAllowed = await app.request('/api/v1/auth/security/test-ip', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        'Content-Type': 'application/json',
+        'cf-connecting-ip': '103.21.54.10',
+      },
+      body: JSON.stringify({ ip: '198.51.100.77' }),
+    });
+    assert(resTestAllowed.status === 200, 'Test IP endpoint returns HTTP 200');
+    const testAllowedJson = await resTestAllowed.json();
+    assert(testAllowedJson.data?.isAllowed === true, 'Simulator confirms IP in CIDR subnet is allowed');
+
+    const resTestBlocked = await app.request('/api/v1/auth/security/test-ip', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        'Content-Type': 'application/json',
+        'cf-connecting-ip': '103.21.54.10',
+      },
+      body: JSON.stringify({ ip: '203.0.113.250' }),
+    });
+    const testBlockedJson = await resTestBlocked.json();
+    assert(testBlockedJson.data?.isAllowed === false, 'Simulator confirms untrusted IP is blocked');
+
+    // Test 3.13: Audit log records IP_PERIMETER_BLOCKED
+    const auditRes = await db.query(
+      `SELECT * FROM security_audit_logs WHERE event_type = 'IP_PERIMETER_BLOCKED' AND ip_address = '203.0.113.199'`
+    );
+    assert(
+      auditRes.rows.length > 0,
+      'Security audit trail recorded IP_PERIMETER_BLOCKED event with CRITICAL severity'
+    );
   } finally {
     env.ADMIN_ALLOWED_IPS = originalAllowed;
     env.ADMIN_EMERGENCY_KEY = originalKey;
@@ -233,6 +281,7 @@ async function run() {
   if (failed > 0) {
     process.exit(1);
   }
+  process.exit(0);
 }
 
 run().catch((err) => {

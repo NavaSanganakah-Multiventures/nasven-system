@@ -434,6 +434,46 @@ Enables or disables Two-Factor Authentication with mandatory password verificati
 }
 ```
 
+### 3.11 IP Perimeter Status (`GET /api/v1/auth/security/ip-perimeter`)
+Retrieves the real-time IP perimeter status, currently detected caller IP, active allowlist rules, and emergency rescue key readiness for the Superadmin console.
+* **Headers:** `Authorization: Bearer <superAdminToken>`
+* **Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "clientIp": "103.21.54.10",
+    "isEnforced": true,
+    "allowedIps": ["103.21.54.0/24", "198.51.100.10"],
+    "isCurrentIpAllowed": true,
+    "rescueKeyConfigured": true,
+    "mode": "RESTRICTED"
+  }
+}
+```
+
+### 3.12 Test IP Against Perimeter Policy (`POST /api/v1/auth/security/test-ip`)
+Live test candidate IP or subnet against the configured network perimeter allowlist without modifying server configurations.
+* **Headers:** `Authorization: Bearer <superAdminToken>`, `Content-Type: application/json`
+* **Request Body:**
+```json
+{
+  "ip": "103.21.54.42"
+}
+```
+* **Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "testIp": "103.21.54.42",
+    "isAllowed": true,
+    "isEnforced": true,
+    "matchedRule": "MATCHED_ALLOWLIST"
+  }
+}
+```
+
 ---
 
 ## 4. Superadmin Access Hardening & IP Allowlist Protection
@@ -496,6 +536,7 @@ All authentication events are logged to the PostgreSQL table `security_audit_log
 * `SESSION_REVOKED_OTHERS`: Recorded when all other sessions are terminated.
 * `PASSWORD_CHANGED`: Recorded upon successful password update.
 * `2FA_ENABLED` / `2FA_DISABLED`: Recorded on two-factor status toggles.
+* `IP_PERIMETER_BLOCKED`: Triggered and recorded with `CRITICAL` severity when an unauthorized IP attempts to access superadmin or administrative endpoints.
 
 ### 5.2 Anomalous IP & New Device Detection
 When a user logs in (`LOGIN_SUCCESS` or `2FA_VERIFIED`), the system queries previous logins for that user. If the connecting IP address has never been seen before, an automated security alert email is immediately dispatched via `MailerService` alerting the user of the new device, IP address, and timestamp with guidance to revoke sessions if unauthorized.

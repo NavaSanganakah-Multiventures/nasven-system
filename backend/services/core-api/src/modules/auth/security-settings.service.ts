@@ -10,6 +10,8 @@ import { CryptoEngine } from '../../core/security/crypto';
 import { MailerService } from '../../core/email/mailer.service';
 import { SecurityAuditService } from './security-audit.service';
 import { SessionService } from './session.service';
+import { env } from '../../core/config/env';
+import { isIpAllowed } from '../../core/security/ip-guard';
 
 export class SecuritySettingsService {
   /**
@@ -161,4 +163,40 @@ export class SecuritySettingsService {
       recentAuditLogs: recentLogs,
     };
   }
+
+  /**
+   * Retrieves administrative IP perimeter enforcement status & active policy.
+   */
+  public static getIpPerimeterStatus(clientIp: string) {
+    const allowedIps = env.ADMIN_ALLOWED_IPS || [];
+    const isEnforced = allowedIps.length > 0 && !allowedIps.includes('*');
+    const isCurrentAllowed = isIpAllowed(clientIp, allowedIps);
+    const rescueKeyConfigured = Boolean(env.ADMIN_EMERGENCY_KEY && env.ADMIN_EMERGENCY_KEY.length > 0);
+
+    return {
+      clientIp,
+      isEnforced,
+      allowedIps: isEnforced ? allowedIps : ['* (All Networks Allowed)'],
+      isCurrentIpAllowed: isCurrentAllowed,
+      rescueKeyConfigured,
+      mode: isEnforced ? 'RESTRICTED' : 'PERMISSIVE',
+    };
+  }
+
+  /**
+   * Evaluates candidate IP address against active allowlist rules.
+   */
+  public static testIp(testCandidateIp: string) {
+    const allowedIps = env.ADMIN_ALLOWED_IPS || [];
+    const isAllowed = isIpAllowed(testCandidateIp, allowedIps);
+    const isEnforced = allowedIps.length > 0 && !allowedIps.includes('*');
+
+    return {
+      testIp: testCandidateIp,
+      isAllowed,
+      isEnforced,
+      matchedRule: isAllowed ? (isEnforced ? 'MATCHED_ALLOWLIST' : 'PERMISSIVE_WILDCARD') : 'NONE',
+    };
+  }
 }
+

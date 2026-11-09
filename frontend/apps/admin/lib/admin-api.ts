@@ -160,6 +160,22 @@ export interface AdminAuditLog {
   createdAt: string;
 }
 
+export interface AdminIpPerimeterStatus {
+  clientIp: string;
+  isEnforced: boolean;
+  allowedIps: string[];
+  isCurrentIpAllowed: boolean;
+  rescueKeyConfigured: boolean;
+  mode: 'RESTRICTED' | 'PERMISSIVE';
+}
+
+export interface AdminIpTestResult {
+  testIp: string;
+  isAllowed: boolean;
+  isEnforced: boolean;
+  matchedRule: string;
+}
+
 export const adminApi = {
   async login(email: string, password: string) {
     const res = await adminFetch(`${BASE_URL}/auth/login`, {
@@ -429,6 +445,22 @@ export const adminApi = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ enable, currentPassword }),
+    });
+    return res.json();
+  },
+
+  async getIpPerimeter(token: string): Promise<{ success: boolean; data?: AdminIpPerimeterStatus; error?: any }> {
+    const res = await adminFetch(`${BASE_URL}/auth/security/ip-perimeter`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.json();
+  },
+
+  async testIp(token: string, ip: string): Promise<{ success: boolean; data?: AdminIpTestResult; error?: any }> {
+    const res = await adminFetch(`${BASE_URL}/auth/security/test-ip`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ ip }),
     });
     return res.json();
   },

@@ -52,6 +52,8 @@ authRouter.post('/sessions/revoke-others', authMiddleware, SessionController.rev
 // Protected In-House Security Controls & Audit Trail
 authRouter.get('/security/overview', authMiddleware, SecuritySettingsController.getOverview);
 authRouter.get('/security/audit-logs', authMiddleware, SecuritySettingsController.getAuditLogs);
+authRouter.get('/security/ip-perimeter', authMiddleware, SecuritySettingsController.getIpPerimeter);
+authRouter.post('/security/test-ip', authMiddleware, SecuritySettingsController.testIp);
 authRouter.post('/security/change-password', authMiddleware, SecuritySettingsController.changePassword);
 authRouter.post('/security/toggle-2fa', authMiddleware, SecuritySettingsController.toggleTwoFactor);
 

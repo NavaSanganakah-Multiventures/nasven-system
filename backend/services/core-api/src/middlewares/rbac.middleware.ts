@@ -7,6 +7,19 @@ import { Context, Next } from 'hono';
 import { AuthenticatedUser } from './auth.middleware';
 import { env } from '../core/config/env';
 import { extractClientIp, isIpAllowed, verifyEmergencyRescueKey } from '../core/security/ip-guard';
+import { SecurityAuditService } from '../modules/auth/security-audit.service';
+
+function recordPerimeterRejection(c: Context, clientIp: string, user?: AuthenticatedUser) {
+  SecurityAuditService.recordEvent({
+    userId: user?.userId,
+    email: user?.email || 'unauthorized_network',
+    eventType: 'IP_PERIMETER_BLOCKED',
+    severity: 'CRITICAL',
+    ipAddress: clientIp,
+    userAgent: c.req.header('user-agent'),
+    metadata: { path: c.req.path, method: c.req.method },
+  }).catch(() => {});
+}
 
 /**
  * Ensures user role is within the allowed roles list.
@@ -66,6 +79,7 @@ export function adminIpGuardMiddleware() {
     const isAllowed = isIpAllowed(clientIp, env.ADMIN_ALLOWED_IPS);
 
     if (!isAllowed && !verifyEmergencyRescueKey(c)) {
+      recordPerimeterRejection(c, clientIp);
       return c.json(
         {
           success: false,
@@ -117,6 +131,7 @@ export function superAdminOnlyMiddleware() {
     const clientIp = extractClientIp(c);
     const isAllowed = isIpAllowed(clientIp, env.ADMIN_ALLOWED_IPS);
     if (!isAllowed && !verifyEmergencyRescueKey(c)) {
+      recordPerimeterRejection(c, clientIp);
       return c.json(
         {
           success: false,
