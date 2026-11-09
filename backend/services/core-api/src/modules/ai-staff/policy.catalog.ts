@@ -25,11 +25,14 @@ export interface ToolMeta {
   approvalAbovePaise?: number;
   /** Dry-run support: how many entities we can preview. */
   supportsDryRun: boolean;
+  /** Talks to a real person (quiet hours apply). Defaults to kind === 'write'. */
+  outreach?: boolean;
 }
 
 export const TOOL_CATALOG: ToolMeta[] = [
   {
     name: 'lms.send_absence_alert',
+    outreach: true,
     module: 'lms',
     kind: 'write',
     description: 'Parent ko aaj ki absence ka alert bhejo (WhatsApp pehle, SMS fallback)',
@@ -38,6 +41,7 @@ export const TOOL_CATALOG: ToolMeta[] = [
   },
   {
     name: 'lms.send_fee_reminder',
+    outreach: true,
     module: 'lms',
     kind: 'write',
     description: 'Bakaya fees ka reminder bhejo (WhatsApp + SMS)',
@@ -47,6 +51,7 @@ export const TOOL_CATALOG: ToolMeta[] = [
   },
   {
     name: 'lms.propose_parent_call',
+    outreach: true,
     module: 'lms',
     kind: 'write',
     description: 'Parent ko phone call ka proposal banao (call kabhi auto nahi)',
@@ -55,6 +60,7 @@ export const TOOL_CATALOG: ToolMeta[] = [
   },
   {
     name: 'lms.send_weekly_digest',
+    outreach: true,
     module: 'lms',
     kind: 'write',
     description: 'Owner ko hafte ki school report bhejo (WhatsApp + email PDF)',
@@ -63,6 +69,7 @@ export const TOOL_CATALOG: ToolMeta[] = [
   },
   {
     name: 'books.send_invoice_reminder',
+    outreach: true,
     module: 'books',
     kind: 'write',
     description: 'Overdue invoice ka reminder bhejo (WhatsApp + SMS)',
@@ -72,6 +79,7 @@ export const TOOL_CATALOG: ToolMeta[] = [
   },
   {
     name: 'crm.nudge_deal_followup',
+    outreach: true,
     module: 'crm',
     kind: 'write',
     description: 'Deal ke owner ko follow-up nudge bhejo',
@@ -80,6 +88,7 @@ export const TOOL_CATALOG: ToolMeta[] = [
   },
   {
     name: 'desk.triage_ticket',
+    outreach: false,
     module: 'desk',
     kind: 'write',
     description: 'Ticket ko priority/SLA ke hisaab se triage karo aur assign karo',

@@ -104,10 +104,22 @@ export class EventDispatcher {
     for (const policy of policies) {
       // One execution per matching policy: dry-run, caps, quiet hours, then
       // ledger + approval. Sending is slice 2; READY is the hand-off point.
-      const policyBody =
-        typeof policy.policy === 'string' ? JSON.parse(policy.policy) : policy.policy;
-      const result = await PolicyExecutor.execute(event.org_id, policyBody, policy.policy_id, 'EVENT');
-      if (result.outcome !== 'NOOP') matchedCount++;
+      matchedCount++;
+      try {
+        const policyBody =
+          typeof policy.policy === 'string' ? JSON.parse(policy.policy) : policy.policy;
+        await PolicyExecutor.execute(event.org_id, policyBody, policy.policy_id, 'EVENT', {
+          sourceEventId: event.id,
+        });
+      } catch (err: any) {
+        // One broken policy must not fail the whole event (the others still run).
+        logger.error('policy_execution_failed', {
+          org_id: event.org_id,
+          policy_id: policy.policy_id,
+          event_id: event.id,
+          error: err?.message || 'unknown error',
+        });
+      }
     }
 
     return matchedCount;

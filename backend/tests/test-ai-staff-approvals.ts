@@ -25,6 +25,7 @@ import {
   isWithinQuietHours,
   resolveExecution,
 } from '../services/core-api/src/modules/ai-staff/policy.executor';
+import { isOutreachPolicy } from '../services/core-api/src/modules/ai-staff/policy.rules';
 import { PolicyValidationError } from '../services/core-api/src/modules/ai-staff/ai-staff.types';
 import { mayChangeCeiling, isRunnable } from '../services/core-api/src/modules/ai-staff/ai-staff.http';
 import {
@@ -139,6 +140,16 @@ function testAutonomyMapping() {
 
   const unknownTool = resolveExecution(basePolicy({ action: { tool: 'crm.do_magic', args: {} } }), 0);
   assert(unknownTool.actionStatus === 'PENDING_APPROVAL', 'An unknown tool can never execute');
+
+  // Review finding: quiet hours must depend on an explicit outreach flag, not on kind === 'write'.
+  assert(
+    isOutreachPolicy(basePolicy({ action: { tool: 'lms.send_fee_reminder', args: {} } })),
+    'A message tool is outreach (quiet hours apply)'
+  );
+  assert(
+    !isOutreachPolicy(basePolicy({ action: { tool: 'desk.triage_ticket', args: {} } })),
+    'Ticket triage is a write tool but not outreach'
+  );
 }
 
 function testDecidableGuard() {
@@ -213,6 +224,16 @@ async function testExecutor() {
   const noop = await PolicyExecutor.execute(ORG, basePolicy(), null, 'MANUAL');
   assert(noop.outcome === 'NOOP', 'Nothing to send means a clean no-op', noop.outcome);
   assert(noop.affected === 0, 'No-op reports zero affected entities');
+
+  // Review finding: a tool without dry-run support must be BLOCKED, never DONE.
+  const noPreview = await PolicyExecutor.execute(
+    ORG,
+    basePolicy({ action: { tool: 'lms.send_weekly_digest', args: {} } }),
+    null,
+    'MANUAL'
+  );
+  assert(noPreview.outcome === 'BLOCKED', 'A tool without a dry-run is blocked, not silently done', noPreview.outcome);
+  assert(/dry-run/i.test(noPreview.reason || ''), 'The reason says the dry-run is unavailable', noPreview.reason);
 
   // Review finding: a retried outbox event must not execute twice.
   const first = await PolicyExecutor.execute(ORG, basePolicy(), 'policy-dedupe-1', 'EVENT', { sourceEventId: 'evt-review-1' });

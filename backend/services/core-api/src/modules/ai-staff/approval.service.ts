@@ -13,6 +13,7 @@ import {
   PolicyValidationError,
   type DryRunPreviewLike,
 } from './ai-staff.types';
+import { NotFoundError } from './ai-staff.http';
 
 export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
 export type ApprovalDecision = 'APPROVE' | 'REJECT';
@@ -82,21 +83,22 @@ export class ApprovalService {
     return res.rows[0] as ApprovalRecord;
   }
 
-  public static async list(orgId: string, status?: string): Promise<ApprovalRecord[]> {
+  public static async list(orgId: string, status?: string, limit = 100): Promise<ApprovalRecord[]> {
     const wanted = status && status.trim() ? status.trim().toUpperCase() : '';
+    const safeLimit = Math.min(Math.max(Number(limit) || 100, 1), 200);
     const res = wanted
       ? await db.query(
           `SELECT * FROM approval_requests
             WHERE org_id = $1 AND status = $2
             ORDER BY created_at DESC
-            LIMIT 100`,
+            LIMIT ${safeLimit}`,
           [orgId, wanted]
         )
       : await db.query(
           `SELECT * FROM approval_requests
             WHERE org_id = $1
             ORDER BY created_at DESC
-            LIMIT 100`,
+            LIMIT ${safeLimit}`,
           [orgId]
         );
     return res.rows as ApprovalRecord[];
@@ -132,7 +134,7 @@ export class ApprovalService {
     }
 
     const approval = await this.get(orgId, approvalId);
-    if (!approval) throw new PolicyValidationError('Approval is org ke andar nahi mili');
+    if (!approval) throw new NotFoundError('Approval is org ke andar nahi mili');
     assertDecidable(approval);
 
     const nextStatus: ApprovalStatus = wanted === 'APPROVE' ? 'APPROVED' : 'REJECTED';
@@ -201,7 +203,14 @@ export class ApprovalService {
       .map((row) => row.action_id)
       .filter((id): id is string => !!id);
 
-    if (actionIds.length > 0) {
+    if (actionIds.length > 0 && orgId) {
+      await db.query(
+        `UPDATE agent_actions SET status = 'SKIPPED'
+          WHERE action_id = ANY($1::uuid[]) AND org_id = $2`,
+        [actionIds, orgId]
+      );
+    } else if (actionIds.length > 0) {
+      // Platform-wide sweep (cron only): no tenant to scope to.
       await db.query(
         `UPDATE agent_actions SET status = 'SKIPPED' WHERE action_id = ANY($1::uuid[])`,
         [actionIds]

@@ -102,8 +102,9 @@ export class PolicyExecutor {
     // 3. Dry-run.
     const preview = await dryRunPolicy(policy, orgId);
     if (!preview.supported) {
-      const run = await PolicyService.recordRun(orgId, policyId, triggerSource, 'DONE', 0, 0, 'dry-run unavailable', sourceEventId);
-      return { outcome: 'NOOP', runId: run?.run_id || null, actionId: null, approvalId: null, affected: 0, totalAmountPaise: 0, reason: 'dry-run unavailable' };
+      // We cannot preview, so we must not act — recorded as BLOCKED with a reason.
+      const run = await PolicyService.recordRun(orgId, policyId, triggerSource, 'BLOCKED', 0, 0, 'dry-run unavailable', sourceEventId);
+      return blocked(run?.run_id || null, 'dry-run unavailable');
     }
 
     // 4. Nothing to do.

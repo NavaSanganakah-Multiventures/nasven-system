@@ -61,8 +61,12 @@ export const resolveExecution = (
   return { actionStatus: 'READY', needsApproval: false };
 };
 
-/** Write tools talk to people; read tools never wait for quiet hours. */
+/**
+ * Only tools that talk to a real person wait for quiet hours. The catalogue says
+ * so explicitly (`outreach`), instead of inferring it from `kind === 'write'`.
+ */
 export const isOutreachPolicy = (policy: AgentPolicy): boolean => {
   const tool = findTool(policy.action.tool);
-  return !!tool && tool.kind === 'write';
+  if (!tool) return false;
+  return tool.outreach ?? tool.kind === 'write';
 };

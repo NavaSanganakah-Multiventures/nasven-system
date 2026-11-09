@@ -8,6 +8,14 @@
 import { Context } from 'hono';
 import { PolicyBlockedError, PolicyValidationError } from './ai-staff.types';
 
+export class NotFoundError extends Error {
+  public readonly code = 'NOT_FOUND';
+  constructor(message = 'Resource is org ke andar nahi mila') {
+    super(message);
+    this.name = 'NotFoundError';
+  }
+}
+
 export class OrgContextError extends Error {
   public readonly code = 'ORG_REQUIRED';
   constructor() {
@@ -39,6 +47,9 @@ export const fail = (c: Context, err: any) => {
       { success: false, error: { code: err.code, message: err.message, details: err.details } },
       400
     );
+  }
+  if (err instanceof NotFoundError) {
+    return c.json({ success: false, error: { code: err.code, message: err.message } }, 404);
   }
   if (err instanceof OrgContextError) {
     return c.json({ success: false, error: { code: err.code, message: err.message } }, 403);

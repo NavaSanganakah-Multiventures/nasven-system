@@ -13,7 +13,11 @@ export class AiStaffApprovalsController {
   /** GET /api/v1/ai-staff/approvals?status=PENDING */
   public static async list(c: Context) {
     try {
-      const approvals = await ApprovalService.list(orgOf(c), c.req.query('status'));
+      const approvals = await ApprovalService.list(
+        orgOf(c),
+        c.req.query('status'),
+        Number(c.req.query('limit') || 100)
+      );
       return c.json({ success: true, data: approvals });
     } catch (err: any) {
       return fail(c, err);
@@ -25,6 +29,15 @@ export class AiStaffApprovalsController {
     try {
       const body = await c.req.json();
       const user = c.get('user') as { userId?: string } | undefined;
+      if (!user?.userId) {
+        return c.json(
+          {
+            success: false,
+            error: { code: 'USER_REQUIRED', message: 'Approval ka faisla ek user ke naam par hona chahiye' },
+          },
+          400
+        );
+      }
       const record = await ApprovalService.decide(
         orgOf(c),
         String(c.req.param('id') || ''),
