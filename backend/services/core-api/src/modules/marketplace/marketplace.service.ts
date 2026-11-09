@@ -23,7 +23,7 @@ export class MarketplaceService {
 
   public static async getInstalledExtensions(orgId: string) {
     const res = await db.query(
-      `SELECT oe.id, oe.org_id AS "orgId", oe.extension_id AS "extensionId",
+      `SELECT oe.id, oe.org_id AS "orgId", oe.extension_id AS "extensionId", oe.config_encrypted,
               me.slug, me.name, me.category, me.provider, me.icon_url AS "iconUrl",
               oe.is_enabled AS "isEnabled", oe.webhook_secret AS "webhookSecret",
               oe.installed_at AS "installedAt", oe.updated_at AS "updatedAt"
@@ -33,7 +33,38 @@ export class MarketplaceService {
        ORDER BY me.name ASC`,
       [orgId]
     );
-    return res.rows;
+
+    return res.rows.map((row: any) => {
+      const maskedConfig: Record<string, string> = {};
+      try {
+        const decrypted = JSON.parse(CryptoEngine.decryptAes256Gcm(row.config_encrypted));
+        for (const [k, v] of Object.entries(decrypted)) {
+          if (typeof v === 'string') {
+            maskedConfig[k] = v.length > 4 ? `••••••••${v.slice(-4)}` : '••••••••';
+          }
+        }
+      } catch {
+        // Fallback
+      }
+      const { config_encrypted, ...cleanRow } = row;
+      return { ...cleanRow, hasConfig: true, maskedConfig };
+    });
+  }
+
+  public static async getStats(orgId: string) {
+    const extCount = await db.query('SELECT count(*) FROM marketplace_extensions WHERE is_active = TRUE');
+    const instCount = await db.query('SELECT count(*) FROM organization_extensions WHERE org_id = $1 AND is_enabled = TRUE', [orgId]);
+    const msgCount = await db.query("SELECT count(*) FROM extension_activity_logs WHERE org_id = $1 AND channel IN ('WHATSAPP', 'ARATTAI', 'SMS')", [orgId]);
+    const callCount = await db.query("SELECT count(*) FROM extension_activity_logs WHERE org_id = $1 AND channel = 'VOICE_CALL'", [orgId]);
+    const hookCount = await db.query("SELECT count(*) FROM extension_activity_logs WHERE org_id = $1 AND direction = 'INBOUND'", [orgId]);
+
+    return {
+      totalCatalog: Number(extCount.rows[0]?.count || 0),
+      activeInstalled: Number(instCount.rows[0]?.count || 0),
+      messagesDispatched: Number(msgCount.rows[0]?.count || 0),
+      voiceCallsConnected: Number(callCount.rows[0]?.count || 0),
+      webhooksIngested: Number(hookCount.rows[0]?.count || 0),
+    };
   }
 
   public static async installExtension(orgId: string, userId: string, slug: string, rawConfig: Record<string, any>) {
@@ -161,7 +192,10 @@ export class MarketplaceService {
     const parsed = provider.parseInboundWebhook(body);
     if (!parsed) return { ignored: true, reason: 'Unrecognized inbound payload format' };
 
-    // Find any organization with this extension enabled
+    // Idempotency check: avoid duplicate message ingestion
+    const dup = await db.query('SELECT id FROM extension_activity_logs WHERE external_reference_id = $1 LIMIT 1', [parsed.messageId]);
+    if (dup.rows.length > 0) return { processed: true, duplicate: true, messageId: parsed.messageId };
+
     const orgExt = (await db.query(
       `SELECT org_id, config_encrypted FROM organization_extensions
        WHERE extension_id = $1 AND is_enabled = TRUE
@@ -181,4 +215,3 @@ export class MarketplaceService {
     return { processed: true, messageId: parsed.messageId };
   }
 }
-

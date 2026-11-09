@@ -18,6 +18,7 @@ marketplaceRouter.get('/webhooks/:slug/answer', MarketplaceController.handleWebh
 marketplaceRouter.post('/webhooks/:slug', MarketplaceController.handleWebhookPost);
 
 // Organization-Scoped Protected Endpoints
+marketplaceRouter.get('/stats', authMiddleware, MarketplaceController.getStats);
 marketplaceRouter.get('/installed', authMiddleware, MarketplaceController.getInstalled);
 marketplaceRouter.post('/install/:slug', authMiddleware, rbacMiddleware(['OWNER', 'ADMIN']), MarketplaceController.install);
 marketplaceRouter.post('/toggle/:slug', authMiddleware, rbacMiddleware(['OWNER', 'ADMIN']), MarketplaceController.toggle);
