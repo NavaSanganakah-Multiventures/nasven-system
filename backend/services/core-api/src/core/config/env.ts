@@ -76,8 +76,8 @@ export const env = {
   get JWT_REFRESH_SECRET(): string {
     return resolveSecret('JWT_REFRESH_SECRET', 'dev-only-jwt-refresh-secret-change-me');
   },
-  JWT_ACCESS_EXPIRES_IN: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
-  JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || '30d',
+  JWT_ACCESS_EXPIRES_IN: process.env.JWT_ACCESS_EXPIRES_IN || '2h',
+  JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || '2h',
 
   // Python Heavy Worker Internal Integration
   get INTERNAL_WORKER_SECRET(): string {

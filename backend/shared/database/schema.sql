@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS user_sessions (
     ip_address VARCHAR(45),
     user_agent TEXT,
     expires_at TIMESTAMPTZ NOT NULL,
+    last_active_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

@@ -127,24 +127,26 @@ export class TwoFactorService {
     const permissions = user.permissions || (isSuperAdmin ? ['*'] : ['lms:read']);
 
     // Issue Full Access Token (15m) & Long-Lived Refresh Token (30d) with Superadmin Claim
+    const rawRefreshToken = CryptoEngine.generateSecureToken(32);
+    const refreshHash = CryptoEngine.sha256(rawRefreshToken);
+    const refreshExpiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
+
+    const sessionRes = await db.query(
+      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, ip_address, user_agent, last_active_at)
+       VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP) RETURNING id`,
+      [user.id, refreshHash, refreshExpiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null]
+    );
+    const sessionId = sessionRes.rows[0].id;
+
     const accessToken = CryptoEngine.signAccessToken({
       userId: user.id,
       email: user.email,
+      sessionId,
       orgId,
       role,
       permissions,
       isSuperAdmin,
     });
-
-    const rawRefreshToken = CryptoEngine.generateSecureToken(32);
-    const refreshHash = CryptoEngine.sha256(rawRefreshToken);
-    const refreshExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-
-    await db.query(
-      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, ip_address, user_agent)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [user.id, refreshHash, refreshExpiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null]
-    );
 
     SecurityAuditService.recordEvent({
       userId: user.id,
@@ -168,7 +170,7 @@ export class TwoFactorService {
       tokens: {
         accessToken,
         refreshToken: rawRefreshToken,
-        expiresIn: '15m',
+        expiresIn: '2h',
       },
     };
   }

@@ -77,21 +77,23 @@ export class MultiOrgService {
       [orgId, userId]
     );
 
+    const rawRefreshToken = CryptoEngine.generateSecureToken(32);
+    const refreshHash = CryptoEngine.sha256(rawRefreshToken);
+    const sessionRes = await db.query(
+      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, last_active_at)
+       VALUES ($1, $2, CURRENT_TIMESTAMP + INTERVAL '2 hours', CURRENT_TIMESTAMP) RETURNING id`,
+      [userId, refreshHash]
+    );
+    const sessionId = sessionRes.rows[0].id;
+
     const accessToken = CryptoEngine.signAccessToken({
       userId,
       email: emailNorm,
+      sessionId,
       orgId,
       role: 'OWNER',
       permissions: ['*'],
     });
-
-    const rawRefreshToken = CryptoEngine.generateSecureToken(32);
-    const refreshHash = CryptoEngine.sha256(rawRefreshToken);
-    await db.query(
-      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at)
-       VALUES ($1, $2, CURRENT_TIMESTAMP + INTERVAL '30 days')`,
-      [userId, refreshHash]
-    );
 
     return {
       user: { id: userId, email: emailNorm, fullName: input.ownerName, orgId, role: 'OWNER' },
@@ -103,7 +105,7 @@ export class MultiOrgService {
         verificationStatus: 'PENDING',
         message: 'Organization created. Verification is pending — public marketplace listing unlocks after superadmin verification.',
       },
-      tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '15m' },
+      tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '2h' },
     };
   }
 

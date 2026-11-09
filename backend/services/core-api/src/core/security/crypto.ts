@@ -12,6 +12,7 @@ import { env } from '../config/env';
 export interface TokenPayload {
   userId: string;
   email: string;
+  sessionId?: string;
   orgId?: string;
   role?: string;
   permissions?: string[];

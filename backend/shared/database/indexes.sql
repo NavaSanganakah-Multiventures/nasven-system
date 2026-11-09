@@ -14,6 +14,8 @@ CREATE INDEX IF NOT EXISTS idx_org_members_lookup ON organization_members (org_i
 CREATE INDEX IF NOT EXISTS idx_org_members_user ON organization_members (user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_user_token ON user_sessions (user_id, refresh_token_hash);
 CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON user_sessions (expires_at);
+CREATE INDEX IF NOT EXISTS idx_sessions_user_last_active ON user_sessions (user_id, last_active_at DESC);
+CREATE INDEX IF NOT EXISTS idx_sessions_last_active ON user_sessions (last_active_at DESC);
 CREATE INDEX IF NOT EXISTS idx_otps_identifier ON user_otps (identifier, purpose);
 
 -- Media Files Indexes
