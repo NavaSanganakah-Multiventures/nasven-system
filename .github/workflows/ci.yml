@@ -232,6 +232,13 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-observability-and-webhook-retry.ts
 
+      # AI Staff foundation: autonomy ceilings, policy compiler, dry-run,
+      # kill switch and the event outbox — all on the in-memory mock store.
+      - name: Execute AI Staff Foundation Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-ai-staff-foundation.ts
+
       - name: Execute Comprehensive Endpoint Verification
         run: bash backend/tests/test-all-endpoints.sh
 
