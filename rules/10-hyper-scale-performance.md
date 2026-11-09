@@ -28,6 +28,8 @@
    - **Range Partitioning:** `PARTITION BY RANGE (created_at)` by year/quarter for historical append-heavy audit streams.
 2. **Partition Pruning:**
    Every query filter MUST supply the partition key (`org_id` or `created_at`) so PostgreSQL instantly prunes 99% of partitions, restricting disk I/O to a single small sub-table.
+3. **Implementation Status (as of migration 0034):**
+   **No table is partitioned yet.** This section is a design law, not a description of the current schema — no migration contains `PARTITION BY`. Until the conversion lands (table rewrite + rename + monthly partition auto-create in a maintenance window), every document and PR must describe partitioning as **PLANNED**, never as shipped.
 
 ---
 

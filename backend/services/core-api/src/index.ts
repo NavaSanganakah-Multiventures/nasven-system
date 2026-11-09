@@ -7,6 +7,8 @@
 
 import { Hono } from 'hono';
 import { corsMiddleware } from './middlewares/cors.middleware';
+import { observabilityMiddleware } from './middlewares/observability.middleware';
+import { metricsHandler } from './core/observability/metrics.handler';
 import { authRouter } from './modules/auth/auth.routes';
 import { storageRouter } from './modules/storage/storage.routes';
 import { crmRouter } from './modules/crm/crm.routes';
@@ -33,6 +35,10 @@ export const app = new Hono();
 
 // Global Middlewares
 app.use('*', corsMiddleware);
+app.use('*', observabilityMiddleware);
+
+// Prometheus scrape endpoint (loopback / METRICS_TOKEN only — see metrics.handler.ts)
+app.get('/metrics', metricsHandler);
 
 // Corporate & System Root Health Endpoint
 app.get('/', (c) => {
@@ -142,6 +148,8 @@ app.onError((err, c) => {
       error: {
         code: 'INTERNAL_SERVER_ERROR',
         message: err.message || 'An unexpected error occurred',
+        // Correlation id lets support trace this failure in the JSON logs.
+        requestId: (c.get as unknown as (key: string) => string | undefined)('requestId') || null,
       },
     },
     500

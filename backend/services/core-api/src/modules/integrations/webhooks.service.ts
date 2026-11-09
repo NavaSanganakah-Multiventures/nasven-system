@@ -7,6 +7,7 @@
 
 import crypto from 'crypto';
 import { db } from '../../core/db/pool';
+import { WebhookDispatcher } from './webhook.dispatcher';
 import type {
   CreateWebhookInput,
   UpdateWebhookInput,
@@ -172,59 +173,21 @@ export class WebhooksService {
       },
     };
 
-    return await this.deliverPayload(webhook, envelope);
+    // A manual ping is a single-shot probe: no background retries, so the
+    // operator sees the real answer of the endpoint immediately.
+    return await this.deliverPayload(webhook, envelope, { maxAttempts: 1 });
   }
 
+  /**
+   * Delegates to the retry-aware dispatcher (Rule 09.8 delivery guarantees).
+   * The first attempt is awaited; transient failures are retried with backoff.
+   */
   private static async deliverPayload(
     webhook: WebhookRecord,
-    envelope: WebhookEnvelope
+    envelope: WebhookEnvelope,
+    options: { maxAttempts?: number } = {}
   ): Promise<WebhookDeliveryLog> {
-    const serialized = JSON.stringify(envelope);
-    const signature = crypto.createHmac('sha256', webhook.secret).update(serialized).digest('hex');
-    const start = Date.now();
-
-    let status: number | null = null;
-    let bodyText: string | null = null;
-    let isSuccess = false;
-
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
-
-      const response = await fetch(webhook.url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'User-Agent': 'Nasven-Webhooks/1.0',
-          'X-Nasven-Event': String(envelope.event),
-          'X-Nasven-Signature': `sha256=${signature}`,
-          'X-Nasven-Delivery': envelope.id,
-        },
-        body: serialized,
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-
-      status = response.status;
-      isSuccess = response.ok;
-      bodyText = (await response.text()).slice(0, 1000);
-    } catch (err: any) {
-      status = err.name === 'AbortError' ? 408 : 502;
-      bodyText = `Delivery Error: ${err.message}`.slice(0, 1000);
-      isSuccess = false;
-    }
-
-    const duration = Date.now() - start;
-
-    const logRes = await db.query(
-      `INSERT INTO organization_webhook_logs (
-        org_id, webhook_id, event, payload, response_status, response_body, duration_ms, is_success
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-      RETURNING *`,
-      [webhook.org_id, webhook.id, envelope.event, envelope, status, bodyText, duration, isSuccess]
-    );
-
-    return logRes.rows[0] as WebhookDeliveryLog;
+    return await WebhookDispatcher.deliver(webhook, envelope, options);
   }
 }
 

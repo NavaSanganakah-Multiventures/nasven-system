@@ -1,0 +1,68 @@
+# ==============================================================================
+# NASVEN Sovereign Monitoring — starter alert rules
+# Load with prometheus.yml (rule_files). Tune thresholds after 2 weeks of data.
+# ==============================================================================
+
+groups:
+  - name: nasven-core-api
+    rules:
+      - alert: CoreApiDown
+        expr: up{job="nasven-core-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Core API is not responding to scrapes'
+          description: 'Prometheus cannot reach 127.0.0.1:3000/metrics for 2 minutes. Check pm2 status nasven-core-api.'
+
+      - alert: High5xxRate
+        expr: |
+          sum(rate(nasven_http_requests_total{status=~"5.."}[5m]))
+            /
+          sum(rate(nasven_http_requests_total[5m])) > 0.01
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'More than 1% of requests are failing with 5xx'
+          description: 'Grep the JSON logs for "level":"error" and correlate with error.requestId.'
+
+      - alert: SlowP95Latency
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(nasven_http_request_duration_ms_bucket[5m])) by (le, route)
+          ) > 800
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'p95 latency above 800ms on {{ $labels.route }}'
+          description: 'Check slow queries (development logs warn above 200ms) and pool saturation.'
+
+      - alert: DbPoolSaturated
+        expr: nasven_db_pool_connections{state="waiting"} > 5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'PostgreSQL pool queue is building up'
+          description: 'Requests are waiting for a connection. Review long-running queries or raise DATABASE_POOL_MAX.'
+
+      - alert: DbMockStoreActive
+        expr: nasven_db_mock_active == 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Core API is serving from the in-memory mock store'
+          description: 'PostgreSQL is unreachable and the dev mock took over. Production data is NOT being persisted.'
+
+      - alert: WebhookFailuresSpiking
+        expr: |
+          sum(rate(nasven_webhook_attempts_total{outcome="permanent_failure"}[15m])) > 1
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Webhook deliveries are failing permanently'
+          description: 'A subscriber is rejecting payloads (4xx) — inspect organization_webhook_logs.response_body.'

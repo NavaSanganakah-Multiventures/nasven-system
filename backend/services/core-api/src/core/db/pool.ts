@@ -197,6 +197,23 @@ class DatabaseManager {
       await this.pool.end();
     }
   }
+
+  /**
+   * Connection-pool telemetry for the /metrics exposition endpoint.
+   * Never throws — a missing pool simply reports zeros.
+   */
+  public getPoolStats(): { total: number; idle: number; waiting: number; mode: string } {
+    const mode = this.isMockActive ? 'in-memory-mock' : 'postgresql';
+    if (!this.pool) {
+      return { total: 0, idle: 0, waiting: 0, mode };
+    }
+    return {
+      total: this.pool.totalCount,
+      idle: this.pool.idleCount,
+      waiting: this.pool.waitingCount,
+      mode,
+    };
+  }
 }
 
 export const db = DatabaseManager.getInstance();

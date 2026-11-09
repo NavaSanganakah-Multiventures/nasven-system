@@ -89,6 +89,14 @@ export interface WebhookDeliveryLog {
   response_body: string | null;
   duration_ms: number | null;
   is_success: boolean;
+  /** 1-based attempt number that produced this row (migration 0034). */
+  attempt?: number;
+  /** Total attempts allowed for this delivery (migration 0034). */
+  max_attempts?: number;
+  /** Shared id across every attempt of the same envelope (migration 0034). */
+  delivery_id?: string | null;
+  /** Due time of the next planned attempt; NULL when the delivery is finished. */
+  next_retry_at?: string | null;
   created_at: string;
 }
 

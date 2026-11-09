@@ -70,8 +70,13 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 
 ### B. Hyper-Scale Billion-Record Performance Laws (Rule 10)
 * **B-Tree RAM Bounds:** Every operational table MUST include `org_id UUID` with composite B-Tree indexes (`INDEX (org_id, created_at DESC)`). In a table of 1,000,000,000 (एक अरब) rows, RAM tree depth is bounded to 3-4 hops (~0.1-0.2ms lookup).
-* **Declarative Partitioning:** High-volume tables (`books_invoices`, `lms_daily_attendance`, `desk_ticket_messages`) are partitioned (`PARTITION BY HASH (org_id)` or `RANGE (created_at)`), enabling partition pruning to ignore 99% of data slices.
+* **Declarative Partitioning (PLANNED — not yet applied):** The target design partitions high-volume tables (`books_invoices`, `lms_daily_attendance`, `desk_ticket_messages`, `security_audit_logs`) by `RANGE (created_at)` so pruning ignores 99% of data slices. No table is partitioned today — no migration contains `PARTITION BY` yet. The conversion (table rewrite + rename + monthly partition auto-create) is a maintenance-window task and must not be claimed as shipped until the migration lands.
 * **Heavy Worker Pipeline:** CPU-heavy tasks (PDF generation, OCR, bulk exports, ephemeris calculations) are asynchronously offloaded to the Python FastAPI Heavy Worker (`HTTP 202 Accepted`), preserving primary database availability.
+
+### B2. Observability & Delivery Reliability (Rule 09.8 / Rule 10)
+* **Prometheus `/metrics` Endpoint:** `GET /metrics` exposes a zero-dependency in-memory registry in the Prometheus text format (`nasven_http_requests_total`, `nasven_http_request_duration_ms`, `nasven_http_requests_in_flight`, `nasven_db_pool_connections`, `nasven_process_*`, `nasven_webhook_*`). Access is restricted to the loopback interface (direct scrape, no proxy headers) or a `Authorization: Bearer $METRICS_TOKEN` caller — public traffic through Caddy always receives `403 METRICS_FORBIDDEN`.
+* **Correlation IDs:** Every response carries `X-Request-Id` (generated with `crypto.randomUUID()` or propagated when supplied) and the 500 handler echoes it as `error.requestId`. All request logs are single-line JSON (`event: "http_request"` with `request_id`, `route`, `status`, `duration_ms`, `org_id`, `user_id`) — filterable with `jq` and ready for any log collector.
+* **Webhook Delivery Retries:** Outbound webhooks retry transient failures (network error, timeout, `408`, `425`, `429`, `5xx`) with exponential backoff (1s, 5s; max 3 attempts by default, `WEBHOOK_MAX_ATTEMPTS` override) while `4xx` contract errors stay final. Attempt 1 is awaited; retries run in the background so an API response never waits on a slow subscriber. Every attempt is logged in `organization_webhook_logs` with `attempt`, `max_attempts`, a shared `delivery_id` (`X-Nasven-Delivery`, for receiver de-duplication), `next_retry_at`, and the `X-Nasven-Attempt: n/max` header.
 
 ### C. In-House Security & Role Isolation (Rule 02)
 * **Single Universal Identity:** All users reside strictly in `users`. Roles are strictly isolated per organization in `organization_members` (`uq_org_user`).
@@ -162,6 +167,7 @@ npx tsx backend/tests/test-backup-and-disaster-recovery.ts     # Sovereign Backu
 npx tsx backend/tests/test-admin-ip-allowlist.ts               # Superadmin IP Guard & Perimeter Testing
 npx tsx backend/tests/test-plivo-telephony-and-sms.ts          # Plivo Telephony & SMS Provider Engine
 npx tsx backend/tests/test-books-crm-sync-and-plivo-ui.ts      # Books <-> CRM Unified Sync & Telephony Bridge
+npx tsx backend/tests/test-observability-and-webhook-retry.ts   # /metrics, Correlation IDs & Webhook Retry Backoff
 ```
 
 ---
