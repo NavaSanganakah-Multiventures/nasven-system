@@ -374,28 +374,59 @@ curl -X POST "https://api.nasven.com/api/v1/crm/contacts/ca556a01-7d3b-4a3f-96f8
 
 ---
 
-### 5.2 Send WhatsApp to Contact (`POST /api/v1/crm/contacts/:id/whatsapp`)
-Sends an official Meta WhatsApp Cloud message to the contact's phone number using the installed Marketplace WhatsApp extension.
+### 5.3 Two-Legged Bridge Call via Plivo (`POST /api/v1/crm/contacts/:id/bridge-call`)
+Initiates a two-legged outbound bridge call connecting the counselor/agent phone first and then bridging to the lead/contact, with full dual-channel audio recording saved.
 
 **cURL Request:**
 ```bash
-curl -X POST "https://api.nasven.com/api/v1/crm/contacts/ca556a01-7d3b-4a3f-96f8-3e597429bf8e/whatsapp" \
+curl -X POST "https://api.nasven.com/api/v1/crm/contacts/ca556a01-7d3b-4a3f-96f8-3e597429bf8e/bridge-call" \
   -H "Authorization: Bearer <ACCESS_TOKEN>" \
   -H "x-org-id: <ORG_ID>" \
   -H "Content-Type: application/json" \
-  -d '{"message": "Namaste Ramesh ji! Your admission details have been processed."}'
+  -d '{
+    "agentPhone": "+919876543210",
+    "greeting": "Connecting counselor with lead Ramesh",
+    "record": true
+  }'
 ```
 
 **Success Response (HTTP 200 OK):**
 ```json
 {
   "success": true,
-  "message": "WhatsApp message sent to Ramesh (+919876543210)",
-  "data": {
-    "messageId": "wamid.HBgLMzkxOTgyNzM...",
-    "status": "SENT",
-    "provider": "Meta WhatsApp Cloud API",
-    "sentAt": "2026-11-09T09:35:00.000Z"
+  "message": "Two-legged bridge call initiated successfully via Plivo",
+  "call": {
+    "callUuid": "plivo-call-uuid-881920",
+    "status": "INITIATED"
   }
 }
 ```
+
+---
+
+### 5.4 1-Click Outbound SMS via Plivo (`POST /api/v1/crm/contacts/:id/sms`)
+Sends an outbound SMS message to the contact's registered phone number via the Plivo extension.
+
+**cURL Request:**
+```bash
+curl -X POST "https://api.nasven.com/api/v1/crm/contacts/ca556a01-7d3b-4a3f-96f8-3e597429bf8e/sms" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "x-org-id: <ORG_ID>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "message": "Namaste Ramesh ji! Your admission consultation is scheduled for tomorrow at 10 AM. - NASVEN"
+  }'
+```
+
+**Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "message": "SMS dispatched successfully via Plivo",
+  "sms": {
+    "messageId": "plivo-msg-772910",
+    "status": "SENT"
+  }
+}
+```
+

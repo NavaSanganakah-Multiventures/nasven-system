@@ -48,6 +48,7 @@ END $$;
 CREATE INDEX IF NOT EXISTS idx_books_org_created ON books_invoices (org_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_books_org_status ON books_invoices (org_id, status);
 CREATE INDEX IF NOT EXISTS idx_books_deleted ON books_invoices (org_id, is_deleted);
+CREATE INDEX IF NOT EXISTS idx_books_invoices_contact ON books_invoices (org_id, contact_id);
 
 -- Desk / Support Module Indexes
 CREATE INDEX IF NOT EXISTS idx_desk_org_created ON desk_tickets (org_id, created_at DESC);

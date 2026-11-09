@@ -15,6 +15,7 @@ export interface InvoiceLineItem {
 export interface BooksInvoice {
   id: string;
   org_id: string;
+  contact_id?: string | null;
   invoice_number: string;
   customer_name: string;
   customer_gstin: string | null;
@@ -88,6 +89,7 @@ export interface GstReportSummary {
 
 export interface CreateInvoiceInput {
   customerName: string;
+  contactId?: string;
   invoiceNumber?: string;
   customerGstin?: string;
   customerEmail?: string;
@@ -116,4 +118,26 @@ export interface InvoiceFilters {
   limit?: number;
   offset?: number;
 }
+
+export interface UnifiedCustomer {
+  id: string;
+  name: string;
+  customerName: string;
+  firstName: string;
+  lastName: string | null;
+  email: string | null;
+  customerEmail: string | null;
+  phone: string | null;
+  customerPhone: string | null;
+  customerGstin: string | null;
+  leadStatus: string;
+  customFields: Record<string, any>;
+  createdAt: string;
+  totalBilled: number;
+  totalPaid: number;
+  outstandingBalance: number;
+  invoiceCount: number;
+  invoicesCount: number;
+}
+
 

@@ -49,9 +49,14 @@ export function CustomerProfile({
             <h2 className="mt-0.5 truncate text-sm font-semibold text-slate-100" title={customer.name}>
               {customer.name}
             </h2>
-            <p className="mt-0.5 text-[10px] text-slate-600">
-              First invoice {formatDate(customer.firstInvoiceAt)}
-            </p>
+            <div className="mt-0.5 flex items-center gap-2 text-[10px] text-slate-500">
+              <span>{customer.invoiceCount > 0 ? `First invoice ${formatDate(customer.firstInvoiceAt)}` : 'CRM Lead / Account'}</span>
+              {customer.contactId ? (
+                <span className="rounded bg-sky-950/60 px-1.5 py-0.2 text-[9px] font-mono text-sky-400 border border-sky-800/40">
+                  CRM Synced
+                </span>
+              ) : null}
+            </div>
           </div>
         </div>
 
@@ -89,7 +94,7 @@ export function CustomerProfile({
             <ArrowUpRight className="ml-auto h-3 w-3" />
           </Link>
           <Link
-            href="/invoices/new"
+            href={`/invoices/new?customerName=${encodeURIComponent(customer.name)}${customer.contactId ? `&contactId=${encodeURIComponent(customer.contactId)}` : ''}${customer.email ? `&customerEmail=${encodeURIComponent(customer.email)}` : ''}${customer.phone ? `&customerPhone=${encodeURIComponent(customer.phone)}` : ''}`}
             className={buttonStyles({ variant: 'ghost', size: 'sm', className: 'w-full' })}
           >
             <FilePlus2 className="h-3.5 w-3.5" />

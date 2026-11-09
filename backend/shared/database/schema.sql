@@ -137,6 +137,7 @@ CREATE TABLE IF NOT EXISTS lms_courses (
 CREATE TABLE IF NOT EXISTS books_invoices (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE RESTRICT,
+    contact_id UUID REFERENCES crm_contacts(id) ON DELETE SET NULL,
     invoice_number VARCHAR(80) NOT NULL,
     customer_name VARCHAR(150) NOT NULL,
     total_amount NUMERIC(14, 2) NOT NULL DEFAULT 0.00,

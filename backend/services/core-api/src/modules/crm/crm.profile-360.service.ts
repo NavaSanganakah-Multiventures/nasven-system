@@ -53,22 +53,19 @@ export class CrmProfile360Service {
 
     // Run parallel non-blocking relational queries
     const [invoicesRes, dealsRes, ticketsRes, lmsRes] = await Promise.all([
-      // 1. Books Invoices
-      email
-        ? db.query(
-            `SELECT id, invoice_number, total_amount, paid_amount, status, due_date, source_module, created_at
-             FROM books_invoices
-             WHERE org_id = $1 AND (customer_email = $2 OR customer_name = $3)
-             ORDER BY created_at DESC LIMIT 10`,
-            [orgId, email, name]
-          )
-        : db.query(
-            `SELECT id, invoice_number, total_amount, paid_amount, status, due_date, source_module, created_at
-             FROM books_invoices
-             WHERE org_id = $1 AND customer_name = $2
-             ORDER BY created_at DESC LIMIT 10`,
-            [orgId, name]
-          ),
+      // 1. Books Invoices (Relational contact_id with fallback to email, phone, name)
+      db.query(
+        `SELECT id, invoice_number, total_amount, paid_amount, status, due_date, source_module, created_at
+         FROM books_invoices
+         WHERE org_id = $1 AND (
+           contact_id = $2
+           OR ($3::text IS NOT NULL AND customer_email IS NOT NULL AND LOWER(customer_email) = LOWER($3))
+           OR ($4::text IS NOT NULL AND customer_phone IS NOT NULL AND customer_phone = $4)
+           OR customer_name = $5
+         )
+         ORDER BY created_at DESC LIMIT 20`,
+        [orgId, contactId, email || null, contact.phone || null, name]
+      ),
 
       // 2. CRM Deals
       db.query(

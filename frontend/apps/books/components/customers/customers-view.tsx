@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { BadgeCheck, FileText, Hourglass, Plus, RefreshCw, Search, SearchX, Users } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
@@ -15,6 +15,8 @@ import { useInvoices } from '@/lib/invoices-context';
 import { buildCustomerSummaries } from '@/lib/analytics';
 import { formatDateTime, formatINR, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { booksApi } from '@/lib/api';
+import type { CustomerLedgerItem } from '@/lib/types';
 
 type CustomerSort = 'billed' | 'outstanding' | 'name' | 'recent';
 
@@ -30,8 +32,21 @@ export function CustomersView() {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<CustomerSort>('billed');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [unifiedCustomers, setUnifiedCustomers] = useState<CustomerLedgerItem[]>([]);
 
-  const customers = useMemo(() => buildCustomerSummaries(invoices), [invoices]);
+  useEffect(() => {
+    booksApi
+      .getCustomers()
+      .then((res) => {
+        if (res?.customers) setUnifiedCustomers(res.customers);
+      })
+      .catch(() => {});
+  }, [lastUpdated]);
+
+  const customers = useMemo(
+    () => buildCustomerSummaries(invoices, unifiedCustomers),
+    [invoices, unifiedCustomers]
+  );
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const rows = customers.filter(

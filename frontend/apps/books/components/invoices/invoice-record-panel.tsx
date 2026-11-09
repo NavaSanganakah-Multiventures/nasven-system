@@ -1,9 +1,24 @@
+'use client';
+
+import { useState } from 'react';
 import Link from 'next/link';
-import { CalendarClock, CheckCircle, Landmark, Printer, ShieldCheck, Trash2, Send } from 'lucide-react';
+import {
+  CalendarClock,
+  CheckCircle,
+  Landmark,
+  Printer,
+  ShieldCheck,
+  Trash2,
+  Send,
+  Phone,
+  MessageSquare,
+} from 'lucide-react';
 import { Button, buttonStyles } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { SourceBadge } from '@/components/ui/source-badge';
+import { useToast } from '@/components/toast';
+import { booksApi } from '@/lib/api';
 import type { Invoice, InvoiceStatus } from '@/lib/types';
 import {
   ageLabel,
@@ -23,6 +38,49 @@ export function InvoiceRecordPanel({
   onDelete: () => void;
   onStatusChange?: (status: InvoiceStatus) => void;
 }) {
+  const { toast } = useToast();
+  const [telephonyLoading, setTelephonyLoading] = useState<'call' | 'sms' | null>(null);
+
+  async function handleBridgeCall() {
+    setTelephonyLoading('call');
+    try {
+      const res = await booksApi.callCustomer(invoice.id);
+      toast({
+        title: 'Bridge Call initiated',
+        description: res.message || 'Connecting counselor with customer via Plivo.',
+        tone: 'success',
+      });
+    } catch (err: any) {
+      toast({
+        title: 'Call initiation failed',
+        description: err.message || 'Unable to connect Plivo bridge call.',
+        tone: 'error',
+      });
+    } finally {
+      setTelephonyLoading(null);
+    }
+  }
+
+  async function handleSendReminderSms() {
+    setTelephonyLoading('sms');
+    try {
+      const res = await booksApi.sendPaymentReminderSms(invoice.id);
+      toast({
+        title: 'Payment reminder SMS dispatched',
+        description: res.message || 'SMS sent successfully via Plivo.',
+        tone: 'success',
+      });
+    } catch (err: any) {
+      toast({
+        title: 'SMS dispatch failed',
+        description: err.message || 'Unable to send reminder SMS.',
+        tone: 'error',
+      });
+    } finally {
+      setTelephonyLoading(null);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <Card className="p-5">
@@ -39,6 +97,9 @@ export function InvoiceRecordPanel({
         <dl className="mt-5 space-y-2.5 text-[11px]">
           <MetaRow label="Invoice number" value={invoice.invoice_number} mono />
           <MetaRow label="Customer" value={invoice.customer_name} />
+          {invoice.contact_id ? (
+            <MetaRow label="CRM Contact" value={shortId(invoice.contact_id)} mono />
+          ) : null}
           {invoice.customer_email ? <MetaRow label="Email" value={invoice.customer_email} /> : null}
           {invoice.customer_phone ? <MetaRow label="Phone" value={invoice.customer_phone} /> : null}
           {invoice.customer_gstin ? <MetaRow label="GSTIN" value={invoice.customer_gstin} mono /> : null}
@@ -129,6 +190,49 @@ export function InvoiceRecordPanel({
           ) : null}
         </div>
       </Card>
+
+      {invoice.customer_phone && !invoice.is_deleted ? (
+        <Card className="p-5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-sky-400">
+              <Phone className="h-3.5 w-3.5" />
+              Telephony & Recovery (Plivo)
+            </div>
+            {invoice.contact_id ? (
+              <span className="rounded bg-sky-950/60 px-1.5 py-0.5 text-[9px] font-mono text-sky-400 border border-sky-800/40">
+                CRM Linked
+              </span>
+            ) : null}
+          </div>
+          <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+            Recover outstanding balance directly via Plivo two-legged voice bridge or 1-click SMS payment reminder.
+          </p>
+          <div className="mt-3.5 space-y-2">
+            <Button
+              variant="secondary"
+              size="md"
+              className="w-full text-sky-400 hover:text-sky-300 border-sky-500/30 hover:bg-sky-500/10"
+              loading={telephonyLoading === 'call'}
+              disabled={telephonyLoading !== null}
+              onClick={handleBridgeCall}
+            >
+              <Phone className="h-3.5 w-3.5 mr-1" />
+              Bridge Call ({invoice.customer_phone})
+            </Button>
+            <Button
+              variant="secondary"
+              size="md"
+              className="w-full text-emerald-400 hover:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/10"
+              loading={telephonyLoading === 'sms'}
+              disabled={telephonyLoading !== null}
+              onClick={handleSendReminderSms}
+            >
+              <MessageSquare className="h-3.5 w-3.5 mr-1" />
+              Send Reminder SMS
+            </Button>
+          </div>
+        </Card>
+      ) : null}
 
       <Card className="p-5">
         <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">

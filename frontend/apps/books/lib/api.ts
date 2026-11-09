@@ -271,6 +271,25 @@ export const booksApi = {
     return request<{ total: number; customers: CustomerLedgerItem[] }>('/api/v1/books/customers', { method: 'GET' });
   },
 
+  async getCustomers(query?: string): Promise<{ total: number; customers: CustomerLedgerItem[] }> {
+    const q = query ? `?q=${encodeURIComponent(query)}` : '';
+    return request<{ total: number; customers: CustomerLedgerItem[] }>(`/api/v1/books/customers${q}`, { method: 'GET' });
+  },
+
+  async sendPaymentReminderSms(invoiceId: string, message?: string): Promise<{ success: boolean; message: string }> {
+    return request<{ success: boolean; message: string }>(`/api/v1/books/invoices/${encodeURIComponent(invoiceId)}/send-reminder-sms`, {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    });
+  },
+
+  async callCustomer(invoiceId: string, agentPhone?: string): Promise<{ success: boolean; message: string }> {
+    return request<{ success: boolean; message: string }>(`/api/v1/books/invoices/${encodeURIComponent(invoiceId)}/call-customer`, {
+      method: 'POST',
+      body: JSON.stringify({ agentPhone }),
+    });
+  },
+
   async getGstReport(period?: string): Promise<GstReportData> {
     const query = period ? `?period=${encodeURIComponent(period)}` : '';
     return request<GstReportData>(`/api/v1/books/reports/gst${query}`, { method: 'GET' });
