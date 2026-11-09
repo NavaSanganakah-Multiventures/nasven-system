@@ -111,8 +111,13 @@ export class ApprovalService {
   }
 
   /**
-   * Approve or reject one request. On APPROVE the linked action becomes READY
-   * (the sender in slice 2 picks it up); on REJECT it becomes SKIPPED.
+   * Approve or reject one request.
+   *
+   * The status change is an atomic claim (`AND status = 'PENDING'`), so two
+   * concurrent decisions cannot both win. On APPROVE the linked action becomes
+   * READY (slice 2 sends it); on REJECT it becomes SKIPPED. If the action update
+   * fails, the approval is reverted so the inbox never shows a decision that
+   * did not take effect.
    */
   public static async decide(
     orgId: string,
@@ -132,19 +137,38 @@ export class ApprovalService {
 
     const nextStatus: ApprovalStatus = wanted === 'APPROVE' ? 'APPROVED' : 'REJECTED';
     const decidedAt = new Date().toISOString();
+    const trimmedNote = (note || '').slice(0, 500) || null;
 
-    await db.query(
+    const claim = await db.query(
       `UPDATE approval_requests
-          SET status = $3, decided_by = $4, decided_at = $5, decision_note = $6
-        WHERE org_id = $1 AND approval_id = $2`,
-      [orgId, approvalId, nextStatus, userId || null, decidedAt, (note || '').slice(0, 500) || null]
+          SET status = $3, decided_by = $4, decided_at = $5, decision_note = $6,
+              updated_at = CURRENT_TIMESTAMP
+        WHERE org_id = $1 AND approval_id = $2 AND status = 'PENDING'
+        RETURNING approval_id`,
+      [orgId, approvalId, nextStatus, userId || null, decidedAt, trimmedNote]
     );
+    if (claim.rows.length === 0) {
+      throw new PolicyValidationError('Ye approval kisi aur ne pehle hi decide kar diya — inbox refresh karein');
+    }
 
     if (approval.action_id) {
-      await db.query(
-        `UPDATE agent_actions SET status = $2 WHERE action_id = $1`,
-        [approval.action_id, wanted === 'APPROVE' ? 'READY' : 'SKIPPED']
-      );
+      try {
+        await db.query(
+          `UPDATE agent_actions SET status = $2 WHERE action_id = $1 AND org_id = $3`,
+          [approval.action_id, wanted === 'APPROVE' ? 'READY' : 'SKIPPED', orgId]
+        );
+      } catch (err) {
+        // Compensating revert: the decision must not survive a failed action write.
+        await db
+          .query(
+            `UPDATE approval_requests
+                SET status = 'PENDING', decided_by = NULL, decided_at = NULL, decision_note = NULL
+              WHERE org_id = $1 AND approval_id = $2`,
+            [orgId, approvalId]
+          )
+          .catch(() => undefined);
+        throw err;
+      }
     }
 
     return {
@@ -152,36 +176,38 @@ export class ApprovalService {
       status: nextStatus,
       decided_by: userId || null,
       decided_at: decidedAt,
-      decision_note: (note || '').slice(0, 500) || null,
+      decision_note: trimmedNote,
     };
   }
 
-  /** Marks stale PENDING requests as EXPIRED and skips their actions. */
+  /** Marks stale PENDING requests as EXPIRED and skips their actions (bulk). */
   public static async expireStale(orgId?: string): Promise<number> {
-    const stale = orgId
+    const claimed = orgId
       ? await db.query(
-          `SELECT approval_id, action_id FROM approval_requests
+          `UPDATE approval_requests
+              SET status = 'EXPIRED', updated_at = CURRENT_TIMESTAMP
             WHERE org_id = $1 AND status = 'PENDING' AND expires_at < CURRENT_TIMESTAMP
-            LIMIT 500`,
+            RETURNING action_id`,
           [orgId]
         )
       : await db.query(
-          `SELECT approval_id, action_id FROM approval_requests
+          `UPDATE approval_requests
+              SET status = 'EXPIRED', updated_at = CURRENT_TIMESTAMP
             WHERE status = 'PENDING' AND expires_at < CURRENT_TIMESTAMP
-            LIMIT 500`
+            RETURNING action_id`
         );
 
-    const rows = stale.rows as Array<{ approval_id: string; action_id: string | null }>;
-    for (const row of rows) {
-      await db.query(`UPDATE approval_requests SET status = 'EXPIRED' WHERE approval_id = $1`, [
-        row.approval_id,
-      ]);
-      if (row.action_id) {
-        await db.query(`UPDATE agent_actions SET status = 'SKIPPED' WHERE action_id = $1`, [
-          row.action_id,
-        ]);
-      }
+    const actionIds = (claimed.rows as Array<{ action_id: string | null }>)
+      .map((row) => row.action_id)
+      .filter((id): id is string => !!id);
+
+    if (actionIds.length > 0) {
+      await db.query(
+        `UPDATE agent_actions SET status = 'SKIPPED' WHERE action_id = ANY($1::uuid[])`,
+        [actionIds]
+      );
     }
-    return rows.length;
+
+    return claimed.rows.length;
   }
 }

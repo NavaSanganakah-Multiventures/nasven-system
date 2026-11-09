@@ -8,11 +8,29 @@
 import { Context } from 'hono';
 import { PolicyBlockedError, PolicyValidationError } from './ai-staff.types';
 
+export class OrgContextError extends Error {
+  public readonly code = 'ORG_REQUIRED';
+  constructor() {
+    super('Organization context required — login karke dobara koshish karein');
+    this.name = 'OrgContextError';
+  }
+}
+
 /** Tenant always comes from the verified JWT, never from the request body. */
 export const orgOf = (c: Context): string => {
   const user = c.get('user') as { orgId?: string; isSuperAdmin?: boolean } | undefined;
-  return String(c.get('orgId') || user?.orgId || '');
+  const orgId = String(c.get('orgId') || user?.orgId || '');
+  if (!orgId) throw new OrgContextError();
+  return orgId;
 };
+
+/** Rule 14 §2.3 — only the OWNER may move the autonomy ceiling. */
+export const mayChangeCeiling = (user?: { role?: string; isSuperAdmin?: boolean }): boolean =>
+  user?.isSuperAdmin === true || String(user?.role || '').toUpperCase() === 'OWNER';
+
+/** A policy can only be executed when it is ACTIVE (not DRAFT/PAUSED). */
+export const isRunnable = (status?: string | null): boolean =>
+  String(status || '').toUpperCase() === 'ACTIVE';
 
 /** Maps domain errors to the documented HTTP codes. */
 export const fail = (c: Context, err: any) => {
@@ -21,6 +39,9 @@ export const fail = (c: Context, err: any) => {
       { success: false, error: { code: err.code, message: err.message, details: err.details } },
       400
     );
+  }
+  if (err instanceof OrgContextError) {
+    return c.json({ success: false, error: { code: err.code, message: err.message } }, 403);
   }
   if (err instanceof PolicyBlockedError) {
     return c.json(

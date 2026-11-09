@@ -7,7 +7,7 @@ import { Context } from 'hono';
 import { ApprovalService } from './approval.service';
 import { PolicyService } from './policy.service';
 import { PolicyExecutor } from './policy.executor';
-import { fail, orgOf } from './ai-staff.http';
+import { fail, isRunnable, orgOf } from './ai-staff.http';
 
 export class AiStaffApprovalsController {
   /** GET /api/v1/ai-staff/approvals?status=PENDING */
@@ -57,6 +57,18 @@ export class AiStaffApprovalsController {
         return c.json(
           { success: false, error: { code: 'POLICY_NOT_FOUND', message: 'Policy nahi mili' } },
           404
+        );
+      }
+      if (!isRunnable(record.status)) {
+        return c.json(
+          {
+            success: false,
+            error: {
+              code: 'POLICY_NOT_ACTIVE',
+              message: `Policy ${record.status} hai — pehle activate karein`,
+            },
+          },
+          409
         );
       }
       const policy = typeof record.policy === 'string' ? JSON.parse(record.policy) : record.policy;

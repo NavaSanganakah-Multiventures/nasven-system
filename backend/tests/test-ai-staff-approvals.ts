@@ -26,6 +26,11 @@ import {
   resolveExecution,
 } from '../services/core-api/src/modules/ai-staff/policy.executor';
 import { PolicyValidationError } from '../services/core-api/src/modules/ai-staff/ai-staff.types';
+import { mayChangeCeiling, isRunnable } from '../services/core-api/src/modules/ai-staff/ai-staff.http';
+import {
+  minutesInTimezone,
+  startOfLocalDayUtc,
+} from '../services/core-api/src/core/time/org-clock';
 import type { AgentPolicy } from '../services/core-api/src/modules/ai-staff/ai-staff.types';
 
 let passed = 0;
@@ -70,11 +75,42 @@ function testQuietHours() {
   const morning = new Date('2026-11-09T10:00:00');
   const earlyMorning = new Date('2026-11-09T07:30:00');
 
-  assert(isWithinQuietHours(night, '21:00', '09:00'), '22:30 is inside 21:00-09:00');
-  assert(isWithinQuietHours(earlyMorning, '21:00', '09:00'), '07:30 is inside 21:00-09:00');
-  assert(!isWithinQuietHours(morning, '21:00', '09:00'), '10:00 is outside 21:00-09:00');
-  assert(!isWithinQuietHours(morning, '09:00', '09:00'), 'An empty window never blocks');
-  assert(isWithinQuietHours(morning, '09:00', '18:00'), '10:00 is inside a same-day window');
+  assert(isWithinQuietHours(night, '21:00', '09:00', 'UTC'), '22:30 is inside 21:00-09:00');
+  assert(isWithinQuietHours(earlyMorning, '21:00', '09:00', 'UTC'), '07:30 is inside 21:00-09:00');
+  assert(!isWithinQuietHours(morning, '21:00', '09:00', 'UTC'), '10:00 is outside 21:00-09:00');
+  assert(!isWithinQuietHours(morning, '09:00', '09:00', 'UTC'), 'An empty window never blocks');
+  assert(isWithinQuietHours(morning, '09:00', '18:00', 'UTC'), '10:00 is inside a same-day window');
+
+  // Review finding: the window must follow the organization's clock, not the server's UTC.
+  const utcInstant = new Date('2026-11-09T16:30:00Z'); // 22:00 IST
+  assert(
+    isWithinQuietHours(utcInstant, '21:00', '09:00', 'Asia/Kolkata'),
+    '16:30 UTC is 22:00 IST and therefore inside quiet hours'
+  );
+  assert(
+    !isWithinQuietHours(utcInstant, '21:00', '09:00', 'UTC'),
+    'The same instant is 16:30 UTC and outside quiet hours for a UTC org'
+  );
+  assert(minutesInTimezone(utcInstant, 'Asia/Kolkata') === 22 * 60, 'IST wall clock is computed correctly', String(minutesInTimezone(utcInstant, 'Asia/Kolkata')));
+  assert(
+    startOfLocalDayUtc(utcInstant, 'Asia/Kolkata').toISOString().startsWith('2026-11-08T18:30'),
+    'Local midnight is converted back to the right UTC instant',
+    startOfLocalDayUtc(utcInstant, 'Asia/Kolkata').toISOString()
+  );
+}
+
+function testGuards() {
+  console.log('\n--- 1b. Ceiling and run guards (Rule 14 §2.3 / manual run) ---');
+
+  assert(mayChangeCeiling({ role: 'OWNER' }), 'OWNER may move the autonomy ceiling');
+  assert(!mayChangeCeiling({ role: 'ADMIN' }), 'ADMIN may not move the autonomy ceiling');
+  assert(!mayChangeCeiling({ role: 'MANAGER' }), 'MANAGER may not move the autonomy ceiling');
+  assert(mayChangeCeiling({ role: 'ADMIN', isSuperAdmin: true }), 'Platform superadmin may override');
+
+  assert(isRunnable('ACTIVE'), 'An ACTIVE policy is runnable');
+  assert(!isRunnable('DRAFT'), 'A DRAFT policy is not runnable');
+  assert(!isRunnable('PAUSED'), 'A PAUSED policy is not runnable');
+  assert(!isRunnable(null), 'A missing status is not runnable');
 }
 
 function testAutonomyMapping() {
@@ -178,6 +214,12 @@ async function testExecutor() {
   assert(noop.outcome === 'NOOP', 'Nothing to send means a clean no-op', noop.outcome);
   assert(noop.affected === 0, 'No-op reports zero affected entities');
 
+  // Review finding: a retried outbox event must not execute twice.
+  const first = await PolicyExecutor.execute(ORG, basePolicy(), 'policy-dedupe-1', 'EVENT', { sourceEventId: 'evt-review-1' });
+  assert(first.outcome !== 'DUPLICATE', 'First delivery of an event is processed', first.outcome);
+  const replay = await PolicyExecutor.execute(ORG, basePolicy(), 'policy-dedupe-1', 'EVENT', { sourceEventId: 'evt-review-1' });
+  assert(replay.outcome === 'DUPLICATE', 'A replayed event is skipped as a duplicate', replay.outcome);
+
   const action = await ActionLedger.recordAction({
     orgId: ORG,
     tool: 'lms.send_fee_reminder',
@@ -207,6 +249,7 @@ async function run() {
   console.log('\n===== RUNNING AI STAFF APPROVALS SUITE =====\n');
 
   testQuietHours();
+  testGuards();
   testAutonomyMapping();
   testDecidableGuard();
   await testApprovalLifecycle();

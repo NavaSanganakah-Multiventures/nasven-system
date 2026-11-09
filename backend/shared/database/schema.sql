@@ -552,3 +552,20 @@ CREATE INDEX IF NOT EXISTS idx_approval_requests_expiry
 
 CREATE INDEX IF NOT EXISTS idx_approval_requests_policy
     ON approval_requests (policy_id, created_at DESC);
+
+-- ==============================================================================
+-- NASVEN AI Staff (Phase 1 hardening) — mirrors 0038_ai_staff_org_clock_and_hardening.sql
+-- ==============================================================================
+
+ALTER TABLE org_ai_settings
+  ADD COLUMN IF NOT EXISTS timezone VARCHAR(64) NOT NULL DEFAULT 'Asia/Kolkata';
+
+ALTER TABLE approval_requests
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
+ALTER TABLE policy_runs
+  ADD COLUMN IF NOT EXISTS source_event_id UUID;
+
+CREATE INDEX IF NOT EXISTS idx_policy_runs_source_event
+  ON policy_runs (policy_id, source_event_id)
+  WHERE source_event_id IS NOT NULL;

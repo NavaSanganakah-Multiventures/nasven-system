@@ -109,7 +109,13 @@ Queries are org-scoped from the caller's context (never from the policy body), c
 | `/api/v1/ai-staff/approvals/expire` | POST | Sweep stale pending approvals to `EXPIRED` |
 | `/api/v1/ai-staff/policies/:id/run` | POST | Manual execution of one policy (dashboard "run now") |
 
-Error codes: `POLICY_INVALID` (400), `POLICY_NOT_FOUND` (404), `AI_KILL_SWITCH_ON` (409).
+Error codes: `POLICY_INVALID` (400), `POLICY_NOT_FOUND` (404), `POLICY_NOT_ACTIVE` (409),
+`AI_KILL_SWITCH_ON` (409), `OWNER_ONLY` (403 — only the OWNER may change `autonomyCeiling`),
+`ORG_REQUIRED` (403 — no tenant in context).
+
+**Decision safety:** the approve/reject write is an atomic claim (`UPDATE … WHERE status = 'PENDING'`
++ `RETURNING`), so two concurrent decisions cannot both win; if the linked action update fails the
+decision is reverted. `POST /policies/:id/run` refuses anything that is not `ACTIVE`.
 
 ---
 
@@ -128,13 +134,14 @@ Because the default ceiling is `APPROVE`, every write action must wait for a hum
 
 **Executor order** (`policy.executor.ts`) — the same for manual, scheduled and event-triggered runs:
 
-1. kill switch → run `BLOCKED`, nothing else
-2. dry-run → `affected` and `totalAmountPaise`
-3. `affected === 0` → run `DONE`, clean no-op
-4. quiet hours (outreach tools only) → run `BLOCKED`
-5. daily action cap → run `BLOCKED`, owner must notice
-6. autonomy mapping → `SUGGESTED` / `PENDING_APPROVAL` / `READY`
-7. ledger row + approval row (when needed)
+1. **event idempotency** → a retried outbox event returns `DUPLICATE`, never a second action
+2. kill switch → run `BLOCKED`, nothing else
+3. dry-run → `affected` and `totalAmountPaise`
+4. `affected === 0` → run `DONE`, clean no-op
+5. quiet hours (outreach tools only) → run `BLOCKED` — evaluated on the **organization's clock** (`org_ai_settings.timezone`, default `Asia/Kolkata`), never the server's UTC
+6. daily action cap → run `BLOCKED`, owner must notice (counts only `READY`/`SENT` actions since local midnight)
+7. autonomy mapping → `SUGGESTED` / `PENDING_APPROVAL` / `READY`
+8. ledger row + approval row (when needed)
 
 Slice 1 stops at `READY` on purpose: no message leaves the platform until the sender in slice 2 exists.
 

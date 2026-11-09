@@ -8,7 +8,7 @@ import { AutonomyService } from './autonomy.service';
 import { PolicyService } from './policy.service';
 import { ActionLedger } from './action.ledger';
 import { PolicyValidationError } from './ai-staff.types';
-import { fail, orgOf } from './ai-staff.http';
+import { fail, mayChangeCeiling, orgOf } from './ai-staff.http';
 import { TOOL_CATALOG, EVENT_CATALOG, THRESHOLD_FIELDS } from './policy.catalog';
 
 export class AiStaffController {
@@ -26,7 +26,22 @@ export class AiStaffController {
   public static async updateSettings(c: Context) {
     try {
       const body = await c.req.json();
-      const user = c.get('user') as { userId?: string } | undefined;
+      const user = c.get('user') as { userId?: string; role?: string; isSuperAdmin?: boolean } | undefined;
+
+      // Rule 14 §2.3: the autonomy ceiling belongs to the OWNER only.
+      const movesCeiling = body?.autonomyCeiling !== undefined || body?.ceiling !== undefined;
+      if (movesCeiling && !mayChangeCeiling(user)) {
+        return c.json(
+          {
+            success: false,
+            error: {
+              code: 'OWNER_ONLY',
+              message: 'Autonomy ceiling sirf OWNER badal sakta hai',
+            },
+          },
+          403
+        );
+      }
       const settings = await AutonomyService.updateSettings(orgOf(c), body, user?.userId);
       return c.json({ success: true, data: settings });
     } catch (err: any) {

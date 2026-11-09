@@ -130,6 +130,7 @@ export interface DryRunPreviewLike {
 export interface OrgAiSettings {
   org_id: string;
   autonomy_ceiling: AutonomyLevel;
+  timezone: string;
   default_language: string;
   quiet_hours_start: string;
   quiet_hours_end: string;
@@ -141,6 +142,7 @@ export interface OrgAiSettings {
 
 export const DEFAULT_SETTINGS: Omit<OrgAiSettings, 'org_id'> = {
   autonomy_ceiling: 'APPROVE',
+  timezone: 'Asia/Kolkata',
   default_language: 'hi',
   quiet_hours_start: '21:00',
   quiet_hours_end: '09:00',
