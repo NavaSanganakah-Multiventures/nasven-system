@@ -19,7 +19,9 @@ export const TRIGGER_TYPES = ['schedule', 'event', 'threshold'] as const;
 export type TriggerType = (typeof TRIGGER_TYPES)[number];
 
 export const ACTION_STATUSES = [
+  'SUGGESTED',
   'PENDING_APPROVAL',
+  'READY',
   'SENT',
   'FAILED',
   'SKIPPED',
@@ -114,6 +116,15 @@ export class PolicyBlockedError extends Error {
     super(message);
     this.name = 'PolicyBlockedError';
   }
+}
+
+/** Minimal shape of a dry-run preview, shared without importing the dry-run module. */
+export interface DryRunPreviewLike {
+  supported?: boolean;
+  affected?: number;
+  totalAmountPaise?: number;
+  samples?: Array<{ label: string; detail: string }>;
+  note?: string;
 }
 
 export interface OrgAiSettings {

@@ -16,7 +16,7 @@ import { logger } from '../observability/logger';
 import { metrics } from '../observability/metrics.registry';
 import { PolicyService } from '../../modules/ai-staff/policy.service';
 import { AutonomyService } from '../../modules/ai-staff/autonomy.service';
-import { ActionLedger } from '../../modules/ai-staff/action.ledger';
+import { PolicyExecutor } from '../../modules/ai-staff/policy.executor';
 import type { OutboxEvent } from './event.types';
 
 export interface TickResult {
@@ -87,10 +87,12 @@ export class EventDispatcher {
     return result;
   }
 
-  /** Returns the number of matched policies, or 'blocked' when AI Staff is paused. */
+  /** Returns the number of executed policies, or 'blocked' when AI Staff is paused. */
   private static async handle(event: OutboxEvent): Promise<number | 'blocked'> {
     const settings = await AutonomyService.getSettings(event.org_id);
     const policies = await PolicyService.activePoliciesForEvent(event.org_id, event.event_type);
+
+    let matchedCount = 0;
 
     if (settings.kill_switch) {
       for (const policy of policies) {
@@ -100,20 +102,14 @@ export class EventDispatcher {
     }
 
     for (const policy of policies) {
-      const run = await PolicyService.recordRun(event.org_id, policy.policy_id, 'EVENT', 'DONE', 1, 0);
-      await ActionLedger.recordAction({
-        orgId: event.org_id,
-        policyId: policy.policy_id,
-        runId: run?.run_id || null,
-        tool: policy.policy.action.tool,
-        entityType: event.entity_type,
-        entityId: event.entity_id,
-        status: 'PENDING_APPROVAL',
-        autonomy: policy.policy.autonomy,
-        payload: { phase: 0, reason: 'dispatch not enabled yet', event_id: event.id },
-      });
+      // One execution per matching policy: dry-run, caps, quiet hours, then
+      // ledger + approval. Sending is slice 2; READY is the hand-off point.
+      const policyBody =
+        typeof policy.policy === 'string' ? JSON.parse(policy.policy) : policy.policy;
+      const result = await PolicyExecutor.execute(event.org_id, policyBody, policy.policy_id, 'EVENT');
+      if (result.outcome !== 'NOOP') matchedCount++;
     }
 
-    return policies.length;
+    return matchedCount;
   }
 }

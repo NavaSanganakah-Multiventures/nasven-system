@@ -7,32 +7,9 @@ import { Context } from 'hono';
 import { AutonomyService } from './autonomy.service';
 import { PolicyService } from './policy.service';
 import { ActionLedger } from './action.ledger';
-import { PolicyBlockedError, PolicyValidationError } from './ai-staff.types';
+import { PolicyValidationError } from './ai-staff.types';
+import { fail, orgOf } from './ai-staff.http';
 import { TOOL_CATALOG, EVENT_CATALOG, THRESHOLD_FIELDS } from './policy.catalog';
-
-const orgOf = (c: Context): string => {
-  const user = c.get('user') as { orgId?: string; isSuperAdmin?: boolean } | undefined;
-  return String(c.get('orgId') || user?.orgId || '');
-};
-
-const fail = (c: Context, err: any) => {
-  if (err instanceof PolicyValidationError) {
-    return c.json(
-      { success: false, error: { code: err.code, message: err.message, details: err.details } },
-      400
-    );
-  }
-  if (err instanceof PolicyBlockedError) {
-    return c.json(
-      { success: false, error: { code: err.code, message: err.message, hint: 'Kill switch off karein' } },
-      409
-    );
-  }
-  return c.json(
-    { success: false, error: { code: 'AI_STAFF_FAILED', message: err?.message || 'unexpected error' } },
-    500
-  );
-};
 
 export class AiStaffController {
   /** GET /api/v1/ai-staff/settings */

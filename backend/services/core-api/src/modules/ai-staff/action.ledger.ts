@@ -64,6 +64,17 @@ export class ActionLedger {
     return res.rows[0];
   }
 
+  /** How many actions this org already produced today (daily cap enforcement). */
+  public static async countToday(orgId: string): Promise<number> {
+    const res = await db.query(
+      `SELECT action_id FROM agent_actions
+        WHERE org_id = $1 AND created_at >= CURRENT_DATE
+        LIMIT 5000`,
+      [orgId]
+    );
+    return res.rows.length;
+  }
+
   public static async listActions(orgId: string, limit = 50): Promise<any[]> {
     const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
     const res = await db.query(
