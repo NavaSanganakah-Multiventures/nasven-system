@@ -106,6 +106,7 @@ const EXPECTED_INDEXES = [
   'idx_daily_attendance_batch_date',
   'idx_yagya_sankalps_status_created',
   'idx_books_invoices_org_status',
+  'idx_books_invoices_contact',
   'idx_books_payments_org_created',
   'idx_org_api_keys_org',
   'idx_org_webhooks_org',

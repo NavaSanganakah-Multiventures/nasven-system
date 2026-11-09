@@ -62,6 +62,9 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Universal 360° Profile:** `GET /api/v1/crm/contacts/:id/profile-360` merges CRM deals, Books invoices/ledgers, LMS enrolled courses, and Desk tickets in a single high-performance query, rendered in real time via the dual-tab 360° Data Mesh slideout drawer in the CRM frontend.
 * **1-Click Deal-to-Invoice Conversion (`POST /api/v1/crm/deals/:id/convert-to-invoice`):** Won sales deals in CRM automatically convert into official Books GST invoices with zero-latency in-database linking (`source_module: 'crm'`), instantly updating ledger balances without webhooks.
 * **Books Cross-Module Mesh & CRM Contact Auto-Selection:** Creating an invoice in Books seamlessly links to CRM contacts (`GET /api/v1/crm/contacts`), populating legal customer identity, GSTIN, phone, email, and billing address in 1 click.
+* **Bi-Directional Books ↔ CRM Relational Sync (Migration 0033):** Direct foreign key `books_invoices.contact_id REFERENCES crm_contacts(id)` with index `idx_books_invoices_contact`. Invoices created in Books auto-lookup or auto-upsert into `crm_contacts`, and won deals or payment receipts auto-update deal stages and client ledger profiles in sub-millisecond atomic transactions.
+* **Unified Account Directory (`GET /api/v1/books/customers`):** Returns all CRM contacts joined with live Books billing metrics (`total_billed`, `total_paid`, `outstanding_balance`, `invoice_count`), guaranteeing mathematical symmetry between Books customer ledgers and CRM profiles.
+* **Telephony & Recovery Bridge (Plivo Extension):** Outbound Two-Legged Bridge Calls and 1-Click Reminder SMS integrated directly into CRM Contact Drawer and Books Invoice Detail Panel, enabling single-click balance recovery with dual-channel recording.
 * **Unified Revenue & Origin Tracking:** Invoices record `source_module` (`CRM`, `LMS`, `SUBSCRIPTIONS`, `ASTROLOGY`, `YAGYA`, `MANUAL`) with color-coded badges and bounded filtering (`GET /api/v1/books/invoices?source_module=...`). Subscriptions and paid LMS course enrollments automatically write official GST records into `books_invoices`.
 * **Bulk Contact Import (`POST /api/v1/crm/contacts/bulk`):** Atomic CSV parser and batch ingestion for institutional leads, contacts, and corporate partners.
 
@@ -157,6 +160,8 @@ npx tsx backend/tests/test-astrology-deep-reports.ts           # Ephemeris & Wor
 npx tsx backend/tests/test-astrology-ayanamsa-and-pdf.ts       # Ayanamsha Systems, Geocentric Frame & PDF
 npx tsx backend/tests/test-backup-and-disaster-recovery.ts     # Sovereign Backup & Disaster Recovery API
 npx tsx backend/tests/test-admin-ip-allowlist.ts               # Superadmin IP Guard & Perimeter Testing
+npx tsx backend/tests/test-plivo-telephony-and-sms.ts          # Plivo Telephony & SMS Provider Engine
+npx tsx backend/tests/test-books-crm-sync-and-plivo-ui.ts      # Books <-> CRM Unified Sync & Telephony Bridge
 ```
 
 ---

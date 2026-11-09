@@ -8,6 +8,7 @@ import { BooksService } from './books.service';
 import { BooksPaymentsService } from './books.payments.service';
 import { BooksReportsService } from './books.reports.service';
 import { BooksPdfService } from './books.pdf.service';
+import { BooksCustomersService } from './books.customers.service';
 import type {
   CreateInvoiceInput,
   UpdateInvoiceStatusInput,
@@ -138,6 +139,18 @@ export class BooksController {
 
     try {
       const data = await BooksReportsService.getCustomerLedger(orgId);
+      return c.json({ success: true, data });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
+    }
+  }
+
+  public static async listCustomers(c: Context) {
+    const orgId = c.get('orgId') || c.get('user')?.orgId;
+    const q = c.req.query('q');
+
+    try {
+      const data = await BooksCustomersService.listUnifiedCustomers(orgId, q);
       return c.json({ success: true, data });
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);

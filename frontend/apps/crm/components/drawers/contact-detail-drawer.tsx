@@ -18,6 +18,8 @@ import {
   Clock,
   Layers,
   MessageCircle,
+  MessageSquare,
+  ExternalLink,
 } from 'lucide-react';
 import { useCrm } from '@/lib/crm-context';
 import { LeadStatus } from '@/lib/types';
@@ -44,7 +46,7 @@ export function ContactDetailDrawer() {
 
   const [drawerTab, setDrawerTab] = useState<'profile' | 'mesh'>('profile');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [commsLoading, setCommsLoading] = useState<'call' | 'whatsapp' | null>(null);
+  const [commsLoading, setCommsLoading] = useState<'call' | 'bridge-call' | 'sms' | 'whatsapp' | null>(null);
   const [commsNotice, setCommsNotice] = useState<string | null>(null);
 
   if (!activeContact) return null;
@@ -61,6 +63,66 @@ export function ContactDetailDrawer() {
   const cleanPhone = activeContact.phone.replace(/[^0-9]/g, '');
   const leadScore = activeContact.custom_fields.leadScore;
   const qualityTier = activeContact.custom_fields.qualityTier || (leadScore && leadScore >= 80 ? 'HOT' : 'WARM');
+
+  const handleBridgeCall = async () => {
+    setCommsLoading('bridge-call');
+    setCommsNotice(null);
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('nasven_access_token') : null;
+      const res = await fetch(`/api/v1/crm/contacts/${activeContact.id}/bridge-call`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          greeting: `Connecting counselor with lead ${activeContact.first_name}`,
+          record: true,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setCommsNotice('Two-Legged Bridge Call initiated via Plivo! Dialing your counselor line.');
+      } else {
+        setCommsNotice(`Bridge Call failed: ${data.error || 'Check Plivo extension setup'}`);
+      }
+    } catch (err: any) {
+      setCommsNotice(`Error: ${err.message}`);
+    } finally {
+      setCommsLoading(null);
+    }
+  };
+
+  const handleSms = async () => {
+    const text = window.prompt(
+      `Enter SMS to send to ${activeContact.first_name}:`,
+      `Namaste ${activeContact.first_name} ji! Thank you for contacting NASVEN.`
+    );
+    if (!text) return;
+    setCommsLoading('sms');
+    setCommsNotice(null);
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('nasven_access_token') : null;
+      const res = await fetch(`/api/v1/crm/contacts/${activeContact.id}/sms`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ message: text }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setCommsNotice('SMS dispatched successfully via Plivo extension!');
+      } else {
+        setCommsNotice(`SMS failed: ${data.error || 'Check Plivo extension setup'}`);
+      }
+    } catch (err: any) {
+      setCommsNotice(`Error: ${err.message}`);
+    } finally {
+      setCommsLoading(null);
+    }
+  };
 
   const handleCloudCall = async () => {
     setCommsLoading('call');
@@ -222,29 +284,41 @@ export function ContactDetailDrawer() {
 
                 {/* Quick Actions Strip (Marketplace Telephony & WhatsApp Extensions) */}
                 <div className="space-y-1.5">
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-4 gap-1.5">
                     <button
-                      onClick={handleCloudCall}
+                      onClick={handleBridgeCall}
                       disabled={commsLoading !== null}
-                      className="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-sky-500 text-neutral-700 dark:text-neutral-300 transition-colors disabled:opacity-50 cursor-pointer"
+                      title="Two-Legged Bridge Call via Plivo"
+                      className="flex flex-col items-center justify-center gap-1 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-sky-500 text-neutral-700 dark:text-neutral-300 transition-colors disabled:opacity-50 cursor-pointer text-center"
                     >
                       <Phone className="w-3.5 h-3.5 text-sky-500" />
-                      <span>{commsLoading === 'call' ? 'Calling...' : 'Call'}</span>
+                      <span className="text-[10px]">{commsLoading === 'bridge-call' ? 'Dialing...' : 'Bridge Call'}</span>
+                    </button>
+                    <button
+                      onClick={handleSms}
+                      disabled={commsLoading !== null}
+                      title="1-Click SMS via Plivo"
+                      className="flex flex-col items-center justify-center gap-1 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-emerald-500 text-neutral-700 dark:text-neutral-300 transition-colors disabled:opacity-50 cursor-pointer text-center"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5 text-emerald-500" />
+                      <span className="text-[10px]">{commsLoading === 'sms' ? 'Sending...' : 'Plivo SMS'}</span>
                     </button>
                     <button
                       onClick={handleCloudWhatsApp}
                       disabled={commsLoading !== null}
-                      className="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-emerald-500 text-neutral-700 dark:text-neutral-300 transition-colors disabled:opacity-50 cursor-pointer"
+                      title="WhatsApp via Cloud API"
+                      className="flex flex-col items-center justify-center gap-1 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-emerald-500 text-neutral-700 dark:text-neutral-300 transition-colors disabled:opacity-50 cursor-pointer text-center"
                     >
                       <MessageCircle className="w-3.5 h-3.5 text-emerald-500" />
-                      <span>{commsLoading === 'whatsapp' ? 'Sending...' : 'WhatsApp'}</span>
+                      <span className="text-[10px]">{commsLoading === 'whatsapp' ? 'Sending...' : 'WhatsApp'}</span>
                     </button>
                     <a
                       href={`mailto:${activeContact.email}`}
-                      className="flex items-center justify-center gap-1.5 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-indigo-500 text-neutral-700 dark:text-neutral-300 transition-colors"
+                      title="Direct Email"
+                      className="flex flex-col items-center justify-center gap-1 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-indigo-500 text-neutral-700 dark:text-neutral-300 transition-colors text-center"
                     >
                       <Mail className="w-3.5 h-3.5 text-indigo-500" />
-                      <span>Email</span>
+                      <span className="text-[10px]">Email</span>
                     </a>
                   </div>
                   {commsNotice && (
@@ -397,16 +471,36 @@ export function ContactDetailDrawer() {
                           <Receipt className="w-3.5 h-3.5 text-indigo-500" />
                           <span>Books Invoices ({profile360?.books?.invoices?.length || 0})</span>
                         </div>
+                        <a
+                          href={`https://books.nasven.com/invoices/new?customerName=${encodeURIComponent([activeContact.first_name, activeContact.last_name].filter(Boolean).join(' '))}&contactId=${encodeURIComponent(activeContact.id)}&customerEmail=${encodeURIComponent(activeContact.email || '')}&customerPhone=${encodeURIComponent(activeContact.phone || '')}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[10px] text-indigo-500 hover:text-indigo-400 font-semibold flex items-center gap-1"
+                        >
+                          + Create Invoice
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
                       </div>
                       <div className="space-y-1.5">
                         {(profile360?.books?.invoices || []).map((inv) => (
                           <div
                             key={inv.id}
-                            className="p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex items-center justify-between"
+                            className="p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex items-center justify-between group hover:border-indigo-500/40 transition-colors"
                           >
                             <div>
-                              <div className="font-mono font-bold text-neutral-900 dark:text-white text-[11px]">
-                                {inv.invoice_number}
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-mono font-bold text-neutral-900 dark:text-white text-[11px]">
+                                  {inv.invoice_number}
+                                </span>
+                                <a
+                                  href={`https://books.nasven.com/invoices/${inv.id}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-neutral-400 hover:text-indigo-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                                  title="Open in Books"
+                                >
+                                  <ExternalLink className="w-3 h-3" />
+                                </a>
                               </div>
                               <div className="text-[10px] text-neutral-500">
                                 Due: {inv.due_date || 'On Receipt'} · Module: {inv.source_module || 'MANUAL'}

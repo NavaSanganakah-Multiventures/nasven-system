@@ -6,7 +6,7 @@ import {
   parseLineItems,
   toNumber,
 } from './format';
-import type { Invoice, InvoiceStatus } from './types';
+import type { CustomerLedgerItem, Invoice, InvoiceStatus } from './types';
 
 export interface InvoiceMetrics {
   billed: number;
@@ -45,6 +45,11 @@ export interface AgingBucket {
 export interface CustomerSummary {
   key: string;
   name: string;
+  contactId?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  gstin?: string | null;
+  leadStatus?: string | null;
   invoiceCount: number;
   billed: number;
   paid: number;
@@ -142,8 +147,37 @@ export function buildAgingBuckets(invoices: Invoice[]): AgingBucket[] {
   return buckets;
 }
 
-export function buildCustomerSummaries(invoices: Invoice[]): CustomerSummary[] {
+export function buildCustomerSummaries(
+  invoices: Invoice[],
+  unified?: CustomerLedgerItem[]
+): CustomerSummary[] {
   const map = new Map<string, CustomerSummary>();
+
+  if (unified && Array.isArray(unified)) {
+    for (const u of unified) {
+      const name = u.customerName?.trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      map.set(key, {
+        key,
+        name,
+        contactId: u.id || null,
+        email: u.customerEmail || null,
+        phone: u.customerPhone || null,
+        gstin: u.customerGstin || null,
+        leadStatus: u.leadStatus || null,
+        invoiceCount: u.invoicesCount || 0,
+        billed: u.totalBilled || 0,
+        paid: u.totalPaid || 0,
+        outstanding: u.outstandingBalance || 0,
+        draft: 0,
+        tax: 0,
+        averageInvoice: u.invoicesCount > 0 ? (u.totalBilled || 0) / u.invoicesCount : 0,
+        firstInvoiceAt: new Date().toISOString(),
+        lastInvoiceAt: new Date().toISOString(),
+      });
+    }
+  }
 
   for (const invoice of invoices) {
     const name = invoice.customer_name.trim();
@@ -152,6 +186,11 @@ export function buildCustomerSummaries(invoices: Invoice[]): CustomerSummary[] {
     const current = map.get(key) ?? {
       key,
       name,
+      contactId: invoice.contact_id || null,
+      email: invoice.customer_email || null,
+      phone: invoice.customer_phone || null,
+      gstin: invoice.customer_gstin || null,
+      leadStatus: null,
       invoiceCount: 0,
       billed: 0,
       paid: 0,
@@ -162,6 +201,11 @@ export function buildCustomerSummaries(invoices: Invoice[]): CustomerSummary[] {
       firstInvoiceAt: invoice.created_at,
       lastInvoiceAt: invoice.created_at,
     };
+    if (!current.contactId && invoice.contact_id) current.contactId = invoice.contact_id;
+    if (!current.email && invoice.customer_email) current.email = invoice.customer_email;
+    if (!current.phone && invoice.customer_phone) current.phone = invoice.customer_phone;
+    if (!current.gstin && invoice.customer_gstin) current.gstin = invoice.customer_gstin;
+
     current.invoiceCount += 1;
     if (isBilled(invoice)) {
       current.billed += grandTotal(invoice);
@@ -183,7 +227,7 @@ export function buildCustomerSummaries(invoices: Invoice[]): CustomerSummary[] {
     customer.averageInvoice = customer.invoiceCount > 0 ? customer.billed / customer.invoiceCount : 0;
   }
 
-  return Array.from(map.values()).sort((a, b) => b.billed - a.billed);
+  return Array.from(map.values()).sort((a, b) => b.billed - a.billed || b.outstanding - a.outstanding);
 }
 
 export function statusBreakdown(invoices: Invoice[]) {

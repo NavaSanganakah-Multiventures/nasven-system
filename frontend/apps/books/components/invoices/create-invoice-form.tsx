@@ -51,6 +51,24 @@ export function CreateInvoiceForm() {
   const [selectedContactId, setSelectedContactId] = useState<string>('');
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const qName = params.get('customerName');
+    const qEmail = params.get('customerEmail');
+    const qPhone = params.get('customerPhone');
+    const qContactId = params.get('contactId');
+
+    if (qName) setCustomerName(qName);
+    if (qEmail) setCustomerEmail(qEmail);
+    if (qPhone) setCustomerPhone(qPhone);
+    if (qContactId) {
+      setSelectedContactId(qContactId);
+      setSourceModule('CRM');
+      setSourceRefId(qContactId);
+    }
+  }, []);
+
+  useEffect(() => {
     let active = true;
     setLoadingContacts(true);
     booksApi
@@ -133,6 +151,7 @@ export function CreateInvoiceForm() {
     try {
       const created = await createInvoice({
         customerName: customerName.trim(),
+        contactId: selectedContactId || undefined,
         customerEmail: customerEmail.trim() || undefined,
         customerPhone: customerPhone.trim() || undefined,
         customerGstin: customerGstin.trim() || undefined,

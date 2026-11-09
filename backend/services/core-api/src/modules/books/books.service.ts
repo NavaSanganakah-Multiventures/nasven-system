@@ -84,16 +84,59 @@ export class BooksService {
       input.invoiceNumber?.trim() ||
       `INV-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`;
 
+    // Resolve or auto-upsert CRM Contact for Sovereign Mesh Sync (Rule 09)
+    let contactId = input.contactId || null;
+    if (!contactId) {
+      const email = input.customerEmail?.trim() || null;
+      const phone = input.customerPhone?.trim() || null;
+      if (email || phone) {
+        const existing = await db.query(
+          `SELECT id FROM crm_contacts
+           WHERE org_id = $1 AND (
+             ($2::text IS NOT NULL AND LOWER(email) = LOWER($2))
+             OR ($3::text IS NOT NULL AND phone = $3)
+           ) LIMIT 1`,
+          [orgId, email, phone]
+        );
+        if (existing.rows.length > 0) {
+          contactId = existing.rows[0].id;
+        }
+      }
+      if (!contactId && input.customerName.trim()) {
+        const parts = input.customerName.trim().split(' ');
+        const firstName = parts[0] || 'Customer';
+        const lastName = parts.slice(1).join(' ') || null;
+        const newContact = await db.query(
+          `INSERT INTO crm_contacts (
+             org_id, first_name, last_name, email, phone, lead_status, custom_fields
+           ) VALUES ($1, $2, $3, $4, $5, 'QUALIFIED', $6::jsonb)
+           RETURNING id`,
+          [
+            orgId,
+            firstName,
+            lastName,
+            email,
+            phone,
+            JSON.stringify({ source: 'BOOKS_INVOICE' }),
+          ]
+        );
+        if (newContact.rows.length > 0) {
+          contactId = newContact.rows[0].id;
+        }
+      }
+    }
+
     const res = await db.query(
       `INSERT INTO books_invoices (
-        org_id, invoice_number, customer_name, customer_gstin,
+        org_id, contact_id, invoice_number, customer_name, customer_gstin,
         customer_email, customer_phone, billing_address, due_date,
         subtotal_amount, total_amount, tax_amount, status,
         line_items, notes, terms, source_module, source_ref_id
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
       RETURNING *`,
       [
         orgId,
+        contactId,
         invoiceNumber,
         input.customerName.trim(),
         input.customerGstin?.trim() || null,
@@ -126,9 +169,9 @@ export class BooksService {
     const isPaid = input.status === 'PAID';
     const res = await db.query(
       `UPDATE books_invoices
-       SET status = $1,
-           paid_at = CASE WHEN $1 = 'PAID' THEN COALESCE(paid_at, CURRENT_TIMESTAMP) ELSE NULL END,
-           payment_method = CASE WHEN $1 = 'PAID' THEN COALESCE($2, payment_method) ELSE payment_method END,
+       SET status = $1::varchar,
+           paid_at = CASE WHEN $1::varchar = 'PAID' THEN COALESCE(paid_at, CURRENT_TIMESTAMP) ELSE NULL END,
+           payment_method = CASE WHEN $1::varchar = 'PAID' THEN COALESCE($2, payment_method) ELSE payment_method END,
            notes = COALESCE($3, notes),
            updated_at = CURRENT_TIMESTAMP
        WHERE org_id = $4 AND id::text = $5 AND is_deleted = FALSE
@@ -140,6 +183,13 @@ export class BooksService {
     const invoice = res.rows[0] as BooksInvoice;
     if (isPaid) {
       WebhooksService.dispatchWebhookEvent(orgId, 'invoice.paid', invoice).catch(() => {});
+      if (invoice.source_module === 'CRM_DEAL' && invoice.source_ref_id) {
+        await db.query(
+          `UPDATE crm_deals SET pipeline_stage = 'WON', updated_at = CURRENT_TIMESTAMP
+           WHERE org_id = $1 AND id::text = $2`,
+          [orgId, invoice.source_ref_id]
+        ).catch(() => {});
+      }
     }
     return invoice;
   }

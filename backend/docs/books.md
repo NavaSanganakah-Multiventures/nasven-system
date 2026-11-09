@@ -259,8 +259,11 @@ Authorization: Bearer <ACCESS_TOKEN>
 
 ---
 
-### 2.9 Customer Ledger Directory
+### 2.9 Customer Ledger Directory (Unified with CRM - Rule 09)
 `GET https://api.nasven.com/api/v1/books/customers`
+
+**Query Parameters:**
+* `q` (optional): Case-insensitive filter on customer name, email, or phone.
 
 **Success Response (HTTP 200 OK):**
 ```json
@@ -270,14 +273,18 @@ Authorization: Bearer <ACCESS_TOKEN>
     "total": 1,
     "customers": [
       {
-        "customerName": "Dheetantra Enterprise Solutions",
+        "id": "e30e1276-880c-4ad1-9134-8c6504a75051",
+        "name": "Acharya Pandit Dheerendra Tripathi",
+        "customerName": "Acharya Pandit Dheerendra Tripathi",
         "customerGstin": "23AAMCN2157L1Z5",
-        "customerEmail": "billing@dheetantra.com",
+        "customerEmail": "dheerendra@navasanganakah.com",
         "customerPhone": "+919876543210",
+        "leadStatus": "QUALIFIED",
         "invoicesCount": 3,
         "totalBilled": 150000.00,
         "totalPaid": 100000.00,
-        "outstandingBalance": 50000.00
+        "outstandingBalance": 50000.00,
+        "createdAt": "2026-11-09T12:00:00.000Z"
       }
     ]
   }
@@ -286,7 +293,56 @@ Authorization: Bearer <ACCESS_TOKEN>
 
 ---
 
-### 2.10 GST GSTR-1 Summary Report
+### 2.10 Plivo Payment Recovery: Send Reminder SMS
+`POST https://api.nasven.com/api/v1/books/invoices/:id/send-reminder-sms`
+
+**Request Body (Optional):**
+```json
+{
+  "message": "Namaste Sir! Your pending dues of Rs. 50,000 for invoice INV-2026-0042 are ready for settlement. - NASVEN Books"
+}
+```
+
+**Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "message": "Payment reminder SMS dispatched successfully via Plivo extension",
+  "smsResult": {
+    "messageId": "msg-plivo-89721",
+    "status": "SENT"
+  }
+}
+```
+
+---
+
+### 2.11 Plivo Payment Recovery: Two-Legged Bridge Call
+`POST https://api.nasven.com/api/v1/books/invoices/:id/call-customer`
+
+**Request Body (Optional):**
+```json
+{
+  "agentPhone": "+919876543210",
+  "greeting": "Connecting counselor with customer regarding invoice settlement."
+}
+```
+
+**Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "message": "Two-legged bridge call initiated via Plivo extension",
+  "callResult": {
+    "callUuid": "call-uuid-8812739",
+    "status": "INITIATED"
+  }
+}
+```
+
+---
+
+### 2.12 GST GSTR-1 Summary Report
 `GET https://api.nasven.com/api/v1/books/reports/gst?period=2026-11`
 
 **Query Parameters:**

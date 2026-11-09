@@ -9,6 +9,7 @@ export interface InvoiceLineItem {
 export interface Invoice {
   id: string;
   org_id: string;
+  contact_id?: string | null;
   invoice_number: string;
   customer_name: string;
   customer_gstin?: string | null;
@@ -56,10 +57,12 @@ export interface RecordPaymentPayload {
 }
 
 export interface CustomerLedgerItem {
+  id?: string;
   customerName: string;
   customerGstin: string | null;
   customerEmail: string | null;
   customerPhone: string | null;
+  leadStatus?: string;
   invoicesCount: number;
   totalBilled: number;
   totalPaid: number;
@@ -117,6 +120,7 @@ export interface TwoFactorData {
 
 export interface CreateInvoiceInput {
   customerName: string;
+  contactId?: string;
   invoiceNumber?: string;
   customerGstin?: string;
   customerEmail?: string;
