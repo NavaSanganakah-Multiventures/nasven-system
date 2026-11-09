@@ -118,3 +118,4 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ logs, isLoad
     </div>
   );
 };
+

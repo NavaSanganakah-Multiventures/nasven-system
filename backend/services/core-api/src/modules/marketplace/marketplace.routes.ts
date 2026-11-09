@@ -42,3 +42,4 @@ marketplaceRouter.get(
   rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']),
   MarketplaceController.getActivityLogs
 );
+

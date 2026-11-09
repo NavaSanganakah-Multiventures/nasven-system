@@ -131,3 +131,4 @@ export const ExtensionCard: React.FC<ExtensionCardProps> = ({
     </div>
   );
 };
+

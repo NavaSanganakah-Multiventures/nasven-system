@@ -27,3 +27,4 @@
 1. **Directory Boundary:** When working on Marketplace, the AI must STRICTLY operate inside `frontend/apps/marketplace/`. Never pollute adjacent app folders or core backend business logic.
 2. **API Alignment:** Always align request/response payloads with `backend/docs/marketplace.md`.
 3. **Authentication:** Bearer JWT Access Token from `localStorage.getItem('nasven_access_token')` with `x-org-id` context.
+

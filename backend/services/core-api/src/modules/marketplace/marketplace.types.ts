@@ -65,3 +65,4 @@ export interface MessageResult {
   provider: string;
   sentAt: string;
 }
+

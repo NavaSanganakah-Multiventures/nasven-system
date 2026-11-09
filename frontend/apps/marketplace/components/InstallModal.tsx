@@ -134,3 +134,4 @@ export const InstallModal: React.FC<InstallModalProps> = ({ extension, onClose, 
     </div>
   );
 };
+

@@ -36,3 +36,4 @@ export class ExtensionProviderRegistry {
     return Array.from(this.voiceProviders.keys());
   }
 }
+

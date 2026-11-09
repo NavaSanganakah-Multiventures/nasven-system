@@ -15,3 +15,4 @@ export interface IVoiceCallProvider {
   generateAnswerXml(sayText: string): string;
   verifyWebhook(headers: Record<string, string>, rawBody: string, config: Record<string, any>): boolean;
 }
+
