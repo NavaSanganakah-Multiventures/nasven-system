@@ -61,3 +61,19 @@
 2. **Zero Redundancy (Zero-Copy):**
    No data is copied between tables; each module reads the relational foreign keys directly in sub-millisecond real-time queries.
 
+## 5. Internal Event Bus Law (outbox, Rule 09.9)
+
+1. Domain events travel through `event_outbox` (transactional outbox), never through
+   direct cross-module calls. Producers write one row and continue — the HTTP response
+   never waits for a consumer.
+2. Event names come from `EVENT_CATALOG` (`attendance.marked`, `payment.received`,
+   `scholar.created`, `invoice.overdue`, `ticket.created`, `policy.run`). A new event
+   means updating the catalogue **and** the producer in the same PR.
+3. Consumers are idempotent: the same event may be delivered more than once (retry,
+   restart), so handlers must be safe to re-run.
+4. Retry policy lives in the bus: `FOR UPDATE SKIP LOCKED` claim, squared backoff,
+   `DEAD` after `max_attempts`. Silent loss is forbidden — a failure is retried or
+   parked visibly.
+5. Modules still never write into another module's tables; the event carries an id and
+   the consumer reads through its own service layer.
+

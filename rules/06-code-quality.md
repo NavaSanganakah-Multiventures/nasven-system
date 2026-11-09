@@ -4,6 +4,8 @@
 
 1. No TypeScript file in `backend/services/core-api/src` may exceed **250 lines**
    (CI-enforced by `ci:check-limits`). Warnings start at 220.
+3. **No exemptions.** AI, observability and event modules obey the same limit — split
+   by concern (`*.parser.ts`, `*.compiler.ts`, `*.store.ts`) instead of raising the cap.
 2. Frontend apps follow the same limit as stated in their MODULE_GUIDE —
    split into sub-modules (`*parts.tsx`, `*modals.tsx`) before exceeding it.
 
@@ -27,6 +29,9 @@
 2. New backend endpoint → update the authoritative doc in `backend/docs/`.
 3. New rule or changed behavior → update the relevant `rules/*.md` in the SAME PR.
 4. Architectural & System Milestones → Whenever architectural laws, new modules, major capabilities, or constitutional rules are added or updated, the developer/AI MUST update the root `README.md` during the exact same turn.
+5. **Status labels are mandatory.** Every doc and PR states **IMPLEMENTED** (code + test
+   exist), **PARTIAL** or **PLANNED** (design only). Never describe a planned capability as
+   shipped — that mistake already happened once with table partitioning.
 
 ## 5. Tests
 
@@ -35,6 +40,10 @@
 2. Fresh-install chain test (schema → migrations → indexes) is part of the
    definition of done for migration changes.
 3. Frontend: build must pass; UI changes are verified in the deployed app.
+4. **Prefer a no-database suite.** New capabilities (agents, events, compiler, sender) ship
+   with a test that runs on the in-memory mock store and is wired into `ci.yml`, so CI
+   catches regressions without a live server. DB-specific behaviour still needs the real-DB
+   suites.
 
 ## 6. Naming & Style
 

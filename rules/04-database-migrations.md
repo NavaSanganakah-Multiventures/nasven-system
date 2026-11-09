@@ -40,3 +40,23 @@
 1. `ci:verify-db` (schema symmetry) and `ci:run-migrations` are part of CI.
 2. Fresh-install chain (schema.sql → all migrations → indexes.sql) must pass
    before a migration PR merges. Indexes always apply AFTER migrations.
+
+## 6. Numbering, Reserved Gaps & Schema Symmetry
+
+1. Migration numbers are assigned **in order** at PR time. Two open PRs must never
+   claim the same number — check `main` before you pick one.
+2. A number may be intentionally reserved (documented in the migration header), e.g.
+   `0035` is held for the payment gateway. A gap is legal only when the reason is
+   written down in the next migration's header.
+3. Every new table or column added by a migration MUST be mirrored in
+   `backend/shared/database/schema.sql` so the fresh-install chain stays identical to
+   the migration chain. `ci:verify-db` runs on both paths.
+4. Every tenant-scoped table needs `org_id` plus a composite index
+   (`(org_id, created_at DESC)` or a query-shaped equivalent). A table without both
+   is not mergeable.
+5. Cross-tenant safety is enforced by code review **and** the tenant-isolation CI
+   guard: a query in `modules/**` that touches a tenant table without an `org_id`
+   predicate fails the build.
+6. Migration PRs also need the definition-of-done from Rule 06 §5.2: the fresh-install
+   chain (schema → migrations → indexes) must pass locally before merge.
+

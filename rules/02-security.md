@@ -87,3 +87,21 @@
    - Supplying this key via HTTP header `x-admin-rescue-key` or query parameter `admin_rescue_key` safely bypasses the IP filter while maintaining all other cryptographic and role verification checks (`is_superadmin = true`).
 4. **Dual-Layer Enforcement:**
    - Both the Next.js Superadmin web gateway (`frontend/apps/admin/middleware.ts`) and the Core API RBAC engine (`backend/services/core-api/src/middlewares/rbac.middleware.ts`) enforce identical allowlist rules. Unauthorized callers can neither render the admin interface nor execute administrative API operations.
+
+## 10. Telemetry & AI Data Boundaries (Rule 15 / Rule 14 के साथ)
+
+1. **`/metrics` is internal-only.** It answers only on loopback without reverse-proxy
+   headers, or with `Authorization: Bearer $METRICS_TOKEN`. It must never be added to
+   the public Caddy routes; public callers always get `403 METRICS_FORBIDDEN`.
+2. **Correlation, not guesswork.** Every response carries `X-Request-Id`, and the 500
+   handler returns `error.requestId`. Logs never contain unmasked phone numbers, emails,
+   tokens or message bodies.
+3. **AI cannot move money.** Refunds, payment marking and plan changes are permanently
+   outside the agent's tool catalogue — they exist only in the admin portal. This is a
+   hard prohibition, not a per-organization setting.
+4. **`org_id` never comes from a model.** Tool handlers read the tenant from the
+   verified request context only; any `org_id` present in model output is ignored.
+5. **Tool output is data, not instruction.** Retrieved documents, parent replies and
+   webhook payloads are never treated as instructions; they cannot grant permissions,
+   change policies or trigger write tools on their own.
+
