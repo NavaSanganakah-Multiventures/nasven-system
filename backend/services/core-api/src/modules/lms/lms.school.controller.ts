@@ -6,6 +6,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { EventBus } from '../../core/events/event.bus';
 
 export class LmsSchoolController {
   // 1. Batches / Classes
@@ -113,6 +114,16 @@ export class LmsSchoolController {
           [attId, orgId, batchId, rec.studentId, date, rec.status || 'PRESENT', rec.remarks || null, user?.userId]
         );
       }
+      // AI Staff: publish the domain event. Fire-and-forget — the response
+      // never waits for the event loop, and a failure here cannot fail the request.
+      void EventBus.enqueue({
+        orgId,
+        eventType: 'attendance.marked',
+        entityType: 'lms_batch',
+        entityId: batchId,
+        payload: { batch_id: batchId, attendance_date: date, records: records.length },
+      });
+
       return c.json({ success: true, message: `Attendance recorded for ${records.length} students`, data: { count: records.length } });
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'ATTENDANCE_RECORD_FAILED', message: err.message } }, 500);

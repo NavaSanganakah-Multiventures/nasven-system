@@ -7,6 +7,7 @@
 import { serve } from '@hono/node-server';
 import { app } from './index';
 import { env } from './core/config/env';
+import { EventDispatcher } from './core/events/event.dispatcher';
 
 const listenPort = env.PORT;
 
@@ -24,5 +25,18 @@ serve(
     console.log(
       `[NASVEN-SUITE] In-Built VPS Storage Vault configured: ${env.STORAGE_VAULT_PATH}`
     );
+    // AI Staff: internal event loop (outbox -> policy runs). Safe to start
+    // before any policy exists; it simply finds nothing to do.
+    EventDispatcher.start();
   }
 );
+
+// Graceful shutdown: stop the event loop before the process exits so a restart
+// never leaves an event in RUNNING state.
+const shutdown = (signal: string) => {
+  console.log(`[NASVEN-SUITE] ${signal} received — stopping event dispatcher`);
+  EventDispatcher.stop();
+  process.exit(0);
+};
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
