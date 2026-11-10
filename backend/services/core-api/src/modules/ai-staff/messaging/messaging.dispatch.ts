@@ -14,20 +14,20 @@
 import { db } from '../../../core/db/pool';
 import { logger } from '../../../core/observability/logger';
 import { AutonomyService } from '../autonomy.service';
-import { localDateString } from '../../../core/time/org-clock';
-import { absenceRecipients, organisationName } from './messaging.recipients';
+import { localDateDisplay, localDateString } from '../../../core/time/org-clock';
+import { organisationName } from './messaging.recipients';
 import { normalisePhone, renderTemplate } from './messaging.templates';
 import { DispatchChannel, selectTransport } from './messaging.transport';
 import { DispatchError, isQuietNow, MessageGuards } from './messaging.guards';
+import { findPack, isDispatchableTool, PackDefinition } from './messaging.packs';
 
 export { DispatchError, isConsentBlocked, isQuietNow } from './messaging.guards';
 
-export const DISPATCHABLE_TOOLS = ['lms.send_absence_alert'] as const;
-export const isDispatchableTool = (tool: string): boolean =>
-  (DISPATCHABLE_TOOLS as readonly string[]).includes(tool);
+// The dispatcher is pack-agnostic: the tool name decides recipients + template.
+export { isDispatchableTool } from './messaging.packs';
 
 export interface DispatchOutcome {
-  studentId: string;
+  entityId: string;
   phone: string;
   status: 'SENT' | 'SIMULATED' | 'SKIPPED' | 'FAILED';
   reason?: string;
@@ -57,7 +57,8 @@ export class MessagingDispatch {
     );
     const action = actionRes.rows[0];
     if (!action) throw new DispatchError('ACTION_NOT_FOUND', 'Action is org ke andar nahi mili');
-    if (!isDispatchableTool(String(action.tool))) {
+    const pack: PackDefinition | undefined = findPack(String(action.tool));
+    if (!pack) {
       throw new DispatchError('TOOL_NOT_DISPATCHABLE', `"${action.tool}" abhi bhejne yogya nahi hai`);
     }
     if (String(action.status) === 'PENDING_APPROVAL') {
@@ -73,7 +74,7 @@ export class MessagingDispatch {
       throw new DispatchError('QUIET_HOURS', 'Quiet hours chal rahe hain — subah bhejenge');
     }
 
-    const recipients = await absenceRecipients(
+    const recipients = await pack.recipients(
       orgId,
       Math.min(settings.max_actions_per_day || MAX_PER_RUN, MAX_PER_RUN)
     );
@@ -86,32 +87,35 @@ export class MessagingDispatch {
     for (const recipient of recipients) {
       const phone = normalisePhone(recipient.phone);
       if (!phone) {
-        outcomes.push({ studentId: recipient.studentId, phone: '', status: 'SKIPPED', reason: 'no phone' });
+        outcomes.push({ entityId: recipient.entityId, phone: '', status: 'SKIPPED', reason: 'no phone' });
         continue;
       }
       if (await MessageGuards.isOptedOut(orgId, phone, transport.channel)) {
-        outcomes.push({ studentId: recipient.studentId, phone, status: 'SKIPPED', reason: 'opted out' });
+        outcomes.push({ entityId: recipient.entityId, phone, status: 'SKIPPED', reason: 'opted out' });
         continue;
       }
-      if (await MessageGuards.consentBlocks(orgId, phone, 'ABSENCE_ALERT')) {
-        outcomes.push({ studentId: recipient.studentId, phone, status: 'SKIPPED', reason: 'consent revoked' });
+      if (await MessageGuards.consentBlocks(orgId, phone, pack.purpose)) {
+        outcomes.push({ entityId: recipient.entityId, phone, status: 'SKIPPED', reason: 'consent revoked' });
         continue;
       }
-      if (await MessageGuards.alreadySentToday(orgId, actionId, phone, 'absence_alert', today)) {
-        outcomes.push({ studentId: recipient.studentId, phone, status: 'SKIPPED', reason: 'already sent today' });
+      if (await MessageGuards.alreadySentToday(orgId, actionId, phone, pack.templateKey, today)) {
+        outcomes.push({ entityId: recipient.entityId, phone, status: 'SKIPPED', reason: 'already sent today' });
         continue;
       }
 
       let body: string;
       try {
-        body = renderTemplate('absence_alert', {
-          parent: recipient.parent,
-          student: recipient.name,
-          date: new Date().toLocaleDateString('en-IN'),
-          school,
-        });
+        body = renderTemplate(
+          pack.templateKey,
+          pack.vars(recipient, {
+            // Same clock as the dedupe key above — the body must not show a
+            // different day than the one the per-day index uses.
+            date: localDateDisplay(new Date(), settings.timezone),
+            school,
+          })
+        );
       } catch (err: any) {
-        outcomes.push({ studentId: recipient.studentId, phone, status: 'SKIPPED', reason: err.message });
+        outcomes.push({ entityId: recipient.entityId, phone, status: 'SKIPPED', reason: err.message });
         continue;
       }
 
@@ -121,7 +125,7 @@ export class MessagingDispatch {
         actionId,
         transport.channel,
         phone,
-        'absence_alert',
+        pack.templateKey,
         result.status,
         result.error,
         result.providerRef,
@@ -130,12 +134,12 @@ export class MessagingDispatch {
 
       if (logged === 'DUPLICATE') {
         // Another run won the race for this parent; the unique index is the truth.
-        outcomes.push({ studentId: recipient.studentId, phone, status: 'SKIPPED', reason: 'already sent today' });
+        outcomes.push({ entityId: recipient.entityId, phone, status: 'SKIPPED', reason: 'already sent today' });
         continue;
       }
 
       outcomes.push({
-        studentId: recipient.studentId,
+        entityId: recipient.entityId,
         phone,
         status: result.status === 'FAILED' ? 'FAILED' : result.status,
         reason: logged === 'ERROR' ? 'audit log failed' : result.error,
