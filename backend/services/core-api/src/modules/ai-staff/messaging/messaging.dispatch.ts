@@ -4,31 +4,27 @@
  *
  * Order of checks is the contract (Rule 14 §6 blast radius):
  *   action exists -> tool allowed -> action is READY -> kill switch -> quiet
- *   hours -> per-recipient: phone, opt-out, already-sent-today -> render -> send.
+ *   hours -> per recipient: phone, opt-out, consent, already-sent-today ->
+ *   render -> send -> audit log.
  *
- * Nothing here can send to a parent who opted out, twice in a day, outside the
- * organisation's clock, or while the kill switch is on.
+ * Per-recipient questions live in `messaging.guards.ts`; this file is the
+ * pipeline and the reporting.
  */
 
-import crypto from 'crypto';
 import { db } from '../../../core/db/pool';
 import { logger } from '../../../core/observability/logger';
 import { AutonomyService } from '../autonomy.service';
-import { isWithinQuietHours } from '../policy.rules';
+import { localDateString } from '../../../core/time/org-clock';
 import { absenceRecipients, organisationName } from './messaging.recipients';
 import { normalisePhone, renderTemplate } from './messaging.templates';
 import { DispatchChannel, selectTransport } from './messaging.transport';
+import { DispatchError, isQuietNow, MessageGuards } from './messaging.guards';
+
+export { DispatchError, isConsentBlocked, isQuietNow } from './messaging.guards';
 
 export const DISPATCHABLE_TOOLS = ['lms.send_absence_alert'] as const;
 export const isDispatchableTool = (tool: string): boolean =>
   (DISPATCHABLE_TOOLS as readonly string[]).includes(tool);
-
-export class DispatchError extends Error {
-  constructor(public readonly code: string, message: string) {
-    super(message);
-    this.name = 'DispatchError';
-  }
-}
 
 export interface DispatchOutcome {
   studentId: string;
@@ -48,13 +44,6 @@ export interface DispatchSummary {
 }
 
 const MAX_PER_RUN = 200;
-
-/** Pure guard used by the dispatcher and asserted by the suite. */
-export const isQuietNow = (
-  now: Date,
-  settings: { quiet_hours_start: string; quiet_hours_end: string; timezone?: string }
-): boolean =>
-  isWithinQuietHours(now, settings.quiet_hours_start, settings.quiet_hours_end, settings.timezone);
 
 export class MessagingDispatch {
   public static async dispatchAction(
@@ -90,7 +79,8 @@ export class MessagingDispatch {
     );
     const school = await organisationName(orgId);
     const transport = selectTransport();
-    const today = new Date().toISOString().slice(0, 10);
+    // The dedupe key must roll over at the organisation's midnight, not UTC's.
+    const today = localDateString(new Date(), settings.timezone);
     const outcomes: DispatchOutcome[] = [];
 
     for (const recipient of recipients) {
@@ -99,11 +89,15 @@ export class MessagingDispatch {
         outcomes.push({ studentId: recipient.studentId, phone: '', status: 'SKIPPED', reason: 'no phone' });
         continue;
       }
-      if (await this.isOptedOut(orgId, phone, transport.channel)) {
+      if (await MessageGuards.isOptedOut(orgId, phone, transport.channel)) {
         outcomes.push({ studentId: recipient.studentId, phone, status: 'SKIPPED', reason: 'opted out' });
         continue;
       }
-      if (await this.alreadySentToday(orgId, actionId, phone, 'absence_alert', today)) {
+      if (await MessageGuards.consentBlocks(orgId, phone, 'ABSENCE_ALERT')) {
+        outcomes.push({ studentId: recipient.studentId, phone, status: 'SKIPPED', reason: 'consent revoked' });
+        continue;
+      }
+      if (await MessageGuards.alreadySentToday(orgId, actionId, phone, 'absence_alert', today)) {
         outcomes.push({ studentId: recipient.studentId, phone, status: 'SKIPPED', reason: 'already sent today' });
         continue;
       }
@@ -122,20 +116,40 @@ export class MessagingDispatch {
       }
 
       const result = await transport.send({ orgId, userId, to: phone, body });
-      await this.logDispatch(orgId, actionId, transport.channel, phone, 'absence_alert', result.status, result.error, result.providerRef, today);
+      const logged = await MessageGuards.logDispatch(
+        orgId,
+        actionId,
+        transport.channel,
+        phone,
+        'absence_alert',
+        result.status,
+        result.error,
+        result.providerRef,
+        today
+      );
+
+      if (logged === 'DUPLICATE') {
+        // Another run won the race for this parent; the unique index is the truth.
+        outcomes.push({ studentId: recipient.studentId, phone, status: 'SKIPPED', reason: 'already sent today' });
+        continue;
+      }
+
       outcomes.push({
         studentId: recipient.studentId,
         phone,
         status: result.status === 'FAILED' ? 'FAILED' : result.status,
-        reason: result.error,
+        reason: logged === 'ERROR' ? 'audit log failed' : result.error,
       });
     }
 
     const sent = outcomes.filter((o) => o.status === 'SENT' || o.status === 'SIMULATED').length;
     const failed = outcomes.filter((o) => o.status === 'FAILED').length;
+    const actionStatus =
+      failed > 0 ? (sent > 0 ? 'PARTIAL' : 'FAILED') : sent > 0 ? 'SENT' : 'SKIPPED';
+
     await db.query(
       `UPDATE agent_actions SET status = $3 WHERE org_id = $1 AND action_id = $2`,
-      [orgId, actionId, sent > 0 ? 'SENT' : 'SKIPPED']
+      [orgId, actionId, actionStatus]
     );
 
     logger.info('pack_dispatched', {
@@ -144,6 +158,7 @@ export class MessagingDispatch {
       attempted: outcomes.length,
       sent,
       failed,
+      action_status: actionStatus,
     });
 
     return {
@@ -191,54 +206,5 @@ export class MessagingDispatch {
       [orgId, Math.min(limit, 200)]
     );
     return res.rows;
-  }
-
-  private static async isOptedOut(orgId: string, phone: string, channel: DispatchChannel): Promise<boolean> {
-    const res = await db.query(
-      `SELECT 1 FROM messaging_opt_outs
-        WHERE org_id = $1 AND phone = $2 AND channel IN ($3, 'ALL') LIMIT 1`,
-      [orgId, phone, channel]
-    );
-    return res.rows.length > 0;
-  }
-
-  private static async alreadySentToday(
-    orgId: string,
-    actionId: string,
-    phone: string,
-    templateKey: string,
-    today: string
-  ): Promise<boolean> {
-    const res = await db.query(
-      `SELECT 1 FROM message_dispatch_log
-        WHERE org_id = $1 AND action_id = $2 AND recipient = $3
-          AND template_key = $4 AND sent_on = $5 LIMIT 1`,
-      [orgId, actionId, phone, templateKey, today]
-    );
-    return res.rows.length > 0;
-  }
-
-  private static async logDispatch(
-    orgId: string,
-    actionId: string,
-    channel: DispatchChannel,
-    recipient: string,
-    templateKey: string,
-    status: string,
-    reason: string | undefined,
-    providerRef: string | undefined,
-    today: string
-  ): Promise<void> {
-    try {
-      await db.query(
-        `INSERT INTO message_dispatch_log
-           (id, org_id, action_id, channel, recipient, template_key, status, reason, provider_ref, sent_on)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-        [crypto.randomUUID(), orgId, actionId, channel, recipient, templateKey, status, reason || null, providerRef || null, today]
-      );
-    } catch (err: any) {
-      // The unique index is the real dedupe; a race here just means it was sent.
-      logger.warn('dispatch_log_insert_failed', { org_id: orgId, error: err?.message || 'unknown' });
-    }
   }
 }

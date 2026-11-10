@@ -29,6 +29,7 @@ import {
 } from '../services/core-api/src/modules/ai-staff/messaging/messaging.transport';
 import {
   DispatchError,
+  isConsentBlocked,
   isDispatchableTool,
   isQuietNow,
   MessagingDispatch,
@@ -80,10 +81,26 @@ function testTemplates() {
 
 function testPhones() {
   console.log('\n--- 2. Phone normalisation ---');
-  assert(normalisePhone('+91 98765-43210') === '919876543210', 'Spaces, dashes and + are stripped', normalisePhone('+91 98765-43210'));
+  assert(normalisePhone('+91 98765-43210') === '9876543210', 'Spaces, dashes and +91 are stripped', normalisePhone('+91 98765-43210'));
   assert(normalisePhone('9876543210') === '9876543210', 'A plain number is untouched');
+  assert(normalisePhone('09876543210') === '9876543210', 'A leading zero is dropped');
+  assert(
+    normalisePhone('+91 98765 43210') === normalisePhone('9876543210'),
+    'Two spellings of the same parent normalise to one number'
+  );
   assert(normalisePhone('') === '', 'An empty number stays empty');
   assert(normalisePhone(undefined) === '', 'A missing number becomes empty');
+}
+
+function testConsent() {
+  console.log('\n--- 2b. DPDP consent guard ---');
+  assert(isConsentBlocked(null) === false, 'No consent record means an operational message is allowed');
+  assert(isConsentBlocked({ granted: true }) === false, 'A granted consent does not block');
+  assert(isConsentBlocked({ granted: false }) === true, 'A refused consent blocks');
+  assert(
+    isConsentBlocked({ granted: true, revoked_at: '2026-11-01T00:00:00Z' }) === true,
+    'A revoked consent blocks even when granted is still true'
+  );
 }
 
 function testToolAllowlist() {
@@ -111,7 +128,7 @@ function testQuietHours() {
   console.log('\n--- 5. Quiet hours on the organisation clock ---');
   const settings = { quiet_hours_start: '21:00', quiet_hours_end: '09:00', timezone: 'Asia/Kolkata' };
 
-  // 17:00Z is 22:30 IST; 04:30Z is 10:00 IST.
+  // India has no DST, so 17:00Z is always 22:30 IST and 04:30Z is always 10:00 IST.
   assert(isQuietNow(new Date('2026-11-10T17:00:00Z'), settings), '22:30 IST is quiet');
   assert(!isQuietNow(new Date('2026-11-10T04:30:00Z'), settings), '10:00 IST is not quiet');
   assert(
@@ -142,7 +159,7 @@ async function testDispatchGuards() {
   assert(badPhone, 'An invalid phone is refused');
 
   const added = await MessagingDispatch.addOptOut(org, user, '+91 90000-11111', 'ALL', 'parent request');
-  assert(added.phone === '919000011111', 'A valid opt-out is stored normalised', added.phone);
+  assert(added.phone === '9000011111', 'A valid opt-out is stored normalised', added.phone);
   assert(added.channel === 'ALL', 'The channel is recorded');
 }
 
@@ -163,6 +180,7 @@ async function run() {
 
   testTemplates();
   testPhones();
+  testConsent();
   testToolAllowlist();
   testTransport();
   testQuietHours();

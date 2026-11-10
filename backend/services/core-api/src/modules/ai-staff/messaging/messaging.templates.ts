@@ -59,6 +59,17 @@ export const renderTemplate = (key: string, vars: Record<string, string | number
   return template.body.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(vars[name]));
 };
 
-/** Digits-only phone, so " +91 98765-43210 " and "+919876543210" dedupe together. */
-export const normalisePhone = (phone?: string | null): string =>
-  String(phone || '').replace(/[^\d]/g, '');
+/**
+ * Digits-only phone. India-first: "+91 98765 43210", "098765 43210" and
+ * "9876543210" all collapse to "9876543210", so opt-out and the per-day dedupe
+ * see one parent instead of three spellings of the same number.
+ */
+export const normalisePhone = (phone?: string | null): string => {
+  const digits = String(phone || '').replace(/[^\d]/g, '');
+  if (!digits) return '';
+  const withoutLeadingZeros = digits.replace(/^0+/, '');
+  if (withoutLeadingZeros.length === 12 && withoutLeadingZeros.startsWith('91')) {
+    return withoutLeadingZeros.slice(2);
+  }
+  return withoutLeadingZeros;
+};

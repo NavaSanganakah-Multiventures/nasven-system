@@ -22,6 +22,7 @@ export const ACTION_STATUSES = [
   'SUGGESTED',
   'PENDING_APPROVAL',
   'READY',
+  'PARTIAL',
   'SENT',
   'FAILED',
   'SKIPPED',

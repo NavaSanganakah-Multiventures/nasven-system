@@ -51,7 +51,14 @@ export class AiStaffDispatchController {
       const userId = String(c.get('user')?.userId || '');
       const body = await c.req.json().catch(() => ({}));
       const phone = String(body.phone || '');
-      const channel = (String(body.channel || 'ALL').toUpperCase() as 'SMS' | 'WHATSAPP' | 'ALL');
+      const requested = String(body.channel || 'ALL').toUpperCase();
+      const channel = requested as 'SMS' | 'WHATSAPP' | 'ALL';
+      if (!['SMS', 'WHATSAPP', 'ALL'].includes(channel)) {
+        return c.json(
+          { success: false, error: { code: 'INVALID_CHANNEL', message: 'channel SMS | WHATSAPP | ALL me se ho' } },
+          400
+        );
+      }
       const result = await MessagingDispatch.addOptOut(orgId, userId, phone, channel, body.reason);
       return c.json({ success: true, data: result }, 201);
     } catch (err: any) {
