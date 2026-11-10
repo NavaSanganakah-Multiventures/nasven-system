@@ -239,6 +239,12 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-ai-staff-foundation.ts
 
+      # AI Copilot planner: strict plan JSON, read-only registry, intent fast path.
+      - name: Execute AI Copilot Planner Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-ai-copilot-planner.ts
+
       # AI Staff approvals: quiet hours, autonomy mapping, the decide guard,
       # inbox lifecycle, executor kill-switch/no-op paths.
       - name: Execute AI Staff Approvals Suite
