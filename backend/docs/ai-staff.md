@@ -169,7 +169,10 @@ the regex did not know those phrasings, while a destructive request
 ## 5d. Outbound packs (Phase 1, slice 2)
 
 The first real send path. `POST /api/v1/ai-staff/actions/:id/dispatch` takes a `READY` action
-and runs one pack through `messaging/messaging.dispatch.ts`.
+and runs one pack through `messaging/messaging.dispatch.ts`. Two packs exist:
+`lms.send_absence_alert` (today's absentees) and `books.send_invoice_reminder` (overdue invoices,
+guardian phone from the linked CRM contact). The dispatcher is pack-agnostic — the tool name
+picks the recipients and the template from `messaging.packs.ts`.
 
 **Order of checks (Rule 14 §6 blast radius)** — nothing is sent if any step refuses:
 

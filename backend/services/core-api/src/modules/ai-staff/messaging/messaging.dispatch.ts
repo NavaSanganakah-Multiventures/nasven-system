@@ -15,16 +15,16 @@ import { db } from '../../../core/db/pool';
 import { logger } from '../../../core/observability/logger';
 import { AutonomyService } from '../autonomy.service';
 import { localDateString } from '../../../core/time/org-clock';
-import { absenceRecipients, organisationName } from './messaging.recipients';
+import { organisationName } from './messaging.recipients';
 import { normalisePhone, renderTemplate } from './messaging.templates';
 import { DispatchChannel, selectTransport } from './messaging.transport';
 import { DispatchError, isQuietNow, MessageGuards } from './messaging.guards';
+import { findPack, isDispatchableTool, PackDefinition } from './messaging.packs';
 
 export { DispatchError, isConsentBlocked, isQuietNow } from './messaging.guards';
 
-export const DISPATCHABLE_TOOLS = ['lms.send_absence_alert'] as const;
-export const isDispatchableTool = (tool: string): boolean =>
-  (DISPATCHABLE_TOOLS as readonly string[]).includes(tool);
+// The dispatcher is pack-agnostic: the tool name decides recipients + template.
+export { isDispatchableTool } from './messaging.packs';
 
 export interface DispatchOutcome {
   studentId: string;
@@ -57,7 +57,8 @@ export class MessagingDispatch {
     );
     const action = actionRes.rows[0];
     if (!action) throw new DispatchError('ACTION_NOT_FOUND', 'Action is org ke andar nahi mili');
-    if (!isDispatchableTool(String(action.tool))) {
+    const pack: PackDefinition | undefined = findPack(String(action.tool));
+    if (!pack) {
       throw new DispatchError('TOOL_NOT_DISPATCHABLE', `"${action.tool}" abhi bhejne yogya nahi hai`);
     }
     if (String(action.status) === 'PENDING_APPROVAL') {
@@ -73,7 +74,7 @@ export class MessagingDispatch {
       throw new DispatchError('QUIET_HOURS', 'Quiet hours chal rahe hain — subah bhejenge');
     }
 
-    const recipients = await absenceRecipients(
+    const recipients = await pack.recipients(
       orgId,
       Math.min(settings.max_actions_per_day || MAX_PER_RUN, MAX_PER_RUN)
     );
@@ -93,23 +94,24 @@ export class MessagingDispatch {
         outcomes.push({ studentId: recipient.studentId, phone, status: 'SKIPPED', reason: 'opted out' });
         continue;
       }
-      if (await MessageGuards.consentBlocks(orgId, phone, 'ABSENCE_ALERT')) {
+      if (await MessageGuards.consentBlocks(orgId, phone, pack.purpose)) {
         outcomes.push({ studentId: recipient.studentId, phone, status: 'SKIPPED', reason: 'consent revoked' });
         continue;
       }
-      if (await MessageGuards.alreadySentToday(orgId, actionId, phone, 'absence_alert', today)) {
+      if (await MessageGuards.alreadySentToday(orgId, actionId, phone, pack.templateKey, today)) {
         outcomes.push({ studentId: recipient.studentId, phone, status: 'SKIPPED', reason: 'already sent today' });
         continue;
       }
 
       let body: string;
       try {
-        body = renderTemplate('absence_alert', {
-          parent: recipient.parent,
-          student: recipient.name,
-          date: new Date().toLocaleDateString('en-IN'),
-          school,
-        });
+        body = renderTemplate(
+          pack.templateKey,
+          pack.vars(recipient, {
+            date: new Date().toLocaleDateString('en-IN'),
+            school,
+          })
+        );
       } catch (err: any) {
         outcomes.push({ studentId: recipient.studentId, phone, status: 'SKIPPED', reason: err.message });
         continue;
@@ -121,7 +123,7 @@ export class MessagingDispatch {
         actionId,
         transport.channel,
         phone,
-        'absence_alert',
+        pack.templateKey,
         result.status,
         result.error,
         result.providerRef,
