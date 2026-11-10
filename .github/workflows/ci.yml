@@ -239,6 +239,13 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-ai-staff-foundation.ts
 
+      # AI Staff outbound packs: templates, phone normalisation, allow-list,
+      # transport selection, quiet hours, dispatch guards.
+      - name: Execute AI Staff Dispatch Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-ai-staff-dispatch.ts
+
       # AI Copilot planner: strict plan JSON, read-only registry, intent fast path.
       - name: Execute AI Copilot Planner Suite
         env:

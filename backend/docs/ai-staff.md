@@ -24,7 +24,7 @@ Phase 0 builds the foundation only:
 | Policy lifecycle (DRAFT → ACTIVE → PAUSED) + immutable versions | ✅ Done |
 | Internal event bus (outbox) + dispatcher matching policies | ✅ Done |
 | Action ledger + outcome table | ✅ Done (write paths; sending is Phase 1) |
-| **Actually sending WhatsApp/SMS/calls** | ⛔ Phase 1 (absence pack) / Phase 2 (fees ladder) |
+| **Actually sending WhatsApp / calls** | ⛔ Phase 1 (absence pack) / Phase 2 (fees ladder) — SMS is out of scope |
 | Dashboard UI | ⛔ Phase 1 (API is ready for it) |
 
 **Important:** the dispatcher records what it *would* do (`agent_actions.status = PENDING_APPROVAL`, `payload.phase = 0`). No message leaves the platform in Phase 0 — this is deliberate, so the loop can be observed safely before it is allowed to speak to parents.
@@ -166,6 +166,37 @@ So `"pending dues batao"` or `"kal kaun nahi aaya"` still reach the right tool e
 the regex did not know those phrasings, while a destructive request
 (`"drop the crm_contacts table"`) can never map to anything: it is not in the catalogue.
 
+## 5d. Outbound packs (Phase 1, slice 2)
+
+The first real send path. `POST /api/v1/ai-staff/actions/:id/dispatch` takes a `READY` action
+and runs one pack through `messaging/messaging.dispatch.ts`.
+
+**Order of checks (Rule 14 §6 blast radius)** — nothing is sent if any step refuses:
+
+1. the action exists **inside this org**, its tool is allow-listed (`lms.send_absence_alert`)
+   and its status is `READY` (a `PENDING_APPROVAL` action answers `APPROVAL_REQUIRED`);
+2. the org's kill switch is off;
+3. the org's own clock is outside quiet hours (`isQuietNow`, `Asia/Kolkata` by default);
+4. per recipient: a phone exists, the parent has not opted out, and no message for this
+   action + recipient + template was already sent today (unique index
+   `uq_message_dispatch_once_per_day` — the real dedupe);
+5. the template renders with every required variable (a missing name throws rather than
+   sending a broken sentence).
+
+**Transport.** `messaging.transport.ts` has exactly one implementation, `LogTransport`: it
+records `SIMULATED` and never touches the network, so a dev or CI run cannot message a real
+parent. The channel is **WhatsApp**.
+
+SMS is deliberately **not** part of this pipeline — no Plivo SMS wiring, no SMS fallback, no
+provider flag. When the WhatsApp provider (marketplace) and its template approval exist, a
+WhatsApp transport implements the same interface and nothing else changes.
+
+**New tables (migration 0040).** `messaging_opt_outs`, `messaging_consents` (DPDP proof per
+purpose) and `message_dispatch_log` (one row per attempt, plus the per-day dedupe index).
+
+**Endpoints.** `POST /actions/:id/dispatch`, `GET|POST /opt-outs`, `GET /dispatch-log` —
+all `OWNER`/`ADMIN`, all org-scoped from the JWT.
+
 ## 6. Internal event bus
 
 Producers write to `event_outbox`; `EventDispatcher` (in-process loop, started from `server.ts`, stopped on SIGTERM) claims a batch with `FOR UPDATE SKIP LOCKED`, matches the org's `ACTIVE` event-triggered policies, writes a `policy_runs` row and records the action.
@@ -192,7 +223,7 @@ The suite asserts the safety properties, not just the happy path: default ceilin
 
 ## 8. Next (Phase 1 / Phase 2)
 
-1. Absence pack (slice 2): a sender that consumes `READY` actions — WhatsApp via the marketplace `IMessagingProvider`, SMS fallback, per-parent dedupe, opt-out register, `max_per_day` enforcement.
+1. Absence pack (slice 2): a sender that consumes `READY` actions — WhatsApp via the marketplace `IMessagingProvider`, per-parent dedupe, opt-out register, `max_per_day` enforcement. No SMS channel.
 2. Fees ladder: 5 stages, `stop_when: payment.received`, partial-payment handling.
 3. Dashboard: "aaj AI ne kya kiya / aapke faisle ka intezaar / kya kaam aaya" using `/actions`, `/policies` and `/settings`.
 4. Outcome attribution: `action_outcomes` written from `payment.received` and next-day attendance.
