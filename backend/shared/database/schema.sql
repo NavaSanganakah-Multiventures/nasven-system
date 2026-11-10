@@ -604,3 +604,10 @@ CREATE INDEX IF NOT EXISTS idx_ai_chat_msg_conv
 
 CREATE INDEX IF NOT EXISTS idx_desk_tickets_contact 
     ON desk_tickets (contact_id);
+
+-- ==============================================================================
+-- Cross-module mesh FKs added by migration 0039 (kept here for fresh-install
+-- symmetry, Rule 04 §6). ALTER is used so table ordering never matters.
+-- ==============================================================================
+ALTER TABLE extension_activity_logs
+  ADD COLUMN IF NOT EXISTS contact_id UUID REFERENCES crm_contacts(id) ON DELETE SET NULL;

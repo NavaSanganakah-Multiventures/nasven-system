@@ -6,6 +6,13 @@
 
 import { db } from '../../core/db/pool';
 
+/**
+ * The only statuses that mean "money is still owed". The schema defines
+ * DRAFT | ISSUED | PARTIALLY_PAID | PAID | CANCELLED — anything else silently
+ * returns zero rows, which is how this list was wrong once already.
+ */
+export const OVERDUE_INVOICE_STATUSES = ['ISSUED', 'PARTIALLY_PAID'] as const;
+
 export interface CopilotToolResult {
   tool: string;
   success: boolean;
@@ -20,9 +27,12 @@ export class CopilotTools {
       `SELECT id, invoice_number, customer_name, total_amount, paid_amount,
               (total_amount - paid_amount) AS balance, due_date
        FROM books_invoices
-       WHERE org_id = $1 AND is_deleted = FALSE AND status IN ('OVERDUE', 'SENT', 'PARTIAL')
-       ORDER BY due_date ASC LIMIT 10`,
-      [orgId]
+       WHERE org_id = $1
+         AND is_deleted = FALSE
+         AND status IN (${OVERDUE_INVOICE_STATUSES.map((_, i) => `$${i + 2}`).join(', ')})
+         AND (total_amount - paid_amount) > 0
+       ORDER BY due_date ASC NULLS LAST LIMIT 10`,
+      [orgId, ...OVERDUE_INVOICE_STATUSES]
     );
 
     const invoices = res.rows;

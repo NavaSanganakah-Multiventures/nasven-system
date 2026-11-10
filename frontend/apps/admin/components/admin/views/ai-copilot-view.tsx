@@ -37,6 +37,9 @@ interface AiCopilotViewProps {
   token: string | null;
 }
 
+/** The API stores tool_results as an array, but an object card is also valid. */
+const asCards = (value: any): any[] => (Array.isArray(value) ? value : value ? [value] : []);
+
 export function AiCopilotView({ token }: AiCopilotViewProps) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
@@ -287,12 +290,12 @@ export function AiCopilotView({ token }: AiCopilotViewProps) {
                 <div className="whitespace-pre-wrap">{m.content}</div>
 
                 {/* Rich Data Cards (Invoices, Absentees, Tickets, Policy) */}
-                {Array.isArray(m.tool_results) && m.tool_results.length > 0 && (
+                {asCards(m.tool_results).length > 0 && (
                   <div className="pt-2 border-t border-slate-800/80 space-y-1.5 font-sans">
                     {/* Invoices Preview */}
-                    {m.tool_results[0]?.invoice_number && (
+                    {asCards(m.tool_results)[0]?.invoice_number && (
                       <div className="space-y-1">
-                        {m.tool_results.slice(0, 5).map((inv: any) => (
+                        {asCards(m.tool_results).slice(0, 5).map((inv: any) => (
                           <div
                             key={inv.id}
                             className="p-2 rounded-lg bg-slate-950/70 border border-slate-800 flex items-center justify-between"
@@ -311,9 +314,9 @@ export function AiCopilotView({ token }: AiCopilotViewProps) {
                     )}
 
                     {/* Absentees Preview */}
-                    {m.tool_results[0]?.class && (
+                    {asCards(m.tool_results)[0]?.class && (
                       <div className="space-y-1">
-                        {m.tool_results.slice(0, 5).map((abs: any, i: number) => (
+                        {asCards(m.tool_results).slice(0, 5).map((abs: any, i: number) => (
                           <div key={i} className="p-2 rounded-lg bg-slate-950/70 border border-slate-800 flex items-center justify-between">
                             <div>
                               <div className="font-medium text-slate-200">{abs.name} (Class {abs.class})</div>
@@ -326,9 +329,9 @@ export function AiCopilotView({ token }: AiCopilotViewProps) {
                     )}
 
                     {/* Support Tickets Preview */}
-                    {m.tool_results[0]?.subject && m.tool_results[0]?.priority && (
+                    {asCards(m.tool_results)[0]?.subject && asCards(m.tool_results)[0]?.priority && (
                       <div className="space-y-1">
-                        {m.tool_results.slice(0, 5).map((tkt: any) => (
+                        {asCards(m.tool_results).slice(0, 5).map((tkt: any) => (
                           <div key={tkt.id} className="p-2 rounded-lg bg-slate-950/70 border border-slate-800 flex items-center justify-between">
                             <div>
                               <div className="font-medium text-slate-200">{tkt.subject}</div>
@@ -339,6 +342,31 @@ export function AiCopilotView({ token }: AiCopilotViewProps) {
                             }`}>{tkt.priority}</span>
                           </div>
                         ))}
+                      </div>
+                    )}
+
+                    {/* Policy Draft (never auto-activated — needs confirmation) */}
+                    {asCards(m.tool_results)[0]?.policy && (
+                      <div className="p-2 rounded-lg bg-slate-950/70 border border-amber-500/30 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="font-medium text-amber-300">
+                            {asCards(m.tool_results)[0].policy.name}
+                          </div>
+                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 font-mono">
+                            {asCards(m.tool_results)[0].policy.status}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-slate-400 font-mono">
+                          {asCards(m.tool_results)[0].policy.policy?.action?.tool} · {asCards(m.tool_results)[0].policy.autonomy}
+                        </div>
+                        {typeof asCards(m.tool_results)[0].preview?.affected === 'number' && (
+                          <div className="text-[10px] text-slate-400">
+                            Aaj prabhav: {asCards(m.tool_results)[0].preview.affected} records
+                            {asCards(m.tool_results)[0].preview?.totalAmountPaise > 0
+                              ? ` · ₹${(asCards(m.tool_results)[0].preview.totalAmountPaise / 100).toLocaleString('en-IN')}`
+                              : ''}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

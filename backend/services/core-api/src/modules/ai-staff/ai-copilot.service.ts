@@ -6,9 +6,13 @@
  */
 
 import { db } from '../../core/db/pool';
+import { logger } from '../../core/observability/logger';
 import { CopilotTools, CopilotToolResult } from './ai-copilot.tools';
 import { PolicyService } from './policy.service';
 import { aiOrchestrator } from '../ai/ai.orchestrator';
+
+/** Hard cap on a single prompt: protects the model bill and the DB row size. */
+export const MAX_MESSAGE_LENGTH = 2000;
 
 export interface CopilotChatResponse {
   conversationId: string;
@@ -68,19 +72,31 @@ export class AiCopilotService {
     // 1. Policy Automation Request ("har somwar...", "har roj...", "automate...", "policy banao")
     if (/(har\s+(somwar|mangal|budh|guru|shukra|shani|ravivar|roj|mahine)|automate|policy\s+banao|niyam\s+banao)/i.test(lower)) {
       try {
-        const created = await PolicyService.create(orgId, text, userId, true);
+        // DRAFT only: Rule 14 §4.2 needs a dry-run and a human confirmation
+        // before anything goes ACTIVE. Activation is a separate, explicit call.
+        const created = await PolicyService.create(orgId, text, userId, false);
         const saved = created.record;
+        const affected = created.preview?.affected ?? 0;
+        const amount = (created.preview?.totalAmountPaise ?? 0) / 100;
 
-        toolsCalled.push({ name: 'policy.create_and_activate', result: saved });
+        toolsCalled.push({ name: 'policy.create_draft', result: { policy: saved, preview: created.preview } });
         uiCardType = 'policy';
-        uiData = saved;
-        reply = `Niyam safalta-purvak sakriya (ACTIVE) kar diya gaya hai:\n\n` +
+        uiData = { policy: saved, preview: created.preview, warnings: created.warnings };
+        reply =
+          `Niyam ka draft taiyaar hai (abhi **DRAFT**, chalu nahi):\n\n` +
           `• **Niyam:** ${saved.name}\n` +
           `• **Tool:** \`${saved.policy?.action?.tool || 'autonomous_action'}\`\n` +
-          `• **Autonomy:** \`${saved.autonomy}\`\n\n` +
-          `Yeh ab backend me nirdharit samay par 24x7 satat swa-chalan (autonomous) se chalega.`;
+          `• **Autonomy:** \`${saved.autonomy}\`\n` +
+          `• **Aaj prabhav:** ${affected} records` +
+          (amount > 0 ? ` · ₹${amount.toLocaleString('en-IN')}` : '') +
+          `\n\nSahi lage to "haan chalu karo" likhein — tabhi ye ACTIVE hoga.` +
+          (created.warnings?.length ? `\n\n⚠️ ${created.warnings.join(' · ')}` : '');
       } catch (err: any) {
-        reply = `Policy compile karne me samasya aayi: ${err.message || 'Kripya saral bhasha me samay aur karya likhein.'}`;
+        logger.warn('copilot_policy_compile_failed', {
+          org_id: orgId,
+          error: err?.message || 'unknown error',
+        });
+        reply = 'Niyam samajh nahi paya. Kripya samay aur karya saral bhasha me likhein, jaise: "har Somwar subah 9 baje bakaya fees ka reminder bhejo".';
       }
     }
     // 2. Overdue Invoices / Billing Inquiry
@@ -128,8 +144,12 @@ export class AiCopilotService {
           maxTokens: 500,
         });
         reply = aiRes.text || 'Mai aapke aadesh ko samajh gaya hoon. Kripya batayein mai aapki kya sahayata kar sakta hoon?';
-      } catch {
-        reply = 'Namaste! Mai NASVEN AI Staff Copilot hoon. Aap mujhse overdues, attendance, support tickets, ya kisi bhi niyam ko automate karne ka nirdesh de sakte hain.';
+      } catch (err: any) {
+        logger.error('copilot_generation_failed', {
+          org_id: orgId,
+          error: err?.message || 'unknown error',
+        });
+        reply = 'Namaste! Mai NASVEN AI Staff Copilot hoon. Aap mujhse overdues, attendance, support tickets, ya kisi bhi niyam ka draft banwa sakte hain.';
       }
     }
 
@@ -137,13 +157,20 @@ export class AiCopilotService {
     await db.query(
       `INSERT INTO ai_chat_messages (conversation_id, org_id, role, content, tool_calls, tool_results)
        VALUES ($1, $2, 'assistant', $3, $4, $5)`,
-      [convId, orgId, reply, JSON.stringify(toolsCalled), JSON.stringify(uiData || {})]
+      [
+        convId,
+        orgId,
+        reply,
+        JSON.stringify(toolsCalled),
+        JSON.stringify(Array.isArray(uiData) ? uiData : uiData ? [uiData] : []),
+      ]
     );
 
     // Update conversation timestamp
     await db.query(
-      `UPDATE ai_chat_conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
-      [convId]
+      `UPDATE ai_chat_conversations SET updated_at = CURRENT_TIMESTAMP
+        WHERE id = $1 AND org_id = $2`,
+      [convId, orgId]
     );
 
     return {

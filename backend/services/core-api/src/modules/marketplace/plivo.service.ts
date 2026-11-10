@@ -9,6 +9,16 @@ import { CryptoEngine } from '../../core/security/crypto';
 import { PlivoVoiceProvider } from './providers/plivo-voice.provider';
 import { PlivoSmsProvider } from './providers/plivo-sms.provider';
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * `contact_id` is a UUID FK to crm_contacts. A caller may pass a lead/deal id by
+ * mistake; writing that would fail the insert (22P02) and lose the call log, so
+ * anything that is not a UUID is stored as NULL instead.
+ */
+export const asContactId = (value?: string | null): string | null =>
+  value && UUID_PATTERN.test(value) ? value : null;
+
 export class PlivoService {
   private static voiceProvider = new PlivoVoiceProvider();
   private static smsProvider = new PlivoSmsProvider();
@@ -37,7 +47,7 @@ export class PlivoService {
   public static async bridgeCall(
     orgId: string,
     _userId: string,
-    payload: { agentPhone: string; contactPhone: string; greeting?: string; record?: boolean; leadId?: string }
+    payload: { agentPhone: string; contactPhone: string; greeting?: string; record?: boolean; contactId?: string; leadId?: string }
   ) {
     const { extensionId, config } = await this.getPlivoConfig(orgId);
     const callResult = await this.voiceProvider.bridgeCall(config, {
@@ -53,7 +63,7 @@ export class PlivoService {
       [
         orgId,
         extensionId,
-        payload.leadId || null,
+        asContactId(payload.contactId || payload.leadId),
         payload.agentPhone,
         payload.contactPhone,
         callResult.callUuid,
@@ -67,7 +77,7 @@ export class PlivoService {
   public static async sendSms(
     orgId: string,
     _userId: string,
-    payload: { to: string; text: string; from?: string; leadId?: string }
+    payload: { to: string; text: string; from?: string; contactId?: string; leadId?: string }
   ) {
     const { extensionId, config } = await this.getPlivoConfig(orgId);
     const msgResult = await this.smsProvider.sendMessage(config, {
@@ -85,7 +95,7 @@ export class PlivoService {
       [
         orgId,
         extensionId,
-        payload.leadId || null,
+        asContactId(payload.contactId || payload.leadId),
         payload.from || config.defaultCallerId || '+910000000000',
         payload.to,
         msgResult.messageId,

@@ -53,32 +53,52 @@ CREATE INDEX IF NOT EXISTS idx_lms_batch_students_contact
 CREATE INDEX IF NOT EXISTS idx_ext_logs_contact 
     ON extension_activity_logs (contact_id);
 
--- 5. Backfill historical records where possible
+-- 5. Backfill historical records where possible.
+--    Email and phone are NOT unique, so a plain join can pick an arbitrary
+--    contact. DISTINCT ON + a stable ORDER BY makes the choice deterministic
+--    (oldest contact wins) and keeps the migration re-runnable.
 UPDATE desk_tickets dt
-SET contact_id = c.id
-FROM users u, crm_contacts c
-WHERE dt.contact_id IS NULL
-  AND dt.creator_id = u.id
-  AND dt.org_id = c.org_id
-  AND u.email IS NOT NULL
-  AND LOWER(u.email) = LOWER(c.email);
+SET contact_id = sub.contact_id
+FROM (
+  SELECT DISTINCT ON (t.id) t.id AS ticket_id, c.id AS contact_id
+  FROM desk_tickets t
+  JOIN users u ON u.id = t.creator_id
+  JOIN crm_contacts c ON c.org_id = t.org_id AND LOWER(c.email) = LOWER(u.email)
+  WHERE t.contact_id IS NULL
+    AND u.email IS NOT NULL
+    AND c.email IS NOT NULL
+  ORDER BY t.id, c.created_at ASC, c.id ASC
+) sub
+WHERE dt.id = sub.ticket_id;
 
 UPDATE lms_batch_students lbs
-SET contact_id = c.id
-FROM crm_contacts c
-WHERE lbs.contact_id IS NULL
-  AND (lbs.org_id = c.org_id::text OR lbs.org_id = c.org_id::varchar)
-  AND (
-    (lbs.guardian_email IS NOT NULL AND LOWER(lbs.guardian_email) = LOWER(c.email))
-    OR (lbs.guardian_phone IS NOT NULL AND lbs.guardian_phone = c.phone)
-  );
+SET contact_id = sub.contact_id
+FROM (
+  SELECT DISTINCT ON (b.id) b.id AS row_id, c.id AS contact_id
+  FROM lms_batch_students b
+  JOIN crm_contacts c
+    ON c.org_id::text = b.org_id
+   AND (
+     (b.guardian_email IS NOT NULL AND LOWER(c.email) = LOWER(b.guardian_email))
+     OR (b.guardian_phone IS NOT NULL AND c.phone = b.guardian_phone)
+   )
+  WHERE b.contact_id IS NULL
+  ORDER BY b.id, c.created_at ASC, c.id ASC
+) sub
+WHERE lbs.id = sub.row_id;
 
 UPDATE extension_activity_logs eal
-SET contact_id = c.id
-FROM crm_contacts c
-WHERE eal.contact_id IS NULL
-  AND eal.org_id = c.org_id
-  AND c.phone IS NOT NULL
-  AND (eal.recipient = c.phone OR eal.sender = c.phone);
+SET contact_id = sub.contact_id
+FROM (
+  SELECT DISTINCT ON (l.id) l.id AS log_id, c.id AS contact_id
+  FROM extension_activity_logs l
+  JOIN crm_contacts c
+    ON c.org_id = l.org_id
+   AND c.phone IS NOT NULL
+   AND (l.recipient = c.phone OR l.sender = c.phone)
+  WHERE l.contact_id IS NULL
+  ORDER BY l.id, c.created_at ASC, c.id ASC
+) sub
+WHERE eal.id = sub.log_id;
 
 COMMIT;

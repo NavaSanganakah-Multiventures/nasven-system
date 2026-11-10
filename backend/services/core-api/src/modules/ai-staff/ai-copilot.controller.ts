@@ -5,7 +5,7 @@
  */
 
 import { Context } from 'hono';
-import { AiCopilotService } from './ai-copilot.service';
+import { AiCopilotService, MAX_MESSAGE_LENGTH } from './ai-copilot.service';
 
 export class AiCopilotController {
   public static async chat(c: Context) {
@@ -21,6 +21,19 @@ export class AiCopilotController {
 
     if (!message || typeof message !== 'string' || !message.trim()) {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'message string is required' } }, 400);
+    }
+    if (message.length > MAX_MESSAGE_LENGTH) {
+      return c.json(
+        {
+          success: false,
+          error: {
+            code: 'MESSAGE_TOO_LONG',
+            message: `Message ${MAX_MESSAGE_LENGTH} akshar se lamba hai`,
+            maxLength: MAX_MESSAGE_LENGTH,
+          },
+        },
+        400
+      );
     }
 
     try {

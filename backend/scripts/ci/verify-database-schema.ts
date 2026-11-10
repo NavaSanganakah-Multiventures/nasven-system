@@ -121,6 +121,9 @@ const EXPECTED_INDEXES = [
   'idx_security_audit_org',
   'idx_desk_tickets_contact',
   'idx_ai_chat_conv_org_user',
+  'idx_ai_chat_msg_conv',
+  'idx_lms_batch_students_contact',
+  'idx_ext_logs_contact',
 ];
 
 async function verifyDatabaseSchema() {
