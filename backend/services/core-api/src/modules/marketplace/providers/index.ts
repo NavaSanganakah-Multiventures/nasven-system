@@ -8,14 +8,12 @@ import { IMessagingProvider } from './messaging.interface';
 import { IVoiceCallProvider } from './voice.interface';
 import { WhatsAppCloudProvider } from './whatsapp-cloud.provider';
 import { PlivoVoiceProvider } from './plivo-voice.provider';
-import { PlivoSmsProvider } from './plivo-sms.provider';
 import { ArattaiProvider } from './arattai.provider';
 
 export class ExtensionProviderRegistry {
   private static messagingProviders = new Map<string, IMessagingProvider>([
     ['whatsapp-cloud', new WhatsAppCloudProvider()],
     ['arattai-chat', new ArattaiProvider()],
-    ['plivo-voice-sms', new PlivoSmsProvider()],
   ]);
 
   private static voiceProviders = new Map<string, IVoiceCallProvider>([

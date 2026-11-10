@@ -6,7 +6,7 @@
 
 export type ExtensionCategory = 'MESSAGING' | 'TELEPHONY' | 'PAYMENTS' | 'UTILITY';
 export type ExtensionProvider = 'META' | 'PLIVO' | 'ZOHO' | 'RAZORPAY';
-export type CommunicationChannel = 'WHATSAPP' | 'VOICE_CALL' | 'SMS' | 'ARATTAI';
+export type CommunicationChannel = 'WHATSAPP' | 'VOICE_CALL' | 'ARATTAI';
 export type CommunicationDirection = 'INBOUND' | 'OUTBOUND';
 
 export interface MarketplaceExtension {

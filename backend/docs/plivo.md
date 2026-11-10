@@ -1,4 +1,4 @@
-# NASVEN Sovereign Plivo Telephony & SMS Engine API Specification
+# NASVEN Sovereign Plivo Telephony API Specification (voice only)
 
 **Designation:** Sovereign Extensible Telephony Engine  
 **Rule Compliance:** Rule 12 (< 250 lines modularity) & Rule 13 (Real-Time Zero Guesswork API Documentation)  
@@ -7,13 +7,11 @@
 ---
 
 ## 1. Overview
-The NASVEN Plivo Telephony & SMS integration allows organizations to execute enterprise cloud telephony operations directly from CRM, LMS, Desk, and Admissions without third-party vendor lock-in.
+The NASVEN Plivo Telephony integration allows organizations to execute enterprise cloud telephony operations directly from CRM, LMS, Desk, and Admissions without third-party vendor lock-in.
 
 ### Capabilities:
 - **Two-Legged Agent Bridge Call:** Calls the agent/counselor first; once answered, bridges to the contact/lead with optional automatic call recording.
 - **Outbound Single-Leg Announcement Call:** Direct broadcast/notice call playing high-quality text-to-speech in Hindi or Indian English.
-- **Carrier-Grade Outbound SMS:** 1-click transactional or promotional SMS with delivery receipts.
-- **Inbound SMS Webhook:** Ingests customer replies in real time, matching them to CRM contacts and logging to the communication timeline.
 - **Call Recording Vault:** Stores mp3 recording links in `extension_activity_logs` for playback in CRM contact history.
 
 ---
@@ -53,38 +51,6 @@ Initiates a call to the counselor or agent's phone, which then dials the prospec
 
 ---
 
-### 2.2 Send Outbound SMS
-Dispatches a carrier-grade SMS to any phone number using the tenant's configured Plivo credentials.
-
-- **URL:** `POST https://api.nasven.com/api/v1/marketplace/plivo/send-sms`
-- **Headers:**
-  - `Authorization: Bearer <ACCESS_TOKEN>`
-  - `x-org-id: <ORG_ID>`
-  - `Content-Type: application/json`
-- **Request Body:**
-```json
-{
-  "to": "+919876543210",
-  "text": "Namaste Pandit Ji, your course admission has been confirmed. Portal: https://lms.nasven.com",
-  "from": "NASVEN",
-  "leadId": "a93e5069-450b-46cb-8451-b0e27c191a32"
-}
-```
-- **Response (200 OK):**
-```json
-{
-  "success": true,
-  "data": {
-    "messageId": "plivo-msg-4f910a2bc8",
-    "status": "QUEUED",
-    "provider": "Plivo Carrier SMS Engine",
-    "sentAt": "2026-11-09T16:50:00.000Z"
-  }
-}
-```
-
----
-
 ### 2.3 CRM 1-Click Bridge Call Contact
 1-click bridge calling for any CRM contact directly from the contact profile.
 
@@ -111,36 +77,6 @@ Dispatches a carrier-grade SMS to any phone number using the tenant's configured
     "status": "BRIDGED_INITIATED",
     "provider": "Plivo Telephony Engine",
     "startedAt": "2026-11-09T16:50:00.000Z"
-  }
-}
-```
-
----
-
-### 2.4 CRM 1-Click Send SMS Contact
-1-click SMS dispatch to any CRM contact.
-
-- **URL:** `POST https://api.nasven.com/api/v1/crm/contacts/:id/sms`
-- **Headers:**
-  - `Authorization: Bearer <ACCESS_TOKEN>`
-  - `x-org-id: <ORG_ID>`
-  - `Content-Type: application/json`
-- **Request Body:**
-```json
-{
-  "message": "Namaste! Your Vedic Astrology consultation is scheduled for tomorrow at 10:00 AM."
-}
-```
-- **Response (200 OK):**
-```json
-{
-  "success": true,
-  "message": "SMS message dispatched to Pandit Dheerendra (+919876543210)",
-  "data": {
-    "messageId": "plivo-msg-4f910a2bc8",
-    "status": "QUEUED",
-    "provider": "Plivo Carrier SMS Engine",
-    "sentAt": "2026-11-09T16:50:00.000Z"
   }
 }
 ```
@@ -214,7 +150,3 @@ Retrieves call records, duration, status, and recording URLs for the organizatio
 - **Payload:** Plivo standard Recording HTTP parameters (`CallUUID`, `RecordUrl`, `RecordingDuration`).
 - **Effect:** Attaches the `recording_url` to the call event for browser playback.
 
-### 3.4 Inbound SMS Webhook
-- **URL:** `POST https://api.nasven.com/api/v1/marketplace/plivo/webhooks/inbound-sms`
-- **Payload:** `From`, `To`, `Text`, `MessageUUID`.
-- **Effect:** Ingests inbound reply, matches contact, and records activity log.

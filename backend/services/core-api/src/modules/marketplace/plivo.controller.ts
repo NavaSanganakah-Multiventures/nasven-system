@@ -45,25 +45,6 @@ export class PlivoController {
     }
   }
 
-  public static async sendSms(c: Context) {
-    const orgId = c.get('orgId') || c.get('user')?.orgId;
-    const userId = c.get('user')?.id;
-    if (!orgId) return c.json({ success: false, error: 'Organization context missing' }, 400);
-
-    const body = await c.req.json().catch(() => ({}));
-    const { to, text, from, leadId } = body;
-
-    if (!to || !text) {
-      return c.json({ success: false, error: "'to' and 'text' fields are required" }, 400);
-    }
-
-    try {
-      const result = await PlivoService.sendSms(orgId, userId, { to, text, from, leadId });
-      return c.json({ success: true, data: result });
-    } catch (err: any) {
-      return c.json({ success: false, error: err.message }, 400);
-    }
-  }
 
   public static async getCallHistory(c: Context) {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
@@ -109,12 +90,6 @@ export class PlivoController {
   public static async handleRecordingWebhook(c: Context) {
     const body = await PlivoController.parsePayload(c);
     const result = await PlivoService.handleRecordingWebhook(body);
-    return c.json({ success: true, data: result });
-  }
-
-  public static async handleInboundSmsWebhook(c: Context) {
-    const body = await PlivoController.parsePayload(c);
-    const result = await PlivoService.handleInboundSmsWebhook(body);
     return c.json({ success: true, data: result });
   }
 }

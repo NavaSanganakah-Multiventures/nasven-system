@@ -11,7 +11,6 @@ import {
   Trash2,
   Send,
   Phone,
-  MessageSquare,
 } from 'lucide-react';
 import { Button, buttonStyles } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -61,25 +60,6 @@ export function InvoiceRecordPanel({
     }
   }
 
-  async function handleSendReminderSms() {
-    setTelephonyLoading('sms');
-    try {
-      const res = await booksApi.sendPaymentReminderSms(invoice.id);
-      toast({
-        title: 'Payment reminder SMS dispatched',
-        description: res.message || 'SMS sent successfully via Plivo.',
-        tone: 'success',
-      });
-    } catch (err: any) {
-      toast({
-        title: 'SMS dispatch failed',
-        description: err.message || 'Unable to send reminder SMS.',
-        tone: 'error',
-      });
-    } finally {
-      setTelephonyLoading(null);
-    }
-  }
 
   return (
     <div className="space-y-4">
@@ -205,7 +185,7 @@ export function InvoiceRecordPanel({
             ) : null}
           </div>
           <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
-            Recover outstanding balance directly via Plivo two-legged voice bridge or 1-click SMS payment reminder.
+            Recover the outstanding balance directly via the Plivo two-legged voice bridge.
           </p>
           <div className="mt-3.5 space-y-2">
             <Button
@@ -218,17 +198,6 @@ export function InvoiceRecordPanel({
             >
               <Phone className="h-3.5 w-3.5 mr-1" />
               Bridge Call ({invoice.customer_phone})
-            </Button>
-            <Button
-              variant="secondary"
-              size="md"
-              className="w-full text-emerald-400 hover:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/10"
-              loading={telephonyLoading === 'sms'}
-              disabled={telephonyLoading !== null}
-              onClick={handleSendReminderSms}
-            >
-              <MessageSquare className="h-3.5 w-3.5 mr-1" />
-              Send Reminder SMS
             </Button>
           </div>
         </Card>
