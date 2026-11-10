@@ -24,7 +24,7 @@ Phase 0 builds the foundation only:
 | Policy lifecycle (DRAFT → ACTIVE → PAUSED) + immutable versions | ✅ Done |
 | Internal event bus (outbox) + dispatcher matching policies | ✅ Done |
 | Action ledger + outcome table | ✅ Done (write paths; sending is Phase 1) |
-| **Actually sending WhatsApp/SMS/calls** | ⛔ Phase 1 (absence pack) / Phase 2 (fees ladder) |
+| **Actually sending WhatsApp / calls** | ⛔ Phase 1 (absence pack) / Phase 2 (fees ladder) — SMS is out of scope |
 | Dashboard UI | ⛔ Phase 1 (API is ready for it) |
 
 **Important:** the dispatcher records what it *would* do (`agent_actions.status = PENDING_APPROVAL`, `payload.phase = 0`). No message leaves the platform in Phase 0 — this is deliberate, so the loop can be observed safely before it is allowed to speak to parents.
@@ -183,10 +183,13 @@ and runs one pack through `messaging/messaging.dispatch.ts`.
 5. the template renders with every required variable (a missing name throws rather than
    sending a broken sentence).
 
-**Transport.** `messaging.transport.ts` defaults to `LogTransport`, which records
-`SIMULATED` and never touches the network, so a dev or CI run cannot message a real parent.
-`MESSAGING_TRANSPORT=plivo` switches to the existing Plivo SMS provider. WhatsApp stays
-"coming soon" until its provider config and DLT registration exist.
+**Transport.** `messaging.transport.ts` has exactly one implementation, `LogTransport`: it
+records `SIMULATED` and never touches the network, so a dev or CI run cannot message a real
+parent. The channel is **WhatsApp**.
+
+SMS is deliberately **not** part of this pipeline — no Plivo SMS wiring, no SMS fallback, no
+provider flag. When the WhatsApp provider (marketplace) and its template approval exist, a
+WhatsApp transport implements the same interface and nothing else changes.
 
 **New tables (migration 0040).** `messaging_opt_outs`, `messaging_consents` (DPDP proof per
 purpose) and `message_dispatch_log` (one row per attempt, plus the per-day dedupe index).
@@ -220,7 +223,7 @@ The suite asserts the safety properties, not just the happy path: default ceilin
 
 ## 8. Next (Phase 1 / Phase 2)
 
-1. Absence pack (slice 2): a sender that consumes `READY` actions — WhatsApp via the marketplace `IMessagingProvider`, SMS fallback, per-parent dedupe, opt-out register, `max_per_day` enforcement.
+1. Absence pack (slice 2): a sender that consumes `READY` actions — WhatsApp via the marketplace `IMessagingProvider`, per-parent dedupe, opt-out register, `max_per_day` enforcement. No SMS channel.
 2. Fees ladder: 5 stages, `stop_when: payment.received`, partial-payment handling.
 3. Dashboard: "aaj AI ne kya kiya / aapke faisle ka intezaar / kya kaam aaya" using `/actions`, `/policies` and `/settings`.
 4. Outcome attribution: `action_outcomes` written from `payment.received` and next-day attendance.

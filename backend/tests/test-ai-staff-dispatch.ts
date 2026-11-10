@@ -7,8 +7,8 @@
  *    missing name/amount fails loudly instead of sending a broken message.
  * 2. Phone numbers are normalised so opt-out and dedupe see the same number.
  * 3. Only allow-listed tools can be dispatched; fee reminders are not yet.
- * 4. The transport is the log transport unless MESSAGING_TRANSPORT=plivo, so a
- *    dev or CI run can never message a real parent.
+ * 4. The only transport is the log transport, on the WhatsApp channel — SMS is
+ *    not part of this pipeline at all, so nothing can be sent from here.
  * 5. Quiet hours are computed on the organisation's clock, not the server's.
  * 6. Dispatch refuses an unknown action and an invalid opt-out phone.
  * 7. The new routes are mounted and require authentication.
@@ -24,7 +24,6 @@ import {
 } from '../services/core-api/src/modules/ai-staff/messaging/messaging.templates';
 import {
   LogTransport,
-  PlivoSmsTransport,
   selectTransport,
 } from '../services/core-api/src/modules/ai-staff/messaging/messaging.transport';
 import {
@@ -112,15 +111,16 @@ function testToolAllowlist() {
 }
 
 function testTransport() {
-  console.log('\n--- 4. Transport selection ---');
-  delete process.env.MESSAGING_TRANSPORT;
-  const defaultTransport = selectTransport();
-  assert(defaultTransport instanceof LogTransport, 'The log transport is the default (nothing is sent)');
-  assert(defaultTransport.channel === 'SMS', 'The default channel is SMS');
+  console.log('\n--- 4. Transport: WhatsApp log only, no SMS ---');
+  const transport = selectTransport();
+  assert(transport instanceof LogTransport, 'The log transport is the only implementation');
+  assert(transport.channel === 'WHATSAPP', 'The channel is WhatsApp', transport.channel);
 
+  // SMS was removed on purpose: an old env flag must not resurrect a sender.
   process.env.MESSAGING_TRANSPORT = 'plivo';
-  const plivo = selectTransport();
-  assert(plivo instanceof PlivoSmsTransport, 'MESSAGING_TRANSPORT=plivo selects the real provider');
+  const withLegacyFlag = selectTransport();
+  assert(withLegacyFlag instanceof LogTransport, 'MESSAGING_TRANSPORT=plivo no longer selects an SMS sender');
+  assert(withLegacyFlag.channel === 'WHATSAPP', 'The channel stays WhatsApp even with the legacy flag');
   delete process.env.MESSAGING_TRANSPORT;
 }
 

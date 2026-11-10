@@ -52,10 +52,10 @@ export class AiStaffDispatchController {
       const body = await c.req.json().catch(() => ({}));
       const phone = String(body.phone || '');
       const requested = String(body.channel || 'ALL').toUpperCase();
-      const channel = requested as 'SMS' | 'WHATSAPP' | 'ALL';
-      if (!['SMS', 'WHATSAPP', 'ALL'].includes(channel)) {
+      const channel = requested as 'WHATSAPP' | 'ALL';
+      if (!['WHATSAPP', 'ALL'].includes(channel)) {
         return c.json(
-          { success: false, error: { code: 'INVALID_CHANNEL', message: 'channel SMS | WHATSAPP | ALL me se ho' } },
+          { success: false, error: { code: 'INVALID_CHANNEL', message: 'channel WHATSAPP ya ALL ho' } },
           400
         );
       }

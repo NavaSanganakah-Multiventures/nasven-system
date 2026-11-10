@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS messaging_opt_outs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
     phone VARCHAR(30) NOT NULL,
-    channel VARCHAR(16) NOT NULL DEFAULT 'ALL', -- SMS | WHATSAPP | ALL
+    channel VARCHAR(16) NOT NULL DEFAULT 'ALL', -- WHATSAPP | ALL
     reason VARCHAR(255),
     created_by UUID,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS message_dispatch_log (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
     action_id UUID REFERENCES agent_actions(action_id) ON DELETE SET NULL,
-    channel VARCHAR(16) NOT NULL,
+    channel VARCHAR(16) NOT NULL, -- WHATSAPP
     recipient VARCHAR(30) NOT NULL,
     template_key VARCHAR(60) NOT NULL,
     status VARCHAR(16) NOT NULL, -- SENT | SIMULATED | SKIPPED | FAILED

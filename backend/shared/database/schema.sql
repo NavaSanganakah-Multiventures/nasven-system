@@ -620,7 +620,7 @@ CREATE TABLE IF NOT EXISTS messaging_opt_outs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
     phone VARCHAR(30) NOT NULL,
-    channel VARCHAR(16) NOT NULL DEFAULT 'ALL', -- SMS | WHATSAPP | ALL
+    channel VARCHAR(16) NOT NULL DEFAULT 'ALL', -- WHATSAPP | ALL
     reason VARCHAR(255),
     created_by UUID,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
