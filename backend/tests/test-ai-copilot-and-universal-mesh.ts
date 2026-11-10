@@ -9,6 +9,7 @@ import { db } from '../services/core-api/src/core/db/pool';
 import { AiCopilotService } from '../services/core-api/src/modules/ai-staff/ai-copilot.service';
 import { BooksCustomersService } from '../services/core-api/src/modules/books/books.customers.service';
 import { CrmProfile360Service } from '../services/core-api/src/modules/crm/crm.profile-360.service';
+import { PolicyService } from '../services/core-api/src/modules/ai-staff/policy.service';
 
 async function runTests() {
   console.log('================================================================');
@@ -158,9 +159,25 @@ async function runTests() {
       policyPrompt,
       conversationId
     );
-    assert(policyChat.toolsCalled.some((t) => t.name === 'policy.create_and_activate'), 'AI Copilot triggers policy.create_and_activate');
+    // Rule 14 section 4.2: chat may only create a DRAFT with a dry-run preview.
+    assert(policyChat.toolsCalled.some((t) => t.name === 'policy.create_draft'), 'AI Copilot creates a policy DRAFT, never an activation');
     assert(policyChat.uiCardType === 'policy', 'AI Copilot returns policy UI card type');
-    assert(policyChat.uiData?.status === 'ACTIVE', 'Autonomous policy activated in database');
+
+    const draftCard = policyChat.uiData as {
+      policy?: { policy_id?: string; status?: string };
+      preview?: { affected?: number };
+    };
+    assert(draftCard?.policy?.status === 'DRAFT', 'Chat-created policy is DRAFT, not ACTIVE', String(draftCard?.policy?.status));
+    assert(typeof draftCard?.preview?.affected === 'number', 'Dry-run preview is returned for confirmation');
+    assert(/DRAFT/i.test(policyChat.reply), 'The reply tells the owner the rule is not live yet');
+
+    // The only path to ACTIVE is an explicit, separate call.
+    const activated = await PolicyService.setStatus(
+      testOrgId,
+      String(draftCard?.policy?.policy_id),
+      'ACTIVE'
+    );
+    assert(activated.status === 'ACTIVE', 'Explicit activation moves the draft to ACTIVE');
 
     // Verify policy in agent_policies
     const policyInDb = await db.query(
@@ -170,6 +187,7 @@ async function runTests() {
       [testOrgId]
     );
     assert(policyInDb.rows.length === 1, 'Policy persisted in agent_policies table');
+    assert(policyInDb.rows[0]?.status === 'ACTIVE', 'Persisted policy is ACTIVE only after the explicit call');
 
     // 11. Conversation History & Persistence
     const history = await AiCopilotService.getConversation(testOrgId, testUserId, conversationId);
