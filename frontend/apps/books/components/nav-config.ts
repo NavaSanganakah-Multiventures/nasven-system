@@ -6,9 +6,11 @@ import {
   Hourglass,
   LayoutDashboard,
   Package,
+  Receipt,
   ReceiptText,
   Scale,
   Settings,
+  Truck,
   Users,
   WalletCards,
 } from 'lucide-react';
@@ -46,6 +48,13 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: '/reports', label: 'Reports', caption: 'GST & ageing', icon: BarChart3 },
       { href: '/financials', label: 'Financials', caption: 'Trial balance, P&L', icon: Scale },
       { href: '/accounts', label: 'Chart of accounts', caption: 'Ledger heads', icon: BookOpenCheck },
+    ],
+  },
+  {
+    label: 'Purchases',
+    items: [
+      { href: '/purchases', label: 'Purchase bills', caption: 'Vendors & ITC', icon: Truck },
+      { href: '/expenses', label: 'Expenses', caption: 'Spending register', icon: Receipt },
     ],
   },
   {

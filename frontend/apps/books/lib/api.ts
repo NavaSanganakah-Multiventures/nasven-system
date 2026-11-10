@@ -21,6 +21,14 @@ import type {
   TrialBalance,
   ProfitAndLoss,
   BalanceSheet,
+  Vendor,
+  CreateVendorInput,
+  PurchaseBill,
+  CreatePurchaseBillInput,
+  ItcSummary,
+  Expense,
+  CreateExpenseInput,
+  EInvoiceAttempt,
 } from './types';
 
 const ACCESS_TOKEN_KEY = 'nasven_books_access_token';
@@ -431,5 +439,62 @@ export const booksApi = {
   async balanceSheet(asOf?: string): Promise<BalanceSheet> {
     const query = asOf ? `?as_of=${encodeURIComponent(asOf)}` : '';
     return request<BalanceSheet>(`/api/v1/books/reports/balance-sheet${query}`, { method: 'GET' });
+  },
+  // ------------------------------------------------------------- payables
+  async listVendors(q?: string): Promise<Vendor[]> {
+    const query = q ? `?q=${encodeURIComponent(q)}` : '';
+    const data = await request<{ total: number; vendors: Vendor[] }>(`/api/v1/books/vendors${query}`, { method: 'GET' });
+    return data?.vendors || [];
+  },
+
+  async createVendor(input: CreateVendorInput): Promise<Vendor> {
+    return request<Vendor>('/api/v1/books/vendors', { method: 'POST', body: JSON.stringify(input) });
+  },
+
+  async listPurchaseBills(params?: { status?: string; from?: string; to?: string }): Promise<PurchaseBill[]> {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set('status', params.status);
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    const data = await request<{ total: number; purchaseBills: PurchaseBill[] }>(`/api/v1/books/purchase-bills${query}`, { method: 'GET' });
+    return data?.purchaseBills || [];
+  },
+
+  async createPurchaseBill(input: CreatePurchaseBillInput): Promise<PurchaseBill> {
+    return request<PurchaseBill>('/api/v1/books/purchase-bills', { method: 'POST', body: JSON.stringify(input) });
+  },
+
+  async payPurchaseBill(id: string, amount: number, paymentMethod = 'NEFT'): Promise<{ outstanding: number }> {
+    return request<{ outstanding: number }>(`/api/v1/books/purchase-bills/${encodeURIComponent(id)}/payments`, {
+      method: 'POST',
+      body: JSON.stringify({ amount, paymentMethod }),
+    });
+  },
+
+  async itcSummary(params?: { from?: string; to?: string }): Promise<ItcSummary> {
+    const qs = new URLSearchParams();
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    return request<ItcSummary>(`/api/v1/books/reports/itc-summary${query}`, { method: 'GET' });
+  },
+
+  async listExpenses(params?: { from?: string; to?: string; category?: string }): Promise<Expense[]> {
+    const qs = new URLSearchParams();
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    if (params?.category) qs.set('category', params.category);
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    const data = await request<{ total: number; expenses: Expense[] }>(`/api/v1/books/expenses${query}`, { method: 'GET' });
+    return data?.expenses || [];
+  },
+
+  async createExpense(input: CreateExpenseInput): Promise<Expense> {
+    return request<Expense>('/api/v1/books/expenses', { method: 'POST', body: JSON.stringify(input) });
+  },
+
+  async generateEInvoice(invoiceId: string): Promise<EInvoiceAttempt> {
+    return request<EInvoiceAttempt>(`/api/v1/books/invoices/${encodeURIComponent(invoiceId)}/einvoice`, { method: 'POST', body: JSON.stringify({}) });
   },
 };

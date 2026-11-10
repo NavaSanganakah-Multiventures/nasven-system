@@ -293,3 +293,99 @@ export interface BalanceSheet {
   retainedEarnings: number;
   isBalanced: boolean;
 }
+
+/* ------------------------------------------------------------------ *
+ * Phase 2 — Payables and e-invoicing
+ * ------------------------------------------------------------------ */
+
+export interface Vendor {
+  id: string;
+  name: string;
+  gstin: string | null;
+  phone: string | null;
+  email: string | null;
+  state_code: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface CreateVendorInput {
+  name: string;
+  gstin?: string;
+  phone?: string;
+  email?: string;
+  addressLine?: string;
+  stateCode?: string;
+}
+
+export interface PurchaseBill {
+  id: string;
+  bill_number: string;
+  bill_date: string;
+  vendor_name: string;
+  vendor_gstin: string | null;
+  taxable_amount: number | string;
+  cgst_amount: number | string;
+  sgst_amount: number | string;
+  igst_amount: number | string;
+  total_amount: number | string;
+  paid_amount: number | string;
+  status: 'UNPAID' | 'PARTIAL' | 'PAID' | 'VOID' | string;
+  itc_eligible?: boolean;
+  journal_entry_id: string | null;
+}
+
+export interface CreatePurchaseBillInput {
+  vendorId?: string;
+  vendorName: string;
+  vendorGstin?: string;
+  billNumber: string;
+  billDate?: string;
+  dueDate?: string;
+  placeOfSupply?: string;
+  itcEligible?: boolean;
+  items: Array<{ description: string; qty?: number; unitPrice?: number; hsnCode?: string; gstRate?: number }>;
+}
+
+export interface ItcSummary {
+  period: { from: string; to: string };
+  bills: number;
+  taxableValue: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
+  totalInputTax: number;
+  claimableTax: number;
+  ineligibleTax: number;
+}
+
+export interface Expense {
+  id: string;
+  expense_date: string;
+  category: string;
+  vendor_name: string | null;
+  amount: number | string;
+  gst_amount: number | string;
+  is_itc_claimable: boolean;
+  payment_mode: string | null;
+  journal_entry_id: string | null;
+}
+
+export interface CreateExpenseInput {
+  expenseDate?: string;
+  category: string;
+  vendorName?: string;
+  amount: number;
+  gstAmount?: number;
+  isItcClaimable?: boolean;
+  paymentMode?: string;
+}
+
+export interface EInvoiceAttempt {
+  id: string;
+  status: 'PENDING' | 'SUCCESS' | 'FAILED' | 'MANUAL';
+  provider: string;
+  irn: string | null;
+  ackNo: string | null;
+  message: string;
+}

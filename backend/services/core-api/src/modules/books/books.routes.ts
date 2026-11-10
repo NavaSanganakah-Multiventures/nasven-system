@@ -8,6 +8,7 @@ import { BooksController } from './books.controller';
 import { BooksTelephonyController } from './books.telephony.controller';
 import { BooksMastersController } from './books.masters.controller';
 import { BooksFinancialController } from './books.financial.controller';
+import { BooksPayablesController } from './books.payables.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { rbacMiddleware } from '../../middlewares/rbac.middleware';
 
@@ -59,3 +60,30 @@ booksRouter.get('/reports/trial-balance', rbacMiddleware(['OWNER', 'ADMIN', 'MAN
 booksRouter.get('/reports/profit-loss', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksFinancialController.profitAndLoss);
 booksRouter.get('/reports/balance-sheet', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksFinancialController.balanceSheet);
 booksRouter.get('/reports/daybook', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), BooksFinancialController.dayBook);
+
+// ---------------------------------------------------------------------------
+// Phase 2 — Payables loop and e-invoicing
+// ---------------------------------------------------------------------------
+
+// Vendors
+booksRouter.get('/vendors', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), BooksPayablesController.listVendors);
+booksRouter.post('/vendors', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksPayablesController.createVendor);
+booksRouter.delete('/vendors/:id', rbacMiddleware(['OWNER', 'ADMIN']), BooksPayablesController.deactivateVendor);
+
+// Purchase bills (input tax credit)
+booksRouter.get('/purchase-bills', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), BooksPayablesController.listPurchaseBills);
+booksRouter.post('/purchase-bills', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksPayablesController.createPurchaseBill);
+booksRouter.delete('/purchase-bills/:id', rbacMiddleware(['OWNER', 'ADMIN']), BooksPayablesController.deletePurchaseBill);
+booksRouter.post('/purchase-bills/:id/payments', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksPayablesController.payPurchaseBill);
+booksRouter.get('/vendor-payments', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), BooksPayablesController.listVendorPayments);
+booksRouter.get('/reports/itc-summary', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksPayablesController.itcSummary);
+
+// Expenses
+booksRouter.get('/expenses', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), BooksPayablesController.listExpenses);
+booksRouter.post('/expenses', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), BooksPayablesController.createExpense);
+booksRouter.get('/reports/expense-breakdown', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksPayablesController.expenseBreakdown);
+
+// e-Invoice (IRN) — records MANUAL until GSP credentials exist
+booksRouter.post('/invoices/:id/einvoice', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksPayablesController.generateEInvoice);
+booksRouter.post('/einvoice/manual-irn', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksPayablesController.recordManualIrn);
+booksRouter.get('/einvoice/logs', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksPayablesController.listEInvoiceLogs);
