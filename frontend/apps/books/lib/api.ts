@@ -49,24 +49,29 @@ export function apiBaseUrl(): string {
 }
 
 const isBrowser = () => typeof window !== 'undefined';
-export const getAccessToken = (): string | null => (isBrowser() ? window.localStorage.getItem(ACCESS_TOKEN_KEY) : null);
-export const getRefreshToken = (): string | null => (isBrowser() ? window.localStorage.getItem(REFRESH_TOKEN_KEY) : null);
+// Session tokens are held in memory only. The authoritative session is the
+// HttpOnly nasven_access_token cookie, which JavaScript cannot read.
+let memoryAccessToken: string | null = null;
+let memoryRefreshToken: string | null = null;
+
+export const getAccessToken = (): string | null => memoryAccessToken;
+export const getRefreshToken = (): string | null => memoryRefreshToken;
 export const hasStoredSession = (): boolean => Boolean(getAccessToken());
 
 export function storeTokens(tokens: AuthTokens): void {
   if (!isBrowser()) return;
-  window.localStorage.setItem(ACCESS_TOKEN_KEY, tokens.accessToken);
-  window.localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
+  memoryAccessToken = tokens.accessToken;
+  memoryRefreshToken = tokens.refreshToken;
 }
 
 export function storeAccessToken(token: string): void {
-  if (isBrowser()) window.localStorage.setItem(ACCESS_TOKEN_KEY, token);
+  memoryAccessToken = token;
 }
 
 export function clearSession(): void {
   if (!isBrowser()) return;
-  window.localStorage.removeItem(ACCESS_TOKEN_KEY);
-  window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+  memoryAccessToken = null;
+  memoryRefreshToken = null;
 }
 
 async function readJson(response: Response): Promise<Record<string, unknown>> {
@@ -146,7 +151,7 @@ async function request<T>(path: string, init: RequestInit = {}, options: Request
 
   let response: Response;
   try {
-    response = await fetch(`${apiBaseUrl()}${path}`, { ...init, headers });
+    response = await fetch(`${apiBaseUrl()}${path}`, { ...init, headers, credentials: 'include' });
   } catch {
     throw new ApiError('Unable to reach the NASVEN Core API. Check network connection.', 'NETWORK_ERROR', 0);
   }

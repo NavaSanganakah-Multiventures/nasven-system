@@ -55,33 +55,24 @@ export function clearCookie(name: string): void {
 // ---------------------------------------------------------------------------
 // Token & session storage (Unified SSO)
 // ---------------------------------------------------------------------------
-export const getAccessToken = () => {
-  if (typeof window === 'undefined') return null;
-  const local = localStorage.getItem('nasven_access_token');
-  if (local) return local;
-  const cookie = getCookie('nasven_access_token');
-  if (cookie) {
-    localStorage.setItem('nasven_access_token', cookie);
-    return cookie;
-  }
-  return null;
-};
+// Session tokens live in memory only; the authoritative session is the
+// HttpOnly nasven_access_token cookie, which JavaScript cannot read.
+let memoryAccessToken: string | null = null;
+let memoryRefreshToken: string | null = null;
 
-export const getRefreshToken = () =>
-  typeof window !== 'undefined' ? localStorage.getItem('nasven_refresh_token') : null;
+export const getAccessToken = () => memoryAccessToken;
+
+export const getRefreshToken = () => memoryRefreshToken;
 
 export const setTokens = (accessToken: string, refreshToken?: string) => {
-  if (typeof window === 'undefined') return;
-  localStorage.setItem('nasven_access_token', accessToken);
-  setCookie('nasven_access_token', accessToken);
-  if (refreshToken) localStorage.setItem('nasven_refresh_token', refreshToken);
+  memoryAccessToken = accessToken;
+  if (refreshToken) memoryRefreshToken = refreshToken;
 };
 
 export const clearTokens = () => {
   if (typeof window === 'undefined') return;
-  localStorage.removeItem('nasven_access_token');
-  clearCookie('nasven_access_token');
-  localStorage.removeItem('nasven_refresh_token');
+  memoryAccessToken = null;
+  memoryRefreshToken = null;
   localStorage.removeItem('nasven_user');
   localStorage.removeItem('nasven_memberships');
   localStorage.removeItem('nasven_active_org');
@@ -156,6 +147,7 @@ async function apiRequest(path: string, options: RequestInit = {}): Promise<Resp
   return fetch(`${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`, {
     ...options,
     headers,
+    credentials: 'include',
   });
 }
 
@@ -163,15 +155,14 @@ let lmsRefreshPromise: Promise<string | null> | null = null;
 
 async function executeLmsTokenRefresh(): Promise<string | null> {
   if (lmsRefreshPromise) return lmsRefreshPromise;
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return null;
-
   lmsRefreshPromise = (async () => {
     try {
+      // The refresh token is an HttpOnly cookie; the browser sends it for us.
       const r = await fetch(`${API_BASE_URL}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
+        credentials: 'include',
+        body: JSON.stringify({}),
       });
       if (r.ok) {
         const json = await r.json();

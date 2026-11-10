@@ -62,24 +62,18 @@ class NasvenApiClient {
   constructor(baseUrl: string = DEFAULT_BASE_URL) {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
     if (typeof window !== 'undefined') {
-      this.accessToken = localStorage.getItem('nasven_access_token') || getCookie('nasven_access_token');
-      this.refreshToken = localStorage.getItem('nasven_refresh_token');
+      // Tokens live in memory only. The session itself is an HttpOnly cookie
+      // that JavaScript cannot read, so an XSS bug cannot steal it.
+      this.accessToken = null;
+      this.refreshToken = null;
     }
   }
 
   public setTokens(access: string | null, refresh?: string | null) {
     this.accessToken = access;
-    if (typeof window !== 'undefined') {
-      if (access) { localStorage.setItem('nasven_access_token', access); setCookie('nasven_access_token', access); }
-      else { localStorage.removeItem('nasven_access_token'); clearCookie('nasven_access_token'); }
-
-      if (refresh !== undefined) {
-        this.refreshToken = refresh;
-        if (refresh) localStorage.setItem('nasven_refresh_token', refresh);
-        else localStorage.removeItem('nasven_refresh_token');
-      }
-    }
+    if (refresh !== undefined) this.refreshToken = refresh;
   }
+
 
   public getAccessToken(): string | null {
     return this.accessToken;
@@ -120,6 +114,7 @@ class NasvenApiClient {
       const response = await fetch(url, {
         ...options,
         headers,
+        credentials: 'include',
       });
 
       if (response.status === 401 && this.refreshToken) {
@@ -141,7 +136,7 @@ class NasvenApiClient {
         });
 
         headers['Authorization'] = `Bearer ${retryToken}`;
-        const retriedResponse = await fetch(url, { ...options, headers });
+        const retriedResponse = await fetch(url, { ...options, headers, credentials: 'include' });
         if (!retriedResponse.ok) {
           throw new Error(`HTTP error ${retriedResponse.status}`);
         }

@@ -15,23 +15,43 @@ export interface AuthenticatedUser extends TokenPayload {
 const INACTIVITY_TIMEOUT_MS = 2 * 60 * 60 * 1000; // 2 hours
 const ACTIVITY_THROTTLE_MS = 60 * 1000; // 1 minute throttled DB update
 
-export async function authMiddleware(c: Context, next: Next) {
+/**
+ * Reads the bearer token from the Authorization header, or — because the SSO
+ * cookies are HttpOnly and therefore unreadable by JavaScript — from the
+ * nasven_access_token cookie. The cookie path is what browser apps use; the
+ * header path stays for API clients and partners.
+ */
+function extractAccessToken(c: Context): string | null {
   const authHeader = c.req.header('Authorization');
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const headerToken = authHeader.slice(7).trim();
+    if (headerToken) return headerToken;
+  }
+  const cookieHeader = c.req.header('cookie') || '';
+  const match = cookieHeader.match(/(?:^|;\s*)nasven_access_token=([^;]+)/);
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1].trim());
+  } catch {
+    return match[1].trim();
+  }
+}
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+export async function authMiddleware(c: Context, next: Next) {
+  const token = extractAccessToken(c);
+
+  if (!token) {
     return c.json(
       {
         success: false,
         error: {
           code: 'UNAUTHORIZED',
-          message: 'Missing or malformed Authorization header with Bearer token',
+          message: 'No session found. Sign in, or send an Authorization: Bearer token.',
         },
       },
       401
     );
   }
-
-  const token = authHeader.split(' ')[1];
 
   try {
     const payload = CryptoEngine.verifyAccessToken(token);

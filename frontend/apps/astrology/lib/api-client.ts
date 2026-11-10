@@ -72,55 +72,23 @@ export function clearCookie(name: string): void {
 // ---------------------------------------------------------------------------
 // Auth state storage (Unified SSO)
 // ---------------------------------------------------------------------------
-export const getAccessToken = (): string | null => {
-  if (typeof window === 'undefined') return null;
-  const local = localStorage.getItem(NASVEN_ACCESS_TOKEN_KEY);
-  if (local) return local;
-  const cookie = getCookie(NASVEN_ACCESS_TOKEN_KEY);
-  if (cookie) {
-    localStorage.setItem(NASVEN_ACCESS_TOKEN_KEY, cookie);
-    return cookie;
-  }
-  return localStorage.getItem(ASTRO_ACCESS_TOKEN_KEY);
-};
+// Session tokens live in memory only; the authoritative session is the
+// HttpOnly nasven_access_token cookie, which JavaScript cannot read.
+let memoryAccessToken: string | null = null;
+let memoryRefreshToken: string | null = null;
+
+export const getAccessToken = (): string | null => memoryAccessToken;
 
 export const setAccessToken = (token: string | null): void => {
-  if (typeof window === 'undefined') return;
-  if (token) {
-    localStorage.setItem(NASVEN_ACCESS_TOKEN_KEY, token);
-    localStorage.setItem(ASTRO_ACCESS_TOKEN_KEY, token);
-    setCookie(NASVEN_ACCESS_TOKEN_KEY, token);
-  } else {
-    localStorage.removeItem(NASVEN_ACCESS_TOKEN_KEY);
-    localStorage.removeItem(ASTRO_ACCESS_TOKEN_KEY);
-    clearCookie(NASVEN_ACCESS_TOKEN_KEY);
-  }
+  memoryAccessToken = token;
 };
 
-export const getRefreshToken = (): string | null => {
-  if (typeof window === 'undefined') return null;
-  const local = localStorage.getItem(NASVEN_REFRESH_TOKEN_KEY);
-  if (local) return local;
-  const cookie = getCookie(NASVEN_REFRESH_TOKEN_KEY);
-  if (cookie) {
-    localStorage.setItem(NASVEN_REFRESH_TOKEN_KEY, cookie);
-    return cookie;
-  }
-  return localStorage.getItem(ASTRO_REFRESH_TOKEN_KEY);
-};
+export const getRefreshToken = (): string | null => memoryRefreshToken;
 
 export const setRefreshToken = (token: string | null): void => {
-  if (typeof window === 'undefined') return;
-  if (token) {
-    localStorage.setItem(NASVEN_REFRESH_TOKEN_KEY, token);
-    localStorage.setItem(ASTRO_REFRESH_TOKEN_KEY, token);
-    setCookie(NASVEN_REFRESH_TOKEN_KEY, token);
-  } else {
-    localStorage.removeItem(NASVEN_REFRESH_TOKEN_KEY);
-    localStorage.removeItem(ASTRO_REFRESH_TOKEN_KEY);
-    clearCookie(NASVEN_REFRESH_TOKEN_KEY);
-  }
+  memoryRefreshToken = token;
 };
+
 
 export const getApiKey = () =>
   typeof window !== 'undefined' ? localStorage.getItem(API_KEY_KEY) : null;
@@ -197,7 +165,7 @@ async function astroFetch(
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
   const baseUrl = getAstroApiBaseUrl();
   const url = `${baseUrl}${cleanPath}`;
-  return fetch(url, { ...options, headers });
+  return fetch(url, { ...options, headers, credentials: 'include' });
 }
 
 let refreshPromise: Promise<string | null> | null = null;
@@ -205,18 +173,14 @@ let refreshPromise: Promise<string | null> | null = null;
 export async function refreshAuthSession(): Promise<string | null> {
   if (refreshPromise) return refreshPromise;
 
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) {
-    clearAuthState();
-    return null;
-  }
-
   refreshPromise = (async () => {
     try {
+      // The refresh token is an HttpOnly cookie; the browser sends it for us.
       const res = await fetch(`${CORE_API_BASE_URL}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
+        credentials: 'include',
+        body: JSON.stringify({}),
       });
       const json = await res.json().catch(() => null);
       if (res.ok && json?.success && json?.data?.accessToken) {

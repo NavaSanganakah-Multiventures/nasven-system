@@ -30,13 +30,13 @@ export async function ssoAttachCookieMiddleware(c: Context, next: Next): Promise
       if (token && typeof token === 'string') {
         c.res.headers.append(
           'Set-Cookie',
-          `nasven_access_token=${token}; Path=/; Max-Age=2592000; SameSite=Lax; Secure${domain}`
+          `nasven_access_token=${token}; Path=/; Max-Age=2592000; SameSite=Lax; Secure; HttpOnly${domain}`
         );
       }
       if (refreshToken && typeof refreshToken === 'string') {
         c.res.headers.append(
           'Set-Cookie',
-          `nasven_refresh_token=${refreshToken}; Path=/; Max-Age=2592000; SameSite=Lax; Secure${domain}`
+          `nasven_refresh_token=${refreshToken}; Path=/; Max-Age=2592000; SameSite=Lax; Secure; HttpOnly${domain}`
         );
       }
     } catch {

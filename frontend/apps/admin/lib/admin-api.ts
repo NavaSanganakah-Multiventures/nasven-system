@@ -12,19 +12,16 @@ export async function refreshAdminToken(): Promise<string | null> {
   adminRefreshPromise = (async () => {
     try {
       if (typeof window === 'undefined') return null;
-      const refreshToken = localStorage.getItem('nasven_admin_refresh_token');
+      // The refresh token is an HttpOnly cookie, so the body stays empty.
       const res = await fetch(`${BASE_URL}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ refreshToken }),
+        body: JSON.stringify({}),
       });
       const data = await res.json().catch(() => null);
       const newAccess = data?.data?.accessToken || data?.data?.tokens?.accessToken;
-      const newRefresh = data?.data?.refreshToken || refreshToken;
       if (res.ok && newAccess) {
-        localStorage.setItem('nasven_admin_token', newAccess);
-        if (newRefresh) localStorage.setItem('nasven_admin_refresh_token', newRefresh);
         window.dispatchEvent(new Event('nasven_admin_auth_event'));
         return newAccess;
       }
