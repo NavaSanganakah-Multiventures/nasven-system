@@ -464,7 +464,7 @@ CREATE TABLE IF NOT EXISTS agent_actions (
     entity_id VARCHAR(80),
     channel VARCHAR(20),
     status VARCHAR(24) NOT NULL DEFAULT 'PENDING_APPROVAL',
-    -- PENDING_APPROVAL | SENT | FAILED | SKIPPED | BLOCKED
+    -- SUGGESTED | PENDING_APPROVAL | READY | SENT | FAILED | SKIPPED | BLOCKED
     autonomy VARCHAR(16),
     cost_paise INTEGER NOT NULL DEFAULT 0,
     payload JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -518,3 +518,54 @@ CREATE INDEX IF NOT EXISTS idx_event_outbox_pending
 
 CREATE INDEX IF NOT EXISTS idx_event_outbox_org
     ON event_outbox (org_id, created_at DESC);
+
+-- ==============================================================================
+-- NASVEN AI Staff (Phase 1, slice 1) — mirrors migration 0037_ai_staff_approvals.sql
+-- ==============================================================================
+
+CREATE TABLE IF NOT EXISTS approval_requests (
+    approval_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    policy_id UUID REFERENCES agent_policies(policy_id) ON DELETE CASCADE,
+    run_id UUID REFERENCES policy_runs(run_id) ON DELETE SET NULL,
+    action_id UUID REFERENCES agent_actions(action_id) ON DELETE SET NULL,
+    status VARCHAR(16) NOT NULL DEFAULT 'PENDING', -- PENDING | APPROVED | REJECTED | EXPIRED
+    title VARCHAR(160) NOT NULL,
+    summary TEXT,
+    preview JSONB NOT NULL DEFAULT '{}'::jsonb,
+    requested_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMPTZ NOT NULL DEFAULT (CURRENT_TIMESTAMP + INTERVAL '48 hours'),
+    decided_by UUID,
+    decided_at TIMESTAMPTZ,
+    decision_note VARCHAR(500),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Inbox view: pending items of one org, newest first
+CREATE INDEX IF NOT EXISTS idx_approval_requests_inbox
+    ON approval_requests (org_id, status, created_at DESC);
+
+-- Expiry sweeper: pending items past their deadline
+CREATE INDEX IF NOT EXISTS idx_approval_requests_expiry
+    ON approval_requests (status, expires_at)
+    WHERE status = 'PENDING';
+
+CREATE INDEX IF NOT EXISTS idx_approval_requests_policy
+    ON approval_requests (policy_id, created_at DESC);
+
+-- ==============================================================================
+-- NASVEN AI Staff (Phase 1 hardening) — mirrors 0038_ai_staff_org_clock_and_hardening.sql
+-- ==============================================================================
+
+ALTER TABLE org_ai_settings
+  ADD COLUMN IF NOT EXISTS timezone VARCHAR(64) NOT NULL DEFAULT 'Asia/Kolkata';
+
+ALTER TABLE approval_requests
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
+ALTER TABLE policy_runs
+  ADD COLUMN IF NOT EXISTS source_event_id UUID;
+
+CREATE INDEX IF NOT EXISTS idx_policy_runs_source_event
+  ON policy_runs (policy_id, source_event_id)
+  WHERE source_event_id IS NOT NULL;

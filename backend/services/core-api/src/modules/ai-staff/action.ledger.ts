@@ -5,6 +5,7 @@
 
 import crypto from 'crypto';
 import { db } from '../../core/db/pool';
+import { startOfLocalDayUtc } from '../../core/time/org-clock';
 import type { ActionStatus, AutonomyLevel } from './ai-staff.types';
 
 export interface RecordActionInput {
@@ -62,6 +63,24 @@ export class ActionLedger {
       [input.orgId, input.actionId, input.event, input.valuePaise || 0, input.attributed ?? true]
     );
     return res.rows[0];
+  }
+
+  /**
+   * Actions that actually counted today (daily cap enforcement). Only executed
+   * states count — a suggestion or a rejected request must not burn the quota.
+   * "Today" starts at local midnight in the organization's timezone.
+   */
+  public static async countToday(orgId: string, timezone?: string | null): Promise<number> {
+    const dayStart = startOfLocalDayUtc(new Date(), timezone).toISOString();
+    const res = await db.query(
+      `SELECT COUNT(*)::int AS total FROM agent_actions
+        WHERE org_id = $1
+          AND created_at >= $2
+          AND status IN ('READY', 'SENT')`,
+      [orgId, dayStart]
+    );
+    const row = res.rows[0] as { total?: number } | undefined;
+    return Number(row?.total ?? res.rows.length);
   }
 
   public static async listActions(orgId: string, limit = 50): Promise<any[]> {

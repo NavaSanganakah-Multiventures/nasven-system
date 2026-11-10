@@ -7,6 +7,7 @@
  */
 
 import { db } from '../../core/db/pool';
+import { resolveTimezone } from '../../core/time/org-clock';
 import {
   AUTONOMY_LEVELS,
   AutonomyLevel,
@@ -20,6 +21,7 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export interface SettingsPatch {
   autonomyCeiling?: string;
+  timezone?: string;
   defaultLanguage?: string;
   quietHoursStart?: string;
   quietHoursEnd?: string;
@@ -44,6 +46,7 @@ export class AutonomyService {
     return {
       org_id: orgId,
       autonomy_ceiling: (row.autonomy_ceiling as AutonomyLevel) || DEFAULT_SETTINGS.autonomy_ceiling,
+      timezone: resolveTimezone(row.timezone),
       default_language: row.default_language || DEFAULT_SETTINGS.default_language,
       quiet_hours_start: String(row.quiet_hours_start || DEFAULT_SETTINGS.quiet_hours_start).slice(0, 5),
       quiet_hours_end: String(row.quiet_hours_end || DEFAULT_SETTINGS.quiet_hours_end).slice(0, 5),
@@ -72,6 +75,16 @@ export class AutonomyService {
         );
       }
       next.autonomy_ceiling = ceiling as AutonomyLevel;
+    }
+    if (patch.timezone !== undefined) {
+      const requested = String(patch.timezone).trim();
+      const resolved = resolveTimezone(requested);
+      if (requested !== resolved) {
+        throw new PolicyValidationError(
+          `timezone "${requested}" valid IANA zone nahi (jaise Asia/Kolkata)`
+        );
+      }
+      next.timezone = resolved;
     }
     if (patch.defaultLanguage !== undefined) {
       next.default_language = String(patch.defaultLanguage).slice(0, 8);
@@ -110,13 +123,14 @@ export class AutonomyService {
     // PostgreSQL and on the in-memory dev store (no partial UPDATE semantics).
     await db.query(`DELETE FROM org_ai_settings WHERE org_id = $1`, [orgId]);
     await db.query(
-      `INSERT INTO org_ai_settings (org_id, autonomy_ceiling, default_language, quiet_hours_start,
+      `INSERT INTO org_ai_settings (org_id, autonomy_ceiling, timezone, default_language, quiet_hours_start,
         quiet_hours_end, max_actions_per_day, max_calls_per_day, monthly_cost_cap_paise,
         kill_switch, updated_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
         orgId,
         next.autonomy_ceiling,
+        next.timezone,
         next.default_language,
         next.quiet_hours_start,
         next.quiet_hours_end,

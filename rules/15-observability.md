@@ -52,9 +52,12 @@
 
 1. न्यूनतम alert सेट: CoreApiDown, >1% 5xx (5 मिनट), p95 > 800ms (10 मिनट),
    DB pool waiting > 5, **mock store active in production**, webhook permanent
-   failures, AI kill switch ON, AI cost cap hit.
-2. हर alert का owner और runbook लिखा हो — "कौन देखेगा, क्या करेगा".
-3. Alert threshold बदलना = PR + कारण (क्यों बदला, किस data के आधार पर).
+   failures.
+2. **PLANNED** (metric पहले बनना ज़रूरी है): AI kill switch ON, AI monthly cost cap
+   hit, queue depth. जब तक वो metrics registry में नहीं आते, इन्हें shipped न लिखें
+   (Rule 06 §4.5 status labels).
+3. हर alert का owner और runbook लिखा हो — "कौन देखेगा, क्या करेगा".
+4. Alert threshold बदलना = PR + कारण (क्यों बदला, किस data के आधार पर).
 
 ## 7. नई क्षमता = नए metric
 

@@ -7,6 +7,7 @@ import { Hono } from 'hono';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { rbacMiddleware } from '../../middlewares/rbac.middleware';
 import { AiStaffController } from './ai-staff.controller';
+import { AiStaffApprovalsController } from './ai-staff.approvals.controller';
 
 export const aiStaffRouter = new Hono();
 
@@ -29,6 +30,14 @@ aiStaffRouter.get('/policies', ownerAdmin, AiStaffController.listPolicies);
 aiStaffRouter.get('/policies/:id', ownerAdmin, AiStaffController.getPolicy);
 aiStaffRouter.post('/policies/:id/status', ownerAdmin, AiStaffController.setStatus);
 aiStaffRouter.post('/policies/:id/dry-run', ownerAdmin, AiStaffController.dryRun);
+
+// Approval inbox — every write action that needs a human (Rule 14 §5)
+aiStaffRouter.get('/approvals', ownerAdmin, AiStaffApprovalsController.list);
+aiStaffRouter.post('/approvals/expire', ownerAdmin, AiStaffApprovalsController.expire);
+aiStaffRouter.post('/approvals/:id/decide', ownerAdmin, AiStaffApprovalsController.decide);
+
+// Manual execution of a single policy (dashboard "run now")
+aiStaffRouter.post('/policies/:id/run', ownerAdmin, AiStaffApprovalsController.runPolicy);
 
 // Ledger: what the AI proposed or did
 aiStaffRouter.get('/actions', ownerAdmin, AiStaffController.listActions);

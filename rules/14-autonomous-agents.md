@@ -21,7 +21,9 @@
    Default हमेशा `APPROVE`.
 2. **छत organization तय करती है, policy नहीं।** कोई policy अपनी छत से ऊपर नहीं
    जा सकती — validation इसे रोकता है, runtime पर भरोसा नहीं।
-3. छत बदलने का अधिकार सिर्फ `OWNER` के पास है (`PUT /api/v1/ai-staff/settings`).
+3. छत बदलने का अधिकार सिर्फ `OWNER` के पास है (`PUT /api/v1/ai-staff/settings`)।
+   ADMIN बाकी settings (quiet hours, caps, kill switch) बदल सकता है, पर `autonomyCeiling`
+   पर API `403 OWNER_ONLY` लौटाता है।
 4. कुछ tools की अपनी छत छत से भी नीचे तय है (parent call = `APPROVE`) — यह code
    में hardcoded है, setting से override नहीं होती।
 5. नया autonomy स्तर जोड़ना constitution संशोधन है — बिना rules PR के नहीं।

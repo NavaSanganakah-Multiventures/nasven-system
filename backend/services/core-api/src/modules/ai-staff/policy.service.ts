@@ -149,22 +149,39 @@ export class PolicyService {
   /** Records one execution attempt of a policy. */
   public static async recordRun(
     orgId: string,
-    policyId: string,
+    policyId: string | null,
     triggerSource: 'SCHEDULE' | 'EVENT' | 'THRESHOLD' | 'MANUAL',
     status: 'PENDING' | 'RUNNING' | 'DONE' | 'FAILED' | 'BLOCKED',
     affected = 0,
     actioned = 0,
-    error?: string
+    error?: string,
+    sourceEventId?: string | null
   ): Promise<any> {
     const runId = crypto.randomUUID();
     const res = await db.query(
       `INSERT INTO policy_runs (run_id, org_id, policy_id, status, trigger_source, affected_count,
-        actioned_count, error, started_at, finished_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        actioned_count, error, source_event_id, started_at, finished_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
        RETURNING *`,
-      [runId, orgId, policyId, status, triggerSource, affected, actioned, error || null]
+      [runId, orgId, policyId, status, triggerSource, affected, actioned, error || null, sourceEventId || null]
     );
     return res.rows[0];
+  }
+
+  /** True when this policy already handled that event (retry-safe). */
+  public static async hasRunForEvent(
+    orgId: string,
+    policyId: string | null,
+    sourceEventId: string
+  ): Promise<boolean> {
+    if (!policyId) return false;
+    const res = await db.query(
+      `SELECT run_id FROM policy_runs
+        WHERE org_id = $1 AND policy_id = $2 AND source_event_id = $3
+        LIMIT 1`,
+      [orgId, policyId, sourceEventId]
+    );
+    return res.rows.length > 0;
   }
 
   /** Active policies whose event trigger matches (used by the event dispatcher). */

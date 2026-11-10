@@ -239,6 +239,13 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-ai-staff-foundation.ts
 
+      # AI Staff approvals: quiet hours, autonomy mapping, the decide guard,
+      # inbox lifecycle, executor kill-switch/no-op paths.
+      - name: Execute AI Staff Approvals Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-ai-staff-approvals.ts
+
       - name: Execute Comprehensive Endpoint Verification
         run: bash backend/tests/test-all-endpoints.sh
 
