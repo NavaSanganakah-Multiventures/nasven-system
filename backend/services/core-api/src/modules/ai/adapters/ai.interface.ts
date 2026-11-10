@@ -4,7 +4,7 @@
  * Unified contract for multi-cloud AI orchestration (Catalyst, Gemini, Cloudflare).
  */
 
-export type AiProviderName = 'catalyst' | 'gemini' | 'cloudflare' | 'deterministic';
+export type AiProviderName = 'catalyst' | 'gemini' | 'cloudflare' | 'local' | 'deterministic';
 
 export interface AiGenerateRequest {
   prompt: string;

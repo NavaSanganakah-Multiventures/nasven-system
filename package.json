@@ -20,6 +20,7 @@
     "test:observability": "tsx backend/tests/test-observability-and-webhook-retry.ts",
     "test:ai-staff": "tsx backend/tests/test-ai-staff-foundation.ts",
     "test:ai-staff-approvals": "tsx backend/tests/test-ai-staff-approvals.ts",
+    "test:ai-providers": "tsx backend/tests/test-ai-providers.ts",
     "lint": "eslint .",
     "clean": "next clean",
     "dev:books": "npm --prefix frontend/apps/books run dev -- -p 3103",

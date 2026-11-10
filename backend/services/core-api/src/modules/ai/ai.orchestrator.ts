@@ -18,6 +18,11 @@ import { GeminiAdapter } from './adapters/gemini.adapter';
 import { CloudflareAiAdapter } from './adapters/cloudflare.adapter';
 import { CatalystAiAdapter } from './adapters/catalyst.adapter';
 import { DeterministicAdapter } from './adapters/deterministic.adapter';
+import { LocalAdapter } from './adapters/local.adapter';
+import { buildCapabilities, type AiCapability, type AiCapabilityState } from './ai.capabilities';
+
+// Re-exported so callers keep one import site for the capability contract.
+export type { AiCapability, AiCapabilityState };
 
 export interface AiGatewayConfig {
   defaultProvider: 'auto' | AiProviderName;
@@ -33,7 +38,9 @@ export class AiOrchestrator {
 
   private config: AiGatewayConfig = {
     defaultProvider: 'auto',
-    priorityChain: ['catalyst', 'gemini', 'cloudflare', 'deterministic'],
+    // 'local' sits before the deterministic fallback: it is skipped while the
+    // rented GPU node is not enabled (LOCAL_AI_ENABLED), so today nothing changes.
+    priorityChain: ['catalyst', 'gemini', 'cloudflare', 'local', 'deterministic'],
     catalystDailyQuotaLimit: 500,
     catalystCurrentUsage: 0,
     lastQuotaResetDate: new Date().toISOString().split('T')[0],
@@ -43,6 +50,7 @@ export class AiOrchestrator {
     this.adapters.set('gemini', new GeminiAdapter());
     this.adapters.set('cloudflare', new CloudflareAiAdapter());
     this.adapters.set('catalyst', new CatalystAiAdapter());
+    this.adapters.set('local', new LocalAdapter());
     this.adapters.set('deterministic', new DeterministicAdapter());
   }
 
@@ -59,6 +67,11 @@ export class AiOrchestrator {
       this.config.lastQuotaResetDate = today;
       this.config.catalystCurrentUsage = 0;
     }
+  }
+
+  /** What this deployment can actually use right now (dashboard badge). */
+  public async getCapabilities(): Promise<AiCapability[]> {
+    return buildCapabilities(this.adapters, this.config.priorityChain);
   }
 
   public getConfig(): AiGatewayConfig {

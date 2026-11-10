@@ -83,6 +83,16 @@ export class AiController {
     });
   }
 
+  /** GET /api/v1/ai/capabilities — what is usable right now (dashboard badge) */
+  public static async getCapabilities(c: Context) {
+    const capabilities = await aiOrchestrator.getCapabilities();
+    return c.json({
+      success: true,
+      data: capabilities,
+      note: 'installable is always false — nothing is installed or pulled by the platform',
+    });
+  }
+
   public static async getConfig(c: Context) {
     const config = aiOrchestrator.getConfig();
     return c.json({

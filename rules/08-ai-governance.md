@@ -81,3 +81,14 @@
 4. A `deterministic` fallback stays in the chain: if every model is down, the product
    answers safely instead of failing.
 
+## 10. No Automatic Model Provisioning
+
+1. Application code never installs a runtime, pulls a model, opens a port, or
+   provisions a machine. `LOCAL_AI_ENABLED` only *reads* an existing endpoint.
+2. A GPU/inference node is prepared by a human, once, with the documented steps in
+   `backend/docs/ai-providers.md`. CI/CD and the API must not call those steps.
+3. A provider that is not provisioned reports **`COMING_SOON`** through
+   `GET /api/v1/ai/capabilities` and is skipped by the orchestrator — it never
+   fails a request and never triggers an install attempt.
+4. `installable` is permanently `false` in the capability report: there is no code
+   path that can provision anything.
