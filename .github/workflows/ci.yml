@@ -246,6 +246,13 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-ai-staff-approvals.ts
 
+      # AI providers: capability states (COMING_SOON for an unprovisioned node),
+      # installable=false everywhere, and the deterministic fallback.
+      - name: Execute AI Providers Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-ai-providers.ts
+
       - name: Execute Comprehensive Endpoint Verification
         run: bash backend/tests/test-all-endpoints.sh
 

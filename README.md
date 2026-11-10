@@ -105,6 +105,7 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Rule 12 (Sub-250 Lines):** No single file in `backend/services/core-api/src` may exceed 250 lines. Modularity is enforced by CI.
 * **Rule 13 (Real-Time API Docs):** Whenever an endpoint is added or modified, `backend/docs/<module>.md` MUST be updated in the exact same turn.
 * **Rule 14 (README Synchronization):** Whenever major architectural laws, modules, or capabilities are introduced, the root `README.md` MUST be updated in the exact same turn.
+* **AI providers (local-first roadmap):** `GET /api/v1/ai/capabilities` reports each provider as `AVAILABLE` / `NOT_CONFIGURED` / `COMING_SOON` / `UNAVAILABLE` with `installable: false` — the platform never installs or pulls a model. The rented GPU node (`LOCAL_AI_ENABLED` + `LOCAL_AI_BASE_URL`, WireGuard-only) sits before the deterministic fallback and is skipped while it is not provisioned. See `backend/docs/ai-providers.md`.
 * **Rules 14 & 15 (Autonomous Agents, Observability):** `rules/14-autonomous-agents.md` governs AI Staff (autonomy ceiling, tool catalogue, approval classes, kill switch, voice, coding agents); `rules/15-observability.md` governs metrics, logs, correlation ids and the `/metrics` lockdown.
 
 ### F. Sovereign Vedic Astrology & Ephemeris Engine (Rule 09.5)
