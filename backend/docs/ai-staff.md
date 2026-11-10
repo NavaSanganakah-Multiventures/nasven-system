@@ -166,6 +166,34 @@ So `"pending dues batao"` or `"kal kaun nahi aaya"` still reach the right tool e
 the regex did not know those phrasings, while a destructive request
 (`"drop the crm_contacts table"`) can never map to anything: it is not in the catalogue.
 
+## 5d. Outbound packs (Phase 1, slice 2)
+
+The first real send path. `POST /api/v1/ai-staff/actions/:id/dispatch` takes a `READY` action
+and runs one pack through `messaging/messaging.dispatch.ts`.
+
+**Order of checks (Rule 14 §6 blast radius)** — nothing is sent if any step refuses:
+
+1. the action exists **inside this org**, its tool is allow-listed (`lms.send_absence_alert`)
+   and its status is `READY` (a `PENDING_APPROVAL` action answers `APPROVAL_REQUIRED`);
+2. the org's kill switch is off;
+3. the org's own clock is outside quiet hours (`isQuietNow`, `Asia/Kolkata` by default);
+4. per recipient: a phone exists, the parent has not opted out, and no message for this
+   action + recipient + template was already sent today (unique index
+   `uq_message_dispatch_once_per_day` — the real dedupe);
+5. the template renders with every required variable (a missing name throws rather than
+   sending a broken sentence).
+
+**Transport.** `messaging.transport.ts` defaults to `LogTransport`, which records
+`SIMULATED` and never touches the network, so a dev or CI run cannot message a real parent.
+`MESSAGING_TRANSPORT=plivo` switches to the existing Plivo SMS provider. WhatsApp stays
+"coming soon" until its provider config and DLT registration exist.
+
+**New tables (migration 0040).** `messaging_opt_outs`, `messaging_consents` (DPDP proof per
+purpose) and `message_dispatch_log` (one row per attempt, plus the per-day dedupe index).
+
+**Endpoints.** `POST /actions/:id/dispatch`, `GET|POST /opt-outs`, `GET /dispatch-log` —
+all `OWNER`/`ADMIN`, all org-scoped from the JWT.
+
 ## 6. Internal event bus
 
 Producers write to `event_outbox`; `EventDispatcher` (in-process loop, started from `server.ts`, stopped on SIGTERM) claims a batch with `FOR UPDATE SKIP LOCKED`, matches the org's `ACTIVE` event-triggered policies, writes a `policy_runs` row and records the action.

@@ -9,6 +9,7 @@ import { rbacMiddleware } from '../../middlewares/rbac.middleware';
 import { AiStaffController } from './ai-staff.controller';
 import { AiStaffApprovalsController } from './ai-staff.approvals.controller';
 import { AiCopilotController } from './ai-copilot.controller';
+import { AiStaffDispatchController } from './ai-staff.dispatch.controller';
 
 export const aiStaffRouter = new Hono();
 
@@ -48,3 +49,9 @@ aiStaffRouter.post('/policies/:id/run', ownerAdmin, AiStaffApprovalsController.r
 
 // Ledger: what the AI proposed or did
 aiStaffRouter.get('/actions', ownerAdmin, AiStaffController.listActions);
+
+// Outbound packs (Phase 1, slice 2): dispatch a READY action, opt-outs, send log
+aiStaffRouter.post('/actions/:id/dispatch', ownerAdmin, AiStaffDispatchController.dispatch);
+aiStaffRouter.get('/opt-outs', ownerAdmin, AiStaffDispatchController.listOptOuts);
+aiStaffRouter.post('/opt-outs', ownerAdmin, AiStaffDispatchController.addOptOut);
+aiStaffRouter.get('/dispatch-log', ownerAdmin, AiStaffDispatchController.listLog);

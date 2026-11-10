@@ -23,6 +23,7 @@
     "test:ai-providers": "tsx backend/tests/test-ai-providers.ts",
     "test:ai-copilot": "tsx backend/tests/test-ai-copilot-and-universal-mesh.ts",
     "test:ai-copilot-planner": "tsx backend/tests/test-ai-copilot-planner.ts",
+    "test:ai-staff-dispatch": "tsx backend/tests/test-ai-staff-dispatch.ts",
     "lint": "eslint .",
     "clean": "next clean",
     "dev:books": "npm --prefix frontend/apps/books run dev -- -p 3103",
