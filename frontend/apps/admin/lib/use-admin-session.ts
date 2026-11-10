@@ -1,6 +1,6 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 const AUTH_EVENT = 'nasven_admin_auth_event';
 
@@ -119,6 +119,45 @@ export function setAdminSession(token: string | null, user: any = null, refreshT
   window.dispatchEvent(new Event(AUTH_EVENT));
 }
 
+
+/**
+ * Restores an admin session after a page reload.
+ *
+ * The access token lives only in memory, so a refresh empties it. The session
+ * itself is the HttpOnly cookie, so we ask the API for a fresh access token and
+ * then for the profile. If either step fails, the console simply stays signed
+ * out — never a fabricated session.
+ */
+export async function bootstrapAdminSession(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  if (sessionStore.getItem('nasven_admin_token')) return;
+  try {
+    const refreshRes = await fetch('/api/v1/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({}),
+    });
+    if (!refreshRes.ok) return;
+    const refreshJson = await refreshRes.json().catch(() => null);
+    const token =
+      refreshJson?.data?.accessToken || refreshJson?.data?.tokens?.accessToken || null;
+    if (!token) return;
+
+    const meRes = await fetch('/api/v1/auth/me', {
+      headers: { Authorization: `Bearer ${token}` },
+      credentials: 'include',
+    });
+    if (!meRes.ok) return;
+    const meJson = await meRes.json().catch(() => null);
+    const profile = meJson?.data;
+    if (!profile?.isSuperAdmin) return;
+    setAdminSession(token, profile, null);
+  } catch {
+    // Stay signed out on any failure.
+  }
+}
+
 export function useAdminSession() {
   const isMounted = useIsMounted();
 
@@ -133,6 +172,11 @@ export function useAdminSession() {
     getAdminTokenSnapshot,
     () => null
   );
+
+  // On first mount, try to restore the session from the HttpOnly cookie.
+  useEffect(() => {
+    void bootstrapAdminSession();
+  }, []);
 
   return {
     isMounted,

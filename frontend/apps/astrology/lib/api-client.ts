@@ -90,30 +90,23 @@ export const setRefreshToken = (token: string | null): void => {
 };
 
 
-export const getApiKey = () =>
-  typeof window !== 'undefined' ? localStorage.getItem(API_KEY_KEY) : null;
+// The astrology API key is a credential: it stays in memory, never in storage.
+let memoryApiKey: string | null = null;
+
+export const getApiKey = () => memoryApiKey;
 
 export const setApiKey = (key: string | null) => {
-  if (typeof window === 'undefined') return;
-  if (key) localStorage.setItem(API_KEY_KEY, key);
-  else localStorage.removeItem(API_KEY_KEY);
+  memoryApiKey = key;
 };
 
-export const getStoredUser = <T>(): T | null => {
-  if (typeof window === 'undefined') return null;
-  const raw = localStorage.getItem(USER_KEY);
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    return null;
-  }
-};
+// The signed-in profile also stays in memory; it is re-fetched from the API
+// after a reload using the HttpOnly session cookie.
+let memoryUser: unknown = null;
+
+export const getStoredUser = <T>(): T | null => memoryUser as T | null;
 
 export const setStoredUser = <T>(user: T | null) => {
-  if (typeof window === 'undefined') return;
-  if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
-  else localStorage.removeItem(USER_KEY);
+  memoryUser = user;
 };
 
 export const clearAuthState = () => {

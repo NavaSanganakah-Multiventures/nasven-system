@@ -140,6 +140,7 @@ export class AuthController {
         orgId: user?.orgId,
         role: user?.role,
         permissions: user?.permissions,
+        isSuperAdmin: Boolean((user as { isSuperAdmin?: boolean } | undefined)?.isSuperAdmin),
       },
     });
   }
