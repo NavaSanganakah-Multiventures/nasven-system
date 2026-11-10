@@ -88,4 +88,53 @@ export class BooksCustomersService {
       customers,
     };
   }
+
+  /**
+   * Registers a customer in the unified ledger by upserting into crm_contacts (Rule 09).
+   */
+  public static async createOrUpsertCustomer(
+    orgId: string,
+    body: {
+      firstName?: string;
+      lastName?: string;
+      name?: string;
+      email?: string;
+      phone?: string;
+      gstin?: string;
+      address?: string;
+      institutionName?: string;
+    }
+  ): Promise<any> {
+    let firstName = (body.firstName || '').trim();
+    let lastName = (body.lastName || '').trim();
+    if (!firstName && body.name) {
+      const parts = body.name.trim().split(/\s+/);
+      firstName = parts[0] || 'Customer';
+      lastName = parts.slice(1).join(' ');
+    }
+    if (!firstName) firstName = 'Valued Customer';
+
+    const customFields: Record<string, any> = {
+      source: 'BOOKS_DIRECT',
+      ...(body.gstin ? { gstin: body.gstin } : {}),
+      ...(body.address ? { address: body.address } : {}),
+      ...(body.institutionName ? { institutionName: body.institutionName } : {}),
+    };
+
+    const res = await db.query(
+      `INSERT INTO crm_contacts (
+         org_id, first_name, last_name, email, phone, lead_status, custom_fields
+       ) VALUES ($1, $2, $3, $4, $5, 'CONVERTED', $6)
+       RETURNING *`,
+      [
+        orgId,
+        firstName,
+        lastName || null,
+        body.email?.trim().toLowerCase() || null,
+        body.phone?.trim() || null,
+        JSON.stringify(customFields),
+      ]
+    );
+    return res.rows[0];
+  }
 }

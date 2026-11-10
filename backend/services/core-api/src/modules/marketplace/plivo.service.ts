@@ -47,12 +47,13 @@ export class PlivoService {
 
     await db.query(
       `INSERT INTO extension_activity_logs (
-        org_id, extension_id, channel, direction, sender, recipient,
+        org_id, extension_id, contact_id, channel, direction, sender, recipient,
         status, duration_seconds, external_reference_id, payload_summary
-      ) VALUES ($1, $2, 'VOICE_CALL', 'OUTBOUND', $3, $4, 'INITIATED', 0, $5, $6)`,
+      ) VALUES ($1, $2, $3, 'VOICE_CALL', 'OUTBOUND', $4, $5, 'INITIATED', 0, $6, $7)`,
       [
         orgId,
         extensionId,
+        payload.leadId || null,
         payload.agentPhone,
         payload.contactPhone,
         callResult.callUuid,
@@ -78,12 +79,13 @@ export class PlivoService {
 
     await db.query(
       `INSERT INTO extension_activity_logs (
-        org_id, extension_id, channel, direction, sender, recipient,
+        org_id, extension_id, contact_id, channel, direction, sender, recipient,
         status, duration_seconds, external_reference_id, payload_summary
-      ) VALUES ($1, $2, 'SMS', 'OUTBOUND', $3, $4, 'SENT', 0, $5, $6)`,
+      ) VALUES ($1, $2, $3, 'SMS', 'OUTBOUND', $4, $5, 'SENT', 0, $6, $7)`,
       [
         orgId,
         extensionId,
+        payload.leadId || null,
         payload.from || config.defaultCallerId || '+910000000000',
         payload.to,
         msgResult.messageId,

@@ -33,15 +33,46 @@ export function CustomersView() {
   const [sort, setSort] = useState<CustomerSort>('billed');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [unifiedCustomers, setUnifiedCustomers] = useState<CustomerLedgerItem[]>([]);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    gstin: '',
+    institutionName: '',
+    address: '',
+  });
 
-  useEffect(() => {
+  const loadCustomers = () => {
     booksApi
       .getCustomers()
       .then((res) => {
         if (res?.customers) setUnifiedCustomers(res.customers);
       })
       .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadCustomers();
   }, [lastUpdated]);
+
+  async function handleCreateCustomer(e: React.FormEvent) {
+    e.preventDefault();
+    if (!formData.name.trim()) return;
+    try {
+      setIsSubmitting(true);
+      await booksApi.createCustomer(formData);
+      setIsCreateOpen(false);
+      setFormData({ name: '', email: '', phone: '', gstin: '', institutionName: '', address: '' });
+      loadCustomers();
+      void refresh();
+    } catch (err: any) {
+      alert(err?.message || 'Failed to create customer');
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   const customers = useMemo(
     () => buildCustomerSummaries(invoices, unifiedCustomers),
@@ -95,6 +126,10 @@ export function CustomersView() {
             <Button variant="secondary" size="sm" onClick={() => void refresh()} loading={refreshing}>
               <RefreshCw className="h-3.5 w-3.5" />
               Sync
+            </Button>
+            <Button variant="secondary" size="md" onClick={() => setIsCreateOpen(true)}>
+              <Plus className="h-4 w-4" />
+              New customer
             </Button>
             <Link href="/invoices/new" className={buttonStyles({ variant: 'primary', size: 'md' })}>
               <Plus className="h-4 w-4" />
@@ -224,6 +259,97 @@ export function CustomersView() {
           </div>
 
           <CustomerProfile customer={selected} invoices={selectedInvoices} />
+        </div>
+      )}
+
+      {isCreateOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-800 pb-3">
+              <h3 className="font-semibold text-neutral-900 dark:text-white">Add Unified Customer (CRM + Books)</h3>
+              <button
+                onClick={() => setIsCreateOpen(false)}
+                className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleCreateCustomer} className="space-y-3 text-xs">
+              <div>
+                <label className="block text-neutral-600 dark:text-neutral-400 font-medium mb-1">Customer / Company Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Maharishi Tech Solutions"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 text-neutral-900 dark:text-white outline-none focus:border-indigo-500"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-neutral-600 dark:text-neutral-400 font-medium mb-1">Email</label>
+                  <input
+                    type="email"
+                    placeholder="contact@example.com"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 text-neutral-900 dark:text-white outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-neutral-600 dark:text-neutral-400 font-medium mb-1">Phone</label>
+                  <input
+                    type="tel"
+                    placeholder="+91 9876543210"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 text-neutral-900 dark:text-white outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-neutral-600 dark:text-neutral-400 font-medium mb-1">GSTIN</label>
+                  <input
+                    type="text"
+                    placeholder="23AAMCN2157L1Z5"
+                    value={formData.gstin}
+                    onChange={(e) => setFormData({ ...formData, gstin: e.target.value.toUpperCase() })}
+                    className="w-full px-3 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 text-neutral-900 dark:text-white outline-none focus:border-indigo-500 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-neutral-600 dark:text-neutral-400 font-medium mb-1">Institution</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Gurukul / School"
+                    value={formData.institutionName}
+                    onChange={(e) => setFormData({ ...formData, institutionName: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 text-neutral-900 dark:text-white outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-neutral-600 dark:text-neutral-400 font-medium mb-1">Billing Address</label>
+                <textarea
+                  rows={2}
+                  placeholder="Street, City, State, PIN"
+                  value={formData.address}
+                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 text-neutral-900 dark:text-white outline-none focus:border-indigo-500"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-neutral-100 dark:border-neutral-800">
+                <Button type="button" variant="secondary" size="md" onClick={() => setIsCreateOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" size="md" loading={isSubmitting}>
+                  Save & Sync
+                </Button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

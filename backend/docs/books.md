@@ -293,7 +293,46 @@ Authorization: Bearer <ACCESS_TOKEN>
 
 ---
 
-### 2.10 Plivo Payment Recovery: Send Reminder SMS
+### 2.10 Register / Upsert Customer (Unified CRM Contact - Rule 09)
+`POST https://api.nasven.com/api/v1/books/customers`
+
+**Request Body:**
+```json
+{
+  "name": "Vedic Research Foundation",
+  "email": "accounts@vedicresearch.org",
+  "phone": "+919876543210",
+  "gstin": "23AAMCN2157L1Z5",
+  "address": "Biaora, Rajgarh, MP",
+  "institutionName": "Vedic Research Academy"
+}
+```
+
+**Success Response (HTTP 201 Created):**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "e30e1276-880c-4ad1-9134-8c6504a75051",
+    "org_id": "00000000-0000-0000-0000-000000000001",
+    "first_name": "Vedic",
+    "last_name": "Research Foundation",
+    "email": "accounts@vedicresearch.org",
+    "phone": "+919876543210",
+    "lead_status": "CONVERTED",
+    "custom_fields": {
+      "source": "BOOKS_DIRECT",
+      "gstin": "23AAMCN2157L1Z5",
+      "address": "Biaora, Rajgarh, MP",
+      "institutionName": "Vedic Research Academy"
+    }
+  }
+}
+```
+
+---
+
+### 2.11 Plivo Payment Recovery: Send Reminder SMS
 `POST https://api.nasven.com/api/v1/books/invoices/:id/send-reminder-sms`
 
 **Request Body (Optional):**

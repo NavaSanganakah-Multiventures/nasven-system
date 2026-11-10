@@ -8,12 +8,19 @@ import { authMiddleware } from '../../middlewares/auth.middleware';
 import { rbacMiddleware } from '../../middlewares/rbac.middleware';
 import { AiStaffController } from './ai-staff.controller';
 import { AiStaffApprovalsController } from './ai-staff.approvals.controller';
+import { AiCopilotController } from './ai-copilot.controller';
 
 export const aiStaffRouter = new Hono();
 
 aiStaffRouter.use('*', authMiddleware);
 
 const ownerAdmin = rbacMiddleware(['OWNER', 'ADMIN']);
+
+// Conversational AI Copilot (Interactive Assistant & Background Automation)
+aiStaffRouter.post('/chat', ownerAdmin, AiCopilotController.chat);
+aiStaffRouter.get('/conversations', ownerAdmin, AiCopilotController.listConversations);
+aiStaffRouter.get('/conversations/:id', ownerAdmin, AiCopilotController.getConversation);
+aiStaffRouter.delete('/conversations/:id', ownerAdmin, AiCopilotController.deleteConversation);
 
 // Autonomy ceiling, quiet hours, caps and the kill switch
 aiStaffRouter.get('/settings', ownerAdmin, AiStaffController.getSettings);

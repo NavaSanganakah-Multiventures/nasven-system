@@ -51,17 +51,30 @@ export class LmsSchoolController {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'studentId is required' } }, 400);
     }
     const id = `bs_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+
+    let contactId = body.contactId || body.contact_id || null;
+    if (!contactId) {
+      const contactLookup = await db.query(
+        `SELECT c.id FROM crm_contacts c
+         JOIN users u ON LOWER(c.email) = LOWER(u.email) OR c.phone = u.phone
+         WHERE c.org_id = $1 AND u.id = $2 LIMIT 1`,
+        [orgId, body.studentId]
+      );
+      if (contactLookup.rows.length > 0) contactId = contactLookup.rows[0].id;
+    }
+
     try {
       const res = await db.query(
         `INSERT INTO lms_batch_students (
-           id, org_id, batch_id, student_id, roll_number, admission_number,
+           id, org_id, batch_id, student_id, contact_id, roll_number, admission_number,
            guardian_name, guardian_phone, guardian_email, date_of_birth, blood_group, address
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
          ON CONFLICT (batch_id, student_id) DO UPDATE SET
+           contact_id = COALESCE(EXCLUDED.contact_id, lms_batch_students.contact_id),
            roll_number = EXCLUDED.roll_number, guardian_phone = EXCLUDED.guardian_phone
          RETURNING *`,
         [
-          id, orgId, batchId, body.studentId, body.rollNumber || null, body.admissionNumber || null,
+          id, orgId, batchId, body.studentId, contactId, body.rollNumber || null, body.admissionNumber || null,
           body.guardianName || null, body.guardianPhone || null, body.guardianEmail || null,
           body.dateOfBirth || null, body.bloodGroup || null, body.address || null,
         ]

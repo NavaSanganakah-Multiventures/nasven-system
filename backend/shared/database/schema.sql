@@ -171,6 +171,7 @@ CREATE TABLE IF NOT EXISTS desk_tickets (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
     creator_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    contact_id UUID REFERENCES crm_contacts(id) ON DELETE SET NULL,
     assigned_to UUID REFERENCES users(id) ON DELETE SET NULL,
     subject VARCHAR(255) NOT NULL,
     description TEXT,
@@ -569,3 +570,37 @@ ALTER TABLE policy_runs
 CREATE INDEX IF NOT EXISTS idx_policy_runs_source_event
   ON policy_runs (policy_id, source_event_id)
   WHERE source_event_id IS NOT NULL;
+
+-- ==============================================================================
+-- AI Copilot Chat Engine & Universal Cross-Module Mesh (Migration 0039)
+-- ==============================================================================
+
+CREATE TABLE IF NOT EXISTS ai_chat_conversations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title VARCHAR(255) NOT NULL DEFAULT 'New Conversation',
+    context_metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS ai_chat_messages (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    conversation_id UUID NOT NULL REFERENCES ai_chat_conversations(id) ON DELETE CASCADE,
+    org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    role VARCHAR(20) NOT NULL,
+    content TEXT NOT NULL,
+    tool_calls JSONB DEFAULT '[]'::jsonb,
+    tool_results JSONB DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_ai_chat_conv_org_user 
+    ON ai_chat_conversations (org_id, user_id, updated_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_ai_chat_msg_conv 
+    ON ai_chat_messages (conversation_id, created_at ASC);
+
+CREATE INDEX IF NOT EXISTS idx_desk_tickets_contact 
+    ON desk_tickets (contact_id);

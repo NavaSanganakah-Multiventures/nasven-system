@@ -157,6 +157,17 @@ export class BooksController {
     }
   }
 
+  public static async createCustomer(c: Context) {
+    const orgId = c.get('orgId') || c.get('user')?.orgId;
+    const body = await c.req.json();
+    try {
+      const data = await BooksCustomersService.createOrUpsertCustomer(orgId, body);
+      return c.json({ success: true, data }, 201);
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'CREATE_CUSTOMER_FAILED', message: err.message } }, 400);
+    }
+  }
+
   public static async getGstReport(c: Context) {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
     const period = c.req.query('period');

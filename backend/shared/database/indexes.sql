@@ -85,3 +85,10 @@ CREATE INDEX IF NOT EXISTS idx_org_extensions_ext ON organization_extensions (ex
 CREATE INDEX IF NOT EXISTS idx_extension_logs_org ON extension_activity_logs (org_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_extension_logs_channel ON extension_activity_logs (channel, status);
 CREATE INDEX IF NOT EXISTS idx_extension_logs_ref ON extension_activity_logs (external_reference_id);
+
+-- AI Copilot Chat & Cross-Module Mesh Indexes
+CREATE INDEX IF NOT EXISTS idx_ai_chat_conv_org_user ON ai_chat_conversations (org_id, user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ai_chat_msg_conv ON ai_chat_messages (conversation_id, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_desk_tickets_contact ON desk_tickets (contact_id);
+CREATE INDEX IF NOT EXISTS idx_lms_batch_students_contact ON lms_batch_students (contact_id);
+CREATE INDEX IF NOT EXISTS idx_ext_logs_contact ON extension_activity_logs (contact_id);
