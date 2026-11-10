@@ -65,7 +65,7 @@ export class BooksMastersController {
 
   public static async deactivateAccount(c: Context) {
     try {
-      const removed = await deactivateAccount(orgIdOf(c), c.req.param('code'));
+      const removed = await deactivateAccount(orgIdOf(c), c.req.param('code') ?? '');
       if (!removed) {
         return c.json(
           { success: false, error: { code: 'ACCOUNT_PROTECTED', message: 'System accounts cannot be deactivated.' } },
@@ -109,7 +109,7 @@ export class BooksMastersController {
 
   public static async deactivateItem(c: Context) {
     try {
-      const removed = await deactivateItem(orgIdOf(c), c.req.param('id'));
+      const removed = await deactivateItem(orgIdOf(c), c.req.param('id') ?? '');
       if (!removed) {
         return c.json(
           { success: false, error: { code: 'ITEM_NOT_FOUND', message: 'Item not found for this organisation.' } },

@@ -12,7 +12,7 @@
 import { db } from '../../core/db/pool';
 import { allocateNumber, type QueryFn } from './books.series.service';
 import { computeInvoiceTotals, round2, stateCodeFromGstin } from './books.gst';
-import { postEntry, withTransaction, ACCOUNT_CODES } from './books.ledger.service';
+import { postEntry, withTransaction, ACCOUNT_CODES, type JournalLineInput } from './books.ledger.service';
 
 export interface CreditNoteLineInput {
   description: string;
@@ -128,7 +128,7 @@ export async function createCreditNote(
 
     // Reverse revenue, reverse output GST, reduce the receivable.
     const gstReversal = round2(totals.cgstAmount + totals.sgstAmount + totals.igstAmount);
-    const lines = [
+    const lines: JournalLineInput[] = [
       {
         accountCode: ACCOUNT_CODES.SALES,
         debit: totals.taxableAmount,

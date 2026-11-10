@@ -109,3 +109,39 @@ export interface CreateInvoiceInput {
 
 // Ledger-core contracts live in their own file to keep this one small (Rule 12).
 export * from './books.ledger.types';
+
+export interface UpdateInvoiceStatusInput {
+  status: InvoiceStatus;
+  paymentMethod?: string;
+  notes?: string;
+}
+
+export interface InvoiceFilters {
+  status?: InvoiceStatus;
+  customerName?: string;
+  sourceModule?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface UnifiedCustomer {
+  id: string;
+  name: string;
+  customerName: string;
+  firstName: string;
+  lastName: string | null;
+  email: string | null;
+  customerEmail: string | null;
+  phone: string | null;
+  customerPhone: string | null;
+  customerGstin: string | null;
+  leadStatus: string;
+  customFields: Record<string, any>;
+  createdAt: string;
+  totalBilled: number;
+  totalPaid: number;
+  outstandingBalance: number;
+  invoiceCount: number;
+  invoicesCount: number;
+}
