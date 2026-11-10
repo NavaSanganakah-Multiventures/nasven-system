@@ -71,7 +71,7 @@ export class AiOrchestrator {
 
   /** What this deployment can actually use right now (dashboard badge). */
   public async getCapabilities(): Promise<AiCapability[]> {
-    return buildCapabilities(this.adapters);
+    return buildCapabilities(this.adapters, this.config.priorityChain);
   }
 
   public getConfig(): AiGatewayConfig {

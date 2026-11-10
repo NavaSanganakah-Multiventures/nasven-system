@@ -31,6 +31,60 @@ interface ChatChoice {
   message?: { content?: string };
 }
 
+function extractJsonPayload(text: string): Record<string, any> {
+  const trimmed = text.trim();
+  try {
+    return JSON.parse(trimmed);
+  } catch {}
+
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  if (fenced?.[1]) {
+    try {
+      return JSON.parse(fenced[1].trim());
+    } catch {}
+  }
+
+  const firstBrace = trimmed.indexOf('{');
+  if (firstBrace !== -1) {
+    let depth = 0;
+    let inString = false;
+    let escape = false;
+    for (let i = firstBrace; i < trimmed.length; i++) {
+      const ch = trimmed[i];
+      if (escape) {
+        escape = false;
+        continue;
+      }
+      if (ch === '\\') {
+        escape = true;
+        continue;
+      }
+      if (ch === '"') {
+        inString = !inString;
+        continue;
+      }
+      if (!inString) {
+        if (ch === '{') depth++;
+        else if (ch === '}') {
+          depth--;
+          if (depth === 0) {
+            try {
+              return JSON.parse(trimmed.slice(firstBrace, i + 1));
+            } catch {}
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  const lastBrace = trimmed.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    return JSON.parse(trimmed.slice(firstBrace, lastBrace + 1));
+  }
+  throw new Error('No valid JSON object found in model response');
+}
+
 export class LocalAdapter implements AiProviderAdapter {
   public readonly name = 'local' as const;
 
@@ -154,8 +208,7 @@ export class LocalAdapter implements AiProviderAdapter {
     let tier: AiLeadResult['qualityTier'] = 'WARM';
     let nextStep = 'Follow up with the lead.';
     try {
-      const start = result.text.indexOf('{');
-      const parsed = JSON.parse(result.text.slice(start, result.text.lastIndexOf('}') + 1));
+      const parsed = extractJsonPayload(result.text);
       if (Number.isFinite(Number(parsed.leadScore))) score = Number(parsed.leadScore);
       if (['HOT', 'WARM', 'COLD'].includes(parsed.qualityTier)) tier = parsed.qualityTier;
       if (typeof parsed.recommendedNextStep === 'string') nextStep = parsed.recommendedNextStep;

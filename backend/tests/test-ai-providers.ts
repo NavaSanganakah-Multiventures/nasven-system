@@ -104,6 +104,14 @@ async function testChainOrder() {
     'deterministic stays the last resort',
     chain.join(' → ')
   );
+
+  const capabilities = await AiOrchestrator.getInstance().getCapabilities();
+  const capProviders = capabilities.map((c) => c.provider);
+  assert(
+    capProviders.join(',') === chain.join(','),
+    'Capabilities order matches priorityChain order',
+    capProviders.join(' → ')
+  );
 }
 
 async function testDeterministicFallback() {

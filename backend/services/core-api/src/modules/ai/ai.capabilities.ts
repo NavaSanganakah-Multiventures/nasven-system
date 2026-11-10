@@ -57,13 +57,32 @@ const describeLocal = async (adapter?: AiProviderAdapter): Promise<AiCapability>
   };
 };
 
-/** Builds the report for every registered adapter. */
+/** Builds the report for every registered adapter, following priorityChain order. */
 export const buildCapabilities = async (
-  adapters: Map<AiProviderName, AiProviderAdapter>
+  adapters: Map<AiProviderName, AiProviderAdapter>,
+  priorityChain?: AiProviderName[]
 ): Promise<AiCapability[]> => {
   const capabilities: AiCapability[] = [];
+  const orderedProviders: AiProviderName[] = [];
 
-  for (const [name, adapter] of adapters.entries()) {
+  if (priorityChain && Array.isArray(priorityChain)) {
+    for (const name of priorityChain) {
+      if (adapters.has(name) && !orderedProviders.includes(name)) {
+        orderedProviders.push(name);
+      }
+    }
+  }
+
+  for (const name of adapters.keys()) {
+    if (!orderedProviders.includes(name)) {
+      orderedProviders.push(name);
+    }
+  }
+
+  for (const name of orderedProviders) {
+    const adapter = adapters.get(name);
+    if (!adapter) continue;
+
     if (name === 'deterministic') {
       capabilities.push({
         provider: name,
