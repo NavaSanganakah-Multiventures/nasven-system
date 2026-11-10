@@ -250,6 +250,19 @@ export interface Profile360Metrics {
   openTicketsCount: number;
   activeCoursesCount: number;
   dealsCount: number;
+  communicationsCount?: number;
+}
+
+export interface Profile360CommLog {
+  id: string;
+  channel: string;
+  direction: string;
+  recipient: string;
+  sender: string;
+  status: string;
+  duration_seconds?: number;
+  recording_url?: string;
+  created_at: string;
 }
 
 export interface Profile360Result {
@@ -266,5 +279,8 @@ export interface Profile360Result {
   };
   crm: {
     deals: Profile360Deal[];
+  };
+  comms?: {
+    logs: Profile360CommLog[];
   };
 }

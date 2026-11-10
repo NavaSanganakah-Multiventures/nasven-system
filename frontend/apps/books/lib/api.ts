@@ -276,6 +276,22 @@ export const booksApi = {
     return request<{ total: number; customers: CustomerLedgerItem[] }>(`/api/v1/books/customers${q}`, { method: 'GET' });
   },
 
+  async createCustomer(payload: {
+    firstName?: string;
+    lastName?: string;
+    name?: string;
+    email?: string;
+    phone?: string;
+    gstin?: string;
+    address?: string;
+    institutionName?: string;
+  }): Promise<{ success: boolean; data: any }> {
+    return request<{ success: boolean; data: any }>('/api/v1/books/customers', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
   async sendPaymentReminderSms(invoiceId: string, message?: string): Promise<{ success: boolean; message: string }> {
     return request<{ success: boolean; message: string }>(`/api/v1/books/invoices/${encodeURIComponent(invoiceId)}/send-reminder-sms`, {
       method: 'POST',

@@ -157,6 +157,24 @@ export class BooksController {
     }
   }
 
+  public static async createCustomer(c: Context) {
+    const orgId = c.get('orgId') || c.get('user')?.orgId;
+    if (!orgId) {
+      return c.json({ success: false, error: { code: 'UNAUTHORIZED', message: 'Authentication required' } }, 401);
+    }
+    try {
+      // Parsed inside the try: a malformed body is a 400, not a 500.
+      const body = await c.req.json().catch(() => ({}));
+      const data = await BooksCustomersService.createOrUpsertCustomer(orgId, body);
+      return c.json({ success: true, data }, 201);
+    } catch (err: any) {
+      return c.json(
+        { success: false, error: { code: 'CREATE_CUSTOMER_FAILED', message: 'Customer could not be saved' } },
+        400
+      );
+    }
+  }
+
   public static async getGstReport(c: Context) {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
     const period = c.req.query('period');

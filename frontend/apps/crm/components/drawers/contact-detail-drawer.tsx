@@ -20,6 +20,7 @@ import {
   MessageCircle,
   MessageSquare,
   ExternalLink,
+  Volume2,
 } from 'lucide-react';
 import { useCrm } from '@/lib/crm-context';
 import { LeadStatus } from '@/lib/types';
@@ -622,6 +623,61 @@ export function ContactDetailDrawer() {
                         {(!profile360?.crm?.deals || profile360.crm.deals.length === 0) && (
                           <div className="p-3 text-center text-neutral-400 border border-dashed border-neutral-200 dark:border-neutral-800 rounded-lg text-[11px]">
                             No deals associated with this contact
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Communications & Voice Call Recordings */}
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-1.5 font-semibold text-neutral-900 dark:text-white">
+                        <Volume2 className="w-3.5 h-3.5 text-emerald-500" />
+                        <span>Communications & Call Recordings ({profile360?.comms?.logs?.length || 0})</span>
+                      </div>
+                      <div className="space-y-2">
+                        {(profile360?.comms?.logs || []).map((comm) => (
+                          <div
+                            key={comm.id}
+                            className="p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-1.5">
+                                <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold ${
+                                  comm.channel === 'VOICE_CALL'
+                                    ? 'bg-sky-50 dark:bg-sky-950 text-sky-600 dark:text-sky-400'
+                                    : 'bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400'
+                                }`}>
+                                  {comm.channel} · {comm.direction}
+                                </span>
+                                <span className="text-[10px] text-neutral-400 font-mono">
+                                  {new Date(comm.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                </span>
+                              </div>
+                              <span className="text-[10px] font-mono text-neutral-500">
+                                {comm.status}
+                                {comm.duration_seconds ? ` · ${comm.duration_seconds}s` : ''}
+                              </span>
+                            </div>
+
+                            {comm.recording_url && (
+                              <div className="pt-1">
+                                <div className="text-[10px] text-neutral-500 mb-1 flex items-center gap-1">
+                                  <Volume2 className="w-3 h-3 text-emerald-500" />
+                                  <span>Voice Call Recording Playback</span>
+                                </div>
+                                <audio
+                                  controls
+                                  preload="none"
+                                  src={comm.recording_url}
+                                  className="w-full h-8 rounded border border-neutral-200 dark:border-neutral-800"
+                                />
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                        {(!profile360?.comms?.logs || profile360.comms.logs.length === 0) && (
+                          <div className="p-3 text-center text-neutral-400 border border-dashed border-neutral-200 dark:border-neutral-800 rounded-lg text-[11px]">
+                            No calls or messages logged yet
                           </div>
                         )}
                       </div>

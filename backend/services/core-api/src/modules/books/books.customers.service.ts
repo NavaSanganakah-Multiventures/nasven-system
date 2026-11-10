@@ -88,4 +88,82 @@ export class BooksCustomersService {
       customers,
     };
   }
+
+  /**
+   * Registers a customer in the unified ledger by upserting into crm_contacts (Rule 09).
+   *
+   * Dedupe key: email (case-insensitive) first, then phone. Without this a second
+   * POST from the Books UI created a second crm_contacts row for the same person,
+   * so invoices and the 360 profile split across two contacts.
+   */
+  public static async createOrUpsertCustomer(
+    orgId: string,
+    body: {
+      firstName?: string;
+      lastName?: string;
+      name?: string;
+      email?: string;
+      phone?: string;
+      gstin?: string;
+      address?: string;
+      institutionName?: string;
+    }
+  ): Promise<any> {
+    let firstName = (body.firstName || '').trim();
+    let lastName = (body.lastName || '').trim();
+    if (!firstName && body.name) {
+      const parts = body.name.trim().split(/\s+/);
+      firstName = parts[0] || 'Customer';
+      lastName = parts.slice(1).join(' ');
+    }
+    if (!firstName) firstName = 'Valued Customer';
+
+    const customFields: Record<string, any> = {
+      source: 'BOOKS_DIRECT',
+      ...(body.gstin ? { gstin: body.gstin } : {}),
+      ...(body.address ? { address: body.address } : {}),
+      ...(body.institutionName ? { institutionName: body.institutionName } : {}),
+    };
+
+    if (!orgId) throw new Error('orgId is required');
+
+    const email = body.email?.trim().toLowerCase() || null;
+    const phone = body.phone?.trim() || null;
+
+    // Index-backed (idx_crm_email / idx_crm_org_phone), deterministic pick.
+    const existing = await db.query(
+      `SELECT id FROM crm_contacts
+        WHERE org_id = $1 AND (
+          ($2::text IS NOT NULL AND email IS NOT NULL AND (email = $2 OR email = LOWER($2)))
+          OR ($3::text IS NOT NULL AND phone = $3)
+        )
+        ORDER BY created_at ASC, id ASC LIMIT 1`,
+      [orgId, email, phone]
+    );
+
+    if (existing.rows.length > 0) {
+      // Fill the blanks and merge the Books-only fields; never overwrite a name
+      // the CRM owner already curated.
+      const updated = await db.query(
+        `UPDATE crm_contacts
+            SET email = COALESCE(email, $2),
+                phone = COALESCE(phone, $3),
+                custom_fields = COALESCE(custom_fields, '{}'::jsonb) || $4::jsonb,
+                updated_at = CURRENT_TIMESTAMP
+          WHERE id = $1 AND org_id = $5
+          RETURNING *`,
+        [existing.rows[0].id, email, phone, JSON.stringify(customFields), orgId]
+      );
+      return updated.rows[0];
+    }
+
+    const res = await db.query(
+      `INSERT INTO crm_contacts (
+         org_id, first_name, last_name, email, phone, lead_status, custom_fields
+       ) VALUES ($1, $2, $3, $4, $5, 'CONVERTED', $6)
+       RETURNING *`,
+      [orgId, firstName, lastName || null, email, phone, JSON.stringify(customFields)]
+    );
+    return res.rows[0];
+  }
 }

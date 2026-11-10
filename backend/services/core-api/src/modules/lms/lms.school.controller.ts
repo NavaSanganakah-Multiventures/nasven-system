@@ -7,6 +7,7 @@
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { EventBus } from '../../core/events/event.bus';
+import { asContactId, resolveContactIdForUser } from '../../core/mesh/contact-resolver';
 
 export class LmsSchoolController {
   // 1. Batches / Classes
@@ -51,17 +52,29 @@ export class LmsSchoolController {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'studentId is required' } }, 400);
     }
     const id = `bs_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+
+    // A non-UUID value would hit a UUID column and surface as a 22P02 500.
+    const rawContactId = body.contactId ?? body.contact_id ?? null;
+    const contactId = asContactId(rawContactId);
+    if (rawContactId && !contactId) {
+      return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'contactId must be a UUID' } }, 400);
+    }
+
     try {
+      // Mesh link: explicit contact, else the CRM contact behind the student.
+      const linkedContactId = contactId || (await resolveContactIdForUser(orgId, body.studentId));
+
       const res = await db.query(
         `INSERT INTO lms_batch_students (
-           id, org_id, batch_id, student_id, roll_number, admission_number,
+           id, org_id, batch_id, student_id, contact_id, roll_number, admission_number,
            guardian_name, guardian_phone, guardian_email, date_of_birth, blood_group, address
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
          ON CONFLICT (batch_id, student_id) DO UPDATE SET
+           contact_id = COALESCE(EXCLUDED.contact_id, lms_batch_students.contact_id),
            roll_number = EXCLUDED.roll_number, guardian_phone = EXCLUDED.guardian_phone
          RETURNING *`,
         [
-          id, orgId, batchId, body.studentId, body.rollNumber || null, body.admissionNumber || null,
+          id, orgId, batchId, body.studentId, linkedContactId, body.rollNumber || null, body.admissionNumber || null,
           body.guardianName || null, body.guardianPhone || null, body.guardianEmail || null,
           body.dateOfBirth || null, body.bloodGroup || null, body.address || null,
         ]

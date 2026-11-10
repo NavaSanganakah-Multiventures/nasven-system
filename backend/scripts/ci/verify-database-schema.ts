@@ -65,6 +65,9 @@ const REQUIRED_TABLES = [
   'enterprise_muhurta_logs',
   // Central Security Audit Suite
   'security_audit_logs',
+  // AI Copilot Chat Engine (Migration 0039)
+  'ai_chat_conversations',
+  'ai_chat_messages',
 ];
 
 // Tables that MUST enforce org_id for multi-tenancy isolation
@@ -93,6 +96,8 @@ const MULTI_TENANT_TABLES = [
   'user_triguna_profiles',
   'enterprise_muhurta_logs',
   'security_audit_logs',
+  'ai_chat_conversations',
+  'ai_chat_messages',
 ];
 
 // High-Performance Composite B-Tree Indexes required by NASVEN
@@ -114,6 +119,14 @@ const EXPECTED_INDEXES = [
   'idx_triguna_profiles_org',
   'idx_muhurta_logs_org',
   'idx_security_audit_org',
+  'idx_desk_tickets_contact',
+  'idx_ai_chat_conv_org_user',
+  'idx_ai_chat_msg_conv',
+  'idx_lms_batch_students_contact',
+  'idx_ext_logs_contact',
+  'idx_crm_org_phone',
+  'idx_ext_logs_org_recipient',
+  'idx_ext_logs_org_sender',
 ];
 
 async function verifyDatabaseSchema() {

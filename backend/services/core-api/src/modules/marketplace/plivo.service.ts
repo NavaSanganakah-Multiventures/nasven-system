@@ -8,6 +8,25 @@ import { db } from '../../core/db/pool';
 import { CryptoEngine } from '../../core/security/crypto';
 import { PlivoVoiceProvider } from './providers/plivo-voice.provider';
 import { PlivoSmsProvider } from './providers/plivo-sms.provider';
+import {
+  asContactId,
+  resolveContactIdByPhone,
+} from '../../core/mesh/contact-resolver';
+
+export { asContactId };
+
+/**
+ * The mesh link for a telephony row: an explicit `contactId` when it is a real
+ * UUID, otherwise the contact that owns this phone number (indexed lookup).
+ * A lead/deal id is never written here — a UUID-shaped lead id would satisfy the
+ * FK *format* and then fail the FK *constraint* (23503) after the call is already
+ * bridged, losing the log.
+ */
+const meshContactId = async (
+  orgId: string,
+  contactId?: string | null,
+  phone?: string | null
+): Promise<string | null> => asContactId(contactId) || (await resolveContactIdByPhone(orgId, phone));
 
 export class PlivoService {
   private static voiceProvider = new PlivoVoiceProvider();
@@ -37,7 +56,7 @@ export class PlivoService {
   public static async bridgeCall(
     orgId: string,
     _userId: string,
-    payload: { agentPhone: string; contactPhone: string; greeting?: string; record?: boolean; leadId?: string }
+    payload: { agentPhone: string; contactPhone: string; greeting?: string; record?: boolean; contactId?: string; leadId?: string }
   ) {
     const { extensionId, config } = await this.getPlivoConfig(orgId);
     const callResult = await this.voiceProvider.bridgeCall(config, {
@@ -47,12 +66,13 @@ export class PlivoService {
 
     await db.query(
       `INSERT INTO extension_activity_logs (
-        org_id, extension_id, channel, direction, sender, recipient,
+        org_id, extension_id, contact_id, channel, direction, sender, recipient,
         status, duration_seconds, external_reference_id, payload_summary
-      ) VALUES ($1, $2, 'VOICE_CALL', 'OUTBOUND', $3, $4, 'INITIATED', 0, $5, $6)`,
+      ) VALUES ($1, $2, $3, 'VOICE_CALL', 'OUTBOUND', $4, $5, 'INITIATED', 0, $6, $7)`,
       [
         orgId,
         extensionId,
+        await meshContactId(orgId, payload.contactId, payload.contactPhone),
         payload.agentPhone,
         payload.contactPhone,
         callResult.callUuid,
@@ -66,7 +86,7 @@ export class PlivoService {
   public static async sendSms(
     orgId: string,
     _userId: string,
-    payload: { to: string; text: string; from?: string; leadId?: string }
+    payload: { to: string; text: string; from?: string; contactId?: string; leadId?: string }
   ) {
     const { extensionId, config } = await this.getPlivoConfig(orgId);
     const msgResult = await this.smsProvider.sendMessage(config, {
@@ -78,12 +98,13 @@ export class PlivoService {
 
     await db.query(
       `INSERT INTO extension_activity_logs (
-        org_id, extension_id, channel, direction, sender, recipient,
+        org_id, extension_id, contact_id, channel, direction, sender, recipient,
         status, duration_seconds, external_reference_id, payload_summary
-      ) VALUES ($1, $2, 'SMS', 'OUTBOUND', $3, $4, 'SENT', 0, $5, $6)`,
+      ) VALUES ($1, $2, $3, 'SMS', 'OUTBOUND', $4, $5, 'SENT', 0, $6, $7)`,
       [
         orgId,
         extensionId,
+        await meshContactId(orgId, payload.contactId, payload.to),
         payload.from || config.defaultCallerId || '+910000000000',
         payload.to,
         msgResult.messageId,

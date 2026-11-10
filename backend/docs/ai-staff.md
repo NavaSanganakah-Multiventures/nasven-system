@@ -177,3 +177,35 @@ The suite asserts the safety properties, not just the happy path: default ceilin
 2. Fees ladder: 5 stages, `stop_when: payment.received`, partial-payment handling.
 3. Dashboard: "aaj AI ne kya kiya / aapke faisle ka intezaar / kya kaam aaya" using `/actions`, `/policies` and `/settings`.
 4. Outcome attribution: `action_outcomes` written from `payment.received` and next-day attendance.
+
+---
+
+## 9. Conversational AI Staff Copilot & Universal Mesh (Migration 0039)
+
+Phase 1 introduces the Conversational Copilot: an interactive, conversational chat interface in Admin Console where institution heads talk in natural Hindi/English. The copilot directly reads across Books, LMS, CRM, and Desk, presents structured rich cards, and compiles automated background policies with a single instruction.
+
+### Tables
+* `ai_chat_conversations`: `(id, org_id, user_id, title, created_at, updated_at)`
+* `ai_chat_messages`: `(id, conversation_id, org_id, role, content, tool_calls, tool_results, created_at)`
+
+### Endpoints
+* **`POST /api/v1/ai-staff/chat`**
+  * Headers: `Authorization: Bearer <jwt>`, `Content-Type: application/json`
+  * Body: `{"message": "string", "conversationId"?: "uuid"}`
+  * Returns: `{ success: true, data: { conversationId, reply, toolsCalled, uiCardType, uiData } }`
+  * UI Card Types: `'invoices'` | `'absentees'` | `'tickets'` | `'deals'` | `'policy'`
+* **`GET /api/v1/ai-staff/conversations`**
+  * Returns list of user's active conversations sorted by `updated_at DESC`.
+  * Every conversation is scoped to one `(org_id, user_id)` pair: another user's `conversationId` is never reused, read or written, even inside the same organisation.
+* **`GET /api/v1/ai-staff/conversations/:id`**
+  * Returns full chronological message history for the conversation.
+* **`DELETE /api/v1/ai-staff/conversations/:id`**
+  * Deletes conversation and cascades messages.
+
+### Built-in Copilot Direct Execution Tools
+1. `books.list_overdue_invoices`: Live query of pending/overdue invoices with total outstanding amount.
+2. `lms.list_absentees`: Live query of daily attendance records for `status = 'ABSENT'` joined with scholar register and guardian contacts.
+3. `desk.list_tickets`: Live query of open support tickets prioritized by SLA urgency.
+4. `crm.pipeline_summary`: Aggregated deal pipeline volume grouped by stages.
+5. `policy.create_draft`: natural-language compilation into a **DRAFT** `agent_policies` row plus a dry-run preview (affected records, amount, warnings). Nothing goes live from chat: activation is a separate explicit call (`POST /api/v1/ai-staff/policies/:id/status`), per Rule 14 §4.2.
+

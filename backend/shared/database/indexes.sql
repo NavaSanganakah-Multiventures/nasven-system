@@ -85,3 +85,5 @@ CREATE INDEX IF NOT EXISTS idx_org_extensions_ext ON organization_extensions (ex
 CREATE INDEX IF NOT EXISTS idx_extension_logs_org ON extension_activity_logs (org_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_extension_logs_channel ON extension_activity_logs (channel, status);
 CREATE INDEX IF NOT EXISTS idx_extension_logs_ref ON extension_activity_logs (external_reference_id);
+
+-- AI Copilot / mesh indexes are created by migration 0039 (single source of truth).

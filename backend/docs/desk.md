@@ -12,8 +12,9 @@
 * **Foreign Keys:**
   * `org_id REFERENCES organizations(id) ON DELETE CASCADE`
   * `creator_id REFERENCES users(id) ON DELETE CASCADE`
+  * `contact_id REFERENCES crm_contacts(id) ON DELETE SET NULL` (Unified CRM Contact - Rule 09)
   * `assigned_to REFERENCES users(id) ON DELETE SET NULL`
-* **Indexes:** Composite `INDEX (org_id, created_at DESC)`, `INDEX (org_id, status)`, `INDEX (org_id, assigned_to)`
+* **Indexes:** Composite `INDEX (org_id, created_at DESC)`, `INDEX (org_id, status)`, `INDEX (org_id, assigned_to)`, `INDEX (org_id, contact_id)`
 * **Priority Levels & SLA Targets:**
   * `URGENT`: 2 Hours SLA
   * `HIGH`: 8 Hours SLA
@@ -89,11 +90,14 @@ curl -X POST https://api.nasven.com/api/v1/desk/tickets \
   -H "x-org-id: org_48ae92fc01" \
   -H "Content-Type: application/json" \
   -d '{
+    "contactId": "00000000-0000-0000-0000-000000000002",
     "subject": "Inquiry regarding Gurukul batch scheduling",
     "description": "Please assist in configuring evening slot attendance.",
     "priority": "HIGH"
   }'
 ```
+
+*Note:* If `contactId` is omitted, the backend automatically resolves it against `crm_contacts` using the creator's email and phone. Upon ticket creation, the backend emits domain event `ticket.created` via `EventBus.enqueue` for autonomous AI Staff triage and SLA tracking (Rule 14).
 
 ---
 

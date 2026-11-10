@@ -28,6 +28,7 @@ booksRouter.post('/invoices/:id/call-customer', rbacMiddleware(['OWNER', 'ADMIN'
 // Payments & Customer Directory (Unified with CRM - Rule 09)
 booksRouter.get('/payments', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), BooksController.listPayments);
 booksRouter.get('/customers', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), BooksController.listCustomers);
+booksRouter.post('/customers', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksController.createCustomer);
 booksRouter.get('/reports/ledger', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), BooksController.getCustomerLedger);
 
 // GST & Turnover Reports
