@@ -9,6 +9,7 @@ import { BooksPaymentsService } from './books.payments.service';
 import { BooksReportsService } from './books.reports.service';
 import { BooksPdfService } from './books.pdf.service';
 import { BooksCustomersService } from './books.customers.service';
+import { publicErrorMessage } from '../../core/http/error-response';
 import type {
   CreateInvoiceInput,
   UpdateInvoiceStatusInput,
@@ -29,7 +30,7 @@ export class BooksController {
       const data = await BooksService.listInvoices(orgId, { status, sourceModule, q, limit, offset });
       return c.json({ success: true, data });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -44,7 +45,7 @@ export class BooksController {
       }
       return c.json({ success: true, data: invoice });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -61,7 +62,7 @@ export class BooksController {
       const html = BooksPdfService.renderInvoiceHtml(invoice, autoPrint);
       return c.html(html);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'RENDER_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'RENDER_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -80,7 +81,7 @@ export class BooksController {
       if (err.code === '23505') {
         return c.json({ success: false, error: { code: 'DUPLICATE_INVOICE_NUMBER', message: 'Invoice number already exists for this organization.' } }, 409);
       }
-      return c.json({ success: false, error: { code: 'INSERT_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'INSERT_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -101,7 +102,7 @@ export class BooksController {
       }
       return c.json({ success: true, message: `Invoice status updated to ${body.status}`, data: updated });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'UPDATE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'UPDATE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -118,7 +119,7 @@ export class BooksController {
       const result = await BooksPaymentsService.recordPayment(orgId, id, body);
       return c.json({ success: true, message: 'Payment recorded and invoice balance updated successfully', data: result }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'PAYMENT_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'PAYMENT_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -130,7 +131,7 @@ export class BooksController {
       const data = await BooksPaymentsService.listPayments(orgId, invoiceId);
       return c.json({ success: true, data });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -141,7 +142,7 @@ export class BooksController {
       const data = await BooksReportsService.getCustomerLedger(orgId);
       return c.json({ success: true, data });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -153,7 +154,7 @@ export class BooksController {
       const data = await BooksCustomersService.listUnifiedCustomers(orgId, q);
       return c.json({ success: true, data });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -183,7 +184,7 @@ export class BooksController {
       const data = await BooksReportsService.getGstReport(orgId, period);
       return c.json({ success: true, data });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -198,7 +199,7 @@ export class BooksController {
       }
       return c.json({ success: true, message: 'Invoice soft-deleted safely. Ledger historical integrity preserved.' });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

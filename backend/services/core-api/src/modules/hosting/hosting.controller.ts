@@ -8,6 +8,7 @@
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { HostingCaddyService } from './hosting.caddy.service';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class HostingController {
   /**
@@ -26,7 +27,7 @@ export class HostingController {
       return c.json({ success: true, data: { total: domains.length, domains } });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'LIST_DOMAINS_FAILED', message: err.message } },
+        { success: false, error: { code: 'LIST_DOMAINS_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }
@@ -156,7 +157,7 @@ export class HostingController {
       return c.json({ success: true, message: 'Domain updated. Press Apply to sync Caddy.', data: res.rows[0] });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'UPDATE_DOMAIN_FAILED', message: err.message } },
+        { success: false, error: { code: 'UPDATE_DOMAIN_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }
@@ -175,7 +176,7 @@ export class HostingController {
       return c.json({ success: true, message: `Domain ${res.rows[0].domain} removed. Press Apply to sync Caddy.` });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'DELETE_DOMAIN_FAILED', message: err.message } },
+        { success: false, error: { code: 'DELETE_DOMAIN_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }
@@ -191,7 +192,7 @@ export class HostingController {
       return c.json({ success: true, data: { caddyfile } });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'PREVIEW_FAILED', message: err.message } },
+        { success: false, error: { code: 'PREVIEW_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }

@@ -109,7 +109,7 @@ async function run() {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${adminToken}`,
-        'cf-connecting-ip': '103.21.54.10',
+        'x-real-ip': '103.21.54.10',
       },
     });
     assert(resAllowedIp.status === 200, 'Superadmin on whitelisted exact IP permitted (HTTP 200)');
@@ -129,7 +129,7 @@ async function run() {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${adminToken}`,
-        'cf-connecting-ip': '203.0.113.199',
+        'x-real-ip': '203.0.113.199',
       },
     });
     const blockedJson = await resBlockedIp.json();
@@ -143,7 +143,7 @@ async function run() {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${adminToken}`,
-        'cf-connecting-ip': '203.0.113.199',
+        'x-real-ip': '203.0.113.199',
         'x-admin-rescue-key': env.ADMIN_EMERGENCY_KEY,
       },
     });
@@ -152,20 +152,22 @@ async function run() {
       'Unauthorized IP bypassed via x-admin-rescue-key header (HTTP 200)'
     );
 
-    // Test 3.6: Emergency rescue key via query parameter -> Permitted (200)
+    // Test 3.6: Emergency rescue key via query parameter -> REJECTED (403).
+    // The query-string form was removed (review L5): it leaks into logs and
+    // referrers. Only the header is accepted.
     const resRescuedQuery = await app.request(
       `/api/v1/system/tenants?admin_rescue_key=${env.ADMIN_EMERGENCY_KEY}`,
       {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${adminToken}`,
-          'cf-connecting-ip': '203.0.113.199',
+          'x-real-ip': '203.0.113.199',
         },
       }
     );
     assert(
-      resRescuedQuery.status === 200,
-      'Unauthorized IP bypassed via admin_rescue_key query parameter (HTTP 200)'
+      resRescuedQuery.status === 403,
+      'admin_rescue_key query parameter must NOT bypass the IP perimeter (expected 403)'
     );
 
     // Test 3.7: Non-superadmin user from whitelisted IP -> Blocked (403 FORBIDDEN_SUPERADMIN_ONLY)
@@ -173,7 +175,7 @@ async function run() {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${tenantToken}`,
-        'cf-connecting-ip': '103.21.54.10',
+        'x-real-ip': '103.21.54.10',
       },
     });
     const tenantBlockedJson = await resTenantBlocked.json();
@@ -188,7 +190,7 @@ async function run() {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${adminToken}`,
-        'cf-connecting-ip': '203.0.113.199',
+        'x-real-ip': '203.0.113.199',
       },
     });
     assert(
@@ -201,7 +203,7 @@ async function run() {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${adminToken}`,
-        'cf-connecting-ip': '103.21.54.10',
+        'x-real-ip': '103.21.54.10',
       },
     });
     assert(
@@ -213,7 +215,7 @@ async function run() {
     const resMigrationBlocked = await app.request('/api/v1/system/migrations/apply', {
       method: 'POST',
       headers: {
-        'cf-connecting-ip': '203.0.113.199',
+        'x-real-ip': '203.0.113.199',
         'x-migration-secret': env.MIGRATION_ADMIN_SECRET,
       },
     });
@@ -227,7 +229,7 @@ async function run() {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${adminToken}`,
-        'cf-connecting-ip': '103.21.54.10',
+        'x-real-ip': '103.21.54.10',
       },
     });
     assert(resPerimeter.status === 200, 'IP perimeter status endpoint returns HTTP 200');
@@ -241,7 +243,7 @@ async function run() {
       headers: {
         Authorization: `Bearer ${adminToken}`,
         'Content-Type': 'application/json',
-        'cf-connecting-ip': '103.21.54.10',
+        'x-real-ip': '103.21.54.10',
       },
       body: JSON.stringify({ ip: '198.51.100.77' }),
     });
@@ -254,7 +256,7 @@ async function run() {
       headers: {
         Authorization: `Bearer ${adminToken}`,
         'Content-Type': 'application/json',
-        'cf-connecting-ip': '103.21.54.10',
+        'x-real-ip': '103.21.54.10',
       },
       body: JSON.stringify({ ip: '203.0.113.250' }),
     });

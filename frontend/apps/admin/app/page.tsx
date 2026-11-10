@@ -15,7 +15,8 @@ import {
   HostingDomain,
   HostingStatusData,
 } from '@/lib/admin-api';
-import { useAdminSession } from '@/lib/use-admin-session';
+import { useAdminSession, verifyAdminSession } from '@/lib/use-admin-session';
+import { refreshAdminToken } from '@/lib/admin-api';
 
 export default function AdminPage() {
   const { isMounted, token, adminUser, login, logout } = useAdminSession();
@@ -36,13 +37,30 @@ export default function AdminPage() {
   const [isTestSmtpOpen, setIsTestSmtpOpen] = useState(false);
   const [isCreateTenantOpen, setIsCreateTenantOpen] = useState(false);
 
+  // Session bootstrap (review H3/L4): after a reload there is no token in JS
+  // storage — re-mint one from the HttpOnly refresh cookie, then confirm with
+  // the server that this account really is a superadmin.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (token) return;
+      const fresh = await refreshAdminToken();
+      if (!fresh || cancelled) return;
+      await verifyAdminSession();
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMounted, token]);
+
   const loadAllData = useCallback(async (authToken: string) => {
     try {
       const [plansRes, tenantsRes, smtpRes, migRes, hostingRes, hostingStatusRes] = await Promise.all([
         adminApi.listPlans(authToken),
         adminApi.listTenants(authToken),
         adminApi.getSmtpSettings(authToken),
-        adminApi.getMigrations(),
+        adminApi.getMigrations(authToken),
         adminApi.listHostingDomains(authToken),
         adminApi.getHostingStatus(authToken),
       ]);
@@ -66,7 +84,7 @@ export default function AdminPage() {
       adminApi.listPlans(token),
       adminApi.listTenants(token),
       adminApi.getSmtpSettings(token),
-      adminApi.getMigrations(),
+      adminApi.getMigrations(token),
       adminApi.listHostingDomains(token),
       adminApi.getHostingStatus(token),
     ]).then(([plansRes, tenantsRes, smtpRes, migRes, hostingRes, hostingStatusRes]) => {
@@ -157,7 +175,7 @@ export default function AdminPage() {
     if (!token) return false;
     const res = await adminApi.applyMigrations(token);
     if (res.success) {
-      const migRes = await adminApi.getMigrations();
+      const migRes = await adminApi.getMigrations(token);
       if (migRes.success && migRes.data) setMigrationsData(migRes.data);
       return true;
     }

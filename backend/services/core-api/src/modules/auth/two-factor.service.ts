@@ -34,8 +34,6 @@ export class TwoFactorService {
       { expiresIn: '5m', issuer: 'nasven-core-api' }
     );
 
-    console.log(`[2FA-DISPATCH] Two-Factor OTP for ${user.email}: ${otp}`);
-
     SecurityAuditService.recordEvent({
       userId: user.id,
       email: user.email,
@@ -80,7 +78,7 @@ export class TwoFactorService {
       throw new Error('Invalid token purpose');
     }
 
-    const lockout = LoginRateLimiter.checkLockout(payload.email);
+    const lockout = await LoginRateLimiter.checkLockout(payload.email);
     if (lockout.locked) {
       throw new Error(`अत्यधिक असफल प्रयास। सुरक्षा कारणों से यह खाता ${lockout.waitSeconds} सेकंड के लिए अवरुद्ध है।`);
     }
@@ -95,7 +93,7 @@ export class TwoFactorService {
     );
 
     if (otpRes.rows.length === 0) {
-      const lockRes = LoginRateLimiter.recordFailure(payload.email);
+      const lockRes = await LoginRateLimiter.recordFailure(payload.email);
       SecurityAuditService.recordEvent({ userId: payload.userId, email: payload.email, eventType: '2FA_FAILED', severity: 'WARNING', ipAddress: clientContext?.ipAddress, userAgent: clientContext?.userAgent }).catch(() => {});
       if (lockRes.isNowLocked) {
         throw new Error(`अमान्य OTP कोड। 5 असफल प्रयासों के कारण खाता 15 मिनट के लिए अवरुद्ध कर दिया गया है।`);
@@ -103,7 +101,7 @@ export class TwoFactorService {
       throw new Error('Invalid or expired OTP code');
     }
 
-    LoginRateLimiter.recordSuccess(payload.email);
+    await LoginRateLimiter.recordSuccess(payload.email);
 
     // Mark OTP as used
     await db.query('UPDATE user_otps SET is_used = TRUE WHERE id = $1', [otpRes.rows[0].id]);
@@ -212,8 +210,6 @@ export class TwoFactorService {
 
     await db.query(`UPDATE user_otps SET is_used = TRUE WHERE identifier = $1 AND purpose = 'TWO_FACTOR_AUTH' AND is_used = FALSE`, [payload.email]);
     await db.query(`INSERT INTO user_otps (identifier, otp_hash, purpose, expires_at) VALUES ($1, $2, 'TWO_FACTOR_AUTH', $3)`, [payload.email, otpHash, expiresAt]);
-
-    console.log(`[2FA-RESEND] Dispatched fresh OTP for ${payload.email}: ${otp}`);
 
     await MailerService.sendOtpEmail(payload.email, otp, 'Two-Factor Authentication').catch((err) => {
       console.warn(`[2FA-MAIL-WARN] Failed to dispatch resend email: ${err.message}`);

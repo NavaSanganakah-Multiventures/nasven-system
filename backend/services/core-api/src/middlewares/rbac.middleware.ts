@@ -70,6 +70,39 @@ export function rbacMiddleware(allowedRoles: string[]) {
 }
 
 /**
+ * Requires a verified organization context without restricting by role.
+ * Used on read routes that must never serve another tenant's data (review H1):
+ * a token with no organization is refused instead of falling through to a
+ * shared/default tenant.
+ */
+export function orgContextMiddleware() {
+  return async (c: Context, next: Next) => {
+    const user: AuthenticatedUser | undefined = c.get('user');
+
+    if (!user) {
+      return c.json(
+        { success: false, error: { code: 'UNAUTHORIZED', message: 'Authentication required' } },
+        401
+      );
+    }
+
+    if (user.isSuperAdmin) {
+      return next();
+    }
+
+    if (!user.orgId) {
+      return c.json(
+        { success: false, error: { code: 'ORG_REQUIRED', message: 'Organization ID required' } },
+        403
+      );
+    }
+
+    c.set('orgId', user.orgId);
+    return next();
+  };
+}
+
+/**
  * Enforces IP whitelisting on administrative gateways.
  * If client IP is not in ADMIN_ALLOWED_IPS (and rescue key is not provided), rejects with 403.
  */

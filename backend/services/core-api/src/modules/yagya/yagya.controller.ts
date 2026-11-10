@@ -6,6 +6,7 @@
 import { Context } from 'hono';
 import { YagyaService } from './yagya.service';
 import { CreateSankalpInput, CreateDonationInput } from './yagya.types';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class YagyaController {
   public static async listServices(c: Context) {
@@ -13,7 +14,7 @@ export class YagyaController {
       const services = await YagyaService.listServices();
       return c.json({ success: true, data: services });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'SERVICES_FETCH_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'SERVICES_FETCH_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -43,7 +44,7 @@ export class YagyaController {
         201
       );
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'SANKALP_REGISTRATION_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'SANKALP_REGISTRATION_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -61,7 +62,7 @@ export class YagyaController {
 
       return c.json({ success: true, data: sankalp });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'SANKALP_FETCH_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'SANKALP_FETCH_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -88,7 +89,7 @@ export class YagyaController {
         201
       );
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'DONATION_RECORD_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'DONATION_RECORD_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -97,7 +98,7 @@ export class YagyaController {
       const testimonials = await YagyaService.listTestimonials();
       return c.json({ success: true, data: testimonials });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'TESTIMONIALS_FETCH_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'TESTIMONIALS_FETCH_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

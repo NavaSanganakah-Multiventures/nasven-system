@@ -7,6 +7,7 @@
 
 import { Context } from 'hono';
 import { ApiKeysService } from './api-keys.service';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class ApiKeysController {
   public static async listKeys(c: Context) {
@@ -25,7 +26,7 @@ export class ApiKeysController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LIST_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LIST_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -65,7 +66,7 @@ export class ApiKeysController {
         201
       );
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'CREATION_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'CREATION_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -84,7 +85,7 @@ export class ApiKeysController {
       }
       return c.json({ success: true, data: { message: 'API key successfully revoked' } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'REVOCATION_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'REVOCATION_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -103,7 +104,7 @@ export class ApiKeysController {
       }
       return c.json({ success: true, data: { message: 'API key permanently deleted' } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

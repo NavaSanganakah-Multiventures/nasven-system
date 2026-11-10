@@ -5,6 +5,7 @@
 
 import { Context } from 'hono';
 import { BackupService } from './backup.service';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class BackupController {
   public static async getStatus(c: Context) {
@@ -12,7 +13,7 @@ export class BackupController {
       const status = await BackupService.getStatus();
       return c.json({ success: true, data: status });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'BACKUP_STATUS_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'BACKUP_STATUS_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -27,7 +28,7 @@ export class BackupController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'BACKUP_LIST_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'BACKUP_LIST_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -36,7 +37,7 @@ export class BackupController {
       const res = await BackupService.triggerBackup();
       return c.json({ success: true, data: res }, 202);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'BACKUP_TRIGGER_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'BACKUP_TRIGGER_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

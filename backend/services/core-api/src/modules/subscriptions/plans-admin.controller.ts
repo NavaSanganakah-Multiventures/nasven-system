@@ -7,6 +7,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 function normalizeFeatures(f: any): Record<string, boolean> {
   if (!f) return {};
@@ -33,7 +34,7 @@ export class PlansAdminController {
       `);
       return c.json({ success: true, data: { total: res.rows.length, plans: res.rows } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LIST_PLANS_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LIST_PLANS_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -76,7 +77,7 @@ export class PlansAdminController {
       const row = res.rows[0];
       return c.json({ success: true, data: { ...row, id: planId, plan_id: planId } }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'CREATE_PLAN_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'CREATE_PLAN_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -89,7 +90,7 @@ export class PlansAdminController {
       }
       return c.json({ success: true, data: res.rows[0] });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'GET_PLAN_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'GET_PLAN_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -134,7 +135,7 @@ export class PlansAdminController {
       const row = res.rows[0];
       return c.json({ success: true, data: { ...row, id: row.plan_id, price: row.price_monthly } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'UPDATE_PLAN_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'UPDATE_PLAN_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -150,7 +151,7 @@ export class PlansAdminController {
       }
       return c.json({ success: true, message: 'Plan deactivated successfully' });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'DELETE_PLAN_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'DELETE_PLAN_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -186,7 +187,7 @@ export class PlansAdminController {
       );
       return c.json({ success: true, message: `Plan ${plan.name} assigned to organization`, data: res.rows[0] });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'ASSIGN_PLAN_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'ASSIGN_PLAN_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

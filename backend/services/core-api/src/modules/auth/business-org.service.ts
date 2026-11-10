@@ -26,7 +26,8 @@ export class BusinessOrgService {
    */
   public static async ensureBusinessOrg(
     userId: string,
-    requestedName?: string
+    requestedName?: string,
+    sessionId?: string
   ): Promise<EnsureBusinessOrgResult> {
     const userRes = await db.query(
       'SELECT id, email, full_name, is_superadmin FROM users WHERE id = $1',
@@ -62,6 +63,7 @@ export class BusinessOrgService {
       const accessToken = CryptoEngine.signAccessToken({
         userId: user.id,
         email: user.email,
+        sessionId,
         orgId: biz.org_id,
         role: biz.role,
         permissions: biz.permissions || ['*'],
@@ -116,6 +118,7 @@ export class BusinessOrgService {
     const accessToken = CryptoEngine.signAccessToken({
       userId: user.id,
       email: user.email,
+      sessionId,
       orgId,
       role: 'OWNER',
       permissions: ['*'],

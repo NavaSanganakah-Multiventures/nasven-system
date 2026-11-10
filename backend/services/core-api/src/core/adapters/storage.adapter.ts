@@ -73,12 +73,36 @@ export class StorageAdapter {
   }
 
   /**
+   * Resolves a storage key to an absolute path INSIDE the requested zone.
+   * Security review M2: the old guard only stripped leading "../", so a
+   * `..` in the middle of the key normalised straight into the private vault.
+   * Any separator or traversal segment is now rejected outright and the
+   * resolved path must still live under the zone root.
+   */
+  private resolveKey(storageKey: string, zone: 'public' | 'private' | 'any'): string {
+    const key = (storageKey || '').trim();
+    if (!key) throw new Error('Invalid storage key');
+    if (key.includes('..') || key.includes('\\') || key.includes('\0')) {
+      throw new Error('Invalid storage key');
+    }
+    if (path.isAbsolute(key)) throw new Error('Invalid storage key');
+
+    const zoneRoot = zone === 'any' ? this.vaultPath : path.join(this.vaultPath, zone);
+    const fullPath = path.resolve(zoneRoot, key);
+    const relative = path.relative(zoneRoot, fullPath);
+
+    if (relative.startsWith('..') || path.isAbsolute(relative)) {
+      throw new Error('Invalid storage key');
+    }
+
+    return fullPath;
+  }
+
+  /**
    * Retrieves a file buffer by its storageKey from VPS disk vault.
    */
   public async getFile(storageKey: string): Promise<Buffer> {
-    // Prevent path traversal attacks
-    const normalizedKey = path.normalize(storageKey).replace(/^(\.\.(\/|\\|$))+/, '');
-    const fullPath = path.join(this.vaultPath, normalizedKey);
+    const fullPath = this.resolveKey(storageKey, 'any');
 
     if (!fs.existsSync(fullPath)) {
       throw new Error(`File not found in VPS local vault: ${storageKey}`);
@@ -88,11 +112,21 @@ export class StorageAdapter {
   }
 
   /**
+   * Retrieves a file that MUST live in the public zone (anonymous endpoints).
+   */
+  public async getPublicFile(storageKey: string): Promise<Buffer> {
+    const fullPath = this.resolveKey(storageKey, 'public');
+    if (!fs.existsSync(fullPath)) {
+      throw new Error('File not found in public storage zone');
+    }
+    return fs.promises.readFile(fullPath);
+  }
+
+  /**
    * Deletes a file from VPS disk vault.
    */
   public async deleteFile(storageKey: string): Promise<boolean> {
-    const normalizedKey = path.normalize(storageKey).replace(/^(\.\.(\/|\\|$))+/, '');
-    const fullPath = path.join(this.vaultPath, normalizedKey);
+    const fullPath = this.resolveKey(storageKey, 'any');
 
     if (fs.existsSync(fullPath)) {
       await fs.promises.unlink(fullPath);

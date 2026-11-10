@@ -1,10 +1,12 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Client Context & IP Identification Utility
- * Extracts real client IP behind Cloudflare and Caddy reverse proxies
+ * Extracts the real client IP through the same hardened logic used by the
+ * superadmin perimeter (see core/security/ip-guard.ts — review H4).
  */
 
 import { Context } from 'hono';
+import { extractClientIp } from './ip-guard';
 
 export interface ClientContext {
   ipAddress: string;
@@ -12,13 +14,8 @@ export interface ClientContext {
 }
 
 export function extractClientContext(c: Context): ClientContext {
-  const cfIp = c.req.header('cf-connecting-ip');
-  const xRealIp = c.req.header('x-real-ip');
-  const xForwardedFor = c.req.header('x-forwarded-for');
-
-  const ipAddress = (cfIp || xRealIp || xForwardedFor?.split(',')[0] || '127.0.0.1').trim();
+  const ipAddress = extractClientIp(c);
   const userAgent = (c.req.header('user-agent') || 'Unknown Client').trim();
 
   return { ipAddress, userAgent };
 }
-

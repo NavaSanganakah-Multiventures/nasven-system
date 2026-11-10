@@ -6,6 +6,7 @@
 import { Context } from 'hono';
 import { saveKundli, listKundlis, validateKundliInput } from './kundli.service';
 import { AstrologyAuthContext } from './astrology-auth.middleware';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class AstrologyKundliController {
   public static async save(c: Context) {
@@ -29,7 +30,7 @@ export class AstrologyKundliController {
       );
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'KUNDLI_SAVE_FAILED', message: err.message } },
+        { success: false, error: { code: 'KUNDLI_SAVE_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }
@@ -42,7 +43,7 @@ export class AstrologyKundliController {
       return c.json({ success: true, data });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'KUNDLI_LIST_FAILED', message: err.message } },
+        { success: false, error: { code: 'KUNDLI_LIST_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }

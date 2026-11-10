@@ -6,6 +6,7 @@
 import { Context } from 'hono';
 import { orgOf, fail } from './ai-staff.http';
 import { DispatchError, MessagingDispatch } from './messaging/messaging.dispatch';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 const statusFor = (code: string): 400 | 404 | 409 => {
   if (code === 'ACTION_NOT_FOUND') return 404;
@@ -25,7 +26,7 @@ export class AiStaffDispatchController {
     } catch (err: any) {
       if (err instanceof DispatchError) {
         return c.json(
-          { success: false, error: { code: err.code, message: err.message } },
+          { success: false, error: { code: err.code, message: publicErrorMessage(err) } },
           statusFor(err.code)
         );
       }
@@ -64,7 +65,7 @@ export class AiStaffDispatchController {
     } catch (err: any) {
       if (err instanceof DispatchError) {
         return c.json(
-          { success: false, error: { code: err.code, message: err.message } },
+          { success: false, error: { code: err.code, message: publicErrorMessage(err) } },
           statusFor(err.code)
         );
       }

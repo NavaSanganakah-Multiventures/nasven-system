@@ -2,11 +2,83 @@
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Storage Controller & Dual-Zone Media Proxy
  * 100% In-Built Local VPS Storage: Public Assets vs Auth-Restricted Private Vault
+ *
+ * Hardening (security review H2 / M2 / M3):
+ *  - Uploads are capped and restricted to a MIME/extension allowlist; the
+ *    Content-Type is derived from the extension, never taken from the client.
+ *  - The public stream always sends nosniff and forces a download for anything
+ *    that is not a small image, so stored HTML/JS can never render on the API
+ *    origin.
+ *  - Private vault authorisation FAILS CLOSED (a token with no org, or a file
+ *    row with no org, is refused) and deletion requires OWNER/ADMIN or the
+ *    original uploader.
  */
 
+import path from 'node:path';
 import { Context } from 'hono';
 import { storageAdapter } from '../../core/adapters/storage.adapter';
 import { db } from '../../core/db/pool';
+import { env } from '../../core/config/env';
+
+/** Extension -> canonical MIME type. Anything not listed is rejected. */
+const ALLOWED_UPLOAD_TYPES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  avif: 'image/avif',
+  pdf: 'application/pdf',
+  csv: 'text/csv',
+  txt: 'text/plain; charset=utf-8',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  zip: 'application/zip',
+  mp3: 'audio/mpeg',
+  mp4: 'video/mp4',
+};
+
+/** Only these are safe to render inline in a browser tab. */
+const INLINE_IMAGE_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+]);
+
+const SAFE_FILE_ID = /^[A-Za-z0-9._-]{1,200}$/;
+
+function extensionOf(fileName: string): string {
+  const ext = path.extname(fileName || '').replace('.', '').toLowerCase();
+  return ext;
+}
+
+function safeName(fileName: string): string {
+  return (fileName || 'unnamed_upload').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 180);
+}
+
+/** Sends a stored file with a hardened header set. */
+function streamFile(
+  c: Context,
+  buffer: Buffer,
+  fileName: string,
+  contentType: string,
+  cacheControl: string
+) {
+  const inline = INLINE_IMAGE_TYPES.has(contentType);
+  c.header('Content-Type', contentType);
+  c.header(
+    'Content-Disposition',
+    `${inline ? 'inline' : 'attachment'}; filename="${encodeURIComponent(fileName)}"`
+  );
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('Content-Security-Policy', "default-src 'none'; sandbox");
+  c.header('Content-Length', buffer.length.toString());
+  c.header('Cache-Control', cacheControl);
+  return c.body(new Uint8Array(buffer));
+}
 
 export class StorageController {
   /**
@@ -17,6 +89,13 @@ export class StorageController {
       const user = c.get('user');
       const orgId = c.get('orgId') || user?.orgId;
       const uploadedBy = user?.userId;
+
+      if (!uploadedBy) {
+        return c.json(
+          { success: false, error: { code: 'UNAUTHORIZED', message: 'Authentication required' } },
+          401
+        );
+      }
 
       const body = await c.req.parseBody();
       const file = body['file'];
@@ -30,12 +109,54 @@ export class StorageController {
       }
 
       const fileObj = file as File;
+      const originalName = safeName(fileObj.name || 'unnamed_upload');
+      const extension = extensionOf(originalName);
+      const canonicalType = ALLOWED_UPLOAD_TYPES[extension];
+
+      if (!canonicalType) {
+        return c.json(
+          {
+            success: false,
+            error: {
+              code: 'UNSUPPORTED_FILE_TYPE',
+              message: `File type .${extension || 'unknown'} is not allowed. Allowed: ${Object.keys(
+                ALLOWED_UPLOAD_TYPES
+              ).join(', ')}`,
+            },
+          },
+          415
+        );
+      }
+
+      if (fileObj.size > env.STORAGE_MAX_UPLOAD_BYTES) {
+        return c.json(
+          {
+            success: false,
+            error: {
+              code: 'FILE_TOO_LARGE',
+              message: `File exceeds the ${Math.floor(
+                env.STORAGE_MAX_UPLOAD_BYTES / (1024 * 1024)
+              )} MB limit`,
+            },
+          },
+          413
+        );
+      }
+
       const arrayBuffer = await fileObj.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
 
+      // Re-check the real size after reading the body (client size is advisory).
+      if (buffer.length > env.STORAGE_MAX_UPLOAD_BYTES) {
+        return c.json(
+          { success: false, error: { code: 'FILE_TOO_LARGE', message: 'File exceeds the upload limit' } },
+          413
+        );
+      }
+
       const uploadResult = await storageAdapter.saveFile(
         buffer,
-        fileObj.name || 'unnamed_upload',
+        originalName,
         orgId,
         isPublic
       );
@@ -47,9 +168,9 @@ export class StorageController {
         [
           orgId,
           uploadedBy,
-          fileObj.name || 'unnamed_upload',
+          originalName,
           uploadResult.sizeBytes,
-          fileObj.type || 'application/octet-stream',
+          canonicalType,
           uploadResult.driver,
           uploadResult.storageKey,
           isPublic,
@@ -74,7 +195,11 @@ export class StorageController {
         201
       );
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'UPLOAD_FAILED', message: err.message } }, 500);
+      console.error('[STORAGE-UPLOAD-ERROR]', err);
+      return c.json(
+        { success: false, error: { code: 'UPLOAD_FAILED', message: 'File upload failed' } },
+        500
+      );
     }
   }
 
@@ -85,25 +210,33 @@ export class StorageController {
     const fileId = c.req.param('file_id') || '';
 
     try {
+      if (!SAFE_FILE_ID.test(fileId)) {
+        return c.json({ success: false, error: { code: 'INVALID_FILE_ID', message: 'File not found' } }, 404);
+      }
+
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(fileId);
       const res = isUuid
         ? await db.query('SELECT * FROM media_files WHERE id = $1', [fileId])
         : await db.query('SELECT * FROM media_files WHERE file_name = $1 AND is_public = true LIMIT 1', [fileId]);
 
-      let record = res.rows[0];
+      const record = res.rows[0];
 
-      // Fallback: check if public file exists on disk directly
+      // Fallback: check if a public file exists on disk directly.
+      // The adapter refuses traversal and anything outside the public zone.
       if (!record) {
         const potentialKeys = [`public/astrology_reports/${fileId}`, `public/${fileId}`];
         for (const key of potentialKeys) {
           try {
-            const buffer = await storageAdapter.getFile(key);
-            const mimeType = fileId.endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream';
-            c.header('Content-Type', mimeType);
-            c.header('Content-Disposition', `inline; filename="${encodeURIComponent(fileId)}"`);
-            c.header('Content-Length', buffer.length.toString());
-            c.header('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
-            return c.body(new Uint8Array(buffer));
+            const buffer = await storageAdapter.getPublicFile(key);
+            const ext = extensionOf(fileId);
+            const contentType = ALLOWED_UPLOAD_TYPES[ext] || 'application/octet-stream';
+            return streamFile(
+              c,
+              buffer,
+              fileId,
+              contentType,
+              'public, max-age=86400, stale-while-revalidate=604800'
+            );
           } catch {
             // continue checking
           }
@@ -118,15 +251,20 @@ export class StorageController {
         );
       }
 
-      const buffer = await storageAdapter.getFile(record.storage_key);
+      const buffer = await storageAdapter.getPublicFile(record.storage_key);
+      const ext = extensionOf(record.file_name || record.storage_key);
+      const contentType = ALLOWED_UPLOAD_TYPES[ext] || 'application/octet-stream';
 
-      c.header('Content-Type', record.mime_type);
-      c.header('Content-Disposition', `inline; filename="${encodeURIComponent(record.file_name)}"`);
-      c.header('Content-Length', buffer.length.toString());
-      c.header('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
-      return c.body(new Uint8Array(buffer));
+      return streamFile(
+        c,
+        buffer,
+        record.file_name,
+        contentType,
+        'public, max-age=86400, stale-while-revalidate=604800'
+      );
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'STREAM_FAILED', message: err.message } }, 500);
+      console.error('[STORAGE-PUBLIC-STREAM-ERROR]', err);
+      return c.json({ success: false, error: { code: 'STREAM_FAILED', message: 'File could not be streamed' } }, 500);
     }
   }
 
@@ -138,10 +276,11 @@ export class StorageController {
     const user = c.get('user');
 
     try {
-      const res = await db.query(
-        'SELECT * FROM media_files WHERE id = $1',
-        [fileId]
-      );
+      if (!user) {
+        return c.json({ success: false, error: { code: 'UNAUTHORIZED', message: 'Authentication required' } }, 401);
+      }
+
+      const res = await db.query('SELECT * FROM media_files WHERE id = $1', [fileId]);
 
       if (res.rows.length === 0) {
         return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'File not found' } }, 404);
@@ -149,23 +288,25 @@ export class StorageController {
 
       const record = res.rows[0];
 
-      // Multi-tenant isolation: Verify user belongs to file's organization
-      if (user?.orgId && record.org_id && user.orgId !== record.org_id && !user.isSuperadmin) {
-        return c.json(
-          { success: false, error: { code: 'UNAUTHORIZED_ACCESS', message: 'Access denied to organization vault file.' } },
-          403
-        );
+      // Multi-tenant isolation, fail closed (review M3): a missing org on
+      // either side is a denial, never a pass.
+      if (!user.isSuperAdmin) {
+        if (!record.org_id || !user.orgId || record.org_id !== user.orgId) {
+          return c.json(
+            { success: false, error: { code: 'UNAUTHORIZED_ACCESS', message: 'Access denied to organization vault file.' } },
+            403
+          );
+        }
       }
 
       const buffer = await storageAdapter.getFile(record.storage_key);
+      const ext = extensionOf(record.file_name || record.storage_key);
+      const contentType = ALLOWED_UPLOAD_TYPES[ext] || 'application/octet-stream';
 
-      c.header('Content-Type', record.mime_type);
-      c.header('Content-Disposition', `inline; filename="${encodeURIComponent(record.file_name)}"`);
-      c.header('Content-Length', buffer.length.toString());
-      c.header('Cache-Control', 'private, no-cache, no-store, must-revalidate');
-      return c.body(new Uint8Array(buffer));
+      return streamFile(c, buffer, record.file_name, contentType, 'private, no-cache, no-store, must-revalidate');
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'STREAM_FAILED', message: err.message } }, 500);
+      console.error('[STORAGE-PRIVATE-STREAM-ERROR]', err);
+      return c.json({ success: false, error: { code: 'STREAM_FAILED', message: 'File could not be streamed' } }, 500);
     }
   }
 
@@ -177,17 +318,24 @@ export class StorageController {
     const user = c.get('user');
 
     try {
-      const res = await db.query(
-        'SELECT * FROM media_files WHERE id = $1',
-        [fileId]
-      );
+      if (!user) {
+        return c.json({ success: false, error: { code: 'UNAUTHORIZED', message: 'Authentication required' } }, 401);
+      }
+
+      const res = await db.query('SELECT * FROM media_files WHERE id = $1', [fileId]);
 
       if (res.rows.length === 0) {
         return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'File not found' } }, 404);
       }
 
       const record = res.rows[0];
-      if (user?.orgId && record.org_id && user.orgId !== record.org_id && !user.isSuperadmin) {
+
+      // Tenant check fails closed, and only OWNER/ADMIN or the uploader may delete.
+      const isSameTenant = Boolean(record.org_id) && record.org_id === user.orgId;
+      const isUploader = record.uploaded_by && record.uploaded_by === user.userId;
+      const canManage = user.role === 'OWNER' || user.role === 'ADMIN';
+
+      if (!user.isSuperAdmin && !(isSameTenant && (canManage || isUploader))) {
         return c.json({ success: false, error: { code: 'UNAUTHORIZED_ACCESS', message: 'Access denied.' } }, 403);
       }
 
@@ -196,7 +344,8 @@ export class StorageController {
 
       return c.json({ success: true, message: 'File deleted from VPS vault and registry successfully' });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: err.message } }, 500);
+      console.error('[STORAGE-DELETE-ERROR]', err);
+      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: 'File deletion failed' } }, 500);
     }
   }
 }

@@ -84,7 +84,7 @@
    - Any request originating from an unauthorized IP is instantly rejected with **HTTP 403 Forbidden** (`FORBIDDEN_IP_RESTRICTED`), even if the caller possesses valid superadmin credentials.
 3. **Emergency Rescue Key Protocol (`ADMIN_EMERGENCY_KEY`):**
    - To guard against accidental administrator lockout during travel or dynamic ISP IP reassignment, the system supports an emergency cryptographic rescue bypass key configured in `ADMIN_EMERGENCY_KEY`.
-   - Supplying this key via HTTP header `x-admin-rescue-key` or query parameter `admin_rescue_key` safely bypasses the IP filter while maintaining all other cryptographic and role verification checks (`is_superadmin = true`).
+   - Supplying this key via the HTTP header `x-admin-rescue-key` (header ONLY — query parameters leak into logs and referrers) safely bypasses the IP filter while maintaining all other cryptographic and role verification checks (`is_superadmin = true`).
 4. **Dual-Layer Enforcement:**
    - Both the Next.js Superadmin web gateway (`frontend/apps/admin/middleware.ts`) and the Core API RBAC engine (`backend/services/core-api/src/middlewares/rbac.middleware.ts`) enforce identical allowlist rules. Unauthorized callers can neither render the admin interface nor execute administrative API operations.
 

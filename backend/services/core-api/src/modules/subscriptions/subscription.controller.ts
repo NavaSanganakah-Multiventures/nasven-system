@@ -8,6 +8,7 @@
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { MailerService } from '../../core/email/mailer.service';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class SubscriptionController {
   public static async listPublicPlans(c: Context) {
@@ -23,7 +24,7 @@ export class SubscriptionController {
       const res = await db.query(query, params);
       return c.json({ success: true, data: { total: res.rows.length, plans: res.rows } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LIST_PLANS_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LIST_PLANS_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -91,7 +92,7 @@ export class SubscriptionController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'GET_ENTITLEMENTS_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'GET_ENTITLEMENTS_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -186,7 +187,7 @@ export class SubscriptionController {
         },
       }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'SUBSCRIBE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'SUBSCRIBE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

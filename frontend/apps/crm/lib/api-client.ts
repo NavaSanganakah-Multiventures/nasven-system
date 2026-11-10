@@ -68,7 +68,8 @@ class NasvenApiClient {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
     if (typeof window !== 'undefined') {
       this.accessToken = localStorage.getItem('nasven_access_token') || getCookie('nasven_access_token');
-      this.refreshToken = localStorage.getItem('nasven_refresh_token');
+      // Security review H3: refresh token lives in an HttpOnly cookie only.
+      this.refreshToken = null;
       this.initFallbackStorage();
     }
   }
@@ -98,10 +99,9 @@ class NasvenApiClient {
       if (access) { localStorage.setItem('nasven_access_token', access); setCookie('nasven_access_token', access); }
       else { localStorage.removeItem('nasven_access_token'); clearCookie('nasven_access_token'); }
 
-      if (refresh !== undefined) {
-        this.refreshToken = refresh;
-        if (refresh) localStorage.setItem('nasven_refresh_token', refresh);
-        else localStorage.removeItem('nasven_refresh_token');
+      // Refresh tokens are never persisted by the client (HttpOnly cookie).
+      if (refresh === null) {
+        localStorage.removeItem('nasven_refresh_token');
       }
     }
   }
@@ -111,7 +111,8 @@ class NasvenApiClient {
   }
 
   public getRefreshToken(): string | null {
-    return this.refreshToken;
+    // Always null: the API reads the HttpOnly cookie on /auth/refresh.
+    return null;
   }
 
   public clearTokens() {
@@ -145,9 +146,11 @@ class NasvenApiClient {
       const response = await fetch(url, {
         ...options,
         headers,
+        credentials: 'include',
       });
 
-      if (response.status === 401 && this.refreshToken) {
+      // Review H3: refresh relies on the HttpOnly cookie, not a stored token.
+      if (response.status === 401) {
         if (!this.isRefreshing) {
           this.isRefreshing = true;
           try {
@@ -166,7 +169,7 @@ class NasvenApiClient {
         });
 
         headers['Authorization'] = `Bearer ${retryToken}`;
-        const retriedResponse = await fetch(url, { ...options, headers });
+        const retriedResponse = await fetch(url, { ...options, headers, credentials: 'include' });
         if (!retriedResponse.ok) {
           throw new Error(`HTTP error ${retriedResponse.status}`);
         }
@@ -194,7 +197,8 @@ class NasvenApiClient {
     const res = await fetch(refreshUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken: this.refreshToken }),
+      credentials: 'include',
+      body: JSON.stringify({}),
     });
 
     if (!res.ok) {

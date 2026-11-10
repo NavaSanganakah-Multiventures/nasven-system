@@ -6,6 +6,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class LmsWhiteboardController {
   public static async getWhiteboard(c: Context) {
@@ -39,7 +40,7 @@ export class LmsWhiteboardController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'GET_WHITEBOARD_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'GET_WHITEBOARD_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -100,7 +101,7 @@ export class LmsWhiteboardController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'SAVE_WHITEBOARD_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'SAVE_WHITEBOARD_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -131,7 +132,7 @@ export class LmsWhiteboardController {
 
       return c.json({ success: true, data: { sessionId, isLocked } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LOCK_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LOCK_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -161,7 +162,7 @@ export class LmsWhiteboardController {
 
       return c.json({ success: true, data: { sessionId, studentId: body.studentId, canDraw } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'GRANT_DRAW_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'GRANT_DRAW_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -185,7 +186,7 @@ export class LmsWhiteboardController {
 
       return c.json({ success: true, data: { sessionId, cleared: true } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'CLEAR_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'CLEAR_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

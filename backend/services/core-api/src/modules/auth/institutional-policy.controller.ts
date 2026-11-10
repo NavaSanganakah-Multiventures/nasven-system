@@ -7,6 +7,7 @@
 
 import { Context } from 'hono';
 import { InstitutionalPolicyService } from './institutional-policy.service';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class InstitutionalPolicyController {
   public static async getRules(c: Context) {
@@ -18,7 +19,7 @@ export class InstitutionalPolicyController {
       const rules = await InstitutionalPolicyService.getInstitutionalRules(orgId);
       return c.json({ success: true, data: rules });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'FETCH_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'FETCH_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -32,7 +33,7 @@ export class InstitutionalPolicyController {
       const rules = await InstitutionalPolicyService.updateInstitutionalRules(orgId, body);
       return c.json({ success: true, message: 'Institutional rules updated successfully', data: rules });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'UPDATE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'UPDATE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -52,7 +53,7 @@ export class InstitutionalPolicyController {
       const result = await InstitutionalPolicyService.checkEnrollmentEligibility(targetUserId, targetOrgId);
       return c.json({ success: true, data: result });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'CHECK_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'CHECK_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

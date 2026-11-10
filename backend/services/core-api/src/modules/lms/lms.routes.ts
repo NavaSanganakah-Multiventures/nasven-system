@@ -6,7 +6,7 @@
 
 import { Hono } from 'hono';
 import { authMiddleware } from '../../middlewares/auth.middleware';
-import { rbacMiddleware } from '../../middlewares/rbac.middleware';
+import { rbacMiddleware, orgContextMiddleware } from '../../middlewares/rbac.middleware';
 import { LmsController } from './lms.controller';
 import { LmsCoursesController } from './lms.courses.controller';
 import { LmsStudentController } from './lms.student.controller';
@@ -37,8 +37,9 @@ lmsRouter.post('/courses/:course_id/purchase', LmsMarketplaceController.purchase
 lmsRouter.get('/student/my-courses', LmsMarketplaceController.getMyCourses);
 
 // 2. Courses & Curriculum Management
-lmsRouter.get('/courses', LmsCoursesController.listCourses);
-lmsRouter.get('/courses/:course_id', LmsCoursesController.getCourse);
+// Tenant-scoped reads: a token without a verified org is refused (review H1).
+lmsRouter.get('/courses', orgContextMiddleware(), LmsCoursesController.listCourses);
+lmsRouter.get('/courses/:course_id', orgContextMiddleware(), LmsCoursesController.getCourse);
 lmsRouter.post('/courses', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsCoursesController.createCourse);
 lmsRouter.delete('/courses/:course_id', rbacMiddleware(['OWNER', 'ADMIN']), LmsCoursesController.deleteCourse);
 lmsRouter.post('/courses/:course_id/modules', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsCoursesController.createModule);
@@ -53,11 +54,11 @@ lmsRouter.get('/school/batches/:batch_id/students', rbacMiddleware(['OWNER', 'AD
 lmsRouter.post('/school/attendance', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), LmsSchoolController.recordAttendance);
 lmsRouter.get('/school/attendance/my', LmsSchoolController.getMyAttendance);
 lmsRouter.post('/school/timetable', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsAcademicsController.createTimetableSlot);
-lmsRouter.get('/school/timetable', LmsAcademicsController.getTimetable);
+lmsRouter.get('/school/timetable', orgContextMiddleware(), LmsAcademicsController.getTimetable);
 lmsRouter.post('/school/grades', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), LmsAcademicsController.recordGrade);
 lmsRouter.get('/school/grades/my', LmsAcademicsController.getMyGrades);
 lmsRouter.post('/school/announcements', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsAcademicsController.createAnnouncement);
-lmsRouter.get('/school/announcements', LmsAcademicsController.listAnnouncements);
+lmsRouter.get('/school/announcements', orgContextMiddleware(), LmsAcademicsController.listAnnouncements);
 
 // 3b. Scholar Register (दाखिल-खारिज पंजी) & TC Engine
 lmsRouter.post('/school/scholars', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), LmsScholarRegisterController.registerScholar);

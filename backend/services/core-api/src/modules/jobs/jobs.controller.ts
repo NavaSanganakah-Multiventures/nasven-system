@@ -7,6 +7,7 @@
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class JobsController {
   public static async listJobs(c: Context) {
@@ -29,7 +30,7 @@ export class JobsController {
       const res = await db.query(sql, params);
       return c.json({ success: true, total: res.rows.length, data: res.rows });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -97,7 +98,7 @@ export class JobsController {
       );
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'DISPATCH_ERROR', message: err.message } },
+        { success: false, error: { code: 'DISPATCH_ERROR', message: publicErrorMessage(err) } },
         500
       );
     }
@@ -125,7 +126,7 @@ export class JobsController {
       return c.json({ success: true, data: res.rows[0] });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'QUERY_FAILED', message: err.message } },
+        { success: false, error: { code: 'QUERY_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }
@@ -224,7 +225,7 @@ export class JobsController {
       return c.json({ success: true, message: 'Job status updated', data: res.rows[0] });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'UPDATE_FAILED', message: err.message } },
+        { success: false, error: { code: 'UPDATE_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }

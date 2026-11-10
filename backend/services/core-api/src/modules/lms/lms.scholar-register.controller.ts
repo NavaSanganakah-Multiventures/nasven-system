@@ -8,6 +8,7 @@ import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { enforceQuota } from '../subscriptions/quota.service';
 import { InstitutionalPolicyService } from '../auth/institutional-policy.service';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class LmsScholarRegisterController {
   public static async registerScholar(c: Context) {
@@ -85,7 +86,7 @@ export class LmsScholarRegisterController {
       const row = res.rows[0];
       return c.json({ success: true, data: { ...row, id: scholarId, scholarId } }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'SCHOLAR_REGISTRATION_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'SCHOLAR_REGISTRATION_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -120,7 +121,7 @@ export class LmsScholarRegisterController {
       const res = await db.query(query, params);
       return c.json({ success: true, data: { total: res.rows.length, scholars: res.rows, pagination: { limit, offset } } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LIST_SCHOLARS_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LIST_SCHOLARS_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -151,7 +152,7 @@ export class LmsScholarRegisterController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'GET_SCHOLAR_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'GET_SCHOLAR_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -179,7 +180,7 @@ export class LmsScholarRegisterController {
       }
       return c.json({ success: true, data: res.rows[0] });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'UPDATE_SCHOLAR_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'UPDATE_SCHOLAR_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

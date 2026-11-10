@@ -4,7 +4,9 @@
  * Rule 12 — Sub-250 Lines Modular Implementation | Rule 13 — Zero-Impact Architecture
  */
 
+import crypto from 'node:crypto';
 import { db } from '../../core/db/pool';
+import { safeCompare } from '../../core/security/ip-guard';
 import { CryptoEngine } from '../../core/security/crypto';
 import { ExtensionProviderRegistry } from './providers';
 import { SendMessagePayload, InitiateCallPayload, MessageResult, CallResult } from './marketplace.types';
@@ -196,14 +198,26 @@ export class MarketplaceService {
     const dup = await db.query('SELECT id FROM extension_activity_logs WHERE external_reference_id = $1 LIMIT 1', [parsed.messageId]);
     if (dup.rows.length > 0) return { processed: true, duplicate: true, messageId: parsed.messageId };
 
-    const orgExt = (await db.query(
-      `SELECT org_id, config_encrypted FROM organization_extensions
-       WHERE extension_id = $1 AND is_enabled = TRUE
-       ORDER BY updated_at DESC LIMIT 1`,
+    // Security review M8: the caller must prove which tenant it belongs to.
+    // We verify an HMAC-SHA256 signature (or the tenant's shared webhook
+    // secret) against EVERY organization that has the extension enabled, and
+    // attribute the payload to the tenant whose credential actually matched —
+    // never to "whichever org enabled it most recently".
+    const candidates = (await db.query(
+      `SELECT org_id, webhook_secret FROM organization_extensions
+       WHERE extension_id = $1 AND is_enabled = TRUE AND webhook_secret IS NOT NULL`,
       [ext.id]
-    )).rows[0];
+    )).rows;
 
-    if (!orgExt) return { ignored: true, reason: 'No organization has this extension active' };
+    if (candidates.length === 0) return { ignored: true, reason: 'No organization has this extension active' };
+
+    const orgExt = candidates.find((row: any) =>
+      verifyWebhookSignature(row.webhook_secret, headers, rawBody)
+    );
+
+    if (!orgExt) {
+      return { unauthorized: true, reason: 'Webhook signature verification failed' };
+    }
 
     await db.query(
       `INSERT INTO extension_activity_logs
@@ -214,4 +228,28 @@ export class MarketplaceService {
 
     return { processed: true, messageId: parsed.messageId };
   }
+}
+
+/**
+ * Verifies an inbound webhook against a tenant's stored secret.
+ * Supports the Meta/GitHub `X-Hub-Signature-256: sha256=<hmac>` scheme and a
+ * constant-time shared-secret header for providers that do not sign.
+ */
+function verifyWebhookSignature(
+  secret: string | null,
+  headers: Record<string, string>,
+  rawBody: string
+): boolean {
+  if (!secret) return false;
+
+  const providedSecret = headers['x-webhook-secret'] || headers['x-nasven-webhook-secret'];
+  if (providedSecret && safeCompare(providedSecret, secret)) return true;
+
+  const signature =
+    headers['x-hub-signature-256'] || headers['x-signature-256'] || headers['x-webhook-signature'];
+  if (!signature) return false;
+
+  const provided = signature.startsWith('sha256=') ? signature.slice('sha256='.length) : signature;
+  const expected = crypto.createHmac('sha256', secret).update(rawBody || '', 'utf8').digest('hex');
+  return safeCompare(provided.trim().toLowerCase(), expected);
 }

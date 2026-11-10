@@ -7,6 +7,7 @@
 
 import { Context } from 'hono';
 import { PolicyBlockedError, PolicyValidationError } from './ai-staff.types';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class NotFoundError extends Error {
   public readonly code = 'NOT_FOUND';
@@ -44,19 +45,19 @@ export const isRunnable = (status?: string | null): boolean =>
 export const fail = (c: Context, err: any) => {
   if (err instanceof PolicyValidationError) {
     return c.json(
-      { success: false, error: { code: err.code, message: err.message, details: err.details } },
+      { success: false, error: { code: err.code, message: publicErrorMessage(err), details: err.details } },
       400
     );
   }
   if (err instanceof NotFoundError) {
-    return c.json({ success: false, error: { code: err.code, message: err.message } }, 404);
+    return c.json({ success: false, error: { code: err.code, message: publicErrorMessage(err) } }, 404);
   }
   if (err instanceof OrgContextError) {
-    return c.json({ success: false, error: { code: err.code, message: err.message } }, 403);
+    return c.json({ success: false, error: { code: err.code, message: publicErrorMessage(err) } }, 403);
   }
   if (err instanceof PolicyBlockedError) {
     return c.json(
-      { success: false, error: { code: err.code, message: err.message, hint: 'Kill switch off karein' } },
+      { success: false, error: { code: err.code, message: publicErrorMessage(err), hint: 'Kill switch off karein' } },
       409
     );
   }

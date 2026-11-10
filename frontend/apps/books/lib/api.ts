@@ -15,7 +15,9 @@ import type {
 } from './types';
 
 const ACCESS_TOKEN_KEY = 'nasven_books_access_token';
-const REFRESH_TOKEN_KEY = 'nasven_books_refresh_token';
+// Security review H3: the refresh token is an HttpOnly cookie set by the API.
+// The key is only referenced to purge legacy values from browsers.
+const LEGACY_REFRESH_TOKEN_KEY = 'nasven_books_refresh_token';
 
 export class ApiError extends Error {
   code: string;
@@ -41,13 +43,14 @@ export function apiBaseUrl(): string {
 
 const isBrowser = () => typeof window !== 'undefined';
 export const getAccessToken = (): string | null => (isBrowser() ? window.localStorage.getItem(ACCESS_TOKEN_KEY) : null);
-export const getRefreshToken = (): string | null => (isBrowser() ? window.localStorage.getItem(REFRESH_TOKEN_KEY) : null);
+export const getRefreshToken = (): string | null => null;
 export const hasStoredSession = (): boolean => Boolean(getAccessToken());
 
 export function storeTokens(tokens: AuthTokens): void {
   if (!isBrowser()) return;
   window.localStorage.setItem(ACCESS_TOKEN_KEY, tokens.accessToken);
-  window.localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
+  // Never persist the refresh token (HttpOnly cookie only).
+  window.localStorage.removeItem(LEGACY_REFRESH_TOKEN_KEY);
 }
 
 export function storeAccessToken(token: string): void {
@@ -57,7 +60,7 @@ export function storeAccessToken(token: string): void {
 export function clearSession(): void {
   if (!isBrowser()) return;
   window.localStorage.removeItem(ACCESS_TOKEN_KEY);
-  window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+  window.localStorage.removeItem(LEGACY_REFRESH_TOKEN_KEY);
 }
 
 async function readJson(response: Response): Promise<Record<string, unknown>> {
@@ -80,18 +83,14 @@ let booksRefreshPromise: Promise<string> | null = null;
 async function refreshAccessToken(): Promise<string> {
   if (booksRefreshPromise) return booksRefreshPromise;
 
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) {
-    clearSession();
-    throw new ApiError('Your session has expired. Please sign in again.', 'SESSION_EXPIRED', 401);
-  }
-
   booksRefreshPromise = (async () => {
     try {
+      // The HttpOnly refresh cookie is the credential — nothing to send in the body.
       const response = await fetch(`${apiBaseUrl()}/api/v1/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ refreshToken }),
+        credentials: 'include',
+        body: JSON.stringify({}),
       });
       const payload = await readJson(response);
       const data = payload.data as { accessToken?: string; refreshToken?: string; expiresIn?: string } | undefined;
@@ -101,9 +100,6 @@ async function refreshAccessToken(): Promise<string> {
       }
 
       storeAccessToken(data.accessToken);
-      if (data.refreshToken) {
-        storeTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken, expiresIn: data.expiresIn });
-      }
       return data.accessToken;
     } catch (err: any) {
       if (err instanceof ApiError) throw err;
@@ -137,7 +133,7 @@ async function request<T>(path: string, init: RequestInit = {}, options: Request
 
   let response: Response;
   try {
-    response = await fetch(`${apiBaseUrl()}${path}`, { ...init, headers });
+    response = await fetch(`${apiBaseUrl()}${path}`, { ...init, headers, credentials: 'include' });
   } catch {
     throw new ApiError('Unable to reach the NASVEN Core API. Check network connection.', 'NETWORK_ERROR', 0);
   }

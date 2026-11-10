@@ -10,6 +10,7 @@ import { TwoFactorService } from './two-factor.service';
 import { MultiOrgService } from './multi-org.service';
 import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
 import { SecurityAuditService } from './security-audit.service';
+import { env } from '../../core/config/env';
 
 const ORGLESS_STUDENT_NAMESPACE = 'global_student';
 const ORGLESS_STUDENT_ROLE = 'STUDENT';
@@ -67,10 +68,17 @@ export class AuthService {
       );
       orgId = orgRes.rows[0].id;
     } else {
-      const masterOrg = await db.query(
-        `SELECT id FROM organizations WHERE slug = 'navasanganakah' OR is_active = TRUE ORDER BY created_at ASC LIMIT 1`
+      // Security review H1: an org-less signup used to be written into the
+      // OLDEST ACTIVE organization in the database — i.e. a stranger landed in
+      // a real customer's tenant. Each org-less account now gets its own
+      // private personal organization instead.
+      const personalSlug = `personal-${Date.now().toString(36)}-${CryptoEngine.generateSecureToken(4)}`;
+      const personalOrg = await db.query(
+        `INSERT INTO organizations (name, slug, org_type)
+         VALUES ($1, $2, 'PERSONAL') RETURNING id`,
+        [`${params.fullName || 'Personal'} Workspace`, personalSlug]
       );
-      orgId = masterOrg.rows[0]?.id || '00000000-0000-0000-0000-000000000001';
+      orgId = personalOrg.rows[0].id;
     }
 
     const userRes = await db.query(
@@ -115,14 +123,15 @@ export class AuthService {
 
     return {
       user: { id: userId, email: emailNorm, fullName: params.fullName, orgId, role },
-      tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '2h' },
+      tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: env.JWT_ACCESS_EXPIRES_IN },
       astrologyApiKey: astroApiKey,
     };
   }
 
   public static async login(email: string, pass: string, clientContext?: { ipAddress?: string; userAgent?: string }) {
     const emailNorm = email.toLowerCase().trim();
-    const lockout = LoginRateLimiter.checkLockout(emailNorm);
+    const limiterKeys = LoginRateLimiter.keysFor(emailNorm, clientContext?.ipAddress);
+    const lockout = await LoginRateLimiter.checkLockoutMany(limiterKeys);
     if (lockout.locked) {
       SecurityAuditService.recordEvent({ email: emailNorm, eventType: 'RATE_LIMIT_LOCKOUT', severity: 'CRITICAL', ipAddress: clientContext?.ipAddress, userAgent: clientContext?.userAgent }).catch(() => {});
       throw new Error(`अत्यधिक असफल प्रयास। सुरक्षा कारणों से यह खाता ${lockout.waitSeconds} सेकंड के लिए अवरुद्ध है।`);
@@ -132,12 +141,12 @@ export class AuthService {
     const user = userRes.rows[0];
 
     if (!user || !(await CryptoEngine.comparePassword(pass, user.password_hash))) {
-      LoginRateLimiter.recordFailure(emailNorm);
+      await LoginRateLimiter.recordFailureMany(limiterKeys);
       SecurityAuditService.recordEvent({ email: emailNorm, eventType: 'LOGIN_FAILED', severity: 'WARNING', ipAddress: clientContext?.ipAddress, userAgent: clientContext?.userAgent }).catch(() => {});
       throw new Error('Invalid email or password');
     }
 
-    LoginRateLimiter.recordSuccess(emailNorm);
+    await LoginRateLimiter.clearKeys(limiterKeys);
 
     if (user.is_two_factor_enabled) {
       return TwoFactorService.generateChallenge(user, clientContext);
@@ -181,7 +190,7 @@ export class AuthService {
 
     return {
       user: { id: user.id, email: user.email, fullName: user.full_name, orgId, role, isSuperAdmin: Boolean(user.is_superadmin) },
-      memberships, activeOrgId: orgId, tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '2h' },
+      memberships, activeOrgId: orgId, tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: env.JWT_ACCESS_EXPIRES_IN },
     };
   }
 
@@ -195,6 +204,21 @@ export class AuthService {
     );
 
     if (sessionRes.rows.length === 0) {
+      // Security review M7 (reuse detection): a token that is no longer the
+      // session's current hash but matches its previous hash was already
+      // rotated — i.e. it was replayed. Kill the whole session.
+      const replayRes = await db.query(
+        `SELECT id FROM user_sessions WHERE previous_refresh_token_hash = $1 LIMIT 1`,
+        [refreshHash]
+      );
+      if (replayRes.rows.length > 0) {
+        await db.query('DELETE FROM user_sessions WHERE id = $1', [replayRes.rows[0].id]);
+        SecurityAuditService.recordEvent({
+          email: 'refresh_token_reuse',
+          eventType: 'REFRESH_TOKEN_REUSE_DETECTED',
+          severity: 'CRITICAL',
+        }).catch(() => {});
+      }
       throw new Error('Invalid or expired refresh token');
     }
 
@@ -206,9 +230,18 @@ export class AuthService {
       throw new Error('सत्र अक्रियता (2 घंटे) के कारण समाप्त हो चुका है। (Session expired due to 2 hours of inactivity)');
     }
 
+    // Security review M7: rotate the refresh token on every use.
+    const rotatedRefreshToken = CryptoEngine.generateSecureToken(32);
+    const rotatedHash = CryptoEngine.sha256(rotatedRefreshToken);
+
     await db.query(
-      `UPDATE user_sessions SET last_active_at = CURRENT_TIMESTAMP, expires_at = CURRENT_TIMESTAMP + INTERVAL '2 hours' WHERE id = $1`,
-      [session.id]
+      `UPDATE user_sessions
+       SET last_active_at = CURRENT_TIMESTAMP,
+           expires_at = CURRENT_TIMESTAMP + INTERVAL '2 hours',
+           refresh_token_hash = $2,
+           previous_refresh_token_hash = $1
+       WHERE id = $3`,
+      [refreshHash, rotatedHash, session.id]
     );
 
     const active = await resolveActiveMembership(session.user_id, session.last_active_org_id || null);
@@ -226,8 +259,8 @@ export class AuthService {
 
     return {
       accessToken: newAccessToken,
-      refreshToken: rawRefreshToken,
-      expiresIn: '2h',
+      refreshToken: rotatedRefreshToken,
+      expiresIn: env.JWT_ACCESS_EXPIRES_IN,
     };
   }
 

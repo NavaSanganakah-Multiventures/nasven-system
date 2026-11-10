@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import { IVoiceCallProvider } from './voice.interface';
 import { CallResult, InitiateCallPayload } from '../marketplace.types';
 import { PlivoXmlBuilder } from './plivo-xml.service';
+import { publicErrorMessage } from '../../../core/http/error-response';
 
 export interface BridgeCallOptions {
   agentPhone: string;
@@ -42,7 +43,7 @@ export class PlivoVoiceProvider implements IVoiceCallProvider {
       }
       return { ok: true, message: 'Plivo account connected successfully' };
     } catch (err: any) {
-      return { ok: false, message: err.message || 'Plivo connection failed' };
+      return { ok: false, message: publicErrorMessage(err) || 'Plivo connection failed' };
     }
   }
 

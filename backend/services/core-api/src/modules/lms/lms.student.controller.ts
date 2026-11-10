@@ -6,6 +6,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class LmsStudentController {
   public static async getProfile(c: Context) {
@@ -23,7 +24,7 @@ export class LmsStudentController {
       }
       return c.json({ success: true, data: res.rows[0] });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'PROFILE_QUERY_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'PROFILE_QUERY_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -57,7 +58,7 @@ export class LmsStudentController {
       );
       return c.json({ success: true, data: res.rows[0] });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'PROFILE_UPSERT_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'PROFILE_UPSERT_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -86,7 +87,7 @@ export class LmsStudentController {
 
       return c.json({ success: true, data: res.rows[0] }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'ENROLLMENT_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'ENROLLMENT_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -106,7 +107,7 @@ export class LmsStudentController {
       );
       return c.json({ success: true, data: { total: res.rows.length, enrollments: res.rows } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'ENROLLMENTS_QUERY_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'ENROLLMENTS_QUERY_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -149,7 +150,7 @@ export class LmsStudentController {
       );
       return c.json({ success: true, data: res.rows[0] });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'PROGRESS_UPDATE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'PROGRESS_UPDATE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

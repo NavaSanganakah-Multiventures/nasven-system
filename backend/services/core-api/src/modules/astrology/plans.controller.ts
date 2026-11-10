@@ -5,6 +5,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class AstrologyPlansController {
   public static async list(c: Context) {
@@ -21,7 +22,7 @@ export class AstrologyPlansController {
       return c.json({ success: true, data: { plans: res.rows } });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'PLANS_FAILED', message: err.message } },
+        { success: false, error: { code: 'PLANS_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }

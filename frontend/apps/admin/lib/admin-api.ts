@@ -4,6 +4,29 @@
  */
 
 const BASE_URL = '/api/v1';
+const AUTH_EVENT = 'nasven_admin_auth_event';
+
+/**
+ * Security review H3: the access token lives in memory only. The long-lived
+ * refresh token is an HttpOnly cookie the API sets, so no script (ours, a
+ * dependency, or an injected one) can read a session credential from storage.
+ */
+let adminAccessToken: string | null = null;
+
+export function setAdminAccessToken(token: string | null): void {
+  adminAccessToken = token;
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(AUTH_EVENT));
+}
+
+export function getAdminAccessToken(): string | null {
+  return adminAccessToken;
+}
+
+/** Builds an Authorization header only when we actually hold a token. */
+export function authHeaders(token?: string | null): Record<string, string> {
+  const value = token || adminAccessToken;
+  return value ? { Authorization: `Bearer ${value}` } : {};
+}
 
 let adminRefreshPromise: Promise<string | null> | null = null;
 
@@ -12,20 +35,17 @@ export async function refreshAdminToken(): Promise<string | null> {
   adminRefreshPromise = (async () => {
     try {
       if (typeof window === 'undefined') return null;
-      const refreshToken = localStorage.getItem('nasven_admin_refresh_token');
+      // No token in the body: the HttpOnly refresh cookie is the credential.
       const res = await fetch(`${BASE_URL}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ refreshToken }),
+        body: JSON.stringify({}),
       });
       const data = await res.json().catch(() => null);
       const newAccess = data?.data?.accessToken || data?.data?.tokens?.accessToken;
-      const newRefresh = data?.data?.refreshToken || refreshToken;
       if (res.ok && newAccess) {
-        localStorage.setItem('nasven_admin_token', newAccess);
-        if (newRefresh) localStorage.setItem('nasven_admin_refresh_token', newRefresh);
-        window.dispatchEvent(new Event('nasven_admin_auth_event'));
+        setAdminAccessToken(newAccess);
         return newAccess;
       }
       return null;
@@ -177,13 +197,31 @@ export interface AdminIpTestResult {
 }
 
 export const adminApi = {
+  /**
+   * Server-truth identity check (review L4): the console must never decide
+   * "am I superadmin" from a value the browser can edit.
+   */
+  async me(token?: string | null) {
+    const res = await adminFetch(`${BASE_URL}/auth/me`, { headers: authHeaders(token) });
+    return res.json();
+  },
+
+  async logout() {
+    const res = await adminFetch(`${BASE_URL}/auth/logout`, { method: 'POST', headers: authHeaders() });
+    setAdminAccessToken(null);
+    return res.json().catch(() => ({ success: true }));
+  },
+
   async login(email: string, password: string) {
     const res = await adminFetch(`${BASE_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
-    return res.json();
+    const payload = await res.json().catch(() => null);
+    const accessToken = payload?.data?.tokens?.accessToken || payload?.data?.accessToken;
+    if (res.ok && accessToken) setAdminAccessToken(accessToken);
+    return payload;
   },
 
   async verifyTwoFactor(twoFactorToken: string, code: string) {
@@ -323,15 +361,18 @@ export const adminApi = {
     return res.json();
   },
 
-  async getMigrations(): Promise<{ success: boolean; data?: MigrationStatusData; error?: any }> {
-    const res = await adminFetch(`${BASE_URL}/system/migrations/status`);
+  async getMigrations(token?: string | null): Promise<{ success: boolean; data?: MigrationStatusData; error?: any }> {
+    // Review L3: the status route now requires a superadmin token too.
+    const res = await adminFetch(`${BASE_URL}/system/migrations/status`, { headers: authHeaders(token) });
     return res.json();
   },
 
-  async applyMigrations(token: string) {
+  async applyMigrations(token?: string | null) {
+    // Security review C2: the migration secret used to be compiled into this
+    // bundle. The superadmin JWT (HttpOnly cookie or Bearer) is the credential.
     const res = await adminFetch(`${BASE_URL}/system/migrations/apply`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'X-Migration-Secret': 'nasven-migration-secure-key-2026' },
+      headers: authHeaders(token),
     });
     return res.json();
   },

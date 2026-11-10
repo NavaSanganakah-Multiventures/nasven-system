@@ -149,7 +149,7 @@ app.onError((err, c) => {
       success: false,
       error: {
         code: 'INTERNAL_SERVER_ERROR',
-        message: err.message || 'An unexpected error occurred',
+        message: 'An unexpected error occurred. Please contact support with the request id.',
         // Correlation id lets support trace this failure in the JSON logs.
         requestId: (c.get as unknown as (key: string) => string | undefined)('requestId') || null,
       },

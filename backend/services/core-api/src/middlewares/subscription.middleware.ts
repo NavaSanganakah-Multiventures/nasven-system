@@ -7,6 +7,7 @@
 
 import { Context, Next } from 'hono';
 import { db } from '../core/db/pool';
+import { publicErrorMessage } from '../core/http/error-response';
 
 export function featureGate(featureKey: string, moduleScope = 'LMS') {
   return async (c: Context, next: Next) => {
@@ -76,7 +77,7 @@ export function featureGate(featureKey: string, moduleScope = 'LMS') {
 
       return next();
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'FEATURE_GATE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'FEATURE_GATE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   };
 }
@@ -137,7 +138,7 @@ export function quotaGuard(quotaType: 'students' | 'courses' | 'users') {
 
       return next();
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'QUOTA_CHECK_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'QUOTA_CHECK_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   };
 }

@@ -76,8 +76,14 @@ export const env = {
   get JWT_REFRESH_SECRET(): string {
     return resolveSecret('JWT_REFRESH_SECRET', 'dev-only-jwt-refresh-secret-change-me');
   },
-  JWT_ACCESS_EXPIRES_IN: process.env.JWT_ACCESS_EXPIRES_IN || '2h',
-  JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || '2h',
+  // Security review M7: lifetimes must be explicit in production (rule 02 §5.6
+  // mandates short-lived access + refresh in DB). No silent 2h fallback.
+  get JWT_ACCESS_EXPIRES_IN(): string {
+    return resolveLifetime('JWT_ACCESS_EXPIRES_IN', '15m');
+  },
+  get JWT_REFRESH_EXPIRES_IN(): string {
+    return resolveLifetime('JWT_REFRESH_EXPIRES_IN', '30d');
+  },
 
   // Python Heavy Worker Internal Integration
   get INTERNAL_WORKER_SECRET(): string {
@@ -133,8 +139,37 @@ export const env = {
       ],
 
   // Superadmin IP Whitelisting & Access Hardening
+  // Empty in production => administrative routes FAIL CLOSED (review H4).
+  // Set '*' explicitly to disable the perimeter (dev/preview only).
   ADMIN_ALLOWED_IPS: process.env.ADMIN_ALLOWED_IPS
     ? process.env.ADMIN_ALLOWED_IPS.split(',').map((ip) => ip.trim()).filter(Boolean)
     : [],
   ADMIN_EMERGENCY_KEY: process.env.ADMIN_EMERGENCY_KEY || '',
+
+  // Only enable when the edge in front of the API is guaranteed to be
+  // Cloudflare (review H4). Caddy strips these headers otherwise.
+  TRUST_CLOUDFLARE_HEADERS: process.env.TRUST_CLOUDFLARE_HEADERS === 'true',
+
+  // Public storage upload guard (review H2)
+  STORAGE_MAX_UPLOAD_BYTES: Number(process.env.STORAGE_MAX_UPLOAD_BYTES || 10 * 1024 * 1024),
+
+  // Meta / WhatsApp webhook verification (review L1) — no hardcoded fallback.
+  META_VERIFY_TOKEN: process.env.META_VERIFY_TOKEN || '',
+  META_APP_SECRET: process.env.META_APP_SECRET || '',
 };
+
+/**
+ * Resolves a JWT lifetime. Production must set it explicitly; other
+ * environments fall back to the documented safe default.
+ */
+function resolveLifetime(name: string, devFallback: string): string {
+  const value = (process.env[name] || '').trim();
+  if (value.length > 0) return value;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      `[NASVEN-ENV] SECURITY: ${name} must be set explicitly in production ` +
+        `(use '15m' for access and '30d' for refresh).`
+    );
+  }
+  return devFallback;
+}

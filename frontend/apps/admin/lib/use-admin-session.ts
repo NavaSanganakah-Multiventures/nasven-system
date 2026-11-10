@@ -1,8 +1,10 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { getAdminAccessToken, setAdminAccessToken, adminApi } from './admin-api';
 
 const AUTH_EVENT = 'nasven_admin_auth_event';
+const USER_KEY = 'nasven_admin_user';
 
 const emptySubscribe = () => () => {};
 
@@ -30,7 +32,8 @@ let cachedUserSnapshot: Record<string, any> | null = null;
 function getAdminUserSnapshot(): Record<string, any> | null {
   if (typeof window === 'undefined') return null;
   try {
-    const u = localStorage.getItem('nasven_admin_user');
+    // Only non-sensitive profile data is persisted; tokens never are (review H3).
+    const u = localStorage.getItem(USER_KEY);
     if (u === cachedUserRaw) {
       return cachedUserSnapshot;
     }
@@ -48,51 +51,62 @@ function getAdminUserSnapshot(): Record<string, any> | null {
   }
 }
 
-let cachedTokenRaw: string | null = null;
-let cachedTokenUserRaw: string | null = null;
+let cachedTokenRaw: string | null | undefined;
 let cachedTokenSnapshot: string | null = null;
 
+/**
+ * The access token is kept in memory only (review H3). After a reload it is
+ * re-minted from the HttpOnly refresh cookie by adminFetch/refreshAdminToken.
+ */
 function getAdminTokenSnapshot(): string | null {
   if (typeof window === 'undefined') return null;
-  try {
-    const adminToken = localStorage.getItem('nasven_admin_token');
-    const u = localStorage.getItem('nasven_admin_user');
-    if (adminToken === cachedTokenRaw && u === cachedTokenUserRaw) {
-      return cachedTokenSnapshot;
-    }
-    cachedTokenRaw = adminToken;
-    cachedTokenUserRaw = u;
-    if (!adminToken || !u) {
-      cachedTokenSnapshot = null;
-      return null;
-    }
-    const parsed = JSON.parse(u);
-    cachedTokenSnapshot = parsed?.isSuperAdmin ? adminToken : null;
-    return cachedTokenSnapshot;
-  } catch {
-    cachedTokenSnapshot = null;
-    return null;
-  }
+  const current = getAdminAccessToken();
+  if (current === cachedTokenRaw) return cachedTokenSnapshot;
+  cachedTokenRaw = current;
+  cachedTokenSnapshot = current;
+  return cachedTokenSnapshot;
 }
 
-export function setAdminSession(token: string | null, user: any = null, refreshToken?: string | null) {
+/**
+ * Persists the session. The refresh token is NEVER stored here — it lives in an
+ * HttpOnly cookie set by the API. The access token stays in memory.
+ * `refreshToken` is accepted for call-site compatibility and ignored.
+ */
+export function setAdminSession(token: string | null, user: any = null, _refreshToken?: string | null) {
   if (typeof window === 'undefined') return;
+  setAdminAccessToken(token);
   if (token && user?.isSuperAdmin) {
-    localStorage.setItem('nasven_admin_token', token);
-    localStorage.setItem('nasven_admin_user', JSON.stringify(user));
-    if (refreshToken) localStorage.setItem('nasven_admin_refresh_token', refreshToken);
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
   } else {
-    localStorage.removeItem('nasven_admin_token');
-    localStorage.removeItem('nasven_admin_user');
-    localStorage.removeItem('nasven_admin_refresh_token');
+    localStorage.removeItem(USER_KEY);
   }
   // Invalidate snapshot cache
   cachedUserRaw = null;
   cachedUserSnapshot = null;
-  cachedTokenRaw = null;
-  cachedTokenUserRaw = null;
+  cachedTokenRaw = undefined;
   cachedTokenSnapshot = null;
   window.dispatchEvent(new Event(AUTH_EVENT));
+}
+
+/**
+ * Server-truth superadmin verification (review L4). Called on mount so the
+ * console's own opinion of the user is confirmed by GET /auth/me before any
+ * admin screen is rendered.
+ */
+export async function verifyAdminSession(): Promise<boolean> {
+  try {
+    const res = await adminApi.me();
+    const profile = res?.data;
+    const isSuperAdmin = Boolean(profile?.isSuperAdmin);
+    if (!isSuperAdmin) {
+      setAdminSession(null, null);
+      return false;
+    }
+    setAdminSession(getAdminAccessToken(), { ...profile, isSuperAdmin: true });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function useAdminSession() {

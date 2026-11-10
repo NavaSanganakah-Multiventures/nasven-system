@@ -7,6 +7,7 @@
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { WebhooksService } from '../integrations/webhooks.service';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class CrmDealsPipelineController {
   public static async getDealSummary(c: Context) {
@@ -57,7 +58,7 @@ export class CrmDealsPipelineController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -91,7 +92,7 @@ export class CrmDealsPipelineController {
 
       return c.json({ success: true, data: updatedDeal });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'UPDATE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'UPDATE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

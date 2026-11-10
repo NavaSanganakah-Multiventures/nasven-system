@@ -14,7 +14,7 @@ export async function corsMiddleware(c: Context, next: Next) {
     return next();
   }
 
-  const isAllowed = isOriginPermitted(origin, c);
+  const isAllowed = isOriginPermitted(origin);
 
   if (!isAllowed) {
     return c.json(
@@ -47,7 +47,7 @@ export async function corsMiddleware(c: Context, next: Next) {
   return next();
 }
 
-function isOriginPermitted(origin: string, c: Context): boolean {
+function isOriginPermitted(origin: string): boolean {
   // 1. Always allow localhost and loopback ports
   if (
     origin.startsWith('http://localhost:') ||
@@ -58,12 +58,10 @@ function isOriginPermitted(origin: string, c: Context): boolean {
     return true;
   }
 
-  // 2. Allow API Key consumers (Astrology B2B & Public API integrations)
-  const apiKey = c.req.header('x-api-key');
-  const reqHeaders = c.req.header('Access-Control-Request-Headers') || '';
-  if (apiKey || reqHeaders.toLowerCase().includes('x-api-key')) {
-    return true;
-  }
+  // NOTE (security review M1): there is deliberately NO "x-api-key present"
+  // bypass here. The header used to grant any origin credentialed CORS without
+  // the key ever being validated. B2B consumers are validated by
+  // /api/v1/integrations/verify-key and must be listed in ALLOWED_ORIGINS.
 
   try {
     const url = new URL(origin);
@@ -81,20 +79,19 @@ function isOriginPermitted(origin: string, c: Context): boolean {
       return true;
     }
 
-    // 4. Cloud Previews (Google Cloud Run & AI Studio Web Preview)
-    if (
-      host.endsWith('.run.app') ||
-      host.endsWith('.googleusercontent.com') ||
-      host.endsWith('.usercontent.goog')
-    ) {
-      return true;
-    }
+    // 4. Cloud previews (.run.app / .googleusercontent.com) are NOT trusted in
+    // production: any anonymous user can deploy a free service there and would
+    // otherwise inherit credentialed CORS (review M1). Add explicit hosts to
+    // ALLOWED_ORIGINS for preview deployments instead.
 
     // 5. Configured ALLOWED_ORIGINS env list
     const envOrigins = process.env.ALLOWED_ORIGINS?.split(',').map((o) => o.trim()) || [];
     for (const entry of envOrigins) {
       if (!entry) continue;
-      if (entry === origin || entry === '*' || (entry.startsWith('https://*.') && host.endsWith(entry.replace('https://*.', '.')))) {
+      // A bare '*' is never honoured: credentials + wildcard is invalid CORS
+      // and it silently turned the allowlist off.
+      if (entry === origin) return true;
+      if (entry.startsWith('https://*.') && host.endsWith(entry.replace('https://*.', '.'))) {
         return true;
       }
     }

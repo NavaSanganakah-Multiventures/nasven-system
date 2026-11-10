@@ -31,6 +31,13 @@ services:
       - JWT_REFRESH_EXPIRES_IN=30d
       - ALLOWED_ORIGINS=https://dheetantra.nasven.com,https://navasanganakah.com,https://*.nasven.com
       - MIGRATION_ADMIN_SECRET=${MIGRATION_ADMIN_SECRET:?MIGRATION_ADMIN_SECRET is required (set it in .env)}
+      # Superadmin perimeter. Empty = admin routes refuse everyone (fail closed).
+      - ADMIN_ALLOWED_IPS=${ADMIN_ALLOWED_IPS:-}
+      - ADMIN_EMERGENCY_KEY=${ADMIN_EMERGENCY_KEY:-}
+      - TRUST_CLOUDFLARE_HEADERS=${TRUST_CLOUDFLARE_HEADERS:-false}
+      - STORAGE_MAX_UPLOAD_BYTES=${STORAGE_MAX_UPLOAD_BYTES:-10485760}
+      - META_VERIFY_TOKEN=${META_VERIFY_TOKEN:-}
+      - META_APP_SECRET=${META_APP_SECRET:-}
       - STORAGE_DRIVER=local_disk
       - STORAGE_LOCAL_PATH=/app/storage_vault
     volumes:

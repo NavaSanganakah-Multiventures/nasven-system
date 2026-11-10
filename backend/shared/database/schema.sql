@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS user_sessions (
     user_agent TEXT,
     expires_at TIMESTAMPTZ NOT NULL,
     last_active_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    previous_refresh_token_hash VARCHAR(128), -- rotated-away token (replay detection)
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -76,7 +77,18 @@ CREATE TABLE IF NOT EXISTS user_otps (
     purpose VARCHAR(50) NOT NULL, -- 'SIGNUP', 'LOGIN', 'PASSWORD_RESET'
     expires_at TIMESTAMPTZ NOT NULL,
     is_used BOOLEAN NOT NULL DEFAULT FALSE,
+    attempts INTEGER NOT NULL DEFAULT 0, -- failed verification attempts (burn after 5)
+    last_attempt_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Brute-force / rate-limit counters (shared across API processes)
+CREATE TABLE IF NOT EXISTS auth_rate_limits (
+    key VARCHAR(200) PRIMARY KEY,
+    attempt_count INTEGER NOT NULL DEFAULT 0,
+    window_started_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    locked_until TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Media Files Table (Strictly metadata only - No blobs in DB)

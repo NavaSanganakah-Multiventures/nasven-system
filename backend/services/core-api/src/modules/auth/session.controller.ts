@@ -7,6 +7,7 @@
 import { Context } from 'hono';
 import { SessionService } from './session.service';
 import { SecurityAuditService } from './security-audit.service';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class SessionController {
   public static async listSessions(c: Context) {
@@ -25,7 +26,7 @@ export class SessionController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'SESSION_FETCH_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'SESSION_FETCH_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -53,7 +54,7 @@ export class SessionController {
       }).catch(() => {});
       return c.json({ success: true, message: 'Session revoked successfully' });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'REVOKE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'REVOKE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -78,7 +79,7 @@ export class SessionController {
         data: { revokedCount },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'REVOKE_ALL_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'REVOKE_ALL_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

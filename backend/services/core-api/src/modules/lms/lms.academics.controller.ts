@@ -6,6 +6,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class LmsAcademicsController {
   // 1. Timetable Slots
@@ -39,7 +40,7 @@ export class LmsAcademicsController {
       const row = res.rows[0] || {};
       return c.json({ success: true, data: { ...row, id: slotId, slotId } }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'TIMETABLE_CREATE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'TIMETABLE_CREATE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -81,7 +82,7 @@ export class LmsAcademicsController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'GET_TIMETABLE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'GET_TIMETABLE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -111,7 +112,7 @@ export class LmsAcademicsController {
       const row = res.rows[0] || {};
       return c.json({ success: true, data: { ...row, id: gradeId, gradeId } }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'RECORD_GRADE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'RECORD_GRADE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -136,7 +137,7 @@ export class LmsAcademicsController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'GET_GRADES_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'GET_GRADES_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -158,7 +159,7 @@ export class LmsAcademicsController {
       const row = res.rows[0] || {};
       return c.json({ success: true, data: { ...row, id: annId, announcementId: annId } }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'ANNOUNCEMENT_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'ANNOUNCEMENT_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -174,7 +175,7 @@ export class LmsAcademicsController {
       );
       return c.json({ success: true, data: { total: res.rows.length, announcements: res.rows } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LIST_ANNOUNCEMENTS_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LIST_ANNOUNCEMENTS_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

@@ -9,6 +9,7 @@ import { SecuritySettingsService } from './security-settings.service';
 import { SecurityAuditService } from './security-audit.service';
 import { extractClientContext } from '../../core/security/client-context';
 import { extractClientIp } from '../../core/security/ip-guard';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class SecuritySettingsController {
   public static async getOverview(c: Context) {
@@ -19,7 +20,7 @@ export class SecuritySettingsController {
       const overview = await SecuritySettingsService.getSecurityOverview(user.userId, Boolean(user.isSuperAdmin));
       return c.json({ success: true, data: overview });
     } catch (err: any) {
-      return c.json({ success: false, error: { message: err.message } }, 400);
+      return c.json({ success: false, error: { message: publicErrorMessage(err) } }, 400);
     }
   }
 
@@ -41,7 +42,7 @@ export class SecuritySettingsController {
 
       return c.json({ success: true, data: { logs, count: logs.length } });
     } catch (err: any) {
-      return c.json({ success: false, error: { message: err.message } }, 400);
+      return c.json({ success: false, error: { message: publicErrorMessage(err) } }, 400);
     }
   }
 
@@ -66,7 +67,7 @@ export class SecuritySettingsController {
 
       return c.json({ success: true, message: result.message });
     } catch (err: any) {
-      return c.json({ success: false, error: { message: err.message } }, 400);
+      return c.json({ success: false, error: { message: publicErrorMessage(err) } }, 400);
     }
   }
 
@@ -91,7 +92,7 @@ export class SecuritySettingsController {
 
       return c.json({ success: true, data: result });
     } catch (err: any) {
-      return c.json({ success: false, error: { message: err.message } }, 400);
+      return c.json({ success: false, error: { message: publicErrorMessage(err) } }, 400);
     }
   }
 
@@ -107,7 +108,7 @@ export class SecuritySettingsController {
       const data = SecuritySettingsService.getIpPerimeterStatus(clientIp);
       return c.json({ success: true, data });
     } catch (err: any) {
-      return c.json({ success: false, error: { message: err.message } }, 400);
+      return c.json({ success: false, error: { message: publicErrorMessage(err) } }, 400);
     }
   }
 
@@ -128,7 +129,7 @@ export class SecuritySettingsController {
       const data = SecuritySettingsService.testIp(ip);
       return c.json({ success: true, data });
     } catch (err: any) {
-      return c.json({ success: false, error: { message: err.message } }, 400);
+      return c.json({ success: false, error: { message: publicErrorMessage(err) } }, 400);
     }
   }
 }

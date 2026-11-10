@@ -47,10 +47,12 @@ export class CryptoEngine {
   }
 
   /**
-   * Generates a 6-digit numeric OTP.
+   * Generates an 8-digit numeric OTP (10^8 keyspace).
+   * Security review C1: 6 digits is only ~900k combinations — too small to
+   * survive online guessing without a hard attempt cap.
    */
   public static generateOtp(): string {
-    return crypto.randomInt(100000, 999999).toString();
+    return crypto.randomInt(10000000, 99999999).toString();
   }
 
   /**

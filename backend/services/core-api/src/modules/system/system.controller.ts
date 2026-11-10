@@ -9,6 +9,8 @@ import { migrator } from '../../core/db/migrator';
 import { env } from '../../core/config/env';
 import { db } from '../../core/db/pool';
 import { TenantService } from './tenant.service';
+import { safeCompare } from '../../core/security/ip-guard';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class SystemController {
   /**
@@ -31,7 +33,7 @@ export class SystemController {
       });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'STATUS_FAILED', message: err.message } },
+        { success: false, error: { code: 'STATUS_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }
@@ -45,8 +47,11 @@ export class SystemController {
     const providedSecret = c.req.header('X-Migration-Secret');
     const user = c.get('user');
 
-    const isAuthorized =
-      providedSecret === env.MIGRATION_ADMIN_SECRET || user?.isSuperAdmin;
+    // Constant-time comparison (review L5 class) — the secret is a second
+    // factor only; the primary credential is the superadmin JWT.
+    const secretMatches =
+      Boolean(providedSecret) && safeCompare(providedSecret as string, env.MIGRATION_ADMIN_SECRET);
+    const isAuthorized = user?.isSuperAdmin === true || secretMatches;
 
     if (!isAuthorized) {
       return c.json(
@@ -77,7 +82,7 @@ export class SystemController {
           success: false,
           error: {
             code: 'MIGRATION_EXECUTION_FAILED',
-            message: err.message,
+            message: publicErrorMessage(err),
           },
         },
         500
@@ -106,7 +111,7 @@ export class SystemController {
       });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'LIST_TENANTS_FAILED', message: err.message } },
+        { success: false, error: { code: 'LIST_TENANTS_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }
@@ -162,7 +167,7 @@ export class SystemController {
       );
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'CREATE_TENANT_FAILED', message: err.message } },
+        { success: false, error: { code: 'CREATE_TENANT_FAILED', message: publicErrorMessage(err) } },
         400
       );
     }

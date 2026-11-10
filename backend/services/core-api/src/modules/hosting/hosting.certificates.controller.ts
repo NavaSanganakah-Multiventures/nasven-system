@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { HostingCaddyService } from './hosting.caddy.service';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 const CERT_ETC_DIR = '/etc/ssl/nasven';
 
@@ -43,7 +44,7 @@ export class HostingCertificatesController {
       row = res.rows[0];
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'LOOKUP_FAILED', message: err.message } },
+        { success: false, error: { code: 'LOOKUP_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }
@@ -75,7 +76,7 @@ export class HostingCertificatesController {
       });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'STAGE_FAILED', message: err.message } },
+        { success: false, error: { code: 'STAGE_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }
@@ -126,7 +127,7 @@ export class HostingCertificatesController {
       });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'APPLY_FAILED', message: err.message } },
+        { success: false, error: { code: 'APPLY_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }
@@ -156,7 +157,7 @@ export class HostingCertificatesController {
       });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'STATUS_FAILED', message: err.message } },
+        { success: false, error: { code: 'STATUS_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }

@@ -6,6 +6,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 function isSuperadmin(c: Context): boolean {
   return Boolean(c.get('user')?.isSuperAdmin);
@@ -34,7 +35,7 @@ export class TenantVerificationController {
       return c.json({ success: true, data: { total: res.rows.length, tenants: res.rows } });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'LIST_PENDING_FAILED', message: err.message } },
+        { success: false, error: { code: 'LIST_PENDING_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }
@@ -68,7 +69,7 @@ export class TenantVerificationController {
       });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'VERIFY_TENANT_FAILED', message: err.message } },
+        { success: false, error: { code: 'VERIFY_TENANT_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }
@@ -108,7 +109,7 @@ export class TenantVerificationController {
       });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'REJECT_TENANT_FAILED', message: err.message } },
+        { success: false, error: { code: 'REJECT_TENANT_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }
@@ -140,7 +141,7 @@ export class TenantVerificationController {
       });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'SUSPEND_TENANT_FAILED', message: err.message } },
+        { success: false, error: { code: 'SUSPEND_TENANT_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }
@@ -172,7 +173,7 @@ export class TenantVerificationController {
       });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'ACTIVATE_TENANT_FAILED', message: err.message } },
+        { success: false, error: { code: 'ACTIVATE_TENANT_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }

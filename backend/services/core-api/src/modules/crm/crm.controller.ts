@@ -7,6 +7,7 @@
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { WebhooksService } from '../integrations/webhooks.service';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class CrmController {
   public static async listContacts(c: Context) {
@@ -38,7 +39,7 @@ export class CrmController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -56,7 +57,7 @@ export class CrmController {
       }
       return c.json({ success: true, data: res.rows[0] });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -90,7 +91,7 @@ export class CrmController {
       WebhooksService.dispatchWebhookEvent(orgId, 'contact.created', contact).catch(() => {});
       return c.json({ success: true, data: contact }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'INSERT_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'INSERT_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -129,7 +130,7 @@ export class CrmController {
 
       return c.json({ success: true, data: res.rows[0] });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'UPDATE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'UPDATE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -147,7 +148,7 @@ export class CrmController {
       }
       return c.json({ success: true, message: 'Contact deleted successfully' });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -194,7 +195,7 @@ export class CrmController {
         },
       }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'BULK_IMPORT_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'BULK_IMPORT_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

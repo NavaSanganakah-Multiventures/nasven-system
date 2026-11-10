@@ -9,6 +9,7 @@ import { Context } from 'hono';
 import nodemailer from 'nodemailer';
 import { db } from '../../core/db/pool';
 import { CryptoEngine } from '../../core/security/crypto';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class SmtpSettingsController {
   public static async getSmtpSettings(c: Context) {
@@ -42,7 +43,7 @@ export class SmtpSettingsController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'GET_SMTP_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'GET_SMTP_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -114,7 +115,7 @@ export class SmtpSettingsController {
         },
       }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'SAVE_SMTP_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'SAVE_SMTP_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -186,7 +187,7 @@ export class SmtpSettingsController {
          WHERE org_id = $2`,
         [err.message, orgId]
       );
-      return c.json({ success: false, error: { code: 'SMTP_TEST_FAILED', message: err.message } }, 400);
+      return c.json({ success: false, error: { code: 'SMTP_TEST_FAILED', message: publicErrorMessage(err) } }, 400);
     }
   }
 
@@ -198,7 +199,7 @@ export class SmtpSettingsController {
       await db.query('DELETE FROM organization_smtp_settings WHERE org_id = $1', [orgId]);
       return c.json({ success: true, message: 'Custom SMTP removed. Reverted to Platform Master Mailer.' });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'DELETE_SMTP_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'DELETE_SMTP_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

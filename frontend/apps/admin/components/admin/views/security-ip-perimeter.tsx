@@ -218,7 +218,7 @@ export function SecurityIpPerimeter({ token }: SecurityIpPerimeterProps) {
           </div>
           <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-1">
             <span className="text-slate-400 text-[11px] block">विधि 2: URL Query Parameter</span>
-            <code className="text-sky-300">https://admin.nasven.com/?admin_rescue_key=&lt;KEY&gt;</code>
+            <code className="text-sky-300">x-admin-rescue-key: &lt;KEY&gt;</code>
           </div>
         </div>
         <p className="text-[11px] text-slate-500">

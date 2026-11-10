@@ -8,6 +8,7 @@ import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { EventBus } from '../../core/events/event.bus';
 import { asContactId, resolveContactIdForUser } from '../../core/mesh/contact-resolver';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class LmsSchoolController {
   // 1. Batches / Classes
@@ -20,7 +21,7 @@ export class LmsSchoolController {
       );
       return c.json({ success: true, data: { total: res.rows.length, batches: res.rows } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LIST_BATCHES_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LIST_BATCHES_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -40,7 +41,7 @@ export class LmsSchoolController {
       const row = res.rows[0] || {};
       return c.json({ success: true, data: { ...row, id: batchId, batchId: batchId } }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'CREATE_BATCH_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'CREATE_BATCH_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -81,7 +82,7 @@ export class LmsSchoolController {
       );
       return c.json({ success: true, data: res.rows[0] }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'BATCH_ENROLL_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'BATCH_ENROLL_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -98,7 +99,7 @@ export class LmsSchoolController {
       );
       return c.json({ success: true, data: { total: res.rows.length, students: res.rows } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LIST_BATCH_STUDENTS_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LIST_BATCH_STUDENTS_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -139,7 +140,7 @@ export class LmsSchoolController {
 
       return c.json({ success: true, message: `Attendance recorded for ${records.length} students`, data: { count: records.length } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'ATTENDANCE_RECORD_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'ATTENDANCE_RECORD_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -170,7 +171,7 @@ export class LmsSchoolController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'GET_ATTENDANCE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'GET_ATTENDANCE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

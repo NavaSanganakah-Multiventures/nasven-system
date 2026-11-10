@@ -5,6 +5,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class LmsNotesController {
   public static async listNotes(c: Context) {
@@ -26,7 +27,7 @@ export class LmsNotesController {
       const res = await db.query(query, params);
       return c.json({ success: true, data: { total: res.rows.length, notes: res.rows } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LIST_NOTES_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LIST_NOTES_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -55,7 +56,7 @@ export class LmsNotesController {
       );
       return c.json({ success: true, data: res.rows[0] }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'CREATE_NOTE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'CREATE_NOTE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -74,7 +75,7 @@ export class LmsNotesController {
       }
       return c.json({ success: true, message: 'Note deleted successfully' });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'DELETE_NOTE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'DELETE_NOTE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -90,7 +91,7 @@ export class LmsNotesController {
       );
       return c.json({ success: true, data: res.rows[0] || null });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LEARNING_PATH_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LEARNING_PATH_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -125,7 +126,7 @@ export class LmsNotesController {
       );
       return c.json({ success: true, data: res.rows[0] });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'SET_PATH_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'SET_PATH_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

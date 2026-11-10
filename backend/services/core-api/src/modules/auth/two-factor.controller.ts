@@ -8,6 +8,7 @@
 import { Context } from 'hono';
 import { TwoFactorService } from './two-factor.service';
 import { extractClientContext } from '../../core/security/client-context';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class TwoFactorController {
   public static async verify(c: Context) {
@@ -23,7 +24,7 @@ export class TwoFactorController {
       const result = await TwoFactorService.verifyTwoFactor(body.twoFactorToken, body.code, clientCtx);
       return c.json({ success: true, data: result });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: '2FA_FAILED', message: err.message } }, 401);
+      return c.json({ success: false, error: { code: '2FA_FAILED', message: publicErrorMessage(err) } }, 401);
     }
   }
 
@@ -39,7 +40,7 @@ export class TwoFactorController {
       const result = await TwoFactorService.resendTwoFactor(body.twoFactorToken);
       return c.json({ success: true, data: result });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: '2FA_RESEND_FAILED', message: err.message } }, 400);
+      return c.json({ success: false, error: { code: '2FA_RESEND_FAILED', message: publicErrorMessage(err) } }, 400);
     }
   }
 
@@ -50,7 +51,7 @@ export class TwoFactorController {
       const result = await TwoFactorService.enableTwoFactor(user.userId, body.method || 'EMAIL_OTP');
       return c.json({ success: true, data: result });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: '2FA_ENABLE_FAILED', message: err.message } }, 400);
+      return c.json({ success: false, error: { code: '2FA_ENABLE_FAILED', message: publicErrorMessage(err) } }, 400);
     }
   }
 
@@ -67,7 +68,7 @@ export class TwoFactorController {
       const result = await TwoFactorService.disableTwoFactor(user.userId, body.currentPassword);
       return c.json({ success: true, data: result });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: '2FA_DISABLE_FAILED', message: err.message } }, 400);
+      return c.json({ success: false, error: { code: '2FA_DISABLE_FAILED', message: publicErrorMessage(err) } }, 400);
     }
   }
 }

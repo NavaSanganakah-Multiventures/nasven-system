@@ -7,6 +7,7 @@
 import { Context } from 'hono';
 import { MultiOrgService } from './multi-org.service';
 import { OrgSwitchService } from './org-switch.service';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class MultiOrgController {
   public static async registerOrganization(c: Context) {
@@ -44,7 +45,7 @@ export class MultiOrgController {
       );
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'ORG_REGISTRATION_FAILED', message: err.message } },
+        { success: false, error: { code: 'ORG_REGISTRATION_FAILED', message: publicErrorMessage(err) } },
         400
       );
     }
@@ -64,7 +65,7 @@ export class MultiOrgController {
       });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'MY_ORGS_FAILED', message: err.message } },
+        { success: false, error: { code: 'MY_ORGS_FAILED', message: publicErrorMessage(err) } },
         500
       );
     }
@@ -81,7 +82,7 @@ export class MultiOrgController {
           400
         );
       }
-      const result = await MultiOrgService.createOrgForUser(user.userId, body);
+      const result = await MultiOrgService.createOrgForUser(user.userId, body, user.sessionId);
       return c.json(
         {
           success: true,
@@ -92,7 +93,7 @@ export class MultiOrgController {
       );
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'ORG_CREATE_FAILED', message: err.message } },
+        { success: false, error: { code: 'ORG_CREATE_FAILED', message: publicErrorMessage(err) } },
         400
       );
     }
@@ -108,7 +109,7 @@ export class MultiOrgController {
           400
         );
       }
-      const result = await OrgSwitchService.switchOrg(user.userId, body.orgId);
+      const result = await OrgSwitchService.switchOrg(user.userId, body.orgId, user.sessionId);
       return c.json({
         success: true,
         message: 'Active organization switched successfully',
@@ -116,7 +117,7 @@ export class MultiOrgController {
       });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'SWITCH_ORG_FAILED', message: err.message } },
+        { success: false, error: { code: 'SWITCH_ORG_FAILED', message: publicErrorMessage(err) } },
         403
       );
     }

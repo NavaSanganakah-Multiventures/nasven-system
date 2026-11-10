@@ -7,6 +7,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class IncomingWebhookController {
   public static async handleIncoming(c: Context) {
@@ -103,7 +104,7 @@ export class IncomingWebhookController {
         201
       );
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'INGESTION_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'INGESTION_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

@@ -7,6 +7,7 @@
 import crypto from 'node:crypto';
 import { IMessagingProvider } from './messaging.interface';
 import { MessageResult, SendMessagePayload } from '../marketplace.types';
+import { publicErrorMessage } from '../../../core/http/error-response';
 
 export class WhatsAppCloudProvider implements IMessagingProvider {
   public readonly slug = 'whatsapp-cloud';
@@ -32,7 +33,7 @@ export class WhatsAppCloudProvider implements IMessagingProvider {
       }
       return { ok: true, message: 'WhatsApp Cloud API connection verified successfully' };
     } catch (err: any) {
-      return { ok: false, message: err.message || 'Connection failed' };
+      return { ok: false, message: publicErrorMessage(err) || 'Connection failed' };
     }
   }
 

@@ -33,15 +33,16 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
     }
   }, [step]);
 
-  const verifyAndProceed = (token: string, user: any, refreshToken?: string) => {
-    let isSuperAdmin = user?.isSuperAdmin === true;
-    if (!isSuperAdmin) {
-      try {
-        const payload = JSON.parse(atob(token.split('.')[1]));
-        isSuperAdmin = payload?.isSuperAdmin === true;
-      } catch {
-        isSuperAdmin = false;
-      }
+  const verifyAndProceed = async (token: string, user: any, refreshToken?: string) => {
+    // Security review L4: superadmin status is confirmed by the API, not by a
+    // value the browser can edit (localStorage) or decode itself.
+    let isSuperAdmin = false;
+    try {
+      const me = await adminApi.me(token);
+      isSuperAdmin = me?.data?.isSuperAdmin === true;
+      if (me?.data) user = { ...user, ...me.data };
+    } catch {
+      isSuperAdmin = false;
     }
     if (!isSuperAdmin) {
       setError('पहुँच अस्वीकृत: यह खाता सिस्टम ओनर (Superadmin) नहीं है। केवल अधिकृत सुपरएडमिन ही प्रवेश कर सकते हैं।');
@@ -63,7 +64,7 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
         setCountdown(300);
         setOtpCode('');
       } else if (res.success && res.data?.tokens?.accessToken) {
-        verifyAndProceed(res.data.tokens.accessToken, res.data.user, res.data.tokens?.refreshToken);
+        await verifyAndProceed(res.data.tokens.accessToken, res.data.user, res.data.tokens?.refreshToken);
       } else {
         setError(res.error?.message || 'अमान्य सुपरएडमिन क्रेडेंशियल्स। कृपया अपनी जानकारी जाँचें।');
       }
@@ -86,7 +87,7 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
     try {
       const res = await adminApi.verifyTwoFactor(twoFactorToken, otpCode.trim());
       if (res.success && res.data?.tokens?.accessToken) {
-        verifyAndProceed(res.data.tokens.accessToken, res.data.user, res.data.tokens?.refreshToken);
+        await verifyAndProceed(res.data.tokens.accessToken, res.data.user, res.data.tokens?.refreshToken);
       } else {
         setError(res.error?.message || 'अमान्य अथवा समय-समाप्त OTP कोड। कृपया पुनः प्रयास करें।');
       }

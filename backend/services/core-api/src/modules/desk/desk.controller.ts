@@ -9,6 +9,7 @@ import { db } from '../../core/db/pool';
 import { calculateTicketSla } from './desk.sla';
 import { EventBus } from '../../core/events/event.bus';
 import { asContactId, resolveContactIdForUser } from '../../core/mesh/contact-resolver';
+import { publicErrorMessage } from '../../core/http/error-response';
 import {
   buildTicketListQuery,
   TICKET_DETAIL_COLUMNS,
@@ -49,7 +50,7 @@ export class DeskController {
         data: { total: Number(countRes.rows[0]?.count || 0), limit, offset, tickets },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -69,7 +70,7 @@ export class DeskController {
 
       return c.json({ success: true, data: { ...res.rows[0], sla: calculateTicketSla(res.rows[0]) } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -120,7 +121,7 @@ export class DeskController {
 
       return c.json({ success: true, data: ticket }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'INSERT_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'INSERT_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -148,7 +149,7 @@ export class DeskController {
 
       return c.json({ success: true, data: { ...res.rows[0], sla: calculateTicketSla(res.rows[0]) } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'UPDATE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'UPDATE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -181,7 +182,7 @@ export class DeskController {
         data: { ...res.rows[0], sla: calculateTicketSla(res.rows[0]) },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'ESCALATION_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'ESCALATION_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -199,7 +200,7 @@ export class DeskController {
       }
       return c.json({ success: true, message: 'Ticket deleted successfully' });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

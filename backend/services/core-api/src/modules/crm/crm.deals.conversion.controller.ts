@@ -9,6 +9,7 @@ import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { BooksService } from '../books/books.service';
 import { WebhooksService } from '../integrations/webhooks.service';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class CrmDealsConversionController {
   /**
@@ -96,7 +97,7 @@ export class CrmDealsConversionController {
         },
       }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'CONVERSION_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'CONVERSION_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

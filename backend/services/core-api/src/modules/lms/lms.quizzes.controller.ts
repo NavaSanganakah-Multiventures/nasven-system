@@ -6,6 +6,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class LmsQuizzesController {
   public static async listQuizzes(c: Context) {
@@ -25,7 +26,7 @@ export class LmsQuizzesController {
       const res = await db.query(query, params);
       return c.json({ success: true, data: { total: res.rows.length, quizzes: res.rows } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LIST_QUIZZES_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LIST_QUIZZES_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -69,7 +70,7 @@ export class LmsQuizzesController {
 
       return c.json({ success: true, data: res.rows[0] }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'CREATE_QUIZ_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'CREATE_QUIZ_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -99,7 +100,7 @@ export class LmsQuizzesController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'GET_QUIZ_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'GET_QUIZ_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -162,7 +163,7 @@ export class LmsQuizzesController {
 
       return c.json({ success: true, data: attemptRes.rows[0] });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'ATTEMPT_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'ATTEMPT_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

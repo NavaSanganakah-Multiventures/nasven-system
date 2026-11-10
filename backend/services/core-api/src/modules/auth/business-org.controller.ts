@@ -7,6 +7,7 @@
 
 import { Context } from 'hono';
 import { BusinessOrgService } from './business-org.service';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class BusinessOrgController {
   public static async ensureBusinessOrg(c: Context) {
@@ -17,7 +18,7 @@ export class BusinessOrgController {
       }
 
       const body = await c.req.json().catch(() => ({}));
-      const result = await BusinessOrgService.ensureBusinessOrg(user.userId, body?.orgName);
+      const result = await BusinessOrgService.ensureBusinessOrg(user.userId, body?.orgName, user.sessionId);
 
       const statusCode = result.isNew ? 201 : 200;
       return c.json(
@@ -31,7 +32,7 @@ export class BusinessOrgController {
         statusCode
       );
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'BUSINESS_ORG_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'BUSINESS_ORG_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

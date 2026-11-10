@@ -97,25 +97,14 @@ export const setAccessToken = (token: string | null): void => {
   }
 };
 
-export const getRefreshToken = (): string | null => {
-  if (typeof window === 'undefined') return null;
-  const local = localStorage.getItem(NASVEN_REFRESH_TOKEN_KEY);
-  if (local) return local;
-  const cookie = getCookie(NASVEN_REFRESH_TOKEN_KEY);
-  if (cookie) {
-    localStorage.setItem(NASVEN_REFRESH_TOKEN_KEY, cookie);
-    return cookie;
-  }
-  return localStorage.getItem(ASTRO_REFRESH_TOKEN_KEY);
-};
+// Security review H3: the refresh token is an HttpOnly cookie owned by the API.
+// It is never written to (or read from) JS storage or a script-set cookie.
+export const getRefreshToken = (): string | null => null;
 
 export const setRefreshToken = (token: string | null): void => {
   if (typeof window === 'undefined') return;
-  if (token) {
-    localStorage.setItem(NASVEN_REFRESH_TOKEN_KEY, token);
-    localStorage.setItem(ASTRO_REFRESH_TOKEN_KEY, token);
-    setCookie(NASVEN_REFRESH_TOKEN_KEY, token);
-  } else {
+  if (!token) {
+    // Purge any legacy copy left in this browser.
     localStorage.removeItem(NASVEN_REFRESH_TOKEN_KEY);
     localStorage.removeItem(ASTRO_REFRESH_TOKEN_KEY);
     clearCookie(NASVEN_REFRESH_TOKEN_KEY);
@@ -197,7 +186,8 @@ async function astroFetch(
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
   const baseUrl = getAstroApiBaseUrl();
   const url = `${baseUrl}${cleanPath}`;
-  return fetch(url, { ...options, headers });
+  // credentials: the API can authenticate from the HttpOnly session cookie.
+  return fetch(url, { ...options, headers, credentials: 'include' });
 }
 
 let refreshPromise: Promise<string | null> | null = null;
@@ -205,26 +195,19 @@ let refreshPromise: Promise<string | null> | null = null;
 export async function refreshAuthSession(): Promise<string | null> {
   if (refreshPromise) return refreshPromise;
 
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) {
-    clearAuthState();
-    return null;
-  }
-
   refreshPromise = (async () => {
     try {
+      // The HttpOnly refresh cookie is the credential — nothing to send in the body.
       const res = await fetch(`${CORE_API_BASE_URL}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
+        credentials: 'include',
+        body: JSON.stringify({}),
       });
       const json = await res.json().catch(() => null);
       if (res.ok && json?.success && json?.data?.accessToken) {
         const newAccessToken = json.data.accessToken;
         setAccessToken(newAccessToken);
-        if (json.data.refreshToken) {
-          setRefreshToken(json.data.refreshToken);
-        }
         return newAccessToken;
       }
       clearAuthState();

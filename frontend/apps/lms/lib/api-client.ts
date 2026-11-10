@@ -67,14 +67,14 @@ export const getAccessToken = () => {
   return null;
 };
 
-export const getRefreshToken = () =>
-  typeof window !== 'undefined' ? localStorage.getItem('nasven_refresh_token') : null;
+// Security review H3: the refresh token is an HttpOnly cookie owned by the API.
+// It is never written to (or read from) JS storage again.
+export const getRefreshToken = (): string | null => null;
 
-export const setTokens = (accessToken: string, refreshToken?: string) => {
+export const setTokens = (accessToken: string, _refreshToken?: string) => {
   if (typeof window === 'undefined') return;
   localStorage.setItem('nasven_access_token', accessToken);
   setCookie('nasven_access_token', accessToken);
-  if (refreshToken) localStorage.setItem('nasven_refresh_token', refreshToken);
 };
 
 export const clearTokens = () => {
@@ -154,6 +154,7 @@ async function apiRequest(path: string, options: RequestInit = {}): Promise<Resp
   if (user?.orgId) headers['x-org-id'] = user.orgId;
 
   return fetch(`${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`, {
+    credentials: 'include',
     ...options,
     headers,
   });
@@ -163,21 +164,21 @@ let lmsRefreshPromise: Promise<string | null> | null = null;
 
 async function executeLmsTokenRefresh(): Promise<string | null> {
   if (lmsRefreshPromise) return lmsRefreshPromise;
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return null;
 
   lmsRefreshPromise = (async () => {
     try {
+      // The HttpOnly refresh cookie is the credential — nothing to send in the body.
       const r = await fetch(`${API_BASE_URL}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
+        credentials: 'include',
+        body: JSON.stringify({}),
       });
       if (r.ok) {
         const json = await r.json();
         const accessToken = json.data?.accessToken;
         if (accessToken) {
-          setTokens(accessToken, json.data?.refreshToken || refreshToken);
+          setTokens(accessToken);
           return accessToken;
         }
       }

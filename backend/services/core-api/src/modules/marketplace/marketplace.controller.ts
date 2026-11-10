@@ -189,9 +189,14 @@ export class MarketplaceController {
 
     try {
       const result = await MarketplaceService.handleInboundWebhook(slug, headers, rawBody, body);
+      // Review M8: unauthenticated / mis-signed webhooks are rejected outright.
+      if ((result as any).unauthorized) {
+        return c.json({ success: false, error: { code: 'WEBHOOK_UNAUTHORIZED', message: 'Webhook signature verification failed' } }, 401);
+      }
       return c.json({ success: true, ...result }, 200);
     } catch (err: any) {
-      return c.json({ success: false, error: err.message }, 500);
+      console.error('[MARKETPLACE-WEBHOOK-ERROR]', err);
+      return c.json({ success: false, error: { code: 'WEBHOOK_FAILED', message: 'Webhook could not be processed' } }, 500);
     }
   }
 }

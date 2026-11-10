@@ -7,6 +7,7 @@
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { CryptoEngine } from '../../core/security/crypto';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class LmsCertificatesController {
   public static async issueTransferCertificate(c: Context) {
@@ -85,7 +86,7 @@ export class LmsCertificatesController {
         },
       }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'TC_ISSUANCE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'TC_ISSUANCE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -106,7 +107,7 @@ export class LmsCertificatesController {
       }
       return c.json({ success: true, data: res.rows[0] });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'GET_TC_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'GET_TC_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -130,7 +131,7 @@ export class LmsCertificatesController {
       }
       return c.json({ success: true, valid: true, data: res.rows[0] });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'VERIFICATION_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'VERIFICATION_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -163,7 +164,7 @@ export class LmsCertificatesController {
       );
       return c.json({ success: true, data: { ...res.rows[0], id: certId, certificateId: certId } }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'CERTIFICATE_ISSUANCE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'CERTIFICATE_ISSUANCE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -182,7 +183,7 @@ export class LmsCertificatesController {
       const res = await db.query(query, params);
       return c.json({ success: true, data: { total: res.rows.length, certificates: res.rows } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LIST_CERTIFICATES_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LIST_CERTIFICATES_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

@@ -12,11 +12,23 @@ import { superAdminOnlyMiddleware, adminIpGuardMiddleware } from '../../middlewa
 
 export const systemRouter = new Hono();
 
-// Status can be inspected by authorized administrators
-systemRouter.get('/migrations/status', SystemController.getMigrationStatus);
+// Status can be inspected by authorized administrators (review L3: was public)
+systemRouter.get(
+  '/migrations/status',
+  authMiddleware,
+  superAdminOnlyMiddleware(),
+  SystemController.getMigrationStatus
+);
 
-// Migration execution (protected by X-Migration-Secret and IP Guard)
-systemRouter.post('/migrations/apply', adminIpGuardMiddleware(), SystemController.applyMigrations);
+// Migration execution: superadmin JWT is the credential, the shared secret and
+// the IP perimeter stay as defense in depth (review H5: previously unauthenticated).
+systemRouter.post(
+  '/migrations/apply',
+  authMiddleware,
+  superAdminOnlyMiddleware(),
+  adminIpGuardMiddleware(),
+  SystemController.applyMigrations
+);
 
 // Sovereign Backup & Disaster Recovery (Superadmin-only)
 systemRouter.get('/backups/status', authMiddleware, superAdminOnlyMiddleware(), BackupController.getStatus);

@@ -6,6 +6,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class LmsDoubtsController {
   public static async listDoubts(c: Context) {
@@ -30,7 +31,7 @@ export class LmsDoubtsController {
       const res = await db.query(query, params);
       return c.json({ success: true, data: { total: res.rows.length, doubts: res.rows } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LIST_DOUBTS_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LIST_DOUBTS_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -60,7 +61,7 @@ export class LmsDoubtsController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'GET_DOUBT_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'GET_DOUBT_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -85,7 +86,7 @@ export class LmsDoubtsController {
       );
       return c.json({ success: true, data: res.rows[0] }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'CREATE_DOUBT_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'CREATE_DOUBT_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -116,7 +117,7 @@ export class LmsDoubtsController {
 
       return c.json({ success: true, data: res.rows[0] }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'ANSWER_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'ANSWER_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -137,7 +138,7 @@ export class LmsDoubtsController {
 
       return c.json({ success: true, message: 'Answer marked as accepted solution' });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'ACCEPT_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'ACCEPT_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

@@ -6,6 +6,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class LmsGamificationController {
   public static async getProfile(c: Context) {
@@ -41,7 +42,7 @@ export class LmsGamificationController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'GAMIFICATION_QUERY_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'GAMIFICATION_QUERY_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -109,7 +110,7 @@ export class LmsGamificationController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'AWARD_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'AWARD_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -129,7 +130,7 @@ export class LmsGamificationController {
       );
       return c.json({ success: true, data: { leaderboard: res.rows } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LEADERBOARD_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LEADERBOARD_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -163,7 +164,7 @@ export class LmsGamificationController {
 
       return c.json({ success: true, data: res.rows[0] || { status: 'already_awarded' } }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'BADGE_AWARD_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'BADGE_AWARD_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

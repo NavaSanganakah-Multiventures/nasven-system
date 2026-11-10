@@ -8,6 +8,7 @@ import { Context } from 'hono';
 import jwt from 'jsonwebtoken';
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class LmsLiveController {
   public static async listSessions(c: Context) {
@@ -27,7 +28,7 @@ export class LmsLiveController {
       const res = await db.query(query, params);
       return c.json({ success: true, data: { total: res.rows.length, sessions: res.rows } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LIST_SESSIONS_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LIST_SESSIONS_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -45,7 +46,7 @@ export class LmsLiveController {
       }
       return c.json({ success: true, data: res.rows[0] });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'GET_SESSION_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'GET_SESSION_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -80,7 +81,7 @@ export class LmsLiveController {
       );
       return c.json({ success: true, data: res.rows[0] }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'CREATE_SESSION_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'CREATE_SESSION_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -139,7 +140,7 @@ export class LmsLiveController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'GENERATE_TOKEN_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'GENERATE_TOKEN_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -161,7 +162,7 @@ export class LmsLiveController {
       );
       return c.json({ success: true, data: res.rows[0] });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'JOIN_SESSION_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'JOIN_SESSION_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -182,7 +183,7 @@ export class LmsLiveController {
       }
       return c.json({ success: true, data: res.rows[0] });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'END_SESSION_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'END_SESSION_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -209,7 +210,7 @@ export class LmsLiveController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LIST_ATTENDEES_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LIST_ATTENDEES_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

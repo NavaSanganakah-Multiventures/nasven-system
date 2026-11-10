@@ -222,9 +222,23 @@ JWT_REFRESH_EXPIRES_IN=30d
 INTERNAL_WORKER_SECRET=$WORKER_SEC
 ALLOWED_ORIGINS=https://dheetantra.nasven.com,https://navasanganakah.com,https://*.nasven.com,https://*.navasanganakah.com
 MIGRATION_ADMIN_SECRET=$MIG_SEC
+# Superadmin console perimeter. Set this to your office/static IPs or a CIDR
+# (e.g. 103.21.244.0/22,49.36.1.7). LEFT EMPTY, /api/v1/system/* and the admin
+# console refuse everyone — that is the secure default.
+ADMIN_ALLOWED_IPS=
+ADMIN_EMERGENCY_KEY=
+TRUST_CLOUDFLARE_HEADERS=false
+STORAGE_MAX_UPLOAD_BYTES=10485760
+META_VERIFY_TOKEN=
+META_APP_SECRET=
 EOF
 
 chmod 600 .env
+
+if ! grep -q '^ADMIN_ALLOWED_IPS=.' .env; then
+  echo "!!  ADMIN_ALLOWED_IPS is empty: the admin console and /api/v1/system/*"
+  echo "!!  will refuse ALL requests (fail-closed) until you set your IPs in .env"
+fi
 
 # Ensure In-Built Local Storage Vault Directories
 sudo mkdir -p /var/nasven/storage/public /var/nasven/storage/private

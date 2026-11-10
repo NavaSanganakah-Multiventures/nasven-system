@@ -497,7 +497,7 @@ Access to the Superadmin Master Console (`admin.nasven.com`) and all platform-le
   3. `x-forwarded-for` (First proxy hop)
   4. Loopback (`127.0.0.1`)
 * **Emergency Bypass Header:** `x-admin-rescue-key: <ADMIN_EMERGENCY_KEY>`
-* **Emergency Bypass Query Parameter:** `?admin_rescue_key=<ADMIN_EMERGENCY_KEY>`
+* **Emergency Bypass Header:** `x-admin-rescue-key: <ADMIN_EMERGENCY_KEY>` (the query-parameter form was removed — it leaked into logs/referrers)
 
 ### 4.4 Error Responses
 * **IP Restricted (HTTP 403 Forbidden):**

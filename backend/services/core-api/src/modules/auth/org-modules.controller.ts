@@ -6,6 +6,7 @@
 
 import { Context } from 'hono';
 import { OrgModulesService } from './org-modules.service';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class OrgModulesController {
   public static async getModules(c: Context) {
@@ -18,7 +19,7 @@ export class OrgModulesController {
       const data = await OrgModulesService.getOrgModules(orgId);
       return c.json({ success: true, data });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'MODULES_FETCH_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'MODULES_FETCH_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -37,7 +38,7 @@ export class OrgModulesController {
       const data = await OrgModulesService.updateOrgModules(orgId, body.enabledModules);
       return c.json({ success: true, message: 'Organization modules updated successfully', data });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'MODULES_UPDATE_FAILED', message: err.message } }, 400);
+      return c.json({ success: false, error: { code: 'MODULES_UPDATE_FAILED', message: publicErrorMessage(err) } }, 400);
     }
   }
 }

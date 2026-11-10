@@ -6,6 +6,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class LmsLivePollsController {
   public static async raiseHand(c: Context) {
@@ -25,7 +26,7 @@ export class LmsLivePollsController {
       );
       return c.json({ success: true, data: res.rows[0] });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'HAND_RAISE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'HAND_RAISE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -49,7 +50,7 @@ export class LmsLivePollsController {
       );
       return c.json({ success: true, data: res.rows[0] }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'CREATE_POLL_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'CREATE_POLL_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -75,7 +76,7 @@ export class LmsLivePollsController {
       );
       return c.json({ success: true, data: res.rows[0] });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'VOTE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'VOTE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

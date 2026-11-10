@@ -7,6 +7,7 @@ import { Context } from 'hono';
 import { registerUser, loginUser, getMe } from './auth.service';
 import { AstrologyAuthContext } from './astrology-auth.middleware';
 import { attachSsoCookie } from '../../core/security/sso-cookie';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class AstrologyAuthController {
   public static async register(c: Context) {
@@ -23,7 +24,7 @@ export class AstrologyAuthController {
       return c.json({ success: true, data: result }, 201);
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'REGISTRATION_FAILED', message: err.message } },
+        { success: false, error: { code: 'REGISTRATION_FAILED', message: publicErrorMessage(err) } },
         400
       );
     }
@@ -46,7 +47,7 @@ export class AstrologyAuthController {
       return c.json({ success: true, data: result });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'AUTH_FAILED', message: err.message } },
+        { success: false, error: { code: 'AUTH_FAILED', message: publicErrorMessage(err) } },
         401
       );
     }
@@ -59,7 +60,7 @@ export class AstrologyAuthController {
       return c.json({ success: true, data: result });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'PROFILE_FAILED', message: err.message } },
+        { success: false, error: { code: 'PROFILE_FAILED', message: publicErrorMessage(err) } },
         err.message === 'User not found' ? 404 : 500
       );
     }

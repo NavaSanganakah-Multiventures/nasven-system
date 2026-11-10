@@ -7,6 +7,7 @@
 
 import { Context } from 'hono';
 import { WebhooksService } from './webhooks.service';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class WebhooksController {
   public static async listWebhooks(c: Context) {
@@ -19,7 +20,7 @@ export class WebhooksController {
       const webhooks = await WebhooksService.listWebhooks(orgId);
       return c.json({ success: true, data: { total: webhooks.length, webhooks } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LIST_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LIST_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -48,7 +49,7 @@ export class WebhooksController {
 
       return c.json({ success: true, data: { webhook } }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'CREATION_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'CREATION_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -68,7 +69,7 @@ export class WebhooksController {
 
       return c.json({ success: true, data: { webhook } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'UPDATE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'UPDATE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -87,7 +88,7 @@ export class WebhooksController {
 
       return c.json({ success: true, data: { message: 'Webhook deleted successfully' } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -106,7 +107,7 @@ export class WebhooksController {
 
       return c.json({ success: true, data: { message: 'Test ping dispatched', log } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'TEST_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'TEST_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -123,7 +124,7 @@ export class WebhooksController {
       const logs = await WebhooksService.listWebhookLogs(orgId, webhookId, limit);
       return c.json({ success: true, data: { total: logs.length, logs } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LOGS_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LOGS_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

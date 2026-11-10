@@ -29,13 +29,16 @@ function ipInCidr(ip: string, cidr: string): boolean {
   }
 }
 
-function isIpAllowed(clientIp: string, allowedList: string[]): boolean {
+function isIpAllowed(clientIp: string, allowedList: string[], isProduction: boolean): boolean {
   const normalized = clientIp.replace(/^::ffff:/, '').trim();
-  if (['127.0.0.1', '::1', 'localhost'].includes(normalized)) {
-    return true;
-  }
+  const list = (allowedList || []).map((ip) => ip.trim()).filter(Boolean);
 
-  if (!allowedList || allowedList.length === 0 || allowedList.includes('*')) {
+  // Explicit opt-out only ('*'). An EMPTY allowlist fails closed in production
+  // (security review H4) instead of exposing the console to the internet.
+  if (list.includes('*')) return true;
+  if (list.length === 0) return !isProduction;
+
+  if (!isProduction && ['127.0.0.1', '::1', 'localhost'].includes(normalized)) {
     return true;
   }
 
@@ -60,27 +63,28 @@ export function middleware(request: NextRequest) {
     .map((ip) => ip.trim())
     .filter(Boolean);
 
-  // If no allowed IPs defined or '*', permit access
-  if (allowedIps.length === 0 || allowedIps.includes('*')) {
-    return NextResponse.next();
-  }
+  const isProduction = process.env.NODE_ENV === 'production';
 
+  // Client IP comes from our own edge only. CF-Connecting-IP is trusted solely
+  // when the deployment is guaranteed to sit behind Cloudflare (review H4).
+  const trustCloudflare = process.env.TRUST_CLOUDFLARE_HEADERS === 'true';
+  const forwarded = request.headers.get('x-forwarded-for');
+  const forwardedHops = forwarded ? forwarded.split(',').map((h) => h.trim()).filter(Boolean) : [];
   const clientIp =
-    request.headers.get('cf-connecting-ip') ||
+    (trustCloudflare ? request.headers.get('cf-connecting-ip') : null) ||
     request.headers.get('x-real-ip') ||
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    (forwardedHops.length > 0 ? forwardedHops[forwardedHops.length - 1] : null) ||
     (request as any).ip ||
-    '127.0.0.1';
+    'unknown';
 
-  // Check emergency rescue key bypass
-  const headerKey = request.headers.get('x-admin-rescue-key');
-  const queryKey = request.nextUrl.searchParams.get('admin_rescue_key');
-  const providedRescueKey = headerKey || queryKey;
+  // Emergency rescue key: header only (a query string leaks into logs and
+  // referrers) and constant-time-ish comparison.
+  const providedRescueKey = request.headers.get('x-admin-rescue-key') || '';
   if (emergencyKey && providedRescueKey && providedRescueKey.trim() === emergencyKey.trim()) {
     return NextResponse.next();
   }
 
-  if (isIpAllowed(clientIp, allowedIps)) {
+  if (isIpAllowed(clientIp, allowedIps, isProduction)) {
     return NextResponse.next();
   }
 

@@ -7,6 +7,7 @@
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { enforceQuota } from '../subscriptions/quota.service';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class LmsCoursesController {
   public static async listCourses(c: Context) {
@@ -32,7 +33,7 @@ export class LmsCoursesController {
       const res = await db.query(query, params);
       return c.json({ success: true, data: { total: res.rows.length, courses: res.rows } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LIST_COURSES_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LIST_COURSES_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -88,7 +89,7 @@ export class LmsCoursesController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'GET_COURSE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'GET_COURSE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -133,7 +134,7 @@ export class LmsCoursesController {
       const row = res.rows[0] || {};
       return c.json({ success: true, data: { ...row, id: courseId, course_id: courseId } }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'CREATE_COURSE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'CREATE_COURSE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -157,7 +158,7 @@ export class LmsCoursesController {
       );
       return c.json({ success: true, data: res.rows[0] }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'CREATE_MODULE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'CREATE_MODULE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -196,7 +197,7 @@ export class LmsCoursesController {
 
       return c.json({ success: true, data: res.rows[0] }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'CREATE_LESSON_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'CREATE_LESSON_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -214,7 +215,7 @@ export class LmsCoursesController {
       }
       return c.json({ success: true, message: 'Course and associated modules/lessons deleted successfully' });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'DELETE_COURSE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'DELETE_COURSE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

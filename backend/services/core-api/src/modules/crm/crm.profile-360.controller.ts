@@ -6,6 +6,7 @@
 
 import { Context } from 'hono';
 import { CrmProfile360Service } from './crm.profile-360.service';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class CrmProfile360Controller {
   public static async getProfile360(c: Context) {
@@ -23,7 +24,7 @@ export class CrmProfile360Controller {
       if (err.message === 'Contact not found') {
         return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Contact not found' } }, 404);
       }
-      return c.json({ success: false, error: { code: 'PROFILE_360_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'PROFILE_360_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

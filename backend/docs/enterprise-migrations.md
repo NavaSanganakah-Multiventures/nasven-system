@@ -88,12 +88,17 @@ curl -X GET https://api.nasven.com/api/v1/system/migrations/status
 ### 4.2 Apply Pending Migrations (`POST /api/v1/system/migrations/apply`)
 Executes all pending migrations sequentially inside atomic transactions.
 
-**Security:** Protected by header `X-Migration-Secret: <MIGRATION_ADMIN_SECRET>`.
+**Security:** Requires a superadmin JWT (`Authorization: Bearer <token>`) AND the
+superadmin IP perimeter. The `X-Migration-Secret` header is an optional second
+factor and is **never** committed to this repository — read it from the server
+environment (`MIGRATION_ADMIN_SECRET`) when you need it.
 
 **cURL Request:**
 ```bash
 curl -X POST https://api.nasven.com/api/v1/system/migrations/apply \
-  -H "X-Migration-Secret: nasven-migration-secure-key-2026"
+  -H "Authorization: Bearer $NASVEN_SUPERADMIN_JWT"
+# optional second factor:
+#   -H "X-Migration-Secret: $MIGRATION_ADMIN_SECRET"
 ```
 
 **Response Payload (HTTP 200 OK):**

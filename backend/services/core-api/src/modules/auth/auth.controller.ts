@@ -11,6 +11,7 @@ import { PasswordResetService } from './password-reset.service';
 import { TwoFactorController } from './two-factor.controller';
 import { extractClientContext } from '../../core/security/client-context';
 import { enforceQuota } from '../subscriptions/quota.service';
+import { publicErrorMessage } from '../../core/http/error-response';
 
 export class AuthController {
   public static async register(c: Context) {
@@ -25,7 +26,7 @@ export class AuthController {
       const result = await AuthService.register(body);
       return c.json({ success: true, message: 'User registered successfully', data: result }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'REGISTRATION_FAILED', message: err.message } }, 400);
+      return c.json({ success: false, error: { code: 'REGISTRATION_FAILED', message: publicErrorMessage(err) } }, 400);
     }
   }
 
@@ -50,7 +51,7 @@ export class AuthController {
       const result = await AuthService.login(body.email, body.password, clientCtx);
       return c.json({ success: true, data: result });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'AUTH_FAILED', message: err.message } }, 401);
+      return c.json({ success: false, error: { code: 'AUTH_FAILED', message: publicErrorMessage(err) } }, 401);
     }
   }
 
@@ -79,10 +80,10 @@ export class AuthController {
           400
         );
       }
-      const result = await PasswordResetService.forgotPassword(body.email);
+      const result = await PasswordResetService.forgotPassword(body.email, extractClientContext(c));
       return c.json({ success: true, data: result });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'FORGOT_FAILED', message: err.message } }, 400);
+      return c.json({ success: false, error: { code: 'FORGOT_FAILED', message: publicErrorMessage(err) } }, 400);
     }
   }
 
@@ -95,10 +96,15 @@ export class AuthController {
           400
         );
       }
-      const result = await PasswordResetService.resetPassword(body.email, body.otp, body.newPassword);
+      const result = await PasswordResetService.resetPassword(
+        body.email,
+        body.otp,
+        body.newPassword,
+        extractClientContext(c)
+      );
       return c.json({ success: true, data: result });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'RESET_FAILED', message: err.message } }, 400);
+      return c.json({ success: false, error: { code: 'RESET_FAILED', message: publicErrorMessage(err) } }, 400);
     }
   }
 
@@ -107,14 +113,16 @@ export class AuthController {
       const body = await c.req.json().catch(() => ({}));
       const cookie = c.req.header('cookie') || '';
       const m = cookie.match(/nasven_refresh_token=([^;]+)/);
-      const token = body?.refreshToken || (m ? decodeURIComponent(m[1].trim()) : null);
+      // Security review H3: the HttpOnly cookie is the primary credential.
+      // A body token is still accepted for API clients that cannot use cookies.
+      const token = (m ? decodeURIComponent(m[1].trim()) : null) || body?.refreshToken || null;
       if (!token) {
         return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'refreshToken is required' } }, 400);
       }
       const result = await AuthService.refreshAccessToken(token);
       return c.json({ success: true, data: result });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'REFRESH_FAILED', message: err.message } }, 401);
+      return c.json({ success: false, error: { code: 'REFRESH_FAILED', message: publicErrorMessage(err) } }, 401);
     }
   }
 
@@ -126,7 +134,7 @@ export class AuthController {
       }
       return c.json({ success: true, message: 'Logged out successfully' });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LOGOUT_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LOGOUT_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -140,6 +148,9 @@ export class AuthController {
         orgId: user?.orgId,
         role: user?.role,
         permissions: user?.permissions,
+        // Review L4: the console verifies superadmin status from this response,
+        // never from a value the browser can edit.
+        isSuperAdmin: user?.isSuperAdmin === true,
       },
     });
   }
@@ -150,7 +161,7 @@ export class AuthController {
       const members = await MemberService.listOrgMembers(orgId);
       return c.json({ success: true, data: { total: members.length, members } });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'LIST_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'LIST_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 
@@ -188,7 +199,7 @@ export class AuthController {
       );
       return c.json({ success: true, data: member }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'CREATE_FAILED', message: err.message } }, 400);
+      return c.json({ success: false, error: { code: 'CREATE_FAILED', message: publicErrorMessage(err) } }, 400);
     }
   }
 
@@ -202,7 +213,7 @@ export class AuthController {
       }
       return c.json({ success: true, message: 'Member removed successfully' });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: err.message } }, 500);
+      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: publicErrorMessage(err) } }, 500);
     }
   }
 }

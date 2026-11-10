@@ -8,7 +8,7 @@ import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
 
 export class OrgSwitchService {
-  public static async switchOrg(userId: string, requestedOrgId: string) {
+  public static async switchOrg(userId: string, requestedOrgId: string, sessionId?: string) {
     const userRes = await db.query('SELECT email, is_superadmin FROM users WHERE id = $1', [userId]);
     if (userRes.rows.length === 0) {
       throw new Error('User not found');
@@ -33,6 +33,7 @@ export class OrgSwitchService {
       const accessToken = CryptoEngine.signAccessToken({
         userId,
         email: user.email,
+        sessionId,
         orgId: requestedOrgId,
         role: membership.role,
         permissions: membership.permissions || [],
@@ -54,6 +55,7 @@ export class OrgSwitchService {
     const accessToken = CryptoEngine.signAccessToken({
       userId,
       email: user.email,
+      sessionId,
       orgId: requestedOrgId,
       role: 'OWNER',
       permissions: ['*'],

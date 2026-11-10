@@ -28,6 +28,14 @@
 
 (proxy_opts) {
     header_up Host {host}
+    # Security review H4: never forward client-supplied forwarding headers.
+    # Anything the browser sends is stripped first, then our own edge value is
+    # written, so a spoofed CF-Connecting-IP / X-Real-IP can never reach the API.
+    header_up -CF-Connecting-IP
+    header_up -CF-IPCountry
+    header_up -X-Real-IP
+    header_up -X-Forwarded-For
+    header_up -Forwarded
     header_up X-Real-IP {remote_host}
     header_up X-Forwarded-For {remote_host}
     header_up X-Forwarded-Proto {scheme}
