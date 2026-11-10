@@ -88,16 +88,18 @@ export class CrmProfile360Service {
          FROM lms_batch_students bs
          JOIN lms_batches b ON b.batch_id = bs.batch_id
          LEFT JOIN users u ON bs.student_id = u.id::text
-         WHERE (b.org_id = $1::text OR b.org_id = $1::varchar) AND (
+         WHERE b.org_id = $1::text AND (
            bs.contact_id = $2
            OR ($3::text IS NOT NULL AND u.email IS NOT NULL AND LOWER(u.email) = LOWER($3))
            OR ($4::text IS NOT NULL AND bs.guardian_phone = $4)
          )
-         ORDER BY bs.created_at DESC`,
+         ORDER BY bs.created_at DESC LIMIT 25`,
         [orgId, contactId, email || null, phone || null]
       ),
 
       // 5. Communications & Voice Call Recordings
+      //    recipient/sender filters are served by idx_ext_logs_org_recipient and
+      //    idx_ext_logs_org_sender (migration 0039).
       db.query(
         `SELECT id, channel, direction, recipient, sender, status,
                 duration_seconds, recording_url, payload_summary, created_at

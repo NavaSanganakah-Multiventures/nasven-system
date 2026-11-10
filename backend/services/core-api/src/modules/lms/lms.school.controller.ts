@@ -7,6 +7,7 @@
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { EventBus } from '../../core/events/event.bus';
+import { asContactId, resolveContactIdForUser } from '../../core/mesh/contact-resolver';
 
 export class LmsSchoolController {
   // 1. Batches / Classes
@@ -52,18 +53,17 @@ export class LmsSchoolController {
     }
     const id = `bs_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
 
-    let contactId = body.contactId || body.contact_id || null;
-    if (!contactId) {
-      const contactLookup = await db.query(
-        `SELECT c.id FROM crm_contacts c
-         JOIN users u ON LOWER(c.email) = LOWER(u.email) OR c.phone = u.phone
-         WHERE c.org_id = $1 AND u.id = $2 LIMIT 1`,
-        [orgId, body.studentId]
-      );
-      if (contactLookup.rows.length > 0) contactId = contactLookup.rows[0].id;
+    // A non-UUID value would hit a UUID column and surface as a 22P02 500.
+    const rawContactId = body.contactId ?? body.contact_id ?? null;
+    const contactId = asContactId(rawContactId);
+    if (rawContactId && !contactId) {
+      return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'contactId must be a UUID' } }, 400);
     }
 
     try {
+      // Mesh link: explicit contact, else the CRM contact behind the student.
+      const linkedContactId = contactId || (await resolveContactIdForUser(orgId, body.studentId));
+
       const res = await db.query(
         `INSERT INTO lms_batch_students (
            id, org_id, batch_id, student_id, contact_id, roll_number, admission_number,
@@ -74,7 +74,7 @@ export class LmsSchoolController {
            roll_number = EXCLUDED.roll_number, guardian_phone = EXCLUDED.guardian_phone
          RETURNING *`,
         [
-          id, orgId, batchId, body.studentId, contactId, body.rollNumber || null, body.admissionNumber || null,
+          id, orgId, batchId, body.studentId, linkedContactId, body.rollNumber || null, body.admissionNumber || null,
           body.guardianName || null, body.guardianPhone || null, body.guardianEmail || null,
           body.dateOfBirth || null, body.bloodGroup || null, body.address || null,
         ]

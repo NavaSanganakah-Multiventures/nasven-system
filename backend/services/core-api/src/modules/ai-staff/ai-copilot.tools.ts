@@ -5,6 +5,7 @@
  */
 
 import { db } from '../../core/db/pool';
+import { localDateString } from '../../core/time/org-clock';
 
 /**
  * The only statuses that mean "money is still owed". The schema defines
@@ -12,6 +13,10 @@ import { db } from '../../core/db/pool';
  * returns zero rows, which is how this list was wrong once already.
  */
 export const OVERDUE_INVOICE_STATUSES = ['ISSUED', 'PARTIALLY_PAID'] as const;
+
+/** Rows the chat card shows. Totals always come from a separate aggregate. */
+export const OVERDUE_INVOICE_PAGE_SIZE = 10;
+export const ABSENTEE_PAGE_SIZE = 15;
 
 export interface CopilotToolResult {
   tool: string;
@@ -23,34 +28,55 @@ export interface CopilotToolResult {
 
 export class CopilotTools {
   public static async getOverdueInvoices(orgId: string): Promise<CopilotToolResult> {
-    const res = await db.query(
-      `SELECT id, invoice_number, customer_name, total_amount, paid_amount,
-              (total_amount - paid_amount) AS balance, due_date
-       FROM books_invoices
-       WHERE org_id = $1
-         AND is_deleted = FALSE
-         AND status IN (${OVERDUE_INVOICE_STATUSES.map((_, i) => `$${i + 2}`).join(', ')})
-         AND (total_amount - paid_amount) > 0
-       ORDER BY due_date ASC NULLS LAST LIMIT 10`,
-      [orgId, ...OVERDUE_INVOICE_STATUSES]
-    );
+    const statusPlaceholders = OVERDUE_INVOICE_STATUSES.map((_, i) => `$${i + 2}`).join(', ');
+    const params = [orgId, ...OVERDUE_INVOICE_STATUSES];
 
-    const invoices = res.rows;
-    const totalBalance = invoices.reduce((sum, inv) => sum + Number(inv.balance || 0), 0);
+    // The card is paged; the headline number is the org-wide truth. Summing the
+    // page made the copilot under-report dues as soon as an org had >10 invoices.
+    const [listRes, totalsRes] = await Promise.all([
+      db.query(
+        `SELECT id, invoice_number, customer_name, total_amount, paid_amount,
+                (total_amount - paid_amount) AS balance, due_date
+         FROM books_invoices
+         WHERE org_id = $1
+           AND is_deleted = FALSE
+           AND status IN (${statusPlaceholders})
+           AND (total_amount - paid_amount) > 0
+         ORDER BY due_date ASC NULLS LAST LIMIT ${OVERDUE_INVOICE_PAGE_SIZE}`,
+        params
+      ),
+      db.query(
+        `SELECT COUNT(*)::int AS invoice_count,
+                COALESCE(SUM(total_amount - paid_amount), 0) AS balance_total
+         FROM books_invoices
+         WHERE org_id = $1
+           AND is_deleted = FALSE
+           AND status IN (${statusPlaceholders})
+           AND (total_amount - paid_amount) > 0`,
+        params
+      ),
+    ]);
+
+    const invoices = listRes.rows;
+    const invoiceCount = Number(totalsRes.rows[0]?.invoice_count || 0);
+    const totalBalance = Number(totalsRes.rows[0]?.balance_total || 0);
 
     return {
       tool: 'books.list_overdue_invoices',
       success: true,
       data: invoices,
-      summary: invoices.length > 0
-        ? `Kul ${invoices.length} overdue invoices mile, jinka kul bakaya ₹${totalBalance.toLocaleString('en-IN')} hai.`
+      summary: invoiceCount > 0
+        ? `Kul ${invoiceCount} overdue invoices, kul bakaya ₹${totalBalance.toLocaleString('en-IN')}.` +
+          (invoiceCount > invoices.length ? ` Sabse purane ${invoices.length} niche diye gaye hain.` : '')
         : 'Abhi koi overdue invoice nahi hai. Sabhi hisab barabar hain.',
       uiCardType: 'invoices',
     };
   }
 
   public static async getTodayAbsentees(orgId: string): Promise<CopilotToolResult> {
-    const today = new Date().toISOString().split('T')[0];
+    // "Aaj" means today in the tenant's timezone. toISOString() is UTC, which
+    // reports yesterday's attendance between 00:00 and 05:30 IST.
+    const today = localDateString(new Date());
     const res = await db.query(
       `SELECT da.student_id, da.remarks, da.attendance_date,
               COALESCE(sr.first_name, u.full_name, 'Student') AS first_name,
@@ -65,7 +91,7 @@ export class CopilotTools {
        LEFT JOIN users u ON da.student_id = u.id::text
        LEFT JOIN lms_batches b ON da.batch_id = b.batch_id
        WHERE da.org_id = $1::text AND da.attendance_date = $2 AND da.status = 'ABSENT'
-       ORDER BY current_class, first_name LIMIT 15`,
+       ORDER BY current_class, first_name LIMIT ${ABSENTEE_PAGE_SIZE}`,
       [orgId, today]
     );
 
@@ -82,7 +108,8 @@ export class CopilotTools {
       success: true,
       data: absentees,
       summary: absentees.length > 0
-        ? `Aaj kul ${absentees.length} vidyarthi anupasthit (absent) darj hain.`
+        ? `Aaj (${today}) kul ${absentees.length} vidyarthi anupasthit (absent) darj hain.` +
+          (absentees.length === ABSENTEE_PAGE_SIZE ? ` Pehle ${ABSENTEE_PAGE_SIZE} dikhaye gaye hain.` : '')
         : 'Aaj sabhi vidyarthi upasthit (present) hain ya attendance abhi li ja rahi hai.',
       uiCardType: 'absentees',
     };

@@ -79,10 +79,13 @@ async function runTests() {
         'idx_ai_chat_msg_conv',
         'idx_desk_tickets_contact',
         'idx_lms_batch_students_contact',
-        'idx_ext_logs_contact'
+        'idx_ext_logs_contact',
+        'idx_crm_org_phone',
+        'idx_ext_logs_org_recipient',
+        'idx_ext_logs_org_sender'
       )
     `);
-    assert(idxRes.rows.length === 5, 'All 5 Migration 0039 composite indexes exist');
+    assert(idxRes.rows.length === 8, 'All 8 Migration 0039 indexes exist (mesh reads included)');
 
     // 4. Books Customer Creation -> Syncs to crm_contacts (Rule 09)
     const testCustEmail = `copilot.cust.${Date.now()}@navasanganakah.com`;
@@ -107,6 +110,20 @@ async function runTests() {
     // 5. Books Unified Listing
     const unifiedList = await BooksCustomersService.listUnifiedCustomers(testOrgId, 'Radhakrishnan');
     assert(unifiedList.customers.some((c) => c.email === testCustEmail), 'Unified listing returns newly created customer');
+
+    // 5b. A repeat POST must reuse the contact, not create a duplicate (Rule 09)
+    const sameCustomerAgain = await BooksCustomersService.createOrUpsertCustomer(testOrgId, {
+      name: 'Dr. Radhakrishnan',
+      email: testCustEmail.toUpperCase(),
+      phone: '+919988776655',
+      gstin: '23AAAAA0000A1Z5',
+    });
+    assert(sameCustomerAgain.id === newCustomer.id, 'Repeat customer POST upserts the same contact', String(sameCustomerAgain.id));
+    const duplicateCount = await db.query(
+      `SELECT COUNT(*)::int AS c FROM crm_contacts WHERE org_id = $1 AND LOWER(email) = LOWER($2)`,
+      [testOrgId, testCustEmail]
+    );
+    assert(Number(duplicateCount.rows[0]?.c) === 1, 'Only one crm_contacts row exists for that email');
 
     // 6. AI Copilot Chat: Overdue Invoices Tool
     const invoiceChat = await AiCopilotService.chat(
@@ -193,6 +210,47 @@ async function runTests() {
     const history = await AiCopilotService.getConversation(testOrgId, testUserId, conversationId);
     assert(Boolean(history.conversation), 'Conversation metadata retrieved');
     assert(history.messages.length >= 10, 'All 5 user and 5 assistant messages persisted in ai_chat_messages');
+
+    // 11b. Chat sessions are scoped to one user inside the org, not to the org
+    const otherUserRes = await db.query(
+      `SELECT id FROM users WHERE id <> $1 ORDER BY id ASC LIMIT 1`,
+      [testUserId]
+    );
+    if (otherUserRes.rows.length > 0) {
+      const otherUserId = otherUserRes.rows[0].id;
+      const foreignConvId = await AiCopilotService.getOrCreateConversation(
+        testOrgId,
+        otherUserId,
+        conversationId
+      );
+      assert(foreignConvId !== conversationId, "Another user's conversationId is never reused");
+
+      const foreignMessages = await db.query(
+        `SELECT COUNT(*)::int AS c FROM ai_chat_messages WHERE conversation_id = $1`,
+        [foreignConvId]
+      );
+      assert(Number(foreignMessages.rows[0]?.c) === 0, 'No message is written into another user conversation');
+
+      let foreignReadBlocked = false;
+      try {
+        await AiCopilotService.getConversation(testOrgId, otherUserId, conversationId);
+      } catch {
+        foreignReadBlocked = true;
+      }
+      assert(foreignReadBlocked, 'Another user cannot read the conversation');
+
+      let crossOrgBlocked = false;
+      try {
+        await AiCopilotService.getConversation('00000000-0000-0000-0000-0000000000ff', testUserId, conversationId);
+      } catch {
+        crossOrgBlocked = true;
+      }
+      assert(crossOrgBlocked, 'Another org cannot read the conversation');
+
+      await db.query(`DELETE FROM ai_chat_conversations WHERE id = $1`, [foreignConvId]);
+    } else {
+      console.log('[SKIP] User-isolation checks need a second users row');
+    }
 
     // 12. CRM Profile 360 with Unified Mesh
     // Insert a test desk ticket linked to the contact

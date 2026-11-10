@@ -8,16 +8,25 @@ import { db } from '../../core/db/pool';
 import { CryptoEngine } from '../../core/security/crypto';
 import { PlivoVoiceProvider } from './providers/plivo-voice.provider';
 import { PlivoSmsProvider } from './providers/plivo-sms.provider';
+import {
+  asContactId,
+  resolveContactIdByPhone,
+} from '../../core/mesh/contact-resolver';
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export { asContactId };
 
 /**
- * `contact_id` is a UUID FK to crm_contacts. A caller may pass a lead/deal id by
- * mistake; writing that would fail the insert (22P02) and lose the call log, so
- * anything that is not a UUID is stored as NULL instead.
+ * The mesh link for a telephony row: an explicit `contactId` when it is a real
+ * UUID, otherwise the contact that owns this phone number (indexed lookup).
+ * A lead/deal id is never written here — a UUID-shaped lead id would satisfy the
+ * FK *format* and then fail the FK *constraint* (23503) after the call is already
+ * bridged, losing the log.
  */
-export const asContactId = (value?: string | null): string | null =>
-  value && UUID_PATTERN.test(value) ? value : null;
+const meshContactId = async (
+  orgId: string,
+  contactId?: string | null,
+  phone?: string | null
+): Promise<string | null> => asContactId(contactId) || (await resolveContactIdByPhone(orgId, phone));
 
 export class PlivoService {
   private static voiceProvider = new PlivoVoiceProvider();
@@ -63,7 +72,7 @@ export class PlivoService {
       [
         orgId,
         extensionId,
-        asContactId(payload.contactId || payload.leadId),
+        await meshContactId(orgId, payload.contactId, payload.contactPhone),
         payload.agentPhone,
         payload.contactPhone,
         callResult.callUuid,
@@ -95,7 +104,7 @@ export class PlivoService {
       [
         orgId,
         extensionId,
-        asContactId(payload.contactId || payload.leadId),
+        await meshContactId(orgId, payload.contactId, payload.to),
         payload.from || config.defaultCallerId || '+910000000000',
         payload.to,
         msgResult.messageId,

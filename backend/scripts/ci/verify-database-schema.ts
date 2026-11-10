@@ -124,6 +124,9 @@ const EXPECTED_INDEXES = [
   'idx_ai_chat_msg_conv',
   'idx_lms_batch_students_contact',
   'idx_ext_logs_contact',
+  'idx_crm_org_phone',
+  'idx_ext_logs_org_recipient',
+  'idx_ext_logs_org_sender',
 ];
 
 async function verifyDatabaseSchema() {

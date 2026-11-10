@@ -196,6 +196,7 @@ Phase 1 introduces the Conversational Copilot: an interactive, conversational ch
   * UI Card Types: `'invoices'` | `'absentees'` | `'tickets'` | `'deals'` | `'policy'`
 * **`GET /api/v1/ai-staff/conversations`**
   * Returns list of user's active conversations sorted by `updated_at DESC`.
+  * Every conversation is scoped to one `(org_id, user_id)` pair: another user's `conversationId` is never reused, read or written, even inside the same organisation.
 * **`GET /api/v1/ai-staff/conversations/:id`**
   * Returns full chronological message history for the conversation.
 * **`DELETE /api/v1/ai-staff/conversations/:id`**
@@ -206,5 +207,5 @@ Phase 1 introduces the Conversational Copilot: an interactive, conversational ch
 2. `lms.list_absentees`: Live query of daily attendance records for `status = 'ABSENT'` joined with scholar register and guardian contacts.
 3. `desk.list_tickets`: Live query of open support tickets prioritized by SLA urgency.
 4. `crm.pipeline_summary`: Aggregated deal pipeline volume grouped by stages.
-5. `policy.create_and_activate`: Automated natural language compilation into `agent_policies` with immediate 24x7 autonomous background scheduling.
+5. `policy.create_draft`: natural-language compilation into a **DRAFT** `agent_policies` row plus a dry-run preview (affected records, amount, warnings). Nothing goes live from chat: activation is a separate explicit call (`POST /api/v1/ai-staff/policies/:id/status`), per Rule 14 §4.2.
 

@@ -296,6 +296,8 @@ Authorization: Bearer <ACCESS_TOKEN>
 ### 2.10 Register / Upsert Customer (Unified CRM Contact - Rule 09)
 `POST https://api.nasven.com/api/v1/books/customers`
 
+Dedupe key: `email` (case-insensitive) first, then `phone`. A repeat POST for an existing customer updates that `crm_contacts` row (fills blank email/phone, merges `custom_fields`) and returns HTTP 201 with the same `id` — it never creates a second contact.
+
 **Request Body:**
 ```json
 {

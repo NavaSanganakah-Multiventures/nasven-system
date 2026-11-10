@@ -76,3 +76,9 @@ export const startOfLocalDayUtc = (date: Date, timezone?: string | null): Date =
   const localMidnightAsUtc = Date.UTC(parts.year, parts.month - 1, parts.day, 0, 0, 0, 0);
   return new Date(localMidnightAsUtc - parts.offsetMinutes * 60 * 1000);
 };
+
+/** Local calendar date (YYYY-MM-DD) of an instant in the organization's timezone. */
+export const localDateString = (date: Date, timezone?: string | null): string => {
+  const parts = zonedParts(date, timezone);
+  return `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
+};

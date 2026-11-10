@@ -53,6 +53,18 @@ CREATE INDEX IF NOT EXISTS idx_lms_batch_students_contact
 CREATE INDEX IF NOT EXISTS idx_ext_logs_contact 
     ON extension_activity_logs (contact_id);
 
+-- Lookup indexes for the mesh read paths. The contact resolver matches a user or
+-- a phone number to a contact, and profile-360 reads comms by recipient/sender;
+-- without these every such lookup scanned the whole table.
+CREATE INDEX IF NOT EXISTS idx_crm_org_phone 
+    ON crm_contacts (org_id, phone);
+
+CREATE INDEX IF NOT EXISTS idx_ext_logs_org_recipient 
+    ON extension_activity_logs (org_id, recipient);
+
+CREATE INDEX IF NOT EXISTS idx_ext_logs_org_sender 
+    ON extension_activity_logs (org_id, sender);
+
 -- 5. Backfill historical records where possible.
 --    Email and phone are NOT unique, so a plain join can pick an arbitrary
 --    contact. DISTINCT ON + a stable ORDER BY makes the choice deterministic

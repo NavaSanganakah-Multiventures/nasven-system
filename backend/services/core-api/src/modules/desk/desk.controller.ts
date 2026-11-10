@@ -8,6 +8,12 @@ import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { calculateTicketSla } from './desk.sla';
 import { EventBus } from '../../core/events/event.bus';
+import { asContactId, resolveContactIdForUser } from '../../core/mesh/contact-resolver';
+import {
+  buildTicketListQuery,
+  TICKET_DETAIL_COLUMNS,
+  TICKET_JOINS,
+} from './desk.tickets.query';
 
 export class DeskController {
   public static async listTickets(c: Context) {
@@ -15,57 +21,22 @@ export class DeskController {
     const status = c.req.query('status');
     const priority = c.req.query('priority');
     const slaFilter = c.req.query('sla');
-    const contactId = c.req.query('contactId');
+    const rawContactId = c.req.query('contactId');
+    const contactId = asContactId(rawContactId);
+    if (rawContactId && !contactId) {
+      return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'contactId must be a UUID' } }, 400);
+    }
     const limit = Math.min(Number(c.req.query('limit') || 50), 100);
     const offset = Math.max(Number(c.req.query('offset') || 0), 0);
 
     try {
-      const conditions: string[] = ['t.org_id = $1'];
-      const params: any[] = [orgId];
+      const query = buildTicketListQuery({ orgId, status, priority, contactId, limit, offset });
+      const [res, countRes] = await Promise.all([
+        db.query(query.text, query.params),
+        db.query(query.countText, query.countParams),
+      ]);
 
-      if (status && status !== 'ALL') {
-        params.push(status);
-        conditions.push(`t.status = $${params.length}`);
-      }
-      if (priority && priority !== 'ALL') {
-        params.push(priority);
-        conditions.push(`t.priority = $${params.length}`);
-      }
-      if (contactId) {
-        params.push(contactId);
-        conditions.push(`t.contact_id = $${params.length}`);
-      }
-
-      params.push(limit, offset);
-
-      const query = `
-        SELECT 
-          t.id, t.org_id, t.creator_id, t.assigned_to, t.contact_id, t.subject, t.description,
-          t.priority, t.status, t.sla_due_at, t.is_escalated, t.resolved_at,
-          t.created_at, t.updated_at,
-          u_creator.full_name AS creator_name, u_creator.email AS creator_email,
-          u_assigned.full_name AS assigned_name, u_assigned.email AS assigned_email,
-          TRIM(CONCAT(c.first_name, ' ', COALESCE(c.last_name, ''))) AS contact_name,
-          c.email AS contact_email, c.phone AS contact_phone
-        FROM desk_tickets t
-        LEFT JOIN users u_creator ON t.creator_id = u_creator.id
-        LEFT JOIN users u_assigned ON t.assigned_to = u_assigned.id
-        LEFT JOIN crm_contacts c ON t.contact_id = c.id
-        WHERE ${conditions.join(' AND ')}
-        ORDER BY t.created_at DESC
-        LIMIT $${params.length - 1} OFFSET $${params.length}
-      `;
-
-      const res = await db.query(query, params);
-      const countRes = await db.query(
-        `SELECT COUNT(*) FROM desk_tickets t WHERE ${conditions.join(' AND ')}`,
-        params.slice(0, params.length - 2)
-      );
-
-      let tickets = res.rows.map((ticket: any) => ({
-        ...ticket,
-        sla: calculateTicketSla(ticket),
-      }));
+      let tickets = res.rows.map((ticket: any) => ({ ...ticket, sla: calculateTicketSla(ticket) }));
 
       if (slaFilter === 'breached') {
         tickets = tickets.filter((t: any) => t.sla.isBreached);
@@ -88,17 +59,7 @@ export class DeskController {
 
     try {
       const res = await db.query(
-        `SELECT 
-           t.*, 
-           u_creator.full_name AS creator_name, u_creator.email AS creator_email,
-           u_assigned.full_name AS assigned_name, u_assigned.email AS assigned_email,
-           TRIM(CONCAT(c.first_name, ' ', COALESCE(c.last_name, ''))) AS contact_name,
-           c.email AS contact_email, c.phone AS contact_phone
-         FROM desk_tickets t
-         LEFT JOIN users u_creator ON t.creator_id = u_creator.id
-         LEFT JOIN users u_assigned ON t.assigned_to = u_assigned.id
-         LEFT JOIN crm_contacts c ON t.contact_id = c.id
-         WHERE t.org_id = $1 AND t.id = $2`,
+        `SELECT ${TICKET_DETAIL_COLUMNS} ${TICKET_JOINS} WHERE t.org_id = $1 AND t.id = $2`,
         [orgId, id]
       );
 
@@ -115,21 +76,17 @@ export class DeskController {
   public static async createTicket(c: Context) {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
     const creatorId = c.get('user')?.userId;
-    const body = await c.req.json();
+    const body = await c.req.json().catch(() => ({}) as any);
 
     if (!body.subject || !body.subject.trim()) {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'subject is required' } }, 400);
     }
 
-    let contactId = body.contactId || body.contact_id || null;
-    if (!contactId && creatorId) {
-      const contactLookup = await db.query(
-        `SELECT c.id FROM crm_contacts c
-         JOIN users u ON LOWER(c.email) = LOWER(u.email) OR c.phone = u.phone
-         WHERE c.org_id = $1 AND u.id = $2 LIMIT 1`,
-        [orgId, creatorId]
-      );
-      if (contactLookup.rows.length > 0) contactId = contactLookup.rows[0].id;
+    // A non-UUID value would hit a UUID column and surface as a 22P02 500.
+    const rawContactId = body.contactId ?? body.contact_id ?? null;
+    const contactId = asContactId(rawContactId);
+    if (rawContactId && !contactId) {
+      return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'contactId must be a UUID' } }, 400);
     }
 
     const priority = (body.priority || 'MEDIUM').toUpperCase();
@@ -137,12 +94,17 @@ export class DeskController {
     const slaDueAt = new Date(Date.now() + slaHours * 3600 * 1000).toISOString();
 
     try {
+      // Mesh link: explicit contact, else the contact behind the ticket creator.
+      // Indexed, deterministic and inside the try so a lookup failure is a 500,
+      // not an unhandled rejection.
+      const linkedContactId = contactId || (await resolveContactIdForUser(orgId, creatorId));
+
       const res = await db.query(
         `INSERT INTO desk_tickets (
            org_id, creator_id, contact_id, subject, description, priority, status, sla_due_at
          ) VALUES ($1, $2, $3, $4, $5, $6, 'OPEN', $7)
          RETURNING *`,
-        [orgId, creatorId, contactId, body.subject.trim(), body.description || null, priority, slaDueAt]
+        [orgId, creatorId, linkedContactId, body.subject.trim(), body.description || null, priority, slaDueAt]
       );
 
       const ticket = { ...res.rows[0], sla: calculateTicketSla(res.rows[0]) };
@@ -153,7 +115,7 @@ export class DeskController {
         eventType: 'ticket.created',
         entityType: 'desk_ticket',
         entityId: ticket.id,
-        payload: { subject: ticket.subject, priority: ticket.priority, contactId },
+        payload: { subject: ticket.subject, priority: ticket.priority, contactId: linkedContactId },
       });
 
       return c.json({ success: true, data: ticket }, 201);

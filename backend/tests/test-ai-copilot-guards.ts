@@ -12,6 +12,9 @@
  * 4. `contact_id` is only written when the value is a real UUID, so a lead id
  *    cannot break the Plivo activity insert.
  * 5. The copilot routes are mounted and require authentication.
+ * 6. Intent routing picks a policy before an invoice lookup.
+ * 7. "Aaj" is the tenant's date (IST), not the UTC date.
+ * 8. The mesh resolver refuses non-UUID ids before it touches the database.
  *
  * Runs without a database: NODE_ENV=test activates the in-memory mock store.
  */
@@ -23,6 +26,9 @@ import {
 } from '../services/core-api/src/modules/ai-staff/ai-copilot.service';
 import { OVERDUE_INVOICE_STATUSES } from '../services/core-api/src/modules/ai-staff/ai-copilot.tools';
 import { asContactId } from '../services/core-api/src/modules/marketplace/plivo.service';
+import { classifyIntent } from '../services/core-api/src/modules/ai-staff/ai-copilot.intents';
+import { localDateString } from '../services/core-api/src/core/time/org-clock';
+import { isUuid, resolveContactIdForUser } from '../services/core-api/src/core/mesh/contact-resolver';
 
 let passed = 0;
 let failed = 0;
@@ -90,6 +96,43 @@ async function testRoutes() {
   assert(conversations.status === 401, 'Conversation list requires authentication', `status=${conversations.status}`);
 }
 
+function testIntentOrder() {
+  console.log('\n--- 6. Intent routing order ---');
+  assert(
+    classifyIntent('har Somwar bakaya fees ka reminder bhejo') === 'policy',
+    'A recurring instruction is a policy, not an invoice lookup'
+  );
+  assert(classifyIntent('bakaya invoices dikhao') === 'invoices', 'Invoice words route to the invoices tool');
+  assert(classifyIntent('aaj kaun absent hai') === 'absentees', 'Attendance words route to the absentees tool');
+  assert(classifyIntent('open tickets dikhao') === 'tickets', 'Ticket words route to the desk tool');
+  assert(classifyIntent('pipeline batao') === 'deals', 'Pipeline words route to the deals tool');
+  assert(classifyIntent('namaste') === 'fallback', 'Small talk falls through to the LLM');
+}
+
+function testOrgClock() {
+  console.log('\n--- 7. "Aaj" is the tenant date, not the UTC date ---');
+  assert(
+    localDateString(new Date('2026-11-09T19:30:00Z')) === '2026-11-10',
+    '01:00 IST on the next day is the new date',
+    localDateString(new Date('2026-11-09T19:30:00Z'))
+  );
+  assert(
+    localDateString(new Date('2026-11-09T18:29:00Z')) === '2026-11-09',
+    '23:59 IST is still the same date',
+    localDateString(new Date('2026-11-09T18:29:00Z'))
+  );
+}
+
+async function testResolverGuards() {
+  console.log('\n--- 8. Mesh resolver refuses non-UUID ids ---');
+  assert(isUuid('3f2b8c1e-9d4a-4f6b-8a11-2c7d9e5b4a10'), 'A canonical UUID passes');
+  assert(!isUuid('lead_12345'), 'A lead id is not a UUID');
+  assert(
+    (await resolveContactIdForUser(ORG, 'lead_12345')) === null,
+    'A non-UUID user id resolves to null without a query'
+  );
+}
+
 async function run() {
   console.log('\n===== RUNNING AI COPILOT GUARDS SUITE =====\n');
 
@@ -98,9 +141,14 @@ async function run() {
   testContactIdGuard();
   await testPolicyIsDraft();
   await testRoutes();
+  testIntentOrder();
+  testOrgClock();
+  await testResolverGuards();
 
   console.log(`\n===== RESULT: ${passed} passed, ${failed} failed =====\n`);
-  if (failed > 0) process.exit(1);
+  // Exit explicitly so a leftover handle (mock pool, fetch dispatcher) cannot
+  // keep the suite alive after the result line.
+  process.exit(failed > 0 ? 1 : 0);
 }
 
 run().catch((err) => {
