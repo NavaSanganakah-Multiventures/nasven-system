@@ -3,7 +3,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Role, User } from './types';
 import { apiClient } from './api-client';
-import { INITIAL_USER } from './mock-data';
 
 interface AuthContextType {
   user: User | null;
@@ -13,8 +12,6 @@ interface AuthContextType {
   isLoading: boolean;
   login: (email: string, password: string) => Promise<boolean>;
   logout: () => void;
-  networkMode: 'live' | 'standalone-demo';
-  setNetworkMode: (mode: 'live' | 'standalone-demo') => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -22,7 +19,6 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [networkMode, setNetworkMode] = useState<'live' | 'standalone-demo'>('standalone-demo');
 
   useEffect(() => {
     async function initAuth() {
@@ -31,13 +27,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (storedToken) {
           const profile = await apiClient.getMe();
           setUser(profile);
-        } else {
-          // Pre-seed demo login for instant frictionless evaluation if needed
-          setUser(INITIAL_USER);
-          apiClient.setTokens('demo_access_token_v1', 'demo_refresh_token_v1');
         }
       } catch {
-        setUser(INITIAL_USER);
+        // A rejected or expired session means signed out — never a demo identity.
+        apiClient.clearTokens();
+        setUser(null);
       } finally {
         setIsLoading(false);
       }
@@ -56,9 +50,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       return false;
     } catch {
-      // Fallback
-      setUser(INITIAL_USER);
-      return true;
+      setUser(null);
+      return false;
     } finally {
       setIsLoading(false);
     }
@@ -83,8 +76,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         login,
         logout,
-        networkMode,
-        setNetworkMode,
       }}
     >
       {children}

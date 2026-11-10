@@ -1,13 +1,11 @@
 'use client';
 
 import React from 'react';
-import { Plus, Download, Moon, Sun, Server, Sparkles } from 'lucide-react';
+import { Plus, Download, Moon, Sun, Sparkles } from 'lucide-react';
 import { useCrm } from '@/lib/crm-context';
-import { useAuth } from '@/lib/auth-context';
 
 export function TopBar() {
   const { activeTab, setIsCreateModalOpen, exportCsv } = useCrm();
-  const { networkMode, setNetworkMode } = useAuth();
   const [isDark, setIsDark] = React.useState(true);
 
   React.useEffect(() => {
@@ -47,22 +45,6 @@ export function TopBar() {
         <span className="font-semibold text-neutral-900 dark:text-white">
           {getBreadcrumbTitle()}
         </span>
-      </div>
-
-      {/* Zone 2: Network / Mode Switcher */}
-      <div className="hidden md:flex items-center gap-2 text-xs text-neutral-500">
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
-          <Server className="w-3.5 h-3.5 text-emerald-500" />
-          <span className="font-mono text-[11px] text-neutral-600 dark:text-neutral-300">
-            {networkMode === 'live' ? 'VPS: api.nasven.com' : 'Direct Dedicated Gateway'}
-          </span>
-          <button
-            onClick={() => setNetworkMode(networkMode === 'live' ? 'standalone-demo' : 'live')}
-            className="ml-1 text-[10px] text-sky-500 hover:underline"
-          >
-            {networkMode === 'live' ? 'Switch Standalone' : 'Switch Live'}
-          </button>
-        </div>
       </div>
 
       {/* Zone 3: Primary Actions */}
