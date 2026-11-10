@@ -14,7 +14,7 @@
 import { db } from '../../../core/db/pool';
 import { logger } from '../../../core/observability/logger';
 import { AutonomyService } from '../autonomy.service';
-import { localDateString } from '../../../core/time/org-clock';
+import { localDateDisplay, localDateString } from '../../../core/time/org-clock';
 import { organisationName } from './messaging.recipients';
 import { normalisePhone, renderTemplate } from './messaging.templates';
 import { DispatchChannel, selectTransport } from './messaging.transport';
@@ -27,7 +27,7 @@ export { DispatchError, isConsentBlocked, isQuietNow } from './messaging.guards'
 export { isDispatchableTool } from './messaging.packs';
 
 export interface DispatchOutcome {
-  studentId: string;
+  entityId: string;
   phone: string;
   status: 'SENT' | 'SIMULATED' | 'SKIPPED' | 'FAILED';
   reason?: string;
@@ -87,19 +87,19 @@ export class MessagingDispatch {
     for (const recipient of recipients) {
       const phone = normalisePhone(recipient.phone);
       if (!phone) {
-        outcomes.push({ studentId: recipient.studentId, phone: '', status: 'SKIPPED', reason: 'no phone' });
+        outcomes.push({ entityId: recipient.entityId, phone: '', status: 'SKIPPED', reason: 'no phone' });
         continue;
       }
       if (await MessageGuards.isOptedOut(orgId, phone, transport.channel)) {
-        outcomes.push({ studentId: recipient.studentId, phone, status: 'SKIPPED', reason: 'opted out' });
+        outcomes.push({ entityId: recipient.entityId, phone, status: 'SKIPPED', reason: 'opted out' });
         continue;
       }
       if (await MessageGuards.consentBlocks(orgId, phone, pack.purpose)) {
-        outcomes.push({ studentId: recipient.studentId, phone, status: 'SKIPPED', reason: 'consent revoked' });
+        outcomes.push({ entityId: recipient.entityId, phone, status: 'SKIPPED', reason: 'consent revoked' });
         continue;
       }
       if (await MessageGuards.alreadySentToday(orgId, actionId, phone, pack.templateKey, today)) {
-        outcomes.push({ studentId: recipient.studentId, phone, status: 'SKIPPED', reason: 'already sent today' });
+        outcomes.push({ entityId: recipient.entityId, phone, status: 'SKIPPED', reason: 'already sent today' });
         continue;
       }
 
@@ -108,12 +108,14 @@ export class MessagingDispatch {
         body = renderTemplate(
           pack.templateKey,
           pack.vars(recipient, {
-            date: new Date().toLocaleDateString('en-IN'),
+            // Same clock as the dedupe key above — the body must not show a
+            // different day than the one the per-day index uses.
+            date: localDateDisplay(new Date(), settings.timezone),
             school,
           })
         );
       } catch (err: any) {
-        outcomes.push({ studentId: recipient.studentId, phone, status: 'SKIPPED', reason: err.message });
+        outcomes.push({ entityId: recipient.entityId, phone, status: 'SKIPPED', reason: err.message });
         continue;
       }
 
@@ -132,12 +134,12 @@ export class MessagingDispatch {
 
       if (logged === 'DUPLICATE') {
         // Another run won the race for this parent; the unique index is the truth.
-        outcomes.push({ studentId: recipient.studentId, phone, status: 'SKIPPED', reason: 'already sent today' });
+        outcomes.push({ entityId: recipient.entityId, phone, status: 'SKIPPED', reason: 'already sent today' });
         continue;
       }
 
       outcomes.push({
-        studentId: recipient.studentId,
+        entityId: recipient.entityId,
         phone,
         status: result.status === 'FAILED' ? 'FAILED' : result.status,
         reason: logged === 'ERROR' ? 'audit log failed' : result.error,

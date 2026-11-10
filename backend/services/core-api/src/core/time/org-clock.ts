@@ -82,3 +82,12 @@ export const localDateString = (date: Date, timezone?: string | null): string =>
   const parts = zonedParts(date, timezone);
   return `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
 };
+
+/**
+ * Human date (dd/mm/yyyy) as the organisation sees it. Used for anything that
+ * appears in a message body, so the text and the dedupe key never disagree.
+ */
+export const localDateDisplay = (date: Date, timezone?: string | null): string => {
+  const { year, month, day } = zonedParts(date, timezone);
+  return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+};

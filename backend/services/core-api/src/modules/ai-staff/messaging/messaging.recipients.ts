@@ -11,8 +11,8 @@ import { db } from '../../../core/db/pool';
 import { localDateString } from '../../../core/time/org-clock';
 
 export interface PackRecipient {
-  /** Student id for attendance packs, invoice id for fee packs. */
-  studentId: string;
+  /** What the pack acts on: a student id for attendance, an invoice id for fees. */
+  entityId: string;
   name: string;
   parent: string;
   phone: string;
@@ -46,7 +46,7 @@ export const absenceRecipients = async (orgId: string, limit = 200): Promise<Pac
   );
 
   return res.rows.map((row: any) => ({
-    studentId: String(row.student_id),
+    entityId: String(row.student_id),
     name: `${row.first_name} ${row.last_name || ''}`.trim(),
     parent: String(row.parent || 'Abhibhavak'),
     phone: String(row.phone || ''),
@@ -85,7 +85,7 @@ export const feeRecipients = async (orgId: string, limit = 200): Promise<PackRec
   );
 
   return res.rows.map((row: any) => ({
-    studentId: String(row.id),
+    entityId: String(row.id),
     name: String(row.customer_name || 'Customer'),
     parent: String(row.parent || row.customer_name || 'Customer'),
     phone: String(row.phone || ''),

@@ -10,6 +10,12 @@
 
 import { absenceRecipients, feeRecipients, PackRecipient } from './messaging.recipients';
 
+/**
+ * Consent purpose a pack is allowed to message under. Deliberately a closed
+ * union: a new pack that needs a new purpose must add it here AND in
+ * `messaging_consents`/`messaging.templates.ts`, so the DPDP trail cannot be
+ * widened by accident.
+ */
 export type PackPurpose = 'ABSENCE_ALERT' | 'FEE_REMINDER';
 
 export interface PackContext {
@@ -27,8 +33,12 @@ export interface PackDefinition {
 }
 
 /** Indian digit grouping, so ₹462000 reads as 4,62,000 in the message. */
-export const formatRupees = (amount: number): string =>
-  Number(amount || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+export const formatRupees = (amount: number): string => {
+  const value = Number(amount);
+  // A credit note or a bad row must never turn into "pay -1,000".
+  if (!Number.isFinite(value) || value <= 0) return '0';
+  return value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+};
 
 export const PACKS: Record<string, PackDefinition> = {
   'lms.send_absence_alert': {

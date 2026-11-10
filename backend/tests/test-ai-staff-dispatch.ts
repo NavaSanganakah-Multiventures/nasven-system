@@ -18,10 +18,12 @@
 
 import { app } from '../services/core-api/src/index';
 import {
+  MESSAGE_TEMPLATES,
   renderTemplate,
   normalisePhone,
   TemplateError,
 } from '../services/core-api/src/modules/ai-staff/messaging/messaging.templates';
+import { localDateDisplay } from '../services/core-api/src/core/time/org-clock';
 import {
   LogTransport,
   selectTransport,
@@ -96,6 +98,21 @@ function testPhones() {
   assert(normalisePhone(undefined) === '', 'A missing number becomes empty');
 }
 
+function testOrgDate() {
+  console.log('\n--- 2c. Message date uses the organisation clock ---');
+  // 20:00Z is 01:30 IST the next day — the body must not show the UTC day.
+  assert(
+    localDateDisplay(new Date('2026-11-10T20:00:00Z'), 'Asia/Kolkata') === '11/11/2026',
+    'The displayed date follows the org timezone',
+    localDateDisplay(new Date('2026-11-10T20:00:00Z'), 'Asia/Kolkata')
+  );
+  assert(
+    localDateDisplay(new Date('2026-11-10T20:00:00Z'), 'UTC') === '10/11/2026',
+    'The same instant is a different day in UTC',
+    localDateDisplay(new Date('2026-11-10T20:00:00Z'), 'UTC')
+  );
+}
+
 function testConsent() {
   console.log('\n--- 2b. DPDP consent guard ---');
   assert(isConsentBlocked(null) === false, 'No consent record means an operational message is allowed');
@@ -122,10 +139,20 @@ function testToolAllowlist() {
   assert(PACKS['books.send_invoice_reminder'].templateKey === 'fee_reminder', 'Fee pack renders the fee template');
   assert(PACKS['books.send_invoice_reminder'].purpose === 'FEE_REMINDER', 'Fee pack carries its consent purpose');
   assert(formatRupees(462000) === '4,62,000', 'Amounts use Indian digit grouping', formatRupees(462000));
+  assert(formatRupees(-1000) === '0', 'A negative balance never becomes a demand', formatRupees(-1000));
+  assert(formatRupees(0) === '0', 'A zero balance formats as 0');
+  assert(formatRupees(Number.NaN) === '0', 'A non-numeric amount formats as 0');
+
+  const templateKeys = MESSAGE_TEMPLATES.map((template) => template.key);
+  assert(
+    Object.values(PACKS).every((pack) => templateKeys.includes(pack.templateKey)),
+    'Every pack points at a template that actually exists',
+    Object.values(PACKS).map((p) => p.templateKey).join(', ')
+  );
 
   const feeVars = PACKS['books.send_invoice_reminder'].vars(
     {
-      studentId: 'inv-1',
+      entityId: 'inv-1',
       name: 'Aarav Verma',
       parent: 'Ramesh Verma',
       phone: '9876543210',
@@ -208,6 +235,7 @@ async function run() {
 
   testTemplates();
   testPhones();
+  testOrgDate();
   testConsent();
   testToolAllowlist();
   testTransport();
