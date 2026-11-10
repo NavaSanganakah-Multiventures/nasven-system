@@ -1,6 +1,6 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Integration Test: Plivo Telephony (Voice, Bridge, XML, Recording) & SMS Engine
+ * Integration Test: Plivo Telephony (Voice, Bridge, XML, Recording) — SMS removed
  * Rule 12 — Sub-250 Lines | Rule 13 — Sovereign In-House Integration Framework
  */
 
@@ -10,7 +10,7 @@ import { PlivoXmlBuilder } from '../services/core-api/src/modules/marketplace/pr
 
 async function runTests() {
   console.log('================================================================');
-  console.log('--- NASVEN TEST: PLIVO TELEPHONY & CARRIER SMS ENGINE ---');
+  console.log('--- NASVEN TEST: PLIVO TELEPHONY ENGINE ---');
   console.log('================================================================');
 
   const stamp = Date.now();
@@ -86,23 +86,8 @@ async function runTests() {
   const callUuid = bridgeData.data.callUuid;
   console.log('   Bridge call initiated. UUID:', callUuid);
 
-  // 5. Test Send SMS API
-  console.log('\n5. Testing POST /api/v1/marketplace/plivo/send-sms ...');
-  const smsRes = await app.request('/api/v1/marketplace/plivo/send-sms', {
-    method: 'POST',
-    headers: authHeaders,
-    body: JSON.stringify({
-      to: '+919876543210',
-      text: 'Namaste! Welcome to Nasven Telephony & SMS.',
-    }),
-  });
-  assert.equal(smsRes.status, 200, 'Send SMS API must return 200');
-  const smsData = (await smsRes.json()) as any;
-  assert.ok(smsData.data.messageId, 'Must return messageId');
-  console.log('   SMS dispatched successfully. Message ID:', smsData.data.messageId);
-
-  // 6. Create CRM Contact & Test CRM 1-Click Bridge & SMS
-  console.log('\n6. Creating CRM contact & testing CRM 1-Click Bridge / SMS actions...');
+  // 6. Create CRM Contact & Test CRM 1-Click Bridge
+  console.log('\n6. Creating CRM contact & testing CRM 1-Click Bridge action...');
   const contactRes = await app.request('/api/v1/crm/contacts', {
     method: 'POST',
     headers: authHeaders,
@@ -129,17 +114,6 @@ async function runTests() {
   });
   assert.equal(crmBridgeRes.status, 200, 'CRM Bridge call must return 200');
   console.log('   CRM 1-Click Bridge call executed successfully');
-
-  // 6b. CRM Send SMS
-  const crmSmsRes = await app.request(`/api/v1/crm/contacts/${contactId}/sms`, {
-    method: 'POST',
-    headers: authHeaders,
-    body: JSON.stringify({
-      message: 'Namaste Pandit Ji! Your admissions session is confirmed.',
-    }),
-  });
-  assert.equal(crmSmsRes.status, 200, 'CRM Send SMS must return 200');
-  console.log('   CRM 1-Click SMS dispatched successfully');
 
   // 7. Test Webhook: Plivo Answer URL XML Delivery
   console.log('\n7. Testing GET /api/v1/marketplace/plivo/webhooks/answer XML endpoint...');
@@ -181,36 +155,21 @@ async function runTests() {
   assert.equal(hangupRes.status, 200, 'Hangup callback must return 200');
   console.log('   Hangup webhook processed successfully');
 
-  // 10. Test Inbound SMS Webhook
-  console.log('\n10. Testing POST /api/v1/marketplace/plivo/webhooks/inbound-sms ...');
-  const inboundSmsRes = await app.request('/api/v1/marketplace/plivo/webhooks/inbound-sms', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      From: '+919876543210',
-      To: '+919999988888',
-      Text: 'Interested in Vedic Jyotish Masterclass.',
-      MessageUUID: `plivo-inbound-${stamp}`,
-    }),
-  });
-  assert.equal(inboundSmsRes.status, 200, 'Inbound SMS must return 200');
-  console.log('   Inbound SMS processed and recorded to audit logs');
-
-  // 11. Verify Call & SMS History API
+  // 11. Verify Call History API
   console.log('\n11. Testing GET /api/v1/marketplace/plivo/calls ...');
   const callsRes = await app.request('/api/v1/marketplace/plivo/calls?limit=10', {
     headers: authHeaders,
   });
   assert.equal(callsRes.status, 200, 'Calls history must return 200');
   const callsData = (await callsRes.json()) as any;
-  assert.ok(callsData.data.calls.length >= 2, 'Must have recorded calls and SMS in history');
+  assert.ok(callsData.data.calls.length >= 2, 'Must have recorded calls in history');
   const matchedCall = callsData.data.calls.find((c: any) => c.externalRefId === callUuid);
   assert.ok(matchedCall, 'Must find the initiated bridge call in history');
   assert.equal(matchedCall.recordingUrl, recUrl, 'Recording URL must match saved callback');
   console.log(`   Verified ${callsData.data.calls.length} telephony logs with verified audio recording URL!`);
 
   console.log('\n================================================================');
-  console.log('--- ALL PLIVO TELEPHONY & CARRIER SMS TESTS PASSED! ---');
+  console.log('--- ALL PLIVO TELEPHONY TESTS PASSED! ---');
   console.log('================================================================\n');
 }
 

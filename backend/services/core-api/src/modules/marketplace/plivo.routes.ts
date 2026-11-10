@@ -1,6 +1,6 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Plivo Telephony & SMS Routes
+ * Plivo Telephony Routes — voice only
  * Rule 12 — Sub-250 Lines Modular Architecture | Rule 13 — Zero-Impact Extensibility
  */
 
@@ -16,7 +16,6 @@ plivoRouter.get('/webhooks/answer', PlivoController.handleAnswerWebhook);
 plivoRouter.post('/webhooks/answer', PlivoController.handleAnswerWebhook);
 plivoRouter.post('/webhooks/hangup', PlivoController.handleHangupWebhook);
 plivoRouter.post('/webhooks/recording', PlivoController.handleRecordingWebhook);
-plivoRouter.post('/webhooks/inbound-sms', PlivoController.handleInboundSmsWebhook);
 
 // Protected Tenant-Scoped Communication Endpoints
 plivoRouter.post(
@@ -24,13 +23,6 @@ plivoRouter.post(
   authMiddleware,
   rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']),
   PlivoController.bridgeCall
-);
-
-plivoRouter.post(
-  '/send-sms',
-  authMiddleware,
-  rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']),
-  PlivoController.sendSms
 );
 
 plivoRouter.get(

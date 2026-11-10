@@ -292,13 +292,6 @@ export const booksApi = {
     });
   },
 
-  async sendPaymentReminderSms(invoiceId: string, message?: string): Promise<{ success: boolean; message: string }> {
-    return request<{ success: boolean; message: string }>(`/api/v1/books/invoices/${encodeURIComponent(invoiceId)}/send-reminder-sms`, {
-      method: 'POST',
-      body: JSON.stringify({ message }),
-    });
-  },
-
   async callCustomer(invoiceId: string, agentPhone?: string): Promise<{ success: boolean; message: string }> {
     return request<{ success: boolean; message: string }>(`/api/v1/books/invoices/${encodeURIComponent(invoiceId)}/call-customer`, {
       method: 'POST',

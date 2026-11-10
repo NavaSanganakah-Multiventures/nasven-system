@@ -21,8 +21,7 @@ booksRouter.patch('/invoices/:id/status', rbacMiddleware(['OWNER', 'ADMIN', 'MAN
 booksRouter.post('/invoices/:id/payments', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksController.recordPayment);
 booksRouter.delete('/invoices/:id', rbacMiddleware(['OWNER', 'ADMIN']), BooksController.softDeleteInvoice);
 
-// Plivo Telephony & Payment Recovery (Voice Bridge & 1-Click Reminder SMS)
-booksRouter.post('/invoices/:id/send-reminder-sms', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), BooksTelephonyController.sendPaymentReminderSms);
+// Plivo Telephony & Payment Recovery (Voice Bridge only)
 booksRouter.post('/invoices/:id/call-customer', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), BooksTelephonyController.callCustomer);
 
 // Payments & Customer Directory (Unified with CRM - Rule 09)

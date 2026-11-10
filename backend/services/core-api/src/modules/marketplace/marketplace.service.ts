@@ -54,7 +54,7 @@ export class MarketplaceService {
   public static async getStats(orgId: string) {
     const extCount = await db.query('SELECT count(*) FROM marketplace_extensions WHERE is_active = TRUE');
     const instCount = await db.query('SELECT count(*) FROM organization_extensions WHERE org_id = $1 AND is_enabled = TRUE', [orgId]);
-    const msgCount = await db.query("SELECT count(*) FROM extension_activity_logs WHERE org_id = $1 AND channel IN ('WHATSAPP', 'ARATTAI', 'SMS')", [orgId]);
+    const msgCount = await db.query("SELECT count(*) FROM extension_activity_logs WHERE org_id = $1 AND channel IN ('WHATSAPP', 'ARATTAI')", [orgId]);
     const callCount = await db.query("SELECT count(*) FROM extension_activity_logs WHERE org_id = $1 AND channel = 'VOICE_CALL'", [orgId]);
     const hookCount = await db.query("SELECT count(*) FROM extension_activity_logs WHERE org_id = $1 AND direction = 'INBOUND'", [orgId]);
 

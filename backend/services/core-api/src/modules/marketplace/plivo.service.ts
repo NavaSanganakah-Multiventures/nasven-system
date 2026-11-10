@@ -1,13 +1,12 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Plivo Telephony & SMS Service
+ * Plivo Telephony Service — voice only (SMS removed by product decision)
  * Rule 12 — Sub-250 Lines Modular Architecture | Rule 13 — Zero-Impact Extensibility
  */
 
 import { db } from '../../core/db/pool';
 import { CryptoEngine } from '../../core/security/crypto';
 import { PlivoVoiceProvider } from './providers/plivo-voice.provider';
-import { PlivoSmsProvider } from './providers/plivo-sms.provider';
 import {
   asContactId,
   resolveContactIdByPhone,
@@ -30,7 +29,6 @@ const meshContactId = async (
 
 export class PlivoService {
   private static voiceProvider = new PlivoVoiceProvider();
-  private static smsProvider = new PlivoSmsProvider();
 
   private static async getPlivoConfig(orgId: string) {
     const res = await db.query(
@@ -83,37 +81,6 @@ export class PlivoService {
     return callResult;
   }
 
-  public static async sendSms(
-    orgId: string,
-    _userId: string,
-    payload: { to: string; text: string; from?: string; contactId?: string; leadId?: string }
-  ) {
-    const { extensionId, config } = await this.getPlivoConfig(orgId);
-    const msgResult = await this.smsProvider.sendMessage(config, {
-      to: payload.to,
-      body: payload.text,
-      mediaUrl: payload.from,
-      leadId: payload.leadId,
-    });
-
-    await db.query(
-      `INSERT INTO extension_activity_logs (
-        org_id, extension_id, contact_id, channel, direction, sender, recipient,
-        status, duration_seconds, external_reference_id, payload_summary
-      ) VALUES ($1, $2, $3, 'SMS', 'OUTBOUND', $4, $5, 'SENT', 0, $6, $7)`,
-      [
-        orgId,
-        extensionId,
-        await meshContactId(orgId, payload.contactId, payload.to),
-        payload.from || config.defaultCallerId || '+910000000000',
-        payload.to,
-        msgResult.messageId,
-        JSON.stringify({ leadId: payload.leadId, text: payload.text }),
-      ]
-    );
-
-    return msgResult;
-  }
 
   public static async handleHangupWebhook(payload: Record<string, any>) {
     const callUuid = payload.CallUUID || payload.call_uuid;
@@ -152,40 +119,6 @@ export class PlivoService {
     return { processed: true, callUuid, recordUrl };
   }
 
-  public static async handleInboundSmsWebhook(payload: Record<string, any>) {
-    const from = payload.From || payload.from;
-    const to = payload.To || payload.to;
-    const text = payload.Text || payload.text || '';
-    const messageUuid = payload.MessageUUID || payload.message_uuid;
-
-    if (!from || !messageUuid) return { processed: false };
-
-    // Idempotency guard
-    const exists = await db.query('SELECT id FROM extension_activity_logs WHERE external_reference_id = $1', [messageUuid]);
-    if (exists.rows.length > 0) return { processed: true, idempotent: true };
-
-    // Match org by extension
-    const extRes = await db.query(
-      `SELECT oe.org_id, oe.extension_id
-       FROM organization_extensions oe
-       JOIN marketplace_extensions me ON me.id = oe.extension_id
-       WHERE me.slug = 'plivo-voice-sms' AND oe.is_enabled = TRUE
-       LIMIT 1`
-    );
-
-    if (extRes.rows.length === 0) return { processed: false, reason: 'No active Plivo tenant found' };
-    const { org_id: orgId, extension_id: extensionId } = extRes.rows[0];
-
-    await db.query(
-      `INSERT INTO extension_activity_logs (
-        org_id, extension_id, channel, direction, sender, recipient,
-        status, duration_seconds, external_reference_id, payload_summary
-      ) VALUES ($1, $2, 'SMS', 'INBOUND', $3, $4, 'DELIVERED', 0, $5, $6)`,
-      [orgId, extensionId, from, to, messageUuid, JSON.stringify({ text })]
-    );
-
-    return { processed: true, messageUuid };
-  }
 
   public static async getCallHistory(orgId: string, limit = 50) {
     const res = await db.query(
@@ -194,7 +127,7 @@ export class PlivoService {
               recording_url AS "recordingUrl", payload_summary AS "payloadSummary",
               created_at AS "createdAt"
        FROM extension_activity_logs
-       WHERE org_id = $1 AND channel IN ('VOICE_CALL', 'SMS')
+       WHERE org_id = $1 AND channel = 'VOICE_CALL'
        ORDER BY created_at DESC
        LIMIT $2`,
       [orgId, limit]

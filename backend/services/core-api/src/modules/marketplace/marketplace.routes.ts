@@ -12,7 +12,7 @@ import { rbacMiddleware } from '../../middlewares/rbac.middleware';
 
 export const marketplaceRouter = new Hono();
 
-// Plivo Specialized Telephony & SMS Sub-Router
+// Plivo Specialized Telephony Sub-Router
 marketplaceRouter.route('/plivo', plivoRouter);
 
 // Public / Webhook Endpoints (External callers: Meta, Plivo, Arattai)

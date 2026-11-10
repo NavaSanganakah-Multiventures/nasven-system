@@ -18,7 +18,6 @@ import {
   Clock,
   Layers,
   MessageCircle,
-  MessageSquare,
   ExternalLink,
   Volume2,
 } from 'lucide-react';
@@ -89,63 +88,6 @@ export function ContactDetailDrawer() {
       }
     } catch (err: any) {
       setCommsNotice(`Error: ${err.message}`);
-    } finally {
-      setCommsLoading(null);
-    }
-  };
-
-  const handleSms = async () => {
-    const text = window.prompt(
-      `Enter SMS to send to ${activeContact.first_name}:`,
-      `Namaste ${activeContact.first_name} ji! Thank you for contacting NASVEN.`
-    );
-    if (!text) return;
-    setCommsLoading('sms');
-    setCommsNotice(null);
-    try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('nasven_access_token') : null;
-      const res = await fetch(`/api/v1/crm/contacts/${activeContact.id}/sms`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ message: text }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setCommsNotice('SMS dispatched successfully via Plivo extension!');
-      } else {
-        setCommsNotice(`SMS failed: ${data.error || 'Check Plivo extension setup'}`);
-      }
-    } catch (err: any) {
-      setCommsNotice(`Error: ${err.message}`);
-    } finally {
-      setCommsLoading(null);
-    }
-  };
-
-  const handleCloudCall = async () => {
-    setCommsLoading('call');
-    setCommsNotice(null);
-    try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('nasven_access_token') : null;
-      const res = await fetch(`/api/v1/crm/contacts/${activeContact.id}/call`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ sayText: `Connecting with ${activeContact.first_name}` }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setCommsNotice('Cloud Call initiated via Telephony extension!');
-      } else {
-        window.location.href = `tel:${activeContact.phone}`;
-      }
-    } catch {
-      window.location.href = `tel:${activeContact.phone}`;
     } finally {
       setCommsLoading(null);
     }
@@ -294,15 +236,6 @@ export function ContactDetailDrawer() {
                     >
                       <Phone className="w-3.5 h-3.5 text-sky-500" />
                       <span className="text-[10px]">{commsLoading === 'bridge-call' ? 'Dialing...' : 'Bridge Call'}</span>
-                    </button>
-                    <button
-                      onClick={handleSms}
-                      disabled={commsLoading !== null}
-                      title="1-Click SMS via Plivo"
-                      className="flex flex-col items-center justify-center gap-1 p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 hover:border-emerald-500 text-neutral-700 dark:text-neutral-300 transition-colors disabled:opacity-50 cursor-pointer text-center"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5 text-emerald-500" />
-                      <span className="text-[10px]">{commsLoading === 'sms' ? 'Sending...' : 'Plivo SMS'}</span>
                     </button>
                     <button
                       onClick={handleCloudWhatsApp}
