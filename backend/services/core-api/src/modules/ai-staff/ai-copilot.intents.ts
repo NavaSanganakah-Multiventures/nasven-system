@@ -10,6 +10,8 @@
 import { logger } from '../../core/observability/logger';
 import { aiOrchestrator } from '../ai/ai.orchestrator';
 import { CopilotToolResult, CopilotTools } from './ai-copilot.tools';
+import { findCopilotTool } from './ai-copilot.tool-registry';
+import { planMessage } from './ai-copilot.planner';
 import { PolicyService } from './policy.service';
 
 export type CopilotIntent = 'policy' | 'invoices' | 'absentees' | 'tickets' | 'deals' | 'fallback';
@@ -90,6 +92,18 @@ const runPolicyDraft = async (orgId: string, userId: string, text: string): Prom
 
 /** Free-text fallback: the LLM answers, and a failure never leaks err.message. */
 const runFallback = async (orgId: string, text: string): Promise<IntentOutcome> => {
+  // Model planning: anything the regex could not classify gets one read-tool
+  // call if the model can map it to the catalogue, otherwise a normal chat
+  // answer. The planner can only pick reads — writes stay deterministic.
+  const plan = await planMessage(text);
+  if (plan) {
+    const tool = findCopilotTool(plan.tool);
+    if (tool) {
+      const toolRes = await tool.run(orgId, plan.args);
+      return fromTool(toolRes, toolRes.summary);
+    }
+  }
+
   try {
     const aiRes = await aiOrchestrator.generateText({
       prompt: text,

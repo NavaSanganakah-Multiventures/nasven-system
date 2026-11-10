@@ -147,6 +147,25 @@ Slice 1 stops at `READY` on purpose: no message leaves the platform until the se
 
 ---
 
+## 5c. Model-driven tool planning (Copilot v2)
+
+The regex intents are the fast path: free, instant and predictable. Anything they cannot
+classify now goes to a **planner** instead of straight to a chat answer.
+
+1. `ai-copilot.tool-registry.ts` is the single list of tools the copilot may run. Every
+   entry is a **read** — `books.list_overdue_invoices`, `lms.list_absentees`,
+   `desk.list_tickets`, `crm.pipeline_summary`. Writes (policy draft, approvals) stay on
+   the deterministic path, so a model can never trigger one by itself (Rule 14 §5).
+2. `ai-copilot.planner.ts` asks the model for exactly one JSON object:
+   `{"tool": "<name>" | null, "args": {}, "reason": "..."}` at `temperature: 0`.
+3. `parsePlan()` is strict: fenced JSON is accepted, prose is not, an unregistered tool is
+   refused, and non-object `args` are sanitised to `{}`. Anything doubtful becomes `null`.
+4. `null` means "no tool" and the normal chat reply runs — the copilot never guesses.
+
+So `"pending dues batao"` or `"kal kaun nahi aaya"` still reach the right tool even though
+the regex did not know those phrasings, while a destructive request
+(`"drop the crm_contacts table"`) can never map to anything: it is not in the catalogue.
+
 ## 6. Internal event bus
 
 Producers write to `event_outbox`; `EventDispatcher` (in-process loop, started from `server.ts`, stopped on SIGTERM) claims a batch with `FOR UPDATE SKIP LOCKED`, matches the org's `ACTIVE` event-triggered policies, writes a `policy_runs` row and records the action.
