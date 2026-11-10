@@ -1,6 +1,6 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * CRM Communications Controller (Click-to-Call, Bridge, SMS & WhatsApp)
+ * CRM Communications Controller (Click-to-Call, Bridge & WhatsApp)
  * Rule 12 — Sub-250 Lines Modular Architecture | Rule 13 — Zero-Impact Extensibility
  */
 

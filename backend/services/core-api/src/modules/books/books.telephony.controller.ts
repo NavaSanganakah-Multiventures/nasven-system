@@ -10,8 +10,6 @@ import { PlivoService } from '../marketplace/plivo.service';
 
 export class BooksTelephonyController {
   /**
-   * POST /api/v1/books/invoices/:id/send-reminder-sms
-   * Dispatches a personalized payment reminder SMS via Plivo Telephony extension.
    */
   public static async callCustomer(c: Context) {
     const orgId = c.get('orgId');
