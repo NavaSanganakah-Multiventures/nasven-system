@@ -12,6 +12,57 @@ import { TwoFactorController } from './two-factor.controller';
 import { extractClientContext } from '../../core/security/client-context';
 import { enforceQuota } from '../subscriptions/quota.service';
 
+
+/**
+ * Token transport policy.
+ *
+ * Browser apps never need tokens in the JSON body: the API sets HttpOnly
+ * cookies, and JavaScript cannot read those either. Returning the tokens in
+ * the body only widens the XSS surface, so by default we do not.
+ *
+ * Machine clients (scripts, mobile, server-to-server) keep the old behaviour
+ * and can also ask for it explicitly with:  X-Nasven-Token-Transport: body
+ */
+const TOKEN_TRANSPORT_HEADER = 'x-nasven-token-transport';
+
+function isBrowserClient(c: Context): boolean {
+  const ua = (c.req.header('user-agent') || '').toLowerCase();
+  return ['mozilla', 'chrome', 'safari', 'firefox', 'edg/'].some((token) => ua.includes(token));
+}
+
+function issueTokensInBody(c: Context): boolean {
+  const requested = (c.req.header(TOKEN_TRANSPORT_HEADER) || '').toLowerCase().trim();
+  if (requested === 'body') return true;
+  if (requested === 'cookie') return false;
+  return !isBrowserClient(c);
+}
+
+function extractTokens(result: any): { accessToken?: string; refreshToken?: string } {
+  return {
+    accessToken: result?.tokens?.accessToken || result?.accessToken,
+    refreshToken: result?.tokens?.refreshToken || result?.refreshToken,
+  };
+}
+
+/**
+ * Registers the issued tokens on the context (so the SSO cookie middleware can
+ * set HttpOnly cookies) and strips them from the body for browser callers.
+ */
+function shapeAuthResult<T>(c: Context, result: T): T {
+  const { accessToken, refreshToken } = extractTokens(result);
+  if (accessToken || refreshToken) {
+    (c as any).set('authTokens', { accessToken, refreshToken });
+  }
+  if (issueTokensInBody(c) || !result || typeof result !== 'object') return result;
+
+  const clone = { ...(result as any) };
+  delete clone.tokens;
+  delete clone.accessToken;
+  delete clone.refreshToken;
+  clone.tokenTransport = 'cookie';
+  return clone as T;
+}
+
 export class AuthController {
   public static async register(c: Context) {
     try {
@@ -23,7 +74,10 @@ export class AuthController {
         );
       }
       const result = await AuthService.register(body);
-      return c.json({ success: true, message: 'User registered successfully', data: result }, 201);
+      return c.json(
+        { success: true, message: 'User registered successfully', data: shapeAuthResult(c, result) },
+        201
+      );
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'REGISTRATION_FAILED', message: err.message } }, 400);
     }
@@ -48,7 +102,7 @@ export class AuthController {
       }
       const clientCtx = extractClientContext(c);
       const result = await AuthService.login(body.email, body.password, clientCtx);
-      return c.json({ success: true, data: result });
+      return c.json({ success: true, data: shapeAuthResult(c, result) });
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'AUTH_FAILED', message: err.message } }, 401);
     }
@@ -112,7 +166,7 @@ export class AuthController {
         return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'refreshToken is required' } }, 400);
       }
       const result = await AuthService.refreshAccessToken(token);
-      return c.json({ success: true, data: result });
+      return c.json({ success: true, data: shapeAuthResult(c, result) });
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'REFRESH_FAILED', message: err.message } }, 401);
     }

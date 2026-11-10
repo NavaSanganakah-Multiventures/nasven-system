@@ -176,13 +176,15 @@ export async function refreshAuthSession(): Promise<string | null> {
         body: JSON.stringify({}),
       });
       const json = await res.json().catch(() => null);
-      if (res.ok && json?.success && json?.data?.accessToken) {
-        const newAccessToken = json.data.accessToken;
-        setAccessToken(newAccessToken);
-        if (json.data.refreshToken) {
-          setRefreshToken(json.data.refreshToken);
+      if (res.ok && json?.success !== false) {
+        const newAccessToken = json?.data?.accessToken as string | undefined;
+        if (newAccessToken) {
+          setAccessToken(newAccessToken);
+          if (json?.data?.refreshToken) setRefreshToken(json.data.refreshToken);
+          return newAccessToken;
         }
-        return newAccessToken;
+        // Browsers receive a rotated HttpOnly cookie, not a token in the body.
+        return '';
       }
       clearAuthState();
       return null;

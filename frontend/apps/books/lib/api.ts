@@ -95,30 +95,30 @@ async function refreshAccessToken(): Promise<string> {
   if (booksRefreshPromise) return booksRefreshPromise;
 
   const refreshToken = getRefreshToken();
-  if (!refreshToken) {
-    clearSession();
-    throw new ApiError('Your session has expired. Please sign in again.', 'SESSION_EXPIRED', 401);
-  }
 
   booksRefreshPromise = (async () => {
     try {
       const response = await fetch(`${apiBaseUrl()}/api/v1/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ refreshToken }),
+        body: JSON.stringify({}),
       });
       const payload = await readJson(response);
-      const data = payload.data as { accessToken?: string; refreshToken?: string; expiresIn?: string } | undefined;
-      if (!response.ok || payload.success === false || !data?.accessToken) {
+      if (!response.ok || payload.success === false) {
         clearSession();
         throw new ApiError('Your session has expired. Please sign in again.', 'SESSION_EXPIRED', 401);
       }
 
-      storeAccessToken(data.accessToken);
-      if (data.refreshToken) {
-        storeTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken, expiresIn: data.expiresIn });
+      // The API no longer returns tokens to browsers: it rotated the HttpOnly
+      // cookie instead. A 200 here means the retry can go ahead with cookies.
+      const data = payload.data as { accessToken?: string; refreshToken?: string; expiresIn?: string } | undefined;
+      if (data?.accessToken) {
+        storeAccessToken(data.accessToken);
+        if (data.refreshToken) {
+          storeTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken, expiresIn: data.expiresIn });
+        }
       }
-      return data.accessToken;
+      return data?.accessToken ?? '';
     } catch (err: any) {
       if (err instanceof ApiError) throw err;
       throw new ApiError('Unable to reach the NASVEN Core API. Check network connection.', 'NETWORK_ERROR', 0);

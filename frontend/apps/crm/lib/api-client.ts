@@ -123,7 +123,7 @@ class NasvenApiClient {
           try {
             const newTokens = await this.refreshAccessToken();
             this.isRefreshing = false;
-            this.onTokenRefreshed(newTokens.accessToken);
+            this.onTokenRefreshed(newTokens?.accessToken || '');
           } catch (refreshErr) {
             this.isRefreshing = false;
             this.clearTokens();
@@ -173,9 +173,10 @@ class NasvenApiClient {
     }
 
     const json = await res.json();
-    const tokenData = json.data;
-    this.setTokens(tokenData.accessToken);
-    return tokenData;
+    const tokenData = json.data || {};
+    // Browsers get a rotated HttpOnly cookie, not a token in the body.
+    if (tokenData.accessToken) this.setTokens(tokenData.accessToken);
+    return tokenData as { accessToken?: string; expiresIn?: string };
   }
 
   // Public SDK methods

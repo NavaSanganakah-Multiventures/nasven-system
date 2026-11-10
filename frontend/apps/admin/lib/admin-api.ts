@@ -21,9 +21,10 @@ export async function refreshAdminToken(): Promise<string | null> {
       });
       const data = await res.json().catch(() => null);
       const newAccess = data?.data?.accessToken || data?.data?.tokens?.accessToken;
-      if (res.ok && newAccess) {
+      if (res.ok) {
         window.dispatchEvent(new Event('nasven_admin_auth_event'));
-        return newAccess;
+        // Browsers receive a rotated HttpOnly cookie; the retry goes ahead with it.
+        return newAccess || '';
       }
       return null;
     } catch {
@@ -40,9 +41,9 @@ async function adminFetch(url: string, init: RequestInit = {}): Promise<Response
   let res = await fetch(url, reqInit);
   if (res.status === 401 && typeof window !== 'undefined') {
     const newToken = await refreshAdminToken();
-    if (newToken) {
+    if (newToken !== null) {
       const headers = new Headers(reqInit.headers || {});
-      headers.set('Authorization', `Bearer ${newToken}`);
+      if (newToken) headers.set('Authorization', `Bearer ${newToken}`);
       reqInit.headers = headers;
       res = await fetch(url, reqInit);
     }

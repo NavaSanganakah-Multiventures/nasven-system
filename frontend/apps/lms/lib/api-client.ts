@@ -171,6 +171,8 @@ async function executeLmsTokenRefresh(): Promise<string | null> {
           setTokens(accessToken, json.data?.refreshToken || refreshToken);
           return accessToken;
         }
+        // Browsers receive a rotated HttpOnly cookie, not a token in the body.
+        return '';
       }
       return null;
     } catch {
