@@ -611,3 +611,6 @@ CREATE INDEX IF NOT EXISTS idx_desk_tickets_contact
 -- ==============================================================================
 ALTER TABLE extension_activity_logs
   ADD COLUMN IF NOT EXISTS contact_id UUID REFERENCES crm_contacts(id) ON DELETE SET NULL;
+
+ALTER TABLE lms_batch_students
+  ADD COLUMN IF NOT EXISTS contact_id UUID REFERENCES crm_contacts(id) ON DELETE SET NULL;

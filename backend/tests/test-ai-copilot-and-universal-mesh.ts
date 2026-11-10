@@ -212,12 +212,28 @@ async function runTests() {
     assert(history.messages.length >= 10, 'All 5 user and 5 assistant messages persisted in ai_chat_messages');
 
     // 11b. Chat sessions are scoped to one user inside the org, not to the org
+    // Another user: reuse an existing row, otherwise create a throwaway one so
+    // this security assertion can never silently skip in CI.
+    let otherUserId: string | null = null;
+    let tempUserId: string | null = null;
     const otherUserRes = await db.query(
       `SELECT id FROM users WHERE id <> $1 ORDER BY id ASC LIMIT 1`,
       [testUserId]
     );
     if (otherUserRes.rows.length > 0) {
-      const otherUserId = otherUserRes.rows[0].id;
+      otherUserId = otherUserRes.rows[0].id;
+    } else {
+      const createdUser = await db.query(
+        `INSERT INTO users (email, password_hash, full_name, is_verified)
+         VALUES ($1, 'isolation-test', 'Isolation Test User', FALSE)
+         RETURNING id`,
+        [`isolation-test-${Date.now()}@nasven.local`]
+      );
+      otherUserId = createdUser.rows[0]?.id || null;
+      tempUserId = otherUserId;
+    }
+
+    if (otherUserId) {
       const foreignConvId = await AiCopilotService.getOrCreateConversation(
         testOrgId,
         otherUserId,
@@ -249,7 +265,11 @@ async function runTests() {
 
       await db.query(`DELETE FROM ai_chat_conversations WHERE id = $1`, [foreignConvId]);
     } else {
-      console.log('[SKIP] User-isolation checks need a second users row');
+      assert(false, 'A second user could not be created for the isolation checks');
+    }
+
+    if (tempUserId) {
+      await db.query(`DELETE FROM users WHERE id = $1`, [tempUserId]);
     }
 
     // 12. CRM Profile 360 with Unified Mesh
