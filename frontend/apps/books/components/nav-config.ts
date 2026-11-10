@@ -5,6 +5,7 @@ import {
   FileMinus2,
   Hourglass,
   LayoutDashboard,
+  KeyRound,
   Package,
   Receipt,
   ReceiptText,
@@ -59,7 +60,10 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Masters',
-    items: [{ href: '/items', label: 'Items', caption: 'HSN & GST rates', icon: Package }],
+    items: [
+      { href: '/items', label: 'Items', caption: 'HSN & GST rates', icon: Package },
+      { href: '/gst-connect', label: 'GST API', caption: 'e-Invoice keys', icon: KeyRound },
+    ],
   },
   {
     label: 'System',

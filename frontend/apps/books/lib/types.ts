@@ -389,3 +389,33 @@ export interface EInvoiceAttempt {
   ackNo: string | null;
   message: string;
 }
+
+/* ------------------------------------------------------------------ *
+ * GST API credentials (per organisation, encrypted at rest)
+ * ------------------------------------------------------------------ */
+
+export interface GstCredential {
+  id: string;
+  provider: string;
+  providerName: string | null;
+  gstin: string;
+  environment: string;
+  status: 'PENDING' | 'CONNECTED' | 'FAILED' | 'DISABLED' | string;
+  lastVerifiedAt: string | null;
+  lastError: string | null;
+  hasClientId: boolean;
+  hasSecret: boolean;
+  hasUsername: boolean;
+}
+
+export interface SaveGstCredentialInput {
+  provider?: 'GSP' | 'IRP_DIRECT' | 'MANUAL';
+  providerName?: string;
+  gstin: string;
+  environment?: 'SANDBOX' | 'PRODUCTION';
+  baseUrl?: string;
+  clientId?: string;
+  clientSecret?: string;
+  username?: string;
+  password?: string;
+}

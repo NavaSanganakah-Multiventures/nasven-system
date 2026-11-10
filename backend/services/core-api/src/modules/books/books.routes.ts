@@ -9,6 +9,7 @@ import { BooksTelephonyController } from './books.telephony.controller';
 import { BooksMastersController } from './books.masters.controller';
 import { BooksFinancialController } from './books.financial.controller';
 import { BooksPayablesController } from './books.payables.controller';
+import { BooksCredentialsController } from './books.credentials.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { rbacMiddleware } from '../../middlewares/rbac.middleware';
 
@@ -87,3 +88,11 @@ booksRouter.get('/reports/expense-breakdown', rbacMiddleware(['OWNER', 'ADMIN', 
 booksRouter.post('/invoices/:id/einvoice', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksPayablesController.generateEInvoice);
 booksRouter.post('/einvoice/manual-irn', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksPayablesController.recordManualIrn);
 booksRouter.get('/einvoice/logs', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksPayablesController.listEInvoiceLogs);
+
+// ---------------------------------------------------------------------------
+// GST API credentials — the taxpayer's keys, encrypted at rest
+// ---------------------------------------------------------------------------
+booksRouter.get('/gst-credentials', rbacMiddleware(['OWNER', 'ADMIN']), BooksCredentialsController.list);
+booksRouter.post('/gst-credentials', rbacMiddleware(['OWNER', 'ADMIN']), BooksCredentialsController.save);
+booksRouter.delete('/gst-credentials/:id', rbacMiddleware(['OWNER', 'ADMIN']), BooksCredentialsController.remove);
+booksRouter.post('/gst-credentials/:id/test', rbacMiddleware(['OWNER', 'ADMIN']), BooksCredentialsController.test);

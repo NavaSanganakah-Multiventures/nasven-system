@@ -29,6 +29,8 @@ import type {
   Expense,
   CreateExpenseInput,
   EInvoiceAttempt,
+  GstCredential,
+  SaveGstCredentialInput,
 } from './types';
 
 const ACCESS_TOKEN_KEY = 'nasven_books_access_token';
@@ -496,5 +498,25 @@ export const booksApi = {
 
   async generateEInvoice(invoiceId: string): Promise<EInvoiceAttempt> {
     return request<EInvoiceAttempt>(`/api/v1/books/invoices/${encodeURIComponent(invoiceId)}/einvoice`, { method: 'POST', body: JSON.stringify({}) });
+  },
+  // ------------------------------------------------------- GST credentials
+  async listGstCredentials(): Promise<GstCredential[]> {
+    const data = await request<{ total: number; credentials: GstCredential[] }>('/api/v1/books/gst-credentials', { method: 'GET' });
+    return data?.credentials || [];
+  },
+
+  async saveGstCredential(input: SaveGstCredentialInput): Promise<GstCredential> {
+    return request<GstCredential>('/api/v1/books/gst-credentials', { method: 'POST', body: JSON.stringify(input) });
+  },
+
+  async deleteGstCredential(id: string): Promise<void> {
+    await request(`/api/v1/books/gst-credentials/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  async testGstCredential(id: string): Promise<{ ok: boolean; status: string; message: string }> {
+    return request<{ ok: boolean; status: string; message: string }>(
+      `/api/v1/books/gst-credentials/${encodeURIComponent(id)}/test`,
+      { method: 'POST', body: JSON.stringify({}) }
+    );
   },
 };

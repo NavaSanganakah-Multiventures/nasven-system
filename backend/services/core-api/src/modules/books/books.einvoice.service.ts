@@ -20,6 +20,7 @@
 import { db } from '../../core/db/pool';
 import { round2, stateCodeFromGstin } from './books.gst';
 import { getOrgGstProfile } from './books.contact-resolver';
+import { getDecryptedCredential } from './books.credentials.service';
 
 export type EInvoiceStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'MANUAL';
 
@@ -128,8 +129,38 @@ export async function buildIrpPayload(orgId: string, invoiceId: string): Promise
   };
 }
 
-function gspConfigured(): boolean {
-  return Boolean(process.env.GSP_BASE_URL && process.env.GSP_CLIENT_ID && process.env.GSP_CLIENT_SECRET);
+/**
+ * A provider is usable when the organisation has connected its own credential,
+ * or when the platform itself is configured through the environment. The
+ * organisation's credential always wins — the keys belong to the taxpayer.
+ */
+async function resolveProvider(orgId: string): Promise<{
+  baseUrl: string;
+  clientId: string;
+  clientSecret: string;
+  gstin: string;
+  provider: string;
+} | null> {
+  const own = await getDecryptedCredential(orgId, undefined, 'PRODUCTION').catch(() => null);
+  if (own?.baseUrl && own?.clientId && own?.clientSecret) {
+    return {
+      baseUrl: own.baseUrl,
+      clientId: own.clientId,
+      clientSecret: own.clientSecret,
+      gstin: own.gstin,
+      provider: own.providerName || own.provider,
+    };
+  }
+  if (process.env.GSP_BASE_URL && process.env.GSP_CLIENT_ID && process.env.GSP_CLIENT_SECRET) {
+    return {
+      baseUrl: process.env.GSP_BASE_URL,
+      clientId: process.env.GSP_CLIENT_ID,
+      clientSecret: process.env.GSP_CLIENT_SECRET,
+      gstin: String(process.env.GSP_GSTIN || ''),
+      provider: process.env.GSP_PROVIDER || 'GSP',
+    };
+  }
+  return null;
 }
 
 async function recordAttempt(
@@ -170,9 +201,10 @@ async function recordAttempt(
  */
 export async function generateEInvoice(orgId: string, invoiceId: string): Promise<EInvoiceAttempt> {
   const payload = await buildIrpPayload(orgId, invoiceId);
-  const provider = process.env.GSP_PROVIDER || 'NONE';
+  const configured = await resolveProvider(orgId);
+  const provider = configured?.provider || 'NONE';
 
-  if (!gspConfigured()) {
+  if (!configured) {
     const id = await recordAttempt(orgId, invoiceId, 'INVOICE', 'MANUAL', payload, {}, {
       provider: 'NONE',
       errorMessage: 'GSP credentials are not configured; payload stored for manual upload.',
@@ -188,13 +220,13 @@ export async function generateEInvoice(orgId: string, invoiceId: string): Promis
   }
 
   try {
-    const response = await fetch(`${process.env.GSP_BASE_URL}/einvoice/type/GENERATE/INV`, {
+    const response = await fetch(`${configured.baseUrl.replace(/\/$/, '')}/einvoice/type/GENERATE/INV`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        client_id: String(process.env.GSP_CLIENT_ID),
-        client_secret: String(process.env.GSP_CLIENT_SECRET),
-        gstin: String(process.env.GSP_GSTIN || ''),
+        client_id: configured.clientId,
+        client_secret: configured.clientSecret,
+        gstin: configured.gstin,
       },
       body: JSON.stringify({ payload }),
     });
