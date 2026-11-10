@@ -96,6 +96,9 @@ export interface CreateInvoiceInput {
   customerPhone?: string;
   billingAddress?: string;
   dueDate?: string;
+  invoiceDate?: string;
+  /** Two-digit GST state code of the buyer; drives CGST/SGST vs IGST. */
+  placeOfSupply?: string;
   notes?: string;
   terms?: string;
   status?: InvoiceStatus;
@@ -104,40 +107,5 @@ export interface CreateInvoiceInput {
   items?: InvoiceLineItem[];
 }
 
-export interface UpdateInvoiceStatusInput {
-  status: InvoiceStatus;
-  paymentMethod?: string;
-  notes?: string;
-}
-
-export interface InvoiceFilters {
-  status?: InvoiceStatus;
-  customerName?: string;
-  sourceModule?: string;
-  q?: string;
-  limit?: number;
-  offset?: number;
-}
-
-export interface UnifiedCustomer {
-  id: string;
-  name: string;
-  customerName: string;
-  firstName: string;
-  lastName: string | null;
-  email: string | null;
-  customerEmail: string | null;
-  phone: string | null;
-  customerPhone: string | null;
-  customerGstin: string | null;
-  leadStatus: string;
-  customFields: Record<string, any>;
-  createdAt: string;
-  totalBilled: number;
-  totalPaid: number;
-  outstandingBalance: number;
-  invoiceCount: number;
-  invoicesCount: number;
-}
-
-
+// Ledger-core contracts live in their own file to keep this one small (Rule 12).
+export * from './books.ledger.types';

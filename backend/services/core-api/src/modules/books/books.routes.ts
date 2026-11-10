@@ -6,6 +6,8 @@
 import { Hono } from 'hono';
 import { BooksController } from './books.controller';
 import { BooksTelephonyController } from './books.telephony.controller';
+import { BooksMastersController } from './books.masters.controller';
+import { BooksFinancialController } from './books.financial.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { rbacMiddleware } from '../../middlewares/rbac.middleware';
 
@@ -32,3 +34,28 @@ booksRouter.get('/reports/ledger', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 
 
 // GST & Turnover Reports
 booksRouter.get('/reports/gst', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksController.getGstReport);
+
+// ---------------------------------------------------------------------------
+// Double-Entry Ledger Core (Migration 0041)
+// Chart of accounts, item master, credit notes and financial statements.
+// ---------------------------------------------------------------------------
+
+// Chart of accounts
+booksRouter.get('/accounts', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), BooksMastersController.listAccounts);
+booksRouter.post('/accounts', rbacMiddleware(['OWNER', 'ADMIN']), BooksMastersController.createAccount);
+booksRouter.delete('/accounts/:code', rbacMiddleware(['OWNER', 'ADMIN']), BooksMastersController.deactivateAccount);
+
+// Item master (HSN/SAC + GST rate per item)
+booksRouter.get('/items', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), BooksMastersController.listItems);
+booksRouter.post('/items', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksMastersController.createItem);
+booksRouter.delete('/items/:id', rbacMiddleware(['OWNER', 'ADMIN']), BooksMastersController.deactivateItem);
+
+// Credit notes (must point at an original invoice)
+booksRouter.get('/credit-notes', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), BooksMastersController.listCreditNotes);
+booksRouter.post('/credit-notes', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksMastersController.createCreditNote);
+
+// Financial statements — served from the ledger, never from invoices
+booksRouter.get('/reports/trial-balance', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksFinancialController.trialBalance);
+booksRouter.get('/reports/profit-loss', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksFinancialController.profitAndLoss);
+booksRouter.get('/reports/balance-sheet', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), BooksFinancialController.balanceSheet);
+booksRouter.get('/reports/daybook', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), BooksFinancialController.dayBook);

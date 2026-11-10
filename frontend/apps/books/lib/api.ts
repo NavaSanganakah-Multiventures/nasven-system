@@ -12,6 +12,15 @@ import type {
   PaymentReceipt,
   RecordPaymentPayload,
   TwoFactorData,
+  LedgerAccount,
+  CreateAccountInput,
+  BooksItem,
+  CreateItemInput,
+  CreditNote,
+  CreateCreditNoteInput,
+  TrialBalance,
+  ProfitAndLoss,
+  BalanceSheet,
 } from './types';
 
 const ACCESS_TOKEN_KEY = 'nasven_books_access_token';
@@ -360,5 +369,62 @@ export const booksApi = {
       storeAccessToken(data.accessToken);
     }
     return data;
+  },
+  // ---------------------------------------------------------------- ledger
+  async listAccounts(): Promise<LedgerAccount[]> {
+    const data = await request<{ total: number; accounts: LedgerAccount[] }>('/api/v1/books/accounts', { method: 'GET' });
+    return data?.accounts || [];
+  },
+
+  async createAccount(input: CreateAccountInput): Promise<LedgerAccount> {
+    return request<LedgerAccount>('/api/v1/books/accounts', { method: 'POST', body: JSON.stringify(input) });
+  },
+
+  async deactivateAccount(code: string): Promise<void> {
+    await request(`/api/v1/books/accounts/${encodeURIComponent(code)}`, { method: 'DELETE' });
+  },
+
+  async listItems(q?: string): Promise<BooksItem[]> {
+    const query = q ? `?q=${encodeURIComponent(q)}` : '';
+    const data = await request<{ total: number; items: BooksItem[] }>(`/api/v1/books/items${query}`, { method: 'GET' });
+    return data?.items || [];
+  },
+
+  async createItem(input: CreateItemInput): Promise<BooksItem> {
+    return request<BooksItem>('/api/v1/books/items', { method: 'POST', body: JSON.stringify(input) });
+  },
+
+  async deactivateItem(id: string): Promise<void> {
+    await request(`/api/v1/books/items/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  async listCreditNotes(): Promise<CreditNote[]> {
+    const data = await request<{ total: number; creditNotes: CreditNote[] }>('/api/v1/books/credit-notes', { method: 'GET' });
+    return data?.creditNotes || [];
+  },
+
+  async createCreditNote(input: CreateCreditNoteInput): Promise<CreditNote> {
+    return request<CreditNote>('/api/v1/books/credit-notes', { method: 'POST', body: JSON.stringify(input) });
+  },
+
+  async trialBalance(params?: { from?: string; to?: string }): Promise<TrialBalance> {
+    const qs = new URLSearchParams();
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    return request<TrialBalance>(`/api/v1/books/reports/trial-balance${query}`, { method: 'GET' });
+  },
+
+  async profitAndLoss(params?: { from?: string; to?: string }): Promise<ProfitAndLoss> {
+    const qs = new URLSearchParams();
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    return request<ProfitAndLoss>(`/api/v1/books/reports/profit-loss${query}`, { method: 'GET' });
+  },
+
+  async balanceSheet(asOf?: string): Promise<BalanceSheet> {
+    const query = asOf ? `?as_of=${encodeURIComponent(asOf)}` : '';
+    return request<BalanceSheet>(`/api/v1/books/reports/balance-sheet${query}`, { method: 'GET' });
   },
 };

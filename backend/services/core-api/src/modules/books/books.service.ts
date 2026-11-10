@@ -5,6 +5,13 @@
 
 import { db } from '../../core/db/pool';
 import { WebhooksService } from '../integrations/webhooks.service';
+import { computeInvoiceTotals, stateCodeFromGstin } from './books.gst';
+import { allocateNumber } from './books.series.service';
+import { withTransaction } from './books.ledger.service';
+import { postInvoiceEntry } from './books.posting.rules';
+import { ensureSystemAccounts } from './books.accounts.service';
+import { enrichLinesFromMaster } from './books.items.service';
+import { getOrgGstProfile, resolveContactId } from './books.contact-resolver';
 import type {
   BooksInvoice,
   CreateInvoiceInput,
@@ -73,90 +80,101 @@ export class BooksService {
     orgId: string,
     input: CreateInvoiceInput
   ): Promise<BooksInvoice> {
-    const items = input.items || [];
-    const subtotal = items.reduce(
-      (sum, it) => sum + Number(it.qty || 1) * Number(it.unitPrice || 0),
-      0
-    );
-    const tax = Number((subtotal * 0.18).toFixed(2));
-    const grandTotal = Number((subtotal + tax).toFixed(2));
-    const invoiceNumber =
-      input.invoiceNumber?.trim() ||
-      `INV-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`;
+    // 1. Line items come from the master where possible, so HSN and the GST
+    //    rate are never retyped by hand on the invoice screen.
+    const rawItems = (input.items || []).map((item) => ({
+      description: String(item.description || '').trim(),
+      qty: Number(item.qty ?? 1),
+      unitPrice: Number(item.unitPrice ?? 0),
+      hsnCode: item.hsnCode,
+      gstRate: Number((item as { gstRate?: number }).gstRate ?? NaN) || undefined,
+    }));
+    const items = await enrichLinesFromMaster(orgId, rawItems);
 
-    // Resolve or auto-upsert CRM Contact for Sovereign Mesh Sync (Rule 09)
-    let contactId = input.contactId || null;
-    if (!contactId) {
-      const email = input.customerEmail?.trim() || null;
-      const phone = input.customerPhone?.trim() || null;
-      if (email || phone) {
-        const existing = await db.query(
-          `SELECT id FROM crm_contacts
-           WHERE org_id = $1 AND (
-             ($2::text IS NOT NULL AND LOWER(email) = LOWER($2))
-             OR ($3::text IS NOT NULL AND phone = $3)
-           ) LIMIT 1`,
-          [orgId, email, phone]
-        );
-        if (existing.rows.length > 0) {
-          contactId = existing.rows[0].id;
-        }
-      }
-      if (!contactId && input.customerName.trim()) {
-        const parts = input.customerName.trim().split(' ');
-        const firstName = parts[0] || 'Customer';
-        const lastName = parts.slice(1).join(' ') || null;
-        const newContact = await db.query(
-          `INSERT INTO crm_contacts (
-             org_id, first_name, last_name, email, phone, lead_status, custom_fields
-           ) VALUES ($1, $2, $3, $4, $5, 'QUALIFIED', $6::jsonb)
-           RETURNING id`,
-          [
-            orgId,
-            firstName,
-            lastName,
-            email,
-            phone,
-            JSON.stringify({ source: 'BOOKS_INVOICE' }),
-          ]
-        );
-        if (newContact.rows.length > 0) {
-          contactId = newContact.rows[0].id;
-        }
-      }
-    }
+    // 2. One customer, one record (Rule 09) — never a duplicate contact.
+    const contactId = await resolveContactId(orgId, input);
 
-    const res = await db.query(
-      `INSERT INTO books_invoices (
-        org_id, contact_id, invoice_number, customer_name, customer_gstin,
-        customer_email, customer_phone, billing_address, due_date,
-        subtotal_amount, total_amount, tax_amount, status,
-        line_items, notes, terms, source_module, source_ref_id
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
-      RETURNING *`,
-      [
-        orgId,
-        contactId,
-        invoiceNumber,
-        input.customerName.trim(),
-        input.customerGstin?.trim() || null,
-        input.customerEmail?.trim() || null,
-        input.customerPhone?.trim() || null,
-        input.billingAddress?.trim() || null,
-        input.dueDate || null,
-        subtotal,
-        subtotal,
-        tax,
-        input.status || 'ISSUED',
-        JSON.stringify(items),
-        input.notes || null,
-        input.terms || null,
-        input.sourceModule || 'MANUAL',
-        input.sourceRefId || null,
-      ]
-    );
+    // 3. GST split is computed, never assumed: same state => CGST+SGST,
+    //    different state => IGST.
+    const profile = await getOrgGstProfile(orgId);
+    const placeOfSupply =
+      input.placeOfSupply?.trim() ||
+      stateCodeFromGstin(input.customerGstin) ||
+      profile.stateCode ||
+      null;
+    const totals = computeInvoiceTotals(items, {
+      sellerStateCode: profile.stateCode,
+      placeOfSupply,
+    });
 
-    const invoice = res.rows[0] as BooksInvoice;
+    const invoiceDate = input.invoiceDate || new Date().toISOString().slice(0, 10);
+    const status = input.status || 'ISSUED';
+
+    await ensureSystemAccounts(orgId);
+
+    // 4. Invoice + consecutive number + journal entry commit together or not
+    //    at all. A rolled-back invoice never burns a GST number.
+    const invoice = await withTransaction(async (q) => {
+      const allocated = input.invoiceNumber?.trim()
+        ? { number: input.invoiceNumber.trim() }
+        : await allocateNumber(q, orgId, {
+            docType: 'INVOICE',
+            date: invoiceDate,
+            gstin: profile.gstin,
+          });
+
+      const res = await q(
+        `INSERT INTO books_invoices (
+           org_id, contact_id, invoice_number, customer_name, customer_gstin,
+           customer_email, customer_phone, billing_address, due_date, invoice_date,
+           place_of_supply, subtotal_amount, taxable_amount, total_amount, tax_amount,
+           cgst_amount, sgst_amount, igst_amount, cess_amount, round_off, status,
+           line_items, notes, terms, source_module, source_ref_id
+         ) VALUES (
+           $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+           $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
+           $22::jsonb, $23, $24, $25, $26
+         )
+         RETURNING *`,
+        [
+          orgId,
+          contactId,
+          allocated.number,
+          input.customerName.trim(),
+          input.customerGstin?.trim() || null,
+          input.customerEmail?.trim() || null,
+          input.customerPhone?.trim() || null,
+          input.billingAddress?.trim() || null,
+          input.dueDate || null,
+          invoiceDate,
+          placeOfSupply,
+          totals.taxableAmount,
+          totals.taxableAmount,
+          Number((totals.taxableAmount + totals.roundOff).toFixed(2)),
+          totals.taxAmount,
+          totals.cgstAmount,
+          totals.sgstAmount,
+          totals.igstAmount,
+          totals.cessAmount,
+          totals.roundOff,
+          status,
+          JSON.stringify(totals.lines),
+          input.notes || null,
+          input.terms || null,
+          input.sourceModule || 'MANUAL',
+          input.sourceRefId || null,
+        ]
+      );
+
+      const created = res.rows[0] as BooksInvoice;
+      const entry = await postInvoiceEntry(q, orgId, created as any, totals);
+      await q(
+        `UPDATE books_invoices SET journal_entry_id = $1 WHERE id = $2 AND org_id = $3`,
+        [entry.id, created.id, orgId]
+      );
+      return { ...created, journal_entry_id: entry.id } as BooksInvoice;
+    });
+
     WebhooksService.dispatchWebhookEvent(orgId, 'invoice.created', invoice).catch(() => {});
     return invoice;
   }

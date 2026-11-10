@@ -1,9 +1,13 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   BarChart3,
+  BookOpenCheck,
+  FileMinus2,
   Hourglass,
   LayoutDashboard,
+  Package,
   ReceiptText,
+  Scale,
   Settings,
   Users,
   WalletCards,
@@ -32,6 +36,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: '/invoices', label: 'Invoices', caption: 'GST register', icon: ReceiptText },
       { href: '/customers', label: 'Customers', caption: 'Account directory', icon: Users },
       { href: '/payments', label: 'Payments', caption: 'Settled receipts', icon: WalletCards },
+      { href: '/credit-notes', label: 'Credit notes', caption: 'Sales returns', icon: FileMinus2 },
     ],
   },
   {
@@ -39,7 +44,13 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: '/receivables', label: 'Receivables', caption: 'Open balances', icon: Hourglass },
       { href: '/reports', label: 'Reports', caption: 'GST & ageing', icon: BarChart3 },
+      { href: '/financials', label: 'Financials', caption: 'Trial balance, P&L', icon: Scale },
+      { href: '/accounts', label: 'Chart of accounts', caption: 'Ledger heads', icon: BookOpenCheck },
     ],
+  },
+  {
+    label: 'Masters',
+    items: [{ href: '/items', label: 'Items', caption: 'HSN & GST rates', icon: Package }],
   },
   {
     label: 'System',
