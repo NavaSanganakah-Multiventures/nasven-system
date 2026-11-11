@@ -137,4 +137,24 @@ export const env = {
     ? process.env.ADMIN_ALLOWED_IPS.split(',').map((ip) => ip.trim()).filter(Boolean)
     : [],
   ADMIN_EMERGENCY_KEY: process.env.ADMIN_EMERGENCY_KEY || '',
+
+  // Client Portal Credential Vault (Rule 16 §3)
+  // Master key for AES-256-GCM at rest. Generate with 'openssl rand -hex 32'
+  // and keep it ONLY in the root-owned VPS .env (chmod 600).
+  get PORTAL_ENCRYPTION_KEY(): string {
+    return resolveSecret(
+      'PORTAL_ENCRYPTION_KEY',
+      'dev-only-portal-encryption-key-change-me',
+      32
+    );
+  },
+  // Previous generation, read-only, used only while a rotation is in flight.
+  get PORTAL_ENCRYPTION_KEY_PREVIOUS(): string {
+    return (process.env.PORTAL_ENCRYPTION_KEY_PREVIOUS || '').trim();
+  },
+  // Read on every access so a rotation takes effect without a restart.
+  get PORTAL_ENCRYPTION_KEY_VERSION(): number {
+    const version = Number(process.env.PORTAL_ENCRYPTION_KEY_VERSION || 1);
+    return Number.isInteger(version) && version > 0 ? version : 1;
+  },
 };
