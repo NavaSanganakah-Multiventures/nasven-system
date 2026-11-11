@@ -239,6 +239,12 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-ai-staff-foundation.ts
 
+      # Client Portal project schema (Rule 16 §6): 0043 tenancy/index laws + audit scrubbing.
+      - name: Execute Client Portal Project Schema Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-portal-project-schema.ts
+
       # Client Portal credential vault (Rule 16 §3): GCM round-trip, IV, rotation.
       - name: Execute Client Portal Vault Suite
         env:
