@@ -16,6 +16,7 @@ import {
   TicketPriority,
   TicketMessage,
   Profile360Result,
+  CrmActivity,
 } from './types';
 import { INITIAL_CONTACTS, INITIAL_USER, INITIAL_DEALS, INITIAL_TICKETS } from './mock-data';
 
@@ -168,21 +169,25 @@ class NasvenApiClient {
         headers['Authorization'] = `Bearer ${retryToken}`;
         const retriedResponse = await fetch(url, { ...options, headers });
         if (!retriedResponse.ok) {
-          throw new Error(`HTTP error ${retriedResponse.status}`);
+          const errJson = await retriedResponse.json().catch(() => ({}));
+          throw new Error(errJson?.error?.message || errJson?.error || errJson?.message || `HTTP error ${retriedResponse.status}`);
         }
         const json = await retriedResponse.json();
         return { data: json.data || json };
       }
 
       if (!response.ok) {
-        throw new Error(`HTTP error ${response.status}`);
+        const errJson = await response.json().catch(() => ({}));
+        throw new Error(errJson?.error?.message || errJson?.error || errJson?.message || `HTTP error ${response.status}`);
       }
 
       const json = await response.json();
       return { data: json.data !== undefined ? json.data : json };
-    } catch {
-      // Graceful fallback to in-browser storage when external VPS is unreachable or testing in sandbox
-      return this.executeFallback<T>(endpoint, options);
+    } catch (err: any) {
+      if (typeof window !== 'undefined' && localStorage.getItem('nasven_crm_offline_mode') === 'true') {
+        return this.executeFallback<T>(endpoint, options);
+      }
+      throw err;
     }
   }
 
@@ -624,15 +629,38 @@ class NasvenApiClient {
   }
 
   public async listContacts(
-    limit = 50,
-    offset = 0
+    paramsOrLimit?: {
+      search?: string;
+      status?: string;
+      city?: string;
+      assignedTo?: string;
+      limit?: number;
+      offset?: number;
+    } | number,
+    offsetArg = 0
   ): Promise<{ total: number; limit: number; offset: number; contacts: Contact[] }> {
+    const q = new URLSearchParams();
+    if (typeof paramsOrLimit === 'number') {
+      q.set('limit', String(paramsOrLimit));
+      q.set('offset', String(offsetArg));
+    } else if (paramsOrLimit) {
+      if (paramsOrLimit.search) q.set('search', paramsOrLimit.search);
+      if (paramsOrLimit.status && paramsOrLimit.status !== 'ALL') q.set('status', paramsOrLimit.status);
+      if (paramsOrLimit.city && paramsOrLimit.city !== 'ALL') q.set('city', paramsOrLimit.city);
+      if (paramsOrLimit.assignedTo && paramsOrLimit.assignedTo !== 'ALL') q.set('assignedTo', paramsOrLimit.assignedTo);
+      q.set('limit', String(paramsOrLimit.limit || 50));
+      q.set('offset', String(paramsOrLimit.offset || 0));
+    } else {
+      q.set('limit', '50');
+      q.set('offset', '0');
+    }
+
     const res = await this.request<{
       total: number;
       limit: number;
       offset: number;
       contacts: Contact[];
-    }>(`/api/v1/crm/contacts?limit=${limit}&offset=${offset}`, {
+    }>(`/api/v1/crm/contacts?${q.toString()}`, {
       method: 'GET',
     });
     return res.data;
@@ -641,6 +669,77 @@ class NasvenApiClient {
   public async getContact(id: string): Promise<Contact> {
     const res = await this.request<Contact>(`/api/v1/crm/contacts/${id}`, {
       method: 'GET',
+    });
+    return res.data;
+  }
+
+  public async bridgeCallContact(
+    contactId: string,
+    agentPhone?: string,
+    greeting?: string
+  ): Promise<{ success: boolean; message: string; data?: any }> {
+    const res = await this.request<{ success: boolean; message: string; data?: any }>(
+      `/api/v1/crm/contacts/${contactId}/bridge-call`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ agentPhone, greeting, record: true }),
+      }
+    );
+    return res.data;
+  }
+
+  public async callContact(
+    contactId: string,
+    sayText?: string
+  ): Promise<{ success: boolean; message: string; data?: any }> {
+    const res = await this.request<{ success: boolean; message: string; data?: any }>(
+      `/api/v1/crm/contacts/${contactId}/call`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ sayText }),
+      }
+    );
+    return res.data;
+  }
+
+  public async sendWhatsApp(
+    contactId: string,
+    message: string,
+    templateName?: string
+  ): Promise<{ success: boolean; message: string; data?: any }> {
+    const res = await this.request<{ success: boolean; message: string; data?: any }>(
+      `/api/v1/crm/contacts/${contactId}/whatsapp`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ message, templateName }),
+      }
+    );
+    return res.data;
+  }
+
+  public async listActivities(
+    contactId: string,
+    limit = 50,
+    offset = 0
+  ): Promise<{ total: number; limit: number; offset: number; activities: CrmActivity[] }> {
+    const res = await this.request<{
+      total: number;
+      limit: number;
+      offset: number;
+      activities: CrmActivity[];
+    }>(`/api/v1/crm/contacts/${contactId}/activities?limit=${limit}&offset=${offset}`, {
+      method: 'GET',
+    });
+    return res.data;
+  }
+
+  public async createActivity(
+    contactId: string,
+    input: { title: string; description?: string; activityType?: string; dealId?: string }
+  ): Promise<CrmActivity> {
+    const res = await this.request<CrmActivity>(`/api/v1/crm/contacts/${contactId}/activities`, {
+      method: 'POST',
+      body: JSON.stringify(input),
     });
     return res.data;
   }

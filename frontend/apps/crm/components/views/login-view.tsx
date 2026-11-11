@@ -1,25 +1,21 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Lock, Mail, ShieldCheck, ArrowRight, Building2 } from 'lucide-react';
+import { Lock, Mail, ShieldCheck, ArrowRight } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 
 export function LoginView() {
   const { login, isLoading } = useAuth();
-  const [email, setEmail] = useState('acharya@nasven.com');
-  const [password, setPassword] = useState('SecurePassword#2026');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-    try {
-      const ok = await login(email, password);
-      if (!ok) {
-        setErrorMsg('Invalid corporate credentials');
-      }
-    } catch {
-      setErrorMsg('Login failed. Please check your credentials.');
+    const res = await login(email, password);
+    if (!res.success) {
+      setErrorMsg(res.error || 'Invalid corporate credentials');
     }
   };
 
@@ -61,7 +57,7 @@ export function LoginView() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="acharya@nasven.com"
+                placeholder="you@navasanganakah.com"
                 className="w-full bg-transparent outline-none text-white font-mono"
               />
             </div>
@@ -98,9 +94,9 @@ export function LoginView() {
         <div className="mt-8 pt-4 border-t border-neutral-800 text-[11px] text-neutral-500 flex flex-col items-center gap-1">
           <div className="flex items-center gap-1.5 text-neutral-400">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Dedicated Linux VPS · 15-min Stateless JWT Token</span>
+            <span>256-Bit TLS Origin CA & In-House Session Vault</span>
           </div>
-          <div>Biaora & Rajgarh, Madhya Pradesh, India</div>
+          <div>Director: Acharya Pandit Dheerendra Tripathi</div>
         </div>
       </div>
     </div>

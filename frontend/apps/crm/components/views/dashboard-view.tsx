@@ -73,7 +73,7 @@ export function DashboardView() {
             {stats.hotLeadsCount}
           </div>
           <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1">
-            High purchase intent score $\ge 80$
+            High purchase intent score ≥ 80
           </div>
         </div>
 

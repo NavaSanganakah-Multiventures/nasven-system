@@ -1,7 +1,8 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * CRM Controller - Live PostgreSQL 17 Direct Queries
- * Multi-Tenant Isolated Contacts & Pipeline Engine
+ * CRM Controller - Live PostgreSQL Direct Queries
+ * Multi-Tenant Isolated Contacts & Search Engine
+ * Rule 12 compliant: Sub-250 lines modular controller.
  */
 
 import { Context } from 'hono';
@@ -11,21 +12,49 @@ import { WebhooksService } from '../integrations/webhooks.service';
 export class CrmController {
   public static async listContacts(c: Context) {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
-    const limit = Number(c.req.query('limit') || 20);
-    const offset = Number(c.req.query('offset') || 0);
+    const search = c.req.query('search');
+    const status = c.req.query('status');
+    const city = c.req.query('city');
+    const assignedTo = c.req.query('assignedTo');
+    const limit = Math.min(Number(c.req.query('limit') || 50), 100);
+    const offset = Math.max(Number(c.req.query('offset') || 0), 0);
 
     try {
+      const conditions: string[] = ['c.org_id = $1'];
+      const params: any[] = [orgId];
+
+      if (search && search.trim()) {
+        params.push(`%${search.trim().toLowerCase()}%`);
+        conditions.push(`(LOWER(c.first_name || ' ' || COALESCE(c.last_name, '')) LIKE $${params.length} OR LOWER(COALESCE(c.email, '')) LIKE $${params.length} OR COALESCE(c.phone, '') LIKE $${params.length})`);
+      }
+      if (status && status !== 'ALL') {
+        params.push(status);
+        conditions.push(`c.lead_status = $${params.length}`);
+      }
+      if (assignedTo && assignedTo !== 'ALL') {
+        params.push(assignedTo);
+        conditions.push(`c.assigned_to = $${params.length}`);
+      }
+      if (city && city !== 'ALL') {
+        params.push(city);
+        conditions.push(`c.custom_fields->>'city' = $${params.length}`);
+      }
+
+      const whereClause = conditions.join(' AND ');
+      const listParams = [...params, limit, offset];
       const res = await db.query(
-        `SELECT * FROM crm_contacts
-         WHERE org_id = $1
-         ORDER BY created_at DESC
-         LIMIT $2 OFFSET $3`,
-        [orgId, limit, offset]
+        `SELECT c.*, u.name AS assigned_user_name, u.email AS assigned_user_email
+         FROM crm_contacts c
+         LEFT JOIN users u ON c.assigned_to = u.id
+         WHERE ${whereClause}
+         ORDER BY c.created_at DESC
+         LIMIT $${listParams.length - 1} OFFSET $${listParams.length}`,
+        listParams
       );
 
       const countRes = await db.query(
-        'SELECT count(*) FROM crm_contacts WHERE org_id = $1',
-        [orgId]
+        `SELECT count(*) FROM crm_contacts c WHERE ${whereClause}`,
+        params
       );
 
       return c.json({
@@ -48,7 +77,10 @@ export class CrmController {
 
     try {
       const res = await db.query(
-        'SELECT * FROM crm_contacts WHERE org_id = $1 AND id = $2',
+        `SELECT c.*, u.name AS assigned_user_name, u.email AS assigned_user_email
+         FROM crm_contacts c
+         LEFT JOIN users u ON c.assigned_to = u.id
+         WHERE c.org_id = $1 AND c.id = $2`,
         [orgId, id]
       );
       if (res.rows.length === 0) {
@@ -64,25 +96,24 @@ export class CrmController {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
     const body = await c.req.json();
 
-    if (!body.firstName) {
-      return c.json(
-        { success: false, error: { code: 'INVALID_INPUT', message: 'firstName is required' } },
-        400
-      );
+    if (!body.firstName || !body.firstName.trim()) {
+      return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'firstName is required' } }, 400);
     }
 
     try {
       const res = await db.query(
-        `INSERT INTO crm_contacts (org_id, first_name, last_name, email, phone, lead_status, custom_fields)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `INSERT INTO crm_contacts (org_id, first_name, last_name, email, phone, lead_status, assigned_to, lead_source, custom_fields)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          RETURNING *`,
         [
           orgId,
-          body.firstName,
-          body.lastName || null,
-          body.email || null,
-          body.phone || null,
+          body.firstName.trim(),
+          body.lastName ? body.lastName.trim() : null,
+          body.email ? body.email.trim() : null,
+          body.phone ? body.phone.trim() : null,
           body.leadStatus || 'NEW',
+          body.assignedTo || null,
+          body.leadSource || 'DIRECT',
           JSON.stringify(body.customFields || {}),
         ]
       );
@@ -107,7 +138,9 @@ export class CrmController {
              email = COALESCE($5, email),
              phone = COALESCE($6, phone),
              lead_status = COALESCE($7, lead_status),
-             custom_fields = COALESCE($8, custom_fields),
+             assigned_to = CASE WHEN $8::text = 'UNASSIGNED' THEN NULL WHEN $8::uuid IS NOT NULL THEN $8::uuid ELSE assigned_to END,
+             lead_source = COALESCE($9, lead_source),
+             custom_fields = COALESCE($10, custom_fields),
              updated_at = CURRENT_TIMESTAMP
          WHERE org_id = $1 AND id = $2
          RETURNING *`,
@@ -119,6 +152,8 @@ export class CrmController {
           body.email || null,
           body.phone || null,
           body.leadStatus || null,
+          body.assignedTo !== undefined ? (body.assignedTo || 'UNASSIGNED') : null,
+          body.leadSource || null,
           body.customFields ? JSON.stringify(body.customFields) : null,
         ]
       );
@@ -170,9 +205,9 @@ export class CrmController {
         const firstName = item.firstName || (item.name ? item.name.split(' ')[0] : 'Lead');
         const lastName = item.lastName || (item.name && item.name.split(' ').length > 1 ? item.name.split(' ').slice(1).join(' ') : null);
         const res = await db.query(
-          `INSERT INTO crm_contacts (org_id, first_name, last_name, email, phone, lead_status, custom_fields)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)
-           RETURNING id, first_name, last_name, email, phone, lead_status, custom_fields, created_at`,
+          `INSERT INTO crm_contacts (org_id, first_name, last_name, email, phone, lead_status, assigned_to, lead_source, custom_fields)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+           RETURNING id, first_name, last_name, email, phone, lead_status, assigned_to, lead_source, custom_fields, created_at`,
           [
             orgId,
             firstName,
@@ -180,6 +215,8 @@ export class CrmController {
             item.email || null,
             item.phone || null,
             item.leadStatus || 'NEW',
+            item.assignedTo || null,
+            item.leadSource || 'CSV_IMPORT',
             JSON.stringify(item.customFields || {}),
           ]
         );

@@ -116,6 +116,8 @@ CREATE TABLE IF NOT EXISTS crm_contacts (
     email VARCHAR(255),
     phone VARCHAR(30),
     lead_status VARCHAR(50) NOT NULL DEFAULT 'NEW', -- 'NEW', 'CONTACTED', 'QUALIFIED', 'LOST'
+    assigned_to UUID REFERENCES users(id) ON DELETE SET NULL,
+    lead_source VARCHAR(100) NOT NULL DEFAULT 'DIRECT',
     custom_fields JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -211,6 +213,26 @@ CREATE TABLE IF NOT EXISTS crm_deals (
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- CRM Activities & Interaction Timeline (Migration 0041)
+CREATE TABLE IF NOT EXISTS crm_activities (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    contact_id UUID REFERENCES crm_contacts(id) ON DELETE CASCADE,
+    deal_id UUID REFERENCES crm_deals(id) ON DELETE SET NULL,
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    activity_type VARCHAR(50) NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    description TEXT,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_crm_activities_org_contact
+    ON crm_activities (org_id, contact_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_crm_activities_org_deal
+    ON crm_activities (org_id, deal_id, created_at DESC);
 
 -- Custom Integrations: Organization Scoped API Keys
 CREATE TABLE IF NOT EXISTS organization_api_keys (

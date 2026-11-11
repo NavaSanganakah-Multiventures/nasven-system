@@ -16,6 +16,7 @@ import {
   CreateTicketInput,
   TicketStatus,
   Profile360Result,
+  CrmActivity,
 } from './types';
 import { apiClient } from './api-client';
 
@@ -69,6 +70,11 @@ interface CrmContextType {
   updateTicketStatus: (id: string, status: TicketStatus, assignedTo?: string) => Promise<void>;
   escalateTicket: (id: string) => Promise<void>;
   refreshTickets: () => Promise<void>;
+  refreshContacts: () => Promise<void>;
+  activities: CrmActivity[];
+  isLoadingActivities: boolean;
+  loadActivities: (contactId: string) => Promise<void>;
+  createActivity: (contactId: string, input: { title: string; description?: string; activityType?: string; dealId?: string }) => Promise<void>;
   stats: {
     total: number;
     new: number;
@@ -108,6 +114,8 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
   const [editingContact, setEditingContact] = useState<Contact | null>(null);
   const [editingDeal, setEditingDeal] = useState<Deal | null>(null);
   const [deletingContact, setDeletingContact] = useState<Contact | null>(null);
+  const [activities, setActivities] = useState<CrmActivity[]>([]);
+  const [isLoadingActivities, setIsLoadingActivities] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -116,6 +124,43 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
       setToastMessage((prev) => (prev === msg ? null : prev));
     }, 3500);
   }, []);
+
+  const refreshContacts = useCallback(async () => {
+    try {
+      const res = await apiClient.listContacts({
+        search: searchQuery || undefined,
+        status: statusFilter,
+        city: cityFilter,
+        limit: 100,
+        offset: 0,
+      });
+      setContacts(res.contacts);
+    } catch (err: any) {
+      showToast(err.message || 'Failed to sync contacts');
+    }
+  }, [searchQuery, statusFilter, cityFilter, showToast]);
+
+  const loadActivities = useCallback(async (contactId: string) => {
+    setIsLoadingActivities(true);
+    try {
+      const res = await apiClient.listActivities(contactId);
+      setActivities(res.activities);
+    } catch {
+      setActivities([]);
+    } finally {
+      setIsLoadingActivities(false);
+    }
+  }, []);
+
+  const createActivity = useCallback(async (contactId: string, input: { title: string; description?: string; activityType?: string; dealId?: string }) => {
+    try {
+      const created = await apiClient.createActivity(contactId, input);
+      setActivities((prev) => [created, ...prev]);
+      showToast('Activity logged successfully');
+    } catch (err: any) {
+      showToast(err.message || 'Failed to log activity');
+    }
+  }, [showToast]);
 
   const refreshDeals = useCallback(async () => {
     try {
@@ -155,15 +200,17 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!activeContact) {
       setProfile360(null);
+      setActivities([]);
       return;
     }
     refreshProfile360();
-  }, [activeContact, refreshProfile360]);
+    loadActivities(activeContact.id);
+  }, [activeContact, refreshProfile360, loadActivities]);
 
   useEffect(() => {
     let isMounted = true;
     Promise.all([
-      apiClient.listContacts(100, 0),
+      apiClient.listContacts({ limit: 100, offset: 0 }),
       apiClient.listDeals().catch(() => ({ total: 0, deals: [] })),
       apiClient.getDealSummary().catch(() => null),
       apiClient.listTickets().catch(() => ({ total: 0, tickets: [] })),
@@ -438,6 +485,11 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
         updateTicketStatus,
         escalateTicket,
         refreshTickets,
+        refreshContacts,
+        activities,
+        isLoadingActivities,
+        loadActivities,
+        createActivity,
         stats,
       }}
     >
