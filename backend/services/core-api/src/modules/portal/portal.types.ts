@@ -1,0 +1,75 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Client Portal — Shared Types (Rule 16)
+ *
+ * The public shape below is the ONLY connection shape allowed to leave the
+ * API. Ciphertext, IV and key material never appear in it.
+ */
+
+export type PortalProvider = 'github' | 'cloudflare' | 'whatsapp' | 'razorpay';
+
+export const PORTAL_PROVIDERS: readonly PortalProvider[] = [
+  'github',
+  'cloudflare',
+  'whatsapp',
+  'razorpay',
+] as const;
+
+export type PortalConnectionStatus = 'ACTIVE' | 'EXPIRED' | 'REVOKED';
+
+/** Row as stored in portal_connections (never returned to a client). */
+export interface PortalConnectionRow {
+  id: string;
+  org_id: string;
+  provider: PortalProvider;
+  external_id: string | null;
+  scopes: string[] | null;
+  secret_ciphertext: string;
+  secret_iv: string;
+  key_version: number;
+  status: PortalConnectionStatus;
+  last_verified_at: string | null;
+  expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Response-safe projection: proof that a credential exists, never the credential. */
+export interface PortalConnectionPublic {
+  id: string;
+  orgId: string;
+  provider: PortalProvider;
+  externalId: string | null;
+  scopes: string[];
+  status: PortalConnectionStatus;
+  keyVersion: number;
+  lastVerifiedAt: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+export function isPortalProvider(value: unknown): value is PortalProvider {
+  return typeof value === 'string' && (PORTAL_PROVIDERS as readonly string[]).includes(value);
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isUuid(value: unknown): value is string {
+  return typeof value === 'string' && UUID_RE.test(value);
+}
+
+/** Strips every secret field before a row reaches an HTTP response. */
+export function toPublicConnection(row: PortalConnectionRow): PortalConnectionPublic {
+  return {
+    id: row.id,
+    orgId: row.org_id,
+    provider: row.provider,
+    externalId: row.external_id,
+    scopes: row.scopes ?? [],
+    status: row.status,
+    keyVersion: row.key_version,
+    lastVerifiedAt: row.last_verified_at,
+    expiresAt: row.expires_at,
+    createdAt: row.created_at,
+  };
+}
