@@ -239,6 +239,12 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-ai-staff-foundation.ts
 
+      # Client Portal credential vault (Rule 16 §3): GCM round-trip, IV, rotation.
+      - name: Execute Client Portal Vault Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-portal-connections-vault.ts
+
       # AI Staff outbound packs: templates, phone normalisation, allow-list,
       # transport selection, quiet hours, dispatch guards.
       - name: Execute AI Staff Dispatch Suite
