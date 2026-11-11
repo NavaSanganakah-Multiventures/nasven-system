@@ -44,6 +44,7 @@
 | `13-marketplace-and-extensions-framework.md` | Marketplace & Zero-Impact Extension Framework (WhatsApp, Arattai, Plivo, unified provider adapters) |
 | `14-autonomous-agents.md` | AI Staff — autonomy ceiling, tool catalogue, approval classes, kill switch, voice, coding agents |
 | `15-observability.md` | Metrics, logs, correlation ids, `/metrics` lockdown, alerts (one stack only) |
+| `16-client-portal.md` | Client Portal — native portal module, client-owned third-party exception (GitHub App, client Cloudflare), credential custody, offboarding |
 
 ## 4. Enforcement (नियम लागू करना)
 
