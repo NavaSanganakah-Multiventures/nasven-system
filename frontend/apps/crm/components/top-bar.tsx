@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth-context';
 
 export function TopBar() {
   const { activeTab, setIsCreateModalOpen, exportCsv } = useCrm();
-  const { networkMode, setNetworkMode } = useAuth();
+  const { user, role } = useAuth();
   const [isDark, setIsDark] = React.useState(true);
 
   React.useEffect(() => {
@@ -49,20 +49,20 @@ export function TopBar() {
         </span>
       </div>
 
-      {/* Zone 2: Network / Mode Switcher */}
-      <div className="hidden md:flex items-center gap-2 text-xs text-neutral-500">
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
-          <Server className="w-3.5 h-3.5 text-emerald-500" />
-          <span className="font-mono text-[11px] text-neutral-600 dark:text-neutral-300">
-            {networkMode === 'live' ? 'VPS: api.nasven.com' : 'Direct Dedicated Gateway'}
-          </span>
-          <button
-            onClick={() => setNetworkMode(networkMode === 'live' ? 'standalone-demo' : 'live')}
-            className="ml-1 text-[10px] text-sky-500 hover:underline"
-          >
-            {networkMode === 'live' ? 'Switch Standalone' : 'Switch Live'}
-          </button>
+      {/* Zone 2: Production Status & User Context */}
+      <div className="hidden md:flex items-center gap-3 text-xs text-neutral-500">
+        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 font-mono text-[11px]">
+          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+          <span>Central Gateway: api.nasven.com</span>
         </div>
+        {user && (
+          <div className="flex items-center gap-1.5 text-neutral-600 dark:text-neutral-400">
+            <span className="font-medium text-neutral-900 dark:text-white">{user.fullName || user.email}</span>
+            <span className="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-500 border border-sky-500/20 text-[10px] font-mono">
+              {role}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Zone 3: Primary Actions */}

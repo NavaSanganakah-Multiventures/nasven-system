@@ -38,6 +38,7 @@ function EditContactForm({ contact, onClose }: EditContactFormProps) {
         email,
         phone,
         leadStatus,
+        leadSource: source,
         customFields: {
           ...contact.custom_fields,
           institutionName,

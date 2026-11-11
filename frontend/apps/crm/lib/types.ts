@@ -54,6 +54,9 @@ export interface Contact {
   email: string;
   phone: string;
   lead_status: LeadStatus;
+  assigned_to?: string | null;
+  assigned_user_name?: string | null;
+  lead_source?: string;
   custom_fields: CustomFields;
   created_at: string;
   updated_at: string;
@@ -65,6 +68,8 @@ export interface CreateContactInput {
   email?: string;
   phone?: string;
   leadStatus?: LeadStatus;
+  assignedTo?: string;
+  leadSource?: string;
   customFields?: CustomFields;
 }
 
@@ -74,7 +79,23 @@ export interface UpdateContactInput {
   email?: string;
   phone?: string;
   leadStatus?: LeadStatus;
+  assignedTo?: string;
+  leadSource?: string;
   customFields?: CustomFields;
+}
+
+export interface CrmActivity {
+  id: string;
+  org_id: string;
+  contact_id: string;
+  deal_id?: string | null;
+  user_id?: string | null;
+  user_name?: string | null;
+  activity_type: 'CALL' | 'WHATSAPP' | 'EMAIL' | 'MEETING' | 'NOTE' | 'STATUS_CHANGE' | 'STAGE_CHANGE';
+  title: string;
+  description?: string | null;
+  metadata?: Record<string, unknown>;
+  created_at: string;
 }
 
 export interface AiAnalysisResult {

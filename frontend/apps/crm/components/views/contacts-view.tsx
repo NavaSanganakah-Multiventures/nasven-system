@@ -276,7 +276,12 @@ export function ContactsView() {
 
                     {/* Source */}
                     <td className="py-3 px-4 text-neutral-500">
-                      {String(contact.custom_fields.source || 'Direct Referral')}
+                      <div>{contact.lead_source || String(contact.custom_fields.source || 'DIRECT')}</div>
+                      {contact.assigned_user_name && (
+                        <div className="text-[10px] text-sky-500 font-medium">
+                          👤 {contact.assigned_user_name}
+                        </div>
+                      )}
                     </td>
 
                     {/* Actions */}

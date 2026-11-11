@@ -65,6 +65,7 @@ export function CreateContactModal() {
         email,
         phone,
         leadStatus,
+        leadSource: source,
         customFields,
       });
 

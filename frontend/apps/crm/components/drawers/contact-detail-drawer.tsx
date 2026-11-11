@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useCrm } from '@/lib/crm-context';
 import { LeadStatus } from '@/lib/types';
+import { apiClient } from '@/lib/api-client';
 import { AiCognitiveCore3D } from '../3d/ai-cognitive-core-3d';
 
 function formatInr(val: number): string {
@@ -42,12 +43,20 @@ export function ContactDetailDrawer() {
     runAiAnalysis,
     profile360,
     isLoadingProfile360,
+    activities,
+    isLoadingActivities,
+    loadActivities,
+    createActivity,
   } = useCrm();
 
-  const [drawerTab, setDrawerTab] = useState<'profile' | 'mesh'>('profile');
+  const [drawerTab, setDrawerTab] = useState<'profile' | 'mesh' | 'activities'>('profile');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [commsLoading, setCommsLoading] = useState<'call' | 'bridge-call' | 'sms' | 'whatsapp' | null>(null);
   const [commsNotice, setCommsNotice] = useState<string | null>(null);
+  const [activityTitle, setActivityTitle] = useState('');
+  const [activityDesc, setActivityDesc] = useState('');
+  const [activityType, setActivityType] = useState('NOTE');
+  const [isSubmittingActivity, setIsSubmittingActivity] = useState(false);
 
   if (!activeContact) return null;
 
@@ -68,23 +77,16 @@ export function ContactDetailDrawer() {
     setCommsLoading('bridge-call');
     setCommsNotice(null);
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('nasven_access_token') : null;
-      const res = await fetch(`/api/v1/crm/contacts/${activeContact.id}/bridge-call`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          greeting: `Connecting counselor with lead ${activeContact.first_name}`,
-          record: true,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
+      const res = await apiClient.bridgeCallContact(
+        activeContact.id,
+        undefined,
+        `Connecting counselor with lead ${activeContact.first_name}`
+      );
+      if (res.success) {
         setCommsNotice('Two-Legged Bridge Call initiated via Plivo! Dialing your counselor line.');
+        if (activeContact) loadActivities(activeContact.id);
       } else {
-        setCommsNotice(`Bridge Call failed: ${data.error || 'Check Plivo extension setup'}`);
+        setCommsNotice(`Bridge Call failed: ${res.message || 'Check Plivo extension setup'}`);
       }
     } catch (err: any) {
       setCommsNotice(`Error: ${err.message}`);
@@ -97,18 +99,13 @@ export function ContactDetailDrawer() {
     setCommsLoading('whatsapp');
     setCommsNotice(null);
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('nasven_access_token') : null;
-      const res = await fetch(`/api/v1/crm/contacts/${activeContact.id}/whatsapp`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ message: `Namaste ${activeContact.first_name} ji! Thank you for reaching out.` }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
+      const res = await apiClient.sendWhatsApp(
+        activeContact.id,
+        `Namaste ${activeContact.first_name} ji! Thank you for reaching out to NAVASANGANAKAH.`
+      );
+      if (res.success) {
         setCommsNotice('WhatsApp message sent via Cloud API extension!');
+        if (activeContact) loadActivities(activeContact.id);
       } else {
         window.open(`https://wa.me/${cleanPhone}`, '_blank');
       }
@@ -116,6 +113,22 @@ export function ContactDetailDrawer() {
       window.open(`https://wa.me/${cleanPhone}`, '_blank');
     } finally {
       setCommsLoading(null);
+    }
+  };
+
+  const handleAddActivity = async () => {
+    if (!activityTitle.trim() || !activeContact) return;
+    setIsSubmittingActivity(true);
+    try {
+      await createActivity(activeContact.id, {
+        title: activityTitle.trim(),
+        description: activityDesc.trim() || undefined,
+        activityType,
+      });
+      setActivityTitle('');
+      setActivityDesc('');
+    } finally {
+      setIsSubmittingActivity(false);
     }
   };
 
@@ -178,6 +191,22 @@ export function ContactDetailDrawer() {
               <span>360° Data Mesh (Rule 09)</span>
               {Boolean(profile360?.metrics?.outstandingBalance) && (
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+              )}
+            </button>
+            <button
+              onClick={() => setDrawerTab('activities')}
+              className={`py-2.5 px-3 border-b-2 flex items-center gap-1.5 transition-colors ${
+                drawerTab === 'activities'
+                  ? 'border-emerald-500 text-emerald-600 dark:text-emerald-400 font-bold'
+                  : 'border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-white'
+              }`}
+            >
+              <Clock className="w-3.5 h-3.5" />
+              <span>Activities & Timeline</span>
+              {activities.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-neutral-200 dark:bg-neutral-800 text-[10px] font-mono">
+                  {activities.length}
+                </span>
               )}
             </button>
           </div>
@@ -617,6 +646,79 @@ export function ContactDetailDrawer() {
                     </div>
                   </>
                 )}
+              </div>
+            )}
+
+            {/* ============================================================= */}
+            {/* TAB 3: ACTIVITIES & INTERACTION TIMELINE                      */}
+            {/* ============================================================= */}
+            {drawerTab === 'activities' && (
+              <div className="space-y-4">
+                <div className="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800/60 space-y-2">
+                  <div className="font-semibold text-neutral-900 dark:text-white">Log Interaction / Note</div>
+                  <div className="flex gap-2">
+                    <select
+                      value={activityType}
+                      onChange={(e) => setActivityType(e.target.value)}
+                      className="px-2 py-1.5 rounded border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-xs text-neutral-900 dark:text-white"
+                    >
+                      <option value="NOTE">Note</option>
+                      <option value="CALL">Call</option>
+                      <option value="MEETING">Meeting</option>
+                      <option value="WHATSAPP">WhatsApp</option>
+                      <option value="EMAIL">Email</option>
+                    </select>
+                    <input
+                      type="text"
+                      placeholder="Title (e.g. Admission consultation)..."
+                      value={activityTitle}
+                      onChange={(e) => setActivityTitle(e.target.value)}
+                      className="flex-1 px-2.5 py-1.5 rounded border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-xs text-neutral-900 dark:text-white"
+                    />
+                  </div>
+                  <textarea
+                    placeholder="Details or conversation summary..."
+                    value={activityDesc}
+                    onChange={(e) => setActivityDesc(e.target.value)}
+                    rows={2}
+                    className="w-full px-2.5 py-1.5 rounded border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-xs text-neutral-900 dark:text-white resize-none"
+                  />
+                  <div className="flex justify-end">
+                    <button
+                      onClick={handleAddActivity}
+                      disabled={!activityTitle.trim() || isSubmittingActivity}
+                      className="px-3 py-1.5 rounded bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs disabled:opacity-50 cursor-pointer"
+                    >
+                      {isSubmittingActivity ? 'Saving...' : 'Add Activity'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  {isLoadingActivities ? (
+                    <div className="text-center py-4 text-neutral-400">Loading timeline...</div>
+                  ) : activities.length === 0 ? (
+                    <div className="text-center py-6 text-neutral-400">No interaction history recorded yet.</div>
+                  ) : (
+                    activities.map((act) => (
+                      <div key={act.id} className="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-neutral-800 dark:text-neutral-200">{act.title}</span>
+                          <span className="text-[10px] text-neutral-400 font-mono">
+                            {new Date(act.created_at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
+                          </span>
+                        </div>
+                        {act.description && (
+                          <p className="text-neutral-600 dark:text-neutral-400 text-xs">{act.description}</p>
+                        )}
+                        <div className="flex items-center gap-2 text-[10px] text-neutral-400 pt-1">
+                          <span className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-sky-500">{act.activity_type}</span>
+                          {act.user_name && <span>by {act.user_name}</span>}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
             )}
           </div>

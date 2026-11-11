@@ -1,9 +1,8 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { Role, User } from './types';
 import { apiClient } from './api-client';
-import { INITIAL_USER } from './mock-data';
 
 interface AuthContextType {
   user: User | null;
@@ -11,7 +10,7 @@ interface AuthContextType {
   orgId: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<boolean>;
+  login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
   networkMode: 'live' | 'standalone-demo';
   setNetworkMode: (mode: 'live' | 'standalone-demo') => void;
@@ -22,43 +21,40 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [networkMode, setNetworkMode] = useState<'live' | 'standalone-demo'>('standalone-demo');
+  const [networkMode, setNetworkMode] = useState<'live' | 'standalone-demo'>('live');
 
-  useEffect(() => {
-    async function initAuth() {
-      try {
-        const storedToken = apiClient.getAccessToken();
-        if (storedToken) {
-          const profile = await apiClient.getMe();
-          setUser(profile);
-        } else {
-          // Pre-seed demo login for instant frictionless evaluation if needed
-          setUser(INITIAL_USER);
-          apiClient.setTokens('demo_access_token_v1', 'demo_refresh_token_v1');
-        }
-      } catch {
-        setUser(INITIAL_USER);
-      } finally {
-        setIsLoading(false);
+  const checkAuth = useCallback(async () => {
+    try {
+      const storedToken = apiClient.getAccessToken();
+      if (storedToken) {
+        const profile = await apiClient.getMe();
+        setUser(profile);
+      } else {
+        setUser(null);
       }
+    } catch {
+      apiClient.clearTokens();
+      setUser(null);
+    } finally {
+      setIsLoading(false);
     }
-
-    initAuth();
   }, []);
 
-  const login = async (email: string, password: string): Promise<boolean> => {
+  useEffect(() => {
+    checkAuth();
+  }, [checkAuth]);
+
+  const login = async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
     setIsLoading(true);
     try {
       const res = await apiClient.login(email, password);
-      if (res.user) {
+      if (res?.user) {
         setUser(res.user);
-        return true;
+        return { success: true };
       }
-      return false;
-    } catch {
-      // Fallback
-      setUser(INITIAL_USER);
-      return true;
+      return { success: false, error: 'Login failed: No user profile returned' };
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Invalid credentials' };
     } finally {
       setIsLoading(false);
     }

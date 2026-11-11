@@ -6,6 +6,7 @@
 
 import { Hono } from 'hono';
 import { CrmController } from './crm.controller';
+import { CrmActivitiesController } from './crm.activities.controller';
 import { CrmDealsController } from './crm.deals.controller';
 import { CrmDealsPipelineController } from './crm.deals.pipeline.controller';
 import { CrmDealsConversionController } from './crm.deals.conversion.controller';
@@ -26,6 +27,10 @@ crmRouter.post('/contacts/bulk', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), 
 crmRouter.put('/contacts/:id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmController.updateContact);
 crmRouter.delete('/contacts/:id', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER']), CrmController.deleteContact);
 crmRouter.get('/contacts/:id/profile-360', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmProfile360Controller.getProfile360);
+
+// Interaction Timeline & Activities
+crmRouter.get('/contacts/:id/activities', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmActivitiesController.listActivities);
+crmRouter.post('/contacts/:id/activities', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmActivitiesController.createActivity);
 
 // Communications Quick Actions (Click-to-Call, Bridge, WhatsApp)
 crmRouter.post('/contacts/:id/call', rbacMiddleware(['OWNER', 'ADMIN', 'MANAGER', 'STAFF']), CrmCommsController.callContact);

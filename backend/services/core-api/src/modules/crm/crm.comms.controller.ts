@@ -41,6 +41,12 @@ export class CrmCommsController {
         sayText,
       });
 
+      db.query(
+        `INSERT INTO crm_activities (org_id, contact_id, activity_type, title, description, metadata)
+         VALUES ($1, $2, 'CALL', 'Outbound Call Initiated', $3, $4)`,
+        [orgId, contactId, `Called ${contact.phone}`, JSON.stringify(callResult || {})]
+      ).catch(() => {});
+
       return c.json({
         success: true,
         message: `Call initiated to ${contact.first_name} (${contact.phone})`,
@@ -53,7 +59,7 @@ export class CrmCommsController {
 
   public static async bridgeCallContact(c: Context) {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
-    const userId = c.get('user')?.id;
+    const userId = c.get('user')?.userId || c.get('user')?.id;
     const contactId = c.req.param('id');
     if (!orgId || !contactId) return c.json({ success: false, error: 'Org and contact ID required' }, 400);
 
@@ -73,6 +79,12 @@ export class CrmCommsController {
         record: body.record !== false,
         leadId: contact.id,
       });
+
+      db.query(
+        `INSERT INTO crm_activities (org_id, contact_id, user_id, activity_type, title, description, metadata)
+         VALUES ($1, $2, $3, 'CALL', 'Bridge Call Initiated', $4, $5)`,
+        [orgId, contactId, userId || null, `Two-legged bridge call with agent ${agentPhone}`, JSON.stringify(result || {})]
+      ).catch(() => {});
 
       return c.json({
         success: true,
@@ -105,9 +117,15 @@ export class CrmCommsController {
         leadId: contact.id,
       });
 
+      db.query(
+        `INSERT INTO crm_activities (org_id, contact_id, activity_type, title, description, metadata)
+         VALUES ($1, $2, 'WHATSAPP', 'WhatsApp Message Dispatched', $3, $4)`,
+        [orgId, contactId, messageText || `Template: ${body.templateName}`, JSON.stringify(msgResult || {})]
+      ).catch(() => {});
+
       return c.json({
         success: true,
-        message: `WhatsApp message sent to ${contact.first_name} (${contact.phone})`,
+        message: `WhatsApp message dispatched to ${contact.first_name} (${contact.phone})`,
         data: msgResult,
       });
     } catch (err: any) {

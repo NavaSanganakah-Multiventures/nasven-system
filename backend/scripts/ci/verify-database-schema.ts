@@ -43,6 +43,7 @@ const REQUIRED_TABLES = [
   // CRM, Books, Desk, Jobs
   'crm_contacts',
   'crm_deals',
+  'crm_activities',
   'books_invoices',
   'books_payments',
   'desk_tickets',
@@ -83,6 +84,7 @@ const MULTI_TENANT_TABLES = [
   'lms_student_certificates',
   'crm_contacts',
   'crm_deals',
+  'crm_activities',
   'books_invoices',
   'books_payments',
   'desk_tickets',
@@ -127,6 +129,7 @@ const EXPECTED_INDEXES = [
   'idx_crm_org_phone',
   'idx_ext_logs_org_recipient',
   'idx_ext_logs_org_sender',
+  'idx_crm_activities_org_contact',
 ];
 
 async function verifyDatabaseSchema() {

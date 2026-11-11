@@ -9,8 +9,11 @@
 ## 1. Table Schemas
 
 ### 1.1 `crm_contacts`
-* **Foreign Key:** `org_id REFERENCES organizations(id) ON DELETE CASCADE`
-* **Indexes:** Composite B-Tree `INDEX (org_id, created_at DESC)`, `INDEX (org_id, lead_status)`
+* **Foreign Keys:**
+  * `org_id REFERENCES organizations(id) ON DELETE CASCADE`
+  * `assigned_to REFERENCES users(id) ON DELETE SET NULL`
+* **Indexes:** Composite B-Tree `INDEX (org_id, created_at DESC)`, `INDEX (org_id, lead_status)`, `INDEX (org_id, assigned_to)`, `INDEX (org_id, lead_source)`
+* **Fields:** `lead_status` (e.g. `'NEW'`, `'CONTACTED'`, `'QUALIFIED'`, `'PROPOSAL_SENT'`, `'CONVERTED'`, `'LOST'`), `lead_source` (default: `'DIRECT'`)
 * **JSONB Fields:** `custom_fields` for custom lead attributes
 
 ### 1.2 `crm_deals`
@@ -23,16 +26,25 @@
   * `INDEX (org_id, contact_id)`
 * **Pipeline Stages:** `'QUALIFICATION'`, `'PROPOSAL'`, `'NEGOTIATION'`, `'CLOSED_WON'`, `'CLOSED_LOST'`
 
+### 1.3 `crm_activities`
+* **Foreign Keys:**
+  * `org_id REFERENCES organizations(id) ON DELETE CASCADE`
+  * `contact_id REFERENCES crm_contacts(id) ON DELETE CASCADE`
+  * `deal_id REFERENCES crm_deals(id) ON DELETE SET NULL`
+  * `user_id REFERENCES users(id) ON DELETE SET NULL`
+* **Indexes:** Composite B-Tree `INDEX (org_id, contact_id, created_at DESC)`, `INDEX (org_id, deal_id, created_at DESC)`
+* **Activity Types:** `'CALL'`, `'WHATSAPP'`, `'EMAIL'`, `'MEETING'`, `'NOTE'`, `'STATUS_CHANGE'`, `'STAGE_CHANGE'`
+
 ---
 
 ## 2. API Endpoints
 
 ### 2.1 List Contacts (`GET /api/v1/crm/contacts`)
-Query Parameters: `limit` (default: 20), `offset` (default: 0).
+Query Parameters: `search` (case-insensitive search in name, email, phone), `status` (e.g. `'NEW'`, `'QUALIFIED'`), `city`, `assignedTo` (user UUID), `limit` (default: 50, max: 100), `offset` (default: 0).
 
 **cURL Request:**
 ```bash
-curl -X GET "https://api.nasven.com/api/v1/crm/contacts?limit=10&offset=0" \
+curl -X GET "https://api.nasven.com/api/v1/crm/contacts?search=Ramesh&status=QUALIFIED&limit=10&offset=0" \
   -H "Authorization: Bearer <ACCESS_TOKEN>" \
   -H "x-org-id: org_48ae92fc01"
 ```
@@ -429,4 +441,77 @@ curl -X POST "https://api.nasven.com/api/v1/crm/contacts/ca556a01-7d3b-4a3f-96f8
   }
 }
 ```
+
+---
+
+## 6. Interaction Timeline & Activities
+
+### 6.1 List Contact Activities (`GET /api/v1/crm/contacts/:id/activities`)
+Query Parameters: `limit` (default: 50), `offset` (default: 0).
+
+**cURL Request:**
+```bash
+curl -X GET "https://api.nasven.com/api/v1/crm/contacts/ca556a01-7d3b-4a3f-96f8-3e597429bf8e/activities" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "x-org-id: <ORG_ID>"
+```
+
+**Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "total": 1,
+    "limit": 50,
+    "offset": 0,
+    "activities": [
+      {
+        "id": "act_8849102-11bc",
+        "org_id": "00000000-0000-0000-0000-000000000001",
+        "contact_id": "ca556a01-7d3b-4a3f-96f8-3e597429bf8e",
+        "user_id": "usr_99102834-00",
+        "user_name": "Counselor Sharma",
+        "activity_type": "CALL",
+        "title": "Outbound Discovery Call",
+        "description": "Discussed Gurukul admission for Grade 6",
+        "metadata": { "durationSeconds": 312 },
+        "created_at": "2026-11-11T09:00:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+### 6.2 Log Activity (`POST /api/v1/crm/contacts/:id/activities`)
+
+**cURL Request:**
+```bash
+curl -X POST "https://api.nasven.com/api/v1/crm/contacts/ca556a01-7d3b-4a3f-96f8-3e597429bf8e/activities" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "x-org-id: <ORG_ID>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "activityType": "NOTE",
+    "title": "Meeting Summary",
+    "description": "Parent expressed interest in boarding gurukul curriculum"
+  }'
+```
+
+**Success Response (HTTP 201 Created):**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "act_9920192-33cc",
+    "org_id": "00000000-0000-0000-0000-000000000001",
+    "contact_id": "ca556a01-7d3b-4a3f-96f8-3e597429bf8e",
+    "activity_type": "NOTE",
+    "title": "Meeting Summary",
+    "description": "Parent expressed interest in boarding gurukul curriculum",
+    "metadata": {},
+    "created_at": "2026-11-11T09:05:00.000Z"
+  }
+}
+```
+
 
