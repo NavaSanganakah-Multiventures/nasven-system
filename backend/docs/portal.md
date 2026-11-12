@@ -6,8 +6,8 @@
 **Mounted at:** `/api/v1/portal`
 **Access:** authenticated Superadmin only (`authMiddleware` + `superAdminOnlyMiddleware`)
 
-> Status: **IMPLEMENTED — Phase 1, Phase 2 & Phase 3** (connection vault + GitHub App connector + Cloudflare connector + Projects engine + Runs & Deployment pipeline).
-> Phase 4 (integration hub, `portal.*` AI tools) and Phase 5 (admin UI) are **PLANNED**.
+> Status: **IMPLEMENTED — Phase 1, Phase 2, Phase 3 & Phase 4** (connection vault + GitHub App connector + Cloudflare connector + Projects engine + Runs & Deployment pipeline + Unified Integrations hub & AI Staff tools + Offboard shredding).
+> Phase 5 (admin UI console in `frontend/apps/admin/src/app/portal/`) is **PLANNED**.
 
 ---
 
@@ -24,6 +24,9 @@
 | `portal.projects.controller.ts` | HTTP surface for client projects under `/api/v1/portal/projects` |
 | `portal.runs.service.ts` | Runs execution pipeline: triggerDeploy, triggerMigrate, triggerBackup, listRuns, getRun |
 | `portal.runs.controller.ts` | HTTP surface for runs under `/api/v1/portal/runs` and `/projects/:id/*` |
+| `portal.integrations.service.ts` | Unified third-party integrations (WhatsApp, Razorpay, Webhook HMAC-SHA256 signing) |
+| `portal.integrations.controller.ts` | HTTP surface for integrations testing, tenant health status and human-only offboard |
+| `portal.offboard.service.ts` | Irreversible cryptographic shredding (Rule 16 §4): ciphertext overwrite, REVOKED, audit log |
 | `portal.connections.controller.ts` | HTTP handlers for connection vault; never returns a credential |
 | `portal.audit.service.ts` | Append-only audit logger for portal actions with secret scrubbing |
 | `portal.routes.ts` | Route table + superadmin guard |
@@ -67,12 +70,32 @@ from a model or a header. Every response is `{ success, data }` or `{ data }`; e
 | POST | `/projects/:id/migrate?orgId=` | Trigger tenant database schema migration run |
 | POST | `/projects/:id/backup?orgId=` | Trigger encrypted tenant snapshot backup (AES-256-GCM) |
 
+### Integrations Hub & Offboarding (Phase 4)
+
+| Method | Path | Purpose |
+| ------ | ---- | ------- |
+| GET | `/integrations/status?orgId=` | Aggregated status across GitHub, Cloudflare, WhatsApp, Razorpay |
+| POST | `/integrations/:provider/test` | Validate configuration payload structure for WhatsApp/Razorpay |
+| POST | `/clients/:id/offboard` | Irreversible cryptographic shredding: shred secrets, revoke projects, audit (Human-Only) |
+
 
 **Providers:** `github`, `cloudflare`, `whatsapp`, `razorpay`.
 
 **GitHub specifics:** `externalId` must be the numeric `installation_id`; no personal access
 token is ever accepted or stored. Access tokens are minted per call with a 1-hour TTL and are
 never persisted, cached, logged or returned.
+
+### AI Staff Policy Catalogue Registration (Rule 16 §5)
+
+Registered in `modules/ai-staff/policy.catalog.ts`:
+- `portal.list_connections` (`read`, `FULL`)
+- `portal.list_projects` (`read`, `FULL`)
+- `portal.list_runs` (`read`, `FULL`)
+- `portal.trigger_deploy` (`write`, `APPROVE` + dry-run)
+- `portal.trigger_migrate` (`write`, `APPROVE` + dry-run)
+- `portal.trigger_backup` (`write`, `APPROVE` + dry-run)
+- `portal.rotate_connection` (`write`, `APPROVE` + dry-run)
+- Events: `portal.deploy.completed`, `portal.deploy.failed`, `portal.backup.completed`
 
 ## 3. Credential custody
 
@@ -94,6 +117,9 @@ never persisted, cached, logged or returned.
   shapes, domain uniqueness, tenant isolation, Cloudflare token verification, sanitization.
 - `npx tsx backend/tests/test-portal-runs-and-deployments.ts`: 6 assertions — run projections,
   kind/status unions, execution state transitions, tenant isolation, and audit actions.
+- `npx tsx backend/tests/test-portal-integrations-and-ai-tools.ts`: 10 assertions — AI staff policy
+  catalog tools, APPROVE enforcement, human-only offboard guard, WhatsApp/Razorpay validators,
+  and HMAC webhook signatures.
 
 ## 5. Environment variables
 
@@ -107,6 +133,4 @@ never persisted, cached, logged or returned.
 
 ## 6. Next (PLANNED)
 
-1. **Phase 4** — Unified integration hub (WhatsApp, Razorpay, Webhooks) and the `portal.*` AI Staff tools in
-   `policy.catalog.ts` (write = `APPROVE` + dry-run; `portal.offboard_client` human-only).
-2. **Phase 5** — Superadmin console UI in `frontend/apps/admin/src/app/portal/`.
+1. **Phase 5** — Superadmin console UI in `frontend/apps/admin/src/app/portal/`.

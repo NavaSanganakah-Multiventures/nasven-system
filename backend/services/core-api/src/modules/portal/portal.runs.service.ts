@@ -235,3 +235,4 @@ export class PortalRunsService {
     return toPublicRun(completed.rows[0]);
   }
 }
+
