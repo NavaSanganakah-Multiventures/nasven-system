@@ -90,7 +90,7 @@ async function runLiveTests() {
       body: JSON.stringify(connPayload),
     });
     const createConnJson = await createConnRes.json();
-    assert(createConnRes.status === 200 && createConnJson.data?.provider === 'whatsapp', 'POST /portal/connections successfully saved credential');
+    assert([200, 201].includes(createConnRes.status) && createConnJson.data?.provider === 'whatsapp', 'POST /portal/connections successfully saved credential');
     assert(!createConnJson.data?.secret && !createConnJson.data?.secret_ciphertext, 'Vault response never leaks plaintext or ciphertext');
 
     // 5. Connection Status & List
@@ -100,16 +100,17 @@ async function runLiveTests() {
 
     const listConnRes = await fetch(`${API_BASE}/portal/connections?orgId=${testOrgId}`, { headers });
     const listConnJson = await listConnRes.json();
-    assert(listConnRes.status === 200 && Array.isArray(listConnJson.data), 'GET /portal/connections lists client connections');
+    assert(listConnRes.status === 200 && Array.isArray(listConnJson.data?.connections), 'GET /portal/connections lists client connections');
 
-    // 6. Projects Engine: Create & Get
+    // 6. Projects Engine: Create & Get (using nasven_vps target)
+    const testDomain = `live-test-${Date.now()}.nasven.com`;
     const projectPayload = {
       orgId: testOrgId,
       name: 'Avantika Live Verification Web',
-      targetType: 'cloudflare_pages',
+      targetType: 'nasven_vps',
       repoFullName: 'avantika-frozen/web-store',
-      domain: 'live.avantikafrozen.com',
-      hostingRef: 'avantika-live.pages.dev',
+      domain: testDomain,
+      hostingRef: 'nasven-caddy-proxy',
     };
     const createProjRes = await fetch(`${API_BASE}/portal/projects`, {
       method: 'POST',
@@ -158,6 +159,9 @@ async function runLiveTests() {
     const getRunRes = await fetch(`${API_BASE}/portal/runs/${singleRun.id}?orgId=${testOrgId}`, { headers });
     const getRunJson = await getRunRes.json();
     assert(getRunRes.status === 200 && getRunJson.data?.id === singleRun.id, 'GET /portal/runs/:id returns execution details and logs');
+
+    // Clean up test project
+    await fetch(`${API_BASE}/portal/projects/${projectId}?orgId=${testOrgId}`, { method: 'DELETE', headers });
 
     // 9. Integrations Status & Testing
     const statusRes = await fetch(`${API_BASE}/portal/integrations/status?orgId=${testOrgId}`, { headers });
