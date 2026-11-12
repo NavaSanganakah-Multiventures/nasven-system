@@ -1,0 +1,21 @@
+[Unit]
+Description=NASVEN full VPS snapshot (system + database + vault + volumes)
+Documentation=file:///home/ubuntu/nasven-backend/infrastructure/backups/full-vps/README.md
+After=network-online.target docker.service
+Wants=network-online.target
+ConditionPathExists=/home/ubuntu/nasven-backend/infrastructure/backups/full-vps/full-vps-backup.sh
+
+[Service]
+Type=oneshot
+User=root
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+# Passphrase is read from /etc/nasven-full-backup.conf or $APP_DIR/.env,
+# never from this unit file - unit files are world-readable.
+Environment=NASVEN_FULL_BACKUP_CONF=/etc/nasven-full-backup.conf
+ExecStart=/home/ubuntu/nasven-backend/infrastructure/backups/full-vps/full-vps-backup.sh
+TimeoutStartSec=3h
+
+[Install]
+WantedBy=multi-user.target

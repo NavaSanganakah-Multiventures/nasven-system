@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily NASVEN full VPS snapshot at 02:30 IST
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 Asia/Kolkata
+Persistent=true
+RandomizedDelaySec=300
+AccuracySec=1min
+Unit=nasven-full-backup.service
+
+[Install]
+WantedBy=timers.target
