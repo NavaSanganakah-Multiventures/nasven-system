@@ -22,8 +22,12 @@ if [ -z "$PASSPHRASE" ] && [ -f "${APP_DIR}/.env" ]; then
     PASSPHRASE=$(grep -E '^BACKUP_PASSPHRASE=' "${APP_DIR}/.env" | cut -d '=' -f2- | tr -d '"' | tr -d "'" || true)
 fi
 if [ -z "$PASSPHRASE" ]; then
-    # Fallback to JWT Secret or fail-safe default key
-    PASSPHRASE="${JWT_ACCESS_SECRET:-NasvenSovereignBackupKey2026Secure}"
+    # SECURITY: never fall back to a hardcoded key. A constant in this repository
+    # is not a secret - anyone holding the R2 bucket could decrypt the database.
+    echo "🚨 [FATAL] BACKUP_PASSPHRASE is not set (environment or ${APP_DIR}/.env)."
+    echo "    Refusing to write a weakly-encrypted snapshot."
+    echo "    Fix: echo \"BACKUP_PASSPHRASE=\$(openssl rand -base64 32)\" >> ${APP_DIR}/.env"
+    exit 1
 fi
 
 echo "=================================================================="
@@ -41,16 +45,42 @@ cleanup() {
 trap cleanup EXIT
 
 # 1. Atomic PostgreSQL Database Dump
+# Two deployment models exist in this repo:
+#   docker-compose.yml -> postgres:17-alpine in container "nasven-postgres-db"
+#   setup-vps.sh       -> host PostgreSQL cluster
+# Dumping the wrong one produces an empty file, so detect first.
 echo -e "\n[1/5] Dumping PostgreSQL Database (nasven_db)..."
 DB_DUMP_RAW="${TEMP_DIR}/nasven_db.sql.gz"
-sudo -u postgres pg_dump -d nasven_db --clean --if-exists --no-owner --no-acl | gzip -9 > "$DB_DUMP_RAW"
+GLOBALS_DUMP_RAW="${TEMP_DIR}/globals.sql.gz"
+PG_CONTAINER="${NASVEN_PG_CONTAINER:-nasven-postgres-db}"
+if command -v docker &> /dev/null && docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$PG_CONTAINER"; then
+    echo "• Deployment model: Docker Compose (container $PG_CONTAINER)"
+    docker exec "$PG_CONTAINER" pg_dumpall -U nasven_user --globals-only | gzip -9 > "$GLOBALS_DUMP_RAW"
+    docker exec "$PG_CONTAINER" pg_dump -U nasven_user -d nasven_db --clean --if-exists --no-owner --no-acl | gzip -9 > "$DB_DUMP_RAW"
+else
+    echo "• Deployment model: host PostgreSQL"
+    sudo -u postgres pg_dumpall --globals-only | gzip -9 > "$GLOBALS_DUMP_RAW"
+    sudo -u postgres pg_dump -d nasven_db --clean --if-exists --no-owner --no-acl | gzip -9 > "$DB_DUMP_RAW"
+fi
+if [ ! -s "$DB_DUMP_RAW" ]; then
+    echo "🚨 [FATAL] Database dump is empty - aborting before an empty snapshot is stored."
+    exit 1
+fi
 DB_SIZE=$(du -h "$DB_DUMP_RAW" | cut -f1)
-echo "✓ Database dump complete ($DB_SIZE)"
+echo "✓ Database dump complete ($DB_SIZE) + roles/globals captured"
 
 # 2. Archive Dual-Zone Storage Vault (/var/nasven/storage)
 echo -e "\n[2/5] Archiving Dual-Zone Storage Vault..."
 STORAGE_TAR_RAW="${TEMP_DIR}/storage_vault.tar.gz"
-if [ -d "$STORAGE_DIR" ]; then
+# Under Compose the media vault lives in the nasven_media_vault volume,
+# NOT in /var/nasven/storage - backing up only the path loses every upload.
+if command -v docker &> /dev/null && docker volume ls -q 2>/dev/null | grep -qx "${NASVEN_MEDIA_VOLUME:-nasven_media_vault}"; then
+    echo "• Source: docker volume ${NASVEN_MEDIA_VOLUME:-nasven_media_vault}"
+    docker run --rm -v "${NASVEN_MEDIA_VOLUME:-nasven_media_vault}":/src:ro -v "${TEMP_DIR}":/out alpine:3 \
+        tar -czf /out/storage_vault.tar.gz -C /src .
+    STORAGE_SIZE=$(du -h "$STORAGE_TAR_RAW" | cut -f1)
+    echo "✓ Storage archive complete ($STORAGE_SIZE)"
+elif [ -d "$STORAGE_DIR" ]; then
     tar -czf "$STORAGE_TAR_RAW" -C "$(dirname "$STORAGE_DIR")" "$(basename "$STORAGE_DIR")"
     STORAGE_SIZE=$(du -h "$STORAGE_TAR_RAW" | cut -f1)
     echo "✓ Storage archive complete ($STORAGE_SIZE)"
@@ -78,6 +108,12 @@ openssl enc -aes-256-cbc -salt -pbkdf2 -iter 100000 \
     -in "$DB_DUMP_RAW" -out "${TEMP_DIR}/database.sql.gz.enc" \
     -pass pass:"$PASSPHRASE"
 
+# Roles/globals: without this member a fresh VPS has no nasven_user and the
+# restore cannot create or own the database.
+openssl enc -aes-256-cbc -salt -pbkdf2 -iter 100000 \
+    -in "$GLOBALS_DUMP_RAW" -out "${TEMP_DIR}/globals.sql.gz.enc" \
+    -pass pass:"$PASSPHRASE"
+
 openssl enc -aes-256-cbc -salt -pbkdf2 -iter 100000 \
     -in "$STORAGE_TAR_RAW" -out "${TEMP_DIR}/storage.tar.gz.enc" \
     -pass pass:"$PASSPHRASE"
@@ -88,6 +124,7 @@ openssl enc -aes-256-cbc -salt -pbkdf2 -iter 100000 \
 
 # Generate Manifest
 DB_SHA256=$(sha256sum "${TEMP_DIR}/database.sql.gz.enc" | cut -d ' ' -f1)
+GLOBALS_SHA256=$(sha256sum "${TEMP_DIR}/globals.sql.gz.enc" | cut -d ' ' -f1)
 STORAGE_SHA256=$(sha256sum "${TEMP_DIR}/storage.tar.gz.enc" | cut -d ' ' -f1)
 META_SHA256=$(sha256sum "${TEMP_DIR}/meta.tar.gz.enc" | cut -d ' ' -f1)
 
@@ -100,6 +137,7 @@ cat <<EOF > "${TEMP_DIR}/manifest.json"
   "encryption": "AES-256-CBC-PBKDF2-100K",
   "files": {
     "database": { "file": "database.sql.gz.enc", "sha256": "${DB_SHA256}" },
+    "globals": { "file": "globals.sql.gz.enc", "sha256": "${GLOBALS_SHA256}" },
     "storage": { "file": "storage.tar.gz.enc", "sha256": "${STORAGE_SHA256}" },
     "metadata": { "file": "meta.tar.gz.enc", "sha256": "${META_SHA256}" }
   }
@@ -107,7 +145,7 @@ cat <<EOF > "${TEMP_DIR}/manifest.json"
 EOF
 
 # Package into final unified Snapshot Bundle
-tar -cf "$BUNDLE_FILE" -C "$TEMP_DIR" manifest.json database.sql.gz.enc storage.tar.gz.enc meta.tar.gz.enc
+tar -cf "$BUNDLE_FILE" -C "$TEMP_DIR" manifest.json database.sql.gz.enc globals.sql.gz.enc storage.tar.gz.enc meta.tar.gz.enc
 BUNDLE_SIZE=$(du -h "$BUNDLE_FILE" | cut -f1)
 echo "✓ Snapshot bundle created: $BUNDLE_FILE ($BUNDLE_SIZE)"
 

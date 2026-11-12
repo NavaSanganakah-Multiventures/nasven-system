@@ -51,7 +51,11 @@ if [ -z "$PASSPHRASE" ]; then
         read -s -p "Enter NASVEN Master Decryption Passphrase: " PASSPHRASE
         echo ""
     else
-        PASSPHRASE="${JWT_ACCESS_SECRET:-NasvenSovereignBackupKey2026Secure}"
+        # SECURITY: no hardcoded fallback key. A constant committed to this
+        # repository is not a secret and would decrypt every snapshot.
+        echo "🚨 [FATAL] BACKUP_PASSPHRASE is not set and no terminal is attached."
+        echo "    Export BACKUP_PASSPHRASE=... or run this restore interactively."
+        exit 1
     fi
 fi
 
@@ -75,43 +79,96 @@ if [ ! -f "${TEMP_RESTORE_DIR}/manifest.json" ]; then
     exit 1
 fi
 
-echo "• Verifying manifest and decrypting AES-256 archives..."
-openssl enc -d -aes-256-cbc -salt -pbkdf2 -iter 100000 \
-    -in "${TEMP_RESTORE_DIR}/database.sql.gz.enc" \
-    -out "${TEMP_RESTORE_DIR}/database.sql.gz" \
-    -pass pass:"$PASSPHRASE" 2>/dev/null || {
-        echo "🚨 [ERROR] Decryption failed! Invalid Master Passphrase or corrupted archive."
-        exit 1
-    }
+echo "• Verifying archive checksums against the manifest..."
+# AES-CBC without a MAC is malleable: the manifest hash is the integrity check.
+# Verify BEFORE decrypting or touching the database.
+if command -v jq &> /dev/null; then
+    VERIFIED=0
+    while IFS=$'\t' read -r EXPECTED MEMBER; do
+        [ -z "$MEMBER" ] && continue
+        [ -f "${TEMP_RESTORE_DIR}/${MEMBER}" ] || { echo "🚨 [ERROR] Member missing: $MEMBER"; exit 1; }
+        ACTUAL=$(sha256sum "${TEMP_RESTORE_DIR}/${MEMBER}" | cut -d ' ' -f1)
+        if [ "$EXPECTED" != "$ACTUAL" ]; then
+            echo "🚨 [ERROR] Checksum mismatch on $MEMBER - archive corrupt or tampered with."
+            exit 1
+        fi
+        VERIFIED=$((VERIFIED + 1))
+    done < <(jq -r '.files | to_entries[] | "\(.value.sha256)\t\(.value.file)"' "${TEMP_RESTORE_DIR}/manifest.json")
+    echo "✓ $VERIFIED member checksums verified"
+else
+    echo "⚠ jq not installed - skipping checksum verification (apt install jq)"
+fi
 
-openssl enc -d -aes-256-cbc -salt -pbkdf2 -iter 100000 \
-    -in "${TEMP_RESTORE_DIR}/storage.tar.gz.enc" \
-    -out "${TEMP_RESTORE_DIR}/storage.tar.gz" \
-    -pass pass:"$PASSPHRASE"
+echo "• Decrypting AES-256 archives..."
+# 100000 = legacy engine, 200000 = full-vps-backup.sh. Try both.
+dec() {
+    local ITER
+    for ITER in 100000 200000; do
+        openssl enc -d -aes-256-cbc -salt -pbkdf2 -iter "$ITER" \
+            -in "$1" -out "$2" -pass pass:"$PASSPHRASE" 2>/dev/null && return 0
+    done
+    return 1
+}
 
-openssl enc -d -aes-256-cbc -salt -pbkdf2 -iter 100000 \
-    -in "${TEMP_RESTORE_DIR}/meta.tar.gz.enc" \
-    -out "${TEMP_RESTORE_DIR}/meta.tar.gz" \
-    -pass pass:"$PASSPHRASE"
+dec "${TEMP_RESTORE_DIR}/database.sql.gz.enc" "${TEMP_RESTORE_DIR}/database.sql.gz" || {
+    echo "🚨 [ERROR] Decryption failed! Invalid Master Passphrase or corrupted archive."
+    exit 1
+}
+dec "${TEMP_RESTORE_DIR}/storage.tar.gz.enc" "${TEMP_RESTORE_DIR}/storage.tar.gz" || {
+    echo "🚨 [ERROR] Storage archive could not be decrypted."
+    exit 1
+}
+dec "${TEMP_RESTORE_DIR}/meta.tar.gz.enc" "${TEMP_RESTORE_DIR}/meta.tar.gz" || {
+    echo "🚨 [ERROR] Metadata archive could not be decrypted."
+    exit 1
+}
+
+# Optional members produced by full-vps-backup.sh
+[ -f "${TEMP_RESTORE_DIR}/globals.sql.gz.enc" ] && dec "${TEMP_RESTORE_DIR}/globals.sql.gz.enc" "${TEMP_RESTORE_DIR}/globals.sql.gz" || true
+[ -f "${TEMP_RESTORE_DIR}/system.tar.gz.enc" ] && dec "${TEMP_RESTORE_DIR}/system.tar.gz.enc" "${TEMP_RESTORE_DIR}/system.tar.gz" || true
+[ -f "${TEMP_RESTORE_DIR}/volumes.tar.gz.enc" ] && dec "${TEMP_RESTORE_DIR}/volumes.tar.gz.enc" "${TEMP_RESTORE_DIR}/volumes.tar.gz" || true
 
 echo "✓ Decryption successful. Archives ready for restoration."
 
 # 4. Restore PostgreSQL Database
 echo -e "\n[2/5] Restoring PostgreSQL Database (nasven_db)..."
-if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'nasven_db'" | grep -q 1; then
-    sudo -u postgres psql -c "CREATE DATABASE nasven_db OWNER nasven_user"
+# Roles first: on a fresh VPS nasven_user does not exist, so
+# "CREATE DATABASE ... OWNER nasven_user" would fail without this step.
+if [ -f "${TEMP_RESTORE_DIR}/globals.sql.gz" ]; then
+    echo "• Restoring roles/globals (nasven_user, privileges)..."
+    gunzip -c "${TEMP_RESTORE_DIR}/globals.sql.gz" | sudo -u postgres psql -q 2>/dev/null || true
 fi
 
-gunzip -c "${TEMP_RESTORE_DIR}/database.sql.gz" | sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1
+PG_CONTAINER="${NASVEN_PG_CONTAINER:-nasven-postgres-db}"
+if command -v docker &> /dev/null && docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$PG_CONTAINER"; then
+    echo "• Deployment model: Docker Compose (container $PG_CONTAINER)"
+    docker exec "$PG_CONTAINER" psql -U nasven_user -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='nasven_db'" | grep -q 1 \
+        || docker exec "$PG_CONTAINER" createdb -U nasven_user nasven_db
+    gunzip -c "${TEMP_RESTORE_DIR}/database.sql.gz" | docker exec -i "$PG_CONTAINER" psql -U nasven_user -d nasven_db -q
+else
+    if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'nasven_db'" | grep -q 1; then
+        sudo -u postgres psql -c "CREATE DATABASE nasven_db OWNER nasven_user"
+    fi
+    gunzip -c "${TEMP_RESTORE_DIR}/database.sql.gz" | sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1
+fi
 echo "✓ Database schema, migrations & records restored 100%."
 
 # 5. Restore Storage Vault (/var/nasven/storage)
 echo -e "\n[3/5] Restoring Dual-Zone Storage Vault..."
-sudo mkdir -p /var/nasven/storage
-sudo tar -xzf "${TEMP_RESTORE_DIR}/storage.tar.gz" -C /var/nasven/ 2>/dev/null || true
-sudo chown -R ubuntu:ubuntu /var/nasven/storage 2>/dev/null || true
-sudo chmod -R 755 /var/nasven/storage
-echo "✓ Storage Vault files restored (/var/nasven/storage)."
+# Under Compose the vault belongs in the nasven_media_vault volume.
+MEDIA_VOL="${NASVEN_MEDIA_VOLUME:-nasven_media_vault}"
+if command -v docker &> /dev/null && docker volume ls -q 2>/dev/null | grep -qx "$MEDIA_VOL"; then
+    docker volume create "$MEDIA_VOL" >/dev/null 2>&1 || true
+    docker run --rm -v "$MEDIA_VOL":/dst -v "${TEMP_RESTORE_DIR}":/in alpine:3 \
+        sh -c "cd /dst && tar -xzf /in/storage.tar.gz"
+    echo "✓ Storage Vault restored into docker volume ($MEDIA_VOL)."
+else
+    sudo mkdir -p /var/nasven/storage
+    sudo tar -xzf "${TEMP_RESTORE_DIR}/storage.tar.gz" -C /var/nasven/storage 2>/dev/null || true
+    sudo chown -R ubuntu:ubuntu /var/nasven/storage 2>/dev/null || true
+    sudo chmod -R 755 /var/nasven/storage
+    echo "✓ Storage Vault files restored (/var/nasven/storage)."
+fi
 
 # 6. Restore System Secrets & SSL Certificates
 echo -e "\n[4/5] Restoring System Secrets (.env) & SSL Certificates..."
