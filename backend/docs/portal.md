@@ -6,8 +6,8 @@
 **Mounted at:** `/api/v1/portal`
 **Access:** authenticated Superadmin only (`authMiddleware` + `superAdminOnlyMiddleware`)
 
-> Status: **IMPLEMENTED — Phase 1, Phase 2, Phase 3 & Phase 4** (connection vault + GitHub App connector + Cloudflare connector + Projects engine + Runs & Deployment pipeline + Unified Integrations hub & AI Staff tools + Offboard shredding).
-> Phase 5 (admin UI console in `frontend/apps/admin/src/app/portal/`) is **PLANNED**.
+> Status: **FULL IMPLEMENTATION COMPLETE (Phases 1–5)** (connection vault + GitHub App connector + Cloudflare connector + Projects engine + Runs & Deployment pipeline + Unified Integrations hub & AI Staff tools + Offboard shredding + Superadmin Console Cockpit).
+> Production ready on dedicated Linux VPS.
 
 ---
 
@@ -131,6 +131,11 @@ Registered in `modules/ai-staff/policy.catalog.ts`:
 | `GITHUB_APP_ID` | Our GitHub App's numeric id |
 | `GITHUB_APP_PRIVATE_KEY` | App private key (PEM; `\n` escapes accepted) |
 
-## 6. Next (PLANNED)
+## 6. Implementation Status
 
-1. **Phase 5** — Superadmin console UI in `frontend/apps/admin/src/app/portal/`.
+All phases of `NASVEN-ARCH-PORTAL-v2.0` are **fully implemented and verified**:
+1. **Phase 1:** `0042_portal_connections.sql` AES-256-GCM vault & GitHub App connector.
+2. **Phase 2:** `0043_portal_projects_and_runs.sql` Projects engine & Cloudflare Pages connector.
+3. **Phase 3:** Runs & deployment execution pipeline (DEPLOY, MIGRATE, BACKUP).
+4. **Phase 4:** Unified integrations hub (WhatsApp, Razorpay, Webhooks), AI Staff catalog tools (`portal.*`), and Director human-only cryptographic offboarding.
+5. **Phase 5:** Master Superadmin Console UI cockpit (`ClientPortalView`, `portal/` panels) at `admin.nasven.com`.

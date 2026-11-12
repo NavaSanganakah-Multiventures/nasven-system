@@ -15,6 +15,7 @@ import { AiCopilotView } from '@/components/admin/views/ai-copilot-view';
 import { DisasterRecoveryView } from '@/components/admin/views/disaster-recovery-view';
 import { JobsTelemetryView } from '@/components/admin/views/jobs-telemetry-view';
 import { SecuritySessionsView } from '@/components/admin/views/security-sessions-view';
+import { ClientPortalView } from '@/components/admin/views/client-portal-view';
 import {
   AdminPlan,
   AdminTenant,
@@ -91,6 +92,8 @@ export function AdminViewsRouter({
           onNavigateTab={onNavigateTab}
         />
       );
+    case 'client-portal':
+      return <ClientPortalView token={token} tenants={tenants} />;
     case 'ai-copilot':
       return <AiCopilotView token={token} />;
     case 'vedic-os':
