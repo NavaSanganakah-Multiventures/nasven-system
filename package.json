@@ -29,6 +29,7 @@
     "lint": "eslint .",
     "clean": "next clean",
     "dev:books": "npm --prefix frontend/apps/books run dev -- -p 3103",
+    "dev:portal": "npm --prefix frontend/apps/portal run dev -- -p 3107",
     "dev:marketplace": "npm --prefix frontend/apps/marketplace run dev -- -p 3106"
   },
   "dependencies": {

@@ -140,3 +140,7 @@ All phases of `NASVEN-ARCH-PORTAL-v2.0` are **fully implemented and verified**:
 3. **Phase 3:** Runs & deployment execution pipeline (DEPLOY, MIGRATE, BACKUP).
 4. **Phase 4:** Unified integrations hub (WhatsApp, Razorpay, Webhooks), AI Staff catalog tools (`portal.*`), and Director human-only cryptographic offboarding.
 5. **Phase 5:** Master Superadmin Console UI cockpit (`ClientPortalView`, `portal/` panels) at `admin.nasven.com`.
+6. **Phase 6:** Dedicated Standalone Client Portal (`@nasven/portal` on Port 3107) at `portal.nasven.com`:
+   - 100% separate Next.js app in `frontend/apps/portal/`.
+   - Pure client self-service interface (Zero superadmin metrics, zero platform telemetry).
+   - Dedicated client authentication, AES-256-GCM credentials vault dialogs (GitHub App, Cloudflare Pages, WhatsApp, Razorpay), project repository links, and execution telemetry audit log.
