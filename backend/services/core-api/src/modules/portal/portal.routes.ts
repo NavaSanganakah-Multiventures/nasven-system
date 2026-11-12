@@ -9,6 +9,7 @@
 import { Hono } from 'hono';
 import { PortalConnectionsController } from './portal.connections.controller';
 import { PortalProjectsController } from './portal.projects.controller';
+import { PortalRunsController } from './portal.runs.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
 
@@ -28,4 +29,12 @@ portalRouter.get('/projects', PortalProjectsController.list);
 portalRouter.post('/projects', PortalProjectsController.create);
 portalRouter.get('/projects/:id', PortalProjectsController.get);
 portalRouter.delete('/projects/:id', PortalProjectsController.remove);
+
+// Runs & deployment pipeline (Phase 3)
+portalRouter.get('/runs', PortalRunsController.list);
+portalRouter.get('/runs/:id', PortalRunsController.get);
+portalRouter.post('/projects/:id/deploy', PortalRunsController.deploy);
+portalRouter.post('/projects/:id/migrate', PortalRunsController.migrate);
+portalRouter.post('/projects/:id/backup', PortalRunsController.backup);
+
 

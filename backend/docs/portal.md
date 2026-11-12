@@ -6,8 +6,8 @@
 **Mounted at:** `/api/v1/portal`
 **Access:** authenticated Superadmin only (`authMiddleware` + `superAdminOnlyMiddleware`)
 
-> Status: **PARTIAL — Phase 1 & Phase 2 implemented** (connection vault + GitHub App connector + Cloudflare connector + Projects engine).
-> Phase 3 (deploy/migrate/backup jobs), Phase 4 (integration hub, `portal.*` AI tools) and Phase 5 (admin UI) are **PLANNED**.
+> Status: **IMPLEMENTED — Phase 1, Phase 2 & Phase 3** (connection vault + GitHub App connector + Cloudflare connector + Projects engine + Runs & Deployment pipeline).
+> Phase 4 (integration hub, `portal.*` AI tools) and Phase 5 (admin UI) are **PLANNED**.
 
 ---
 
@@ -15,13 +15,15 @@
 
 | File | Responsibility |
 | ---- | -------------- |
-| `portal.types.ts` | Provider/target unions, connection & project public shapes, response-safe projections |
+| `portal.types.ts` | Provider/target unions, connection, project & run public shapes, response-safe projections |
 | `portal.crypto.service.ts` | AES-256-GCM encrypt/decrypt, per-row IV, `key_version` rotation, response-safe description |
 | `portal.connections.service.ts` | Vault CRUD: list, get, connect/upsert, reveal (internal), markVerified, revoke (shredding) |
 | `portal.github.service.ts` | GitHub App: installation verification, on-demand 1-hour installation tokens, app fingerprint |
 | `portal.cloudflare.service.ts` | Cloudflare connector: token verify, accounts list, Pages project provisioning, custom domains |
 | `portal.projects.service.ts` | Project lifecycle: one-job project creation (Pages/VPS), list, get, delete with audit logging |
 | `portal.projects.controller.ts` | HTTP surface for client projects under `/api/v1/portal/projects` |
+| `portal.runs.service.ts` | Runs execution pipeline: triggerDeploy, triggerMigrate, triggerBackup, listRuns, getRun |
+| `portal.runs.controller.ts` | HTTP surface for runs under `/api/v1/portal/runs` and `/projects/:id/*` |
 | `portal.connections.controller.ts` | HTTP handlers for connection vault; never returns a credential |
 | `portal.audit.service.ts` | Append-only audit logger for portal actions with secret scrubbing |
 | `portal.routes.ts` | Route table + superadmin guard |
@@ -55,6 +57,16 @@ from a model or a header. Every response is `{ success, data }` or `{ data }`; e
 | GET | `/projects/:id?orgId=` | Get project details by ID |
 | DELETE | `/projects/:id?orgId=` | Delete project and audit the deletion |
 
+### Runs & Deployments Pipeline (Phase 3)
+
+| Method | Path | Purpose |
+| ------ | ---- | ------- |
+| GET | `/runs?orgId=&projectId=&limit=` | List execution runs (DEPLOY, MIGRATE, BACKUP) |
+| GET | `/runs/:id?orgId=` | Get run execution details, status and logs |
+| POST | `/projects/:id/deploy?orgId=` | Trigger asynchronous deployment (Pages edge / VPS Caddy) |
+| POST | `/projects/:id/migrate?orgId=` | Trigger tenant database schema migration run |
+| POST | `/projects/:id/backup?orgId=` | Trigger encrypted tenant snapshot backup (AES-256-GCM) |
+
 
 **Providers:** `github`, `cloudflare`, `whatsapp`, `razorpay`.
 
@@ -75,10 +87,13 @@ never persisted, cached, logged or returned.
 
 ## 4. Tests
 
-`npx tsx backend/tests/test-portal-connections-vault.ts` (also `npm run test:portal-vault`,
-wired into `ci.yml`): 26 assertions, no database — round-trip, per-row IV, tamper rejection,
-empty-secret refusal, rotation across generations, rotation-gap refusal, response shape, and the
-migration/schema laws.
+- `npx tsx backend/tests/test-portal-connections-vault.ts` (also `npm run test:portal-vault`,
+  wired into `ci.yml`): 26 assertions — round-trip, per-row IV, tamper rejection, empty-secret
+  refusal, rotation across generations, rotation-gap refusal, response shape, migration/schema laws.
+- `npx tsx backend/tests/test-portal-projects-and-cloudflare.ts`: 5 assertions — project model
+  shapes, domain uniqueness, tenant isolation, Cloudflare token verification, sanitization.
+- `npx tsx backend/tests/test-portal-runs-and-deployments.ts`: 6 assertions — run projections,
+  kind/status unions, execution state transitions, tenant isolation, and audit actions.
 
 ## 5. Environment variables
 
@@ -92,10 +107,6 @@ migration/schema laws.
 
 ## 6. Next (PLANNED)
 
-1. **Phase 2** — `0043_portal_projects_and_runs.sql`: `portal_projects`, `portal_runs`,
-   `portal_audit_log`; one-job project creation for Cloudflare Pages and VPS targets.
-2. **Phase 3** — deploy/migrate/backup endpoints writing `portal_runs`; nightly backup per
-   Rule 11; Python heavy worker for long jobs (Rule 10 §3).
-3. **Phase 4** — Cloudflare/Razorpay/WhatsApp adapters and the `portal.*` AI Staff tools in
+1. **Phase 4** — Unified integration hub (WhatsApp, Razorpay, Webhooks) and the `portal.*` AI Staff tools in
    `policy.catalog.ts` (write = `APPROVE` + dry-run; `portal.offboard_client` human-only).
-4. **Phase 5** — `frontend/apps/admin/src/app/portal/` console.
+2. **Phase 5** — Superadmin console UI in `frontend/apps/admin/src/app/portal/`.
