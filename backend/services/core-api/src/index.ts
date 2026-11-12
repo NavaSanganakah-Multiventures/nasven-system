@@ -30,6 +30,7 @@ import { integrationsRouter } from './modules/integrations/integrations.routes';
 import { vedicOsRouter } from './modules/vedic-os/vedic-os.routes';
 import { marketplaceRouter } from './modules/marketplace/marketplace.routes';
 import { aiStaffRouter } from './modules/ai-staff/ai-staff.routes';
+import { portalRouter } from './modules/portal/portal.routes';
 import { db } from './core/db/pool';
 
 export const app = new Hono();
@@ -126,6 +127,7 @@ app.route('/api/v1/integrations', integrationsRouter);
 app.route('/api/v1/vedic-os', vedicOsRouter);
 app.route('/api/v1/marketplace', marketplaceRouter);
 app.route('/api/v1/ai-staff', aiStaffRouter);
+app.route('/api/v1/portal', portalRouter);
 
 // Standard 404 Handler
 app.notFound((c) => {
