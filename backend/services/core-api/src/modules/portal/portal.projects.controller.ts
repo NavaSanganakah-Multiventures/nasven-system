@@ -9,15 +9,16 @@
 import { Context } from 'hono';
 import { PortalProjectsService } from './portal.projects.service';
 import { isUuid } from './portal.types';
+import { resolvePortalOrgId } from './portal.auth';
 
 export class PortalProjectsController {
   /**
    * GET /api/v1/portal/projects?orgId=<uuid>&limit=50
    */
   public static async list(c: Context) {
-    const orgId = c.req.query('orgId') || c.get('activeOrgId');
+    const orgId = resolvePortalOrgId(c);
     if (!orgId || !isUuid(orgId)) {
-      return c.json({ error: 'Valid orgId query parameter is required' }, 400);
+      return c.json({ error: 'Valid orgId is required' }, 400);
     }
     const limit = Number(c.req.query('limit')) || 50;
 
@@ -34,7 +35,7 @@ export class PortalProjectsController {
    */
   public static async get(c: Context) {
     const id = c.req.param('id');
-    const orgId = c.req.query('orgId') || c.get('activeOrgId');
+    const orgId = resolvePortalOrgId(c);
 
     if (!orgId || !isUuid(orgId) || !isUuid(id)) {
       return c.json({ error: 'Valid id and orgId are required' }, 400);
@@ -57,7 +58,7 @@ export class PortalProjectsController {
    */
   public static async create(c: Context) {
     const body = await c.req.json().catch(() => ({}));
-    const orgId = body.orgId || c.get('activeOrgId');
+    const orgId = resolvePortalOrgId(c, body?.orgId);
 
     if (!orgId || !isUuid(orgId)) {
       return c.json({ error: 'Valid orgId is required' }, 400);
@@ -71,7 +72,7 @@ export class PortalProjectsController {
     }
 
     const user = c.get('user');
-    const actor = user?.email || user?.id || 'SUPERADMIN';
+    const actor = user?.email || user?.id || 'OPERATOR';
 
     try {
       const project = await PortalProjectsService.createProject(
@@ -98,14 +99,14 @@ export class PortalProjectsController {
    */
   public static async remove(c: Context) {
     const id = c.req.param('id');
-    const orgId = c.req.query('orgId') || c.get('activeOrgId');
+    const orgId = resolvePortalOrgId(c);
 
     if (!orgId || !isUuid(orgId) || !isUuid(id)) {
       return c.json({ error: 'Valid id and orgId are required' }, 400);
     }
 
     const user = c.get('user');
-    const actor = user?.email || user?.id || 'SUPERADMIN';
+    const actor = user?.email || user?.id || 'OPERATOR';
 
     try {
       await PortalProjectsService.deleteProject(orgId, id, actor, 'HUMAN');

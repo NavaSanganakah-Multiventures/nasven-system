@@ -4,9 +4,9 @@
 **Rules:** `rules/16-client-portal.md` (placement, client-owned exception, credential custody), Rule 04, 07, 10, 15
 **Blueprint:** `NASVEN-ARCH-PORTAL-v2.0` (Director-approved, 11 November 2026)
 **Mounted at:** `/api/v1/portal`
-**Access:** authenticated Superadmin only (`authMiddleware` + `superAdminOnlyMiddleware`)
+**Access:** Dual-mode RBAC (`authMiddleware` + `portalRbacMiddleware`): Superadmin can act across all clients (?orgId=...); Client Organization OWNER/ADMIN is mathematically scoped to their own `orgId`. Offboard is strictly Director/Superadmin Human-Only.
 
-> Status: **FULL IMPLEMENTATION COMPLETE (Phases 1–5)** (connection vault + GitHub App connector + Cloudflare connector + Projects engine + Runs & Deployment pipeline + Unified Integrations hub & AI Staff tools + Offboard shredding + Superadmin Console Cockpit).
+> Status: **FULL DUAL-MODE IMPLEMENTATION COMPLETE** (AES-256-GCM Vault + GitHub App connector + Cloudflare Pages connector + Projects engine + Runs & Deployment pipeline + Unified Integrations hub & AI Staff tools + Offboard shredding + Interactive Connection Modals + Smart Domain Routing `portal.nasven.com` vs `admin.nasven.com`).
 > Production ready on dedicated Linux VPS.
 
 ---
@@ -16,6 +16,7 @@
 | File | Responsibility |
 | ---- | -------------- |
 | `portal.types.ts` | Provider/target unions, connection, project & run public shapes, response-safe projections |
+| `portal.auth.ts` | Dual-mode RBAC & tenant scoping helper (Superadmin cross-tenant vs Client owner self-service) |
 | `portal.crypto.service.ts` | AES-256-GCM encrypt/decrypt, per-row IV, `key_version` rotation, response-safe description |
 | `portal.connections.service.ts` | Vault CRUD: list, get, connect/upsert, reveal (internal), markVerified, revoke (shredding) |
 | `portal.github.service.ts` | GitHub App: installation verification, on-demand 1-hour installation tokens, app fingerprint |
@@ -29,7 +30,7 @@
 | `portal.offboard.service.ts` | Irreversible cryptographic shredding (Rule 16 §4): ciphertext overwrite, REVOKED, audit log |
 | `portal.connections.controller.ts` | HTTP handlers for connection vault; never returns a credential |
 | `portal.audit.service.ts` | Append-only audit logger for portal actions with secret scrubbing |
-| `portal.routes.ts` | Route table + superadmin guard |
+| `portal.routes.ts` | Route table with dual-mode RBAC + Superadmin-only offboard guard |
 
 **Tables:**
 - `portal_connections` (migration `0042_portal_connections.sql`).

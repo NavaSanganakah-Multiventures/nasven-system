@@ -25,12 +25,15 @@ import {
 interface AdminSidebarProps {
   activeTab: string;
   onTabChange: (tab: string) => void;
+  isSuperAdmin?: boolean;
 }
 
-export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {
-  const navItems = [
-    { id: 'overview', label: 'Master Overview', icon: LayoutDashboard },
+export function AdminSidebar({ activeTab, onTabChange, isSuperAdmin = true }: AdminSidebarProps) {
+  const isPortal = typeof window !== 'undefined' && window.location.hostname.includes('portal');
+
+  const allNavItems = [
     { id: 'client-portal', label: 'Client Portal (डिप्लॉय)', icon: Rocket },
+    { id: 'overview', label: 'Master Overview', icon: LayoutDashboard },
     { id: 'ai-copilot', label: 'AI Staff Copilot (चैट)', icon: Bot },
     { id: 'vedic-os', label: 'वैदिक V-OS Engine', icon: Sparkles },
     { id: 'tenants', label: 'Tenant Organizations', icon: Building2 },
@@ -46,6 +49,10 @@ export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {
     { id: 'vps-ports', label: 'VPS Services & Ports', icon: Server },
   ];
 
+  const navItems = isSuperAdmin
+    ? (isPortal ? allNavItems : [allNavItems[1], allNavItems[0], ...allNavItems.slice(2)])
+    : [{ id: 'client-portal', label: 'Client Deliverables & Vault', icon: Rocket }];
+
   return (
     <aside className="w-64 bg-[#070b16] border-r border-slate-800/80 flex flex-col justify-between shrink-0 select-none">
       <div>
@@ -57,7 +64,9 @@ export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {
             </div>
             <div>
               <h1 className="text-sm font-bold tracking-wider text-slate-100 font-serif">NASVEN</h1>
-              <p className="text-[10px] text-amber-400/90 font-mono">SUPERADMIN CONSOLE</p>
+              <p className="text-[10px] text-amber-400/90 font-mono">
+                {isPortal ? 'CLIENT PORTAL' : 'SUPERADMIN CONSOLE'}
+              </p>
             </div>
           </div>
         </div>
@@ -65,7 +74,7 @@ export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {
         {/* Navigation Section */}
         <div className="p-4 space-y-1">
           <p className="px-3 py-1.5 text-[10px] font-mono tracking-widest text-slate-400 uppercase">
-            Platform Governance
+            {isPortal ? 'Client Deliverables' : 'Platform Governance'}
           </p>
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -87,31 +96,33 @@ export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {
         </div>
 
         {/* Quick App Switcher */}
-        <div className="p-4 pt-0 space-y-1">
-          <p className="px-3 py-1.5 text-[10px] font-mono tracking-widest text-slate-400 uppercase">
-            Domain Applications
-          </p>
-          <Link
-            href="/dashboard"
-            className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs text-slate-400 hover:text-slate-200 hover:bg-slate-900/60 transition"
-          >
-            <span className="flex items-center gap-2.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              <span>Adityanveshan LMS</span>
-            </span>
-            <ExternalLink className="w-3.5 h-3.5 text-slate-600" />
-          </Link>
-          <Link
-            href="/"
-            className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs text-slate-400 hover:text-slate-200 hover:bg-slate-900/60 transition"
-          >
-            <span className="flex items-center gap-2.5">
-              <Database className="w-3.5 h-3.5 text-emerald-500" />
-              <span>Root Backend Gateway</span>
-            </span>
-            <ExternalLink className="w-3.5 h-3.5 text-slate-600" />
-          </Link>
-        </div>
+        {isSuperAdmin && !isPortal && (
+          <div className="p-4 pt-0 space-y-1">
+            <p className="px-3 py-1.5 text-[10px] font-mono tracking-widest text-slate-400 uppercase">
+              Domain Applications
+            </p>
+            <Link
+              href="/dashboard"
+              className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs text-slate-400 hover:text-slate-200 hover:bg-slate-900/60 transition"
+            >
+              <span className="flex items-center gap-2.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                <span>Adityanveshan LMS</span>
+              </span>
+              <ExternalLink className="w-3.5 h-3.5 text-slate-600" />
+            </Link>
+            <Link
+              href="/"
+              className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs text-slate-400 hover:text-slate-200 hover:bg-slate-900/60 transition"
+            >
+              <span className="flex items-center gap-2.5">
+                <Database className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Root Backend Gateway</span>
+              </span>
+              <ExternalLink className="w-3.5 h-3.5 text-slate-600" />
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* Corporate Metadata Footer */}

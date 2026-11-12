@@ -21,6 +21,12 @@ export default function AdminPage() {
   const { isMounted, token, adminUser, login, logout } = useAdminSession();
   const [activeTab, setActiveTab] = useState<string>('overview');
 
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.hostname.includes('portal')) {
+      setActiveTab('client-portal');
+    }
+  }, []);
+
   // Core Data
   const [plans, setPlans] = useState<AdminPlan[]>([]);
   const [tenants, setTenants] = useState<AdminTenant[]>([]);
@@ -240,7 +246,11 @@ export default function AdminPage() {
 
   return (
     <div className="flex h-screen w-full bg-[#060913] text-slate-100 overflow-hidden font-sans selection:bg-amber-500 selection:text-slate-950">
-      <AdminSidebar activeTab={activeTab} onTabChange={setActiveTab} />
+      <AdminSidebar
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        isSuperAdmin={adminUser?.isSuperAdmin !== false}
+      />
 
       <div className="flex flex-col flex-1 h-screen overflow-hidden">
         <AdminTopbar

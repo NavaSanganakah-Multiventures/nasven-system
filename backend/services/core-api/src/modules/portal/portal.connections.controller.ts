@@ -10,21 +10,16 @@ import { Context } from 'hono';
 import { PortalConnectionsService } from './portal.connections.service';
 import { PortalGithubService } from './portal.github.service';
 import { isPortalProvider, isUuid, PortalProvider } from './portal.types';
+import { resolvePortalOrgId } from './portal.auth';
 
 function fail(c: Context, code: string, message: string, status: 400 | 404 | 409 | 500 | 501) {
   return c.json({ success: false, error: { code, message } }, status);
 }
 
-/** orgId comes from the request (superadmin acts for a client), never from a model. */
-function resolveOrgId(c: Context): string | null {
-  const fromQuery = c.req.query('orgId');
-  return isUuid(fromQuery) ? fromQuery : null;
-}
-
 export class PortalConnectionsController {
   /** GET /api/v1/portal/connections?orgId=… */
   public static async list(c: Context) {
-    const orgId = resolveOrgId(c);
+    const orgId = resolvePortalOrgId(c);
     if (!orgId) return fail(c, 'INVALID_ORG_ID', 'orgId must be a valid UUID', 400);
     try {
       const connections = await PortalConnectionsService.listByOrg(orgId);
@@ -36,7 +31,7 @@ export class PortalConnectionsController {
 
   /** GET /api/v1/portal/connections/:provider?orgId=… */
   public static async status(c: Context) {
-    const orgId = resolveOrgId(c);
+    const orgId = resolvePortalOrgId(c);
     const provider = c.req.param('provider');
     if (!orgId) return fail(c, 'INVALID_ORG_ID', 'orgId must be a valid UUID', 400);
     if (!isPortalProvider(provider)) {
@@ -58,7 +53,7 @@ export class PortalConnectionsController {
    */
   public static async connect(c: Context) {
     const body = await c.req.json().catch(() => null);
-    const orgId = body?.orgId;
+    const orgId = resolvePortalOrgId(c, body?.orgId);
     const provider = body?.provider;
     const secret = typeof body?.secret === 'string' ? body.secret.trim() : '';
     const externalId = typeof body?.externalId === 'string' ? body.externalId.trim() : null;
@@ -66,7 +61,7 @@ export class PortalConnectionsController {
       ? body.scopes.filter((s: unknown) => typeof s === 'string').slice(0, 20)
       : [];
 
-    if (!isUuid(orgId)) return fail(c, 'INVALID_ORG_ID', 'orgId must be a valid UUID', 400);
+    if (!orgId || !isUuid(orgId)) return fail(c, 'INVALID_ORG_ID', 'orgId must be a valid UUID', 400);
     if (!isPortalProvider(provider)) {
       return fail(c, 'INVALID_PROVIDER', 'Unknown portal provider', 400);
     }
@@ -106,7 +101,7 @@ export class PortalConnectionsController {
    * GitHub: confirms the installation belongs to our App and stamps the check.
    */
   public static async verify(c: Context) {
-    const orgId = resolveOrgId(c);
+    const orgId = resolvePortalOrgId(c);
     const provider = c.req.param('provider');
     if (!orgId) return fail(c, 'INVALID_ORG_ID', 'orgId must be a valid UUID', 400);
     if (!isPortalProvider(provider)) {
@@ -137,7 +132,7 @@ export class PortalConnectionsController {
    * Cryptographic shredding of the stored credential (Rule 16 §4).
    */
   public static async revoke(c: Context) {
-    const orgId = resolveOrgId(c);
+    const orgId = resolvePortalOrgId(c);
     const provider = c.req.param('provider');
     if (!orgId) return fail(c, 'INVALID_ORG_ID', 'orgId must be a valid UUID', 400);
     if (!isPortalProvider(provider)) {
