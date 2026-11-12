@@ -128,3 +128,48 @@ export function toPublicProject(row: PortalProjectRow): PortalProjectPublic {
   };
 }
 
+export type PortalRunKind = 'DEPLOY' | 'MIGRATE' | 'BACKUP';
+export type PortalRunStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
+
+export interface PortalRunRow {
+  id: string;
+  org_id: string;
+  project_id: string;
+  kind: PortalRunKind;
+  status: PortalRunStatus;
+  started_at: string;
+  finished_at: string | null;
+  log_ref: string | null;
+  error: string | null;
+  created_at: string;
+}
+
+export interface PortalRunPublic {
+  id: string;
+  orgId: string;
+  projectId: string;
+  kind: PortalRunKind;
+  status: PortalRunStatus;
+  startedAt: string;
+  finishedAt: string | null;
+  logRef: string | null;
+  error: string | null;
+  createdAt: string;
+}
+
+export function toPublicRun(row: PortalRunRow): PortalRunPublic {
+  return {
+    id: row.id,
+    orgId: row.org_id,
+    projectId: row.project_id,
+    kind: row.kind,
+    status: row.status,
+    startedAt: row.started_at,
+    finishedAt: row.finished_at,
+    logRef: row.log_ref,
+    error: row.error,
+    createdAt: row.created_at,
+  };
+}
+
+
