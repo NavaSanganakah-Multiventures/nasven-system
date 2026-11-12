@@ -13,6 +13,9 @@
   - Database Migrations Telemetry (0001-0029 DDL audit & apply)
   - **Sovereign Hosting Panel** — dynamic domains, Cloudflare Origin CA certificate
     upload, Caddy sync (see backend/docs/panel.md; helper = system script 0007)
+  - **Client Deliverables & Integrations Portal (Rule 16)** — Third-party AES-256-GCM vault
+    inspection (GitHub, Cloudflare, WhatsApp, Razorpay), Cloudflare Pages & VPS project deployments,
+    runs execution telemetry (deploy/migrate/backup), and Director human-only cryptographic offboarding.
   - Sovereign VPS Port & Service Topology visualizer
 
 ## 2. API Integration
@@ -30,6 +33,8 @@
   - `/api/v1/hosting/domains` (list/add/update/delete)
   - `/api/v1/hosting/domains/:id/certificate` (Origin CA upload)
   - `/api/v1/hosting/caddyfile`, `/api/v1/hosting/apply`, `/api/v1/hosting/status`
+  - `/api/v1/portal/integrations/status`, `/api/v1/portal/projects`, `/api/v1/portal/runs`
+  - `/api/v1/portal/clients/:id/offboard` (Cryptographic shredding)
 
 ## 3. Sovereign AI Guardrails
 - Strictly zero external managed cloud services (No Supabase, No Vercel, No AWS).
