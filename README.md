@@ -38,6 +38,7 @@ nasven-system/
 │       ├── astrology/             (@nasven/astrology - Vedic Jyotish & Ephemeris on Port 3104)
 │       ├── yagya-ashram/          (@nasven/yagya-ashram - Yagya Ashram Sovereign Portal on Port 3105)
 │       ├── marketplace/           (@nasven/marketplace - Sovereign App & Integration Directory on Port 3106)
+│       ├── portal/                (@nasven/portal - Sovereign Client Self-Service Workspace on Port 3107)
 │       └── nasven-site/           (@nasven/nasven-site - Corporate & Public Portal on Port 3001)
 │
 └── infrastructure/                [Sovereign VPS Engine & High-Availability Mesh]
