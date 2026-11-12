@@ -13,7 +13,7 @@ export type ToolKind = 'read' | 'write';
 
 export interface ToolMeta {
   name: string;
-  module: 'lms' | 'books' | 'crm' | 'desk' | 'system';
+  module: 'lms' | 'books' | 'crm' | 'desk' | 'system' | 'portal';
   kind: ToolKind;
   description: string;
   /**
@@ -111,6 +111,63 @@ export const TOOL_CATALOG: ToolMeta[] = [
     maxAutonomy: 'FULL',
     supportsDryRun: true,
   },
+  // --- Client Portal (Rule 16 §5) ---
+  {
+    name: 'portal.list_connections',
+    module: 'portal',
+    kind: 'read',
+    description: 'Client org ke active third-party connection status ki list',
+    maxAutonomy: 'FULL',
+    supportsDryRun: true,
+  },
+  {
+    name: 'portal.list_projects',
+    module: 'portal',
+    kind: 'read',
+    description: 'Client org ke registered web/app projects ki list',
+    maxAutonomy: 'FULL',
+    supportsDryRun: true,
+  },
+  {
+    name: 'portal.list_runs',
+    module: 'portal',
+    kind: 'read',
+    description: 'Client projects ke execution runs (deploy/migrate/backup) ki list',
+    maxAutonomy: 'FULL',
+    supportsDryRun: true,
+  },
+  {
+    name: 'portal.trigger_deploy',
+    module: 'portal',
+    kind: 'write',
+    description: 'Client project ka deployment initiate karo (Cloudflare Pages / VPS)',
+    maxAutonomy: 'APPROVE',
+    supportsDryRun: true,
+  },
+  {
+    name: 'portal.trigger_migrate',
+    module: 'portal',
+    kind: 'write',
+    description: 'Client project ke tenant schema migrations verify aur execute karo',
+    maxAutonomy: 'APPROVE',
+    supportsDryRun: true,
+  },
+  {
+    name: 'portal.trigger_backup',
+    module: 'portal',
+    kind: 'write',
+    description: 'Client project ka encrypted snapshot backup generate karo',
+    maxAutonomy: 'APPROVE',
+    supportsDryRun: true,
+  },
+  {
+    name: 'portal.rotate_connection',
+    module: 'portal',
+    kind: 'write',
+    description: 'Client credential rotation request submit karo (Rule 16 §3.6)',
+    maxAutonomy: 'APPROVE',
+    supportsDryRun: true,
+  },
 ];
 
 export interface EventMeta {
@@ -127,6 +184,9 @@ export const EVENT_CATALOG: EventMeta[] = [
   { type: 'invoice.overdue', module: 'books', description: 'Invoice due date cross kar gaya' },
   { type: 'ticket.created', module: 'desk', description: 'Naya support ticket bana' },
   { type: 'policy.run', module: 'system', description: 'Koi policy chal chuki hai (internal)' },
+  { type: 'portal.deploy.completed', module: 'portal', description: 'Client project deployment complete' },
+  { type: 'portal.deploy.failed', module: 'portal', description: 'Client project deployment failed' },
+  { type: 'portal.backup.completed', module: 'portal', description: 'Client project encrypted backup complete' },
 ];
 
 export const THRESHOLD_FIELDS = ['outstanding_amount', 'consecutive_absent_days'] as const;

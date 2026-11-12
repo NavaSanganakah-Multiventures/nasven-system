@@ -10,6 +10,7 @@ import { Hono } from 'hono';
 import { PortalConnectionsController } from './portal.connections.controller';
 import { PortalProjectsController } from './portal.projects.controller';
 import { PortalRunsController } from './portal.runs.controller';
+import { PortalIntegrationsController } from './portal.integrations.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
 
@@ -36,5 +37,11 @@ portalRouter.get('/runs/:id', PortalRunsController.get);
 portalRouter.post('/projects/:id/deploy', PortalRunsController.deploy);
 portalRouter.post('/projects/:id/migrate', PortalRunsController.migrate);
 portalRouter.post('/projects/:id/backup', PortalRunsController.backup);
+
+// Integrations hub & Offboarding (Phase 4)
+portalRouter.get('/integrations/status', PortalIntegrationsController.status);
+portalRouter.post('/integrations/:provider/test', PortalIntegrationsController.test);
+portalRouter.post('/clients/:id/offboard', PortalIntegrationsController.offboard);
+
 
 
