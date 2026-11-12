@@ -136,4 +136,39 @@ export const PortalApi = {
     const json = await res.json().catch(() => null);
     return { ok: res.ok, error: json?.error, data: json?.data };
   },
+
+  async connectProvider(
+    token: string,
+    payload: {
+      orgId: string;
+      provider: 'github' | 'cloudflare' | 'whatsapp' | 'razorpay';
+      secret: string;
+      externalId?: string | null;
+      scopes?: string[];
+    }
+  ): Promise<{ ok: boolean; error?: string; data?: any }> {
+    const res = await fetch(`${BASE_URL}/connections`, {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) {
+      return { ok: false, error: json?.error?.message || json?.error || 'Failed to connect provider' };
+    }
+    return { ok: true, data: json?.data };
+  },
+
+  async revokeProvider(
+    token: string,
+    orgId: string,
+    provider: string
+  ): Promise<{ ok: boolean; error?: string }> {
+    const res = await fetch(`${BASE_URL}/connections/${provider}?orgId=${orgId}`, {
+      method: 'DELETE',
+      headers: authHeaders(token),
+    });
+    const json = await res.json().catch(() => null);
+    return { ok: res.ok, error: json?.error?.message || json?.error };
+  },
 };

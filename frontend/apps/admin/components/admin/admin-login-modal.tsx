@@ -20,31 +20,35 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
   const otpInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    let timer: NodeJS.Timeout;
-    if (step === 'OTP' && countdown > 0) {
-      timer = setInterval(() => setCountdown((c) => c - 1), 1000);
-    }
-    return () => clearInterval(timer);
+    if (step !== 'OTP' || countdown <= 0) return;
+    const t = setInterval(() => setCountdown((c) => c - 1), 1000);
+    return () => clearInterval(t);
   }, [step, countdown]);
 
   useEffect(() => {
-    if (step === 'OTP') {
-      setTimeout(() => otpInputRef.current?.focus(), 100);
-    }
+    if (step === 'OTP') setTimeout(() => otpInputRef.current?.focus(), 100);
   }, [step]);
 
+  const isPortal = typeof window !== 'undefined' && window.location.hostname.includes('portal');
+
   const verifyAndProceed = (token: string, user: any, refreshToken?: string) => {
-    let isSuperAdmin = user?.isSuperAdmin === true;
-    if (!isSuperAdmin) {
+    let isSuper = user?.isSuperAdmin === true;
+    let role = user?.role;
+    if (!isSuper) {
       try {
-        const payload = JSON.parse(atob(token.split('.')[1]));
-        isSuperAdmin = payload?.isSuperAdmin === true;
+        const p = JSON.parse(atob(token.split('.')[1]));
+        isSuper = p?.isSuperAdmin === true;
+        role = p?.role;
       } catch {
-        isSuperAdmin = false;
+        isSuper = false;
       }
     }
-    if (!isSuperAdmin) {
-      setError('पहुँच अस्वीकृत: यह खाता सिस्टम ओनर (Superadmin) नहीं है। केवल अधिकृत सुपरएडमिन ही प्रवेश कर सकते हैं।');
+    if (isPortal && !isSuper && role !== 'OWNER' && role !== 'ADMIN') {
+      setError('पहुँच अस्वीकृत: केवल अधिकृत क्लाइंट ओनर या एडमिन ही प्रवेश कर सकते हैं।');
+      return;
+    }
+    if (!isPortal && !isSuper) {
+      setError('पहुँच अस्वीकृत: केवल अधिकृत सुपरएडमिन ही प्रवेश कर सकते हैं।');
       return;
     }
     onSuccess(token, user, refreshToken);
@@ -118,11 +122,8 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
     }
   };
 
-  const formatTime = (secs: number) => {
-    const m = Math.floor(secs / 60).toString().padStart(2, '0');
-    const s = (secs % 60).toString().padStart(2, '0');
-    return `${m}:${s}`;
-  };
+  const formatTime = (secs: number) =>
+    `${Math.floor(secs / 60).toString().padStart(2, '0')}:${(secs % 60).toString().padStart(2, '0')}`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
@@ -134,12 +135,14 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
             {step === 'OTP' ? <KeyRound className="w-6 h-6 text-amber-400 animate-pulse" /> : <Shield className="w-6 h-6 text-amber-400" />}
           </div>
           <h2 className="text-xl font-bold font-serif text-slate-100 tracking-tight">
-            {step === 'OTP' ? 'द्वि-चरणीय सुरक्षा सत्यापन (2FA OTP)' : 'NASVEN मास्टर सुपरएडमिन कंसोल'}
+            {step === 'OTP' ? 'द्वि-चरणीय सुरक्षा सत्यापन (2FA OTP)' : isPortal ? 'NASVEN क्लाइंट डिप्लॉयमेंट व इंटीग्रेशन पोर्टल' : 'NASVEN मास्टर सुपरएडमिन कंसोल'}
           </h2>
           <p className="text-xs text-slate-400 leading-relaxed">
             {step === 'OTP'
               ? `आपके अधिकृत ईमेल (${email.trim()}) पर भेजा गया 6-अंकीय सत्यापन कोड दर्ज करें।`
-              : 'नवसंगणकः मल्टीवेंचर्स (ओपीसी) प्राइवेट लिमिटेड के केंद्रीय प्रबंधन पोर्टल में प्रवेश हेतु अधिकृत क्रेडेंशियल्स दर्ज करें।'}
+              : isPortal
+                ? 'क्लाइंट डिलीवरेबल्स, गिटहब व क्लाउडफ्लेयर इंटीग्रेशन वॉल्ट'
+                : 'नवसंगणकः मल्टीवेंचर्स (ओपीसी) प्राइवेट लिमिटेड के केंद्रीय प्रबंधन पोर्टल में प्रवेश करें।'}
           </p>
         </div>
 

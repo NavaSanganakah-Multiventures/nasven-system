@@ -8,15 +8,16 @@
 import { Context } from 'hono';
 import { PortalRunsService } from './portal.runs.service';
 import { isUuid } from './portal.types';
+import { resolvePortalOrgId } from './portal.auth';
 
 export class PortalRunsController {
   /**
    * GET /api/v1/portal/runs?orgId=<uuid>&projectId=<uuid>&limit=50
    */
   public static async list(c: Context) {
-    const orgId = c.req.query('orgId') || c.get('activeOrgId');
+    const orgId = resolvePortalOrgId(c);
     if (!orgId || !isUuid(orgId)) {
-      return c.json({ error: 'Valid orgId query parameter is required' }, 400);
+      return c.json({ error: 'Valid orgId is required' }, 400);
     }
     const projectId = c.req.query('projectId');
     const limit = Number(c.req.query('limit')) || 50;
@@ -34,7 +35,7 @@ export class PortalRunsController {
    */
   public static async get(c: Context) {
     const id = c.req.param('id');
-    const orgId = c.req.query('orgId') || c.get('activeOrgId');
+    const orgId = resolvePortalOrgId(c);
 
     if (!orgId || !isUuid(orgId) || !isUuid(id)) {
       return c.json({ error: 'Valid id and orgId are required' }, 400);
@@ -57,14 +58,14 @@ export class PortalRunsController {
   public static async deploy(c: Context) {
     const projectId = c.req.param('id');
     const body = await c.req.json().catch(() => ({}));
-    const orgId = body.orgId || c.req.query('orgId') || c.get('activeOrgId');
+    const orgId = resolvePortalOrgId(c, body?.orgId);
 
     if (!orgId || !isUuid(orgId) || !isUuid(projectId)) {
       return c.json({ error: 'Valid projectId and orgId are required' }, 400);
     }
 
     const user = c.get('user');
-    const actor = user?.email || user?.id || 'SUPERADMIN';
+    const actor = user?.email || user?.id || 'OPERATOR';
 
     try {
       const run = await PortalRunsService.triggerDeploy(orgId, projectId, actor, 'HUMAN');
@@ -80,14 +81,14 @@ export class PortalRunsController {
   public static async migrate(c: Context) {
     const projectId = c.req.param('id');
     const body = await c.req.json().catch(() => ({}));
-    const orgId = body.orgId || c.req.query('orgId') || c.get('activeOrgId');
+    const orgId = resolvePortalOrgId(c, body?.orgId);
 
     if (!orgId || !isUuid(orgId) || !isUuid(projectId)) {
       return c.json({ error: 'Valid projectId and orgId are required' }, 400);
     }
 
     const user = c.get('user');
-    const actor = user?.email || user?.id || 'SUPERADMIN';
+    const actor = user?.email || user?.id || 'OPERATOR';
 
     try {
       const run = await PortalRunsService.triggerMigrate(orgId, projectId, actor, 'HUMAN');
@@ -103,14 +104,14 @@ export class PortalRunsController {
   public static async backup(c: Context) {
     const projectId = c.req.param('id');
     const body = await c.req.json().catch(() => ({}));
-    const orgId = body.orgId || c.req.query('orgId') || c.get('activeOrgId');
+    const orgId = resolvePortalOrgId(c, body?.orgId);
 
     if (!orgId || !isUuid(orgId) || !isUuid(projectId)) {
       return c.json({ error: 'Valid projectId and orgId are required' }, 400);
     }
 
     const user = c.get('user');
-    const actor = user?.email || user?.id || 'SUPERADMIN';
+    const actor = user?.email || user?.id || 'OPERATOR';
 
     try {
       const run = await PortalRunsService.triggerBackup(orgId, projectId, actor, 'HUMAN');

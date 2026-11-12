@@ -9,6 +9,7 @@ import { PortalConnectionsPanel } from './portal/portal-connections-panel';
 import { PortalProjectsPanel } from './portal/portal-projects-panel';
 import { PortalRunsTable } from './portal/portal-runs-table';
 import { PortalOffboardModal } from './portal/portal-offboard-modal';
+import { PortalConnectModal } from './portal/portal-connect-modal';
 
 interface ClientPortalViewProps {
   token: string | null;
@@ -22,6 +23,9 @@ export function ClientPortalView({ token, tenants }: ClientPortalViewProps) {
   const [runs, setRuns] = useState<PortalRun[]>([]);
   const [loading, setLoading] = useState(false);
   const [showOffboardModal, setShowOffboardModal] = useState(false);
+  const [connectProvider, setConnectProvider] = useState<
+    'github' | 'cloudflare' | 'whatsapp' | 'razorpay' | null
+  >(null);
 
   // Default to first tenant
   useEffect(() => {
@@ -145,7 +149,11 @@ export function ClientPortalView({ token, tenants }: ClientPortalViewProps) {
       </div>
 
       {/* Panel 1: Third-Party Connections Vault */}
-      <PortalConnectionsPanel status={status} loading={loading} />
+      <PortalConnectionsPanel
+        status={status}
+        loading={loading}
+        onConnect={(p) => setConnectProvider(p)}
+      />
 
       {/* Panel 2: Projects Engine */}
       <PortalProjectsPanel
@@ -178,6 +186,15 @@ export function ClientPortalView({ token, tenants }: ClientPortalViewProps) {
           <Flame className="w-3.5 h-3.5" /> Offboard Client
         </button>
       </div>
+
+      <PortalConnectModal
+        isOpen={Boolean(connectProvider)}
+        provider={connectProvider}
+        orgId={selectedOrgId}
+        token={token}
+        onClose={() => setConnectProvider(null)}
+        onSuccess={loadData}
+      />
 
       <PortalOffboardModal
         orgName={currentOrg?.name || 'Selected Client'}

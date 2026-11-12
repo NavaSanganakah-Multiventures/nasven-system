@@ -9,6 +9,7 @@ import { Context } from 'hono';
 import { PortalOffboardService } from './portal.offboard.service';
 import { PortalIntegrationsService } from './portal.integrations.service';
 import { isUuid } from './portal.types';
+import { resolvePortalOrgId } from './portal.auth';
 
 export class PortalIntegrationsController {
   /**
@@ -55,9 +56,9 @@ export class PortalIntegrationsController {
    * Returns aggregated status across all third-party integrations.
    */
   public static async status(c: Context) {
-    const orgId = c.req.query('orgId') || c.get('activeOrgId');
+    const orgId = resolvePortalOrgId(c);
     if (!orgId || !isUuid(orgId)) {
-      return c.json({ error: 'Valid orgId query parameter is required' }, 400);
+      return c.json({ error: 'Valid orgId is required' }, 400);
     }
 
     try {
