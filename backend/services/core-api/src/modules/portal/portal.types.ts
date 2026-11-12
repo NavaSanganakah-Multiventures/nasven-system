@@ -73,3 +73,58 @@ export function toPublicConnection(row: PortalConnectionRow): PortalConnectionPu
     createdAt: row.created_at,
   };
 }
+
+export type PortalTargetType = 'cloudflare_pages' | 'nasven_vps';
+export type PortalProjectStatus = 'INITIALIZING' | 'ACTIVE' | 'FAILED' | 'ARCHIVED';
+
+export interface PortalProjectRow {
+  id: string;
+  org_id: string;
+  name: string;
+  target_type: PortalTargetType;
+  repo_full_name: string;
+  hosting_ref: string | null;
+  db_ref: string | null;
+  domain: string;
+  status: PortalProjectStatus;
+  created_at: string;
+}
+
+export interface PortalProjectPublic {
+  id: string;
+  orgId: string;
+  name: string;
+  targetType: PortalTargetType;
+  repoFullName: string;
+  hostingRef: string | null;
+  dbRef: string | null;
+  domain: string;
+  status: PortalProjectStatus;
+  createdAt: string;
+}
+
+export interface CreateProjectInput {
+  orgId: string;
+  name: string;
+  targetType: PortalTargetType;
+  repoFullName: string;
+  domain: string;
+  hostingRef?: string | null;
+  dbRef?: string | null;
+}
+
+export function toPublicProject(row: PortalProjectRow): PortalProjectPublic {
+  return {
+    id: row.id,
+    orgId: row.org_id,
+    name: row.name,
+    targetType: row.target_type,
+    repoFullName: row.repo_full_name,
+    hostingRef: row.hosting_ref,
+    dbRef: row.db_ref,
+    domain: row.domain,
+    status: row.status,
+    createdAt: row.created_at,
+  };
+}
+

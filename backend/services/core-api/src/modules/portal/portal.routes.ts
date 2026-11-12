@@ -8,6 +8,7 @@
 
 import { Hono } from 'hono';
 import { PortalConnectionsController } from './portal.connections.controller';
+import { PortalProjectsController } from './portal.projects.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
 
@@ -21,3 +22,10 @@ portalRouter.post('/connections', PortalConnectionsController.connect);
 portalRouter.get('/connections/:provider', PortalConnectionsController.status);
 portalRouter.post('/connections/:provider/verify', PortalConnectionsController.verify);
 portalRouter.delete('/connections/:provider', PortalConnectionsController.revoke);
+
+// Projects engine
+portalRouter.get('/projects', PortalProjectsController.list);
+portalRouter.post('/projects', PortalProjectsController.create);
+portalRouter.get('/projects/:id', PortalProjectsController.get);
+portalRouter.delete('/projects/:id', PortalProjectsController.remove);
+

@@ -6,9 +6,8 @@
 **Mounted at:** `/api/v1/portal`
 **Access:** authenticated Superadmin only (`authMiddleware` + `superAdminOnlyMiddleware`)
 
-> Status: **PARTIAL — Phase 1a/1b implemented** (connection vault + GitHub App connector).
-> Phase 2 (projects, runs, audit log), Phase 3 (deploy/migrate/backup jobs), Phase 4
-> (integration hub, `portal.*` AI tools) and Phase 5 (admin UI) are **PLANNED**.
+> Status: **PARTIAL — Phase 1 & Phase 2 implemented** (connection vault + GitHub App connector + Cloudflare connector + Projects engine).
+> Phase 3 (deploy/migrate/backup jobs), Phase 4 (integration hub, `portal.*` AI tools) and Phase 5 (admin UI) are **PLANNED**.
 
 ---
 
@@ -16,20 +15,28 @@
 
 | File | Responsibility |
 | ---- | -------------- |
-| `portal.types.ts` | Provider union, row/public shapes, `toPublicConnection()` — the only response-safe projection |
+| `portal.types.ts` | Provider/target unions, connection & project public shapes, response-safe projections |
 | `portal.crypto.service.ts` | AES-256-GCM encrypt/decrypt, per-row IV, `key_version` rotation, response-safe description |
 | `portal.connections.service.ts` | Vault CRUD: list, get, connect/upsert, reveal (internal), markVerified, revoke (shredding) |
 | `portal.github.service.ts` | GitHub App: installation verification, on-demand 1-hour installation tokens, app fingerprint |
-| `portal.connections.controller.ts` | HTTP handlers; never returns a credential |
+| `portal.cloudflare.service.ts` | Cloudflare connector: token verify, accounts list, Pages project provisioning, custom domains |
+| `portal.projects.service.ts` | Project lifecycle: one-job project creation (Pages/VPS), list, get, delete with audit logging |
+| `portal.projects.controller.ts` | HTTP surface for client projects under `/api/v1/portal/projects` |
+| `portal.connections.controller.ts` | HTTP handlers for connection vault; never returns a credential |
+| `portal.audit.service.ts` | Append-only audit logger for portal actions with secret scrubbing |
 | `portal.routes.ts` | Route table + superadmin guard |
 
-**Table:** `portal_connections` (migration `0042_portal_connections.sql`, mirrored in `schema.sql`).
+**Tables:**
+- `portal_connections` (migration `0042_portal_connections.sql`).
+- `portal_projects`, `portal_runs`, `portal_audit_log` (migration `0043_portal_projects_and_runs.sql`).
 
 ## 2. API
 
 All routes take the client organization as `?orgId=<uuid>` (query) or in the body — never
-from a model or a header. Every response is `{ success, data }`; errors are
-`{ success: false, error: { code, message } }`.
+from a model or a header. Every response is `{ success, data }` or `{ data }`; errors are
+`{ error: message }` or `{ success: false, error: { code, message } }`.
+
+### Connections Vault
 
 | Method | Path | Purpose |
 | ------ | ---- | ------- |
@@ -38,6 +45,16 @@ from a model or a header. Every response is `{ success, data }`; errors are
 | POST | `/connections` | Create/replace a connection `{ orgId, provider, secret, externalId?, scopes? }` |
 | POST | `/connections/:provider/verify?orgId=` | GitHub: confirm the installation belongs to our App |
 | DELETE | `/connections/:provider?orgId=` | Revoke: ciphertext overwritten, status `REVOKED` |
+
+### Projects Engine
+
+| Method | Path | Purpose |
+| ------ | ---- | ------- |
+| GET | `/projects?orgId=&limit=` | List client projects for tenant org |
+| POST | `/projects` | One-job project creation: `{ orgId, name, targetType, repoFullName, domain, hostingRef?, dbRef? }` |
+| GET | `/projects/:id?orgId=` | Get project details by ID |
+| DELETE | `/projects/:id?orgId=` | Delete project and audit the deletion |
+
 
 **Providers:** `github`, `cloudflare`, `whatsapp`, `razorpay`.
 
