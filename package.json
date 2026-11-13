@@ -21,6 +21,8 @@
     "test:ai-staff": "tsx backend/tests/test-ai-staff-foundation.ts",
     "test:portal-vault": "tsx backend/tests/test-portal-connections-vault.ts",
     "test:portal-schema": "tsx backend/tests/test-portal-project-schema.ts",
+    "test:org-hygiene": "tsx backend/tests/test-org-hygiene.ts",
+    "flag:test-orgs": "tsx backend/scripts/flag-test-orgs.ts",
     "test:ai-staff-approvals": "tsx backend/tests/test-ai-staff-approvals.ts",
     "test:ai-providers": "tsx backend/tests/test-ai-providers.ts",
     "test:ai-copilot": "tsx backend/tests/test-ai-copilot-and-universal-mesh.ts",

@@ -251,6 +251,13 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-portal-connections-vault.ts
 
+      # Organization hygiene (migration 0045): test-residue detection, additive
+      # migration laws, bounded tenant listing, every creation path writes origin.
+      - name: Execute Organization Hygiene Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-org-hygiene.ts
+
       # AI Staff outbound packs: templates, phone normalisation, allow-list,
       # transport selection, quiet hours, dispatch guards.
       - name: Execute AI Staff Dispatch Suite

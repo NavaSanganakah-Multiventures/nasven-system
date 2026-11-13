@@ -8,6 +8,7 @@ import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
 import { TwoFactorService } from './two-factor.service';
 import { MultiOrgService } from './multi-org.service';
+import { originForTestAwareness } from '../system/org-hygiene';
 import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
 import { SecurityAuditService } from './security-audit.service';
 
@@ -62,8 +63,9 @@ export class AuthService {
     if (params.orgName) {
       const orgSlug = `${params.orgName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Date.now().toString(36)}`;
       const orgRes = await db.query(
-        `INSERT INTO organizations (name, slug, org_type) VALUES ($1, $2, 'BUSINESS') RETURNING id`,
-        [params.orgName, orgSlug]
+        `INSERT INTO organizations (name, slug, org_type, created_via)
+         VALUES ($1, $2, 'BUSINESS', $3) RETURNING id`,
+        [params.orgName, orgSlug, originForTestAwareness('REGISTER')]
       );
       orgId = orgRes.rows[0].id;
     } else {

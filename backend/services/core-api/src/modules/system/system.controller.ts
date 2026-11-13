@@ -90,17 +90,45 @@ export class SystemController {
    */
   public static async listTenants(c: Context) {
     try {
-      const res = await db.query(`
-        SELECT o.id, o.name, o.slug, o.org_type, o.is_active, o.created_at,
-               s.plan_id, s.status AS subscription_status
-        FROM organizations o
-        LEFT JOIN organization_subscriptions s ON o.id = s.org_id
-        ORDER BY o.created_at DESC
-      `);
+      // Bounded, searchable listing (Rule 16 §10.3, Rule 17 §9). Test residue is
+      // excluded unless it is asked for by name, so the console shows clients.
+      const q = (c.req.query('q') || '').trim();
+      const includeTest = c.req.query('includeTest') === 'true';
+      const onlyTest = c.req.query('onlyTest') === 'true';
+      const limit = Math.min(Math.max(Number(c.req.query('limit')) || 50, 1), 200);
+      const offset = Math.max(Number(c.req.query('offset')) || 0, 0);
+      const like = `%${q}%`;
+
+      const where = `
+        WHERE ($1::boolean OR o.is_test = FALSE)
+          AND ($2::boolean = FALSE OR o.is_test = TRUE)
+          AND ($3::text = '' OR o.name ILIKE $4 OR o.slug ILIKE $4 OR COALESCE(o.contact_email, '') ILIKE $4)
+      `;
+      const params = [includeTest, onlyTest, q, like];
+
+      const res = await db.query(
+        `SELECT o.id, o.name, o.slug, o.org_type, o.is_active, o.created_at,
+                o.created_via, o.is_test, o.verification_status,
+                s.plan_id, s.status AS subscription_status
+         FROM organizations o
+         LEFT JOIN organization_subscriptions s ON o.id = s.org_id
+         ${where}
+         ORDER BY o.created_at DESC
+         LIMIT $5 OFFSET $6`,
+        [...params, limit, offset]
+      );
+
+      const countRes = await db.query(
+        `SELECT count(*)::int AS total FROM organizations o ${where}`,
+        params
+      );
+
       return c.json({
         success: true,
         data: {
-          total: res.rows.length,
+          total: countRes.rows[0]?.total ?? res.rows.length,
+          limit,
+          offset,
           tenants: res.rows,
         },
       });
