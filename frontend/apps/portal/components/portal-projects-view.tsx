@@ -10,7 +10,6 @@ import {
   ShieldCheck,
   Rocket,
   Database,
-  Kanban,
 } from 'lucide-react';
 import { PortalApi } from '../lib/portal-api';
 
@@ -21,6 +20,7 @@ interface PortalProjectsViewProps {
   selectedProjectId?: string | null;
   onSelectProject?: (id: string) => void;
   onRefresh?: () => void;
+  onConnectGitHub?: () => void;
 }
 
 export function PortalProjectsView({
@@ -30,6 +30,7 @@ export function PortalProjectsView({
   selectedProjectId,
   onSelectProject,
   onRefresh,
+  onConnectGitHub,
 }: PortalProjectsViewProps) {
   const [actingId, setActingId] = useState<string | null>(null);
 
@@ -82,12 +83,21 @@ export function PortalProjectsView({
           ))}
         </div>
       ) : projects.length === 0 ? (
-        <div className="p-8 text-center bg-slate-950/60 border border-slate-800/80 rounded-xl">
-          <Layers className="w-8 h-8 text-slate-600 mx-auto mb-2" />
+        <div className="p-8 text-center bg-slate-950/60 border border-slate-800/80 rounded-xl space-y-3">
+          <Layers className="w-8 h-8 text-slate-600 mx-auto" />
           <p className="text-xs font-medium text-slate-300">No projects deployed yet</p>
-          <p className="text-[11px] text-slate-500 mt-1 max-w-sm mx-auto">
-            Once your GitHub and Cloudflare accounts are connected, active projects will appear here.
+          <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
+            Connect your GitHub and Cloudflare accounts to enable automated project delivery.
           </p>
+          {onConnectGitHub && (
+            <button
+              onClick={onConnectGitHub}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold transition cursor-pointer shadow-md shadow-emerald-500/20"
+            >
+              <Github className="w-3.5 h-3.5" />
+              <span>Connect GitHub Account</span>
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -149,7 +159,6 @@ export function PortalProjectsView({
                   </div>
                 </div>
 
-                {/* Direct Action Pipeline Buttons */}
                 <div className="mt-5 pt-3 border-t border-slate-900 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
                   <div className="flex items-center gap-2">
                     <button
