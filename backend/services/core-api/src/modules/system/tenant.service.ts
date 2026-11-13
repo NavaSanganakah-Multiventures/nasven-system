@@ -7,6 +7,7 @@
 
 import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
+import { originForTestAwareness } from './org-hygiene';
 
 export interface CreateTenantInput {
   name: string;
@@ -40,9 +41,9 @@ export class TenantService {
 
     // 3. Create organization — superadmin-created orgs are pre-verified.
     const orgRes = await db.query(
-      `INSERT INTO organizations (name, slug, org_type, verification_status, is_active)
-       VALUES ($1, $2, $3, 'VERIFIED', TRUE) RETURNING id, name, slug`,
-      [input.name, slug, orgType]
+      `INSERT INTO organizations (name, slug, org_type, verification_status, is_active, created_via)
+       VALUES ($1, $2, $3, 'VERIFIED', TRUE, $4) RETURNING id, name, slug`,
+      [input.name, slug, orgType, originForTestAwareness('ADMIN')]
     );
     const orgId = orgRes.rows[0].id;
 

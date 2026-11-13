@@ -255,8 +255,18 @@ export const adminApi = {
     return res.json();
   },
 
-  async listTenants(token: string): Promise<{ success: boolean; data?: { tenants: AdminTenant[]; total: number }; error?: any }> {
-    const res = await adminFetch(`${BASE_URL}/system/tenants`, {
+  async listTenants(
+    token: string,
+    opts?: { q?: string; includeTest?: boolean; onlyTest?: boolean; limit?: number; offset?: number }
+  ): Promise<{ success: boolean; data?: { tenants: AdminTenant[]; total: number; limit?: number; offset?: number }; error?: any }> {
+    const params = new URLSearchParams();
+    if (opts?.q) params.set('q', opts.q);
+    if (opts?.includeTest) params.set('includeTest', 'true');
+    if (opts?.onlyTest) params.set('onlyTest', 'true');
+    if (opts?.limit) params.set('limit', String(opts.limit));
+    if (opts?.offset) params.set('offset', String(opts.offset));
+    const query = params.toString();
+    const res = await adminFetch(`${BASE_URL}/system/tenants${query ? `?${query}` : ''}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     return res.json();

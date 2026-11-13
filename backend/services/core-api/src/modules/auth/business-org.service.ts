@@ -8,6 +8,7 @@
 
 import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
+import { originForTestAwareness } from '../system/org-hygiene';
 
 export interface EnsureBusinessOrgResult {
   isNew: boolean;
@@ -84,10 +85,10 @@ export class BusinessOrgService {
     const orgSlug = `${slugBase || 'biz'}-${Date.now().toString(36)}`;
 
     const orgRes = await db.query(
-      `INSERT INTO organizations (name, slug, org_type, verification_status, is_active)
-       VALUES ($1, $2, 'BUSINESS', 'VERIFIED', TRUE)
+      `INSERT INTO organizations (name, slug, org_type, verification_status, is_active, created_via)
+       VALUES ($1, $2, 'BUSINESS', 'VERIFIED', TRUE, $3)
        RETURNING id, name, slug`,
-      [orgName, orgSlug]
+      [orgName, orgSlug, originForTestAwareness('SELF_SERVICE')]
     );
     const orgId = orgRes.rows[0].id;
 

@@ -7,6 +7,7 @@
 
 import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
+import { originForTestAwareness } from '../system/org-hygiene';
 
 export interface RegisterOrgInput {
   name: string;
@@ -49,9 +50,9 @@ export class MultiOrgService {
     }
 
     const orgRes = await db.query(
-      `INSERT INTO organizations (name, slug, org_type, verification_status, contact_email, contact_phone, is_active)
-       VALUES ($1, $2, $3, 'PENDING', $4, $5, TRUE) RETURNING id, name, slug`,
-      [input.name, slug, orgType, input.contactEmail || null, input.contactPhone || null]
+      `INSERT INTO organizations (name, slug, org_type, verification_status, contact_email, contact_phone, is_active, created_via)
+       VALUES ($1, $2, $3, 'PENDING', $4, $5, TRUE, $6) RETURNING id, name, slug`,
+      [input.name, slug, orgType, input.contactEmail || null, input.contactPhone || null, originForTestAwareness('SELF_SERVICE')]
     );
     const orgId = orgRes.rows[0].id;
 
@@ -134,9 +135,9 @@ export class MultiOrgService {
 
     // Create organization (PENDING verification — SaaS lifecycle).
     const orgRes = await db.query(
-      `INSERT INTO organizations (name, slug, org_type, verification_status, contact_email, contact_phone, is_active)
-       VALUES ($1, $2, $3, 'PENDING', $4, $5, TRUE) RETURNING id, name, slug`,
-      [input.name, slug, orgType, input.contactEmail || null, input.contactPhone || null]
+      `INSERT INTO organizations (name, slug, org_type, verification_status, contact_email, contact_phone, is_active, created_via)
+       VALUES ($1, $2, $3, 'PENDING', $4, $5, TRUE, $6) RETURNING id, name, slug`,
+      [input.name, slug, orgType, input.contactEmail || null, input.contactPhone || null, originForTestAwareness('SELF_SERVICE')]
     );
     const orgId = orgRes.rows[0].id;
 
