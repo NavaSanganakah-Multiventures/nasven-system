@@ -168,6 +168,14 @@ export const TOOL_CATALOG: ToolMeta[] = [
     maxAutonomy: 'APPROVE',
     supportsDryRun: true,
   },
+  {
+    name: 'portal.list_github_repos',
+    module: 'portal',
+    kind: 'read',
+    description: 'Client ke GitHub App authorized repositories aur branch status fetch karo',
+    maxAutonomy: 'FULL',
+    supportsDryRun: false,
+  },
 ];
 
 export interface EventMeta {

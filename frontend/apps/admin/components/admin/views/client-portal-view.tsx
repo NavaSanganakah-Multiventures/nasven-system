@@ -6,6 +6,7 @@ import { AdminTenant } from '@/lib/admin-api';
 import { PortalApi } from './portal/portal-api';
 import { IntegrationSummary, PortalProject, PortalRun } from './portal/portal-types';
 import { PortalConnectionsPanel } from './portal/portal-connections-panel';
+import { PortalClientReposPanel } from './portal/portal-client-repos-panel';
 import { PortalProjectsPanel } from './portal/portal-projects-panel';
 import { PortalRunsTable } from './portal/portal-runs-table';
 import { PortalOffboardModal } from './portal/portal-offboard-modal';
@@ -155,7 +156,15 @@ export function ClientPortalView({ token, tenants }: ClientPortalViewProps) {
         onConnect={(p) => setConnectProvider(p)}
       />
 
-      {/* Panel 2: Projects Engine */}
+      {/* Panel 2: Client Authorized Repositories & AI Engineering */}
+      {selectedOrgId && (
+        <PortalClientReposPanel
+          orgId={selectedOrgId}
+          token={token}
+        />
+      )}
+
+      {/* Panel 3: Projects Engine */}
       <PortalProjectsPanel
         projects={projects}
         loading={loading}
