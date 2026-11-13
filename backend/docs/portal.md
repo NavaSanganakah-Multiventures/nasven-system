@@ -52,6 +52,17 @@ from a model or a header. Every response is `{ success, data }` or `{ data }`; e
 | POST | `/connections/:provider/verify?orgId=` | GitHub: confirm the installation belongs to our App |
 | DELETE | `/connections/:provider?orgId=` | Revoke: ciphertext overwritten, status `REVOKED` |
 
+### GitHub App, Repositories & Actions Secrets (Rule 16)
+
+| Method | Path | Purpose |
+| ------ | ---- | ------- |
+| GET | `/github/install-url?orgId=` | 1-click GitHub App install URL redirecting with client `orgId` state |
+| GET | `/github/repos?orgId=` | List all GitHub repositories accessible to the client's App installation |
+| GET | `/github/repos/:owner/:repo/commits?orgId=` | List recent commit history on repository default branch |
+| GET | `/github/repos/:owner/:repo/secrets?orgId=` | List configured GitHub Actions repository secret names and timestamps |
+| PUT | `/github/repos/:owner/:repo/secrets/:name?orgId=` | Encrypt with Libsodium sealed box (`tweetsodium`) and store secret in GitHub Actions `{ value }` |
+| DELETE | `/github/repos/:owner/:repo/secrets/:name?orgId=` | Delete secret from repository GitHub Actions |
+
 ### Projects Engine
 
 | Method | Path | Purpose |

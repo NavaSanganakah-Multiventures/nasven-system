@@ -12,6 +12,9 @@
 
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
+import { db } from '../../core/db/pool';
+import { PortalCryptoService } from './portal.crypto.service';
+import { PortalConnectionRow } from './portal.types';
 
 const GITHUB_API = 'https://api.github.com';
 const TOKEN_TTL_SECONDS = 3600; // 1 hour, per the blueprint
@@ -33,6 +36,10 @@ function appId(): string {
   return (process.env.GITHUB_APP_ID || '').trim();
 }
 
+function appName(): string {
+  return (process.env.GITHUB_APP_NAME || 'nasven-app').trim();
+}
+
 function privateKey(): string {
   // .env stores the key with literal \n escapes; normalise before signing.
   return (process.env.GITHUB_APP_PRIVATE_KEY || '').replace(/\\n/g, '\n').trim();
@@ -42,6 +49,16 @@ export class PortalGithubService {
   /** True when the App credentials exist. Never reveals the key. */
   public static isConfigured(): boolean {
     return appId().length > 0 && privateKey().length > 0;
+  }
+
+  public static appName(): string {
+    return appName();
+  }
+
+  /** Generates the 1-click GitHub App installation URL. */
+  public static getAppInstallUrl(orgId?: string): string {
+    const base = `https://github.com/apps/${appName()}/installations/new`;
+    return orgId ? `${base}?state=${encodeURIComponent(orgId)}` : base;
   }
 
   /** Short-lived App JWT (RS256), used only to call the App endpoints. */
@@ -108,6 +125,54 @@ export class PortalGithubService {
     const issued = new Date();
     const expiresAt = new Date(issued.getTime() + TOKEN_TTL_SECONDS * 1000).toISOString();
     return { token: String(body.token), expiresAt };
+  }
+
+  /**
+   * Retrieves an installation token for the given organization's connected GitHub App.
+   */
+  public static async getOrgInstallationToken(orgId: string): Promise<InstallationToken> {
+    const res = await db.query<PortalConnectionRow>(
+      `SELECT external_id, secret_ciphertext, secret_iv, key_version, status
+       FROM portal_connections
+       WHERE org_id = $1 AND provider = 'github' AND status = 'ACTIVE'`,
+      [orgId]
+    );
+    if (!res.rows.length) {
+      throw new Error('[PORTAL-GITHUB] No active GitHub connection for this organization');
+    }
+    const row = res.rows[0];
+    let installationId = row.external_id;
+    if (!installationId) {
+      try {
+        const revealed = PortalCryptoService.decrypt(
+          row.secret_ciphertext,
+          row.secret_iv,
+          row.key_version
+        );
+        if (/^\d+$/.test(revealed)) {
+          installationId = revealed;
+        }
+      } catch {
+        // ignore decryption failure
+      }
+    }
+    if (!installationId || !/^\d+$/.test(installationId)) {
+      throw new Error('[PORTAL-GITHUB] Invalid or missing installation ID for GitHub connection');
+    }
+
+    if (!this.isConfigured()) {
+      if (process.env.NODE_ENV === 'test') {
+        return {
+          token: 'mock-gh-installation-token',
+          expiresAt: new Date(Date.now() + 3600000).toISOString(),
+        };
+      }
+      throw new Error(
+        '[PORTAL-GITHUB] GitHub App credentials (GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY) not configured on server'
+      );
+    }
+
+    return await this.mintInstallationToken(installationId);
   }
 
   /** Stable fingerprint for audit metadata — proves which App acted, not the key. */
