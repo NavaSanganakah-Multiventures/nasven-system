@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Github, Cloud, MessageSquare, CreditCard, CheckCircle2, XCircle, ArrowUpRight, Key } from 'lucide-react';
+import { Github, Cloud, MessageSquare, CreditCard, CheckCircle2, XCircle, ArrowUpRight, Key, Sparkles } from 'lucide-react';
 import { IntegrationSummary } from './portal-types';
 
 interface ConnectionsPanelProps {
@@ -24,8 +24,8 @@ export function PortalConnectionsPanel({ status, loading, onConnect }: Connectio
       provider: 'GitHub App',
       icon: Github,
       configured: status?.github.configured ?? false,
-      details: status?.github.externalId ? `Installation ID: ${status.github.externalId}` : 'No installation',
-      desc: 'On-demand 1h scoped installation token (Zero PAT)',
+      details: status?.github.externalId ? `Installation ID: ${status.github.externalId}` : 'Awaiting Client Setup',
+      desc: 'Client connects via portal.nasven.com for AI & deployment access',
     },
     {
       key: 'cloudflare',
@@ -100,7 +100,7 @@ export function PortalConnectionsPanel({ status, loading, onConnect }: Connectio
                   <p className="text-[11px] font-mono text-slate-400 truncate mt-0.5">
                     {loading ? 'Checking vault...' : card.details}
                   </p>
-                  <p className="text-[10px] text-slate-500 mt-1 line-clamp-1">{card.desc}</p>
+                  <p className="text-[10px] text-slate-500 mt-1.5 line-clamp-2">{card.desc}</p>
                 </div>
               </div>
 
@@ -108,10 +108,19 @@ export function PortalConnectionsPanel({ status, loading, onConnect }: Connectio
                 <button
                   type="button"
                   onClick={() => onConnect(card.key)}
-                  className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 hover:text-amber-400 transition-colors"
+                  className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-slate-100 transition-colors cursor-pointer"
                 >
-                  <Key className="w-3.5 h-3.5 text-amber-500" />
-                  <span>{card.configured ? 'Manage / Rotate' : 'Connect Now'}</span>
+                  {card.key === 'github' && card.configured ? (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Inspect Repos & AI Tools</span>
+                    </>
+                  ) : (
+                    <>
+                      <Key className="w-3.5 h-3.5 text-amber-500" />
+                      <span>{card.configured ? 'Rotate Credential' : 'Configure'}</span>
+                    </>
+                  )}
                   <ArrowUpRight className="w-3 h-3 text-slate-500" />
                 </button>
               </div>

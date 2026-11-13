@@ -171,4 +171,12 @@ export const PortalApi = {
     const json = await res.json().catch(() => null);
     return { ok: res.ok, error: json?.error?.message || json?.error };
   },
+
+  async listGitHubRepos(token: string, orgId: string): Promise<any[]> {
+    const res = await fetch(`${BASE_URL}/github/repos?orgId=${orgId}`, {
+      headers: authHeaders(token),
+    });
+    const json = await res.json().catch(() => null);
+    return res.ok && Array.isArray(json?.data?.repos) ? json.data.repos : [];
+  },
 };
