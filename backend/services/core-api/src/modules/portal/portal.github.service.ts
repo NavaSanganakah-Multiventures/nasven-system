@@ -161,7 +161,10 @@ export class PortalGithubService {
     }
 
     if (!this.isConfigured()) {
-      if (process.env.NODE_ENV === 'test') {
+      // Test-only escape hatch, and deliberately double-gated: NODE_ENV=test
+      // alone is not enough, because a test pointed at a real database must
+      // still fail fast instead of pretending GitHub answered (Rule 16 §3.7).
+      if (process.env.NODE_ENV === 'test' && process.env.PORTAL_ALLOW_TEST_GITHUB_MOCK === '1') {
         return {
           token: 'mock-gh-installation-token',
           expiresAt: new Date(Date.now() + 3600000).toISOString(),

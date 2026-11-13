@@ -6,7 +6,14 @@
 export type PortalProvider = 'github' | 'cloudflare' | 'whatsapp' | 'razorpay';
 export type PortalTargetType = 'cloudflare_pages' | 'nasven_vps';
 export type PortalRunKind = 'DEPLOY' | 'MIGRATE' | 'BACKUP';
-export type PortalRunStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
+export type PortalRunStatus =
+  | 'QUEUED'
+  | 'PENDING'
+  | 'RUNNING'
+  | 'COMPLETED'
+  | 'FAILED'
+  | 'CANCELLED'
+  | 'SIMULATED';
 
 export interface PortalConnection {
   id: string;
@@ -40,6 +47,7 @@ export interface PortalRun {
   projectId: string;
   kind: PortalRunKind;
   status: PortalRunStatus;
+  simulated?: boolean;
   startedAt: string | null;
   finishedAt: string | null;
   logRef: string | null;

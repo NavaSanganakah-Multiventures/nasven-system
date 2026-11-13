@@ -6,8 +6,14 @@
 **Mounted at:** `/api/v1/portal`
 **Access:** Dual-mode RBAC (`authMiddleware` + `portalRbacMiddleware`): Superadmin can act across all clients (?orgId=...); Client Organization OWNER/ADMIN is mathematically scoped to their own `orgId`. Offboard is strictly Director/Superadmin Human-Only.
 
-> Status: **FULL DUAL-MODE IMPLEMENTATION COMPLETE** (AES-256-GCM Vault + GitHub App connector + Cloudflare Pages connector + Projects engine + Runs & Deployment pipeline + Unified Integrations hub & AI Staff tools + Offboard shredding + Interactive Connection Modals + Smart Domain Routing `portal.nasven.com` vs `admin.nasven.com`).
-> Production ready on dedicated Linux VPS.
+> Status (13 Nov 2026, Rule 16 v3.0): **PARTIAL — honest by construction.**
+> IMPLEMENTED: AES-256-GCM vault, GitHub App connector, Cloudflare Pages connector, projects engine,
+> project management (tasks/milestones/issues/timelogs), audit log, human-only offboarding, dual-mode RBAC.
+> **SIMULATED:** every DEPLOY / MIGRATE / BACKUP trigger. The execution plane (queue + worker + adapters,
+> Rule 17 §5) is not wired, so a trigger records status `SIMULATED` and says so in the log, the `error`
+> field and the audit trail (`PORTAL_*_SIMULATED`). Nothing is marked `COMPLETED` by this module.
+> PLANNED: provider adapters for Vercel, Firebase, Supabase, GitHub Pages, Catalyst and Cloudflare Workers;
+> `cloud.nasven.com` hosting panel; project requests, quotes and payments on the client portal.
 
 ---
 
@@ -130,6 +136,22 @@ Registered in `modules/ai-staff/policy.catalog.ts`:
 - `portal.trigger_backup` (`write`, `APPROVE` + dry-run)
 - `portal.rotate_connection` (`write`, `APPROVE` + dry-run)
 - Events: `portal.deploy.completed`, `portal.deploy.failed`, `portal.backup.completed`
+
+## 2.9 Runs honesty (Rule 16 §11.2)
+
+A run may only be `COMPLETED` with all four pieces of evidence — the commit SHA, the provider's
+`deploymentId`, a reachable HTTPS URL and a log reference — checked by `assertRunCompletable()` in
+`portal.runs.evidence.ts`. Without them the run is `FAILED` or `SIMULATED`.
+
+The switch lives in `portal.runs.plane.ts`:
+
+| Env | Behaviour |
+| --- | --------- |
+| `PORTAL_EXECUTION_PLANE_ENABLED` unset | Triggers record `SIMULATED` runs; consoles show the badge |
+| `PORTAL_EXECUTION_PLANE_ENABLED=1` | Triggers refuse with an explicit error until a real adapter is registered — no silent faking |
+
+API responses for a simulated trigger carry `{ simulated: true, notice: "SIMULATION ONLY …" }` with
+HTTP 202. `npm run test:portal-runs` asserts the whole contract.
 
 ## 3. Credential custody
 

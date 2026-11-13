@@ -129,7 +129,45 @@ export function toPublicProject(row: PortalProjectRow): PortalProjectPublic {
 }
 
 export type PortalRunKind = 'DEPLOY' | 'MIGRATE' | 'BACKUP';
-export type PortalRunStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
+
+/**
+ * Lifecycle states (Rule 16 §11.2, Rule 17 §5):
+ * QUEUED    — accepted, waiting for the execution plane
+ * PENDING   — reserved for worker pickup
+ * RUNNING   — the worker is executing steps
+ * COMPLETED — only with full evidence (commit, deployment id, URL, log)
+ * FAILED    — executed and failed, or refused
+ * CANCELLED — stopped at a step boundary
+ * SIMULATED — a trigger was recorded, but nothing was executed
+ */
+export type PortalRunStatus =
+  | 'QUEUED'
+  | 'PENDING'
+  | 'RUNNING'
+  | 'COMPLETED'
+  | 'FAILED'
+  | 'CANCELLED'
+  | 'SIMULATED';
+
+export const PORTAL_RUN_KINDS: readonly PortalRunKind[] = ['DEPLOY', 'MIGRATE', 'BACKUP'] as const;
+
+export const PORTAL_RUN_STATUSES: readonly PortalRunStatus[] = [
+  'QUEUED',
+  'PENDING',
+  'RUNNING',
+  'COMPLETED',
+  'FAILED',
+  'CANCELLED',
+  'SIMULATED',
+] as const;
+
+export function isPortalRunKind(value: unknown): value is PortalRunKind {
+  return typeof value === 'string' && (PORTAL_RUN_KINDS as readonly string[]).includes(value);
+}
+
+export function isPortalRunStatus(value: unknown): value is PortalRunStatus {
+  return typeof value === 'string' && (PORTAL_RUN_STATUSES as readonly string[]).includes(value);
+}
 
 export interface PortalRunRow {
   id: string;
@@ -150,6 +188,8 @@ export interface PortalRunPublic {
   projectId: string;
   kind: PortalRunKind;
   status: PortalRunStatus;
+  /** True when the record proves a trigger only — nothing was executed. */
+  simulated: boolean;
   startedAt: string;
   finishedAt: string | null;
   logRef: string | null;
@@ -164,6 +204,7 @@ export function toPublicRun(row: PortalRunRow): PortalRunPublic {
     projectId: row.project_id,
     kind: row.kind,
     status: row.status,
+    simulated: row.status === 'SIMULATED',
     startedAt: row.started_at,
     finishedAt: row.finished_at,
     logRef: row.log_ref,
