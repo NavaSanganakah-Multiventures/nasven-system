@@ -61,6 +61,28 @@ from a model or a header. Every response is `{ success, data }` or `{ data }`; e
 | GET | `/projects/:id?orgId=` | Get project details by ID |
 | DELETE | `/projects/:id?orgId=` | Delete project and audit the deletion |
 
+### Sovereign Project Management Suite (Zoho Projects++)
+
+| Method | Path | Purpose |
+| ------ | ---- | ------- |
+| GET | `/projects/:id/tasks?orgId=&status=&milestoneId=` | List project tasks with optional Kanban status filter |
+| POST | `/projects/:id/tasks` | Create work task `{ title, description?, priority?, status?, dueDate?, estimatedHours?, assigneeName? }` |
+| GET | `/tasks/:taskId?orgId=` | Get detailed task entity |
+| PATCH | `/tasks/:taskId/status?orgId=` | Fast status transition for Kanban drag/drop `{ status }` |
+| PATCH | `/tasks/:taskId?orgId=` | Update task metadata, description, priority, or assignee |
+| DELETE | `/tasks/:taskId?orgId=` | Delete task |
+| GET | `/projects/:id/milestones?orgId=` | List project phases/milestones with calculated task completion stats |
+| POST | `/projects/:id/milestones` | Create release phase `{ name, description?, startDate?, endDate? }` |
+| PATCH | `/milestones/:milestoneId?orgId=` | Update milestone details or status |
+| DELETE | `/milestones/:milestoneId?orgId=` | Delete milestone |
+| GET | `/projects/:id/issues?orgId=&status=` | List bug defect reports |
+| POST | `/projects/:id/issues` | Report bug defect `{ title, description?, severity?, taskId? }` |
+| PATCH | `/issues/:issueId?orgId=` | Update defect status `{ status }` |
+| DELETE | `/issues/:issueId?orgId=` | Delete defect |
+| GET | `/projects/:id/timelogs?orgId=` | List work hours logs and summary `{ totalHours, billableHours }` |
+| POST | `/projects/:id/timelogs` | Log hours on project `{ hours, isBillable?, notes?, logDate? }` |
+| DELETE | `/timelogs/:timelogId?orgId=` | Delete timelog |
+
 ### Runs & Deployments Pipeline (Phase 3)
 
 | Method | Path | Purpose |

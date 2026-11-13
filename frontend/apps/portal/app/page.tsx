@@ -9,57 +9,86 @@ import { PortalConnectionsCard } from '../components/portal-connections-card';
 import { PortalConnectDialog } from '../components/portal-connect-dialog';
 import { PortalProjectsView } from '../components/portal-projects-view';
 import { PortalRunsHistory } from '../components/portal-runs-history';
-import { Sparkles, RefreshCw } from 'lucide-react';
+import { PortalKanbanBoard } from '../components/pm/portal-kanban-board';
+import { PortalMilestonesView } from '../components/pm/portal-milestones-view';
+import { PortalIssuesView } from '../components/pm/portal-issues-view';
+import { PortalTimesheetsView } from '../components/pm/portal-timesheets-view';
+import { PortalPmDialogs } from '../components/pm/portal-pm-dialogs';
+import { Kanban, Flag, ShieldAlert, Clock, History, Key, RefreshCw, Sparkles } from 'lucide-react';
 
 export default function ClientPortalPage() {
   const { isMounted, token, user, orgName, login, logout } = usePortalSession();
   const [integrations, setIntegrations] = useState<any>(null);
   const [projects, setProjects] = useState<any[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'kanban' | 'milestones' | 'issues' | 'timesheets' | 'runs' | 'vault'>('kanban');
+
+  // PM States
+  const [tasks, setTasks] = useState<any[]>([]);
+  const [milestones, setMilestones] = useState<any[]>([]);
+  const [issues, setIssues] = useState<any[]>([]);
+  const [timelogs, setTimelogs] = useState<any[]>([]);
+  const [timeSummary, setTimeSummary] = useState({ totalHours: 0, billableHours: 0 });
   const [runs, setRuns] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const [connectModal, setConnectModal] = useState<
-    'github' | 'cloudflare' | 'whatsapp' | 'razorpay' | null
-  >(null);
 
-  const loadData = useCallback(async () => {
+  // Dialogs
+  const [connectModal, setConnectModal] = useState<'github' | 'cloudflare' | 'whatsapp' | 'razorpay' | null>(null);
+  const [pmModal, setPmModal] = useState<'task' | 'milestone' | 'issue' | 'timelog' | null>(null);
+
+  const loadProjectsAndVault = useCallback(async () => {
     if (!token) return;
     setLoading(true);
     try {
-      const [intRes, projRes, runsRes] = await Promise.all([
+      const [intRes, projRes] = await Promise.all([
         PortalApi.getIntegrationsStatus(token),
         PortalApi.listProjects(token),
-        PortalApi.listRuns(token),
       ]);
       setIntegrations(intRes);
       setProjects(projRes);
-      setRuns(runsRes);
+      if (projRes.length > 0 && !selectedProjectId) {
+        setSelectedProjectId(projRes[0].id);
+      }
     } catch (err) {
-      console.error('[CLIENT-PORTAL] Data load error:', err);
+      console.error('[PORTAL] Load failed:', err);
     } finally {
       setLoading(false);
+    }
+  }, [token, selectedProjectId]);
+
+  const loadProjectDetails = useCallback(async (projId: string) => {
+    if (!token || !projId) return;
+    try {
+      const [tList, mList, iList, tLogs, rList] = await Promise.all([
+        PortalApi.listTasks(token, projId),
+        PortalApi.listMilestones(token, projId),
+        PortalApi.listIssues(token, projId),
+        PortalApi.listTimelogs(token, projId),
+        PortalApi.listRuns(token, undefined, projId),
+      ]);
+      setTasks(tList);
+      setMilestones(mList);
+      setIssues(iList);
+      setTimelogs(tLogs.timelogs || []);
+      setTimeSummary(tLogs.summary || { totalHours: 0, billableHours: 0 });
+      setRuns(rList);
+    } catch (err) {
+      console.error('[PORTAL-DETAILS] Error:', err);
     }
   }, [token]);
 
   useEffect(() => {
-    if (token) loadData();
-  }, [token, loadData]);
+    if (token) loadProjectsAndVault();
+  }, [token, loadProjectsAndVault]);
 
-  if (!isMounted) {
-    return (
-      <div className="flex h-screen w-full items-center justify-center bg-[#060913] text-slate-400">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
-          <span className="text-xs font-mono tracking-widest uppercase text-slate-400">
-            NASVEN Client Portal
-          </span>
-        </div>
-      </div>
-    );
-  }
+  useEffect(() => {
+    if (selectedProjectId) loadProjectDetails(selectedProjectId);
+  }, [selectedProjectId, loadProjectDetails]);
 
-  if (!token) {
-    return <PortalLogin onSuccess={(t, u, r) => { login(t, u, r); }} />;
-  }
+  if (!isMounted) return null;
+  if (!token) return <PortalLogin onSuccess={(t, u, r) => login(t, u, r)} />;
+
+  const activeProject = projects.find((p) => p.id === selectedProjectId);
 
   return (
     <div className="min-h-screen bg-[#070b16] text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-slate-950">
@@ -71,45 +100,111 @@ export default function ClientPortalPage() {
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto p-6 md:p-8 space-y-8">
-        {/* Client Welcome Hero */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0d1627] via-[#091120] to-[#070b16] border border-slate-800 p-6 md:p-8 shadow-xl">
-          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono mb-3">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Dedicated Enterprise Deliverables Vault</span>
-              </div>
-              <h1 className="text-2xl md:text-3xl font-bold font-serif tracking-tight text-slate-100">
-                Welcome, {orgName}
-              </h1>
-              <p className="text-xs md:text-sm text-slate-400 mt-1 max-w-2xl leading-relaxed">
-                Manage your code repositories, Cloudflare edge hosting, and monitor live website deployments from your self-service portal.
-              </p>
-            </div>
-
-            <button
-              onClick={loadData}
-              disabled={loading}
-              className="self-start md:self-auto flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-300 hover:text-emerald-400 transition cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>Refresh Status</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Section 1: Live Deliverables & Websites */}
-        <PortalProjectsView projects={projects} loading={loading} />
-
-        {/* Section 2: Infrastructure Vault (GitHub & Cloudflare) */}
-        <PortalConnectionsCard
-          status={integrations}
+        {/* Deliverables Overview Card */}
+        <PortalProjectsView
+          projects={projects}
           loading={loading}
-          onConnect={(p) => setConnectModal(p)}
+          token={token}
+          selectedProjectId={selectedProjectId}
+          onSelectProject={(id) => setSelectedProjectId(id)}
+          onRefresh={() => {
+            loadProjectsAndVault();
+            if (selectedProjectId) loadProjectDetails(selectedProjectId);
+          }}
         />
 
-        {/* Section 3: Execution & Deployment Runs History */}
-        <PortalRunsHistory runs={runs} loading={loading} />
+        {/* Tab Navigation for Active Workspace */}
+        {selectedProjectId && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {[
+                  { id: 'kanban', label: 'Kanban Board', icon: Kanban },
+                  { id: 'milestones', label: 'Milestones & Sprints', icon: Flag },
+                  { id: 'issues', label: 'Bugs & Issues', icon: ShieldAlert },
+                  { id: 'timesheets', label: 'Timesheets', icon: Clock },
+                  { id: 'runs', label: 'CI/CD Deploy Runs', icon: History },
+                  { id: 'vault', label: 'Infrastructure Vault', icon: Key },
+                ].map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => setActiveTab(tab.id as any)}
+                      className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${
+                        isActive
+                          ? 'bg-emerald-500 text-slate-950 font-semibold shadow-md shadow-emerald-500/20'
+                          : 'bg-slate-900/80 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-800'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                onClick={() => selectedProjectId && loadProjectDetails(selectedProjectId)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300 transition cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>Sync</span>
+              </button>
+            </div>
+
+            {/* Active Workspace View */}
+            {activeTab === 'kanban' && (
+              <PortalKanbanBoard
+                token={token}
+                projectId={selectedProjectId}
+                tasks={tasks}
+                onRefresh={() => loadProjectDetails(selectedProjectId)}
+                onAddTask={() => setPmModal('task')}
+              />
+            )}
+
+            {activeTab === 'milestones' && (
+              <PortalMilestonesView
+                milestones={milestones}
+                loading={loading}
+                onAddMilestone={() => setPmModal('milestone')}
+              />
+            )}
+
+            {activeTab === 'issues' && (
+              <PortalIssuesView
+                token={token}
+                issues={issues}
+                loading={loading}
+                onRefresh={() => loadProjectDetails(selectedProjectId)}
+                onAddIssue={() => setPmModal('issue')}
+              />
+            )}
+
+            {activeTab === 'timesheets' && (
+              <PortalTimesheetsView
+                timelogs={timelogs}
+                summary={timeSummary}
+                loading={loading}
+                onAddTimelog={() => setPmModal('timelog')}
+              />
+            )}
+
+            {activeTab === 'runs' && (
+              <PortalRunsHistory runs={runs} loading={loading} />
+            )}
+
+            {activeTab === 'vault' && (
+              <PortalConnectionsCard
+                status={integrations}
+                loading={loading}
+                onConnect={(p) => setConnectModal(p)}
+              />
+            )}
+          </div>
+        )}
       </main>
 
       {/* Connect Modal */}
@@ -118,8 +213,20 @@ export default function ClientPortalPage() {
         provider={connectModal}
         token={token}
         onClose={() => setConnectModal(null)}
-        onSuccess={loadData}
+        onSuccess={loadProjectsAndVault}
       />
+
+      {/* Project Management Modal */}
+      {selectedProjectId && (
+        <PortalPmDialogs
+          isOpen={Boolean(pmModal)}
+          type={pmModal}
+          token={token}
+          projectId={selectedProjectId}
+          onClose={() => setPmModal(null)}
+          onSuccess={() => loadProjectDetails(selectedProjectId)}
+        />
+      )}
 
       {/* Sovereign Footer */}
       <footer className="mt-auto border-t border-slate-800/80 bg-[#050811] py-6 px-6 text-center text-xs text-slate-500 space-y-1">
@@ -127,10 +234,9 @@ export default function ClientPortalPage() {
           NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
         </p>
         <p className="font-mono text-[10px] text-slate-600">
-          Director: Acharya Pandit Dheerendra Tripathi | Sovereign VPS Data Layer (Zero Vendor Lock-in)
+          Sovereign Project Management & Deliverables Engine (100% In-House Local VPS)
         </p>
       </footer>
     </div>
   );
 }
-
