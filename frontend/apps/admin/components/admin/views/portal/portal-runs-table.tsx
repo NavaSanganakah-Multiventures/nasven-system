@@ -33,6 +33,21 @@ export function PortalRunsTable({ runs, loading, onRefresh }: RunsTableProps) {
             <Clock className="w-3 h-3" /> RUNNING
           </span>
         );
+      case 'QUEUED':
+        return (
+          <span className="flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-300 border border-sky-500/20">
+            <Clock className="w-3 h-3" /> QUEUED
+          </span>
+        );
+      case 'SIMULATED':
+        return (
+          <span
+            className="flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30"
+            title="A trigger was recorded; nothing was deployed. Execution plane not wired yet."
+          >
+            <Clock className="w-3 h-3" /> SIMULATED
+          </span>
+        );
       default:
         return (
           <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">

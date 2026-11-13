@@ -9,6 +9,7 @@ import { Context } from 'hono';
 import { PortalRunsService } from './portal.runs.service';
 import { isUuid } from './portal.types';
 import { resolvePortalOrgId } from './portal.auth';
+import { simulatedRunNotice } from './portal.runs.plane';
 
 export class PortalRunsController {
   /**
@@ -69,7 +70,10 @@ export class PortalRunsController {
 
     try {
       const run = await PortalRunsService.triggerDeploy(orgId, projectId, actor, 'HUMAN');
-      return c.json({ data: run }, 202);
+      return c.json(
+        { data: run, simulated: run.simulated, notice: run.simulated ? simulatedRunNotice() : null },
+        202
+      );
     } catch (err: any) {
       return c.json({ error: err.message }, 400);
     }
@@ -92,7 +96,10 @@ export class PortalRunsController {
 
     try {
       const run = await PortalRunsService.triggerMigrate(orgId, projectId, actor, 'HUMAN');
-      return c.json({ data: run }, 202);
+      return c.json(
+        { data: run, simulated: run.simulated, notice: run.simulated ? simulatedRunNotice() : null },
+        202
+      );
     } catch (err: any) {
       return c.json({ error: err.message }, 400);
     }
@@ -115,7 +122,10 @@ export class PortalRunsController {
 
     try {
       const run = await PortalRunsService.triggerBackup(orgId, projectId, actor, 'HUMAN');
-      return c.json({ data: run }, 202);
+      return c.json(
+        { data: run, simulated: run.simulated, notice: run.simulated ? simulatedRunNotice() : null },
+        202
+      );
     } catch (err: any) {
       return c.json({ error: err.message }, 400);
     }

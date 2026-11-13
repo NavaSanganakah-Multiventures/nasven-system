@@ -12,13 +12,26 @@
 
 import assert from 'node:assert';
 import {
+  PORTAL_RUN_KINDS,
+  PORTAL_RUN_STATUSES,
   PortalRunKind,
   PortalRunPublic,
   PortalRunRow,
   PortalRunStatus,
+  isPortalRunKind,
+  isPortalRunStatus,
   isUuid,
   toPublicRun,
 } from '../services/core-api/src/modules/portal/portal.types';
+import {
+  assertRunCompletable,
+  isRunCompletable,
+  missingEvidence,
+} from '../services/core-api/src/modules/portal/portal.runs.evidence';
+import {
+  SIMULATED_RUN_REASON,
+  executionPlaneEnabled,
+} from '../services/core-api/src/modules/portal/portal.runs.plane';
 
 let totalTests = 0;
 let passedTests = 0;
@@ -85,12 +98,100 @@ async function run() {
   });
 
   it('PortalRunStatus validates all execution lifecycle states', () => {
-    const validStatuses: PortalRunStatus[] = ['PENDING', 'RUNNING', 'COMPLETED', 'FAILED'];
-    assert.strictEqual(validStatuses.length, 4);
-    assert.ok(validStatuses.includes('PENDING'));
-    assert.ok(validStatuses.includes('RUNNING'));
-    assert.ok(validStatuses.includes('COMPLETED'));
-    assert.ok(validStatuses.includes('FAILED'));
+    const validStatuses: PortalRunStatus[] = [...PORTAL_RUN_STATUSES];
+    assert.strictEqual(validStatuses.length, 7);
+    for (const status of ['QUEUED', 'PENDING', 'RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED', 'SIMULATED'] as const) {
+      assert.ok(validStatuses.includes(status), `${status} must be a valid run status`);
+      assert.ok(isPortalRunStatus(status));
+    }
+    assert.strictEqual(isPortalRunStatus('DONE'), false);
+    assert.strictEqual(isPortalRunStatus(undefined), false);
+  });
+
+  it('PortalRunKind guard accepts only the three execution kinds', () => {
+    assert.deepStrictEqual([...PORTAL_RUN_KINDS], ['DEPLOY', 'MIGRATE', 'BACKUP']);
+    assert.ok(isPortalRunKind('DEPLOY'));
+    assert.strictEqual(isPortalRunKind('TEST'), false);
+  });
+
+  it('A SIMULATED row projects to simulated: true and is never a success', () => {
+    const simulatedRow: PortalRunRow = {
+      id: 'e5555555-5555-5555-5555-555555555555',
+      org_id: 'b2222222-2222-2222-2222-222222222222',
+      project_id: 'c3333333-3333-3333-3333-333333333333',
+      kind: 'DEPLOY',
+      status: 'SIMULATED',
+      started_at: '2026-11-13T04:00:00.000Z',
+      finished_at: '2026-11-13T04:00:00.000Z',
+      log_ref: 'SIMULATED DEPLOY — nothing was deployed, migrated or backed up.',
+      error: SIMULATED_RUN_REASON,
+      created_at: '2026-11-13T04:00:00.000Z',
+    };
+
+    const pub = toPublicRun(simulatedRow);
+    assert.strictEqual(pub.simulated, true);
+    assert.strictEqual(pub.status, 'SIMULATED');
+    assert.notStrictEqual(pub.status, 'COMPLETED');
+    assert.ok(pub.error && pub.error.includes('Execution plane not wired'));
+  });
+
+  it('A COMPLETED row is not flagged as simulated', () => {
+    const completedRow = {
+      id: 'f6666666-6666-6666-6666-666666666666',
+      org_id: 'b2222222-2222-2222-2222-222222222222',
+      project_id: 'c3333333-3333-3333-3333-333333333333',
+      kind: 'DEPLOY' as PortalRunKind,
+      status: 'COMPLETED' as PortalRunStatus,
+      started_at: '2026-11-13T04:00:00.000Z',
+      finished_at: '2026-11-13T04:02:00.000Z',
+      log_ref: 'steps: fetch -> install -> build -> upload -> activate -> verify',
+      error: null,
+      created_at: '2026-11-13T04:00:00.000Z',
+    };
+    assert.strictEqual(toPublicRun(completedRow).simulated, false);
+  });
+
+  it('Evidence rule rejects a run without all four proofs', () => {
+    assert.deepStrictEqual(missingEvidence({}), ['commitSha', 'providerDeploymentId', 'url', 'logRef']);
+    assert.strictEqual(isRunCompletable({}), false);
+    assert.throws(
+      () => assertRunCompletable({ commitSha: 'a1b2c3d', providerDeploymentId: 'dep_1', url: 'https://x.dev' }),
+      /missing: logRef/
+    );
+  });
+
+  it('Evidence rule accepts a fully evidenced run', () => {
+    const evidence = {
+      commitSha: 'a1b2c3d4e5f6',
+      providerDeploymentId: 'cf-pages-1234',
+      url: 'https://client.nasven.com',
+      logRef: 'run-log:abc123',
+    };
+    assert.deepStrictEqual(missingEvidence(evidence), []);
+    assert.strictEqual(isRunCompletable(evidence), true);
+    assert.doesNotThrow(() => assertRunCompletable(evidence));
+  });
+
+  it('Evidence rule rejects a non-HTTPS URL and a malformed commit SHA', () => {
+    const missing = missingEvidence({
+      commitSha: 'not-a-sha',
+      providerDeploymentId: 'dep_1',
+      url: 'http://insecure.example',
+      logRef: 'log',
+    });
+    assert.deepStrictEqual(missing, ['commitSha', 'url']);
+  });
+
+  it('Execution plane is off unless the operator turns it on explicitly', () => {
+    const previous = process.env.PORTAL_EXECUTION_PLANE_ENABLED;
+    delete process.env.PORTAL_EXECUTION_PLANE_ENABLED;
+    assert.strictEqual(executionPlaneEnabled(), false);
+    process.env.PORTAL_EXECUTION_PLANE_ENABLED = '1';
+    assert.strictEqual(executionPlaneEnabled(), true);
+    process.env.PORTAL_EXECUTION_PLANE_ENABLED = 'true';
+    assert.strictEqual(executionPlaneEnabled(), false);
+    if (previous === undefined) delete process.env.PORTAL_EXECUTION_PLANE_ENABLED;
+    else process.env.PORTAL_EXECUTION_PLANE_ENABLED = previous;
   });
 
   it('isUuid rejects malformed IDs and accepts valid v4 UUIDs', () => {
@@ -123,10 +224,11 @@ async function run() {
 
   it('Audit log action names conform to PORTAL_* taxonomy', () => {
     const expectedActions = [
-      'PORTAL_DEPLOY_COMPLETED',
+      'PORTAL_DEPLOY_SIMULATED',
+      'PORTAL_MIGRATE_SIMULATED',
+      'PORTAL_BACKUP_SIMULATED',
       'PORTAL_DEPLOY_FAILED',
-      'PORTAL_MIGRATE_COMPLETED',
-      'PORTAL_BACKUP_COMPLETED',
+      'PORTAL_DEPLOY_COMPLETED',
     ];
     for (const act of expectedActions) {
       assert.ok(act.startsWith('PORTAL_'));

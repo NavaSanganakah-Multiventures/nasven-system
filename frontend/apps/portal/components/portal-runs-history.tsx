@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { History, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
+import { History, CheckCircle2, Clock, AlertCircle, FlaskConical } from 'lucide-react';
 
 interface PortalRunsHistoryProps {
   runs: any[];
@@ -20,6 +20,12 @@ export function PortalRunsHistory({ runs, loading }: PortalRunsHistoryProps) {
           <p className="text-xs text-slate-400 mt-1">
             Immutable log of every automated build, edge deployment, and backup executed for your organization.
           </p>
+          {runs.some((r) => r.status === 'SIMULATED') && (
+            <p className="mt-2 text-[11px] text-amber-300/90 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
+              SIMULATED rows record that a trigger happened — nothing was actually deployed, migrated or
+              backed up. They will disappear once the delivery pipeline is live.
+            </p>
+          )}
         </div>
       </div>
 
@@ -54,7 +60,11 @@ export function PortalRunsHistory({ runs, loading }: PortalRunsHistoryProps) {
                     </span>
                   </td>
                   <td className="py-3">
-                    {run.status === 'COMPLETED' ? (
+                    {run.status === 'SIMULATED' ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-mono text-amber-300">
+                        <FlaskConical className="w-3 h-3" /> SIMULATED
+                      </span>
+                    ) : run.status === 'COMPLETED' ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-400">
                         <CheckCircle2 className="w-3 h-3" /> SUCCESS
                       </span>
