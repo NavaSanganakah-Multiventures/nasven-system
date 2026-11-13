@@ -11,6 +11,9 @@ import { PortalConnectionsController } from './portal.connections.controller';
 import { PortalProjectsController } from './portal.projects.controller';
 import { PortalRunsController } from './portal.runs.controller';
 import { PortalIntegrationsController } from './portal.integrations.controller';
+import { PortalTasksController } from './portal.tasks.controller';
+import { PortalMilestonesController } from './portal.milestones.controller';
+import { PortalPmExtrasController } from './portal.pm.extras.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
 import { portalRbacMiddleware } from './portal.auth';
@@ -32,6 +35,32 @@ portalRouter.post('/projects', PortalProjectsController.create);
 portalRouter.get('/projects/:id', PortalProjectsController.get);
 portalRouter.delete('/projects/:id', PortalProjectsController.remove);
 
+// Project Management Suite (Zoho Projects++)
+// Tasks & Kanban
+portalRouter.get('/projects/:id/tasks', PortalTasksController.list);
+portalRouter.post('/projects/:id/tasks', PortalTasksController.create);
+portalRouter.get('/tasks/:taskId', PortalTasksController.get);
+portalRouter.patch('/tasks/:taskId/status', PortalTasksController.updateStatus);
+portalRouter.patch('/tasks/:taskId', PortalTasksController.update);
+portalRouter.delete('/tasks/:taskId', PortalTasksController.remove);
+
+// Milestones / Phases
+portalRouter.get('/projects/:id/milestones', PortalMilestonesController.list);
+portalRouter.post('/projects/:id/milestones', PortalMilestonesController.create);
+portalRouter.patch('/milestones/:milestoneId', PortalMilestonesController.update);
+portalRouter.delete('/milestones/:milestoneId', PortalMilestonesController.remove);
+
+// Issues / Bug Tracker
+portalRouter.get('/projects/:id/issues', PortalPmExtrasController.listIssues);
+portalRouter.post('/projects/:id/issues', PortalPmExtrasController.createIssue);
+portalRouter.patch('/issues/:issueId', PortalPmExtrasController.updateIssue);
+portalRouter.delete('/issues/:issueId', PortalPmExtrasController.deleteIssue);
+
+// Time Logs & Timesheets
+portalRouter.get('/projects/:id/timelogs', PortalPmExtrasController.listTimelogs);
+portalRouter.post('/projects/:id/timelogs', PortalPmExtrasController.createTimelog);
+portalRouter.delete('/timelogs/:timelogId', PortalPmExtrasController.deleteTimelog);
+
 // Runs & deployment pipeline (Phase 3)
 portalRouter.get('/runs', PortalRunsController.list);
 portalRouter.get('/runs/:id', PortalRunsController.get);
@@ -44,6 +73,7 @@ portalRouter.get('/integrations/status', PortalIntegrationsController.status);
 portalRouter.post('/integrations/:provider/test', PortalIntegrationsController.test);
 // Offboard is Director/Superadmin Human-Only (Rule 16 §4)
 portalRouter.post('/clients/:id/offboard', superAdminOnlyMiddleware(), PortalIntegrationsController.offboard);
+
 
 
 

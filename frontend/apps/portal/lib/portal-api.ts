@@ -1,6 +1,6 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Standalone Client Portal — Typed API Engine (Rule 16 §1)
+ * Standalone Client Portal — Typed API Engine (Rule 16 §1, Rule 12 < 250 lines)
  */
 
 const BASE_URL = '/api/v1';
@@ -55,6 +55,121 @@ export const PortalApi = {
     return res.ok && Array.isArray(json?.data) ? json.data : [];
   },
 
+  async triggerDeploy(token: string, projectId: string): Promise<any> {
+    const res = await fetch(`${BASE_URL}/portal/projects/${projectId}/deploy`, {
+      method: 'POST',
+      headers: authHeaders(token),
+    });
+    return res.json();
+  },
+
+  async triggerBackup(token: string, projectId: string): Promise<any> {
+    const res = await fetch(`${BASE_URL}/portal/projects/${projectId}/backup`, {
+      method: 'POST',
+      headers: authHeaders(token),
+    });
+    return res.json();
+  },
+
+  /* Project Management Suite (Zoho Projects++) */
+  async listTasks(token: string, projectId: string, filters?: any): Promise<any[]> {
+    const params = new URLSearchParams(filters || {});
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    const res = await fetch(`${BASE_URL}/portal/projects/${projectId}/tasks${qs}`, {
+      headers: authHeaders(token),
+    });
+    const json = await res.json().catch(() => null);
+    return res.ok && Array.isArray(json?.data) ? json.data : [];
+  },
+
+  async createTask(token: string, projectId: string, data: any): Promise<any> {
+    const res = await fetch(`${BASE_URL}/portal/projects/${projectId}/tasks`, {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
+
+  async updateTaskStatus(token: string, taskId: string, status: string): Promise<any> {
+    const res = await fetch(`${BASE_URL}/portal/tasks/${taskId}/status`, {
+      method: 'PATCH',
+      headers: authHeaders(token),
+      body: JSON.stringify({ status }),
+    });
+    return res.json();
+  },
+
+  async deleteTask(token: string, taskId: string): Promise<any> {
+    const res = await fetch(`${BASE_URL}/portal/tasks/${taskId}`, {
+      method: 'DELETE',
+      headers: authHeaders(token),
+    });
+    return res.json();
+  },
+
+  async listMilestones(token: string, projectId: string): Promise<any[]> {
+    const res = await fetch(`${BASE_URL}/portal/projects/${projectId}/milestones`, {
+      headers: authHeaders(token),
+    });
+    const json = await res.json().catch(() => null);
+    return res.ok && Array.isArray(json?.data) ? json.data : [];
+  },
+
+  async createMilestone(token: string, projectId: string, data: any): Promise<any> {
+    const res = await fetch(`${BASE_URL}/portal/projects/${projectId}/milestones`, {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
+
+  async listIssues(token: string, projectId: string): Promise<any[]> {
+    const res = await fetch(`${BASE_URL}/portal/projects/${projectId}/issues`, {
+      headers: authHeaders(token),
+    });
+    const json = await res.json().catch(() => null);
+    return res.ok && Array.isArray(json?.data) ? json.data : [];
+  },
+
+  async createIssue(token: string, projectId: string, data: any): Promise<any> {
+    const res = await fetch(`${BASE_URL}/portal/projects/${projectId}/issues`, {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
+
+  async updateIssue(token: string, issueId: string, data: any): Promise<any> {
+    const res = await fetch(`${BASE_URL}/portal/issues/${issueId}`, {
+      method: 'PATCH',
+      headers: authHeaders(token),
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
+
+  async listTimelogs(token: string, projectId: string): Promise<{ timelogs: any[]; summary: any }> {
+    const res = await fetch(`${BASE_URL}/portal/projects/${projectId}/timelogs`, {
+      headers: authHeaders(token),
+    });
+    const json = await res.json().catch(() => null);
+    return res.ok && json?.data
+      ? { timelogs: json.data, summary: json.summary || { totalHours: 0, billableHours: 0 } }
+      : { timelogs: [], summary: { totalHours: 0, billableHours: 0 } };
+  },
+
+  async createTimelog(token: string, projectId: string, data: any): Promise<any> {
+    const res = await fetch(`${BASE_URL}/portal/projects/${projectId}/timelogs`, {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
+
   async connectProvider(
     token: string,
     payload: {
@@ -87,4 +202,3 @@ export const PortalApi = {
     return { ok: res.ok, error: json?.error?.message || json?.error };
   },
 };
-
