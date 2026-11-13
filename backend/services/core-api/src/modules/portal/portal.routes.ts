@@ -14,6 +14,7 @@ import { PortalIntegrationsController } from './portal.integrations.controller';
 import { PortalTasksController } from './portal.tasks.controller';
 import { PortalMilestonesController } from './portal.milestones.controller';
 import { PortalPmExtrasController } from './portal.pm.extras.controller';
+import { PortalGithubController } from './portal.github.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
 import { portalRbacMiddleware } from './portal.auth';
@@ -28,6 +29,14 @@ portalRouter.post('/connections', PortalConnectionsController.connect);
 portalRouter.get('/connections/:provider', PortalConnectionsController.status);
 portalRouter.post('/connections/:provider/verify', PortalConnectionsController.verify);
 portalRouter.delete('/connections/:provider', PortalConnectionsController.revoke);
+
+// GitHub App, Repositories & Actions Secrets Manager (Rule 16)
+portalRouter.get('/github/install-url', PortalGithubController.getInstallUrl);
+portalRouter.get('/github/repos', PortalGithubController.listRepositories);
+portalRouter.get('/github/repos/:owner/:repo/commits', PortalGithubController.getCommits);
+portalRouter.get('/github/repos/:owner/:repo/secrets', PortalGithubController.listSecrets);
+portalRouter.put('/github/repos/:owner/:repo/secrets/:name', PortalGithubController.setSecret);
+portalRouter.delete('/github/repos/:owner/:repo/secrets/:name', PortalGithubController.deleteSecret);
 
 // Projects engine
 portalRouter.get('/projects', PortalProjectsController.list);
@@ -73,7 +82,3 @@ portalRouter.get('/integrations/status', PortalIntegrationsController.status);
 portalRouter.post('/integrations/:provider/test', PortalIntegrationsController.test);
 // Offboard is Director/Superadmin Human-Only (Rule 16 §4)
 portalRouter.post('/clients/:id/offboard', superAdminOnlyMiddleware(), PortalIntegrationsController.offboard);
-
-
-
-

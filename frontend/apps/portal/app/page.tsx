@@ -14,14 +14,15 @@ import { PortalMilestonesView } from '../components/pm/portal-milestones-view';
 import { PortalIssuesView } from '../components/pm/portal-issues-view';
 import { PortalTimesheetsView } from '../components/pm/portal-timesheets-view';
 import { PortalPmDialogs } from '../components/pm/portal-pm-dialogs';
-import { Kanban, Flag, ShieldAlert, Clock, History, Key, RefreshCw, Sparkles } from 'lucide-react';
+import { PortalGithubView } from '../components/portal-github-view';
+import { Kanban, Flag, ShieldAlert, Clock, History, Key, RefreshCw, GitBranch } from 'lucide-react';
 
 export default function ClientPortalPage() {
   const { isMounted, token, user, orgName, login, logout } = usePortalSession();
   const [integrations, setIntegrations] = useState<any>(null);
   const [projects, setProjects] = useState<any[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'kanban' | 'milestones' | 'issues' | 'timesheets' | 'runs' | 'vault'>('kanban');
+  const [activeTab, setActiveTab] = useState<'kanban' | 'milestones' | 'issues' | 'timesheets' | 'runs' | 'github' | 'vault'>('kanban');
 
   // PM States
   const [tasks, setTasks] = useState<any[]>([]);
@@ -46,11 +47,7 @@ export default function ClientPortalPage() {
       ]);
       setIntegrations(intRes);
       setProjects(projRes);
-      if (projRes.length > 0 && !selectedProjectId) {
-        setSelectedProjectId(projRes[0].id);
-      }
-    } catch (err) {
-      console.error('[PORTAL] Load failed:', err);
+      if (projRes.length > 0 && !selectedProjectId) setSelectedProjectId(projRes[0].id);
     } finally {
       setLoading(false);
     }
@@ -77,6 +74,24 @@ export default function ClientPortalPage() {
     }
   }, [token]);
 
+  // 1-Click GitHub App Callback Auto-Detection
+  useEffect(() => {
+    if (!token || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const installationId = params.get('installation_id');
+    if (installationId) {
+      PortalApi.connectProvider(token, {
+        provider: 'github',
+        externalId: installationId,
+        secret: 'github_app_installed',
+      }).then(() => {
+        window.history.replaceState({}, '', window.location.pathname);
+        setActiveTab('github');
+        loadProjectsAndVault();
+      });
+    }
+  }, [token, loadProjectsAndVault]);
+
   useEffect(() => {
     if (token) loadProjectsAndVault();
   }, [token, loadProjectsAndVault]);
@@ -88,7 +103,15 @@ export default function ClientPortalPage() {
   if (!isMounted) return null;
   if (!token) return <PortalLogin onSuccess={(t, u, r) => login(t, u, r)} />;
 
-  const activeProject = projects.find((p) => p.id === selectedProjectId);
+  const TABS = [
+    { id: 'kanban', label: 'Kanban', icon: Kanban },
+    { id: 'milestones', label: 'Milestones', icon: Flag },
+    { id: 'issues', label: 'Issues', icon: ShieldAlert },
+    { id: 'timesheets', label: 'Timesheets', icon: Clock },
+    { id: 'runs', label: 'Deploy Runs', icon: History },
+    { id: 'github', label: 'GitHub & Secrets', icon: GitBranch },
+    { id: 'vault', label: 'Vault', icon: Key },
+  ];
 
   return (
     <div className="min-h-screen bg-[#070b16] text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-slate-950">
@@ -98,9 +121,7 @@ export default function ClientPortalPage() {
         userName={user?.fullName || user?.name}
         onLogout={logout}
       />
-
       <main className="flex-1 max-w-7xl w-full mx-auto p-6 md:p-8 space-y-8">
-        {/* Deliverables Overview Card */}
         <PortalProjectsView
           projects={projects}
           loading={loading}
@@ -113,19 +134,11 @@ export default function ClientPortalPage() {
           }}
         />
 
-        {/* Tab Navigation for Active Workspace */}
         {selectedProjectId && (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-3">
               <div className="flex flex-wrap items-center gap-2">
-                {[
-                  { id: 'kanban', label: 'Kanban Board', icon: Kanban },
-                  { id: 'milestones', label: 'Milestones & Sprints', icon: Flag },
-                  { id: 'issues', label: 'Bugs & Issues', icon: ShieldAlert },
-                  { id: 'timesheets', label: 'Timesheets', icon: Clock },
-                  { id: 'runs', label: 'CI/CD Deploy Runs', icon: History },
-                  { id: 'vault', label: 'Infrastructure Vault', icon: Key },
-                ].map((tab) => {
+                {TABS.map((tab) => {
                   const Icon = tab.icon;
                   const isActive = activeTab === tab.id;
                   return (
@@ -144,7 +157,6 @@ export default function ClientPortalPage() {
                   );
                 })}
               </div>
-
               <button
                 onClick={() => selectedProjectId && loadProjectDetails(selectedProjectId)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300 transition cursor-pointer"
@@ -154,7 +166,6 @@ export default function ClientPortalPage() {
               </button>
             </div>
 
-            {/* Active Workspace View */}
             {activeTab === 'kanban' && (
               <PortalKanbanBoard
                 token={token}
@@ -164,7 +175,6 @@ export default function ClientPortalPage() {
                 onAddTask={() => setPmModal('task')}
               />
             )}
-
             {activeTab === 'milestones' && (
               <PortalMilestonesView
                 milestones={milestones}
@@ -172,7 +182,6 @@ export default function ClientPortalPage() {
                 onAddMilestone={() => setPmModal('milestone')}
               />
             )}
-
             {activeTab === 'issues' && (
               <PortalIssuesView
                 token={token}
@@ -182,7 +191,6 @@ export default function ClientPortalPage() {
                 onAddIssue={() => setPmModal('issue')}
               />
             )}
-
             {activeTab === 'timesheets' && (
               <PortalTimesheetsView
                 timelogs={timelogs}
@@ -191,11 +199,8 @@ export default function ClientPortalPage() {
                 onAddTimelog={() => setPmModal('timelog')}
               />
             )}
-
-            {activeTab === 'runs' && (
-              <PortalRunsHistory runs={runs} loading={loading} />
-            )}
-
+            {activeTab === 'runs' && <PortalRunsHistory runs={runs} loading={loading} />}
+            {activeTab === 'github' && <PortalGithubView token={token} />}
             {activeTab === 'vault' && (
               <PortalConnectionsCard
                 status={integrations}
@@ -207,7 +212,6 @@ export default function ClientPortalPage() {
         )}
       </main>
 
-      {/* Connect Modal */}
       <PortalConnectDialog
         isOpen={Boolean(connectModal)}
         provider={connectModal}
@@ -216,7 +220,6 @@ export default function ClientPortalPage() {
         onSuccess={loadProjectsAndVault}
       />
 
-      {/* Project Management Modal */}
       {selectedProjectId && (
         <PortalPmDialogs
           isOpen={Boolean(pmModal)}
@@ -228,14 +231,9 @@ export default function ClientPortalPage() {
         />
       )}
 
-      {/* Sovereign Footer */}
       <footer className="mt-auto border-t border-slate-800/80 bg-[#050811] py-6 px-6 text-center text-xs text-slate-500 space-y-1">
-        <p className="font-medium text-slate-400">
-          NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
-        </p>
-        <p className="font-mono text-[10px] text-slate-600">
-          Sovereign Project Management & Deliverables Engine (100% In-House Local VPS)
-        </p>
+        <p className="font-medium text-slate-400">NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN</p>
+        <p className="font-mono text-[10px] text-slate-600">Sovereign Project Management & Deliverables Engine (100% In-House VPS)</p>
       </footer>
     </div>
   );

@@ -12,6 +12,29 @@ interface PortalConnectDialogProps {
   onSuccess: () => void;
 }
 
+const PROVIDER_METAS = {
+  github: {
+    name: 'Connect GitHub Repository',
+    icon: Github,
+    hint: 'Authorize NASVEN GitHub App on your GitHub account to enable automatic builds.',
+  },
+  cloudflare: {
+    name: 'Connect Cloudflare Hosting',
+    icon: Cloud,
+    hint: 'Enter your Cloudflare Account ID and Scoped API Token for Edge Pages deployment.',
+  },
+  whatsapp: {
+    name: 'Connect WhatsApp Notifications',
+    icon: MessageSquare,
+    hint: 'Enter your Meta Cloud API Phone Number ID and System User Access Token.',
+  },
+  razorpay: {
+    name: 'Connect Razorpay Payments',
+    icon: CreditCard,
+    hint: 'Enter your payment gateway Key ID and Key Secret.',
+  },
+};
+
 export function PortalConnectDialog({
   isOpen,
   onClose,
@@ -31,7 +54,6 @@ export function PortalConnectDialog({
     if (!token) return;
     setError(null);
     setLoading(true);
-
     try {
       const payloadSecret = provider === 'github' ? 'installation_token_mintable' : secret.trim();
       const res = await PortalApi.connectProvider(token, {
@@ -55,31 +77,8 @@ export function PortalConnectDialog({
     }
   };
 
-  const titles: Record<string, { name: string; icon: any; hint: string }> = {
-    github: {
-      name: 'Connect GitHub Repository',
-      icon: Github,
-      hint: 'Authorize NASVEN GitHub App on your GitHub account to enable automatic builds.',
-    },
-    cloudflare: {
-      name: 'Connect Cloudflare Hosting',
-      icon: Cloud,
-      hint: 'Enter your Cloudflare Account ID and Scoped API Token for Edge Pages deployment.',
-    },
-    whatsapp: {
-      name: 'Connect WhatsApp Notifications',
-      icon: MessageSquare,
-      hint: 'Enter your Meta Cloud API Phone Number ID and System User Access Token.',
-    },
-    razorpay: {
-      name: 'Connect Razorpay Payments',
-      icon: CreditCard,
-      hint: 'Enter your payment gateway Key ID and Key Secret.',
-    },
-  };
-
-  const current = titles[provider] || { name: provider, icon: Cloud, hint: '' };
-  const Icon = current.icon;
+  const meta = PROVIDER_METAS[provider] || { name: provider, icon: Cloud, hint: '' };
+  const Icon = meta.icon;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
@@ -91,12 +90,12 @@ export function PortalConnectDialog({
             </div>
             <div>
               <h3 className="text-base font-semibold text-slate-100 flex items-center gap-2">
-                <span>{current.name}</span>
+                <span>{meta.name}</span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                   AES-256-GCM Vault
                 </span>
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">{current.hint}</p>
+              <p className="text-xs text-slate-400 mt-0.5">{meta.hint}</p>
             </div>
           </div>
           <button onClick={onClose} className="text-slate-500 hover:text-slate-300 p-1">
@@ -116,22 +115,21 @@ export function PortalConnectDialog({
               <div className="p-3.5 bg-slate-900/80 border border-slate-800 rounded-xl text-xs text-slate-300 space-y-2">
                 <p className="font-medium text-emerald-400">Step 1: Install GitHub App</p>
                 <p className="text-slate-400">
-                  Click the button below to authorize the NASVEN App on your personal or company GitHub account:
+                  Authorize the NASVEN App on your personal or organization GitHub account:
                 </p>
                 <a
-                  href="https://github.com/apps/nasven-app/installations/new"
+                  href="/api/v1/portal/github/install-url"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-xs font-medium text-emerald-300 transition-colors"
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-xs font-medium text-emerald-300"
                 >
                   <ExternalLink className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Open GitHub App Authorization</span>
+                  <span>Open GitHub App 1-Click Install</span>
                 </a>
               </div>
-
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Step 2: Enter Numeric Installation ID
+                  Step 2: Numeric Installation ID
                 </label>
                 <input
                   type="text"
@@ -139,92 +137,33 @@ export function PortalConnectDialog({
                   placeholder="e.g. 59281920"
                   value={externalId}
                   onChange={(e) => setExternalId(e.target.value)}
-                  className="w-full bg-slate-950/70 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-600 outline-none transition-colors"
+                  className="w-full bg-slate-950/70 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 outline-none"
                 />
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Visible in URL after installation: github.com/settings/installations/[ID]
-                </p>
               </div>
             </div>
           )}
 
-          {provider === 'cloudflare' && (
+          {provider !== 'github' && (
             <div className="space-y-3">
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Cloudflare Account ID
+                  {provider === 'cloudflare' ? 'Cloudflare Account ID' : provider === 'whatsapp' ? 'Phone Number ID' : 'Key ID'}
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="32-character hexadecimal Account ID"
                   value={externalId}
                   onChange={(e) => setExternalId(e.target.value)}
-                  className="w-full bg-slate-950/70 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-600 outline-none transition-colors"
+                  className="w-full bg-slate-950/70 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 outline-none"
                 />
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Scoped API Token (Pages + DNS Edit)
+                  {provider === 'cloudflare' ? 'Scoped API Token' : provider === 'whatsapp' ? 'System Access Token' : 'Key Secret'}
                 </label>
                 <input
                   type="password"
                   required
-                  placeholder="Cloudflare API Token with Pages Edit & DNS permissions"
-                  value={secret}
-                  onChange={(e) => setSecret(e.target.value)}
-                  className="w-full bg-slate-950/70 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-600 outline-none transition-colors"
-                />
-              </div>
-            </div>
-          )}
-
-          {provider === 'whatsapp' && (
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">Phone Number ID</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Meta Phone Number ID"
-                  value={externalId}
-                  onChange={(e) => setExternalId(e.target.value)}
-                  className="w-full bg-slate-950/70 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">Access Token</label>
-                <input
-                  type="password"
-                  required
-                  placeholder="System User Access Token"
-                  value={secret}
-                  onChange={(e) => setSecret(e.target.value)}
-                  className="w-full bg-slate-950/70 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 outline-none"
-                />
-              </div>
-            </div>
-          )}
-
-          {provider === 'razorpay' && (
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">Key ID</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="rzp_live_..."
-                  value={externalId}
-                  onChange={(e) => setExternalId(e.target.value)}
-                  className="w-full bg-slate-950/70 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">Key Secret</label>
-                <input
-                  type="password"
-                  required
-                  placeholder="Key Secret"
                   value={secret}
                   onChange={(e) => setSecret(e.target.value)}
                   className="w-full bg-slate-950/70 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 outline-none"
@@ -256,4 +195,3 @@ export function PortalConnectDialog({
     </div>
   );
 }
-

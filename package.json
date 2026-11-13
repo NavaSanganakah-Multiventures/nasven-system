@@ -52,6 +52,7 @@
     "react-dom": "^19.2.1",
     "tailwind-merge": "^3.3.1",
     "tsx": "^4.23.15",
+    "tweetsodium": "^0.0.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
