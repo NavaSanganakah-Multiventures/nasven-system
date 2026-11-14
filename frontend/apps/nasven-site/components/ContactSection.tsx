@@ -14,6 +14,7 @@ import {
   AlertCircle,
   Loader2
 } from 'lucide-react';
+import { PUBLIC_API, apiErrorMessage } from '@/lib/public-api';
 
 export function ContactSection() {
   const [status, setStatus] = useState<'idle' | 'submitting' | 'submitted' | 'error'>('idle');
@@ -31,7 +32,7 @@ export function ContactSection() {
     setStatus('submitting');
     setErrorMsg('');
     try {
-      const res = await fetch('/api/inquiry', {
+      const res = await fetch(PUBLIC_API.inquiry, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -43,7 +44,7 @@ export function ContactSection() {
         })
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Unable to transmit inquiry.');
+      if (!res.ok) throw new Error(apiErrorMessage(data, 'Unable to transmit inquiry.'));
       setStatus('submitted');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to transmit inquiry.');

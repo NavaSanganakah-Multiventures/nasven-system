@@ -31,6 +31,7 @@ import { vedicOsRouter } from './modules/vedic-os/vedic-os.routes';
 import { marketplaceRouter } from './modules/marketplace/marketplace.routes';
 import { aiStaffRouter } from './modules/ai-staff/ai-staff.routes';
 import { portalRouter } from './modules/portal/portal.routes';
+import { publicRouter } from './modules/public/public.routes';
 import { db } from './core/db/pool';
 
 export const app = new Hono();
@@ -115,6 +116,7 @@ app.route('/api/v1/desk', deskRouter);
 app.route('/api/v1/social', socialRouter);
 app.route('/api/v1/calls', callsRouter);
 app.route('/api/v1/marketing', marketingRouter);
+app.route('/api/v1/public', publicRouter);
 app.route('/api/v1/ai', aiRouter);
 app.route('/api/v1/jobs', jobsRouter);
 app.route('/api/v1/system', systemRouter);

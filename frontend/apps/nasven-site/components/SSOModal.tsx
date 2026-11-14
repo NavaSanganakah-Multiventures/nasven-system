@@ -15,6 +15,7 @@ import {
   ExternalLink,
   Loader2
 } from 'lucide-react';
+import { PUBLIC_API, apiErrorMessage } from '@/lib/public-api';
 
 interface SSOModalProps {
   isOpen: boolean;
@@ -54,13 +55,13 @@ export function SSOModal({ isOpen, onClose }: SSOModalProps) {
     setIsSending(true);
     setErrorMsg('');
     try {
-      const res = await fetch('/api/auth/otp/send', {
+      const res = await fetch(PUBLIC_API.otpSend, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: normalized }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Unable to dispatch the code.');
+      if (!res.ok) throw new Error(apiErrorMessage(data, 'Unable to dispatch the code.'));
       setEmail(normalized);
       setOtpCode(['', '', '', '', '', '']);
       setOtpSent(true);
@@ -76,13 +77,13 @@ export function SSOModal({ isOpen, onClose }: SSOModalProps) {
     setIsSending(true);
     setErrorMsg('');
     try {
-      const res = await fetch('/api/auth/otp/send', {
+      const res = await fetch(PUBLIC_API.otpSend, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim().toLowerCase() }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Unable to dispatch the code.');
+      if (!res.ok) throw new Error(apiErrorMessage(data, 'Unable to dispatch the code.'));
       setOtpCode(['', '', '', '', '', '']);
       setCooldownNonce((n) => n + 1);
     } catch (err) {
@@ -102,7 +103,7 @@ export function SSOModal({ isOpen, onClose }: SSOModalProps) {
     setIsVerifying(true);
     setErrorMsg('');
     try {
-      const res = await fetch('/api/auth/otp/verify', {
+      const res = await fetch(PUBLIC_API.otpVerify, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim().toLowerCase(), otp: code }),
@@ -110,7 +111,7 @@ export function SSOModal({ isOpen, onClose }: SSOModalProps) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setOtpCode(['', '', '', '', '', '']);
-        throw new Error(data.error || 'Verification failed.');
+        throw new Error(apiErrorMessage(data, 'Verification failed.'));
       }
       setVerifiedEmail(data.user?.email || email);
       setSessionToken(data.token || '');
