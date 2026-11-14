@@ -35,6 +35,20 @@ panel apply.
 CSP is **Report-Only** on purpose. It cannot break a page while violations are
 collected. Flip to enforcing only after a clean week.
 
+Review responses (Kilo review on PR #161):
+
+- `connect-src` narrowed from a blanket `https:` to `'self'` plus our own
+  `*.nasven.com` / `*.navasanganakah.com` API hosts.
+- HSTS removed from `next.config.ts`: Caddy already sends it with
+  `includeSubDomains; preload`, so the app copy was drift waiting to happen.
+  Every subdomain is HTTPS — Caddy redirects port 80 — so the Caddy directive
+  is safe.
+- `'unsafe-inline'` for script/style stays for now. Next.js inline hydration
+  bootstrap needs it; a nonce-based CSP is a separate change, not a header edit.
+- `img-src ... https:` stays **only** in the generic Caddy snippet, because the
+  panel serves unrelated domains whose pages may load remote images. Per-app
+  policies narrow it (see `navasanganakah-site/next.config.ts`).
+
 ## 3. Uptime measurement — what is still missing
 
 - A probe that hits `/api/health` on every public service at a fixed interval and

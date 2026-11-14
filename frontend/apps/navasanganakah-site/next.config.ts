@@ -12,10 +12,11 @@ const securityHeaders = [
     key: 'Permissions-Policy',
     value: 'camera=(), microphone=(), geolocation=(), payment=()',
   },
-  {
-    key: 'Strict-Transport-Security',
-    value: 'max-age=31536000; includeSubDomains',
-  },
+  // HSTS is deliberately NOT set here: Caddy already sends
+  // "max-age=31536000; includeSubDomains; preload" for every panel-managed
+  // domain. A second, weaker copy from the app would only create drift.
+  // 'unsafe-inline' is required by Next.js inline hydration bootstrapping;
+  // moving to a nonce-based CSP is a separate, larger change.
   {
     key: 'Content-Security-Policy-Report-Only',
     value: [
@@ -24,7 +25,7 @@ const securityHeaders = [
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: https://picsum.photos",
       "font-src 'self' data:",
-      "connect-src 'self' https:",
+      "connect-src 'self' https://api.nasven.com https://*.nasven.com",
       "frame-ancestors 'self'",
       "base-uri 'self'",
       "form-action 'self'",
