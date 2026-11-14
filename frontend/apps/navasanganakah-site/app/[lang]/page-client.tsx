@@ -448,48 +448,6 @@ darshaya(prashna_uttara);`;
         </div>
       </section>
 
-      {/* Open source */}
-      <section id="open-source" className="py-20 px-6 relative">
-        <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-12">
-            <Badge variant="outline" className="mb-4 py-1.5 px-4 border-primary/30 text-primary">
-              {dict.opensource.badge}
-            </Badge>
-            <h2 className="font-serif text-3xl md:text-4xl font-bold mb-4">{dict.opensource.title}</h2>
-            <p className="text-base text-muted-foreground max-w-2xl mx-auto">{dict.opensource.description}</p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {dict.opensource.items.map((repo: any) => (
-              <a
-                key={repo.name}
-                href={repo.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="glass border border-white/10 rounded-2xl p-5 hover:border-primary/50 transition-all group block"
-              >
-                <div className="flex items-center justify-between gap-3 mb-2">
-                  <h3 className="font-mono text-sm font-bold">{repo.name}</h3>
-                  <ExternalLink className="w-3.5 h-3.5 text-primary" />
-                </div>
-                <p className="text-sm text-muted-foreground leading-relaxed">{repo.what}</p>
-              </a>
-            ))}
-          </div>
-
-          <div className="text-center mt-8">
-            <a
-              href={dict.opensource.all_href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 text-sm text-primary hover:gap-3 transition-all"
-            >
-              {dict.opensource.all} <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          </div>
-        </div>
-      </section>
-
       {/* About/Services Section */}
       <section id="services" className="py-24 px-6 relative">
         <div className="max-w-7xl mx-auto">
