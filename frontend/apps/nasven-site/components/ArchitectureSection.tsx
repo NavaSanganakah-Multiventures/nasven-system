@@ -33,11 +33,11 @@ export function ArchitectureSection() {
     edge: {
       title: 'Distributed Serverless Runtimes (planned)',
       subtitle: 'Our own zero-cold-start compute — not built yet',
-      description: 'Roadmap. Our own zero-overhead runtime does not exist yet. What runs today: this site is served from Cloudflare\'s edge network (310+ PoPs — Cloudflare\'s infrastructure, not ours) and the production core runs on a single sovereign VPS in India.',
+      description: 'Roadmap. Our own zero-overhead runtime does not exist yet. What runs today: this site is served by our own static server on a sovereign VPS in India behind Caddy, and the production core runs on the same VPS under PM2.',
       details: [
         'Target: micro-runtimes executing near end-users with minimal latency',
-        'Today: TLS termination and caching at Cloudflare edge, application on our VPS',
-        'Today: DDoS mitigation is provided by Cloudflare\'s network, credited as such'
+        'Today: TLS termination and routing by Caddy on our own VPS',
+        'Today: there is no edge network of ours and no third-party edge in front of the site'
       ],
       tag: 'Compute Layer',
       metric: 'Target < 8ms — unbuilt',

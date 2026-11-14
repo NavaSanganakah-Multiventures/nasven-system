@@ -37,9 +37,9 @@ export const ECOSYSTEM_PROJECTS: EcosystemProject[] = [
     badgeColor: 'border-cyan-500/40 text-cyan-400 bg-cyan-500/10',
     claimStatus: 'ROADMAP',
     description:
-      'Planned distributed serverless runtime. Today the public site is served from Cloudflare\'s edge network and the production core runs on a single sovereign VPS in India — our own runtime is not built yet.',
+      'Planned distributed serverless runtime. Today the public site and the production core both run on our own sovereign VPS in India (Caddy + PM2) — our own runtime is not built yet.',
     longDescription:
-      'Nasven Cloud is a roadmap, not a running platform. What exists today: one sovereign production VPS in India (Caddy + PM2 + PostgreSQL) behind Cloudflare\'s global network. The 310+ edge locations belong to Cloudflare, not to us, and are credited as such. Our own scale-to-zero runtime, distributed relational layer and geo-replication are planned.',
+      'Nasven Cloud is a roadmap, not a running platform. What exists today: one sovereign production VPS in India (Caddy + PM2 + PostgreSQL) serving every public site. There is no edge fleet of ours. Our own scale-to-zero runtime, distributed relational layer and geo-replication are planned.',
     features: [
       'Target sub-8ms cold starts — our own runtime is not built yet (ROADMAP)',
       'Single PostgreSQL node today; automatic geo-replication is planned (ROADMAP)',
@@ -48,7 +48,7 @@ export const ECOSYSTEM_PROJECTS: EcosystemProject[] = [
     ],
     specs: [
       { label: 'Cold Start', value: 'Target < 8ms — not built', status: 'ROADMAP' },
-      { label: 'Edge Locations', value: "Cloudflare's 310+ PoPs", status: 'LIVE' },
+      { label: 'Hosting', value: 'Our own VPS, India', status: 'LIVE' },
       { label: 'Throughput', value: 'Not measured', status: 'ROADMAP' },
       { label: 'Availability', value: 'No SLA measured yet', status: 'ROADMAP' }
     ],

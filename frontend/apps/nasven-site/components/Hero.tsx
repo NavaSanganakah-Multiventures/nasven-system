@@ -26,10 +26,10 @@ export function Hero({ onOpenVision, onExploreEcosystem }: HeroProps) {
   // Rule 06 / Ranneeti report §4: no simulated telemetry on a public page.
   // Every number below is a static, checkable fact and carries a LIVE/BETA/ROADMAP label.
   const edgeLocations = [
-    { city: 'India', region: 'PROD', status: 'Sovereign VPS (ours)' },
-    { city: 'Mumbai', region: 'CF-PoP', status: 'Cloudflare network' },
-    { city: 'Singapore', region: 'CF-PoP', status: 'Cloudflare network' },
-    { city: 'Frankfurt', region: 'CF-PoP', status: 'Cloudflare network' }
+    { city: 'nasven.com', region: ':3001', status: 'Static site (PM2)' },
+    { city: 'api.nasven.com', region: ':3000', status: 'Core API (PM2)' },
+    { city: 'books.nasven.com', region: ':3103', status: 'Books app (PM2)' },
+    { city: 'lms.nasven.com', region: ':3101', status: 'LMS app (PM2)' }
   ];
 
   return (
@@ -135,21 +135,21 @@ export function Hero({ onOpenVision, onExploreEcosystem }: HeroProps) {
                   <span>HOSTING</span>
                 </div>
                 <div className="mt-1 text-xl sm:text-2xl font-bold text-white tracking-tight">
-                  Cloudflare
+                  Own VPS
                 </div>
-                <div className="mt-1 text-[11px] text-slate-400">310+ PoPs — Cloudflare&apos;s network</div>
+                <div className="mt-1 text-[11px] text-slate-400">Caddy + PM2 · India</div>
                 <ClaimLabel status="LIVE" className="mt-1.5" />
               </div>
 
               <div id="stat-nodes">
                 <div className="flex items-center gap-1.5 text-xs font-mono text-blue-400">
                   <Globe className="w-3.5 h-3.5 text-blue-400" />
-                  <span>PRODUCTION</span>
+                  <span>APPS</span>
                 </div>
                 <div className="mt-1 text-xl sm:text-2xl font-bold text-white tracking-tight">
-                  1 VPS
+                  11
                 </div>
-                <div className="mt-1 text-[11px] text-slate-400">Sovereign core, India</div>
+                <div className="mt-1 text-[11px] text-slate-400">in the monorepo</div>
                 <ClaimLabel status="LIVE" className="mt-1.5" />
               </div>
 
@@ -199,7 +199,7 @@ export function Hero({ onOpenVision, onExploreEcosystem }: HeroProps) {
               <div className="py-4">
                 <div className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-2 flex items-center justify-between">
                   <span>Routing Topology</span>
-                  <span className="text-cyan-400">Cloudflare mesh + our VPS</span>
+                  <span className="text-cyan-400">Our VPS behind Caddy</span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
