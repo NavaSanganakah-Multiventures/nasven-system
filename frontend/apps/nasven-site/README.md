@@ -48,18 +48,23 @@ npm run build   # static export into ./out
 npm run serve   # serve the built ./out on 127.0.0.1:3001, as production does
 ```
 
-## Known gap — no `/api` on this host
+## Forms and sign-in
 
-`ContactSection.tsx` posts to `/api/inquiry`, and `SSOModal.tsx` posts to
-`/api/auth/otp/send` and `/api/auth/otp/verify`. **Nothing serves those paths on the
-VPS**: `server.js` is static-only and Caddy forwards every request to it, so those calls
-return the SPA fallback instead of JSON. The contact form and the OTP sign-in are not
-functional in production today.
+This site has no server of its own, so it calls the core API directly at
+`https://api.nasven.com/api/v1/public/...` (see `lib/public-api.ts`). CORS on the API
+whitelists `nasven.com` and `*.nasven.com`, so no proxy is needed.
 
-Those endpoints used to exist in a Hono worker deployed to Cloudflare Workers. That path
-was removed on 14-11-2026 because production never used it. Re-implementing the three
-routes in `backend/services/core-api`, and proxying `/api/*` for this host in Caddy, is an
-open task — not something this README can claim as done.
+| What | Route | Served by |
+|---|---|---|
+| Contact form | `POST /api/v1/public/inquiry` | `modules/public` in core-api |
+| OTP send | `POST /api/v1/public/auth/otp/send` | same |
+| OTP verify | `POST /api/v1/public/auth/otp/verify` | same |
+
+Until PR #164 these routes existed only in a Cloudflare worker that production never
+ran, so both forms failed silently. If the API is unreachable or SMTP is not configured,
+the UI now shows the real error instead of pretending the submission worked.
+
+Override the API host at build time with `NEXT_PUBLIC_API_BASE`.
 
 ## Every claim on this site is labelled
 
