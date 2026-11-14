@@ -2,25 +2,38 @@
 
 Date: 14-11-2026 · Owner: Director · Status: **PARTIAL** (headers land with this PR; measurement is still PLANNED)
 
-## 1. Why this exists
+## 1. Correction: where the sites actually run
 
-Ranneeti report §4 and §5.9. The homepage used to carry `99.999% SLA`, `7ms` and
-`310+ edges`. None of it was measured. Two rules follow:
+An earlier version of this document, and the Ranneeti report, said the public
+site is deployed on Cloudflare. That is wrong.
 
-1. No availability, latency or throughput number goes on a public page unless a
-   measurement produced it, and the page says when it was measured.
-2. A number that is a target is labelled ROADMAP, not stated as fact.
+- `www.nasven.com` → Caddy → `reverse_proxy 127.0.0.1:3001` → PM2 process
+  `nasven-site` running `server.js` (static export from `out/`).
+- `www.navasanganakah.com` → Caddy → `127.0.0.1:3002`.
+- Everything else (api, admin, books, crm, lms, astrology, marketplace,
+  yagyaashram) → Caddy → PM2 on the same VPS.
 
-## 2. Security headers — what is true today
+Cloudflare is **not** the host. What Cloudflare is used for, as far as the repo
+shows: DNS and the Origin CA certificates that Caddy loads, and the R2 bucket
+used for off-site backups. The `wrangler.jsonc` + `worker/` path in
+`nasven-site` is unused and is removed in a separate PR.
 
-| App | Deployment | Headers before | Headers after this PR |
-|---|---|---|---|
-| `navasanganakah-site` | Node server on the VPS (`output: standalone`) | nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy | + HSTS, + CSP (Report-Only) |
-| `nasven-site` | Static export on Cloudflare (`output: export`) | none | `public/_headers`: nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy, HSTS, CSP (Report-Only), immutable asset caching |
-| `lms`, `crm`, `books`, `desk`, `admin`, `portal`, `marketplace`, `astrology`, `yagya-ashram` | VPS behind Caddy | unknown — not verified | **not in this PR** |
+## 2. Headers — what is true today
+
+| Layer | Headers |
+|---|---|
+| Caddy, every panel-managed domain | HSTS (preload), nosniff, X-Frame-Options, Referrer-Policy, `-Server` |
+| Caddy after this PR | + Permissions-Policy, + CSP (Report-Only) |
+| `navasanganakah-site` (`next.config.ts`) | its own four + HSTS + CSP (Report-Only), as defence in depth |
+| `nasven-site` | none of its own — Caddy is the only layer, which is correct for a static export |
+
+The Caddyfile is **auto-generated** from the `hosting_domains` table by
+`hosting.caddy.service.ts`. That is why this PR changes the generator and not
+the generated file: editing the Caddyfile by hand is overwritten on the next
+panel apply.
 
 CSP is **Report-Only** on purpose. It cannot break a page while violations are
-collected. Flip to enforcing only after a clean report for a full week.
+collected. Flip to enforcing only after a clean week.
 
 ## 3. Uptime measurement — what is still missing
 
@@ -30,18 +43,18 @@ collected. Flip to enforcing only after a clean report for a full week.
 - A public status page that reads that history. Nothing exists today.
 - Rule 11: two real restore tests a year, on the record. Paper DR is not DR.
 
-Until those three exist, the honest public statement is the one now on the
-homepage: **uptime not measured, status page planned**.
+Until those exist, the honest public statement is the one now on the homepage:
+**uptime not measured, status page planned**.
 
 ## 4. Order of work
 
-1. This PR — headers. (done when merged)
+1. This PR — headers, in the Caddy generator.
 2. `/api/health` on the remaining public apps.
 3. Probe + history table + public status page.
-4. Only then: replace the UPTIME `ROADMAP` label with a measured figure and its
-   date.
+4. Only then: replace the UPTIME `ROADMAP` label with a measured figure and its date.
 
 ## 5. Out of scope, deliberately
 
-Caddy, DNS, certificates and Cloudflare zone settings stay in the hosting panel
-(Rule 03 §3). This document records what should change there; it does not change it.
+Caddy on the live server, DNS, certificates and Cloudflare zone settings stay in
+the hosting panel (Rule 03 §3). This document records what should change there;
+it does not change it.
