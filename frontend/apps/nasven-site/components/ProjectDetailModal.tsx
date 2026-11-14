@@ -14,6 +14,7 @@ import {
   ArrowUpRight 
 } from 'lucide-react';
 import { EcosystemProject } from './types';
+import { ClaimLabel } from './ClaimLabel';
 
 interface ProjectDetailModalProps {
   project: EcosystemProject | null;
@@ -39,6 +40,7 @@ export function ProjectDetailModal({ project, onClose, onOpenSSO }: ProjectDetai
               <span className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full border ${project.badgeColor}`}>
                 {project.tag}
               </span>
+              <ClaimLabel status={project.claimStatus} />
               <span className="text-xs text-slate-400 font-mono">Pillar Architecture Spec</span>
             </div>
             <h3 className="text-xl sm:text-2xl font-bold text-white">{project.title}</h3>
@@ -63,13 +65,14 @@ export function ProjectDetailModal({ project, onClose, onOpenSSO }: ProjectDetai
           {/* Technical Specifications Grid */}
           <div>
             <h4 className="text-xs font-mono uppercase tracking-wider text-slate-400 mb-3">
-              Performance &amp; Operational Benchmarks
+              Capabilities &amp; Benchmarks — labelled LIVE / BETA / ROADMAP
             </h4>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {project.specs.map((spec, i) => (
                 <div key={i} className="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
                   <div className="text-[11px] font-mono text-slate-400">{spec.label}</div>
                   <div className="text-sm font-bold text-cyan-300 mt-1">{spec.value}</div>
+                  {spec.status && <ClaimLabel status={spec.status} className="mt-2" />}
                 </div>
               ))}
             </div>

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { motion } from 'motion/react';
+import { ClaimLabel } from './ClaimLabel';
 import { 
   ArrowRight, 
   Sparkles, 
@@ -22,22 +23,13 @@ interface HeroProps {
 }
 
 export function Hero({ onOpenVision, onExploreEcosystem }: HeroProps) {
-  const [ping, setPing] = useState(7);
-  const [activeNode, setActiveNode] = useState(0);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setPing(Math.floor(6 + Math.random() * 4));
-      setActiveNode((prev) => (prev + 1) % 4);
-    }, 2800);
-    return () => clearInterval(interval);
-  }, []);
-
+  // Rule 06 / Ranneeti report §4: no simulated telemetry on a public page.
+  // Every number below is a static, checkable fact and carries a LIVE/BETA/ROADMAP label.
   const edgeLocations = [
-    { city: 'Varanasi', region: 'IN-North', status: 'Optimal' },
-    { city: 'Bengaluru', region: 'IN-South', status: 'Optimal' },
-    { city: 'Singapore', region: 'AP-East', status: 'Optimal' },
-    { city: 'Frankfurt', region: 'EU-Central', status: 'Optimal' }
+    { city: 'India', region: 'PROD', status: 'Sovereign VPS (ours)' },
+    { city: 'Mumbai', region: 'CF-PoP', status: 'Cloudflare network' },
+    { city: 'Singapore', region: 'CF-PoP', status: 'Cloudflare network' },
+    { city: 'Frankfurt', region: 'CF-PoP', status: 'Cloudflare network' }
   ];
 
   return (
@@ -140,34 +132,37 @@ export function Hero({ onOpenVision, onExploreEcosystem }: HeroProps) {
               <div id="stat-latency">
                 <div className="flex items-center gap-1.5 text-xs font-mono text-cyan-400">
                   <Zap className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>LATENCY</span>
+                  <span>HOSTING</span>
                 </div>
                 <div className="mt-1 text-xl sm:text-2xl font-bold text-white tracking-tight">
-                  &lt; {ping}ms
+                  Cloudflare
                 </div>
-                <div className="text-[11px] text-slate-400">Edge Cold Starts</div>
+                <div className="mt-1 text-[11px] text-slate-400">310+ PoPs — Cloudflare&apos;s network</div>
+                <ClaimLabel status="LIVE" className="mt-1.5" />
               </div>
 
               <div id="stat-nodes">
                 <div className="flex items-center gap-1.5 text-xs font-mono text-blue-400">
                   <Globe className="w-3.5 h-3.5 text-blue-400" />
-                  <span>GLOBAL POPS</span>
+                  <span>PRODUCTION</span>
                 </div>
                 <div className="mt-1 text-xl sm:text-2xl font-bold text-white tracking-tight">
-                  310+
+                  1 VPS
                 </div>
-                <div className="text-[11px] text-slate-400">Distributed Edges</div>
+                <div className="mt-1 text-[11px] text-slate-400">Sovereign core, India</div>
+                <ClaimLabel status="LIVE" className="mt-1.5" />
               </div>
 
               <div id="stat-availability">
                 <div className="flex items-center gap-1.5 text-xs font-mono text-emerald-400">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>RELIABILITY</span>
+                  <span>UPTIME</span>
                 </div>
                 <div className="mt-1 text-xl sm:text-2xl font-bold text-white tracking-tight">
-                  99.999%
+                  Not measured
                 </div>
-                <div className="text-[11px] text-slate-400">Fault-Tolerant SLA</div>
+                <div className="mt-1 text-[11px] text-slate-400">Public status page planned</div>
+                <ClaimLabel status="ROADMAP" className="mt-1.5" />
               </div>
             </motion.div>
 
@@ -192,11 +187,11 @@ export function Hero({ onOpenVision, onExploreEcosystem }: HeroProps) {
                     <span className="w-3 h-3 rounded-full bg-amber-500/80 inline-block" />
                     <span className="w-3 h-3 rounded-full bg-emerald-500/80 inline-block" />
                   </div>
-                  <span className="text-xs font-mono text-slate-400 ml-2">nasven-edge-core v2.8</span>
+                  <span className="text-xs font-mono text-slate-400 ml-2">reference-architecture v2.8</span>
                 </div>
-                <div className="flex items-center gap-1.5 text-xs font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/30">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>ONLINE</span>
+                <div className="flex items-center gap-1.5 text-xs font-mono text-slate-300 bg-slate-500/10 px-2 py-0.5 rounded border border-slate-500/30">
+                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                  <span>ILLUSTRATIVE</span>
                 </div>
               </div>
 
@@ -204,7 +199,7 @@ export function Hero({ onOpenVision, onExploreEcosystem }: HeroProps) {
               <div className="py-4">
                 <div className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-2 flex items-center justify-between">
                   <span>Routing Topology</span>
-                  <span className="text-cyan-400">Global Edge Mesh</span>
+                  <span className="text-cyan-400">Cloudflare mesh + our VPS</span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
@@ -212,8 +207,8 @@ export function Hero({ onOpenVision, onExploreEcosystem }: HeroProps) {
                     <div 
                       key={loc.city}
                       className={`p-3 rounded-xl border transition-all duration-300 ${
-                        activeNode === idx 
-                          ? 'border-cyan-500/60 bg-cyan-950/30 shadow-md shadow-cyan-500/10' 
+                        idx === 0
+                          ? 'border-emerald-500/60 bg-emerald-950/20 shadow-md shadow-emerald-500/10'
                           : 'border-slate-800/80 bg-slate-900/50'
                       }`}
                     >
@@ -221,12 +216,9 @@ export function Hero({ onOpenVision, onExploreEcosystem }: HeroProps) {
                         <span className="text-xs font-semibold text-white">{loc.city}</span>
                         <span className="text-[10px] font-mono text-cyan-300">{loc.region}</span>
                       </div>
-                      <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
-                        <span className="flex items-center gap-1">
-                          <span className={`w-1.5 h-1.5 rounded-full ${activeNode === idx ? 'bg-cyan-400' : 'bg-emerald-400'}`} />
-                          {loc.status}
-                        </span>
-                        <span className="font-mono text-slate-300">{ping + idx}ms</span>
+                      <div className="mt-2 flex items-center gap-1 text-[11px] text-slate-400">
+                        <span className={`w-1.5 h-1.5 rounded-full ${idx === 0 ? 'bg-emerald-400' : 'bg-cyan-400'}`} />
+                        {loc.status}
                       </div>
                     </div>
                   ))}
@@ -235,28 +227,28 @@ export function Hero({ onOpenVision, onExploreEcosystem }: HeroProps) {
 
               {/* Central Hub Service Matrix */}
               <div className="pt-3 border-t border-slate-800">
-                <div className="text-xs font-mono text-slate-400 mb-2.5">Unified Core Protocols</div>
+                <div className="text-xs font-mono text-slate-400 mb-2.5">Core Protocols — underlying technology</div>
                 <div className="space-y-2 text-xs font-mono">
                   <div className="flex items-center justify-between p-2 rounded-lg bg-slate-950/60 border border-slate-800/60">
                     <span className="text-slate-300 flex items-center gap-2">
                       <Terminal className="w-3.5 h-3.5 text-cyan-400" />
                       <span>Sanskrit Computational AST</span>
                     </span>
-                    <span className="text-cyan-400 font-semibold text-[11px]">ACTIVE</span>
+                    <span className="text-slate-400 font-semibold text-[11px]">AST</span>
                   </div>
                   <div className="flex items-center justify-between p-2 rounded-lg bg-slate-950/60 border border-slate-800/60">
                     <span className="text-slate-300 flex items-center gap-2">
                       <Server className="w-3.5 h-3.5 text-blue-400" />
                       <span>Distributed Relational Engine</span>
                     </span>
-                    <span className="text-emerald-400 font-semibold text-[11px]">SYNCED</span>
+                    <span className="text-slate-400 font-semibold text-[11px]">POSTGRESQL</span>
                   </div>
                   <div className="flex items-center justify-between p-2 rounded-lg bg-slate-950/60 border border-slate-800/60">
                     <span className="text-slate-300 flex items-center gap-2">
                       <Activity className="w-3.5 h-3.5 text-indigo-400" />
                       <span>Real-Time Signaling & Media Engine</span>
                     </span>
-                    <span className="text-indigo-400 font-semibold text-[11px]">ARMED</span>
+                    <span className="text-slate-400 font-semibold text-[11px]">WEBRTC</span>
                   </div>
                 </div>
               </div>

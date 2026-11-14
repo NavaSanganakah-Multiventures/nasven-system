@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { ECOSYSTEM_PROJECTS } from './ecosystemData';
 import { EcosystemProject } from './types';
+import { ClaimLabel } from './ClaimLabel';
 
 interface EcosystemProps {
   onSelectProject: (project: EcosystemProject) => void;
@@ -135,9 +136,12 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
                     </div>
                   </div>
 
-                  <span className={`text-[11px] font-mono px-2.5 py-1 rounded-full border ${project.badgeColor}`}>
-                    {project.tag}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <ClaimLabel status={project.claimStatus} />
+                    <span className={`text-[11px] font-mono px-2.5 py-1 rounded-full border ${project.badgeColor}`}>
+                      {project.tag}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Card Title */}
