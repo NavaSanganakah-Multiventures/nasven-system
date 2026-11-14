@@ -16,7 +16,7 @@ export async function generateMetadata(
 
   const title = params.lang === 'hi'
     ? 'नवसंगणकः मल्टीवेंचर्स | आईटी सेवाएं और उत्पाद विकास'
-    : 'NavaSanganakah Multiventures | IT Services & Product Development';
+    : 'NavaSanganakah Multiventures | Product Development Company';
 
   const description = params.lang === 'hi'
     ? 'DPIIT मान्यता प्राप्त स्टार्टअप (स्टार्टअप इंडिया) — सॉफ्टवेयर विकास, एआई और मशीन लर्निंग, वेब-मोबाइल ऐप्स और क्लाउड इंफ्रास्ट्रक्चर सेवाएं।'
@@ -64,7 +64,7 @@ export async function generateMetadata(
           url: OG_IMAGE,
           width: 1200,
           height: 630,
-          alt: 'NavaSanganakah Multiventures — IT Services & Product Development',
+          alt: 'NavaSanganakah Multiventures — Product Development Company',
         },
       ],
     },
@@ -118,7 +118,7 @@ export default async function RootLayout(
               url: SITE_URL,
               email: "info@navasanganakah.com",
               telephone: "+91-9669509950",
-              description: "IT Services and Product Development startup recognized by DPIIT, Government of India (Startup India). Software development, AI & machine learning, web and mobile apps, and cloud infrastructure.",
+              description: "DPIIT-recognized product development company. We build, run and host our own software products — Nasven Astrology, Nasven Books, Adityanveshan and Yagya Ashram — and also take on custom engineering for clients.",
               award: "DPIIT Startup India Recognition — Certificate No. DIPP291795 (issued 03-11-2026, valid up to 15-10-2036)",
               address: {
                 "@type": "PostalAddress",
