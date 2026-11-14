@@ -44,23 +44,41 @@ function skip(testName: string, why: string) {
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
-async function postJson(path: string, body: unknown, extra: Record<string, string> = {}) {
+interface JsonResult {
+  status: number;
+  data: unknown;
+  res: Response;
+}
+
+async function postJson(path: string, body: unknown, extra: Record<string, string> = {}): Promise<JsonResult> {
   const res = await app.request(path, {
     method: 'POST',
     headers: { ...JSON_HEADERS, ...extra },
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
-  const data = await res.json().catch(() => null);
-  return { status: res.status, data: data as any, res };
+  const data: unknown = await res.json().catch(() => null);
+  return { status: res.status, data, res };
 }
 
-function hasErrorContract(data: any): boolean {
-  return (
-    data !== null &&
-    data.success === false &&
-    data.error !== undefined &&
-    (typeof data.error === 'string' || typeof data.error?.message === 'string')
-  );
+function errorOf(data: unknown): { code?: unknown; message?: unknown } | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const error = (data as { error?: unknown }).error;
+  return typeof error === 'object' && error !== null ? (error as { code?: unknown; message?: unknown }) : null;
+}
+
+function errorCode(data: unknown): unknown {
+  return errorOf(data)?.code;
+}
+
+/**
+ * The frontend reads error.message. A bare string error, or an error object
+ * without both fields, would break it — so this guard is deliberately strict.
+ */
+function hasErrorContract(data: unknown): boolean {
+  if (typeof data !== 'object' || data === null) return false;
+  if ((data as { success?: unknown }).success !== false) return false;
+  const error = errorOf(data);
+  return typeof error?.code === 'string' && typeof error?.message === 'string' && error.message.length > 0;
 }
 
 async function main() {
@@ -68,28 +86,34 @@ async function main() {
   const OTP_SEND = '/api/v1/public/auth/otp/send';
   const OTP_VERIFY = '/api/v1/public/auth/otp/verify';
 
-  // 1. Mounted, not 404 ------------------------------------------------------
-  const mounted = await postJson(INQUIRY, {});
-  assert(mounted.status !== 404, 'inquiry route is mounted', `got ${mounted.status}`);
+  // 1. Mounted, not 404 — every route, not just the first one ---------------
+  for (const [name, path] of [
+    ['inquiry', INQUIRY],
+    ['otp send', OTP_SEND],
+    ['otp verify', OTP_VERIFY],
+  ] as const) {
+    const mounted = await postJson(path, {});
+    assert(mounted.status !== 404, `${name} route is mounted`, `got ${mounted.status}`);
+  }
 
   // 2. Inquiry validation ----------------------------------------------------
   const brokenJson = await postJson(INQUIRY, '{ not json');
   assert(
-    brokenJson.status === 400 && brokenJson.data?.error?.code === 'INVALID_JSON',
+    brokenJson.status === 400 && errorCode(brokenJson.data) === 'INVALID_JSON',
     'inquiry rejects a non-JSON body with INVALID_JSON',
     `status ${brokenJson.status}`
   );
 
   const noName = await postJson(INQUIRY, { email: 'someone@example.com' });
   assert(
-    noName.status === 400 && noName.data?.error?.code === 'NAME_REQUIRED',
+    noName.status === 400 && errorCode(noName.data) === 'NAME_REQUIRED',
     'inquiry requires a name',
     `status ${noName.status}`
   );
 
   const badEmail = await postJson(INQUIRY, { name: 'Test', email: 'not-an-email' });
   assert(
-    badEmail.status === 400 && badEmail.data?.error?.code === 'EMAIL_INVALID',
+    badEmail.status === 400 && errorCode(badEmail.data) === 'EMAIL_INVALID',
     'inquiry rejects a malformed email',
     `status ${badEmail.status}`
   );
@@ -97,14 +121,14 @@ async function main() {
   // 3. OTP validation --------------------------------------------------------
   const otpBadEmail = await postJson(OTP_SEND, { email: 'nope' });
   assert(
-    otpBadEmail.status === 400 && otpBadEmail.data?.error?.code === 'EMAIL_INVALID',
+    otpBadEmail.status === 400 && errorCode(otpBadEmail.data) === 'EMAIL_INVALID',
     'otp send rejects a malformed email',
     `status ${otpBadEmail.status}`
   );
 
   const otpBadCode = await postJson(OTP_VERIFY, { email: 'someone@example.com', otp: '12' });
   assert(
-    otpBadCode.status === 400 && otpBadCode.data?.error?.code === 'OTP_INVALID_FORMAT',
+    otpBadCode.status === 400 && errorCode(otpBadCode.data) === 'OTP_INVALID_FORMAT',
     'otp verify requires exactly 6 digits',
     `status ${otpBadCode.status}`
   );
@@ -147,7 +171,7 @@ async function main() {
       message: 'Created by backend/tests/test-public-site-api.ts',
     });
     assert(
-      created.status === 201 && created.data?.success === true && !!created.data?.data?.id,
+      created.status === 201 && created.data !== null && (created.data as any)?.success === true && !!(created.data as any)?.data?.id,
       'inquiry is stored when a real database is connected',
       `status ${created.status}`
     );
