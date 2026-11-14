@@ -403,6 +403,51 @@ darshaya(prashna_uttara);`;
         </div>
       </section>
 
+      {/* Products Section — what we actually run in production */}
+      <section id="products" className="py-24 px-6 relative">
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center mb-16">
+            <Badge variant="outline" className="mb-4 py-1.5 px-4 border-primary/30 text-primary">
+              {dict.products.badge}
+            </Badge>
+            <h2 className="font-serif text-4xl md:text-5xl font-bold mb-6">{dict.products.title}</h2>
+            <p className="text-lg text-muted-foreground max-w-3xl mx-auto">
+              {dict.products.description}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {dict.products.items.map((product: any) => (
+              <a
+                key={product.name}
+                href={product.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="glass border border-white/10 rounded-2xl p-6 hover:border-primary/50 transition-all hover:-translate-y-1 group block"
+              >
+                <div className="flex items-center justify-between gap-3 mb-3">
+                  <h3 className="font-serif text-xl font-bold">{product.name}</h3>
+                  <span
+                    className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                      product.status === 'LIVE'
+                        ? 'border-emerald-500/40 text-emerald-400'
+                        : 'border-amber-500/40 text-amber-400'
+                    }`}
+                  >
+                    {product.status}
+                  </span>
+                </div>
+                <p className="text-sm text-muted-foreground leading-relaxed">{product.tagline}</p>
+                <span className="mt-4 inline-flex items-center gap-1 text-xs text-primary group-hover:gap-2 transition-all">
+                  {product.href.replace('https://', '')}
+                  <ExternalLink className="w-3 h-3" />
+                </span>
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* About/Services Section */}
       <section id="services" className="py-24 px-6 relative">
         <div className="max-w-7xl mx-auto">

@@ -9,16 +9,28 @@
     "badge": "DPIIT Recognized Startup",
     "title": "NavaSanganakah",
     "subtitle": "Multiventures",
-    "description": "An IT Services and Product Development startup delivering enterprise software, AI solutions, and cloud infrastructure for businesses across India and the world.",
-    "cta_explore": "Explore Services",
+    "description": "A product development company. We build, run and host our own software — astrology, accounting, learning and devotional platforms — on infrastructure we manage end to end. We also take on custom engineering for clients, which is how the company is registered with the MCA.",
+    "cta_explore": "See our products",
     "cta_contact": "Contact Us"
   },
   "stats": {
     "items": [
-      { "label": "DPIIT Startup India", "value": "Recognized" },
-      { "label": "Industry", "value": "IT Services" },
-      { "label": "Sector", "value": "Product Dev" },
-      { "label": "Incorporated", "value": "2026" }
+      {
+        "label": "DPIIT Startup India",
+        "value": "Recognized"
+      },
+      {
+        "label": "Industry",
+        "value": "IT Services"
+      },
+      {
+        "label": "Live products",
+        "value": "4"
+      },
+      {
+        "label": "Incorporated",
+        "value": "2026"
+      }
     ]
   },
   "about": {
@@ -59,7 +71,7 @@
     "list": [
       "Unambiguous, grammar-driven syntax for reliable software.",
       "Native support for AI and neural computation workflows.",
-      "High-performance compiler targeting Cloudflare Workers.",
+      "Compiler under active development — roadmap, not shipped yet.",
       "Built-in scientific and mathematical computing libraries."
     ],
     "cta": "Get the SDK"
@@ -118,5 +130,42 @@
     "legal_note": "Incorporated under the Companies Act, 2013 | Ministry of Corporate Affairs (MCA), Government of India.",
     "registered_office": "Registered Office: C/O Dheerendra Tripathi, Ward No. 02, Gindorhaat, Biaora, Rajgarh - 465677, Madhya Pradesh, India",
     "helpline": "Official Mobile: +91 96695 09950"
+  },
+  "products": {
+    "badge": "Our own products",
+    "title": "Software we build, run and host ourselves",
+    "description": "These are not client demos. Each one runs in production on our own infrastructure — our VPS, our PostgreSQL, our reverse proxy. We also take custom work for clients, but the products come first.",
+    "items": [
+      {
+        "name": "Nasven Astrology",
+        "status": "LIVE",
+        "href": "https://astrology.nasven.com",
+        "tagline": "Vedic astrology computation platform — kundli, shadbala, dasha, panchang and muhurta. Every number derived from ephemerides, not templates."
+      },
+      {
+        "name": "Nasven Books",
+        "status": "LIVE",
+        "href": "https://books.nasven.com",
+        "tagline": "Finance and GST ledger built for Indian small businesses."
+      },
+      {
+        "name": "Adityanveshan",
+        "status": "LIVE",
+        "href": "https://lms.nasven.com",
+        "tagline": "Learning platform for Sanskrit, astronomy and Vedic mathematics, with live classes and adaptive quizzes."
+      },
+      {
+        "name": "Yagya Ashram",
+        "status": "LIVE",
+        "href": "https://yagyaashram.com",
+        "tagline": "Devotional platform for the Suthaliya ashram — daily panchang, homa muhurat, yajna seva and donations."
+      },
+      {
+        "name": "Nasven CRM",
+        "status": "PRIVATE",
+        "href": "https://crm.nasven.com",
+        "tagline": "Customer and pipeline workspace, running behind authentication."
+      }
+    ]
   }
 }
