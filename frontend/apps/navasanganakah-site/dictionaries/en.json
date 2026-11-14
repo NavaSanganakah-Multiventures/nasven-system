@@ -67,14 +67,15 @@
     "badge": "Flagship Product",
     "title": "Nava Sanskritam",
     "subtitle": "The `.ns` Extension",
-    "description": "A programming language engineered for clarity and machine precision, designed for the next generation of AI and logical computing.",
+    "description": "A programming language engineered for clarity and machine precision, built on LLVM and Paninian grammar rules. The compiler is real and in the open: C++ source, a WASM build target, and tests.",
     "list": [
-      "Unambiguous, grammar-driven syntax for reliable software.",
-      "Native support for AI and neural computation workflows.",
-      "Compiler under active development — roadmap, not shipped yet.",
-      "Built-in scientific and mathematical computing libraries."
+      "Unambiguous, grammar-driven syntax rooted in Paninian rules.",
+      "Written in C++ on LLVM — a compiler you can build, not a specification.",
+      "WASM build target, so the same code can run on Cloudflare Workers.",
+      "Public repository, developed in the open — read it, build it, file issues."
     ],
-    "cta": "Get the SDK"
+    "cta": "Get the SDK",
+    "repo": "https://github.com/NavaSanganakah-Multiventures/nava-sanskritam"
   },
   "ai_demo": {
     "title": "AI Content Generation",
@@ -167,5 +168,19 @@
         "tagline": "Customer and pipeline workspace, running behind authentication."
       }
     ]
+  },
+  "opensource": {
+    "badge": "Developed in the open",
+    "title": "Source you can read",
+    "description": "Not everything we run is public. These repositories are. Read the code, open an issue, or send a patch.",
+    "items": [
+      {
+        "name": "nava-sanskritam",
+        "what": "The .ns compiler — C++ on LLVM, with a WASM build target.",
+        "href": "https://github.com/NavaSanganakah-Multiventures/nava-sanskritam"
+      }
+    ],
+    "all": "All public repositories",
+    "all_href": "https://github.com/NavaSanganakah-Multiventures"
   }
 }
