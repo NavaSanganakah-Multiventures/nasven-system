@@ -1,4 +1,4 @@
 {
   "extends": "next",
-  "ignorePatterns": [".open-next/**", ".wrangler/**", ".next/**"]
+  "ignorePatterns": [".next/**", "out/**"]
 }
