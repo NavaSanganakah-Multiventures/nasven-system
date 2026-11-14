@@ -6,60 +6,63 @@ export const ECOSYSTEM_PROJECTS: EcosystemProject[] = [
     title: 'Educational Platforms & Computational Linguistics',
     subtitle: 'LMS, Live Classes, Paninian Sanskrit & Computer Science',
     category: 'education',
-    tag: 'Live Enterprise',
+    tag: 'Education',
     badgeColor: 'border-emerald-500/40 text-emerald-400 bg-emerald-500/10',
+    claimStatus: 'BETA',
     description:
       'Next-generation learning ecosystem integrating Paninian algorithmic Sanskrit computational grammar with modern system architecture, LMS, and live interactive classrooms.',
     longDescription:
-      'Nasven Education bridges ancient computational linguistics with 21st-century software engineering. Inspired by NavaSanganakah\'s foundational educational works including the structured "45 Days Sanskrit Grammar" framework and Yagya Ashram initiatives, the platform delivers zero-latency interactive video streaming, automated AST parsing, and collaborative code sandboxes.',
+      'Nasven Education bridges ancient computational linguistics with 21st-century software engineering. Inspired by NavaSanganakah\'s foundational educational works including the structured "45 Days Sanskrit Grammar" framework and Yagya Ashram initiatives, the platform delivers low-latency interactive video streaming, automated AST parsing, and collaborative code sandboxes. Status: BETA — running with a limited cohort; throughput and reliability are not yet measured.',
     features: [
-      'Interactive Live Classroom streaming with sub-500ms global latency',
+      'Interactive live classroom streaming (target sub-500ms — not yet measured at scale)',
       'Computational Sanskrit Grammar, AST compilation & Paninian logic engines',
       'Multi-tenant institution LMS with progress tracking and verifiable credentials',
       'Integrated real-time coding playgrounds for C++, Rust, Python, and Web development'
     ],
     specs: [
-      { label: 'Latency', value: '< 450ms Global' },
-      { label: 'Active Learners', value: '45,000+' },
-      { label: 'Architecture', value: 'Edge CDN + Real-time WebRTC' },
-      { label: 'Linguistic Engine', value: 'Panini AST v3.2' }
+      { label: 'Latency', value: 'Not measured', status: 'ROADMAP' },
+      { label: 'Active Learners', value: 'Limited cohort', status: 'BETA' },
+      { label: 'Architecture', value: 'Next.js + WebRTC (in repo)', status: 'BETA' },
+      { label: 'Linguistic Engine', value: 'Paninian AST (in development)', status: 'ROADMAP' }
     ],
     techStack: ['Next.js', 'WebRTC', 'Edge Workers', 'Tailwind CSS', 'Sanskrit Lexicon AST'],
-    metrics: '99.98% Stream Reliability'
+    metrics: 'Stream reliability: not yet measured'
   },
   {
     id: 'cloud',
     title: 'Cloud Infrastructure & Serverless APIs',
     subtitle: 'Scalable Edge Solutions, Sovereign Runtimes & Distributed State',
     category: 'cloud',
-    tag: 'Core Infrastructure',
+    tag: 'Cloud',
     badgeColor: 'border-cyan-500/40 text-cyan-400 bg-cyan-500/10',
+    claimStatus: 'ROADMAP',
     description:
-      'High-performance distributed serverless runtime delivering instant edge execution, relational distributed state synchronization, and zero-cold-start compute fabrics.',
+      'Planned distributed serverless runtime. Today the public site and the production core both run on our own sovereign VPS in India (Caddy + PM2) — our own runtime is not built yet.',
     longDescription:
-      'Engineered for mission-critical reliability, Nasven Cloud delivers resilient edge micro-services distributed over 310+ global PoPs. Eliminate traditional infrastructure maintenance with automated scale-to-zero compute, unified API gateways, and distributed transactional consistency.',
+      'Nasven Cloud is a roadmap, not a running platform. What exists today: one sovereign production VPS in India (Caddy + PM2 + PostgreSQL) serving every public site. There is no edge fleet of ours. Our own scale-to-zero runtime, distributed relational layer and geo-replication are planned.',
     features: [
-      'Sub-8ms global edge cold starts with instant micro-runtime instantiation',
-      'Distributed relational data storage with automatic geo-replication',
+      'Target sub-8ms cold starts — our own runtime is not built yet (ROADMAP)',
+      'Single PostgreSQL node today; automatic geo-replication is planned (ROADMAP)',
       'Zero-configuration CI/CD deployments and dynamic routing',
       'Comprehensive telemetry, security firewalls, and enterprise access policies'
     ],
     specs: [
-      { label: 'Cold Start', value: '< 8ms worldwide' },
-      { label: 'Edge Locations', value: '310+ Global PoPs' },
-      { label: 'Throughput', value: '1.2M req/sec peak' },
-      { label: 'Availability', value: '99.999% SLA' }
+      { label: 'Cold Start', value: 'Target < 8ms — not built', status: 'ROADMAP' },
+      { label: 'Hosting', value: 'Our own VPS, India', status: 'LIVE' },
+      { label: 'Throughput', value: 'Not measured', status: 'ROADMAP' },
+      { label: 'Availability', value: 'No SLA measured yet', status: 'ROADMAP' }
     ],
     techStack: ['Serverless Runtime', 'Distributed SQL', 'Global Object Store', 'TypeScript', 'Edge Gateway'],
-    metrics: '99.999% Enterprise SLA'
+    metrics: 'Availability: no measured SLA yet'
   },
   {
     id: 'social',
     title: 'Real-Time Communications & Media Automation',
     subtitle: 'Encrypted Networks, WhatsApp CRM, IVR Calling & Collaboration',
     category: 'social',
-    tag: 'Enterprise Beta',
+    tag: 'Communications',
     badgeColor: 'border-indigo-500/40 text-indigo-400 bg-indigo-500/10',
+    claimStatus: 'BETA',
     description:
       'Stateful real-time communication networks featuring distributed state actors, automated CRM pipelines, low-latency audio/video calling, and community collaboration.',
     longDescription:
@@ -68,24 +71,25 @@ export const ECOSYSTEM_PROJECTS: EcosystemProject[] = [
       'Persistent WebSocket sync using stateful edge coordination',
       'Enterprise WhatsApp Business CRM integration and automated event webhooks',
       'Ultra-fast audio/video calling with WebRTC and intelligent ringing state',
-      'Zero-leak privacy models with client-side end-to-end cryptographic verification'
+      'Privacy model designed for zero-leak; end-to-end verification is not implemented yet (ROADMAP)'
     ],
     specs: [
-      { label: 'Sync Latency', value: '< 12ms WebSocket' },
-      { label: 'Encryption', value: 'AES-GCM-256 E2EE' },
-      { label: 'Automation', value: 'CRM & IVR Webhooks' },
-      { label: 'Concurrent Conns', value: '500k+ per cluster' }
+      { label: 'Sync Latency', value: 'Not measured', status: 'ROADMAP' },
+      { label: 'Encryption', value: 'TLS in transit; E2EE not yet built', status: 'BETA' },
+      { label: 'Automation', value: 'CRM webhooks (WhatsApp simulated)', status: 'BETA' },
+      { label: 'Concurrent Conns', value: 'Not measured', status: 'ROADMAP' }
     ],
     techStack: ['Stateful Actors', 'WebSockets', 'WebRTC Calls', 'CRM Gateway', 'React 19'],
-    metrics: 'Sub-12ms Synchronized State'
+    metrics: 'Synchronized state: not yet measured'
   },
   {
     id: 'ai',
     title: 'AI, Surya Siddhantic SDKs & Autonomous Systems',
     subtitle: 'Algorithmic Mathematical Engines, Astronomical SDKs & Multi-Agents',
     category: 'ai',
-    tag: 'Autonomous Systems',
+    tag: 'AI & SDKs',
     badgeColor: 'border-purple-500/40 text-purple-400 bg-purple-500/10',
+    claimStatus: 'BETA',
     description:
       'Autonomous agentic workflows, contextual reasoning engines, and indigenous mathematical AI SDKs grounded in ancient computational principles.',
     longDescription:
@@ -97,12 +101,12 @@ export const ECOSYSTEM_PROJECTS: EcosystemProject[] = [
       'Digital integrity auditing inspired by ethical anti-fraud governance'
     ],
     specs: [
-      { label: 'Algorithm Base', value: 'Surya Siddhanta + AST' },
-      { label: 'Reasoning Runtimes', value: 'Hybrid Multi-Agent' },
-      { label: 'Context Window', value: 'Up to 2M tokens' },
-      { label: 'Compliance', value: 'Zero-Retention Verified' }
+      { label: 'Algorithm Base', value: 'Lahiri ayanamsa + astronomy engine', status: 'LIVE' },
+      { label: 'Reasoning Runtimes', value: 'Provider models + agent workflows', status: 'BETA' },
+      { label: 'Context Window', value: "Provider limit (Gemini), not ours", status: 'BETA' },
+      { label: 'Compliance', value: 'Zero-retention: not verified', status: 'ROADMAP' }
     ],
     techStack: ['Nava-Astro SDK', 'Gemini Models', 'Agent Workflows', 'Vector Embeddings', 'Next.js'],
-    metrics: 'Production-Grounded AI'
+    metrics: 'Grounded on computed data, not guesses'
   }
 ];

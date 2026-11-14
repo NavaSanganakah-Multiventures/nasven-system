@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { 
+import {
   Server, 
   Database, 
   Radio, 
@@ -15,22 +15,33 @@ import {
   Activity,
   Cpu
 } from 'lucide-react';
+import { ClaimLabel } from './ClaimLabel';
+import type { ClaimStatus } from './types';
 
 export function ArchitectureSection() {
   const [activeTab, setActiveTab] = useState<'edge' | 'd1' | 'durable' | 'sso'>('edge');
 
-  const architectures = {
+  const architectures: Record<'edge' | 'd1' | 'durable' | 'sso', {
+    title: string;
+    subtitle: string;
+    description: string;
+    details: string[];
+    tag: string;
+    metric: string;
+    status: ClaimStatus;
+  }> = {
     edge: {
-      title: 'Global Distributed Serverless Runtimes',
-      subtitle: 'Instant Cold-Start Distributed Compute',
-      description: 'Zero-overhead compute instantiated in under 8ms across 310+ worldwide edge locations, eliminating centralized cold start bottlenecks.',
+      title: 'Distributed Serverless Runtimes (planned)',
+      subtitle: 'Our own zero-cold-start compute — not built yet',
+      description: 'Roadmap. Our own zero-overhead runtime does not exist yet. What runs today: this site is served by our own static server on a sovereign VPS in India behind Caddy, and the production core runs on the same VPS under PM2.',
       details: [
-        'Distributed micro-runtimes executing near end-users with minimal latency',
-        'Sub-millisecond TLS handshake termination at nearest metro edge',
-        'Built-in geo-routing and automated DDoS mitigation at wire speed'
+        'Target: micro-runtimes executing near end-users with minimal latency',
+        'Today: TLS termination and routing by Caddy on our own VPS',
+        'Today: there is no edge network of ours and no third-party edge in front of the site'
       ],
       tag: 'Compute Layer',
-      metric: '< 8ms Cold Start'
+      metric: 'Target < 8ms — unbuilt',
+      status: 'ROADMAP'
     },
     d1: {
       title: 'Distributed Relational Edge Database',
@@ -42,7 +53,8 @@ export function ArchitectureSection() {
         'High-density write serialization and global consistency protocols'
       ],
       tag: 'Database Layer',
-      metric: 'High-Speed SQL'
+      metric: 'PostgreSQL (single node)',
+      status: 'LIVE'
     },
     durable: {
       title: 'Stateful Real-Time Actor Fabric',
@@ -54,7 +66,8 @@ export function ArchitectureSection() {
         'Deterministic call ringing states and ephemeral signaling protocol'
       ],
       tag: 'State & Real-time',
-      metric: 'Sub-12ms Sync'
+      metric: 'WebSocket — latency unmeasured',
+      status: 'BETA'
     },
     sso: {
       title: 'Nasven Unified Single Sign-On (SSO)',
@@ -66,7 +79,8 @@ export function ArchitectureSection() {
         'Granular role-based access control (RBAC) across educational, social, and cloud platforms'
       ],
       tag: 'Security & Auth',
-      metric: 'Hardware-grade Auth'
+      metric: 'Ed25519 tokens',
+      status: 'BETA'
     }
   };
 
@@ -90,7 +104,7 @@ export function ArchitectureSection() {
               Enterprise Edge Architecture
             </h2>
             <p className="mt-2 text-slate-300 text-sm sm:text-base max-w-xl">
-              Engineered with extreme discipline to maintain 99.999% uptime, zero cold starts, and seamless real-time synchronization.
+              Target state and current state, side by side. Nothing on this page is a measured guarantee — every layer carries a LIVE / BETA / ROADMAP label.
             </p>
           </div>
 
@@ -154,8 +168,11 @@ export function ArchitectureSection() {
                   <h3 className="text-xl sm:text-2xl font-bold text-white mt-1">{current.title}</h3>
                   <div className="text-sm text-cyan-300 font-medium">{current.subtitle}</div>
                 </div>
-                <div className="px-3 py-1.5 rounded-lg bg-cyan-950/60 border border-cyan-500/40 text-xs font-mono text-cyan-300">
-                  {current.metric}
+                <div className="flex items-center gap-2">
+                  <div className="px-3 py-1.5 rounded-lg bg-cyan-950/60 border border-cyan-500/40 text-xs font-mono text-cyan-300">
+                    {current.metric}
+                  </div>
+                  <ClaimLabel status={current.status} />
                 </div>
               </div>
 
@@ -175,8 +192,10 @@ export function ArchitectureSection() {
               {/* Status info bar */}
               <div className="mt-8 pt-5 border-t border-slate-800/80 flex flex-wrap items-center justify-between text-xs text-slate-400 gap-3">
                 <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  Deployed across Production and Preview Edge clusters
+                  <span className={`w-2 h-2 rounded-full ${current.status === 'LIVE' ? 'bg-emerald-400' : current.status === 'BETA' ? 'bg-amber-400' : 'bg-slate-400'}`} />
+                  {current.status === 'LIVE' && 'Running in production today'}
+                  {current.status === 'BETA' && 'Running with limited scope — not yet at production scale'}
+                  {current.status === 'ROADMAP' && 'Planned — not in production yet'}
                 </span>
                 <span className="font-mono text-slate-300">
                   Unit of: <span className="whitespace-nowrap font-medium text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
