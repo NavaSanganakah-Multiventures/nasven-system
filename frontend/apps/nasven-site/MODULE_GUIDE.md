@@ -22,6 +22,7 @@ pm2 start server.js --name nasven-site
 
 ## 4. Sovereign AI Guardrails
 - Strictly zero external managed cloud services (No Vercel, No Netlify, No Catalyst AppSail).
-- The `worker/` + `wrangler.jsonc` files are an optional Cloudflare Pages/Workers
-  packaging path — the primary production path is this monorepo on our own VPS.
+- Production path is this monorepo on our own VPS only. The Cloudflare Workers
+  packaging path (`worker/`, `wrangler.jsonc`, `db_migrations/`, `schema.sql`) was
+  removed on 14-11-2026 — production never used it.
 - Follow Rule 12: No single file in this app may exceed 250 lines.
