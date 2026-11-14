@@ -22,6 +22,7 @@
  */
 
 import { app } from '../services/core-api/src/index';
+import { OtpSendLimiter } from '../services/core-api/src/modules/public/otp-send-limiter';
 
 let passed = 0;
 let failed = 0;
@@ -142,7 +143,66 @@ async function main() {
     assert(hasErrorContract(result.data), `${name} error matches { success, error: { code, message } }`);
   }
 
-  // 5. CORS ------------------------------------------------------------------
+  // 5. OTP send rate limiting ------------------------------------------------
+  // The per-email cooldown in PublicSiteService stops one mailbox being
+  // hammered. These two caps stop one client from mailing an unbounded number
+  // of *different* addresses, which is what turns the route into a spam relay.
+  {
+    OtpSendLimiter.reset();
+    const oneIp = { 'x-real-ip': '203.0.113.7' };
+    const statuses: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      const attempt = await postJson(OTP_SEND, { email: `ratelimit-${i}@example.com` }, oneIp);
+      statuses.push(attempt.status);
+    }
+    assert(
+      statuses[3] === 429,
+      'otp send: the 4th request from one IP in the window is throttled',
+      `statuses ${statuses.join(', ')}`
+    );
+
+    const throttled = await postJson(OTP_SEND, { email: 'ratelimit-after@example.com' }, oneIp);
+    assert(
+      errorCode(throttled.data) === 'RATE_LIMITED_IP',
+      'otp send: throttle returns the RATE_LIMITED_IP code the frontend can show',
+      JSON.stringify(throttled.data)
+    );
+    assert(
+      hasErrorContract(throttled.data),
+      'otp send: throttle error matches { success, error: { code, message } }'
+    );
+    assert(
+      Boolean(throttled.res.headers.get('retry-after')),
+      'otp send: throttle sends a Retry-After header'
+    );
+
+    const otherIp = await postJson(OTP_SEND, { email: 'other-ip@example.com' }, { 'x-real-ip': '203.0.113.8' });
+    assert(
+      otherIp.status !== 429,
+      'otp send: a different IP is not affected by another IP being throttled',
+      `got ${otherIp.status}`
+    );
+
+    // Global cap: rotate IPs so only the server-wide window can trip.
+    OtpSendLimiter.reset();
+    let lastStatus = 0;
+    for (let i = 0; i < 51; i++) {
+      const attempt = await postJson(
+        OTP_SEND,
+        { email: `global-${i}@example.com` },
+        { 'x-real-ip': `198.51.100.${(i % 200) + 1}` }
+      );
+      lastStatus = attempt.status;
+    }
+    assert(
+      lastStatus === 429,
+      'otp send: the server-wide cap trips on the 51st send in the window',
+      `last status ${lastStatus}`
+    );
+    OtpSendLimiter.reset();
+  }
+
+  // 6. CORS ------------------------------------------------------------------
   const allowed = await app.request(INQUIRY, {
     method: 'OPTIONS',
     headers: {
