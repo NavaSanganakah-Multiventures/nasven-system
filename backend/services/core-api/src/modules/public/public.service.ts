@@ -34,6 +34,18 @@ export interface ServiceResult<T = unknown> {
 }
 
 export class PublicSiteService {
+  /**
+   * Accepts only a real string, trims it and caps the length.
+   * Without this a number/object in the JSON payload reached .trim() and threw
+   * a TypeError, which surfaced as a 500 instead of a 400.
+   */
+  private static clean(value: unknown, max: number): string | null {
+    if (typeof value !== 'string') return null;
+    const trimmed = value.trim();
+    if (trimmed === '') return null;
+    return trimmed.slice(0, max);
+  }
+
   public static isEmail(value: unknown): value is string {
     return typeof value === 'string' && /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(value.trim());
   }
@@ -45,14 +57,14 @@ export class PublicSiteService {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING id, created_at`,
       [
-        input.name.trim(),
-        input.email.trim().toLowerCase(),
-        input.organization?.trim() || null,
-        input.subject?.trim() || null,
-        input.message?.trim() || null,
-        input.source?.trim() || 'nasven-site',
-        input.ipHash || null,
-        input.userAgent?.slice(0, 400) || null,
+        PublicSiteService.clean(input.name, 100),
+        (PublicSiteService.clean(input.email, 254) || '').toLowerCase(),
+        PublicSiteService.clean(input.organization, 150),
+        PublicSiteService.clean(input.subject, 200),
+        PublicSiteService.clean(input.message, 5000),
+        PublicSiteService.clean(input.source, 40) || 'nasven-site',
+        PublicSiteService.clean(input.ipHash, 64),
+        PublicSiteService.clean(input.userAgent, 400),
       ]
     );
     return { id: res.rows[0].id, createdAt: res.rows[0].created_at };
@@ -91,22 +103,28 @@ export class PublicSiteService {
     code: string
   ): Promise<ServiceResult<{ token: string; expiresAt: string; user: { email: string } }>> {
     const res = await db.query(
-      `SELECT id, code_hash, attempts FROM public_otp_codes
+      `SELECT id FROM public_otp_codes
         WHERE email = $1 AND consumed_at IS NULL AND expires_at > NOW()
         ORDER BY created_at DESC LIMIT 1`,
       [email]
     );
     if (res.rows.length === 0) return { ok: false, code: 'INVALID_OTP' };
 
-    const row = res.rows[0];
-    if (row.attempts >= OTP_MAX_ATTEMPTS) return { ok: false, code: 'TOO_MANY_ATTEMPTS' };
+    // Claim one attempt atomically. A read-then-write let concurrent guesses
+    // slip past the cap, because every request read the same old count.
+    const claimed = await db.query(
+      `UPDATE public_otp_codes SET attempts = attempts + 1
+        WHERE id = $1 AND consumed_at IS NULL AND attempts < $2
+        RETURNING code_hash`,
+      [res.rows[0].id, OTP_MAX_ATTEMPTS]
+    );
+    if (claimed.rows.length === 0) return { ok: false, code: 'TOO_MANY_ATTEMPTS' };
 
-    if (CryptoEngine.sha256(code) !== row.code_hash) {
-      await db.query('UPDATE public_otp_codes SET attempts = attempts + 1 WHERE id = $1', [row.id]);
+    if (CryptoEngine.sha256(code) !== claimed.rows[0].code_hash) {
       return { ok: false, code: 'INVALID_OTP' };
     }
 
-    await db.query('UPDATE public_otp_codes SET consumed_at = NOW() WHERE id = $1', [row.id]);
+    await db.query('UPDATE public_otp_codes SET consumed_at = NOW() WHERE id = $1', [res.rows[0].id]);
 
     const token = CryptoEngine.generateSecureToken(32);
     const session = await db.query(
