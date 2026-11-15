@@ -18,6 +18,7 @@
 
 import { AstroTime, Body, Ecliptic, Equator, Observer } from 'astronomy-engine';
 import { PLANET_MEAN_SPEED_DEG_PER_DAY } from './constants';
+import { getRahuSayana } from './astro-engine-core';
 
 /** Half-width of the central-difference window, in days (instantaneous rate). */
 export const VELOCITY_STEP_DAYS = 0.25;
@@ -161,6 +162,36 @@ export function calculateBodyMotion(
 
 function round5(n: number): number {
   return Math.round(n * 100000) / 100000;
+}
+
+function nodeLongitude(time: AstroTime): number {
+  return getRahuSayana(time.tt / 36525);
+}
+
+/**
+ * Mean node (राहु) motion. In the mean-node model the node lies on the
+ * ecliptic, so विक्षेप and क्रांति rates are zero by definition. केतु is
+ * always 180° away, so it carries exactly the same rate.
+ */
+export function calculateNodeMotion(time: AstroTime, stepDays: number = VELOCITY_STEP_DAYS): BodyMotion {
+  const span = 2 * stepDays;
+  const rate = normalizeDelta(nodeLongitude(time.AddDays(stepDays)) - nodeLongitude(time.AddDays(-stepDays))) / span;
+  const bhukti = normalizeDelta(nodeLongitude(time.AddDays(1)) - nodeLongitude(time));
+  const mean = PLANET_MEAN_SPEED_DEG_PER_DAY.rahu ?? 0.0529;
+  const ratio = Math.abs(rate) / mean;
+  return {
+    bhukti: round5(bhukti),
+    gati_rate: round5(rate),
+    vikshepa_gati: 0,
+    kranti_gati: 0,
+    rekha_gati: 0,
+    gati: 'वक्री',
+    gati_label: ratio > 1.1 ? 'शीघ्र' : ratio < 0.9 ? 'मंद' : 'सम',
+    speed_ratio: round5(ratio),
+    vikshepa_disha: 'स्थिर',
+    kranti_disha: 'स्थिर',
+    station: false,
+  };
 }
 
 /** Motion of every tracked body at one instant. */

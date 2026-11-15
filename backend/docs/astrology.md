@@ -117,7 +117,7 @@ Astrology accounts are 100% harmonized with the central `users` table:
 | `/transit/nakshatra` | POST | Nakshatra entry/exit search |
 | `/varga` | POST | Divisional charts (D2, D3, D7, D9, D10, D12, D16, D20, D24, D27, D30, D60) |
 | `/panchang` | POST | Tithi, Vaar, Nakshatra, Yoga, Karana |
-| `/ephemeris` | POST | Daily planetary positions |
+| `/ephemeris` | POST | Daily planetary positions + गति (भुक्ति, विक्षेप-गति, क्रांति-गति) |
 | `/ashtakvarga` | POST | Sarvashtakavarga & Bhinnashtakavarga tables |
 | `/shadbala` | POST | Authentic Parashari 6-fold planetary strength calculation (BPHS) |
 | `/bhavachalit` | POST | Equal / Sripati bhava chalit cusps |
@@ -259,8 +259,27 @@ declination — so they are returned separately and must be read separately.
 - **`VELOCITY_BASIS`** is exported with every response so a result can be
   reproduced later without asking which convention was used.
 
-**Status: IMPLEMENTED** (engine + verification). API wiring and UI are separate
-PRs — see `feat/astro-velocity-api` and `feat/astro-velocity-ui`.
+### Where the motion block appears
+
+| Endpoint | Field | Contents |
+|---|---|---|
+| `POST /astro` | `planets.<body>.motion` | full block per ग्रह; `राहु`/`केतु` use mean-node motion; `लग्न` has none |
+| `POST /gochar` | `gochar.<body>.motion` | full block at the **transit instant**, not at birth |
+| `POST /ephemeris` | `<body>.motion` | full block, plus the legacy `dailySpeedDegrees` / `isRetrograde` / `motionType` fields |
+
+### Behaviour change to know before deploying
+
+`/ephemeris` `dailySpeedDegrees` was a backward 24-hour difference (the past
+day's average). It is now `motion.bhukti` — the longitude covered in the
+**next 24 hours**, which is what a panchang's daily motion means. Values shift
+by roughly the day-to-day change in speed, and `isRetrograde` on a station day
+can flip to the correct direction. Anything that stored the old number should
+be re-read after this change; the instantaneous rate is available as
+`motion.gati_rate`.
+
+**Status: IMPLEMENTED** — engine, verification and API wiring (`/astro`,
+`/gochar`, `/ephemeris`). UI is **PLANNED** — `feat/astro-velocity-ui`.
+`/transit` (entry search) does not carry motion yet — PLANNED follow-up.
 
 ---
 

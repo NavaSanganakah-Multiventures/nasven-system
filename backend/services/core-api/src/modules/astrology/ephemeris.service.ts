@@ -6,6 +6,7 @@
 
 import { AstroTime, Observer, Equator, Ecliptic, Body } from 'astronomy-engine';
 import { localToUTC } from './engine/astro-engine-core';
+import { BodyMotion, calculateBodyMotion } from './engine/velocity';
 
 export interface EphemerisInput {
   year: number;
@@ -25,9 +26,12 @@ export interface EphemerisBody {
   eclipticLongitude: number;
   eclipticLatitude: number;
   distanceAU: number;
+  /** Classical daily motion (भुक्ति): longitude covered in the next 24 hours. */
   dailySpeedDegrees: number;
   isRetrograde: boolean;
   motionType: string;
+  /** Full gati block — instantaneous rate plus विक्षेप / क्रांति rates. */
+  motion: BodyMotion;
 }
 
 const PLANETS: Array<{ id: string; name: string; body: Body }> = [
@@ -59,22 +63,12 @@ export function calculateEphemeris(input: EphemerisInput): Record<string, Epheme
   const time = new AstroTime(dateObj);
   const obs = new Observer(latitude, longitude, 0);
 
-  const timePrev = new AstroTime(new Date(dateObj.getTime() - 24 * 60 * 60 * 1000));
-
   const ephemeris: Record<string, EphemerisBody> = {};
 
   for (const p of PLANETS) {
     const eq = Equator(p.body, time, obs, true, true);
     const ecl = Ecliptic(eq.vec);
-
-    const eqPrev = Equator(p.body, timePrev, obs, true, true);
-    const eclPrev = Ecliptic(eqPrev.vec);
-
-    let speed = ecl.elon - eclPrev.elon;
-    if (speed < -180) speed += 360;
-    if (speed > 180) speed -= 360;
-
-    const isRetrograde = speed < 0 && p.id !== 'Sun' && p.id !== 'Moon';
+    const motion = calculateBodyMotion(p.body, p.id.toLowerCase(), time, obs);
     const distanceAU = Math.sqrt(eq.vec.x * eq.vec.x + eq.vec.y * eq.vec.y + eq.vec.z * eq.vec.z);
 
     ephemeris[p.id.toLowerCase()] = {
@@ -84,9 +78,10 @@ export function calculateEphemeris(input: EphemerisInput): Record<string, Epheme
       eclipticLongitude: ecl.elon,
       eclipticLatitude: ecl.elat,
       distanceAU,
-      dailySpeedDegrees: speed,
-      isRetrograde,
-      motionType: isRetrograde ? 'वक्री (Retrograde)' : 'मार्गी (Direct)',
+      dailySpeedDegrees: motion.bhukti,
+      isRetrograde: motion.gati === 'वक्री',
+      motionType: motion.gati === 'वक्री' ? 'वक्री (Retrograde)' : 'मार्गी (Direct)',
+      motion,
     };
   }
 

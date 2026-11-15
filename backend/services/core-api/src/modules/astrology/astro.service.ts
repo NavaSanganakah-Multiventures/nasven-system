@@ -10,6 +10,7 @@ import {
   NAKSHATRA_NAMES_HINDI,
   NAKSHATRA_LORDS_HINDI,
 } from './engine/constants';
+import { BodyMotion, calculateBodyMotion, calculateNodeMotion } from './engine/velocity';
 import {
   normalizeAngle,
   getRahuSayana,
@@ -44,6 +45,8 @@ export interface AstroBodyResult {
   nakshatraName: string;
   nakshatra_swami: string;
   bhav: number;
+  /** गति — भुक्ति, तात्क्षणिक दर, विक्षेप व क्रांति की दर (लग्न पर अनुपस्थित)। */
+  motion?: BodyMotion;
 }
 
 const PLANETS: Array<{ eng: string; hin: string; body: Body }> = [
@@ -128,6 +131,7 @@ export function calculateAstro(input: AstroInput): {
       nirayana,
       latitude: ecl.elat,
       ...getVedicDetails(nirayana),
+      motion: calculateBodyMotion(p.body, p.eng.toLowerCase(), time, observer),
     };
   }
 
@@ -139,6 +143,7 @@ export function calculateAstro(input: AstroInput): {
     nirayana: rahuNirayana,
     latitude: 0,
     ...getVedicDetails(rahuNirayana),
+    motion: calculateNodeMotion(time),
   };
 
   const ketuSayana = normalizeAngle(rahuSayana + 180);
@@ -149,6 +154,7 @@ export function calculateAstro(input: AstroInput): {
     nirayana: ketuNirayana,
     latitude: 0,
     ...getVedicDetails(ketuNirayana),
+    motion: calculateNodeMotion(time),
   };
 
   return {

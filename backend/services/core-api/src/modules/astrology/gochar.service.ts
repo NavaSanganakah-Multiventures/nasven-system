@@ -4,8 +4,10 @@
  * Ported from astrology-api reference: functions/api/gochar.js
  */
 
+import { AstroTime, Observer } from 'astronomy-engine';
 import { localToUTC } from './engine/astro-engine-core';
 import { getPlanetaryPositions } from './engine/astro-logic';
+import { BodyMotion, calculateAllMotions, calculateNodeMotion } from './engine/velocity';
 
 export interface GocharInput {
   year: number;
@@ -34,6 +36,8 @@ export interface GocharBodyResult {
   transitNakshatraSwami: string;
   bhavFromLagna: number;
   bhavFromMoon: number;
+  /** गोचर-काल की गति — भुक्ति, तात्क्षणिक दर, विक्षेप व क्रांति। */
+  motion?: BodyMotion;
 }
 
 export function calculateGochar(input: GocharInput): {
@@ -64,6 +68,11 @@ export function calculateGochar(input: GocharInput): {
   const transitDateObj = targetDate ? new Date(targetDate) : new Date();
   const transitPositions = getPlanetaryPositions(transitDateObj, latitude, longitude);
 
+  const transitTime = new AstroTime(transitDateObj);
+  const transitObserver = new Observer(latitude, longitude, 0);
+  const motions = calculateAllMotions(transitTime, transitObserver);
+  const nodeMotion = calculateNodeMotion(transitTime);
+
   const gochar: Record<string, GocharBodyResult> = {};
 
   for (const body of CELESTIAL_BODIES) {
@@ -81,6 +90,7 @@ export function calculateGochar(input: GocharInput): {
       transitNakshatraSwami: t.nakshatraSwami || '',
       bhavFromLagna,
       bhavFromMoon,
+      motion: body === 'rahu' || body === 'ketu' ? nodeMotion : motions[body],
     };
   }
 

@@ -13,12 +13,16 @@ import { AstroTime, Observer } from 'astronomy-engine';
 import {
   calculateAllMotions,
   calculateBodyMotion,
+  calculateNodeMotion,
   MOTION_BODIES,
   VELOCITY_BASIS,
   VELOCITY_STEP_DAYS,
   normalizeDelta,
 } from '../services/core-api/src/modules/astrology/engine/velocity';
 import { PLANET_MEAN_SPEED_DEG_PER_DAY } from '../services/core-api/src/modules/astrology/engine/constants';
+import { calculateAstro } from '../services/core-api/src/modules/astrology/astro.service';
+import { calculateGochar } from '../services/core-api/src/modules/astrology/gochar.service';
+import { calculateEphemeris } from '../services/core-api/src/modules/astrology/ephemeris.service';
 
 const OBS = new Observer(23.9833, 77.0167, 0);
 const SUN = MOTION_BODIES.find((b) => b.id === 'sun')!;
@@ -122,6 +126,34 @@ function main(): void {
   assert(VELOCITY_BASIS.step_days === VELOCITY_STEP_DAYS, 'Basis step matches constant');
   const missing = MOTION_BODIES.filter((b) => !PLANET_MEAN_SPEED_DEG_PER_DAY[b.id]);
   assert(missing.length === 0, 'Every body has a mean speed baseline', missing.map((m) => m.id).join(','));
+
+  // 10. Mean node: always retrograde, sits on the ecliptic.
+  const node = calculateNodeMotion(t);
+  assert(node.gati === 'वक्री' && node.gati_rate < 0, 'Mean node is always वक्री', String(node.gati_rate));
+  assert(Math.abs(node.gati_rate + 0.0529) < 0.005, 'Mean node retreats about 0.0529 deg/day', String(node.gati_rate));
+  assert(node.vikshepa_gati === 0 && node.kranti_gati === 0, 'Mean node stays on the ecliptic');
+
+  // 11. Wiring: the same block must reach every endpoint that exposes motion.
+  const astro = calculateAstro({
+    year: 2026, month: 11, day: 15, hour: 12, timezoneOffset: 5.5, latitude: 23.9833, longitude: 77.0167,
+  });
+  assert(Boolean(astro.planets.sun.motion), 'astro: सूर्य carries motion');
+  assert(astro.planets.rahu.motion?.gati === 'वक्री', 'astro: राहु carries node motion');
+  assert(astro.planets.lagna.motion === undefined, 'astro: लग्न has no motion block');
+
+  const eph = calculateEphemeris({
+    year: 2026, month: 11, day: 15, hour: 12, timezoneOffset: 5.5, latitude: 23.9833, longitude: 77.0167,
+  });
+  assert(Math.abs(eph.sun.dailySpeedDegrees - eph.sun.motion.bhukti) < 1e-9, 'ephemeris: dailySpeedDegrees equals भुक्ति');
+  assert(eph.sun.isRetrograde === (eph.sun.motion.gati === 'वक्री'), 'ephemeris: isRetrograde follows gati');
+
+  const gc = calculateGochar({
+    year: 2026, month: 10, day: 16, hour: 15, minute: 17, timezoneOffset: 5.5,
+    latitude: 23.9833, longitude: 77.0167, targetDate: '2026-11-15T06:30:00.000Z',
+  });
+  assert(Boolean(gc.gochar.saturn.motion), 'gochar: शनि carries motion');
+  assert(gc.gochar.rahu.motion?.gati === 'वक्री', 'gochar: राहु carries node motion');
+  assert(gc.gochar.saturn.motion?.kranti_gati !== undefined, 'gochar: क्रांति-गति present');
 
   console.log(`\n===== ${passed} passed, ${failed} failed =====\n`);
   if (failed > 0) process.exit(1);

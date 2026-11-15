@@ -6,15 +6,17 @@
 
 import { AstroTime, Equator, Ecliptic, Observer, Body } from 'astronomy-engine';
 import { parseISTtoUTC } from './astro-engine-core';
+import { BodyMotion, calculateBodyMotion } from './velocity';
 
-const PLANET_BASELINES: Record<string, { avgDist: number; avgSpeed: number }> = {
-  Sun: { avgDist: 1.0, avgSpeed: 0.9856 },
-  Moon: { avgDist: 0.00257, avgSpeed: 13.176 },
-  Mars: { avgDist: 1.524, avgSpeed: 0.524 },
-  Mercury: { avgDist: 0.387, avgSpeed: 4.092 },
-  Jupiter: { avgDist: 5.204, avgSpeed: 0.083 },
-  Venus: { avgDist: 0.723, avgSpeed: 1.602 },
-  Saturn: { avgDist: 9.582, avgSpeed: 0.033 },
+/** Mean distance from the Sun in AU — the baseline for मन्दोच्च / मन्दनीच. */
+const PLANET_BASELINES: Record<string, { avgDist: number }> = {
+  Sun: { avgDist: 1.0 },
+  Moon: { avgDist: 0.00257 },
+  Mars: { avgDist: 1.524 },
+  Mercury: { avgDist: 0.387 },
+  Jupiter: { avgDist: 5.204 },
+  Venus: { avgDist: 0.723 },
+  Saturn: { avgDist: 9.582 },
 };
 
 const PLANETS: Array<{ id: string; name: string; body: Body }> = [
@@ -34,6 +36,7 @@ export interface PlanetaryState {
   latitudeDegrees: number;
   astronomicalState: string;
   astrologicalEffect: string;
+  motion: BodyMotion;
 }
 
 export function getPlanetary3DStates(istDateString: string): Record<string, PlanetaryState> {
@@ -43,7 +46,6 @@ export function getPlanetary3DStates(istDateString: string): Record<string, Plan
     new Date(istDateString).getDate()
   );
   const time = new AstroTime(utcDate);
-  const timePrev = new AstroTime(new Date(utcDate.getTime() - 24 * 60 * 60 * 1000));
   const obs = new Observer(0, 0, 0);
 
   const results: Record<string, PlanetaryState> = {};
@@ -51,19 +53,13 @@ export function getPlanetary3DStates(istDateString: string): Record<string, Plan
   for (const p of PLANETS) {
     const eq = Equator(p.body, time, obs, true, true);
     const ecl = Ecliptic(eq.vec);
-
-    const eqPrev = Equator(p.body, timePrev, obs, true, true);
-    const eclPrev = Ecliptic(eqPrev.vec);
-
-    let speed = ecl.elon - eclPrev.elon;
-    if (speed < -180) speed += 360;
-    if (speed > 180) speed -= 360;
+    const motion = calculateBodyMotion(p.body, p.id.toLowerCase(), time, obs);
 
     const distanceAU = Math.sqrt(eq.vec.x * eq.vec.x + eq.vec.y * eq.vec.y + eq.vec.z * eq.vec.z);
     const baseline = PLANET_BASELINES[p.id];
 
     const distRatio = distanceAU / baseline.avgDist;
-    const speedRatio = Math.abs(speed) / baseline.avgSpeed;
+    const speedRatio = motion.speed_ratio;
 
     let state = 'सामान्य स्थिति (Normal State)';
     let effect = 'ग्रह की गति और दूरी सामान्य है। इसका प्रभाव संतुलित रहेगा।';
@@ -79,10 +75,11 @@ export function getPlanetary3DStates(istDateString: string): Record<string, Plan
     results[p.id.toLowerCase()] = {
       name: p.name,
       distanceAU: parseFloat(distanceAU.toFixed(5)),
-      speedDegreesPerDay: parseFloat(speed.toFixed(5)),
+      speedDegreesPerDay: motion.bhukti,
       latitudeDegrees: parseFloat(ecl.elat.toFixed(5)),
       astronomicalState: state,
       astrologicalEffect: effect,
+      motion,
     };
   }
 

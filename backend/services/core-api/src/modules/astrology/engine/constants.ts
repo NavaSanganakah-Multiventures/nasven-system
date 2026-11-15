@@ -80,6 +80,8 @@ export const PLANET_MEAN_SPEED_DEG_PER_DAY: Record<string, number> = {
   jupiter: 0.083,
   venus: 1.602,
   saturn: 0.033,
+  rahu: 0.0529,
+  ketu: 0.0529,
   uranus: 0.0117,
   neptune: 0.006,
   pluto: 0.0039,
