@@ -1,29 +1,34 @@
-name: Test & Deploy to Linux VPS (Custom Server)
+name: Deploy to Linux VPS (manual, selective)
 
+# Deliberately manual. Merging to main runs CI and nothing else — a deploy
+# happens only when a human opens this workflow and runs it, after the checks
+# are green and they are satisfied with what is on main.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
-      deploy_target:
-        description: 'Deploy to Dedicated Linux VPS'
+      targets:
+        description: >-
+          auto = only the apps changed since the last successful deploy.
+          Or a comma list: core-api, nasven-site, navasanganakah-site, admin,
+          lms, crm, books, astrology, yagya-ashram, marketplace, portal, all
         required: true
-        default: 'Production VPS'
-        type: choice
-        options:
-          - 'Production VPS'
-          - 'Test Only (Skip Deployment)'
+        default: 'auto'
+        type: string
+      skip_backup:
+        description: 'Skip the pre-deploy database backup (NOT recommended)'
+        required: true
+        default: false
+        type: boolean
 
 concurrency:
-  group: vps-deploy-${{ github.ref }}
-  cancel-in-progress: true
+  group: vps-deploy-manual
+  cancel-in-progress: false
 
 jobs:
-  test-and-validate:
-    name: Automated API Quality Gate
+  verify:
+    name: Verification gate — nothing deploys unless this is green
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     steps:
       - name: Checkout Code
@@ -44,96 +49,72 @@ jobs:
       - name: Build Application
         run: npm run build
 
+      - name: Enforce Rule 12 Modularity
+        run: npx tsx backend/scripts/ci/check-file-limits.ts
+
       - name: Start Ephemeral Test Server
         env:
           NODE_ENV: test
           PORT: 3000
         run: |
           npx tsx backend/services/core-api/src/server.ts &
-          echo "Waiting for test server on http://localhost:3000/health..."
           for i in {1..30}; do
             if curl -s http://localhost:3000/health | grep -q "UP"; then
-              echo "Ephemeral test server is ready and healthy."
+              echo "test server is up"
               break
             fi
             sleep 1
           done
 
-      - name: Execute Core Endpoint Verification Suite
+      - name: Core Endpoint Verification Suite
         run: bash backend/tests/test-all-endpoints.sh
 
-      - name: Execute LMS & Gurukul Verification Suite
+      - name: LMS & Gurukul Verification Suite
         run: bash backend/tests/test-lms-comprehensive.sh
 
-      - name: Execute Social, Calls, Marketing & AI Suite
+      - name: Social, Calls, Marketing & AI Suite
         run: bash backend/tests/test-suite-expansion.sh
 
       - name: Teardown Ephemeral Test Server
         if: always()
         run: pkill -f "tsx backend/services/core-api/src/server.ts" || true
 
-  deploy-to-vps:
-    name: Deploy to Linux VPS Custom Server
-    needs: test-and-validate
-    if: ${{ github.event.inputs.deploy_target != 'Test Only (Skip Deployment)' && !cancelled() && !failure() }}
+  deploy:
+    name: Deploy selected apps to the VPS
+    needs: verify
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
 
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
 
-      - name: Execute Deployment on Linux VPS
-        if: ${{ env.VPS_HOST != '' }}
+      - name: Deploy over SSH
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USERNAME || 'ubuntu' }}
           VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
           APP_DIR: ${{ secrets.VPS_APP_DIR || '/home/ubuntu/nasven-backend' }}
+          TARGETS: ${{ inputs.targets }}
+          SKIP_BACKUP: ${{ inputs.skip_backup }}
         run: |
+          # Fail loudly. A deploy that quietly does nothing is worse than a red
+          # run, because it reports success for work that never happened.
           if [ -z "$VPS_HOST" ] || [ -z "$VPS_KEY" ]; then
-            echo "Notice: VPS_HOST or VPS_SSH_KEY not set in GitHub Secrets. Skipping automated SSH deploy step."
-            echo "You can deploy directly on your VPS anytime using bash infrastructure/scripts/setup-vps.sh."
-            exit 0
+            echo "[ERROR] VPS_HOST or VPS_SSH_KEY is not set in repository secrets."
+            echo "        Add both, then run this workflow again."
+            exit 1
           fi
 
-          echo "Setting up SSH agent..."
           mkdir -p ~/.ssh
-          echo "$VPS_KEY" > ~/.ssh/id_rsa
+          printf '%s\n' "$VPS_KEY" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
-          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
+          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
 
-          echo "Connecting to VPS ($VPS_HOST) and executing deployment..."
-          ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" bash -s << 'EOF'
-            set -e
-            APP_DIR="${APP_DIR:-/home/ubuntu/nasven-backend}"
-            if [ ! -d "$APP_DIR" ]; then
-              echo "Cloning repository on VPS..."
-              git clone https://github.com/NavaSanganakah-Multiventures/nasven-system.git "$APP_DIR"
-            fi
-
-            cd "$APP_DIR"
-            echo "Pulling latest code on VPS..."
-            git pull --ff-only origin main || { echo "[ERROR] git pull failed (non-fast-forward). Manual intervention required."; exit 1; }
-
-            echo "Installing dependencies..."
-            npm install --legacy-peer-deps
-
-            echo "Applying latest database migrations (atomic, version-tracked, fail-fast)..."
-            chmod +x infrastructure/scripts/migrate-db.sh
-            bash infrastructure/scripts/migrate-db.sh
-
-            echo "Executing unapplied system scripts..."
-            chmod +x infrastructure/scripts/run-scripts.sh
-            bash infrastructure/scripts/run-scripts.sh
-
-            echo "Restarting Hono Custom Server under PM2..."
-            pm2 restart nasven-core-api || pm2 start "npx tsx backend/services/core-api/src/server.ts" --name "nasven-core-api"
-            pm2 save
-
-            sleep 2
-            echo "Verifying local API health..."
-            curl -sf http://127.0.0.1:3000/health || { echo "[ERROR] API health check failed after restart."; exit 1; }
-            echo "Deployment to VPS completed successfully!"
-          EOF
+          ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
+            "APP_DIR='$APP_DIR' bash -s" << REMOTE
+          set -euo pipefail
+          cd "\$APP_DIR"
+          bash infrastructure/scripts/deploy-selective.sh '$TARGETS' '$SKIP_BACKUP'
+          REMOTE
