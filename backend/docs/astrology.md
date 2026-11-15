@@ -221,6 +221,49 @@ The NASVEN astrology engine supports classical Vedic astronomical frameworks wit
 
 ---
 
+## 2.3 Gati Engine — Horizontal & Vertical Velocity
+
+**Engine file:** `backend/services/core-api/src/modules/astrology/engine/velocity.ts`
+**Verification:** `backend/tests/test-astrology-velocity.ts` (no DB) — 20 checks.
+
+Motion is computed once, centrally, and every calculation that needs a rate
+(`/ephemeris`, mandochch, shadbala cheshta, varshphal) reads it from here.
+Before this, the same backward 24-hour longitude difference existed twice.
+
+### Vocabulary — two axes, never mixed
+
+| Term | Meaning | Unit |
+|---|---|---|
+| भुक्ति (`bhukti`) | Classical daily motion: longitude covered in the **next 24 hours** | deg/day |
+| गति-दर (`gati_rate`) | Instantaneous longitude rate (central difference, ±0.25 day) | deg/day |
+| विक्षेप / शर (`vikshepa_gati`) | Rate of ecliptic **latitude** | deg/day |
+| क्रांति (`kranti_gati`) | Rate of **declination** | deg/day |
+| रेखा (`rekha_gati`) | Rate of right ascension | deg/day |
+
+विक्षेप and क्रांति are different quantities — ecliptic latitude is not
+declination — so they are returned separately and must be read separately.
+
+### Method and basis
+
+- **Method:** central difference at ±0.25 day for every rate. A backward
+  24-hour difference returns yesterday's average and flips मार्गी/वक्री on
+  station days; the central difference gives the instantaneous rate.
+- **Frame:** geocentric, apparent position, sayana ecliptic longitude. When a
+  nirayana longitude is displayed, subtract the ayanamsha drift
+  (~0.00004°/day) — negligible in practice, but never assumed silently.
+- **Classification:** `speed_ratio = |gati_rate| ÷ mean daily motion`.
+  Below 2% → स्थिर (station); then मंद / सम / शीघ्र / अतिचारी by ratio band.
+  सूर्य and चंद्र are never marked वक्री or स्थिर.
+- **Direction:** विक्षेप and क्रांति each carry उत्तर / दक्षिण / स्थिर
+  (स्थिर = below 0.001°/day).
+- **`VELOCITY_BASIS`** is exported with every response so a result can be
+  reproduced later without asking which convention was used.
+
+**Status: IMPLEMENTED** (engine + verification). API wiring and UI are separate
+PRs — see `feat/astro-velocity-api` and `feat/astro-velocity-ui`.
+
+---
+
 ## 3. Comprehensive Vedic Endpoints Specifications
 
 ### 3.1 Parashari Yogas (`POST /yogas`)

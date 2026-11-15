@@ -67,6 +67,24 @@ export const OBLIQUITY = {
   a3: 0.0000005036,
 } as const;
 
+/**
+ * Mean daily motion in ecliptic longitude (degrees/day) — the baseline against
+ * which मंद / सम / शीघ्र / अतिचारी are classified in engine/velocity.ts.
+ * Keys match the lowercase body ids used across the module.
+ */
+export const PLANET_MEAN_SPEED_DEG_PER_DAY: Record<string, number> = {
+  sun: 0.9856,
+  moon: 13.176,
+  mars: 0.524,
+  mercury: 4.092,
+  jupiter: 0.083,
+  venus: 1.602,
+  saturn: 0.033,
+  uranus: 0.0117,
+  neptune: 0.006,
+  pluto: 0.0039,
+};
+
 export const DEG_PER_RASHI = 30;
 export const DEG_PER_NAKSHATRA = 360 / 27;
 export const DAYS_PER_TROPICAL_YEAR = 365.2425;

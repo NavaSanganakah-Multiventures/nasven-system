@@ -49,6 +49,9 @@ jobs:
       - name: Enforce Rule 12 Modularity (Sub-250 Lines Limit)
         run: npx tsx backend/scripts/ci/check-file-limits.ts
 
+      - name: Verify Gati (Velocity) Engine Accuracy
+        run: npx tsx backend/tests/test-astrology-velocity.ts
+
       - name: Execute Linter
         run: npm run lint
 
