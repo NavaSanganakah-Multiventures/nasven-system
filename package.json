@@ -37,7 +37,7 @@
     "dev:marketplace": "npm --prefix frontend/apps/marketplace run dev -- -p 3106"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.5",
+    "@hono/node-server": "^2.1.8",
     "@types/canvas-confetti": "^1.9.0",
     "@types/nodemailer": "^8.0.2",
     "astronomy-engine": "^2.1.19",
