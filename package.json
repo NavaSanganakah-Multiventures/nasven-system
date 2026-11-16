@@ -49,7 +49,7 @@
     "hono": "^4.13.16",
     "jsonwebtoken": "^9.0.3",
     "next": "^15.4.9",
-    "nodemailer": "^10.3.1",
+    "nodemailer": "^10.5.0",
     "pg": "^8.23.1",
     "postcss": "^8.5.32",
     "react": "^19.2.1",
