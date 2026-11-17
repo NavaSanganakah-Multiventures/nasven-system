@@ -15,6 +15,7 @@ import { PortalTasksController } from './portal.tasks.controller';
 import { PortalMilestonesController } from './portal.milestones.controller';
 import { PortalPmExtrasController } from './portal.pm.extras.controller';
 import { PortalGithubController } from './portal.github.controller';
+import { PortalRequestsController } from './portal.requests.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
 import { portalRbacMiddleware } from './portal.auth';
@@ -82,3 +83,12 @@ portalRouter.get('/integrations/status', PortalIntegrationsController.status);
 portalRouter.post('/integrations/:provider/test', PortalIntegrationsController.test);
 // Offboard is Director/Superadmin Human-Only (Rule 16 §4)
 portalRouter.post('/clients/:id/offboard', superAdminOnlyMiddleware(), PortalIntegrationsController.offboard);
+
+// Client requests & quotes (P2) — client opens/accepts; quoting is Director/Superadmin only
+portalRouter.post('/requests', PortalRequestsController.create);
+portalRouter.get('/requests', PortalRequestsController.list);
+portalRouter.get('/requests/:requestId', PortalRequestsController.get);
+portalRouter.post('/requests/:requestId/quotes', superAdminOnlyMiddleware(), PortalRequestsController.quote);
+portalRouter.get('/requests/:requestId/quotes', PortalRequestsController.listQuotes);
+portalRouter.post('/requests/:requestId/quotes/:quoteId/accept', PortalRequestsController.acceptQuote);
+portalRouter.post('/requests/:requestId/decline', PortalRequestsController.decline);
