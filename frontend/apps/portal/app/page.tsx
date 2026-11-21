@@ -15,13 +15,20 @@ import { PortalIssuesView } from '../components/pm/portal-issues-view';
 import { PortalTimesheetsView } from '../components/pm/portal-timesheets-view';
 import { PortalPmDialogs } from '../components/pm/portal-pm-dialogs';
 import { PortalGithubView } from '../components/portal-github-view';
-import { Kanban, Flag, ShieldAlert, Clock, History, Key, RefreshCw, GitBranch } from 'lucide-react';
+import { PortalRequestsQuotesView } from '../components/portal-requests-quotes-view';
+import { PortalPaymentsView } from '../components/portal-payments-view';
+import { PortalActivityTimelineView } from '../components/portal-activity-timeline-view';
+import { ClientQuote } from '../lib/portal-requests-api';
+import { Kanban, Flag, ShieldAlert, Clock, History, Key, RefreshCw, GitBranch, FileText, Receipt, Activity } from 'lucide-react';
 
 const TABS = [
   { id: 'kanban', label: 'Kanban', icon: Kanban },
   { id: 'milestones', label: 'Milestones', icon: Flag },
   { id: 'issues', label: 'Issues', icon: ShieldAlert },
   { id: 'timesheets', label: 'Timesheets', icon: Clock },
+  { id: 'requests', label: 'Requests & Quotes', icon: FileText },
+  { id: 'payments', label: 'Payments', icon: Receipt },
+  { id: 'timeline', label: 'Activity', icon: Activity },
   { id: 'runs', label: 'Deploy Runs', icon: History },
   { id: 'github', label: 'GitHub & Secrets', icon: GitBranch },
   { id: 'vault', label: 'Vault', icon: Key },
@@ -32,7 +39,8 @@ export default function ClientPortalPage() {
   const [integrations, setIntegrations] = useState<any>(null);
   const [projects, setProjects] = useState<any[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'kanban' | 'milestones' | 'issues' | 'timesheets' | 'runs' | 'github' | 'vault'>('kanban');
+  const [activeTab, setActiveTab] = useState<'kanban' | 'milestones' | 'issues' | 'timesheets' | 'requests' | 'payments' | 'timeline' | 'runs' | 'github' | 'vault'>('kanban');
+  const [payingQuote, setPayingQuote] = useState<ClientQuote | null>(null);
 
   const [tasks, setTasks] = useState<any[]>([]);
   const [milestones, setMilestones] = useState<any[]>([]);
@@ -154,6 +162,25 @@ export default function ClientPortalPage() {
           {activeTab === 'issues' && selectedProjectId && <PortalIssuesView token={token} issues={issues} loading={loading} onRefresh={() => loadProjectDetails(selectedProjectId)} onAddIssue={() => setPmModal('issue')} />}
           {activeTab === 'timesheets' && selectedProjectId && <PortalTimesheetsView timelogs={timelogs} summary={timeSummary} loading={loading} onAddTimelog={() => setPmModal('timelog')} />}
           {activeTab === 'runs' && selectedProjectId && <PortalRunsHistory runs={runs} loading={loading} />}
+
+          {activeTab === 'requests' && (
+            <PortalRequestsQuotesView
+              token={token}
+              projectId={selectedProjectId}
+              onPayQuote={(q) => {
+                setPayingQuote(q);
+                setActiveTab('payments');
+              }}
+            />
+          )}
+          {activeTab === 'payments' && (
+            <PortalPaymentsView
+              token={token}
+              selectedQuote={payingQuote}
+              onClearSelectedQuote={() => setPayingQuote(null)}
+            />
+          )}
+          {activeTab === 'timeline' && <PortalActivityTimelineView token={token} />}
         </div>
       </main>
 
