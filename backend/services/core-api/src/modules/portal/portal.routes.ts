@@ -15,6 +15,7 @@ import { PortalTasksController } from './portal.tasks.controller';
 import { PortalMilestonesController } from './portal.milestones.controller';
 import { PortalPmExtrasController } from './portal.pm.extras.controller';
 import { PortalGithubController } from './portal.github.controller';
+import { PortalIntakeController } from './portal.intake.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
 import { portalRbacMiddleware } from './portal.auth';
@@ -82,3 +83,10 @@ portalRouter.get('/integrations/status', PortalIntegrationsController.status);
 portalRouter.post('/integrations/:provider/test', PortalIntegrationsController.test);
 // Offboard is Director/Superadmin Human-Only (Rule 16 §4)
 portalRouter.post('/clients/:id/offboard', superAdminOnlyMiddleware(), PortalIntegrationsController.offboard);
+
+// Client intake forms (P1) — client reads + submits; review is Director/Superadmin only
+portalRouter.get('/intake/form', PortalIntakeController.getForm);
+portalRouter.post('/intake/responses', PortalIntakeController.submit);
+portalRouter.get('/intake/responses', PortalIntakeController.list);
+portalRouter.get('/intake/responses/:responseId', PortalIntakeController.get);
+portalRouter.patch('/intake/responses/:responseId/review', superAdminOnlyMiddleware(), PortalIntakeController.review);
