@@ -11,11 +11,22 @@
     - **Milestones & Sprints (Phases)**: Visual progress bar, target completion dates, and milestone-linked deliverables.
     - **Defect & Bug Tracker**: Severity rating (`CRITICAL`, `MAJOR`, `MINOR`), status tracking (`OPEN`, `INVESTIGATING`, `RESOLVED`, `CLOSED`), and reproduction notes.
     - **Timesheets & Worklogs**: Accurate sprint effort logging, billable vs internal breakdown, and total project hours summary.
-    - **1-Click Live CI/CD Triggers**: Direct 1-click deployment to Cloudflare Pages edge / VPS and automated encrypted database backups.
+    - **Deploy / Backup Triggers — `SIMULATED` (not IMPLEMENTED)**: the buttons exist and are
+      recorded in `portal_runs`, but no execution plane is wired, so nothing is deployed and no
+      snapshot is taken by this module. Status is written as `SIMULATED` and surfaced to the
+      client as such. Real backups run from the VPS cron scripts
+      (`infrastructure/backups/`), per Rule 11. Do not describe these buttons as working.
   - **Infrastructure Vault**: Client connects their GitHub App / Personal Access Token, Cloudflare Pages Scoped Token, WhatsApp Cloud API, and Razorpay Key with AES-256-GCM hardware-backed vault encryption.
   - **Deliverable Projects**: Real-time tracking of contracted client apps (Next.js web apps, mobile builds, backend APIs), production URLs, and repository deployment links.
-  - **Pipeline Runs**: Audit history of automated deployments, database schema synchronizations, and sovereign encrypted backups.
+  - **Pipeline Runs**: Request history of deployments, schema synchronizations and backups —
+    recorded and labelled `SIMULATED` until the execution plane exists.
   - **Direct Client Auth**: Dedicated client login with email/password and 2FA OTP verification, purely scoped to the client's organization.
+
+> **Client write access — pending P3.** `portalRbacMiddleware` admits any client OWNER/ADMIN, and
+> only `POST /clients/:id/offboard` is Superadmin-gated. A client can therefore currently
+> create, move and delete tasks, milestones, issues and timelogs. The agreed target is a
+> read-only client surface plus a request flow (P3 in
+> `backend/docs/portal-verification-2026-11-17.md`, gap G1).
 
 ## 2. API Integration
 - Connects directly to NASVEN Core API Gateway on Port 3000 (`/api/v1/*`):
