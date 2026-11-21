@@ -42,23 +42,39 @@ class _ReportPreviewPageState extends State<ReportPreviewPage> {
     _buildHtml();
   }
 
-  /// Injects the Devanagari font into the template as base64.
+  /// Injects both fonts into the template as base64.
   ///
   /// A `file://` reference does not survive printing on every Android version,
-  /// so the font travels inside the document.
+  /// so the fonts travel inside the document. Two faces are required: Noto Sans
+  /// Devanagari has no Latin digits and no degree sign, and a platform fallback
+  /// is not guaranteed on a device.
   Future<void> _buildHtml() async {
     try {
       final template =
           await rootBundle.loadString('assets/report/report_template.html');
-      final bytes = await rootBundle
-          .load('assets/fonts/NotoSansDevanagari-Regular.ttf');
-      final b64 = base64Encode(bytes.buffer.asUint8List());
+      final devaB64 = await _assetB64(
+        'assets/fonts/NotoSansDevanagari-Regular.ttf',
+      );
+      final latinB64 = await _assetB64('assets/fonts/NotoSans-Regular.ttf');
       if (!mounted) return;
-      setState(() => _html = template.replaceAll('{{FONT_B64}}', b64));
+      setState(() {
+        _html = template
+            .replaceAll('{{FONT_B64}}', devaB64)
+            .replaceAll('{{FONT_LATIN_B64}}', latinB64);
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = 'template load failed: $e');
     }
+  }
+
+  /// Encodes only the loaded bytes, not the whole underlying buffer: an asset
+  /// can arrive as a view into a larger buffer.
+  Future<String> _assetB64(String path) async {
+    final data = await rootBundle.load(path);
+    return base64Encode(
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    );
   }
 
   Future<void> _print() async {

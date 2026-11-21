@@ -4,14 +4,22 @@
 <meta charset="utf-8">
 <title>जन्म कुंडली रिपोर्ट</title>
 <style>
+  /* Devanagari face. Has no Latin digits and no degree sign. */
   @font-face {
     font-family: 'NotoDeva';
     src: url(data:font/ttf;base64,{{FONT_B64}}) format('truetype');
     font-weight: normal;
   }
+  /* Latin face, embedded for the same reason: a platform fallback is not
+     guaranteed on a device, and missing glyphs print as boxes. */
+  @font-face {
+    font-family: 'NotoLatin';
+    src: url(data:font/ttf;base64,{{FONT_LATIN_B64}}) format('truetype');
+    font-weight: normal;
+  }
   @page { size: A4; margin: 14mm 12mm; }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { font-family: 'NotoDeva', sans-serif; font-size: 11pt; color: #1a1a1a; margin: 0; }
+  body { font-family: 'NotoDeva', 'NotoLatin', sans-serif; font-size: 11pt; color: #1a1a1a; margin: 0; }
   .sheet { width: 100%; }
   .head { border: 1.2pt solid #8a6d3b; padding: 6mm 5mm; display: flex; justify-content: space-between; align-items: center; }
   .head .name { font-size: 17pt; font-weight: 700; color: #6b4f1d; }
