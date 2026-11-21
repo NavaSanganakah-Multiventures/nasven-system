@@ -14,6 +14,10 @@
 > field and the audit trail (`PORTAL_*_SIMULATED`). Nothing is marked `COMPLETED` by this module.
 > PLANNED: provider adapters for Vercel, Firebase, Supabase, GitHub Pages, Catalyst and Cloudflare Workers;
 > `cloud.nasven.com` hosting panel; project requests, quotes and payments on the client portal.
+>
+> **Verified 17 Nov 2026 (P0):** what the code enforces versus what it only claims is recorded in
+> [`portal-verification-2026-11-17.md`](./portal-verification-2026-11-17.md) — including client write
+> permissions (G1), audit coverage (G2) and the corrected SIMULATED deploy/backup buttons (G3).
 
 ---
 
