@@ -15,6 +15,7 @@ import { PortalTasksController } from './portal.tasks.controller';
 import { PortalMilestonesController } from './portal.milestones.controller';
 import { PortalPmExtrasController } from './portal.pm.extras.controller';
 import { PortalGithubController } from './portal.github.controller';
+import { PortalRequestsController } from './portal.requests.controller';
 import { PortalIntakeController } from './portal.intake.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
@@ -90,3 +91,12 @@ portalRouter.post('/intake/responses', PortalIntakeController.submit);
 portalRouter.get('/intake/responses', PortalIntakeController.list);
 portalRouter.get('/intake/responses/:responseId', PortalIntakeController.get);
 portalRouter.patch('/intake/responses/:responseId/review', superAdminOnlyMiddleware(), PortalIntakeController.review);
+
+// Client requests & quotes (P2) — client opens/accepts; quoting is Director/Superadmin only
+portalRouter.post('/requests', PortalRequestsController.create);
+portalRouter.get('/requests', PortalRequestsController.list);
+portalRouter.get('/requests/:requestId', PortalRequestsController.get);
+portalRouter.post('/requests/:requestId/quotes', superAdminOnlyMiddleware(), PortalRequestsController.quote);
+portalRouter.get('/requests/:requestId/quotes', PortalRequestsController.listQuotes);
+portalRouter.post('/requests/:requestId/quotes/:quoteId/accept', PortalRequestsController.acceptQuote);
+portalRouter.post('/requests/:requestId/decline', PortalRequestsController.decline);
