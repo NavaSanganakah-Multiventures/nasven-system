@@ -138,6 +138,7 @@ never persisted, cached, logged or returned.
 
 **Payment Methods:** `UPI`, `BANK_TRANSFER`, `RAZORPAY`, `CASH`.
 **Payment Statuses:** `PENDING_VERIFICATION`, `VERIFIED`, `REJECTED`, `REFUNDED`.
+**Receipt Number Scheme:** `REC-NASVEN-YYYYMM-<6-DIGIT-SEQ>-<4-CHAR-HASH>` (e.g. `REC-NASVEN-202611-000001-A1B2`). Guaranteed race-condition-free via PostgreSQL atomic sequence.
 
 ### AI Staff Policy Catalogue Registration (Rule 16 §5)
 

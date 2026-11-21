@@ -134,15 +134,19 @@ export class PortalPaymentsService {
       `UPDATE portal_payments
        SET status = 'VERIFIED',
            receipt_number = 'REC-NASVEN-' || to_char(CURRENT_TIMESTAMP, 'YYYYMM') || '-' ||
-             lpad(nextval('portal_receipt_seq')::text, 4, '0') || '-' ||
+             lpad(nextval('portal_receipt_seq')::text, 6, '0') || '-' ||
              upper(left(replace(id::text, '-', ''), 4)),
            verified_at = CURRENT_TIMESTAMP,
            verified_by = $1,
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $2
+       WHERE id = $2 AND status = 'PENDING_VERIFICATION'
        RETURNING *`,
       [superadminUserId, paymentId]
     );
+
+    if (res.rows.length === 0) {
+      throw new Error('Payment was already verified or is no longer in pending status');
+    }
 
     const verified = res.rows[0];
 
@@ -166,17 +170,23 @@ export class PortalPaymentsService {
     if (check.rows.length === 0) throw new Error('Payment record not found');
 
     const payment = check.rows[0];
-    if (payment.status === 'VERIFIED') throw new Error('Cannot reject a verified payment');
+    if (payment.status !== 'PENDING_VERIFICATION') {
+      throw new Error(`Only a PENDING_VERIFICATION payment can be rejected (current status: ${payment.status})`);
+    }
 
     const res = await db.query<PortalPaymentRow>(
       `UPDATE portal_payments
        SET status = 'REJECTED',
            rejection_reason = $1,
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $2
+       WHERE id = $2 AND status = 'PENDING_VERIFICATION'
        RETURNING *`,
       [reason, paymentId]
     );
+
+    if (res.rows.length === 0) {
+      throw new Error('Payment was already processed or is no longer in pending status');
+    }
 
     const rejected = res.rows[0];
 
