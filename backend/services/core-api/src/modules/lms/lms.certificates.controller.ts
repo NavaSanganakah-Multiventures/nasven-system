@@ -128,6 +128,14 @@ export class LmsCertificatesController {
       if (res.rows.length === 0) {
         return c.json({ success: false, valid: false, message: 'Transfer certificate not found in official registry' }, 404);
       }
+      if (res.rows.length > 1) {
+        return c.json({
+          success: false,
+          valid: false,
+          ambiguous: true,
+          message: 'Multiple transfer certificates share this number across different institutions. Please verify using the cryptographic hash or scan the QR code.',
+        }, 409);
+      }
       return c.json({ success: true, valid: true, data: res.rows[0] });
     } catch (err: any) {
       return c.json({ success: false, error: { code: 'VERIFICATION_FAILED', message: err.message } }, 500);
