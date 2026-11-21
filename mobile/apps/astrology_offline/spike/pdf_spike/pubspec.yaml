@@ -1,0 +1,9 @@
+name: pdf_spike
+description: >-
+  Spike only. Proves whether the Dart `pdf` package can shape Devanagari
+  correctly. Not part of the app build.
+publish_to: none
+environment:
+  sdk: ">=3.12.0 <4.0.0"
+dependencies:
+  pdf: ^3.13.1
