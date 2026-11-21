@@ -37,8 +37,13 @@ BEGIN
         'title',        left(coalesce(rec->>'title', rec->>'name'), 150)
     ));
 
-    INSERT INTO portal_audit_log (org_id, actor, actor_type, action, target, meta_jsonb)
-    VALUES (v_org, 'SYSTEM', 'AGENT', left(v_action, 100), v_target, v_meta);
+    BEGIN
+        INSERT INTO portal_audit_log (org_id, actor, actor_type, action, target, meta_jsonb)
+        VALUES (v_org, 'SYSTEM', 'AGENT', left(v_action, 100), v_target, v_meta);
+    EXCEPTION WHEN OTHERS THEN
+        -- Non-blocking: audit failure must never roll back client PM operations
+        RAISE WARNING 'portal_pm_audit_trigger failed: %', SQLERRM;
+    END;
 
     RETURN NULL;
 END;
