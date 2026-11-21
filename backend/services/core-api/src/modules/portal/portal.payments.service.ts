@@ -132,7 +132,13 @@ export class PortalPaymentsService {
 
     const now = new Date();
     const yyyymm = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const receiptNumber = `REC-NASVEN-${yyyymm}-${paymentId.slice(0, 8).toUpperCase()}`;
+    const countRes = await db.query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count FROM portal_payments WHERE receipt_number LIKE $1`,
+      [`REC-NASVEN-${yyyymm}-%`]
+    );
+    const seq = String(Number(countRes.rows[0]?.count || 0) + 1).padStart(4, '0');
+    const suffix = paymentId.replace(/-/g, '').slice(0, 4).toUpperCase();
+    const receiptNumber = `REC-NASVEN-${yyyymm}-${seq}-${suffix}`;
 
     const res = await db.query<PortalPaymentRow>(
       `UPDATE portal_payments
