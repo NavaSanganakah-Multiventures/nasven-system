@@ -73,7 +73,7 @@ class _SetupScreenState extends State<SetupScreen> {
                 style: TextStyle(fontSize: 14, color: Colors.black54),
               ),
               const SizedBox(height: 20),
-              _field(_name, 'आपका नाम', required: true),
+              _field(_name, 'आपका नाम', isRequired: true),
               _field(_firm, 'संस्थान का नाम'),
               _field(_phone, 'दूरभाष', keyboard: TextInputType.phone),
               _field(_email, 'ईमेल', keyboard: TextInputType.emailAddress),
@@ -102,7 +102,7 @@ class _SetupScreenState extends State<SetupScreen> {
   Widget _field(
     TextEditingController controller,
     String label, {
-    bool required = false,
+    bool isRequired = false,
     TextInputType? keyboard,
     int maxLines = 1,
   }) {
@@ -116,10 +116,10 @@ class _SetupScreenState extends State<SetupScreen> {
           labelText: label,
           border: const OutlineInputBorder(),
         ),
-        validator: required
+        validator: isRequired
             ? (value) => (value == null || value.trim().isEmpty)
-                ? 'यह जानकारी आवश्यक है'
-                : null
+                  ? 'यह जानकारी आवश्यक है'
+                  : null
             : null,
       ),
     );

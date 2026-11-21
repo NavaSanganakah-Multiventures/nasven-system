@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nasven_astrology_offline/data/app_database.dart';
 
 void main() {
   late String schema;
@@ -12,11 +13,27 @@ void main() {
     schema = File('lib/data/schema.sql').readAsStringSync();
   });
 
+  test('every statement survives the splitter, comments and all', () {
+    // Regression guard: splitting first and then dropping chunks that start
+    // with `--` silently lost astrologer_profile and charts.
+    final statements = splitSqlStatements(schema);
+    final created = statements
+        .where((s) => s.toUpperCase().contains('CREATE TABLE'))
+        .map(
+          (s) =>
+              s.split('CREATE TABLE')[1].split('(').first.trim().toLowerCase(),
+        )
+        .toList();
+
+    expect(created.length, 6, reason: 'six tables, got: $created');
+    expect(created, containsAll(<String>['astrologer_profile', 'charts']));
+  });
+
   test('schema declares every v1 table', () {
-    final tables = RegExp(r'CREATE TABLE\s+(\w+)', caseSensitive: false)
-        .allMatches(schema)
-        .map((m) => m.group(1)!.toLowerCase())
-        .toSet();
+    final tables = RegExp(
+      r'CREATE TABLE\s+(\w+)',
+      caseSensitive: false,
+    ).allMatches(schema).map((m) => m.group(1)!.toLowerCase()).toSet();
 
     expect(
       tables,
@@ -46,14 +63,23 @@ void main() {
       'created_at',
       'updated_at',
     ]) {
-      expect(schema.contains(column), isTrue, reason: 'missing column: $column');
+      expect(
+        schema.contains(column),
+        isTrue,
+        reason: 'missing column: $column',
+      );
     }
   });
 
   test('money is integer paise, never a float', () {
     expect(schema.contains('fee_paise    INTEGER'), isTrue);
-    expect(RegExp(r'fee\w*\s+(REAL|FLOAT|DOUBLE)', caseSensitive: false)
-        .hasMatch(schema), isFalse);
+    expect(
+      RegExp(
+        r'fee\w*\s+(REAL|FLOAT|DOUBLE)',
+        caseSensitive: false,
+      ).hasMatch(schema),
+      isFalse,
+    );
   });
 
   test('charts carry an engine version and a stale flag', () {

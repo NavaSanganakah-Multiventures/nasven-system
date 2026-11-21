@@ -10,8 +10,48 @@ import 'screens/setup_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final profile = await AppDatabase.instance.loadProfile();
-  runApp(JyotishApp(hasProfile: profile != null));
+  // A database that will not open is a startup failure, not a silent one:
+  // show it, rather than a black screen the astrologer cannot explain.
+  try {
+    final profile = await AppDatabase.instance.loadProfile();
+    runApp(JyotishApp(hasProfile: profile != null));
+  } catch (error) {
+    runApp(_StartupFailure(error: error));
+  }
+}
+
+class _StartupFailure extends StatelessWidget {
+  const _StartupFailure({required this.error});
+
+  final Object error;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.error_outline, size: 48),
+                const SizedBox(height: 16),
+                const Text('डेटाबेस खुल नहीं पाया'),
+                const SizedBox(height: 8),
+                Text(
+                  '$error',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class JyotishApp extends StatelessWidget {
@@ -52,7 +92,11 @@ class _HomePlaceholder extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: const [
-              Icon(Icons.check_circle_outline, size: 48, color: Color(0xFF8A6D3B)),
+              Icon(
+                Icons.check_circle_outline,
+                size: 48,
+                color: Color(0xFF8A6D3B),
+              ),
               SizedBox(height: 16),
               Text(
                 'विवरण सुरक्षित हो गया',

@@ -31,7 +31,8 @@ class AstrologerProfile {
   final String? signaturePath;
   final String? footerNote;
 
-  static AstrologerProfile fromRow(Map<String, Object?> row) => AstrologerProfile(
+  static AstrologerProfile fromRow(Map<String, Object?> row) =>
+      AstrologerProfile(
         name: row['name'] as String,
         firmName: row['firm_name'] as String?,
         phone: row['phone'] as String?,
@@ -43,17 +44,38 @@ class AstrologerProfile {
       );
 
   Map<String, Object?> toRow() => <String, Object?>{
-        'id': 1,
-        'name': name,
-        'firm_name': firmName,
-        'phone': phone,
-        'email': email,
-        'address': address,
-        'logo_path': logoPath,
-        'signature_path': signaturePath,
-        'footer_note': footerNote,
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      };
+    'id': 1,
+    'name': name,
+    'firm_name': firmName,
+    'phone': phone,
+    'email': email,
+    'address': address,
+    'logo_path': logoPath,
+    'signature_path': signaturePath,
+    'footer_note': footerNote,
+    'updated_at': DateTime.now().toUtc().toIso8601String(),
+  };
+}
+
+/// Splits a SQL script into statements.
+///
+/// Comment lines are removed **before** splitting. Splitting first and then
+/// discarding chunks that start with `--` drops any statement preceded by a
+/// comment — which silently cost two tables in review before this was a
+/// separate, tested function.
+///
+/// The schema contains no triggers or functions, so splitting on `;` is safe.
+/// If that ever changes, this must move to a real statement splitter.
+List<String> splitSqlStatements(String script) {
+  final withoutComments = script
+      .split('\n')
+      .where((line) => !line.trimLeft().startsWith('--'))
+      .join('\n');
+  return withoutComments
+      .split(';')
+      .map((s) => s.trim())
+      .where((s) => s.isNotEmpty)
+      .toList();
 }
 
 class AppDatabase {
@@ -90,24 +112,20 @@ class AppDatabase {
     );
   }
 
-  /// Runs a multi-statement SQL script.
-  ///
-  /// The schema contains no triggers or functions, so splitting on `;` is safe.
-  /// If that ever changes, this must move to a real statement splitter.
+  /// Runs the schema script on a fresh database.
   static Future<void> _runScript(Database db, String script) async {
-    final statements = script
-        .split(';')
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty && !s.startsWith('--'))
-        .toList();
-    for (final statement in statements) {
+    for (final statement in splitSqlStatements(script)) {
       await db.execute(statement);
     }
   }
 
   Future<AstrologerProfile?> loadProfile() async {
     final db = await database;
-    final rows = await db.query('astrologer_profile', where: 'id = 1', limit: 1);
+    final rows = await db.query(
+      'astrologer_profile',
+      where: 'id = 1',
+      limit: 1,
+    );
     if (rows.isEmpty) return null;
     return AstrologerProfile.fromRow(rows.first);
   }
