@@ -30,14 +30,17 @@ interface LiveVedikaViewProps {
 }
 
 export const LiveVedikaView: React.FC<LiveVedikaViewProps> = ({ sessions }) => {
-  const currentLive = sessions.find((s) => s.isLive) || sessions[0];
+  // The live-session API can legitimately return an empty list (or fail); this view
+  // must render an honest empty state instead of throwing on an undefined session.
+  const safeSessions = Array.isArray(sessions) ? sessions : [];
+  const currentLive = safeSessions.find((s) => s.isLive) ?? safeSessions[0] ?? null;
   const [activeTab, setActiveTab] = useState<'video' | 'whiteboard'>('video');
   const [isHandRaised, setIsHandRaised] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
   const [isCamOff, setIsCamOff] = useState(false);
   const [selectedPollOption, setSelectedPollOption] = useState<number | null>(null);
   const [pollVoted, setPollVoted] = useState(false);
-  const [pollData, setPollData] = useState(currentLive.activePoll);
+  const [pollData, setPollData] = useState(currentLive?.activePoll ?? null);
   const [livekitInfo, setLivekitInfo] = useState<{ roomName?: string; livekitUrl?: string; token?: string; isInstructor?: boolean } | null>(null);
 
   useEffect(() => {
@@ -127,6 +130,19 @@ export const LiveVedikaView: React.FC<LiveVedikaViewProps> = ({ sessions }) => {
     ]);
     setNewChatText('');
   };
+
+  if (!currentLive) {
+    return (
+      <div className="p-10 rounded-2xl bg-slate-900/60 border border-slate-800 text-center space-y-3">
+        <Radio className="w-8 h-8 text-slate-600 mx-auto" />
+        <h2 className="text-lg font-bold text-slate-100">अभी कोई सजीव सत्र उपलब्ध नहीं है</h2>
+        <p className="text-xs text-slate-400 max-w-md mx-auto">
+          लाइव वेदिका की सत्र-सूची खाली है या लोड नहीं हो सकी। कृपया पृष्ठ को पुनः लोड करें; सत्र
+          आरम्भ होते ही यहाँ दिखाई देगा।
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

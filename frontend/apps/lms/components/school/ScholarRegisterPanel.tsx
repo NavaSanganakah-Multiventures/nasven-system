@@ -509,12 +509,12 @@ export function ScholarRegisterPanel({ isManager }: { isManager: boolean }) {
             </div>
 
             {/* Cryptographic anti-fraud badge */}
-            <div className="my-6 p-2 rounded border border-emerald-600 bg-emerald-50 text-[10px] font-sans flex items-center justify-between">
+            <div className="my-6 p-2.5 rounded border border-emerald-600 bg-emerald-50 text-[10px] font-sans flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1">
               <div className="flex items-center space-x-1.5 text-emerald-800">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                <span>डिजिटल रूप से सत्यापित एवं क्रिप्टोग्राफिक हैश द्वारा सुरक्षित।</span>
+                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>डिजिटल रूप से सत्यापित एवं क्रिप्टोग्राफिक हैश द्वारा सुरक्षित। सत्यापन: <strong className="font-mono">/verify-tc?tc={issuedTcData.tc_number}</strong></span>
               </div>
-              <span className="font-mono text-slate-500">{issuedTcData.verification_hash?.slice(0, 16)}...</span>
+              <span className="font-mono text-slate-500 text-[9px]">{issuedTcData.verification_hash?.slice(0, 24)}...</span>
             </div>
 
             {/* Signature blocks */}
