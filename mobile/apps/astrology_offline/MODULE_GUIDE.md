@@ -36,6 +36,18 @@ Gradle and Xcode boilerplate, and committing them pushes a single change past
 the 8-file PR limit. They will be committed once, in their own PR, before the
 first APK is built.
 
+## Two things found by actually running the analyzer
+
+1. **Flutter 3.50 deprecates `package:flutter/material.dart`** in favour of
+   `package:material_ui/material_ui.dart` (which exists on pub.dev at 1.11.1).
+   That is a framework-wide migration, not a one-line change, so CI runs
+   `flutter analyze --fatal-warnings` and not `--fatal-infos`; otherwise every
+   PR fails on a deprecation we have deliberately deferred. The migration is
+   its own task.
+2. **The SQL splitter is a pure-Dart file** (`lib/data/sql_splitter.dart`) with
+   no Flutter import, so its tests run without a Flutter SDK at all. It was
+   moved out of `app_database.dart` for exactly that reason.
+
 ## Decisions this scaffold locks
 
 1. **`sqflite`, not `drift`.** Six tables and hand-written queries. No code

@@ -9,6 +9,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'sql_splitter.dart';
+
 /// The one and only astrologer who owns this phone.
 class AstrologerProfile {
   const AstrologerProfile({
@@ -44,38 +46,17 @@ class AstrologerProfile {
       );
 
   Map<String, Object?> toRow() => <String, Object?>{
-    'id': 1,
-    'name': name,
-    'firm_name': firmName,
-    'phone': phone,
-    'email': email,
-    'address': address,
-    'logo_path': logoPath,
-    'signature_path': signaturePath,
-    'footer_note': footerNote,
-    'updated_at': DateTime.now().toUtc().toIso8601String(),
-  };
-}
-
-/// Splits a SQL script into statements.
-///
-/// Comment lines are removed **before** splitting. Splitting first and then
-/// discarding chunks that start with `--` drops any statement preceded by a
-/// comment — which silently cost two tables in review before this was a
-/// separate, tested function.
-///
-/// The schema contains no triggers or functions, so splitting on `;` is safe.
-/// If that ever changes, this must move to a real statement splitter.
-List<String> splitSqlStatements(String script) {
-  final withoutComments = script
-      .split('\n')
-      .where((line) => !line.trimLeft().startsWith('--'))
-      .join('\n');
-  return withoutComments
-      .split(';')
-      .map((s) => s.trim())
-      .where((s) => s.isNotEmpty)
-      .toList();
+        'id': 1,
+        'name': name,
+        'firm_name': firmName,
+        'phone': phone,
+        'email': email,
+        'address': address,
+        'logo_path': logoPath,
+        'signature_path': signaturePath,
+        'footer_note': footerNote,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      };
 }
 
 class AppDatabase {

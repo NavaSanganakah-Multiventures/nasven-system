@@ -4,7 +4,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nasven_astrology_offline/data/app_database.dart';
+import 'package:nasven_astrology_offline/data/sql_splitter.dart';
 
 void main() {
   late String schema;

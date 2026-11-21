@@ -1,0 +1,471 @@
+{
+ "configVersion": 2,
+ "packages": [
+  {
+   "name": "nasven_astrology_offline",
+   "rootUri": "../",
+   "packageUri": "lib/",
+   "languageVersion": "3.5"
+  },
+  {
+   "name": "flutter",
+   "rootUri": "file:///scratch/work/flutter-src/packages/flutter",
+   "packageUri": "lib/",
+   "languageVersion": "3.8"
+  },
+  {
+   "name": "flutter_test",
+   "rootUri": "file:///scratch/work/flutter-src/packages/flutter_test",
+   "packageUri": "lib/",
+   "languageVersion": "3.8"
+  },
+  {
+   "name": "flutter_web_plugins",
+   "rootUri": "file:///scratch/work/flutter-src/packages/flutter_web_plugins",
+   "packageUri": "lib/",
+   "languageVersion": "3.8"
+  },
+  {
+   "name": "_fe_analyzer_shared",
+   "rootUri": "file:///scratch/work/vendor/_fe_analyzer_shared",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "analyzer",
+   "rootUri": "file:///scratch/work/vendor/analyzer",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "args",
+   "rootUri": "file:///scratch/work/vendor/args",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "async",
+   "rootUri": "file:///scratch/work/vendor/async",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "boolean_selector",
+   "rootUri": "file:///scratch/work/vendor/boolean_selector",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "cli_config",
+   "rootUri": "file:///scratch/work/vendor/cli_config",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "cli_util",
+   "rootUri": "file:///scratch/work/vendor/cli_util",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "code_assets",
+   "rootUri": "file:///scratch/work/vendor/code_assets",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "collection",
+   "rootUri": "file:///scratch/work/vendor/collection",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "convert",
+   "rootUri": "file:///scratch/work/vendor/convert",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "coverage",
+   "rootUri": "file:///scratch/work/vendor/coverage",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "crypto",
+   "rootUri": "file:///scratch/work/vendor/crypto",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "ffi",
+   "rootUri": "file:///scratch/work/vendor/ffi",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "file",
+   "rootUri": "file:///scratch/work/vendor/file",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "flutter_lints",
+   "rootUri": "file:///scratch/work/vendor/flutter_lints",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "frontend_server_client",
+   "rootUri": "file:///scratch/work/vendor/frontend_server_client",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "glob",
+   "rootUri": "file:///scratch/work/vendor/glob",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "hooks",
+   "rootUri": "file:///scratch/work/vendor/hooks",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "http_multi_server",
+   "rootUri": "file:///scratch/work/vendor/http_multi_server",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "http_parser",
+   "rootUri": "file:///scratch/work/vendor/http_parser",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "io",
+   "rootUri": "file:///scratch/work/vendor/io",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "jni",
+   "rootUri": "file:///scratch/work/vendor/jni",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "jni_flutter",
+   "rootUri": "file:///scratch/work/vendor/jni_flutter",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "jni_util",
+   "rootUri": "file:///scratch/work/vendor/jni_util",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "lints",
+   "rootUri": "file:///scratch/work/vendor/lints",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "logging",
+   "rootUri": "file:///scratch/work/vendor/logging",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "matcher",
+   "rootUri": "file:///scratch/work/vendor/matcher",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "meta",
+   "rootUri": "file:///scratch/work/vendor/meta",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "mime",
+   "rootUri": "file:///scratch/work/vendor/mime",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "node_preamble",
+   "rootUri": "file:///scratch/work/vendor/node_preamble",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "objective_c",
+   "rootUri": "file:///scratch/work/vendor/objective_c",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "package_config",
+   "rootUri": "file:///scratch/work/vendor/package_config",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "path",
+   "rootUri": "file:///scratch/work/vendor/path",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "path_provider",
+   "rootUri": "file:///scratch/work/vendor/path_provider",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "path_provider_android",
+   "rootUri": "file:///scratch/work/vendor/path_provider_android",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "path_provider_foundation",
+   "rootUri": "file:///scratch/work/vendor/path_provider_foundation",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "path_provider_linux",
+   "rootUri": "file:///scratch/work/vendor/path_provider_linux",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "path_provider_platform_interface",
+   "rootUri": "file:///scratch/work/vendor/path_provider_platform_interface",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "path_provider_windows",
+   "rootUri": "file:///scratch/work/vendor/path_provider_windows",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "platform",
+   "rootUri": "file:///scratch/work/vendor/platform",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "plugin_platform_interface",
+   "rootUri": "file:///scratch/work/vendor/plugin_platform_interface",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "pool",
+   "rootUri": "file:///scratch/work/vendor/pool",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "pub_semver",
+   "rootUri": "file:///scratch/work/vendor/pub_semver",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "record_use",
+   "rootUri": "file:///scratch/work/vendor/record_use",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "shelf",
+   "rootUri": "file:///scratch/work/vendor/shelf",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "shelf_packages_handler",
+   "rootUri": "file:///scratch/work/vendor/shelf_packages_handler",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "shelf_static",
+   "rootUri": "file:///scratch/work/vendor/shelf_static",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "shelf_web_socket",
+   "rootUri": "file:///scratch/work/vendor/shelf_web_socket",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "source_map_stack_trace",
+   "rootUri": "file:///scratch/work/vendor/source_map_stack_trace",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "source_maps",
+   "rootUri": "file:///scratch/work/vendor/source_maps",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "source_span",
+   "rootUri": "file:///scratch/work/vendor/source_span",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "sqflite",
+   "rootUri": "file:///scratch/work/vendor/sqflite",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "sqflite_android",
+   "rootUri": "file:///scratch/work/vendor/sqflite_android",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "sqflite_common",
+   "rootUri": "file:///scratch/work/vendor/sqflite_common",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "sqflite_darwin",
+   "rootUri": "file:///scratch/work/vendor/sqflite_darwin",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "sqflite_platform_interface",
+   "rootUri": "file:///scratch/work/vendor/sqflite_platform_interface",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "stack_trace",
+   "rootUri": "file:///scratch/work/vendor/stack_trace",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "stream_channel",
+   "rootUri": "file:///scratch/work/vendor/stream_channel",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "string_scanner",
+   "rootUri": "file:///scratch/work/vendor/string_scanner",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "synchronized",
+   "rootUri": "file:///scratch/work/vendor/synchronized",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "term_glyph",
+   "rootUri": "file:///scratch/work/vendor/term_glyph",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "test",
+   "rootUri": "file:///scratch/work/vendor/test",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "test_api",
+   "rootUri": "file:///scratch/work/vendor/test_api",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "test_core",
+   "rootUri": "file:///scratch/work/vendor/test_core",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "typed_data",
+   "rootUri": "file:///scratch/work/vendor/typed_data",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "vm_service",
+   "rootUri": "file:///scratch/work/vendor/vm_service",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "watcher",
+   "rootUri": "file:///scratch/work/vendor/watcher",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "web",
+   "rootUri": "file:///scratch/work/vendor/web",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "web_socket",
+   "rootUri": "file:///scratch/work/vendor/web_socket",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "web_socket_channel",
+   "rootUri": "file:///scratch/work/vendor/web_socket_channel",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "webkit_inspection_protocol",
+   "rootUri": "file:///scratch/work/vendor/webkit_inspection_protocol",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "xdg_directories",
+   "rootUri": "file:///scratch/work/vendor/xdg_directories",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  },
+  {
+   "name": "yaml",
+   "rootUri": "file:///scratch/work/vendor/yaml",
+   "packageUri": "lib/",
+   "languageVersion": "3.0"
+  }
+ ],
+ "generator": "hand-built",
+ "generatorVersion": "3.14.1",
+ "flutterRoot": "/scratch/work/flutter-src",
+ "flutterVersion": "sparse"
+}
