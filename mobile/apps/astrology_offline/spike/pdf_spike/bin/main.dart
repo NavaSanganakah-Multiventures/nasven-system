@@ -1,8 +1,18 @@
 import 'dart:io';
+
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
-const fontPath = '/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf';
+const _defaultFontPath =
+    '/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf';
+
+/// Override with `FONT_PATH=/path/to/font.ttf dart run bin/main.dart` on a
+/// machine where the Noto Devanagari face lives somewhere else.
+final fontPath = Platform.environment['FONT_PATH'] ?? _defaultFontPath;
+
+/// Written beside the script by default, so a clean checkout can reproduce it.
+const outDir = 'build';
+const outFile = '$outDir/devanagari-spike.pdf';
 
 final samples = <String>[
   'नवसंगणक ज्योतिष — कुंडली रिपोर्ट',
@@ -15,7 +25,15 @@ final samples = <String>[
 ];
 
 void main() async {
-  final font = pw.Font.ttf(File(fontPath).readAsBytesSync().buffer.asByteData());
+  final fontFile = File(fontPath);
+  if (!fontFile.existsSync()) {
+    stderr.writeln(
+      'Font not found: $fontPath\n'
+      'Install fonts-noto-devanagari, or pass FONT_PATH=/path/to/font.ttf',
+    );
+    exit(2);
+  }
+  final font = pw.Font.ttf(fontFile.readAsBytesSync().buffer.asByteData());
   final doc = pw.Document();
   doc.addPage(
     pw.Page(
@@ -30,9 +48,14 @@ void main() async {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text('पं. उदाहरण ज्योतिषी', style: pw.TextStyle(font: font, fontSize: 16)),
-                pw.Text('ग्राम सुथलिया, ज़िला राजगढ़ (म.प्र.) · 98xxxxxxxx',
-                    style: pw.TextStyle(font: font, fontSize: 9)),
+                pw.Text(
+                  'पं. उदाहरण ज्योतिषी',
+                  style: pw.TextStyle(font: font, fontSize: 16),
+                ),
+                pw.Text(
+                  'ग्राम सुथलिया, ज़िला राजगढ़ (म.प्र.) · 98xxxxxxxx',
+                  style: pw.TextStyle(font: font, fontSize: 9),
+                ),
               ],
             ),
           ),
@@ -43,12 +66,16 @@ void main() async {
               child: pw.Text(s, style: pw.TextStyle(font: font, fontSize: 12)),
             ),
           pw.Divider(),
-          pw.Text('Powered by NASVEN', style: pw.TextStyle(font: font, fontSize: 8)),
+          pw.Text(
+            'Powered by NASVEN',
+            style: pw.TextStyle(font: font, fontSize: 8),
+          ),
         ],
       ),
     ),
   );
   final bytes = await doc.save();
-  File('/scratch/work/pdfspike/out.pdf').writeAsBytesSync(bytes);
-  stdout.writeln('written ${bytes.length} bytes');
+  Directory(outDir).createSync(recursive: true);
+  File(outFile).writeAsBytesSync(bytes);
+  stdout.writeln('written $outFile (${bytes.length} bytes)');
 }
