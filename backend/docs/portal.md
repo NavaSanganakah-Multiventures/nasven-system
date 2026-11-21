@@ -125,6 +125,20 @@ from a model or a header. Every response is `{ success, data }` or `{ data }`; e
 token is ever accepted or stored. Access tokens are minted per call with a 1-hour TTL and are
 never persisted, cached, logged or returned.
 
+### Quote Payments & Receipts (P4)
+
+| Method | Path | Purpose |
+| ------ | ---- | ------- |
+| POST | `/quotes/:quoteId/pay?orgId=` | Submit payment details/UTR for an ACCEPTED quote `{ paymentMethod, paymentReference?, notes? }` |
+| GET | `/quotes/:quoteId/payments?orgId=` | List payment attempts and statuses for a specific quote |
+| GET | `/payments?orgId=` | List payments and receipts for the client organization (or all orgs if Superadmin) |
+| GET | `/payments/:id?orgId=` | Get payment receipt details and verification status by ID |
+| POST | `/payments/:id/verify` | Director / Superadmin verifies funds receipt and issues official receipt number |
+| POST | `/payments/:id/reject` | Director / Superadmin rejects invalid payment reference with reason `{ reason }` |
+
+**Payment Methods:** `UPI`, `BANK_TRANSFER`, `RAZORPAY`, `CASH`.
+**Payment Statuses:** `PENDING_VERIFICATION`, `VERIFIED`, `REJECTED`, `REFUNDED`.
+
 ### AI Staff Policy Catalogue Registration (Rule 16 §5)
 
 Registered in `modules/ai-staff/policy.catalog.ts`:

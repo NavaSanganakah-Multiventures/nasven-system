@@ -15,6 +15,7 @@ import { PortalTasksController } from './portal.tasks.controller';
 import { PortalMilestonesController } from './portal.milestones.controller';
 import { PortalPmExtrasController } from './portal.pm.extras.controller';
 import { PortalGithubController } from './portal.github.controller';
+import { PortalPaymentsController } from './portal.payments.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
 import { portalRbacMiddleware } from './portal.auth';
@@ -82,3 +83,11 @@ portalRouter.get('/integrations/status', PortalIntegrationsController.status);
 portalRouter.post('/integrations/:provider/test', PortalIntegrationsController.test);
 // Offboard is Director/Superadmin Human-Only (Rule 16 §4)
 portalRouter.post('/clients/:id/offboard', superAdminOnlyMiddleware(), PortalIntegrationsController.offboard);
+
+// Quote Payments & Invoicing (Phase 4 / P4)
+portalRouter.post('/quotes/:quoteId/pay', PortalPaymentsController.submitPayment);
+portalRouter.get('/quotes/:quoteId/payments', PortalPaymentsController.listForQuote);
+portalRouter.get('/payments', PortalPaymentsController.list);
+portalRouter.get('/payments/:id', PortalPaymentsController.get);
+portalRouter.post('/payments/:id/verify', superAdminOnlyMiddleware(), PortalPaymentsController.verify);
+portalRouter.post('/payments/:id/reject', superAdminOnlyMiddleware(), PortalPaymentsController.reject);
