@@ -56,8 +56,9 @@ function byWhom(entry: PortalAuditEntry): ActivityItem['by'] {
   const meta = (entry.meta || {}) as Record<string, any>;
   if (
     actorStr.includes('NASVEN') ||
-    actorStr.includes('SUPERADMIN') ||
-    actorStr.includes('ADMIN') ||
+    actorStr === 'SUPERADMIN' ||
+    actorStr.endsWith('@NASVEN.COM') ||
+    actorStr.endsWith('@NAVASANGANAKAH.COM') ||
     meta.role === 'SUPERADMIN' ||
     meta.by === 'NASVEN'
   ) {
