@@ -1,0 +1,19 @@
+name: webview_print_spike
+description: >-
+  Spike only. Proves that the Android WebView print pipeline shapes Devanagari
+  correctly and produces a printable PDF. Not part of the app build.
+publish_to: none
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_inappwebview: ^6.1.5
+
+flutter:
+  assets:
+    - assets/report/report_template.html
+    - assets/fonts/NotoSansDevanagari-Regular.ttf

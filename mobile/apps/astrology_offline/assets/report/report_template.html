@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>जन्म कुंडली रिपोर्ट</title>
+<style>
+  @font-face {
+    font-family: 'NotoDeva';
+    src: url(data:font/ttf;base64,{{FONT_B64}}) format('truetype');
+    font-weight: normal;
+  }
+  @page { size: A4; margin: 14mm 12mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: 'NotoDeva', sans-serif; font-size: 11pt; color: #1a1a1a; margin: 0; }
+  .sheet { width: 100%; }
+  .head { border: 1.2pt solid #8a6d3b; padding: 6mm 5mm; display: flex; justify-content: space-between; align-items: center; }
+  .head .name { font-size: 17pt; font-weight: 700; color: #6b4f1d; }
+  .head .meta { font-size: 8.5pt; line-height: 1.5; color: #4a4a4a; }
+  .head .logo { width: 16mm; height: 16mm; border: 1pt dashed #8a6d3b; border-radius: 50%;
+                display: flex; align-items: center; justify-content: center; font-size: 8pt; color: #8a6d3b; }
+  h2 { font-size: 12pt; margin: 6mm 0 2mm; color: #6b4f1d; border-bottom: 0.6pt solid #d8c9a8; padding-bottom: 1.5mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+  th, td { border: 0.5pt solid #cbb894; padding: 1.6mm 2mm; text-align: left; }
+  th { background: #f3ece0; font-weight: 700; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .panchang { display: flex; gap: 6mm; font-size: 9.5pt; flex-wrap: wrap; }
+  .panchang span b { color: #6b4f1d; }
+  .samples { font-size: 10pt; line-height: 1.9; }
+  .foot { margin-top: 8mm; border-top: 0.6pt solid #d8c9a8; padding-top: 2mm;
+          display: flex; justify-content: space-between; font-size: 7.5pt; color: #6a6a6a; }
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <div class="head">
+    <div>
+      <div class="name">पं. उदाहरण ज्योतिषी</div>
+      <div class="meta">
+        ग्राम सुथलिया, ज़िला राजगढ़ (म.प्र.) 465677<br>
+        दूरभाष 98765 43210 · उदाहरण@ज्योतिष.भारत
+      </div>
+    </div>
+    <div class="logo">लोगो</div>
+  </div>
+
+  <h2>जन्म विवरण</h2>
+  <div class="panchang">
+    <span><b>नाम:</b> उदाहरण कुमार</span>
+    <span><b>तिथि:</b> 16 अक्टूबर 2026</span>
+    <span><b>समय:</b> 15:17:35 IST</span>
+    <span><b>स्थान:</b> सुथलिया, राजगढ़</span>
+  </div>
+
+  <h2>ग्रह स्थिति</h2>
+  <table>
+    <thead>
+      <tr><th>ग्रह</th><th>राशि</th><th>अंश</th><th>नक्षत्र</th><th>पद</th><th>भाव</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>सूर्य</td><td>कन्या</td><td class="num">28°49'</td><td>चित्रा</td><td class="num">2</td><td class="num">8</td></tr>
+      <tr><td>चन्द्र</td><td>धनु</td><td class="num">4°13'</td><td>मूल</td><td class="num">2</td><td class="num">11</td></tr>
+      <tr><td>मंगल</td><td>कर्क</td><td class="num">16°12'</td><td>पुष्य</td><td class="num">4</td><td class="num">6</td></tr>
+      <tr><td>बुध</td><td>तुला</td><td class="num">23°24'</td><td>विशाखा</td><td class="num">2</td><td class="num">9</td></tr>
+      <tr><td>गुरु</td><td>कर्क</td><td class="num">27°57'</td><td>आश्लेषा</td><td class="num">4</td><td class="num">6</td></tr>
+      <tr><td>शुक्र</td><td>तुला</td><td class="num">10°56'</td><td>स्वाति</td><td class="num">2</td><td class="num">9</td></tr>
+      <tr><td>शनि</td><td>मीन</td><td class="num">16°10'</td><td>उत्तराभाद्रपद</td><td class="num">4</td><td class="num">2</td></tr>
+      <tr><td>राहु</td><td>कन्या</td><td class="num">19°31'</td><td>हस्त</td><td class="num">3</td><td class="num">8</td></tr>
+      <tr><td>केतु</td><td>मीन</td><td class="num">19°31'</td><td>रेवती</td><td class="num">1</td><td class="num">2</td></tr>
+    </tbody>
+  </table>
+
+  <h2>पंचांग</h2>
+  <div class="panchang">
+    <span><b>तिथि:</b> द्वितीया</span>
+    <span><b>नक्षत्र:</b> रोहिणी</span>
+    <span><b>योग:</b> वृद्धि</span>
+    <span><b>करण:</b> गर</span>
+    <span><b>वार:</b> शुक्रवार</span>
+    <span><b>सूर्योदय:</b> 06:24</span>
+    <span><b>सूर्यास्त:</b> 17:58</span>
+  </div>
+
+  <h2>दशा</h2>
+  <table>
+    <thead><tr><th>महादशा</th><th>अंतर्दशा</th><th>प्रारंभ</th><th>समाप्ति</th></tr></thead>
+    <tbody>
+      <tr><td>केतु</td><td>चन्द्र</td><td class="num">04-07-2026</td><td class="num">02-02-2027</td></tr>
+      <tr><td>केतु</td><td>मंगल</td><td class="num">02-02-2027</td><td class="num">01-07-2027</td></tr>
+    </tbody>
+  </table>
+
+  <h2>संयुक्ताक्षर एवं मात्रा परीक्षण</h2>
+  <div class="samples">
+    क्ष त्र ज्ञ श्र द्व द्ध क्त र्म · सूर्य धर्म कर्म श्री विद्या स्थिति दृष्टि प्रकृति<br>
+    कि की कु कू के कै को कौ कं कः · हिंदी संस्कृत कुंडली द्वितीया<br>
+    ॐ गं गणपतये नमः · श्री सूर्याय नमः · अंक ०१२३४५६७८९
+  </div>
+
+  <div class="foot">
+    <span>Powered by NASVEN · nasven.com</span>
+    <span>पृष्ठ 1 / 1</span>
+  </div>
+
+</div>
+</body>
+</html>
