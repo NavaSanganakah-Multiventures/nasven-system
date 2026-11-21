@@ -42,6 +42,11 @@ export default function ClientPortalPage() {
   const [activeTab, setActiveTab] = useState<'kanban' | 'milestones' | 'issues' | 'timesheets' | 'requests' | 'payments' | 'timeline' | 'runs' | 'github' | 'vault'>('kanban');
   const [payingQuote, setPayingQuote] = useState<ClientQuote | null>(null);
 
+  useEffect(() => {
+    // Clear paying quote when switching sessions, accounts, or logging out
+    setPayingQuote(null);
+  }, [token, user?.orgId]);
+
   const [tasks, setTasks] = useState<any[]>([]);
   const [milestones, setMilestones] = useState<any[]>([]);
   const [issues, setIssues] = useState<any[]>([]);

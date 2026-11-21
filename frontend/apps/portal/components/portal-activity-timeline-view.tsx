@@ -24,16 +24,30 @@ export function PortalActivityTimelineView({ token }: { token: string }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let mounted = true;
     (async () => {
       setLoading(true);
-      const [items, sum] = await Promise.all([
-        PortalRequestsApi.getActivity(token),
-        PortalRequestsApi.getActivitySummary(token),
-      ]);
-      setActivities(items);
-      setSummary(sum);
-      setLoading(false);
+      try {
+        const [items, sum] = await Promise.all([
+          PortalRequestsApi.getActivity(token),
+          PortalRequestsApi.getActivitySummary(token),
+        ]);
+        if (mounted) {
+          setActivities(items);
+          setSummary(sum);
+        }
+      } catch (err) {
+        console.error('[PortalActivityTimeline] Failed to load activity feed:', err);
+      } finally {
+        if (mounted) {
+          setLoading(false);
+        }
+      }
     })();
+
+    return () => {
+      mounted = false;
+    };
   }, [token]);
 
   return (
