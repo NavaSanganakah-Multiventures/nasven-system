@@ -15,6 +15,7 @@ import { PortalTasksController } from './portal.tasks.controller';
 import { PortalMilestonesController } from './portal.milestones.controller';
 import { PortalPmExtrasController } from './portal.pm.extras.controller';
 import { PortalGithubController } from './portal.github.controller';
+import { PortalActivityController } from './portal.activity.controller';
 import { PortalRequestsController } from './portal.requests.controller';
 import { PortalIntakeController } from './portal.intake.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
@@ -100,3 +101,7 @@ portalRouter.post('/requests/:requestId/quotes', superAdminOnlyMiddleware(), Por
 portalRouter.get('/requests/:requestId/quotes', PortalRequestsController.listQuotes);
 portalRouter.post('/requests/:requestId/quotes/:quoteId/accept', PortalRequestsController.acceptQuote);
 portalRouter.post('/requests/:requestId/decline', PortalRequestsController.decline);
+
+// Client activity timeline & counts (P3) — read-only, own org only
+portalRouter.get('/activity', PortalActivityController.timeline);
+portalRouter.get('/activity/summary', PortalActivityController.summary);
