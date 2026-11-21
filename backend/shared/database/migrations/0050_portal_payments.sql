@@ -49,4 +49,6 @@ BEGIN
     END IF;
 END $$;
 
+CREATE SEQUENCE IF NOT EXISTS portal_receipt_seq START 1;
+
 COMMIT;

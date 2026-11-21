@@ -130,26 +130,18 @@ export class PortalPaymentsService {
       throw new Error(`Only a PENDING_VERIFICATION payment can be verified (current status: ${payment.status})`);
     }
 
-    const now = new Date();
-    const yyyymm = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const countRes = await db.query<{ count: string }>(
-      `SELECT COUNT(*)::text AS count FROM portal_payments WHERE receipt_number LIKE $1`,
-      [`REC-NASVEN-${yyyymm}-%`]
-    );
-    const seq = String(Number(countRes.rows[0]?.count || 0) + 1).padStart(4, '0');
-    const suffix = paymentId.replace(/-/g, '').slice(0, 4).toUpperCase();
-    const receiptNumber = `REC-NASVEN-${yyyymm}-${seq}-${suffix}`;
-
     const res = await db.query<PortalPaymentRow>(
       `UPDATE portal_payments
        SET status = 'VERIFIED',
-           receipt_number = $1,
+           receipt_number = 'REC-NASVEN-' || to_char(CURRENT_TIMESTAMP, 'YYYYMM') || '-' ||
+             lpad(nextval('portal_receipt_seq')::text, 4, '0') || '-' ||
+             upper(left(replace(id::text, '-', ''), 4)),
            verified_at = CURRENT_TIMESTAMP,
-           verified_by = $2,
+           verified_by = $1,
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $3
+       WHERE id = $2
        RETURNING *`,
-      [receiptNumber, superadminUserId, paymentId]
+      [superadminUserId, paymentId]
     );
 
     const verified = res.rows[0];
@@ -160,7 +152,7 @@ export class PortalPaymentsService {
       actorType: 'HUMAN',
       action: 'PORTAL_PAYMENT_VERIFIED',
       target: `payment:${paymentId}`,
-      meta: { receiptNumber, totalPaise: Number(verified.total_paise) },
+      meta: { receiptNumber: verified.receipt_number, totalPaise: Number(verified.total_paise) },
     });
 
     return toPublicPayment(verified);
