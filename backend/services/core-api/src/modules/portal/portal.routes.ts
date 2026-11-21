@@ -15,6 +15,7 @@ import { PortalTasksController } from './portal.tasks.controller';
 import { PortalMilestonesController } from './portal.milestones.controller';
 import { PortalPmExtrasController } from './portal.pm.extras.controller';
 import { PortalGithubController } from './portal.github.controller';
+import { PortalPaymentsController } from './portal.payments.controller';
 import { PortalActivityController } from './portal.activity.controller';
 import { PortalRequestsController } from './portal.requests.controller';
 import { PortalIntakeController } from './portal.intake.controller';
@@ -105,3 +106,11 @@ portalRouter.post('/requests/:requestId/decline', PortalRequestsController.decli
 // Client activity timeline & counts (P3) — read-only, own org only
 portalRouter.get('/activity', PortalActivityController.timeline);
 portalRouter.get('/activity/summary', PortalActivityController.summary);
+
+// Quote Payments & Invoicing (Phase 4 / P4)
+portalRouter.post('/quotes/:quoteId/pay', PortalPaymentsController.submitPayment);
+portalRouter.get('/quotes/:quoteId/payments', PortalPaymentsController.listForQuote);
+portalRouter.get('/payments', PortalPaymentsController.list);
+portalRouter.get('/payments/:id', PortalPaymentsController.get);
+portalRouter.post('/payments/:id/verify', superAdminOnlyMiddleware(), PortalPaymentsController.verify);
+portalRouter.post('/payments/:id/reject', superAdminOnlyMiddleware(), PortalPaymentsController.reject);
