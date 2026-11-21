@@ -45,10 +45,12 @@ device, which is the next step.
 
 1. The font travels **inside** the document as base64. A `file://` reference does
    not survive printing on every Android version.
-2. One font is not enough. Noto Sans Devanagari has no Latin digits or degree
-   sign; the Chromium run only rendered them because the CSS stack fell back to
-   a second face. The template must declare an explicit Latin fallback and the
-   app must ship that face.
+2. **One font is not enough, and a platform fallback is not a plan.** Noto Sans
+   Devanagari has no Latin digits and no degree sign. The template now embeds a
+   second face (Noto Sans) and declares it explicitly. Verified: `pdffonts`
+   reports both `AAAAAA+NotoSansDevanagari-Regular` and
+   `BAAAAA+NotoSans-Regular` embedded and subset in the output PDF, so the
+   digits no longer depend on whatever font the device happens to have.
 3. Report layout lives in HTML, not Flutter widgets. Branding per astrologer is
    a token substitution in the template, not a code path.
 
