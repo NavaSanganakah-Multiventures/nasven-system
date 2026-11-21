@@ -35,4 +35,18 @@ CREATE INDEX IF NOT EXISTS idx_portal_payments_org_status
 CREATE INDEX IF NOT EXISTS idx_portal_payments_quote
     ON portal_payments (quote_id);
 
+CREATE UNIQUE INDEX IF NOT EXISTS uq_portal_payments_quote_verified
+    ON portal_payments (org_id, quote_id) WHERE status = 'VERIFIED';
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'portal_quotes') THEN
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_portal_payments_quote') THEN
+            ALTER TABLE portal_payments
+                ADD CONSTRAINT fk_portal_payments_quote
+                FOREIGN KEY (quote_id) REFERENCES portal_quotes(id) ON DELETE CASCADE;
+        END IF;
+    END IF;
+END $$;
+
 COMMIT;

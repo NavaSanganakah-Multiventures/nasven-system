@@ -37,8 +37,8 @@ export class PortalPaymentsService {
 
     // 2. Guard against duplicate verified payments
     const existingPayment = await db.query(
-      `SELECT id, status FROM portal_payments WHERE quote_id = $1 AND status = 'VERIFIED'`,
-      [quoteId]
+      `SELECT id, status FROM portal_payments WHERE org_id = $1 AND quote_id = $2 AND status = 'VERIFIED'`,
+      [orgId, quoteId]
     );
     if (existingPayment.rows.length > 0) {
       throw new Error('This quote already has a verified payment on record');
@@ -126,7 +126,9 @@ export class PortalPaymentsService {
     if (check.rows.length === 0) throw new Error('Payment record not found');
 
     const payment = check.rows[0];
-    if (payment.status === 'VERIFIED') throw new Error('Payment is already verified');
+    if (payment.status !== 'PENDING_VERIFICATION') {
+      throw new Error(`Only a PENDING_VERIFICATION payment can be verified (current status: ${payment.status})`);
+    }
 
     const now = new Date();
     const yyyymm = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -172,12 +174,10 @@ export class PortalPaymentsService {
       `UPDATE portal_payments
        SET status = 'REJECTED',
            rejection_reason = $1,
-           verified_at = CURRENT_TIMESTAMP,
-           verified_by = $2,
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $3
+       WHERE id = $2
        RETURNING *`,
-      [reason, superadminUserId, paymentId]
+      [reason, paymentId]
     );
 
     const rejected = res.rows[0];
