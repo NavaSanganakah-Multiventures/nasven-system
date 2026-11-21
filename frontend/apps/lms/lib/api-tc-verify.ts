@@ -4,6 +4,8 @@
  * Direct public verification against sovereign VPS gateway (No auth required)
  */
 
+import { API_BASE_URL } from './api-client';
+
 export interface VerifiedTcData {
   tc_number: string;
   issue_date: string;
@@ -22,15 +24,18 @@ export interface VerifiedTcData {
 
 export async function verifyTransferCertificate(
   tcNumOrHash: string
-): Promise<{ success: boolean; valid: boolean; data?: VerifiedTcData; message?: string }> {
+): Promise<{ success: boolean; valid: boolean; ambiguous?: boolean; data?: VerifiedTcData; message?: string }> {
   try {
     const query = encodeURIComponent(tcNumOrHash.trim());
-    const res = await fetch(`/api/v1/lms/school/tc/verify/${query}`);
+    // Direct call against API gateway with fallback
+    const base = API_BASE_URL || '/api/v1';
+    const res = await fetch(`${base}/lms/school/tc/verify/${query}`);
     const json = await res.json().catch(() => null);
     if (!res.ok || !json?.success) {
       return {
         success: false,
         valid: false,
+        ambiguous: Boolean(json?.ambiguous),
         message: json?.message || 'प्रमाण-पत्र आधिकारिक पंजी में नहीं मिला या अमान्य है।',
       };
     }
