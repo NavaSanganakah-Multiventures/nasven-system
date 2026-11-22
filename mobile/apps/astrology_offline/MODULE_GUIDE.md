@@ -55,6 +55,10 @@ Plan: `PLAN.md` in this folder.
 | Backup service & Rule 17 sync settings | `lib/data/backup_service.dart` |
 | Backup & Sync settings hub | `lib/screens/backup_screen.dart` |
 | Backup & Sync test suite | `test/backup_test.dart` |
+| Modern Vedic Material 3 Theme | `lib/theme/app_theme.dart` |
+| Live Sky Gochar & Transit screen | `lib/screens/live_gochar_screen.dart` |
+| 4-Tab Bottom Navigation Shell | `lib/screens/home_shell_screen.dart` |
+| Theme & Gochar test suite | `test/theme_test.dart` |
 | CI | `.github/workflows/mobile.yml` |
 
 ## Platform folders are generated, not committed
