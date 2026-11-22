@@ -6,13 +6,13 @@ import 'package:nasven_astrology_offline/sync/sync_envelope.dart';
 
 void main() {
   group('SyncEnvelope', () {
-    final envelope = SyncEnvelope(
+    const envelope = SyncEnvelope(
       id: '3f0c8d2e-1111-4222-8333-444455556666',
       table: 'clients',
       orgId: 'org-1',
       createdAt: '2026-11-01T05:00:00Z',
       updatedAt: '2026-11-22T05:00:00Z',
-      payload: const {'name': 'Test Jataka'},
+      payload: {'name': 'Test Jataka'},
     );
 
     test('serialises with the exact wire names the rule specifies', () {

@@ -237,13 +237,13 @@ void main() {
       final queue = FakeQueue()
         ..localUpdatedAtById['fee'] = '2026-11-20T05:00:00Z'
         ..moneyTables.add('consultations');
-      final remote = SyncEnvelope(
+      const remote = SyncEnvelope(
         id: 'fee',
         table: 'consultations',
         orgId: 'org-1',
         createdAt: '2026-11-01T05:00:00Z',
         updatedAt: '2026-11-22T05:00:00Z',
-        payload: const {'fee_paise': 50000},
+        payload: {'fee_paise': 50000},
       );
       final engine = SyncEngine(
         transport: FakeTransport(pullChanges: [remote]),
