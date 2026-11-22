@@ -14,6 +14,8 @@ dependencies:
   path: ^1.9.0
   path_provider: ^2.1.4
   astro_ephemeris: ^0.1.0
+  # AES-GCM + PBKDF2 for the encrypted backup envelope (Rule 02 / Rule 17).
+  cryptography: ^2.7.0
 
 dev_dependencies:
   flutter_test:

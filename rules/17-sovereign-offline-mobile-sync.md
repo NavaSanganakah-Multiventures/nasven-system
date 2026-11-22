@@ -81,3 +81,31 @@
    - The user logs in with their universal NASVEN account credentials.
    - The mobile application binds to the active `org_id`.
    - If an astrologer switches organizations, local data for each organization is mathematically partitioned by `org_id` within the local SQLite storage.
+
+---
+
+## 6. Device Data Safety (डिवाइस डेटा सुरक्षा — अनिवार्य)
+
+1. **Backups are sealed before they leave the app sandbox.**
+   - A backup holds a client's name, date/time of birth and place — the most
+     sensitive record the astrologer owns (Rule 02).
+   - Every backup is encrypted with **AES-256-GCM** under a key derived from the
+     user's passphrase with **PBKDF2-HMAC-SHA256** (per-file random salt, never
+     stored). The envelope records only format, KDF, iterations, salt, nonce and
+     MAC — no client data in clear text.
+   - A wrong passphrase and a tampered file are the same failure: the restore is
+     refused loudly, never partially applied.
+   - Plaintext `.json` backups written by older builds are **read-only legacy**:
+     they may be restored, never produced again.
+
+2. **A chart belongs to the engine build that computed it.**
+   - Every stored chart carries `engine_version`; `is_stale` is set when the app
+     opens with a different build, and such a chart is recomputed on read.
+   - A chart from another build is never displayed as current — the astrologer
+     may already have printed and handed that report to a client.
+   - An unreadable payload is marked stale as well: no payload is better than a
+     wrong one.
+
+3. **The dependency graph is pinned.** `pubspec.lock` is committed for every
+   mobile app (an app is not a library), so a build and CI resolve exactly the
+   versions that were tested.

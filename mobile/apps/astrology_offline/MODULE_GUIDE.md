@@ -1,6 +1,6 @@
 # NASVEN Jyotish — Offline (Android)
 
-**Status: COMPLETE.** All 9 planned milestones and Rule 17 Sovereign Offline Sync implemented and verified with golden test suites.
+**Status: PARTIAL.** The 9 v1 milestones are **IMPLEMENTED** and covered by tests. Rule 17 Sovereign Cloud Sync is **PLANNED** — the app has no network layer at all (no HTTP client, no INTERNET permission); only the on-device sync settings exist. The report pipeline is **PARTIAL**: A4 HTML generation and the print adapter are implemented, on-device printing is not yet verified (spike PR #213).
 
 Product: a fully offline, NASVEN-branded Android chart app sold to astrologers
 as a one-time purchase. No login, no server, no network call. The astrologer's
@@ -53,8 +53,15 @@ Plan: `PLAN.md` in this folder.
 | Report preview screen | `lib/screens/report_preview_screen.dart` |
 | Report generation test suite | `test/report_generator_test.dart` |
 | Backup service & Rule 17 sync settings | `lib/data/backup_service.dart` |
+| Sealed backup envelope (AES-256-GCM + PBKDF2) | `lib/data/backup_crypto.dart` |
+| Backup files on disk (sealed, legacy read) | `lib/data/backup_vault.dart` |
+| Restore flow (pick, unlock, confirm) | `lib/screens/backup_restore_flow.dart` |
+| Passphrase prompt / backup file chooser | `lib/widgets/passphrase_prompt.dart`, `lib/widgets/backup_file_picker.dart` |
 | Backup & Sync settings hub | `lib/screens/backup_screen.dart` |
-| Backup & Sync test suite | `test/backup_test.dart` |
+| Backup, crypto & vault test suite | `test/backup_test.dart`, `test/backup_crypto_test.dart` |
+| Chart cache with staleness law | `lib/data/chart_repository.dart`, `lib/engine/chart_freshness.dart` |
+| Chart payload codec (store/read) | `lib/data/chart_codec.dart` |
+| Chart freshness & codec tests | `test/chart_freshness_test.dart`, `test/chart_codec_test.dart` |
 | Modern Vedic Material 3 Theme | `lib/theme/app_theme.dart` |
 | Live Sky Gochar & Transit screen | `lib/screens/live_gochar_screen.dart` |
 | 4-Tab Bottom Navigation Shell | `lib/screens/home_shell_screen.dart` |
@@ -94,19 +101,27 @@ first APK is built.
    machine. Revisit only if reactive queries become painful.
 2. **Schema is a `.sql` file, not Dart strings.** It can be read, diffed and
    tested like SQL, which is what it is.
-3. **`engine_version` on every chart, `is_stale` flag beside it.** A future
-   engine fix marks old charts instead of silently changing a printed report.
-4. **Money in integer paise.** Guarded by a test.
-5. **No sync columns.** Guarded by a test, so nobody adds `server_id` by habit.
+3. **`engine_version` on every chart, `is_stale` flag beside it.**
+   `ChartRepository` enforces it: a chart from another build is marked stale and
+   recomputed, never shown as current. Marked on app start for all old rows.
+4. **Backups are sealed, not plaintext.** AES-256-GCM under a PBKDF2 key from
+   the user's passphrase; a wrong passphrase or a tampered file fails loudly
+   instead of restoring half a client list.
+5. **Money in integer paise.** Guarded by a test.
+6. **No sync columns.** Guarded by a test, so nobody adds `server_id` by habit.
 
 ## Milestones
 
-- All 9 v1 milestones + Rule 17 Sovereign Cloud Sync completed and verified.
+- All 9 v1 milestones IMPLEMENTED and verified by tests (35 tests passing).
+- Rule 17 cloud sync: PLANNED (settings only, no transport yet).
 
 ## Gates
 
-`flutter analyze`, `flutter test` — wired in CI. They were **not run locally**:
-the build sandbox has no Flutter SDK. The schema itself was validated against
+`flutter analyze`, `flutter test` — wired in CI. On 2026-11-22 both were run
+locally on Flutter 3.50.1 / Dart 3.14.0: `flutter test` = **35 passed**;
+`flutter analyze` = 0 errors, 0 warnings (25 `info`s, all the framework's
+`material.dart` → `material_ui` deprecation notice, app-wide and pre-existing).
+The schema itself was validated against
 SQLite before commit: applied cleanly, inserts succeeded, and the check
 constraints rejected a bad `chart_type`, a negative fee and a duplicate chart.
 
