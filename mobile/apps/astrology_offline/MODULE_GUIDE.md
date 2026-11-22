@@ -20,6 +20,12 @@ Plan: `PLAN.md` in this folder.
 | Schema v1 | `lib/data/schema.sql` |
 | First-run setup | `lib/screens/setup_screen.dart` |
 | Schema guard tests | `test/schema_test.dart` |
+| Vedic & Astronomy constants | `lib/engine/constants.dart` |
+| Lahiri Ayanamsa engine | `lib/engine/ayanamsa.dart` |
+| 9 Planets Sidereal Ephemeris | `lib/engine/ephemeris.dart` |
+| Ascendant (Lagna) engine | `lib/engine/lagna.dart` |
+| D1, Moon, D9 Kundli calculator | `lib/engine/chart_calculator.dart` |
+| Chart engine verification suite | `test/chart_engine_test.dart` |
 | CI | `.github/workflows/mobile.yml` |
 
 ## Platform folders are generated, not committed
@@ -62,7 +68,7 @@ first APK is built.
 
 ## Not yet done
 
-- Chart engine (`astro_ephemeris` + the Vedic layer) — PR `feat/astro-core-charts`
+- Dasha & Panchang engine (Vimshottari + Tithi/Nakshatra/Sunrise) — PR `feat/astro-core-dasha-panchang`
 - Client list and CRUD — PR `feat/mobile-clients`
 - Report template and print — PR `feat/mobile-report-print`
 - CRM, reminders, backup
