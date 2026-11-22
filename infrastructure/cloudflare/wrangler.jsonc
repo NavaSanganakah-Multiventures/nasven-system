@@ -69,6 +69,6 @@
 
   "vars": {
     "NODE_ENV": "production",
-    "RUNTIME": "cloudflare-workers"
+    "RUNTIME": "workers"
   }
 }
