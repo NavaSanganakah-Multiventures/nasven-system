@@ -7,8 +7,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'data/app_database.dart';
-import 'screens/clients_screen.dart';
+import 'screens/home_shell_screen.dart';
 import 'screens/setup_screen.dart';
+import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -68,14 +69,13 @@ class JyotishApp extends StatelessWidget {
     return MaterialApp(
       title: 'NASVEN Jyotish',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8A6D3B)),
-        useMaterial3: true,
-      ),
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: ThemeMode.system,
       initialRoute: hasProfile ? '/home' : '/setup',
       routes: {
         '/setup': (_) => const SetupScreen(),
-        '/home': (_) => const ClientsScreen(),
+        '/home': (_) => const HomeShellScreen(),
       },
     );
   }

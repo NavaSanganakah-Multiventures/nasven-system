@@ -1,4 +1,5 @@
 // Form screen for adding or editing a client in NASVEN Jyotish Offline.
+// Rule 12 compliant (< 250 lines).
 
 import 'package:flutter/material.dart';
 import '../data/client.dart';
@@ -55,17 +56,18 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
     }
   }
 
+  String? _textOrNull(TextEditingController c) =>
+      c.text.trim().isEmpty ? null : c.text.trim();
+
   @override
   void dispose() {
-    _nameController.dispose();
-    _fatherController.dispose();
-    _motherController.dispose();
-    _grandfatherController.dispose();
-    _placeController.dispose();
-    _latController.dispose();
-    _lonController.dispose();
-    _tzController.dispose();
-    _descController.dispose();
+    for (final c in [
+      _nameController, _fatherController, _motherController,
+      _grandfatherController, _placeController, _latController,
+      _lonController, _tzController, _descController,
+    ]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -89,18 +91,15 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
     setState(() => _saving = true);
 
     try {
-      final dobStr = '${_dob.year.toString().padLeft(4, '0')}-'
-          '${_dob.month.toString().padLeft(2, '0')}-'
-          '${_dob.day.toString().padLeft(2, '0')}';
-      final tobStr = '${_tob.hour.toString().padLeft(2, '0')}:'
-          '${_tob.minute.toString().padLeft(2, '0')}:00';
+      final dobStr = '${_dob.year}-${_dob.month.toString().padLeft(2, '0')}-${_dob.day.toString().padLeft(2, '0')}';
+      final tobStr = '${_tob.hour.toString().padLeft(2, '0')}:${_tob.minute.toString().padLeft(2, '0')}:00';
 
       final client = Client(
         id: widget.client?.id,
         name: _nameController.text.trim(),
-        fatherName: _fatherController.text.trim().isEmpty ? null : _fatherController.text.trim(),
-        motherName: _motherController.text.trim().isEmpty ? null : _motherController.text.trim(),
-        grandfatherName: _grandfatherController.text.trim().isEmpty ? null : _grandfatherController.text.trim(),
+        fatherName: _textOrNull(_fatherController),
+        motherName: _textOrNull(_motherController),
+        grandfatherName: _textOrNull(_grandfatherController),
         gender: _gender,
         dob: dobStr,
         tob: tobStr,
@@ -108,7 +107,7 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
         placeName: _placeController.text.trim(),
         lat: double.tryParse(_latController.text) ?? 23.1765,
         lon: double.tryParse(_lonController.text) ?? 75.7885,
-        description: _descController.text.trim().isEmpty ? null : _descController.text.trim(),
+        description: _textOrNull(_descController),
         createdAt: widget.client?.createdAt ?? '',
         updatedAt: '',
       );
@@ -123,6 +122,15 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Widget _input(TextEditingController c, String l, {int lines = 1, String? Function(String?)? validator}) {
+    return TextFormField(
+      controller: c,
+      maxLines: lines,
+      validator: validator,
+      decoration: InputDecoration(labelText: l, border: const OutlineInputBorder()),
+    );
   }
 
   @override
@@ -144,34 +152,17 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            TextFormField(
-              controller: _nameController,
-              decoration: const InputDecoration(labelText: 'जातक का नाम *', border: OutlineInputBorder()),
-              validator: (v) => (v == null || v.trim().isEmpty) ? 'नाम अनिवार्य है' : null,
-            ),
+            _input(_nameController, 'जातक का नाम *', validator: (v) => (v == null || v.trim().isEmpty) ? 'नाम अनिवार्य है' : null),
             const SizedBox(height: 12),
             Row(
               children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _fatherController,
-                    decoration: const InputDecoration(labelText: 'पिता का नाम', border: OutlineInputBorder()),
-                  ),
-                ),
+                Expanded(child: _input(_fatherController, 'पिता का नाम')),
                 const SizedBox(width: 8),
-                Expanded(
-                  child: TextFormField(
-                    controller: _motherController,
-                    decoration: const InputDecoration(labelText: 'माता का नाम', border: OutlineInputBorder()),
-                  ),
-                ),
+                Expanded(child: _input(_motherController, 'माता का नाम')),
               ],
             ),
             const SizedBox(height: 12),
-            TextFormField(
-              controller: _grandfatherController,
-              decoration: const InputDecoration(labelText: 'दादाजी का नाम', border: OutlineInputBorder()),
-            ),
+            _input(_grandfatherController, 'दादाजी का नाम'),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _gender,
@@ -204,11 +195,7 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            TextFormField(
-              controller: _placeController,
-              decoration: const InputDecoration(labelText: 'जन्म स्थान *', border: OutlineInputBorder()),
-              validator: (v) => (v == null || v.trim().isEmpty) ? 'जन्म स्थान अनिवार्य है' : null,
-            ),
+            _input(_placeController, 'जन्म स्थान *', validator: (v) => (v == null || v.trim().isEmpty) ? 'जन्म स्थान अनिवार्य है' : null),
             const SizedBox(height: 12),
             Row(
               children: [
@@ -241,19 +228,10 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            TextFormField(
-              controller: _descController,
-              maxLines: 3,
-              decoration: const InputDecoration(labelText: 'विशेष टिप्पणी / प्रश्न', border: OutlineInputBorder()),
-            ),
+            _input(_descController, 'विशेष टिप्पणी / प्रश्न', lines: 3),
             const SizedBox(height: 20),
             ElevatedButton(
               onPressed: _saving ? null : _save,
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-                backgroundColor: const Color(0xFF8A6D3B),
-                foregroundColor: Colors.white,
-              ),
               child: _saving
                   ? const CircularProgressIndicator(color: Colors.white)
                   : Text(isEdit ? 'सुधार सुरक्षित करें' : 'जातक जोड़ें'),

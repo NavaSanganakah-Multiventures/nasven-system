@@ -7,8 +7,6 @@ import '../data/client.dart';
 import '../data/client_repository.dart';
 import 'client_detail_screen.dart';
 import 'client_form_screen.dart';
-import 'reminders_screen.dart';
-import 'backup_screen.dart';
 import 'setup_screen.dart';
 
 class ClientsScreen extends StatefulWidget {
@@ -66,24 +64,10 @@ class _ClientsScreenState extends State<ClientsScreen> {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.notifications_none),
-            tooltip: 'स्मरण व फ़ॉलो-अप (Reminders)',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const RemindersScreen()),
-            ),
-          ),
-          IconButton(
             icon: const Icon(Icons.account_circle_outlined),
             tooltip: 'ज्योतिषी प्रोफ़ाइल',
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const SetupScreen()),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings_backup_restore),
-            tooltip: 'बैकअप एवं सिंक सेटिंग्स',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const BackupScreen()),
             ),
           ),
         ],
