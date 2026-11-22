@@ -13,8 +13,3 @@ panel_staging/
 *.tsbuildinfo
 .backups/
 tmp_backups/
-
-# Dart / Flutter build artefacts
-.dart_tool/
-build/
-*.iml
