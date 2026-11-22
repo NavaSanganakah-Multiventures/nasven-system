@@ -42,6 +42,13 @@ Plan: `PLAN.md` in this folder.
 | Vimshottari Dasha Tab | `lib/screens/tabs/dasha_tab.dart` |
 | Vedic Panchang Tab | `lib/screens/tabs/panchang_tab.dart` |
 | Chart pipeline test suite | `test/chart_screen_test.dart` |
+| Consultation model (fee, mode, notes) | `lib/data/consultation.dart` |
+| Reminder model (followup, birthday) | `lib/data/reminder.dart` |
+| CRM repository (consultations & reminders) | `lib/data/crm_repository.dart` |
+| Consultation entry form | `lib/screens/consultation_form_screen.dart` |
+| Reminders & followup hub | `lib/screens/reminders_screen.dart` |
+| Client consultations card | `lib/widgets/client_consultations_card.dart` |
+| CRM test suite | `test/crm_test.dart` |
 | CI | `.github/workflows/mobile.yml` |
 
 ## Platform folders are generated, not committed
@@ -85,7 +92,7 @@ first APK is built.
 ## Not yet done
 
 - Report template and print — PR `feat/mobile-report-print`
-- CRM, reminders, backup — PR `feat/mobile-crm`
+- JSON backup & restore — PR `feat/mobile-backup`
 
 ## Gates
 

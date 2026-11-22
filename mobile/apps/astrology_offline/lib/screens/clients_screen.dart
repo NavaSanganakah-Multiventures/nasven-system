@@ -7,6 +7,7 @@ import '../data/client.dart';
 import '../data/client_repository.dart';
 import 'client_detail_screen.dart';
 import 'client_form_screen.dart';
+import 'reminders_screen.dart';
 import 'setup_screen.dart';
 
 class ClientsScreen extends StatefulWidget {
@@ -62,6 +63,13 @@ class _ClientsScreenState extends State<ClientsScreen> {
               setState(() => _showArchived = !_showArchived);
               _loadClients();
             },
+          ),
+          IconButton(
+            icon: const Icon(Icons.notifications_none),
+            tooltip: 'स्मरण व फ़ॉलो-अप (Reminders)',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const RemindersScreen()),
+            ),
           ),
           IconButton(
             icon: const Icon(Icons.account_circle_outlined),
