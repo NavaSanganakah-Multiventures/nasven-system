@@ -125,12 +125,13 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
   }
 
   Widget _buildHeaderCard(Client client) {
+    final colors = Theme.of(context).colorScheme;
     return Card(
       elevation: 0,
-      color: const Color(0xFF8A6D3B).withAlpha(20),
+      color: colors.primaryContainer.withAlpha(80),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: const Color(0xFF8A6D3B).withAlpha(50)),
+        side: BorderSide(color: colors.primary.withAlpha(50)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -138,8 +139,8 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
           children: [
             CircleAvatar(
               radius: 30,
-              backgroundColor: const Color(0xFF8A6D3B),
-              foregroundColor: Colors.white,
+              backgroundColor: colors.primary,
+              foregroundColor: colors.onPrimary,
               child: Text(
                 client.name.isNotEmpty ? client.name[0] : 'ज',
                 style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
@@ -150,22 +151,13 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    client.name,
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
+                  Text(client.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 4),
-                  Text(
-                    '${client.placeName} · ${client.dob}',
-                    style: const TextStyle(color: Colors.black87),
-                  ),
+                  Text('${client.placeName} · ${client.dob}', style: TextStyle(color: colors.onSurfaceVariant)),
                   if (client.isArchived)
                     const Padding(
                       padding: EdgeInsets.only(top: 4),
-                      child: Text(
-                        'संग्रहीत (Archived)',
-                        style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 12),
-                      ),
+                      child: Text('संग्रहीत (Archived)', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 12)),
                     ),
                 ],
               ),
@@ -177,29 +169,26 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
   }
 
   Widget _buildActionButtons(Client client) {
+    final colors = Theme.of(context).colorScheme;
     return Column(
       children: [
         ElevatedButton.icon(
           onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => ChartScreen(client: client)),
-            );
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChartScreen(client: client)));
           },
           icon: const Icon(Icons.auto_awesome),
           label: const Text('कुण्डली देखें (View Kundali)'),
           style: ElevatedButton.styleFrom(
             minimumSize: const Size.fromHeight(48),
-            backgroundColor: const Color(0xFF8A6D3B),
-            foregroundColor: Colors.white,
+            backgroundColor: colors.primary,
+            foregroundColor: colors.onPrimary,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => ReportPreviewScreen(client: client)),
-            );
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReportPreviewScreen(client: client)));
           },
           icon: const Icon(Icons.print_outlined),
           label: const Text('प्रिंट / PDF रिपोर्ट (Print / PDF Report)'),
@@ -217,7 +206,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: Theme.of(context).colorScheme.outline),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -239,7 +228,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: Colors.black54)),
+          Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
         ],
       ),

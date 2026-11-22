@@ -146,7 +146,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            const Icon(Icons.picture_as_pdf_outlined, size: 48, color: Color(0xFF8A6D3B)),
+            Icon(Icons.picture_as_pdf_outlined, size: 48, color: Theme.of(context).colorScheme.primary),
             const SizedBox(height: 8),
             Text(
               '${widget.client.name} — A4 वैदिक कुण्डली',
@@ -155,7 +155,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
             const SizedBox(height: 4),
             Text(
               '${_profile?.firmName ?? "वैदिक परामर्श केंद्र"} · ${_profile?.name ?? "ज्योतिषाचार्य"}',
-              style: const TextStyle(fontSize: 13, color: Colors.black87),
+              style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -164,6 +164,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
   }
 
   Widget _buildActionButtons() {
+    final colors = Theme.of(context).colorScheme;
     return Column(
       children: [
         ElevatedButton.icon(
@@ -172,8 +173,8 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
           label: const Text('प्रिंट करें / PDF सहेजें (Print / Save PDF)'),
           style: ElevatedButton.styleFrom(
             minimumSize: const Size.fromHeight(48),
-            backgroundColor: const Color(0xFF8A6D3B),
-            foregroundColor: Colors.white,
+            backgroundColor: colors.primary,
+            foregroundColor: colors.onPrimary,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
@@ -200,7 +201,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: Theme.of(context).colorScheme.outline),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -228,7 +229,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: Colors.black54)),
+          Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
         ],
       ),

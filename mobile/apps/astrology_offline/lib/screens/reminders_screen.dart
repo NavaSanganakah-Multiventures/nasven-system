@@ -95,16 +95,17 @@ class _RemindersScreenState extends State<RemindersScreen> {
   }
 
   Widget _buildReminderTile(Reminder r) {
+    final colors = Theme.of(context).colorScheme;
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: colors.outline),
       ),
       child: ListTile(
         leading: Checkbox(
           value: r.isDone,
-          activeColor: const Color(0xFF8A6D3B),
+          activeColor: colors.primary,
           onChanged: (_) async => await _toggleDone(r),
         ),
         title: Text(
@@ -116,7 +117,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
         ),
         subtitle: Text(
           '${r.kindHindi} · नियत तिथि: ${r.dueOn}',
-          style: const TextStyle(fontSize: 12, color: Colors.black54),
+          style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
         ),
         trailing: IconButton(
           icon: const Icon(Icons.delete_outline, size: 20, color: Colors.redAccent),

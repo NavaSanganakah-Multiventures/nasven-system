@@ -18,7 +18,7 @@ class DashaTab extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       children: [
         if (currentMd != null && currentAd != null)
-          _buildActiveCard(currentMd, currentAd),
+          _buildActiveCard(context, currentMd, currentAd),
         const SizedBox(height: 12),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
@@ -27,40 +27,41 @@ class DashaTab extends StatelessWidget {
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
           ),
         ),
-        ...dashaResult.mahadashas.map((md) => _buildMahadashaTile(md, currentMd)),
+        ...dashaResult.mahadashas.map((md) => _buildMahadashaTile(context, md, currentMd)),
       ],
     );
   }
 
-  Widget _buildActiveCard(MahadashaPeriod md, AntardashaPeriod ad) {
+  Widget _buildActiveCard(BuildContext context, MahadashaPeriod md, AntardashaPeriod ad) {
+    final colors = Theme.of(context).colorScheme;
     return Card(
       elevation: 0,
-      color: const Color(0xFF8A6D3B).withAlpha(25),
+      color: colors.primaryContainer.withAlpha(80),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Color(0xFF8A6D3B), width: 1.2),
+        side: BorderSide(color: colors.primary, width: 1.2),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.access_time_filled, size: 18, color: Color(0xFF8A6D3B)),
-                SizedBox(width: 8),
-                Text('वर्तमान सक्रिय दशा (Current Dasha)', style: TextStyle(fontWeight: FontWeight.bold)),
+                Icon(Icons.access_time_filled, size: 18, color: colors.primary),
+                const SizedBox(width: 8),
+                const Text('वर्तमान सक्रिय दशा (Current Dasha)', style: TextStyle(fontWeight: FontWeight.bold)),
               ],
             ),
             const Divider(height: 16),
             Text(
               '${md.lordHindi} महादशा · ${ad.lordHindi} अंतर्दशा',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF4A3614)),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
             ),
             const SizedBox(height: 6),
             Text(
               'अवधि: ${_formatDate(ad.startDate)} से ${_formatDate(ad.endDate)} तक',
-              style: const TextStyle(fontSize: 13, color: Colors.black87),
+              style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -68,7 +69,8 @@ class DashaTab extends StatelessWidget {
     );
   }
 
-  Widget _buildMahadashaTile(MahadashaPeriod md, MahadashaPeriod? currentMd) {
+  Widget _buildMahadashaTile(BuildContext context, MahadashaPeriod md, MahadashaPeriod? currentMd) {
+    final colors = Theme.of(context).colorScheme;
     final isCurrentMd = currentMd?.lord == md.lord;
 
     return Card(
@@ -77,7 +79,7 @@ class DashaTab extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(
-          color: isCurrentMd ? const Color(0xFF8A6D3B) : Colors.grey.shade300,
+          color: isCurrentMd ? colors.primary : colors.outline,
           width: isCurrentMd ? 1.5 : 1,
         ),
       ),
@@ -85,8 +87,8 @@ class DashaTab extends StatelessWidget {
         initiallyExpanded: isCurrentMd,
         leading: CircleAvatar(
           radius: 16,
-          backgroundColor: isCurrentMd ? const Color(0xFF8A6D3B) : Colors.grey.shade200,
-          foregroundColor: isCurrentMd ? Colors.white : Colors.black87,
+          backgroundColor: isCurrentMd ? colors.primary : colors.surfaceContainerHighest,
+          foregroundColor: isCurrentMd ? colors.onPrimary : colors.onSurface,
           child: Text(
             md.lordHindi.isNotEmpty ? md.lordHindi[0] : 'द',
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
@@ -98,13 +100,13 @@ class DashaTab extends StatelessWidget {
         ),
         subtitle: Text(
           '${_formatDate(md.startDate)} से ${_formatDate(md.endDate)}',
-          style: const TextStyle(fontSize: 12, color: Colors.black54),
+          style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
         ),
         children: md.antardashas.map((ad) {
           final now = DateTime.now();
           final isCurrentAd = now.isAfter(ad.startDate) && now.isBefore(ad.endDate);
           return Container(
-            color: isCurrentAd ? const Color(0xFF8A6D3B).withAlpha(15) : null,
+            color: isCurrentAd ? colors.primary.withAlpha(25) : null,
             child: ListTile(
               dense: true,
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
@@ -116,7 +118,7 @@ class DashaTab extends StatelessWidget {
                 '${_formatDate(ad.startDate)} → ${_formatDate(ad.endDate)}',
                 style: TextStyle(
                   fontSize: 11,
-                  color: isCurrentAd ? const Color(0xFF8A6D3B) : Colors.black54,
+                  color: isCurrentAd ? colors.primary : colors.onSurfaceVariant,
                   fontWeight: isCurrentAd ? FontWeight.bold : FontWeight.normal,
                 ),
               ),

@@ -126,23 +126,24 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Widget _buildSyncCard() {
+    final colors = Theme.of(context).colorScheme;
     return Card(
       elevation: 0,
-      color: const Color(0xFF8A6D3B).withAlpha(15),
+      color: colors.primaryContainer.withAlpha(80),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: const Color(0xFF8A6D3B).withAlpha(40)),
+        side: BorderSide(color: colors.primary.withAlpha(50)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.sync_lock, color: Color(0xFF8A6D3B)),
-                SizedBox(width: 8),
-                Text('संप्रभु क्लाउड सिंक (Rule 17)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                Icon(Icons.sync_lock, color: colors.primary),
+                const SizedBox(width: 8),
+                const Text('संप्रभु क्लाउड सिंक (Rule 17)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               ],
             ),
             const SizedBox(height: 8),
@@ -159,7 +160,7 @@ class _BackupScreenState extends State<BackupScreen> {
               onChanged: _toggleSync,
             ),
             const Divider(height: 16),
-            Text('सर्वर URL: ${_config.serverUrl}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            Text('सर्वर URL: ${_config.serverUrl}', style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
           ],
         ),
       ),
@@ -167,9 +168,10 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Widget _buildBackupCard() {
+    final colors = Theme.of(context).colorScheme;
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade300)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: colors.outline)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -177,7 +179,7 @@ class _BackupScreenState extends State<BackupScreen> {
           children: [
             const Text('स्थानीय JSON बैकअप (Local Backup)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
             const SizedBox(height: 8),
-            const Text('संपूर्ण जातक डेटा, परामर्श और रिमाइंडर्स को डिवाइस पर JSON प्रारूप में बैकअप करें।', style: TextStyle(fontSize: 13, color: Colors.black87)),
+            Text('संपूर्ण जातक डेटा, परामर्श और रिमाइंडर्स को डिवाइस पर JSON प्रारूप में बैकअप करें।', style: TextStyle(fontSize: 13, color: colors.onSurface)),
             const SizedBox(height: 16),
             ElevatedButton.icon(
               onPressed: _handleExport,
@@ -185,8 +187,8 @@ class _BackupScreenState extends State<BackupScreen> {
               label: const Text('डेटा बैकअप निर्यात करें (Export JSON)'),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size.fromHeight(44),
-                backgroundColor: const Color(0xFF8A6D3B),
-                foregroundColor: Colors.white,
+                backgroundColor: colors.primary,
+                foregroundColor: colors.onPrimary,
               ),
             ),
             const SizedBox(height: 8),
@@ -205,7 +207,7 @@ class _BackupScreenState extends State<BackupScreen> {
   Widget _buildStatsCard() {
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade300)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Theme.of(context).colorScheme.outline)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -228,7 +230,7 @@ class _BackupScreenState extends State<BackupScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: Colors.black54)),
+          Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
         ],
       ),

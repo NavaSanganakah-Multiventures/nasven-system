@@ -99,8 +99,6 @@ class _ChartScreenState extends State<ChartScreen> {
           bottom: const TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,
-            indicatorColor: Color(0xFF8A6D3B),
-            labelColor: Color(0xFF8A6D3B),
             tabs: [
               Tab(text: 'लग्न (D1)'),
               Tab(text: 'चन्द्र'),

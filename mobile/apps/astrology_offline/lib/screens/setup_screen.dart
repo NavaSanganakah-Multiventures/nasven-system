@@ -68,9 +68,9 @@ class _SetupScreenState extends State<SetupScreen> {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              const Text(
+              Text(
                 'ये जानकारी हर रिपोर्ट के शीर्ष पर छपेगी।',
-                style: TextStyle(fontSize: 14, color: Colors.black54),
+                style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 20),
               _field(_name, 'आपका नाम', isRequired: true),

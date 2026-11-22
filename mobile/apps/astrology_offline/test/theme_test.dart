@@ -1,6 +1,7 @@
 // Unit and widget tests for AppTheme and Live Gochar calculation.
 // NASVEN Jyotish Offline. Rule 12 compliant (< 250 lines).
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nasven_astrology_offline/engine/chart_calculator.dart';
 import 'package:nasven_astrology_offline/engine/panchang.dart';
@@ -14,6 +15,8 @@ void main() {
       expect(theme.useMaterial3, isTrue);
       expect(theme.colorScheme.primary, equals(AppTheme.goldPrimary));
       expect(theme.colorScheme.surface, equals(AppTheme.surfaceLight));
+      expect(theme.colorScheme.onSurface, equals(const Color(0xFF221100)));
+      expect(theme.colorScheme.onSurfaceVariant, isNotNull);
       expect(theme.scaffoldBackgroundColor, equals(AppTheme.bgLight));
       expect(theme.cardTheme.elevation, equals(0));
       expect(theme.appBarTheme.centerTitle, isFalse);
@@ -25,8 +28,11 @@ void main() {
       expect(theme.useMaterial3, isTrue);
       expect(theme.colorScheme.primary, equals(AppTheme.goldDark));
       expect(theme.colorScheme.surface, equals(AppTheme.surfaceDark));
+      expect(theme.colorScheme.onSurface, equals(const Color(0xFFF3EFEA)));
+      expect(theme.colorScheme.onSurfaceVariant, equals(const Color(0xFFC7BEB4)));
       expect(theme.scaffoldBackgroundColor, equals(AppTheme.bgDark));
       expect(theme.cardTheme.elevation, equals(0));
+      expect(theme.tabBarTheme.unselectedLabelColor, equals(const Color(0xFFC7BEB4)));
     });
 
     test('input and button themes maintain consistent height and radius', () {

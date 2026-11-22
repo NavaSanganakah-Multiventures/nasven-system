@@ -30,8 +30,10 @@ class AppTheme {
       onSecondary: Colors.white,
       surface: surfaceLight,
       onSurface: Color(0xFF221100),
+      onSurfaceVariant: Color(0xFF6B5E51),
       surfaceContainerLowest: bgLight,
       outline: borderLight,
+      outlineVariant: Color(0xFFE2D6C5),
     );
 
     return ThemeData(
@@ -70,13 +72,13 @@ class AppTheme {
               color: goldPrimary,
             );
           }
-          return const TextStyle(fontSize: 12, color: Colors.black54);
+          return const TextStyle(fontSize: 12, color: Color(0xFF6B5E51));
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return const IconThemeData(color: goldPrimary);
           }
-          return const IconThemeData(color: Colors.black54);
+          return const IconThemeData(color: Color(0xFF6B5E51));
         }),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -117,7 +119,7 @@ class AppTheme {
       ),
       tabBarTheme: const TabBarThemeData(
         labelColor: goldPrimary,
-        unselectedLabelColor: Colors.black54,
+        unselectedLabelColor: Color(0xFF6B5E51),
         indicatorColor: goldPrimary,
         indicatorSize: TabBarIndicatorSize.tab,
       ),
@@ -127,15 +129,17 @@ class AppTheme {
   static ThemeData get darkTheme {
     const colorScheme = ColorScheme.dark(
       primary: goldDark,
-      onPrimary: Color(0xFF221100),
-      primaryContainer: Color(0xFF2A241A),
-      onPrimaryContainer: goldDark,
+      onPrimary: Color(0xFF1E1A11),
+      primaryContainer: Color(0xFF2F281B),
+      onPrimaryContainer: Color(0xFFFFE7B3),
       secondary: saffron,
-      onSecondary: Colors.white,
+      onSecondary: Color(0xFF1E1A11),
       surface: surfaceDark,
-      onSurface: Color(0xFFEDE7DF),
+      onSurface: Color(0xFFF3EFEA),
+      onSurfaceVariant: Color(0xFFC7BEB4),
       surfaceContainerLowest: bgDark,
       outline: borderDark,
+      outlineVariant: Color(0xFF423D33),
     );
 
     return ThemeData(
@@ -174,13 +178,13 @@ class AppTheme {
               color: goldDark,
             );
           }
-          return const TextStyle(fontSize: 12, color: Colors.white54);
+          return const TextStyle(fontSize: 12, color: Color(0xFFC7BEB4));
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return const IconThemeData(color: goldDark);
           }
-          return const IconThemeData(color: Colors.white54);
+          return const IconThemeData(color: Color(0xFFC7BEB4));
         }),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -221,7 +225,7 @@ class AppTheme {
       ),
       tabBarTheme: const TabBarThemeData(
         labelColor: goldDark,
-        unselectedLabelColor: Colors.white54,
+        unselectedLabelColor: Color(0xFFC7BEB4),
         indicatorColor: goldDark,
         indicatorSize: TabBarIndicatorSize.tab,
       ),

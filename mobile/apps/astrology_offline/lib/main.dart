@@ -48,7 +48,7 @@ class _StartupFailure extends StatelessWidget {
                 Text(
                   kDebugMode ? '$error' : 'कृपया ऐप को बंद कर दोबारा खोलें।',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ],
             ),

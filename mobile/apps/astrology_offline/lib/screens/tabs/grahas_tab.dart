@@ -45,13 +45,13 @@ class GrahasTab extends StatelessWidget {
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: Colors.grey.shade300),
+            side: BorderSide(color: Theme.of(context).colorScheme.outline),
           ),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: DataTable(
               columnSpacing: 14,
-              headingRowColor: WidgetStateProperty.all(const Color(0xFF8A6D3B).withAlpha(18)),
+              headingRowColor: WidgetStateProperty.all(Theme.of(context).colorScheme.primary.withAlpha(20)),
               columns: const [
                 DataColumn(label: Text('ग्रह', style: TextStyle(fontWeight: FontWeight.bold))),
                 DataColumn(label: Text('राशि', style: TextStyle(fontWeight: FontWeight.bold))),
