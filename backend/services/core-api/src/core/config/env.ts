@@ -68,6 +68,9 @@ export const env = {
   RUNTIME: (process.env.RUNTIME === 'workers' ? 'workers' : 'node-vps') as
     | 'workers'
     | 'node-vps',
+  // How often the VPS sweeps the event outbox. Workers ignore this: the cron
+  // trigger (60s minimum) and the queue consumer drive the same job.
+  EVENT_DISPATCH_INTERVAL_MS: Number(process.env.EVENT_DISPATCH_INTERVAL_MS || 5000),
   USE_REAL_DB: process.env.USE_REAL_DB === 'true',
   ALLOW_MOCK_FALLBACK: process.env.ALLOW_MOCK_FALLBACK === 'true',
 

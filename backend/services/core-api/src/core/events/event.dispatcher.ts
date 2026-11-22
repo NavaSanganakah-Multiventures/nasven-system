@@ -7,11 +7,14 @@
  * *would* take in `agent_actions` (status PENDING_APPROVAL). Message sending is
  * Phase 1 — nothing leaves the platform from this loop yet.
  *
- * A single in-process loop keeps the deployment simple (PM2 fork mode, no extra
- * service); state lives in PostgreSQL, so a restart never loses an event.
+ * Rule 18: the clock is not this file's business. On the VPS the scheduler
+ * adapter holds a setInterval; on Workers the cron trigger and the queue
+ * consumer call tick(). State lives in PostgreSQL, so a restart — or an isolate
+ * being recycled — never loses an event.
  */
 
 import { EventBus } from './event.bus';
+import { getSchedulerAdapter } from '../adapters/scheduler';
 import { logger } from '../observability/logger';
 import { metrics } from '../observability/metrics.registry';
 import { PolicyService } from '../../modules/ai-staff/policy.service';
@@ -26,24 +29,18 @@ export interface TickResult {
   failed: number;
 }
 
-const INTERVAL_MS = Number(process.env.EVENT_DISPATCH_INTERVAL_MS || 5000);
-
 export class EventDispatcher {
-  private static timer: ReturnType<typeof setInterval> | null = null;
   private static running = false;
 
-  public static start(intervalMs = INTERVAL_MS): void {
-    if (this.timer) return;
-    this.timer = setInterval(() => {
-      void this.tick();
-    }, Math.max(intervalMs, 1000));
-    if (typeof this.timer.unref === 'function') this.timer.unref();
-    logger.info('event_dispatcher_started', { interval_ms: intervalMs });
+  /** Hands the loop to the runtime's scheduler; does nothing on Workers. */
+  public static start(): void {
+    const scheduler = getSchedulerAdapter();
+    scheduler.start(() => this.tick());
+    logger.info('event_dispatcher_started', { externally_driven: scheduler.externallyDriven });
   }
 
   public static stop(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
+    getSchedulerAdapter().stop();
     this.running = false;
   }
 

@@ -1,7 +1,5 @@
 {
   "core/db/migrator.ts::fs": 1,
-  "core/events/event.dispatcher.ts::process_env": 1,
-  "core/events/event.dispatcher.ts::setInterval": 1,
   "core/observability/metrics.handler.ts::process_env": 1,
   "index.ts::process_env": 1,
   "middlewares/cors.middleware.ts::process_env": 1,
