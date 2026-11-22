@@ -1,7 +1,4 @@
-// Live Sky Gochar (Transit) and Real-time Panchang Screen.
-// Instant real-time calculation ticker with toggle switch.
-// Planetary daily velocity (Gati) and ecliptic latitude (Shar).
-// NASVEN Jyotish Offline. Pure Dart. Rule 12 compliant (< 250 lines).
+// Live Sky Gochar (Transit) & Real-time Panchang. Rule 12 compliant (< 250 lines).
 
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -23,8 +20,7 @@ class _LiveGocharScreenState extends State<LiveGocharScreen> {
   late DateTime _now;
   late ChartPayload _chart;
   PanchangDetail? _panchang;
-  bool _loading = false;
-  bool _isLive = true;
+  bool _loading = false, _isLive = true;
   Timer? _ticker;
 
   @override
@@ -83,25 +79,22 @@ class _LiveGocharScreenState extends State<LiveGocharScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('तात्कालिक गोचर (Live Sky)'),
+        title: const Text('तात्कालिक गोचर'),
         actions: [
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.circle, size: 9, color: _isLive ? Colors.green : Colors.grey),
+              Icon(Icons.circle, size: 8, color: _isLive ? Colors.green : Colors.grey),
               const SizedBox(width: 4),
-              Text(_isLive ? 'लाइव' : 'स्थिर', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _isLive ? Colors.green : colors.onSurfaceVariant)),
-              Transform.scale(
-                scale: 0.8,
-                child: Switch(value: _isLive, activeThumbColor: Colors.green, onChanged: _toggleLive),
-              ),
-              IconButton(icon: const Icon(Icons.refresh), tooltip: 'ताजा करें', onPressed: () => _compute(silent: false, refreshPanchang: true)),
+              Text(_isLive ? 'लाइव' : 'स्थिर', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _isLive ? Colors.green : colors.onSurfaceVariant)),
+              Transform.scale(scale: 0.75, child: Switch(value: _isLive, activeThumbColor: Colors.green, onChanged: _toggleLive)),
+              IconButton(icon: const Icon(Icons.refresh, size: 20), tooltip: 'ताजा करें', onPressed: () => _compute(silent: false, refreshPanchang: true)),
             ],
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
         children: [
           _buildTimeBanner(dateStr, timeStr),
           const SizedBox(height: 16),
@@ -113,8 +106,8 @@ class _LiveGocharScreenState extends State<LiveGocharScreen> {
                   const Text('वर्तमान आकाशीय लग्न कुण्डली', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   const SizedBox(height: 4),
                   Text('उज्जैन वेधशाला मानक रेखांश (23.18° N, 75.79° E)', style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
-                  const SizedBox(height: 16),
-                  NorthIndianChart(chart: _chart, size: 300),
+                  const SizedBox(height: 12),
+                  FittedBox(fit: BoxFit.scaleDown, child: NorthIndianChart(chart: _chart, size: 280)),
                 ],
               ),
             ),
@@ -180,7 +173,7 @@ class _LiveGocharScreenState extends State<LiveGocharScreen> {
   Widget _buildPlanetsCard(ColorScheme colors) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -195,54 +188,62 @@ class _LiveGocharScreenState extends State<LiveGocharScreen> {
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.circle, size: 8, color: Colors.green),
+                        Icon(Icons.circle, size: 7, color: Colors.green),
                         SizedBox(width: 4),
-                        Text('रियल-टाइम', style: TextStyle(fontSize: 11, color: Colors.green, fontWeight: FontWeight.bold)),
+                        Text('लाइव', style: TextStyle(fontSize: 10, color: Colors.green, fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ),
               ],
             ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Icon(Icons.swipe, size: 13, color: colors.onSurfaceVariant),
+                const SizedBox(width: 4),
+                Text('क्षैतिज स्क्रॉल करें (Swipe horizontally to view all)', style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
+              ],
+            ),
             const Divider(height: 16),
-            ..._chart.planets.values.map((p) {
-              final isRetro = p.isRetrograde;
-              final statusColor = isRetro ? Colors.deepOrange : (p.gatiType == 'स्थिर' ? Colors.blueGrey : colors.primary);
-              return Container(
-                margin: const EdgeInsets.symmetric(vertical: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainerHighest.withAlpha(50),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        SizedBox(width: 55, child: Text(p.nameHindi, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14))),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(color: statusColor.withAlpha(30), borderRadius: BorderRadius.circular(4)),
-                          child: Text(p.gatiLabel, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: statusColor)),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(p.rashiName, style: TextStyle(fontWeight: FontWeight.w600, color: colors.onSurface)),
-                        const Spacer(),
-                        Text('${p.nakshatraName} (${p.pada})', style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('रेखांश: ${p.formattedDegree}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-                        Text('दैनिक गति: ${p.formattedGati}', style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
-                        Text('शर: ${p.formattedShar}', style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            }),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                columnSpacing: 14,
+                headingRowHeight: 38,
+                dataRowMinHeight: 40,
+                dataRowMaxHeight: 48,
+                headingRowColor: WidgetStateProperty.all(colors.primary.withAlpha(20)),
+                columns: const [
+                  DataColumn(label: Text('ग्रह', style: TextStyle(fontWeight: FontWeight.bold))),
+                  DataColumn(label: Text('राशि', style: TextStyle(fontWeight: FontWeight.bold))),
+                  DataColumn(label: Text('रेखांश', style: TextStyle(fontWeight: FontWeight.bold))),
+                  DataColumn(label: Text('दैनिक गति', style: TextStyle(fontWeight: FontWeight.bold))),
+                  DataColumn(label: Text('स्थिति', style: TextStyle(fontWeight: FontWeight.bold))),
+                  DataColumn(label: Text('शर (अक्षांश)', style: TextStyle(fontWeight: FontWeight.bold))),
+                  DataColumn(label: Text('शर गति', style: TextStyle(fontWeight: FontWeight.bold))),
+                  DataColumn(label: Text('नक्षत्र (पद)', style: TextStyle(fontWeight: FontWeight.bold))),
+                ],
+                rows: _chart.planets.values.map((p) {
+                  final statusColor = p.isRetrograde ? Colors.deepOrange : (p.gatiType == 'स्थिर' ? Colors.blueGrey : Colors.green);
+                  return DataRow(
+                    cells: [
+                      DataCell(Text(p.nameHindi, style: const TextStyle(fontWeight: FontWeight.bold))),
+                      DataCell(Text(p.rashiName)),
+                      DataCell(Text(p.formattedDegree)),
+                      DataCell(Text(p.formattedGati)),
+                      DataCell(Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(color: statusColor.withAlpha(25), borderRadius: BorderRadius.circular(4)),
+                        child: Text(p.gatiLabel, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: statusColor)),
+                      )),
+                      DataCell(Text(p.formattedShar)),
+                      DataCell(Text(p.formattedSharGati)),
+                      DataCell(Text('${p.nakshatraName} (${p.pada})')),
+                    ],
+                  );
+                }).toList(),
+              ),
+            ),
           ],
         ),
       ),
