@@ -1,0 +1,83 @@
+# Rule 17 — Sovereign Offline Mobile Architecture & Sync Protocol (स्वदेशी ऑफ़लाइन मोबाइल एवं संप्रभु सिंक संविधान)
+
+**Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | **Brand:** NASVEN  
+**Director & Founder:** Acharya Pandit Dheerendra Tripathi ("Sir")
+
+---
+
+## 1. Monorepo Mobile Standard (`mobile/apps/<app_name>`)
+
+1. **Unified Sovereign Monorepo:**
+   All native and cross-platform mobile applications (Flutter / Pure Dart / SQLite) reside strictly inside the master `nasven-system` monorepo under `mobile/apps/`:
+   - `mobile/apps/astrology_offline` (Aditya Anveshan Jyotish — 100% offline ephemeris & consultations)
+   - `mobile/apps/crm_offline` (NASVEN Sovereign CRM — field sales, lead capture, client profiles)
+   - `mobile/apps/books_offline` (NASVEN Accounting — offline receipts, billing, expense tracking)
+2. **Shared Mobile Packages (`mobile/packages/`):**
+   Reusable logic, local SQLite schema sync abstractions, UI components, and protocol adapters reside in `mobile/packages/` to ensure zero code duplication.
+3. **No External App Silos:**
+   Dedicated external mobile repositories are strictly prohibited. Monorepo architecture guarantees atomic versioning, shared CI gates, and instant alignment with backend API schemas.
+
+---
+
+## 2. The 100% Offline-First Imperative (Air-Gapped Sovereign Design)
+
+1. **Air-Gap Capability:**
+   Every mobile application MUST be completely operational 100% offline from the moment of installation. A working internet connection or server ping is NEVER required for core functions.
+2. **Local Sovereign Database (SQLite):**
+   All business data, local client registries, calculation engines (e.g. Pure-Dart ephemeris, Swiss Ephemeris data files, Lagna, D1-D9 charts, Vimshottari dasha, Panchang), and cache reside entirely within the local SQLite database on the user's device.
+3. **Sub-10ms Local Execution:**
+   Creating a client record, generating a horoscope, logging a CRM lead, or drafting an invoice executes in memory and local disk in under 10ms with zero network latency or spinner blocks.
+
+---
+
+## 3. Sovereign Cloud Sync Protocol (Default ON with Sovereign User Override)
+
+1. **Default Enabled State (`sync_enabled = true`):**
+   - By default, Cloud Synchronization is turned **ON** upon application setup.
+   - Benefit: Astrologers, consultants, and field personnel enjoy automatic background backup and real-time synchronization with the central NASVEN VPS backend (`https://api.nasven.com/api/v1/*`).
+   - When network connectivity is detected, pending local changes automatically push to the server, and remote updates seamlessly merge down to the device.
+2. **User Freedom & Absolute Sovereign Air-Gap Toggle (`sync_enabled = false`):**
+   - The user retains supreme sovereign ownership of their data.
+   - In App Settings, the user MUST be provided an explicit, transparent toggle: **"Cloud Sync / क्लाउड सिंक"**.
+   - If the user turns Cloud Sync **OFF**:
+     - The network sync subsystem is immediately and strictly locked.
+     - **ZERO** background network calls, **ZERO** telemetry, **ZERO** heartbeat pings, **ZERO** analytics packets.
+     - The app operates in a strictly isolated, 100% air-gapped sandbox. Data NEVER leaves the physical device unless the user explicitly turns sync back ON.
+
+---
+
+## 4. Bi-Directional Delta Sync & Conflict Resolution Law
+
+1. **Universal Syncable Table Schema:**
+   Every local SQLite table participating in synchronization must adhere to the standard envelope:
+   ```sql
+   id TEXT PRIMARY KEY,               -- UUID v4
+   org_id TEXT NOT NULL,              -- Tenant isolation
+   created_at TEXT NOT NULL,          -- ISO 8601 UTC
+   updated_at TEXT NOT NULL,          -- ISO 8601 UTC
+   sync_status TEXT DEFAULT 'PENDING',-- 'PENDING' | 'SYNCED' | 'CONFLICT'
+   is_deleted INTEGER DEFAULT 0       -- Soft delete for remote propagation
+   ```
+2. **Delta Sync Protocol:**
+   - Only records with `sync_status = 'PENDING'` or where `updated_at > last_sync_timestamp` are transmitted in sync payloads.
+   - Large blobs, Swiss Ephemeris raw binary tables, and device-local UI state are excluded from cloud sync payloads.
+3. **Deterministic Conflict Resolution:**
+   - Client and server timestamps with monotonic vector sequencing resolve conflicting concurrent edits.
+   - Default resolution: **Last-Write-Wins (LWW)** with an immutable audit log record stored in `sync_audit_logs`.
+   - Critical financial or chart consultation collisions are flagged as `CONFLICT` and presented to the user in a non-destructive manual resolution drawer.
+4. **Encrypted Wire Transit:**
+   - Synchronization executes strictly over TLS 1.3 to `https://api.nasven.com`.
+   - Authentication uses short-lived JWT access tokens with device UUID fingerprint verification.
+
+---
+
+## 5. Cross-Module Seamless Unified Experience
+
+1. **Astrology to CRM & Books Mesh:**
+   - When an astrologer saves an offline client consultation in `astrology_offline` and sync is enabled:
+     - The client profile links to `crm_contacts` in the central VPS PostgreSQL database under that user's `org_id`.
+     - Consultation fees or dakshina entries automatically map into `books_invoices` or cash ledgers.
+2. **Unified Sovereign Identity:**
+   - The user logs in with their universal NASVEN account credentials.
+   - The mobile application binds to the active `org_id`.
+   - If an astrologer switches organizations, local data for each organization is mathematically partitioned by `org_id` within the local SQLite storage.

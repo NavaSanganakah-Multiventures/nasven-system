@@ -18,3 +18,5 @@ tmp_backups/
 .dart_tool/
 build/
 *.iml
+.flutter-plugins*
+pubspec.lock
