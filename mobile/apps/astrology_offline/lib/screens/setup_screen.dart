@@ -118,8 +118,8 @@ class _SetupScreenState extends State<SetupScreen> {
         ),
         validator: isRequired
             ? (value) => (value == null || value.trim().isEmpty)
-                ? 'यह जानकारी आवश्यक है'
-                : null
+                  ? 'यह जानकारी आवश्यक है'
+                  : null
             : null,
       ),
     );

@@ -71,6 +71,16 @@ void main() {
     }
   });
 
+  test('a fractional fee cannot be stored', () {
+    // SQLite INTEGER affinity stores 125.5 as REAL, so a plain >= 0 check is
+    // not enough; the column guards typeof() as well.
+    expect(
+      schema.contains("typeof(fee_paise) = 'integer'"),
+      isTrue,
+      reason: 'fee_paise must reject REAL values, not only negatives',
+    );
+  });
+
   test('money is integer paise, never a float', () {
     expect(schema.contains('fee_paise    INTEGER'), isTrue);
     expect(

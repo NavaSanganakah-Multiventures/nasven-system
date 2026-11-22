@@ -3,6 +3,7 @@
 // First run asks the astrologer who he is. After that the app opens straight to
 // the client list. No login, no network, nothing leaves the phone.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'data/app_database.dart';
@@ -40,8 +41,10 @@ class _StartupFailure extends StatelessWidget {
                 const SizedBox(height: 16),
                 const Text('डेटाबेस खुल नहीं पाया'),
                 const SizedBox(height: 8),
+                // The detail is for us, not for the astrologer: a raw exception
+                // string in a client-facing screen leaks internals.
                 Text(
-                  '$error',
+                  kDebugMode ? '$error' : 'कृपया ऐप को बंद कर दोबारा खोलें।',
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 12, color: Colors.black54),
                 ),

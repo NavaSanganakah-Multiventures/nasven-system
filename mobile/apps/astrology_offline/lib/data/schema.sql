@@ -68,7 +68,8 @@ CREATE TABLE consultations (
   mode         TEXT    NOT NULL CHECK (mode IN ('call','whatsapp','person','other')),
   subject      TEXT,
   notes        TEXT,
-  fee_paise    INTEGER NOT NULL DEFAULT 0 CHECK (fee_paise >= 0),
+  fee_paise    INTEGER NOT NULL DEFAULT 0
+               CHECK (fee_paise >= 0 AND typeof(fee_paise) = 'integer'),
   follow_up_on TEXT,
   status       TEXT    NOT NULL DEFAULT 'done' CHECK (status IN ('planned','done','cancelled')),
   created_at   TEXT    NOT NULL

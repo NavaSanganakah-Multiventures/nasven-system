@@ -46,17 +46,17 @@ class AstrologerProfile {
       );
 
   Map<String, Object?> toRow() => <String, Object?>{
-        'id': 1,
-        'name': name,
-        'firm_name': firmName,
-        'phone': phone,
-        'email': email,
-        'address': address,
-        'logo_path': logoPath,
-        'signature_path': signaturePath,
-        'footer_note': footerNote,
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      };
+    'id': 1,
+    'name': name,
+    'firm_name': firmName,
+    'phone': phone,
+    'email': email,
+    'address': address,
+    'logo_path': logoPath,
+    'signature_path': signaturePath,
+    'footer_note': footerNote,
+    'updated_at': DateTime.now().toUtc().toIso8601String(),
+  };
 }
 
 class AppDatabase {
