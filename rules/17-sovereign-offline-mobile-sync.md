@@ -109,3 +109,12 @@
 3. **The dependency graph is pinned.** `pubspec.lock` is committed for every
    mobile app (an app is not a library), so a build and CI resolve exactly the
    versions that were tested.
+
+4. **Reminders are local alarms, never a push service.**
+   - A reminder is scheduled as an on-device notification at 09:00 local on its
+     due date; nothing is sent to a server and no third-party push SDK is added.
+   - The `reminders` table is the source of truth and the OS alarm queue is only
+     a cache of it: the queue is rebuilt from the database on every app start and
+     after every change, and re-armed on boot by the plugin's boot receiver.
+   - A reminder that is done, undated, malformed or already past is not
+     scheduled; a bad row is skipped, never allowed to crash the app.
