@@ -4,15 +4,18 @@
  *
  * This file is not imported by server.ts and therefore changes nothing for the
  * current dedicated-VPS deployment. It exists so the same Hono app can be
- * deployed to Cloudflare Workers once the database and storage adapters are
- * swapped (see plan/cloudflare-workers-migration.md, PR-2).
+ * deployed to Cloudflare Workers; the runtime is chosen in core/adapters/db/
+ * from the RUNTIME env value, not here.
  *
- * Runtime bindings are kept in a module-level holder instead of mutating
- * process.env, because Workers isolates are reused across requests.
+ * Bindings are handed to core/runtime/bindings.ts, which the adapters read.
+ * A module-level holder is used instead of mutating process.env because Worker
+ * isolates are reused across requests.
  */
 
 import { app } from './index';
 import { EventDispatcher } from './core/events/event.dispatcher';
+import { setBindings } from './core/runtime/bindings';
+import type { RuntimeBindings } from './core/runtime/bindings';
 
 /** Minimal structural types — keeps `tsc --noEmit` green without adding
  *  @cloudflare/workers-types as a dependency. */
@@ -26,53 +29,23 @@ interface ScheduledController {
   cron: string;
 }
 
-interface HyperdriveBinding {
-  connectionString: string;
-}
-
-export interface WorkerBindings {
-  HYPERDRIVE?: HyperdriveBinding;
-  MEDIA_BUCKET?: unknown;
-  DISPATCH_QUEUE?: unknown;
-  [key: string]: unknown;
-}
-
-/**
- * Bindings for the current isolate. PR-2 reads HYPERDRIVE from here when it
- * replaces the `pg` Pool in core/db/pool.ts with a Hyperdrive Client.
- */
-let currentBindings: WorkerBindings = {};
-
-export function getBindings(): WorkerBindings {
-  return currentBindings;
-}
-
-/** Returns the Hyperdrive connection string, or null when not on Workers. */
-export function getHyperdriveConnectionString(): string | null {
-  return currentBindings.HYPERDRIVE?.connectionString ?? null;
-}
-
-function applyBindings(env: WorkerBindings): void {
-  currentBindings = env ?? {};
-}
-
 export default {
   /** HTTP traffic — the whole Hono app is mounted unchanged. */
-  async fetch(request: Request, env: WorkerBindings): Promise<Response> {
-    applyBindings(env);
+  async fetch(request: Request, env: RuntimeBindings): Promise<Response> {
+    setBindings(env);
     return app.fetch(request);
   },
 
   /**
    * Cron Trigger. Cron's minimum interval is 60 seconds, so this is only for
-   * housekeeping; the 5-second AI Staff dispatcher moves to Queues in PR-3.
+   * housekeeping; the 5-second AI Staff dispatcher moves to Queues.
    */
   async scheduled(
     controller: ScheduledController,
-    env: WorkerBindings,
+    env: RuntimeBindings,
     ctx: WorkerExecutionContext
   ): Promise<void> {
-    applyBindings(env);
+    setBindings(env);
     console.log('[NASVEN-WORKER] cron fired', controller.cron);
     ctx.waitUntil(
       EventDispatcher.tick()
@@ -85,9 +58,9 @@ export default {
     );
   },
 
-  /** Queue consumer — one event per message (wired in PR-3). */
-  async queue(_batch: unknown, env: WorkerBindings): Promise<void> {
-    applyBindings(env);
+  /** Queue consumer — one event per message. */
+  async queue(_batch: unknown, env: RuntimeBindings): Promise<void> {
+    setBindings(env);
     await EventDispatcher.tick();
   },
 };
