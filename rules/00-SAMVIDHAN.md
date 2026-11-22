@@ -45,6 +45,7 @@
 | `14-autonomous-agents.md` | AI Staff — autonomy ceiling, tool catalogue, approval classes, kill switch, voice, coding agents |
 | `15-observability.md` | Metrics, logs, correlation ids, `/metrics` lockdown, alerts (one stack only) |
 | `16-client-portal.md` | Client Portal — native portal module, client-owned third-party exception (GitHub App, client Cloudflare), credential custody, offboarding |
+| `17-sovereign-offline-mobile-sync.md` | Sovereign Offline Mobile Architecture & Sync Protocol (monorepo `mobile/apps/`, 100% offline-first, default ON sync with sovereign user air-gap override, delta sync) |
 
 ## 4. Enforcement (नियम लागू करना)
 
