@@ -86,9 +86,16 @@ function collect(): Violation[] {
 
     const lines = fs.readFileSync(abs, 'utf-8').split('\n');
     lines.forEach((text, i) => {
+      // Skip pure comment lines: a doc comment that mentions process.env is
+      // documentation, not a violation. Block-comment interiors are skipped by
+      // the leading-asterisk test.
+      const trimmed = text.trim();
+      if (trimmed.startsWith('*') || trimmed.startsWith('//') || trimmed.startsWith('/*')) {
+        return;
+      }
       for (const rule of RULES) {
         if (rule.test.test(text)) {
-          violations.push({ file: rel, line: i + 1, rule: rule.id, text: text.trim().slice(0, 120) });
+          violations.push({ file: rel, line: i + 1, rule: rule.id, text: trimmed.slice(0, 120) });
         }
       }
     });

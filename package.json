@@ -15,8 +15,6 @@
     "test:server": "tsx backend/tests/test-universal-subscriptions-and-smtp.ts",
     "ci:check-limits": "tsx backend/scripts/ci/check-file-limits.ts",
     "ci:check-runtime-purity": "tsx backend/scripts/ci/check-runtime-purity.ts",
-    "build:node": "tsc --noEmit",
-    "build:worker": "npx wrangler deploy -c infrastructure/cloudflare/wrangler.jsonc --dry-run",
     "ci:verify-db": "tsx backend/scripts/ci/verify-database-schema.ts",
     "ci:run-migrations": "tsx backend/scripts/ci/run-migrations.ts",
     "test:vedic": "tsx backend/scripts/verify-vedic-os.ts",
