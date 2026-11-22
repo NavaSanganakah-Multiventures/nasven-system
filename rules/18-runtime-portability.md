@@ -76,9 +76,30 @@ npm run build:worker    # wrangler deploy --dry-run
 ```
 
 1. Both green = the code is portable. One red = it is not, and the PR does not merge.
-2. Moving hosts is then: change `RUNTIME`, change the connection string, redeploy.
-   **No application code changes.**
-3. Any PR that breaks one of the two builds must say so in its description and
+2. **Zero-code-change test.** Moving hosts may touch exactly two things and
+   nothing else:
+
+   | Change | Workers -> VPS | VPS -> Workers |
+   |---|---|---|
+   | `RUNTIME` env value | `workers` -> `node-vps` | `node-vps` -> `workers` |
+   | Connection/config | Hyperdrive -> `PGHOST`/`PGUSER`/`PGPASSWORD` | the reverse |
+
+   No file is edited. No PR is opened. No commit is made. If a migration needs
+   even one line of application code, this rule is violated and the Director
+   must approve it in writing before the change.
+3. Selection is explicit and read **once**, in the entry point:
+
+   ```
+   RUNTIME=workers   -> worker.ts   -> adapters/*.workers.ts
+   RUNTIME=node-vps  -> server.ts   -> adapters/*.node.ts
+   ```
+
+   Both entries and both adapter sets always exist in `main`. Deploying one does
+   not delete the other, so the fallback never rots.
+4. Exactly **one** primary runtime at a time. No third platform, no parallel
+   provider, no "temporary" extra host. Two implementations of the same adapter
+   is the maximum the team can test.
+5. Any PR that breaks one of the two builds must say so in its description and
    name the owner who accepted the loss of portability.
 
 ## 6. What stays on the VPS forever
