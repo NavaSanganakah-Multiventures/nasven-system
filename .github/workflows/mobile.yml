@@ -10,6 +10,10 @@ on:
     paths:
       - 'mobile/**'
 
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   analyze-test:
     name: flutter analyze + test
@@ -27,10 +31,44 @@ jobs:
           cache: true
 
       - name: Install packages
-        run: flutter pub get
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter pub get 2>&1 | tee pubget.log
 
       - name: Analyze
-        run: flutter analyze --fatal-warnings
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter analyze --fatal-warnings 2>&1 | tee analyze.log
 
       - name: Test
-        run: flutter test --reporter expanded
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter test --reporter expanded 2>&1 | tee test.log
+
+      # The review agent cannot read check runs, so the job reports itself.
+      # Only on failure: a green run should stay quiet.
+      - name: Report failure on the pull request
+        if: failure() && github.event_name == 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo "**mobile CI failed** on \`${{ github.sha }}\`"
+            echo
+            for f in pubget.log analyze.log test.log; do
+              if [ -s "$f" ]; then
+                echo "<details><summary>$f</summary>"
+                echo
+                echo '```'
+                tail -n 40 "$f"
+                echo '```'
+                echo "</details>"
+                echo
+              fi
+            done
+          } > /tmp/body.md
+          gh pr comment ${{ github.event.pull_request.number }} --body-file /tmp/body.md
