@@ -71,6 +71,15 @@ export const env = {
   USE_REAL_DB: process.env.USE_REAL_DB === 'true',
   ALLOW_MOCK_FALLBACK: process.env.ALLOW_MOCK_FALLBACK === 'true',
 
+  // Zoho Mail HTTPS API, consumed only by core/adapters/mail/mail.workers.ts.
+  // The Workers runtime cannot speak SMTP, so mail leaves through Zoho instead.
+  // Scope needed on the refresh token: ZohoMail.messages.CREATE
+  ZOHO_MAIL_DC: process.env.ZOHO_MAIL_DC || 'in',
+  ZOHO_MAIL_ACCOUNT_ID: process.env.ZOHO_MAIL_ACCOUNT_ID || '',
+  ZOHO_CLIENT_ID: process.env.ZOHO_CLIENT_ID || '',
+  ZOHO_CLIENT_SECRET: process.env.ZOHO_CLIENT_SECRET || '',
+  ZOHO_REFRESH_TOKEN: process.env.ZOHO_REFRESH_TOKEN || '',
+
   // Database parameters, consumed only by core/adapters/db/. The Workers
   // adapter ignores these entirely and reads the Hyperdrive binding instead.
   DB_POOL_MAX: Number(process.env.DATABASE_POOL_MAX || 20),
