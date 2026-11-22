@@ -1,4 +1,5 @@
 // Vedic Kundli A4 HTML Report & SVG Kundli Generator.
+// Planetary daily velocity (Gati) & ecliptic latitude (Shar / Vikshepa).
 // NASVEN Jyotish Offline. Pure Dart. Rule 12 & Rule 17 compliant.
 
 import '../data/app_database.dart';
@@ -90,9 +91,9 @@ class ReportGenerator {
   .info-label { color: #776655; font-weight: 500; }
   .info-val { font-weight: 600; color: #221100; }
   .kundli-wrap { display: flex; justify-content: center; align-items: center; }
-  table { width: 100%; border-collapse: collapse; font-size: 8.5pt; margin-top: 1.5mm; }
-  th, td { border: 0.5pt solid #d8c9a8; padding: 1.5mm 2mm; text-align: left; }
-  th { background: #f7f1e6; color: #6b4f1d; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; font-size: 8pt; margin-top: 1.5mm; }
+  th, td { border: 0.5pt solid #d8c9a8; padding: 1.2mm 1.5mm; text-align: left; }
+  th { background: #f7f1e6; color: #6b4f1d; font-weight: 700; font-size: 8pt; }
   td.num { text-align: right; }
   .foot { margin-top: 6mm; border-top: 1pt solid #8a6d3b; padding-top: 2.5mm; display: flex; justify-content: space-between; font-size: 8pt; color: #776655; align-items: flex-end; }
   .sign-box { text-align: center; min-width: 45mm; border-top: 0.8pt dashed #8a6d3b; padding-top: 1.5mm; margin-top: 6mm; }
@@ -146,11 +147,11 @@ class ReportGenerator {
     </div>
   </div>
 
-  <div class="sec-title">ग्रह स्पष्ट स्थिति (Planetary Positions)</div>
+  <div class="sec-title">ग्रह स्पष्ट, गति एवं शर स्थिति (Planetary Motion & Latitude)</div>
   <table>
     <thead>
       <tr>
-        <th>ग्रह</th><th>राशि</th><th>अंश : कला</th><th>नक्षत्र</th><th>चरण</th><th>नक्षत्र स्वामी</th><th>राशि स्वामी</th>
+        <th>ग्रह</th><th>राशि</th><th>रेखांश</th><th>दैनिक गति</th><th>स्थिति</th><th>शर (अक्षांश)</th><th>शर गति</th><th>नक्षत्र (चरण)</th><th>स्वामी</th>
       </tr>
     </thead>
     <tbody>
@@ -187,18 +188,24 @@ class ReportGenerator {
   static String _buildPlanetsRows(ChartPayload chart) {
     final sb = StringBuffer();
     for (final p in chart.planets.values) {
-      final deg = p.degreeInRashi.floor();
-      final min = ((p.degreeInRashi - deg) * 60).floor();
-      final degStr = '$deg° ${min.toString().padLeft(2, '0')}\'';
+      final isLagna = p.nameHindi == 'लग्न';
+      final statusBadge = isLagna
+          ? '—'
+          : (p.isRetrograde ? '<span style="color:#c0392b;font-weight:bold;">वक्री</span>' : p.gatiType);
+      final gatiStr = isLagna ? '—' : p.formattedGati;
+      final sharStr = isLagna ? '—' : p.formattedShar;
+      final sharGatiStr = isLagna ? '—' : p.formattedSharGati;
 
       sb.writeln('''<tr>
   <td><b>${p.nameHindi}</b></td>
   <td>${p.rashiName}</td>
-  <td class="num">$degStr</td>
-  <td>${p.nakshatraName}</td>
-  <td class="num">${p.pada}</td>
+  <td class="num">${p.formattedDegree}</td>
+  <td class="num">$gatiStr</td>
+  <td style="text-align:center;">$statusBadge</td>
+  <td class="num">$sharStr</td>
+  <td class="num">$sharGatiStr</td>
+  <td>${p.nakshatraName} (${p.pada})</td>
   <td>${p.nakshatraLord}</td>
-  <td>${p.rashiLord}</td>
 </tr>''');
     }
     return sb.toString();

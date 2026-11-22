@@ -38,7 +38,7 @@ void main() {
   );
   stdout.writeln('  PASS: 2026 Ayanamsa = $ayanamsa2026');
 
-  // 3. Planetary positions for 9 Vedic bodies
+  // 3. Planetary positions for 9 Vedic bodies with Gati & Shar
   final Map<String, PlanetPosition> planets = EphemerisEngine.calculatePlanets(date2026);
   final expectedIds = ['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn', 'rahu', 'ketu'];
   for (final id in expectedIds) {
@@ -49,8 +49,14 @@ void main() {
     expect(pos.degreeInRashi >= 0.0 && pos.degreeInRashi < 30.0, 'Invalid deg: ${pos.degreeInRashi}');
     expect(pos.nakshatra >= 1 && pos.nakshatra <= 27, 'Invalid nakshatra: ${pos.nakshatra}');
     expect(pos.pada >= 1 && pos.pada <= 4, 'Invalid pada: ${pos.pada}');
+    expect(pos.gati.isFinite, 'Invalid gati for $id: ${pos.gati}');
+    expect(pos.shar.isFinite, 'Invalid shar for $id: ${pos.shar}');
+    expect(pos.gatiType.isNotEmpty, 'Invalid gatiType for $id');
+    expect(pos.sharDisha.isNotEmpty, 'Invalid sharDisha for $id');
+    expect(pos.formattedGati.contains('°'), 'Gati format invalid: ${pos.formattedGati}');
+    expect(pos.formattedShar.contains('°'), 'Shar format invalid: ${pos.formattedShar}');
   }
-  stdout.writeln('  PASS: 9 Planets computed with valid Rashi, Nakshatra, Pada');
+  stdout.writeln('  PASS: 9 Planets computed with valid Rashi, Nakshatra, Pada, Gati & Shar');
 
   // 4. Rahu-Ketu 180° opposition
   final rahu = planets['rahu']!;

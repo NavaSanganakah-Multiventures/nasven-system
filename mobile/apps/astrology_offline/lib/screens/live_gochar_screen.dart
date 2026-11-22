@@ -1,5 +1,6 @@
 // Live Sky Gochar (Transit) and Real-time Panchang Screen.
 // Instant real-time calculation ticker with toggle switch.
+// Planetary daily velocity (Gati) and ecliptic latitude (Shar).
 // NASVEN Jyotish Offline. Pure Dart. Rule 12 compliant (< 250 lines).
 
 import 'dart:async';
@@ -21,7 +22,7 @@ class _LiveGocharScreenState extends State<LiveGocharScreen> {
 
   late DateTime _now;
   late ChartPayload _chart;
-  late PanchangDetail _panchang;
+  PanchangDetail? _panchang;
   bool _loading = false;
   bool _isLive = true;
   Timer? _ticker;
@@ -29,7 +30,7 @@ class _LiveGocharScreenState extends State<LiveGocharScreen> {
   @override
   void initState() {
     super.initState();
-    _compute(silent: true);
+    _compute(silent: true, refreshPanchang: true);
     if (_isLive) _startTicker();
   }
 
@@ -61,18 +62,20 @@ class _LiveGocharScreenState extends State<LiveGocharScreen> {
     }
   }
 
-  void _compute({bool silent = false}) {
+  void _compute({bool silent = false, bool refreshPanchang = false}) {
     if (!silent) setState(() => _loading = true);
     final now = DateTime.now();
     final utc = now.toUtc();
     final chart = ChartCalculator.computeChart(type: ChartType.d1, utcTime: utc, latitude: defaultLat, longitude: defaultLon);
-    final panchang = PanchangEngine.calculatePanchang(utcTime: utc, latitude: defaultLat, longitude: defaultLon);
-    if (mounted) setState(() { _now = now; _chart = chart; _panchang = panchang; _loading = false; });
+    if (refreshPanchang || _panchang == null || now.second == 0 || !silent) {
+      _panchang = PanchangEngine.calculatePanchang(utcTime: utc, latitude: defaultLat, longitude: defaultLon);
+    }
+    if (mounted) setState(() { _now = now; _chart = chart; _loading = false; });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_loading || _panchang == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
     final timeStr = '${_now.hour.toString().padLeft(2, '0')}:${_now.minute.toString().padLeft(2, '0')}:${_now.second.toString().padLeft(2, '0')}';
     final dateStr = '${_now.year}-${_now.month.toString().padLeft(2, '0')}-${_now.day.toString().padLeft(2, '0')}';
@@ -92,7 +95,7 @@ class _LiveGocharScreenState extends State<LiveGocharScreen> {
                 scale: 0.8,
                 child: Switch(value: _isLive, activeThumbColor: Colors.green, onChanged: _toggleLive),
               ),
-              IconButton(icon: const Icon(Icons.refresh), tooltip: 'ताजा करें', onPressed: () => _compute(silent: false)),
+              IconButton(icon: const Icon(Icons.refresh), tooltip: 'ताजा करें', onPressed: () => _compute(silent: false, refreshPanchang: true)),
             ],
           ),
         ],
@@ -153,6 +156,7 @@ class _LiveGocharScreenState extends State<LiveGocharScreen> {
   }
 
   Widget _buildPanchangCard() {
+    final p = _panchang!;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -161,12 +165,12 @@ class _LiveGocharScreenState extends State<LiveGocharScreen> {
           children: [
             const Text('आज का पंचांग', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
             const Divider(height: 16),
-            _infoRow('तिथि:', '${_panchang.paksha} ${_panchang.tithiName} (${_panchang.tithiProgressPercent.toStringAsFixed(1)}%)'),
-            _infoRow('वार:', _panchang.vaarName),
-            _infoRow('नक्षत्र:', '${_panchang.nakshatraName} (चरण ${_panchang.pada})'),
-            _infoRow('योग:', _panchang.yogaName),
-            _infoRow('करण:', _panchang.karanaName),
-            _infoRow('सूर्योदय / सूर्यास्त:', '${_panchang.sunriseTime} / ${_panchang.sunsetTime}'),
+            _infoRow('तिथि:', '${p.paksha} ${p.tithiName} (${p.tithiProgressPercent.toStringAsFixed(1)}%)'),
+            _infoRow('वार:', p.vaarName),
+            _infoRow('नक्षत्र:', '${p.nakshatraName} (चरण ${p.pada})'),
+            _infoRow('योग:', p.yogaName),
+            _infoRow('करण:', p.karanaName),
+            _infoRow('सूर्योदय / सूर्यास्त:', '${p.sunriseTime} / ${p.sunsetTime}'),
           ],
         ),
       ),
@@ -183,7 +187,7 @@ class _LiveGocharScreenState extends State<LiveGocharScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('ग्रह स्थिति (Sky Transit)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                const Text('ग्रह स्पष्ट, गति एवं शर स्थिति', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                 if (_isLive)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -201,19 +205,40 @@ class _LiveGocharScreenState extends State<LiveGocharScreen> {
             ),
             const Divider(height: 16),
             ..._chart.planets.values.map((p) {
-              final deg = p.degreeInRashi.floor();
-              final minFrac = (p.degreeInRashi - deg) * 60;
-              final min = minFrac.floor();
-              final sec = ((minFrac - min) * 60).floor();
-              final degStr = "$deg° ${min.toString().padLeft(2, '0')}' ${sec.toString().padLeft(2, '0')}\"";
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
+              final isRetro = p.isRetrograde;
+              final statusColor = isRetro ? Colors.deepOrange : (p.gatiType == 'स्थिर' ? Colors.blueGrey : colors.primary);
+              return Container(
+                margin: const EdgeInsets.symmetric(vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHighest.withAlpha(50),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
                   children: [
-                    SizedBox(width: 55, child: Text(p.nameHindi, style: const TextStyle(fontWeight: FontWeight.bold))),
-                    SizedBox(width: 65, child: Text(p.rashiName, style: TextStyle(color: colors.onSurface))),
-                    Expanded(child: Text(degStr, style: const TextStyle(fontWeight: FontWeight.w600))),
-                    Text('${p.nakshatraName} (${p.pada})', style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+                    Row(
+                      children: [
+                        SizedBox(width: 55, child: Text(p.nameHindi, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14))),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(color: statusColor.withAlpha(30), borderRadius: BorderRadius.circular(4)),
+                          child: Text(p.gatiLabel, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: statusColor)),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(p.rashiName, style: TextStyle(fontWeight: FontWeight.w600, color: colors.onSurface)),
+                        const Spacer(),
+                        Text('${p.nakshatraName} (${p.pada})', style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('रेखांश: ${p.formattedDegree}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                        Text('दैनिक गति: ${p.formattedGati}', style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
+                        Text('शर: ${p.formattedShar}', style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
+                      ],
+                    ),
                   ],
                 ),
               );

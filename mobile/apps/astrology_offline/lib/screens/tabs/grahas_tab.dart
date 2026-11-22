@@ -1,5 +1,5 @@
 // Planetary positions table tab.
-// NASVEN Jyotish Offline.
+// NASVEN Jyotish Offline. Rule 12 compliant (< 250 lines).
 
 import 'package:flutter/material.dart';
 import '../../engine/chart_calculator.dart';
@@ -25,17 +25,9 @@ class GrahasTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final planetsList = [
-      'lagna',
-      'sun',
-      'moon',
-      'mars',
-      'mercury',
-      'jupiter',
-      'venus',
-      'saturn',
-      'rahu',
-      'ketu',
+    const planetsList = [
+      'lagna', 'sun', 'moon', 'mars', 'mercury',
+      'jupiter', 'venus', 'saturn', 'rahu', 'ketu',
     ];
 
     return ListView(
@@ -50,16 +42,19 @@ class GrahasTab extends StatelessWidget {
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: DataTable(
-              columnSpacing: 14,
+              columnSpacing: 16,
               headingRowColor: WidgetStateProperty.all(Theme.of(context).colorScheme.primary.withAlpha(20)),
               columns: const [
                 DataColumn(label: Text('ग्रह', style: TextStyle(fontWeight: FontWeight.bold))),
                 DataColumn(label: Text('राशि', style: TextStyle(fontWeight: FontWeight.bold))),
-                DataColumn(label: Text('अंश (Deg)', style: TextStyle(fontWeight: FontWeight.bold))),
+                DataColumn(label: Text('रेखांश (Lon)', style: TextStyle(fontWeight: FontWeight.bold))),
                 DataColumn(label: Text('नक्षत्र (पद)', style: TextStyle(fontWeight: FontWeight.bold))),
+                DataColumn(label: Text('दैनिक गति', style: TextStyle(fontWeight: FontWeight.bold))),
+                DataColumn(label: Text('स्थिति (गति)', style: TextStyle(fontWeight: FontWeight.bold))),
+                DataColumn(label: Text('शर / अक्षांश (Lat)', style: TextStyle(fontWeight: FontWeight.bold))),
+                DataColumn(label: Text('शर गति', style: TextStyle(fontWeight: FontWeight.bold))),
                 DataColumn(label: Text('नक्षत्र स्वामी', style: TextStyle(fontWeight: FontWeight.bold))),
                 DataColumn(label: Text('राशि स्वामी', style: TextStyle(fontWeight: FontWeight.bold))),
-                DataColumn(label: Text('स्थिति', style: TextStyle(fontWeight: FontWeight.bold))),
               ],
               rows: planetsList.map((key) {
                 final pos = chart.planets[key];
@@ -74,30 +69,32 @@ class GrahasTab extends StatelessWidget {
   }
 
   DataRow _buildRow(String key, PlanetPosition pos) {
-    final deg = pos.degreeInRashi.floor();
-    final minFrac = (pos.degreeInRashi - deg) * 60;
-    final min = minFrac.floor();
-    final sec = ((minFrac - min) * 60).round();
-    final formattedDeg = "$deg° ${min.toString().padLeft(2, '0')}' ${sec.toString().padLeft(2, '0')}\"";
-
     final name = planetHindiNames[key] ?? key;
-    final isRetroNode = key == 'rahu' || key == 'ketu';
+    final isLagna = key == 'lagna';
+    final isRetro = pos.gatiType == 'वक्री';
+    final isStation = pos.gatiType == 'स्थिर';
+
+    final statusColor = isLagna
+        ? Colors.grey
+        : (isRetro ? Colors.red : (isStation ? Colors.orange : Colors.green));
 
     return DataRow(
       cells: [
         DataCell(Text(name, style: const TextStyle(fontWeight: FontWeight.w600))),
         DataCell(Text(pos.rashiName)),
-        DataCell(Text(formattedDeg)),
+        DataCell(Text(pos.formattedDegree)),
         DataCell(Text('${pos.nakshatraName} (${pos.pada})')),
+        DataCell(Text(isLagna ? '—' : '${pos.formattedGati} / दिन')),
+        DataCell(
+          Text(
+            isLagna ? '—' : '${pos.gatiType} (${pos.gatiLabel})',
+            style: TextStyle(color: statusColor, fontWeight: FontWeight.bold),
+          ),
+        ),
+        DataCell(Text(isLagna ? '—' : pos.formattedShar)),
+        DataCell(Text(isLagna ? '—' : pos.formattedSharGati)),
         DataCell(Text(pos.nakshatraLord)),
         DataCell(Text(pos.rashiLord)),
-        DataCell(
-          key == 'lagna'
-              ? const Text('—')
-              : isRetroNode
-                  ? const Text('वक्री (R)', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold))
-                  : const Text('मार्गी (D)', style: TextStyle(color: Colors.green)),
-        ),
       ],
     );
   }

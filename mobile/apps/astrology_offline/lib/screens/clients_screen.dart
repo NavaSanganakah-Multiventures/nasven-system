@@ -1,7 +1,8 @@
 // Client list screen for NASVEN Jyotish Offline.
-//
-// Shows all active clients with instant search and archive filtering.
+// Shows all active clients with smooth debounced search and archive filtering.
+// Rule 12 compliant (< 250 lines).
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/client.dart';
 import '../data/client_repository.dart';
@@ -23,6 +24,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
   List<Client> _clients = [];
   bool _loading = true;
   bool _showArchived = false;
+  Timer? _debounce;
 
   @override
   void initState() {
@@ -32,12 +34,13 @@ class _ClientsScreenState extends State<ClientsScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadClients() async {
-    setState(() => _loading = true);
+  Future<void> _loadClients({bool showSpinner = true}) async {
+    if (showSpinner) setState(() => _loading = true);
     try {
       final list = await _repository.getClients(
         search: _searchController.text,
@@ -45,8 +48,15 @@ class _ClientsScreenState extends State<ClientsScreen> {
       );
       if (mounted) setState(() => _clients = list);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (showSpinner && mounted) setState(() => _loading = false);
     }
+  }
+
+  void _onSearchChanged(String _) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) _loadClients(showSpinner: false);
+    });
   }
 
   @override
@@ -86,18 +96,14 @@ class _ClientsScreenState extends State<ClientsScreen> {
                         icon: const Icon(Icons.clear),
                         onPressed: () {
                           _searchController.clear();
-                          _loadClients();
+                          _loadClients(showSpinner: false);
                         },
                       )
                     : null,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12),
               ),
-              onChanged: (_) {
-                _loadClients();
-              },
+              onChanged: _onSearchChanged,
             ),
           ),
           Expanded(
@@ -174,9 +180,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
       trailing: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
       onTap: () async {
         await Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => ClientDetailScreen(clientId: client.id!),
-          ),
+          MaterialPageRoute(builder: (_) => ClientDetailScreen(clientId: client.id!)),
         );
         await _loadClients();
       },
