@@ -103,10 +103,13 @@ void main() {
       expect(html.contains(panchang.tithiName), isTrue);
       expect(html.contains(panchang.nakshatraName), isTrue);
 
-      // Planetary positions table
-      expect(html.contains('ग्रह स्पष्ट स्थिति (Planetary Positions)'), isTrue);
+      // Planetary positions table with Gati & Shar
+      expect(html.contains('ग्रह स्पष्ट, गति एवं शर स्थिति'), isTrue);
+      expect(html.contains('दैनिक गति'), isTrue);
+      expect(html.contains('शर (अक्षांश)'), isTrue);
+      expect(html.contains('शर गति'), isTrue);
       expect(html.contains('सूर्य'), isTrue);
-      expect(html.contains('चंद्र'), isTrue);
+      expect(html.contains('चन्द्र'), isTrue);
       expect(html.contains('गुरु'), isTrue);
 
       // Vimshottari dasha

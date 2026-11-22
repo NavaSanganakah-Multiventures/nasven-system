@@ -1,5 +1,6 @@
 // Shared Vedic and Astronomical Constants for NASVEN Jyotish Offline.
 // Pure Dart. No network, no third-party server dependency.
+// Rule 12 compliant (< 250 lines).
 
 const String engineVersion = '1.0.0';
 
@@ -73,9 +74,9 @@ const List<String> vaarNamesHindi = [
 
 const double degPerRashi = 30.0;
 const double degPerNakshatra = 360.0 / 27.0; // 13° 20' = 13.333333333333334
-const double degPerPada = 360.0 / 108.0;     // 3° 20' = 3.3333333333333335
-const double degPerTithi = 12.0;            // 12° per tithi
-const double degPerKarana = 6.0;             // 6° per karana
+const double degPerPada = 360.0 / 108.0; // 3° 20' = 3.3333333333333335
+const double degPerTithi = 12.0; // 12° per tithi
+const double degPerKarana = 6.0; // 6° per karana
 
 /// Lahiri Ayanamsa at J2000.0 (degrees) — Astrodienst / Chitrapaksha standard.
 const double lahiriJ2000 = 23.853056;
@@ -96,4 +97,41 @@ class RahuMeanCoeffs {
   static const double a1 = -1934.136261;
   static const double a2 = 0.0020708;
   static const double a3 = 1.0 / 450000.0;
+}
+
+/// Mean daily motion speed in degrees per day (Gold Standard reference).
+const Map<String, double> planetMeanSpeedDegPerDay = {
+  'sun': 0.9856,
+  'moon': 13.176,
+  'mars': 0.524,
+  'mercury': 4.092,
+  'jupiter': 0.083,
+  'venus': 1.602,
+  'saturn': 0.033,
+  'rahu': 0.0529,
+  'ketu': 0.0529,
+};
+
+/// Wraps angular difference into (-180, 180].
+double normalizeDelta(double deg) {
+  double d = deg;
+  while (d <= -180.0) {
+    d += 360.0;
+  }
+  while (d > 180.0) {
+    d -= 360.0;
+  }
+  return d;
+}
+
+/// Formats decimal degrees into Deg° Min' Sec" representation.
+String formatDegMinSec(double degrees, {bool showSign = false}) {
+  final isNeg = degrees < 0;
+  final absVal = degrees.abs();
+  final deg = absVal.floor();
+  final minFrac = (absVal - deg) * 60.0;
+  final min = minFrac.floor();
+  final sec = ((minFrac - min) * 60.0).round().clamp(0, 59);
+  final sign = showSign ? (isNeg ? '-' : '+') : '';
+  return '$sign${deg.toString().padLeft(2, '0')}° ${min.toString().padLeft(2, '0')}\' ${sec.toString().padLeft(2, '0')}"';
 }

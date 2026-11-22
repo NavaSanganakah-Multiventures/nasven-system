@@ -182,6 +182,13 @@ class ChartCalculator {
       id: pos.id,
       nameHindi: pos.nameHindi,
       nirayanaLon: virtualNirayana,
+      shar: pos.shar,
+      sharDisha: pos.sharDisha,
+      gati: pos.gati,
+      gatiType: pos.gatiType,
+      gatiLabel: pos.gatiLabel,
+      sharGati: pos.sharGati,
+      sharGatiDisha: pos.sharGatiDisha,
     );
   }
 

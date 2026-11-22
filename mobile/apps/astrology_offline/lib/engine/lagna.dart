@@ -49,6 +49,13 @@ class LagnaEngine {
       id: 'lagna',
       nameHindi: 'लग्न',
       nirayanaLon: lagnaNirayana,
+      shar: 0.0,
+      sharDisha: 'सम',
+      gati: 360.9856,
+      gatiType: 'मार्गी',
+      gatiLabel: 'सम',
+      sharGati: 0.0,
+      sharGatiDisha: 'स्थिर',
     );
   }
 }

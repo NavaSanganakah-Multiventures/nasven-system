@@ -185,9 +185,20 @@ class _NorthIndianChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _NorthIndianChartPainter oldDelegate) =>
-      oldDelegate.chart != chart ||
-      oldDelegate.lineColor != lineColor ||
-      oldDelegate.rashiColor != rashiColor ||
-      oldDelegate.textColor != textColor;
+  bool shouldRepaint(covariant _NorthIndianChartPainter oldDelegate) {
+    if (oldDelegate.lineColor != lineColor ||
+        oldDelegate.rashiColor != rashiColor ||
+        oldDelegate.textColor != textColor) {
+      return true;
+    }
+    if (oldDelegate.chart.lagnaRashi != chart.lagnaRashi) return true;
+    if (oldDelegate.chart.chartType != chart.chartType) return true;
+    for (int i = 1; i <= 12; i++) {
+      final oldH = oldDelegate.chart.houses[i];
+      final newH = chart.houses[i];
+      if (oldH?.rashi != newH?.rashi) return true;
+      if (oldH?.planets.length != newH?.planets.length) return true;
+    }
+    return false;
+  }
 }
