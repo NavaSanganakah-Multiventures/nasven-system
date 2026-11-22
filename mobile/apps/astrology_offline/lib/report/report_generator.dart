@@ -1,0 +1,221 @@
+// Vedic Kundli A4 HTML Report & SVG Kundli Generator.
+// NASVEN Jyotish Offline. Pure Dart. Rule 12 & Rule 17 compliant.
+
+import '../data/app_database.dart';
+import '../data/client.dart';
+import '../engine/chart_calculator.dart';
+import '../engine/constants.dart';
+import '../engine/dasha.dart';
+import '../engine/panchang.dart';
+import '../widgets/north_indian_chart.dart';
+
+class ReportGenerator {
+  const ReportGenerator._();
+
+  static const _houseCenters = [
+    [200, 88], [100, 40], [48, 88], [88, 200],
+    [48, 312], [100, 360], [200, 312], [300, 360],
+    [352, 312], [312, 200], [352, 88], [300, 40],
+  ];
+
+  /// Generates clean vector SVG for the North Indian Diamond Kundli.
+  static String buildNorthIndianSvg(ChartPayload chart, {int size = 300}) {
+    final sb = StringBuffer();
+    sb.writeln('<svg viewBox="0 0 400 400" width="$size" height="$size" '
+        'xmlns="http://www.w3.org/2000/svg" class="kundli-svg" '
+        'style="background:#fffdf9; border:1.5px solid #8a6d3b; border-radius:4px;">');
+    sb.writeln('  <line x1="0" y1="0" x2="400" y2="400" stroke="#8a6d3b" stroke-width="1.5"/>');
+    sb.writeln('  <line x1="0" y1="400" x2="400" y2="0" stroke="#8a6d3b" stroke-width="1.5"/>');
+    sb.writeln('  <polygon points="200,0 400,200 200,400 0,200" fill="none" stroke="#8a6d3b" stroke-width="1.5"/>');
+
+    for (int i = 1; i <= 12; i++) {
+      final detail = chart.houses[i];
+      if (detail == null) continue;
+      final cx = _houseCenters[i - 1][0];
+      final cy = _houseCenters[i - 1][1];
+
+      sb.writeln('  <text x="$cx" y="${cy - 12}" fill="#b8860b" '
+          'font-size="13" font-weight="bold" text-anchor="middle" font-family="sans-serif">${detail.rashi}</text>');
+
+      if (detail.planets.isNotEmpty) {
+        final abbrs = detail.planets.map((p) => planetHindiAbbr[p] ?? p).join(' ');
+        sb.writeln('  <text x="$cx" y="${cy + 8}" fill="#221100" '
+            'font-size="14" font-weight="600" text-anchor="middle" font-family="sans-serif">$abbrs</text>');
+      }
+    }
+    sb.writeln('</svg>');
+    return sb.toString();
+  }
+
+  static String generateHtml({
+    required Client client,
+    required AstrologerProfile? profile,
+    required ChartPayload chart,
+    required PanchangDetail panchang,
+    required DashaTreeResult dasha,
+  }) {
+    final profName = profile?.name ?? 'ज्योतिषाचार्य';
+    final firmName = profile?.firmName ?? 'वैदिक ज्योतिष परामर्श केंद्र';
+    final contact = [
+      if (profile?.phone != null && profile!.phone!.isNotEmpty) 'दूरभाष: ${profile.phone}',
+      if (profile?.email != null && profile!.email!.isNotEmpty) profile.email,
+      if (profile?.address != null && profile!.address!.isNotEmpty) profile.address,
+    ].join(' · ');
+
+    final svg = buildNorthIndianSvg(chart, size: 300);
+    final planetsRows = _buildPlanetsRows(chart);
+    final dashaRows = _buildDashaRows(dasha);
+
+    return '''<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>${client.name} — जन्म कुण्डली रिपोर्ट</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm 10mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif; font-size: 10pt; color: #221100; margin: 0; background: #fff; }
+  .sheet { width: 100%; max-width: 210mm; margin: 0 auto; }
+  .head { border: 1.5pt solid #8a6d3b; border-radius: 6px; padding: 4mm 6mm; text-align: center; background: #fffdf9; margin-bottom: 4mm; }
+  .head .om { font-size: 11pt; color: #b8860b; font-weight: bold; margin-bottom: 1mm; }
+  .head .firm { font-size: 14pt; font-weight: 800; color: #6b4f1d; }
+  .head .astro { font-size: 11pt; font-weight: 600; color: #443322; margin-top: 1mm; }
+  .head .meta { font-size: 8.5pt; color: #665544; margin-top: 1mm; }
+  .sec-title { font-size: 11pt; font-weight: bold; color: #6b4f1d; border-bottom: 1pt solid #d8c9a8; padding-bottom: 1mm; margin: 3mm 0 2mm; }
+  .grid-2 { display: flex; gap: 4mm; }
+  .col-1 { flex: 1; }
+  .info-box { background: #fdfbf7; border: 0.8pt solid #e6dcce; border-radius: 4px; padding: 2.5mm 3.5mm; font-size: 9pt; }
+  .info-row { display: flex; justify-content: space-between; padding: 1mm 0; border-bottom: 0.4pt dashed #eee2d0; }
+  .info-row:last-child { border-bottom: none; }
+  .info-label { color: #776655; font-weight: 500; }
+  .info-val { font-weight: 600; color: #221100; }
+  .kundli-wrap { display: flex; justify-content: center; align-items: center; }
+  table { width: 100%; border-collapse: collapse; font-size: 8.5pt; margin-top: 1.5mm; }
+  th, td { border: 0.5pt solid #d8c9a8; padding: 1.5mm 2mm; text-align: left; }
+  th { background: #f7f1e6; color: #6b4f1d; font-weight: 700; }
+  td.num { text-align: right; }
+  .foot { margin-top: 6mm; border-top: 1pt solid #8a6d3b; padding-top: 2.5mm; display: flex; justify-content: space-between; font-size: 8pt; color: #776655; align-items: flex-end; }
+  .sign-box { text-align: center; min-width: 45mm; border-top: 0.8pt dashed #8a6d3b; padding-top: 1.5mm; margin-top: 6mm; }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="head">
+    <div class="om">॥ श्री गणेशाय नमः ॥ · ॥ शुभम् भवतु ॥</div>
+    <div class="firm">$firmName</div>
+    <div class="astro">$profName</div>
+    ${contact.isNotEmpty ? '<div class="meta">$contact</div>' : ''}
+  </div>
+
+  <div class="sec-title">जातक जन्म विवरण (Client Particulars)</div>
+  <div class="info-box">
+    <div class="grid-2">
+      <div class="col-1">
+        <div class="info-row"><span class="info-label">जातक का नाम:</span><span class="info-val">${client.name}</span></div>
+        <div class="info-row"><span class="info-label">जन्म तिथि:</span><span class="info-val">${client.dob}</span></div>
+        <div class="info-row"><span class="info-label">जन्म समय:</span><span class="info-val">${client.tob}</span></div>
+        <div class="info-row"><span class="info-label">पिता का नाम:</span><span class="info-val">${client.fatherName ?? '—'}</span></div>
+      </div>
+      <div class="col-1">
+        <div class="info-row"><span class="info-label">जन्म स्थान:</span><span class="info-val">${client.placeName}</span></div>
+        <div class="info-row"><span class="info-label">अक्षांश / रेखांश:</span><span class="info-val">${client.lat.toStringAsFixed(4)}° N, ${client.lon.toStringAsFixed(4)}° E</span></div>
+        <div class="info-row"><span class="info-label">टाइमज़ोन:</span><span class="info-val">UTC +${client.tzOffset}</span></div>
+        <div class="info-row"><span class="info-label">माता का नाम:</span><span class="info-val">${client.motherName ?? '—'}</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec-title">लग्न कुण्डली एवं दैनिक पंचांग</div>
+  <div class="grid-2">
+    <div class="col-1 kundli-wrap">
+      $svg
+    </div>
+    <div class="col-1">
+      <div class="info-box" style="height: 100%;">
+        <div style="font-weight: bold; color: #6b4f1d; margin-bottom: 1.5mm;">पंचांग शुद्धि विवरण</div>
+        <div class="info-row"><span class="info-label">तिथि:</span><span class="info-val">${panchang.paksha} ${panchang.tithiName}</span></div>
+        <div class="info-row"><span class="info-label">वार:</span><span class="info-val">${panchang.vaarName}</span></div>
+        <div class="info-row"><span class="info-label">नक्षत्र:</span><span class="info-val">${panchang.nakshatraName} (चरण ${panchang.pada})</span></div>
+        <div class="info-row"><span class="info-label">नक्षत्र स्वामी:</span><span class="info-val">${panchang.nakshatraLord}</span></div>
+        <div class="info-row"><span class="info-label">योग:</span><span class="info-val">${panchang.yogaName}</span></div>
+        <div class="info-row"><span class="info-label">करण:</span><span class="info-val">${panchang.karanaName}</span></div>
+        <div class="info-row"><span class="info-label">सूर्योदय:</span><span class="info-val">${panchang.sunriseTime}</span></div>
+        <div class="info-row"><span class="info-label">सूर्यास्त:</span><span class="info-val">${panchang.sunsetTime}</span></div>
+        <div class="info-row"><span class="info-label">अयन:</span><span class="info-val">लाहिरी चित्रापक्ष अयनांश</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec-title">ग्रह स्पष्ट स्थिति (Planetary Positions)</div>
+  <table>
+    <thead>
+      <tr>
+        <th>ग्रह</th><th>राशि</th><th>अंश : कला</th><th>नक्षत्र</th><th>चरण</th><th>नक्षत्र स्वामी</th><th>राशि स्वामी</th>
+      </tr>
+    </thead>
+    <tbody>
+      $planetsRows
+    </tbody>
+  </table>
+
+  <div class="sec-title">विंशोत्तरी महादशा चक्र (Vimshottari Dasha)</div>
+  <table>
+    <thead>
+      <tr>
+        <th>महादशा</th><th>प्रारंभ तिथि</th><th>समाप्ति तिथि</th><th>अवधि (वर्ष)</th>
+      </tr>
+    </thead>
+    <tbody>
+      $dashaRows
+    </tbody>
+  </table>
+
+  <div class="foot">
+    <div>
+      <div>${profile?.footerNote ?? '॥ सर्वे भवन्तु सुखिनः सर्वे सन्तु निरामयाः ॥'}</div>
+      <div style="font-size: 7.5pt; color: #998877; margin-top: 1mm;">इंजन $engineVersion · NASVEN Jyotish Sovereign Offline Engine</div>
+    </div>
+    <div class="sign-box">
+      <div>हस्ताक्षर ज्योतिषाचार्य</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>''';
+  }
+
+  static String _buildPlanetsRows(ChartPayload chart) {
+    final sb = StringBuffer();
+    for (final p in chart.planets.values) {
+      final deg = p.degreeInRashi.floor();
+      final min = ((p.degreeInRashi - deg) * 60).floor();
+      final degStr = '$deg° ${min.toString().padLeft(2, '0')}\'';
+
+      sb.writeln('''<tr>
+  <td><b>${p.nameHindi}</b></td>
+  <td>${p.rashiName}</td>
+  <td class="num">$degStr</td>
+  <td>${p.nakshatraName}</td>
+  <td class="num">${p.pada}</td>
+  <td>${p.nakshatraLord}</td>
+  <td>${p.rashiLord}</td>
+</tr>''');
+    }
+    return sb.toString();
+  }
+
+  static String _buildDashaRows(DashaTreeResult dasha) {
+    final sb = StringBuffer();
+    for (final m in dasha.mahadashas) {
+      final s = '${m.startDate.year}-${m.startDate.month.toString().padLeft(2, '0')}-${m.startDate.day.toString().padLeft(2, '0')}';
+      final e = '${m.endDate.year}-${m.endDate.month.toString().padLeft(2, '0')}-${m.endDate.day.toString().padLeft(2, '0')}';
+      sb.writeln('''<tr>
+  <td><b>${m.lordHindi} महादशा</b></td>
+  <td>$s</td>
+  <td>$e</td>
+  <td class="num">${m.durationYears} वर्ष</td>
+</tr>''');
+    }
+    return sb.toString();
+  }
+}
