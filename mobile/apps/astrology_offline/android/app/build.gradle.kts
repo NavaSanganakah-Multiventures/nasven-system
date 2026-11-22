@@ -43,3 +43,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // FileProvider: the share sheet needs a content:// URI for the report PDF.
+    implementation("androidx.core:core-ktx:1.13.1")
+}

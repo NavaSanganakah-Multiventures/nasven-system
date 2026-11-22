@@ -8,6 +8,8 @@ import '../engine/chart_calculator.dart';
 import '../engine/dasha.dart';
 import '../engine/panchang.dart';
 import '../report/platform_printer.dart';
+import '../report/report_actions.dart';
+import '../report/report_file_name.dart';
 import '../report/report_generator.dart';
 
 class ReportPreviewScreen extends StatefulWidget {
@@ -98,6 +100,23 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
     }
   }
 
+  Future<void> _handleSharePdf() async {
+    final html = _html;
+    if (html == null) return;
+
+    final filename = ReportFileName.build(
+      clientName: widget.client.name,
+      on: DateTime.now(),
+    );
+    final shared = await PlatformPrinter.sharePdf(html: html, filename: filename);
+    if (!mounted) return;
+    if (!shared) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('PDF शेयर नहीं हो सका')),
+      );
+    }
+  }
+
   Future<void> _handleSaveHtml() async {
     final html = _html;
     if (html == null) return;
@@ -163,34 +182,11 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
     );
   }
 
-  Widget _buildActionButtons() {
-    final colors = Theme.of(context).colorScheme;
-    return Column(
-      children: [
-        ElevatedButton.icon(
-          onPressed: _handlePrint,
-          icon: const Icon(Icons.print),
-          label: const Text('प्रिंट करें / PDF सहेजें (Print / Save PDF)'),
-          style: ElevatedButton.styleFrom(
-            minimumSize: const Size.fromHeight(48),
-            backgroundColor: colors.primary,
-            foregroundColor: colors.onPrimary,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: _handleSaveHtml,
-          icon: const Icon(Icons.save_alt),
-          label: const Text('HTML फ़ाइल सहेजें (Save HTML)'),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(48),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _buildActionButtons() => ReportActions(
+    onPrint: _handlePrint,
+    onSharePdf: _handleSharePdf,
+    onSaveHtml: _handleSaveHtml,
+  );
 
   Widget _buildPreviewDetails() {
     final chart = _chart;
