@@ -11,10 +11,20 @@
 
 ## 1. Sovereignty (स्वामित्व) — Non-Negotiable
 
-1. **Zero third-party lock-in.** No managed cloud platform (Vercel, Netlify, Supabase,
-   Catalyst AppSail, Firebase) may host or control any part of the production stack.
-2. Everything runs on our own VPS: API, databases, frontends, certificates, backups.
-3. Optional integrations (e.g. Gemini demo, SMTP relay) must fail gracefully when
+1. **Zero lock-in, not zero vendor.** The rule was never "run on iron"; it is
+   "we can leave in a day". Any host is acceptable only if the same code runs on
+   our own VPS with a configuration change and no rewrite (Rule 18).
+2. **Primary runtime:** Cloudflare Workers (Hono API), PostgreSQL on Neon via
+   Hyperdrive, media in R2, dispatch on Queues. **Fallback runtime:** our own VPS,
+   unchanged (`server.ts`, PM2, local PostgreSQL, disk vault, SMTP).
+3. **The database is PostgreSQL in both runtimes.** Same SQL, same `$1`
+   placeholders, same additive migrations. Changing dialect is a lock-in decision
+   and needs a written Director approval.
+4. **Owned or controlled always:** domain names, DNS, source code, database
+   dumps, certificates. These never live only inside a vendor's dashboard.
+5. What Workers cannot host stays on the VPS and is reached over HTTP only:
+   LiveKit/coturn media, the Caddy hosting panel, `pg_dump` backups.
+6. Optional integrations (e.g. Gemini demo, SMTP relay) must fail gracefully when
    unconfigured and must never be a dependency of core functionality.
 
 ## 2. Rules Above All (नियम सर्वोपरि)
