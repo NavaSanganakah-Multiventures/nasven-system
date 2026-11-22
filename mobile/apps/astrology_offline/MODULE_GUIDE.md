@@ -26,6 +26,9 @@ Plan: `PLAN.md` in this folder.
 | Ascendant (Lagna) engine | `lib/engine/lagna.dart` |
 | D1, Moon, D9 Kundli calculator | `lib/engine/chart_calculator.dart` |
 | Chart engine verification suite | `test/chart_engine_test.dart` |
+| Vimshottari Dasha engine | `lib/engine/dasha.dart` |
+| Vedic Panchang engine | `lib/engine/panchang.dart` |
+| Dasha & Panchang test suite | `test/dasha_panchang_test.dart` |
 | CI | `.github/workflows/mobile.yml` |
 
 ## Platform folders are generated, not committed
@@ -68,10 +71,10 @@ first APK is built.
 
 ## Not yet done
 
-- Dasha & Panchang engine (Vimshottari + Tithi/Nakshatra/Sunrise) — PR `feat/astro-core-dasha-panchang`
 - Client list and CRUD — PR `feat/mobile-clients`
+- Seven chart screens (tabs) — PR `feat/mobile-chart-screens`
 - Report template and print — PR `feat/mobile-report-print`
-- CRM, reminders, backup
+- CRM, reminders, backup — PR `feat/mobile-crm`
 
 ## Gates
 
