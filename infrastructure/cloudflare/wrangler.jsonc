@@ -62,7 +62,9 @@
 
   // Housekeeping only: old logs, audit pruning, outbox sweep.
   "triggers": {
-    "crons": ["*/5 * * * *"]
+    // Cron's minimum interval is 60s, so this is the fastest the outbox can be
+    // swept on Workers. The queue consumer handles the low-latency path.
+    "crons": ["* * * * *"]
   },
 
   "vars": {
