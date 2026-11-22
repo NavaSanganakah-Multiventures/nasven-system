@@ -15,12 +15,9 @@
  */
 
 import { env } from '../config/env';
-import { getDbAdapter } from '../adapters/db';
+import { getDbAdapter, isConnectionError } from '../adapters/db';
 import type { DbHealth, DbPoolStats, DbQueryResult } from '../adapters/db';
 import { MockDatabaseStore } from './mock-store';
-
-/** Error codes that mean "the database is gone", not "the query was wrong". */
-const CONNECTION_ERROR_CODES = ['ECONNREFUSED', 'ETIMEDOUT', '57P01', '57P02', '57P03'];
 
 class DatabaseManager {
   private static instance: DatabaseManager;
@@ -59,7 +56,7 @@ class DatabaseManager {
    * Executes a parameterized SQL query through the runtime's db adapter.
    * Signature is unchanged from the VPS-only version.
    */
-  public async query<T extends Record<string, unknown> = Record<string, unknown>>(
+  public async query<T = any>(
     text: string,
     params: unknown[] = []
   ): Promise<DbQueryResult<T>> {
@@ -79,9 +76,7 @@ class DatabaseManager {
       }
       return result;
     } catch (err) {
-      const code = (err as { code?: string }).code;
-      const isConnError = typeof code === 'string' && CONNECTION_ERROR_CODES.includes(code);
-      if (isConnError && (!this.isProduction || env.ALLOW_MOCK_FALLBACK)) {
+      if (isConnectionError(err) && (!this.isProduction || env.ALLOW_MOCK_FALLBACK)) {
         this.isMockActive = true;
         return this.mockQuery<T>(text, params);
       }
@@ -91,15 +86,23 @@ class DatabaseManager {
 
   /** Health ping through the adapter. Production never fakes a healthy reply. */
   public async checkHealth(): Promise<DbHealth> {
-    if (this.isMockActive) {
-      return { status: 'healthy', latencyMs: 1, mode: 'in-memory-mock' };
+    // Always probe the real database, even while the mock is serving: otherwise
+    // one transient error would pin the process to the mock for its whole life.
+    const health = await getDbAdapter().checkHealth();
+
+    if (health.status === 'healthy') {
+      if (this.isMockActive) {
+        console.warn('[NASVEN-DB] database recovered — leaving the mock store.');
+        this.isMockActive = false;
+      }
+      return health;
     }
 
-    const health = await getDbAdapter().checkHealth();
-    if (health.status !== 'healthy' && this.isProduction && !env.ALLOW_MOCK_FALLBACK) {
-      return { ...health, status: 'unhealthy' };
+    if (!this.isProduction || env.ALLOW_MOCK_FALLBACK) {
+      this.isMockActive = true;
+      return { ...health, status: 'degraded', mode: `${health.mode ?? 'down'} (mock serving)` };
     }
-    return health;
+    return { ...health, status: 'unhealthy' };
   }
 
   /**
