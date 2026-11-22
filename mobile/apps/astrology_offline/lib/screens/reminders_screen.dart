@@ -1,8 +1,11 @@
 // Reminders Hub for NASVEN Jyotish.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../data/crm_repository.dart';
 import '../data/reminder.dart';
+import '../notifications/reminder_sync.dart';
 
 class RemindersScreen extends StatefulWidget {
   const RemindersScreen({super.key});
@@ -28,6 +31,8 @@ class _RemindersScreenState extends State<RemindersScreen> {
     try {
       final list = await _crmRepo.getReminders(showDone: _showDone);
       if (mounted) setState(() => _reminders = list);
+      // Anything added, completed or deleted here changes the alarm queue.
+      unawaited(ReminderSync().run());
     } finally {
       if (mounted) setState(() => _loading = false);
     }

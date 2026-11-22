@@ -46,6 +46,10 @@ Plan: `PLAN.md` in this folder.
 | CRM repository (consultations & reminders) | `lib/data/crm_repository.dart` |
 | Consultation entry form | `lib/screens/consultation_form_screen.dart` |
 | Reminders & followup hub | `lib/screens/reminders_screen.dart` |
+| Reminder alarm policy (what rings, when) | `lib/notifications/reminder_schedule.dart` |
+| Local notification scheduler | `lib/notifications/notification_service.dart` |
+| Reminder → alarm sync (on start and on change) | `lib/notifications/reminder_sync.dart` |
+| Reminder schedule test suite | `test/reminder_schedule_test.dart` |
 | Client consultations card | `lib/widgets/client_consultations_card.dart` |
 | CRM test suite | `test/crm_test.dart` |
 | A4 HTML report & SVG Kundli generator | `lib/report/report_generator.dart` |
@@ -113,6 +117,8 @@ first APK is built.
 ## Milestones
 
 - All 9 v1 milestones IMPLEMENTED and verified by tests (35 tests passing).
+- Reminder alarms: IMPLEMENTED — local notifications at 09:00 on the due date,
+  re-armed after reboot, rebuilt from the database on every start.
 - Rule 17 cloud sync: PLANNED (settings only, no transport yet).
 
 ## Gates
