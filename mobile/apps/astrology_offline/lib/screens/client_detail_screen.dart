@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import '../data/client.dart';
 import '../data/client_repository.dart';
+import '../widgets/client_consultations_card.dart';
 import 'chart_screen.dart';
 import 'client_form_screen.dart';
 
@@ -115,6 +116,8 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
               ),
             ]),
           ],
+          const SizedBox(height: 12),
+          ClientConsultationsCard(client: client),
         ],
       ),
     );
