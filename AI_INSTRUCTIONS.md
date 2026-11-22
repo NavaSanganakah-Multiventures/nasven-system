@@ -28,24 +28,27 @@ this system (`rules/00-SAMVIDHAN.md` first). Absolute rules:
 
 ## 1. Immutable Architectural Laws
 1. **Pure Backend Only:** Strictly NO frontend, React, HTML, or UI components in this repository. All UI applications reside in dedicated frontend repositories.
-2. **100% In-Built Local PostgreSQL Database (Zero-Env Architecture):**
-   - Single central PostgreSQL database running locally on the Dedicated Linux VPS (`127.0.0.1:5432` / local Unix Domain Socket).
-   - **Zero Database Envs:** `DATABASE_URL` is completely eliminated from `.env` and `.env.example`. The API server internally connects to the local VPS database.
-   - Strictly isolated: Port 5432 is blocked by UFW from the external internet. All database access occurs exclusively through authenticated REST APIs (`https://api.nasven.com/api/v1/*`).
+2. **PostgreSQL Only — One Dialect, Two Runtimes (Zero Rewrite Architecture):**
+   - The database is **always PostgreSQL**. Never SQLite, never D1, never a dialect that forces a migration rewrite.
+   - `workers` runtime: PostgreSQL on Neon, reached through the **Hyperdrive** binding.
+   - `node-vps` runtime: the same PostgreSQL, local on the VPS (`127.0.0.1:5432`).
+   - SQL, `$1` placeholders, JSONB and the additive migrations are identical in both. See `rules/18-runtime-portability.md`.
+   - Port 5432 stays blocked by UFW on the VPS; on Workers, access is only through Hyperdrive. All client access is via authenticated REST APIs (`https://api.nasven.com/api/v1/*`).
    - Every operational table MUST include `org_id UUID` with composite B-Tree indexes (`INDEX (org_id, created_at DESC)`).
 3. **100% In-House Authentication & Cryptography:**
    - Passwords hashed with `Bcrypt` (12 rounds) or `Argon2id`.
    - OTPs and internal tokens hashed with `SHA-256`.
    - Short-lived stateless JWT access tokens (15 minutes).
    - Long-lived refresh tokens stored directly in PostgreSQL table `user_sessions` (`ON DELETE CASCADE`).
-4. **100% Dedicated Linux VPS / Custom Server (Exclusive Production Engine):**
-   - The entire backend is designed and deployed exclusively on Dedicated/Self-Hosted Linux VPS (Ubuntu/Debian) or Bare-Metal Servers.
-   - Self-contained custom server running Hono.js on Node.js 20 LTS via `backend/services/core-api/src/server.ts`, managed by PM2 Process Manager or Docker.
-   - Reverse proxied exclusively via Caddy with automatic Let's Encrypt / Cloudflare Origin CA SSL at `api.nasven.com` (Zero Nginx, Zero Apache).
-   - Completely isolated from proprietary cloud runtimes (No AppSail, No Serverless, No AWS Lambda, No Firebase).
-5. **100% In-Built Local VPS Storage (Zero-Env Dual-Zone Vault):**
-   - Storage is 100% in-built to the Dedicated Linux VPS (`/var/nasven/storage`).
-   - **Zero Storage Envs:** `STORAGE_DRIVER` is completely eliminated from `.env` and `.env.example`.
+4. **Dual Runtime — Workers Primary, VPS Fallback (Portable by Rule):**
+   - **Primary:** Hono.js on **Cloudflare Workers** via `backend/services/core-api/src/worker.ts`. Node.js compatibility comes from `compatibility_date >= 2026-08-04`, which enables `nodejs_compat` + `nodejs_compat_v2` by default (the flags themselves are then ignored and must be omitted).
+   - **Fallback:** the same Hono app on our own Linux VPS via `server.ts`, managed by PM2, reverse proxied by Caddy (`api.nasven.com`). Kept deployable from `main` at all times.
+   - **Portability law:** both entries must build on every PR (`build:node` + `build:worker`). Moving between runtimes is a configuration change, never an application rewrite.
+   - Banned regardless of runtime: Catalyst AppSail, AWS Lambda, Firebase Functions, Vercel. They add a second platform without adding portability.
+5. **Dual-Zone Storage Behind One Adapter (R2 on Workers, Disk on VPS):**
+   - Storage is accessed only through `core/adapters/storage.adapter.ts`. `workers` -> **R2**; `node-vps` -> local vault (`/var/nasven/storage`).
+   - `node:fs` on Workers is a **virtual, per-request** filesystem — writes do not persist. It is never used for durable storage.
+   - Files never live in PostgreSQL; only metadata in `media_files`.
    - **Dual-Zone Security Architecture:**
      - **Public Zone (`public/`):** Public assets (course thumbnails, avatars, banners) streamable directly via `/api/v1/storage/public/:file_id` without authentication.
      - **Private Vault (`private/`):** Confidential files (invoices, student grades, exam submissions, certificates) strictly protected via `/api/v1/storage/files/:file_id` requiring valid JWT and tenant `org_id` authorization. Unauthorized persons receive HTTP 403 Forbidden.
