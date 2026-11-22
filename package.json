@@ -14,6 +14,7 @@
     "start:server": "tsx backend/services/core-api/src/server.ts",
     "test:server": "tsx backend/tests/test-universal-subscriptions-and-smtp.ts",
     "ci:check-limits": "tsx backend/scripts/ci/check-file-limits.ts",
+    "ci:check-runtime-purity": "tsx backend/scripts/ci/check-runtime-purity.ts",
     "ci:verify-db": "tsx backend/scripts/ci/verify-database-schema.ts",
     "ci:run-migrations": "tsx backend/scripts/ci/run-migrations.ts",
     "test:vedic": "tsx backend/scripts/verify-vedic-os.ts",
