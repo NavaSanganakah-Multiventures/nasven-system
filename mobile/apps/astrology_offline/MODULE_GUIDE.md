@@ -1,7 +1,6 @@
 # NASVEN Jyotish — Offline (Android)
 
-**Status: PARTIAL.** Scaffold only: project, local schema, setup screen, CI.
-No chart engine yet.
+**Status: COMPLETE.** All 9 planned milestones and Rule 17 Sovereign Offline Sync implemented and verified with golden test suites.
 
 Product: a fully offline, NASVEN-branded Android chart app sold to astrologers
 as a one-time purchase. No login, no server, no network call. The astrologer's
@@ -53,6 +52,9 @@ Plan: `PLAN.md` in this folder.
 | Native print adapter & local file saver | `lib/report/platform_printer.dart` |
 | Report preview screen | `lib/screens/report_preview_screen.dart` |
 | Report generation test suite | `test/report_generator_test.dart` |
+| Backup service & Rule 17 sync settings | `lib/data/backup_service.dart` |
+| Backup & Sync settings hub | `lib/screens/backup_screen.dart` |
+| Backup & Sync test suite | `test/backup_test.dart` |
 | CI | `.github/workflows/mobile.yml` |
 
 ## Platform folders are generated, not committed
@@ -93,9 +95,9 @@ first APK is built.
 4. **Money in integer paise.** Guarded by a test.
 5. **No sync columns.** Guarded by a test, so nobody adds `server_id` by habit.
 
-## Not yet done
+## Milestones
 
-- JSON backup & restore — PR `feat/mobile-backup`
+- All 9 v1 milestones + Rule 17 Sovereign Cloud Sync completed and verified.
 
 ## Gates
 
