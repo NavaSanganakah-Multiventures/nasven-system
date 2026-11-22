@@ -13,6 +13,7 @@ dependencies:
   sqflite: ^2.3.3
   path: ^1.9.0
   path_provider: ^2.1.4
+  astro_ephemeris: ^0.1.0
 
 dev_dependencies:
   flutter_test:
