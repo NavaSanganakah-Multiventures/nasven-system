@@ -27,6 +27,30 @@ class PlatformPrinter {
     }
   }
 
+  /// Renders the report to a PDF with the system WebView print adapter and
+  /// opens the Android share sheet (WhatsApp, mail, files).
+  ///
+  /// PDF is produced by the platform renderer, not by a Dart PDF library:
+  /// Devanagari shaping is exactly what a pure-Dart PDF writer gets wrong
+  /// (spike PR #212).
+  static Future<bool> sharePdf({
+    required String html,
+    required String filename,
+  }) async {
+    try {
+      final shared = await _channel.invokeMethod<bool>('sharePdf', {
+        'html': html,
+        'filename': filename,
+      });
+      return shared ?? false;
+    } on MissingPluginException {
+      // Non-Android platforms / tests: nothing to share with.
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Saves the HTML report to local documents directory for offline viewing.
   static Future<String> saveHtmlToFile({
     required String html,

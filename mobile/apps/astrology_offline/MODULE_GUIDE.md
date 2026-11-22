@@ -1,6 +1,6 @@
 # NASVEN Jyotish — Offline (Android)
 
-**Status: PARTIAL.** The 9 v1 milestones are **IMPLEMENTED** and covered by tests. Rule 17 Sovereign Cloud Sync is **PLANNED** — the app has no network layer at all (no HTTP client, no INTERNET permission); only the on-device sync settings exist. The report pipeline is **PARTIAL**: A4 HTML generation and the print adapter are implemented, on-device printing is not yet verified (spike PR #213).
+**Status: PARTIAL.** The 9 v1 milestones are **IMPLEMENTED** and covered by tests. Rule 17 Sovereign Cloud Sync is **PLANNED** — the app has no network layer at all (no HTTP client, no INTERNET permission); only the on-device sync settings exist. The report pipeline is **PARTIAL**: A4 HTML generation, the native print adapter and PDF-via-share-sheet are implemented; the ring on a physical device is still unverified (spike PR #213).
 
 Product: a fully offline, NASVEN-branded Android chart app sold to astrologers
 as a one-time purchase. No login, no server, no network call. The astrologer's
@@ -55,6 +55,9 @@ Plan: `PLAN.md` in this folder.
 | A4 HTML report & SVG Kundli generator | `lib/report/report_generator.dart` |
 | Native print adapter & local file saver | `lib/report/platform_printer.dart` |
 | Report preview screen | `lib/screens/report_preview_screen.dart` |
+| Report action buttons (print / PDF share / HTML) | `lib/report/report_actions.dart` |
+| Report file-name law (safe, Devanagari-aware) | `lib/report/report_file_name.dart` |
+| Report file-name test suite | `test/report_file_name_test.dart` |
 | Report generation test suite | `test/report_generator_test.dart` |
 | Backup service & Rule 17 sync settings | `lib/data/backup_service.dart` |
 | Sealed backup envelope (AES-256-GCM + PBKDF2) | `lib/data/backup_crypto.dart` |

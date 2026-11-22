@@ -24,6 +24,7 @@ Future<ImportResult?> runRestoreFlow(
   if (files.isEmpty) {
     throw const FormatException('कोई बैकअप फ़ाइल नहीं मिली');
   }
+  if (!context.mounted) return null;
 
   final path = await pickBackupFile(context, files);
   if (path == null) return null;

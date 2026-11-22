@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the report cache is shared; nothing else on the device is reachable
+     through the FileProvider. -->
+<paths>
+    <cache-path name="reports" path="reports/" />
+</paths>

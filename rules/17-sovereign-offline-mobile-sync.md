@@ -118,3 +118,11 @@
      after every change, and re-armed on boot by the plugin's boot receiver.
    - A reminder that is done, undated, malformed or already past is not
      scheduled; a bad row is skipped, never allowed to crash the app.
+
+5. **Sharing is user-initiated and scoped.**
+   - A report leaves the device only when the astrologer taps share; there is no
+     automatic upload, no background transfer and no third-party SDK.
+   - PDFs are rendered by the platform's own print adapter, not by a pure-Dart
+     PDF writer — Devanagari shaping is exactly what those get wrong (spike #212).
+   - The share sheet is handed a `content://` URI from a FileProvider that
+     exposes **only** the report cache directory, never the database or backups.
