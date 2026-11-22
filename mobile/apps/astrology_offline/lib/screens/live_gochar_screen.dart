@@ -85,7 +85,7 @@ class _LiveGocharScreenState extends State<LiveGocharScreen> {
                 children: [
                   const Text('वर्तमान आकाशीय लग्न कुण्डली', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   const SizedBox(height: 4),
-                  const Text('उज्जैन वेधशाला मानक रेखांश (23.18° N, 75.79° E)', style: TextStyle(fontSize: 12, color: Colors.black54)),
+                  Text('उज्जैन वेधशाला मानक रेखांश (23.18° N, 75.79° E)', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 16),
                   NorthIndianChart(chart: _chart, size: 300),
                 ],
@@ -116,7 +116,7 @@ class _LiveGocharScreenState extends State<LiveGocharScreen> {
                 children: [
                   Text('तात्कालिक काल: $dateStr · $timeStr', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                   const SizedBox(height: 2),
-                  const Text('लाहिरी चित्रापक्ष अयनांश · 100% शुद्ध खगोलीय स्थिति', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                  Text('लाहिरी चित्रापक्ष अयनांश · 100% शुद्ध खगोलीय स्थिति', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ],
               ),
             ),
@@ -148,6 +148,7 @@ class _LiveGocharScreenState extends State<LiveGocharScreen> {
   }
 
   Widget _buildPlanetsCard() {
+    final theme = Theme.of(context);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -164,9 +165,9 @@ class _LiveGocharScreenState extends State<LiveGocharScreen> {
                 child: Row(
                   children: [
                     SizedBox(width: 60, child: Text(p.nameHindi, style: const TextStyle(fontWeight: FontWeight.bold))),
-                    SizedBox(width: 70, child: Text(p.rashiName, style: const TextStyle(color: Colors.black87))),
+                    SizedBox(width: 70, child: Text(p.rashiName, style: TextStyle(color: theme.colorScheme.onSurface))),
                     Expanded(child: Text('$deg° ${min.toString().padLeft(2, '0')}\'', style: const TextStyle(fontWeight: FontWeight.w600))),
-                    Text('${p.nakshatraName} (${p.pada})', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    Text('${p.nakshatraName} (${p.pada})', style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
                   ],
                 ),
               );
@@ -183,7 +184,7 @@ class _LiveGocharScreenState extends State<LiveGocharScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: Colors.black54)),
+          Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
         ],
       ),

@@ -39,11 +39,12 @@ class _ClientConsultationsCardState extends State<ClientConsultationsCard> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: colors.outline),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -75,24 +76,25 @@ class _ClientConsultationsCardState extends State<ClientConsultationsCard> {
             if (_loading)
               const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator()))
             else if (_consultations.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('कोई परामर्श दर्ज नहीं है।', style: TextStyle(color: Colors.black54)),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text('कोई परामर्श दर्ज नहीं है।', style: TextStyle(color: colors.onSurfaceVariant)),
               )
             else
-              ..._consultations.map(_buildConsultationRow),
+              ..._consultations.map((c) => _buildConsultationRow(context, c)),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildConsultationRow(Consultation c) {
+  Widget _buildConsultationRow(BuildContext context, Consultation c) {
+    final colors = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: const Color(0xFF8A6D3B).withAlpha(12),
+        color: colors.primaryContainer.withAlpha(50),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
@@ -121,7 +123,7 @@ class _ClientConsultationsCardState extends State<ClientConsultationsCard> {
           ],
           if (c.followUpOn != null) ...[
             const SizedBox(height: 2),
-            Text('फ़ॉलो-अप: ${c.followUpOn!}', style: const TextStyle(fontSize: 11, color: Color(0xFF8A6D3B))),
+            Text('फ़ॉलो-अप: ${c.followUpOn!}', style: TextStyle(fontSize: 11, color: colors.primary)),
           ],
         ],
       ),

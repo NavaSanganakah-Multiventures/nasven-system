@@ -136,7 +136,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.person_search_outlined, size: 64, color: Colors.grey.shade400),
+            Icon(Icons.person_search_outlined, size: 64, color: Theme.of(context).colorScheme.onSurfaceVariant.withAlpha(120)),
             const SizedBox(height: 16),
             Text(
               _searchController.text.isNotEmpty
@@ -145,9 +145,9 @@ class _ClientsScreenState extends State<ClientsScreen> {
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'नीचे दिए गए बटन से नया जातक जोड़ें।',
-              style: TextStyle(color: Colors.black54),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -156,11 +156,12 @@ class _ClientsScreenState extends State<ClientsScreen> {
   }
 
   Widget _buildClientTile(Client client) {
+    final colors = Theme.of(context).colorScheme;
     final initial = client.name.isNotEmpty ? client.name[0] : 'ज';
     return ListTile(
       leading: CircleAvatar(
-        backgroundColor: const Color(0xFF8A6D3B).withAlpha(35),
-        foregroundColor: const Color(0xFF8A6D3B),
+        backgroundColor: colors.primary.withAlpha(35),
+        foregroundColor: colors.primary,
         child: Text(initial, style: const TextStyle(fontWeight: FontWeight.bold)),
       ),
       title: Text(client.name, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -170,7 +171,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      trailing: const Icon(Icons.chevron_right, color: Colors.black45),
+      trailing: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
       onTap: () async {
         await Navigator.of(context).push(
           MaterialPageRoute(

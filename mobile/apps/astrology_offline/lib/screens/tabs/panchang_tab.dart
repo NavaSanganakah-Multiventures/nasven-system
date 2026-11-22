@@ -14,20 +14,21 @@ class PanchangTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _buildSunCard(),
+        _buildSunCard(context),
         const SizedBox(height: 12),
-        _buildPanchangaCard(),
+        _buildPanchangaCard(context),
       ],
     );
   }
 
-  Widget _buildSunCard() {
+  Widget _buildSunCard(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Card(
       elevation: 0,
-      color: const Color(0xFF8A6D3B).withAlpha(20),
+      color: colors.primaryContainer.withAlpha(80),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Color(0xFF8A6D3B), width: 1),
+        side: BorderSide(color: colors.primary, width: 1),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -38,17 +39,17 @@ class PanchangTab extends StatelessWidget {
               children: [
                 const Icon(Icons.wb_sunny_outlined, color: Colors.orange, size: 28),
                 const SizedBox(height: 4),
-                const Text('सूर्योदय (Sunrise)', style: TextStyle(fontSize: 12, color: Colors.black54)),
+                Text('सूर्योदय (Sunrise)', style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
                 const SizedBox(height: 2),
                 Text(panchang.sunriseTime, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ],
             ),
-            Container(height: 40, width: 1, color: const Color(0xFF8A6D3B).withAlpha(50)),
+            Container(height: 40, width: 1, color: colors.primary.withAlpha(60)),
             Column(
               children: [
                 const Icon(Icons.nightlight_round_outlined, color: Colors.indigo, size: 28),
                 const SizedBox(height: 4),
-                const Text('सूर्यास्त (Sunset)', style: TextStyle(fontSize: 12, color: Colors.black54)),
+                Text('सूर्यास्त (Sunset)', style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
                 const SizedBox(height: 2),
                 Text(panchang.sunsetTime, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ],
@@ -59,12 +60,12 @@ class PanchangTab extends StatelessWidget {
     );
   }
 
-  Widget _buildPanchangaCard() {
+  Widget _buildPanchangaCard(BuildContext context) {
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: Theme.of(context).colorScheme.outline),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -74,12 +75,14 @@ class PanchangTab extends StatelessWidget {
             const Text('वैदिक पंचांग के पाँच अंग', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             const Divider(height: 20),
             _buildItem(
+              context: context,
               icon: Icons.brightness_6,
               title: 'वार (Day)',
               value: panchang.vaarName,
             ),
             const Divider(height: 16),
             _buildItem(
+              context: context,
               icon: Icons.calendar_today,
               title: 'तिथि (Tithi)',
               value: '${panchang.tithiName} (${panchang.paksha} पक्ष)',
@@ -87,6 +90,7 @@ class PanchangTab extends StatelessWidget {
             ),
             const Divider(height: 16),
             _buildItem(
+              context: context,
               icon: Icons.stars,
               title: 'नक्षत्र (Nakshatra)',
               value: '${panchang.nakshatraName} (पद ${panchang.pada})',
@@ -94,12 +98,14 @@ class PanchangTab extends StatelessWidget {
             ),
             const Divider(height: 16),
             _buildItem(
+              context: context,
               icon: Icons.all_inclusive,
               title: 'योग (Nitya Yoga)',
               value: panchang.yogaName,
             ),
             const Divider(height: 16),
             _buildItem(
+              context: context,
               icon: Icons.timelapse,
               title: 'करण (Karana)',
               value: panchang.karanaName,
@@ -111,26 +117,28 @@ class PanchangTab extends StatelessWidget {
   }
 
   Widget _buildItem({
+    required BuildContext context,
     required IconData icon,
     required String title,
     required String value,
     String? subtitle,
   }) {
+    final colors = Theme.of(context).colorScheme;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: const Color(0xFF8A6D3B)),
+        Icon(icon, size: 20, color: colors.primary),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+              Text(title, style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
               const SizedBox(height: 2),
               Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
               if (subtitle != null) ...[
                 const SizedBox(height: 2),
-                Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.black87)),
+                Text(subtitle, style: TextStyle(fontSize: 12, color: colors.onSurface)),
               ],
             ],
           ),

@@ -32,12 +32,12 @@ class ChartViewTab extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                Text(subtitle, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ],
             ),
             Chip(
               label: Text('लग्न: $lagnaRashiName', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-              backgroundColor: const Color(0xFF8A6D3B).withAlpha(25),
+              backgroundColor: Theme.of(context).colorScheme.primary.withAlpha(30),
               side: BorderSide.none,
             ),
           ],
@@ -63,33 +63,32 @@ class ChartViewTab extends StatelessWidget {
 
     return Card(
       elevation: 0,
-      color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: Theme.of(context).colorScheme.outline),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           children: [
-            _buildRow('अयनांश (Ayanamsa)', 'चित्रापक्षीय लाहिरी (Chitra Lahiri)'),
+            _buildRow(context, 'अयनांश (Ayanamsa)', 'चित्रापक्षीय लाहिरी (Chitra Lahiri)'),
             const Divider(height: 12),
-            _buildRow('प्रथम भाव (लग्न)', '$lagnaRashiName (राशि ${chart.lagnaRashi})'),
+            _buildRow(context, 'प्रथम भाव (लग्न)', '$lagnaRashiName (राशि ${chart.lagnaRashi})'),
             const Divider(height: 12),
-            _buildRow('केन्द्र भाव (1, 4, 7, 10)', '$kendraCount ग्रह'),
+            _buildRow(context, 'केन्द्र भाव (1, 4, 7, 10)', '$kendraCount ग्रह'),
             const Divider(height: 12),
-            _buildRow('त्रिकोण भाव (1, 5, 9)', '$trikonaCount ग्रह'),
+            _buildRow(context, 'त्रिकोण भाव (1, 5, 9)', '$trikonaCount ग्रह'),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildRow(String label, String value) {
+  Widget _buildRow(BuildContext context, String label, String value) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13, color: Colors.black54)),
+        Text(label, style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
       ],
     );
