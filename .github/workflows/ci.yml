@@ -52,6 +52,12 @@ jobs:
       - name: Enforce Rule 18 Runtime Purity (adapters only)
         run: npx tsx backend/scripts/ci/check-runtime-purity.ts
 
+      - name: Portability Gate — node build
+        run: npm run build:node
+
+      - name: Portability Gate — worker build (Rule 18 §5)
+        run: npm run build:worker
+
       - name: Execute Linter
         run: npm run lint
 
