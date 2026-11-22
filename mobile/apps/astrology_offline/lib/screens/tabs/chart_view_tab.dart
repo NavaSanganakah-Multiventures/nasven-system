@@ -23,7 +23,7 @@ class ChartViewTab extends StatelessWidget {
     final lagnaRashiName = lagnaHouse?.rashiName ?? 'मेष';
 
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -43,7 +43,10 @@ class ChartViewTab extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        NorthIndianChart(chart: chart),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: NorthIndianChart(chart: chart, size: 300),
+        ),
         const SizedBox(height: 16),
         _buildInfoCard(context, lagnaRashiName),
       ],

@@ -29,21 +29,33 @@ class GrahasTab extends StatelessWidget {
       'lagna', 'sun', 'moon', 'mars', 'mercury',
       'jupiter', 'venus', 'saturn', 'rahu', 'ketu',
     ];
+    final colors = Theme.of(context).colorScheme;
 
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
       children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8, left: 4),
+          child: Row(
+            children: [
+              Icon(Icons.swipe, size: 14, color: colors.onSurfaceVariant),
+              const SizedBox(width: 6),
+              Text('क्षैतिज स्क्रॉल करें (Swipe horizontally to view all)',
+                  style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
+            ],
+          ),
+        ),
         Card(
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: Theme.of(context).colorScheme.outline),
+            side: BorderSide(color: colors.outline),
           ),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: DataTable(
               columnSpacing: 16,
-              headingRowColor: WidgetStateProperty.all(Theme.of(context).colorScheme.primary.withAlpha(20)),
+              headingRowColor: WidgetStateProperty.all(colors.primary.withAlpha(20)),
               columns: const [
                 DataColumn(label: Text('ग्रह', style: TextStyle(fontWeight: FontWeight.bold))),
                 DataColumn(label: Text('राशि', style: TextStyle(fontWeight: FontWeight.bold))),
