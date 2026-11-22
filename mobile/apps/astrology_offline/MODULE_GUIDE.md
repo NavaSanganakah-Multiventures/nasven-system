@@ -49,6 +49,10 @@ Plan: `PLAN.md` in this folder.
 | Reminders & followup hub | `lib/screens/reminders_screen.dart` |
 | Client consultations card | `lib/widgets/client_consultations_card.dart` |
 | CRM test suite | `test/crm_test.dart` |
+| A4 HTML report & SVG Kundli generator | `lib/report/report_generator.dart` |
+| Native print adapter & local file saver | `lib/report/platform_printer.dart` |
+| Report preview screen | `lib/screens/report_preview_screen.dart` |
+| Report generation test suite | `test/report_generator_test.dart` |
 | CI | `.github/workflows/mobile.yml` |
 
 ## Platform folders are generated, not committed
@@ -91,7 +95,6 @@ first APK is built.
 
 ## Not yet done
 
-- Report template and print — PR `feat/mobile-report-print`
 - JSON backup & restore — PR `feat/mobile-backup`
 
 ## Gates

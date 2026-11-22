@@ -6,6 +6,7 @@ import '../data/client_repository.dart';
 import '../widgets/client_consultations_card.dart';
 import 'chart_screen.dart';
 import 'client_form_screen.dart';
+import 'report_preview_screen.dart';
 
 class ClientDetailScreen extends StatefulWidget {
   const ClientDetailScreen({super.key, required this.clientId});
@@ -176,20 +177,38 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
   }
 
   Widget _buildActionButtons(Client client) {
-    return ElevatedButton.icon(
-      onPressed: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => ChartScreen(client: client)),
-        );
-      },
-      icon: const Icon(Icons.auto_awesome),
-      label: const Text('कुण्डली देखें (View Kundali)'),
-      style: ElevatedButton.styleFrom(
-        minimumSize: const Size.fromHeight(48),
-        backgroundColor: const Color(0xFF8A6D3B),
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
+    return Column(
+      children: [
+        ElevatedButton.icon(
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => ChartScreen(client: client)),
+            );
+          },
+          icon: const Icon(Icons.auto_awesome),
+          label: const Text('कुण्डली देखें (View Kundali)'),
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            backgroundColor: const Color(0xFF8A6D3B),
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => ReportPreviewScreen(client: client)),
+            );
+          },
+          icon: const Icon(Icons.print_outlined),
+          label: const Text('प्रिंट / PDF रिपोर्ट (Print / PDF Report)'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+      ],
     );
   }
 
