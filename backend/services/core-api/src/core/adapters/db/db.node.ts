@@ -43,7 +43,9 @@ export class NodeDbAdapter implements DbAdapter {
       connectionTimeoutMillis: 5000,
     });
 
-    this.pool.on('error', () => {
+    this.pool.on('error', (err) => {
+      // Never swallow: a silent pool failure is how production dies quietly.
+      console.error('[NASVEN-DB] pool error:', err instanceof Error ? err.message : err);
       if (env.NODE_ENV !== 'production' || env.ALLOW_MOCK_FALLBACK) {
         this.mockActive = true;
       }
@@ -60,7 +62,7 @@ export class NodeDbAdapter implements DbAdapter {
     this.mockActive = true;
   }
 
-  public query: DbQueryFn = async <T extends Record<string, unknown> = Record<string, unknown>>(
+  public query: DbQueryFn = async <T = any>(
     text: string,
     params: unknown[] = []
   ): Promise<DbQueryResult<T>> => {
@@ -83,7 +85,7 @@ export class NodeDbAdapter implements DbAdapter {
     }
 
     const client = await pool.connect();
-    const run: DbQueryFn = async <R extends Record<string, unknown> = Record<string, unknown>>(
+    const run: DbQueryFn = async <R = any>(
       text: string,
       params: unknown[] = []
     ): Promise<DbQueryResult<R>> => {
@@ -114,12 +116,11 @@ export class NodeDbAdapter implements DbAdapter {
       await pool.query('SELECT 1 AS ping');
       this.mockActive = false;
       return { status: 'healthy', latencyMs: Date.now() - started, mode: 'postgresql-pool' };
-    } catch {
-      if (env.NODE_ENV === 'production' && !env.ALLOW_MOCK_FALLBACK) {
-        return { status: 'unhealthy', latencyMs: Date.now() - started, mode: 'database-unreachable' };
-      }
-      this.mockActive = true;
-      return { status: 'healthy', latencyMs: 1, mode: 'in-memory-mock' };
+    } catch (err) {
+      // The mock fallback is applied by core/db/pool.ts, not here — so this
+      // adapter never reports a healthy mock it does not actually serve.
+      const message = err instanceof Error ? err.message.slice(0, 80) : 'database-unreachable';
+      return { status: 'unhealthy', latencyMs: Date.now() - started, mode: message };
     }
   }
 

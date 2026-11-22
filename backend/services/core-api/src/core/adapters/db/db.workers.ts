@@ -28,7 +28,7 @@ export class WorkersDbAdapter implements DbAdapter {
     return new Client({ connectionString });
   }
 
-  public query: DbQueryFn = async <T extends Record<string, unknown> = Record<string, unknown>>(
+  public query: DbQueryFn = async <T = any>(
     text: string,
     params: unknown[] = []
   ): Promise<DbQueryResult<T>> => {
@@ -47,7 +47,7 @@ export class WorkersDbAdapter implements DbAdapter {
     const client = this.client();
     await client.connect();
 
-    const run: DbQueryFn = async <R extends Record<string, unknown> = Record<string, unknown>>(
+    const run: DbQueryFn = async <R = any>(
       text: string,
       params: unknown[] = []
     ): Promise<DbQueryResult<R>> => {

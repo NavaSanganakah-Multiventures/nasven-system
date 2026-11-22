@@ -12,13 +12,13 @@ import { env } from '../../config/env';
 import { NodeDbAdapter } from './db.node';
 import { WorkersDbAdapter } from './db.workers';
 
-export interface DbQueryResult<T = Record<string, unknown>> {
+export interface DbQueryResult<T = any> {
   rows: T[];
   rowCount: number;
   command: string;
 }
 
-export type DbQueryFn = <T extends Record<string, unknown> = Record<string, unknown>>(
+export type DbQueryFn = <T = any>(
   text: string,
   params?: unknown[]
 ) => Promise<DbQueryResult<T>>;
