@@ -1,6 +1,5 @@
 {
   "core/db/migrator.ts::fs": 1,
-  "core/email/mailer.service.ts::nodemailer": 3,
   "core/events/event.dispatcher.ts::process_env": 1,
   "core/events/event.dispatcher.ts::setInterval": 1,
   "core/observability/metrics.handler.ts::process_env": 1,

@@ -3,100 +3,26 @@
  * Central Dual-Zone Mailer Service
  * System Master Mailer (.env) + Tenant Custom SMTP (DB Encrypted)
  * Sub-250 Lines Modular Architecture
+ *
+ * Rule 18: this file no longer knows how mail leaves the building. The
+ * transport lives in core/adapters/mail/ — SMTP on the VPS, Zoho Mail's
+ * HTTPS API on Cloudflare Workers. Callers keep using
+ * `MailerService.sendMail(...)` exactly as before.
  */
 
-import nodemailer, { Transporter } from 'nodemailer';
-import { env } from '../config/env';
-import { db } from '../db/pool';
-import { CryptoEngine } from '../security/crypto';
+import { getMailAdapter } from '../adapters/mail';
+import type { MailMessage, MailResult } from '../adapters/mail';
 
-export interface SendMailOptions {
-  orgId?: string;
-  to: string;
-  subject: string;
-  html: string;
-  text?: string;
-  fromName?: string;
-  fromEmail?: string;
-  replyTo?: string;
-}
+export type SendMailOptions = MailMessage;
 
 export class MailerService {
-  private static masterTransporter: Transporter | null = null;
-
-  private static getMasterTransporter(): Transporter {
-    if (!this.masterTransporter) {
-      this.masterTransporter = nodemailer.createTransport({
-        host: env.SMTP_HOST,
-        port: env.SMTP_PORT,
-        secure: env.SMTP_SECURE,
-        auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
-      });
-    }
-    return this.masterTransporter;
-  }
-
-  public static async resolveTransporter(orgId?: string): Promise<{ transporter: Transporter; from: string }> {
-    try {
-      const q = orgId
-        ? 'SELECT * FROM organization_smtp_settings WHERE org_id = $1 AND is_active = TRUE LIMIT 1'
-        : `SELECT * FROM organization_smtp_settings WHERE is_active = TRUE ORDER BY (org_id = '00000000-0000-0000-0000-000000000001') DESC, created_at ASC LIMIT 1`;
-      const params = orgId ? [orgId] : [];
-      const res = await db.query(q, params);
-      if (res.rows.length > 0) {
-        const s = res.rows[0];
-        const pass = CryptoEngine.decryptAes256Gcm(s.auth_password_enc);
-        const authUser = (s.host && s.host.includes('zeptomail') && s.auth_user !== 'emailapikey')
-          ? 'emailapikey'
-          : s.auth_user;
-        const t = nodemailer.createTransport({
-          host: s.host,
-          port: Number(s.port),
-          secure: Boolean(s.secure),
-          auth: { user: authUser, pass },
-        });
-        const from = s.from_name ? `"${s.from_name}" <${s.from_email}>` : s.from_email;
-        return { transporter: t, from };
-      }
-    } catch (err: any) {
-      console.warn(`[MAILER] Custom SMTP lookup failed for org ${orgId || 'system'}: ${err.message}. Falling back to System Master Mailer.`);
-    }
-
-    // Default System Master Mailer
-    const from = `"${env.SMTP_FROM_NAME}" <${env.SMTP_FROM_EMAIL}>`;
-    return { transporter: this.getMasterTransporter(), from };
-  }
-
-  public static async sendMail(opts: SendMailOptions): Promise<{ success: boolean; messageId?: string; simulated?: boolean }> {
-    // Development Console Simulation Fallback if credentials not set
-    if (!env.SMTP_USER && !env.SMTP_PASS && env.NODE_ENV !== 'production' && !opts.orgId) {
-      console.log(`\n--- [SIMULATED EMAIL DISPATCH] ---`);
-      console.log(`To: ${opts.to}`);
-      console.log(`Subject: ${opts.subject}`);
-      console.log(`Body Snippet: ${opts.text || opts.html.replace(/<[^>]*>?/gm, '').slice(0, 150)}...`);
-      console.log(`----------------------------------\n`);
-      return { success: true, messageId: `sim_${Date.now()}`, simulated: true };
-    }
-
-    try {
-      const { transporter, from } = await this.resolveTransporter(opts.orgId);
-      const info = await transporter.sendMail({
-        from: opts.fromEmail ? `"${opts.fromName || 'NASVEN'}" <${opts.fromEmail}>` : from,
-        to: opts.to,
-        subject: opts.subject,
-        html: opts.html,
-        text: opts.text,
-        replyTo: opts.replyTo,
-      });
-      return { success: true, messageId: info.messageId };
-    } catch (err: any) {
-      console.error(`[MAILER-ERROR] Failed to send email to ${opts.to}:`, err.message);
-      // In dev, avoid blocking workflows if external mail server is unreachable
-      if (env.NODE_ENV !== 'production') {
-        return { success: true, messageId: `err_sim_${Date.now()}`, simulated: true };
-      }
-      throw err;
-    }
+  /**
+   * Sends one email through whichever transport this runtime provides.
+   * Development simulation and the non-production error fallback now live in
+   * the node adapter, so behaviour on the VPS is unchanged.
+   */
+  public static async sendMail(opts: SendMailOptions): Promise<MailResult> {
+    return getMailAdapter().send(opts);
   }
 
   public static async sendOtpEmail(to: string, otp: string, purpose: string): Promise<any> {
