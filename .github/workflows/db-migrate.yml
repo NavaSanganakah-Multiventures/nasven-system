@@ -1,0 +1,110 @@
+name: Database Migrations (Neon PostgreSQL)
+
+# Rule 04: migrations are additive-only and forward-only.
+# This workflow is the ONLY thing allowed to touch the schema of a live database.
+# The Worker never migrates — it cannot read .sql files at all.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/shared/database/migrations/**'
+      - 'backend/scripts/ci/run-migrations.ts'
+      - 'backend/scripts/ci/verify-database-schema.ts'
+      - 'backend/services/core-api/src/core/db/migrator.ts'
+      - '.github/workflows/db-migrate.yml'
+  workflow_dispatch:
+
+# Two migration runs on the same database must never overlap.
+concurrency:
+  group: db-migrate-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    name: Apply pending migrations to Neon
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Fail early if the database secret is missing
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          if [ -z "$NEON_DATABASE_URL" ]; then
+            echo "::error::NEON_DATABASE_URL is not set. Add it under Settings → Secrets → Actions."
+            echo "Use the DIRECT (non-pooler) connection string: DDL and advisory locks need a real session."
+            exit 1
+          fi
+
+      # env.ts reads PGHOST/PGUSER/PGPASSWORD/PGDATABASE, not DATABASE_URL.
+      # One secret is easier to rotate than four, so we split it here.
+      - name: Export the connection as PG* variables
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          node -e '
+            const u = new URL(process.env.NEON_DATABASE_URL);
+            const host = u.hostname;
+            if (host.includes("-pooler")) {
+              console.error("::error::Use the direct connection string, not the -pooler one.");
+              process.exit(1);
+            }
+            const vars = {
+              PGHOST: host,
+              PGPORT: u.port || "5432",
+              PGUSER: decodeURIComponent(u.username),
+              PGPASSWORD: decodeURIComponent(u.password),
+              PGDATABASE: decodeURIComponent(u.pathname.replace(/^\//, "")),
+            };
+            for (const [k, v] of Object.entries(vars)) console.log(`${k}=${v}`);
+          ' >> "$GITHUB_ENV"
+
+      # NODE_ENV is deliberately development: production mode demands the full
+      # secret set (JWT, storage, SMTP) which a migration job does not need.
+      # ALLOW_MOCK_FALLBACK=false is what matters — a connection failure must
+      # throw, never quietly migrate an in-memory mock and report success.
+      - name: Apply migrations
+        env:
+          NODE_ENV: development
+          USE_REAL_DB: 'true'
+          ALLOW_MOCK_FALLBACK: 'false'
+        run: npx tsx backend/scripts/ci/run-migrations.ts
+
+      - name: Verify the resulting schema
+        env:
+          NODE_ENV: development
+          USE_REAL_DB: 'true'
+          ALLOW_MOCK_FALLBACK: 'false'
+        run: npx tsx backend/scripts/ci/verify-database-schema.ts
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Database migrations"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Target | \`${{ secrets.NEON_DATABASE_URL != '' && 'Neon (direct)' || 'not configured' }}\` |"
+            echo "| Commit | \`${{ github.sha }}\` |"
+            echo "| Result | ${{ job.status }} |"
+            echo ""
+            echo "Forward-only: if a migration is wrong, fix it with a new one."
+            echo "Neon keeps 6 hours of restore history on the free plan."
+          } >> "$GITHUB_STEP_SUMMARY"
