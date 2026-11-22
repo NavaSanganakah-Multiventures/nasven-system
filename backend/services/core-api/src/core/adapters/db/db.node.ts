@@ -1,0 +1,148 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Database adapter — node-vps runtime (Rule 18 §2)
+ *
+ * The behaviour that shipped on the dedicated VPS: one `pg` Pool against the
+ * local PostgreSQL (127.0.0.1), max `DATABASE_POOL_MAX` connections, no SSL,
+ * and a guarded in-memory fallback outside production.
+ */
+
+import { Pool } from 'pg';
+import { env } from '../../config/env';
+import type { DbAdapter, DbHealth, DbPoolStats, DbQueryFn, DbQueryResult } from './index';
+
+const CONN_ERROR_CODES = ['ECONNREFUSED', 'ETIMEDOUT', '57P01', '57P02', '57P03'];
+
+export class NodeDbAdapter implements DbAdapter {
+  private pool: Pool | null = null;
+  private mockActive = false;
+
+  private initPool(): Pool | null {
+    if (this.pool) return this.pool;
+
+    const password = env.DB_PASSWORD;
+
+    // Fail-fast in production: no credentials => no pool (queries throw loudly).
+    if (!password && env.NODE_ENV === 'production') {
+      console.error(
+        '[NASVEN-DB] FATAL: NASVEN_DB_PASSWORD is not set in production. ' +
+          'Run infrastructure/scripts/setup-vps.sh to provision credentials.'
+      );
+      return null;
+    }
+
+    this.pool = new Pool({
+      host: env.DB_HOST,
+      port: env.DB_PORT,
+      database: env.DB_NAME,
+      user: env.DB_USER,
+      password: password || 'dev-local-password-change-me',
+      ssl: false,
+      max: env.DB_POOL_MAX,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 5000,
+    });
+
+    this.pool.on('error', () => {
+      if (env.NODE_ENV !== 'production' || env.ALLOW_MOCK_FALLBACK) {
+        this.mockActive = true;
+      }
+    });
+
+    return this.pool;
+  }
+
+  public get isMockActive(): boolean {
+    return this.mockActive;
+  }
+
+  public markMock(): void {
+    this.mockActive = true;
+  }
+
+  public query: DbQueryFn = async <T extends Record<string, unknown> = Record<string, unknown>>(
+    text: string,
+    params: unknown[] = []
+  ): Promise<DbQueryResult<T>> => {
+    const pool = this.initPool();
+    if (!pool) {
+      throw new Error('[NASVEN-DB] In-built PostgreSQL is not reachable in production mode.');
+    }
+    const res = await pool.query(text, params);
+    return {
+      rows: res.rows as T[],
+      rowCount: res.rowCount ?? 0,
+      command: res.command,
+    };
+  };
+
+  public async transaction<T>(fn: (q: DbQueryFn) => Promise<T>): Promise<T> {
+    const pool = this.initPool();
+    if (!pool) {
+      throw new Error('[NASVEN-DB] Cannot start transaction: PostgreSQL pool is not available.');
+    }
+
+    const client = await pool.connect();
+    const run: DbQueryFn = async <R extends Record<string, unknown> = Record<string, unknown>>(
+      text: string,
+      params: unknown[] = []
+    ): Promise<DbQueryResult<R>> => {
+      const res = await client.query(text, params);
+      return { rows: res.rows as R[], rowCount: res.rowCount ?? 0, command: res.command };
+    };
+
+    try {
+      await client.query('BEGIN');
+      const result = await fn(run);
+      await client.query('COMMIT');
+      return result;
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  public async checkHealth(): Promise<DbHealth> {
+    const started = Date.now();
+    try {
+      const pool = this.initPool();
+      if (!pool) {
+        return { status: 'unhealthy', latencyMs: 0, mode: 'database-unreachable' };
+      }
+      await pool.query('SELECT 1 AS ping');
+      this.mockActive = false;
+      return { status: 'healthy', latencyMs: Date.now() - started, mode: 'postgresql-pool' };
+    } catch {
+      if (env.NODE_ENV === 'production' && !env.ALLOW_MOCK_FALLBACK) {
+        return { status: 'unhealthy', latencyMs: Date.now() - started, mode: 'database-unreachable' };
+      }
+      this.mockActive = true;
+      return { status: 'healthy', latencyMs: 1, mode: 'in-memory-mock' };
+    }
+  }
+
+  public stats(): DbPoolStats {
+    const mode = this.mockActive ? 'in-memory-mock' : 'postgresql';
+    if (!this.pool) return { total: 0, idle: 0, waiting: 0, mode };
+    return {
+      total: this.pool.totalCount,
+      idle: this.pool.idleCount,
+      waiting: this.pool.waitingCount,
+      mode,
+    };
+  }
+
+  public async close(): Promise<void> {
+    if (this.pool) {
+      await this.pool.end();
+      this.pool = null;
+    }
+  }
+
+  /** True when the error means the pool itself is gone, not the query. */
+  public static isConnectionError(code: unknown): boolean {
+    return typeof code === 'string' && CONN_ERROR_CODES.includes(code);
+  }
+}
