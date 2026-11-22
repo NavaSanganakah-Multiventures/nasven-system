@@ -65,8 +65,8 @@ class NotificationService {
           // scheduling in UTC keeps it correct without depending on the
           // timezone database being able to name the device's zone.
           tz.TZDateTime.from(slot.fireAt.toUtc(), tz.UTC),
-          const NotificationDetails(android: _details),
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          _details,
+          scheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         );
         scheduled++;
       } catch (error) {

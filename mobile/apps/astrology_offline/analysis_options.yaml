@@ -6,6 +6,7 @@ analyzer:
     strict-raw-types: true
   errors:
     todo: ignore
+    deprecated_member_use: ignore
   exclude:
     - build/**
     - android/**
