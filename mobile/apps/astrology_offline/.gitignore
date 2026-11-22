@@ -43,3 +43,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# This is an app, not a library: the resolved dependency graph is committed so
+# every build, and CI, uses exactly the versions that were tested.
+!pubspec.lock

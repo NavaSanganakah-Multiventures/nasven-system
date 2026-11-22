@@ -3,6 +3,9 @@
 
 import 'package:flutter/material.dart';
 import '../data/backup_service.dart';
+import '../data/backup_vault.dart';
+import '../widgets/passphrase_prompt.dart';
+import 'backup_restore_flow.dart';
 
 class BackupScreen extends StatefulWidget {
   const BackupScreen({super.key});
@@ -13,6 +16,7 @@ class BackupScreen extends StatefulWidget {
 
 class _BackupScreenState extends State<BackupScreen> {
   final _service = BackupService();
+  final _vault = BackupVault();
   SyncConfig _config = const SyncConfig();
   Map<String, int> _counts = {'clients': 0, 'consultations': 0, 'reminders': 0};
   bool _loading = true;
@@ -56,11 +60,20 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Future<void> _handleExport() async {
+    final passphrase = await askPassphrase(
+      context,
+      title: 'बैकअप एन्क्रिप्ट करें',
+      actionLabel: 'सुरक्षित करें',
+      confirm: true,
+    );
+    if (passphrase == null) return;
+
     try {
-      final path = await _service.exportToFile();
+      final payload = await _service.exportToJsonMap();
+      final path = await _vault.save(payload, passphrase);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('बैकअप सुरक्षित किया गया:\n$path')),
+          SnackBar(content: Text('एन्क्रिप्टेड बैकअप सुरक्षित:\n$path')),
         );
       }
     } catch (e) {
@@ -71,23 +84,10 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Future<void> _handleImport() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('बैकअप रीस्टोर करें?'),
-        content: const Text('डेटा रीस्टोर किया जाएगा। क्या आप जारी रखना चाहते हैं?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('रद्द करें')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('रीस्टोर करें')),
-        ],
-      ),
-    );
-
-    if (confirmed != true) return;
-
     try {
-      final jsonMap = await _service.exportToJsonMap();
-      final res = await _service.importFromJsonMap(jsonMap);
+      final res = await runRestoreFlow(context, service: _service, vault: _vault);
+      if (res == null) return;
+
       await _load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

@@ -2,6 +2,7 @@
 // NASVEN Jyotish Offline.
 
 import 'package:flutter/material.dart';
+import '../data/chart_repository.dart';
 import '../data/client.dart';
 import '../engine/chart_calculator.dart';
 import '../engine/dasha.dart';
@@ -27,46 +28,55 @@ class _ChartScreenState extends State<ChartScreen> {
   late final ChartPayload _gocharChart;
   late final DashaTreeResult _dashaResult;
   late final PanchangDetail _panchang;
+  final _repo = ChartRepository();
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _computeAll();
+    _loadAll();
   }
 
-  void _computeAll() {
+  /// Charts are cached per client and per engine build. A stored payload from
+  /// another build is recomputed, never shown as if it were current.
+  Future<void> _loadAll() async {
     final birthUtc = widget.client.toUtcDateTime();
     final lat = widget.client.lat;
     final lon = widget.client.lon;
 
-    _d1Chart = ChartCalculator.computeChart(
-      type: ChartType.d1,
-      utcTime: birthUtc,
+    ChartPayload compute(ChartType type, {DateTime? at}) => ChartCalculator.computeChart(
+      type: type,
+      utcTime: at ?? birthUtc,
       latitude: lat,
       longitude: lon,
     );
 
-    _moonChart = ChartCalculator.computeChart(
-      type: ChartType.moon,
-      utcTime: birthUtc,
-      latitude: lat,
-      longitude: lon,
-    );
+    Future<ChartPayload> resolve(ChartType type) async {
+      final chart = compute(type);
+      final clientId = widget.client.id;
+      if (clientId == null) return chart;
+      try {
+        return await _repo.resolve(
+          clientId: clientId,
+          chartType: chart.chartType,
+          compute: () => chart,
+        );
+      } catch (_) {
+        // A cache that cannot be read must never block the chart itself.
+        return chart;
+      }
+    }
 
-    _d9Chart = ChartCalculator.computeChart(
-      type: ChartType.d9,
-      utcTime: birthUtc,
-      latitude: lat,
-      longitude: lon,
-    );
+    final charts = await Future.wait([
+      resolve(ChartType.d1),
+      resolve(ChartType.moon),
+      resolve(ChartType.d9),
+    ]);
 
-    _gocharChart = ChartCalculator.computeChart(
-      type: ChartType.d1,
-      utcTime: DateTime.now().toUtc(),
-      latitude: lat,
-      longitude: lon,
-    );
+    _d1Chart = charts[0];
+    _moonChart = charts[1];
+    _d9Chart = charts[2];
+    _gocharChart = compute(ChartType.d1, at: DateTime.now().toUtc());
 
     final moonPos = _d1Chart.planets['moon']!;
     _dashaResult = DashaEngine.calculateVimshottari(
@@ -82,7 +92,7 @@ class _ChartScreenState extends State<ChartScreen> {
       tzOffsetHours: widget.client.tzOffset,
     );
 
-    setState(() => _loading = false);
+    if (mounted) setState(() => _loading = false);
   }
 
   @override

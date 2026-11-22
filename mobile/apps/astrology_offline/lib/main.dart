@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'data/app_database.dart';
+import 'data/chart_repository.dart';
 import 'screens/home_shell_screen.dart';
 import 'screens/setup_screen.dart';
 import 'theme/app_theme.dart';
@@ -17,6 +18,9 @@ Future<void> main() async {
   // show it, rather than a black screen the astrologer cannot explain.
   try {
     final profile = await AppDatabase.instance.loadProfile();
+    // A chart produced by an older engine build is stale the moment the app
+    // updates; flag those rows before any screen can read them.
+    await ChartRepository().markStaleForEngineChange();
     runApp(JyotishApp(hasProfile: profile != null));
   } catch (error) {
     runApp(_StartupFailure(error: error));
