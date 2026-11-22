@@ -2,8 +2,8 @@
 
 ## 1. Release Source
 
-1. Production VPS deploys **only from `main`** (rule 01). Feature branches never
-   touch the VPS.
+1. Both runtimes deploy **only from `main`** (rule 01). Feature branches never
+   touch production — neither the VPS nor the Worker.
 2. CI (`deploy-vps.yml`) may auto-deploy from main; manual deploys use
    `infrastructure/scripts/auto-deploy.sh`.
 
@@ -24,12 +24,29 @@ curl health check                (fail = loud error)
 2. Every deploy ends with the API health check (`/health` must be 200/UP).
 3. A failed step aborts the deploy with a visible error — no `|| true` masking.
 
+## 2.1 Workers Deploy Sequence (primary runtime)
+
+```
+gh pr merge (Director only)  →  main
+npx wrangler deploy -c infrastructure/cloudflare/wrangler.jsonc
+curl https://api.nasven.com/health   (must be 200/UP)
+```
+
+1. Migrations are **not** run by the Worker. They run from CI against Neon
+   (`ci:run-migrations`) before the deploy, additive only (rule 04).
+2. `wrangler deploy --dry-run` must pass on the PR before merge — it is the
+   portability gate of rule 18.
+3. Secrets are set with `wrangler secret put`, never committed, never in `vars`.
+
 ## 3. Zero-Downtime & Rollback
 
 1. API restarts under PM2 are rolling per-process; DB migrations must be
    backward-compatible (additive) so old code keeps working during rollout.
 2. Rollback = redeploy the previous `main` commit (git revert/revert-PR),
    then re-run migrations only if the new migration is reversible by design.
+   On Workers, `wrangler rollback` restores the previous version instantly.
+   Cross-runtime rollback is a DNS record: point `api.nasven.com` back to the
+   VPS IP. Target: under 5 minutes, no code revert.
 3. Before switching traffic between VPS nodes: verify health on the target
    (`vps-verify-sync.ts`), then update Cloudflare DNS — never blind.
 

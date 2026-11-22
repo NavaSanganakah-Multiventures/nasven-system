@@ -1,5 +1,15 @@
 # Rule 03 — Infrastructure & VPS (आधारभूत ढांचा)
 
+## 0. Runtime Split (प्राथमिक: Workers, वैकल्पिक: VPS)
+
+1. **Primary runtime is Cloudflare Workers** (`worker.ts`), with PostgreSQL on
+   Neon reached through Hyperdrive. See Rule 18 for the adapter law.
+2. **The VPS remains the fallback runtime and the home of what Workers cannot do:**
+   LiveKit/coturn media, the Caddy hosting panel, `pg_dump` backups. It must stay
+   deployable from `main` at all times — never left to rot.
+3. Every new service must state which runtime it runs on. A service that runs on
+   neither is not production code.
+
 ## 1. One Repo, One Stack
 
 1. Everything lives in the single monorepo: `backend/`, `frontend/apps/*`,
@@ -48,7 +58,7 @@ file, the PM2 ecosystem, the hosting panel domain, and the firewall in one PR.
 3. **Subdomains Exemption:**
    - Dedicated application subdomains (e.g. `api.nasven.com`, `admin.nasven.com`, `lms.nasven.com`, `crm.nasven.com`, `astrology.nasven.com`, `livekit.nasven.com`) do NOT use `www.` and serve traffic directly on their designated subdomains.
 
-## 4. Process Management (PM2)
+## 4. Process Management (PM2) — fallback runtime only
 
 1. Production processes run under PM2 (`ecosystem.config.js`) with fixed names:
    `nasven-core-api`, `nasven-heavy-worker`, `nasven-site`, `navasanganakah-site`,
