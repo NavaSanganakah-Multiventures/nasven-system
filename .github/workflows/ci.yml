@@ -49,6 +49,9 @@ jobs:
       - name: Enforce Rule 12 Modularity (Sub-250 Lines Limit)
         run: npx tsx backend/scripts/ci/check-file-limits.ts
 
+      - name: Enforce Rule 18 Runtime Purity (adapters only)
+        run: npx tsx backend/scripts/ci/check-runtime-purity.ts
+
       - name: Execute Linter
         run: npm run lint
 
