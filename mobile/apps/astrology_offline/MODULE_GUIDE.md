@@ -1,0 +1,81 @@
+# NASVEN Jyotish — Offline (Android)
+
+**Status: PARTIAL.** Scaffold only: project, local schema, setup screen, CI.
+No chart engine yet.
+
+Product: a fully offline, NASVEN-branded Android chart app sold to astrologers
+as a one-time purchase. No login, no server, no network call. The astrologer's
+clients' data never leaves the phone.
+
+Plan: `PLAN.md` in this folder.
+
+## What exists today
+
+| Piece | File |
+| --- | --- |
+| Project + dependencies | `pubspec.yaml` |
+| Lint rules | `analysis_options.yaml` |
+| App entry, routes | `lib/main.dart` |
+| Local database, profile read/write | `lib/data/app_database.dart` |
+| Schema v1 | `lib/data/schema.sql` |
+| First-run setup | `lib/screens/setup_screen.dart` |
+| Schema guard tests | `test/schema_test.dart` |
+| CI | `.github/workflows/mobile.yml` |
+
+## Platform folders are generated, not committed
+
+`android/` and `ios/` are produced once by:
+
+```bash
+cd mobile/apps/astrology_offline
+flutter create --platforms=android --org com.nasven --project-name nasven_astrology_offline .
+```
+
+They are generated rather than committed because they are almost entirely
+Gradle and Xcode boilerplate, and committing them pushes a single change past
+the 8-file PR limit. They will be committed once, in their own PR, before the
+first APK is built.
+
+## Two things found by actually running the analyzer
+
+1. **Flutter 3.50 deprecates `package:flutter/material.dart`** in favour of
+   `package:material_ui/material_ui.dart` (which exists on pub.dev at 1.11.1).
+   That is a framework-wide migration, not a one-line change, so CI runs
+   `flutter analyze --fatal-warnings` and not `--fatal-infos`; otherwise every
+   PR fails on a deprecation we have deliberately deferred. The migration is
+   its own task.
+2. **The SQL splitter is a pure-Dart file** (`lib/data/sql_splitter.dart`) with
+   no Flutter import, so its tests run without a Flutter SDK at all. It was
+   moved out of `app_database.dart` for exactly that reason.
+
+## Decisions this scaffold locks
+
+1. **`sqflite`, not `drift`.** Six tables and hand-written queries. No code
+   generation step, so CI stays fast and the build stays reproducible on any
+   machine. Revisit only if reactive queries become painful.
+2. **Schema is a `.sql` file, not Dart strings.** It can be read, diffed and
+   tested like SQL, which is what it is.
+3. **`engine_version` on every chart, `is_stale` flag beside it.** A future
+   engine fix marks old charts instead of silently changing a printed report.
+4. **Money in integer paise.** Guarded by a test.
+5. **No sync columns.** Guarded by a test, so nobody adds `server_id` by habit.
+
+## Not yet done
+
+- Chart engine (`astro_ephemeris` + the Vedic layer) — PR `feat/astro-core-charts`
+- Client list and CRUD — PR `feat/mobile-clients`
+- Report template and print — PR `feat/mobile-report-print`
+- CRM, reminders, backup
+
+## Gates
+
+`flutter analyze`, `flutter test` — wired in CI. They were **not run locally**:
+the build sandbox has no Flutter SDK. The schema itself was validated against
+SQLite before commit: applied cleanly, inserts succeeded, and the check
+constraints rejected a bad `chart_type`, a negative fee and a duplicate chart.
+
+## Rules that apply
+
+- `mobile/apps/<name>/` mirrors `frontend/apps/<name>/`; one app per folder.
+- File cap 250 lines, PR cap 400 lines and 8 files (Rule 12, Rule 14 §9.3).
+- No network calls in this app, ever.
