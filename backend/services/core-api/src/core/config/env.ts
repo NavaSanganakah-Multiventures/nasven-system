@@ -71,14 +71,11 @@ export const env = {
   USE_REAL_DB: process.env.USE_REAL_DB === 'true',
   ALLOW_MOCK_FALLBACK: process.env.ALLOW_MOCK_FALLBACK === 'true',
 
-  // Zoho Mail HTTPS API, consumed only by core/adapters/mail/mail.workers.ts.
-  // The Workers runtime cannot speak SMTP, so mail leaves through Zoho instead.
-  // Scope needed on the refresh token: ZohoMail.messages.CREATE
-  ZOHO_MAIL_DC: process.env.ZOHO_MAIL_DC || 'in',
-  ZOHO_MAIL_ACCOUNT_ID: process.env.ZOHO_MAIL_ACCOUNT_ID || '',
-  ZOHO_CLIENT_ID: process.env.ZOHO_CLIENT_ID || '',
-  ZOHO_CLIENT_SECRET: process.env.ZOHO_CLIENT_SECRET || '',
-  ZOHO_REFRESH_TOKEN: process.env.ZOHO_REFRESH_TOKEN || '',
+  // Mail leaves over SMTP in both runtimes — no OAuth, no provider REST API.
+  // On Workers the SMTP_HOST must be a public submission server on port 465
+  // (implicit TLS) or 587 (STARTTLS); port 25 is blocked and 127.0.0.1 does
+  // not exist inside a Worker. Example: smtp.zoho.in:465 with an app password.
+  SMTP_IS_PUBLIC_SUBMISSION: process.env.SMTP_IS_PUBLIC_SUBMISSION === 'true',
 
   // Database parameters, consumed only by core/adapters/db/. The Workers
   // adapter ignores these entirely and reads the Hyperdrive binding instead.
