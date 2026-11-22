@@ -35,6 +35,13 @@ Plan: `PLAN.md` in this folder.
 | Client add / edit birth form | `lib/screens/client_form_screen.dart` |
 | Client detail overview hub | `lib/screens/client_detail_screen.dart` |
 | Client test suite | `test/client_test.dart` |
+| North Indian Diamond Chart | `lib/widgets/north_indian_chart.dart` |
+| Seven-Tab Kundli Screen | `lib/screens/chart_screen.dart` |
+| Visual Chart Tab (D1, Moon, D9, Gochar) | `lib/screens/tabs/chart_view_tab.dart` |
+| Planetary Positions Tab | `lib/screens/tabs/grahas_tab.dart` |
+| Vimshottari Dasha Tab | `lib/screens/tabs/dasha_tab.dart` |
+| Vedic Panchang Tab | `lib/screens/tabs/panchang_tab.dart` |
+| Chart pipeline test suite | `test/chart_screen_test.dart` |
 | CI | `.github/workflows/mobile.yml` |
 
 ## Platform folders are generated, not committed
@@ -77,7 +84,6 @@ first APK is built.
 
 ## Not yet done
 
-- Seven chart screens (tabs) — PR `feat/mobile-chart-screens`
 - Report template and print — PR `feat/mobile-report-print`
 - CRM, reminders, backup — PR `feat/mobile-crm`
 

@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import '../data/client.dart';
 import '../data/client_repository.dart';
+import 'chart_screen.dart';
 import 'client_form_screen.dart';
 
 class ClientDetailScreen extends StatefulWidget {
@@ -174,8 +175,8 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
   Widget _buildActionButtons(Client client) {
     return ElevatedButton.icon(
       onPressed: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('कुण्डली स्क्रीन Step 6 (feat/mobile-chart-screens) में आ रही है।')),
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => ChartScreen(client: client)),
         );
       },
       icon: const Icon(Icons.auto_awesome),
