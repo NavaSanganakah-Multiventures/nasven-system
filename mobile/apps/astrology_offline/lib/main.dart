@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'data/app_database.dart';
+import 'screens/clients_screen.dart';
 import 'screens/setup_screen.dart';
 
 Future<void> main() async {
@@ -74,47 +75,8 @@ class JyotishApp extends StatelessWidget {
       initialRoute: hasProfile ? '/home' : '/setup',
       routes: {
         '/setup': (_) => const SetupScreen(),
-        '/home': (_) => const _HomePlaceholder(),
+        '/home': (_) => const ClientsScreen(),
       },
-    );
-  }
-}
-
-/// Temporary landing screen. The client list replaces this in
-/// `feat/mobile-clients`.
-class _HomePlaceholder extends StatelessWidget {
-  const _HomePlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('NASVEN ज्योतिष')),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: const [
-              Icon(
-                Icons.check_circle_outline,
-                size: 48,
-                color: Color(0xFF8A6D3B),
-              ),
-              SizedBox(height: 16),
-              Text(
-                'विवरण सुरक्षित हो गया',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-              ),
-              SizedBox(height: 8),
-              Text(
-                'क्लाइंट सूची अगले चरण में जुड़ेगी।',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.black54),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
