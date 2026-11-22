@@ -19,15 +19,38 @@ export interface MigrationStatus {
 
 export class DatabaseMigrator {
   private static instance: DatabaseMigrator;
-  private readonly migrationsDir: string;
+  private migrationsDir: string | null = null;
 
   private constructor() {
+    // Rule 18: nothing touches the filesystem at import time. A Worker has no
+    // __dirname and no persistent disk, so path resolution is lazy and guarded;
+    // on Workers the migrator refuses to run at all (migrations run from CI).
+  }
+
+  private resolveMigrationsDir(): string {
+    if (this.migrationsDir) return this.migrationsDir;
+
     const candidates = [
       path.resolve(process.cwd(), 'backend/shared/database/migrations'),
       path.resolve(process.cwd(), 'shared/database/migrations'),
-      path.resolve(__dirname, '../../../../shared/database/migrations')
     ];
-    this.migrationsDir = candidates.find((c) => fs.existsSync(c)) || candidates[0];
+    if (typeof __dirname !== 'undefined') {
+      candidates.push(path.resolve(__dirname, '../../../../shared/database/migrations'));
+    }
+
+    let found = candidates[0];
+    for (const candidate of candidates) {
+      try {
+        if (fs.existsSync(candidate)) {
+          found = candidate;
+          break;
+        }
+      } catch {
+        // No filesystem on this runtime — keep the first candidate as a label.
+      }
+    }
+    this.migrationsDir = found;
+    return found;
   }
 
   public static getInstance(): DatabaseMigrator {
@@ -70,12 +93,13 @@ export class DatabaseMigrator {
    * Retrieves list of all available migration files on disk.
    */
   public getMigrationFiles(): { version: string; name: string; fullPath: string }[] {
-    if (!fs.existsSync(this.migrationsDir)) {
+    const migrationsDir = this.resolveMigrationsDir();
+    if (!fs.existsSync(migrationsDir)) {
       return [];
     }
 
     const files = fs
-      .readdirSync(this.migrationsDir)
+      .readdirSync(migrationsDir)
       .filter((f) => f.endsWith('.sql'))
       .sort();
 
@@ -84,7 +108,7 @@ export class DatabaseMigrator {
       return {
         version: match ? match[1] : file,
         name: match ? match[2] : file,
-        fullPath: path.join(this.migrationsDir, file),
+        fullPath: path.join(migrationsDir, file),
       };
     });
   }
