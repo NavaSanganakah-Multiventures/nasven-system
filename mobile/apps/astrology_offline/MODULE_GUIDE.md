@@ -1,6 +1,6 @@
 # NASVEN Jyotish — Offline (Android)
 
-**Status: PARTIAL.** The 9 v1 milestones are **IMPLEMENTED** and covered by tests. Rule 17 Sovereign Cloud Sync is **PLANNED** — the app has no network layer at all (no HTTP client, no INTERNET permission); only the on-device sync settings exist. The report pipeline is **PARTIAL**: A4 HTML generation, the native print adapter and PDF-via-share-sheet are implemented; the ring on a physical device is still unverified (spike PR #213).
+**Status: PARTIAL.** The 9 v1 milestones are **IMPLEMENTED** and covered by tests. Rule 17 Sovereign Cloud Sync is **PARTIAL**: the envelope, the conflict law and the sync run are **IMPLEMENTED** and tested; storage wiring (schema v2 outbox) and the HTTP transport are **PLANNED** — no endpoint exists and the app still has no INTERNET permission. The report pipeline is **PARTIAL**: A4 HTML generation, the native print adapter and PDF-via-share-sheet are implemented; the ring on a physical device is still unverified (spike PR #213).
 
 Product: a fully offline, NASVEN-branded Android chart app sold to astrologers
 as a one-time purchase. No login, no server, no network call. The astrologer's
@@ -69,6 +69,11 @@ Plan: `PLAN.md` in this folder.
 | Chart cache with staleness law | `lib/data/chart_repository.dart`, `lib/engine/chart_freshness.dart` |
 | Chart payload codec (store/read) | `lib/data/chart_codec.dart` |
 | Chart freshness & codec tests | `test/chart_freshness_test.dart`, `test/chart_codec_test.dart` |
+| Rule 17 sync envelope (§4.1) | `lib/sync/sync_envelope.dart` |
+| Conflict resolution law (§4.3) | `lib/sync/conflict_resolver.dart` |
+| Sync run: push, pull, resolve | `lib/sync/sync_engine.dart` |
+| Transport interface (HTTP: PLANNED) | `lib/sync/sync_transport.dart` |
+| Sync envelope, conflict & engine tests | `test/sync_envelope_test.dart`, `test/sync_engine_test.dart` |
 | Modern Vedic Material 3 Theme | `lib/theme/app_theme.dart` |
 | Live Sky Gochar & Transit screen | `lib/screens/live_gochar_screen.dart` |
 | 4-Tab Bottom Navigation Shell | `lib/screens/home_shell_screen.dart` |
@@ -122,7 +127,8 @@ first APK is built.
 - All 9 v1 milestones IMPLEMENTED and verified by tests (35 tests passing).
 - Reminder alarms: IMPLEMENTED — local notifications at 09:00 on the due date,
   re-armed after reboot, rebuilt from the database on every start.
-- Rule 17 cloud sync: PLANNED (settings only, no transport yet).
+- Rule 17 cloud sync: PARTIAL — protocol, conflict law and run loop implemented
+  and tested; storage wiring and HTTP transport PLANNED.
 
 ## Gates
 
