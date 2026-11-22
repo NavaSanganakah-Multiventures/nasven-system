@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.print.PageRange
+import android.print.PdfPrintHelper
 import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
@@ -87,39 +88,20 @@ class MainActivity : FlutterActivity() {
                             ParcelFileDescriptor.MODE_READ_WRITE,
                     )
                     val adapter = view.createPrintDocumentAdapter(filename)
-                    adapter.onStart()
-                    adapter.onLayout(
-                        null,
-                        attributes,
-                        CancellationSignal(),
-                        object : PrintDocumentAdapter.LayoutResultCallback() {
-                            override fun onLayoutFinished(info: PrintDocumentInfo, changed: Boolean) {
-                                adapter.onWrite(
-                                    arrayOf(PageRange.ALL_PAGES),
-                                    descriptor,
-                                    CancellationSignal(),
-                                    object : PrintDocumentAdapter.WriteResultCallback() {
-                                        override fun onWriteFinished(pages: Array<out PageRange>) {
-                                            closeQuietly(descriptor)
-                                            shareFile(file, result)
-                                        }
-
-                                        override fun onWriteFailed(error: CharSequence?) {
-                                            closeQuietly(descriptor)
-                                            pendingWebView = null
-                                            result.success(false)
-                                        }
-                                    },
-                                )
-                            }
-
-                            override fun onLayoutFailed(error: CharSequence?) {
-                                closeQuietly(descriptor)
-                                pendingWebView = null
-                                result.success(false)
-                            }
+                    PdfPrintHelper.print(
+                        adapter = adapter,
+                        attributes = attributes,
+                        descriptor = descriptor,
+                        file = file,
+                        onSuccess = {
+                            closeQuietly(descriptor)
+                            shareFile(file, result)
                         },
-                        Bundle(),
+                        onError = {
+                            closeQuietly(descriptor)
+                            pendingWebView = null
+                            result.success(false)
+                        },
                     )
                 } catch (error: Exception) {
                     pendingWebView = null
