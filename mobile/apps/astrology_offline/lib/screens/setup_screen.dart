@@ -47,7 +47,7 @@ class _SetupScreenState extends State<SetupScreen> {
         ),
       );
       if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed('/home');
+      await Navigator.of(context).pushReplacementNamed('/home');
     } finally {
       if (mounted) setState(() => _saving = false);
     }

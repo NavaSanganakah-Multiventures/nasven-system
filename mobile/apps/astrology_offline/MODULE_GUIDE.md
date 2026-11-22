@@ -29,6 +29,12 @@ Plan: `PLAN.md` in this folder.
 | Vimshottari Dasha engine | `lib/engine/dasha.dart` |
 | Vedic Panchang engine | `lib/engine/panchang.dart` |
 | Dasha & Panchang test suite | `test/dasha_panchang_test.dart` |
+| Client model & UTC converter | `lib/data/client.dart` |
+| Client repository (SQLite) | `lib/data/client_repository.dart` |
+| Client list screen with search | `lib/screens/clients_screen.dart` |
+| Client add / edit birth form | `lib/screens/client_form_screen.dart` |
+| Client detail overview hub | `lib/screens/client_detail_screen.dart` |
+| Client test suite | `test/client_test.dart` |
 | CI | `.github/workflows/mobile.yml` |
 
 ## Platform folders are generated, not committed
@@ -71,7 +77,6 @@ first APK is built.
 
 ## Not yet done
 
-- Client list and CRUD — PR `feat/mobile-clients`
 - Seven chart screens (tabs) — PR `feat/mobile-chart-screens`
 - Report template and print — PR `feat/mobile-report-print`
 - CRM, reminders, backup — PR `feat/mobile-crm`
