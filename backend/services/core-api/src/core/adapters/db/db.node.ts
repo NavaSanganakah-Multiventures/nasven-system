@@ -11,8 +11,6 @@ import { Pool } from 'pg';
 import { env } from '../../config/env';
 import type { DbAdapter, DbHealth, DbPoolStats, DbQueryFn, DbQueryResult } from './index';
 
-const CONN_ERROR_CODES = ['ECONNREFUSED', 'ETIMEDOUT', '57P01', '57P02', '57P03'];
-
 export class NodeDbAdapter implements DbAdapter {
   private pool: Pool | null = null;
   private mockActive = false;
@@ -140,10 +138,5 @@ export class NodeDbAdapter implements DbAdapter {
       await this.pool.end();
       this.pool = null;
     }
-  }
-
-  /** True when the error means the pool itself is gone, not the query. */
-  public static isConnectionError(code: unknown): boolean {
-    return typeof code === 'string' && CONN_ERROR_CODES.includes(code);
   }
 }

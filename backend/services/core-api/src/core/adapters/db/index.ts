@@ -44,6 +44,17 @@ export interface DbAdapter {
   close(): Promise<void>;
 }
 
+/**
+ * Error codes that mean "the database is gone", not "the query was wrong".
+ * Owned here so the facade and the node adapter cannot drift apart.
+ */
+const CONNECTION_ERROR_CODES = ['ECONNREFUSED', 'ETIMEDOUT', '57P01', '57P02', '57P03'];
+
+export function isConnectionError(err: unknown): boolean {
+  const code = (err as { code?: unknown })?.code;
+  return typeof code === 'string' && CONNECTION_ERROR_CODES.includes(code);
+}
+
 let adapter: DbAdapter | null = null;
 
 /**
