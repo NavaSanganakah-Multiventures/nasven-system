@@ -2,123 +2,146 @@
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Mail adapter — workers runtime (Rule 18 §2)
  *
- * Workers cannot speak SMTP: there is no local mail server, `node:tls` is only
- * partially supported, and an SMTP conversation would hold the request open for
- * seconds. So this adapter uses Zoho Mail's HTTPS API — one POST per email.
+ * SMTP only. No OAuth, no provider REST API: the same nodemailer transport the
+ * VPS uses, talking to a submission server over Cloudflare's TCP sockets.
  *
- * Auth is OAuth 2.0 with a long-lived refresh token. The access token lives one
- * hour; it is cached in module scope and refreshed on demand.
+ * What actually differs from the VPS adapter, and why:
+ *  - Port 25 is blocked on Workers. Submission ports 465 (implicit TLS) and
+ *    587 (STARTTLS) work, so `SMTP_HOST` must be a public mail server (for
+ *    example smtp.zoho.in:465), never 127.0.0.1 — a Worker has no localhost.
+ *  - workerd refuses implicit TLS when nodemailer resolves the hostname to an
+ *    IP first, and reports it as "cannot connect to the specified address".
+ *    `getSocket` therefore opens the socket by name and hands it over.
+ *  - `dns.resolve4` is not implemented locally, so `family: 4` avoids noisy
+ *    warnings and hung lookups under `wrangler dev`.
  *
- * Endpoint shape (verify against Zoho's docs for your data centre):
- *   POST https://mail.zoho.{dc}/api/accounts/{accountId}/messages
- *   Authorization: Zoho-oauthtoken {access_token}
- *   { fromAddress, toAddress, subject, content, mailFormat }
+ * Per-organisation SMTP keeps working: if a tenant's server is reachable from
+ * the public internet on 465/587, the same transport is built for it.
  */
 
+import * as net from 'node:net';
+import * as tls from 'node:tls';
+import nodemailer, { Transporter } from 'nodemailer';
 import { env } from '../../config/env';
+import { db } from '../../db/pool';
+import { CryptoEngine } from '../../security/crypto';
 import type { MailAdapter, MailMessage, MailResult } from './index';
 
-interface CachedToken {
-  token: string;
-  expiresAt: number;
+interface ResolvedTransport {
+  transporter: Transporter;
+  from: string;
 }
 
-let cached: CachedToken | null = null;
+interface TransportConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  user?: string;
+  pass?: string;
+}
+
+/** Builds a Workers-safe transport: socket opened by hostname, IPv4 forced. */
+function buildTransport(config: TransportConfig): Transporter {
+  const { host, port, secure, user, pass } = config;
+
+  return nodemailer.createTransport({
+    host,
+    port,
+    secure,
+    requireTLS: !secure,
+    family: 4,
+    auth: user ? { user, pass } : undefined,
+    tls: { rejectUnauthorized: true, servername: host },
+    // Open the socket ourselves, by name — see the file header.
+    getSocket(
+      _options: unknown,
+      callback: (err: Error | null, info: { connection: unknown; secured?: boolean } | false) => void
+    ) {
+      const socket = secure
+        ? tls.connect({ host, port, servername: host, rejectUnauthorized: true })
+        : net.connect({ host, port });
+
+      socket.once(secure ? 'secureConnect' : 'connect', () => {
+        callback(null, secure ? { connection: socket, secured: true } : { connection: socket });
+      });
+      socket.once('error', (error: Error) => callback(error, false));
+    },
+  } as Parameters<typeof nodemailer.createTransport>[0]);
+}
 
 export class WorkersMailAdapter implements MailAdapter {
-  private dataCentre(): string {
-    return (env.ZOHO_MAIL_DC || 'in').toLowerCase();
+  private masterTransporter: Transporter | null = null;
+
+  private getMasterTransporter(): Transporter {
+    if (!this.masterTransporter) {
+      if (env.SMTP_HOST === '127.0.0.1' || env.SMTP_HOST === 'localhost') {
+        throw new Error(
+          '[MAIL-SMTP] SMTP_HOST is a loopback address. A Worker has no localhost — ' +
+            'set a public submission server, e.g. smtp.zoho.in:465.'
+        );
+      }
+      this.masterTransporter = buildTransport({
+        host: env.SMTP_HOST,
+        port: env.SMTP_PORT,
+        secure: env.SMTP_SECURE,
+        user: env.SMTP_USER || undefined,
+        pass: env.SMTP_PASS || undefined,
+      });
+    }
+    return this.masterTransporter;
   }
 
-  private accountsBase(): string {
-    return `https://accounts.zoho.${this.dataCentre()}/oauth/v2/token`;
-  }
+  /** Per-organisation SMTP if configured, otherwise the system master mailer. */
+  public async resolveTransport(orgId?: string): Promise<ResolvedTransport> {
+    try {
+      const q = orgId
+        ? 'SELECT * FROM organization_smtp_settings WHERE org_id = $1 AND is_active = TRUE LIMIT 1'
+        : `SELECT * FROM organization_smtp_settings WHERE is_active = TRUE ORDER BY (org_id = '00000000-0000-0000-0000-000000000001') DESC, created_at ASC LIMIT 1`;
+      const params = orgId ? [orgId] : [];
+      const res = await db.query(q, params);
 
-  private mailBase(): string {
-    return `https://mail.zoho.${this.dataCentre()}/api/accounts`;
-  }
+      if (res.rows.length > 0) {
+        const s = res.rows[0];
+        const pass = CryptoEngine.decryptAes256Gcm(s.auth_password_enc);
+        const authUser =
+          s.host && String(s.host).includes('zeptomail') && s.auth_user !== 'emailapikey'
+            ? 'emailapikey'
+            : s.auth_user;
 
-  private async accessToken(): Promise<string> {
-    // 60s safety margin so a token never expires mid-request.
-    if (cached && cached.expiresAt - 60_000 > Date.now()) return cached.token;
-
-    const params = new URLSearchParams({
-      refresh_token: env.ZOHO_REFRESH_TOKEN,
-      grant_type: 'refresh_token',
-      client_id: env.ZOHO_CLIENT_ID,
-      client_secret: env.ZOHO_CLIENT_SECRET,
-    });
-
-    const res = await fetch(`${this.accountsBase()}?${params.toString()}`, {
-      method: 'POST',
-    });
-    const body = (await res.json()) as {
-      access_token?: string;
-      expires_in?: number;
-      error?: string;
-    };
-
-    if (!res.ok || !body.access_token) {
-      throw new Error(
-        `[MAIL-ZOHO] Token refresh failed (${res.status}): ${body.error ?? 'no access_token'}`
+        const transporter = buildTransport({
+          host: String(s.host),
+          port: Number(s.port),
+          secure: Boolean(s.secure),
+          user: authUser,
+          pass,
+        });
+        const from = s.from_name ? `"${s.from_name}" <${s.from_email}>` : s.from_email;
+        return { transporter, from };
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.warn(
+        `[MAILER] Custom SMTP lookup failed for org ${orgId || 'system'}: ${message}. ` +
+          'Falling back to the system master mailer.'
       );
     }
 
-    cached = {
-      token: body.access_token,
-      expiresAt: Date.now() + (body.expires_in ?? 3600) * 1000,
-    };
-    return cached.token;
+    const from = `"${env.SMTP_FROM_NAME}" <${env.SMTP_FROM_EMAIL}>`;
+    return { transporter: this.getMasterTransporter(), from };
   }
 
   public async send(message: MailMessage): Promise<MailResult> {
-    const accountId = env.ZOHO_MAIL_ACCOUNT_ID;
-    if (!accountId) {
-      throw new Error('[MAIL-ZOHO] ZOHO_MAIL_ACCOUNT_ID is not configured.');
-    }
-
-    // Per-organisation SMTP servers cannot be honoured over an HTTP API. The
-    // organisation's branding is kept through fromName/fromEmail, but the
-    // transport is always NASVEN's Zoho account.
-    if (message.orgId) {
-      console.warn(
-        `[MAIL-ZOHO] org ${message.orgId} has custom SMTP settings; sending through the ` +
-          'platform Zoho account instead (HTTP API cannot proxy arbitrary SMTP).'
-      );
-    }
-
-    const token = await this.accessToken();
-    const payload = {
-      fromAddress: message.fromEmail || env.SMTP_FROM_EMAIL,
-      toAddress: message.to,
+    const { transporter, from } = await this.resolveTransport(message.orgId);
+    const info = await transporter.sendMail({
+      from: message.fromEmail
+        ? `"${message.fromName || 'NASVEN'}" <${message.fromEmail}>`
+        : from,
+      to: message.to,
       subject: message.subject,
-      content: message.html,
-      mailFormat: 'html',
-    };
-
-    const res = await fetch(`${this.mailBase()}/${accountId}/messages`, {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        Authorization: `Zoho-oauthtoken ${token}`,
-      },
-      body: JSON.stringify(payload),
+      html: message.html,
+      text: message.text,
+      replyTo: message.replyTo,
     });
-
-    const body = (await res.json().catch(() => ({}))) as {
-      data?: { messageId?: string };
-      status?: { code?: number; description?: string };
-    };
-
-    if (!res.ok || (body.status?.code !== undefined && body.status.code !== 200)) {
-      throw new Error(
-        `[MAIL-ZOHO] Send failed (${res.status}): ${
-          body.status?.description ?? 'unknown error'
-        }`
-      );
-    }
-
-    return { success: true, messageId: body.data?.messageId };
+    return { success: true, messageId: info.messageId };
   }
 }
