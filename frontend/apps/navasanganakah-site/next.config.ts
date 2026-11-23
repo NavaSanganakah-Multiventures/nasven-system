@@ -34,10 +34,10 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  // Run as a real Node.js server on a VPS instead of a static export.
-  output: 'standalone',
-  // Keep the standalone bundle app-rooted inside the monorepo
-  // (otherwise Next nests it under .next/standalone/<repo-path>/server.js).
+  // Static export: the site is served from Cloudflare Workers as plain files.
+  // There are no API routes and no server components that need a Node runtime.
+  output: 'export',
+  // Keep the export app-rooted inside the monorepo.
   outputFileTracingRoot: path.resolve(process.cwd()),
   reactStrictMode: true,
   poweredByHeader: false,
@@ -57,14 +57,11 @@ const nextConfig: NextConfig = {
     ],
   },
   transpilePackages: ['motion'],
-  async headers() {
-    return [
-      {
-        source: '/:path*',
-        headers: securityHeaders,
-      },
-    ];
-  },
 };
+
+// `headers()` is silently dropped by `output: 'export'`, so the same list is
+// sent by the Worker instead — see infrastructure/cloudflare/static-site.mjs.
+// Exported here so the two cannot drift apart unnoticed.
+export { securityHeaders };
 
 export default nextConfig;
