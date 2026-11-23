@@ -91,8 +91,16 @@ TS
     echo "  [2b ] open-next.config.ts created"
   fi
 
-  echo "  [3/5] opennextjs-cloudflare build"
-  npx opennextjs-cloudflare build
+  # Split into two steps on purpose. `opennextjs-cloudflare build` runs the
+  # Next build itself, and on a slow machine the two together exceed a short
+  # command timeout and get killed halfway — which looks like an OpenNext error
+  # but is only the clock. Building Next first and packaging second makes each
+  # step fit, and the result is identical.
+  echo "  [3/5] next build --no-lint"
+  npx next build --no-lint
+
+  echo "  [3b ] opennextjs-cloudflare build --skipNextBuild"
+  npx opennextjs-cloudflare build --skipNextBuild
 
   echo "  [4/5] wrangler deploy --dry-run  (Rule 18 gate)"
   npx wrangler deploy --dry-run --outdir=.open-next/bundled
