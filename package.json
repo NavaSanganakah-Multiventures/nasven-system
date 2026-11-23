@@ -40,7 +40,7 @@
     "dev:marketplace": "npm --prefix frontend/apps/marketplace run dev -- -p 3106"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.5",
+    "@hono/node-server": "^2.1.6",
     "@types/canvas-confetti": "^1.9.0",
     "@types/nodemailer": "^8.0.2",
     "astronomy-engine": "^2.1.19",
@@ -49,9 +49,9 @@
     "canvas-confetti": "^1.9.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "hono": "^4.13.16",
+    "hono": "^4.13.21",
     "jsonwebtoken": "^9.0.3",
-    "next": "^15.4.9",
+    "next": "^15.5.29",
     "nodemailer": "^10.3.1",
     "pg": "^8.23.1",
     "postcss": "^8.5.32",
