@@ -1,234 +1,116 @@
-// Modern Vedic Theme Engine for NASVEN Jyotish.
-// Material 3 compliant with Light & Dark (Celestial Night) palettes.
+// NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+//
+// Theme — two palettes, one shape.
+//
+// Light is warm parchment, the colour of a hand-written patrika. Dark is a
+// night sky, for the hours an astrologer actually works. Both are built from
+// design_tokens.dart, so a spacing or type change lands in both at once.
+//
 // Rule 12 compliant (< 250 lines).
 
 import 'package:flutter/material.dart';
+import 'design_tokens.dart';
+import 'theme_components.dart';
 
 class AppTheme {
   const AppTheme._();
 
-  static const Color goldPrimary = Color(0xFF8A6D3B);
-  static const Color goldDark = Color(0xFFE5C378);
-  static const Color terracotta = Color(0xFFA0522D);
-  static const Color saffron = Color(0xFFD47A00);
+  // ---- Brand ------------------------------------------------------------
+  // Deep gold, not bright gold: it has to sit under Hindi text on a light
+  // background without vibrating against it.
+  static const Color gold = Color(0xFF7A5C2E);
+  static const Color goldLight = Color(0xFFE3C083);
+  static const Color terracotta = Color(0xFFB4552D);
+  static const Color terracottaLight = Color(0xFFE08A5C);
+  static const Color saffron = Color(0xFFC2761B);
 
-  static const Color bgLight = Color(0xFFFCF9F2);
-  static const Color surfaceLight = Color(0xFFFFFDF8);
-  static const Color borderLight = Color(0xFFEADBCA);
+  // ---- Light: parchment -------------------------------------------------
+  static const Color bgLight = Color(0xFFFBF7EF);
+  static const Color surfaceLight = Color(0xFFFFFFFF);
+  static const Color surfaceHighLight = Color(0xFFF4EDE1);
+  static const Color borderLight = Color(0xFFE6D9C5);
+  static const Color inkLight = Color(0xFF2B2118);
+  static const Color inkSoftLight = Color(0xFF6B5B48);
 
-  static const Color bgDark = Color(0xFF13151B);
-  static const Color surfaceDark = Color(0xFF1C1F28);
-  static const Color borderDark = Color(0xFF363229);
+  // ---- Dark: celestial night -------------------------------------------
+  static const Color bgDark = Color(0xFF0F1117);
+  static const Color surfaceDark = Color(0xFF171A22);
+  static const Color surfaceHighDark = Color(0xFF212530);
+  static const Color borderDark = Color(0xFF2E3340);
+  static const Color inkDark = Color(0xFFEDE7DE);
+  static const Color inkSoftDark = Color(0xFFA8A093);
+
+  /// Kept so existing screens that reference the old names keep working.
+  static const Color goldPrimary = gold;
+  static const Color goldDark = goldLight;
 
   static ThemeData get lightTheme {
-    const colorScheme = ColorScheme.light(
-      primary: goldPrimary,
+    const scheme = ColorScheme.light(
+      primary: gold,
       onPrimary: Colors.white,
-      primaryContainer: Color(0xFFF3ECE0),
-      onPrimaryContainer: Color(0xFF4A3718),
+      primaryContainer: Color(0xFFF1E6D2),
+      onPrimaryContainer: Color(0xFF3A2A12),
       secondary: terracotta,
       onSecondary: Colors.white,
+      tertiary: saffron,
+      onTertiary: Colors.white,
       surface: surfaceLight,
-      onSurface: Color(0xFF221100),
-      onSurfaceVariant: Color(0xFF6B5E51),
+      onSurface: inkLight,
+      onSurfaceVariant: inkSoftLight,
       surfaceContainerLowest: bgLight,
+      surfaceContainerHighest: surfaceHighLight,
       outline: borderLight,
-      outlineVariant: Color(0xFFE2D6C5),
+      outlineVariant: borderLight,
     );
-
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: colorScheme,
-      scaffoldBackgroundColor: bgLight,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: surfaceLight,
-        foregroundColor: Color(0xFF4A3718),
-        elevation: 0,
-        scrolledUnderElevation: 1,
-        centerTitle: false,
-        titleTextStyle: TextStyle(
-          color: Color(0xFF4A3718),
-          fontSize: 20,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      cardTheme: CardThemeData(
-        color: surfaceLight,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: borderLight, width: 1),
-        ),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: surfaceLight,
-        indicatorColor: const Color(0xFFF3ECE0),
-        elevation: 2,
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: goldPrimary,
-            );
-          }
-          return const TextStyle(fontSize: 12, color: Color(0xFF6B5E51));
-        }),
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(color: goldPrimary);
-          }
-          return const IconThemeData(color: Color(0xFF6B5E51));
-        }),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: const Color(0xFFFBF8F2),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: borderLight),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: borderLight),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: goldPrimary, width: 1.8),
-        ),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: goldPrimary,
-          foregroundColor: Colors.white,
-          minimumSize: const Size.fromHeight(48),
-          elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: goldPrimary,
-          minimumSize: const Size.fromHeight(48),
-          side: const BorderSide(color: goldPrimary, width: 1.2),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-        ),
-      ),
-      tabBarTheme: const TabBarThemeData(
-        labelColor: goldPrimary,
-        unselectedLabelColor: Color(0xFF6B5E51),
-        indicatorColor: goldPrimary,
-        indicatorSize: TabBarIndicatorSize.tab,
-      ),
-    );
+    return _build(scheme, bgLight);
   }
 
   static ThemeData get darkTheme {
-    const colorScheme = ColorScheme.dark(
-      primary: goldDark,
+    const scheme = ColorScheme.dark(
+      primary: goldLight,
       onPrimary: Color(0xFF1E1A11),
       primaryContainer: Color(0xFF2F281B),
       onPrimaryContainer: Color(0xFFFFE7B3),
-      secondary: saffron,
+      secondary: terracottaLight,
       onSecondary: Color(0xFF1E1A11),
+      tertiary: saffron,
+      onTertiary: Color(0xFF1E1A11),
       surface: surfaceDark,
-      onSurface: Color(0xFFF3EFEA),
-      onSurfaceVariant: Color(0xFFC7BEB4),
+      onSurface: inkDark,
+      onSurfaceVariant: inkSoftDark,
       surfaceContainerLowest: bgDark,
+      surfaceContainerHighest: surfaceHighDark,
       outline: borderDark,
-      outlineVariant: Color(0xFF423D33),
+      outlineVariant: borderDark,
     );
+    return _build(scheme, bgDark);
+  }
 
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: colorScheme,
-      scaffoldBackgroundColor: bgDark,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: surfaceDark,
-        foregroundColor: goldDark,
-        elevation: 0,
-        scrolledUnderElevation: 1,
-        centerTitle: false,
-        titleTextStyle: TextStyle(
-          color: goldDark,
-          fontSize: 20,
-          fontWeight: FontWeight.bold,
-        ),
+  /// One builder for both palettes. Anything that differs only by colour is
+  /// decided by the ColorScheme, never duplicated per mode.
+  static ThemeData _build(ColorScheme c, Color scaffold) {
+    final base = ThemeData(useMaterial3: true, colorScheme: c);
+
+    return base.copyWith(
+      scaffoldBackgroundColor: scaffold,
+      textTheme: AppType.text.apply(
+        bodyColor: c.onSurface,
+        displayColor: c.onSurface,
       ),
-      cardTheme: CardThemeData(
-        color: surfaceDark,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: borderDark, width: 1),
-        ),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: surfaceDark,
-        indicatorColor: const Color(0xFF2F291E),
-        elevation: 2,
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: goldDark,
-            );
-          }
-          return const TextStyle(fontSize: 12, color: Color(0xFFC7BEB4));
-        }),
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(color: goldDark);
-          }
-          return const IconThemeData(color: Color(0xFFC7BEB4));
-        }),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: const Color(0xFF161820),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: borderDark),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: borderDark),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: goldDark, width: 1.8),
-        ),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: goldDark,
-          foregroundColor: const Color(0xFF221100),
-          minimumSize: const Size.fromHeight(48),
-          elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: goldDark,
-          minimumSize: const Size.fromHeight(48),
-          side: const BorderSide(color: goldDark, width: 1.2),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-        ),
-      ),
-      tabBarTheme: const TabBarThemeData(
-        labelColor: goldDark,
-        unselectedLabelColor: Color(0xFFC7BEB4),
-        indicatorColor: goldDark,
-        indicatorSize: TabBarIndicatorSize.tab,
-      ),
+      appBarTheme: ChromeTheme.appBar(c),
+      navigationBarTheme: ChromeTheme.navigationBar(c),
+      tabBarTheme: ChromeTheme.tabBar(c),
+      cardTheme: SurfaceTheme.card(c),
+      listTileTheme: SurfaceTheme.listTile(c),
+      dividerTheme: SurfaceTheme.divider(c),
+      chipTheme: SurfaceTheme.chip(c),
+      inputDecorationTheme: ControlTheme.input(c),
+      elevatedButtonTheme: ControlTheme.elevatedButton(c),
+      outlinedButtonTheme: ControlTheme.outlinedButton(c),
+      textButtonTheme: ControlTheme.textButton(c),
+      snackBarTheme: ControlTheme.snackBar(c),
+      dialogTheme: ControlTheme.dialog(c),
+      splashFactory: InkSparkle.splashFactory,
     );
   }
 }
