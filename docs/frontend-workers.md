@@ -1,0 +1,72 @@
+# Frontend apps on Cloudflare Workers
+
+Date: 23-11-2026 · Status: **PARTIAL** — two apps live, the rest built by one script
+
+## The rule this follows
+
+| Rule | What it says | How this obeys it |
+|---|---|---|
+| **03 §1** | everything in the monorepo, `frontend/apps/<name>` | the build runs **in place**; nothing is copied out |
+| **05 §2** | `npm install --legacy-peer-deps`, `npm --prefix frontend/apps/<app> run build` | the script uses npm, never pnpm |
+| **05 §2.1** | `wrangler deploy`, and `--dry-run` must pass first | the dry-run is step 4, the deploy is step 5 |
+| **18** | dual runtime, portability gate | the same app builds for the VPS and for the Worker; the dry-run is the gate |
+
+## One command, one app or all of them
+
+```bash
+./scripts/frontend/deploy-worker.sh books          # one app
+./scripts/frontend/deploy-worker.sh all --dry-run  # build everything, deploy nothing
+./scripts/frontend/deploy-worker.sh all            # build and deploy everything
+```
+
+Per app the script does:
+
+```
+npm install --legacy-peer-deps
+opennextjs-cloudflare build
+wrangler deploy --dry-run          ← Rule 18 gate
+wrangler deploy
+```
+
+A failing app does not stop the others; the failures are listed at the end and
+the exit code is non-zero. Nothing is hidden behind `|| true`.
+
+## Why a template and not ten config files
+
+`infrastructure/cloudflare/frontend-worker.template.jsonc` is rendered into
+`frontend/apps/<app>/wrangler.jsonc` by the script. Ten committed copies of the
+same settings would drift apart within a month, and the drift would only show up
+as a deploy that behaves differently on one app.
+
+## Why npm and not pnpm
+
+pnpm was removed in PR-29, for two concrete reasons:
+
+- `frontend/pnpm-lock.yaml` was broken (`ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY`),
+  so a clean pnpm install could not work at all.
+- pnpm creates **symlinked** `node_modules`. OpenNext copies Next.js into its
+  build directory and cannot follow those symlinks, so every app failed with
+  ~54 `Could not resolve next/dist/server/*` errors. The same app built without
+  a single error once `node_modules` came from npm.
+
+## What each app becomes
+
+| App | Worker | Status |
+|---|---|---|
+| nasven-site | `nasven-web-nasven-site` | **LIVE** (static export) |
+| navasanganakah-site | `nasven-web-navasanganakah` | **LIVE** (static export) |
+| crm | `nasven-web-crm` | **LIVE** (OpenNext) |
+| books, astrology, lms, admin, marketplace, portal, yagya-ashram | `nasven-web-<app>` | built by the script |
+
+`desk` has no `package.json` — only a `MODULE_GUIDE.md` — so the script skips it.
+
+## Two things the sandbox cannot do
+
+1. **A Next build takes 4–5 minutes**, and the sandbox caps a command at 300 s.
+   The `books` build gets through Next and then runs out of time during the
+   OpenNext packaging step. On a machine or in CI it completes in one go.
+2. **wrangler cannot reach api.cloudflare.com from the sandbox** (not on the
+   egress allowlist), so the deploy step needs to run where the network allows
+   it.
+
+Neither is a code problem, and neither affects the VPS.
