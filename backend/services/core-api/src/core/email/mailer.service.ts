@@ -12,6 +12,8 @@
 
 import { getMailAdapter } from '../adapters/mail';
 import type { MailMessage, MailResult } from '../adapters/mail';
+import { senderFor } from './senders';
+import type { MailApp } from './senders';
 
 export type SendMailOptions = MailMessage;
 
@@ -21,8 +23,20 @@ export class MailerService {
    * Development simulation and the non-production error fallback now live in
    * the node adapter, so behaviour on the VPS is unchanged.
    */
-  public static async sendMail(opts: SendMailOptions): Promise<MailResult> {
-    return getMailAdapter().send(opts);
+  public static async sendMail(
+    opts: SendMailOptions & { app?: MailApp }
+  ): Promise<MailResult> {
+    // One login credential, a different From identity per application.
+    // An explicit fromEmail always wins; otherwise the app decides.
+    const sender = opts.fromEmail
+      ? { name: opts.fromName || senderFor(opts.app).name, email: opts.fromEmail }
+      : senderFor(opts.app);
+
+    return getMailAdapter().send({
+      ...opts,
+      fromName: sender.name,
+      fromEmail: sender.email,
+    });
   }
 
   public static async sendOtpEmail(to: string, otp: string, purpose: string): Promise<any> {

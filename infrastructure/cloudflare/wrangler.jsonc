@@ -69,6 +69,19 @@
 
   "vars": {
     "NODE_ENV": "production",
-    "RUNTIME": "workers"
+    "RUNTIME": "workers",
+
+    // Mail leaves over SMTP only. ZeptoMail (Zoho CPaaS), India data centre —
+    // the same provider already handling bounce-zem.nasven.com.
+    // One credential sends for every application; the From address is chosen
+    // per message in core/email/senders.ts.
+    // SMTP_USER=emailapikey and SMTP_PASS=<Send Mail Token> are secrets, not
+    // vars — they arrive through .github/workflows/secrets-sync.yml.
+    "SMTP_HOST": "smtp.zeptomail.in",
+    "SMTP_PORT": "465",
+    "SMTP_SECURE": "true",
+    "SMTP_IS_PUBLIC_SUBMISSION": "true",
+    "SMTP_FROM_EMAIL": "info@navasanganakah.com",
+    "SMTP_FROM_NAME": "NAVASANGANAKAH"
   }
 }
