@@ -1,4 +1,5 @@
 import type {NextConfig} from 'next';
+import path from 'node:path';
 
 const isExport = process.env.OUTPUT_MODE === 'export' || process.env.CF_PAGES === '1';
 
@@ -39,6 +40,11 @@ const nextConfig: NextConfig = {
     ],
   },
   output: isExport ? 'export' : 'standalone',
+  // Scope Next's file tracing to this app. Without it Next traces the whole
+  // monorepo, and the trace step alone ran past five minutes on a 828 MB
+  // node_modules — long enough to be killed mid-build, which surfaces as a
+  // confusing 'outputFileTracingRoot' or missing .next/standalone error.
+  outputFileTracingRoot: path.resolve(process.cwd()),
   transpilePackages: ['motion'],
   webpack: (config, {dev}) => {
     // HMR is disabled in AI Studio via DISABLE_HMR env var.
