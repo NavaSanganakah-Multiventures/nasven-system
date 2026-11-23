@@ -39,10 +39,6 @@ jobs:
           npm --prefix frontend/apps/books audit --omit=dev --audit-level=high
           npm --prefix frontend/apps/navasanganakah-site audit --omit=dev --audit-level=high
 
-      - name: Audit Frontend Workspace Dependencies
-        working-directory: frontend
-        run: npx --yes pnpm@9.15.9 audit --prod --audit-level high
-
       - name: Strict TypeScript Compilation Check
         run: npx tsc --noEmit
 
