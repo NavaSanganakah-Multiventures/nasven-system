@@ -2,11 +2,13 @@
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Cloudflare Workers deployment config for the Core API (Hono).
  *
- * Status: PLANNED — nothing is deployed from this file yet. It is committed so
- * the bindings are reviewed once, in one place, before PR-2 starts swapping the
- * database and storage adapters. See plan/cloudflare-workers-migration.md.
+ * Status: PARTIAL — the file is the single source of truth for this Worker, and
+ * .github/workflows/deploy-worker.yml deploys it on any backend change. Nothing
+ * has been deployed from this file yet: the Worker that exists today was
+ * uploaded through the Cloudflare API, which cannot set vars or bindings, so it
+ * has never had a database. This file is what gives it one.
  *
- * Deploy command (never run from a laptop without the Director's written go):
+ * Deploy:
  *   npx wrangler deploy -c infrastructure/cloudflare/wrangler.jsonc
  */
 
@@ -36,7 +38,7 @@
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      "id": "d08d9f6c53c54c05a4bfbc6a2d4e4896"
+      "id": "d4ba34adf11c4dbcb91af6cb5f1a990b"
     }
   ],
 
