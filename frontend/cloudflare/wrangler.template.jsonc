@@ -1,0 +1,27 @@
+// Template — the deploy workflow replaces __APP__ with the app folder name.
+// Kept as a template so eleven near-identical configs do not drift apart.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nasven-web-__APP__",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-21",
+
+  // Next.js needs the full Node API surface; from this date nodejs_compat and
+  // nodejs_compat_v2 are on by default, so the flags are deliberately omitted.
+  "compatibility_flags": ["nodejs_compat"],
+
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+
+  "observability": {
+    "enabled": true
+  },
+
+  // No secrets here: this app is a frontend. It talks to the API over HTTPS at
+  // api.nasven.com, exactly as it does today.
+  "vars": {
+    "NODE_ENV": "production"
+  }
+}
