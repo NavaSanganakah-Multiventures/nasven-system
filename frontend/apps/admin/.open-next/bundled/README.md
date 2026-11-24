@@ -1,0 +1,1 @@
+This folder contains the built output assets for the worker "nasven-web-admin" generated at 2026-11-24T01:22:01.224Z.

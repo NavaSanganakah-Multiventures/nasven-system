@@ -1,0 +1,1 @@
+This folder contains the built output assets for the worker "nasven-web-portal" generated at 2026-11-23T23:16:02.989Z.
