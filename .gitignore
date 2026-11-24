@@ -20,3 +20,6 @@ build/
 *.iml
 .flutter-plugins*
 pubspec.lock
+
+# OpenNext build output
+frontend/apps/*/.open-next/
