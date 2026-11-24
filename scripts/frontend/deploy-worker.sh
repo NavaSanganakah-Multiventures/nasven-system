@@ -25,6 +25,20 @@ APPS_DIR="$REPO_ROOT/frontend/apps"
 # list may name something that has not been created yet without breaking.
 ALL_APPS=(admin astrology books crm lms marketplace portal yagya-ashram)
 
+# The hostname each app answers on. A custom domain, never a route: a route is a
+# pattern the zone has to keep, and on 24-11-2026 the nasven.com and www routes
+# vanished from the zone by themselves — no error, no warning, the site simply
+# stopped answering. A custom domain is a property of the Worker, so there is no
+# pattern to lose.
+hostname_for() {
+  case "$1" in
+    nasven-site)         echo "nasven.com" ;;
+    navasanganakah-site) echo "navasanganakah.com" ;;
+    yagya-ashram)        echo "yagyaashram.com" ;;
+    *)                   echo "$1.nasven.com" ;;
+  esac
+}
+
 DRY_RUN=0
 TARGET=""
 
@@ -77,8 +91,10 @@ deploy_one() {
   fi
 
   # Render the shared template into the app, so the settings live in one file.
-  sed "s/__APP__/$app/g" "$TEMPLATE" > wrangler.jsonc
-  echo "  [2/5] wrangler.jsonc rendered from the template"
+  local host
+  host="$(hostname_for "$app")"
+  sed -e "s/__APP__/$app/g" -e "s/__HOST__/$host/g" "$TEMPLATE" > wrangler.jsonc
+  echo "  [2/5] wrangler.jsonc rendered from the template (custom domain: $host)"
 
   if [ ! -f open-next.config.ts ]; then
     cat > open-next.config.ts <<'TS'

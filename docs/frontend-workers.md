@@ -70,3 +70,32 @@ pnpm was removed in PR-29, for two concrete reasons:
    it.
 
 Neither is a code problem, and neither affects the VPS.
+
+## Every app gets a custom domain, not a route
+
+The template carries it, so every app deployed through the script gets one:
+
+```jsonc
+"routes": [
+  { "pattern": "books.nasven.com", "custom_domain": true }
+]
+```
+
+The script fills `__HOST__` from a small table:
+
+| App | Hostname |
+|---|---|
+| `nasven-site` | `nasven.com` |
+| `navasanganakah-site` | `navasanganakah.com` |
+| `yagya-ashram` | `yagyaashram.com` |
+| everything else | `<app>.nasven.com` |
+
+`wrangler deploy` then creates the domain, the DNS record and the certificate in
+one step — nothing to click.
+
+### Why not routes
+
+On 24-11-2026 the `nasven.com/*` and `www.nasven.com/*` routes **disappeared from
+the zone on their own**. No error, no warning, no log entry — `nasven.com` just
+stopped answering. A custom domain cannot fail that way: it belongs to the
+Worker, not to a pattern the zone must keep.
