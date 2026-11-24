@@ -101,6 +101,12 @@ npm run build:worker    # wrangler deploy --dry-run
    is the maximum the team can test.
 5. Any PR that breaks one of the two builds must say so in its description and
    name the owner who accepted the loss of portability.
+6. **Frontends obey the same test with one source and two build commands.** A
+   Next.js app builds with `npx opennextjs-cloudflare build` for Workers and with
+   `next build` standalone for the VPS; no file differs between the two. A
+   frontend talks to the API over HTTPS only — it holds no database connection,
+   no adapter and no runtime switch, so `RUNTIME` never reaches it. The single
+   exception is the static app named in Rule 05 §4.2.
 
 ## 6. What stays on the VPS forever
 

@@ -54,9 +54,17 @@ curl https://api.nasven.com/health   (must be 200/UP)
 
 1. Build each app with its own package (`npm --prefix frontend/apps/<app>`),
    never from the repo root.
-2. Static apps (nasven-site): `next build` → `out/` → served by `server.js`.
-3. Server apps (admin/lms/crm/navasanganakah-site): standalone/`next start`
-   on their fixed internal ports (rule 03).
+2. **Static app — `nasven-site` only:** `next build` → `out/` → served by
+   `server.js`. No other app may set `output: 'export'`.
+3. **Dynamic apps — every other app, including `navasanganakah-site`:** rendered
+   by a real Next.js server, never a static export. On Workers that is
+   `npx opennextjs-cloudflare build` → `.open-next/worker.js`; on the VPS it is
+   `next build` standalone → `next start` on the app's fixed internal port
+   (rule 03). Same source, two build commands, no code difference (Rule 18 §5.6).
+4. Public pages follow Rule 19 for indexing, freshness and the two traffic tracks.
+5. A PR that changes an app's rendering mode states the reason and the rollback
+   in its body. Rollback for a rendering change is reverting the commit and
+   redeploying — never a manual fix on the host.
 
 ## 5. Release Communication
 

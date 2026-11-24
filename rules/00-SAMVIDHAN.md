@@ -56,6 +56,8 @@
 | `15-observability.md` | Metrics, logs, correlation ids, `/metrics` lockdown, alerts (one stack only) |
 | `16-client-portal.md` | Client Portal — native portal module, client-owned third-party exception (GitHub App, client Cloudflare), credential custody, offboarding |
 | `17-sovereign-offline-mobile-sync.md` | Sovereign Offline Mobile Architecture & Sync Protocol (monorepo `mobile/apps/`, 100% offline-first, default ON sync with sovereign user air-gap override, delta sync) |
+| `18-runtime-portability.md` | Dual runtime (Workers primary, own VPS fallback), adapter law, portability gate, what stays on the VPS forever |
+| `19-seo-and-indexing.md` | Public-site SEO/AEO: one source of numbers, two traffic tracks, index budget, structured data, forbidden claims, gates |
 
 ## 4. Enforcement (नियम लागू करना)
 
