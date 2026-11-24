@@ -17,7 +17,10 @@ import {
 /**
  * Registration.
  *
- * The API takes { email, password, fullName } and answers 201 with the new user.
+ * The API takes { email, password, fullName } and answers 201 with the new user,
+ * and — because the route runs ssoAttachCookieMiddleware — it also sets the session
+ * cookie. So a successful registration is a sign-in, not a step before one. The
+ * screen says that rather than sending someone to /login they do not need.
  * It also accepts orgName, which is what decides whether the person becomes OWNER
  * of a new organisation or a STUDENT — so the field is optional and says so, rather
  * than silently defaulting someone into the wrong role.
@@ -72,13 +75,13 @@ function RegisterForm() {
       <AuthShell
         eyebrow="NASVEN Account"
         title="खाता बन गया"
-        intro="आपकी पहचान तैयार है। अब आप लॉगिन कर सकते हैं।"
+        intro="आपकी पहचान तैयार है और आप लॉगिन हो चुके हैं।"
       >
         <a
-          href={returnTo ? `/login?return_to=${encodeURIComponent(returnTo)}` : '/login'}
+          href={returnTo ?? '/login'}
           className="inline-block rounded-lg bg-signal-500 px-4 py-2.5 text-sm font-medium text-ink-950"
         >
-          लॉगिन पर जाइए
+          आगे बढ़िए
         </a>
       </AuthShell>
     );
