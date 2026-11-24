@@ -31,6 +31,7 @@ import { vedicOsRouter } from './modules/vedic-os/vedic-os.routes';
 import { marketplaceRouter } from './modules/marketplace/marketplace.routes';
 import { aiStaffRouter } from './modules/ai-staff/ai-staff.routes';
 import { portalRouter } from './modules/portal/portal.routes';
+import { seoRouter } from './modules/seo/seo.routes';
 import { publicRouter } from './modules/public/public.routes';
 import { db } from './core/db/pool';
 
@@ -123,6 +124,7 @@ app.route('/api/v1/system', systemRouter);
 app.route('/api/v1/hosting', hostingRouter);
 app.route('/api/v1/subscriptions', subscriptionRouter);
 app.route('/api/v1/settings', settingsRouter);
+app.route('/api/v1/astrology/public', seoRouter);
 app.route('/api/v1/astrology', astrologyRouter);
 app.route('/api/v1/yagya', yagyaRouter);
 app.route('/api/v1/integrations', integrationsRouter);
