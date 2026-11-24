@@ -1,8 +1,12 @@
 import type { NextConfig } from 'next';
+import path from 'node:path';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   output: 'standalone',
+  // Scope file tracing to this app; without it Next traces the whole monorepo
+  // and the trace step alone can outrun a short build timeout.
+  outputFileTracingRoot: path.resolve(process.cwd()),
   eslint: {
     ignoreDuringBuilds: true,
   },
