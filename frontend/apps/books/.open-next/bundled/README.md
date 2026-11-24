@@ -1,1 +1,0 @@
-This folder contains the built output assets for the worker "nasven-web-books" generated at 2026-11-23T14:33:31.604Z.
