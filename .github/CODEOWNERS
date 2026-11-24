@@ -1,0 +1,10 @@
+# NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+#
+# Whoever can change a workflow can read every secret the workflows use — a
+# workflow is just code that runs with the secrets attached. These two paths
+# therefore need the Director's review, not anyone's.
+
+/.github/workflows/   @NavaSanganakah-Multiventures
+/.github/CODEOWNERS   @NavaSanganakah-Multiventures
+/secrets/             @NavaSanganakah-Multiventures
+/scripts/secrets/     @NavaSanganakah-Multiventures
