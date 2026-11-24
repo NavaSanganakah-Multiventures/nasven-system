@@ -86,8 +86,11 @@ Reading is the whole reason the archive exists, so it is one command:
 
 ```bash
 sops -d secrets/vps.enc.env                    # print it
-sops -d secrets/vps.enc.env > /tmp/vps.env     # export to a file
 sops -d --extract '["JWT_ACCESS_SECRET"]' secrets/vps.enc.env   # one value only
+
+# Export to a file. The umask matters: a shell with the common 022 would create
+# /tmp/vps.env readable by every user on the machine.
+(umask 077 && sops -d secrets/vps.enc.env > /tmp/vps.env)
 ```
 
 Or through the script, which writes a mode-600 temp file instead of printing to a

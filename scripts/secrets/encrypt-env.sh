@@ -41,7 +41,12 @@ encrypt() {
   # silently becoming the credential archive is worse than no archive.
   grep -qE '^[A-Z_][A-Z0-9_]*=' "$src" || die "$src does not look like a dotenv file"
 
-  sops --encrypt --input-type dotenv --output-type dotenv "$src" > "$target"
+  # SOPS chooses its creation rule from the path it is given, and that path is the
+  # input — /opt/nasven/.env — which matches no rule in .sops.yaml. --filename-override
+  # makes it judge the file by the archive name instead, which is the path the rule
+  # is written against.
+  sops --encrypt --input-type dotenv --output-type dotenv \
+    --filename-override "secrets/$name.enc.env" "$src" > "$target"
 
   echo "encrypted -> secrets/$name.enc.env ($(wc -l < "$target") lines)"
   echo
@@ -64,8 +69,12 @@ decrypt() {
   sops --decrypt --input-type dotenv --output-type dotenv "$target" > "$out"
 
   echo "decrypted -> $out (mode 600)"
-  echo "Move it into place yourself, then delete it:"
-  echo "  sudo install -m 600 -o root -g root $out /opt/nasven/.env"
+  if [ "$name" = "vps" ]; then
+    echo "Move it into place yourself, then delete it:"
+    echo "  sudo install -m 600 -o root -g root $out /opt/nasven/.env"
+  else
+    echo "This archive is not the VPS environment; read it, use what you need, then:"
+  fi
   echo "  rm -f $out"
 }
 
