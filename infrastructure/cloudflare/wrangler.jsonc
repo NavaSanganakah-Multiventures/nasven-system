@@ -35,6 +35,15 @@
   //   npx wrangler hyperdrive create nasven-neon \
   //     --connection-string="postgres://USER:PASS@HOST/DB?sslmode=require"
   // and paste the returned id below.
+  // Custom domain, not a route. A route is a pattern the zone has to keep, and
+  // on 24-11-2026 the nasven.com and www routes vanished from the zone on their
+  // own — no error, no warning, the site simply stopped answering. A custom
+  // domain is a property of the Worker: Cloudflare owns the DNS record and the
+  // certificate, so there is no pattern to lose.
+  "routes": [
+    { "pattern": "api.nasven.com", "custom_domain": true }
+  ],
+
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
