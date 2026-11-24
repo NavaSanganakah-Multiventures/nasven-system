@@ -47,7 +47,7 @@ export async function postJson<T = Json>(
   }
 
   const text = await response.text();
-  const parsed: unknown = text ? safeParse(text) : {};
+  const parsed: unknown = text ? safeParse(text) : null;
 
   if (!response.ok) {
     const detail = extractError(parsed);
@@ -58,11 +58,22 @@ export async function postJson<T = Json>(
     );
   }
 
+  // A 2xx whose body is not JSON is not a success we can act on. Returning {}
+  // here — as this first did — made a broken or empty response look like a valid
+  // sign-in, which is the one thing the login page must never do.
+  if (parsed === null || typeof parsed !== 'object') {
+    throw new ApiError(
+      'सर्वर से अधूरा जवाब आया। दोबारा कोशिश कीजिए।',
+      response.status,
+      'BAD_BODY',
+    );
+  }
+
   return parsed as T;
 }
 
 function safeParse(text: string): unknown {
-  try { return JSON.parse(text); } catch { return {}; }
+  try { return JSON.parse(text); } catch { return null; }
 }
 
 function extractError(body: unknown): { message?: string; code?: string } {

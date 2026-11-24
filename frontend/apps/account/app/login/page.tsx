@@ -19,7 +19,14 @@ import { safeRedirectUri, safeReturnTo } from '../../lib/redirect-policy';
  * /oauth/authorize (PR-G); until then this page says so instead of pretending.
  */
 
-type Status = 'idle' | 'working' | 'signed-in';
+type Status = 'idle' | 'working' | 'signed-in' | 'two-factor';
+
+/** What AuthService.login returns. When 2FA is on, it returns 200 with a
+ *  challenge instead of a session — TwoFactorService.generateChallenge — so a
+ *  successful POST is not the same thing as being signed in. */
+type LoginResponse = {
+  data?: { requiresTwoFactor?: boolean; twoFactorToken?: string };
+};
 
 function LoginForm() {
   const params = useSearchParams();
@@ -32,29 +39,57 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
-  const [needsTwoFactor, setNeedsTwoFactor] = useState(false);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+
+    // noValidate is deliberate (it stops the browser's own bubbles), so the check
+    // it would have done has to happen here instead.
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
+      setError('ईमेल का रूप सही नहीं है।');
+      return;
+    }
+
     setError(null);
     setStatus('working');
 
     try {
-      await postJson('/api/v1/auth/login', { email, password });
+      const body = await postJson<LoginResponse>('/api/v1/auth/login', {
+        email,
+        password,
+      });
+
+      // 2FA is a 200 with a challenge, not an error. Treating it as success
+      // would tell someone they are signed in when they are not.
+      if (body.data?.requiresTwoFactor) {
+        setStatus('two-factor');
+        return;
+      }
+
       setStatus('signed-in');
     } catch (cause) {
       setStatus('idle');
-      if (cause instanceof ApiError) {
-        if (cause.code === 'TWO_FACTOR_REQUIRED' || cause.status === 428) {
-          setNeedsTwoFactor(true);
-          setError('इस खाते पर दो-चरणीय सुरक्षा चालू है।');
-          return;
-        }
-        setError(cause.message);
-        return;
-      }
-      setError('कुछ गड़बड़ हो गई। दोबारा कोशिश कीजिए।');
+      setError(
+        cause instanceof ApiError
+          ? cause.message
+          : 'कुछ गड़बड़ हो गई। दोबारा कोशिश कीजिए।',
+      );
     }
+  }
+
+  if (status === 'two-factor') {
+    return (
+      <AuthShell
+        eyebrow="NASVEN Account"
+        title="दो-चरणीय सत्यापन"
+        intro="इस खाते पर दो-चरणीय सुरक्षा चालू है। आपके ईमेल पर एक कोड भेजा गया है।"
+      >
+        <p className="text-sm leading-relaxed text-mist-400">
+          कोड डालने का पन्ना अगले चरण में जुड़ रहा है। तब तक कृपया दोबारा लॉगिन
+          न कीजिए — कोड 5 मिनट तक चलेगा।
+        </p>
+      </AuthShell>
+    );
   }
 
   if (status === 'signed-in') {
@@ -101,7 +136,8 @@ function LoginForm() {
     >
       {clientId ? (
         <p className="mb-4 rounded-lg border border-ink-700 bg-ink-950/60 px-3 py-2 text-xs text-mist-400">
-          लॉगिन के बाद आपको <span className="font-mono">{clientId}</span> पर वापस भेजा जाएगा।
+          अनुरोध <span className="font-mono">{clientId}</span> से आया है। लॉगिन के
+          बाद वापस भेजने की पुष्टि अगले चरण में जुड़ेगी।
           {redirectUri ? null : (
             <span className="block text-alert-400">वापसी का पता मान्य नहीं था, अनदेखा किया गया।</span>
           )}
@@ -125,7 +161,6 @@ function LoginForm() {
           onChange={setPassword}
           autoComplete="current-password"
           disabled={status === 'working'}
-          hint={needsTwoFactor ? 'अगला चरण: दो-चरणीय कोड (अगले PR में)' : undefined}
         />
 
         {error ? (
