@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nasven-web-account",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-21",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Custom domain, not a route. A route is a pattern the zone has to keep, and on
+  // 24-11-2026 the nasven.com and www routes vanished from the zone on their own —
+  // no error, no warning, the site simply stopped answering. A custom domain
+  // belongs to the Worker, so there is no pattern to lose.
+  "routes": [
+    { "pattern": "account.nasven.com", "custom_domain": true }
+  ],
+
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+
+  "observability": {
+    "enabled": true
+  },
+
+  "vars": {
+    "NODE_ENV": "production"
+  }
+}

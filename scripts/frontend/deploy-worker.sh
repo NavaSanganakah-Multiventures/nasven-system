@@ -23,7 +23,7 @@ APPS_DIR="$REPO_ROOT/frontend/apps"
 
 # Apps that exist today. A directory without package.json is skipped, so this
 # list may name something that has not been created yet without breaking.
-ALL_APPS=(admin astrology books crm lms marketplace portal yagya-ashram)
+ALL_APPS=(account admin astrology books crm lms marketplace portal yagya-ashram)
 
 # The hostname each app answers on. A custom domain, never a route: a route is a
 # pattern the zone has to keep, and on 24-11-2026 the nasven.com and www routes
@@ -35,6 +35,7 @@ hostname_for() {
     nasven-site)         echo "nasven.com" ;;
     navasanganakah-site) echo "navasanganakah.com" ;;
     yagya-ashram)        echo "yagyaashram.com" ;;
+    account)             echo "account.nasven.com" ;;
     *)                   echo "$1.nasven.com" ;;
   esac
 }

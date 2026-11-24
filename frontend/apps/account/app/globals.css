@@ -1,0 +1,38 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+  The account app is the one page every NASVEN user meets first, so it carries
+  its own visual language rather than borrowing an app's. Colours are declared
+  once here and used by name elsewhere; no component hard-codes a hex value.
+*/
+@theme {
+  --color-ink-950: #05080f;
+  --color-ink-900: #070b16;
+  --color-ink-800: #0d1424;
+  --color-ink-700: #16203a;
+  --color-mist-100: #e8edf7;
+  --color-mist-400: #8fa0bf;
+  --color-signal-400: #34d399;
+  --color-signal-500: #10b981;
+  --color-alert-400: #f87171;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background-color: var(--color-ink-900);
+  color: var(--color-mist-100);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* One focus ring for the whole app: a keyboard user must always see where they
+   are, and this is the cheapest way to make that true everywhere at once. */
+:focus-visible {
+  outline: 2px solid var(--color-signal-400);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
