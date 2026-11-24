@@ -1,0 +1,36 @@
+// NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+//
+// Template for a frontend Worker. The deploy script renders it per app:
+//   scripts/frontend/deploy-worker.sh <app>
+// and writes the result to frontend/apps/<app>/wrangler.jsonc.
+//
+// Kept as one template instead of ten near-identical committed files, so the
+// settings cannot drift apart app by app.
+
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nasven-web-__APP__",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-21",
+
+  // Next.js needs the full Node API surface. From compatibility date
+  // 2026-08-04 nodejs_compat is on by default, but it is stated here anyway:
+  // pg, node:crypto and process.env all depend on it and a silent default is
+  // not worth the risk.
+  "compatibility_flags": ["nodejs_compat"],
+
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+
+  "observability": {
+    "enabled": true
+  },
+
+  // A frontend has no secrets. It talks to the core API over HTTPS, exactly as
+  // it does on the VPS.
+  "vars": {
+    "NODE_ENV": "production"
+  }
+}
