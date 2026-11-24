@@ -19,14 +19,19 @@ import {
  * The API takes { email, otp, newPassword } and enforces 8 characters itself; the
  * same rule is checked here first so a short password never costs a round trip.
  *
- * The email arrives in the query string from /forgot-password, but it is only a
- * convenience — it is editable, because a code sent to one address may well be
- * redeemed on a device where another address was typed. Nothing here trusts it.
+ * The address is read from sessionStorage, where /forgot-password left it, not from
+ * the query string: a URL carrying an email address lands in history and in the
+ * referrer of every later request. It stays editable, because a code sent to one
+ * address may well be redeemed on a device where another was typed.
  */
+
+const RESET_EMAIL_KEY = 'nasven.reset.email';
 function ResetForm() {
   const params = useSearchParams();
 
-  const [email, setEmail] = useState(params.get('email') ?? '');
+  const [email, setEmail] = useState(
+    () => sessionStorage.getItem(RESET_EMAIL_KEY) ?? params.get('email') ?? '',
+  );
   const [otp, setOtp] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
