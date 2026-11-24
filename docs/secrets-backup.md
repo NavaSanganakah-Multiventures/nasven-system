@@ -79,3 +79,66 @@ A VM holding credentials is a server to patch, firewall and back up — and its
 compromise leaks everything at once. It also needs its own credential to reach,
 which is the same problem one level down. An encrypted file in git needs no
 server, no patching, and no network: it is readable on a laptop on a plane.
+
+## How to read it back, and how to export
+
+Reading is the whole reason the archive exists, so it is one command:
+
+```bash
+sops -d secrets/vps.enc.env                    # print it
+sops -d secrets/vps.enc.env > /tmp/vps.env     # export to a file
+sops -d --extract '["JWT_ACCESS_SECRET"]' secrets/vps.enc.env   # one value only
+```
+
+Or through the script, which writes a mode-600 temp file instead of printing to a
+terminal where it would land in scrollback:
+
+```bash
+./scripts/secrets/encrypt-env.sh decrypt vps
+```
+
+`decrypt` takes a name, so the OIDC archive works the same way:
+
+```bash
+./scripts/secrets/encrypt-env.sh decrypt oidc
+```
+
+### Rotating a value
+
+```bash
+sops secrets/vps.enc.env        # opens an editor, edit in place, save
+git add secrets/vps.enc.env && git commit -m "chore(secrets): rotate SMTP_PASS"
+```
+
+Rotate by re-encrypting, never by editing the plaintext and re-adding it. The old
+ciphertext stays in history: it is unreadable, and it records what changed when.
+
+## Where the age key lives — decided, not left open
+
+| Copy | Where | Why |
+|---|---|---|
+| 1 | **paper**, locked drawer or bank locker | survives disk failure, account loss, company changes |
+| 2 | **password manager** (Bitwarden / KeePassXC), secure note | survives the paper being lost; still encrypted at rest |
+
+Nowhere else. Not in the repository, not in CI, not in a Google Drive folder, not
+in a screenshot, not in a chat.
+
+Two copies in two places is the minimum: one is a single point of failure, three
+is a habit that stops being followed.
+
+### Why not Google Drive for the secrets themselves
+
+A cloud folder is an account, and an account is one password away from handing
+over everything inside it at once. It is a perfectly good place for an **extra
+copy of the already-encrypted** `secrets/*.enc.env` — the ciphertext is useless
+without the age key. It is never the place for a plaintext `.env`, and never the
+place for the age key.
+
+### Why not build our own secrets app
+
+Because the hard part of a secrets manager is not storing a value, it is key
+management: rotation, audit, backup, and the authentication in front of it. A
+homemade one concentrates every credential behind a service we would then have to
+patch forever. For a team this size it adds risk instead of removing it. The
+encrypted file needs no server, no patching and no network.
+
