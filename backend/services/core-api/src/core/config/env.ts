@@ -37,6 +37,20 @@ function loadEnvFiles(): void {
 
 loadEnvFiles();
 
+/**
+ * True when this code is running inside the Cloudflare Workers runtime.
+ *
+ * Why this exists: RUNTIME is set by wrangler.jsonc, but not every deploy path
+ * carries vars — deploying the script through the API, for example, sets none.
+ * Without this check the Worker would silently take the node-vps branch and
+ * dial 127.0.0.1, which is exactly the bug that cost us a deploy. The runtime
+ * reports itself, so trust it.
+ */
+function isCloudflareWorkers(): boolean {
+  const nav = (globalThis as { navigator?: { userAgent?: string } }).navigator;
+  return typeof nav?.userAgent === 'string' && nav.userAgent === 'Cloudflare-Workers';
+}
+
 function resolveSecret(
   name: string,
   devFallback: string,
@@ -65,9 +79,9 @@ export const env = {
   //   RUNTIME=workers   -> worker.ts, Hyperdrive + R2 + Queues
   //   RUNTIME=node-vps  -> server.ts, local pool + disk + SMTP + setInterval
   // ---------------------------------------------------------------------
-  RUNTIME: (process.env.RUNTIME === 'workers' ? 'workers' : 'node-vps') as
-    | 'workers'
-    | 'node-vps',
+  RUNTIME: (
+    process.env.RUNTIME === 'workers' || isCloudflareWorkers() ? 'workers' : 'node-vps'
+  ) as 'workers' | 'node-vps',
   // How often the VPS sweeps the event outbox. Workers ignore this: the cron
   // trigger (60s minimum) and the queue consumer drive the same job.
   EVENT_DISPATCH_INTERVAL_MS: Number(process.env.EVENT_DISPATCH_INTERVAL_MS || 5000),
