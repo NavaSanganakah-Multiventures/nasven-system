@@ -1,6 +1,25 @@
 import type { NextConfig } from 'next';
 import path from 'node:path';
 
+/**
+ * The API origin is configuration, never code (Rule 18 §2).
+ *
+ *   VPS / local   INTERNAL_BACKEND_URL=http://127.0.0.1:3000
+ *   Worker        NASVEN_API_ORIGIN=https://api.nasven.com
+ *
+ * A rewrite target is baked in at build time, so the value must be present when
+ * `next build` runs. Hardcoding 127.0.0.1 is what broke astrology on Workers:
+ * a Worker has no loopback server, and Cloudflare answers a bare-IP fetch with
+ * the plain-text body `error code: 1003`.
+ */
+function apiOrigin(): string {
+  const raw =
+    process.env.NASVEN_API_ORIGIN ||
+    process.env.INTERNAL_BACKEND_URL ||
+    'http://127.0.0.1:3000';
+  return raw.replace(/\/+$/, '');
+}
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   output: 'standalone',
@@ -13,11 +32,13 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: false,
   },
+  // Same VPS behaviour as before: the fallback is still 127.0.0.1:3000; on a
+  // Worker the origin comes from NASVEN_API_ORIGIN.
   async rewrites() {
     return [
       {
         source: '/api/v1/:path*',
-        destination: 'http://127.0.0.1:3000/api/v1/:path*',
+        destination: `${apiOrigin()}/api/v1/:path*`,
       },
     ];
   },
