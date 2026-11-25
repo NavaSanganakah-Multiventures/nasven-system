@@ -96,6 +96,10 @@
 4. Gate bypass forbidden: `tsc`, lint, `ci:check-limits`, `verify-db`, module tests
    पास हुए बिना PR नहीं.
 5. Spec पहले, code बाद — requirement और plan मनुष्य की मंज़ूरी के बाद.
+6. Agent कभी अपने आप merge नहीं करता (§9.2). यदि Director किसी **एक** PR के लिए
+   merge का लिखित निर्देश दे, तो वह निर्देश उसी PR पर दर्ज होगा, और merge
+   Rule 01 §2.1 की छहों शर्तें पूरी होने पर ही होगा — CI अनदेखा या लाल हो तो
+   कभी नहीं, चाहे निर्देश कितना साफ़ हो.
 
 ## 10. निषेध (जो कभी नहीं)
 
