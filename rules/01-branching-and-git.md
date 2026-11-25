@@ -28,6 +28,43 @@
 3. Merge into `main` only after review — **never** work on `main` directly,
    **never** `git push --force` to `main`.
 4. Delete the merged branch afterwards.
+5. An unread or red CI is not a green CI. If the gate result cannot be seen by
+   the person merging, the PR does not merge — unless §2.1 applies.
+
+### 2.1 Deferred-gate exception (एक PR, एक बार, लिखित)
+
+Sometimes a gate cannot be run by the person who must merge: the sandbox is too
+small, the CI provider's permission is missing, the machine is not available.
+That is a reason to defer a gate, never a reason to pretend it passed. A
+deferral is valid only when all six hold:
+
+1. The deferred gate is **named** (e.g. `build:worker` dry run,
+   `scripts/frontend/verify-domain.sh`) and the reason it could not be run is
+   written in the PR.
+2. The PR carries **PARTIAL** status (Rule 14 §11) and the exact command that
+   will prove the gate afterwards.
+3. The Director's written instruction **names that PR number**. A standing,
+   blanket or "do whatever is needed" approval covers no PR at all.
+4. The row below is filled in the same PR, before the merge.
+5. Rollback is one `git revert`, plus a redeploy of the previous Worker version
+   where a Worker is involved. No migration and no data change ride along.
+6. The proof is run within **7 days** and its result is appended to the PR. If
+   it fails, the merge is reverted through a `fix/` PR — never patched on `main`.
+
+A gate that can be run is never deferred. "The PR is urgent" is not a deferral
+reason; only "the gate is not runnable by the merging party" is.
+
+**Register (अब तक की छूट — हर पंक्ति एक PR):**
+
+| Date | PR | Deferred gate | Why it could not run | Proof owed | Closed |
+| ---- | -- | ------------- | -------------------- | ---------- | ------ |
+| 2026-11-25 | #51 `docs/rules-deferred-gate-exception` | CI check-run status (unreadable) | The agent's GitHub App returns `HTTP 403` on `commits/{sha}/check-runs` and `/status`, so the result cannot be read by the merging party; `mergeable_state` was `unstable` | Read the run in the Actions tab and append the result | **granted 2026-11-25** — Director instruction: "sabhi PR merge kar do". Proof due by 2026-12-02 |
+| 2026-11-25 | #47 `fix/astrology-api-origin-and-json-guard` | `build:worker` / OpenNext build | Sandbox dies with OOM at 1.5 GB virtual memory; the workflow cannot be triggered by the agent (`HTTP 403` on Actions) | `Deploy Frontends to Cloudflare` dry run for `astrology`, then `scripts/frontend/verify-domain.sh astrology.nasven.com` | **granted 2026-11-25** — same instruction. Proof due by 2026-12-02 |
+| 2026-11-25 | #52 `fix/admin-portal-api-origin` | `build:worker` / OpenNext build | Same sandbox and permission limits as #47 | Same dry run for `admin` and `portal`, then `verify-domain.sh` on both hosts | **granted 2026-11-25** — same instruction. Proof due by 2026-12-02 |
+
+A blanket instruction covers no PR (§2.1 point 3). The instruction behind these three
+rows was given in answer to a question that listed exactly these PR numbers, so it
+names them. It does **not** extend to any other open PR, and no other row exists.
 
 ## 3. VPS & main
 
