@@ -1,5 +1,28 @@
 import type { NextConfig } from 'next';
 
+/**
+ * Where the core API lives is configuration, never code (Rule 18 §2).
+ *
+ *   VPS / local   INTERNAL_BACKEND_URL=http://127.0.0.1:3000
+ *   Worker        NASVEN_API_ORIGIN=https://api.nasven.com
+ *
+ * A rewrite target is baked into the build at build time, so the value has to be
+ * present when `next build` runs. A wrangler `vars` entry alone is too late: it
+ * reaches the Worker, not the build. Both deploy paths therefore export it
+ * (scripts/frontend/deploy-worker.sh, .github/workflows/deploy-frontend.yml).
+ *
+ * Before this, the fallback `http://127.0.0.1:3000` shipped to the Worker, where
+ * there is no loopback server. Cloudflare answered the bare-IP fetch with the
+ * plain-text body `error code: 1003`, and every /api/v1 call died on it.
+ */
+function apiOrigin(): string {
+  const raw =
+    process.env.NASVEN_API_ORIGIN ||
+    process.env.INTERNAL_BACKEND_URL ||
+    'http://127.0.0.1:3000';
+  return raw.replace(/\/+$/, '');
+}
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   output: 'standalone',
@@ -15,11 +38,10 @@ const nextConfig: NextConfig = {
     unoptimized: true,
   },
   async rewrites() {
-    const backendUrl = process.env.INTERNAL_BACKEND_URL || 'http://127.0.0.1:3000';
     return [
       {
         source: '/api/v1/:path*',
-        destination: `${backendUrl}/api/v1/:path*`,
+        destination: `${apiOrigin()}/api/v1/:path*`,
       },
     ];
   },

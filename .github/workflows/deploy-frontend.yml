@@ -80,16 +80,31 @@ jobs:
         working-directory: frontend/apps/${{ matrix.app }}
         run: npm install --no-save --no-audit --no-fund @opennextjs/cloudflare@latest wrangler@latest
 
+      # __HOST__ is rendered from scripts/frontend/hostname-for.sh — the same file
+      # scripts/frontend/deploy-worker.sh sources — so the CI path and the manual
+      # path attach the same custom domain. Until now this template had no routes
+      # block at all, so a CI-deployed Worker only answered on *.workers.dev.
       - name: Copy the shared OpenNext + wrangler config
+        env:
+          APP: ${{ matrix.app }}
         run: |
-          cp frontend/cloudflare/open-next.config.ts "frontend/apps/${{ matrix.app }}/open-next.config.ts"
-          sed "s/__APP__/${{ matrix.app }}/g" frontend/cloudflare/wrangler.template.jsonc \
-            > "frontend/apps/${{ matrix.app }}/wrangler.jsonc"
-          echo "--- generated wrangler.jsonc ---"
-          cat "frontend/apps/${{ matrix.app }}/wrangler.jsonc"
+          cp frontend/cloudflare/open-next.config.ts "frontend/apps/$APP/open-next.config.ts"
+          . scripts/frontend/hostname-for.sh
+          host="$(hostname_for "$APP")"
+          sed -e "s/__APP__/$APP/g" -e "s|__HOST__|$host|g" \
+            frontend/cloudflare/wrangler.template.jsonc \
+            > "frontend/apps/$APP/wrangler.jsonc"
+          echo "--- generated wrangler.jsonc (custom domain: $host) ---"
+          cat "frontend/apps/$APP/wrangler.jsonc"
 
+      # next.config rewrites are evaluated at BUILD time, so the API origin must be
+      # in the environment here. A wrangler var alone reaches the Worker but not
+      # the build — the Worker would still be built with 127.0.0.1 and answer
+      # every /api/v1 call with Cloudflare's plain-text `error code: 1003`.
       - name: Build the Worker bundle
         working-directory: frontend/apps/${{ matrix.app }}
+        env:
+          NASVEN_API_ORIGIN: https://api.nasven.com
         run: npx opennextjs-cloudflare build
 
       - name: Deploy

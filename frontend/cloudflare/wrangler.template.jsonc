@@ -10,6 +10,14 @@
   // nodejs_compat_v2 are on by default, so the flags are deliberately omitted.
   "compatibility_flags": ["nodejs_compat"],
 
+  // Custom domain, not a route — identical to
+  // infrastructure/cloudflare/frontend-worker.template.jsonc. This file had
+  // lost the block, so a Worker deployed from here had no custom domain at all
+  // and only answered on *.workers.dev. Two templates, one shape.
+  "routes": [
+    { "pattern": "__HOST__", "custom_domain": true }
+  ],
+
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
@@ -21,7 +29,12 @@
 
   // No secrets here: this app is a frontend. It talks to the API over HTTPS at
   // api.nasven.com, exactly as it does today.
+  //
+  // NASVEN_API_ORIGIN must reach the *build* as well as the Worker: next.config
+  // rewrites are baked in at build time, so a var here alone cannot fix them.
+  // .github/workflows/deploy-frontend.yml exports it on the build step.
   "vars": {
-    "NODE_ENV": "production"
+    "NODE_ENV": "production",
+    "NASVEN_API_ORIGIN": "https://api.nasven.com"
   }
 }
