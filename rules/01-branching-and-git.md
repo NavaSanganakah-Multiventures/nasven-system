@@ -58,7 +58,13 @@ reason; only "the gate is not runnable by the merging party" is.
 
 | Date | PR | Deferred gate | Why it could not run | Proof owed | Closed |
 | ---- | -- | ------------- | -------------------- | ---------- | ------ |
-| 2026-11-25 | #47 `fix/astrology-api-origin-and-json-guard` | `build:worker` / OpenNext build | Sandbox hits OOM at 1.5 GB virtual memory; the agent's GitHub App has no Actions permission, so the workflow could not be triggered | `Deploy Frontends to Cloudflare` dry run for `astrology`, then `scripts/frontend/verify-domain.sh astrology.nasven.com` | **not granted** — no written instruction yet |
+| 2026-11-25 | #51 `docs/rules-deferred-gate-exception` | CI check-run status (unreadable) | The agent's GitHub App returns `HTTP 403` on `commits/{sha}/check-runs` and `/status`, so the result cannot be read by the merging party; `mergeable_state` was `unstable` | Read the run in the Actions tab and append the result | **granted 2026-11-25** — Director instruction: "sabhi PR merge kar do". Proof due by 2026-12-02 |
+| 2026-11-25 | #47 `fix/astrology-api-origin-and-json-guard` | `build:worker` / OpenNext build | Sandbox dies with OOM at 1.5 GB virtual memory; the workflow cannot be triggered by the agent (`HTTP 403` on Actions) | `Deploy Frontends to Cloudflare` dry run for `astrology`, then `scripts/frontend/verify-domain.sh astrology.nasven.com` | **granted 2026-11-25** — same instruction. Proof due by 2026-12-02 |
+| 2026-11-25 | #52 `fix/admin-portal-api-origin` | `build:worker` / OpenNext build | Same sandbox and permission limits as #47 | Same dry run for `admin` and `portal`, then `verify-domain.sh` on both hosts | **granted 2026-11-25** — same instruction. Proof due by 2026-12-02 |
+
+A blanket instruction covers no PR (§2.1 point 3). The instruction behind these three
+rows was given in answer to a question that listed exactly these PR numbers, so it
+names them. It does **not** extend to any other open PR, and no other row exists.
 
 ## 3. VPS & main
 
