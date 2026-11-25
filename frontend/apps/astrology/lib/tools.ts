@@ -254,7 +254,7 @@ export const calcPrashna = (input: { questionCategory: 'career' | 'marriage' | '
   }>('/prashna', { method: 'POST', body: JSON.stringify(input) });
 
 // ---------------------------------------------------------------------------
-// Deep Horoscope Reports & Async PDF Pipeline
+// Deep Astronomical Chart Reports & Async PDF Pipeline
 // ---------------------------------------------------------------------------
 export const generateDeepReport = (input: BirthInput & { nativeName?: string; place?: string; exportPdf?: boolean }) =>
   astroCall<{
