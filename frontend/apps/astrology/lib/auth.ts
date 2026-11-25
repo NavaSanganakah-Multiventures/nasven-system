@@ -17,6 +17,35 @@ export interface RegisterResult {
   apiKey: string;
 }
 
+/**
+ * Read a JSON body without ever letting a non-JSON response reach the screen.
+ *
+ * On the Workers runtime a request to a bare IP (127.0.0.1) is refused by
+ * Cloudflare with the plain-text body `error code: 1003`. `res.json()` then
+ * throws `Unexpected token 'e', "error code: 1003 " is not valid JSON`, and that
+ * raw message used to be shown to the user. An unreachable API is not a parse
+ * error; it is a reachability error and must be named as one.
+ */
+type JsonRead = { json: Record<string, any> | null; reason: string | null };
+
+async function readJson(res: Response): Promise<JsonRead> {
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.toLowerCase().includes('json')) {
+    return {
+      json: null,
+      reason: `API से JSON नहीं मिला (HTTP ${res.status}) — सर्वर तक पहुँच नहीं बनी।`,
+    };
+  }
+  const json = (await res.json().catch(() => null)) as Record<string, any> | null;
+  if (!json) {
+    return {
+      json: null,
+      reason: `API का जवाब पढ़ा नहीं जा सका (HTTP ${res.status})।`,
+    };
+  }
+  return { json, reason: null };
+}
+
 export async function registerAccount(
   name: string,
   email: string,
@@ -28,7 +57,16 @@ export async function registerAccount(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ fullName: name, email, password }),
     });
-    const json = await res.json();
+    const { json, reason } = await readJson(res);
+    if (!json) {
+      return {
+        success: false,
+        error: {
+          code: 'API_UNREACHABLE',
+          message: reason || 'API तक पहुँच नहीं बनी। कृपया पुनः प्रयास करें।',
+        },
+      };
+    }
     if (json.success && json.data) {
       if (json.data.tokens?.accessToken) {
         setAccessToken(json.data.tokens.accessToken);
@@ -63,10 +101,15 @@ export async function registerAccount(
         message: json.error?.message || 'Registration failed',
       },
     };
-  } catch (err: any) {
+  } catch (err) {
+    // The detail stays in the console; the user gets a sentence, never a parser message.
+    console.error('[astrology] registration request failed', err);
     return {
       success: false,
-      error: { code: 'NETWORK_ERROR', message: err.message || 'Network error during registration' },
+      error: {
+        code: 'NETWORK_ERROR',
+        message: 'नेटवर्क त्रुटि — API तक पहुँच नहीं हो सकी। कृपया पुनः प्रयास करें।',
+      },
     };
   }
 }
@@ -81,7 +124,16 @@ export async function loginAccount(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
-    const json = await res.json();
+    const { json, reason } = await readJson(res);
+    if (!json) {
+      return {
+        success: false,
+        error: {
+          code: 'API_UNREACHABLE',
+          message: reason || 'API तक पहुँच नहीं बनी। कृपया पुनः प्रयास करें।',
+        },
+      };
+    }
     if (json.success && json.data) {
       const token = json.data.tokens?.accessToken;
       if (token) setAccessToken(token);
@@ -125,10 +177,15 @@ export async function loginAccount(
         message: json.error?.message || 'Invalid email or password',
       },
     };
-  } catch (err: any) {
+  } catch (err) {
+    // The detail stays in the console; the user gets a sentence, never a parser message.
+    console.error('[astrology] login request failed', err);
     return {
       success: false,
-      error: { code: 'NETWORK_ERROR', message: err.message || 'Network error during login' },
+      error: {
+        code: 'NETWORK_ERROR',
+        message: 'नेटवर्क त्रुटि — API तक पहुँच नहीं हो सकी। कृपया पुनः प्रयास करें।',
+      },
     };
   }
 }

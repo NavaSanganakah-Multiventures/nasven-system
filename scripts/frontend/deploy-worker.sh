@@ -21,6 +21,12 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TEMPLATE="$REPO_ROOT/infrastructure/cloudflare/frontend-worker.template.jsonc"
 APPS_DIR="$REPO_ROOT/frontend/apps"
 
+# The API origin is baked into the build (next.config rewrites are evaluated at
+# build time), so it has to be in the environment when `next build` runs. One
+# value, both runtimes (Rule 18 §5.2): a Worker must never be built with
+# 127.0.0.1, because it has no loopback server.
+export NASVEN_API_ORIGIN="${NASVEN_API_ORIGIN:-https://api.nasven.com}"
+
 # Apps that exist today. A directory without package.json is skipped, so this
 # list may name something that has not been created yet without breaking.
 ALL_APPS=(account admin astrology books crm lms marketplace portal yagya-ashram)
@@ -30,15 +36,11 @@ ALL_APPS=(account admin astrology books crm lms marketplace portal yagya-ashram)
 # vanished from the zone by themselves — no error, no warning, the site simply
 # stopped answering. A custom domain is a property of the Worker, so there is no
 # pattern to lose.
-hostname_for() {
-  case "$1" in
-    nasven-site)         echo "nasven.com" ;;
-    navasanganakah-site) echo "navasanganakah.com" ;;
-    yagya-ashram)        echo "yagyaashram.com" ;;
-    account)             echo "account.nasven.com" ;;
-    *)                   echo "$1.nasven.com" ;;
-  esac
-}
+#
+# The mapping itself lives in scripts/frontend/hostname-for.sh, sourced here and
+# by .github/workflows/deploy-frontend.yml, so the two deploy paths cannot drift.
+# shellcheck source=hostname-for.sh
+. "$REPO_ROOT/scripts/frontend/hostname-for.sh"
 
 DRY_RUN=0
 TARGET=""

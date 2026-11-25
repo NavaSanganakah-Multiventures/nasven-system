@@ -39,7 +39,13 @@
 
   // A frontend has no secrets. It talks to the core API over HTTPS, exactly as
   // it does on the VPS.
+  //
+  // NASVEN_API_ORIGIN is the one name that moves the app between runtimes
+  // (Rule 18 §5.2). On a Worker it must be the public HTTPS API, never
+  // 127.0.0.1: a Worker has no loopback server, and Cloudflare answers a bare-IP
+  // fetch with the plain-text body `error code: 1003`.
   "vars": {
-    "NODE_ENV": "production"
+    "NODE_ENV": "production",
+    "NASVEN_API_ORIGIN": "https://api.nasven.com"
   }
 }
