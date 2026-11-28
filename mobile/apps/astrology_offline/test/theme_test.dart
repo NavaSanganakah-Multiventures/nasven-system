@@ -9,30 +9,30 @@ import 'package:nasven_astrology_offline/theme/app_theme.dart';
 
 void main() {
   group('AppTheme tests', () {
-    test('lightTheme declares Material 3 and official Vedic gold palette', () {
+    test('lightTheme declares Material 3 and the Aurora daylight palette', () {
       final theme = AppTheme.lightTheme;
 
       expect(theme.useMaterial3, isTrue);
       expect(theme.colorScheme.primary, equals(AppTheme.goldPrimary));
       expect(theme.colorScheme.surface, equals(AppTheme.surfaceLight));
-      expect(theme.colorScheme.onSurface, equals(const Color(0xFF221100)));
+      expect(theme.colorScheme.onSurface, equals(AppTheme.inkLight));
       expect(theme.colorScheme.onSurfaceVariant, isNotNull);
       expect(theme.scaffoldBackgroundColor, equals(AppTheme.bgLight));
       expect(theme.cardTheme.elevation, equals(0));
       expect(theme.appBarTheme.centerTitle, isFalse);
     });
 
-    test('darkTheme declares Material 3 and Celestial Night palette', () {
+    test('darkTheme declares Material 3 and the Aurora night palette', () {
       final theme = AppTheme.darkTheme;
 
       expect(theme.useMaterial3, isTrue);
       expect(theme.colorScheme.primary, equals(AppTheme.goldDark));
       expect(theme.colorScheme.surface, equals(AppTheme.surfaceDark));
-      expect(theme.colorScheme.onSurface, equals(const Color(0xFFF3EFEA)));
-      expect(theme.colorScheme.onSurfaceVariant, equals(const Color(0xFFC7BEB4)));
+      expect(theme.colorScheme.onSurface, equals(AppTheme.inkDark));
+      expect(theme.colorScheme.onSurfaceVariant, equals(AppTheme.inkSoftDark));
       expect(theme.scaffoldBackgroundColor, equals(AppTheme.bgDark));
       expect(theme.cardTheme.elevation, equals(0));
-      expect(theme.tabBarTheme.unselectedLabelColor, equals(const Color(0xFFC7BEB4)));
+      expect(theme.tabBarTheme.unselectedLabelColor, equals(AppTheme.inkSoftDark));
     });
 
     test('input and button themes maintain consistent height and radius', () {

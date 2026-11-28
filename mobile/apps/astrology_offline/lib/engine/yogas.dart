@@ -3,6 +3,7 @@
 // Only yogas that can be decided from the D1 chart are detected here, and each
 // one states the condition it matched so the reading can be checked.
 
+import 'ephemeris.dart';
 import 'chart_calculator.dart';
 import 'constants.dart';
 
@@ -16,10 +17,6 @@ class Yoga {
 
 class YogaEngine {
   const YogaEngine._();
-
-  static const Map<String, int> _ownSigns = <String, int>{
-    'sun': 5, 'moon': 4, 'mars': 1, 'mercury': 3, 'jupiter': 9, 'venus': 2, 'saturn': 10,
-  };
 
   static const Map<String, List<int>> _ownSignList = <String, List<int>>{
     'sun': <int>[5],

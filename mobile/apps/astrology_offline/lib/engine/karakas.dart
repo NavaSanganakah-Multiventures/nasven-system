@@ -4,6 +4,7 @@
 // अमात्यकारक, and so on down to दारकारक. Rahu counts backwards (30° − degree),
 // which is why it can become a karaka even though it has no rashi lordship.
 
+import 'ephemeris.dart';
 import 'chart_calculator.dart';
 import 'constants.dart';
 

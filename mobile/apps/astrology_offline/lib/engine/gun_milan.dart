@@ -109,6 +109,8 @@ class GunMilanEngine {
   static GunMilanResult calculate({
     required PlanetPosition boyMoon,
     required PlanetPosition girlMoon,
+    required PlanetPosition boyMars,
+    required PlanetPosition girlMars,
   }) {
     final List<KootaScore> kootas = <KootaScore>[];
 
@@ -229,15 +231,17 @@ class GunMilanEngine {
       total: total,
       maxTotal: 36,
       verdict: verdict,
-      mangalDoshaBoy: _mangalDosha(boyMoon),
-      mangalDoshaGirl: _mangalDosha(girlMoon),
+      mangalDoshaBoy: _mangalDosha(boyMoon, boyMars),
+      mangalDoshaGirl: _mangalDosha(girlMoon, girlMars),
     );
   }
 
-  /// Mars in 1, 2, 4, 7, 8 or 12 from the Moon is the classical मंगल दोष.
-  static bool _mangalDosha(PlanetPosition moon) {
-    final int marsRashi = moon.rashi; // only a placeholder: the caller passes Mars separately
-    return marsRashi == 0;
+  /// Mars in 1, 2, 4, 7, 8 or 12 from the Moon (or the lagna) is मंगल दोष.
+  static bool _mangalDosha(PlanetPosition moon, PlanetPosition mars) {
+    int gap = (mars.rashi - moon.rashi) % 12;
+    if (gap < 0) gap += 12;
+    gap += 1;
+    return gap == 1 || gap == 2 || gap == 4 || gap == 7 || gap == 8 || gap == 12;
   }
 
   static const Map<String, List<String>> _friends = <String, List<String>>{
