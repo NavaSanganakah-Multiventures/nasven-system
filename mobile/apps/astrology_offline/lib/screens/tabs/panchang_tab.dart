@@ -37,7 +37,7 @@ class PanchangTab extends StatelessWidget {
           children: [
             Column(
               children: [
-                const Icon(Icons.wb_sunny_outlined, color: Colors.orange, size: 28),
+                Icon(Icons.wb_sunny_outlined, color: colors.secondary, size: 28),
                 const SizedBox(height: 4),
                 Text('सूर्योदय (Sunrise)', style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
                 const SizedBox(height: 2),

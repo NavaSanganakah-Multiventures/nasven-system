@@ -3,6 +3,8 @@
 // Computes Longitude, Daily Velocity (Gati), and Latitude (Shar / Vikshepa).
 // Rule 12 compliant (< 250 lines).
 
+import 'dart:math' as math;
+
 import 'package:astro_ephemeris/astronomy.dart';
 
 import 'ayanamsa.dart';
@@ -144,8 +146,21 @@ class EphemerisEngine {
       final double nirayanaAfter = toNirayana(eclAfter.elon, ayanamsaAfter);
 
       final double gatiRate = normalizeDelta(nirayanaAfter - nirayanaBefore) / spanDays;
-      final double sharNow = eclNow.elat;
-      final double sharGati = (eclAfter.elat - eclBefore.elat) / spanDays;
+
+      // शर is a graha's distance from the celestial equator. For the grahas that
+      // is their ecliptic latitude; for सूर्य it is the क्रान्ति (declination),
+      // because the Sun never leaves the ecliptic and its latitude is always
+      // zero — which is why this column used to read 00°00'00" सम every day.
+      final double obliquity = getObliquityDegrees(t);
+      final bool isSun = meta.id == 'sun';
+      final double sharNow = isSun
+          ? _declinationDegrees(eclNow.elon, obliquity)
+          : eclNow.elat;
+      final double sharGati = isSun
+          ? (_declinationDegrees(eclAfter.elon, obliquity) -
+                  _declinationDegrees(eclBefore.elon, obliquity)) /
+              spanDays
+          : (eclAfter.elat - eclBefore.elat) / spanDays;
 
       final bool isLuminary = meta.id == 'sun' || meta.id == 'moon';
       final String gType = isLuminary
@@ -184,6 +199,13 @@ class EphemerisEngine {
     );
 
     return result;
+  }
+
+  /// क्रान्ति (declination) of the Sun in degrees, signed north (+) / south (-).
+  static double _declinationDegrees(double sayanaLonDeg, double obliquityDeg) {
+    final double lambda = sayanaLonDeg * math.pi / 180.0;
+    final double epsilon = obliquityDeg * math.pi / 180.0;
+    return math.asin(math.sin(lambda) * math.sin(epsilon)) * 180.0 / math.pi;
   }
 }
 

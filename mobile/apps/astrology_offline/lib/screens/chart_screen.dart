@@ -2,6 +2,8 @@
 // NASVEN Jyotish Offline.
 
 import 'package:flutter/material.dart';
+
+import 'analysis/analysis_screen.dart';
 import '../data/chart_repository.dart';
 import '../data/client.dart';
 import '../engine/chart_calculator.dart';
@@ -106,6 +108,25 @@ class _ChartScreenState extends State<ChartScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text('${widget.client.name} — कुण्डली'),
+          actions: <Widget>[
+            IconButton(
+              tooltip: 'विश्लेषण',
+              icon: const Icon(Icons.insights),
+              onPressed: () {
+                final ChartPayload d1 = ChartCalculator.computeChart(
+                  type: ChartType.d1,
+                  utcTime: widget.client.toUtcDateTime(),
+                  latitude: widget.client.lat,
+                  longitude: widget.client.lon,
+                );
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AnalysisScreen(client: widget.client, d1: d1),
+                  ),
+                );
+              },
+            ),
+          ],
           bottom: const TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,

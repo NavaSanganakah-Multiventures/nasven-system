@@ -87,6 +87,17 @@ class ChartCalculator {
     }
   }
 
+  /// Builds a D1 chart from positions that were already computed.
+  ///
+  /// Used by the varga (divisional) builder and the live gochar timeline, so
+  /// both reuse the engine's own house distribution instead of duplicating it.
+  static ChartPayload buildD1FromPositions({
+    required PlanetPosition lagna,
+    required Map<String, PlanetPosition> planets,
+    required DateTime utcTime,
+  }) =>
+      _buildD1Chart(lagna, planets, utcTime);
+
   static ChartPayload _buildD1Chart(
     PlanetPosition lagna,
     Map<String, PlanetPosition> planets,

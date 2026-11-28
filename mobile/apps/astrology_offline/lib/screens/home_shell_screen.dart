@@ -1,11 +1,11 @@
-// Modern 4-Tab Navigation Shell for NASVEN Jyotish.
-// Material 3 NavigationBar compliant. Rule 12 compliant (< 250 lines).
+// Modern 5-tab navigation shell for NASVEN Jyotish.
 
 import 'package:flutter/material.dart';
-import 'backup_screen.dart';
 import 'clients_screen.dart';
 import 'live_gochar_screen.dart';
+import 'match_screen.dart';
 import 'reminders_screen.dart';
+import 'settings_screen.dart';
 
 class HomeShellScreen extends StatefulWidget {
   const HomeShellScreen({super.key, this.initialIndex = 0});
@@ -19,13 +19,6 @@ class HomeShellScreen extends StatefulWidget {
 class _HomeShellScreenState extends State<HomeShellScreen> {
   late int _currentIndex;
 
-  static const List<Widget> _screens = [
-    ClientsScreen(),
-    RemindersScreen(),
-    LiveGocharScreen(),
-    BackupScreen(),
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -37,28 +30,37 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
-        children: _screens,
+        children: <Widget>[
+          const ClientsScreen(),
+          LiveGocharScreen(active: _currentIndex == 1),
+          const MatchScreen(),
+          const RemindersScreen(),
+          const SettingsScreen(),
+        ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
-        onDestinationSelected: (index) {
-          setState(() => _currentIndex = index);
-        },
-        destinations: const [
+        onDestinationSelected: (index) => setState(() => _currentIndex = index),
+        destinations: const <NavigationDestination>[
           NavigationDestination(
             icon: Icon(Icons.people_outline),
             selectedIcon: Icon(Icons.people),
             label: 'जातक',
           ),
           NavigationDestination(
-            icon: Icon(Icons.notifications_none),
-            selectedIcon: Icon(Icons.notifications),
-            label: 'स्मरण',
-          ),
-          NavigationDestination(
             icon: Icon(Icons.auto_awesome_outlined),
             selectedIcon: Icon(Icons.auto_awesome),
             label: 'गोचर',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.favorite_border),
+            selectedIcon: Icon(Icons.favorite),
+            label: 'मिलान',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.notifications_none),
+            selectedIcon: Icon(Icons.notifications),
+            label: 'स्मरण',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),
