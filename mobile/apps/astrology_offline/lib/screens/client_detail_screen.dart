@@ -6,6 +6,7 @@ import '../data/client_repository.dart';
 import '../widgets/client_consultations_card.dart';
 import 'chart_screen.dart';
 import 'client_form_screen.dart';
+import 'consultation_form_screen.dart';
 import 'report_preview_screen.dart';
 
 class ClientDetailScreen extends StatefulWidget {
@@ -69,6 +70,21 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
       appBar: AppBar(
         title: Text(client.name),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.note_add_outlined),
+            tooltip: 'परामर्श जोड़ें',
+            onPressed: () async {
+              await Navigator.of(context).push<bool>(
+                MaterialPageRoute(
+                  builder: (_) => ConsultationFormScreen(
+                    clientId: client.id!,
+                    clientName: client.name,
+                  ),
+                ),
+              );
+              await _loadClient();
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.edit_outlined),
             tooltip: 'विवरण सुधारें',

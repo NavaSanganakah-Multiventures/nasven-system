@@ -278,7 +278,7 @@ export const OFFLINE_APP_PRIVACY: LegalDocument = {
     {
       heading: '1. Which app this covers',
       body: [
-        'This policy covers the NASVEN Jyotish offline Android application (package com.nasven.nasven_astrology_offline), distributed through the Google Play Store and as a signed APK.',
+        'This policy covers the NASVEN Jyotish offline Android application (package com.nasven.astrology.offline), distributed through the Google Play Store and as a signed APK.',
         'It is written separately from our website and platform Privacy Policy because the app works without a network and we do not operate any server for it. Where this document is silent, the general Privacy Policy applies.'
       ]
     },

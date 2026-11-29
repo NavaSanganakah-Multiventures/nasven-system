@@ -1,4 +1,4 @@
-package com.nasven.nasven_astrology_offline
+package com.nasven.astrology.offline
 
 import android.content.Context
 import android.content.Intent

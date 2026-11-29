@@ -15,7 +15,7 @@ class PrivacyScreen extends StatelessWidget {
     _PolicySection(
       '1. यह नीति किस ऐप के लिए है',
       <String>[
-        'यह NASVEN ज्योतिष (ऑफ़लाइन) Android ऐप के लिए है — पैकेज com.nasven.nasven_astrology_offline।',
+        'यह NASVEN ज्योतिष (ऑफ़लाइन) Android ऐप के लिए है — पैकेज com.nasven.astrology.offline।',
         'ऐप बिना इंटरनेट चलता है और इसके लिए हमारा कोई सर्वर नहीं है, इसलिए यह नीति वेबसाइट की नीति से अलग लिखी गई है।',
       ],
     ),

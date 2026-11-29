@@ -6,7 +6,11 @@ import '../data/app_database.dart';
 import '../data/client.dart';
 import '../engine/chart_calculator.dart';
 import '../engine/constants.dart';
+import '../engine/ashtakavarga.dart';
 import '../engine/dasha.dart';
+import '../engine/karakas.dart';
+import '../engine/varga.dart';
+import '../engine/yogas.dart';
 import '../engine/panchang.dart';
 import '../widgets/north_indian_chart.dart';
 
@@ -66,6 +70,7 @@ class ReportGenerator {
     final svg = buildNorthIndianSvg(chart, size: 300);
     final planetsRows = _buildPlanetsRows(chart);
     final dashaRows = _buildDashaRows(dasha);
+    final analysisSections = _buildAnalysisSections(chart);
 
     return '''<!DOCTYPE html>
 <html lang="hi">
@@ -171,6 +176,8 @@ class ReportGenerator {
     </tbody>
   </table>
 
+  $analysisSections
+
   <div class="foot">
     <div>
       <div>${profile?.footerNote ?? '॥ सर्वे भवन्तु सुखिनः सर्वे सन्तु निरामयाः ॥'}</div>
@@ -224,5 +231,66 @@ class ReportGenerator {
 </tr>''');
     }
     return sb.toString();
+  }
+
+  /// The deeper readings the app shows on screen, so the printed report is not
+  /// thinner than the app: navamsha and dashamsha positions, the sarvashtakavarga
+  /// row, the yogas that were detected, and the Jaimini karakas.
+  static String _buildAnalysisSections(ChartPayload chart) {
+    final StringBuffer out = StringBuffer();
+
+    // --- vargas -------------------------------------------------------------
+    final ChartPayload d9 = VargaEngine.buildChart(chart, 9);
+    final ChartPayload d10 = VargaEngine.buildChart(chart, 10);
+    out.writeln('<div class="sec-title">वर्ग स्थिति — नवांश (D9) एवं दशांश (D10)</div>');
+    out.writeln('<table><thead><tr><th>ग्रह</th><th>D9 राशि</th><th>D10 राशि</th></tr></thead><tbody>');
+    for (final String id in <String>[
+      'sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn', 'rahu', 'ketu',
+    ]) {
+      final String name = chart.planets[id]?.nameHindi ?? id;
+      final String r9 = d9.planets[id]?.rashiName ?? '—';
+      final String r10 = d10.planets[id]?.rashiName ?? '—';
+      out.writeln('<tr><td>$name</td><td>$r9</td><td>$r10</td></tr>');
+    }
+    out.writeln('</tbody></table>');
+
+    // --- ashtakavarga -------------------------------------------------------
+    final AshtakavargaResult av = AshtakavargaEngine.calculate(chart);
+    out.writeln('<div class="sec-title">सर्वाष्टकवर्ग बिन्दु</div>');
+    out.writeln('<table><thead><tr>');
+    for (int i = 0; i < 12; i++) {
+      out.writeln('<th>${rashiNamesHindi[i]}</th>');
+    }
+    out.writeln('</tr></thead><tbody><tr>');
+    for (int i = 0; i < 12; i++) {
+      out.writeln('<td class="num">${av.sav[i]}</td>');
+    }
+    out.writeln('</tr></tbody></table>');
+    out.writeln(
+        '<div style="font-size:7.5pt;color:#776655;margin-top:1mm;">कुल ${av.total} बिन्दु · 28 से अधिक बिन्दु वाली राशि गोचर में शुभ</div>');
+
+    // --- yogas --------------------------------------------------------------
+    final List<Yoga> yogas = YogaEngine.detect(chart);
+    out.writeln('<div class="sec-title">कुण्डली में योग</div>');
+    if (yogas.isEmpty) {
+      out.writeln('<div style="font-size:8.5pt;color:#776655;">कोई विशेष योग नहीं मिला।</div>');
+    } else {
+      out.writeln('<table><thead><tr><th>योग</th><th>आधार</th></tr></thead><tbody>');
+      for (final Yoga y in yogas) {
+        out.writeln('<tr><td>${y.name}</td><td>${y.detail}</td></tr>');
+      }
+      out.writeln('</tbody></table>');
+    }
+
+    // --- karakas ------------------------------------------------------------
+    final KarakaResult kr = KarakaEngine.calculate(chart);
+    out.writeln('<div class="sec-title">जैमिनी कारक</div>');
+    out.writeln('<table><thead><tr><th>कारक</th><th>ग्रह</th><th>अर्थ</th></tr></thead><tbody>');
+    for (final Karaka k in kr.karakas) {
+      out.writeln('<tr><td>${k.nameHindi}</td><td>${k.grahaHindi}</td><td>${k.meaning}</td></tr>');
+    }
+    out.writeln('</tbody></table>');
+
+    return out.toString();
   }
 }
