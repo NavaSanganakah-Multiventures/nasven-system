@@ -27,6 +27,14 @@ async function exists(target) {
 }
 
 export async function copyStandaloneAssets() {
+  // `next.config.ts` uses `output: 'export'` for the Cloudflare Worker build:
+  // it writes `out/` and never creates a standalone Node server. There is
+  // nothing to prepare in that case, so skip instead of failing the build.
+  if (!(await exists(standaloneDir))) {
+    console.log('[standalone] No .next/standalone directory — static export build, nothing to copy.');
+    return;
+  }
+
   if (!(await exists(path.join(standaloneDir, 'server.js')))) {
     throw new Error(
       '.next/standalone/server.js not found. Make sure next.config.ts has ' +
