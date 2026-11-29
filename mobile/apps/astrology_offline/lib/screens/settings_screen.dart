@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../theme/design_tokens.dart';
 import '../theme/theme_controller.dart';
 import 'backup_screen.dart';
+import 'muhurta_finder_screen.dart';
 import 'panchang_calendar_screen.dart';
 import 'setup_screen.dart';
 
@@ -118,6 +119,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             subtitle: 'किसी भी तारीख़ का पंचांग, राहु काल और चौघड़िया',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const PanchangCalendarScreen()),
+            ),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          _tile(
+            icon: Icons.schedule,
+            title: 'मुहूर्त खोज',
+            subtitle: 'काम चुनें, तारीख़ चुनें — शुभ समय और राहु काल',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const MuhurtaFinderScreen()),
             ),
           ),
           const SizedBox(height: AppSpace.lg),
