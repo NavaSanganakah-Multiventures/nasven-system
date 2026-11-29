@@ -1,7 +1,12 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Reminder alarms are local. No INTERNET permission on purpose (Rule 17). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- The app answers "No" to the Play advertising-ID question. This line makes
+         that true even if a future dependency tries to add the permission through
+         its own library manifest: the merge is forced to drop it. -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove"/>
     <application
         android:label="NASVEN ज्योतिष"
         android:name="${applicationName}"
