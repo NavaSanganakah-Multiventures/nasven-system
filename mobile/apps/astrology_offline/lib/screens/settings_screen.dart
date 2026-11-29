@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../theme/design_tokens.dart';
 import '../theme/theme_controller.dart';
 import 'backup_screen.dart';
+import 'panchang_calendar_screen.dart';
 import 'setup_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -108,6 +109,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               );
               await _load();
             },
+          ),
+          const SizedBox(height: AppSpace.lg),
+          _sectionLabel('ज्योतिष उपकरण'),
+          _tile(
+            icon: Icons.calendar_month_outlined,
+            title: 'पंचांग कैलेंडर',
+            subtitle: 'किसी भी तारीख़ का पंचांग, राहु काल और चौघड़िया',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const PanchangCalendarScreen()),
+            ),
           ),
           const SizedBox(height: AppSpace.lg),
           _sectionLabel('जानकारी'),
