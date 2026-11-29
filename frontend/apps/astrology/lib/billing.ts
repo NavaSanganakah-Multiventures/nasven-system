@@ -59,7 +59,9 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const body = (await response.json()) as Envelope<T>;
 
   if (!response.ok || !body.success || !body.data) {
-    throw new Error(body.error?.message || 'Request failed');
+    throw new Error(
+      `${body.error?.message || 'Request failed'} (HTTP ${response.status})`
+    );
   }
   return body.data;
 }
@@ -82,16 +84,14 @@ export async function createReportOrder(productCode: string): Promise<CreatedOrd
 }
 
 /**
- * Twelve monthly cycles = one year of authorisation, the shortest Razorpay
- * accepts comfortably. The customer can cancel at any time, and a cancelled
- * subscription loses its paid limits through the webhook.
+ * The number of billing cycles is decided on the server from the plan's own
+ * period (monthly → 12, quarterly → 4, yearly → 1), so a yearly plan is not
+ * silently charged as twelve monthly cycles.
  */
-const SUBSCRIPTION_CYCLES = 12;
-
 export async function startPlanSubscription(planCode: string): Promise<CreatedSubscription> {
   return call<CreatedSubscription>('/billing/subscribe', {
     method: 'POST',
-    body: JSON.stringify({ planCode, totalCount: SUBSCRIPTION_CYCLES }),
+    body: JSON.stringify({ planCode }),
   });
 }
 
@@ -115,20 +115,28 @@ interface RazorpayWindow extends Window {
   Razorpay?: new (options: Record<string, unknown>) => RazorpayCheckout;
 }
 
-/** Loads checkout.js once; resolves false when the script cannot load. */
+let checkoutScriptPromise: Promise<boolean> | null = null;
+
+/** Loads checkout.js once; repeated calls reuse the same promise and tag. */
 export function loadRazorpayScript(): Promise<boolean> {
   if (typeof window === 'undefined') return Promise.resolve(false);
   const host = window as RazorpayWindow;
   if (host.Razorpay) return Promise.resolve(true);
+  if (checkoutScriptPromise) return checkoutScriptPromise;
 
-  return new Promise((resolve) => {
+  checkoutScriptPromise = new Promise((resolve) => {
     const script = document.createElement('script');
     script.src = 'https://checkout.razorpay.com/v1/checkout.js';
     script.async = true;
     script.onload = () => resolve(Boolean((window as RazorpayWindow).Razorpay));
-    script.onerror = () => resolve(false);
+    script.onerror = () => {
+      checkoutScriptPromise = null;
+      resolve(false);
+    };
     document.body.appendChild(script);
   });
+
+  return checkoutScriptPromise;
 }
 
 /** Opens Razorpay Checkout for a created order and resolves with the result. */
