@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/crm_repository.dart';
 import '../data/reminder.dart';
+import '../widgets/reminder_form_sheet.dart';
 import '../notifications/reminder_sync.dart';
 
 class RemindersScreen extends StatefulWidget {
@@ -51,6 +52,14 @@ class _RemindersScreenState extends State<RemindersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () async {
+          final bool saved = await showReminderFormSheet(context);
+          if (saved) await _loadReminders();
+        },
+        icon: const Icon(Icons.add_alert_outlined),
+        label: const Text('नया स्मरण'),
+      ),
       appBar: AppBar(
         title: Text(_showDone ? 'पूर्ण स्मरण (Done)' : 'आगामी स्मरण व फ़ॉलो-अप'),
         actions: [
@@ -69,7 +78,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
           : _reminders.isEmpty
               ? _buildEmptyState()
               : ListView.separated(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
                   itemCount: _reminders.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
