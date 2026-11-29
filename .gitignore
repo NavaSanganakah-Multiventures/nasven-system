@@ -23,3 +23,15 @@ pubspec.lock
 
 # OpenNext build output
 frontend/apps/*/.open-next/
+
+# Signing material — never committed (rule 12)
+*.jks
+*.keystore
+key.properties
+*.pem
+id_rsa*
+
+# Local env files of every app
+.env
+.env.local
+.env.*.local
