@@ -12,6 +12,8 @@ import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
 import { listActivePlans, syncPlans } from './plans.sync.service';
 import { razorpayConfigured } from './razorpay.client';
 import { createOneTimeOrder, verifyCheckoutPayment } from './orders.service';
+import { handleRazorpayWebhook } from './razorpay.webhook';
+import { createSubscription } from './subscription.service';
 
 export const paymentsRouter = new Hono();
 
@@ -53,6 +55,32 @@ paymentsRouter.get('/products', async (c: Context) => {
 
 paymentsRouter.use('*', authMiddleware);
 
+/** Razorpay server-to-server webhook. Public by design: the signature is the auth. */
+paymentsRouter.post('/webhook/razorpay', async (c: Context) => {
+  const raw = await c.req.text();
+
+  try {
+    const outcome = await handleRazorpayWebhook(
+      raw,
+      c.req.header('x-razorpay-signature'),
+      c.req.header('x-razorpay-event-id')
+    );
+
+    if (!outcome.accepted) {
+      return c.json(
+        { success: false, error: { code: 'WEBHOOK_REJECTED', message: outcome.reason ?? 'rejected' } },
+        400
+      );
+    }
+    return c.json({ success: true, data: outcome });
+  } catch (error) {
+    return c.json(
+      { success: false, error: { code: 'WEBHOOK_FAILED', message: (error as Error).message } },
+      400
+    );
+  }
+});
+
 /** Superadmin only: push unsynced plans, then import dashboard plans. */
 paymentsRouter.post('/admin/plans/sync', superAdminOnlyMiddleware(), async (c: Context) => {
   try {
@@ -91,6 +119,33 @@ paymentsRouter.post('/orders', async (c: Context) => {
     const message = (error as Error).message;
     const status = message === 'Razorpay is not configured' ? 503 : 400;
     return c.json({ success: false, error: { code: 'ORDER_FAILED', message } }, status);
+  }
+});
+
+/** Creates a Razorpay subscription for a plan that is already synced. */
+paymentsRouter.post('/subscriptions', async (c: Context) => {
+  const user = c.get('user');
+  const body = await c.req.json().catch(() => null);
+
+  if (!body || typeof body.planCode !== 'string') {
+    return c.json(
+      { success: false, error: { code: 'INVALID_BODY', message: 'planCode is required' } },
+      400
+    );
+  }
+
+  try {
+    const subscription = await createSubscription({
+      userId: user?.userId,
+      orgId: c.get('orgId') || user?.orgId,
+      planCode: body.planCode,
+      totalCount: Number(body.totalCount ?? 12),
+    });
+    return c.json({ success: true, data: subscription }, 201);
+  } catch (error) {
+    const message = (error as Error).message;
+    const status = message === 'Razorpay is not configured' ? 503 : 400;
+    return c.json({ success: false, error: { code: 'SUBSCRIPTION_FAILED', message } }, status);
   }
 });
 

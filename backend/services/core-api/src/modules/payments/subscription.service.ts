@@ -1,0 +1,144 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Recurring subscriptions: create a Razorpay subscription for a plan that
+ * already exists in `razorpay_plans`, and keep the local row in step with the
+ * subscription.* webhook events.
+ */
+
+import { db } from '../../core/db/pool';
+import { env } from '../../core/config/env';
+import { razorpay, razorpayConfigured } from './razorpay.client';
+
+export interface CreateSubscriptionInput {
+  userId?: string;
+  orgId?: string;
+  planCode: string;
+  /** How many billing cycles to charge; the caller decides (e.g. 12 for a year of monthly). */
+  totalCount: number;
+}
+
+export interface CreatedSubscription {
+  planCode: string;
+  razorpaySubscriptionId: string;
+  shortUrl: string | null;
+  keyId: string;
+}
+
+const STATUS_MAP: Record<string, string> = {
+  'subscription.authenticated': 'AUTHENTICATED',
+  'subscription.activated': 'ACTIVE',
+  'subscription.charged': 'ACTIVE',
+  'subscription.pending': 'PENDING',
+  'subscription.halted': 'HALTED',
+  'subscription.cancelled': 'CANCELLED',
+  'subscription.completed': 'COMPLETED',
+  'subscription.paused': 'PAUSED',
+  'subscription.resumed': 'ACTIVE',
+  'subscription.updated': 'ACTIVE',
+};
+
+export async function createSubscription(
+  input: CreateSubscriptionInput
+): Promise<CreatedSubscription> {
+  if (!razorpayConfigured()) {
+    throw new Error('Razorpay is not configured');
+  }
+  if (!Number.isInteger(input.totalCount) || input.totalCount < 1) {
+    throw new Error('totalCount must be a positive integer');
+  }
+
+  const plan = await db.query(
+    `SELECT plan_code, razorpay_plan_id, status
+       FROM razorpay_plans
+      WHERE plan_code = $1 AND status = 'ACTIVE'
+      LIMIT 1`,
+    [input.planCode]
+  );
+  const row = plan.rows[0];
+  if (!row) {
+    throw new Error(`Unknown plan: ${input.planCode}`);
+  }
+  if (!row.razorpay_plan_id) {
+    throw new Error(`Plan ${input.planCode} is not synced to Razorpay yet`);
+  }
+
+  const remote = await razorpay.createSubscription({
+    planId: String(row.razorpay_plan_id),
+    totalCount: input.totalCount,
+    notes: {
+      plan_code: input.planCode,
+      org_id: input.orgId ?? '',
+      user_id: input.userId ?? '',
+    },
+  });
+
+  await db.query(
+    `INSERT INTO razorpay_subscriptions
+       (org_id, user_id, plan_code, razorpay_plan_id, razorpay_subscription_id,
+        status, total_count, short_url)
+     VALUES ($1, $2, $3, $4, $5, 'CREATED', $6, $7)
+     ON CONFLICT (razorpay_subscription_id) DO NOTHING`,
+    [
+      input.orgId ?? null,
+      input.userId ?? null,
+      input.planCode,
+      String(row.razorpay_plan_id),
+      remote.id,
+      input.totalCount,
+      remote.short_url ?? null,
+    ]
+  );
+
+  return {
+    planCode: input.planCode,
+    razorpaySubscriptionId: remote.id,
+    shortUrl: remote.short_url ?? null,
+    keyId: env.RAZORPAY_KEY_ID,
+  };
+}
+
+function toTimestamp(value: unknown): string | null {
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  return new Date(seconds * 1000).toISOString();
+}
+
+/** Applies one subscription.* webhook event to the local row. */
+export async function applySubscriptionEvent(
+  event: string,
+  entity: Record<string, unknown>
+): Promise<void> {
+  const subscriptionId = entity.id ? String(entity.id) : '';
+  if (!subscriptionId) return;
+
+  const status = STATUS_MAP[event] ?? String(entity.status ?? 'UNKNOWN').toUpperCase();
+
+  await db.query(
+    `UPDATE razorpay_subscriptions
+        SET status = $2,
+            paid_count = COALESCE($3, paid_count),
+            current_start = COALESCE($4, current_start),
+            current_end = COALESCE($5, current_end),
+            updated_at = CURRENT_TIMESTAMP
+      WHERE razorpay_subscription_id = $1`,
+    [
+      subscriptionId,
+      status,
+      Number.isFinite(Number(entity.paid_count)) ? Number(entity.paid_count) : null,
+      toTimestamp(entity.current_start),
+      toTimestamp(entity.current_end),
+    ]
+  );
+}
+
+/** Local view of one subscription, used by the entitlement layer. */
+export async function getSubscription(subscriptionId: string) {
+  const res = await db.query(
+    `SELECT org_id, user_id, plan_code, status, current_start, current_end, paid_count
+       FROM razorpay_subscriptions
+      WHERE razorpay_subscription_id = $1
+      LIMIT 1`,
+    [subscriptionId]
+  );
+  return res.rows[0] ?? null;
+}
