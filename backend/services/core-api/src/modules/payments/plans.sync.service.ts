@@ -148,7 +148,7 @@ export async function pullPlans(result: SyncResult): Promise<void> {
     }
 
     // The full plan id keeps two same-named dashboard plans apart.
-    const planCode = `${slugify(name)}-${plan.id.slice(-10).toLowerCase()}`;
+    const planCode = `${slugify(name).slice(0, 45)}-${plan.id.toLowerCase()}`;
 
     try {
       await db.query(
