@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { ShieldCheck, Sparkles, ExternalLink, Globe, Heart, ArrowUp } from 'lucide-react';
+import { GlobalDisclaimer } from '@/components/GlobalDisclaimer';
 
 interface FooterProps {
   onOpenSSO: () => void;
@@ -183,6 +184,11 @@ export function Footer({ onOpenSSO, onOpenVision, onOpenLegal }: FooterProps) {
             </ul>
           </div>
 
+        </div>
+
+        {/* Mandatory compliance disclaimer — every page must carry it (handbook §5.1) */}
+        <div className="pt-8 border-t border-slate-800/60">
+          <GlobalDisclaimer className="max-w-4xl text-justify" />
         </div>
 
         {/* Bottom Part: Exact Copyright Requirement */}
