@@ -13,7 +13,7 @@ import { db } from '../../core/db/pool';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
 import { listActivePlans, syncPlans } from './plans.sync.service';
-import { razorpayConfigured } from './razorpay.client';
+import { razorpayConfigured, RazorpayError } from './razorpay.client';
 import { createOneTimeOrder, verifyCheckoutPayment } from './orders.service';
 import { handleRazorpayWebhook } from './razorpay.webhook';
 import { createSubscription } from './subscription.service';
@@ -99,9 +99,11 @@ paymentsRouter.post(
         notConfigured ? 503 : 502
       );
     } catch (error) {
+      // A Razorpay-side failure is a bad gateway; anything else is ours.
+      const status = error instanceof RazorpayError ? 502 : 500;
       return c.json(
         { success: false, error: { code: 'SYNC_FAILED', message: (error as Error).message } },
-        500
+        status
       );
     }
   }

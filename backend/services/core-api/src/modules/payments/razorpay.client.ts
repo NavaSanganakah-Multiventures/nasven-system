@@ -133,7 +133,8 @@ export const razorpay = {
 
   createOrder(input: RazorpayOrderInput): Promise<{ id: string; status: string; amount: number }> {
     if (input.receipt.length > RECEIPT_MAX_LENGTH) {
-      throw new RazorpayError(400, { message: 'receipt must be 40 characters or fewer' });
+      // Caller error, not a gateway failure — do not disguise it as one.
+      throw new Error(`receipt must be ${RECEIPT_MAX_LENGTH} characters or fewer`);
     }
 
     return request('/orders', {
@@ -166,15 +167,19 @@ export const razorpay = {
     });
   },
 
-  fetchPayment(paymentId: string): Promise<{ id: string; status: string; amount?: number }> {
+  fetchPayment(paymentId: string): Promise<{ id: string; status: string; amount?: number; currency?: string }> {
     return request(`/payments/${paymentId}`);
   },
 
   /** Manual-capture accounts leave the payment in `authorized` until captured. */
-  capturePayment(paymentId: string, amountPaise: number): Promise<{ id: string; status: string }> {
+  capturePayment(
+    paymentId: string,
+    amountPaise: number,
+    currency = 'INR'
+  ): Promise<{ id: string; status: string }> {
     return request(`/payments/${paymentId}/capture`, {
       method: 'POST',
-      body: JSON.stringify({ amount: amountPaise, currency: 'INR' }),
+      body: JSON.stringify({ amount: amountPaise, currency }),
     });
   },
 };

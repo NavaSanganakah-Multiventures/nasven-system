@@ -175,7 +175,11 @@ export async function verifyCheckoutPayment(input: VerifyInput): Promise<{ order
   // anything is paid.
   const payment = await razorpay.fetchPayment(input.razorpayPaymentId);
   if (payment.status === 'authorized') {
-    await razorpay.capturePayment(input.razorpayPaymentId, Number(row.amount_paise));
+    await razorpay.capturePayment(
+      input.razorpayPaymentId,
+      Number(row.amount_paise),
+      String(row.currency)
+    );
   } else if (payment.status !== 'captured') {
     throw new Error(`Payment is ${payment.status}, not captured`);
   }
