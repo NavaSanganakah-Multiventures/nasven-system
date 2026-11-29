@@ -945,6 +945,27 @@ darshaya(prashna_uttara);`;
             </div>
           </div>
 
+          <nav
+            aria-label={dict.footer.legal_heading || 'Legal'}
+            className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pb-8 border-b border-white/10 text-xs text-muted-foreground"
+          >
+            {[
+              ['terms', dict.footer.legal_terms || 'Terms of Use'],
+              ['privacy', dict.footer.legal_privacy || 'Privacy Policy'],
+              ['refund', dict.footer.legal_refund || 'Refund & Cancellation'],
+              ['shipping', dict.footer.legal_shipping || 'Shipping & Delivery'],
+              ['contact', dict.footer.legal_contact || 'Contact Us'],
+            ].map(([slug, label]) => (
+              <a
+                key={slug}
+                href={`/${lang}/legal/${slug}`}
+                className="hover:text-primary transition-colors"
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
+
           <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-muted-foreground text-center md:text-left">
             <div>
               <p>

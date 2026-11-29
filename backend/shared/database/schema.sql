@@ -770,3 +770,103 @@ CREATE TABLE IF NOT EXISTS portal_audit_log (
 
 CREATE INDEX IF NOT EXISTS idx_portal_audit_org_created
     ON portal_audit_log (org_id, created_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- Razorpay payments (mirrors migrations 0051 and 0052)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS razorpay_plans (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    plan_code VARCHAR(60) NOT NULL UNIQUE,
+    razorpay_plan_id VARCHAR(60) UNIQUE,
+    name VARCHAR(160) NOT NULL,
+    description TEXT,
+    amount_paise BIGINT NOT NULL CHECK (amount_paise >= 100),
+    currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+    period VARCHAR(20) NOT NULL DEFAULT 'monthly',
+    interval_count INTEGER NOT NULL DEFAULT 1 CHECK (interval_count >= 1),
+    product_kind VARCHAR(40) NOT NULL DEFAULT 'astrology_plan',
+    source VARCHAR(20) NOT NULL DEFAULT 'code',
+    status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+    notes JSONB NOT NULL DEFAULT '{}'::jsonb,
+    synced_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS payment_products (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    product_code VARCHAR(80) NOT NULL UNIQUE,
+    name VARCHAR(160) NOT NULL,
+    description TEXT,
+    product_kind VARCHAR(40) NOT NULL DEFAULT 'astrology_report',
+    amount_paise BIGINT NOT NULL CHECK (amount_paise >= 100),
+    currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+    status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+    notes JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS razorpay_orders (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    product_kind VARCHAR(40) NOT NULL,
+    product_ref VARCHAR(120),
+    plan_code VARCHAR(60),
+    amount_paise BIGINT NOT NULL CHECK (amount_paise >= 100),
+    currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+    receipt VARCHAR(80) NOT NULL UNIQUE,
+    razorpay_order_id VARCHAR(60) UNIQUE,
+    status VARCHAR(20) NOT NULL DEFAULT 'CREATED',
+    notes JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS razorpay_payments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_id UUID REFERENCES razorpay_orders(id) ON DELETE CASCADE,
+    razorpay_payment_id VARCHAR(60) NOT NULL UNIQUE,
+    razorpay_order_id VARCHAR(60),
+    amount_paise BIGINT NOT NULL CHECK (amount_paise >= 0),
+    currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+    method VARCHAR(30),
+    status VARCHAR(30) NOT NULL DEFAULT 'CREATED',
+    error_code VARCHAR(60),
+    error_description TEXT,
+    captured_at TIMESTAMPTZ,
+    raw JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS razorpay_subscriptions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    plan_code VARCHAR(60) NOT NULL,
+    razorpay_plan_id VARCHAR(60),
+    razorpay_subscription_id VARCHAR(60) NOT NULL UNIQUE,
+    status VARCHAR(30) NOT NULL DEFAULT 'CREATED',
+    total_count INTEGER,
+    paid_count INTEGER NOT NULL DEFAULT 0,
+    current_start TIMESTAMPTZ,
+    current_end TIMESTAMPTZ,
+    short_url TEXT,
+    notes JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS razorpay_webhook_events (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    event_id VARCHAR(120) NOT NULL UNIQUE,
+    event_type VARCHAR(80) NOT NULL,
+    signature_valid BOOLEAN NOT NULL DEFAULT false,
+    processed BOOLEAN NOT NULL DEFAULT false,
+    error TEXT,
+    payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+    received_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    processed_at TIMESTAMPTZ
+);
