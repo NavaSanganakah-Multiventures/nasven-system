@@ -30,6 +30,9 @@ export function handleConsultError(c: Context, err: unknown, fallbackCode: strin
   }
   const message = (err as Error)?.message || 'Consultation operation failed.';
   const isRzpMissing = message === 'Razorpay is not configured';
+  if (!isRzpMissing) {
+    console.error('[astrology/consultations] error:', err);
+  }
   return failConsult(
     c,
     isRzpMissing ? 503 : 500,

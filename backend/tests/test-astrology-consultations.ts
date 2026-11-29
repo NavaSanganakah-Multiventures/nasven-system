@@ -217,12 +217,17 @@ async function main() {
     });
     assert(
       confirmed.status === 200 && confirmed.json?.data?.appointment?.status === 'CONFIRMED',
-      'PATCH /consultations/admin/:id confirms appointment'
+      'PATCH /consultations/admin/:id confirms appointment',
+      `status=${confirmed.status} body=${JSON.stringify(confirmed.json)}`
     );
 
     const availAfter = await req(`${BASE}/availability?date=${testDate}`);
     const slotRow = availAfter.json?.data?.slots?.find((s: any) => s.slot === '11:00 AM');
-    assert(slotRow && slotRow.available === false, 'Confirmed slot becomes unavailable in availability API');
+    assert(
+      slotRow && slotRow.available === false,
+      'Confirmed slot becomes unavailable in availability API',
+      `slot=${JSON.stringify(slotRow)}`
+    );
 
     const doubleBook = await req(BASE, {
       method: 'POST',
@@ -235,7 +240,11 @@ async function main() {
         preferredSlot: '11:00 AM',
       },
     });
-    assert(doubleBook.status === 409, 'Booking already confirmed slot fails with 409 SLOT_UNAVAILABLE');
+    assert(
+      doubleBook.status === 409,
+      'Booking already confirmed slot fails with 409 SLOT_UNAVAILABLE',
+      `status=${doubleBook.status} body=${JSON.stringify(doubleBook.json)}`
+    );
   } else {
     skip('DB-backed consultation lifecycle', 'set USE_REAL_DB=true to run PostgreSQL round-trip');
   }

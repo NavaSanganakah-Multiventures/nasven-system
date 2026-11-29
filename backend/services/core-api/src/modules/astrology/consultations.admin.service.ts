@@ -132,6 +132,9 @@ export async function updateAdminAppointment(
     }
   }
 
+  const nextConfirmAt =
+    nextStatus === 'CONFIRMED' && !cur.confirmed_at ? new Date().toISOString() : null;
+
   const updated = await db.query<AppointmentRow>(
     `UPDATE astrology_appointments
         SET status = $3,
@@ -139,7 +142,7 @@ export async function updateAdminAppointment(
             preferred_slot = $5,
             meeting_link = $6,
             admin_notes = $7,
-            confirmed_at = CASE WHEN $3 = 'CONFIRMED' THEN COALESCE(confirmed_at, CURRENT_TIMESTAMP) ELSE confirmed_at END,
+            confirmed_at = COALESCE(confirmed_at, $8::timestamptz),
             updated_at = CURRENT_TIMESTAMP
       WHERE org_id = $1 AND id = $2
       RETURNING *`,
@@ -151,6 +154,7 @@ export async function updateAdminAppointment(
       nextSlot,
       patch.meetingLink !== undefined ? patch.meetingLink : cur.meeting_link,
       patch.adminNotes !== undefined ? patch.adminNotes : cur.admin_notes,
+      nextConfirmAt,
     ]
   );
   const row = { ...updated.rows[0], fee_paise: Number(updated.rows[0].fee_paise) };
