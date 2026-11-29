@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../engine/gochar_events.dart';
-import '../theme/app_theme.dart';
 import '../theme/design_tokens.dart';
 
 class GocharCalendarScreen extends StatefulWidget {
@@ -130,7 +129,7 @@ class _GocharCalendarScreenState extends State<GocharCalendarScreen> {
         lastKey = key;
         children.add(Padding(
           padding: const EdgeInsets.fromLTRB(AppSpace.xs, AppSpace.md, AppSpace.xs, AppSpace.xs),
-          child: Text(_monthName(local.month) + ' ${local.year}',
+          child: Text('${_monthName(local.month)} ${local.year}',
               style: AppType.text.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
         ));
       }

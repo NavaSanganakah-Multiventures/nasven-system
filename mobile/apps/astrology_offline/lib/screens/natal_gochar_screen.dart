@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../data/client.dart';
 import '../engine/chart_calculator.dart';
 import '../engine/gochar_phala.dart';
-import '../theme/app_theme.dart';
 import '../theme/design_tokens.dart';
 import 'gochar_calendar_screen.dart';
 

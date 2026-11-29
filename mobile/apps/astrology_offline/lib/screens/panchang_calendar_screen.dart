@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 
 import '../engine/muhurta.dart';
 import '../engine/panchang.dart';
-import '../theme/app_theme.dart';
 import '../theme/design_tokens.dart';
 
 class PanchangCalendarScreen extends StatefulWidget {
