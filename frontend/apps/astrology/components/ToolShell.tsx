@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { AlertTriangle } from 'lucide-react';
 import { ReactNode } from 'react';
 import { useAuth } from './AuthProvider';
-import { RESEARCH_OUTPUT_NOTICE } from '@/lib/disclaimers';
+import ResearchOutputNotice from './ResearchOutputNotice';
 import Link from 'next/link';
 
 export default function ToolShell({
@@ -14,11 +14,13 @@ export default function ToolShell({
   subtitle,
   children,
   requiresAuth = true,
+  showResearchNotice = true,
 }: {
   title: string;
   subtitle?: string;
   children: ReactNode;
   requiresAuth?: boolean;
+  showResearchNotice?: boolean;
 }) {
   const { isLoggedIn } = useAuth();
   const router = useRouter();
@@ -52,12 +54,7 @@ export default function ToolShell({
       {children}
 
       {/* Mandatory compliance notice — every calculator output must carry it (handbook §5.2) */}
-      <p
-        id="research-output-notice"
-        className="mt-8 rounded-xl border border-slate-800 bg-slate-900/40 p-4 text-[11px] leading-relaxed text-slate-500"
-      >
-        {RESEARCH_OUTPUT_NOTICE}
-      </p>
+      {showResearchNotice && <ResearchOutputNotice id="research-output-notice" />}
     </div>
   );
 }

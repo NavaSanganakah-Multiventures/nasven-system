@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 import ToolShell from '@/components/ToolShell';
+import ResearchOutputNotice from '@/components/ResearchOutputNotice';
 import BirthDetailsForm from '@/components/BirthDetailsForm';
 import { calcGochar, calcTransit, calcSankranti } from '@/lib/tools';
 import type { GocharResult, BirthInput } from '@/lib/types';
@@ -63,7 +64,11 @@ export default function TransitToolPage() {
   };
 
   return (
-    <ToolShell title="गोचर व संक्रांति" subtitle="जन्म कुंडली से गोचर फल, ग्रह राशि-प्रवेश का सटीक समय, और सौर संक्रांति।">
+    <ToolShell
+      title="गोचर व संक्रांति"
+      subtitle="जन्म कुंडली से गोचर फल, ग्रह राशि-प्रवेश का सटीक समय, और सौर संक्रांति।"
+      showResearchNotice={false}
+    >
       <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
         <h3 className="mb-3 text-sm font-semibold text-amber-300">1️⃣ गोचर (वर्तमान ग्रह बनाम जन्म लग्न/चंद्र)</h3>
         <BirthDetailsForm onSubmit={runGochar} loading={loading} />
@@ -71,29 +76,32 @@ export default function TransitToolPage() {
       {error && <p className="mb-4 text-sm text-red-400">{error}</p>}
 
       {gochar && (
-        <div className="mb-8 overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/40">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-800 text-xs uppercase text-slate-400">
-                <th className="px-4 py-3">ग्रह</th>
-                <th className="px-4 py-3">गोचर राशि</th>
-                <th className="px-4 py-3">नक्षत्र</th>
-                <th className="px-4 py-3">लग्न से भाव</th>
-                <th className="px-4 py-3">चंद्र से भाव</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(gochar.gochar).map(([key, g]) => (
-                <tr key={key} className="border-b border-slate-800/60">
-                  <td className="px-4 py-2.5 font-medium text-white">{g.name}</td>
-                  <td className="px-4 py-2.5 text-amber-300">{g.transitRashiName}</td>
-                  <td className="px-4 py-2.5 text-slate-300">{g.transitNakshatraName}</td>
-                  <td className="px-4 py-2.5 text-slate-300">{g.bhavFromLagna}</td>
-                  <td className="px-4 py-2.5 text-slate-300">{g.bhavFromMoon}</td>
+        <div className="mb-8 space-y-3">
+          <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/40">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-800 text-xs uppercase text-slate-400">
+                  <th className="px-4 py-3">ग्रह</th>
+                  <th className="px-4 py-3">गोचर राशि</th>
+                  <th className="px-4 py-3">नक्षत्र</th>
+                  <th className="px-4 py-3">लग्न से भाव</th>
+                  <th className="px-4 py-3">चंद्र से भाव</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {Object.entries(gochar.gochar).map(([key, g]) => (
+                  <tr key={key} className="border-b border-slate-800/60">
+                    <td className="px-4 py-2.5 font-medium text-white">{g.name}</td>
+                    <td className="px-4 py-2.5 text-amber-300">{g.transitRashiName}</td>
+                    <td className="px-4 py-2.5 text-slate-300">{g.transitNakshatraName}</td>
+                    <td className="px-4 py-2.5 text-slate-300">{g.bhavFromLagna}</td>
+                    <td className="px-4 py-2.5 text-slate-300">{g.bhavFromMoon}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ResearchOutputNotice className="mt-0" />
         </div>
       )}
 
@@ -120,12 +128,15 @@ export default function TransitToolPage() {
           </button>
         </div>
         {transit && (
-          <p className="mt-3 text-sm text-slate-300">
-            <span className="font-medium text-white">{transit.planet}</span> का{' '}
-            <span className="text-amber-300">{transit.targetName}</span> में प्रवेश:{' '}
-            <span className="text-emerald-300">{new Date(transit.timestampUTC).toLocaleString('en-IN')}</span>{' '}
-            <span className="text-slate-500">({transit.timestampIST})</span>
-          </p>
+          <div className="mt-3 space-y-3">
+            <p className="text-sm text-slate-300">
+              <span className="font-medium text-white">{transit.planet}</span> का{' '}
+              <span className="text-amber-300">{transit.targetName}</span> में प्रवेश:{' '}
+              <span className="text-emerald-300">{new Date(transit.timestampUTC).toLocaleString('en-IN')}</span>{' '}
+              <span className="text-slate-500">({transit.timestampIST})</span>
+            </p>
+            <ResearchOutputNotice className="mt-0" />
+          </div>
         )}
       </div>
 
@@ -143,10 +154,13 @@ export default function TransitToolPage() {
           </button>
         </div>
         {sankranti && (
-          <p className="mt-3 text-sm text-slate-300">
-            <span className="text-amber-300">{sankranti.rashiName}</span> संक्रांति:{' '}
-            <span className="text-emerald-300">{new Date(sankranti.timestampUTC).toLocaleString('en-IN')}</span>
-          </p>
+          <div className="mt-3 space-y-3">
+            <p className="text-sm text-slate-300">
+              <span className="text-amber-300">{sankranti.rashiName}</span> संक्रांति:{' '}
+              <span className="text-emerald-300">{new Date(sankranti.timestampUTC).toLocaleString('en-IN')}</span>
+            </p>
+            <ResearchOutputNotice className="mt-0" />
+          </div>
         )}
       </div>
     </ToolShell>
