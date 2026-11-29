@@ -2,6 +2,9 @@
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Payments routes (mounted at /api/v1/payments).
  * PR-2: plan discovery + admin sync.  PR-3: one-time products, orders, verify.
+ *
+ * Auth is attached per route — a wildcard `use('*', authMiddleware)` would also
+ * cover the public routes registered above it.
  */
 
 import { Hono } from 'hono';
@@ -10,7 +13,7 @@ import { db } from '../../core/db/pool';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
 import { listActivePlans, syncPlans } from './plans.sync.service';
-import { razorpayConfigured } from './razorpay.client';
+import { razorpayConfigured, RazorpayError } from './razorpay.client';
 import { createOneTimeOrder, verifyCheckoutPayment } from './orders.service';
 
 export const paymentsRouter = new Hono();
@@ -51,11 +54,7 @@ paymentsRouter.get('/products', async (c: Context) => {
   }
 });
 
-/**
- * Superadmin only: push unsynced plans, then import dashboard plans.
- * Auth is attached per route — a wildcard `use('*', authMiddleware)` would also
- * cover the public routes above it.
- */
+/** Superadmin only: push unsynced plans, then import dashboard plans. */
 paymentsRouter.post(
   '/admin/plans/sync',
   authMiddleware,
@@ -72,9 +71,11 @@ paymentsRouter.post(
         notConfigured ? 503 : 502
       );
     } catch (error) {
+      // A Razorpay-side failure is a bad gateway; anything else is ours.
+      const status = error instanceof RazorpayError ? 502 : 500;
       return c.json(
         { success: false, error: { code: 'SYNC_FAILED', message: (error as Error).message } },
-        500
+        status
       );
     }
   }
