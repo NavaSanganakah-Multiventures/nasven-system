@@ -1,7 +1,6 @@
 // Unit and widget tests for AppTheme and Live Gochar calculation.
 // NASVEN Jyotish Offline. Rule 12 compliant (< 250 lines).
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nasven_astrology_offline/engine/chart_calculator.dart';
 import 'package:nasven_astrology_offline/engine/panchang.dart';
