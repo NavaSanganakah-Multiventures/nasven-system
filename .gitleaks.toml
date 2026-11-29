@@ -1,0 +1,74 @@
+# gitleaks — what counts as a secret in this repository.
+#
+# The default rules already cover AWS, GitHub, Stripe, Slack, private keys and
+# the common token shapes. This file adds the NASVEN-specific ones and the
+# allowlist that stops the scanner crying wolf on documentation and test data.
+
+title = "NASVEN secret scan"
+
+[extend]
+useDefault = true
+
+# ---------------------------------------------------------------------------
+# NASVEN-specific shapes
+# ---------------------------------------------------------------------------
+
+[[rules]]
+id = "nasven-worker-secret"
+description = "Internal worker / service token"
+regex = '''(?i)(INTERNAL_WORKER_SECRET|MIGRATION_ADMIN_SECRET|PORTAL_ENCRYPTION_KEY)\s*[:=]\s*['"]?[A-Za-z0-9_\-]{24,}'''
+tags = ["nasven", "key"]
+
+[[rules]]
+id = "neon-database-url"
+description = "Neon / Postgres connection string with a password"
+regex = '''postgres(ql)?://[^:\s]+:[^@\s]{8,}@[^\s'"]+'''
+tags = ["nasven", "database"]
+
+[[rules]]
+id = "cloudflare-r2-key"
+description = "Cloudflare R2 access key"
+regex = '''(?i)R2_SECRET_ACCESS_KEY\s*[:=]\s*['"]?[A-Za-z0-9/+=]{32,}'''
+tags = ["nasven", "cloudflare"]
+
+[[rules]]
+id = "livekit-secret"
+description = "LiveKit API secret"
+regex = '''(?i)LIVEKIT_API_SECRET\s*[:=]\s*['"]?[A-Za-z0-9_\-]{24,}'''
+tags = ["nasven", "key"]
+
+[[rules]]
+id = "android-keystore-password"
+description = "Android signing password in key.properties"
+regex = '''(?i)(storePassword|keyPassword)\s*=\s*\S{8,}'''
+path = '''key\.properties$'''
+tags = ["nasven", "android"]
+
+# ---------------------------------------------------------------------------
+# Allowlist: documentation, examples and test fixtures
+# ---------------------------------------------------------------------------
+
+[allowlist]
+description = "Places where a token-shaped string is documentation, not a secret"
+paths = [
+  '''\.env\.example$''',
+  '''key\.properties\.example$''',
+  '''docs/secrets\.md$''',
+  '''docs/secrets-backup\.md$''',
+  '''secrets/README\.md$''',
+  '''rules/07-secrets-and-env\.md$''',
+  '''rules/12-no-secrets-in-repo\.md$''',
+  '''\.gitleaks\.toml$''',
+]
+
+# Test fixtures and mocks that look like credentials on purpose.
+regexes = [
+  '''mock-[a-z-]*token''',
+  '''test-[a-z-]*secret''',
+  '''example\.com''',
+  '''REPLACE_WITH_[A-Z_]+''',
+  '''your-[a-z-]*-(key|token|secret)''',
+]
+
+# Commits that only ever touched documentation cannot leak a credential.
+stopwords = ["example", "sample", "placeholder", "dummy", "redacted"]
