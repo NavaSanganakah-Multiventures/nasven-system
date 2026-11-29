@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../data/client.dart';
 import '../data/client_repository.dart';
 import '../engine/chart_calculator.dart';
-import '../engine/ephemeris.dart';
 import '../engine/gun_milan.dart';
 import '../theme/app_theme.dart';
 import '../theme/design_tokens.dart';
