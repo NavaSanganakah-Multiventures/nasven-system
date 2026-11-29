@@ -41,30 +41,31 @@ class _MatchScreenState extends State<MatchScreen> {
     }
   }
 
-  PlanetPosition _moonOf(Client c) => ChartCalculator.computeChart(
-        type: ChartType.d1,
-        utcTime: c.toUtcDateTime(),
-        latitude: c.lat,
-        longitude: c.lon,
-      ).planets['moon']!;
+  /// One chart per client, cached: the kootas need both the Moon and Mars, and
+  /// computing the whole chart twice per client was wasted work on every tap.
+  final Map<int, ChartPayload> _charts = <int, ChartPayload>{};
 
-  PlanetPosition _marsOf(Client c) => ChartCalculator.computeChart(
-        type: ChartType.d1,
-        utcTime: c.toUtcDateTime(),
-        latitude: c.lat,
-        longitude: c.lon,
-      ).planets['mars']!;
+  ChartPayload _chartOf(Client c) => _charts.putIfAbsent(
+        c.id!,
+        () => ChartCalculator.computeChart(
+          type: ChartType.d1,
+          utcTime: c.toUtcDateTime(),
+          latitude: c.lat,
+          longitude: c.lon,
+        ),
+      );
 
   void _match() {
     final Client? boy = _boy;
     final Client? girl = _girl;
     if (boy == null || girl == null || boy.id == girl.id) return;
     setState(() {
+      _charts.clear();
       _result = GunMilanEngine.calculate(
-        boyMoon: _moonOf(boy),
-        girlMoon: _moonOf(girl),
-        boyMars: _marsOf(boy),
-        girlMars: _marsOf(girl),
+        boyMoon: _chartOf(boy).planets['moon']!,
+        girlMoon: _chartOf(girl).planets['moon']!,
+        boyMars: _chartOf(boy).planets['mars']!,
+        girlMars: _chartOf(girl).planets['mars']!,
       );
     });
   }
