@@ -14,6 +14,7 @@ const TOOL_LINKS = [
   { href: '/tools/sadesati', label: 'साढ़े साती' },
   { href: '/tools/choghadiya', label: 'चौघड़िया' },
   { href: '/tools/matchmaking', label: 'मिलान' },
+  { href: '/consult', label: 'परामर्श' },
 ];
 
 export default function Navbar() {
@@ -47,6 +48,12 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-3">
+          <Link
+            href="/consult"
+            className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/20 md:hidden"
+          >
+            परामर्श
+          </Link>
           {isLoggedIn ? (
             <>
               <Link

@@ -8,6 +8,8 @@
 
 import { Hono } from 'hono';
 import { astrologyAuthMiddleware, astrologyUserMiddleware } from './astrology-auth.middleware';
+import { authMiddleware } from '../../middlewares/auth.middleware';
+import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
 import { AstrologyAuthController } from './auth.controller';
 import { AstrologyPlansController } from './plans.controller';
 import { AstrologyKundliController } from './kundli.controller';
@@ -45,6 +47,8 @@ import { SadesatiVarshphalController } from './sadesati-varshphal.controller';
 import { MuhurtaAdvancedController } from './muhurat-advanced.controller';
 import { AstrologyReportsController } from './astrology.reports.controller';
 import { AstrologyBillingController } from './billing.controller';
+import { AstrologyConsultationsController } from './consultations.controller';
+import { AstrologyConsultationsAdminController } from './consultations.admin.controller';
 
 export const astrologyRouter = new Hono();
 
@@ -108,3 +112,24 @@ astrologyRouter.post('/muhurat/timings', astrologyAuthMiddleware, MuhurtaAdvance
 // Deep Vedic Astrology Reports & PDF Dispatch Pipeline
 astrologyRouter.post('/reports/deep', astrologyAuthMiddleware, AstrologyReportsController.generateDeepReport);
 astrologyRouter.get('/reports/:job_id', astrologyAuthMiddleware, AstrologyReportsController.getReportStatus);
+
+// Consultancy & Appointment Bookings (Guest + Authenticated + Superadmin)
+astrologyRouter.get('/consultations/services', AstrologyConsultationsController.services);
+astrologyRouter.get('/consultations/availability', AstrologyConsultationsController.availability);
+astrologyRouter.post('/consultations', AstrologyConsultationsController.create);
+astrologyRouter.get('/consultations/track/:token', AstrologyConsultationsController.track);
+astrologyRouter.get('/consultations/mine', astrologyUserMiddleware, AstrologyConsultationsController.mine);
+astrologyRouter.post('/consultations/:id/checkout', AstrologyConsultationsAdminController.checkout);
+astrologyRouter.post('/consultations/:id/verify-payment', AstrologyConsultationsAdminController.verifyPayment);
+astrologyRouter.get(
+  '/consultations/admin',
+  authMiddleware,
+  superAdminOnlyMiddleware(),
+  AstrologyConsultationsAdminController.adminList
+);
+astrologyRouter.patch(
+  '/consultations/admin/:id',
+  authMiddleware,
+  superAdminOnlyMiddleware(),
+  AstrologyConsultationsAdminController.adminUpdate
+);

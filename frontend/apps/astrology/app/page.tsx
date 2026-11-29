@@ -73,14 +73,20 @@ export default function HomePage() {
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Link
-            href="/tools"
+            href="/consult"
             className="rounded-xl bg-amber-500 px-6 py-3 text-sm font-semibold text-black transition hover:bg-amber-400"
           >
-            गणना शुरू करें →
+            आचार्य परामर्श बुक करें →
+          </Link>
+          <Link
+            href="/tools"
+            className="rounded-xl border border-amber-500/40 px-6 py-3 text-sm text-amber-300 transition hover:bg-amber-500/10"
+          >
+            गणना उपकरण देखें
           </Link>
           <Link
             href="/register"
-            className="rounded-xl border border-amber-500/40 px-6 py-3 text-sm text-amber-300 transition hover:bg-amber-500/10"
+            className="rounded-xl border border-slate-700 px-6 py-3 text-sm text-slate-200 transition hover:border-slate-500"
           >
             निःशुल्क पंजीकरण
           </Link>

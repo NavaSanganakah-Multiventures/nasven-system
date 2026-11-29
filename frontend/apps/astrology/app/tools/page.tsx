@@ -45,6 +45,17 @@ const TOOLS = [
 export default function ToolsPage() {
   return (
     <ToolShell title="गणना उपकरण" subtitle="हर उपकरण आपकी API कुंजी या लॉगिन से जुड़ा है — मासिक कोटा अपने आप लागू होता है।">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+        <p className="text-xs sm:text-sm text-slate-200">
+          व्यक्तिगत जन्मपत्रिका विश्लेषण या किसी प्रश्न पर विशेष मार्गदर्शन चाहिए?
+        </p>
+        <Link
+          href="/consult"
+          className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-black hover:bg-amber-400"
+        >
+          आचार्य परामर्श अपॉइंटमेंट बुक करें →
+        </Link>
+      </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {TOOLS.map((t) => (
           <Link

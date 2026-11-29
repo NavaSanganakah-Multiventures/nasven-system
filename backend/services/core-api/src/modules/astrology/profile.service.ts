@@ -12,6 +12,7 @@ export interface MeResponse {
     name: string;
     email: string;
     plan: string;
+    is_superadmin?: boolean;
     joined_at: string;
     api_key: string | null;
     api_key_status: string | null;
@@ -21,10 +22,13 @@ export interface MeResponse {
 }
 
 export async function getMe(userId: string): Promise<MeResponse> {
-  const userRes = await db.query<{ id: string; full_name: string; email: string; created_at: string }>(
-    'SELECT id, full_name, email, created_at FROM users WHERE id = $1',
-    [userId]
-  );
+  const userRes = await db.query<{
+    id: string;
+    full_name: string;
+    email: string;
+    is_superadmin: boolean;
+    created_at: string;
+  }>('SELECT id, full_name, email, is_superadmin, created_at FROM users WHERE id = $1', [userId]);
   const user = userRes.rows[0];
   if (!user) throw new Error('User not found');
 
@@ -70,6 +74,7 @@ export async function getMe(userId: string): Promise<MeResponse> {
       name: user.full_name,
       email: user.email,
       plan: planType,
+      is_superadmin: Boolean(user.is_superadmin),
       joined_at: user.created_at,
       api_key: apiKey,
       api_key_status: keyStatus,

@@ -53,6 +53,18 @@ export default function ToolShell({
       </header>
       {children}
 
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs">
+        <span className="text-slate-300">
+          इस गणना पर आचार्य से व्यक्तिगत परामर्श व विस्तृत विचार चाहिए?
+        </span>
+        <Link
+          href="/consult"
+          className="font-semibold text-amber-300 hover:text-amber-200 hover:underline"
+        >
+          परामर्श अपॉइंटमेंट बुक करें →
+        </Link>
+      </div>
+
       {/* Mandatory compliance notice — every calculator output must carry it (handbook §5.2) */}
       {showResearchNotice && <ResearchOutputNotice id="research-output-notice" />}
     </div>

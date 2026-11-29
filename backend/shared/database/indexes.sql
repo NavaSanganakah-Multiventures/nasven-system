@@ -87,3 +87,9 @@ CREATE INDEX IF NOT EXISTS idx_extension_logs_channel ON extension_activity_logs
 CREATE INDEX IF NOT EXISTS idx_extension_logs_ref ON extension_activity_logs (external_reference_id);
 
 -- AI Copilot / mesh indexes are created by migration 0039 (single source of truth).
+
+-- Astrology Consultancy & Appointment Indexes (migration 0053)
+CREATE INDEX IF NOT EXISTS idx_astro_consult_services_org ON astrology_consultation_services (org_id, is_active, sort_order);
+CREATE INDEX IF NOT EXISTS idx_astro_appointments_org_created ON astrology_appointments (org_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_astro_appointments_user ON astrology_appointments (org_id, user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_astro_appointments_slot ON astrology_appointments (org_id, preferred_date, preferred_slot, status);

@@ -1,0 +1,175 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ShieldAlert, CheckCircle2, RefreshCw } from 'lucide-react';
+import { useAuth } from '@/components/AuthProvider';
+import {
+  listAdminConsultations,
+  updateAdminConsultation,
+  type AppointmentRecord,
+  type AppointmentStatus,
+} from '@/lib/consultations';
+
+const FILTERS: Array<'ALL' | AppointmentStatus> = ['ALL', 'PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'];
+
+export default function ManageConsultationsPage() {
+  const { isLoggedIn } = useAuth();
+  const [filter, setFilter] = useState<'ALL' | AppointmentStatus>('ALL');
+  const [items, setItems] = useState<AppointmentRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [meetingDrafts, setMeetingDrafts] = useState<Record<string, string>>({});
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [savingId, setSavingId] = useState<string | null>(null);
+
+  const load = async (statusFilter = filter) => {
+    setLoading(true);
+    setError('');
+    const res = await listAdminConsultations(statusFilter);
+    setLoading(false);
+    if (res.success && res.data?.appointments) {
+      setItems(res.data.appointments);
+    } else {
+      setError(res.error?.message || 'एडमिन अपॉइंटमेंट सूची लोड नहीं हो सकी।');
+    }
+  };
+
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    let active = true;
+    listAdminConsultations(filter).then((res) => {
+      if (!active) return;
+      setLoading(false);
+      if (res.success && res.data?.appointments) {
+        setItems(res.data.appointments);
+        setError('');
+      } else {
+        setError(res.error?.message || 'एडमिन अपॉइंटमेंट सूची लोड नहीं हो सकी।');
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [isLoggedIn, filter]);
+
+  const applyUpdate = async (id: string, status: AppointmentStatus) => {
+    setSavingId(id);
+    const res = await updateAdminConsultation(id, {
+      status,
+      meetingLink: meetingDrafts[id] || undefined,
+      adminNotes: noteDrafts[id] || undefined,
+    });
+    setSavingId(null);
+    if (res.success && res.data?.appointment) {
+      setItems((prev) => prev.map((row) => (row.id === id ? res.data!.appointment : row)));
+    } else {
+      setError(res.error?.message || 'अपडेट विफल रहा।');
+    }
+  };
+
+  if (!isLoggedIn) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-14 text-center">
+        <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-amber-400" />
+        <h1 className="text-xl font-bold text-white">सुपरएडमिन लॉगिन आवश्यक है</h1>
+        <p className="mt-2 text-sm text-slate-400">कृपया पहले मास्टर एडमिन खाते से लॉगिन करें।</p>
+        <Link href="/login" className="mt-5 inline-block rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-black">
+          लॉगिन करें
+        </Link>
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-8 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-white">परामर्श अपॉइंटमेंट प्रबंधन (Admin)</h1>
+          <p className="text-xs text-slate-400">आने वाले सभी परामर्श अनुरोधों को स्वीकृत, पुनर्निर्धारित या पूर्ण करें।</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void load(filter)}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:text-white"
+        >
+          <RefreshCw className="h-3.5 w-3.5" /> रीफ्रेश
+        </button>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {FILTERS.map((f) => (
+          <button
+            key={f}
+            type="button"
+            onClick={() => { setFilter(f); setLoading(true); }}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+              filter === f ? 'bg-amber-500 text-black' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            {f}
+          </button>
+        ))}
+      </div>
+
+      {error && <p className="rounded-lg border border-red-500/30 bg-red-950/20 p-3 text-xs text-red-300">{error}</p>}
+      {loading && <p className="text-sm text-slate-400">लोड हो रहा है…</p>}
+
+      <div className="space-y-4">
+        {!loading && items.length === 0 && !error && (
+          <p className="text-sm text-slate-400">इस श्रेणी में कोई अपॉइंटमेंट नहीं है।</p>
+        )}
+        {items.map((a) => (
+          <div key={a.id} className="rounded-xl border border-slate-800 bg-slate-900/50 p-5 space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+              <div>
+                <span className="font-mono font-bold text-amber-300">{a.token}</span>{' '}
+                <span className="ml-2 text-sm font-semibold text-white">{a.client_name}</span>
+                <span className="ml-2 text-slate-400">({a.phone}{a.email ? ` • ${a.email}` : ''})</span>
+              </div>
+              <span className="rounded-full bg-slate-800 px-2.5 py-0.5 font-semibold text-white">
+                {a.status} • {a.payment_status}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 text-slate-300 md:grid-cols-3">
+              <div><strong>श्रेणी:</strong> {a.service_title || a.topic}</div>
+              <div><strong>स्लॉट:</strong> {a.preferred_date} • {a.preferred_slot} ({a.consultation_mode})</div>
+              <div><strong>जन्म:</strong> {a.birth_date || '-'} {a.birth_time || ''} ({a.birth_place || '-'})</div>
+            </div>
+            {a.notes && <p className="rounded bg-slate-950/60 p-2 text-slate-400">प्रश्न: {a.notes}</p>}
+
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+              <input
+                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-slate-200"
+                placeholder="मीटिंग / कॉल लिंक (यदि हो)"
+                value={meetingDrafts[a.id] ?? a.meeting_link ?? ''}
+                onChange={(e) => setMeetingDrafts((p) => ({ ...p, [a.id]: e.target.value }))}
+              />
+              <input
+                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-slate-200"
+                placeholder="आचार्य / टीम नोट"
+                value={noteDrafts[a.id] ?? a.admin_notes ?? ''}
+                onChange={(e) => setNoteDrafts((p) => ({ ...p, [a.id]: e.target.value }))}
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {(['CONFIRMED', 'COMPLETED', 'CANCELLED'] as AppointmentStatus[]).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  disabled={savingId === a.id}
+                  onClick={() => void applyUpdate(a.id, st)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 font-semibold text-white hover:border-amber-500 disabled:opacity-50"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5 text-amber-400" /> {st}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </main>
+  );
+}
