@@ -32,6 +32,9 @@ services:
       - ALLOWED_ORIGINS=https://dheetantra.nasven.com,https://navasanganakah.com,https://*.nasven.com
       - MIGRATION_ADMIN_SECRET=${MIGRATION_ADMIN_SECRET:?MIGRATION_ADMIN_SECRET is required (set it in .env)}
       - STORAGE_DRIVER=local_disk
+      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID:-}
+      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET:-}
+      - RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET:-}
       - STORAGE_LOCAL_PATH=/app/storage_vault
     volumes:
       - nasven_media_vault:/app/storage_vault
