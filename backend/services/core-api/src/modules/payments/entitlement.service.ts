@@ -30,6 +30,29 @@ export async function grantPlanToUser(userId: string, planCode: string): Promise
     [userId, String(planName)]
   );
 
+  if (updated.rows.length === 0) {
+    console.error(
+      `[PAYMENTS] No astrology_api_keys row for user ${userId}; plan ${planCode} was paid but not applied`
+    );
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * A cancelled, completed or halted subscription must not keep paid limits.
+ * The user drops back to the free plan that `astrology_plans` already defines.
+ */
+export async function revokePlanForUser(userId: string, freePlanName = 'free'): Promise<boolean> {
+  const updated = await db.query(
+    `UPDATE astrology_api_keys
+        SET plan_type = $2
+      WHERE user_id = $1 AND plan_type <> $2
+      RETURNING id`,
+    [userId, freePlanName]
+  );
+
   return updated.rows.length > 0;
 }
 
