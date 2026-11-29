@@ -10,6 +10,7 @@ import '../../engine/karakas.dart';
 import '../../engine/remedies.dart';
 import '../../engine/shadbala.dart';
 import '../../engine/sudarshan.dart';
+import '../../engine/vimsopaka.dart';
 import '../../engine/varshaphal.dart';
 import '../../engine/yogas.dart';
 import '../../theme/design_tokens.dart';
@@ -45,6 +46,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           () => _push(_shadbala())),
       _Tile(Icons.auto_awesome, 'योग', 'महापुरुष, गजकेसरी, राज योग आदि', () => _push(_yogas())),
       _Tile(Icons.stars_outlined, 'जैमिनी कारक', 'आत्मकारक से दारकारक तक', () => _push(_karakas())),
+      _Tile(Icons.workspace_premium_outlined, 'विंशोपक बल',
+          'पंद्रह वर्गों में ग्रहों की समग्र शक्ति (20 में से)', () => _push(_vimsopaka())),
       _Tile(Icons.swap_horiz, 'भाव चलित', 'राशि भाव बनाम चलित भाव', () => _push(_bhavaChalit())),
       _Tile(Icons.brightness_7_outlined, 'सुदर्शन चक्र', 'लग्न, चन्द्र और सूर्य से एक साथ',
           () => _push(_sudarshan())),
@@ -139,6 +142,26 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           FactRow(label: y.name, value: y.isBenefic ? 'शुभ' : 'विचारणीय', note: y.detail,
               tone: y.isBenefic ? 1 : 2),
       ],
+    );
+  }
+
+  Widget _vimsopaka() {
+    final VimsopakaResult result = VimsopakaEngine.calculate(widget.d1);
+    return FactsScreen(
+      title: 'विंशोपक बल',
+      subtitle: 'शोडशवर्ग भार · सबसे बलवान: ${result.strongest?.grahaHindi ?? '—'} '
+          '(${result.strongest?.score.toStringAsFixed(1) ?? '—'}/20)',
+      rows: <FactRow>[
+        for (final VimsopakaRow r in result.rows)
+          FactRow(
+            label: r.grahaHindi,
+            value: '${r.score.toStringAsFixed(1)} / 20 · ${r.grade}',
+            note: 'सर्वोत्तम: ${r.bestVarga} · कमज़ोर: ${r.worstVarga}',
+            tone: r.tone,
+          ),
+      ],
+      footer: 'भार: D1 3.5, D9 3, D60 4, D16 2, D2/D3/D30 1, शेष 0.5 — योग 20। '
+          'ग्रह की राशि-स्थिति का गुण (उच्च/स्व/मित्र/सम/शत्रु/नीच) भार से गुणा होता है।',
     );
   }
 
