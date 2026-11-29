@@ -34,7 +34,10 @@ concurrency:
 jobs:
   build:
     name: Signed release AAB and APKs
-    runs-on: ubuntu-latest
+    # Switch to a self-hosted machine by setting the repository variable
+    # RUNNER_LABELS = self-hosted (Settings → Secrets and variables → Actions
+    # → Variables). Without it, GitHub-hosted runners are used.
+    runs-on: ${{ vars.RUNNER_LABELS || 'ubuntu-latest' }}
     defaults:
       run:
         working-directory: mobile/apps/astrology_offline
