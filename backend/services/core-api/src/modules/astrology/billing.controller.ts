@@ -17,6 +17,24 @@ interface AstrologyAuthContextLike {
   userId?: string;
 }
 
+const CYCLES_PER_YEAR: Record<string, number> = {
+  daily: 365,
+  weekly: 52,
+  monthly: 12,
+  quarterly: 4,
+  yearly: 1,
+};
+
+/** Razorpay charges per billing cycle, not per month — derive the count from the plan. */
+async function cyclesForPlan(planCode: string): Promise<number> {
+  const res = await db.query(
+    'SELECT period FROM razorpay_plans WHERE plan_code = $1 LIMIT 1',
+    [planCode]
+  );
+  const period = res.rows[0]?.period ? String(res.rows[0].period) : 'monthly';
+  return CYCLES_PER_YEAR[period] ?? 12;
+}
+
 function fail(c: Context, code: string, message: string, status: 400 | 500 | 503) {
   return c.json({ success: false, error: { code, message } }, status);
 }
@@ -105,7 +123,7 @@ export class AstrologyBillingController {
       const subscription = await createSubscription({
         userId: auth.userId,
         planCode: body.planCode,
-        totalCount: Number(body.totalCount ?? 12),
+        totalCount: Number(body.totalCount ?? (await cyclesForPlan(body.planCode))),
       });
       return c.json({ success: true, data: subscription }, 201);
     } catch (error) {
