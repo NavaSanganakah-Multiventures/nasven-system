@@ -115,7 +115,7 @@ export const SOVEREIGN_VPS_PORT_TOPOLOGY: VpsServiceConfig[] = [
     directory: 'frontend/apps/astrology',
     runtime: 'Next.js 15',
     pm2ProcessName: 'nasven-app-astrology',
-    description: 'Drik Panchang, Kundli calculations, planetary ephemeris visualizer, and horoscope engine',
+    description: 'Drik Panchang, Kundli calculations, planetary ephemeris visualizer, and computational ephemeris engine',
     status: 'running',
   },
   {
