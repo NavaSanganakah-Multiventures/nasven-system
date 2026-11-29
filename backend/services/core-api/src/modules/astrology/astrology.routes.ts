@@ -44,16 +44,20 @@ import { JaiminiKpController } from './jaimini-kp.controller';
 import { SadesatiVarshphalController } from './sadesati-varshphal.controller';
 import { MuhurtaAdvancedController } from './muhurat-advanced.controller';
 import { AstrologyReportsController } from './astrology.reports.controller';
+import { AstrologyBillingController } from './billing.controller';
 
 export const astrologyRouter = new Hono();
 
 // Public routes (no credentials)
 astrologyRouter.get('/plans', AstrologyPlansController.list);
+astrologyRouter.get('/billing/products', AstrologyBillingController.products);
 astrologyRouter.post('/auth/register', AstrologyAuthController.register);
 astrologyRouter.post('/auth/login', AstrologyAuthController.login);
 astrologyRouter.post('/admin/report-error', AstrologyReportErrorController.report);
 
 // Dashboard user routes (Bearer JWT only)
+astrologyRouter.post('/billing/checkout', astrologyUserMiddleware, AstrologyBillingController.checkout);
+astrologyRouter.post('/billing/subscribe', astrologyUserMiddleware, AstrologyBillingController.subscribe);
 astrologyRouter.get('/auth/me', astrologyUserMiddleware, AstrologyAuthController.me);
 astrologyRouter.post('/kundli', astrologyUserMiddleware, AstrologyKundliController.save);
 astrologyRouter.get('/kundli', astrologyUserMiddleware, AstrologyKundliController.list);
