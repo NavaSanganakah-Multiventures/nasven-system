@@ -51,24 +51,37 @@ paymentsRouter.get('/products', async (c: Context) => {
   }
 });
 
-paymentsRouter.use('*', authMiddleware);
-
-/** Superadmin only: push unsynced plans, then import dashboard plans. */
-paymentsRouter.post('/admin/plans/sync', superAdminOnlyMiddleware(), async (c: Context) => {
-  try {
-    const result = await syncPlans();
-    const failed = result.errors.length > 0;
-    return c.json({ success: !failed, data: result }, failed ? 502 : 200);
-  } catch (error) {
-    return c.json(
-      { success: false, error: { code: 'SYNC_FAILED', message: (error as Error).message } },
-      500
-    );
+/**
+ * Superadmin only: push unsynced plans, then import dashboard plans.
+ * Auth is attached per route — a wildcard `use('*', authMiddleware)` would also
+ * cover the public routes above it.
+ */
+paymentsRouter.post(
+  '/admin/plans/sync',
+  authMiddleware,
+  superAdminOnlyMiddleware(),
+  async (c: Context) => {
+    try {
+      const result = await syncPlans();
+      if (result.errors.length === 0) {
+        return c.json({ success: true, data: result });
+      }
+      const notConfigured = result.errors.some((message) => message.includes('not configured'));
+      return c.json(
+        { success: false, data: result, error: { code: 'SYNC_INCOMPLETE', message: result.errors[0] } },
+        notConfigured ? 503 : 502
+      );
+    } catch (error) {
+      return c.json(
+        { success: false, error: { code: 'SYNC_FAILED', message: (error as Error).message } },
+        500
+      );
+    }
   }
-});
+);
 
 /** Creates a Razorpay order for a one-time product. Amount is never trusted from the client. */
-paymentsRouter.post('/orders', async (c: Context) => {
+paymentsRouter.post('/orders', authMiddleware, async (c: Context) => {
   const user = c.get('user');
   const body = await c.req.json().catch(() => null);
 
@@ -95,7 +108,7 @@ paymentsRouter.post('/orders', async (c: Context) => {
 });
 
 /** Verifies the checkout signature and marks the order paid. */
-paymentsRouter.post('/orders/verify', async (c: Context) => {
+paymentsRouter.post('/orders/verify', authMiddleware, async (c: Context) => {
   const body = await c.req.json().catch(() => null);
   const required = ['razorpayOrderId', 'razorpayPaymentId', 'razorpaySignature'];
 
@@ -114,9 +127,8 @@ paymentsRouter.post('/orders/verify', async (c: Context) => {
     });
     return c.json({ success: true, data: result });
   } catch (error) {
-    return c.json(
-      { success: false, error: { code: 'VERIFY_FAILED', message: (error as Error).message } },
-      400
-    );
+    const message = (error as Error).message;
+    const status = message === 'Razorpay is not configured' ? 503 : 400;
+    return c.json({ success: false, error: { code: 'VERIFY_FAILED', message } }, status);
   }
 });
