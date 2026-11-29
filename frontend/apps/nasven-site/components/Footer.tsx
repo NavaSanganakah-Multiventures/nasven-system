@@ -140,6 +140,15 @@ export function Footer({ onOpenSSO, onOpenVision, onOpenLegal }: FooterProps) {
                 </button>
               </li>
               <li>
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal('App Privacy Policy')}
+                  className="hover:text-cyan-300 transition-colors text-left"
+                >
+                  App Privacy Policy
+                </button>
+              </li>
+              <li>
                 <button 
                   type="button" 
                   onClick={() => onOpenLegal('Terms of Service')}
