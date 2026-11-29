@@ -81,10 +81,17 @@ export async function createReportOrder(productCode: string): Promise<CreatedOrd
   });
 }
 
+/**
+ * Twelve monthly cycles = one year of authorisation, the shortest Razorpay
+ * accepts comfortably. The customer can cancel at any time, and a cancelled
+ * subscription loses its paid limits through the webhook.
+ */
+const SUBSCRIPTION_CYCLES = 12;
+
 export async function startPlanSubscription(planCode: string): Promise<CreatedSubscription> {
   return call<CreatedSubscription>('/billing/subscribe', {
     method: 'POST',
-    body: JSON.stringify({ planCode, totalCount: 12 }),
+    body: JSON.stringify({ planCode, totalCount: SUBSCRIPTION_CYCLES }),
   });
 }
 

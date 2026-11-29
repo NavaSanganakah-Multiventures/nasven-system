@@ -44,9 +44,11 @@ export function CheckoutButton({ kind, code, label, customer, className }: Props
 
       const order = await createReportOrder(code);
       const payment = await openRazorpayCheckout(order, customer ?? {});
-      await confirmReportPayment(payment);
+      const result = await confirmReportPayment(payment);
       setDone(true);
-      setMessage('Payment received. Your report is unlocked on this account.');
+      setMessage(
+        `Payment received. Order ${result.orderRef.slice(0, 8)} is recorded on this account.`
+      );
       router.refresh();
     } catch (error) {
       setMessage((error as Error).message || 'Payment could not be completed');
