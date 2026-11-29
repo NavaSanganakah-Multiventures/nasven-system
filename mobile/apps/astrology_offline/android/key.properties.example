@@ -13,4 +13,6 @@
 storePassword=REPLACE_WITH_STORE_PASSWORD
 keyPassword=REPLACE_WITH_KEY_PASSWORD
 keyAlias=nasven-upload
-storeFile=../../nasven-jyotish-upload.jks
+# Resolved against the android/ directory (rootProject), not android/app/.
+# Put the keystore in android/ and use a bare file name, or give an absolute path.
+storeFile=upload-keystore.jks
