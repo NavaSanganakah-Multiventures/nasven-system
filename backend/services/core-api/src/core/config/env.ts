@@ -113,6 +113,21 @@ export const env = {
     );
   },
 
+  // ---------------------------------------------------------------------
+  // Razorpay payments. Empty by default: the payments module reports
+  // "gateway not configured" instead of crashing the API when keys are absent.
+  // Values come from .env / the secrets adapter — never from source code.
+  // ---------------------------------------------------------------------
+  get RAZORPAY_KEY_ID(): string {
+    return (process.env.RAZORPAY_KEY_ID || '').trim();
+  },
+  get RAZORPAY_KEY_SECRET(): string {
+    return (process.env.RAZORPAY_KEY_SECRET || '').trim();
+  },
+  get RAZORPAY_WEBHOOK_SECRET(): string {
+    return (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim();
+  },
+
   // In-House Authentication (100% In-House, Zero Third-Party Auth)
   get JWT_ACCESS_SECRET(): string {
     return resolveSecret('JWT_ACCESS_SECRET', 'dev-only-jwt-access-secret-change-me');
