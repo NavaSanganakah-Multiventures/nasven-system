@@ -8,6 +8,7 @@
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { razorpay, razorpayConfigured } from './razorpay.client';
+import { grantPlanToUser, revokePlanForUser } from './entitlement.service';
 
 export interface CreateSubscriptionInput {
   userId?: string;
@@ -129,6 +130,25 @@ export async function applySubscriptionEvent(
       toTimestamp(entity.current_end),
     ]
   );
+
+  // A paying subscriber is moved onto the plan they bought; an ended
+  // subscription loses it again. Failure here must not lose the webhook: the
+  // row is already updated, so we only log.
+  const local = await getSubscription(subscriptionId);
+  const userId = local?.user_id ? String(local.user_id) : '';
+  const planCode = local?.plan_code ? String(local.plan_code) : '';
+
+  if (userId) {
+    if (status === 'ACTIVE' && planCode) {
+      await grantPlanToUser(userId, planCode).catch((error: unknown) => {
+        console.error('[PAYMENTS] Could not grant plan entitlement:', error);
+      });
+    } else if (status === 'CANCELLED' || status === 'COMPLETED' || status === 'HALTED') {
+      await revokePlanForUser(userId, planCode).catch((error: unknown) => {
+        console.error('[PAYMENTS] Could not revoke plan entitlement:', error);
+      });
+    }
+  }
 }
 
 /** Local view of one subscription, used by the entitlement layer. */
