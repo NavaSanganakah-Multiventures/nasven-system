@@ -5,6 +5,7 @@
 // Parashara tables (8 references: seven grahas + lagna). SAV is the sum of the
 // seven grahas' BAV for each rashi, and always totals 337 bindus.
 
+import 'ephemeris.dart';
 import 'chart_calculator.dart';
 
 /// Houses (1-based, counted from the reference) where each graha gives a bindu.

@@ -1,44 +1,41 @@
 // NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
 //
 // Component themes, built from the tokens.
-//
-// Kept apart from app_theme.dart so that file stays a short, readable
-// statement of intent (colours + which components are themed) instead of
-// 200 lines of widget configuration. Rule 12 compliant (< 250 lines).
 
 import 'package:flutter/material.dart';
 import 'design_tokens.dart';
 
-/// App bar, navigation bar and tab bar — the chrome around the content.
 class ChromeTheme {
   const ChromeTheme._();
 
   static AppBarTheme appBar(ColorScheme c) => AppBarTheme(
-        backgroundColor: c.surface,
+        backgroundColor: c.surfaceContainerLowest,
         foregroundColor: c.onSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        scrolledUnderElevation: 0.5,
+        scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: AppType.text.titleLarge?.copyWith(color: c.onSurface),
+        iconTheme: IconThemeData(color: c.onSurface, size: 22),
       );
 
   static NavigationBarThemeData navigationBar(ColorScheme c) => NavigationBarThemeData(
         backgroundColor: c.surface,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: c.primary.withValues(alpha: 0.14),
+        indicatorColor: c.primary.withValues(alpha: 0.16),
+        indicatorShape: const RoundedRectangleBorder(borderRadius: AppRadius.chip),
         elevation: 0,
-        height: 68,
+        height: 70,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
+          final bool selected = states.contains(WidgetState.selected);
           return AppType.text.labelSmall?.copyWith(
             color: selected ? c.primary : c.onSurfaceVariant,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
+          final bool selected = states.contains(WidgetState.selected);
           return IconThemeData(size: 24, color: selected ? c.primary : c.onSurfaceVariant);
         }),
       );
@@ -48,13 +45,12 @@ class ChromeTheme {
         unselectedLabelColor: c.onSurfaceVariant,
         indicatorColor: c.primary,
         indicatorSize: TabBarIndicatorSize.tab,
-        dividerColor: c.outlineVariant,
+        dividerColor: Colors.transparent,
         labelStyle: AppType.text.labelMedium,
         unselectedLabelStyle: AppType.text.labelMedium?.copyWith(fontWeight: FontWeight.w500),
       );
 }
 
-/// Cards, tiles and dividers — the containers content sits in.
 class SurfaceTheme {
   const SurfaceTheme._();
 
@@ -88,7 +84,7 @@ class SurfaceTheme {
       );
 
   static ChipThemeData chip(ColorScheme c) => ChipThemeData(
-        backgroundColor: c.surfaceContainerHighest.withValues(alpha: 0.5),
+        backgroundColor: c.surfaceContainerHighest.withValues(alpha: 0.6),
         side: BorderSide(color: c.outlineVariant, width: AppSize.hairline),
         labelStyle: AppType.text.labelSmall?.copyWith(color: c.onSurface),
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 2),
@@ -96,7 +92,6 @@ class SurfaceTheme {
       );
 }
 
-/// Inputs, buttons and feedback — everything the user touches.
 class ControlTheme {
   const ControlTheme._();
 
@@ -108,13 +103,15 @@ class ControlTheme {
 
     return InputDecorationTheme(
       filled: true,
-      fillColor: c.surfaceContainerHighest.withValues(alpha: 0.35),
+      fillColor: c.surfaceContainerHighest.withValues(alpha: 0.45),
       contentPadding: const EdgeInsets.symmetric(
         horizontal: AppSpace.md,
         vertical: AppSpace.sm + 2,
       ),
       hintStyle: AppType.text.bodyMedium?.copyWith(color: c.onSurfaceVariant),
       labelStyle: AppType.text.bodyMedium?.copyWith(color: c.onSurfaceVariant),
+      prefixIconColor: c.onSurfaceVariant,
+      suffixIconColor: c.onSurfaceVariant,
       border: border(c.outlineVariant, AppSize.hairline),
       enabledBorder: border(c.outlineVariant, AppSize.hairline),
       focusedBorder: border(c.primary, AppSize.focusLine),
@@ -136,11 +133,21 @@ class ControlTheme {
         ),
       );
 
+  static FilledButtonThemeData filledButton(ColorScheme c) => FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: c.primary,
+          foregroundColor: c.onPrimary,
+          minimumSize: const Size.fromHeight(AppSize.buttonHeight),
+          shape: const RoundedRectangleBorder(borderRadius: AppRadius.button),
+          textStyle: AppType.text.labelLarge,
+        ),
+      );
+
   static OutlinedButtonThemeData outlinedButton(ColorScheme c) => OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: c.primary,
           minimumSize: const Size.fromHeight(AppSize.buttonHeight),
-          side: BorderSide(color: c.primary, width: 1.2),
+          side: BorderSide(color: c.outline, width: 1.2),
           shape: const RoundedRectangleBorder(borderRadius: AppRadius.button),
           textStyle: AppType.text.labelLarge,
         ),
@@ -152,6 +159,14 @@ class ControlTheme {
           minimumSize: const Size(0, 44),
           textStyle: AppType.text.labelMedium,
         ),
+      );
+
+  static FloatingActionButtonThemeData fab(ColorScheme c) => FloatingActionButtonThemeData(
+        backgroundColor: c.primary,
+        foregroundColor: c.onPrimary,
+        elevation: 2,
+        extendedTextStyle: AppType.text.labelLarge,
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.button),
       );
 
   static SnackBarThemeData snackBar(ColorScheme c) => SnackBarThemeData(
@@ -169,5 +184,26 @@ class ControlTheme {
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.sheet),
         titleTextStyle: AppType.text.headlineSmall?.copyWith(color: c.onSurface),
         contentTextStyle: AppType.text.bodyMedium?.copyWith(color: c.onSurfaceVariant),
+      );
+
+  static BottomSheetThemeData bottomSheet(ColorScheme c) => BottomSheetThemeData(
+        backgroundColor: c.surface,
+        surfaceTintColor: Colors.transparent,
+        showDragHandle: true,
+        dragHandleColor: c.outline,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+        ),
+      );
+
+  static SwitchThemeData switchTheme(ColorScheme c) => SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? c.onPrimary : c.outline,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? c.primary
+              : c.surfaceContainerHighest,
+        ),
       );
 }

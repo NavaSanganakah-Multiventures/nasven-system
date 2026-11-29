@@ -71,7 +71,7 @@ class GrahasTab extends StatelessWidget {
               rows: planetsList.map((key) {
                 final pos = chart.planets[key];
                 if (pos == null) return const DataRow(cells: []);
-                return _buildRow(key, pos);
+                return _buildRow(context, key, pos);
               }).where((row) => row.cells.isNotEmpty).toList(),
             ),
           ),
@@ -80,15 +80,16 @@ class GrahasTab extends StatelessWidget {
     );
   }
 
-  DataRow _buildRow(String key, PlanetPosition pos) {
+  DataRow _buildRow(BuildContext context, String key, PlanetPosition pos) {
     final name = planetHindiNames[key] ?? key;
     final isLagna = key == 'lagna';
     final isRetro = pos.gatiType == 'वक्री';
     final isStation = pos.gatiType == 'स्थिर';
 
+    final scheme = Theme.of(context).colorScheme;
     final statusColor = isLagna
-        ? Colors.grey
-        : (isRetro ? Colors.red : (isStation ? Colors.orange : Colors.green));
+        ? scheme.onSurfaceVariant
+        : (isRetro ? scheme.error : (isStation ? scheme.secondary : scheme.tertiary));
 
     return DataRow(
       cells: [

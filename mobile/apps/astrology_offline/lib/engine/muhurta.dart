@@ -107,7 +107,7 @@ class MuhurtaEngine {
     // Hora: 24 planetary hours from sunrise; the first belongs to the day lord.
     final List<MuhurtaSlot> hora = <MuhurtaSlot>[];
     final int startIndex = _horaOrder.indexOf(_dayLord[weekday]!);
-    final Duration horaLength = Duration(minutes: 60);
+    const Duration horaLength = Duration(minutes: 60);
     for (int i = 0; i < 12; i++) {
       final DateTime from = sunrise.add(horaLength * i);
       hora.add(MuhurtaSlot(

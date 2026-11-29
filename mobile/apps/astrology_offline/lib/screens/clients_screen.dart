@@ -1,11 +1,12 @@
-// Client list screen for NASVEN Jyotish Offline.
-// Shows all active clients with smooth debounced search and archive filtering.
-// Rule 12 compliant (< 250 lines).
+// Client list — the screen the astrologer lives in.
 
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/client.dart';
 import '../data/client_repository.dart';
+import '../theme/app_theme.dart';
+import '../theme/design_tokens.dart';
+import '../widgets/theme_toggle_button.dart';
 import 'client_detail_screen.dart';
 import 'client_form_screen.dart';
 import 'setup_screen.dart';
@@ -18,10 +19,10 @@ class ClientsScreen extends StatefulWidget {
 }
 
 class _ClientsScreenState extends State<ClientsScreen> {
-  final _repository = ClientRepository();
-  final _searchController = TextEditingController();
+  final ClientRepository _repository = ClientRepository();
+  final TextEditingController _searchController = TextEditingController();
 
-  List<Client> _clients = [];
+  List<Client> _clients = <Client>[];
   bool _loading = true;
   bool _showArchived = false;
   Timer? _debounce;
@@ -42,7 +43,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
   Future<void> _loadClients({bool showSpinner = true}) async {
     if (showSpinner) setState(() => _loading = true);
     try {
-      final list = await _repository.getClients(
+      final List<Client> list = await _repository.getClients(
         search: _searchController.text,
         showArchived: _showArchived,
       );
@@ -59,72 +60,46 @@ class _ClientsScreenState extends State<ClientsScreen> {
     });
   }
 
+  /// Birth times are stored as 'HH:MM:SS'; an older row may carry a shorter
+  /// value, and slicing it blindly used to blank the whole list.
+  static String _shortTime(String tob) {
+    final List<String> parts = tob.split(':');
+    if (parts.length < 2) return tob;
+    return '${parts[0].padLeft(2, '0')}:${parts[1].padLeft(2, '0')}';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_showArchived ? 'संग्रहीत जातक' : 'NASVEN ज्योतिष'),
-        actions: [
-          IconButton(
-            icon: Icon(_showArchived ? Icons.people_outline : Icons.archive_outlined),
-            tooltip: _showArchived ? 'सक्रिय जातक' : 'संग्रहीत जातक',
-            onPressed: () {
-              setState(() => _showArchived = !_showArchived);
-              _loadClients();
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.account_circle_outlined),
-            tooltip: 'ज्योतिषी प्रोफ़ाइल',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const SetupScreen()),
-            ),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'नाम, स्थान या पिता के नाम से खोजें...',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _searchController.clear();
-                          _loadClients(showSpinner: false);
-                        },
-                      )
-                    : null,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+      body: RefreshIndicator(
+        onRefresh: () => _loadClients(showSpinner: false),
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: <Widget>[
+            SliverToBoxAdapter(child: _header()),
+            SliverToBoxAdapter(child: _searchField()),
+            if (_loading)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_clients.isEmpty)
+              SliverFillRemaining(hasScrollBody: false, child: _emptyState())
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, 100),
+                sliver: SliverList.separated(
+                  itemCount: _clients.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: AppSpace.xs),
+                  itemBuilder: (context, index) => _clientCard(_clients[index]),
+                ),
               ),
-              onChanged: _onSearchChanged,
-            ),
-          ),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _clients.isEmpty
-                    ? _buildEmptyState()
-                    : ListView.separated(
-                        itemCount: _clients.length,
-                        separatorBuilder: (_, __) => const Divider(height: 1),
-                        itemBuilder: (context, index) {
-                          final client = _clients[index];
-                          return _buildClientTile(client);
-                        },
-                      ),
-          ),
-        ],
+          ],
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
-          final added = await Navigator.of(context).push<bool>(
+          final bool? added = await Navigator.of(context).push<bool>(
             MaterialPageRoute(builder: (_) => const ClientFormScreen()),
           );
           if (added == true) await _loadClients();
@@ -135,25 +110,109 @@ class _ClientsScreenState extends State<ClientsScreen> {
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _header() {
+    return HeroHeader(
+      title: _showArchived ? 'संग्रहीत जातक' : 'NASVEN ज्योतिष',
+      subtitle: _loading
+          ? 'लोड हो रहा है…'
+          : (_showArchived
+              ? '${_clients.length} संग्रहीत जातक'
+              : '${_clients.length} जातक · सब आपके फ़ोन में'),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          IconButton(
+            tooltip: _showArchived ? 'सक्रिय जातक' : 'संग्रहीत जातक',
+            icon: Icon(
+              _showArchived ? Icons.people_outline : Icons.archive_outlined,
+              color: Colors.white,
+            ),
+            onPressed: () {
+              setState(() => _showArchived = !_showArchived);
+              _loadClients();
+            },
+          ),
+          const ThemeToggleButton(onHero: true),
+          IconButton(
+            tooltip: 'ज्योतिषी प्रोफ़ाइल',
+            icon: const Icon(Icons.account_circle_outlined, color: Colors.white),
+            onPressed: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SetupScreen()),
+              );
+              await _loadClients(showSpinner: false);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _searchField() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.sm),
+      child: TextField(
+        controller: _searchController,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: 'नाम, स्थान या पिता के नाम से खोजें',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: _searchController.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'साफ़ करें',
+                  icon: const Icon(Icons.close),
+                  onPressed: () {
+                    _searchController.clear();
+                    _loadClients(showSpinner: false);
+                    setState(() {});
+                  },
+                ),
+        ),
+        onChanged: (String value) {
+          setState(() {});
+          _onSearchChanged(value);
+        },
+      ),
+    );
+  }
+
+  Widget _emptyState() {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    final bool searching = _searchController.text.isNotEmpty;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(AppSpace.xxl),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.person_search_outlined, size: 64, color: Theme.of(context).colorScheme.onSurfaceVariant.withAlpha(120)),
-            const SizedBox(height: 16),
-            Text(
-              _searchController.text.isNotEmpty
-                  ? 'कोई जातक नहीं मिला'
-                  : (_showArchived ? 'कोई संग्रहीत जातक नहीं है' : 'अभी तक कोई जातक दर्ज नहीं है'),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          children: <Widget>[
+            Container(
+              padding: const EdgeInsets.all(AppSpace.lg),
+              decoration: BoxDecoration(
+                color: colors.primary.withValues(alpha: 0.08),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                searching ? Icons.search_off : Icons.person_add_alt_1_outlined,
+                size: 40,
+                color: colors.primary,
+              ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.md),
             Text(
-              'नीचे दिए गए बटन से नया जातक जोड़ें।',
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              searching
+                  ? 'कोई जातक नहीं मिला'
+                  : (_showArchived ? 'कोई संग्रहीत जातक नहीं' : 'पहला जातक जोड़ें'),
+              style: AppType.text.titleMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpace.xxs),
+            Text(
+              searching
+                  ? 'नाम की वर्तनी बदलकर देखें या खोज साफ़ करें।'
+                  : 'जन्म विवरण भरने पर कुण्डली, दशा और पंचांग अपने आप बन जाएँगे।',
+              textAlign: TextAlign.center,
+              style: AppType.text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
             ),
           ],
         ),
@@ -161,29 +220,69 @@ class _ClientsScreenState extends State<ClientsScreen> {
     );
   }
 
-  Widget _buildClientTile(Client client) {
-    final colors = Theme.of(context).colorScheme;
-    final initial = client.name.isNotEmpty ? client.name[0] : 'ज';
-    return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: colors.primary.withAlpha(35),
-        foregroundColor: colors.primary,
-        child: Text(initial, style: const TextStyle(fontWeight: FontWeight.bold)),
+  Widget _clientCard(Client client) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    final String initial = client.name.isNotEmpty ? client.name.characters.first : 'ज';
+    final String? father = client.fatherName;
+
+    return Card(
+      child: InkWell(
+        borderRadius: AppRadius.card,
+        onTap: () async {
+          await Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => ClientDetailScreen(clientId: client.id!)),
+          );
+          await _loadClients(showSpinner: false);
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.md),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: AppSize.avatar,
+                height: AppSize.avatar,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: colors.primary.withValues(alpha: 0.10),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: colors.primary.withValues(alpha: 0.25)),
+                ),
+                child: Text(initial,
+                    style: AppType.text.titleMedium?.copyWith(color: colors.primary)),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(client.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.text.titleSmall),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${client.placeName} · ${client.dob} · ${_shortTime(client.tob)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                    ),
+                    if (father != null && father.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 2),
+                      Text(
+                        'आत्मज: $father',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.text.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+            ],
+          ),
+        ),
       ),
-      title: Text(client.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text(
-        '${client.placeName} · जन्म: ${client.dob} ${client.tob}'
-        '${client.fatherName != null ? ' · आत्मज: ${client.fatherName}' : ''}',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
-      onTap: () async {
-        await Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => ClientDetailScreen(clientId: client.id!)),
-        );
-        await _loadClients();
-      },
     );
   }
 }

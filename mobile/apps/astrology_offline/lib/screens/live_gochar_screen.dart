@@ -8,7 +8,10 @@ import '../widgets/north_indian_chart.dart';
 import '../widgets/live_planets_table.dart';
 
 class LiveGocharScreen extends StatefulWidget {
-  const LiveGocharScreen({super.key});
+  const LiveGocharScreen({super.key, this.active = true});
+
+  /// The shell tells the screen when its tab is visible so the timers stop.
+  final bool active;
 
   @override
   State<LiveGocharScreen> createState() => _LiveGocharScreenState();

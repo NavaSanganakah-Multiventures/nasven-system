@@ -38,10 +38,10 @@ class NorthIndianChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = backgroundColor ?? (isDark ? const Color(0xFF1E222D) : const Color(0xFFFFFDF9));
-    final lines = lineColor ?? (isDark ? const Color(0xFFE5C378) : const Color(0xFF8A6D3B));
-    final rashi = rashiColor ?? (isDark ? const Color(0xFFFFD580) : const Color(0xFFB8860B));
-    final text = textColor ?? (isDark ? const Color(0xFFFFFDF8) : const Color(0xFF332211));
+    final bg = backgroundColor ?? (isDark ? const Color(0xFF17142A) : const Color(0xFFFFFFFF));
+    final lines = lineColor ?? (isDark ? const Color(0xFF6E62B8) : const Color(0xFFB9B2E0));
+    final rashi = rashiColor ?? (isDark ? const Color(0xFFF0B25E) : const Color(0xFF8A6A1F));
+    final text = textColor ?? (isDark ? const Color(0xFFECE9F7) : const Color(0xFF1B1A2B));
 
     return Center(
       child: Container(

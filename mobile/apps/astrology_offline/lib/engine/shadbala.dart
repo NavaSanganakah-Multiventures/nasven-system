@@ -6,6 +6,7 @@
 // (e.g. saptavargaja bala), the value is stated as a simplified component so a
 // jyotishi can see exactly what was counted.
 
+import 'ephemeris.dart';
 import 'chart_calculator.dart';
 import 'constants.dart';
 

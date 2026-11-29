@@ -1,7 +1,4 @@
 // NASVEN Jyotish — Offline
-//
-// First run asks the astrologer who he is. After that the app opens straight to
-// the client list. No login, no network, nothing leaves the phone.
 
 import 'dart:async';
 
@@ -9,26 +6,27 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'data/app_database.dart';
+import 'data/city.dart';
 import 'data/chart_repository.dart';
 import 'notifications/reminder_sync.dart';
 import 'screens/home_shell_screen.dart';
 import 'screens/setup_screen.dart';
 import 'theme/app_theme.dart';
+import 'theme/theme_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // A database that will not open is a startup failure, not a silent one:
-  // show it, rather than a black screen the astrologer cannot explain.
   try {
-    final profile = await AppDatabase.instance.loadProfile();
-    // A chart produced by an older engine build is stale the moment the app
-    // updates; flag those rows before any screen can read them.
+    final AstrologerProfile? profile = await AppDatabase.instance.loadProfile();
     await ChartRepository().markStaleForEngineChange();
-    // The reminders table is the source of truth; the OS alarm queue is only a
-    // cache of it, so it is rebuilt on every start. Not awaited: a notification
-    // problem must never look like a database problem to the astrologer.
     unawaited(ReminderSync().run());
+    await ThemeController.instance.load();
     runApp(JyotishApp(hasProfile: profile != null));
+    // Warm the city index after the first frame so the first search in the
+    // client form is instant instead of parsing 36k rows on demand.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(CityRepository.instance.load());
+    });
   } catch (error) {
     runApp(_StartupFailure(error: error));
   }
@@ -43,23 +41,23 @@ class _StartupFailure extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
       home: Scaffold(
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(32),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: [
+              children: <Widget>[
                 const Icon(Icons.error_outline, size: 48),
                 const SizedBox(height: 16),
                 const Text('डेटाबेस खुल नहीं पाया'),
                 const SizedBox(height: 8),
-                // The detail is for us, not for the astrologer: a raw exception
-                // string in a client-facing screen leaks internals.
                 Text(
                   kDebugMode ? '$error' : 'कृपया ऐप को बंद कर दोबारा खोलें।',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  style: const TextStyle(fontSize: 12),
                 ),
               ],
             ),
@@ -77,16 +75,21 @@ class JyotishApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'NASVEN Jyotish',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system,
-      initialRoute: hasProfile ? '/home' : '/setup',
-      routes: {
-        '/setup': (_) => const SetupScreen(),
-        '/home': (_) => const HomeShellScreen(),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: ThemeController.instance,
+      builder: (context, mode, _) {
+        return MaterialApp(
+          title: 'NASVEN Jyotish',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: mode,
+          initialRoute: hasProfile ? '/home' : '/setup',
+          routes: <String, WidgetBuilder>{
+            '/setup': (_) => const SetupScreen(),
+            '/home': (_) => const HomeShellScreen(),
+          },
+        );
       },
     );
   }
