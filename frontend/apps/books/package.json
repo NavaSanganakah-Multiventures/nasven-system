@@ -13,7 +13,7 @@
     "clsx": "^2.1.1",
     "lucide-react": "^1.66.0",
     "nasven-system": "file:../../..",
-    "next": "^15.4.9",
+    "next": "^16.4.6",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
     "tailwind-merge": "^3.3.1"
