@@ -1,6 +1,6 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Razorpay REST client — plans, orders and subscriptions.
+ * Razorpay REST client — plans, orders, subscriptions.
  *
  * Rule 18: uses only `fetch` and reads credentials from core/config/env.ts, so
  * the same file runs on the VPS (Node) and on Cloudflare Workers unchanged.
@@ -10,6 +10,9 @@
 import { env } from '../../core/config/env';
 
 const API_BASE = 'https://api.razorpay.com/v1';
+const REQUEST_TIMEOUT_MS = 15_000;
+/** Razorpay rejects a receipt longer than 40 characters. */
+export const RECEIPT_MAX_LENGTH = 40;
 
 export interface RazorpayPlanInput {
   name: string;
@@ -70,6 +73,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: {
       Authorization: authHeader(),
       'Content-Type': 'application/json',
@@ -78,7 +82,15 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
 
   const text = await response.text();
-  const payload = text ? (JSON.parse(text) as unknown) : null;
+  let payload: unknown = null;
+  if (text) {
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      // A gateway error page (HTML, Cloudflare challenge) is not JSON.
+      payload = { message: text.slice(0, 500) };
+    }
+  }
 
   if (!response.ok) {
     throw new RazorpayError(response.status, payload);
@@ -105,14 +117,25 @@ export const razorpay = {
     });
   },
 
-  async listPlans(count = 100): Promise<RazorpayPlanEntity[]> {
-    const data = await request<{ items?: RazorpayPlanEntity[] }>(
-      `/plans?count=${count}`
-    );
-    return data.items ?? [];
+  /** Every plan on the account, walking Razorpay's 100-per-page window. */
+  async listPlans(maxPages = 20): Promise<RazorpayPlanEntity[]> {
+    const collected: RazorpayPlanEntity[] = [];
+    for (let page = 0; page < maxPages; page += 1) {
+      const data = await request<{ items?: RazorpayPlanEntity[] }>(
+        `/plans?count=100&skip=${page * 100}`
+      );
+      const items = data.items ?? [];
+      collected.push(...items);
+      if (items.length < 100) break;
+    }
+    return collected;
   },
 
   createOrder(input: RazorpayOrderInput): Promise<{ id: string; status: string; amount: number }> {
+    if (input.receipt.length > RECEIPT_MAX_LENGTH) {
+      throw new RazorpayError(400, { message: 'receipt must be 40 characters or fewer' });
+    }
+
     return request('/orders', {
       method: 'POST',
       body: JSON.stringify({
@@ -143,7 +166,15 @@ export const razorpay = {
     });
   },
 
-  fetchPayment(paymentId: string): Promise<Record<string, unknown>> {
+  fetchPayment(paymentId: string): Promise<{ id: string; status: string; amount?: number }> {
     return request(`/payments/${paymentId}`);
+  },
+
+  /** Manual-capture accounts leave the payment in `authorized` until captured. */
+  capturePayment(paymentId: string, amountPaise: number): Promise<{ id: string; status: string }> {
+    return request(`/payments/${paymentId}/capture`, {
+      method: 'POST',
+      body: JSON.stringify({ amount: amountPaise, currency: 'INR' }),
+    });
   },
 };

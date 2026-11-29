@@ -68,6 +68,17 @@ interface RazorpayWebhookBody {
   };
 }
 
+/** `order.paid` may arrive without a captured payment entity. */
+async function markOrderPaid(razorpayOrderId: string | undefined): Promise<void> {
+  if (!razorpayOrderId) return;
+  await db.query(
+    `UPDATE razorpay_orders
+        SET status = 'PAID', updated_at = CURRENT_TIMESTAMP
+      WHERE razorpay_order_id = $1 AND status <> 'PAID'`,
+    [razorpayOrderId]
+  );
+}
+
 async function recordPayment(entity: RazorpayPaymentEntity): Promise<void> {
   if (!entity.id) return;
 
@@ -131,7 +142,9 @@ export async function handleRazorpayWebhook(
 
   const body = JSON.parse(rawBody) as RazorpayWebhookBody;
   const event = body.event ?? 'unknown';
-  const key = eventId ?? `${event}:${body.payload?.payment?.entity?.id ?? Date.now()}`;
+  // Without the header, the signature itself is a stable fingerprint of this
+  // exact payload — so a redelivery still lands on the same row.
+  const key = eventId ?? `sig:${expected.slice(0, 40)}`;
 
   const logged = await db.query(
     `INSERT INTO razorpay_webhook_events (event_id, event_type, signature_valid, payload)
@@ -142,12 +155,24 @@ export async function handleRazorpayWebhook(
   );
 
   if (logged.rows.length === 0) {
-    return { accepted: true, duplicate: true, handled: event };
+    const prior = await db.query(
+      'SELECT processed, error FROM razorpay_webhook_events WHERE event_id = $1 LIMIT 1',
+      [key]
+    );
+    const previous = prior.rows[0];
+    // Already handled, or still being handled: treat as duplicate.
+    if (!previous || previous.processed || !previous.error) {
+      return { accepted: true, duplicate: true, handled: event };
+    }
+    // A previous attempt failed — fall through and try again.
   }
 
   try {
-    if (event === 'payment.captured' || event === 'payment.failed' || event === 'order.paid') {
+    if (event === 'payment.captured' || event === 'payment.failed') {
       await recordPayment(body.payload?.payment?.entity ?? {});
+    } else if (event === 'order.paid') {
+      await recordPayment(body.payload?.payment?.entity ?? {});
+      await markOrderPaid(body.payload?.order?.entity?.id);
     } else if (event.startsWith('subscription.')) {
       await applySubscriptionEvent(event, body.payload?.subscription?.entity ?? {});
     }
