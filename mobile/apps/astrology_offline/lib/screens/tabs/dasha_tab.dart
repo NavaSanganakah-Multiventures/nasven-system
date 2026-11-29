@@ -107,14 +107,17 @@ class DashaTab extends StatelessWidget {
           final isCurrentAd = now.isAfter(ad.startDate) && now.isBefore(ad.endDate);
           return Container(
             color: isCurrentAd ? colors.primary.withAlpha(25) : null,
-            child: ListTile(
+            // Expanding an antardasha reveals its nine pratyantardashas, so the
+            // tab answers "what runs this month", not only "this year".
+            child: ExpansionTile(
               dense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              tilePadding: const EdgeInsets.symmetric(horizontal: 24),
+              childrenPadding: const EdgeInsets.only(left: 44, right: 16, bottom: 8),
               title: Text(
                 '${md.lordHindi} - ${ad.lordHindi}',
                 style: TextStyle(fontWeight: isCurrentAd ? FontWeight.bold : FontWeight.normal),
               ),
-              trailing: Text(
+              subtitle: Text(
                 '${_formatDate(ad.startDate)} → ${_formatDate(ad.endDate)}',
                 style: TextStyle(
                   fontSize: 11,
@@ -122,6 +125,33 @@ class DashaTab extends StatelessWidget {
                   fontWeight: isCurrentAd ? FontWeight.bold : FontWeight.normal,
                 ),
               ),
+              children: DashaEngine.pratyantardashas(ad).map((pd) {
+                final bool isCurrentPd = pd.contains(DateTime.now());
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          pd.lordHindi,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: isCurrentPd ? FontWeight.bold : FontWeight.normal,
+                            color: isCurrentPd ? colors.primary : colors.onSurface,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${_formatDate(pd.startDate)} → ${_formatDate(pd.endDate)}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: isCurrentPd ? colors.primary : colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
             ),
           );
         }).toList(),

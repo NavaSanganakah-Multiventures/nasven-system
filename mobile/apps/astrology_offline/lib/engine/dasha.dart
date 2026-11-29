@@ -29,6 +29,23 @@ class AntardashaPeriod {
   };
 }
 
+class PratyantardashaPeriod {
+  const PratyantardashaPeriod({
+    required this.lordHindi,
+    required this.startDate,
+    required this.endDate,
+    required this.durationDays,
+  });
+
+  final String lordHindi;
+  final DateTime startDate;
+  final DateTime endDate;
+  final double durationDays;
+
+  bool contains(DateTime t) =>
+      (t.isAfter(startDate) || t.isAtSameMomentAs(startDate)) && t.isBefore(endDate);
+}
+
 class MahadashaPeriod {
   const MahadashaPeriod({
     required this.lord,
@@ -166,5 +183,40 @@ class DashaEngine {
       currentMahadasha: activeMd,
       currentAntardasha: activeAd,
     );
+  }
+
+  /// Splits one antardasha into its nine pratyantardashas.
+  ///
+  /// The order starts from the antardasha's own lord and follows the vimshottari
+  /// sequence; each portion is that lord's years as a share of the antardasha.
+  static List<PratyantardashaPeriod> pratyantardashas(AntardashaPeriod ad) {
+    int startIdx = 0;
+    for (int i = 0; i < nakshatraLordsHindi.length; i++) {
+      if (nakshatraLordsHindi[i] == ad.lord) {
+        startIdx = i;
+        break;
+      }
+    }
+
+    final int totalMs = ad.endDate.difference(ad.startDate).inMilliseconds;
+    final List<PratyantardashaPeriod> out = <PratyantardashaPeriod>[];
+    DateTime cursor = ad.startDate;
+
+    for (int j = 0; j < 9; j++) {
+      final int lordIdx = (startIdx + j) % 9;
+      final double share = vimshottariYears[lordIdx] / vimshottariTotalYears;
+      final int ms = (totalMs * share).round();
+      final DateTime end = j == 8
+          ? ad.endDate // the last portion absorbs the rounding remainder
+          : cursor.add(Duration(milliseconds: ms));
+      out.add(PratyantardashaPeriod(
+        lordHindi: nakshatraLordsHindi[lordIdx],
+        startDate: cursor,
+        endDate: end,
+        durationDays: end.difference(cursor).inMilliseconds / _msPerDay,
+      ));
+      cursor = end;
+    }
+    return out;
   }
 }
