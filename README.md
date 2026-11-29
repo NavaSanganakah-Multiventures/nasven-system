@@ -222,3 +222,31 @@ Production services status:
 │ 9  │ nasven-heavy-worker        │ 1.0.0   │ fork    │ 225338   │ online │ 26.0mb   │
 └────┴────────────────────────────┴─────────┴─────────┴──────────┴────────┴──────────┘
 ```
+
+---
+
+## License
+
+This repository is licensed under the **Apache License, Version 2.0** — see
+[LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+In plain words, you may use, modify, distribute and **commercialise** this code,
+including in a closed product, provided that you:
+
+1. keep the copyright notice, the `LICENSE` file and the `NOTICE` file,
+2. state clearly in modified files that you changed them, and
+3. do not use the NASVEN or NavaSanganakah names, logos or the "NASVEN Jyotish"
+   application identity to suggest endorsement.
+
+The licence also carries an express patent grant, and it comes with **no
+warranty** — the software is provided "as is".
+
+### Notes for this project
+
+- Third-party packages keep their own licences; the Flutter and npm dependency
+  trees are unaffected by the licence above.
+- The city directory in `mobile/apps/astrology_offline/assets/data/cities.tsv` is
+  derived from public GeoNames-derived data; keep its attribution when you
+  redistribute it.
+- A derivative published on an app store must use its own application id, its own
+  signing key and its own name.
