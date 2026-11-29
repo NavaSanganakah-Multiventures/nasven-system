@@ -144,7 +144,7 @@ export async function applySubscriptionEvent(
         console.error('[PAYMENTS] Could not grant plan entitlement:', error);
       });
     } else if (status === 'CANCELLED' || status === 'COMPLETED' || status === 'HALTED') {
-      await revokePlanForUser(userId).catch((error: unknown) => {
+      await revokePlanForUser(userId, planCode).catch((error: unknown) => {
         console.error('[PAYMENTS] Could not revoke plan entitlement:', error);
       });
     }

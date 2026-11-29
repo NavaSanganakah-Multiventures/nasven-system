@@ -44,16 +44,39 @@ export async function grantPlanToUser(userId: string, planCode: string): Promise
  * A cancelled, completed or halted subscription must not keep paid limits.
  * The user drops back to the free plan that `astrology_plans` already defines.
  */
-export async function revokePlanForUser(userId: string, freePlanName = 'free'): Promise<boolean> {
+export async function revokePlanForUser(
+  userId: string,
+  planCode?: string,
+  freePlanName = 'free'
+): Promise<boolean> {
+  let paidPlanName: string | null = null;
+
+  if (planCode) {
+    const plan = await db.query(
+      'SELECT name FROM razorpay_plans WHERE plan_code = $1 LIMIT 1',
+      [planCode]
+    );
+    paidPlanName = plan.rows[0]?.name ? String(plan.rows[0].name) : null;
+  }
+
+  // Only the key that actually holds the paid plan is reset — a user may keep
+  // several keys (dashboard, integrations) and they must not all be downgraded.
   const updated = await db.query(
     `UPDATE astrology_api_keys
-        SET plan_type = $2
-      WHERE user_id = $1 AND plan_type <> $2
+        SET plan_type = $3
+      WHERE user_id = $1 AND plan_type <> $3 AND ($2::text IS NULL OR plan_type = $2)
       RETURNING id`,
-    [userId, freePlanName]
+    [userId, paidPlanName, freePlanName]
   );
 
-  return updated.rows.length > 0;
+  if (updated.rows.length === 0) {
+    console.error(
+      `[PAYMENTS] Nothing to revoke for user ${userId} (plan ${paidPlanName ?? 'any'})`
+    );
+    return false;
+  }
+
+  return true;
 }
 
 /** True when the user has a paid order for this product. */
