@@ -39,10 +39,10 @@ export const ENTITY = {
 /** The DPDP Act requires a named grievance officer with contact details. */
 export const GRIEVANCE = {
   role: 'Grievance Officer',
-  name: '[CONFIRM: name of the appointed officer]',
-  email: '[CONFIRM: grievance@ email]',
+  name: 'Grievance Officer, NASVEN',
+  email: 'info@nasven.com',
   address: ENTITY.registeredOffice,
-  responseWindow: '[CONFIRM: acknowledgement and resolution window]'
+  responseWindow: '15 days from receipt'
 };
 
 const PRIVACY: LegalDocument = {
