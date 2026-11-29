@@ -1,15 +1,17 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Payments routes (mounted at /api/v1/payments).
- * PR-1 scope: plan discovery and the admin sync trigger.
+ * PR-2: plan discovery + admin sync.  PR-3: one-time products, orders, verify.
  */
 
 import { Hono } from 'hono';
 import type { Context } from 'hono';
+import { db } from '../../core/db/pool';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
 import { listActivePlans, syncPlans } from './plans.sync.service';
 import { razorpayConfigured } from './razorpay.client';
+import { createOneTimeOrder, verifyCheckoutPayment } from './orders.service';
 
 export const paymentsRouter = new Hono();
 
@@ -22,10 +24,28 @@ paymentsRouter.get('/plans', async (c: Context) => {
     return c.json({ success: true, data: { plans, gatewayConfigured: razorpayConfigured() } });
   } catch (error) {
     return c.json(
-      {
-        success: false,
-        error: { code: 'PLANS_UNAVAILABLE', message: (error as Error).message },
-      },
+      { success: false, error: { code: 'PLANS_UNAVAILABLE', message: (error as Error).message } },
+      500
+    );
+  }
+});
+
+/** Public one-time product catalogue (reports, single modules). */
+paymentsRouter.get('/products', async (c: Context) => {
+  const productKind = c.req.query('product_kind') ?? 'astrology_report';
+
+  try {
+    const res = await db.query(
+      `SELECT product_code, name, description, amount_paise, currency
+         FROM payment_products
+        WHERE status = 'ACTIVE' AND product_kind = $1
+        ORDER BY amount_paise ASC`,
+      [productKind]
+    );
+    return c.json({ success: true, data: { products: res.rows } });
+  } catch (error) {
+    return c.json(
+      { success: false, error: { code: 'PRODUCTS_UNAVAILABLE', message: (error as Error).message } },
       500
     );
   }
@@ -41,11 +61,62 @@ paymentsRouter.post('/admin/plans/sync', superAdminOnlyMiddleware(), async (c: C
     return c.json({ success: !failed, data: result }, failed ? 502 : 200);
   } catch (error) {
     return c.json(
-      {
-        success: false,
-        error: { code: 'SYNC_FAILED', message: (error as Error).message },
-      },
+      { success: false, error: { code: 'SYNC_FAILED', message: (error as Error).message } },
       500
+    );
+  }
+});
+
+/** Creates a Razorpay order for a one-time product. Amount is never trusted from the client. */
+paymentsRouter.post('/orders', async (c: Context) => {
+  const user = c.get('user');
+  const body = await c.req.json().catch(() => null);
+
+  if (!body || typeof body.productCode !== 'string') {
+    return c.json(
+      { success: false, error: { code: 'INVALID_BODY', message: 'productCode is required' } },
+      400
+    );
+  }
+
+  try {
+    const order = await createOneTimeOrder({
+      userId: user?.userId,
+      orgId: c.get('orgId') || user?.orgId,
+      productCode: body.productCode,
+      notes: typeof body.notes === 'object' && body.notes !== null ? body.notes : {},
+    });
+    return c.json({ success: true, data: order }, 201);
+  } catch (error) {
+    const message = (error as Error).message;
+    const status = message === 'Razorpay is not configured' ? 503 : 400;
+    return c.json({ success: false, error: { code: 'ORDER_FAILED', message } }, status);
+  }
+});
+
+/** Verifies the checkout signature and marks the order paid. */
+paymentsRouter.post('/orders/verify', async (c: Context) => {
+  const body = await c.req.json().catch(() => null);
+  const required = ['razorpayOrderId', 'razorpayPaymentId', 'razorpaySignature'];
+
+  if (!body || required.some((field) => typeof body[field] !== 'string')) {
+    return c.json(
+      { success: false, error: { code: 'INVALID_BODY', message: 'Checkout fields are required' } },
+      400
+    );
+  }
+
+  try {
+    const result = await verifyCheckoutPayment({
+      razorpayOrderId: body.razorpayOrderId,
+      razorpayPaymentId: body.razorpayPaymentId,
+      razorpaySignature: body.razorpaySignature,
+    });
+    return c.json({ success: true, data: result });
+  } catch (error) {
+    return c.json(
+      { success: false, error: { code: 'VERIFY_FAILED', message: (error as Error).message } },
+      400
     );
   }
 });
