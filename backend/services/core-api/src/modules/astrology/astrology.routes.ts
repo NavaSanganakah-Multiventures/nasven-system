@@ -57,6 +57,7 @@ astrologyRouter.post('/admin/report-error', AstrologyReportErrorController.repor
 
 // Dashboard user routes (Bearer JWT only)
 astrologyRouter.post('/billing/checkout', astrologyUserMiddleware, AstrologyBillingController.checkout);
+astrologyRouter.post('/billing/verify', astrologyUserMiddleware, AstrologyBillingController.verify);
 astrologyRouter.post('/billing/subscribe', astrologyUserMiddleware, AstrologyBillingController.subscribe);
 astrologyRouter.get('/auth/me', astrologyUserMiddleware, AstrologyAuthController.me);
 astrologyRouter.post('/kundli', astrologyUserMiddleware, AstrologyKundliController.save);

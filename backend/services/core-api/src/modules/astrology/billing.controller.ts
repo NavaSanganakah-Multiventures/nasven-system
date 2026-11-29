@@ -9,7 +9,7 @@
 
 import type { Context } from 'hono';
 import { db } from '../../core/db/pool';
-import { createOneTimeOrder } from '../payments/orders.service';
+import { createOneTimeOrder, verifyCheckoutPayment } from '../payments/orders.service';
 import { createSubscription } from '../payments/subscription.service';
 import { razorpayConfigured } from '../payments/razorpay.client';
 
@@ -63,6 +63,27 @@ export class AstrologyBillingController {
       const message = (error as Error).message;
       const status = message === 'Razorpay is not configured' ? 503 : 400;
       return fail(c, 'CHECKOUT_FAILED', message, status);
+    }
+  }
+
+  /** Authenticated: verify the checkout signature and mark the order paid. */
+  public static async verify(c: Context) {
+    const body = await c.req.json().catch(() => null);
+    const required = ['razorpayOrderId', 'razorpayPaymentId', 'razorpaySignature'];
+
+    if (!body || required.some((field) => typeof body[field] !== 'string')) {
+      return fail(c, 'INVALID_BODY', 'Checkout fields are required', 400);
+    }
+
+    try {
+      const result = await verifyCheckoutPayment({
+        razorpayOrderId: body.razorpayOrderId,
+        razorpayPaymentId: body.razorpayPaymentId,
+        razorpaySignature: body.razorpaySignature,
+      });
+      return c.json({ success: true, data: result });
+    } catch (error) {
+      return fail(c, 'VERIFY_FAILED', (error as Error).message, 400);
     }
   }
 
