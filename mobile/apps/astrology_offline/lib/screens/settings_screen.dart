@@ -9,6 +9,7 @@ import 'backup_screen.dart';
 import 'gochar_calendar_screen.dart';
 import 'muhurta_finder_screen.dart';
 import 'panchang_calendar_screen.dart';
+import 'privacy_screen.dart';
 import 'setup_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -138,6 +139,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             subtitle: 'अगले महीनों में राशि परिवर्तन, वक्री और संक्रांति',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const GocharCalendarScreen()),
+            ),
+          ),
+          const SizedBox(height: AppSpace.lg),
+          _sectionLabel('नीति'),
+          _tile(
+            icon: Icons.privacy_tip_outlined,
+            title: 'गोपनीयता नीति',
+            subtitle: 'डेटा कहाँ रहता है, क्या एकत्र नहीं होता, और आपके अधिकार',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const PrivacyScreen()),
             ),
           ),
           const SizedBox(height: AppSpace.lg),
