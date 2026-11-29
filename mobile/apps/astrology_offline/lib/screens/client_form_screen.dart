@@ -228,35 +228,66 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _latController,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'अक्षांश (Lat) *', border: OutlineInputBorder()),
-                    validator: (v) => double.tryParse(v ?? '') == null ? 'संख्या दें' : null,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextFormField(
-                    controller: _lonController,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'देशांतर (Lon) *', border: OutlineInputBorder()),
-                    validator: (v) => double.tryParse(v ?? '') == null ? 'संख्या दें' : null,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 85,
-                  child: TextFormField(
-                    controller: _tzController,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'TZ (+5.5)', border: OutlineInputBorder()),
-                  ),
-                ),
-              ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final Widget lat = TextFormField(
+                  controller: _latController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'अक्षांश (Lat) *'),
+                  validator: (v) {
+                    final double? d = double.tryParse(v ?? '');
+                    if (d == null) return 'संख्या दें';
+                    if (d < -90 || d > 90) return '-90 से 90 के बीच';
+                    return null;
+                  },
+                );
+                final Widget lon = TextFormField(
+                  controller: _lonController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'देशांतर (Lon) *'),
+                  validator: (v) {
+                    final double? d = double.tryParse(v ?? '');
+                    if (d == null) return 'संख्या दें';
+                    if (d < -180 || d > 180) return '-180 से 180 के बीच';
+                    return null;
+                  },
+                );
+                final Widget tz = TextFormField(
+                  controller: _tzController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'TZ (+5.5)'),
+                  validator: (v) {
+                    if (v == null || v.trim().isEmpty) return null; // defaults to +5.5
+                    final double? d = double.tryParse(v);
+                    if (d == null) return 'संख्या दें';
+                    if (d < -12 || d > 14) return '-12 से 14 के बीच';
+                    return null;
+                  },
+                );
+
+                // Three fields side by side squeeze to unreadable widths on a
+                // 320 dp phone, so they stack below 380 dp.
+                if (constraints.maxWidth < 380) {
+                  return Column(
+                    children: <Widget>[
+                      lat,
+                      const SizedBox(height: 8),
+                      lon,
+                      const SizedBox(height: 8),
+                      tz,
+                    ],
+                  );
+                }
+                return Row(
+                  children: <Widget>[
+                    Expanded(child: lat),
+                    const SizedBox(width: 8),
+                    Expanded(child: lon),
+                    const SizedBox(width: 8),
+                    SizedBox(width: 96, child: tz),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 12),
             _input(_descController, 'विशेष टिप्पणी / प्रश्न', lines: 3),

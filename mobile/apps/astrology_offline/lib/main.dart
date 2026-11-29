@@ -84,6 +84,26 @@ class JyotishApp extends StatelessWidget {
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: mode,
+          // Two fixes that apply to every screen at once:
+          //  - a tablet shows a centred column instead of a 1200 px wide form
+          //  - a very large system font is clamped, so rows cannot overflow
+          builder: (context, child) {
+            final MediaQueryData media = MediaQuery.of(context);
+            final Widget scaled = MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.3,
+              child: child ?? const SizedBox.shrink(),
+            );
+            if (media.size.width <= 720) return scaled;
+            return ColoredBox(
+              color: Theme.of(context).colorScheme.surfaceContainerLowest,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: scaled,
+                ),
+              ),
+            );
+          },
           initialRoute: hasProfile ? '/home' : '/setup',
           routes: <String, WidgetBuilder>{
             '/setup': (_) => const SetupScreen(),
