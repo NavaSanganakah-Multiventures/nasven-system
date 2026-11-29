@@ -71,7 +71,7 @@ export default function ReverseToolPage() {
   };
 
   return (
-    <ToolShell title="नष्ट जातक विपरीत गणना (Lost Horoscope Rectifier)" subtitle="नक्षत्र, चरण, राशि अथवा स्पष्ट अंशों से सटीक जन्म-काल खोजें।">
+    <ToolShell title="नष्ट जातक विपरीत गणना (Lost Birth-Chart Rectifier)" subtitle="नक्षत्र, चरण, राशि अथवा स्पष्ट अंशों से सटीक जन्म-काल खोजें।">
       <div className="mb-6 rounded-2xl border border-amber-500/30 bg-[#090e1c] p-5 shadow-2xl">
         <div className="mb-5 flex flex-wrap gap-2 border-b border-slate-800 pb-3">
           {[
