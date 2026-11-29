@@ -1,10 +1,10 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Payments routes (mounted at /api/v1/payments).
- * PR-2: plan discovery + admin sync.  PR-3: one-time products, orders, verify.
  *
- * Auth is attached per route — a wildcard `use('*', authMiddleware)` would also
- * cover the public routes registered above it.
+ * Public by design: /plans, /products and /webhook/razorpay (the webhook's
+ * auth is its signature). Every other route carries `authMiddleware`
+ * explicitly — a wildcard `use('*')` would also cover the public ones.
  */
 
 import { Hono } from 'hono';
@@ -15,6 +15,8 @@ import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
 import { listActivePlans, syncPlans } from './plans.sync.service';
 import { razorpayConfigured, RazorpayError } from './razorpay.client';
 import { createOneTimeOrder, verifyCheckoutPayment } from './orders.service';
+import { handleRazorpayWebhook } from './razorpay.webhook';
+import { createSubscription } from './subscription.service';
 
 export const paymentsRouter = new Hono();
 
@@ -50,6 +52,32 @@ paymentsRouter.get('/products', async (c: Context) => {
     return c.json(
       { success: false, error: { code: 'PRODUCTS_UNAVAILABLE', message: (error as Error).message } },
       500
+    );
+  }
+});
+
+/** Razorpay server-to-server webhook. Public: the HMAC signature is the auth. */
+paymentsRouter.post('/webhook/razorpay', async (c: Context) => {
+  const raw = await c.req.text();
+
+  try {
+    const outcome = await handleRazorpayWebhook(
+      raw,
+      c.req.header('x-razorpay-signature'),
+      c.req.header('x-razorpay-event-id')
+    );
+
+    if (!outcome.accepted) {
+      return c.json(
+        { success: false, error: { code: 'WEBHOOK_REJECTED', message: outcome.reason ?? 'rejected' } },
+        400
+      );
+    }
+    return c.json({ success: true, data: outcome });
+  } catch (error) {
+    return c.json(
+      { success: false, error: { code: 'WEBHOOK_FAILED', message: (error as Error).message } },
+      400
     );
   }
 });
@@ -105,6 +133,33 @@ paymentsRouter.post('/orders', authMiddleware, async (c: Context) => {
     const message = (error as Error).message;
     const status = message === 'Razorpay is not configured' ? 503 : 400;
     return c.json({ success: false, error: { code: 'ORDER_FAILED', message } }, status);
+  }
+});
+
+/** Creates a Razorpay subscription for a plan that is already synced. */
+paymentsRouter.post('/subscriptions', authMiddleware, async (c: Context) => {
+  const user = c.get('user');
+  const body = await c.req.json().catch(() => null);
+
+  if (!body || typeof body.planCode !== 'string') {
+    return c.json(
+      { success: false, error: { code: 'INVALID_BODY', message: 'planCode is required' } },
+      400
+    );
+  }
+
+  try {
+    const subscription = await createSubscription({
+      userId: user?.userId,
+      orgId: c.get('orgId') || user?.orgId,
+      planCode: body.planCode,
+      totalCount: Number(body.totalCount ?? 12),
+    });
+    return c.json({ success: true, data: subscription }, 201);
+  } catch (error) {
+    const message = (error as Error).message;
+    const status = message === 'Razorpay is not configured' ? 503 : 400;
+    return c.json({ success: false, error: { code: 'SUBSCRIPTION_FAILED', message } }, status);
   }
 });
 
