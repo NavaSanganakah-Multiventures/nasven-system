@@ -17,6 +17,7 @@ export class AstrologyPlansController {
         `SELECT a.name,
                 a.dashboard_limit,
                 a.api_limit,
+                a.price_inr,
                 COALESCE(r.amount_paise, a.price_inr * 100) AS amount_paise,
                 COALESCE(r.currency, 'INR') AS currency,
                 r.plan_code,
