@@ -83,7 +83,9 @@ export class AstrologyBillingController {
       });
       return c.json({ success: true, data: result });
     } catch (error) {
-      return fail(c, 'VERIFY_FAILED', (error as Error).message, 400);
+      const message = (error as Error).message;
+      const status = message === 'Razorpay is not configured' ? 503 : 400;
+      return fail(c, 'VERIFY_FAILED', message, status);
     }
   }
 
