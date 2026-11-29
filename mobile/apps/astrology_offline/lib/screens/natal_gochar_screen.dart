@@ -1,0 +1,151 @@
+// जातक के लिए गोचर — the live sky read from the client's own birth Moon.
+
+import 'package:flutter/material.dart';
+
+import '../data/client.dart';
+import '../engine/chart_calculator.dart';
+import '../engine/gochar_phala.dart';
+import '../theme/app_theme.dart';
+import '../theme/design_tokens.dart';
+import 'gochar_calendar_screen.dart';
+
+class NatalGocharScreen extends StatefulWidget {
+  const NatalGocharScreen({super.key, required this.client});
+
+  final Client client;
+
+  @override
+  State<NatalGocharScreen> createState() => _NatalGocharScreenState();
+}
+
+class _NatalGocharScreenState extends State<NatalGocharScreen> {
+  late final ChartPayload _natal = ChartCalculator.computeChart(
+    type: ChartType.d1,
+    utcTime: widget.client.toUtcDateTime(),
+    latitude: widget.client.lat,
+    longitude: widget.client.lon,
+  );
+
+  ChartPayload _transit() => ChartCalculator.computeChart(
+        type: ChartType.d1,
+        utcTime: DateTime.now().toUtc(),
+        latitude: widget.client.lat,
+        longitude: widget.client.lon,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    final GocharPhalaResult result =
+        GocharPhalaEngine.calculate(natal: _natal, transit: _transit());
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('गोचर (जन्म-चन्द्र से)'),
+        actions: <Widget>[
+          IconButton(
+            tooltip: 'गोचर कैलेंडर',
+            icon: const Icon(Icons.route_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const GocharCalendarScreen()),
+            ),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xxl),
+        children: <Widget>[
+          Text(
+            'जन्म-चन्द्र ${result.moonRashiName} से आज की गोचर स्थिति',
+            style: AppType.text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          for (final GocharStatus s in result.statuses) ...<Widget>[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpace.md),
+                child: Row(
+                  children: <Widget>[
+                    Icon(
+                      s.isActive ? Icons.warning_amber_rounded : Icons.check_circle_outline,
+                      size: 20,
+                      color: s.isActive
+                          ? (s.severity >= 3 ? colors.error : colors.secondary)
+                          : colors.tertiary,
+                    ),
+                    const SizedBox(width: AppSpace.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(s.title, style: AppType.text.titleSmall),
+                          Text(s.detail,
+                              style: AppType.text.bodySmall
+                                  ?.copyWith(color: colors.onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpace.xs),
+          ],
+          const SizedBox(height: AppSpace.sm),
+          Card(
+            child: Column(
+              children: <Widget>[
+                for (int i = 0; i < result.rows.length; i++) ...<Widget>[
+                  if (i > 0) const Divider(height: 1),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.md, vertical: AppSpace.sm),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(result.rows[i].grahaHindi,
+                              style: AppType.text.titleSmall),
+                        ),
+                        Text(
+                          result.rows[i].rashiName,
+                          style: AppType.text.bodySmall
+                              ?.copyWith(color: colors.onSurfaceVariant),
+                        ),
+                        const SizedBox(width: AppSpace.sm),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpace.xs, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: colors.primary.withValues(alpha: 0.10),
+                            borderRadius: AppRadius.chip,
+                          ),
+                          child: Text(
+                            '${result.rows[i].houseFromMoon}वाँ',
+                            style: AppType.text.labelSmall
+                                ?.copyWith(color: colors.primary),
+                          ),
+                        ),
+                        if (result.rows[i].retrograde) ...<Widget>[
+                          const SizedBox(width: 4),
+                          Text('व',
+                              style: AppType.text.labelSmall
+                                  ?.copyWith(color: colors.error)),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            'भाव जन्म-चन्द्र से गिने गए हैं। साढ़े साती = शनि 12, 1 या 2 भाव में; '
+            'ढैया = 4 या 8 भाव में; अष्टम शनि = 8वें भाव में।',
+            style: AppType.text.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import 'analysis/analysis_screen.dart';
+import 'natal_gochar_screen.dart';
 import '../data/chart_repository.dart';
 import '../data/client.dart';
 import '../engine/chart_calculator.dart';
@@ -109,6 +110,15 @@ class _ChartScreenState extends State<ChartScreen> {
         appBar: AppBar(
           title: Text('${widget.client.name} — कुण्डली'),
           actions: <Widget>[
+            IconButton(
+              tooltip: 'गोचर (जन्म-चन्द्र से)',
+              icon: const Icon(Icons.route_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => NatalGocharScreen(client: widget.client),
+                ),
+              ),
+            ),
             IconButton(
               tooltip: 'विश्लेषण',
               icon: const Icon(Icons.insights),
