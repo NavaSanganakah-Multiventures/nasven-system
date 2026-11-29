@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { AlertTriangle } from 'lucide-react';
 import { ReactNode } from 'react';
 import { useAuth } from './AuthProvider';
+import ResearchOutputNotice from './ResearchOutputNotice';
 import Link from 'next/link';
 
 export default function ToolShell({
@@ -13,11 +14,13 @@ export default function ToolShell({
   subtitle,
   children,
   requiresAuth = true,
+  showResearchNotice = true,
 }: {
   title: string;
   subtitle?: string;
   children: ReactNode;
   requiresAuth?: boolean;
+  showResearchNotice?: boolean;
 }) {
   const { isLoggedIn } = useAuth();
   const router = useRouter();
@@ -49,6 +52,9 @@ export default function ToolShell({
         {subtitle && <p className="mt-1 text-sm text-slate-400">{subtitle}</p>}
       </header>
       {children}
+
+      {/* Mandatory compliance notice — every calculator output must carry it (handbook §5.2) */}
+      {showResearchNotice && <ResearchOutputNotice id="research-output-notice" />}
     </div>
   );
 }
