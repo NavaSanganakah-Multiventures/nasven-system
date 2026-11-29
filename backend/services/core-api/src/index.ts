@@ -31,6 +31,7 @@ import { vedicOsRouter } from './modules/vedic-os/vedic-os.routes';
 import { marketplaceRouter } from './modules/marketplace/marketplace.routes';
 import { aiStaffRouter } from './modules/ai-staff/ai-staff.routes';
 import { portalRouter } from './modules/portal/portal.routes';
+import { paymentsRouter } from './modules/payments/payments.routes';
 import { publicRouter } from './modules/public/public.routes';
 import { db } from './core/db/pool';
 
@@ -130,6 +131,7 @@ app.route('/api/v1/vedic-os', vedicOsRouter);
 app.route('/api/v1/marketplace', marketplaceRouter);
 app.route('/api/v1/ai-staff', aiStaffRouter);
 app.route('/api/v1/portal', portalRouter);
+app.route('/api/v1/payments', paymentsRouter);
 
 // Standard 404 Handler
 app.notFound((c) => {
