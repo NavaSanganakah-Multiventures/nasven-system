@@ -269,7 +269,7 @@ const REFUND: LegalDocument = {
  * release build. Play Store requires a policy URL for the listing, so it gets
  * its own document instead of a paragraph buried in the platform policy.
  */
-const OFFLINE_APP_PRIVACY: LegalDocument = {
+export const OFFLINE_APP_PRIVACY: LegalDocument = {
   title: 'App Privacy Policy — NASVEN Jyotish (Offline)',
   summary:
     'The Android app stores everything on your own phone. We do not receive, see or process any of it.',
@@ -346,7 +346,7 @@ const OFFLINE_APP_PRIVACY: LegalDocument = {
       heading: '10. Your rights and grievances',
       body: [
         'Because we hold no app data, a request to see, correct or erase what is in the app is made to the astrologer who entered it. We will help where we can, but we cannot read data we never receive.',
-        `For anything about this policy, or about data we do hold from our website or services, write to our ${GRIEVANCE.role} at ${GRIEVANCE.email}, or to ${ENTITY.name}, ${ENTITY.registeredOffice}. You may also complain to the Data Protection Board of India.`
+        `For anything about this policy, write to ${ENTITY.name} at ${ENTITY.registeredOffice}, or through the contact form on our website. Grievances about data we do hold from our other services are handled by our ${GRIEVANCE.role}. You may also complain to the Data Protection Board of India.`
       ]
     },
     {
