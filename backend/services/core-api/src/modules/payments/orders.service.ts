@@ -99,12 +99,26 @@ export async function createOneTimeOrder(input: CreateOrderInput): Promise<Creat
   );
   const orderRef = String(inserted.rows[0].id);
 
-  const remote = await razorpay.createOrder({
-    amountPaise,
-    currency,
-    receipt,
-    notes: { ...(input.notes ?? {}), order_ref: orderRef, product: input.productCode },
-  });
+  let remote: { id: string };
+  try {
+    remote = await razorpay.createOrder({
+      amountPaise,
+      currency,
+      receipt,
+      notes: { ...(input.notes ?? {}), order_ref: orderRef, product: input.productCode },
+    });
+  } catch (error) {
+    // Do not leave a CREATED row behind when Razorpay refused the order.
+    await db
+      .query(
+        `UPDATE razorpay_orders
+            SET status = 'FAILED', updated_at = CURRENT_TIMESTAMP
+          WHERE id = $1`,
+        [orderRef]
+      )
+      .catch(() => undefined);
+    throw error;
+  }
 
   await db.query(
     `UPDATE razorpay_orders
@@ -154,6 +168,16 @@ export async function verifyCheckoutPayment(input: VerifyInput): Promise<{ order
   const row = order.rows[0];
   if (!row) {
     throw new Error('Order not found for this payment');
+  }
+
+  // A signature only proves the payment exists. With manual capture the payment
+  // is still `authorized` at this point, so confirm (or capture) before saying
+  // anything is paid.
+  const payment = await razorpay.fetchPayment(input.razorpayPaymentId);
+  if (payment.status === 'authorized') {
+    await razorpay.capturePayment(input.razorpayPaymentId, Number(row.amount_paise));
+  } else if (payment.status !== 'captured') {
+    throw new Error(`Payment is ${payment.status}, not captured`);
   }
 
   await db.query(
