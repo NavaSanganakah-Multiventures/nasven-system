@@ -1,0 +1,112 @@
+name: Release — NASVEN Jyotish (Android)
+
+# Builds the signed release bundle the Play Console needs.
+# Run it from the Actions tab, or push a tag like v0.4.0.
+#
+# Secrets required (Settings → Secrets and variables → Actions):
+#   KEYSTORE_BASE64     base64 of the upload keystore:  base64 -w0 nasven-jyotish-upload.jks
+#   KEYSTORE_PASSWORD   store password
+#   KEY_ALIAS           key alias (for example nasven-upload)
+#   KEY_PASSWORD        key password
+#
+# Without those secrets the workflow still runs and produces an unsigned
+# bundle for a dry run, and says so in the step summary.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: release-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Signed release AAB and APKs
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile/apps/astrology_offline
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Restore the upload keystore
+        id: keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "No keystore secret found — this run produces an unsigned bundle only." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Analyse and test
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Build the app bundle
+        run: flutter build appbundle --release
+
+      - name: Build the APKs
+        run: flutter build apk --release --split-per-abi
+
+      - name: Check the output
+        run: |
+          ls -la build/app/outputs/bundle/release/
+          ls -la build/app/outputs/flutter-apk/ || true
+          {
+            echo "### NASVEN Jyotish release build"
+            echo ""
+            echo "- signed: ${{ steps.keystore.outputs.signed }}"
+            echo "- version: $(grep '^version:' pubspec.yaml)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: nasven-jyotish-aab
+          path: mobile/apps/astrology_offline/build/app/outputs/bundle/release/*.aab
+          if-no-files-found: error
+
+      - name: Upload the APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: nasven-jyotish-apks
+          path: mobile/apps/astrology_offline/build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: warn
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -f android/upload-keystore.jks android/key.properties
