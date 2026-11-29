@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../theme/design_tokens.dart';
 import '../theme/theme_controller.dart';
 import 'backup_screen.dart';
+import 'gochar_calendar_screen.dart';
 import 'muhurta_finder_screen.dart';
 import 'panchang_calendar_screen.dart';
 import 'setup_screen.dart';
@@ -128,6 +129,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             subtitle: 'काम चुनें, तारीख़ चुनें — शुभ समय और राहु काल',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const MuhurtaFinderScreen()),
+            ),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          _tile(
+            icon: Icons.route_outlined,
+            title: 'गोचर कैलेंडर',
+            subtitle: 'अगले महीनों में राशि परिवर्तन, वक्री और संक्रांति',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const GocharCalendarScreen()),
             ),
           ),
           const SizedBox(height: AppSpace.lg),
