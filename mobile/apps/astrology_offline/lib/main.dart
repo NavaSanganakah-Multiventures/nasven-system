@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'data/app_database.dart';
+import 'data/city.dart';
 import 'data/chart_repository.dart';
 import 'notifications/reminder_sync.dart';
 import 'screens/home_shell_screen.dart';
@@ -21,6 +22,11 @@ Future<void> main() async {
     unawaited(ReminderSync().run());
     await ThemeController.instance.load();
     runApp(JyotishApp(hasProfile: profile != null));
+    // Warm the city index after the first frame so the first search in the
+    // client form is instant instead of parsing 36k rows on demand.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(CityRepository.instance.load());
+    });
   } catch (error) {
     runApp(_StartupFailure(error: error));
   }
