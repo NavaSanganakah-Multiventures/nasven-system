@@ -1,7 +1,7 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Payments routes (mounted at /api/v1/payments).
- * PR-1 scope: plan discovery and the admin sync trigger.
+ * PR-2 scope: plan discovery and the admin sync trigger.
  */
 
 import { Hono } from 'hono';
@@ -31,21 +31,36 @@ paymentsRouter.get('/plans', async (c: Context) => {
   }
 });
 
-paymentsRouter.use('*', authMiddleware);
-
-/** Superadmin only: push unsynced plans, then import dashboard plans. */
-paymentsRouter.post('/admin/plans/sync', superAdminOnlyMiddleware(), async (c: Context) => {
-  try {
-    const result = await syncPlans();
-    const failed = result.errors.length > 0;
-    return c.json({ success: !failed, data: result }, failed ? 502 : 200);
-  } catch (error) {
-    return c.json(
-      {
-        success: false,
-        error: { code: 'SYNC_FAILED', message: (error as Error).message },
-      },
-      500
-    );
+/**
+ * Superadmin only: push unsynced plans, then import dashboard plans.
+ * Auth is attached per route on purpose — a wildcard `use('*', authMiddleware)`
+ * would also cover the public routes registered above it.
+ */
+paymentsRouter.post(
+  '/admin/plans/sync',
+  authMiddleware,
+  superAdminOnlyMiddleware(),
+  async (c: Context) => {
+    try {
+      const result = await syncPlans();
+      if (result.errors.length === 0) {
+        return c.json({ success: true, data: result });
+      }
+      const notConfigured = result.errors.some((message) =>
+        message.includes('not configured')
+      );
+      return c.json(
+        { success: false, data: result, error: { code: 'SYNC_INCOMPLETE', message: result.errors[0] } },
+        notConfigured ? 503 : 502
+      );
+    } catch (error) {
+      return c.json(
+        {
+          success: false,
+          error: { code: 'SYNC_FAILED', message: (error as Error).message },
+        },
+        500
+      );
+    }
   }
-});
+);

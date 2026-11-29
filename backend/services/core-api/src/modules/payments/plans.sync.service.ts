@@ -13,9 +13,15 @@
 import { db } from '../../core/db/pool';
 import { razorpay, razorpayConfigured, type RazorpayPlanEntity } from './razorpay.client';
 
+const PERIODS = ['daily', 'weekly', 'monthly', 'quarterly', 'yearly'] as const;
+type Period = (typeof PERIODS)[number];
+const MIN_DAILY_INTERVAL = 7;
+const LOCK_KEY = 815001; // pg advisory lock: one sync at a time across instances
+
 export interface SyncResult {
   pushed: number;
   pulled: number;
+  updated: number;
   skipped: number;
   errors: string[];
 }
@@ -27,8 +33,8 @@ interface PlanRow {
   description: string | null;
   amount_paise: string | number;
   currency: string;
-  period: 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly';
-  interval_count: number;
+  period: string;
+  interval_count: string | number;
 }
 
 function slugify(value: string): string {
@@ -36,7 +42,16 @@ function slugify(value: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return slug || 'plan';
+  return slug.slice(0, 40) || 'plan';
+}
+
+function asPeriod(value: unknown): Period | null {
+  return PERIODS.includes(value as Period) ? (value as Period) : null;
+}
+
+function asPositiveInt(value: unknown): number | null {
+  const num = Number(value);
+  return Number.isFinite(num) && Number.isInteger(num) && num > 0 ? num : null;
 }
 
 /** Creates the Razorpay plan for every row that does not have an id yet. */
@@ -50,14 +65,27 @@ export async function pushUnsyncedPlans(result: SyncResult): Promise<void> {
   );
 
   for (const row of pending.rows as PlanRow[]) {
+    const amountPaise = asPositiveInt(row.amount_paise);
+    const interval = asPositiveInt(row.interval_count);
+    const period = asPeriod(row.period);
+
+    if (amountPaise === null || amountPaise < 100 || interval === null || period === null) {
+      result.errors.push(`${row.plan_code}: invalid amount, interval or period`);
+      continue;
+    }
+    if (period === 'daily' && interval < MIN_DAILY_INTERVAL) {
+      result.errors.push(`${row.plan_code}: Razorpay requires a daily interval of at least ${MIN_DAILY_INTERVAL}`);
+      continue;
+    }
+
     try {
       const created = await razorpay.createPlan({
         name: row.name,
         description: row.description ?? undefined,
-        amountPaise: Number(row.amount_paise),
+        amountPaise,
         currency: row.currency,
-        period: row.period,
-        interval: Number(row.interval_count),
+        period,
+        interval,
         notes: { plan_code: row.plan_code },
       });
 
@@ -75,31 +103,52 @@ export async function pushUnsyncedPlans(result: SyncResult): Promise<void> {
   }
 }
 
-/** Imports plans that exist only in Razorpay into the local table. */
+/** Imports plans that exist only in Razorpay, and refreshes dashboard-owned rows. */
 export async function pullPlans(result: SyncResult): Promise<void> {
   const remote = await razorpay.listPlans();
 
   for (const plan of remote) {
     const item = plan.item ?? {};
-    const amount = Number(item.amount ?? 0);
+    const amount = asPositiveInt(item.amount);
     const name = item.name ?? plan.id;
 
-    if (amount < 100) {
+    if (amount === null || amount < 100) {
       result.skipped += 1;
       continue;
     }
 
+    const period = asPeriod(plan.period) ?? 'monthly';
+    const interval = asPositiveInt(plan.interval) ?? 1;
+
+    // A plan we pushed earlier comes back here too; match it by our own note.
+    const noted = plan.notes?.plan_code;
     const existing = await db.query(
-      'SELECT plan_code FROM razorpay_plans WHERE razorpay_plan_id = $1',
-      [plan.id]
+      `SELECT plan_code, source FROM razorpay_plans
+        WHERE razorpay_plan_id = $1 OR plan_code = $2
+        LIMIT 1`,
+      [plan.id, noted ?? '']
     );
-    if (existing.rows.length > 0) {
-      result.skipped += 1;
+
+    const row = existing.rows[0];
+    if (row) {
+      if (row.source === 'dashboard') {
+        await db.query(
+          `UPDATE razorpay_plans
+              SET name = $2, description = $3, amount_paise = $4, currency = $5,
+                  period = $6, interval_count = $7, synced_at = CURRENT_TIMESTAMP,
+                  updated_at = CURRENT_TIMESTAMP
+            WHERE plan_code = $1`,
+          [row.plan_code, name, item.description ?? null, amount, item.currency ?? 'INR', period, interval]
+        );
+        result.updated += 1;
+      } else {
+        result.skipped += 1;
+      }
       continue;
     }
 
-    const baseCode = slugify(name);
-    const planCode = `${baseCode}-${plan.id.slice(-6)}`;
+    // The full plan id keeps two same-named dashboard plans apart.
+    const planCode = `${slugify(name)}-${plan.id.slice(-10).toLowerCase()}`;
 
     try {
       await db.query(
@@ -108,16 +157,7 @@ export async function pullPlans(result: SyncResult): Promise<void> {
             period, interval_count, product_kind, source, synced_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'astrology_plan', 'dashboard', CURRENT_TIMESTAMP)
          ON CONFLICT (razorpay_plan_id) DO NOTHING`,
-        [
-          planCode,
-          plan.id,
-          name,
-          item.description ?? null,
-          amount,
-          item.currency ?? 'INR',
-          (plan.period ?? 'monthly') as PlanRow['period'],
-          Number(plan.interval ?? 1),
-        ]
+        [planCode, plan.id, name, item.description ?? null, amount, item.currency ?? 'INR', period, interval]
       );
       result.pulled += 1;
     } catch (error) {
@@ -126,17 +166,31 @@ export async function pullPlans(result: SyncResult): Promise<void> {
   }
 }
 
-/** Runs both directions and reports what happened. */
+/**
+ * Runs both directions and reports what happened. A Postgres advisory lock
+ * stops two overlapping sync requests from creating the same plan twice.
+ */
 export async function syncPlans(): Promise<SyncResult> {
-  const result: SyncResult = { pushed: 0, pulled: 0, skipped: 0, errors: [] };
+  const result: SyncResult = { pushed: 0, pulled: 0, updated: 0, skipped: 0, errors: [] };
 
   if (!razorpayConfigured()) {
     result.errors.push('Razorpay keys are not configured');
     return result;
   }
 
-  await pushUnsyncedPlans(result);
-  await pullPlans(result);
+  const lock = await db.query('SELECT pg_try_advisory_lock($1) AS locked', [LOCK_KEY]);
+  if (!lock.rows[0]?.locked) {
+    result.errors.push('Another plan sync is already running');
+    return result;
+  }
+
+  try {
+    await pushUnsyncedPlans(result);
+    await pullPlans(result);
+  } finally {
+    await db.query('SELECT pg_advisory_unlock($1)', [LOCK_KEY]);
+  }
+
   return result;
 }
 
