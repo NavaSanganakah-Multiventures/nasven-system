@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { OFFLINE_APP_PRIVACY, ENTITY } from '@/components/legalContent';
+import { GlobalDisclaimer } from '@/components/GlobalDisclaimer';
 
 /**
  * Standalone, indexable page for the offline Android app.
@@ -115,6 +116,7 @@ export default function OfflineAppPrivacyPage() {
             </Link>
             .
           </p>
+          <GlobalDisclaimer className="mt-6 border-t border-slate-800/60 pt-4 text-justify" />
         </footer>
       </div>
     </main>
