@@ -73,7 +73,7 @@ export default function OfflineAppPrivacyPage() {
             <div>
               <dt className="text-slate-500">Application</dt>
               <dd className="text-slate-300">
-                NASVEN Jyotish (Offline) · com.nasven.nasven_astrology_offline
+                NASVEN Jyotish (Offline) · com.nasven.astrology.offline
               </dd>
             </div>
             <div>
