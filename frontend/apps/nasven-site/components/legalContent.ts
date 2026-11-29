@@ -263,8 +263,104 @@ const REFUND: LegalDocument = {
   ]
 };
 
+/**
+ * The offline Android app is a separate processing story from the website and
+ * the platform: it has no account, no server and no network permission in a
+ * release build. Play Store requires a policy URL for the listing, so it gets
+ * its own document instead of a paragraph buried in the platform policy.
+ */
+const OFFLINE_APP_PRIVACY: LegalDocument = {
+  title: 'App Privacy Policy — NASVEN Jyotish (Offline)',
+  summary:
+    'The Android app stores everything on your own phone. We do not receive, see or process any of it.',
+  effective: '[CONFIRM: effective date]',
+  sections: [
+    {
+      heading: '1. Which app this covers',
+      body: [
+        'This policy covers the NASVEN Jyotish offline Android application (package com.nasven.nasven_astrology_offline), distributed through the Google Play Store and as a signed APK.',
+        'It is written separately from our website and platform Privacy Policy because the app works without a network and we do not operate any server for it. Where this document is silent, the general Privacy Policy applies.'
+      ]
+    },
+    {
+      heading: '2. What we do not do',
+      body: [
+        'The app has no sign-up, no login, no subscription check and no cloud sync. It does not contain advertising, analytics, crash reporting or attribution SDKs.',
+        'A release build of the app does not request the Android INTERNET permission, so it cannot send data anywhere even if a third-party library tried to. Only internal test builds carry that permission, for the developer debugging channel.',
+        'We therefore collect no personal data through the app, and we share none. For the Play Store Data safety form this is declared as: no data collected, no data shared.'
+      ]
+    },
+    {
+      heading: '3. What the app stores on your device',
+      body: [
+        'Everything you enter stays in the app’s private storage on your phone: your profile (name, firm, phone, email, address), client records (name, father’s name, date, time and place of birth, latitude, longitude and time zone), the charts computed from them, consultation notes, reminders and saved reports.',
+        'This data is used only to compute and display the kundali, panchang, dasha, gochar and the other readings inside the app. Nothing is uploaded.',
+        'We are not the Data Fiduciary for this data. It is your professional record, kept on your own device, and the app is only the tool that writes it.'
+      ]
+    },
+    {
+      heading: '4. Client data you enter — your responsibility',
+      body: [
+        'Birth details belong to your clients, not to you or to us. As the person deciding why that data is processed, you are the Data Fiduciary for it under the DPDP Act, 2023, and you need a lawful basis — normally the client’s consent — before you record it.',
+        'Tell your clients that their details are stored on your device, why, and how they can ask you to correct or delete them. A short consent line at the start of a consultation is usually enough, and it is what a Data Protection Board inquiry would look for.',
+        'We cannot access, recover or delete this data for you: we never receive it.'
+      ]
+    },
+    {
+      heading: '5. Backups',
+      body: [
+        'The app can export an encrypted backup file. The passphrase is chosen by you and is never stored or transmitted; if it is lost, the backup cannot be opened by anyone, including us.',
+        'Where that file goes — a memory card, a cloud drive, a laptop — is your choice, and so is the protection around it. If you place a backup in a third-party cloud, that provider’s terms apply to it.'
+      ]
+    },
+    {
+      heading: '6. Permissions and why',
+      body: [
+        'Notifications: to show the reminders you set for a client’s birthday, anniversary or follow-up. Local only — no push service is involved.',
+        'Run after restart: so those reminders survive a phone restart.',
+        'Location: not requested. Place names, latitude, longitude and time zone come from a city list bundled inside the app, so you can enter a birth place with location switched off.'
+      ]
+    },
+    {
+      heading: '7. How long it is kept, and how to delete it',
+      body: [
+        'Data stays on the phone until you delete a record inside the app or uninstall the app. Uninstalling removes the app database and preferences from the device.',
+        'Backup files you exported are not removed by uninstalling; delete those wherever you saved them.'
+      ]
+    },
+    {
+      heading: '8. Security',
+      body: [
+        'The app database sits in Android’s private app storage, which other apps cannot read. Backups are encrypted with your passphrase.',
+        'Set a screen lock on the phone: if the device is unlocked, anyone holding it can read your client records. We cannot protect data on a device we do not control.'
+      ]
+    },
+    {
+      heading: '9. Children',
+      body: [
+        'The app is a professional tool for practising astrologers and is not directed at children. We do not knowingly collect a child’s data through it.',
+        'A child’s birth chart may be recorded by an astrologer at a parent’s request; that record is the astrologer’s, and the parent’s consent applies to it.'
+      ]
+    },
+    {
+      heading: '10. Your rights and grievances',
+      body: [
+        'Because we hold no app data, a request to see, correct or erase what is in the app is made to the astrologer who entered it. We will help where we can, but we cannot read data we never receive.',
+        `For anything about this policy, or about data we do hold from our website or services, write to our ${GRIEVANCE.role} at ${GRIEVANCE.email}, or to ${ENTITY.name}, ${ENTITY.registeredOffice}. You may also complain to the Data Protection Board of India.`
+      ]
+    },
+    {
+      heading: '11. Changes to this policy',
+      body: [
+        'Every version carries an effective date. If a future release adds a feature that needs a network — an optional cloud backup, for example — this policy will be updated and the change stated in the Play Store listing before that release ships.'
+      ]
+    }
+  ]
+};
+
 export const LEGAL_DOCUMENTS: Record<string, LegalDocument> = {
   'Privacy Policy': PRIVACY,
+  'App Privacy Policy': OFFLINE_APP_PRIVACY,
   'Terms of Service': TERMS,
   'Legal Disclosures': DISCLOSURES,
   'Corporate Governance': GOVERNANCE,
