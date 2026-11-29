@@ -16,21 +16,40 @@
 | `/api/contact` | contact form via Gmail SMTP | `GMAIL_USERNAME`, `GMAIL_APP_PASSWORD`, `CONTACT_TO_EMAIL` |
 | `/api/ai/generate` | AI playground (Google Gemini) | `GEMINI_API_KEY` (fails gracefully without it) |
 
-## 3. Build & Run
+## 3. Legal pages (public)
+| Route | Document | Source |
+| ----- | -------- | ------ |
+| `/[lang]/legal/terms` | Terms of Use | `lib/legal/terms.ts` |
+| `/[lang]/legal/privacy` | Privacy Policy | `lib/legal/privacy.ts` |
+| `/[lang]/legal/refund` | Refund & Cancellation Policy | `lib/legal/refund.ts` |
+| `/[lang]/legal/shipping` | Shipping & Delivery Policy | `lib/legal/shipping.ts` |
+| `/[lang]/legal/contact` | Contact Us | `lib/legal/contact.ts` |
+
+- Renderer: `app/[lang]/legal/[slug]/page.tsx` (static, `generateStaticParams` over `en` + `hi`).
+- `lib/legal/registry.ts` lists every published document; add an import there when a new
+  policy ships, otherwise the page will 404 and it will not appear in the sitemap.
+- `lib/legal/types.ts` holds `COMPANY` — the single place for CIN, NIC, DPIIT number and the
+  CIN-registered address. Do not retype the address anywhere else.
+- Every legal page ends with the mandatory global footer disclaimer (Brand Compliance §5.1),
+  kept verbatim in `page.tsx`.
+- Footer links live in `app/[lang]/page-client.tsx`; labels come from `dictionaries/*.json`
+  under `footer.legal_*`.
+
+## 4. Build & Run
 ```bash
 npm install --legacy-peer-deps
 npm run build      # -> .next/standalone
 PORT=3002 HOSTNAME=127.0.0.1 npm start
 ```
 
-## 4. Deploy flow (production)
+## 5. Deploy flow (production)
 1. `git pull` on the VPS repo (nasven-system)
 2. `npm --prefix frontend/apps/navasanganakah-site install --legacy-peer-deps`
 3. `npm --prefix frontend/apps/navasanganakah-site run build`
 4. `pm2 restart navasanganakah-site` (or start via the PM2 ecosystem config)
 5. Domains managed via the hosting panel (`www.navasanganakah.com` -> 3002).
 
-## 5. Sovereign AI Guardrails
+## 6. Sovereign AI Guardrails
 - All traffic is served from our own VPS behind Caddy (zero managed cloud).
 - `@google/genai` is used ONLY in the optional `/api/ai/generate` demo route;
   it fails gracefully (503) when `GEMINI_API_KEY` is absent. Core platform AI

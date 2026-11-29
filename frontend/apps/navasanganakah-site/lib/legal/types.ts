@@ -44,7 +44,7 @@ export const COMPANY = {
   address:
     'C/O Dheerendra Tripathi, Ward No. 02, Gindorhaat, Biaora, Rajgarh, Madhya Pradesh 465677, India',
   addressHi:
-    'सी/ओ धीरेंद्र त्रिपाठी, वार्ड नं. 02, गिंदोरहाट, ब्यावरा, राजगढ़, मध्य प्रदेश 465677, भारत',
+    'सी/ओ धीरेंद्र त्रिपाठी, वार्ड नं. 02, गिंदौरहाट, ब्यावरा, राजगढ़ - 465677, मध्य प्रदेश, भारत',
   email: 'info@navasanganakah.com',
   phone: '+91-9669509950',
   hours: 'Monday to Sunday, 09:00–16:00 IST',
