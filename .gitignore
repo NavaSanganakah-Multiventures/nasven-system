@@ -35,3 +35,8 @@ id_rsa*
 .env
 .env.local
 .env.*.local
+
+# Generated deployment configs
+infrastructure/cloudflare/wrangler.deploy.json
+.worker-build/
+
