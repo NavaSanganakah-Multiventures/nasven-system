@@ -83,6 +83,15 @@ export function prepareWorkerDeployConfig(): string {
   // Cloudflare Free plan rejects explicit CPU limits with error 100328.
   delete config.limits;
 
+  if (!config.vars || typeof config.vars !== 'object') config.vars = {};
+  const varsObj = config.vars as Record<string, string>;
+  if (!varsObj.JWT_ACCESS_SECRET && process.env.JWT_ACCESS_SECRET) {
+    varsObj.JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET;
+  }
+  if (!varsObj.JWT_REFRESH_SECRET && process.env.JWT_REFRESH_SECRET) {
+    varsObj.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET;
+  }
+
   if (config.queues) {
     const queueNames = new Set<string>();
     for (const p of config.queues.producers || []) {

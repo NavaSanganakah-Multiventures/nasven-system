@@ -8,6 +8,7 @@
 import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
 import { originForTestAwareness } from '../system/org-hygiene';
+import { insertUserSession } from './org-resolution.helper';
 
 export interface RegisterOrgInput {
   name: string;
@@ -80,12 +81,8 @@ export class MultiOrgService {
 
     const rawRefreshToken = CryptoEngine.generateSecureToken(32);
     const refreshHash = CryptoEngine.sha256(rawRefreshToken);
-    const sessionRes = await db.query(
-      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, last_active_at)
-       VALUES ($1, $2, CURRENT_TIMESTAMP + INTERVAL '2 hours', CURRENT_TIMESTAMP) RETURNING id`,
-      [userId, refreshHash]
-    );
-    const sessionId = sessionRes.rows[0].id;
+    const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
+    const sessionId = await insertUserSession(userId, refreshHash, expiresAt);
 
     const accessToken = CryptoEngine.signAccessToken({
       userId,

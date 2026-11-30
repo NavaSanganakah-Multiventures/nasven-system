@@ -11,7 +11,7 @@
 
 ### 1.0 Universal User Registration (`POST /api/v1/auth/register`)
 The master universal entry point for all NASVEN applications (`lms.nasven.com`, `astro.nasven.com`, `crm.nasven.com`, `admin.nasven.com`).
-Creates an account in `users`, sets default master organization membership, baseline LMS student profile, baseline active Astrology API key in `astrology_api_keys`, and issues access/refresh tokens with a root SSO cookie (`Domain=.nasven.com`).
+Creates an account in `users`, guarantees default master organization (`00000000-0000-0000-0000-000000000001`) existence with zero-foreign-key failure guarantee, baseline LMS student profile, baseline active Astrology API key in `astrology_api_keys`, and issues access/refresh tokens with a root SSO cookie (`Domain=.nasven.com`). Also reconciles orphaned user memberships automatically.
 
 * **Headers:** `Content-Type: application/json`
 * **Request Body:**

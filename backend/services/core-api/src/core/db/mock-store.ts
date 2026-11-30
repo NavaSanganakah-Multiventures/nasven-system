@@ -42,7 +42,6 @@ export class MockDatabaseStore {
     if (upper === 'BEGIN' || upper === 'COMMIT' || upper === 'ROLLBACK') return { rows: [], rowCount: 0, command: upper };
     if (upper.startsWith('CREATE TABLE')) return { rows: [], rowCount: 0, command: 'CREATE' };
     if (upper.includes('SELECT 1')) return { rows: [{ ping: 1 }], rowCount: 1, command: 'SELECT' };
-
     if (upper.startsWith('INSERT INTO')) return this.handleInsert(cleanSql, params);
     if (upper.startsWith('SELECT')) return this.handleSelect(cleanSql, params);
     if (upper.startsWith('UPDATE')) return this.handleUpdate(cleanSql, params);
@@ -122,17 +121,11 @@ export class MockDatabaseStore {
     }
     if (sql.toUpperCase().includes('JOIN LMS_COURSES')) {
       const coursesTable = this.getTable('lms_courses');
-      allRows = allRows.map((r) => {
-        const c = coursesTable.get(String(r.course_id));
-        return { ...r, course_title: c?.title, thumbnail_url: c?.thumbnail_url, instructor_name: c?.instructor_name, total_lessons_count: c?.total_lessons_count || 0 };
-      });
+      allRows = allRows.map((r) => ({ ...r, ...coursesTable.get(String(r.course_id)) }));
     }
     if (sql.toUpperCase().includes('JOIN SUBSCRIPTION_PLANS')) {
       const pTable = this.getTable('subscription_plans');
-      allRows = allRows.map((r) => {
-        const p = pTable.get(String(r.plan_id));
-        return { ...r, plan_name: p?.name, plan_slug: p?.slug, module_scope: p?.module_scope || 'ALL_IN_ONE', features: p?.features, plan_features: p?.features, max_students: p?.max_students, max_courses: p?.max_courses, max_users: p?.max_users, max_storage_mb: p?.max_storage_mb };
-      });
+      allRows = allRows.map((r) => ({ ...r, ...pTable.get(String(r.plan_id)) }));
     }
 
     const filtered = allRows.filter((r) => {
@@ -182,6 +175,13 @@ export class MockDatabaseStore {
     if (upper.includes('IS_USED = TRUE')) target.is_used = true;
     if (upper.includes("STATUS = 'RESOLVED'")) { target.status = 'resolved'; target.is_resolved = true; }
     if (upper.includes("STATUS = 'COMPLETED'")) { target.status = 'completed'; target.actual_end = new Date().toISOString(); }
+    if (upper.includes('LAST_ACTIVE_AT = CURRENT_TIMESTAMP - INTERVAL')) {
+      target.last_active_at = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
+      target.expires_at = new Date(Date.now() - 3600 * 1000).toISOString();
+    } else if (upper.includes('LAST_ACTIVE_AT = CURRENT_TIMESTAMP')) {
+      target.last_active_at = new Date().toISOString();
+      target.expires_at = new Date(Date.now() + 2 * 3600 * 1000).toISOString();
+    }
     if (upper.includes('IS_HAND_RAISED = $1')) target.is_hand_raised = Boolean(params[0]);
     if (upper.includes('CAN_DRAW = $1')) target.can_draw = Boolean(params[0]);
     if (upper.includes('WHITEBOARD_STATE = $1')) {
@@ -231,14 +231,16 @@ export class MockDatabaseStore {
   private findConflictRecord(tableName: string, record: Record<string, any>): any | null {
     const table = this.getTable(tableName);
     for (const r of table.values()) {
-      if (tableName === 'users' && r.email === record.email) return r;
-      if (tableName === 'organization_members' && r.org_id === record.org_id && r.user_id === record.user_id) return r;
-      if (tableName === 'lms_student_profiles' && r.student_id === record.student_id) return r;
-      if (tableName === 'lms_enrollments' && r.student_id === record.student_id && r.course_id === record.course_id) return r;
-      if (tableName === 'lms_lesson_progress' && r.student_id === record.student_id && r.lesson_id === record.lesson_id) return r;
-      if (tableName === 'organization_subscriptions' && r.org_id === record.org_id) return r;
-      if (tableName === 'organization_smtp_settings' && r.org_id === record.org_id) return r;
-      if (tableName === 'lms_live_attendees' && r.session_id === record.session_id && r.student_id === record.student_id) return r;
+      if ((tableName === 'users' && r.email === record.email) ||
+          (tableName === 'organization_members' && r.org_id === record.org_id && r.user_id === record.user_id) ||
+          (tableName === 'lms_student_profiles' && r.student_id === record.student_id) ||
+          (tableName === 'lms_enrollments' && r.student_id === record.student_id && r.course_id === record.course_id) ||
+          (tableName === 'lms_lesson_progress' && r.student_id === record.student_id && r.lesson_id === record.lesson_id) ||
+          (tableName === 'organization_subscriptions' && r.org_id === record.org_id) ||
+          (tableName === 'organization_smtp_settings' && r.org_id === record.org_id) ||
+          (tableName === 'lms_live_attendees' && r.session_id === record.session_id && r.student_id === record.student_id)) {
+        return r;
+      }
     }
     return null;
   }

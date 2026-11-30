@@ -2,6 +2,7 @@
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * In-House Authentication Service (Live PostgreSQL 17 Direct Engine)
  * Enforces Rule 02.5: Strictly single `users` table for all monorepo portals.
+ * Rule 12 compliant: Sub-250 lines modular service.
  */
 
 import { CryptoEngine } from '../../core/security/crypto';
@@ -11,38 +12,12 @@ import { MultiOrgService } from './multi-org.service';
 import { originForTestAwareness } from '../system/org-hygiene';
 import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
 import { SecurityAuditService } from './security-audit.service';
-
-const ORGLESS_STUDENT_NAMESPACE = 'global_student';
-const ORGLESS_STUDENT_ROLE = 'STUDENT';
-const ORGLESS_STUDENT_PERMISSIONS = ['lms:read'];
-
-const orglessStudentNamespace = (userId: string) => `${ORGLESS_STUDENT_NAMESPACE}_${userId}`;
-
-async function resolveActiveMembership(
-  userId: string,
-  lastActiveOrgId: string | null
-): Promise<{ orgId: string; role: string; permissions: string[] }> {
-  const memberRes = await db.query(
-    `SELECT om.org_id, om.role, om.permissions
-     FROM organization_members om
-     JOIN organizations o ON o.id = om.org_id AND o.is_active = TRUE
-     WHERE om.user_id = $1 AND om.is_active = TRUE
-     ORDER BY (om.org_id = $2) DESC,
-              (om.role = 'OWNER') DESC,
-              (om.role = 'ADMIN') DESC,
-              (om.role = 'MANAGER') DESC,
-              (om.role = 'STAFF') DESC,
-              om.joined_at ASC
-     LIMIT 1`,
-    [userId, lastActiveOrgId]
-  );
-  const membership = memberRes.rows[0];
-  return {
-    orgId: membership?.org_id || orglessStudentNamespace(userId),
-    role: membership?.role || ORGLESS_STUDENT_ROLE,
-    permissions: membership?.permissions || ORGLESS_STUDENT_PERMISSIONS,
-  };
-}
+import {
+  ensureMasterOrgId,
+  resolveActiveMembership,
+  insertUserSession,
+  touchUserSession,
+} from './org-resolution.helper';
 
 export class AuthService {
   public static async register(params: {
@@ -57,8 +32,8 @@ export class AuthService {
     }
 
     let orgId: string;
-    const role = params.orgName ? 'OWNER' : 'STUDENT';
-    let permissions = role === 'OWNER' ? ['*'] : ['lms:read', 'lms:student'];
+    const role = params.orgName ? 'OWNER' : (params.role || 'STUDENT');
+    const permissions = role === 'OWNER' ? ['*'] : ['lms:read', 'lms:student'];
 
     if (params.orgName) {
       const orgSlug = `${params.orgName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Date.now().toString(36)}`;
@@ -68,17 +43,19 @@ export class AuthService {
         [params.orgName, orgSlug, originForTestAwareness('REGISTER')]
       );
       orgId = orgRes.rows[0].id;
-    } else {
-      const masterOrg = await db.query(
-        `SELECT id FROM organizations WHERE slug = 'navasanganakah' OR is_active = TRUE ORDER BY created_at ASC LIMIT 1`
+      await db.query(
+        `INSERT INTO workspaces (org_id, name, slug)
+         VALUES ($1, $2, $3) ON CONFLICT (org_id, slug) DO NOTHING`,
+        [orgId, `${params.orgName} Workspace`, `${orgSlug}-ws`]
       );
-      orgId = masterOrg.rows[0]?.id || '00000000-0000-0000-0000-000000000001';
+    } else {
+      orgId = await ensureMasterOrgId();
     }
 
     const userRes = await db.query(
-      `INSERT INTO users (email, phone, password_hash, full_name, is_verified)
-       VALUES ($1, $2, $3, $4, TRUE) RETURNING id, email, full_name`,
-      [emailNorm, params.phone || null, passwordHash, params.fullName]
+      `INSERT INTO users (email, phone, password_hash, full_name, is_verified, last_active_org_id)
+       VALUES ($1, $2, $3, $4, TRUE, $5) RETURNING id, email, full_name`,
+      [emailNorm, params.phone || null, passwordHash, params.fullName, orgId]
     );
     const userId = userRes.rows[0].id;
 
@@ -89,21 +66,30 @@ export class AuthService {
     );
 
     // Modular Domain Extensions (Universal Baseline)
-    await db.query(`INSERT INTO lms_student_profiles (student_id, org_id, workspace_id, full_name, email, phone) VALUES ($1, $2, 'ws_default', $3, $4, $5) ON CONFLICT (student_id) DO UPDATE SET full_name = EXCLUDED.full_name`, [userId, orgId, params.fullName, emailNorm, params.phone || null]);
-    await db.query(`INSERT INTO lms_gamification_profiles (student_id, org_id, workspace_id, gyan_points, tier_level, tier_title) VALUES ($1, $2, 'ws_default', 0, 1, 'जिज्ञासु (Seeker)') ON CONFLICT (student_id) DO NOTHING`, [userId, orgId]);
+    await db.query(
+      `INSERT INTO lms_student_profiles (student_id, org_id, workspace_id, full_name, email, phone)
+       VALUES ($1, $2, 'ws_default', $3, $4, $5)
+       ON CONFLICT (student_id) DO UPDATE SET full_name = EXCLUDED.full_name`,
+      [userId, orgId, params.fullName, emailNorm, params.phone || null]
+    );
+    await db.query(
+      `INSERT INTO lms_gamification_profiles (student_id, org_id, workspace_id, gyan_points, tier_level, tier_title)
+       VALUES ($1, $2, 'ws_default', 0, 1, 'जिज्ञासु (Seeker)')
+       ON CONFLICT (student_id) DO NOTHING`,
+      [userId, orgId]
+    );
     const astroApiKey = 'sk_live_' + CryptoEngine.generateSecureToken(24);
-    await db.query(`INSERT INTO astrology_api_keys (user_id, api_key, status) VALUES ($1, $2, 'active') ON CONFLICT DO NOTHING`, [userId, astroApiKey]);
+    await db.query(
+      `INSERT INTO astrology_api_keys (user_id, api_key, status)
+       VALUES ($1, $2, 'active') ON CONFLICT DO NOTHING`,
+      [userId, astroApiKey]
+    );
 
     const rawRefreshToken = CryptoEngine.generateSecureToken(32);
     const refreshHash = CryptoEngine.sha256(rawRefreshToken);
     const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
 
-    const sessionRes = await db.query(
-      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, last_active_at)
-       VALUES ($1, $2, $3, CURRENT_TIMESTAMP) RETURNING id`,
-      [userId, refreshHash, expiresAt]
-    );
-    const sessionId = sessionRes.rows[0].id;
+    const sessionId = await insertUserSession(userId, refreshHash, expiresAt);
 
     const accessToken = CryptoEngine.signAccessToken({
       userId,
@@ -126,7 +112,10 @@ export class AuthService {
     const emailNorm = email.toLowerCase().trim();
     const lockout = LoginRateLimiter.checkLockout(emailNorm);
     if (lockout.locked) {
-      SecurityAuditService.recordEvent({ email: emailNorm, eventType: 'RATE_LIMIT_LOCKOUT', severity: 'CRITICAL', ipAddress: clientContext?.ipAddress, userAgent: clientContext?.userAgent }).catch(() => {});
+      SecurityAuditService.recordEvent({
+        email: emailNorm, eventType: 'RATE_LIMIT_LOCKOUT', severity: 'CRITICAL',
+        ipAddress: clientContext?.ipAddress, userAgent: clientContext?.userAgent
+      }).catch(() => {});
       throw new Error(`अत्यधिक असफल प्रयास। सुरक्षा कारणों से यह खाता ${lockout.waitSeconds} सेकंड के लिए अवरुद्ध है।`);
     }
 
@@ -135,7 +124,10 @@ export class AuthService {
 
     if (!user || !(await CryptoEngine.comparePassword(pass, user.password_hash))) {
       LoginRateLimiter.recordFailure(emailNorm);
-      SecurityAuditService.recordEvent({ email: emailNorm, eventType: 'LOGIN_FAILED', severity: 'WARNING', ipAddress: clientContext?.ipAddress, userAgent: clientContext?.userAgent }).catch(() => {});
+      SecurityAuditService.recordEvent({
+        email: emailNorm, eventType: 'LOGIN_FAILED', severity: 'WARNING',
+        ipAddress: clientContext?.ipAddress, userAgent: clientContext?.userAgent
+      }).catch(() => {});
       throw new Error('Invalid email or password');
     }
 
@@ -152,12 +144,7 @@ export class AuthService {
     const refreshHash = CryptoEngine.sha256(rawRefreshToken);
     const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
 
-    const sessionRes = await db.query(
-      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, ip_address, user_agent, last_active_at)
-       VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP) RETURNING id`,
-      [user.id, refreshHash, expiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null]
-    );
-    const sessionId = sessionRes.rows[0].id;
+    const sessionId = await insertUserSession(user.id, refreshHash, expiresAt, clientContext);
 
     const accessToken = CryptoEngine.signAccessToken({
       userId: user.id,
@@ -170,19 +157,17 @@ export class AuthService {
     });
 
     SecurityAuditService.recordEvent({
-      userId: user.id,
-      orgId,
-      email: user.email,
-      eventType: 'LOGIN_SUCCESS',
-      severity: 'INFO',
-      ipAddress: clientContext?.ipAddress,
-      userAgent: clientContext?.userAgent,
+      userId: user.id, orgId, email: user.email, eventType: 'LOGIN_SUCCESS',
+      severity: 'INFO', ipAddress: clientContext?.ipAddress, userAgent: clientContext?.userAgent,
     }).catch(() => {});
 
     const memberships = await MultiOrgService.listMemberships(user.id, orgId);
 
     return {
-      user: { id: user.id, email: user.email, fullName: user.full_name, orgId, role, isSuperAdmin: Boolean(user.is_superadmin) },
+      user: {
+        id: user.id, email: user.email, fullName: user.full_name,
+        orgId, role, isSuperAdmin: Boolean(user.is_superadmin)
+      },
       memberships, activeOrgId: orgId, tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '2h' },
     };
   }
@@ -202,16 +187,13 @@ export class AuthService {
 
     const session = sessionRes.rows[0];
     const now = Date.now();
-    const lastActive = new Date(session.last_active_at || session.created_at).getTime();
+    const lastActive = new Date(session.last_active_at || session.created_at || now).getTime();
     if (now - lastActive > 2 * 60 * 60 * 1000 || new Date(session.expires_at).getTime() < now) {
       await db.query('DELETE FROM user_sessions WHERE id = $1', [session.id]);
       throw new Error('सत्र अक्रियता (2 घंटे) के कारण समाप्त हो चुका है। (Session expired due to 2 hours of inactivity)');
     }
 
-    await db.query(
-      `UPDATE user_sessions SET last_active_at = CURRENT_TIMESTAMP, expires_at = CURRENT_TIMESTAMP + INTERVAL '2 hours' WHERE id = $1`,
-      [session.id]
-    );
+    await touchUserSession(session.id);
 
     const active = await resolveActiveMembership(session.user_id, session.last_active_org_id || null);
     const { orgId, role, permissions } = active;

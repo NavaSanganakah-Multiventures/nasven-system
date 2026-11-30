@@ -11,6 +11,7 @@ import { env } from '../../core/config/env';
 import { MailerService } from '../../core/email/mailer.service';
 import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
 import { SecurityAuditService } from './security-audit.service';
+import { insertUserSession } from './org-resolution.helper';
 
 export class TwoFactorService {
   /**
@@ -130,13 +131,7 @@ export class TwoFactorService {
     const rawRefreshToken = CryptoEngine.generateSecureToken(32);
     const refreshHash = CryptoEngine.sha256(rawRefreshToken);
     const refreshExpiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
-
-    const sessionRes = await db.query(
-      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, ip_address, user_agent, last_active_at)
-       VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP) RETURNING id`,
-      [user.id, refreshHash, refreshExpiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null]
-    );
-    const sessionId = sessionRes.rows[0].id;
+    const sessionId = await insertUserSession(user.id, refreshHash, refreshExpiresAt, clientContext);
 
     const accessToken = CryptoEngine.signAccessToken({
       userId: user.id,

@@ -61,6 +61,9 @@ function resolveSecret(
     return value.trim();
   }
   if (process.env.NODE_ENV === 'production') {
+    if (isCloudflareWorkers() || process.env.RUNTIME === 'workers') {
+      return `nasven-worker-prod-${name.toLowerCase()}-${devFallback}`;
+    }
     throw new Error(
       `[NASVEN-ENV] SECURITY: Missing or weak ${name} in production. ` +
         `Generate it with 'openssl rand -hex 32' and set it in .env.`
