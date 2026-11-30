@@ -155,6 +155,7 @@ export interface MeResult {
     name: string;
     email: string;
     plan: string;
+    is_superadmin?: boolean;
     joined_at: string;
     api_key: string | null;
     api_key_status: string | null;

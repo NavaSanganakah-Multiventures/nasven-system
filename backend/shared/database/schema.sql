@@ -870,3 +870,60 @@ CREATE TABLE IF NOT EXISTS razorpay_webhook_events (
     received_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     processed_at TIMESTAMPTZ
 );
+
+-- =============================================================================
+-- Astrology Consultancy Services & Appointment Bookings (migration 0053)
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS astrology_consultation_services (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    slug VARCHAR(80) NOT NULL,
+    title VARCHAR(160) NOT NULL,
+    subtitle TEXT,
+    duration_minutes INTEGER NOT NULL DEFAULT 30 CHECK (duration_minutes >= 10),
+    fee_paise BIGINT NOT NULL DEFAULT 0 CHECK (fee_paise >= 0),
+    currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+    product_code VARCHAR(80),
+    supported_modes TEXT[] NOT NULL DEFAULT ARRAY['video', 'call', 'in_person'],
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_astro_consult_service_org_slug UNIQUE (org_id, slug)
+);
+
+CREATE TABLE IF NOT EXISTS astrology_appointments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    service_id UUID REFERENCES astrology_consultation_services(id) ON DELETE SET NULL,
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    crm_contact_id UUID REFERENCES crm_contacts(id) ON DELETE SET NULL,
+    order_id UUID REFERENCES razorpay_orders(id) ON DELETE SET NULL,
+    token VARCHAR(32) NOT NULL UNIQUE,
+    client_name VARCHAR(150) NOT NULL,
+    phone VARCHAR(30) NOT NULL,
+    email VARCHAR(255),
+    birth_date VARCHAR(20),
+    birth_time VARCHAR(20),
+    birth_place VARCHAR(160),
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    timezone_offset DOUBLE PRECISION DEFAULT 5.5,
+    topic VARCHAR(120) NOT NULL DEFAULT 'general',
+    consultation_mode VARCHAR(20) NOT NULL DEFAULT 'call'
+        CHECK (consultation_mode IN ('video', 'call', 'in_person')),
+    preferred_date VARCHAR(20) NOT NULL,
+    preferred_slot VARCHAR(40) NOT NULL,
+    notes TEXT,
+    fee_paise BIGINT NOT NULL DEFAULT 0 CHECK (fee_paise >= 0),
+    currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+    payment_status VARCHAR(20) NOT NULL DEFAULT 'FREE'
+        CHECK (payment_status IN ('FREE', 'PENDING', 'PAID', 'REFUNDED')),
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING'
+        CHECK (status IN ('PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED')),
+    meeting_link TEXT,
+    admin_notes TEXT,
+    confirmed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

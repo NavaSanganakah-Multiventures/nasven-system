@@ -3,11 +3,14 @@
 // Astrology NASA — Dashboard (API key, plan/usage, saved kundlis)
 
 import { useEffect, useState, FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { fetchMe } from '@/lib/auth';
 import { listKundlis, saveKundli } from '@/lib/tools';
+import { listMyConsultations, type AppointmentRecord } from '@/lib/consultations';
 import { useAuth } from '@/components/AuthProvider';
 import ApiKeyCard from '@/components/ApiKeyCard';
+import MyConsultationsSection from '@/components/MyConsultationsSection';
 import type { MeResult, SavedKundli } from '@/lib/types';
 
 export default function DashboardPage() {
@@ -15,6 +18,7 @@ export default function DashboardPage() {
   const { isLoggedIn } = useAuth();
   const [me, setMe] = useState<MeResult | null>(null);
   const [kundlis, setKundlis] = useState<SavedKundli[]>([]);
+  const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [kName, setKName] = useState('');
@@ -25,25 +29,27 @@ export default function DashboardPage() {
   const [kSaveMsg, setKSaveMsg] = useState('');
   const [kSaveErr, setKSaveErr] = useState('');
 
-  const load = () => {
-    setLoading(true);
-    fetchMe().then((res) => {
-      if (res.success && res.data) setMe(res.data);
-      setLoading(false);
-    });
-    listKundlis().then((res) => {
-      if (res.success && res.data) setKundlis(res.data);
-    });
-  };
-
   useEffect(() => {
     if (!isLoggedIn) {
       router.replace('/login');
       return;
     }
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoggedIn]);
+    let active = true;
+    fetchMe().then((res) => {
+      if (!active) return;
+      if (res.success && res.data) setMe(res.data);
+      setLoading(false);
+    });
+    listKundlis().then((res) => {
+      if (active && res.success && res.data) setKundlis(res.data);
+    });
+    listMyConsultations().then((res) => {
+      if (active && res.success && res.data?.appointments) setAppointments(res.data.appointments);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isLoggedIn, router]);
 
   const saveK = async (e: FormEvent) => {
     e.preventDefault();
@@ -74,7 +80,17 @@ export default function DashboardPage() {
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
-      <h1 className="mb-6 text-2xl font-bold text-white">डैशबोर्ड</h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-white">डैशबोर्ड</h1>
+        {me?.user.is_superadmin && (
+          <Link
+            href="/consult/manage"
+            className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/20"
+          >
+            परामर्श प्रबंधन (Admin) →
+          </Link>
+        )}
+      </div>
 
       {loading ? (
         <p className="text-sm text-slate-400">लोड हो रहा है…</p>
@@ -181,6 +197,8 @@ export default function DashboardPage() {
           </div>
         )}
       </section>
+
+      <MyConsultationsSection appointments={appointments} />
     </main>
   );
 }

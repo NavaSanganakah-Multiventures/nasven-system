@@ -1,0 +1,42 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Shared error & HTTP response helpers for astrology consultations.
+ */
+
+import type { Context } from 'hono';
+
+export class ConsultationServiceError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+    public readonly status: 400 | 403 | 404 | 409 | 503
+  ) {
+    super(message);
+  }
+}
+
+export function failConsult(
+  c: Context,
+  status: 400 | 401 | 403 | 404 | 409 | 429 | 500 | 503,
+  code: string,
+  message: string
+) {
+  return c.json({ success: false, error: { code, message } }, status);
+}
+
+export function handleConsultError(c: Context, err: unknown, fallbackCode: string) {
+  if (err instanceof ConsultationServiceError) {
+    return failConsult(c, err.status, err.code, err.message);
+  }
+  const message = (err as Error)?.message || 'Consultation operation failed.';
+  const isRzpMissing = message === 'Razorpay is not configured';
+  if (!isRzpMissing) {
+    console.error('[astrology/consultations] error:', err);
+  }
+  return failConsult(
+    c,
+    isRzpMissing ? 503 : 500,
+    isRzpMissing ? 'RAZORPAY_NOT_CONFIGURED' : fallbackCode,
+    message
+  );
+}

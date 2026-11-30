@@ -527,3 +527,82 @@ Astrology endpoints can be called from browser frontend single-page apps (`astro
 4. **Production Routing (Caddy v2):**
    - `https://astro.nasven.com` & `https://astrology.nasven.com` -> Port 3104 (TLS via `/etc/ssl/nasven/cert.pem`)
    - `https://astro.navasanganakah.com` -> Port 3104 (TLS via `/etc/ssl/nasven/navasanganakah.com/cert.pem`)
+
+---
+
+## 5. Consultancy & Appointment Booking API (`/api/v1/astrology/consultations`)
+
+Allows both unauthenticated visitors (guests) and signed-in portal users to book Vedic astrology consultations, automatically links leads to `crm_contacts` (Rule 09), supports optional Razorpay payment for paid consultation tiers, and provides Superadmin appointment management.
+
+### `GET /consultations/services`
+- **Auth:** Public
+- **Response (`200 OK`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "services": [
+        {
+          "id": "uuid",
+          "slug": "initial-callback",
+          "title": "प्रारंभिक परामर्श अनुरोध (निःशुल्क)",
+          "duration_minutes": 15,
+          "fee_paise": 0,
+          "currency": "INR",
+          "product_code": null,
+          "supported_modes": ["call"]
+        }
+      ],
+      "slots": ["10:00 AM", "11:00 AM", "12:00 PM", "03:00 PM", "04:00 PM", "05:00 PM", "06:00 PM", "07:00 PM"]
+    }
+  }
+  ```
+
+### `GET /consultations/availability?date=YYYY-MM-DD`
+- **Auth:** Public
+- **Response (`200 OK`):** `{ "success": true, "data": { "date": "2026-12-01", "slots": [{ "slot": "10:00 AM", "available": true }] } }`
+- **Errors:** `400 INVALID_DATE`
+
+### `POST /consultations`
+- **Auth:** Optional `Authorization: Bearer <access_token>` (Guest allowed)
+- **Body:**
+  ```json
+  {
+    "serviceSlug": "initial-callback",
+    "clientName": "राघव शर्मा",
+    "phone": "+919876543210",
+    "email": "raghav@example.com",
+    "birthDate": "1994-05-12",
+    "birthTime": "08:30",
+    "birthPlace": "Bhopal",
+    "latitude": 23.2599,
+    "longitude": 77.4126,
+    "timezoneOffset": 5.5,
+    "topic": "करियर एवं जन्मपत्रिका विश्लेषण",
+    "consultationMode": "call",
+    "preferredDate": "2026-12-01",
+    "preferredSlot": "11:00 AM",
+    "notes": "प्रारंभिक परामर्श अनुरोध"
+  }
+  ```
+- **Response (`201 Created`):** `{ "success": true, "message": "...", "data": { "appointment": { "id": "uuid", "token": "CONS-2026-A1B2C3D4E5F6", "status": "PENDING", "payment_status": "FREE", ... } } }`
+- **Errors:** `400 INVALID_JSON | INVALID_NAME | INVALID_PHONE | INVALID_EMAIL | INVALID_DATE | INVALID_SLOT | INVALID_MODE | INVALID_SERVICE | UNSUPPORTED_MODE`, `409 SLOT_UNAVAILABLE`
+
+### `GET /consultations/track/:token?phoneLast4=3210`
+- **Auth:** Guest (`phoneLast4` required) or Bearer owner (rate-limited by IP/token to prevent brute-force)
+- **Response (`200 OK`):** `{ "success": true, "data": { "appointment": { ... } } }`
+- **Errors:** `403 VERIFICATION_REQUIRED` (returned uniformly for unknown tokens or mismatched `phoneLast4`), `429 RATE_LIMITED`
+
+### `GET /consultations/mine`
+- **Auth:** `Authorization: Bearer <access_token>`
+- **Response (`200 OK`):** `{ "success": true, "data": { "appointments": [...] } }`
+
+### `POST /consultations/:id/checkout` & `POST /consultations/:id/verify-payment`
+- **Auth:** Appointment ID + booking `token` in body (`verify-payment` requires an existing initiated `order_id` whose `product_ref` and `amount_paise` match the booked consultation, and rechecks slot availability before auto-confirming `PENDING` -> `CONFIRMED`)
+- **Response:** `201 Created` (Razorpay order envelope) / `200 OK` (appointment updated to `payment_status: "PAID"`, `status: "CONFIRMED"` when slot remains open)
+- **Errors:** `400 INVALID_BODY | ALREADY_PAID | FREE_CONSULTATION | NO_PENDING_ORDER | ORDER_MISMATCH`, `404 APPOINTMENT_NOT_FOUND`, `503 RAZORPAY_NOT_CONFIGURED`
+
+### `GET /consultations/admin?status=ALL|PENDING|CONFIRMED|COMPLETED|CANCELLED` & `PATCH /consultations/admin/:id`
+- **Auth:** `Authorization: Bearer <access_token>` (`is_superadmin = true` + IP perimeter check)
+- **PATCH Body:** `{ "status": "CONFIRMED", "preferredDate": "2026-12-01", "preferredSlot": "11:00 AM", "meetingLink": "https://...", "adminNotes": "..." }`
+- **Response (`200 OK`):** `{ "success": true, "data": { "appointment": { ... } } }`

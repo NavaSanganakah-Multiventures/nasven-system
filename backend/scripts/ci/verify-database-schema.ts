@@ -69,6 +69,9 @@ const REQUIRED_TABLES = [
   // AI Copilot Chat Engine (Migration 0039)
   'ai_chat_conversations',
   'ai_chat_messages',
+  // Astrology Consultancy & Appointments (Migration 0053)
+  'astrology_consultation_services',
+  'astrology_appointments',
 ];
 
 // Tables that MUST enforce org_id for multi-tenancy isolation
@@ -100,6 +103,8 @@ const MULTI_TENANT_TABLES = [
   'security_audit_logs',
   'ai_chat_conversations',
   'ai_chat_messages',
+  'astrology_consultation_services',
+  'astrology_appointments',
 ];
 
 // High-Performance Composite B-Tree Indexes required by NASVEN
@@ -130,6 +135,8 @@ const EXPECTED_INDEXES = [
   'idx_ext_logs_org_recipient',
   'idx_ext_logs_org_sender',
   'idx_crm_activities_org_contact',
+  'idx_astro_consult_services_org',
+  'idx_astro_appointments_org_created',
 ];
 
 async function verifyDatabaseSchema() {

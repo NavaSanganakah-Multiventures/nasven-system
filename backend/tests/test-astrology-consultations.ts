@@ -1,0 +1,278 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Integration Test: Astrology Consultancy & Appointment Booking
+ *
+ * Verifies route mounting, input validation contracts, auth/admin guards,
+ * and (when USE_REAL_DB=true) full booking, CRM mesh link, tracking,
+ * slot conflict protection, and superadmin confirmation lifecycle.
+ */
+
+import { app } from '../services/core-api/src/index';
+
+let passed = 0;
+let failed = 0;
+let skipped = 0;
+
+function assert(condition: boolean, name: string, detail?: string) {
+  if (condition) {
+    console.log(`[PASS] ${name}`);
+    passed++;
+  } else {
+    console.error(`[FAIL] ${name} — ${detail || 'assertion failed'}`);
+    failed++;
+  }
+}
+
+function skip(name: string, why: string) {
+  console.log(`[SKIP] ${name} — ${why}`);
+  skipped++;
+}
+
+async function req(
+  path: string,
+  options: { method?: string; token?: string; body?: unknown } = {}
+): Promise<{ status: number; json: any }> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (options.token) headers.Authorization = `Bearer ${options.token}`;
+  const res = await app.request(path, {
+    method: options.method || 'GET',
+    headers,
+    body:
+      options.body === undefined
+        ? undefined
+        : typeof options.body === 'string'
+          ? options.body
+          : JSON.stringify(options.body),
+  });
+  const json = await res.json().catch(() => null);
+  return { status: res.status, json };
+}
+
+async function main() {
+  const BASE = '/api/v1/astrology/consultations';
+
+  // 1. Validation & route mount checks (no DB required)
+  const badJson = await req(BASE, { method: 'POST', body: '{bad-json' });
+  assert(
+    badJson.status === 400 && badJson.json?.error?.code === 'INVALID_JSON',
+    'POST /consultations rejects malformed JSON with INVALID_JSON'
+  );
+
+  const badName = await req(BASE, {
+    method: 'POST',
+    body: { clientName: 'A', phone: '9876543210', preferredDate: '2026-12-15', preferredSlot: '10:00 AM' },
+  });
+  assert(
+    badName.status === 400 && badName.json?.error?.code === 'INVALID_NAME',
+    'POST /consultations rejects too-short clientName'
+  );
+
+  const badPhone = await req(BASE, {
+    method: 'POST',
+    body: { clientName: 'Raghav', phone: '123', preferredDate: '2026-12-15', preferredSlot: '10:00 AM' },
+  });
+  assert(
+    badPhone.status === 400 && badPhone.json?.error?.code === 'INVALID_PHONE',
+    'POST /consultations rejects invalid phone'
+  );
+
+  const badEmail = await req(BASE, {
+    method: 'POST',
+    body: {
+      clientName: 'Raghav',
+      phone: '9876543210',
+      email: 'not-an-email',
+      preferredDate: '2026-12-15',
+      preferredSlot: '10:00 AM',
+    },
+  });
+  assert(
+    badEmail.status === 400 && badEmail.json?.error?.code === 'INVALID_EMAIL',
+    'POST /consultations rejects malformed email'
+  );
+
+  const badSlot = await req(BASE, {
+    method: 'POST',
+    body: { clientName: 'Raghav', phone: '9876543210', preferredDate: '2026-12-15', preferredSlot: '02:00 AM' },
+  });
+  assert(
+    badSlot.status === 400 && badSlot.json?.error?.code === 'INVALID_SLOT',
+    'POST /consultations rejects unknown time slot'
+  );
+
+  const badAvail = await req(`${BASE}/availability?date=bad-date`);
+  assert(
+    badAvail.status === 400 && badAvail.json?.error?.code === 'INVALID_DATE',
+    'GET /consultations/availability validates YYYY-MM-DD'
+  );
+
+  // 2. Auth boundary checks
+  const mineNoAuth = await req(`${BASE}/mine`);
+  assert(mineNoAuth.status === 401, 'GET /consultations/mine without token -> 401');
+
+  const adminNoAuth = await req(`${BASE}/admin`);
+  assert(adminNoAuth.status === 401, 'GET /consultations/admin without token -> 401');
+
+  const adminPatchNoAuth = await req(`${BASE}/admin/00000000-0000-0000-0000-000000000099`, {
+    method: 'PATCH',
+    body: { status: 'CONFIRMED' },
+  });
+  assert(adminPatchNoAuth.status === 401, 'PATCH /consultations/admin/:id without token -> 401');
+
+  // 3. Full database-backed round trip
+  if (process.env.USE_REAL_DB === 'true') {
+    const servicesRes = await req(`${BASE}/services`);
+    assert(
+      servicesRes.status === 200 &&
+        servicesRes.json?.success &&
+        Array.isArray(servicesRes.json?.data?.services) &&
+        servicesRes.json.data.services.length >= 1,
+      'GET /consultations/services returns seeded packages'
+    );
+
+    const testDate = '2027-01-15';
+    const guestPhone = '+919876543210';
+    const created = await req(BASE, {
+      method: 'POST',
+      body: {
+        serviceSlug: 'initial-callback',
+        clientName: 'राघव शर्मा',
+        phone: guestPhone,
+        email: 'raghav.consult@example.com',
+        birthDate: '1994-05-12',
+        birthTime: '08:30',
+        birthPlace: 'Bhopal',
+        topic: 'करियर विचार',
+        consultationMode: 'call',
+        preferredDate: testDate,
+        preferredSlot: '11:00 AM',
+      },
+    });
+    const appt = created.json?.data?.appointment;
+    assert(
+      created.status === 201 && /^CONS-\d{4}-[0-9A-F]{12}$/.test(appt?.token || '') && Boolean(appt?.crm_contact_id),
+      'POST /consultations (guest) -> 201 with high-entropy CONS token & CRM lead link',
+      `status=${created.status} token=${appt?.token}`
+    );
+
+    const trackUnknown = await req(`${BASE}/track/CONS-2026-000000000000?phoneLast4=1234`);
+    assert(trackUnknown.status === 403, 'GET /consultations/track returns 403 uniformly for unknown token');
+
+    const trackForbidden = await req(`${BASE}/track/${appt.token}?phoneLast4=9999`);
+    assert(trackForbidden.status === 403, 'GET /consultations/track rejects wrong phoneLast4 with 403');
+
+    const trackOk = await req(`${BASE}/track/${appt.token}?phoneLast4=3210`);
+    assert(
+      trackOk.status === 200 && trackOk.json?.data?.appointment?.token === appt.token,
+      'GET /consultations/track succeeds with matching phoneLast4'
+    );
+
+    // Normal registered user must be blocked from superadmin endpoints, allowed on /mine
+    const userEmail = `consult.user.${Date.now()}@nasven.com`;
+    await req('/api/v1/astrology/auth/register', {
+      method: 'POST',
+      body: { name: 'Consult User', email: userEmail, password: 'UserPass@123' },
+    });
+    const userLogin = await req('/api/v1/astrology/auth/login', {
+      method: 'POST',
+      body: { email: userEmail, password: 'UserPass@123' },
+    });
+    const userToken = userLogin.json?.data?.token as string;
+    assert(Boolean(userToken), 'Normal user logged in for appointment check');
+
+    const userBooking = await req(BASE, {
+      method: 'POST',
+      token: userToken,
+      body: {
+        serviceSlug: 'kundli-vichar',
+        clientName: 'Consult User',
+        phone: '9811112222',
+        consultationMode: 'video',
+        preferredDate: testDate,
+        preferredSlot: '03:00 PM',
+      },
+    });
+    assert(userBooking.status === 201, 'Authenticated user booking -> 201');
+
+    const paidAppt = userBooking.json?.data?.appointment;
+    const verifyWithoutOrder = await req(`${BASE}/${paidAppt?.id}/verify-payment`, {
+      method: 'POST',
+      body: {
+        token: paidAppt?.token,
+        razorpayOrderId: 'order_fake_123',
+        razorpayPaymentId: 'pay_fake_123',
+        razorpaySignature: 'sig_fake_123',
+      },
+    });
+    assert(
+      verifyWithoutOrder.status === 400 && verifyWithoutOrder.json?.error?.code === 'NO_PENDING_ORDER',
+      'POST /verify-payment without initiated order rejects with 400 NO_PENDING_ORDER',
+      `status=${verifyWithoutOrder.status} body=${JSON.stringify(verifyWithoutOrder.json)}`
+    );
+
+    const mineRes = await req(`${BASE}/mine`, { token: userToken });
+    assert(
+      mineRes.status === 200 &&
+        Array.isArray(mineRes.json?.data?.appointments) &&
+        mineRes.json.data.appointments.some((a: any) => a.id === userBooking.json?.data?.appointment?.id),
+      'GET /consultations/mine includes authenticated user booking'
+    );
+
+    const adminForbidden = await req(`${BASE}/admin`, { token: userToken });
+    assert(adminForbidden.status === 403, 'GET /consultations/admin rejects non-superadmin with 403');
+
+    // Superadmin login confirms slot and blocks double booking
+    const adminLogin = await req('/api/v1/auth/login', {
+      method: 'POST',
+      body: { email: 'dheetantra@nasven.com', password: 'Nasven@2026Secure' },
+    });
+    const adminToken = adminLogin.json?.data?.tokens?.accessToken as string;
+    assert(Boolean(adminToken), 'Master Admin logged in');
+
+    const confirmed = await req(`${BASE}/admin/${appt.id}`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { status: 'CONFIRMED', meetingLink: 'https://meet.nasven.com/cons-test' },
+    });
+    assert(
+      confirmed.status === 200 && confirmed.json?.data?.appointment?.status === 'CONFIRMED',
+      'PATCH /consultations/admin/:id confirms appointment',
+      `status=${confirmed.status} body=${JSON.stringify(confirmed.json)}`
+    );
+
+    const availAfter = await req(`${BASE}/availability?date=${testDate}`);
+    const slotRow = availAfter.json?.data?.slots?.find((s: any) => s.slot === '11:00 AM');
+    assert(
+      slotRow && slotRow.available === false,
+      'Confirmed slot becomes unavailable in availability API',
+      `slot=${JSON.stringify(slotRow)}`
+    );
+
+    const doubleBook = await req(BASE, {
+      method: 'POST',
+      body: {
+        serviceSlug: 'initial-callback',
+        clientName: 'Duplicate Check',
+        phone: '9899990000',
+        consultationMode: 'call',
+        preferredDate: testDate,
+        preferredSlot: '11:00 AM',
+      },
+    });
+    assert(
+      doubleBook.status === 409,
+      'Booking already confirmed slot fails with 409 SLOT_UNAVAILABLE',
+      `status=${doubleBook.status} body=${JSON.stringify(doubleBook.json)}`
+    );
+  } else {
+    skip('DB-backed consultation lifecycle', 'set USE_REAL_DB=true to run PostgreSQL round-trip');
+  }
+
+  console.log(`\n${passed} passed, ${failed} failed, ${skipped} skipped`);
+  setTimeout(() => process.exit(failed > 0 ? 1 : 0), 25);
+}
+
+main().catch((err) => {
+  console.error('[FAIL] test-astrology-consultations crashed —', err);
+  process.exit(1);
+});

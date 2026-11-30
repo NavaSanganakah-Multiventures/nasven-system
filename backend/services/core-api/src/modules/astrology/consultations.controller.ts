@@ -1,0 +1,172 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Astrology Consultancy — Public Booking, Availability & Tracking Controller
+ * Rule 12 compliant (< 250 lines).
+ */
+
+import type { Context } from 'hono';
+import { CryptoEngine } from '../../core/security/crypto';
+import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
+import {
+  CONSULTATION_SLOTS,
+  VALID_CONSULTATION_MODES,
+  type ConsultationMode,
+} from './consultations.types';
+import { failConsult, handleConsultError } from './consultations.errors';
+import {
+  createAppointment,
+  getSlotAvailability,
+  listConsultationServices,
+  listUserAppointments,
+  resolveConsultOrgId,
+  trackAppointment,
+} from './consultations.service';
+
+export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
+
+function optionalUserId(c: Context): string | null {
+  const authHeader = c.req.header('Authorization');
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  try {
+    return CryptoEngine.verifyAccessToken(authHeader.split(' ')[1]).userId;
+  } catch {
+    return null;
+  }
+}
+
+export class AstrologyConsultationsController {
+  public static async services(c: Context) {
+    try {
+      const orgId = await resolveConsultOrgId();
+      const services = await listConsultationServices(orgId);
+      return c.json({ success: true, data: { services, slots: CONSULTATION_SLOTS } });
+    } catch (err) {
+      return handleConsultError(c, err, 'SERVICES_FETCH_FAILED');
+    }
+  }
+
+  public static async availability(c: Context) {
+    const date = (c.req.query('date') || '').trim();
+    if (!DATE_RE.test(date)) {
+      return failConsult(c, 400, 'INVALID_DATE', 'date query parameter must use YYYY-MM-DD format.');
+    }
+    try {
+      const orgId = await resolveConsultOrgId();
+      const slots = await getSlotAvailability(orgId, date);
+      return c.json({ success: true, data: { date, slots } });
+    } catch (err) {
+      return handleConsultError(c, err, 'AVAILABILITY_FAILED');
+    }
+  }
+
+  public static async create(c: Context) {
+    const body = await c.req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return failConsult(c, 400, 'INVALID_JSON', 'Request body must be valid JSON.');
+    }
+
+    const clientName = typeof body.clientName === 'string' ? body.clientName.trim() : '';
+    const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+    const phoneDigits = phone.replace(/\D/g, '');
+    const email = typeof body.email === 'string' ? body.email.trim() : '';
+    const preferredDate = typeof body.preferredDate === 'string' ? body.preferredDate.trim() : '';
+    const preferredSlot = typeof body.preferredSlot === 'string' ? body.preferredSlot.trim() : '';
+    const topic =
+      typeof body.topic === 'string' && body.topic.trim()
+        ? body.topic.trim().slice(0, 120)
+        : 'जन्मपत्रिका विश्लेषण';
+    const mode = (
+      typeof body.consultationMode === 'string' ? body.consultationMode.trim() : 'call'
+    ) as ConsultationMode;
+
+    if (clientName.length < 2 || clientName.length > 150) {
+      return failConsult(c, 400, 'INVALID_NAME', 'कृपया अपना पूरा नाम दर्ज करें (2-150 अक्षर)।');
+    }
+    if (phoneDigits.length < 7 || phoneDigits.length > 15) {
+      return failConsult(c, 400, 'INVALID_PHONE', 'कृपया मान्य फ़ोन / WhatsApp नंबर दर्ज करें।');
+    }
+    if (email && !EMAIL_RE.test(email)) {
+      return failConsult(c, 400, 'INVALID_EMAIL', 'कृपया मान्य ईमेल पता दर्ज करें।');
+    }
+    if (!DATE_RE.test(preferredDate)) {
+      return failConsult(c, 400, 'INVALID_DATE', 'कृपया मान्य तिथि चुनें (YYYY-MM-DD)।');
+    }
+    if (!CONSULTATION_SLOTS.includes(preferredSlot as (typeof CONSULTATION_SLOTS)[number])) {
+      return failConsult(c, 400, 'INVALID_SLOT', 'कृपया मान्य समय-स्लॉट चुनें।');
+    }
+    if (!VALID_CONSULTATION_MODES.includes(mode)) {
+      return failConsult(c, 400, 'INVALID_MODE', 'consultationMode must be video, call, or in_person.');
+    }
+
+    try {
+      const orgId = await resolveConsultOrgId();
+      const appointment = await createAppointment(orgId, {
+        userId: optionalUserId(c),
+        serviceSlug: typeof body.serviceSlug === 'string' ? body.serviceSlug : 'initial-callback',
+        clientName,
+        phone,
+        email: email || undefined,
+        birthDate: typeof body.birthDate === 'string' ? body.birthDate.trim().slice(0, 20) : undefined,
+        birthTime: typeof body.birthTime === 'string' ? body.birthTime.trim().slice(0, 20) : undefined,
+        birthPlace: typeof body.birthPlace === 'string' ? body.birthPlace.trim().slice(0, 160) : undefined,
+        latitude: typeof body.latitude === 'number' && Number.isFinite(body.latitude) ? body.latitude : undefined,
+        longitude: typeof body.longitude === 'number' && Number.isFinite(body.longitude) ? body.longitude : undefined,
+        timezoneOffset:
+          typeof body.timezoneOffset === 'number' && Number.isFinite(body.timezoneOffset)
+            ? body.timezoneOffset
+            : 5.5,
+        topic,
+        consultationMode: mode,
+        preferredDate,
+        preferredSlot,
+        notes: typeof body.notes === 'string' ? body.notes.slice(0, 2000) : undefined,
+      });
+      return c.json(
+        { success: true, message: 'परामर्श अपॉइंटमेंट सफलतापूर्वक दर्ज हुआ।', data: { appointment } },
+        201
+      );
+    } catch (err) {
+      return handleConsultError(c, err, 'BOOKING_FAILED');
+    }
+  }
+
+  public static async track(c: Context) {
+    const token = (c.req.param('token') || '').trim();
+    const phoneLast4 = (c.req.query('phoneLast4') || '').trim();
+    if (!token) return failConsult(c, 400, 'TOKEN_REQUIRED', 'Appointment token is required.');
+
+    const clientIp =
+      c.req.header('cf-connecting-ip') ||
+      c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
+      'local';
+    const tokenKey = `astro-track:${clientIp}:${token.toUpperCase()}`;
+    const ipKey = `astro-track-ip:${clientIp}`;
+    if (LoginRateLimiter.checkLockout(tokenKey).locked || LoginRateLimiter.checkLockout(ipKey).locked) {
+      return failConsult(c, 429, 'RATE_LIMITED', 'अत्यधिक प्रयास किए गए। कृपया कुछ मिनट बाद पुनः प्रयास करें।');
+    }
+
+    try {
+      const orgId = await resolveConsultOrgId();
+      const appointment = await trackAppointment(orgId, token, phoneLast4 || undefined, optionalUserId(c));
+      LoginRateLimiter.recordSuccess(tokenKey);
+      return c.json({ success: true, data: { appointment } });
+    } catch (err) {
+      LoginRateLimiter.recordFailure(tokenKey);
+      LoginRateLimiter.recordFailure(ipKey);
+      return handleConsultError(c, err, 'TRACK_FAILED');
+    }
+  }
+
+  public static async mine(c: Context) {
+    const auth = c.get('astrologyAuth') as { userId?: string } | undefined;
+    if (!auth?.userId) return failConsult(c, 401, 'UNAUTHORIZED', 'Authentication required.');
+    try {
+      const orgId = await resolveConsultOrgId();
+      const appointments = await listUserAppointments(orgId, auth.userId);
+      return c.json({ success: true, data: { appointments } });
+    } catch (err) {
+      return handleConsultError(c, err, 'MINE_FAILED');
+    }
+  }
+}

@@ -19,10 +19,11 @@
 ```
 lib/api-client.ts   ← BASE URL config (NEXT_PUBLIC_ASTROLOGY_API_BASE_URL)
 lib/tools.ts        ← har endpoint ka typed wrapper (sirf yahin API hoti hai)
+lib/consultations.ts ← appointment booking, slot availability, tracking & admin APIs
 lib/auth.ts         ← register/login/me/logout + token/API-key storage
 lib/types.ts        ← API response types
-components/*        ← AuthProvider, Navbar, BirthDetailsForm, KundliSvg, …
-app/*               ← pages (landing, auth, dashboard, tools/*)
+components/*        ← AuthProvider, Navbar, BirthDetailsForm, KundliSvg, Consult* …
+app/*               ← pages (landing, auth, dashboard, consult, consult/manage, tools/*)
 ```
 
 **Design rule (Director's direction):** hamari ALAG GANIT SERVICE jab banegi
