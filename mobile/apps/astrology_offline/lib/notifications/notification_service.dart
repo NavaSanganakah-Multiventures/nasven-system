@@ -70,7 +70,9 @@ class NotificationService {
         );
         scheduled++;
       } catch (error) {
-        debugPrint('reminder ${slot.reminderId} could not be scheduled: $error');
+        if (kDebugMode) {
+          debugPrint('reminder ${slot.reminderId} could not be scheduled: $error');
+        }
       }
     }
     return scheduled;

@@ -42,7 +42,9 @@ class ReminderSync {
       );
       return await _notifications.syncReminders(slots);
     } catch (error) {
-      debugPrint('reminder sync failed: $error');
+      if (kDebugMode) {
+        debugPrint('reminder sync failed: $error');
+      }
       return 0;
     }
   }

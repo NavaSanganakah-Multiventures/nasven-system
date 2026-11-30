@@ -2,7 +2,7 @@
 // network transport. Surfaces unexpected DB failures visibly instead of dropping rows silently.
 
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:sqflite/sqflite.dart';
 import '../data/sync_schema.dart';
 
@@ -40,7 +40,9 @@ class OutboxRecorder {
       return rows.first['id'] as String?;
     } on DatabaseException catch (e) {
       if (e.isNoSuchTableError()) return null;
-      debugPrint('[NASVEN-SYNC] syncIdForLocalRow failed: $e');
+      if (kDebugMode) {
+        debugPrint('[NASVEN-SYNC] syncIdForLocalRow failed: $e');
+      }
       rethrow;
     }
   }
@@ -89,7 +91,9 @@ class OutboxRecorder {
       );
     } on DatabaseException catch (e) {
       if (e.isNoSuchTableError()) return;
-      debugPrint('[NASVEN-SYNC] Outbox record failed ($table#$localRowId): $e');
+      if (kDebugMode) {
+        debugPrint('[NASVEN-SYNC] Outbox record failed ($table#$localRowId): $e');
+      }
       rethrow;
     }
   }
