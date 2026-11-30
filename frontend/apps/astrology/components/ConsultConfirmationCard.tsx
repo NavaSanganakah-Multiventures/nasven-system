@@ -1,13 +1,70 @@
 'use client';
 
 import { useState } from 'react';
-import { CalendarCheck, CreditCard, CheckCircle2 } from 'lucide-react';
+import { CalendarCheck, CreditCard, CheckCircle2, CalendarPlus } from 'lucide-react';
 import { openRazorpayCheckout } from '@/lib/billing';
 import {
   createConsultationCheckout,
   verifyConsultationPayment,
   type AppointmentRecord,
 } from '@/lib/consultations';
+
+function formatIcsUtc(dateStr: string, slotStr: string, durationMin = 30): { start: string; end: string } | null {
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec((dateStr || '').trim());
+  if (!dm) return null;
+  const y = Number(dm[1]);
+  const m = Number(dm[2]);
+  const d = Number(dm[3]);
+  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const check = new Date(Date.UTC(y, m - 1, d));
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) return null;
+
+  const match = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec((slotStr || '').trim());
+  if (!match) return null;
+  let hour = Number(match[1]);
+  const min = Number(match[2]);
+  if (hour < 1 || hour > 12 || min < 0 || min > 59) return null;
+  if (match[3].toUpperCase() === 'PM' && hour < 12) hour += 12;
+  if (match[3].toUpperCase() === 'AM' && hour === 12) hour = 0;
+
+  const safeDur = Number.isFinite(durationMin) && durationMin > 0 ? durationMin : 30;
+  // Convert IST (UTC+05:30) to UTC millis cleanly without client TZ dependence
+  const startUtcMs = Date.UTC(y, m - 1, d, hour - 5, min - 30, 0);
+  if (!Number.isFinite(startUtcMs)) return null;
+  const fmt = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  return { start: fmt(startUtcMs), end: fmt(startUtcMs + safeDur * 60_000) };
+}
+
+function downloadConsultationIcs(appt: AppointmentRecord): boolean {
+  const times = formatIcsUtc(appt.preferred_date, appt.preferred_slot, appt.duration_minutes || 30);
+  if (!times) return false;
+  try {
+    const esc = (v: string) => v.replace(/[\\,;]/g, '\\$&').replace(/\r?\n/g, '\\n');
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//NASVEN//Astrology Consultation//EN',
+      'BEGIN:VEVENT',
+      `UID:${appt.token}@nasven.com`,
+      `DTSTART:${times.start}`,
+      `DTEND:${times.end}`,
+      `SUMMARY:${esc(`NASVEN Jyotish परामर्श — ${appt.service_title || appt.topic}`)}`,
+      `DESCRIPTION:${esc(`Token: ${appt.token} | Mode: ${appt.consultation_mode}${appt.meeting_link ? ` | Link: ${appt.meeting_link}` : ''}`)}`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const blob = new Blob([lines], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${appt.token}.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const MODE_LABELS: Record<string, string> = {
   video: 'वीडियो कॉल (Video)',
@@ -26,6 +83,7 @@ export default function ConsultConfirmationCard({
 }) {
   const [paying, setPaying] = useState(false);
   const [payErr, setPayErr] = useState('');
+  const [icsErr, setIcsErr] = useState('');
 
   const feeRupees = Math.round(appointment.fee_paise / 100);
   const needsPayment = appointment.fee_paise > 0 && appointment.payment_status !== 'PAID';
@@ -132,13 +190,28 @@ export default function ConsultConfirmationCard({
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={onReset}
-        className="text-xs text-slate-400 underline-offset-2 hover:text-white hover:underline"
-      >
-        एक और अपॉइंटमेंट बुक करें →
-      </button>
+      <div className="flex flex-wrap items-center gap-4">
+        <button
+          type="button"
+          onClick={() => {
+            setIcsErr('');
+            if (!downloadConsultationIcs(appointment)) {
+              setIcsErr('कैलेंडर फ़ाइल (.ics) बनाने में समस्या आई — तिथि या स्लॉट मान्य नहीं है।');
+            }
+          }}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-amber-500/40 hover:text-amber-300"
+        >
+          <CalendarPlus className="h-3.5 w-3.5" /> कैलेंडर में जोड़ें (.ics)
+        </button>
+        <button
+          type="button"
+          onClick={onReset}
+          className="text-xs text-slate-400 underline-offset-2 hover:text-white hover:underline"
+        >
+          एक और अपॉइंटमेंट बुक करें →
+        </button>
+      </div>
+      {icsErr && <p className="text-xs text-amber-300">{icsErr}</p>}
     </div>
   );
 }

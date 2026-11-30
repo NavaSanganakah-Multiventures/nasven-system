@@ -6,11 +6,13 @@ import { useEffect, useState, FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { fetchMe } from '@/lib/auth';
-import { listKundlis, saveKundli } from '@/lib/tools';
+import { deleteKundli, listKundlis, saveKundli } from '@/lib/tools';
 import { listMyConsultations, type AppointmentRecord } from '@/lib/consultations';
 import { useAuth } from '@/components/AuthProvider';
 import ApiKeyCard from '@/components/ApiKeyCard';
+import CitySearchInput from '@/components/CitySearchInput';
 import MyConsultationsSection from '@/components/MyConsultationsSection';
+import SavedKundlisSection from '@/components/SavedKundlisSection';
 import type { MeResult, SavedKundli } from '@/lib/types';
 
 export default function DashboardPage() {
@@ -20,12 +22,15 @@ export default function DashboardPage() {
   const [kundlis, setKundlis] = useState<SavedKundli[]>([]);
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [kName, setKName] = useState('');
   const [kDob, setKDob] = useState('1990-01-01');
   const [kTob, setKTob] = useState('10:30');
   const [kLat, setKLat] = useState(28.6139);
   const [kLon, setKLon] = useState(77.209);
+  const [kTz, setKTz] = useState(5.5);
+  const [kCity, setKCity] = useState('New Delhi');
   const [kSaveMsg, setKSaveMsg] = useState('');
   const [kSaveErr, setKSaveErr] = useState('');
 
@@ -61,7 +66,7 @@ export default function DashboardPage() {
       timeOfBirth: kTob,
       latitude: kLat,
       longitude: kLon,
-      timezone: 5.5,
+      timezone: kTz,
       chartData: {},
     });
     if (res.success) {
@@ -70,6 +75,23 @@ export default function DashboardPage() {
       listKundlis().then((r) => r.success && r.data && setKundlis(r.data));
     } else {
       setKSaveErr(res.error?.message || 'कुंडली नहीं सहेजी जा सकी।');
+    }
+  };
+
+  const handleDeleteKundli = async (id: string) => {
+    setDeletingId(id);
+    setKSaveErr('');
+    try {
+      const res = await deleteKundli(id);
+      if (res.success) {
+        setKundlis((prev) => prev.filter((item) => item.id !== id));
+      } else {
+        setKSaveErr(res.error?.message || 'कुंडली हटाने में समस्या आई।');
+      }
+    } catch {
+      setKSaveErr('कुंडली हटाने के लिए सर्वर से संपर्क नहीं हो सका।');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -143,6 +165,18 @@ export default function DashboardPage() {
       <section className="mt-8 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
         <h2 className="mb-4 text-lg font-semibold text-white">नई कुंडली सहेजें</h2>
         <form onSubmit={saveK} className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="col-span-2 md:col-span-4">
+            <span className="mb-1 block text-xs text-slate-400">जन्म स्थान चुनें (ऑटो अक्षांश/देशांतर हेतु)</span>
+            <CitySearchInput
+              selectedCityName={kCity}
+              onSelect={(c) => {
+                setKCity(c.name);
+                setKLat(c.lat);
+                setKLon(c.lon);
+                setKTz(c.tz);
+              }}
+            />
+          </div>
           <label className="block">
             <span className="mb-1 block text-xs text-slate-400">नाम</span>
             <input className={inputCls} value={kName} onChange={(e) => setKName(e.target.value)} required />
@@ -155,7 +189,7 @@ export default function DashboardPage() {
             <span className="mb-1 block text-xs text-slate-400">जन्म समय</span>
             <input type="time" className={inputCls} value={kTob} onChange={(e) => setKTob(e.target.value)} required />
           </label>
-          <div className="col-span-2 grid grid-cols-2 gap-3 md:col-span-2">
+          <div className="col-span-2 grid grid-cols-3 gap-2 md:col-span-1">
             <label className="block">
               <span className="mb-1 block text-xs text-slate-400">अक्षांश</span>
               <input type="number" step="any" className={inputCls} value={kLat} onChange={(e) => setKLat(Number(e.target.value))} required />
@@ -163,6 +197,10 @@ export default function DashboardPage() {
             <label className="block">
               <span className="mb-1 block text-xs text-slate-400">देशांतर</span>
               <input type="number" step="any" className={inputCls} value={kLon} onChange={(e) => setKLon(Number(e.target.value))} required />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs text-slate-400">TZ</span>
+              <input type="number" step="any" className={inputCls} value={kTz} onChange={(e) => setKTz(Number(e.target.value))} required />
             </label>
           </div>
           <button
@@ -176,27 +214,11 @@ export default function DashboardPage() {
         {kSaveErr && <p className="mt-3 text-sm text-red-400">{kSaveErr}</p>}
       </section>
 
-      {/* Saved kundlis */}
-      <section className="mt-8">
-        <h2 className="mb-4 text-lg font-semibold text-white">सहेजी गई कुंडलियाँ</h2>
-        {kundlis.length === 0 ? (
-          <p className="text-sm text-slate-500">अभी कोई कुंडली सहेजी नहीं गई है।</p>
-        ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {kundlis.map((k) => (
-              <div key={k.id} className="rounded-xl border border-slate-800 bg-slate-900/40 p-4">
-                <h3 className="mb-1 font-semibold text-white">{k.name}</h3>
-                <p className="text-xs text-slate-400">
-                  {k.date_of_birth} • {k.time_of_birth}
-                </p>
-                <p className="text-xs text-slate-500">
-                  {k.latitude}°, {k.longitude}°
-                </p>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      <SavedKundlisSection
+        kundlis={kundlis}
+        deletingId={deletingId}
+        onDelete={handleDeleteKundli}
+      />
 
       <MyConsultationsSection appointments={appointments} />
     </main>

@@ -15,6 +15,7 @@ const TOOL_LINKS = [
   { href: '/tools/choghadiya', label: 'चौघड़िया' },
   { href: '/tools/matchmaking', label: 'मिलान' },
   { href: '/consult', label: 'परामर्श' },
+  { href: '/pricing', label: 'योजनाएँ' },
 ];
 
 export default function Navbar() {

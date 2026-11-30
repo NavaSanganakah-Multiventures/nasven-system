@@ -17,6 +17,8 @@ export interface VargaInput {
   timezoneOffset?: number;
   lat?: number;
   lon?: number;
+  latitude?: number;
+  longitude?: number;
   method?: string;
 }
 
@@ -46,10 +48,10 @@ export function calculateVargas(input: VargaInput): Record<string, VargaChart> {
     hour = 12,
     minute = 0,
     timezoneOffset = 0,
-    lat = 0,
-    lon = 0,
     method = 'parashari',
   } = input;
+  const lat = input.lat ?? input.latitude ?? 0;
+  const lon = input.lon ?? input.longitude ?? 0;
 
   const tzHours = Math.floor(timezoneOffset);
   const tzMinutes = Math.round((timezoneOffset - tzHours) * 60);

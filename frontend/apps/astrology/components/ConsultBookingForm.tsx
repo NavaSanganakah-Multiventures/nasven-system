@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useState, FormEvent } from 'react';
-import CitySearchInput from '@/components/CitySearchInput';
 import { useAuth } from '@/components/AuthProvider';
+import { POPULAR_CITIES } from '@/components/CitySearchInput';
+import { listKundlis } from '@/lib/tools';
+import type { SavedKundli } from '@/lib/types';
 import {
   createConsultationBooking,
   fetchConsultationServices,
@@ -12,6 +14,7 @@ import {
   type ConsultationService,
   type SlotAvailability,
 } from '@/lib/consultations';
+import ConsultBirthSection from './ConsultBirthSection';
 import ConsultConfirmationCard from './ConsultConfirmationCard';
 import ConsultServiceSlotPicker from './ConsultServiceSlotPicker';
 
@@ -29,10 +32,31 @@ function defaultTomorrow(): string {
   return d.toISOString().slice(0, 10);
 }
 
-export default function ConsultBookingForm({ initialTopic }: { initialTopic?: string }) {
+export interface InitialBirthPrefill {
+  dob?: string;
+  tob?: string;
+  lat?: number;
+  lon?: number;
+  tz?: number;
+}
+
+function resolvePlaceLabel(lat?: number, lon?: number): string {
+  if (lat === undefined || lon === undefined) return 'New Delhi';
+  const hit = POPULAR_CITIES.find((c) => Math.abs(c.lat - lat) < 0.03 && Math.abs(c.lon - lon) < 0.03);
+  return hit ? hit.name : `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`;
+}
+
+export default function ConsultBookingForm({
+  initialTopic,
+  initialBirth,
+}: {
+  initialTopic?: string;
+  initialBirth?: InitialBirthPrefill;
+}) {
   const { user } = useAuth();
   const [services, setServices] = useState<ConsultationService[]>([]);
   const [slots, setSlots] = useState<SlotAvailability[]>([]);
+  const [savedKundlis, setSavedKundlis] = useState<SavedKundli[]>([]);
   const [selectedSlug, setSelectedSlug] = useState('initial-callback');
   const [mode, setMode] = useState<ConsultationMode>('call');
   const [preferredDate, setPreferredDate] = useState(defaultTomorrow);
@@ -42,12 +66,12 @@ export default function ConsultBookingForm({ initialTopic }: { initialTopic?: st
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState<string | null>(null);
   const [topic, setTopic] = useState(initialTopic || TOPICS[0]);
-  const [birthDate, setBirthDate] = useState('');
-  const [birthTime, setBirthTime] = useState('');
-  const [birthPlace, setBirthPlace] = useState('New Delhi');
-  const [lat, setLat] = useState<number>(28.6139);
-  const [lon, setLon] = useState<number>(77.209);
-  const [tz, setTz] = useState<number>(5.5);
+  const [birthDate, setBirthDate] = useState(initialBirth?.dob || '');
+  const [birthTime, setBirthTime] = useState(initialBirth?.tob || '');
+  const [birthPlace, setBirthPlace] = useState(() => resolvePlaceLabel(initialBirth?.lat, initialBirth?.lon));
+  const [lat, setLat] = useState<number>(initialBirth?.lat ?? 28.6139);
+  const [lon, setLon] = useState<number>(initialBirth?.lon ?? 77.209);
+  const [tz, setTz] = useState<number>(initialBirth?.tz ?? 5.5);
   const [notes, setNotes] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
@@ -56,6 +80,17 @@ export default function ConsultBookingForm({ initialTopic }: { initialTopic?: st
 
   const resolvedClientName = clientName ?? user?.name ?? '';
   const resolvedEmail = email ?? user?.email ?? '';
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    listKundlis().then((res) => {
+      if (active && res.success && res.data) setSavedKundlis(res.data);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   useEffect(() => {
     fetchConsultationServices().then((res) => {
@@ -173,42 +208,31 @@ export default function ConsultBookingForm({ initialTopic }: { initialTopic?: st
         </label>
       </div>
 
-      {/* 4. Optional Birth Details */}
-      <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-4 space-y-3">
-        <p className="text-xs font-semibold text-slate-300">3️⃣ जन्म विवरण (वैकल्पिक — कुंडली तैयारी हेतु)</p>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">जन्म तिथि</span>
-            <input type="date" className={inputCls} value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">जन्म समय</span>
-            <input type="time" className={inputCls} value={birthTime} onChange={(e) => setBirthTime(e.target.value)} />
-          </label>
-          <div>
-            <span className="mb-1 block text-xs text-slate-400">जन्म स्थान</span>
-            <CitySearchInput
-              selectedCityName={birthPlace}
-              onSelect={(c) => {
-                setBirthPlace(c.name);
-                setLat(c.lat);
-                setLon(c.lon);
-                setTz(c.tz);
-              }}
-            />
-          </div>
-        </div>
-        <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">आपका प्रश्न या विशेष विवरण</span>
-          <textarea
-            rows={2}
-            className={inputCls}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="अपनी प्रमुख जिज्ञासा संक्षेप में लिखें…"
-          />
-        </label>
-      </div>
+      <ConsultBirthSection
+        savedKundlis={savedKundlis}
+        birthDate={birthDate}
+        setBirthDate={setBirthDate}
+        birthTime={birthTime}
+        setBirthTime={setBirthTime}
+        birthPlace={birthPlace}
+        onSelectCity={(c) => {
+          setBirthPlace(c.name);
+          setLat(c.lat);
+          setLon(c.lon);
+          setTz(c.tz);
+        }}
+        notes={notes}
+        setNotes={setNotes}
+        onPickSaved={(picked) => {
+          setBirthDate(picked.date_of_birth);
+          setBirthTime(picked.time_of_birth);
+          setBirthPlace(resolvePlaceLabel(picked.latitude, picked.longitude));
+          setLat(picked.latitude);
+          setLon(picked.longitude);
+          setTz(picked.timezone);
+        }}
+        inputCls={inputCls}
+      />
 
       {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
 

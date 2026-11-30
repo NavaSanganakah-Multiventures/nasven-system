@@ -20,14 +20,24 @@ import {
   Calendar,
   HelpCircle,
   FileText,
+  Grid3x3,
+  Layers,
+  BookOpen,
+  GitBranch,
+  Globe,
 } from 'lucide-react';
 import ToolShell from '@/components/ToolShell';
 
 const TOOLS = [
   { href: '/tools/report', icon: FileText, title: 'सम्पूर्ण जन्मपत्रिका PDF', desc: 'नासा परिशुद्ध लग्न, महादशा, शुभ योग, दोष परिहार व रत्न परामर्श PDF' },
   { href: '/tools/astro', icon: Orbit, title: 'कुंडली व ग्रह स्पष्ट', desc: 'ग्रह स्थिति, षड्बल, भाव चलित + SVG चक्र (D1-D60)' },
+  { href: '/tools/varga', icon: Layers, title: 'षोडशवर्ग चार्ट (D1-D60)', desc: 'नवमांश (D9), दशमांश (D10), होरा व 16 विभागीय कुंडलियां' },
+  { href: '/tools/ashtakavarga', icon: Grid3x3, title: 'अष्टकवर्ग (SAV / BAV)', desc: '12 भाव बिंदु तालिका एवं सप्त-ग्रह भिन्नाष्टकवर्ग विश्लेषण' },
   { href: '/tools/yogas', icon: Sparkles, title: 'वैदिक योग व दोष', desc: 'पंचमहापुरुष, राजयोग, धनयोग, मांगलिक व कालसर्प दोष परिहार' },
   { href: '/tools/sadesati', icon: Shield, title: 'शनि साढ़े साती व ढैया', desc: 'साढ़े साती के 3 चरण, कंटक/अष्टम शनि व जीवन चक्र' },
+  { href: '/tools/lalkitab', icon: BookOpen, title: 'लाल किताब चक्र', desc: 'कालपुरुष सिद्धांत से नवग्रहों के लाल किताब भाव व राशि फल' },
+  { href: '/tools/bnn', icon: GitBranch, title: 'भृगु नंदी नाड़ी (BNN)', desc: 'जन्म-तिथि आधारित नाड़ी योग, गुरु आयु प्रगति व करियर-विवाह' },
+  { href: '/tools/ephemeris', icon: Globe, title: 'खगोलीय एफेमेरिस व मंदोच्च', desc: 'दैनिक ग्रह अंश, वक्री/मार्गी गति, पृथ्वी से दूरी (AU) व अप्सिस' },
   { href: '/tools/choghadiya', icon: Sun, title: 'चौघड़िया व होरा', desc: 'दिन/रात चौघड़िया, 24 होरा, राहुकाल व शुभ मुहूर्त' },
   { href: '/tools/kp-jaimini', icon: Compass, title: 'के.पी. व जैमिनी ज्योतिष', desc: 'सब-लॉर्ड, 4-स्तरीय कारक, आत्मकारक (AK) व आरूढ़ पद' },
   { href: '/tools/varshphal', icon: Calendar, title: 'ताजिक वर्षफल', desc: 'सौर वापसी, मुन्था, वर्षेश, ताजिक योग व सहम' },
