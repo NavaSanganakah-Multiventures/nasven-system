@@ -118,15 +118,27 @@ export function isMoneyBearingEnvelope(
   return false;
 }
 
+function normMoney(raw: unknown): string {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? String(raw) : 'INVALID';
+  if (typeof raw === 'string') {
+    const cleaned = raw.replace(/,/g, '').trim();
+    if (!cleaned) return '0';
+    const num = Number(cleaned);
+    return Number.isFinite(num) ? String(num) : raw.trim();
+  }
+  return String(Number(raw ?? 0));
+}
+
 function moneyFingerprint(table: string, payload: Record<string, unknown>): string {
   if (table === 'books_invoices') {
     return [
-      Number(payload.total_amount ?? 0),
-      Number(payload.tax_amount ?? 0),
-      Number(payload.paid_amount ?? 0),
+      normMoney(payload.total_amount),
+      normMoney(payload.tax_amount),
+      normMoney(payload.paid_amount),
+      JSON.stringify(payload.line_items ?? []),
     ].join('|');
   }
-  return String(Number(payload.fee_paise ?? 0));
+  return normMoney(payload.fee_paise);
 }
 
 export function decidePushAction(

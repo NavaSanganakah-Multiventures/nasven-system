@@ -8,7 +8,7 @@ import 'package:sqflite/sqflite.dart';
 import 'remote_row_mapper.dart';
 import 'sync_envelope.dart';
 
-Future<int?> resolveLocalClientId(Database db, Map<String, Object?> payload) async {
+Future<int?> resolveLocalClientId(DatabaseExecutor db, Map<String, Object?> payload) async {
   final syncId = payload['client_sync_id'] as String?;
   if (syncId != null && syncId.isNotEmpty) {
     final rows = await db.query(
@@ -25,7 +25,7 @@ Future<int?> resolveLocalClientId(Database db, Map<String, Object?> payload) asy
   return (payload['client_id'] as num?)?.toInt();
 }
 
-Future<void> _deferRemote(Database db, SyncEnvelope remote) async {
+Future<void> _deferRemote(DatabaseExecutor db, SyncEnvelope remote) async {
   await db.insert(
     'sync_deferred_remote',
     <String, Object?>{
@@ -42,7 +42,11 @@ Future<void> _deferRemote(Database db, SyncEnvelope remote) async {
 }
 
 Future<void> _retryDeferred(Database db) async {
-  final rows = await db.query('sync_deferred_remote', orderBy: 'updated_at ASC');
+  final rows = await db.query(
+    'sync_deferred_remote',
+    orderBy: 'updated_at ASC',
+    limit: 100,
+  );
   for (final r in rows) {
     final payload = (jsonDecode(r['payload_json'] as String) as Map).cast<String, Object?>();
     final env = SyncEnvelope(
@@ -56,12 +60,25 @@ Future<void> _retryDeferred(Database db) async {
     );
     final clientId = await resolveLocalClientId(db, env.payload);
     if (clientId == null) continue;
-    await db.delete('sync_deferred_remote', where: 'id = ?', whereArgs: [env.id]);
-    await applyRemoteEnvelope(db, env);
+    await db.transaction((txn) async {
+      await _applySingleEnvelope(txn, env, preResolvedClientId: clientId);
+      await txn.delete('sync_deferred_remote', where: 'id = ?', whereArgs: [env.id]);
+    });
   }
 }
 
 Future<void> applyRemoteEnvelope(Database db, SyncEnvelope remote) async {
+  final appliedClient = await _applySingleEnvelope(db, remote);
+  if (appliedClient) {
+    await _retryDeferred(db);
+  }
+}
+
+Future<bool> _applySingleEnvelope(
+  DatabaseExecutor db,
+  SyncEnvelope remote, {
+  int? preResolvedClientId,
+}) async {
   final existing = await db.query(
     'sync_outbox',
     columns: const ['local_row_id'],
@@ -79,10 +96,11 @@ Future<void> applyRemoteEnvelope(Database db, SyncEnvelope remote) async {
       localRowId = await db.insert('clients', row);
     }
   } else if (remote.table == 'consultations') {
-    final clientId = await resolveLocalClientId(db, remote.payload);
+    final clientId =
+        preResolvedClientId ?? await resolveLocalClientId(db, remote.payload);
     if (clientId == null) {
       await _deferRemote(db, remote);
-      return;
+      return false;
     }
     final row = remoteToConsultationRow(remote, clientId);
     if (localRowId != null) {
@@ -95,10 +113,11 @@ Future<void> applyRemoteEnvelope(Database db, SyncEnvelope remote) async {
       await db.delete('reminders', where: 'id = ?', whereArgs: [localRowId]);
     } else if (!remote.isDeleted) {
       final hasClientSyncRef = (remote.payload['client_sync_id'] as String?)?.isNotEmpty ?? false;
-      final clientId = await resolveLocalClientId(db, remote.payload);
+      final clientId =
+          preResolvedClientId ?? await resolveLocalClientId(db, remote.payload);
       if (hasClientSyncRef && clientId == null) {
         await _deferRemote(db, remote);
-        return;
+        return false;
       }
       final row = remoteToReminderRow(remote, clientId);
       if (localRowId != null) {
@@ -125,7 +144,5 @@ Future<void> applyRemoteEnvelope(Database db, SyncEnvelope remote) async {
     conflictAlgorithm: ConflictAlgorithm.replace,
   );
 
-  if (remote.table == 'clients' && localRowId != null) {
-    await _retryDeferred(db);
-  }
+  return remote.table == 'clients' && localRowId != null;
 }

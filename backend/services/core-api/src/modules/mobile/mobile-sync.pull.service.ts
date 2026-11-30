@@ -65,7 +65,7 @@ export async function pullMobileChanges(input: {
   return db.isMock
     ? runPull((t, p) => db.query(t, p))
     : db.transaction(async (q) => {
-        await q('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        await q('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
         return runPull(q);
       });
 }
