@@ -38,7 +38,7 @@ export async function refreshAdminToken(): Promise<string | null> {
   return adminRefreshPromise;
 }
 
-async function adminFetch(url: string, init: RequestInit = {}): Promise<Response> {
+export async function adminFetch(url: string, init: RequestInit = {}): Promise<Response> {
   const reqInit: RequestInit = { credentials: 'include', ...init };
   let res = await fetch(url, reqInit);
   if (res.status === 401 && typeof window !== 'undefined') {
