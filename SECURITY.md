@@ -26,4 +26,4 @@ GitHub repository secrets. If you find what looks like a live key in the code or
 in the history, treat it as urgent and mail us — we rotate first and clean up
 after, because a value that reached a commit is already public.
 
-See `rules/12-no-secrets-in-repo.md` for how we keep it that way.
+See `rules/19-no-secrets-in-repo.md` for how we keep it that way.

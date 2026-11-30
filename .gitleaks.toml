@@ -57,7 +57,7 @@ paths = [
   '''docs/secrets-backup\.md$''',
   '''secrets/README\.md$''',
   '''rules/07-secrets-and-env\.md$''',
-  '''rules/12-no-secrets-in-repo\.md$''',
+  '''rules/19-no-secrets-in-repo\.md$''',
   '''\.gitleaks\.toml$''',
 ]
 
