@@ -7,6 +7,7 @@
 import { Context, Next } from 'hono';
 import { CryptoEngine, TokenPayload } from '../core/security/crypto';
 import { db } from '../core/db/pool';
+import { touchUserSession } from '../modules/auth/org-resolution.helper';
 
 export interface AuthenticatedUser extends TokenPayload {
   token: string;
@@ -38,10 +39,22 @@ export async function authMiddleware(c: Context, next: Next) {
 
     // Enforce 2-Hour Inactivity Session Window when sessionId is present
     if (payload.sessionId) {
-      const sessionRes = await db.query(
-        `SELECT last_active_at, expires_at FROM user_sessions WHERE id = $1`,
-        [payload.sessionId]
-      );
+      let sessionRes;
+      try {
+        sessionRes = await db.query(
+          `SELECT last_active_at, expires_at FROM user_sessions WHERE id = $1`,
+          [payload.sessionId]
+        );
+      } catch (err: any) {
+        if (err?.message?.includes('last_active_at')) {
+          sessionRes = await db.query(
+            `SELECT created_at AS last_active_at, expires_at FROM user_sessions WHERE id = $1`,
+            [payload.sessionId]
+          );
+        } else {
+          throw err;
+        }
+      }
 
       if (sessionRes.rows.length === 0) {
         return c.json(
@@ -58,7 +71,7 @@ export async function authMiddleware(c: Context, next: Next) {
 
       const { last_active_at, expires_at } = sessionRes.rows[0];
       const now = Date.now();
-      const lastActiveTime = new Date(last_active_at).getTime();
+      const lastActiveTime = new Date(last_active_at || expires_at).getTime();
 
       if (now - lastActiveTime > INACTIVITY_TIMEOUT_MS || new Date(expires_at).getTime() < now) {
         db.query(`DELETE FROM user_sessions WHERE id = $1`, [payload.sessionId]).catch(() => {});
@@ -76,13 +89,7 @@ export async function authMiddleware(c: Context, next: Next) {
 
       // Slide inactivity window: update last_active_at if more than 1 minute has elapsed
       if (now - lastActiveTime > ACTIVITY_THROTTLE_MS) {
-        db.query(
-          `UPDATE user_sessions
-           SET last_active_at = CURRENT_TIMESTAMP,
-               expires_at = CURRENT_TIMESTAMP + INTERVAL '2 hours'
-           WHERE id = $1`,
-          [payload.sessionId]
-        ).catch(() => {});
+        touchUserSession(payload.sessionId).catch(() => {});
       }
     }
 

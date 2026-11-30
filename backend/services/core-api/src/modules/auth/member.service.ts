@@ -28,6 +28,11 @@ export class MemberService {
     role: string,
     password?: string
   ) {
+    const orgCheck = await db.query('SELECT id FROM organizations WHERE id = $1', [orgId]);
+    if (orgCheck.rows.length === 0) {
+      throw new Error(`Organization ${orgId} not found`);
+    }
+
     const emailNorm = email.toLowerCase().trim();
     let userId: string;
 
