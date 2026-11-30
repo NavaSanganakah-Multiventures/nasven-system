@@ -33,6 +33,7 @@ import { aiStaffRouter } from './modules/ai-staff/ai-staff.routes';
 import { portalRouter } from './modules/portal/portal.routes';
 import { paymentsRouter } from './modules/payments/payments.routes';
 import { publicRouter } from './modules/public/public.routes';
+import { mobileRouter } from './modules/mobile/mobile.routes';
 import { db } from './core/db/pool';
 
 export const app = new Hono();
@@ -132,6 +133,7 @@ app.route('/api/v1/marketplace', marketplaceRouter);
 app.route('/api/v1/ai-staff', aiStaffRouter);
 app.route('/api/v1/portal', portalRouter);
 app.route('/api/v1/payments', paymentsRouter);
+app.route('/api/v1/mobile', mobileRouter);
 
 // Standard 404 Handler
 app.notFound((c) => {

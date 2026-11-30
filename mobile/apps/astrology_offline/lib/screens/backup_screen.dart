@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import '../data/backup_service.dart';
 import '../data/backup_vault.dart';
+import '../widgets/cloud_sync_card.dart';
 import '../widgets/passphrase_prompt.dart';
 import 'backup_restore_flow.dart';
 
@@ -115,55 +116,17 @@ class _BackupScreenState extends State<BackupScreen> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                _buildSyncCard(),
+                CloudSyncCard(
+                  config: _config,
+                  onToggleSync: _toggleSync,
+                  onDataSynced: _load,
+                ),
                 const SizedBox(height: 16),
                 _buildBackupCard(),
                 const SizedBox(height: 16),
                 _buildStatsCard(),
               ],
             ),
-    );
-  }
-
-  Widget _buildSyncCard() {
-    final colors = Theme.of(context).colorScheme;
-    return Card(
-      elevation: 0,
-      color: colors.primaryContainer.withAlpha(80),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colors.primary.withAlpha(50)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.sync_lock, color: colors.primary),
-                const SizedBox(width: 8),
-                const Text('संप्रभु क्लाउड सिंक (Rule 17)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              ],
-            ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('क्लाउड सिंक सक्रिय (Cloud Sync)'),
-              subtitle: Text(
-                _config.isSyncEnabled
-                    ? 'सिंक डिफ़ॉल्ट सक्रिय है। जब आवश्यक हो तो बंद कर सकते हैं।'
-                    : 'सिंक बंद है — 100% एयर-गैप सुरक्षा। कोई डेटा डिवाइस से बाहर नहीं जाएगा।',
-                style: const TextStyle(fontSize: 12),
-              ),
-              value: _config.isSyncEnabled,
-              onChanged: _toggleSync,
-            ),
-            const Divider(height: 16),
-            Text('सर्वर URL: ${_config.serverUrl}', style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
-          ],
-        ),
-      ),
     );
   }
 

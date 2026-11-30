@@ -1,6 +1,7 @@
 // Repository layer for Consultations and Reminders (CRM) in NASVEN Jyotish.
 
 import 'package:sqflite/sqflite.dart';
+import '../sync/outbox_recorder.dart';
 import 'app_database.dart';
 import 'consultation.dart';
 import 'reminder.dart';
@@ -40,6 +41,19 @@ class CrmRepository {
       createdAt: consultation.createdAt.isEmpty ? now : consultation.createdAt,
     );
     final id = await db.insert('consultations', c.toRow(includeId: false));
+    final clientSyncId = await OutboxRecorder.syncIdForLocalRow(db, 'clients', c.clientId);
+    final payload = <String, Object?>{
+      ...c.toRow(includeId: false),
+      if (clientSyncId != null) 'client_sync_id': clientSyncId,
+    };
+    await OutboxRecorder.record(
+      db,
+      table: 'consultations',
+      localRowId: id,
+      payload: payload,
+      createdAt: c.createdAt,
+      updatedAt: now,
+    );
 
     // Automatically create a followup reminder if follow_up_on is set
     if (c.followUpOn != null && c.followUpOn!.isNotEmpty) {
@@ -81,21 +95,70 @@ class CrmRepository {
     final r = reminder.copyWith(
       createdAt: reminder.createdAt.isEmpty ? now : reminder.createdAt,
     );
-    return db.insert('reminders', r.toRow(includeId: false));
+    final id = await db.insert('reminders', r.toRow(includeId: false));
+    final clientSyncId = r.clientId != null
+        ? await OutboxRecorder.syncIdForLocalRow(db, 'clients', r.clientId!)
+        : null;
+    await OutboxRecorder.record(
+      db,
+      table: 'reminders',
+      localRowId: id,
+      payload: <String, Object?>{
+        ...r.toRow(includeId: false),
+        if (clientSyncId != null) 'client_sync_id': clientSyncId,
+      },
+      createdAt: r.createdAt,
+      updatedAt: now,
+    );
+    return id;
   }
 
   Future<int> setReminderDone(int id, bool done) async {
     final db = await _db;
-    return db.update(
+    final count = await db.update(
       'reminders',
       {'is_done': done ? 1 : 0},
       where: 'id = ?',
       whereArgs: [id],
     );
+    if (count > 0) {
+      final rows = await db.query('reminders', where: 'id = ?', whereArgs: [id], limit: 1);
+      if (rows.isNotEmpty) {
+        final r = Reminder.fromRow(rows.first);
+        final clientSyncId = r.clientId != null
+            ? await OutboxRecorder.syncIdForLocalRow(db, 'clients', r.clientId!)
+            : null;
+        await OutboxRecorder.record(
+          db,
+          table: 'reminders',
+          localRowId: id,
+          payload: <String, Object?>{
+            ...r.toRow(includeId: false),
+            if (clientSyncId != null) 'client_sync_id': clientSyncId,
+          },
+          createdAt: r.createdAt,
+          updatedAt: DateTime.now().toUtc().toIso8601String(),
+        );
+      }
+    }
+    return count;
   }
 
   Future<int> deleteReminder(int id) async {
     final db = await _db;
+    final rows = await db.query('reminders', where: 'id = ?', whereArgs: [id], limit: 1);
+    if (rows.isNotEmpty) {
+      final r = Reminder.fromRow(rows.first);
+      await OutboxRecorder.record(
+        db,
+        table: 'reminders',
+        localRowId: id,
+        payload: r.toRow(includeId: false),
+        createdAt: r.createdAt,
+        updatedAt: DateTime.now().toUtc().toIso8601String(),
+        isDeleted: true,
+      );
+    }
     return db.delete('reminders', where: 'id = ?', whereArgs: [id]);
   }
 }

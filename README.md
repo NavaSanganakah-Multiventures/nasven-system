@@ -138,6 +138,11 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Sub-10ms Inbound Webhook Ingestion:** Inbound webhooks (`POST /api/v1/marketplace/webhooks/:slug`) verify HMAC-SHA256 signatures, parse inbound messages, and log to `extension_activity_logs` in sub-10ms.
 * **Dedicated Marketplace Portal (`frontend/apps/marketplace` on Port 3106):** 1-Click browsing, credential configuration, webhook endpoint display, and real-time communication audit trail at `marketplace.nasven.com`.
 
+### J. Sovereign Offline Mobile Architecture & Delta Sync (Rule 17)
+* **100% Offline-First Mobile App (`mobile/apps/astrology_offline`):** Operates with zero internet connectivity via local SQLite (`schema.sql` v1 + additive `sync_schema.dart` v2 outbox), Pure-Dart Vedic calculations, and AES-256-GCM encrypted backups.
+* **Sovereign Delta Sync API (`/api/v1/mobile/sync/*`):** Bidirectional delta push/pull (`mobile_sync_records`, `sync_audit_logs` via migration `0054`) with strict JWT `org_id` isolation, microsecond server-clock cursors, deletion permanence, manual conflict flagging for money-bearing rows, and automatic `crm_contacts` cross-module sync for `clients`.
+* **Instant Air-Gap Toggle:** Turning Cloud Sync OFF executes zero background or foreground network requests cleanly.
+
 ---
 
 ## 3. Getting Started & Development Commands
