@@ -60,17 +60,15 @@ jobs:
         run: |
           node -e '
             const u = new URL(process.env.NEON_DATABASE_URL);
-            let host = u.hostname;
-            if (host.includes("-pooler")) {
-              host = host.replace("-pooler", "");
-            }
+            const host = u.hostname.replace(/-pooler/gi, "");
+            const sslmode = u.searchParams.get("sslmode") || "require";
             const vars = {
               PGHOST: host,
               PGPORT: u.port || "5432",
               PGUSER: decodeURIComponent(u.username),
               PGPASSWORD: decodeURIComponent(u.password),
               PGDATABASE: decodeURIComponent(u.pathname.replace(/^\//, "")),
-              PGSSLMODE: "require",
+              PGSSLMODE: sslmode,
             };
             for (const [k, v] of Object.entries(vars)) console.log(`${k}=${v}`);
           ' >> "$GITHUB_ENV"

@@ -29,11 +29,19 @@ export class NodeDbAdapter implements DbAdapter {
       return null;
     }
 
-    const isRemote = env.DB_HOST !== '127.0.0.1' && env.DB_HOST !== 'localhost';
+    const localHosts = new Set(['127.0.0.1', 'localhost', '::1', '0.0.0.0', 'host.docker.internal']);
+    const isLocal = localHosts.has(env.DB_HOST);
+    const sslMode = process.env.PGSSLMODE?.toLowerCase();
     const useSsl =
-      process.env.PGSSLMODE === 'require' ||
       process.env.DB_SSL === 'true' ||
-      isRemote;
+      sslMode === 'require' ||
+      sslMode === 'verify-ca' ||
+      sslMode === 'verify-full' ||
+      (!isLocal && sslMode !== 'disable');
+
+    const rejectUnauthorized =
+      process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' &&
+      sslMode !== 'no-verify';
 
     this.pool = new Pool({
       host: env.DB_HOST,
@@ -41,7 +49,7 @@ export class NodeDbAdapter implements DbAdapter {
       database: env.DB_NAME,
       user: env.DB_USER,
       password: password || 'dev-local-password-change-me',
-      ssl: useSsl ? { rejectUnauthorized: false } : false,
+      ssl: useSsl ? { rejectUnauthorized } : false,
       max: env.DB_POOL_MAX,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 5000,
