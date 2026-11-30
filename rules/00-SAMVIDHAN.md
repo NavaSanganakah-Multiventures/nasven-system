@@ -56,6 +56,8 @@
 | `15-observability.md` | Metrics, logs, correlation ids, `/metrics` lockdown, alerts (one stack only) |
 | `16-client-portal.md` | Client Portal — native portal module, client-owned third-party exception (GitHub App, client Cloudflare), credential custody, offboarding |
 | `17-sovereign-offline-mobile-sync.md` | Sovereign Offline Mobile Architecture & Sync Protocol (monorepo `mobile/apps/`, 100% offline-first, default ON sync with sovereign user air-gap override, delta sync) |
+| `18-runtime-portability.md` | Dual Runtime & Portability (`workers` and `node-vps`, adapter boundary under `core/adapters/`) |
+| `19-no-secrets-in-repo.md` | No secrets in git history, secret scan rules, rotation & allowlist policy |
 
 ## 4. Enforcement (नियम लागू करना)
 

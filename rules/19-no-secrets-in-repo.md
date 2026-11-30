@@ -1,4 +1,4 @@
-# 12 — No secrets in the repository
+# 19 — No secrets in the repository
 
 Status: **enforced** · Applies to every branch, every contributor, every app.
 
