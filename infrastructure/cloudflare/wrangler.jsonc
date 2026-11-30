@@ -54,18 +54,6 @@
     }
   ],
 
-  // Replaces the 5-second EventDispatcher setInterval (Cron minimum is 60s).
-  "queues": {
-    "producers": [{ "binding": "DISPATCH_QUEUE", "queue": "nasven-dispatch" }],
-    "consumers": [
-      {
-        "queue": "nasven-dispatch",
-        "max_batch_size": 10,
-        "max_batch_timeout": 5
-      }
-    ]
-  },
-
   // Housekeeping only: old logs, audit pruning, outbox sweep.
   "triggers": {
     // Cron's minimum interval is 60s, so this is the fastest the outbox can be
