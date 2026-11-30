@@ -25,6 +25,7 @@ import nodemailer, { Transporter } from 'nodemailer';
 import { env } from '../../config/env';
 import { db } from '../../db/pool';
 import { CryptoEngine } from '../../security/crypto';
+import { logger } from '../../observability/logger';
 import type { MailAdapter, MailMessage, MailResult } from './index';
 
 interface ResolvedTransport {
@@ -120,10 +121,10 @@ export class WorkersMailAdapter implements MailAdapter {
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      console.warn(
-        `[MAILER] Custom SMTP lookup failed for org ${orgId || 'system'}: ${message}. ` +
-          'Falling back to the system master mailer.'
-      );
+      logger.warn('mailer.custom_smtp_fallback', {
+        org_id: orgId || 'system',
+        error: message,
+      });
     }
 
     const from = `"${env.SMTP_FROM_NAME}" <${env.SMTP_FROM_EMAIL}>`;
