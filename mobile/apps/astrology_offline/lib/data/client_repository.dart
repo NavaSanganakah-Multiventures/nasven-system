@@ -3,6 +3,7 @@
 // Encapsulates all SQLite queries against the 'clients' table.
 
 import 'package:sqflite/sqflite.dart';
+import '../sync/outbox_recorder.dart';
 import 'app_database.dart';
 import 'client.dart';
 
@@ -56,14 +57,25 @@ class ClientRepository {
   Future<int> insertClient(Client client) async {
     final db = await _db;
     final now = DateTime.now().toUtc().toIso8601String();
+    final createdAt = client.createdAt.isEmpty ? now : client.createdAt;
     final clientWithTimestamps = client.copyWith(
-      createdAt: client.createdAt.isEmpty ? now : client.createdAt,
+      createdAt: createdAt,
       updatedAt: now,
     );
-    return db.insert(
+    final id = await db.insert(
       'clients',
       clientWithTimestamps.toRow(includeId: false),
     );
+    await OutboxRecorder.record(
+      db,
+      table: 'clients',
+      localRowId: id,
+      payload: clientWithTimestamps.copyWith(id: id).toRow(includeId: false),
+      createdAt: createdAt,
+      updatedAt: now,
+      isDeleted: clientWithTimestamps.isArchived,
+    );
+    return id;
   }
 
   Future<int> updateClient(Client client) async {
@@ -73,18 +85,30 @@ class ClientRepository {
     final db = await _db;
     final now = DateTime.now().toUtc().toIso8601String();
     final updated = client.copyWith(updatedAt: now);
-    return db.update(
+    final count = await db.update(
       'clients',
       updated.toRow(includeId: false),
       where: 'id = ?',
       whereArgs: [client.id],
     );
+    if (count > 0) {
+      await OutboxRecorder.record(
+        db,
+        table: 'clients',
+        localRowId: client.id!,
+        payload: updated.toRow(includeId: false),
+        createdAt: updated.createdAt,
+        updatedAt: now,
+        isDeleted: updated.isArchived,
+      );
+    }
+    return count;
   }
 
   Future<int> setArchived(int id, bool archived) async {
     final db = await _db;
     final now = DateTime.now().toUtc().toIso8601String();
-    return db.update(
+    final count = await db.update(
       'clients',
       {
         'is_archived': archived ? 1 : 0,
@@ -93,6 +117,22 @@ class ClientRepository {
       where: 'id = ?',
       whereArgs: [id],
     );
+    if (count > 0) {
+      final rows = await db.query('clients', where: 'id = ?', whereArgs: [id], limit: 1);
+      final payload = rows.isNotEmpty
+          ? Client.fromRow(rows.first).toRow(includeId: false)
+          : <String, Object?>{'is_archived': archived ? 1 : 0, 'updated_at': now};
+      await OutboxRecorder.record(
+        db,
+        table: 'clients',
+        localRowId: id,
+        payload: payload,
+        createdAt: (rows.isNotEmpty ? rows.first['created_at'] as String? : null) ?? now,
+        updatedAt: now,
+        isDeleted: archived,
+      );
+    }
+    return count;
   }
 
   Future<int> countClients({bool includeArchived = false}) async {

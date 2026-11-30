@@ -302,6 +302,16 @@ jobs:
           PGPASSWORD: 'NasvenDB@2026Secure'
         run: npx tsx backend/tests/test-ai-copilot-and-universal-mesh.ts
 
+      - name: Execute Mobile Offline Sync Suite
+        env:
+          USE_REAL_DB: 'true'
+          PGHOST: '127.0.0.1'
+          PGPORT: '5432'
+          PGDATABASE: 'nasven_db'
+          PGUSER: 'nasven_user'
+          PGPASSWORD: 'NasvenDB@2026Secure'
+        run: npx tsx backend/tests/test-mobile-sync.ts
+
       - name: Execute Astrology Consultations & Appointment Suite
         env:
           USE_REAL_DB: 'true'

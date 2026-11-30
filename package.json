@@ -27,6 +27,7 @@
     "test:portal-runs": "tsx backend/tests/test-portal-runs-and-deployments.ts",
     "test:org-hygiene": "tsx backend/tests/test-org-hygiene.ts",
     "test:public-site": "tsx backend/tests/test-public-site-api.ts",
+    "test:mobile-sync": "tsx backend/tests/test-mobile-sync.ts",
     "flag:test-orgs": "tsx backend/scripts/flag-test-orgs.ts",
     "test:ai-staff-approvals": "tsx backend/tests/test-ai-staff-approvals.ts",
     "test:ai-providers": "tsx backend/tests/test-ai-providers.ts",

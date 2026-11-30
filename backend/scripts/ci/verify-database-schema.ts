@@ -72,6 +72,9 @@ const REQUIRED_TABLES = [
   // Astrology Consultancy & Appointments (Migration 0053)
   'astrology_consultation_services',
   'astrology_appointments',
+  // Sovereign Offline Mobile Delta Sync (Migration 0054)
+  'mobile_sync_records',
+  'sync_audit_logs',
 ];
 
 // Tables that MUST enforce org_id for multi-tenancy isolation
@@ -105,6 +108,8 @@ const MULTI_TENANT_TABLES = [
   'ai_chat_messages',
   'astrology_consultation_services',
   'astrology_appointments',
+  'mobile_sync_records',
+  'sync_audit_logs',
 ];
 
 // High-Performance Composite B-Tree Indexes required by NASVEN
@@ -137,6 +142,9 @@ const EXPECTED_INDEXES = [
   'idx_crm_activities_org_contact',
   'idx_astro_consult_services_org',
   'idx_astro_appointments_org_created',
+  'idx_mobile_sync_org_updated',
+  'idx_mobile_sync_org_created',
+  'idx_sync_audit_org_created',
 ];
 
 async function verifyDatabaseSchema() {

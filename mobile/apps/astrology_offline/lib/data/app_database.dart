@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'sql_splitter.dart';
+import 'sync_schema.dart';
 
 /// The one and only astrologer who owns this phone.
 class AstrologerProfile {
@@ -65,7 +66,7 @@ class AppDatabase {
   static final AppDatabase instance = AppDatabase._();
 
   /// Bump only with a migration written in `onUpgrade`. Never silently.
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 2;
 
   static const String _dbFileName = 'nasven_jyotish.db';
 
@@ -84,10 +85,13 @@ class AppDatabase {
       onCreate: (db, version) async {
         final script = await rootBundle.loadString('lib/data/schema.sql');
         await _runScript(db, script);
+        await ensureSyncSchema(db);
       },
       onUpgrade: (db, from, to) async {
-        // v1 is the first version. Every future migration is additive and gets
-        // its own numbered block here; applied versions are never edited.
+        if (from < 2) {
+          await ensureSyncSchema(db);
+          return;
+        }
         throw StateError('No migration path from $from to $to');
       },
     );
