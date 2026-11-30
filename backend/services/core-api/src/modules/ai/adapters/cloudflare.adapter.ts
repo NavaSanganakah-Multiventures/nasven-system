@@ -58,7 +58,9 @@ export class CloudflareAiAdapter implements AiProviderAdapter {
       throw new Error(`Cloudflare AI API Error (${res.status}): ${errText.slice(0, 200)}`);
     }
 
-    const data = await res.json() as any;
+    const data = (await res.json()) as {
+      result?: { response?: string; text?: string };
+    };
     const text = data?.result?.response || data?.result?.text || '';
 
     return {

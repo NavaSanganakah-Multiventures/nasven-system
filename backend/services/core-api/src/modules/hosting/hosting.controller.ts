@@ -7,7 +7,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
-import { HostingCaddyService } from './hosting.caddy.service';
+import { HostingCaddyService, type HostingDomainRow } from './hosting.caddy.service';
 
 export class HostingController {
   /**
@@ -186,8 +186,8 @@ export class HostingController {
    */
   public static async previewCaddyfile(c: Context) {
     try {
-      const res = await db.query('SELECT * FROM hosting_domains ORDER BY domain ASC');
-      const caddyfile = HostingCaddyService.generateCaddyfile(res.rows as any);
+      const res = await db.query<HostingDomainRow>('SELECT * FROM hosting_domains ORDER BY domain ASC');
+      const caddyfile = HostingCaddyService.generateCaddyfile(res.rows);
       return c.json({ success: true, data: { caddyfile } });
     } catch (err: any) {
       return c.json(

@@ -27,8 +27,10 @@ export class WhatsAppCloudProvider implements IMessagingProvider {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        return { ok: false, message: (err as any).error?.message || `HTTP ${res.status}` };
+        const err = (await res.json().catch(() => ({}))) as {
+          error?: { message?: string };
+        };
+        return { ok: false, message: err.error?.message || `HTTP ${res.status}` };
       }
       return { ok: true, message: 'WhatsApp Cloud API connection verified successfully' };
     } catch (err: any) {
@@ -80,12 +82,15 @@ export class WhatsAppCloudProvider implements IMessagingProvider {
       body: JSON.stringify(reqBody),
     });
 
-    const data = await res.json().catch(() => ({}));
+    const data = (await res.json().catch(() => ({}))) as {
+      error?: { message?: string };
+      messages?: Array<{ id?: string }>;
+    };
     if (!res.ok) {
-      throw new Error((data as any).error?.message || `WhatsApp API error: HTTP ${res.status}`);
+      throw new Error(data.error?.message || `WhatsApp API error: HTTP ${res.status}`);
     }
 
-    const msgId = (data as any).messages?.[0]?.id || `wamid.${crypto.randomBytes(8).toString('hex')}`;
+    const msgId = data.messages?.[0]?.id || `wamid.${crypto.randomBytes(8).toString('hex')}`;
     return {
       messageId: msgId,
       status: 'SENT',

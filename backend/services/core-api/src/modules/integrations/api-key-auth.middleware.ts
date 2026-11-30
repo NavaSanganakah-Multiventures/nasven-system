@@ -7,10 +7,17 @@
 
 import { Context, Next } from 'hono';
 import { ApiKeysService } from './api-keys.service';
-import type { ApiKeyScope } from './integrations.types';
+import type { ApiKeyRecord, ApiKeyScope } from './integrations.types';
+
+export interface ApiKeyAuthEnv {
+  Variables: {
+    orgId: string;
+    apiKey: ApiKeyRecord;
+  };
+}
 
 export function apiKeyAuth(requiredScopes: ApiKeyScope[] = []) {
-  return async (c: Context, next: Next) => {
+  return async (c: Context<ApiKeyAuthEnv>, next: Next) => {
     let rawKey = c.req.header('x-api-key') || c.req.header('X-API-Key');
 
     if (!rawKey) {
@@ -67,8 +74,8 @@ export function apiKeyAuth(requiredScopes: ApiKeyScope[] = []) {
       }
     }
 
-    (c as any).set('orgId', record.org_id);
-    (c as any).set('apiKey', record);
+    c.set('orgId', record.org_id);
+    c.set('apiKey', record);
     await next();
   };
 }

@@ -9,7 +9,7 @@ import { Context } from 'hono';
 import fs from 'node:fs';
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
-import { HostingCaddyService } from './hosting.caddy.service';
+import { HostingCaddyService, type HostingDomainRow } from './hosting.caddy.service';
 
 const CERT_ETC_DIR = '/etc/ssl/nasven';
 
@@ -87,11 +87,11 @@ export class HostingCertificatesController {
    */
   public static async applyConfiguration(c: Context) {
     try {
-      const res = await db.query('SELECT * FROM hosting_domains ORDER BY domain ASC');
-      const domains = res.rows as any;
+      const res = await db.query<HostingDomainRow>('SELECT * FROM hosting_domains ORDER BY domain ASC');
+      const domains = res.rows;
 
       const missingCerts = domains.filter(
-        (d: any) => d.is_enabled && !HostingCaddyService.hasStagedCertificate(d.domain)
+        (d) => d.is_enabled && !HostingCaddyService.hasStagedCertificate(d.domain)
       );
       if (missingCerts.length > 0) {
         return c.json(
@@ -101,9 +101,9 @@ export class HostingCertificatesController {
               code: 'CERTIFICATES_MISSING',
               message:
                 'Upload Origin certificates for: ' +
-                missingCerts.map((d: any) => d.domain).join(', '),
+                missingCerts.map((d) => d.domain).join(', '),
             },
-            data: { missingCertificates: missingCerts.map((d: any) => d.domain) },
+            data: { missingCertificates: missingCerts.map((d) => d.domain) },
           },
           400
         );
@@ -137,9 +137,9 @@ export class HostingCertificatesController {
    */
   public static async getStatus(c: Context) {
     try {
-      const res = await db.query('SELECT * FROM hosting_domains ORDER BY domain ASC');
-      const domains = res.rows as any;
-      const withCerts = domains.filter((d: any) =>
+      const res = await db.query<HostingDomainRow>('SELECT * FROM hosting_domains ORDER BY domain ASC');
+      const domains = res.rows;
+      const withCerts = domains.filter((d) =>
         HostingCaddyService.hasStagedCertificate(d.domain)
       );
       const lastStatus = HostingCaddyService.readApplyStatus();
@@ -148,7 +148,7 @@ export class HostingCertificatesController {
         success: true,
         data: {
           totalDomains: domains.length,
-          enabledDomains: domains.filter((d: any) => d.is_enabled).length,
+          enabledDomains: domains.filter((d) => d.is_enabled).length,
           domainsWithCertificates: withCerts.length,
           helperInstalled: fs.existsSync(env.PANEL_HELPER_PATH),
           lastStatus,

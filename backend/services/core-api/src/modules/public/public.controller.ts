@@ -8,13 +8,14 @@
  */
 
 import { Context } from 'hono';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { CryptoEngine } from '../../core/security/crypto';
 import { PublicSiteService } from './public.service';
 
 const MAX_BODY_BYTES = 64 * 1024;
 
-function fail(c: Context, status: number, code: string, message: string) {
-  return c.json({ success: false, error: { code, message } }, status as any);
+function fail(c: Context, status: ContentfulStatusCode, code: string, message: string) {
+  return c.json({ success: false, error: { code, message } }, status);
 }
 
 /**
