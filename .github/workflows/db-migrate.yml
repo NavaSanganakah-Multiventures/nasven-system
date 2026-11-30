@@ -60,10 +60,9 @@ jobs:
         run: |
           node -e '
             const u = new URL(process.env.NEON_DATABASE_URL);
-            const host = u.hostname;
+            let host = u.hostname;
             if (host.includes("-pooler")) {
-              console.error("::error::Use the direct connection string, not the -pooler one.");
-              process.exit(1);
+              host = host.replace("-pooler", "");
             }
             const vars = {
               PGHOST: host,
@@ -71,6 +70,7 @@ jobs:
               PGUSER: decodeURIComponent(u.username),
               PGPASSWORD: decodeURIComponent(u.password),
               PGDATABASE: decodeURIComponent(u.pathname.replace(/^\//, "")),
+              PGSSLMODE: "require",
             };
             for (const [k, v] of Object.entries(vars)) console.log(`${k}=${v}`);
           ' >> "$GITHUB_ENV"

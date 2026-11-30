@@ -29,13 +29,19 @@ export class NodeDbAdapter implements DbAdapter {
       return null;
     }
 
+    const isRemote = env.DB_HOST !== '127.0.0.1' && env.DB_HOST !== 'localhost';
+    const useSsl =
+      process.env.PGSSLMODE === 'require' ||
+      process.env.DB_SSL === 'true' ||
+      isRemote;
+
     this.pool = new Pool({
       host: env.DB_HOST,
       port: env.DB_PORT,
       database: env.DB_NAME,
       user: env.DB_USER,
       password: password || 'dev-local-password-change-me',
-      ssl: false,
+      ssl: useSsl ? { rejectUnauthorized: false } : false,
       max: env.DB_POOL_MAX,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 5000,
