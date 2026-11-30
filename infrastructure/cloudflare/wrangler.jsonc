@@ -25,11 +25,6 @@
 
   "observability": { "enabled": true },
 
-  "limits": {
-    // bcrypt cost 12 measured at 455ms CPU per hash on this codebase.
-    "cpu_ms": 30000
-  },
-
   // PostgreSQL stays PostgreSQL. Hyperdrive pools the connections so a new
   // pg Client per request is cheap. Create it with:
   //   npx wrangler hyperdrive create nasven-neon \

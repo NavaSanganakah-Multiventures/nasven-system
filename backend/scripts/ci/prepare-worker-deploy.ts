@@ -80,6 +80,9 @@ export function prepareWorkerDeployConfig(): string {
   const raw = fs.readFileSync(configPath, 'utf8');
   const config: WranglerConfig = JSON.parse(stripJsonComments(raw));
 
+  // Cloudflare Free plan rejects explicit CPU limits with error 100328.
+  delete config.limits;
+
   if (config.queues) {
     const queueNames = new Set<string>();
     for (const p of config.queues.producers || []) {
