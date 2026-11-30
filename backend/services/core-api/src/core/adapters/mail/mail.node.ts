@@ -14,6 +14,7 @@ import nodemailer, { Transporter } from 'nodemailer';
 import { env } from '../../config/env';
 import { db } from '../../db/pool';
 import { CryptoEngine } from '../../security/crypto';
+import { logger, maskEmail, sanitizeLogError } from '../../observability/logger';
 import type { MailAdapter, MailMessage, MailResult } from './index';
 
 interface ResolvedTransport {
@@ -62,11 +63,10 @@ export class NodeMailAdapter implements MailAdapter {
         return { transporter, from };
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      console.warn(
-        `[MAILER] Custom SMTP lookup failed for org ${orgId || 'system'}: ${message}. ` +
-          'Falling back to the system master mailer.'
-      );
+      logger.warn('mailer.custom_smtp_fallback', {
+        org_id: orgId || 'system',
+        error: sanitizeLogError(err),
+      });
     }
 
     const from = `"${env.SMTP_FROM_NAME}" <${env.SMTP_FROM_EMAIL}>`;
@@ -81,15 +81,10 @@ export class NodeMailAdapter implements MailAdapter {
       env.NODE_ENV !== 'production' &&
       !message.orgId
     ) {
-      console.log('\n--- [SIMULATED EMAIL DISPATCH] ---');
-      console.log(`To: ${message.to}`);
-      console.log(`Subject: ${message.subject}`);
-      console.log(
-        `Body Snippet: ${
-          message.text || message.html.replace(/<[^>]*>?/gm, '').slice(0, 150)
-        }...`
-      );
-      console.log('----------------------------------\n');
+      logger.info('mailer.simulated', {
+        to: maskEmail(message.to),
+        org_id: message.orgId || null,
+      });
       return { success: true, messageId: `sim_${Date.now()}`, simulated: true };
     }
 
@@ -107,8 +102,10 @@ export class NodeMailAdapter implements MailAdapter {
       });
       return { success: true, messageId: info.messageId };
     } catch (err) {
-      const message2 = err instanceof Error ? err.message : String(err);
-      console.error(`[MAILER-ERROR] Failed to send email to ${message.to}:`, message2);
+      logger.error('mailer.send_failed', {
+        to: maskEmail(message.to),
+        error: sanitizeLogError(err),
+      });
       // In dev, avoid blocking workflows if the external mail server is down.
       if (env.NODE_ENV !== 'production') {
         return { success: true, messageId: `err_sim_${Date.now()}`, simulated: true };

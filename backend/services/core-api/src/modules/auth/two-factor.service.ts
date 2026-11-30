@@ -10,6 +10,7 @@ import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { MailerService } from '../../core/email/mailer.service';
 import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
+import { logger, maskEmail, sanitizeLogError } from '../../core/observability/logger';
 import { SecurityAuditService } from './security-audit.service';
 import { insertUserSession } from './org-resolution.helper';
 
@@ -35,7 +36,7 @@ export class TwoFactorService {
       { expiresIn: '5m', issuer: 'nasven-core-api' }
     );
 
-    console.log(`[2FA-DISPATCH] Two-Factor OTP for ${user.email}: ${otp}`);
+    logger.info('auth.2fa_otp_dispatched', { user_id: user.id, email: maskEmail(user.email) });
 
     SecurityAuditService.recordEvent({
       userId: user.id,
@@ -48,7 +49,7 @@ export class TwoFactorService {
 
     // Send via SMTP Mailer (Non-blocking fallback)
     await MailerService.sendOtpEmail(user.email, otp, 'Two-Factor Authentication').catch((err) => {
-      console.warn(`[2FA-MAIL-WARN] Failed to dispatch 2FA email: ${err.message}`);
+      logger.warn('auth.2fa_mail_failed', { user_id: user.id, error: sanitizeLogError(err) });
     });
 
     return {
@@ -208,10 +209,10 @@ export class TwoFactorService {
     await db.query(`UPDATE user_otps SET is_used = TRUE WHERE identifier = $1 AND purpose = 'TWO_FACTOR_AUTH' AND is_used = FALSE`, [payload.email]);
     await db.query(`INSERT INTO user_otps (identifier, otp_hash, purpose, expires_at) VALUES ($1, $2, 'TWO_FACTOR_AUTH', $3)`, [payload.email, otpHash, expiresAt]);
 
-    console.log(`[2FA-RESEND] Dispatched fresh OTP for ${payload.email}: ${otp}`);
+    logger.info('auth.2fa_otp_resent', { user_id: payload.userId, email: maskEmail(payload.email) });
 
     await MailerService.sendOtpEmail(payload.email, otp, 'Two-Factor Authentication').catch((err) => {
-      console.warn(`[2FA-MAIL-WARN] Failed to dispatch resend email: ${err.message}`);
+      logger.warn('auth.2fa_resend_mail_failed', { user_id: payload.userId, error: sanitizeLogError(err) });
     });
 
     return {

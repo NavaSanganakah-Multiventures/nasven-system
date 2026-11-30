@@ -7,6 +7,7 @@
 
 import { db } from '../../core/db/pool';
 import { MailerService } from '../../core/email/mailer.service';
+import { logger, maskEmail, maskIp, sanitizeLogError } from '../../core/observability/logger';
 import { SessionService } from './session.service';
 
 export interface SecurityEventParams {
@@ -50,11 +51,11 @@ export class SecurityAuditService {
       // Trigger New Device / Anomalous IP Security Alert
       if ((params.eventType === 'LOGIN_SUCCESS' || params.eventType === '2FA_VERIFIED') && params.ipAddress) {
         this.checkAndDispatchNewDeviceAlert(params.email, params.ipAddress, device).catch((err) => {
-          console.warn(`[SECURITY-AUDIT] Failed to dispatch new device alert: ${err.message}`);
+          logger.warn('security.new_device_alert_failed', { error: sanitizeLogError(err) });
         });
       }
     } catch (err: any) {
-      console.error(`[SECURITY-AUDIT-ERROR] Failed to record event ${params.eventType}: ${err.message}`);
+      logger.error('security.audit_record_failed', { event_type: params.eventType, error: sanitizeLogError(err) });
     }
   }
 
@@ -80,7 +81,11 @@ export class SecurityAuditService {
 
       // If this IP has only been logged once (the current event just recorded)
       if (ipSeenRes.rows.length <= 1) {
-        console.log(`[SECURITY-ALERT] New IP detected for ${email}: ${ipAddress} on ${device}`);
+        logger.info('security.new_ip_detected', {
+          email: maskEmail(email),
+          ip: maskIp(ipAddress),
+          device,
+        });
         await MailerService.sendSecurityAlertEmail(email, 'नए उपकरण से लॉगिन (New Login Detected)', {
           ipAddress,
           device,

@@ -237,6 +237,11 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-observability-and-webhook-retry.ts
 
+      - name: Execute OTP & PII Log Redaction Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-otp-log-redaction.ts
+
       # AI Staff foundation: autonomy ceilings, policy compiler, dry-run,
       # kill switch and the event outbox — all on the in-memory mock store.
       - name: Execute AI Staff Foundation Suite
