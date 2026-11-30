@@ -78,8 +78,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (email: string, pass: string): Promise<{ success: boolean; error?: string }> => {
     try {
       const { ok, json } = await marketplaceApi.login(email, pass);
-      if (!ok) {
-        return { success: false, error: json.error?.message || json.error || 'Authentication failed' };
+      if (!ok || !json.data) {
+        const errMsg = typeof json.error === 'string' ? json.error : json.error?.message;
+        return { success: false, error: errMsg || 'Authentication failed' };
       }
 
       const { user: userData, tokens, activeOrgId: orgId, memberships: mems } = json.data;

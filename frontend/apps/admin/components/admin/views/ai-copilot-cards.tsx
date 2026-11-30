@@ -53,7 +53,7 @@ export function AiCopilotResultCards({ toolResults }: { toolResults: unknown }) 
               </div>
               <div className="text-right">
                 <div className="font-mono font-bold text-rose-400">
-                  ₹{Number(inv.balance || inv.total_amount).toLocaleString('en-IN')}
+                  ₹{Number((inv.balance === '' ? undefined : inv.balance) ?? inv.total_amount ?? 0).toLocaleString('en-IN')}
                 </div>
                 <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-400 font-mono">
                   UNPAID

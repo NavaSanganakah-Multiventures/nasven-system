@@ -6,6 +6,18 @@
 import type { Extension, InstalledExt } from '../components/ExtensionCard';
 import type { ActivityLog } from '../components/ActivityLogsView';
 import type { StatsData } from '../components/StatsOverview';
+import type { UserProfile, OrgMembership } from './auth-context';
+
+export interface MarketplaceLoginResponse {
+  success?: boolean;
+  data?: {
+    user: UserProfile;
+    tokens: { accessToken: string };
+    activeOrgId?: string | null;
+    memberships?: OrgMembership[];
+  };
+  error?: string | { message?: string; code?: string };
+}
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || 'https://api.nasven.com';
 
@@ -103,13 +115,16 @@ function authHeaders(orgId?: string | null, withJson = false): Record<string, st
 }
 
 export const marketplaceApi = {
-  async login(email: string, password: string): Promise<{ ok: boolean; json: any }> {
+  async login(
+    email: string,
+    password: string
+  ): Promise<{ ok: boolean; json: MarketplaceLoginResponse }> {
     const res = await fetch(`${API_BASE}/api/v1/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
-    const json = await res.json();
+    const json = (await res.json()) as MarketplaceLoginResponse;
     return { ok: res.ok && Boolean(json.success), json };
   },
 
