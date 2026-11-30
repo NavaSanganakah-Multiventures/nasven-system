@@ -120,12 +120,12 @@ export class MockDatabaseStore {
       });
     }
     if (sql.toUpperCase().includes('JOIN LMS_COURSES')) {
-      const coursesTable = this.getTable('lms_courses');
-      allRows = allRows.map((r) => ({ ...r, ...coursesTable.get(String(r.course_id)) }));
+      const ct = this.getTable('lms_courses');
+      allRows = allRows.map((r) => { const c = ct.get(String(r.course_id)); return { ...r, course_title: c?.title, thumbnail_url: c?.thumbnail_url, instructor_name: c?.instructor_name, total_lessons_count: c?.total_lessons_count || 0 }; });
     }
     if (sql.toUpperCase().includes('JOIN SUBSCRIPTION_PLANS')) {
-      const pTable = this.getTable('subscription_plans');
-      allRows = allRows.map((r) => ({ ...r, ...pTable.get(String(r.plan_id)) }));
+      const pt = this.getTable('subscription_plans');
+      allRows = allRows.map((r) => { const p = pt.get(String(r.plan_id)); return { ...r, plan_name: p?.name, plan_slug: p?.slug, module_scope: p?.module_scope || 'ALL_IN_ONE', features: p?.features, plan_features: p?.features, max_students: p?.max_students, max_courses: p?.max_courses, max_users: p?.max_users, max_storage_mb: p?.max_storage_mb }; });
     }
 
     const filtered = allRows.filter((r) => {

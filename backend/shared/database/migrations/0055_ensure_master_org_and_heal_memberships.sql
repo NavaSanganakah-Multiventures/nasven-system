@@ -39,7 +39,7 @@ VALUES (
     'Nasven Central Workspace',
     'nasven-central'
 )
-ON CONFLICT (org_id, slug) DO NOTHING;
+ON CONFLICT (id) DO NOTHING;
 
 -- 4. Heal orphaned users who have no entry in organization_members
 INSERT INTO organization_members (org_id, user_id, role, permissions, is_active)
@@ -70,7 +70,9 @@ FROM users
 WHERE email = 'acharypdt@gmail.com'
 ON CONFLICT (org_id, user_id) DO UPDATE SET role = 'OWNER', permissions = '["*"]'::jsonb;
 
--- 6. Clean up typo test user if present
+-- 6. Clean up typo test user if present (with cascade safety)
+DELETE FROM organization_members WHERE user_id IN (SELECT id FROM users WHERE email = 'acharypdt@gmail.coma');
+DELETE FROM user_sessions WHERE user_id IN (SELECT id FROM users WHERE email = 'acharypdt@gmail.coma');
 DELETE FROM users WHERE email = 'acharypdt@gmail.coma';
 
 COMMIT;
