@@ -85,12 +85,15 @@ export class PlivoVoiceProvider implements IVoiceCallProvider {
       }),
     });
 
-    const data = await res.json().catch(() => ({}));
+    const data = (await res.json().catch(() => ({}))) as {
+      message?: string;
+      request_uuid?: string;
+    };
     if (!res.ok) {
-      throw new Error((data as any).message || `Plivo call error: HTTP ${res.status}`);
+      throw new Error(data.message || `Plivo call error: HTTP ${res.status}`);
     }
 
-    const uuid = (data as any).request_uuid || `plivo-${crypto.randomBytes(8).toString('hex')}`;
+    const uuid = data.request_uuid || `plivo-${crypto.randomBytes(8).toString('hex')}`;
     return {
       callUuid: uuid,
       status: 'INITIATED',
@@ -145,12 +148,15 @@ export class PlivoVoiceProvider implements IVoiceCallProvider {
       }),
     });
 
-    const data = await res.json().catch(() => ({}));
+    const data = (await res.json().catch(() => ({}))) as {
+      message?: string;
+      request_uuid?: string;
+    };
     if (!res.ok) {
-      throw new Error((data as any).message || `Plivo bridge call failed: HTTP ${res.status}`);
+      throw new Error(data.message || `Plivo bridge call failed: HTTP ${res.status}`);
     }
 
-    const uuid = (data as any).request_uuid || `plivo-${crypto.randomBytes(8).toString('hex')}`;
+    const uuid = data.request_uuid || `plivo-${crypto.randomBytes(8).toString('hex')}`;
     return {
       callUuid: uuid,
       status: 'BRIDGED_INITIATED',

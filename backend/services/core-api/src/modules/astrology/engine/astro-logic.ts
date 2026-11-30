@@ -19,6 +19,7 @@ import {
   getRahuSayana,
   getObliquityDegrees,
   getBodyEcliptic,
+  normalizeCalculationFrame,
 } from './astro-engine-core';
 
 export interface VedicPosition {
@@ -104,7 +105,7 @@ export function getPlanetaryPositions(
   options?: { ayanamsa?: string; observerFrame?: string }
 ): PlanetaryPositions {
   const ayanamsaSystem = options?.ayanamsa || 'LAHIRI';
-  const observerFrame = (options?.observerFrame || 'geocentric') as any;
+  const observerFrame = normalizeCalculationFrame(options?.observerFrame);
 
   const time = new AstroTime(dateObj);
   const observer = new Observer(latitude, longitude, 0);

@@ -5,11 +5,11 @@
  * Rule 12 compliant: Sub-250 lines modular router.
  */
 
-import { Hono } from 'hono';
+import { Context, Hono } from 'hono';
 import { ApiKeysController } from './api-keys.controller';
 import { WebhooksController } from './webhooks.controller';
 import { IncomingWebhookController } from './incoming-webhook.controller';
-import { apiKeyAuth } from './api-key-auth.middleware';
+import { apiKeyAuth, type ApiKeyAuthEnv } from './api-key-auth.middleware';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { rbacMiddleware } from '../../middlewares/rbac.middleware';
 
@@ -19,7 +19,7 @@ export const integrationsRouter = new Hono();
 integrationsRouter.post('/incoming/:token', IncomingWebhookController.handleIncoming);
 
 // 2. Programmatic API Key Verifier / Ping (Authenticated via API Key)
-integrationsRouter.get('/verify-key', apiKeyAuth(), (c: any) => {
+integrationsRouter.get('/verify-key', apiKeyAuth(), (c: Context<ApiKeyAuthEnv>) => {
   const apiKey = c.get('apiKey');
   const orgId = c.get('orgId');
   return c.json({

@@ -9,6 +9,7 @@ import { KalMuhurtaService } from './kal-muhurta.service';
 import { TrigunaService } from './triguna.service';
 import { VastuService } from './vastu.service';
 import { PaninianParser } from './paninian-parser';
+import type { TrigunaTelemetryInput } from './vedic-os.types';
 
 export class VedicOsController {
   // 1. Kaal-Jnana & Muhurta Endpoints
@@ -65,7 +66,11 @@ export class VedicOsController {
 
   public static async recommendTaskAllocation(c: Context) {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
-    const taskType = (c.req.query('taskType') || 'STRATEGIC_AUDIT') as any;
+    const rawTaskType = (c.req.query('taskType') || 'STRATEGIC_AUDIT').toUpperCase();
+    const taskType: TrigunaTelemetryInput['taskType'] =
+      rawTaskType === 'URGENT_SALES' || rawTaskType === 'ROUTINE_OPS'
+        ? rawTaskType
+        : 'STRATEGIC_AUDIT';
     const recommendations = await TrigunaService.recommendTaskAllocation(orgId, taskType);
     return c.json({ success: true, data: { taskType, recommendations } });
   }

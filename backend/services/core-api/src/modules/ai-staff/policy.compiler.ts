@@ -65,7 +65,7 @@ export const validatePolicy = (raw: unknown, settings: OrgAiSettings): CompiledP
   }
   if (
     policy.trigger.type === 'threshold' &&
-    !THRESHOLD_FIELDS.includes(policy.trigger.field as any)
+    !(THRESHOLD_FIELDS as readonly string[]).includes(policy.trigger.field || '')
   ) {
     throw new PolicyValidationError(`Threshold field "${policy.trigger.field}" support nahi karta`);
   }

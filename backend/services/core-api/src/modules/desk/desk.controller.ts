@@ -76,7 +76,14 @@ export class DeskController {
   public static async createTicket(c: Context) {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
     const creatorId = c.get('user')?.userId;
-    const body = await c.req.json().catch(() => ({}) as any);
+    const body = (await c.req.json().catch(() => ({}))) as {
+      subject?: string;
+      description?: string;
+      priority?: string;
+      contactId?: string;
+      contact_id?: string;
+      assignedTo?: string;
+    };
 
     if (!body.subject || !body.subject.trim()) {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'subject is required' } }, 400);
