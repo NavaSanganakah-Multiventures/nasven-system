@@ -73,8 +73,14 @@ jobs:
       - name: Rule 18 — runtime purity gate
         run: npx tsx backend/scripts/ci/check-runtime-purity.ts
 
+      - name: Prepare deployment configuration and provision queues
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx tsx backend/scripts/ci/prepare-worker-deploy.ts
+
       - name: Build the bundle
-        run: npx wrangler deploy -c infrastructure/cloudflare/wrangler.jsonc --dry-run --outdir=.worker-build
+        run: npx wrangler deploy -c infrastructure/cloudflare/wrangler.deploy.json --dry-run --outdir=.worker-build
 
       - name: Report bundle size
         run: |
@@ -87,7 +93,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx wrangler deploy -c infrastructure/cloudflare/wrangler.jsonc
+        run: npx wrangler deploy -c infrastructure/cloudflare/wrangler.deploy.json
 
       - name: Summary
         if: always()
