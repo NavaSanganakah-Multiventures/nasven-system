@@ -2,6 +2,7 @@
 
 import { useEffect, useState, FormEvent } from 'react';
 import { useAuth } from '@/components/AuthProvider';
+import { POPULAR_CITIES } from '@/components/CitySearchInput';
 import { listKundlis } from '@/lib/tools';
 import type { SavedKundli } from '@/lib/types';
 import {
@@ -39,6 +40,12 @@ export interface InitialBirthPrefill {
   tz?: number;
 }
 
+function resolvePlaceLabel(lat?: number, lon?: number): string {
+  if (lat === undefined || lon === undefined) return 'New Delhi';
+  const hit = POPULAR_CITIES.find((c) => Math.abs(c.lat - lat) < 0.03 && Math.abs(c.lon - lon) < 0.03);
+  return hit ? hit.name : `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`;
+}
+
 export default function ConsultBookingForm({
   initialTopic,
   initialBirth,
@@ -61,7 +68,7 @@ export default function ConsultBookingForm({
   const [topic, setTopic] = useState(initialTopic || TOPICS[0]);
   const [birthDate, setBirthDate] = useState(initialBirth?.dob || '');
   const [birthTime, setBirthTime] = useState(initialBirth?.tob || '');
-  const [birthPlace, setBirthPlace] = useState('New Delhi');
+  const [birthPlace, setBirthPlace] = useState(() => resolvePlaceLabel(initialBirth?.lat, initialBirth?.lon));
   const [lat, setLat] = useState<number>(initialBirth?.lat ?? 28.6139);
   const [lon, setLon] = useState<number>(initialBirth?.lon ?? 77.209);
   const [tz, setTz] = useState<number>(initialBirth?.tz ?? 5.5);
@@ -219,6 +226,7 @@ export default function ConsultBookingForm({
         onPickSaved={(picked) => {
           setBirthDate(picked.date_of_birth);
           setBirthTime(picked.time_of_birth);
+          setBirthPlace(resolvePlaceLabel(picked.latitude, picked.longitude));
           setLat(picked.latitude);
           setLon(picked.longitude);
           setTz(picked.timezone);

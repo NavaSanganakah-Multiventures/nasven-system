@@ -9,7 +9,7 @@ function QueryBirthFormInner(props: BirthDetailsFormProps) {
   const searchParams = useSearchParams();
   const { initial } = parseBirthFromSearch((k) => searchParams.get(k));
   const queryKey = initial
-    ? `${initial.year}-${initial.month}-${initial.day}-${initial.hour}-${initial.minute}-${initial.latitude}`
+    ? `${initial.year}-${initial.month}-${initial.day}-${initial.hour}-${initial.minute}-${initial.latitude}-${initial.longitude}-${initial.timezoneOffset}`
     : 'default';
 
   return <BirthDetailsForm key={queryKey} {...props} initialValues={initial} />;

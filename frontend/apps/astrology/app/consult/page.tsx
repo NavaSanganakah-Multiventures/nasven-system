@@ -6,22 +6,20 @@ import { CalendarHeart, ShieldCheck, Clock, PhoneCall } from 'lucide-react';
 import ConsultBookingForm from '@/components/ConsultBookingForm';
 import ConsultTracker from '@/components/ConsultTracker';
 import ResearchOutputNotice from '@/components/ResearchOutputNotice';
+import { parseOptionalNumber } from '@/lib/birth-query';
 
 function ConsultContent() {
   const searchParams = useSearchParams();
   const initialTopic = searchParams.get('topic') || undefined;
   const dob = searchParams.get('dob') || undefined;
   const tob = searchParams.get('tob') || undefined;
-  const latRaw = Number(searchParams.get('lat'));
-  const lonRaw = Number(searchParams.get('lon'));
-  const tzRaw = Number(searchParams.get('tz'));
   const initialBirth = dob
     ? {
         dob,
         tob,
-        lat: Number.isFinite(latRaw) ? latRaw : undefined,
-        lon: Number.isFinite(lonRaw) ? lonRaw : undefined,
-        tz: Number.isFinite(tzRaw) ? tzRaw : undefined,
+        lat: parseOptionalNumber(searchParams.get('lat')),
+        lon: parseOptionalNumber(searchParams.get('lon')),
+        tz: parseOptionalNumber(searchParams.get('tz')),
       }
     : undefined;
 

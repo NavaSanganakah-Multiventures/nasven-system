@@ -62,7 +62,7 @@ export default function ConsultBirthSection({
         </label>
         <div>
           <span className="mb-1 block text-xs text-slate-400">जन्म स्थान</span>
-          <CitySearchInput selectedCityName={birthPlace} onSelect={onSelectCity} />
+          <CitySearchInput key={birthPlace} selectedCityName={birthPlace} onSelect={onSelectCity} />
         </div>
       </div>
 

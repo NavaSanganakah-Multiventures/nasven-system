@@ -12,6 +12,12 @@ export function buildBirthQuery(k: Pick<SavedKundli, 'name' | 'date_of_birth' | 
   return qs.toString();
 }
 
+export function parseOptionalNumber(raw: string | null): number | undefined {
+  if (raw === null || raw.trim() === '') return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : undefined;
+}
+
 export function parseBirthFromSearch(getParam: (key: string) => string | null): {
   initial?: Partial<BirthInput>;
   name?: string;
@@ -21,9 +27,6 @@ export function parseBirthFromSearch(getParam: (key: string) => string | null): 
   if (!m) return {};
   const tob = getParam('tob') || '10:30';
   const tm = /^(\d{1,2}):(\d{1,2})$/.exec(tob.trim());
-  const lat = Number(getParam('lat'));
-  const lon = Number(getParam('lon'));
-  const tz = Number(getParam('tz'));
   return {
     name: getParam('name') || undefined,
     initial: {
@@ -32,9 +35,9 @@ export function parseBirthFromSearch(getParam: (key: string) => string | null): 
       day: Number(m[3]),
       hour: tm ? Number(tm[1]) : 10,
       minute: tm ? Number(tm[2]) : 30,
-      latitude: Number.isFinite(lat) ? lat : 28.6139,
-      longitude: Number.isFinite(lon) ? lon : 77.209,
-      timezoneOffset: Number.isFinite(tz) ? tz : 5.5,
+      latitude: parseOptionalNumber(getParam('lat')) ?? 28.6139,
+      longitude: parseOptionalNumber(getParam('lon')) ?? 77.209,
+      timezoneOffset: parseOptionalNumber(getParam('tz')) ?? 5.5,
     },
   };
 }
