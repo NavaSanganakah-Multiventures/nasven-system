@@ -17,10 +17,7 @@ import {
   X,
   Compass,
   Calendar,
-  Layers,
-  HeartHandshake,
   User,
-  ShieldAlert,
 } from 'lucide-react';
 import { useAuth } from './AuthProvider';
 
