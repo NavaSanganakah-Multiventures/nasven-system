@@ -12,10 +12,13 @@ export function buildBirthQuery(k: Pick<SavedKundli, 'name' | 'date_of_birth' | 
   return qs.toString();
 }
 
-export function parseOptionalNumber(raw: string | null): number | undefined {
+export function parseOptionalNumber(raw: string | null, min?: number, max?: number): number | undefined {
   if (raw === null || raw.trim() === '') return undefined;
   const n = Number(raw);
-  return Number.isFinite(n) ? n : undefined;
+  if (!Number.isFinite(n)) return undefined;
+  if (min !== undefined && n < min) return undefined;
+  if (max !== undefined && n > max) return undefined;
+  return n;
 }
 
 export function parseBirthFromSearch(getParam: (key: string) => string | null): {
@@ -25,19 +28,37 @@ export function parseBirthFromSearch(getParam: (key: string) => string | null): 
   const dob = getParam('dob') || '';
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob.trim());
   if (!m) return {};
-  const tob = getParam('tob') || '10:30';
-  const tm = /^(\d{1,2}):(\d{1,2})$/.exec(tob.trim());
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31) return {};
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (probe.getUTCFullYear() !== year || probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) {
+    return {};
+  }
+
+  const rawTob = getParam('tob');
+  let hour = 10;
+  let minute = 30;
+  if (rawTob !== null && rawTob.trim() !== '') {
+    const tm = /^(\d{1,2}):(\d{1,2})$/.exec(rawTob.trim());
+    if (!tm) return {};
+    hour = Number(tm[1]);
+    minute = Number(tm[2]);
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return {};
+  }
+
   return {
     name: getParam('name') || undefined,
     initial: {
-      year: Number(m[1]),
-      month: Number(m[2]),
-      day: Number(m[3]),
-      hour: tm ? Number(tm[1]) : 10,
-      minute: tm ? Number(tm[2]) : 30,
-      latitude: parseOptionalNumber(getParam('lat')) ?? 28.6139,
-      longitude: parseOptionalNumber(getParam('lon')) ?? 77.209,
-      timezoneOffset: parseOptionalNumber(getParam('tz')) ?? 5.5,
+      year,
+      month,
+      day,
+      hour,
+      minute,
+      latitude: parseOptionalNumber(getParam('lat'), -90, 90) ?? 28.6139,
+      longitude: parseOptionalNumber(getParam('lon'), -180, 180) ?? 77.209,
+      timezoneOffset: parseOptionalNumber(getParam('tz'), -12, 14) ?? 5.5,
     },
   };
 }

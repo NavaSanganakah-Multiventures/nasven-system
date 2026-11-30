@@ -80,12 +80,18 @@ export default function DashboardPage() {
 
   const handleDeleteKundli = async (id: string) => {
     setDeletingId(id);
-    const res = await deleteKundli(id);
-    setDeletingId(null);
-    if (res.success) {
-      setKundlis((prev) => prev.filter((item) => item.id !== id));
-    } else {
-      setKSaveErr(res.error?.message || 'कुंडली हटाने में समस्या आई।');
+    setKSaveErr('');
+    try {
+      const res = await deleteKundli(id);
+      if (res.success) {
+        setKundlis((prev) => prev.filter((item) => item.id !== id));
+      } else {
+        setKSaveErr(res.error?.message || 'कुंडली हटाने में समस्या आई।');
+      }
+    } catch {
+      setKSaveErr('कुंडली हटाने के लिए सर्वर से संपर्क नहीं हो सका।');
+    } finally {
+      setDeletingId(null);
     }
   };
 
