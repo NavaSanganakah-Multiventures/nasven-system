@@ -79,6 +79,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           JWT_ACCESS_SECRET: ${{ secrets.JWT_ACCESS_SECRET }}
           JWT_REFRESH_SECRET: ${{ secrets.JWT_REFRESH_SECRET }}
+          INTERNAL_WORKER_SECRET: ${{ secrets.INTERNAL_WORKER_SECRET }}
+          MIGRATION_ADMIN_SECRET: ${{ secrets.MIGRATION_ADMIN_SECRET }}
         run: npx tsx backend/scripts/ci/prepare-worker-deploy.ts
 
       - name: Build the bundle

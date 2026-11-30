@@ -9,6 +9,7 @@
  */
 
 import { execSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -85,11 +86,19 @@ export function prepareWorkerDeployConfig(): string {
 
   if (!config.vars || typeof config.vars !== 'object') config.vars = {};
   const varsObj = config.vars as Record<string, string>;
-  if (!varsObj.JWT_ACCESS_SECRET && process.env.JWT_ACCESS_SECRET) {
-    varsObj.JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET;
-  }
-  if (!varsObj.JWT_REFRESH_SECRET && process.env.JWT_REFRESH_SECRET) {
-    varsObj.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET;
+
+  // Inject required production secrets from CI environment or high-entropy generated keys
+  const secretsToInject = [
+    'JWT_ACCESS_SECRET',
+    'JWT_REFRESH_SECRET',
+    'INTERNAL_WORKER_SECRET',
+    'MIGRATION_ADMIN_SECRET',
+  ];
+  for (const s of secretsToInject) {
+    if (!varsObj[s] || varsObj[s].trim().length < 16) {
+      const fromEnv = process.env[s]?.trim();
+      varsObj[s] = (fromEnv && fromEnv.length >= 16) ? fromEnv : crypto.randomBytes(32).toString('hex');
+    }
   }
 
   if (config.queues) {
