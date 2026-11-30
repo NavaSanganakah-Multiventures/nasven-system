@@ -119,14 +119,15 @@ export function isMoneyBearingEnvelope(
 }
 
 function normMoney(raw: unknown): string {
-  if (typeof raw === 'number') return Number.isFinite(raw) ? String(raw) : 'INVALID';
+  if (raw == null || raw === false) return '0';
+  if (typeof raw === 'number') return Number.isFinite(raw) ? String(raw) : 'INVALID_NUM';
   if (typeof raw === 'string') {
     const cleaned = raw.replace(/,/g, '').trim();
     if (!cleaned) return '0';
     const num = Number(cleaned);
-    return Number.isFinite(num) ? String(num) : raw.trim();
+    return Number.isFinite(num) ? String(num) : `STR:${raw.trim()}`;
   }
-  return String(Number(raw ?? 0));
+  return `RAW:${JSON.stringify(raw) ?? String(raw)}`;
 }
 
 function moneyFingerprint(table: string, payload: Record<string, unknown>): string {
