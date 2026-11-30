@@ -34,6 +34,7 @@
     "test:ai-copilot-planner": "tsx backend/tests/test-ai-copilot-planner.ts",
     "test:ai-staff-dispatch": "tsx backend/tests/test-ai-staff-dispatch.ts",
     "test:astrology-consultations": "tsx backend/tests/test-astrology-consultations.ts",
+    "test:astrology-kundli-varga": "tsx backend/tests/test-astrology-kundli-and-varga.ts",
     "lint": "eslint .",
     "clean": "next clean",
     "dev:books": "npm --prefix frontend/apps/books run dev -- -p 3103",

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import ToolShell from '@/components/ToolShell';
-import BirthDetailsForm from '@/components/BirthDetailsForm';
+import QueryBirthForm from '@/components/QueryBirthForm';
 import { generateDeepReport, getReportStatus } from '@/lib/tools';
 import type { BirthInput } from '@/lib/types';
 import {
@@ -128,7 +128,7 @@ export default function DeepReportToolPage() {
           />
         </div>
 
-        <BirthDetailsForm
+        <QueryBirthForm
           onSubmit={runCalculation}
           onExportPdf={runPdfExport}
           loading={loading}

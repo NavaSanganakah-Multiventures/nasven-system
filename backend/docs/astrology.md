@@ -606,3 +606,14 @@ Allows both unauthenticated visitors (guests) and signed-in portal users to book
 - **Auth:** `Authorization: Bearer <access_token>` (`is_superadmin = true` + IP perimeter check)
 - **PATCH Body:** `{ "status": "CONFIRMED", "preferredDate": "2026-12-01", "preferredSlot": "11:00 AM", "meetingLink": "https://...", "adminNotes": "..." }`
 - **Response (`200 OK`):** `{ "success": true, "data": { "appointment": { ... } } }`
+
+---
+
+## 6. Saved Kundlis (`/api/v1/astrology/kundli`) & Divisional Chart Coordinates
+
+- **`POST /kundli`** (`Bearer JWT`): Saves a birth profile (`name`, `dateOfBirth`, `timeOfBirth`, `latitude`, `longitude`, `timezone`, `chartData`) to `astrology_kundlis` -> `201 Created`.
+- **`GET /kundli`** (`Bearer JWT`): Lists saved kundlis for the authenticated user ordered by `created_at DESC` -> `200 OK`.
+- **`DELETE /kundli/:id`** (`Bearer JWT`): Deletes a saved kundli owned by the authenticated user (`id` must be a valid UUID).
+  - **Response (`200 OK`):** `{ "success": true, "message": "कुंडली हटाई गई (Kundli deleted successfully)", "data": { "id": "uuid" } }`
+  - **Errors:** `400 INVALID_ID`, `401 UNAUTHORIZED`, `404 NOT_FOUND`
+- **`POST /varga` coordinate normalization:** Accepts either `{ lat, lon }` or `{ latitude, longitude }` alongside `{ year, month, day, hour, minute, timezoneOffset, method }`.

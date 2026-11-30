@@ -68,3 +68,13 @@ export async function listKundlis(userId: string): Promise<SavedKundli[]> {
   );
   return res.rows;
 }
+
+export async function deleteKundli(userId: string, kundliId: string): Promise<boolean> {
+  const res = await db.query<{ id: string }>(
+    `DELETE FROM astrology_kundlis
+      WHERE id = $1 AND user_id = $2
+      RETURNING id`,
+    [kundliId, userId]
+  );
+  return Boolean(res.rows[0]?.id);
+}

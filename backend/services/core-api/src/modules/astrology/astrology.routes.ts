@@ -66,6 +66,7 @@ astrologyRouter.post('/billing/subscribe', astrologyUserMiddleware, AstrologyBil
 astrologyRouter.get('/auth/me', astrologyUserMiddleware, AstrologyAuthController.me);
 astrologyRouter.post('/kundli', astrologyUserMiddleware, AstrologyKundliController.save);
 astrologyRouter.get('/kundli', astrologyUserMiddleware, AstrologyKundliController.list);
+astrologyRouter.delete('/kundli/:id', astrologyUserMiddleware, AstrologyKundliController.remove);
 
 // Calculation routes (x-api-key OR Bearer + monthly quota)
 astrologyRouter.post('/astro', astrologyAuthMiddleware, AstroController.positions);

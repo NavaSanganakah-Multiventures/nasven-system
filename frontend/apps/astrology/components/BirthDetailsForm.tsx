@@ -17,6 +17,7 @@ export interface BirthDetailsFormProps {
   pdfLoading?: boolean;
   buttonLabel?: string;
   showPdfButton?: boolean;
+  initialValues?: Partial<BirthInput>;
 }
 
 export default function BirthDetailsForm({
@@ -26,15 +27,16 @@ export default function BirthDetailsForm({
   pdfLoading,
   buttonLabel = 'गणना करें',
   showPdfButton = false,
+  initialValues,
 }: BirthDetailsFormProps) {
-  const [year, setYear] = useState(1990);
-  const [month, setMonth] = useState(1);
-  const [day, setDay] = useState(1);
-  const [hour, setHour] = useState(10);
-  const [minute, setMinute] = useState(30);
-  const [timezoneOffset, setTimezoneOffset] = useState(5.5);
-  const [latitude, setLatitude] = useState(28.6139);
-  const [longitude, setLongitude] = useState(77.209);
+  const [year, setYear] = useState(initialValues?.year ?? 1990);
+  const [month, setMonth] = useState(initialValues?.month ?? 1);
+  const [day, setDay] = useState(initialValues?.day ?? 1);
+  const [hour, setHour] = useState(initialValues?.hour ?? 10);
+  const [minute, setMinute] = useState(initialValues?.minute ?? 30);
+  const [timezoneOffset, setTimezoneOffset] = useState(initialValues?.timezoneOffset ?? 5.5);
+  const [latitude, setLatitude] = useState(initialValues?.latitude ?? 28.6139);
+  const [longitude, setLongitude] = useState(initialValues?.longitude ?? 77.209);
   const [selectedCity, setSelectedCity] = useState('New Delhi');
   const [ayanamsa, setAyanamsa] = useState<string>('LAHIRI');
   const [observerType, setObserverType] = useState<'geocentric' | 'topocentric'>('geocentric');

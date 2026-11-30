@@ -8,7 +8,7 @@
 
 import { useState } from 'react';
 import ToolShell from '@/components/ToolShell';
-import BirthDetailsForm from '@/components/BirthDetailsForm';
+import QueryBirthForm from '@/components/QueryBirthForm';
 import KundliSvg from '@/components/KundliSvg';
 import ShadbalaVisualizer from '@/components/ShadbalaVisualizer';
 import { calcAstro, calcShadbala, calcBhavachalit } from '@/lib/tools';
@@ -68,7 +68,7 @@ export default function AstroToolPage() {
       subtitle="लग्न व षोडशवर्ग चक्र, ग्रह स्पष्ट भोगांश, 6-बल षड्बल विश्लेषण एवं भाव चलित सन्धियां।"
     >
       <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-        <BirthDetailsForm onSubmit={run} loading={loading} />
+        <QueryBirthForm onSubmit={run} loading={loading} />
         {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
       </div>
 

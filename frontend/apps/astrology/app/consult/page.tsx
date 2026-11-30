@@ -10,10 +10,24 @@ import ResearchOutputNotice from '@/components/ResearchOutputNotice';
 function ConsultContent() {
   const searchParams = useSearchParams();
   const initialTopic = searchParams.get('topic') || undefined;
+  const dob = searchParams.get('dob') || undefined;
+  const tob = searchParams.get('tob') || undefined;
+  const latRaw = Number(searchParams.get('lat'));
+  const lonRaw = Number(searchParams.get('lon'));
+  const tzRaw = Number(searchParams.get('tz'));
+  const initialBirth = dob
+    ? {
+        dob,
+        tob,
+        lat: Number.isFinite(latRaw) ? latRaw : undefined,
+        lon: Number.isFinite(lonRaw) ? lonRaw : undefined,
+        tz: Number.isFinite(tzRaw) ? tzRaw : undefined,
+      }
+    : undefined;
 
   return (
     <>
-      <ConsultBookingForm initialTopic={initialTopic} />
+      <ConsultBookingForm key={dob || 'default'} initialTopic={initialTopic} initialBirth={initialBirth} />
       <ConsultTracker />
     </>
   );

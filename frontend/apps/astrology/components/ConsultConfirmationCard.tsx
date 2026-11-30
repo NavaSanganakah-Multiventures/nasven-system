@@ -1,13 +1,51 @@
 'use client';
 
 import { useState } from 'react';
-import { CalendarCheck, CreditCard, CheckCircle2 } from 'lucide-react';
+import { CalendarCheck, CreditCard, CheckCircle2, CalendarPlus } from 'lucide-react';
 import { openRazorpayCheckout } from '@/lib/billing';
 import {
   createConsultationCheckout,
   verifyConsultationPayment,
   type AppointmentRecord,
 } from '@/lib/consultations';
+
+function formatIcsUtc(dateStr: string, slotStr: string, durationMin = 30): { start: string; end: string } {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const match = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(slotStr.trim());
+  let hour = match ? Number(match[1]) : 11;
+  const min = match ? Number(match[2]) : 0;
+  if (match && match[3].toUpperCase() === 'PM' && hour < 12) hour += 12;
+  if (match && match[3].toUpperCase() === 'AM' && hour === 12) hour = 0;
+  // Convert IST (UTC+05:30) to UTC millis cleanly without client TZ dependence
+  const startUtcMs = Date.UTC(y, m - 1, d, hour - 5, min - 30, 0);
+  const fmt = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  return { start: fmt(startUtcMs), end: fmt(startUtcMs + durationMin * 60_000) };
+}
+
+function downloadConsultationIcs(appt: AppointmentRecord) {
+  const { start, end } = formatIcsUtc(appt.preferred_date, appt.preferred_slot, appt.duration_minutes || 30);
+  const esc = (v: string) => v.replace(/[\\,;]/g, '\\$&').replace(/\r?\n/g, '\\n');
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//NASVEN//Astrology Consultation//EN',
+    'BEGIN:VEVENT',
+    `UID:${appt.token}@nasven.com`,
+    `DTSTART:${start}`,
+    `DTEND:${end}`,
+    `SUMMARY:${esc(`NASVEN Jyotish परामर्श — ${appt.service_title || appt.topic}`)}`,
+    `DESCRIPTION:${esc(`Token: ${appt.token} | Mode: ${appt.consultation_mode}${appt.meeting_link ? ` | Link: ${appt.meeting_link}` : ''}`)}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const blob = new Blob([lines], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${appt.token}.ics`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 const MODE_LABELS: Record<string, string> = {
   video: 'वीडियो कॉल (Video)',
@@ -132,13 +170,22 @@ export default function ConsultConfirmationCard({
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={onReset}
-        className="text-xs text-slate-400 underline-offset-2 hover:text-white hover:underline"
-      >
-        एक और अपॉइंटमेंट बुक करें →
-      </button>
+      <div className="flex flex-wrap items-center gap-4">
+        <button
+          type="button"
+          onClick={() => downloadConsultationIcs(appointment)}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-amber-500/40 hover:text-amber-300"
+        >
+          <CalendarPlus className="h-3.5 w-3.5" /> कैलेंडर में जोड़ें (.ics)
+        </button>
+        <button
+          type="button"
+          onClick={onReset}
+          className="text-xs text-slate-400 underline-offset-2 hover:text-white hover:underline"
+        >
+          एक और अपॉइंटमेंट बुक करें →
+        </button>
+      </div>
     </div>
   );
 }
