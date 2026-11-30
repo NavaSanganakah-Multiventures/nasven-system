@@ -269,7 +269,7 @@ async function main() {
   }
 
   console.log(`\n${passed} passed, ${failed} failed, ${skipped} skipped`);
-  if (failed > 0) process.exit(1);
+  setTimeout(() => process.exit(failed > 0 ? 1 : 0), 25);
 }
 
 main().catch((err) => {
