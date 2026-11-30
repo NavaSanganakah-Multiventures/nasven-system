@@ -17,7 +17,7 @@ export class ConsultationServiceError extends Error {
 
 export function failConsult(
   c: Context,
-  status: 400 | 401 | 403 | 404 | 409 | 500 | 503,
+  status: 400 | 401 | 403 | 404 | 409 | 429 | 500 | 503,
   code: string,
   message: string
 ) {

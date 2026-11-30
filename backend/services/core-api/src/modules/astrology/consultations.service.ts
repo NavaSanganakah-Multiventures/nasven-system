@@ -20,10 +20,12 @@ const DEFAULT_MASTER_ORG_ID = '00000000-0000-0000-0000-000000000001';
 
 function generateAppointmentToken(): string {
   const year = new Date().getFullYear();
-  const buf = new Uint32Array(1);
+  const buf = new Uint8Array(6); // 48-bit CSPRNG hex suffix -> 2.81e14 combinations
   crypto.getRandomValues(buf);
-  const sixDigits = 100000 + (buf[0] % 900000);
-  return `CONS-${year}-${sixDigits}`;
+  const suffix = Array.from(buf, (b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase();
+  return `CONS-${year}-${suffix}`;
 }
 
 export function normalizeLast4(phone: string): string {
@@ -170,16 +172,14 @@ export async function trackAppointment(
     [orgId, token.trim().toUpperCase()]
   );
   const appt = res.rows[0];
-  if (!appt) {
-    throw new ConsultationServiceError('APPOINTMENT_NOT_FOUND', 'इस टोकन संख्या से कोई अपॉइंटमेंट नहीं मिला।', 404);
-  }
-
-  const ownsRow = Boolean(userId && appt.user_id === userId);
-  const phoneMatches = Boolean(phoneLast4 && normalizeLast4(appt.phone) === normalizeLast4(phoneLast4));
-  if (!ownsRow && !phoneMatches) {
+  const ownsRow = Boolean(appt && userId && appt.user_id === userId);
+  const phoneMatches = Boolean(
+    appt && phoneLast4 && normalizeLast4(appt.phone) === normalizeLast4(phoneLast4)
+  );
+  if (!appt || (!ownsRow && !phoneMatches)) {
     throw new ConsultationServiceError(
       'VERIFICATION_REQUIRED',
-      'अपॉइंटमेंट विवरण देखने के लिए पंजीकृत फ़ोन नंबर के अंतिम 4 अंक दर्ज करें।',
+      'अपॉइंटमेंट विवरण देखने के लिए मान्य टोकन व पंजीकृत फ़ोन नंबर के अंतिम 4 अंक दर्ज करें।',
       403
     );
   }

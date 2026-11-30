@@ -150,10 +150,13 @@ async function main() {
     });
     const appt = created.json?.data?.appointment;
     assert(
-      created.status === 201 && appt?.token?.startsWith('CONS-') && appt?.crm_contact_id,
-      'POST /consultations (guest) -> 201 with CONS token & CRM lead link',
-      `status=${created.status}`
+      created.status === 201 && /^CONS-\d{4}-[0-9A-F]{12}$/.test(appt?.token || '') && Boolean(appt?.crm_contact_id),
+      'POST /consultations (guest) -> 201 with high-entropy CONS token & CRM lead link',
+      `status=${created.status} token=${appt?.token}`
     );
+
+    const trackUnknown = await req(`${BASE}/track/CONS-2026-000000000000?phoneLast4=1234`);
+    assert(trackUnknown.status === 403, 'GET /consultations/track returns 403 uniformly for unknown token');
 
     const trackForbidden = await req(`${BASE}/track/${appt.token}?phoneLast4=9999`);
     assert(trackForbidden.status === 403, 'GET /consultations/track rejects wrong phoneLast4 with 403');
@@ -190,6 +193,22 @@ async function main() {
       },
     });
     assert(userBooking.status === 201, 'Authenticated user booking -> 201');
+
+    const paidAppt = userBooking.json?.data?.appointment;
+    const verifyWithoutOrder = await req(`${BASE}/${paidAppt?.id}/verify-payment`, {
+      method: 'POST',
+      body: {
+        token: paidAppt?.token,
+        razorpayOrderId: 'order_fake_123',
+        razorpayPaymentId: 'pay_fake_123',
+        razorpaySignature: 'sig_fake_123',
+      },
+    });
+    assert(
+      verifyWithoutOrder.status === 400 && verifyWithoutOrder.json?.error?.code === 'NO_PENDING_ORDER',
+      'POST /verify-payment without initiated order rejects with 400 NO_PENDING_ORDER',
+      `status=${verifyWithoutOrder.status} body=${JSON.stringify(verifyWithoutOrder.json)}`
+    );
 
     const mineRes = await req(`${BASE}/mine`, { token: userToken });
     assert(

@@ -57,28 +57,78 @@ export async function verifyAppointmentPayment(
   payment: { razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string }
 ): Promise<AppointmentRow> {
   const res = await db.query<AppointmentRow>(
-    `SELECT * FROM astrology_appointments WHERE org_id = $1 AND id = $2 LIMIT 1`,
+    `SELECT a.*, s.product_code
+       FROM astrology_appointments a
+       LEFT JOIN astrology_consultation_services s ON s.id = a.service_id
+      WHERE a.org_id = $1 AND a.id = $2
+      LIMIT 1`,
     [orgId, appointmentId]
   );
   const appt = res.rows[0];
   if (!appt || appt.token.toUpperCase() !== token.trim().toUpperCase()) {
     throw new ConsultationServiceError('APPOINTMENT_NOT_FOUND', 'Appointment not found.', 404);
   }
+  if (!appt.order_id) {
+    throw new ConsultationServiceError(
+      'NO_PENDING_ORDER',
+      'Please initiate consultation checkout before verifying payment.',
+      400
+    );
+  }
+  if (Number(appt.fee_paise) <= 0 || !appt.product_code) {
+    throw new ConsultationServiceError('FREE_CONSULTATION', 'No payment is required for this consultation.', 400);
+  }
 
-  const verified = await verifyCheckoutPayment(payment);
-  if (appt.order_id && verified.orderRef !== appt.order_id) {
+  const orderRes = await db.query<{
+    id: string;
+    razorpay_order_id: string | null;
+    product_ref: string;
+    amount_paise: string | number;
+  }>(
+    `SELECT id, razorpay_order_id, product_ref, amount_paise
+       FROM razorpay_orders
+      WHERE id = $1 AND org_id = $2
+      LIMIT 1`,
+    [appt.order_id, orgId]
+  );
+  const ord = orderRes.rows[0];
+  if (
+    !ord ||
+    !ord.razorpay_order_id ||
+    ord.razorpay_order_id !== payment.razorpayOrderId ||
+    ord.product_ref !== appt.product_code ||
+    Number(ord.amount_paise) < Number(appt.fee_paise)
+  ) {
     throw new ConsultationServiceError('ORDER_MISMATCH', 'Payment order does not match appointment.', 400);
   }
+
+  const verified = await verifyCheckoutPayment(payment);
+  if (verified.orderRef !== appt.order_id || verified.productCode !== appt.product_code) {
+    throw new ConsultationServiceError('ORDER_MISMATCH', 'Verified payment does not match appointment.', 400);
+  }
+
+  const slotClash = await db.query<{ id: string }>(
+    `SELECT id FROM astrology_appointments
+      WHERE org_id = $1 AND preferred_date = $2 AND preferred_slot = $3
+        AND status = 'CONFIRMED' AND id <> $4
+      LIMIT 1`,
+    [orgId, appt.preferred_date, appt.preferred_slot, appt.id]
+  );
+  const confirmNow = appt.status === 'PENDING' && !slotClash.rows[0];
 
   const updated = await db.query<AppointmentRow>(
     `UPDATE astrology_appointments
         SET payment_status = 'PAID',
-            status = CASE WHEN status = 'PENDING' THEN 'CONFIRMED' ELSE status END,
-            confirmed_at = COALESCE(confirmed_at, CURRENT_TIMESTAMP),
+            status = CASE WHEN $3::boolean THEN 'CONFIRMED' ELSE status END,
+            confirmed_at = CASE WHEN $3::boolean THEN COALESCE(confirmed_at, CURRENT_TIMESTAMP) ELSE confirmed_at END,
+            admin_notes = CASE
+              WHEN $3::boolean OR status <> 'PENDING' THEN admin_notes
+              ELSE COALESCE(admin_notes, 'Payment captured after selected slot filled; team will assign an alternate slot.')
+            END,
             updated_at = CURRENT_TIMESTAMP
       WHERE org_id = $1 AND id = $2
       RETURNING *`,
-    [orgId, appt.id]
+    [orgId, appt.id, confirmNow]
   );
   const row = { ...updated.rows[0], fee_paise: Number(updated.rows[0].fee_paise) };
   void notifyAppointmentConfirmed(row);
@@ -132,8 +182,7 @@ export async function updateAdminAppointment(
     }
   }
 
-  const nextConfirmAt =
-    nextStatus === 'CONFIRMED' && !cur.confirmed_at ? new Date().toISOString() : null;
+  const confirmNow = nextStatus === 'CONFIRMED';
 
   const updated = await db.query<AppointmentRow>(
     `UPDATE astrology_appointments
@@ -142,7 +191,7 @@ export async function updateAdminAppointment(
             preferred_slot = $5,
             meeting_link = $6,
             admin_notes = $7,
-            confirmed_at = COALESCE(confirmed_at, $8::timestamptz),
+            confirmed_at = CASE WHEN $8::boolean THEN COALESCE(confirmed_at, CURRENT_TIMESTAMP) ELSE confirmed_at END,
             updated_at = CURRENT_TIMESTAMP
       WHERE org_id = $1 AND id = $2
       RETURNING *`,
@@ -154,7 +203,7 @@ export async function updateAdminAppointment(
       nextSlot,
       patch.meetingLink !== undefined ? patch.meetingLink : cur.meeting_link,
       patch.adminNotes !== undefined ? patch.adminNotes : cur.admin_notes,
-      nextConfirmAt,
+      confirmNow,
     ]
   );
   const row = { ...updated.rows[0], fee_paise: Number(updated.rows[0].fee_paise) };

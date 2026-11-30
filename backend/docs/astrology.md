@@ -585,22 +585,22 @@ Allows both unauthenticated visitors (guests) and signed-in portal users to book
     "notes": "प्रारंभिक परामर्श अनुरोध"
   }
   ```
-- **Response (`201 Created`):** `{ "success": true, "message": "...", "data": { "appointment": { "id": "uuid", "token": "CONS-2026-123456", "status": "PENDING", "payment_status": "FREE", ... } } }`
+- **Response (`201 Created`):** `{ "success": true, "message": "...", "data": { "appointment": { "id": "uuid", "token": "CONS-2026-A1B2C3D4E5F6", "status": "PENDING", "payment_status": "FREE", ... } } }`
 - **Errors:** `400 INVALID_JSON | INVALID_NAME | INVALID_PHONE | INVALID_EMAIL | INVALID_DATE | INVALID_SLOT | INVALID_MODE | INVALID_SERVICE | UNSUPPORTED_MODE`, `409 SLOT_UNAVAILABLE`
 
 ### `GET /consultations/track/:token?phoneLast4=3210`
-- **Auth:** Guest (`phoneLast4` required) or Bearer owner
+- **Auth:** Guest (`phoneLast4` required) or Bearer owner (rate-limited by IP/token to prevent brute-force)
 - **Response (`200 OK`):** `{ "success": true, "data": { "appointment": { ... } } }`
-- **Errors:** `403 VERIFICATION_REQUIRED`, `404 APPOINTMENT_NOT_FOUND`
+- **Errors:** `403 VERIFICATION_REQUIRED` (returned uniformly for unknown tokens or mismatched `phoneLast4`), `429 RATE_LIMITED`
 
 ### `GET /consultations/mine`
 - **Auth:** `Authorization: Bearer <access_token>`
 - **Response (`200 OK`):** `{ "success": true, "data": { "appointments": [...] } }`
 
 ### `POST /consultations/:id/checkout` & `POST /consultations/:id/verify-payment`
-- **Auth:** Appointment ID + booking `token` in body
-- **Response:** `201 Created` (Razorpay order envelope) / `200 OK` (appointment updated to `payment_status: "PAID"`, `status: "CONFIRMED"`)
-- **Errors:** `400 INVALID_BODY | ALREADY_PAID | FREE_CONSULTATION | ORDER_MISMATCH`, `404 APPOINTMENT_NOT_FOUND`, `503 RAZORPAY_NOT_CONFIGURED`
+- **Auth:** Appointment ID + booking `token` in body (`verify-payment` requires an existing initiated `order_id` whose `product_ref` and `amount_paise` match the booked consultation, and rechecks slot availability before auto-confirming `PENDING` -> `CONFIRMED`)
+- **Response:** `201 Created` (Razorpay order envelope) / `200 OK` (appointment updated to `payment_status: "PAID"`, `status: "CONFIRMED"` when slot remains open)
+- **Errors:** `400 INVALID_BODY | ALREADY_PAID | FREE_CONSULTATION | NO_PENDING_ORDER | ORDER_MISMATCH`, `404 APPOINTMENT_NOT_FOUND`, `503 RAZORPAY_NOT_CONFIGURED`
 
 ### `GET /consultations/admin?status=ALL|PENDING|CONFIRMED|COMPLETED|CANCELLED` & `PATCH /consultations/admin/:id`
 - **Auth:** `Authorization: Bearer <access_token>` (`is_superadmin = true` + IP perimeter check)

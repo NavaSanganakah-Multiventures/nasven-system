@@ -40,7 +40,7 @@ export default function ConsultTracker() {
     <section className="rounded-2xl border border-slate-800 bg-slate-900/40 p-6">
       <h2 className="mb-1 text-base font-bold text-white">अपॉइंटमेंट स्थिति जांचें (Track Appointment)</h2>
       <p className="mb-4 text-xs text-slate-400">
-        अपनी बुकिंग का टोकन नंबर (जैसे CONS-2026-123456) और पंजीकृत फ़ोन के अंतिम 4 अंक दर्ज करें।
+        अपनी बुकिंग का टोकन नंबर (जैसे CONS-2026-A1B2C3D4E5F6) और पंजीकृत फ़ोन के अंतिम 4 अंक दर्ज करें।
       </p>
 
       <form onSubmit={handleTrack} className="flex flex-col gap-3 sm:flex-row">
@@ -48,7 +48,7 @@ export default function ConsultTracker() {
           className={`${inputCls} flex-1 font-mono`}
           value={token}
           onChange={(e) => setToken(e.target.value)}
-          placeholder="CONS-2026-123456"
+          placeholder="CONS-2026-A1B2C3D4E5F6"
           required
         />
         <input
@@ -85,7 +85,7 @@ export default function ConsultTracker() {
           <p className="text-slate-400">
             <strong>भुगतान स्थिति:</strong> {result.payment_status}
           </p>
-          {result.meeting_link && (
+          {result.meeting_link && /^https?:\/\//i.test(result.meeting_link) && (
             <p className="text-emerald-300">
               <strong>मीटिंग लिंक:</strong>{' '}
               <a href={result.meeting_link} target="_blank" rel="noreferrer" className="underline">

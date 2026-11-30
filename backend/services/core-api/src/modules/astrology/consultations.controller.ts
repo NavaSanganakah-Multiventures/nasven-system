@@ -6,6 +6,7 @@
 
 import type { Context } from 'hono';
 import { CryptoEngine } from '../../core/security/crypto';
+import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
 import {
   CONSULTATION_SLOTS,
   VALID_CONSULTATION_MODES,
@@ -135,11 +136,24 @@ export class AstrologyConsultationsController {
     const phoneLast4 = (c.req.query('phoneLast4') || '').trim();
     if (!token) return failConsult(c, 400, 'TOKEN_REQUIRED', 'Appointment token is required.');
 
+    const clientIp =
+      c.req.header('cf-connecting-ip') ||
+      c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
+      'local';
+    const tokenKey = `astro-track:${clientIp}:${token.toUpperCase()}`;
+    const ipKey = `astro-track-ip:${clientIp}`;
+    if (LoginRateLimiter.checkLockout(tokenKey).locked || LoginRateLimiter.checkLockout(ipKey).locked) {
+      return failConsult(c, 429, 'RATE_LIMITED', 'अत्यधिक प्रयास किए गए। कृपया कुछ मिनट बाद पुनः प्रयास करें।');
+    }
+
     try {
       const orgId = await resolveConsultOrgId();
       const appointment = await trackAppointment(orgId, token, phoneLast4 || undefined, optionalUserId(c));
+      LoginRateLimiter.recordSuccess(tokenKey);
       return c.json({ success: true, data: { appointment } });
     } catch (err) {
+      LoginRateLimiter.recordFailure(tokenKey);
+      LoginRateLimiter.recordFailure(ipKey);
       return handleConsultError(c, err, 'TRACK_FAILED');
     }
   }
