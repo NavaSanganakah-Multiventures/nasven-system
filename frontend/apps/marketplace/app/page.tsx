@@ -22,42 +22,12 @@ import { StatsOverview, StatsData } from '../components/StatsOverview';
 import { ExtensionDetailModal } from '../components/ExtensionDetailModal';
 import { AuthModal } from '../components/AuthModal';
 import { useAuth } from '../lib/auth-context';
-
-const FALLBACK_EXTENSIONS: Extension[] = [
-  {
-    id: 'c13867b3-85bb-4217-bc18-2e5535560934',
-    slug: 'whatsapp-cloud',
-    name: 'WhatsApp Cloud API (Meta)',
-    category: 'MESSAGING',
-    provider: 'META',
-    description: 'Official Meta WhatsApp Business Cloud API for high-volume automated customer conversations, templates, and 1-click CRM sync.',
-    iconUrl: '/icons/whatsapp.svg',
-    requiredFields: ['phoneNumberId', 'accessToken', 'businessAccountId', 'webhookVerifyToken'],
-    isActive: true,
-  },
-  {
-    id: 'e963b53f-4c56-4aa2-8e01-22941fa9dae2',
-    slug: 'plivo-voice-sms',
-    name: 'Plivo Telephony & Voice Calling',
-    category: 'TELEPHONY',
-    provider: 'PLIVO',
-    description: 'Enterprise Cloud Telephony with 1-Click CRM Voice Calling, Call Recording, IVR, and global carrier-grade SMS delivery.',
-    iconUrl: '/icons/plivo.svg',
-    requiredFields: ['authId', 'authToken', 'defaultCallerId'],
-    isActive: true,
-  },
-  {
-    id: 'a71829da-6b32-47ef-9a01-382910fa8bc4',
-    slug: 'arattai-chat',
-    name: 'Arattai Business Messaging',
-    category: 'MESSAGING',
-    provider: 'ZOHO',
-    description: 'Sovereign Indian instant messaging platform integration for student admissions, course notifications, and community broadcasts.',
-    iconUrl: '/icons/arattai.svg',
-    requiredFields: ['botToken', 'channelId', 'webhookSecret'],
-    isActive: true,
-  },
-];
+import {
+  FALLBACK_EXTENSIONS,
+  getStoredOrgId,
+  getStoredToken,
+  marketplaceApi,
+} from '../lib/marketplace-api';
 
 export default function MarketplacePage() {
   const {
@@ -89,72 +59,48 @@ export default function MarketplacePage() {
 
   const fetchCatalog = useCallback(async () => {
     try {
-      const res = await fetch('https://api.nasven.com/api/v1/marketplace/catalog');
-      if (res.ok) {
-        const data = await res.json();
-        if (data.data?.extensions?.length) {
-          setExtensions(data.data.extensions);
-        }
-      }
+      const catalog = await marketplaceApi.fetchCatalog();
+      if (catalog?.length) setExtensions(catalog);
     } catch {
       // Offline fallback
     }
   }, []);
 
   const fetchInstalled = useCallback(async () => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('nasven_access_token') : null;
-    const orgId = activeOrgId || (typeof window !== 'undefined' ? localStorage.getItem('nasven_active_org_id') : null);
-    if (!token || !orgId) {
+    const orgId = getStoredOrgId(activeOrgId);
+    if (!getStoredToken() || !orgId) {
       setInstalled([]);
       return;
     }
 
     try {
-      const res = await fetch('https://api.nasven.com/api/v1/marketplace/installed', {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'x-org-id': orgId,
-        },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setInstalled(data.data?.installed || []);
-      }
+      const list = await marketplaceApi.fetchInstalled(orgId);
+      if (list) setInstalled(list);
     } catch {
       // Keep state
     }
   }, [activeOrgId]);
 
   const fetchLogs = useCallback(async () => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('nasven_access_token') : null;
-    const orgId = activeOrgId || (typeof window !== 'undefined' ? localStorage.getItem('nasven_active_org_id') : null);
-    if (!token || !orgId) {
+    const orgId = getStoredOrgId(activeOrgId);
+    if (!getStoredToken() || !orgId) {
       setLogs([]);
       return;
     }
 
     setIsLoadingLogs(true);
     try {
-      const res = await fetch('https://api.nasven.com/api/v1/marketplace/activity-logs', {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'x-org-id': orgId,
-        },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setLogs(data.data?.logs || []);
-      }
+      const list = await marketplaceApi.fetchActivityLogs(orgId);
+      if (list) setLogs(list);
     } finally {
       setIsLoadingLogs(false);
     }
   }, [activeOrgId]);
 
   const fetchStats = useCallback(async () => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('nasven_access_token') : null;
-    const orgId = activeOrgId || (typeof window !== 'undefined' ? localStorage.getItem('nasven_active_org_id') : null);
+    const orgId = getStoredOrgId(activeOrgId);
 
-    if (!token || !orgId) {
+    if (!getStoredToken() || !orgId) {
       setStats({
         totalCatalog: extensions.length,
         activeInstalled: 0,
@@ -167,18 +113,8 @@ export default function MarketplacePage() {
 
     setIsLoadingStats(true);
     try {
-      const res = await fetch('https://api.nasven.com/api/v1/marketplace/stats', {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'x-org-id': orgId,
-        },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.data) {
-          setStats(data.data);
-        }
-      }
+      const statsData = await marketplaceApi.fetchStats(orgId);
+      if (statsData) setStats(statsData);
     } catch {
       // Keep previous
     } finally {
@@ -213,19 +149,11 @@ export default function MarketplacePage() {
       setIsAuthModalOpen(true);
       return;
     }
-    const token = typeof window !== 'undefined' ? localStorage.getItem('nasven_access_token') : null;
-    const orgId = activeOrgId || (typeof window !== 'undefined' ? localStorage.getItem('nasven_active_org_id') : null);
+    const orgId = getStoredOrgId(activeOrgId);
+    if (!orgId) return;
 
     try {
-      await fetch(`https://api.nasven.com/api/v1/marketplace/toggle/${slug}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(orgId ? { 'x-org-id': orgId } : {}),
-        },
-        body: JSON.stringify({ isEnabled }),
-      });
+      await marketplaceApi.toggleExtension(slug, orgId, isEnabled);
       await fetchInstalled();
       await fetchStats();
     } catch {
@@ -240,17 +168,11 @@ export default function MarketplacePage() {
     }
     if (!confirm(`Are you sure you want to uninstall ${slug}? This will remove credentials.`)) return;
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('nasven_access_token') : null;
-    const orgId = activeOrgId || (typeof window !== 'undefined' ? localStorage.getItem('nasven_active_org_id') : null);
+    const orgId = getStoredOrgId(activeOrgId);
+    if (!orgId) return;
 
     try {
-      await fetch(`https://api.nasven.com/api/v1/marketplace/uninstall/${slug}`, {
-        method: 'DELETE',
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(orgId ? { 'x-org-id': orgId } : {}),
-        },
-      });
+      await marketplaceApi.uninstallExtension(slug, orgId);
       await fetchInstalled();
       await fetchStats();
       await fetchLogs();

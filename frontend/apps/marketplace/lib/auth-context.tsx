@@ -1,6 +1,16 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import {
+  marketplaceApi,
+  TOKEN_KEY,
+  USER_KEY,
+  ORG_KEY,
+  MEMBERSHIPS_KEY,
+  getStoredToken,
+  setCookie,
+  clearCookie,
+} from './marketplace-api';
 
 export interface UserProfile {
   id: string;
@@ -31,40 +41,6 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const TOKEN_KEY = 'nasven_access_token';
-const USER_KEY = 'nasven_user';
-const ORG_KEY = 'nasven_active_org_id';
-const MEMBERSHIPS_KEY = 'nasven_memberships';
-
-function getCookieDomain(): string {
-  if (typeof window === 'undefined') return '';
-  const hostname = window.location.hostname;
-  if (hostname.endsWith('.nasven.com') || hostname === 'nasven.com') return '.nasven.com';
-  return '';
-}
-
-function getCookie(name: string): string | null {
-  if (typeof window === 'undefined') return null;
-  const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
-  return match ? decodeURIComponent(match[2]) : null;
-}
-
-function setCookie(name: string, value: string, days = 30): void {
-  if (typeof window === 'undefined') return;
-  const domain = getCookieDomain();
-  const domainStr = domain ? `; domain=${domain}` : '';
-  const expires = new Date(Date.now() + days * 864e5).toUTCString();
-  const secureStr = window.location.protocol === 'https:' ? '; Secure' : '';
-  document.cookie = `${name}=${encodeURIComponent(value)}; path=/; expires=${expires}; SameSite=Lax${domainStr}${secureStr}`;
-}
-
-function clearCookie(name: string): void {
-  if (typeof window === 'undefined') return;
-  const domain = getCookieDomain();
-  const domainStr = domain ? `; domain=${domain}` : '';
-  document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax${domainStr}`;
-}
-
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [memberships, setMemberships] = useState<OrgMembership[]>([]);
@@ -72,8 +48,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Check initial auth state from localStorage or SSO cookie
-    const token = typeof window !== 'undefined' ? localStorage.getItem(TOKEN_KEY) || getCookie(TOKEN_KEY) : null;
+    const token = getStoredToken();
     const storedUser = typeof window !== 'undefined' ? localStorage.getItem(USER_KEY) : null;
     const storedOrg = typeof window !== 'undefined' ? localStorage.getItem(ORG_KEY) : null;
     const storedMemberships = typeof window !== 'undefined' ? localStorage.getItem(MEMBERSHIPS_KEY) : null;
@@ -102,15 +77,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = async (email: string, pass: string): Promise<{ success: boolean; error?: string }> => {
     try {
-      const res = await fetch('https://api.nasven.com/api/v1/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password: pass }),
-      });
-
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        return { success: false, error: json.error?.message || json.error || 'Authentication failed' };
+      const { ok, json } = await marketplaceApi.login(email, pass);
+      if (!ok || !json.data) {
+        const errMsg = typeof json.error === 'string' ? json.error : json.error?.message;
+        return { success: false, error: errMsg || 'Authentication failed' };
       }
 
       const { user: userData, tokens, activeOrgId: orgId, memberships: mems } = json.data;
@@ -128,8 +98,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setMemberships(mems || []);
 
       return { success: true };
-    } catch (err: any) {
-      return { success: false, error: err.message || 'Network error occurred during login' };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Network error occurred during login';
+      return { success: false, error: msg };
     }
   };
 

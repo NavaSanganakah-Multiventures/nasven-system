@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { X, Lock, CheckCircle2, AlertCircle, Loader2, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { Extension } from './ExtensionCard';
 import { useAuth } from '../lib/auth-context';
+import { getStoredOrgId, marketplaceApi } from '../lib/marketplace-api';
 
 interface InstallModalProps {
   extension: Extension | null;
@@ -33,8 +34,7 @@ export const InstallModal: React.FC<InstallModalProps> = ({ extension, onClose, 
     setIsSubmitting(true);
     setError(null);
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('nasven_access_token') : null;
-    const orgId = activeOrgId || (typeof window !== 'undefined' ? localStorage.getItem('nasven_active_org_id') : null);
+    const orgId = getStoredOrgId(activeOrgId);
 
     if (!orgId) {
       setError('Active organization context is missing. Please sign in or select an organization.');
@@ -43,25 +43,11 @@ export const InstallModal: React.FC<InstallModalProps> = ({ extension, onClose, 
     }
 
     try {
-      const res = await fetch(`https://api.nasven.com/api/v1/marketplace/install/${extension.slug}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          'x-org-id': orgId,
-        },
-        body: JSON.stringify({ config: formData }),
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to encrypt and store extension credentials');
-      }
-
+      await marketplaceApi.installExtension(extension.slug, orgId, formData);
       onSuccess();
       onClose();
-    } catch (err: any) {
-      setError(err.message || 'Installation failed');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Installation failed');
     } finally {
       setIsSubmitting(false);
     }
