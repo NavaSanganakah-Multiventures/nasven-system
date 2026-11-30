@@ -76,8 +76,7 @@ class DatabaseManager {
       }
       return result;
     } catch (err) {
-      const allowMock = process.env.ALLOW_MOCK_FALLBACK !== 'false' && (!this.isProduction || env.ALLOW_MOCK_FALLBACK);
-      if (isConnectionError(err) && allowMock) {
+      if (isConnectionError(err) && (!this.isProduction || env.ALLOW_MOCK_FALLBACK)) {
         this.isMockActive = true;
         return this.mockQuery<T>(text, params);
       }
@@ -99,8 +98,7 @@ class DatabaseManager {
       return health;
     }
 
-    const allowMock = process.env.ALLOW_MOCK_FALLBACK !== 'false' && (!this.isProduction || env.ALLOW_MOCK_FALLBACK);
-    if (allowMock) {
+    if (!this.isProduction || env.ALLOW_MOCK_FALLBACK) {
       this.isMockActive = true;
       return { ...health, status: 'degraded', mode: `${health.mode ?? 'down'} (mock serving)` };
     }
