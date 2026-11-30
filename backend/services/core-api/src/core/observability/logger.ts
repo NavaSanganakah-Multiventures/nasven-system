@@ -52,6 +52,14 @@ export const maskIp = (ip?: string | null): string => {
   return 'redacted';
 };
 
+const EMAIL_IN_TEXT_RE = /[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}/g;
+
+/** Masks raw email addresses inside error strings (e.g., SMTP 550 responses). */
+export const sanitizeLogError = (err: unknown): string => {
+  const raw = err instanceof Error ? err.message : String(err);
+  return raw.replace(EMAIL_IN_TEXT_RE, (email) => maskEmail(email));
+};
+
 export const logger = {
   info: (event: string, fields?: LogFields) => write('info', event, fields),
   warn: (event: string, fields?: LogFields) => write('warn', event, fields),

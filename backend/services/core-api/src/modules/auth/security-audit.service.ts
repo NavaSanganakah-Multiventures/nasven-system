@@ -7,7 +7,7 @@
 
 import { db } from '../../core/db/pool';
 import { MailerService } from '../../core/email/mailer.service';
-import { logger, maskEmail, maskIp } from '../../core/observability/logger';
+import { logger, maskEmail, maskIp, sanitizeLogError } from '../../core/observability/logger';
 import { SessionService } from './session.service';
 
 export interface SecurityEventParams {
@@ -51,11 +51,11 @@ export class SecurityAuditService {
       // Trigger New Device / Anomalous IP Security Alert
       if ((params.eventType === 'LOGIN_SUCCESS' || params.eventType === '2FA_VERIFIED') && params.ipAddress) {
         this.checkAndDispatchNewDeviceAlert(params.email, params.ipAddress, device).catch((err) => {
-          logger.warn('security.new_device_alert_failed', { error: err.message });
+          logger.warn('security.new_device_alert_failed', { error: sanitizeLogError(err) });
         });
       }
     } catch (err: any) {
-      logger.error('security.audit_record_failed', { event_type: params.eventType, error: err.message });
+      logger.error('security.audit_record_failed', { event_type: params.eventType, error: sanitizeLogError(err) });
     }
   }
 

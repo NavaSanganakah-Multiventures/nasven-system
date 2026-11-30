@@ -10,7 +10,7 @@ import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { MailerService } from '../../core/email/mailer.service';
 import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
-import { logger, maskEmail } from '../../core/observability/logger';
+import { logger, maskEmail, sanitizeLogError } from '../../core/observability/logger';
 import { SecurityAuditService } from './security-audit.service';
 import { insertUserSession } from './org-resolution.helper';
 
@@ -49,7 +49,7 @@ export class TwoFactorService {
 
     // Send via SMTP Mailer (Non-blocking fallback)
     await MailerService.sendOtpEmail(user.email, otp, 'Two-Factor Authentication').catch((err) => {
-      logger.warn('auth.2fa_mail_failed', { user_id: user.id, error: err.message });
+      logger.warn('auth.2fa_mail_failed', { user_id: user.id, error: sanitizeLogError(err) });
     });
 
     return {
@@ -212,7 +212,7 @@ export class TwoFactorService {
     logger.info('auth.2fa_otp_resent', { user_id: payload.userId, email: maskEmail(payload.email) });
 
     await MailerService.sendOtpEmail(payload.email, otp, 'Two-Factor Authentication').catch((err) => {
-      logger.warn('auth.2fa_resend_mail_failed', { user_id: payload.userId, error: err.message });
+      logger.warn('auth.2fa_resend_mail_failed', { user_id: payload.userId, error: sanitizeLogError(err) });
     });
 
     return {

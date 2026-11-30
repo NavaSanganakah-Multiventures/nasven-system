@@ -12,7 +12,7 @@ import { SecurityAuditService } from './security-audit.service';
 import { SessionService } from './session.service';
 import { env } from '../../core/config/env';
 import { isIpAllowed } from '../../core/security/ip-guard';
-import { logger } from '../../core/observability/logger';
+import { logger, sanitizeLogError } from '../../core/observability/logger';
 
 export class SecuritySettingsService {
   /**
@@ -74,7 +74,9 @@ export class SecuritySettingsService {
       ipAddress: clientContext?.ipAddress,
       device,
       time: new Date().toLocaleString('hi-IN'),
-    }).catch((err) => logger.warn('security.password_change_mail_failed', { user_id: user.id, error: err.message }));
+    }).catch((err) =>
+      logger.warn('security.password_change_mail_failed', { user_id: user.id, error: sanitizeLogError(err) })
+    );
 
     return {
       success: true,

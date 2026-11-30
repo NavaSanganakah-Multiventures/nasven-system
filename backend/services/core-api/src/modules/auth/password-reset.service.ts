@@ -8,7 +8,7 @@ import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { MailerService } from '../../core/email/mailer.service';
-import { logger, maskEmail } from '../../core/observability/logger';
+import { logger, maskEmail, sanitizeLogError } from '../../core/observability/logger';
 
 export class PasswordResetService {
   /**
@@ -48,7 +48,10 @@ export class PasswordResetService {
 
     // Send via Central SMTP Mailer (Non-blocking fallback)
     await MailerService.sendPasswordResetEmail(emailNorm, otp).catch((err) => {
-      logger.warn('auth.password_reset_mail_failed', { email: maskEmail(emailNorm), error: err.message });
+      logger.warn('auth.password_reset_mail_failed', {
+        email: maskEmail(emailNorm),
+        error: sanitizeLogError(err),
+      });
     });
 
     return {

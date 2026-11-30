@@ -14,7 +14,7 @@ import nodemailer, { Transporter } from 'nodemailer';
 import { env } from '../../config/env';
 import { db } from '../../db/pool';
 import { CryptoEngine } from '../../security/crypto';
-import { logger, maskEmail } from '../../observability/logger';
+import { logger, maskEmail, sanitizeLogError } from '../../observability/logger';
 import type { MailAdapter, MailMessage, MailResult } from './index';
 
 interface ResolvedTransport {
@@ -63,10 +63,9 @@ export class NodeMailAdapter implements MailAdapter {
         return { transporter, from };
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
       logger.warn('mailer.custom_smtp_fallback', {
         org_id: orgId || 'system',
-        error: message,
+        error: sanitizeLogError(err),
       });
     }
 
@@ -103,10 +102,9 @@ export class NodeMailAdapter implements MailAdapter {
       });
       return { success: true, messageId: info.messageId };
     } catch (err) {
-      const message2 = err instanceof Error ? err.message : String(err);
       logger.error('mailer.send_failed', {
         to: maskEmail(message.to),
-        error: message2,
+        error: sanitizeLogError(err),
       });
       // In dev, avoid blocking workflows if the external mail server is down.
       if (env.NODE_ENV !== 'production') {

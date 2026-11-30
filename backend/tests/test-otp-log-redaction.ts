@@ -7,7 +7,9 @@
  * addresses to stdout/stderr logs. Runs on the in-memory mock store (no DB).
  */
 
-import { maskEmail, maskIp } from '../services/core-api/src/core/observability/logger';
+import type { Transporter } from 'nodemailer';
+import { maskEmail, maskIp, sanitizeLogError } from '../services/core-api/src/core/observability/logger';
+import { NodeMailAdapter } from '../services/core-api/src/core/adapters/mail/mail.node';
 import { MockDatabaseStore } from '../services/core-api/src/core/db/mock-store';
 import { TwoFactorService } from '../services/core-api/src/modules/auth/two-factor.service';
 import { PasswordResetService } from '../services/core-api/src/modules/auth/password-reset.service';
@@ -52,6 +54,34 @@ async function testMaskHelpers() {
   assert(maskEmail('invalid') === 'redacted', 'maskEmail redacts malformed email');
   assert(maskIp('203.0.113.42') === '203.0.x.x', 'maskIp masks last two IPv4 octets');
   assert(maskIp('2401:4900:1c68:8c14::1') === '2401:4900::*', 'maskIp masks IPv6 suffix');
+  const sanitized = sanitizeLogError(new Error('550 5.1.1 <dheetantra@nasven.com>: Recipient address rejected'));
+  assert(!sanitized.includes('dheetantra@nasven.com'), 'sanitizeLogError strips raw email from SMTP error');
+  assert(sanitized.includes('dh***@nasven.com'), 'sanitizeLogError preserves masked email & error context');
+}
+
+async function testNodeMailerErrorRedaction() {
+  console.log('\n--- 3. NodeMailAdapter SMTP failure log redaction ---');
+  const adapter = new NodeMailAdapter();
+  adapter.resolveTransport = async () => ({
+    from: '"NASVEN" <noreply@nasven.com>',
+    transporter: {
+      sendMail: async () => {
+        throw new Error('550 5.1.1 <dheetantra@nasven.com>: User unknown');
+      },
+    } as unknown as Transporter,
+  });
+
+  const logs = await captureConsole(async () => {
+    await adapter.send({
+      orgId: '00000000-0000-0000-0000-000000000099',
+      to: 'dheetantra@nasven.com',
+      subject: 'Test',
+      html: '<p>Test</p>',
+    });
+  });
+  const joined = logs.join('\n');
+  assert(!joined.includes('dheetantra@nasven.com'), 'mailer.send_failed log strips recipient email from SMTP error');
+  assert(joined.includes('dh***@nasven.com'), 'mailer.send_failed log retains masked email identifier');
 }
 
 async function testNoOtpOrRawEmailLogged() {
@@ -105,6 +135,7 @@ async function run() {
   console.log('\n===== RUNNING OTP & PII LOG REDACTION SUITE =====\n');
   await testMaskHelpers();
   await testNoOtpOrRawEmailLogged();
+  await testNodeMailerErrorRedaction();
   console.log(`\n===== RESULT: ${passed} passed, ${failed} failed =====\n`);
   if (failed > 0) process.exit(1);
 }
