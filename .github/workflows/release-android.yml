@@ -183,14 +183,14 @@ jobs:
           echo "Mirrored to $DEST" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the bundle (workflow artifact, 90 days)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nasven-jyotish-aab
           path: mobile/apps/astrology_offline/build/app/outputs/bundle/release/*.aab
           if-no-files-found: error
 
       - name: Upload the APKs (workflow artifact, 90 days)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nasven-jyotish-apks
           path: mobile/apps/astrology_offline/build/app/outputs/flutter-apk/*.apk
