@@ -119,6 +119,47 @@ async function main() {
     'decidePushAction flags cross-device money edits for manual review'
   );
 
+  const nanTs = decidePushAction(
+    {
+      is_deleted: false,
+      client_updated_at: 'not-a-timestamp',
+      payload: {},
+      device_id: 'dev-a',
+    },
+    (valid.ok ? valid.value : null)!,
+    'dev-a'
+  );
+  assert(
+    nanTs.kind === 'REJECT_CONFLICT' && nanTs.outcome === 'INVALID_EXISTING_TIMESTAMP',
+    'decidePushAction guards unparseable stored timestamps against NaN comparisons'
+  );
+
+  const invCheck = validateIncomingEnvelope(
+    {
+      id: '550e8400-e29b-41d4-a716-446655440003',
+      table: 'books_invoices',
+      org_id: ORG,
+      created_at: '2026-11-30T04:00:00Z',
+      updated_at: '2026-11-30T04:20:00Z',
+      payload: { invoice_number: 'INV-1', total_amount: 1500, tax_amount: 270, paid_amount: 0 },
+    },
+    ORG
+  );
+  const invConflict = decidePushAction(
+    {
+      is_deleted: false,
+      client_updated_at: '2026-11-30T04:20:00Z',
+      payload: { invoice_number: 'INV-1', total_amount: 1100, tax_amount: 198, paid_amount: 0 },
+      device_id: 'dev-a',
+    },
+    (invCheck.ok ? invCheck.value : null)!,
+    'dev-b'
+  );
+  assert(
+    invConflict.kind === 'REJECT_CONFLICT' && invConflict.auditAction === 'CONFLICT_FLAGGED',
+    'decidePushAction catches equal-timestamp cross-device books_invoices amount collisions'
+  );
+
   const split = splitClientName('Acharya Raghav Sharma');
   assert(
     split.firstName === 'Acharya Raghav' && split.lastName === 'Sharma',

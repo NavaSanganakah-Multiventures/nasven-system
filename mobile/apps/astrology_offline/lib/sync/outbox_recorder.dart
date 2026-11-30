@@ -1,7 +1,8 @@
 // Records local writes into `sync_outbox` without coupling UI/repositories to
-// network transport. Best-effort when `sync_outbox` is absent in partial mocks.
+// network transport. Surfaces unexpected DB failures visibly instead of dropping rows silently.
 
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:sqflite/sqflite.dart';
 import '../data/sync_schema.dart';
 
@@ -37,8 +38,10 @@ class OutboxRecorder {
       );
       if (rows.isEmpty) return null;
       return rows.first['id'] as String?;
-    } catch (_) {
-      return null;
+    } on DatabaseException catch (e) {
+      if (e.isNoSuchTableError()) return null;
+      debugPrint('[NASVEN-SYNC] syncIdForLocalRow failed: $e');
+      rethrow;
     }
   }
 
@@ -84,8 +87,10 @@ class OutboxRecorder {
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
-    } catch (_) {
-      // Never block local <10ms persistence if a test DB fixture omits sync tables.
+    } on DatabaseException catch (e) {
+      if (e.isNoSuchTableError()) return;
+      debugPrint('[NASVEN-SYNC] Outbox record failed ($table#$localRowId): $e');
+      rethrow;
     }
   }
 }

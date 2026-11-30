@@ -118,6 +118,17 @@ export function isMoneyBearingEnvelope(
   return false;
 }
 
+function moneyFingerprint(table: string, payload: Record<string, unknown>): string {
+  if (table === 'books_invoices') {
+    return [
+      Number(payload.total_amount ?? 0),
+      Number(payload.tax_amount ?? 0),
+      Number(payload.paid_amount ?? 0),
+    ].join('|');
+  }
+  return String(Number(payload.fee_paise ?? 0));
+}
+
 export function decidePushAction(
   existing: Pick<
     MobileSyncRecordRow,
@@ -157,17 +168,26 @@ export function decidePushAction(
   }
 
   const existingMs = Date.parse(String(existing.client_updated_at));
+  if (!Number.isFinite(existingMs)) {
+    return {
+      kind: 'REJECT_CONFLICT',
+      auditAction: 'CONFLICT_FLAGGED',
+      outcome: 'INVALID_EXISTING_TIMESTAMP',
+    };
+  }
+
   const incomingMoney = isMoneyBearingEnvelope(incoming.table, incoming.payload);
   const existingMoney = isMoneyBearingEnvelope(incoming.table, existing.payload || {});
-  const feeChanged =
-    Number(existing.payload?.fee_paise ?? 0) !== Number(incoming.payload.fee_paise ?? 0);
+  const amountChanged =
+    moneyFingerprint(incoming.table, existing.payload || {}) !==
+    moneyFingerprint(incoming.table, incoming.payload);
   const sameDevice =
     Boolean(incomingDeviceId) &&
     Boolean(existing.device_id) &&
     incomingDeviceId === existing.device_id;
 
-  if ((incomingMoney || existingMoney) && existingMs !== incoming.updatedAtMs) {
-    if (incoming.updatedAtMs < existingMs || (feeChanged && !sameDevice)) {
+  if (incomingMoney || existingMoney) {
+    if (incoming.updatedAtMs < existingMs || (amountChanged && !sameDevice)) {
       return {
         kind: 'REJECT_CONFLICT',
         auditAction: 'CONFLICT_FLAGGED',

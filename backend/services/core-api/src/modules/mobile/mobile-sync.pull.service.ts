@@ -32,30 +32,42 @@ export async function pullMobileChanges(input: {
   }
 
   const cols = `*, TO_CHAR(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS db_updated_at`;
-  const res = sinceIso
-    ? await db.query<PullRow>(
-        `SELECT ${cols} FROM mobile_sync_records
-          WHERE org_id = $1 AND app_name = $2 AND updated_at > $3::timestamptz
-          ORDER BY updated_at ASC, id ASC
-          LIMIT $4`,
-        [input.orgId, input.appName, sinceIso, input.limit]
-      )
-    : await db.query<PullRow>(
-        `SELECT ${cols} FROM mobile_sync_records
-          WHERE org_id = $1 AND app_name = $2
-          ORDER BY updated_at ASC, id ASC
-          LIMIT $3`,
-        [input.orgId, input.appName, input.limit]
-      );
+  const runPull = async (
+    q: <T = any>(text: string, params?: unknown[]) => Promise<{ rows: T[] }>
+  ) => {
+    const preClock = await q<{ now: string }>(
+      `SELECT TO_CHAR(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS now`
+    );
+    const res = sinceIso
+      ? await q<PullRow>(
+          `SELECT ${cols} FROM mobile_sync_records
+            WHERE org_id = $1 AND app_name = $2 AND updated_at > $3::timestamptz
+            ORDER BY updated_at ASC, id ASC
+            LIMIT $4`,
+          [input.orgId, input.appName, sinceIso, input.limit]
+        )
+      : await q<PullRow>(
+          `SELECT ${cols} FROM mobile_sync_records
+            WHERE org_id = $1 AND app_name = $2
+            ORDER BY updated_at ASC, id ASC
+            LIMIT $3`,
+          [input.orgId, input.appName, input.limit]
+        );
+    const last = res.rows.length > 0 ? res.rows[res.rows.length - 1] : null;
+    const lastRowTs =
+      last?.db_updated_at || (last ? new Date(last.updated_at).toISOString() : null);
+    // Never advance an empty pull cursor past concurrent uncommitted writes.
+    const serverTime =
+      lastRowTs || sinceIso || preClock.rows[0]?.now || new Date().toISOString();
+    return { changes: res.rows.map(toWireEnvelope), serverTime };
+  };
 
-  const changes = res.rows.map(toWireEnvelope);
-  const clockRes = await db.query<{ now: string }>(
-    `SELECT TO_CHAR(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS now`
-  );
-  const last = res.rows.length > 0 ? res.rows[res.rows.length - 1] : null;
-  const lastRowTs = last?.db_updated_at || (last ? new Date(last.updated_at).toISOString() : null);
-  const serverTime = lastRowTs || clockRes.rows[0]?.now || new Date().toISOString();
-  return { changes, serverTime };
+  return db.isMock
+    ? runPull((t, p) => db.query(t, p))
+    : db.transaction(async (q) => {
+        await q('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        return runPull(q);
+      });
 }
 
 export async function getMobileSyncSummary(orgId: string, appName: MobileAppName) {

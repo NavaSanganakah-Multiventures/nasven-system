@@ -73,7 +73,6 @@ class ClientRepository {
       payload: clientWithTimestamps.copyWith(id: id).toRow(includeId: false),
       createdAt: createdAt,
       updatedAt: now,
-      isDeleted: clientWithTimestamps.isArchived,
     );
     return id;
   }
@@ -99,7 +98,6 @@ class ClientRepository {
         payload: updated.toRow(includeId: false),
         createdAt: updated.createdAt,
         updatedAt: now,
-        isDeleted: updated.isArchived,
       );
     }
     return count;
@@ -122,6 +120,7 @@ class ClientRepository {
       final payload = rows.isNotEmpty
           ? Client.fromRow(rows.first).toRow(includeId: false)
           : <String, Object?>{'is_archived': archived ? 1 : 0, 'updated_at': now};
+      // Reversible archiving travels in payload.is_archived (not a permanent tombstone).
       await OutboxRecorder.record(
         db,
         table: 'clients',
@@ -129,7 +128,6 @@ class ClientRepository {
         payload: payload,
         createdAt: (rows.isNotEmpty ? rows.first['created_at'] as String? : null) ?? now,
         updatedAt: now,
-        isDeleted: archived,
       );
     }
     return count;

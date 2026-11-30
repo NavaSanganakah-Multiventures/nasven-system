@@ -90,6 +90,7 @@ class AppDatabase {
       onUpgrade: (db, from, to) async {
         if (from < 2) {
           await ensureSyncSchema(db);
+          await backfillSyncOutbox(db);
           return;
         }
         throw StateError('No migration path from $from to $to');
