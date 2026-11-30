@@ -89,7 +89,7 @@ export function prepareWorkerDeployConfig(): string {
       if (c.queue && /^[a-zA-Z0-9_-]+$/.test(c.queue)) queueNames.add(c.queue);
     }
 
-    let allQueuesReady = true;
+    let allQueuesReady = queueNames.size > 0;
 
     for (const queueName of queueNames) {
       console.log(`[NASVEN-DEPLOY] Checking Cloudflare Queue: ${queueName}`);
@@ -109,7 +109,11 @@ export function prepareWorkerDeployConfig(): string {
           console.warn(`[NASVEN-DEPLOY] Notice on queue "${queueName}":`, (execErr.stderr?.toString() || execErr.message || '').trim());
           try {
             const list = execSync('npx wrangler queues list', { stdio: 'pipe', timeout: 30000 }).toString();
-            if (list.includes(queueName)) {
+            const queueInList = list.split('\n').some((line) => {
+              const trimmed = line.trim();
+              return trimmed === queueName || trimmed.startsWith(`${queueName} `) || trimmed.includes(`"${queueName}"`);
+            });
+            if (queueInList) {
               console.log(`[NASVEN-DEPLOY] Queue "${queueName}" verified in active queues.`);
               ready = true;
             }
