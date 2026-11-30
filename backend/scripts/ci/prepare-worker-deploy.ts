@@ -21,8 +21,51 @@ interface WranglerConfig {
   [key: string]: unknown;
 }
 
+/** Robust JSON comment stripper that respects quoted string literals. */
 function stripJsonComments(text: string): string {
-  return text.replace(/\/\*[\s\S]*?\*\/|([^:]|^)\/\/.*$/gm, '$1');
+  let insideString = false;
+  let singleComment = false;
+  let multiComment = false;
+  let out = '';
+
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    const n = text[i + 1];
+
+    if (insideString) {
+      if (c === '\\') {
+        out += c + (n || '');
+        i++;
+      } else {
+        if (c === '"') insideString = false;
+        out += c;
+      }
+    } else if (singleComment) {
+      if (c === '\n') {
+        singleComment = false;
+        out += c;
+      }
+    } else if (multiComment) {
+      if (c === '*' && n === '/') {
+        multiComment = false;
+        i++;
+      }
+    } else {
+      if (c === '"') {
+        insideString = true;
+        out += c;
+      } else if (c === '/' && n === '/') {
+        singleComment = true;
+        i++;
+      } else if (c === '/' && n === '*') {
+        multiComment = true;
+        i++;
+      } else {
+        out += c;
+      }
+    }
+  }
+  return out;
 }
 
 export function prepareWorkerDeployConfig(): string {
@@ -38,37 +81,52 @@ export function prepareWorkerDeployConfig(): string {
   const config: WranglerConfig = JSON.parse(stripJsonComments(raw));
 
   if (config.queues) {
-    const queueName = config.queues.producers?.[0]?.queue || 'nasven-dispatch';
-    console.log(`[NASVEN-DEPLOY] Checking Cloudflare Queue: ${queueName}`);
+    const queueNames = new Set<string>();
+    for (const p of config.queues.producers || []) {
+      if (p.queue && /^[a-zA-Z0-9_-]+$/.test(p.queue)) queueNames.add(p.queue);
+    }
+    for (const c of config.queues.consumers || []) {
+      if (c.queue && /^[a-zA-Z0-9_-]+$/.test(c.queue)) queueNames.add(c.queue);
+    }
 
-    let queueReady = false;
-    try {
-      execSync(`npx wrangler queues create ${queueName}`, { stdio: 'pipe' });
-      console.log(`[NASVEN-DEPLOY] Queue "${queueName}" provisioned successfully.`);
-      queueReady = true;
-    } catch (err: unknown) {
-      const execErr = err as { stdout?: Buffer; stderr?: Buffer; message?: string };
-      const output = ((execErr.stdout?.toString() || '') + ' ' + (execErr.stderr?.toString() || '')).toLowerCase();
+    let allQueuesReady = true;
 
-      if (output.includes('already exists') || output.includes('already_exists')) {
-        console.log(`[NASVEN-DEPLOY] Queue "${queueName}" already exists.`);
-        queueReady = true;
-      } else {
-        console.warn(`[NASVEN-DEPLOY] Notice on queue creation:`, (execErr.stderr?.toString() || execErr.message || '').trim());
-        try {
-          const listOutput = execSync('npx wrangler queues list', { stdio: 'pipe' }).toString();
-          if (listOutput.includes(queueName)) {
-            console.log(`[NASVEN-DEPLOY] Queue "${queueName}" found in active queues list.`);
-            queueReady = true;
+    for (const queueName of queueNames) {
+      console.log(`[NASVEN-DEPLOY] Checking Cloudflare Queue: ${queueName}`);
+      let ready = false;
+      try {
+        execSync(`npx wrangler queues create "${queueName}"`, { stdio: 'pipe', timeout: 30000 });
+        console.log(`[NASVEN-DEPLOY] Queue "${queueName}" provisioned successfully.`);
+        ready = true;
+      } catch (err: unknown) {
+        const execErr = err as { stdout?: Buffer; stderr?: Buffer; message?: string };
+        const out = ((execErr.stdout?.toString() || '') + ' ' + (execErr.stderr?.toString() || '')).toLowerCase();
+
+        if (out.includes('already exists') || out.includes('already_exists')) {
+          console.log(`[NASVEN-DEPLOY] Queue "${queueName}" already exists.`);
+          ready = true;
+        } else {
+          console.warn(`[NASVEN-DEPLOY] Notice on queue "${queueName}":`, (execErr.stderr?.toString() || execErr.message || '').trim());
+          try {
+            const list = execSync('npx wrangler queues list', { stdio: 'pipe', timeout: 30000 }).toString();
+            if (list.includes(queueName)) {
+              console.log(`[NASVEN-DEPLOY] Queue "${queueName}" verified in active queues.`);
+              ready = true;
+            }
+          } catch {
+            // List check unavailable
           }
-        } catch {
-          // List check not accessible
         }
+      }
+
+      if (!ready) {
+        allQueuesReady = false;
+        break;
       }
     }
 
-    if (!queueReady) {
-      console.warn(`[NASVEN-DEPLOY] Cloudflare Queue "${queueName}" is unavailable. Omitting queues binding to ensure Worker deploys.`);
+    if (!allQueuesReady) {
+      console.warn(`[NASVEN-DEPLOY] Cloudflare Queues are unavailable on this account/token. Omitting queues binding to ensure Worker deploys.`);
       delete config.queues;
     }
   }
