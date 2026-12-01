@@ -1,6 +1,9 @@
 # Rule 18 — Dual Runtime & Portability (दोहरा रनटाइम, एक कोड)
 
-> **Status:** PLANNED → applies from the first Workers deployment onward.
+> **Status:** **PARTIAL** — `worker.ts`, `server.ts`, and four adapters (`db`, `mail`,
+> `scheduler`, `storage`) exist; a `secrets` adapter and a single centralized
+> runtime selector (`core/runtime/index.ts`, consolidating adapter checks across
+> `env.ts`, `core/runtime/bindings.ts`, and each adapter `index.ts`) remain **PLANNED**.
 > This rule exists so that moving between Cloudflare Workers and our own VPS
 > stays a **configuration change**, never a rewrite.
 
@@ -30,7 +33,7 @@ Every runtime-specific capability lives **only** under
 | `storage` | `saveFile`, `getFile`, `deleteFile` | R2 binding | local disk vault |
 | `mail` | `send` | SMTP via Cloudflare TCP sockets | nodemailer SMTP |
 | `scheduler` | `start(job)`, `stop()` | Cron Trigger + DB outbox (no Queues) | `setInterval` |
-| `secrets` | `get(name)` | Worker secrets via `env` | `.env` via `process.loadEnvFile` |
+| `secrets` *(PLANNED)* | `get(name)` | Worker secrets via `env` bindings | `.env` via `process.loadEnvFile` |
 
 Selection happens in the entry point, once, from `RUNTIME`
 (`workers` | `node-vps`). **Never** write `if (runtime === ...)` inside a
@@ -61,8 +64,9 @@ A violation fails CI with the file and line, exactly like Rule 12's line limit.
 2. If the date is ever pinned earlier than `2026-08-04`, add
    `"compatibility_flags": ["nodejs_compat"]` — that also turns on v2 for dates
    from `2024-09-23`.
-3. Never rely on `node:fs` for durability, and never rely on `node:tls` for
-   outbound SMTP (TLS is only partially supported).
+3. Never rely on `node:fs` for durability; for outbound SMTP on Workers, route strictly
+   through `core/adapters/mail/mail.workers.ts` (explicit hostname socket + TLS
+   handling instead of `dns.resolve4`, since `workerd` `node:tls` support is partial).
 4. `pg` is supported through Hyperdrive; `node:crypto`, `node:path`,
    `node:buffer`, `node:process`, `node:stream`, `node:net` are native.
 

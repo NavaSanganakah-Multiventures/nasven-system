@@ -4,83 +4,94 @@
 **CIN:** `U62011MP2026OPC087708` | **NIC Code:** `62011` | **DPIIT Startup:** `DIPP291795`  
 **Director & Founder:** Acharya Pandit Dheerendra Tripathi ("Sir")  
 **Date:** 2026-12-01  
-**Status:** Active Master Plan (`rules/` & `plan/` alignment; implementation scheduled in Phases 1A–1E)  
-**Governing Rules:** [rules/00-SAMVIDHAN.md](../rules/00-SAMVIDHAN.md), [rules/12-vedic-enterprise-operating-system.md](../rules/12-vedic-enterprise-operating-system.md), [rules/17-sovereign-offline-mobile-sync.md](../rules/17-sovereign-offline-mobile-sync.md), [rules/18-runtime-portability.md](../rules/18-runtime-portability.md), [rules/20-corporate-compliance-and-vedic-iks.md](../rules/20-corporate-compliance-and-vedic-iks.md)
+**Overall Plan Status (`Rule 06 §4.5`):** **PLANNED** (rules/plan alignment only; phased implementation tracks below)  
+**Rollback for this Planning PR:** Single `git revert`; zero database migrations or runtime changes.  
+**Governing Rules:** [rules/00-SAMVIDHAN.md](../rules/00-SAMVIDHAN.md), [rules/06-code-quality.md](../rules/06-code-quality.md), [rules/10-hyper-scale-performance.md](../rules/10-hyper-scale-performance.md), [rules/12-vedic-enterprise-operating-system.md](../rules/12-vedic-enterprise-operating-system.md), [rules/17-sovereign-offline-mobile-sync.md](../rules/17-sovereign-offline-mobile-sync.md), [rules/18-runtime-portability.md](../rules/18-runtime-portability.md), [rules/20-corporate-compliance-and-vedic-iks.md](../rules/20-corporate-compliance-and-vedic-iks.md)
 
 ---
 
-## 1. Strategic North Star (Phase-1 Direction)
+## 1. Strategic North Star (Phase-1 Direction — `PLANNED`)
 
-> **"Decode the Vedas, Vedangas, Upanishads, and Shad-Darshana into authentic, modern digital software tools & educational products — legally sound, culturally dignified, and portable across Cloudflare and Linux VPS."**
+> **"Decode the Vedas, Vedangas, Upanishads, and Shad-Darshana into authentic, modern digital software tools & educational products — framed as Kāla-Vidhāna-Śāstra, Computational Astronomy, and Statistical Probability Models."**
 
-1. **Phase-1 Exclusive Market Focus:**
-   - Public launches prioritize **Vedic Astrology (`Jyotish` / Computational Astronomy)** and **Decoded Vedic Science & Sanskriti Online Digital Products** (`Upanishads`, `Samkhya-Yoga`, `Nyaya-Vyakarana-Chandas`, `Vastu-Samskara` educational tools, plus `astrology_offline` mobile app).
-   - General B2B enterprise suites (`crm`, `books`, `desk`, `lms`, `admin`, `portal`) stay internal as our unified backend operations mesh (`Rule 09`) for yajamana/learner accounts, GST billing, support tickets, and future courses.
-2. **Deep Authenticity Standard (No Superstition, No Imported Gimmicks):**
-   - Replace commercial fear-mongering and misleading *"NASA"* copy with **Surya-Siddhanta / Drik Ganita / Brihat Parashara / Upanishad & Darshana** clarity.
-   - Present Sanskrit sources accurately (exact citation + *Padachheda* + practical modern value in respectful Hindi & English).
-
----
-
-## 2. Corporate Registration & Legal Compliance Frame (`Rule 20`)
-
-Because the Company is incorporated as a **One Person Company (OPC) Private Limited** (`U62011MP2026OPC087708`) under **NIC `62011` (Computer Programming / IT Software)** and recognized by **DPIIT (`DIPP291795`)**, every online product MUST obey five non-negotiable guardrails:
-
-1. **100% Digital Deliverables Only:** Sell software access, SaaS subscriptions, computational HTML/PDF reports, structured Vedic databases, and online skill-development modules (`navasanganakah-site/lib/legal/terms.ts §2`). Strictly no physical retail (gemstones, Rudraksha, books, puja kits) without prior MoA/GST/policy changes.
-2. **Zero Charity / Donations / 80G Flows:** Under Rule 3(5) of the Companies (Incorporation) Rules, 2014, an OPC cannot operate as a Section 8 charitable or religious trust. Never add `"Donate"`, `"Daan"`, or `"80G"` checkouts — bill strictly as commercial software/consulting/digital education with INR GST invoices.
-3. **No Miracle / Deterministic Claims (Razorpay & App Store Safety):** Position all offerings strictly as **Computational Astronomy, Data Modeling, Structured Indian Knowledge Systems (IKS), and Educational Self-Reflection Tools** — never deterministic fortune promises or medical/legal cures.
-4. **Mandatory Legal Notices (`disclaimers.ts`):** Every public footer carries `GLOBAL_FOOTER_DISCLAIMER` + exact `COMPANY` particulars (`info@navasanganakah.com`, CIN, links to `navasanganakah.com/en/legal/*`); every chart/tool output shows `RESEARCH_OUTPUT_NOTICE`; every course module shows `EDUCATIONAL_PROGRAM_NOTICE`.
-5. **CA / CS Companion Code Check:** Confirm companion NIC/SAC classifications (e.g. `58202` software publishing, `62099` IT services, `85499` digital education) with the Company's CA/CS before broad public SaaS expansion.
+1. **Phase-1 Exclusive Public Focus:**
+   - Public releases focus strictly on **Computational Vedic Astronomy (`Kāla-Vidhāna-Śāstra` / Jyotish)**, **Decoded Veda, Upanishad & Shad-Darshana Digital Software**, **Portal-Based Computational Vastu/Samskara Education**, and the **Offline Android Jyotish App** (`astrology_offline`).
+   - **Non-Deletion & Feature Freeze (`Rule 20 §4.2`):** Do **NOT** delete `books`, `crm`, `desk`, `lms`, `marketplace`, or `portal` code or tables (`astrology` consultations link to `crm_contacts`; mobile delta sync links to `crm_contacts` & `books_invoices`). Keep their public UI/deploys **dormant & feature-frozen** until Phase-1 Vedic suites stabilize, then expand gradually in Phase 2 (`Rule 09`).
+2. **Cultural & Shastra Authenticity (Zero Superstition):**
+   - Replace commercial fear-mongering and *"NASA"* copy with **Surya-Siddhanta / Drik Ganita / Brihat Parashara / Upanishad & Darshana** clarity.
+   - Guidance never prescribes transactional remedies (*ratna* sales, paid *mantra/dana* cures, *totkas*); it emphasizes **ethical conduct (*sadachara*), self-discipline, *svadhyaya*, *seva*, and balanced daily living**.
 
 ---
 
-## 3. Infrastructure & Zero-Rewrite VPS Portability (`Rule 18`)
+## 2. Corporate Registration & Legal Compliance Frame (`IMPLEMENTED` in Rules, `PARTIAL` in Apps)
 
-**Runtime Commitment:** Run production now on **Cloudflare Workers + OpenNext Next.js + R2 + Neon PostgreSQL (Hyperdrive)** while keeping every module portable to a **Dedicated Linux VPS** via configuration change only.
+Under `NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED` (`U62011MP2026OPC087708`, `NIC 62011`, `DPIIT DIPP291795`):
 
-| Layer | Cloudflare + Neon Primary (Now) | Linux VPS Fallback (Zero-Rewrite Switch) | Rule / Gate |
+1. **100% Digital Deliverables Only (`Terms §2`):** Software access, SaaS subscriptions, computational HTML/PDF reports, structured Vedic databases, analytical consultations, and online educational modules (`INR` GST invoices). Strictly no physical goods retail.
+2. **Zero Charity / Donations / 80G Flows (`Companies Rules 2014, Rule 3(5)`):** OPC entities cannot accept charitable/religious donations. Urgent Phase-1A fix required in `frontend/apps/yagya-ashram` (`DonationSection.tsx`, `AshramDarshan.tsx`) which currently display donation/UPI tiers alongside the OPC CIN/PAN.
+3. **No Miracles / Deterministic Claims (Razorpay & App Store Compliance):** Every astrology, Prashna, Nashta Jataka, Upanishad, and Samkhya/Vastu tool frames output strictly as **Kāla-Vidhāna-Śāstra computation and statistical probability**, never deterministic fortune guarantees or medical/legal advice.
+4. **Mandatory Legal Notices (`Handbook §5.1–§5.4` / `disclaimers.ts`):**
+   - `GLOBAL_FOOTER_DISCLAIMER` + canonical `info@navasanganakah.com` + `CIN` on every public footer (currently missing on `astrology` and `yagya-ashram` footers; email typos exist in `nasven-site/components/Footer.tsx`).
+   - `RESEARCH_OUTPUT_NOTICE` directly below every chart, calculator (*Prashna, Nashta Jataka, Muhurta*, Panchakosha/Triguna, Vastu), and report output.
+   - `EDUCATIONAL_PROGRAM_NOTICE` on every learning course page/checkout.
+
+---
+
+## 3. Infrastructure & Portability Status (`Rule 18` — Current Status: `PARTIAL`)
+
+| Layer | Cloudflare + Neon Primary | VPS Fallback (`node-vps`) | Actual Current Status |
 |---|---|---|---|
-| **Backend API** | Cloudflare Workers (`worker.ts`, Hono.js) | PM2 + Node.js (`server.ts`, same Hono app) | `RUNTIME=workers` vs `node-vps`, `build:worker` + `build:node` |
-| **PostgreSQL** | Neon PostgreSQL via Hyperdrive | Local PostgreSQL `127.0.0.1:5432` or Neon | Standard SQL `$1`, shared migrations `0001–0056+` |
-| **Scheduler** | Cron Triggers + DB Outbox (no Queues per `#271`) | `setInterval` scheduler adapter | `core/adapters/scheduler/` |
-| **Object Vault** | Cloudflare R2 (`nasven-media`) | Local Disk Vault (`/var/nasven/storage`) | `core/adapters/storage/` |
-| **Mail** | SMTP via Cloudflare TCP sockets | Nodemailer SMTP | `core/adapters/mail/` |
-| **Web UIs** | Pure standard Next.js wrapped by `@opennextjs/cloudflare` in CI | Same Next.js code via `next build && next start` + Caddy | Zero runtime Cloudflare imports in app components |
-| **Mobile App** | Flutter SQLite offline + AES-256-GCM backups + optional REST delta sync | Identical APK pointed to VPS URL | `Rule 17` (`/api/v1/mobile/sync/*`) |
+| **Backend Entry & Adapters** | `worker.ts` (Hono.js, no Queues per `#271`) | `server.ts` (PM2 + Hono) | **PARTIAL** (`worker.ts` + 4 adapters `db`, `mail`, `scheduler`, `storage` exist; `secrets` adapter & unified `core/runtime/index.ts` selector are **PLANNED**) |
+| **PostgreSQL Database** | Neon PostgreSQL via Hyperdrive | Local `127.0.0.1:5432` or Neon | **IMPLEMENTED** (standard `$1` SQL + additive migrations `0001–0056`; Declarative Partitioning stays **PLANNED** per `Rule 10 §2.3`) |
+| **Mail Adapter** | Public SMTP over Cloudflare sockets (`mail.workers.ts`) | Nodemailer (`mail.node.ts`) | **IMPLEMENTED** (`mail.workers.ts` + `mail.node.ts` exist; production Neon/Workers SMTP delivery to be verified end-to-end) |
+| **Web Frontends** | Standard Next.js via `@opennextjs/cloudflare` (`deploy-frontend.yml`) | `next build && next start` + Caddy | **PARTIAL** (deploy workflow exists; pure portability across every Phase-1 app & domain route to be verified) |
+| **Offline Mobile** | Flutter SQLite + AES-256-GCM backups + REST sync | Same APK pointed to VPS URL | **PARTIAL** (offline screens & sync client implemented; live sync with Cloudflare Worker + Play Store privacy alignment **PLANNED**) |
 
 ---
 
-## 4. Verified Python Workers Assessment & Report Architecture (`Rule 18 §4.1`)
+## 4. Verified Python Workers Reality & Rule-10-Compliant PDF Plan (`PARTIAL` / `PLANNED`)
 
-- Cloudflare supports Python Workers (`python_workers` flag, Pyodide Wasm, `workers.asgi`) with a **128 MB RAM limit** and no `uvicorn`, `threading`, `multiprocessing`, persistent local disk, or native Linux C libraries (`Cairo`, `Pango`, `GdkPixbuf`).
-- Existing `backend/services/heavy-worker` relies on **WeasyPrint** (`Cairo`/`Pango`), OS fonts (`/usr/share/fonts/*.ttf`), and local disk (`STORAGE_VAULT_PATH`), so it stays **optional / VPS-only** and cannot run unchanged on Cloudflare.
-- **Solution:** Keep all Vedic math (`astrology`, `vedic-os`) in portable **TypeScript (`core-api`)**, share the Devanagari HTML + North Indian SVG Patrika template in TypeScript, and generate downloadable reports cleanly via client print-PDF / mobile on-device PDF today and optional headless Chromium / VPS WeasyPrint behind a PDF adapter (`Rule 10 §3`).
-
----
-
-## 5. Companion Blueprint & Phased Roadmap
-
-See [vedic-science-online-products-blueprint.md](./vedic-science-online-products-blueprint.md) for the full 5-product decoding matrix covering **Vedas, Vedangas, Upanishads & Shad-Darshana**.
-
-### Execution Sequence (One Focused Portal Before Expanding)
-- **Phase 1A — Legal, Cultural & Docs Hygiene:**
-  - Fix contact/footer typos in `nasven-site/components/Footer.tsx` (`info@navasanganakah.com`), remove leftover `"NASA"` strings in `frontend/apps/astrology` & module docs, place `RESEARCH_OUTPUT_NOTICE` & legal footer across `astrology` & `yagya-ashram`, and sync root `README.md` with `Rule 18`/`Rule 20`.
-- **Phase 1B — Flagship Web Portal v1 (`astrology`):**
-  - Dual-mode UX: **Grihastha / General Explorer Mode** (Panchang, Dinacharya/Ritucharya, Simple Kundli, Vivaah Gun-Milan, Razorpay Consult Booking) + **Acharya / Scholar Mode** (all 21 computational tools).
-  - Pure-Cloudflare TypeScript Devanagari HTML+SVG Janma Patrika & Print-PDF endpoint; verify Neon + Razorpay + Mail flows end-to-end.
-- **Phase 1C — First Decoded Veda/Upanishad/Darshana Online Tools (inside the same portal):**
-  - Launch **Antahkarana Panchakosha–Triguna Self-Reflection Lab** (extending `vedic-os/triguna.service.ts`) and **Daily Shruti / Upanishad Padachheda Decoder** with Acharya-verified citations.
-  - Follow with **Anvikshiki (Nyaya reasoning) + Pingala Chandas/Sanskrit meter tools**.
-- **Phase 1D — Offline Android Release (`astrology_offline`):**
-  - Align cultural copy, Hindi/Sanskrit typography, end-to-end delta sync against Cloudflare+Neon (`/api/v1/mobile/sync/*`), and release-grade Android APK pipeline (`release-android.yml`).
-- **Phase 1E — Samskara & Vastu Educational Module (`yagya-ashram` + `lms`):**
-  - Convert `yagya-ashram` into a strictly compliant digital Shodasha Samskara, Muhurta & 16-zone Vastu geometry software portal (`EDUCATIONAL_PROGRAM_NOTICE` / `RESEARCH_OUTPUT_NOTICE`, zero donations/physical goods).
+- **Cloudflare Python Workers Assessment:** Official `python_workers` (Pyodide Wasm, `workers.asgi`) enforces a **128 MB RAM** cap without `uvicorn`, `threading`, persistent disk, or native C libraries (`Cairo`, `Pango`, `GdkPixbuf`). `backend/services/heavy-worker` uses `WeasyPrint`, Linux fonts, and `STORAGE_VAULT_PATH`, so it remains **VPS-only (optional)**.
+- **Astrology Math & Reports (`to be verified` on Workers):** Core ephemeris & chart engines (`modules/astrology/engine/*`) are TypeScript modules compiled into `core-api` (end-to-end execution parity across Cloudflare Workers + Neon still **to be verified** in live staging).
+- **Rule 10 Non-Blocking PDF Architecture (`PLANNED`):**
+  - Synchronous request paths **only** return fast Vedic JSON or lightweight Devanagari HTML+SVG (sub-200ms latency ceiling).
+  - Any server-side heavy PDF rendering (Headless Chromium on Cloudflare, or `WeasyPrint`/Chromium on VPS via adapter) **MUST** run asynchronously: API writes `system_jobs` (`status = 'PENDING'`), returns **`HTTP 202 Accepted`** immediately, and delivers completed PDFs through R2 / signed retrieval / email (`Rule 10 §3`).
+  - Client/mobile print-to-PDF and `astrology_offline` on-device PDF render locally with zero server CPU bottleneck.
 
 ---
 
-## 6. Director Sign-Off Items (Before Coding Phase 1B Features)
+## 5. Performance & Scale Constraints for New Phase-1 Tables (`Rule 10` — `PLANNED`)
 
-1. **Canonical Public Product Identity & Hostname:** Standardize naming across *"Navasanganakah Vedic Portal"*, *"NASVEN Jyotish"*, and *"Aditya Anveshan Jyotish"* under `www.navasanganakah.com` / `astrology.nasven.com`.
-2. **Locale Default:** Confirm **Devanagari Hindi default** (with Sanskrit source verses + English toggle) vs English default across public Vedic pages.
-3. **Curated Corpus Ownership:** Confirm first batch of Upanishads (e.g., *Isha, Kena, Katha, Taittiriya, Mandukya*) and Panchang/Samskara explanations queued for Acharya verification.
-4. **Launch Cadence:** Confirm Web Portal (`1A + 1B + first 1C tool`) shipping first, immediately followed by the synced `astrology_offline` Android APK (`1D`).
+Every new curated Vedic/Upanishad/Samskara database table and public endpoint in Phases 1B–1E MUST enforce:
+1. `org_id UUID NOT NULL` + composite B-Tree index `INDEX (org_id, created_at DESC)` (`Rule 10 §1.1`).
+2. Bounded pagination (`LIMIT <= 100`) on all listing endpoints (`/tools/*`, `/consult`, scriptures, notifications) (`Rule 10 §1.3`).
+3. No table is partitioned today (`Rule 10 §2.3`: Declarative Partitioning remains **PLANNED** until an explicit additive maintenance migration lands).
+
+---
+
+## 6. Phased Execution Roadmap (`PLANNED`)
+
+See [vedic-science-online-products-blueprint.md](./vedic-science-online-products-blueprint.md) for detailed decoding of **Vedas, Vedangas, Upanishads & Shad-Darshana**.
+
+- **Phase 1A — Legal, Brand & Compliance Hygiene (`URGENT`):**
+  1. Fix `nasven-site/components/Footer.tsx` emails (`info@nusven.com` / `info@navasanganaka.com` -> `info@navasanganakah.com`).
+  2. Remove `"NASA"` copy and `"ratna/remedy"` phrasing across `frontend/apps/astrology` (`page.tsx`, `ToolShell.tsx`, `ConsultationBanner.tsx`, `report/page.tsx`, `MODULE_GUIDE.md`); add verbatim `GLOBAL_FOOTER_DISCLAIMER` to `astrology` and `yagya-ashram` footers; enforce `RESEARCH_OUTPUT_NOTICE` on all calculators including *Prashna* and *Nashta Jataka*.
+  3. Neutralize OPC `#donation` / *annadanam* / *vidyadan* payment UI in `yagya-ashram` (`DonationSection.tsx`, `AshramDarshan.tsx`, `Navbar.tsx`) per `Rule 20 §2.2`.
+  4. Sync `README.md` with `Rule 18` & `Rule 20` and consolidate `Rule 18` runtime selection (`secrets` adapter + `core/runtime/index.ts`).
+- **Phase 1B — Flagship Web Portal (`astrology` on Cloudflare + Neon):**
+  - Dual UX (*Grihastha Mode* + *Scholar/Acharya 21-Tool Mode*), async `202` Devanagari HTML+SVG report PDF pipeline, Razorpay checkout + Neon + email verification.
+- **Phase 1C — Decoded Veda / Upanishad / Darshana Digital Products:**
+  - *Antahkarana Panchakosha–Triguna Self-Reflection Lab*, *Shruti & Upanishad Padachheda Decoder*, and *Anvikshiki + Pingala Chandas Workbench* inside the unified portal.
+- **Phase 1D — Offline Android App (`astrology_offline`):**
+  - Cultural & legal copy alignment, live Cloudflare+Neon delta sync verification (`Rule 17`), signed APK release workflow.
+- **Phase 1E — Vastu Geometry & Shodasha Samskara Educational Portal (`yagya-ashram` + `lms`):**
+  - Strictly portal-based computational educational advisory & interactive geometry software (`MOA 3(a)` / `NIC 62011`).
+
+---
+
+## 7. Open Director Decisions Before Phase 1B Coding
+
+1. Canonical public brand name & hostname (`www.navasanganakah.com` / `astrology.nasven.com` — reconciling *Navasanganakah*, *NASVEN Jyotish*, and *Aditya Anveshan*).
+2. Default public locale (Devanagari Hindi default + English toggle vs bilingual side-by-side).
+3. First Acharya-verified scriptural corpus batch (e.g., *Isha, Kena, Katha, Taittiriya, Mandukya* Upanishads).
+4. Coordinated launch sequence (Web Portal `1A–1C` first, followed immediately by `astrology_offline` APK `1D`).

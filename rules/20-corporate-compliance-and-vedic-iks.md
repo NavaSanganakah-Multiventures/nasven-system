@@ -48,12 +48,13 @@
    - Present every astrology, Upanishad, Samkhya/Yoga, and Vastu feature as
      **Computational Astronomy, Data Modeling, Structured IKS Education, and
      Self-Reflective Analytical Software**.
-4. **yagya-ashram Module Guardrail:**
+4. **yagya-ashram Module Guardrail (`MOA / NIC 62011`):**
    - While operating under the OPC `NIC 62011` corporate shell, `yagya-ashram`
-     is restricted to **digital Shodasha Samskara / Vastu / Muhurta knowledge,
-     calculation tools, and educational learning modules** — NOT direct priest
-     brokerage, physical ritual fulfillment marketplaces, or religious donations
-     without prior Director + CA/CS clearance.
+     is strictly scoped to **software portal workflows, computational Vedic
+     advisories, Shodasha Samskara educational knowledge, and learning modules** —
+     never religious-charity services, direct ritual brokerage, physical ritual
+     kits, or `#donation` / `दान` / `80G` UPI collection without prior Director +
+     CA/CS MoA alignment or a separate charitable entity.
 5. **NIC & Tax Hygiene Checklist (Non-Legal Engineering Flag):**
    - Before scaling broad consumer SaaS subscriptions, digital publishing, or
      educational courses globally, confirm appropriate companion NIC/SAC
@@ -90,9 +91,12 @@ consent updating the legal registry first.)*
      2. **Decoded Veda, Upanishad & Shad-Darshana Digital Tools** (`modules/vedic-os` + structured interactive web/mobile IKS modules per Rule 12),
      3. **Educational Samskara / Vastu Software Modules** (`yagya-ashram` in software/IKS mode),
      4. **Legal, Trust & Brand Hygiene** (`navasanganakah-site`, `nasven-site`).
-2. **Internal Backbone Role for Enterprise Suite:**
-   - General SaaS modules (`crm`, `books`, `desk`, `lms`, `admin`, `portal`)
-     remain active in the database mesh (`Rule 09`) strictly to power yajamana/seeker
-     records, GST invoices, consultation scheduling/tickets, and IKS courses —
-     do not fragment focus launching unrelated B2B enterprise campaigns until
-     Phase-1 Vedic products are production-ready.
+2. **Non-Deletion & Feature-Freeze Policy for Enterprise SaaS Modules:**
+   - Strictly **DO NOT delete** `books`, `crm`, `desk`, `lms`, `marketplace`,
+     or `portal` codebases or database schemas (`Rule 09`). Active Phase-1
+     modules (`astrology` consultations → `crm_contacts`; `mobile` delta sync →
+     `crm_contacts`, `books_invoices`) already depend on them.
+   - Instead, keep them **publicly dormant & feature-frozen**: exclude from
+     public Cloudflare frontend deploys/navigation during Phase 1, invest zero
+     feature work in them until Phase-1 Vedic suites stabilize, and revive/refine
+     them gradually in Phase 2 (`Rule 09`).

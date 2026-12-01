@@ -73,8 +73,8 @@ Every Vedic and philosophical product built under this ecosystem maps a classica
 
 ## 4. Cultural Authenticity & Anti-Superstition Standards
 
-1. **No Westernized Gimmick Branding:** Never market Vedic computation as `"NASA precision"` or `"NASA Frontend"` in UI copy or docs. Anchor computation honestly in open astronomical science paired with classical traditions (*Surya-Siddhanta*, *Drik Ganita*, *Brihat Parashara Hora Shastra*, *Tajika*, *Jaimini*, *Panini*).
-2. **No Fear-Mongering or Deterministic Fate Claims:** Never coerce users into buying gemstones, rituals, or *totkas* via fear of doshas. Frame traditional remedies strictly as educational/cultural descriptions (*mantra*, *sattva*, *dana*, self-discipline) paired with mandatory `RESEARCH_OUTPUT_NOTICE` (Rule 20).
+1. **No Westernized Gimmick Branding:** Never market Vedic computation as `"NASA precision"` or `"NASA Frontend"` in UI copy or docs. Anchor computation honestly in open astronomical science paired with classical traditions (*Surya-Siddhanta*, *Drik Ganita*, *Brihat Parashara Hora Shastra*, *Kāla-Vidhāna-Śāstra*, *Tajika*, *Jaimini*, *Panini*).
+2. **No Fear-Mongering, Remedies Commerce, or Deterministic Claims:** Frame computational astronomy and cultural wisdom as **Kāla-Vidhāna-Śāstra & statistical probability models** for academic and self-reflective study — NEVER prescribe transactional remedies (*ratna/gemstone* sales, paid *mantra/dana* fixes, *totkas*) or guarantee life outcomes. Guidance emphasizes ethical conduct (*sadachara*), self-discipline, *svadhyaya*, *seva*, and balanced daily living, with mandatory `RESEARCH_OUTPUT_NOTICE` directly below outputs (including *Prashna*, *Nashta Jataka*, *Muhurta*, and chart tools per `Rule 20`).
 3. **Zero Hallucinated Scripture:** Vedic mantras, Upanishad shlokas, and Darshana sutras stored in product databases MUST cite exact source (*Veda/Upanishad/Adhyaya/Mantra* or *Sutra* number) and pass Director/Acharya verification before production publication.
 4. **Dignified Language Priority:** Public Vedic products support clear, culturally accurate **Hindi (Devanagari) + Sanskrit sources** as first-class alongside English.
 
