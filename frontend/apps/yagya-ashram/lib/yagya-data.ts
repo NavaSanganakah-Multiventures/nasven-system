@@ -98,7 +98,7 @@ export const CANONICAL_SERVICES: YagyaServiceItem[] = [
     benefits: ['मानसिक धैर्य एवं आंतरिक संबल', 'वैदिक शिव-संकल्प मंत्र अनुशीलन', 'सात्विक आध्यात्मिक जीवनशैली प्रेरणा'],
     icon: HeartPulse,
     samagri: 'दूर्वा, गिलोय, काले तिल, शुद्ध घृत, बेलपत्र',
-    dakshina: 5100,
+    dakshina: 2100,
   },
   {
     id: 'navgrah',
@@ -110,7 +110,7 @@ export const CANONICAL_SERVICES: YagyaServiceItem[] = [
     benefits: ['खगोलीय दशा चक्र का शास्त्रीय बोध', 'नियमित कर्म व आजीविका अनुशासन', 'पारिवारिक सुख व सौहार्द भावना'],
     icon: Sun,
     samagri: 'अर्क, ढाक, खैर, अपामार्ग, पीपल, शमी समिधा',
-    dakshina: 3100,
+    dakshina: 1100,
   },
   {
     id: 'gayatri',
@@ -122,7 +122,7 @@ export const CANONICAL_SERVICES: YagyaServiceItem[] = [
     benefits: ['बुद्धि एवं विवेक का परिष्कार', 'संस्कार एवं सात्विक वृत्ति का विकास', 'आत्मिक ऊर्जा व आत्मबल संवर्धन'],
     icon: Sparkles,
     samagri: 'कमलगट्टा, केसर, अष्टगंध, गोघृत',
-    dakshina: 2100,
+    dakshina: 1100,
   },
   {
     id: 'rudrabhishek',
@@ -134,7 +134,7 @@ export const CANONICAL_SERVICES: YagyaServiceItem[] = [
     benefits: ['भय एवं मानसिक अस्थिरता से विराम', 'सकारात्मक संकल्प-शक्ति का विकास', 'वैदिक शिवोपासना परंपरा का बोध'],
     icon: ShieldCheck,
     samagri: 'दुग्ध, मधु, इक्षुरस, भस्म, श्वेत चंदन',
-    dakshina: 3500,
+    dakshina: 2100,
   },
   {
     id: 'pitrushanti',
@@ -146,7 +146,7 @@ export const CANONICAL_SERVICES: YagyaServiceItem[] = [
     benefits: ['पितृ परंपरा के प्रति कृतज्ञता बोध', 'पारिवारिक एकता एवं संस्कार संरक्षण', 'गृह-सौहार्द की भावना'],
     icon: Moon,
     samagri: 'जौ, काले तिल, कुश, दक्षिणाभिमुख आहुति द्रव्य',
-    dakshina: 4100,
+    dakshina: 2100,
   },
   {
     id: 'lakshmi',
@@ -158,7 +158,7 @@ export const CANONICAL_SERVICES: YagyaServiceItem[] = [
     benefits: ['सकारात्मक कार्य-निष्ठा व संयम', 'आर्थिक अनुशासन एवं मानसिक स्पष्टता', 'गृह में सौहार्द व मंगल भावना'],
     icon: Coins,
     samagri: 'कमल पुष्प, मखाना, श्वेत तिल, केसर, शुद्ध गोघृत',
-    dakshina: 5100,
+    dakshina: 3100,
   },
   {
     id: 'chandi',
@@ -170,7 +170,7 @@ export const CANONICAL_SERVICES: YagyaServiceItem[] = [
     benefits: ['साहस, विवेक एवं मानसिक संतुलन', 'सामाजिक सद्भाव एवं संयम', 'आध्यात्मिक अनुशासन एवं संकल्प बल'],
     icon: Crown,
     samagri: 'लाल चंदन, जायफल, जावित्री, लौंग, सुपाड़ी, रक्त पुष्प',
-    dakshina: 11000,
+    dakshina: 5100,
   },
 ];
 
