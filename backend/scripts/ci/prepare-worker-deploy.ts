@@ -4,9 +4,8 @@
  *
  * Prepares the deployment-safe Wrangler configuration for Cloudflare Workers:
  * - Removes `limits` (incompatible with Workers Free plan) and `queues` (Rule 05 / #271).
- * - Guarantees zero sensitive secrets are written into plain-text `vars` (Rule 05 / Rule 19).
- *   Runtime secrets are provisioned exclusively as encrypted Worker secrets via
- *   `sync-worker-secrets.ts` / `.github/workflows/secrets-sync.yml` (`wrangler secret put`).
+ * - Strictly forbids ANY protected secret key (even blank/whitespace) inside plain `vars`
+ *   so encrypted secrets are managed solely via `sync-worker-secrets.ts` (`wrangler secret put`).
  */
 
 import fs from 'node:fs';
@@ -25,15 +24,12 @@ export interface PrepareWorkerConfigOptions {
   targetPath?: string;
 }
 
-/**
- * Protected secret names that MUST ONLY live in Cloudflare encrypted secrets
- * bindings, never in plain-text `[vars]` in `wrangler.jsonc` or `wrangler.deploy.json`.
- */
-export const PROTECTED_WORKER_SECRET_KEYS = new Set<string>([
+/** Encrypted secrets pushed cleanly to the Worker via `sync-worker-secrets.ts`. */
+export const WORKER_RUNTIME_SECRET_KEYS = [
+  'MIGRATION_ADMIN_SECRET',
   'JWT_ACCESS_SECRET',
   'JWT_REFRESH_SECRET',
   'INTERNAL_WORKER_SECRET',
-  'MIGRATION_ADMIN_SECRET',
   'LIVEKIT_API_KEY',
   'LIVEKIT_API_SECRET',
   'PORTAL_ENCRYPTION_KEY',
@@ -42,9 +38,19 @@ export const PROTECTED_WORKER_SECRET_KEYS = new Set<string>([
   'RAZORPAY_KEY_ID',
   'RAZORPAY_KEY_SECRET',
   'RAZORPAY_WEBHOOK_SECRET',
+] as const;
+
+/** CI/VPS-only secrets forbidden in both Worker `vars` and Worker secret bindings (docs/secrets.md). */
+export const NON_WORKER_GUARDED_SECRETS = [
   'NASVEN_DB_PASSWORD',
   'NEON_DATABASE_URL',
   'CLOUDFLARE_API_TOKEN',
+] as const;
+
+/** Complete set of protected secret keys that must never appear in `wrangler.jsonc` `[vars]`. */
+export const PROTECTED_WORKER_SECRET_KEYS = new Set<string>([
+  ...WORKER_RUNTIME_SECRET_KEYS,
+  ...NON_WORKER_GUARDED_SECRETS,
 ]);
 
 /** Robust JSON comment stripper that respects quoted string literals. */
@@ -94,7 +100,7 @@ export function stripJsonComments(text: string): string {
   return out;
 }
 
-/** Remove `limits`/`queues` and block/strip protected secrets from plain `vars`. */
+/** Remove `limits`/`queues` and reject any protected secret key in plain `vars`. */
 export function sanitizeWorkerConfig(config: WranglerConfig): WranglerConfig {
   const sanitized: WranglerConfig = { ...config };
 
@@ -105,19 +111,13 @@ export function sanitizeWorkerConfig(config: WranglerConfig): WranglerConfig {
   delete sanitized.queues;
 
   if (sanitized.vars && typeof sanitized.vars === 'object') {
-    const cleanVars: Record<string, string> = {};
-    for (const [key, value] of Object.entries(sanitized.vars)) {
+    for (const key of Object.keys(sanitized.vars)) {
       if (PROTECTED_WORKER_SECRET_KEYS.has(key)) {
-        if (typeof value === 'string' && value.trim().length > 0) {
-          throw new Error(
-            `[NASVEN-DEPLOY] SECURITY: Protected secret "${key}" must NOT be configured in plain-text vars. Sync it via wrangler secret put / secrets-sync.yml instead.`
-          );
-        }
-        continue;
+        throw new Error(
+          `[NASVEN-DEPLOY] SECURITY: Protected secret key "${key}" must not appear in plain-text vars. Configure it via wrangler secret put / sync-worker-secrets.ts instead.`
+        );
       }
-      cleanVars[key] = value;
     }
-    sanitized.vars = cleanVars;
   }
 
   return sanitized;

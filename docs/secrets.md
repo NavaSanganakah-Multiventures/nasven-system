@@ -9,7 +9,7 @@ to the Worker. Nobody edits a value in the Cloudflare dashboard, because then
 there would be two truths and one of them would be stale.
 
 ```
-GitHub secret  →  secrets-sync.yml  →  wrangler secret put  →  Worker
+GitHub secret  →  secrets-sync.yml / deploy-worker.yml (sync-worker-secrets.ts)  →  wrangler secret put  →  Worker
 ```
 
 Rotation is therefore: change it in GitHub → run the workflow → done.
@@ -35,6 +35,7 @@ pushed — a smaller secret set is a smaller blast radius.
 | `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` | call tokens |
 | `PORTAL_ENCRYPTION_KEY` | AES-256-GCM vault (min 32 chars) |
 | `SMTP_USER` / `SMTP_PASS` | mail |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | INR SaaS & report checkout (when configured) |
 
 **Not pushed, on purpose:**
 

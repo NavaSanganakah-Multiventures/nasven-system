@@ -39,13 +39,17 @@ curl https://api.nasven.com/health   (must be 200/UP)
    (`ci:run-migrations`) before the deploy, additive only (rule 04).
 2. `wrangler deploy --dry-run` (`npm run build:worker`) must pass on every PR
    before merge — it is the portability gate of rule 18.
-3. Production secrets (`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`,
-   `INTERNAL_WORKER_SECRET`, `MIGRATION_ADMIN_SECRET`, `LIVEKIT_*`,
-   `PORTAL_ENCRYPTION_KEY`, `SMTP_*`) live exclusively in encrypted Cloudflare
-   Worker secret bindings (`wrangler secret put` via `secrets-sync.yml` /
-   `sync-worker-secrets.ts`), never in plain `vars` (rule 07, rule 19).
-   `prepare-worker-deploy.ts` rejects/strips protected secret keys from `config.vars`
-   and never generates ephemeral random signing keys when env vars are unset.
+3. All Worker runtime secrets (`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`,
+   `INTERNAL_WORKER_SECRET`, `MIGRATION_ADMIN_SECRET`, `LIVEKIT_API_KEY`,
+   `LIVEKIT_API_SECRET`, `PORTAL_ENCRYPTION_KEY`, `SMTP_USER`, `SMTP_PASS`,
+   `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`) live
+   exclusively in encrypted Cloudflare Worker secret bindings (`wrangler secret put`
+   via `sync-worker-secrets.ts` invoked by both `deploy-worker.yml` and
+   `secrets-sync.yml`), never in plain `vars` (rule 07, rule 19). `prepare-worker-deploy.ts`
+   rejects any protected secret key in `config.vars` (even empty strings) and never
+   generates ephemeral random signing keys when env vars are unset. CI/VPS-only
+   credentials (`NASVEN_DB_PASSWORD`, `NEON_DATABASE_URL`, `CLOUDFLARE_API_TOKEN`)
+   are likewise blocked in `config.vars` and never pushed to the Worker.
 4. Queue bindings are NOT used (`wrangler.jsonc` stays queue-free per PR #271);
    background scheduling uses Cron Triggers + idempotent PostgreSQL outbox ticks.
 

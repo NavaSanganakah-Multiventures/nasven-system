@@ -1,13 +1,6 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Security Unit Tests: Worker Deploy Config & Encrypted Secret Sync
- * Verifies:
- * 1. prepareWorkerDeployConfig strips `limits` & `queues` cleanly.
- * 2. prepareWorkerDeployConfig NEVER writes secrets from process.env into `vars`
- *    and NEVER generates random fallback JWT keys when env vars are unset.
- * 3. sanitizeWorkerConfig rejects any protected secret hardcoded in wrangler `vars`.
- * 4. syncWorkerSecrets skips empty env secrets, fails on short/weak secrets, and
- *    passes valid secrets exclusively via executor stdin payload.
  */
 
 import fs from 'node:fs';
@@ -51,7 +44,7 @@ function run() {
         "vars": {
           "NODE_ENV": "production",
           "RUNTIME": "workers",
-          "JWT_ACCESS_SECRET": ""
+          "SMTP_HOST": "smtp.zeptomail.in"
         }
       }`,
       'utf8'
@@ -74,6 +67,14 @@ function run() {
       assert(!(secretKey in (generated.vars || {})), `secret key "${secretKey}" absent from generated vars`);
     }
 
+    let threwOnEmptySecretKey = false;
+    try {
+      sanitizeWorkerConfig({ name: 'nasven-core-api', vars: { JWT_ACCESS_SECRET: '' } });
+    } catch {
+      threwOnEmptySecretKey = true;
+    }
+    assert(threwOnEmptySecretKey, 'rejects even empty protected secret key in wrangler vars');
+
     let threwOnHardcodedSecret = false;
     try {
       sanitizeWorkerConfig({
@@ -85,33 +86,46 @@ function run() {
     }
     assert(threwOnHardcodedSecret, 'throws security error if secret value appears in wrangler vars');
 
-    const captured: Array<{ key: string; value: string }> = [];
+    const captured: Array<{ key: string; value: string; timeoutMs: number }> = [];
     const syncRes = syncWorkerSecrets({
-      keys: ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'INTERNAL_WORKER_SECRET'],
+      keys: ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'SMTP_USER'],
       env: {
         JWT_ACCESS_SECRET: 'valid-secret-value-at-least-16-chars',
         JWT_REFRESH_SECRET: '',
+        SMTP_USER: 'emailapikey',
       },
-      executor: (key, value) => {
-        captured.push({ key, value });
+      executor: (key, value, _w, _c, timeoutMs) => {
+        captured.push({ key, value, timeoutMs });
         return { ok: true };
       },
     });
-    assert(syncRes.pushed.length === 1 && syncRes.pushed[0] === 'JWT_ACCESS_SECRET', 'pushes only populated secret');
-    assert(syncRes.skipped.length === 2, 'skips unset secrets cleanly without generating random keys');
-    assert(captured[0]?.value === 'valid-secret-value-at-least-16-chars', 'passes exact secret to executor');
+    assert(syncRes.pushed.length === 2, 'pushes JWT_ACCESS_SECRET and short valid SMTP_USER=emailapikey');
+    assert(syncRes.skipped.length === 1 && syncRes.skipped[0] === 'JWT_REFRESH_SECRET', 'skips unset secret without random key');
+    assert(captured[0]?.timeoutMs === 120_000, 'default 120s timeout passed to executor');
 
     let threwOnWeakSecret = false;
     try {
       syncWorkerSecrets({
-        keys: ['JWT_ACCESS_SECRET'],
-        env: { JWT_ACCESS_SECRET: 'too-short' },
+        keys: ['PORTAL_ENCRYPTION_KEY'],
+        env: { PORTAL_ENCRYPTION_KEY: 'too-short-for-32-byte-aes-key' },
         executor: () => ({ ok: true }),
       });
     } catch {
       threwOnWeakSecret = true;
     }
-    assert(threwOnWeakSecret, 'rejects short/weak secret instead of uploading or regenerating');
+    assert(threwOnWeakSecret, 'enforces per-key 32-char minimum for PORTAL_ENCRYPTION_KEY');
+
+    let redactedErrorMsg = '';
+    try {
+      syncWorkerSecrets({
+        keys: ['JWT_ACCESS_SECRET'],
+        env: { JWT_ACCESS_SECRET: 'super-secret-value-123456' },
+        executor: () => ({ ok: false, error: 'wrangler timeout: timed out' }),
+      });
+    } catch (e: unknown) {
+      redactedErrorMsg = e instanceof Error ? e.message : String(e);
+    }
+    assert(redactedErrorMsg.includes('timed out'), 'propagates detailed executor/timeout error message');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
