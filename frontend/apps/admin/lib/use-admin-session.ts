@@ -27,11 +27,6 @@ function subscribeAuth(callback: () => void) {
 let cachedUserRaw: string | null = null;
 let cachedUserSnapshot: Record<string, any> | null = null;
 
-function isPortalHost(): boolean {
-  if (typeof window === 'undefined') return false;
-  return window.location.hostname.includes('portal');
-}
-
 function getAdminUserSnapshot(): Record<string, any> | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -45,7 +40,7 @@ function getAdminUserSnapshot(): Record<string, any> | null {
       return null;
     }
     const parsed = JSON.parse(u);
-    cachedUserSnapshot = isPortalHost() || parsed?.isSuperAdmin ? parsed : null;
+    cachedUserSnapshot = parsed?.isSuperAdmin ? parsed : null;
     return cachedUserSnapshot;
   } catch {
     cachedUserSnapshot = null;
@@ -72,7 +67,7 @@ function getAdminTokenSnapshot(): string | null {
       return null;
     }
     const parsed = JSON.parse(u);
-    cachedTokenSnapshot = isPortalHost() || parsed?.isSuperAdmin ? adminToken : null;
+    cachedTokenSnapshot = parsed?.isSuperAdmin ? adminToken : null;
     return cachedTokenSnapshot;
   } catch {
     cachedTokenSnapshot = null;
@@ -82,7 +77,7 @@ function getAdminTokenSnapshot(): string | null {
 
 export function setAdminSession(token: string | null, user: any = null, refreshToken?: string | null) {
   if (typeof window === 'undefined') return;
-  const isAllowed = user?.isSuperAdmin || isPortalHost() || user?.role === 'OWNER' || user?.role === 'ADMIN';
+  const isAllowed = user?.isSuperAdmin === true;
   if (token && isAllowed) {
     localStorage.setItem('nasven_admin_token', token);
     localStorage.setItem('nasven_admin_user', JSON.stringify(user));
