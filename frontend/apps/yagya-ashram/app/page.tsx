@@ -16,7 +16,7 @@ import { AshramSchedule } from '@/components/AshramSchedule';
 import { AshramProjects } from '@/components/AshramProjects';
 import { YajmanTestimonials } from '@/components/YajmanTestimonials';
 import { YagyaFaq } from '@/components/YagyaFaq';
-import { DonationSection } from '@/components/DonationSection';
+import { VedicShikshaSection } from '@/components/VedicShikshaSection';
 import { Footer } from '@/components/Footer';
 import { MobileQuickBar } from '@/components/MobileQuickBar';
 import { YagyaBookingModal } from '@/components/YagyaBookingModal';
@@ -30,8 +30,8 @@ export default function Home() {
     setBookingOpen(true);
   };
 
-  const handleScrollToDonation = () => {
-    const el = document.getElementById('donation');
+  const handleScrollToShiksha = () => {
+    const el = document.getElementById('shiksha');
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
@@ -47,7 +47,7 @@ export default function Home() {
       {/* 1. Header Navigation */}
       <Navbar
         onOpenBooking={() => handleOpenBooking()}
-        onOpenDonation={handleScrollToDonation}
+        onOpenShiksha={handleScrollToShiksha}
       />
 
       {/* 2. Main Body Content */}
@@ -70,8 +70,8 @@ export default function Home() {
         {/* Vedic Daily Schedule (Brahmamuhurta to Shayan) */}
         <AshramSchedule />
 
-        {/* Flagship Ashram Seva Projects */}
-        <AshramProjects onOpenDonation={handleScrollToDonation} />
+        {/* Flagship Ashram Educational & Cultural Projects */}
+        <AshramProjects onOpenShiksha={handleScrollToShiksha} />
 
         {/* Devotee Testimonials & Faith Experiences */}
         <YajmanTestimonials />
@@ -79,8 +79,8 @@ export default function Home() {
         {/* Vedic FAQs & Scientific Shastriya Samadhan */}
         <YagyaFaq />
 
-        {/* Transparent Seva & Contribution */}
-        <DonationSection />
+        {/* Digital Vedic Samskara & IKS Knowledge Modules (OPC NIC 62011) */}
+        <VedicShikshaSection onOpenBooking={() => handleOpenBooking()} />
       </main>
 
       {/* 3. Divine Footer */}
@@ -89,7 +89,7 @@ export default function Home() {
       {/* 4. Mobile Sticky Quick Action Bar */}
       <MobileQuickBar
         onOpenBooking={() => handleOpenBooking()}
-        onOpenDonation={handleScrollToDonation}
+        onOpenShiksha={handleScrollToShiksha}
       />
 
       {/* 5. Interactive Booking Modal */}

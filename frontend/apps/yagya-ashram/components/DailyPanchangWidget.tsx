@@ -8,6 +8,7 @@
 import React, { useState, useMemo, useSyncExternalStore } from 'react';
 import { Calendar, Sun, Moon, Flame, Sparkles } from 'lucide-react';
 import { computeDailyPanchang, toHindiDigits } from '@/lib/panchang-calc';
+import { ResearchOutputNotice } from '@/components/ResearchOutputNotice';
 
 const subscribeToClient = () => () => {};
 const getClientSnapshot = () => true;
@@ -211,6 +212,8 @@ export function DailyPanchangWidget() {
               </div>
             </div>
           </div>
+
+          <ResearchOutputNotice />
         </div>
       </div>
     </section>

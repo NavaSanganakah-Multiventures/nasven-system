@@ -52,6 +52,7 @@ npm run lint
 - `AshramProjects.tsx`: Flagship social-spiritual projects (Veda Gurukul, Surabhi Goshala, Akhand Bhandara).
 - `YajmanTestimonials.tsx`: Real devotee experiences and faith stories with WhatsApp submission.
 - `YagyaFaq.tsx`: Shastriya FAQ addressing scriptural authentications, proxy sankalp (प्रतिनिधि विधान), and Agni-Vaas rules.
-- `DonationSection.tsx`: Transparent donation tiers with instant UPI app integration (`upi://pay?pa=info@navasanganakah.com...`) and corporate trust verification.
+- `lib/disclaimers.ts` & `ResearchOutputNotice.tsx`: Verbatim `GLOBAL_FOOTER_DISCLAIMER` & `RESEARCH_OUTPUT_NOTICE` compliance registry (`Handbook §5.1–§5.2`, `Rule 20`).
+- `VedicShikshaSection.tsx`: Digital Vedic Samskara, Vastu geometry, Panchang mathematics, and Shad-Darshana IKS study showcase (`OPC NIC 62011` compliant — zero donations or UPI collection).
 - `MobileQuickBar.tsx`: Responsive bottom navigation bar for mobile devices.
-- `YagyaBookingModal.tsx`: Digital Sankalp booking with formal certificate preview, WhatsApp share link, and print support.
+- `YagyaBookingModal.tsx`: Digital Sankalp & advisory registration with printable certificate preview and WhatsApp share support.

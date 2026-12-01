@@ -23,32 +23,35 @@ const CANONICAL_TESTIMONIALS: TestimonialItem[] = [
   {
     name: 'डॉ. आलोक शर्मा',
     location: 'भोपाल, म.प्र.',
-    yagya: 'महामृत्युंजय महायज्ञ',
-    quote: 'मेरे पूज्य पिताजी गंभीर स्वास्थ्य संकट में थे। आश्रम के आचार्यों द्वारा विधिपूर्वक सवा लाख महामृत्युंजय जप एवं दशांश हवन कराया गया। डॉक्टरों के आश्चर्य के बीच पिताजी स्वस्थ हुए। यह केवल भगवान शिव और पावन यज्ञ का प्रत्यक्ष चमत्कार है।',
-    impact: 'आरोग्य एवं दीर्घायु लाभ',
+    yagya: 'महामृत्युंजय मंत्र स्वाध्याय',
+    quote: 'कठिन पारिवारिक परिस्थितियों के समय आश्रम के आचार्यों से महामृत्युंजय मंत्र के शुद्ध उच्चारण और संकल्प-ध्यान का मार्गदर्शन मिला। नियमित स्वाध्याय से मन को गहरा धैर्य व आत्मबल प्राप्त हुआ।',
+    impact: 'आध्यात्मिक धैर्य व शांति',
   },
   {
     name: 'श्रीमती मीनाक्षी दुबे',
     location: 'इंदौर, म.प्र.',
     yagya: 'नित्य दैनिक अग्निहोत्र',
-    quote: 'आश्रम से प्रेरणा लेकर हमने घर में नित्य प्रातः-सायं अग्निहोत्र प्रारंभ किया। केवल दो माह में घर का वातावरण पूर्णतः तनावमुक्त हो गया। बच्चों की एकाग्रता बढ़ी और गृह में अप्रतिम शांति का अनुभव हो रहा है।',
-    impact: 'गृह-शांति व सकारात्मक ऊर्जा',
+    quote: 'यहाँ से सूर्योदय-सूर्यास्त की अग्निहोत्र विधि सीखकर हमने घर में प्रातः-सायं १० मिनट का नियम प्रारंभ किया। घर में अनुशासन, बच्चों में एकाग्रता एवं शांत वातावरण का सुंदर अनुभव होता है।',
+    impact: 'दैनिक अनुशासन व शांति',
   },
   {
     name: 'श्री राजेश पाटीदार',
     location: 'उज्जैन, म.प्र.',
-    yagya: 'श्री सूक्त एवं नवग्रह यज्ञ',
-    quote: 'व्यापार में निरंतर आ रही अप्रत्याशित बाधाएं एवं भारी ऋण से हम व्यथित थे। आश्रम में श्री सूक्त महालक्ष्मी यज्ञ संपन्न होने के कुछ ही सप्ताह बाद बंद पड़े मार्ग खुल गए। आचार्यों की निष्ठा और शुद्धता अतुलनीय है।',
-    impact: 'व्यापार वृद्धि एवं ऋण मुक्ति',
+    yagya: 'श्री सूक्त एवं पञ्चाङ्ग परिचय',
+    quote: 'पञ्चाङ्ग एवं अग्निवास गणना की स्पष्ट विधि और श्री सूक्त के दार्शनिक भावार्थ ने हमारे दैनिक उद्यम में सात्विक अनुशासन और सकारात्मक दृष्टिकोण विकसित किया।',
+    impact: 'सात्विक पुरुषार्थ प्रेरणा',
   },
   {
     name: 'श्री देवेन्द्र जोशी',
     location: 'दिल्ली',
-    yagya: 'पितृ शांति एवं कालसर्प यज्ञ',
-    quote: 'अनेक वर्षों से परिवार में अकारण क्लेश और कार्य में अवरोध बना हुआ था। आश्रम में शास्त्रोक्त विधि से पितृ शांति अनुष्ठान कराया। अब परिवार में सुख-शांति है और संतान सुख की प्राप्ति हुई है। आश्रम को कोटिशः प्रणाम।',
-    impact: 'पितृ दोष शमन व कुल अभ्युदय',
+    yagya: 'पितृ तर्पण एवं संस्कार विधि',
+    quote: 'वैदिक तर्पण और षोडश संस्कारों की प्रामाणिक विधि एक ही डिजिटल पोर्टल पर सरल हिंदी में उपलब्ध होने से परिवार की युवा पीढ़ी भी हमारी सनातन परंपरा से सहज जुड़ पाई।',
+    impact: 'संस्कार संरक्षण व बोध',
   },
 ];
+
+const LEGACY_TESTIMONIAL_REGEX =
+  /(असाध्य रोग|गंभीर व्याधि|अकाल मृत्यु|चमत्कार|डॉक्टरों के आश्चर्य|गंभीर स्वास्थ्य|ऋण[- ]?मुक्ति|अप्रत्याशित लाभ|मुकदमे|दारिद्रय|तत्काल मुक्ति|संतान सुख|आरोग्य एवं दीर्घायु|बंद पड़े मार्ग)/;
 
 export function YajmanTestimonials() {
   const [testimonials, setTestimonials] = useState<TestimonialItem[]>(CANONICAL_TESTIMONIALS);
@@ -58,16 +61,27 @@ export function YajmanTestimonials() {
     fetchYagyaTestimonials()
       .then((data: ApiTestimonial[]) => {
         if (active && data.length > 0) {
-          setTestimonials(
-            data.map((t) => ({
-              id: t.id,
-              name: t.name,
-              location: t.location,
-              yagya: t.yagya_name,
-              quote: t.quote,
-              impact: t.impact,
-            }))
-          );
+          const sanitized = data
+            .map((t): TestimonialItem | null => {
+              const hasLegacyClaim = LEGACY_TESTIMONIAL_REGEX.test(
+                [t.yagya_name, t.quote, t.impact].join(' ')
+              );
+              if (hasLegacyClaim) {
+                return CANONICAL_TESTIMONIALS.find((c) => c.name === t.name) || null;
+              }
+              return {
+                id: t.id,
+                name: t.name,
+                location: t.location,
+                yagya: t.yagya_name,
+                quote: t.quote,
+                impact: t.impact,
+              };
+            })
+            .filter((item): item is TestimonialItem => item !== null);
+          if (sanitized.length > 0) {
+            setTestimonials(sanitized);
+          }
         }
       })
       .catch(() => {});
@@ -75,8 +89,8 @@ export function YajmanTestimonials() {
   }, []);
 
   const handleShareExperience = () => {
-    const text = encodeURIComponent('नमस्ते आचार्य जी, मैं यज्ञ आश्रम से जुड़े अपने अनुभव व श्रद्धा-सुमन साझा करना चाहता हूँ...');
-    window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
+    const text = encodeURIComponent('नमस्ते आचार्य जी, मैं यज्ञ आश्रम डिजिटल पोर्टल से जुड़े अपने स्वाध्याय व अनुभव साझा करना चाहता हूँ...');
+    window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank', 'noopener,noreferrer');
   };
 
   return (

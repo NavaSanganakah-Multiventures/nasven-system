@@ -8,7 +8,6 @@ import {
   YagyaServiceItem,
   CreateSankalpInput,
   YagyaSankalpRecord,
-  CreateDonationInput,
   YagyaTestimonialItem,
 } from './yagya.types';
 
@@ -56,7 +55,7 @@ export class YagyaService {
         input.yagyaId,
         input.sankalpDate,
         input.phone.trim(),
-        input.purpose || 'आरोग्य, सुख-समृद्धि एवं शांति',
+        input.purpose || 'मानसिक शांति, स्वाध्याय एवं सात्विक जीवन',
         input.address || null,
       ]
     );
@@ -93,29 +92,6 @@ export class YagyaService {
       [token.trim().toUpperCase()]
     );
     if (res.rows.length === 0) return null;
-    return res.rows[0];
-  }
-
-  public static async recordDonation(input: CreateDonationInput): Promise<any> {
-    const year = new Date().getFullYear();
-    const token = `SEVA-${year}-${Math.floor(100000 + Math.random() * 900000)}`;
-
-    const res = await db.query<any>(
-      `INSERT INTO yagya_donations (
-        token, donor_name, donor_phone, donor_email, amount, seva_type, payment_method, payment_status, utr_number
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'PLEDGED', $8)
-      RETURNING *`,
-      [
-        token,
-        input.donorName.trim(),
-        input.donorPhone || null,
-        input.donorEmail || null,
-        input.amount,
-        input.sevaType,
-        input.paymentMethod || 'UPI',
-        input.utrNumber || null,
-      ]
-    );
     return res.rows[0];
   }
 

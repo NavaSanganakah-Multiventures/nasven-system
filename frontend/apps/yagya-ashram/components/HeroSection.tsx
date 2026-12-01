@@ -90,8 +90,8 @@ export function HeroSection({ onOpenBooking }: HeroSectionProps) {
               <p className="text-xs text-slate-400 mt-1">गुरुकुल बटुक अध्ययन</p>
             </div>
             <div className="p-4 rounded-xl bg-slate-900/40 border border-slate-800">
-              <p className="font-serif text-2xl font-bold text-amber-400">अखंड</p>
-              <p className="text-xs text-slate-400 mt-1">अन्नक्षेत्र व भंडारा</p>
+              <p className="font-serif text-2xl font-bold text-amber-400">षोडश</p>
+              <p className="text-xs text-slate-400 mt-1">वैदिक संस्कार अध्ययन</p>
             </div>
           </div>
         </div>

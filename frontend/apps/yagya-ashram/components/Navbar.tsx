@@ -11,10 +11,10 @@ import { Flame, Menu, X, User, HeartHandshake } from 'lucide-react';
 
 interface NavbarProps {
   onOpenBooking: () => void;
-  onOpenDonation: () => void;
+  onOpenShiksha: () => void;
 }
 
-export function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
+export function Navbar({ onOpenBooking, onOpenShiksha }: NavbarProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -52,17 +52,17 @@ export function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
             <a href="#schedule" className="hover:text-amber-300 transition">दिनचर्या</a>
             <a href="#testimonials" className="hover:text-amber-300 transition">अनुभव</a>
             <a href="#faq" className="hover:text-amber-300 transition">समाधान</a>
-            <a href="#donation" className="hover:text-amber-300 transition">सहयोग</a>
+            <a href="#shiksha" className="hover:text-amber-300 transition">वेद-शिक्षा</a>
           </div>
 
           {/* Action Buttons */}
           <div className="hidden sm:flex items-center gap-2.5">
             <button
-              onClick={onOpenDonation}
+              onClick={onOpenShiksha}
               className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
             >
               <HeartHandshake className="w-4 h-4 text-amber-400" />
-              <span>सहयोग</span>
+              <span>वेद-शिक्षा</span>
             </button>
             <button
               onClick={onOpenBooking}
@@ -112,13 +112,13 @@ export function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
           <a href="#schedule" onClick={() => setIsOpen(false)} className="block py-1 hover:text-amber-400">आश्रम दिनचर्या</a>
           <a href="#testimonials" onClick={() => setIsOpen(false)} className="block py-1 hover:text-amber-400">यजमान अनुभव</a>
           <a href="#faq" onClick={() => setIsOpen(false)} className="block py-1 hover:text-amber-400">शास्त्रीय समाधान</a>
-          <a href="#donation" onClick={() => setIsOpen(false)} className="block py-1 hover:text-amber-400">सहयोग एवं दान</a>
+          <a href="#shiksha" onClick={() => setIsOpen(false)} className="block py-1 hover:text-amber-400">वैदिक शिक्षा संकाय</a>
           <div className="pt-3 border-t border-slate-800 flex flex-col gap-2">
             <button
-              onClick={() => { setIsOpen(false); onOpenDonation(); }}
+              onClick={() => { setIsOpen(false); onOpenShiksha(); }}
               className="w-full py-2.5 rounded-xl bg-slate-900 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5"
             >
-              <HeartHandshake className="w-4 h-4" /> आश्रम सहयोग
+              <HeartHandshake className="w-4 h-4" /> वेद-ज्ञान संकाय
             </button>
             <Link
               href="/auth"

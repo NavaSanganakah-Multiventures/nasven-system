@@ -24,11 +24,11 @@ interface YagyaServicesProps {
 }
 
 const FILTER_TABS: { id: YagyaFilter; label: string }[] = [
-  { id: 'all', label: 'समस्त महायज्ञ' },
+  { id: 'all', label: 'समस्त वैदिक विधान' },
   { id: 'daily', label: 'नित्य एवं आत्मबल' },
-  { id: 'health', label: 'आरोग्य एवं सुरक्षा' },
+  { id: 'health', label: 'शांति एवं मानसिक संबल' },
   { id: 'graha', label: 'ग्रह शांति एवं पितृ' },
-  { id: 'wealth', label: 'ऐश्वर्य एवं श्री-वृद्धि' },
+  { id: 'wealth', label: 'पुरुषार्थ एवं मंगल-वृद्धि' },
 ];
 
 export function YagyaServices({ onSelectYagya }: YagyaServicesProps) {
