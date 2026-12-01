@@ -90,7 +90,7 @@ consent updating the legal registry first.)*
    - Per Director mandate (`2026-12-01`), legacy non-Vedic enterprise SaaS apps and modules MUST be retired cleanly in controlled PR phases so the codebase and PostgreSQL schema remain focused on Vedic Astrology, Vedas, Upanishads, Shad-Darshana, Vastu, and Samskara software:
      - **Retire Frontend Apps:** `crm`, `books`, `lms`, `desk`, `marketplace`, `portal` (plus legacy `portal` and `ai-staff` views inside `admin`).
      - **Retire Backend Modules:** `crm`, `books`, `lms`, `desk`, `marketplace`, `calls`, `social`, `marketing`, `portal`, `ai-staff`.
-     - **Retire Non-Vedic Rules & Tables:** Mark `rules/13`, `rules/14`, `rules/16` as `DEPRECATED` (removed once `D3–D4` finish), strip `crm_offline` / `books_offline` from `rules/17`, and drop non-Vedic tables only via `Rule 04 §7`.
+     - **Retire Non-Vedic Rules & Tables:** Mark `rules/13`, `rules/14`, `rules/16` as `DEPRECATED` (archived once `D1–D4` finish), strip `crm_offline` / `books_offline` / `crm_contacts` / `books_invoices` references from `rules/17-sovereign-offline-mobile-sync.md` (`§1, §5`), and drop non-Vedic tables only via `Rule 04 §7`.
    - **Mandatory Gradual Sequence (Zero Broken Builds):**
      - **D1 (`Decouple`):** Remove `crm_*`, `books_*`, `lms_*`, `desk_*`, and `ai-staff` dependencies from `auth`, `astrology`, `subscriptions`, `mobile`, `vedic-os`, `mock-store`, `astrology_offline`, and `admin`.
      - **D2 (`Frontend & Infra`):** Remove retired frontend apps plus their `package.json`, `ecosystem.config.js`, `Caddyfile`, and CI build entries.

@@ -37,7 +37,7 @@ Legacy cross-module links to non-Vedic tables (`crm_contacts`, `crm_deals`, `boo
 2. **Scoped Authority:** An `OWNER` inside an organization exercises sovereign control over enabled Vedic/IKS modules (`enabled_modules`: e.g. `["astrology", "vedic-os", "yagya"]`) while external academy/business roles stay isolated per `organization_members` (`Rule 02 §8.1`).
 3. **Zero Data Duplication:** Vedic client records, consultation appointments, saved kundlis, digital scriptural assets, and payment receipts reference single normalized PostgreSQL records rather than copying profiles across tables.
 
-## 5. Internal Event Bus Law (outbox, Rule 09.9)
+## 4. Internal Event Bus Law (outbox, Rule 09.9)
 
 1. Domain events travel through `event_outbox` (transactional outbox), never through
    direct cross-module calls. Producers write one row and continue — the HTTP response

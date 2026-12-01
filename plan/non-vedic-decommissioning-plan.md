@@ -20,15 +20,15 @@
 
 ## 2. Gradual Execution Order (Strict Rule 14 §9.3 Sizing: <= 8 Files / PR)
 
-### Phase D0 — Supporting Rules Sync (`PLANNED` Next Docs PR)
-- Align supporting rules (`02`, `03`, `10`, `11`, `12`, `15`, `17`) with retired SaaS boundaries; place explicit deprecation notices in `13`, `14`, and `16`.
+### Phase D0 — Supporting Rules Sync (`PLANNED` Next Docs PRs)
+- Align supporting rules (`02-security.md`, `03-infrastructure-vps.md`, `10-hyper-scale-performance.md`, `11-disaster-recovery.md`, `12-vedic-enterprise-operating-system.md`, `15-observability.md`, `17-sovereign-offline-mobile-sync.md`) with retired SaaS boundaries; add explicit deprecation notices inside `13`, `14`, and `16`.
 
 ### Phase D1 — Mandatory Application Decoupling (`PLANNED` Before Any Deletion)
 Sever all active imports and SQL dependencies inside retained modules so Vedic and Core services stand completely independent:
 1. **Auth:** Remove registration inserts (`lms_student_profiles`, `lms_gamification_profiles`) in `auth.service.ts` and `lms_scholar_register` queries in `institutional-policy.service.ts`.
 2. **Astrology Consultations:** Detach `consultations.notify.ts` and `consultations.service.ts` from `crm_contacts` / `crm_contact_id`, storing client consultation contact fields directly on `astrology_appointments` (or dedicated `astrology_*` client table).
 3. **Subscriptions & Payments:** Stop counting `lms_courses` / `lms_scholar_register` in `quota.service.ts` & `subscription.controller.ts`, and stop writing receipts into `books_invoices` (rely on `razorpay_orders`, `razorpay_payments`, `organization_subscriptions`).
-4. **Mobile Sync (`backend` + `mobile/apps/astrology_offline`):** Drop `crm_offline`, `books_offline`, `crm_contacts`, `crm_deals`, and `books_invoices` sync targets from `mobile-sync.*`; rename `astrology_offline/lib/data/crm_repository.dart` cleanly and remove `books_invoices` special-casing in `sqlite_sync_queue.dart`.
+4. **Mobile Sync (`backend` + `mobile/apps/astrology_offline`):** Drop `crm_offline`, `books_offline`, `crm_contacts`, `crm_deals`, and `books_invoices` sync targets from `mobile-sync.*`; rename `astrology_offline/lib/data/crm_repository.dart` -> `astrology_offline/lib/data/consultation_client_repository.dart` (`test/crm_test.dart` -> `test/consultation_client_test.dart`) and remove `books_invoices` special-casing in `sqlite_sync_queue.dart`.
 5. **Vedic OS & Core Mesh:** Remove `books_invoices` / `desk_tickets` queries from `vedic-os/vastu.service.ts`, remove `ai-staff` imports from `core/events/event.dispatcher.ts`, decouple `core/mesh/contact-resolver.ts` and `core/db/{mock-store,mock-seeds}.ts`, and strip `portal` / `ai-staff` panels from `frontend/apps/admin`.
 
 ### Phase D2 — Frontend Apps & Infrastructure Removal (`PLANNED`)
