@@ -58,7 +58,7 @@ file, the PM2 ecosystem, the hosting panel domain, and the firewall in one PR.
 2. **Canonical Service Host (`www.domain.com`):**
    - The actual frontend application or static portal strictly binds and serves traffic on `www.domain.com` (`redirect_to = NULL`, reverse proxied to its dedicated internal loopback port).
 3. **Subdomains Exemption:**
-   - Dedicated application subdomains (e.g. `api.nasven.com`, `admin.nasven.com`, `astrology.nasven.com`, `livekit.nasven.com`; legacy `lms.nasven.com` and `crm.nasven.com` retiring in D2) do NOT use `www.` and serve traffic directly on their designated subdomains.
+   - Dedicated application subdomains (e.g. `api.nasven.com`, `admin.nasven.com`, `astrology.nasven.com`, `livekit.nasven.com`; legacy `lms.nasven.com`, `crm.nasven.com`, `books.nasven.com`, and `marketplace.nasven.com` retiring in D2) do NOT use `www.` and serve traffic directly on their designated subdomains.
 
 ## 4. Process Management (PM2) — fallback runtime only
 

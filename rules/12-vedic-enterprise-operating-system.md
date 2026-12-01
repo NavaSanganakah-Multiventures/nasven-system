@@ -29,7 +29,7 @@ We strictly reject fragmented multi-database silos and fragile external webhook 
    - **Sattva (सत्त्व - Balance, Wisdom, Harmony):** High cognitive clarity, research, auditing, deep strategic tasks.
    - **Rajas (रजस् - Energy, Action, Passion):** High velocity, sales execution, urgent negotiations, outreach.
    - **Tamas (तमस् - Inertia, Lethargy, Stability):** Routine tasks, archival, repetitive operations, long-term endurance.
-2. **Autonomous Self-Reflection Scoring:** Triguna evaluation tracks responsiveness, focus duration, clarity, and cadence telemetry into `user_triguna_profiles` (`sattva_score`, `rajas_score`, `tamas_score`) purely for personal reflection and educational study *(legacy HRMS/LMS/Desk tie-ins retiring D1–D3)*.
+2. **Autonomous Self-Reflection Scoring:** Triguna evaluation tracks responsiveness, focus duration, clarity, and cadence telemetry into `user_triguna_profiles` (`sattva_score`, `rajas_score`, `tamas_score`) purely for personal reflection and educational study *(legacy LMS and Desk enterprise tie-ins retiring across Phases D1–D3)*.
 3. **Constructive Balance Recommendations:** Highlights Sattva/Rajas/Tamas equilibrium and contemplative daily practices cleanly under Rule 20 framing.
 
 ### 2.3 Vastu Shastra Spatial Relational Intelligence

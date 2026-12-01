@@ -10,7 +10,7 @@
 1. **Unified Sovereign Monorepo:**
    All native and cross-platform mobile applications (Flutter / Pure Dart / SQLite) reside strictly inside the master `nasven-system` monorepo under `mobile/apps/`:
    - `mobile/apps/astrology_offline` (Aditya Anveshan Jyotish — 100% offline ephemeris & consultations)
-   *(Legacy non-Vedic targets `crm_offline` and `books_offline` are permanently retired under Rule 20 §4.2.)*
+   *(Legacy non-Vedic targets `crm_offline` and `books_offline` were not built as apps and are scheduled for full sync removal across Phases D1–D4 under Rule 20 §4.2.)*
 2. **Shared Mobile Packages (`mobile/packages/`):**
    Reusable logic, local SQLite schema sync abstractions, UI components, and protocol adapters reside in `mobile/packages/` to ensure zero code duplication.
 3. **No External App Silos:**
