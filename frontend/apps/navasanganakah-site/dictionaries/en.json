@@ -164,12 +164,6 @@
         "status": "LIVE",
         "href": "https://yagyaashram.com",
         "tagline": "Devotional platform for the Suthaliya ashram — daily panchang, homa muhurat, yajna seva and donations."
-      },
-      {
-        "name": "Nasven CRM",
-        "status": "PRIVATE",
-        "href": "https://crm.nasven.com",
-        "tagline": "Customer and pipeline workspace, running behind authentication."
       }
     ]
   }

@@ -75,23 +75,22 @@ When developing locally or reviewing a specific frontend application without run
 
 1. **Running a Single Frontend App Locally:**
    - **LMS only:** `npm run dev:lms` (or `cd frontend/apps/lms && npx next dev -p 3101`) -> opens `http://localhost:3101`
-   - **CRM only:** `npm run dev:crm` (or `cd frontend/apps/crm && npx next dev -p 3102`) -> opens `http://localhost:3102`
    - **Admin only:** `npm run dev:admin` (or `cd frontend/apps/admin && npx next dev -p 3100`) -> opens `http://localhost:3100`
    - **Backend Core API only:** `npm run dev:backend` -> runs Hono server on `http://localhost:3000`
 
 2. **Running Specific Apps on Linux VPS (PM2):**
    ```bash
-   # Start only Core API and LMS (CRM stays off):
+   # Start only Core API and LMS:
    pm2 start infrastructure/pm2/ecosystem.config.js --only "nasven-core-api,nasven-app-lms"
 
    # Start/Stop any service individually:
-   pm2 stop nasven-app-crm
-   pm2 start nasven-app-crm
+   pm2 stop nasven-app-lms
+   pm2 start nasven-app-lms
    ```
 
 3. **Google AI Studio Web Preview Protocol:**
    - Google AI Studio renders the root preview at `http://localhost:3000/`.
-   - When Sir or the developer asks AI Studio to review/preview a specific frontend app (e.g. LMS or CRM):
+   - When Sir or the developer asks AI Studio to review/preview a specific frontend app (e.g. LMS or Admin):
      - The AI must keep all UI work strictly inside `frontend/apps/<module>/`.
      - Any preview mounting at the root level must be strictly conditioned on `process.env.NODE_ENV !== 'production'` so that production deployments never get contaminated.
      - Always restore clean status before committing to `main`.

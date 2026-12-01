@@ -86,17 +86,6 @@ https://books.nasven.com {
     }
 }
 
-# NASVEN Sovereign CRM (internal port 3102)
-https://crm.nasven.com {
-    tls /etc/ssl/nasven/crm.nasven.com/cert.pem /etc/ssl/nasven/crm.nasven.com/key.pem
-    encode zstd gzip
-    import security_headers
-
-    reverse_proxy 127.0.0.1:3102 {
-        import proxy_opts
-    }
-}
-
 # LiveKit WebRTC Signaling (internal port 7880)
 https://livekit.nasven.com {
     tls /etc/ssl/nasven/livekit.nasven.com/cert.pem /etc/ssl/nasven/livekit.nasven.com/key.pem

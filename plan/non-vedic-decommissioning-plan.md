@@ -48,6 +48,7 @@ Sever all active imports and SQL dependencies inside retained modules so Vedic a
 1. Delete `frontend/apps/{crm,books,lms,desk,marketplace,portal}` across scoped small PRs (`<= 400 lines` review batches or structured directory removal PRs).
    - `marketplace` (`IMPLEMENTED`): app folder, `dev:marketplace` script and PM2 process removed.
    - `portal` (`IMPLEMENTED`): app folder, `dev:portal` script and PM2 process removed.
+   - `crm` + `desk` (`IMPLEMENTED`): app folders, `dev:crm` script, PM2 process and Caddy site removed.
 2. Clean `package.json` (`dev:crm`, `dev:books`, `dev:lms`, `dev:portal`, `dev:marketplace`, `test:portal-*`), `infrastructure/pm2/ecosystem.config.js`, `infrastructure/caddy/Caddyfile`, and frontend CI audit hooks.
 3. Delete the orphaned `frontend/apps/admin/components/admin/views/portal/*` helper files (the panel itself was removed in D1).
 

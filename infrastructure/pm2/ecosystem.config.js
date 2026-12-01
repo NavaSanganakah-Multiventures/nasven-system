@@ -54,20 +54,7 @@ module.exports = {
       },
     },
 
-    // 4. NASVEN Sovereign CRM (Port 3102)
-    // Requires: npm --prefix frontend/apps/crm install && next build
-    {
-      name: 'nasven-app-crm',
-      script: 'node_modules/next/dist/bin/next',
-      args: 'start -p 3102',
-      cwd: '/home/ubuntu/nasven-backend/frontend/apps/crm',
-      env: {
-        NODE_ENV: 'production',
-        PORT: 3102,
-      },
-    },
-
-    // 5. Public Web Landing Portal (Port 3001) — static export served by server.js
+    // 4. Public Web Landing Portal (Port 3001) — static export served by server.js
     {
       name: 'nasven-site',
       script: 'server.js',
@@ -79,7 +66,7 @@ module.exports = {
       },
     },
 
-    // 6. NAVASANGANAKAH Corporate Site (Port 3002) — Next.js standalone
+    // 5. NAVASANGANAKAH Corporate Site (Port 3002) — Next.js standalone
     {
       name: 'navasanganakah-site',
       script: 'scripts/start.mjs',
@@ -93,7 +80,7 @@ module.exports = {
       },
     },
 
-    // 7. Yagya Ashram Official Site (Port 3105) — Next.js server app
+    // 6. Yagya Ashram Official Site (Port 3105) — Next.js server app
     {
       name: 'nasven-app-yagya-ashram',
       script: 'node_modules/next/dist/bin/next',
