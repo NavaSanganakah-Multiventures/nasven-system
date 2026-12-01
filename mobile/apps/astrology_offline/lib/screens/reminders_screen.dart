@@ -3,7 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../data/crm_repository.dart';
+import '../data/consultation_client_repository.dart';
 import '../data/reminder.dart';
 import '../widgets/reminder_form_sheet.dart';
 import '../notifications/reminder_sync.dart';
@@ -16,7 +16,7 @@ class RemindersScreen extends StatefulWidget {
 }
 
 class _RemindersScreenState extends State<RemindersScreen> {
-  final _crmRepo = CrmRepository();
+  final _repository = ConsultationClientRepository();
   List<Reminder> _reminders = [];
   bool _loading = true;
   bool _showDone = false;
@@ -30,7 +30,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
   Future<void> _loadReminders() async {
     setState(() => _loading = true);
     try {
-      final list = await _crmRepo.getReminders(showDone: _showDone);
+      final list = await _repository.getReminders(showDone: _showDone);
       if (mounted) setState(() => _reminders = list);
       // Anything added, completed or deleted here changes the alarm queue.
       unawaited(ReminderSync().run());
@@ -40,12 +40,12 @@ class _RemindersScreenState extends State<RemindersScreen> {
   }
 
   Future<void> _toggleDone(Reminder r) async {
-    await _crmRepo.setReminderDone(r.id!, !r.isDone);
+    await _repository.setReminderDone(r.id!, !r.isDone);
     await _loadReminders();
   }
 
   Future<void> _delete(Reminder r) async {
-    await _crmRepo.deleteReminder(r.id!);
+    await _repository.deleteReminder(r.id!);
     await _loadReminders();
   }
 

@@ -1,6 +1,6 @@
 // Sheet to create a reminder — the reminders tab could only list and tick them.
 //
-// Writes through CrmRepository, then asks ReminderSync to schedule the local
+// Writes through ConsultationClientRepository, then asks ReminderSync to schedule the local
 // notification, so a reminder created here behaves exactly like one created from
 // a client's page.
 
@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 
 import '../data/client.dart';
 import '../data/client_repository.dart';
-import '../data/crm_repository.dart';
+import '../data/consultation_client_repository.dart';
 import '../data/reminder.dart';
 import '../notifications/reminder_sync.dart';
 import '../theme/design_tokens.dart';
@@ -44,7 +44,7 @@ class _ReminderFormSheetState extends State<_ReminderFormSheet> {
     (id: 'custom', label: 'अन्य'),
   ];
 
-  final CrmRepository _crm = CrmRepository();
+  final ConsultationClientRepository _repository = ConsultationClientRepository();
   final TextEditingController _note = TextEditingController();
 
   String _kind = 'followup';
@@ -98,7 +98,7 @@ class _ReminderFormSheetState extends State<_ReminderFormSheet> {
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      await _crm.insertReminder(Reminder(
+      await _repository.insertReminder(Reminder(
         clientId: _clientId,
         dueOn: _dueOn,
         kind: _kind,

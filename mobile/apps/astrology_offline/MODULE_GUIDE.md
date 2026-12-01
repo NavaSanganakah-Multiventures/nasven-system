@@ -43,7 +43,7 @@ Plan: `PLAN.md` in this folder.
 | Chart pipeline test suite | `test/chart_screen_test.dart` |
 | Consultation model (fee, mode, notes) | `lib/data/consultation.dart` |
 | Reminder model (followup, birthday) | `lib/data/reminder.dart` |
-| CRM repository (consultations & reminders) | `lib/data/crm_repository.dart` |
+| Consultation & reminder repository | `lib/data/consultation_client_repository.dart` |
 | Consultation entry form | `lib/screens/consultation_form_screen.dart` |
 | Reminders & followup hub | `lib/screens/reminders_screen.dart` |
 | Reminder alarm policy (what rings, when) | `lib/notifications/reminder_schedule.dart` |
@@ -51,7 +51,7 @@ Plan: `PLAN.md` in this folder.
 | Reminder → alarm sync (on start and on change) | `lib/notifications/reminder_sync.dart` |
 | Reminder schedule test suite | `test/reminder_schedule_test.dart` |
 | Client consultations card | `lib/widgets/client_consultations_card.dart` |
-| CRM test suite | `test/crm_test.dart` |
+| Consultation & reminder test suite | `test/consultation_client_test.dart` |
 | A4 HTML report & SVG Kundli generator | `lib/report/report_generator.dart` |
 | Native print adapter & local file saver | `lib/report/platform_printer.dart` |
 | Report preview screen | `lib/screens/report_preview_screen.dart` |

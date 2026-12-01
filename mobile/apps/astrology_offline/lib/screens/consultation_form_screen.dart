@@ -2,7 +2,7 @@
 
 import 'package:flutter/material.dart';
 import '../data/consultation.dart';
-import '../data/crm_repository.dart';
+import '../data/consultation_client_repository.dart';
 
 class ConsultationFormScreen extends StatefulWidget {
   const ConsultationFormScreen({
@@ -20,7 +20,7 @@ class ConsultationFormScreen extends StatefulWidget {
 
 class _ConsultationFormScreenState extends State<ConsultationFormScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _crmRepo = CrmRepository();
+  final _repository = ConsultationClientRepository();
 
   late final TextEditingController _subjectController;
   late final TextEditingController _notesController;
@@ -99,7 +99,7 @@ class _ConsultationFormScreenState extends State<ConsultationFormScreen> {
         createdAt: '',
       );
 
-      await _crmRepo.insertConsultation(c);
+      await _repository.insertConsultation(c);
       if (mounted) Navigator.of(context).pop(true);
     } finally {
       if (mounted) setState(() => _saving = false);
