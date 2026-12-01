@@ -8,7 +8,7 @@ import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { calculateTicketSla } from './desk.sla';
 import { EventBus } from '../../core/events/event.bus';
-import { asContactId, resolveContactIdForUser } from '../../core/mesh/contact-resolver';
+import { asContactId } from '../../core/mesh/contact-resolver';
 import {
   buildTicketListQuery,
   TICKET_DETAIL_COLUMNS,
@@ -101,10 +101,9 @@ export class DeskController {
     const slaDueAt = new Date(Date.now() + slaHours * 3600 * 1000).toISOString();
 
     try {
-      // Mesh link: explicit contact, else the contact behind the ticket creator.
-      // Indexed, deterministic and inside the try so a lookup failure is a 500,
-      // not an unhandled rejection.
-      const linkedContactId = contactId || (await resolveContactIdForUser(orgId, creatorId));
+      // Phase D1: only an explicit UUID contact id is linked. Core no longer
+      // resolves CRM contacts from the creator's email/phone.
+      const linkedContactId = contactId;
 
       const res = await db.query(
         `INSERT INTO desk_tickets (

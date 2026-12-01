@@ -7,7 +7,7 @@
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { EventBus } from '../../core/events/event.bus';
-import { asContactId, resolveContactIdForUser } from '../../core/mesh/contact-resolver';
+import { asContactId } from '../../core/mesh/contact-resolver';
 
 export class LmsSchoolController {
   // 1. Batches / Classes
@@ -61,8 +61,9 @@ export class LmsSchoolController {
     }
 
     try {
-      // Mesh link: explicit contact, else the CRM contact behind the student.
-      const linkedContactId = contactId || (await resolveContactIdForUser(orgId, body.studentId));
+      // Phase D1: only an explicit UUID contact id is linked. Core no longer
+      // resolves CRM contacts from the student's user record.
+      const linkedContactId = contactId;
 
       const res = await db.query(
         `INSERT INTO lms_batch_students (
