@@ -111,7 +111,8 @@ export function isMoneyBearingEnvelope(
   table: string,
   payload: Record<string, unknown>
 ): boolean {
-  if (table === 'books_invoices') return true;
+  // Phase D1: only Vedic consultation fees are money-bearing; the retired
+  // `books_invoices` target is no longer an allowed sync table.
   if (table === 'consultations') {
     return Number(payload.fee_paise ?? 0) > 0;
   }
@@ -131,15 +132,10 @@ function normMoney(raw: unknown): string {
 }
 
 function moneyFingerprint(table: string, payload: Record<string, unknown>): string {
-  if (table === 'books_invoices') {
-    return [
-      normMoney(payload.total_amount),
-      normMoney(payload.tax_amount),
-      normMoney(payload.paid_amount),
-      JSON.stringify(payload.line_items ?? []),
-    ].join('|');
+  if (table === 'consultations') {
+    return normMoney(payload.fee_paise);
   }
-  return normMoney(payload.fee_paise);
+  return '';
 }
 
 export function decidePushAction(
@@ -224,14 +220,6 @@ export function decidePushAction(
     auditAction: 'PUSH_ACCEPTED',
     outcome: 'LWW_SERVER_NEWER_RETAINED',
   };
-}
-
-export function splitClientName(fullName: string): { firstName: string; lastName: string } {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return { firstName: 'Unknown Jataka', lastName: '' };
-  if (parts.length === 1) return { firstName: parts[0].slice(0, 100), lastName: '' };
-  const lastName = parts.pop()!.slice(0, 100);
-  return { firstName: parts.join(' ').slice(0, 100), lastName };
 }
 
 export function toWireEnvelope(row: MobileSyncRecordRow): WireSyncEnvelope {

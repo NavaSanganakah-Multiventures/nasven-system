@@ -7,7 +7,7 @@ import { app } from '../services/core-api/src/index';
 import { db } from '../services/core-api/src/core/db/pool';
 import {
   decidePushAction,
-  splitClientName,
+  normalizeAppName,
   validateIncomingEnvelope,
 } from '../services/core-api/src/modules/mobile/mobile-sync.logic';
 import { env } from '../services/core-api/src/core/config/env';
@@ -145,25 +145,48 @@ async function main() {
     },
     ORG
   );
-  const invConflict = decidePushAction(
-    {
-      is_deleted: false,
-      client_updated_at: '2026-11-30T04:20:00Z',
-      payload: { invoice_number: 'INV-1', total_amount: 1100, tax_amount: 198, paid_amount: 0 },
-      device_id: 'dev-a',
-    },
-    (invCheck.ok ? invCheck.value : null)!,
-    'dev-b'
-  );
   assert(
-    invConflict.kind === 'REJECT_CONFLICT' && invConflict.auditAction === 'CONFLICT_FLAGGED',
-    'decidePushAction catches equal-timestamp cross-device books_invoices amount collisions'
+    !invCheck.ok && invCheck.reason === 'UNSUPPORTED_TABLE',
+    'validateIncomingEnvelope rejects retired books_invoices sync target'
   );
 
-  const split = splitClientName('Acharya Raghav Sharma');
+  const crmContactCheck = validateIncomingEnvelope(
+    {
+      id: '550e8400-e29b-41d4-a716-446655440004',
+      table: 'crm_contacts',
+      org_id: ORG,
+      created_at: '2026-11-30T04:00:00Z',
+      updated_at: '2026-11-30T04:20:00Z',
+      payload: { first_name: 'Raghav' },
+    },
+    ORG
+  );
   assert(
-    split.firstName === 'Acharya Raghav' && split.lastName === 'Sharma',
-    'splitClientName splits multi-word client name'
+    !crmContactCheck.ok && crmContactCheck.reason === 'UNSUPPORTED_TABLE',
+    'validateIncomingEnvelope rejects retired crm_contacts sync target'
+  );
+
+  const crmDealCheck = validateIncomingEnvelope(
+    {
+      id: '550e8400-e29b-41d4-a716-446655440005',
+      table: 'crm_deals',
+      org_id: ORG,
+      created_at: '2026-11-30T04:00:00Z',
+      updated_at: '2026-11-30T04:20:00Z',
+      payload: { title: 'Deal' },
+    },
+    ORG
+  );
+  assert(
+    !crmDealCheck.ok && crmDealCheck.reason === 'UNSUPPORTED_TABLE',
+    'validateIncomingEnvelope rejects retired crm_deals sync target'
+  );
+
+  assert(
+    normalizeAppName('astrology_offline') === 'astrology_offline' &&
+      normalizeAppName('crm_offline') === null &&
+      normalizeAppName('books_offline') === null,
+    'normalizeAppName keeps astrology_offline and rejects retired crm_offline/books_offline'
   );
 
   // 2. Auth route guards
@@ -176,9 +199,9 @@ async function main() {
   const unauthPull = await req('/api/v1/mobile/sync/pull');
   assert(unauthPull.status === 401, 'GET /api/v1/mobile/sync/pull requires authentication (401)');
 
-  // 3. Full PostgreSQL + CRM mesh round-trip when USE_REAL_DB=true
+  // 3. Full PostgreSQL sync round-trip when USE_REAL_DB=true
   if (!env.USE_REAL_DB) {
-    skip('DB-backed mobile sync push/pull/CRM mesh lifecycle', 'set USE_REAL_DB=true to run against PostgreSQL');
+    skip('DB-backed mobile sync push/pull lifecycle', 'set USE_REAL_DB=true to run against PostgreSQL');
   } else {
     const uniq = Date.now();
     const email = `mobile-sync-${uniq}@nasven.com`;
@@ -231,11 +254,16 @@ async function main() {
       'POST /sync/push persists client & paid consultation atomically'
     );
 
-    const crmRes = await db.query(
-      `SELECT id FROM crm_contacts WHERE org_id = $1 AND custom_fields->>'mobile_sync_id' = $2 LIMIT 1`,
+    const linkRes = await db.query(
+      `SELECT crm_contact_id FROM mobile_sync_records
+        WHERE org_id = $1 AND app_name = 'astrology_offline'
+          AND table_name = 'clients' AND id = $2 LIMIT 1`,
       [orgId, CLIENT_ID]
     );
-    assert(crmRes.rows.length === 1, 'Synced mobile client links into crm_contacts under org_id');
+    assert(
+      linkRes.rows.length === 1 && linkRes.rows[0].crm_contact_id === null,
+      'Synced mobile client stays in mobile_sync_records with no CRM auto-link'
+    );
 
     const pull1 = await req(`/api/v1/mobile/sync/pull?orgId=${orgId}`, { token });
     assert(

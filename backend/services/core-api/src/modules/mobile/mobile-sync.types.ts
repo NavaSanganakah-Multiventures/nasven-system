@@ -4,22 +4,19 @@
  * Rule 12 compliant (< 250 lines).
  */
 
-export const ALLOWED_MOBILE_APPS = [
-  'astrology_offline',
-  'crm_offline',
-  'books_offline',
-] as const;
+// Phase D1: the legacy non-Vedic `crm_offline` / `books_offline` sync targets
+// were retired. Only the Vedic astrology app may sync.
+export const ALLOWED_MOBILE_APPS = ['astrology_offline'] as const;
 
 export type MobileAppName = (typeof ALLOWED_MOBILE_APPS)[number];
 
+// Retired CRM/Books tables (`crm_contacts`, `crm_deals`, `books_invoices`) are
+// intentionally absent: their envelopes are rejected as `UNSUPPORTED_TABLE`.
 export const ALLOWED_SYNC_TABLES = [
   'clients',
   'consultations',
   'reminders',
   'astrologer_profile',
-  'crm_contacts',
-  'crm_deals',
-  'books_invoices',
 ] as const;
 
 export const MAX_PUSH_BATCH = 100;
@@ -63,6 +60,7 @@ export interface MobileSyncRecordRow {
   is_deleted: boolean;
   client_created_at: string | Date;
   client_updated_at: string | Date;
+  /** @deprecated Legacy nullable column, unused since Phase D1; dropped in D4. */
   crm_contact_id: string | null;
   created_at: string | Date;
   updated_at: string | Date;
