@@ -488,7 +488,7 @@ The NASVEN astrology engine supports classical Vedic astronomical frameworks wit
   - Prominently displays selected Ayanamsa name & degrees along with Calculation Frame (`Geocentric` vs `Topocentric`).
   - High-precision North Indian Diamond Kundli Chart (लग्न कुण्डली चक्र) diagram with 12 houses and planetary placements.
   - Planetary Nirayana degrees, Signs, Nakshatras, and Houses table.
-  - Classical Parashari Yogas, Manglik/Kaal Sarp Dosha status & Vedic Pariharas, and Gemstone recommendations.
+  - Classical Parashari Yogas, Manglik/Kaal Sarp analytical markers, and ethical self-study lifestyle framing (zero gemstone remedies per Rule 20).
   - Automatically indexed in PostgreSQL `media_files` table, streamable via UUID (`/api/v1/storage/public/:outputFileId`) or filename (`/api/v1/storage/public/:filename`).
         "file_name": "horoscope_f78d91c2-9014-41e9-9184-b91c890204ab_1730876543.pdf",
         "file_size": 24580,
