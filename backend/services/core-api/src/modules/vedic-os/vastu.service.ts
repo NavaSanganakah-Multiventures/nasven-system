@@ -81,8 +81,8 @@ export class VastuService {
     // `astrology_appointments` has no soft-delete column, so every row counts.
     // `preferred_date` is ISO-8601 text; comparing it with today's ISO text in
     // the organization clock (default Asia/Kolkata) is calendar-correct and
-    // cannot throw on a malformed value (no date cast).
-    const todayIso = localDateString(new Date());
+    // cannot throw on a malformed value because no date cast is performed.
+    const orgTodayIso = localDateString(new Date());
     const apptRes = await db.query(
       `SELECT
          COALESCE(SUM(fee_paise) FILTER (WHERE payment_status = 'PAID'), 0) AS paid_fees_paise,
@@ -94,7 +94,7 @@ export class VastuService {
          ) AS urgent_appointments
        FROM astrology_appointments
        WHERE org_id = $1`,
-      [orgId, todayIso]
+      [orgId, orgTodayIso]
     );
     const apptData = apptRes.rows[0];
     const paidRevenue = Number(apptData?.paid_fees_paise || 0) / 100;
