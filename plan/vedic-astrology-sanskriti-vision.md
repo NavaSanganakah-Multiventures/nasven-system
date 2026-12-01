@@ -6,7 +6,7 @@
 **Date:** 2026-12-01  
 **Overall Plan Status (`Rule 06 §4.5`):** **PLANNED** (rules/plan alignment only; phased implementation tracks below)  
 **Rollback for this Planning PR:** Single `git revert`; zero database migrations or runtime changes.  
-**Governing Rules:** [rules/00-SAMVIDHAN.md](../rules/00-SAMVIDHAN.md), [rules/06-code-quality.md](../rules/06-code-quality.md), [rules/10-hyper-scale-performance.md](../rules/10-hyper-scale-performance.md), [rules/12-vedic-enterprise-operating-system.md](../rules/12-vedic-enterprise-operating-system.md), [rules/17-sovereign-offline-mobile-sync.md](../rules/17-sovereign-offline-mobile-sync.md), [rules/18-runtime-portability.md](../rules/18-runtime-portability.md), [rules/20-corporate-compliance-and-vedic-iks.md](../rules/20-corporate-compliance-and-vedic-iks.md)
+**Governing Rules:** [rules/00-SAMVIDHAN.md](../rules/00-SAMVIDHAN.md), [rules/04-database-migrations.md](../rules/04-database-migrations.md), [rules/06-code-quality.md](../rules/06-code-quality.md), [rules/09-sovereign-cross-module-data-mesh.md](../rules/09-sovereign-cross-module-data-mesh.md), [rules/10-hyper-scale-performance.md](../rules/10-hyper-scale-performance.md), [rules/12-vedic-enterprise-operating-system.md](../rules/12-vedic-enterprise-operating-system.md), [rules/17-sovereign-offline-mobile-sync.md](../rules/17-sovereign-offline-mobile-sync.md), [rules/18-runtime-portability.md](../rules/18-runtime-portability.md), [rules/20-corporate-compliance-and-vedic-iks.md](../rules/20-corporate-compliance-and-vedic-iks.md)
 
 ---
 
@@ -14,9 +14,9 @@
 
 > **"Decode the Vedas, Vedangas, Upanishads, and Shad-Darshana into authentic, modern digital software tools & educational products — framed as Kāla-Vidhāna-Śāstra, Computational Astronomy, and Statistical Probability Models."**
 
-1. **Phase-1 Exclusive Public Focus:**
-   - Public releases focus strictly on **Computational Vedic Astronomy (`Kāla-Vidhāna-Śāstra` / Jyotish)**, **Decoded Veda, Upanishad & Shad-Darshana Digital Software**, **Portal-Based Computational Vastu/Samskara Education**, and the **Offline Android Jyotish App** (`astrology_offline`).
-   - **Non-Deletion & Feature Freeze (`Rule 20 §4.2`):** Do **NOT** delete `books`, `crm`, `desk`, `lms`, `marketplace`, or `portal` code or tables (`astrology` consultations link to `crm_contacts`; mobile delta sync links to `crm_contacts` & `books_invoices`). Keep their public UI/deploys **dormant & feature-frozen** until Phase-1 Vedic suites stabilize, then expand gradually in Phase 2 (`Rule 09`).
+1. **Exclusive Vedic & Platform Focus:**
+   - Releases focus strictly on **Computational Vedic Astronomy (`Kāla-Vidhāna-Śāstra` / Jyotish)**, **Decoded Veda, Upanishad & Shad-Darshana Digital Software**, **Portal-Based Computational Vastu/Samskara Education**, and the **Offline Android Jyotish App** (`astrology_offline`).
+   - **Phased Non-Vedic Removal (`Rule 20 §4.2` & `Rule 04 §7`):** Legacy enterprise SaaS modules (`crm`, `books`, `lms`, `desk`, `marketplace`, `calls`, `social`, `marketing`, `portal`, `ai-staff`) and their non-Vedic PostgreSQL tables are scheduled for controlled retirement across Phases **D1–D4** (see [non-vedic-decommissioning-plan.md](./non-vedic-decommissioning-plan.md)): first decouple `astrology`/`mobile`/`auth`/`subscriptions`/`vedic-os`, then remove frontends, backend modules, and finally drop unused tables safely after verified pre-drop backups.
 2. **Cultural & Shastra Authenticity (Zero Superstition):**
    - Replace commercial fear-mongering and *"NASA"* copy with **Surya-Siddhanta / Drik Ganita / Brihat Parashara / Upanishad & Darshana** clarity.
    - Guidance never prescribes transactional remedies (*ratna* sales, paid *mantra/dana* cures, *totkas*); it emphasizes **ethical conduct (*sadachara*), self-discipline, *svadhyaya*, *seva*, and balanced daily living**.
@@ -71,13 +71,15 @@ Every new curated Vedic/Upanishad/Samskara database table and public endpoint in
 
 ## 6. Phased Execution Roadmap (`PLANNED`)
 
-See [vedic-science-online-products-blueprint.md](./vedic-science-online-products-blueprint.md) for detailed decoding of **Vedas, Vedangas, Upanishads & Shad-Darshana**.
+See [vedic-science-online-products-blueprint.md](./vedic-science-online-products-blueprint.md) for detailed decoding of **Vedas, Vedangas, Upanishads & Shad-Darshana**, and [non-vedic-decommissioning-plan.md](./non-vedic-decommissioning-plan.md) for non-Vedic cleanup.
 
 - **Phase 1A — Legal, Brand & Compliance Hygiene (`IMPLEMENTED` for site/astrology/yagya-ashram/Worker-secrets; `Rule 18` unification remaining):**
   1. Fix `nasven-site/components/Footer.tsx` emails (`info@nusven.com` / `info@navasanganaka.com` -> `info@navasanganakah.com`). *(Merged `#294`)*
   2. Remove `"NASA"` copy and `"ratna/remedy"` phrasing across `frontend/apps/astrology` & PDF renderer; add verbatim `GLOBAL_FOOTER_DISCLAIMER` & `RESEARCH_OUTPUT_NOTICE`. *(Merged `#295`)*
   3. Neutralize OPC `#donation` / *annadanam* / *vidyadan* payment UI and add `HTTP 410` cutoff + `0057` sync in `yagya-ashram`. *(Merged `#296`)*
-  4. Consolidate `Rule 18` runtime selection (`secrets` adapter + `core/runtime/index.ts`) across the backend (`rules/02`, `rules/05`, `rules/09`, `rules/12`, `rules/18`, `rules/20`, `README.md` aligned; Worker plaintext `config.vars` & random secret fallback removed per `Rule 05 §2.1`).
+  4. Consolidate `Rule 18` runtime selection (`secrets` adapter + `core/runtime/index.ts`) across the backend (Worker plaintext `config.vars` & random secret fallback removed per `Rule 05 §2.1` in `#297`).
+- **Track D1–D4 — Gradual Non-Vedic Module & DB Retirement (`PLANNED`):**
+  - Execute **D1** Decoupling -> **D2** Frontend/Infra removal -> **D3** Backend modules/tests removal -> **D4** Controlled DB cleanup (`Rule 04 §7`).
 - **Phase 1B — Flagship Web Portal (`astrology` on Cloudflare + Neon):**
   - Dual UX (*Grihastha Mode* + *Scholar/Acharya 21-Tool Mode*), async `202` Devanagari HTML+SVG report PDF pipeline, Razorpay checkout + Neon + email verification.
 - **Phase 1C — Decoded Veda / Upanishad / Darshana Digital Products:**
