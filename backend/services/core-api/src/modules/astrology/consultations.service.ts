@@ -17,6 +17,8 @@ import { ConsultationServiceError } from './consultations.errors';
 import { notifyAppointmentCreated } from './consultations.notify';
 
 const DEFAULT_MASTER_ORG_ID = '00000000-0000-0000-0000-000000000001';
+/** IST (UTC+05:30) is the default for Vedic consultations; callers may override it. */
+const DEFAULT_TIMEZONE_OFFSET = 5.5;
 
 function generateAppointmentToken(): string {
   const year = new Date().getFullYear();
@@ -141,7 +143,7 @@ export async function createAppointment(
       orgId, svc.id, input.userId || null, token,
       input.clientName.trim(), input.phone.trim(), input.email ? input.email.trim().toLowerCase() : null,
       input.birthDate || null, input.birthTime || null, input.birthPlace || null,
-      input.latitude ?? null, input.longitude ?? null, input.timezoneOffset ?? 5.5,
+      input.latitude ?? null, input.longitude ?? null, input.timezoneOffset ?? DEFAULT_TIMEZONE_OFFSET,
       input.topic.trim(), input.consultationMode, input.preferredDate, input.preferredSlot,
       input.notes?.trim() || null, feePaise, svc.currency || 'INR', paymentStatus,
     ]
