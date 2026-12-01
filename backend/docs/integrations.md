@@ -47,7 +47,7 @@
   ```http
   POST https://api.nasven.com/api/v1/integrations/incoming/:incoming_token
   ```
-* Seamless ingestion automatically maps leads into `crm_contacts` or support tickets into `desk_tickets` without exposing user credentials.
+* **Phase D1:** the payload is stored in `organization_webhook_logs` for Vedic modules to consume asynchronously. The endpoint no longer writes leads into `crm_contacts` or tickets into `desk_tickets`; those modules retire in D3.
 
 ---
 
@@ -233,12 +233,13 @@ Authorization: Bearer nas_live_dbbde48a7350714b1b365287f32997184e9301daec95e4e8
 
 ---
 
-### 2.7 Inbound Webhook Ingestion (Lead & Ticket Ingestion)
+### 2.7 Inbound Webhook Ingestion (Generic Audit Ingestion)
 `POST https://api.nasven.com/api/v1/integrations/incoming/:token`
 
-**Request Body (Lead Ingestion):**
+**Request Body:**
 ```json
 {
+  "action": "ingest",
   "firstName": "Acharya",
   "lastName": "Shastri",
   "email": "shastri@example.com",
@@ -252,18 +253,16 @@ Authorization: Bearer nas_live_dbbde48a7350714b1b365287f32997184e9301daec95e4e8
   "success": true,
   "data": {
     "message": "Inbound payload successfully ingested",
-    "action": "create_contact",
+    "action": "ingest",
     "result": {
-      "type": "contact",
-      "contact": {
-        "id": "1c9bba28-c6f6-4f18-9303-25f33a6e2ba2",
-        "org_id": "4e21ab09-8016-41cc-a5ad-9c80bd9f2e25",
-        "first_name": "Acharya",
-        "last_name": "Shastri",
+      "type": "generic",
+      "action": "ingest",
+      "payload": {
+        "action": "ingest",
+        "firstName": "Acharya",
+        "lastName": "Shastri",
         "email": "shastri@example.com",
-        "phone": "+919876543210",
-        "lead_status": "NEW",
-        "created_at": "2026-11-07T06:11:22.000Z"
+        "phone": "+919876543210"
       }
     }
   }
