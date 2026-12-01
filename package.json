@@ -42,7 +42,7 @@
     "dev:books": "npm --prefix frontend/apps/books run dev -- -p 3103"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.5",
+    "@hono/node-server": "^2.1.11",
     "@types/canvas-confetti": "^1.9.0",
     "@types/nodemailer": "^8.0.2",
     "astronomy-engine": "^2.1.19",
