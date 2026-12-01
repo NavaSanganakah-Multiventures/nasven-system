@@ -3,7 +3,7 @@
 **Company:** `NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED` | **Brand:** `NASVEN`  
 **CIN:** `U62011MP2026OPC087708` | **NIC Code:** `62011` | **DPIIT:** `DIPP291795`  
 **Director & Founder:** Acharya Pandit Dheerendra Tripathi ("Sir")  
-**Overall Execution Status (`Rule 06 §4.5`):** **PARTIAL** — `D0` rules alignment is complete; `D1` auth decoupling has started. No schema table has been dropped yet.  
+**Overall Execution Status (`Rule 06 §4.5`):** **PARTIAL** — `D0` rules alignment and `D1` application decoupling are complete; `D2`–`D4` deletions are `PLANNED`. No schema table has been dropped yet.  
 **Rollback for this Plan:** Single `git revert`; zero runtime or schema effect until individual PRs D1–D4 execute.
 
 > **Naming note:** `D0–D4` are decommissioning-phase labels only. They have **no relation to Cloudflare D1**. NASVEN uses **Neon PostgreSQL exclusively** (Hyperdrive on Cloudflare Workers, local PostgreSQL on the VPS); Cloudflare D1 is not a dependency and is forbidden under `Rule 18`.
@@ -25,7 +25,8 @@
 ### Phase D0 — Supporting Rules Sync (`PLANNED` Next Docs PRs)
 - Align supporting rules (`02-security.md`, `03-infrastructure-vps.md`, `10-hyper-scale-performance.md`, `11-disaster-recovery.md`, `12-vedic-enterprise-operating-system.md`, `15-observability.md`, `17-sovereign-offline-mobile-sync.md`) with retired SaaS boundaries; add explicit deprecation notices inside `13`, `14`, and `16`.
 
-### Phase D1 — Mandatory Application Decoupling (`IN PROGRESS` Before Any Deletion)
+### Phase D1 — Mandatory Application Decoupling (`IMPLEMENTED`; sandbox cleanup deferred)
+All retained production modules are now decoupled from non-Vedic tables. Two non-production cleanups remain explicitly `PLANNED`: LMS query emulation in the mock DB (D3) and the orphaned admin portal helper files (D2).
 Sever all active imports and SQL dependencies inside retained modules so Vedic and Core services stand completely independent:
 1. **Auth (`IMPLEMENTED`):** Registration inserts into `lms_student_profiles` / `lms_gamification_profiles` and the `lms_scholar_register` eligibility query were removed in `auth.service.ts` and `institutional-policy.service.ts`. Core Auth now touches only `users`, `organizations`, `workspaces`, `organization_members`, `user_sessions`, and the Vedic `astrology_api_keys` extension on Neon PostgreSQL.
 2. **Astrology Consultations (`IMPLEMENTED`):** `consultations.service.ts` no longer calls CRM sync or writes `crm_contact_id`, and `consultations.notify.ts` no longer reads or writes `crm_contacts`. Client name, phone, email, birth details, topic and notes stay directly on `astrology_appointments`; the legacy column remains nullable until the `D4` safe-drop.
@@ -41,11 +42,12 @@ Sever all active imports and SQL dependencies inside retained modules so Vedic a
    - **Contact resolver (`IMPLEMENTED`):** `core/mesh/contact-resolver.ts` no longer queries `crm_contacts`; it keeps only the pure `isUuid` / `asContactId` guards, and the retiring Desk/LMS/Plivo callers link an explicit UUID only.
    - **Integrations webhook (`IMPLEMENTED`):** `integrations/incoming-webhook.controller.ts` writes only to `organization_webhook_logs`; it no longer inserts into `crm_contacts` or `desk_tickets`.
    - **Mock DB (`PLANNED`, D3):** LMS query emulation and seeds stay until the LMS module is removed; deleting them now would break the retiring endpoints in sandbox mode.
-   - **Admin panels:** `ai-staff` copilot panel removed (`IMPLEMENTED`); the `portal` panel route/view and host mode are removed (`IMPLEMENTED`), with the orphaned `views/portal/*` helper files `PLANNED` for deletion.
+   - **Admin panels:** `ai-staff` copilot panel removed (`IMPLEMENTED`); the `portal` panel route/view and host mode are removed (`IMPLEMENTED`), with the orphaned `views/portal/*` helper files `PLANNED` for deletion in D2.
 
 ### Phase D2 — Frontend Apps & Infrastructure Removal (`PLANNED`)
 1. Delete `frontend/apps/{crm,books,lms,desk,marketplace,portal}` across scoped small PRs (`<= 400 lines` review batches or structured directory removal PRs).
 2. Clean `package.json` (`dev:crm`, `dev:books`, `dev:lms`, `dev:portal`, `dev:marketplace`, `test:portal-*`), `infrastructure/pm2/ecosystem.config.js`, `infrastructure/caddy/Caddyfile`, and frontend CI audit hooks.
+3. Delete the orphaned `frontend/apps/admin/components/admin/views/portal/*` helper files (the panel itself was removed in D1).
 
 ### Phase D3 — Backend Modules, Routes & Legacy Tests Removal (`PLANNED`)
 1. Unmount `crm`, `books`, `lms`, `desk`, `marketplace`, `calls`, `social`, `marketing`, `portal`, `ai-staff` from `backend/services/core-api/src/index.ts`.
