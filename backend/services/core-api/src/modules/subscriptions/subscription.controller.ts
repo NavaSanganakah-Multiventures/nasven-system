@@ -9,6 +9,9 @@ import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { MailerService } from '../../core/email/mailer.service';
 
+/** GST rate applied to 100% digital NASVEN subscription services. */
+const GST_RATE = 0.18;
+
 export class SubscriptionController {
   public static async listPublicPlans(c: Context) {
     const scope = c.req.query('scope');
@@ -147,15 +150,16 @@ export class SubscriptionController {
         [orgId, plan.plan_id, cycle, periodEnd]
       );
 
-      // Generate Invoice in Books (Rule 09 Cross-Module Mesh)
+      // Phase D1: subscription receipts live in the Core billing ledger, not Books.
+      // Amount semantics are unchanged: tax is 18% of the plan amount.
       const invoiceNo = `INV-SUB-${Date.now().toString().slice(-6)}`;
       const subtotal = Number(amount || 0);
-      const taxAmount = Number((subtotal * 0.18).toFixed(2));
+      const taxAmount = Number((subtotal * GST_RATE).toFixed(2));
       const lineItems = JSON.stringify([
         { description: `NASVEN ${plan.name} Plan (${cycle})`, qty: 1, unitPrice: subtotal }
       ]);
       await db.query(
-        `INSERT INTO books_invoices (
+        `INSERT INTO billing_invoices (
            org_id, invoice_number, customer_name, customer_email,
            subtotal_amount, total_amount, tax_amount, paid_amount,
            status, line_items, source_module, source_ref_id,
@@ -164,7 +168,7 @@ export class SubscriptionController {
          ON CONFLICT (org_id, invoice_number) DO NOTHING`,
         [orgId, invoiceNo, user?.fullName || 'Sovereign Tenant', user?.email || null, subtotal, taxAmount, lineItems, subRes.rows[0].id]
       ).catch((e: any) => {
-        console.warn(`[SUB-INVOICE-WARN] Failed to insert invoice in Books: ${e.message}`);
+        console.warn(`[SUB-INVOICE-WARN] Failed to insert Core billing invoice: ${e.message}`);
       });
 
       // Dispatch System Email Confirmation

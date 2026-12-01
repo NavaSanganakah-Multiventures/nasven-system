@@ -25,10 +25,11 @@ const REQUIRED_TABLES = [
   'user_otps',
   'system_script_executions',
   'media_files',
-  // Subscriptions & Dual-Zone Mailer
+  // Subscriptions, Core Billing & Dual-Zone Mailer
   'subscription_plans',
   'organization_subscriptions',
   'organization_smtp_settings',
+  'billing_invoices',
   // LMS & School ERP Suite
   'lms_courses',
   'lms_batches',
@@ -82,6 +83,7 @@ const MULTI_TENANT_TABLES = [
   'organization_members',
   'organization_subscriptions',
   'organization_smtp_settings',
+  'billing_invoices',
   'lms_courses',
   'lms_batches',
   'lms_school_announcements',
@@ -142,6 +144,9 @@ const EXPECTED_INDEXES = [
   'idx_crm_activities_org_contact',
   'idx_astro_consult_services_org',
   'idx_astro_appointments_org_created',
+  'idx_billing_invoices_org_created',
+  'idx_billing_invoices_org_status',
+  'idx_billing_invoices_source',
   'idx_mobile_sync_org_updated',
   'idx_mobile_sync_org_created',
   'idx_sync_audit_org_created',

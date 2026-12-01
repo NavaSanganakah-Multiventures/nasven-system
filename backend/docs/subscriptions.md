@@ -13,9 +13,11 @@
 ### 1.1 Universal Dynamic Subscription Engine
 Nasven features an enterprise-grade multi-tier licensing and subscription engine:
 * **Dynamic Superadmin Plan Management:** Plans are stored in PostgreSQL (`subscription_plans`), allowing administrators to create, reprice, customize feature flags, and modify quotas dynamically without codebase restarts.
-* **Granular Multi-Module Scopes:** Supports individual module plans (`LMS`, `CRM`, `BOOKS`, `DESK`) as well as the flagship `ALL_IN_ONE` master combo plan.
-* **Dynamic Feature Gating (`featureGate`):** Enforces capability checks (e.g. `school_scholar_register`, `school_tc_engine`, `custom_smtp_server`). If an organization is on a plan lacking the feature, the API returns `HTTP 403 UPGRADE_REQUIRED`.
+* **Granular Multi-Module Scopes:** The retained Vedic/Core plans use `ALL_IN_ONE`; legacy `LMS`, `CRM`, `BOOKS`, and `DESK` scopes remain catalog metadata only and are retired in Phase D2.
+* **Dynamic Feature Gating (`featureGate`):** Enforces capability checks (e.g. `custom_smtp_server`, `astrology_api_access`). If an organization is on a plan lacking the feature, the API returns `HTTP 403 UPGRADE_REQUIRED`.
 * **Per-Tenant Custom Overrides:** Superadmins can unlock custom features (`custom_features_override`) or expand quotas (`custom_quotas_override`) for specific enterprise clients.
+
+**Status (`Rule 06 §4.5`):** PARTIAL — subscription receipts are written to the Core `billing_invoices` table; LMS quota counting and `quotaGuard` decoupling is the next D1 slice. Database engine: Neon PostgreSQL via Hyperdrive (`pg`); Cloudflare D1 is not used.
 
 ### 1.2 Dual-Zone SMTP Routing
 * **Zone 1: Master Platform SMTP (`.env`):** System-level notifications, 2FA OTPs, user password resets, and subscription invoices/receipts.
@@ -143,15 +145,21 @@ Nasven features an enterprise-grade multi-tier licensing and subscription engine
     "moduleScope": "LMS",
     "billingCycle": "YEARLY",
     "status": "ACTIVE",
+    "invoiceNumber": "INV-SUB-250002",
     "amountPaid": 59988,
     "currency": "INR",
-    "invoiceId": "inv_1793250002_ghi",
-    "startDate": "2026-10-29T12:00:00.000Z",
-    "endDate": "2027-10-29T12:00:00.000Z"
+    "validUntil": "2027-10-29T12:00:00.000Z"
   }
 }
 ```
 * **SaaS Policy (Phase 4):** Only `VERIFIED` organizations may subscribe to paid plans — `ORG_NOT_VERIFIED` (403) otherwise.
+
+#### Billing Ledger (`billing_invoices`)
+* Every successful subscription writes a `PAID` receipt to `billing_invoices` with `source_module = 'subscriptions'` and `source_ref_id = organization_subscriptions.id`.
+* Amount semantics are unchanged from the previous Books ledger: `subtotal_amount` = plan price, `tax_amount` = 18% GST, `total_amount` = plan price, `paid_amount` = plan price.
+* The receipt insert is best-effort and never blocks subscription activation; failures are logged as `SUB-INVOICE-WARN`.
+* Migration `0058_core_billing_invoices.sql` also copies historical `books_invoices` rows whose `source_module = 'subscriptions'`, so GST receipt history survives the Phase D4 Books retirement.
+* `billing_invoices` is additive and Neon PostgreSQL-only; no Cloudflare D1 binding is used.
 
 ---
 

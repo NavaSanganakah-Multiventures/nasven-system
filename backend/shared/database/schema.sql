@@ -967,3 +967,30 @@ CREATE TABLE IF NOT EXISTS sync_audit_logs (
     details JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- ==============================================================================
+-- Core Billing Invoices (migration 0058)
+-- Subscription/GST receipts for retained Vedic & Core products. Replaces the
+-- retired Books ledger, which is read-only until the Phase D4 safe-drop.
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS billing_invoices (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE RESTRICT,
+    invoice_number VARCHAR(80) NOT NULL,
+    customer_name VARCHAR(150) NOT NULL,
+    customer_email VARCHAR(150),
+    subtotal_amount NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    tax_amount NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    total_amount NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    paid_amount NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+    status VARCHAR(30) NOT NULL DEFAULT 'DRAFT',
+    line_items JSONB NOT NULL DEFAULT '[]'::jsonb,
+    source_module VARCHAR(50) NOT NULL DEFAULT 'subscriptions',
+    source_ref_id VARCHAR(100),
+    payment_method VARCHAR(50),
+    paid_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_billing_invoice_org_no UNIQUE (org_id, invoice_number)
+);
