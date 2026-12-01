@@ -1,0 +1,100 @@
+# Rule 20 — Corporate Registration Compliance, Legal Disclaimers & Phase-1 Vedic IKS Focus
+
+**Company:** `NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED`  
+**Brand:** `NASVEN` | **CIN:** `U62011MP2026OPC087708` | **NIC:** `62011` | **DPIIT:** `DIPP291795`  
+**Director & Founder:** Acharya Pandit Dheerendra Tripathi ("Sir")  
+**Single Source of Legal Truth:** `frontend/apps/navasanganakah-site/lib/legal/types.ts` & `frontend/apps/nasven-site/lib/disclaimers.ts`
+
+> Every product, feature, pricing page, marketing copy, payment integration,
+> and AI-generated UI/doc MUST strictly respect how the Company is legally
+> incorporated and regulated in India.
+
+---
+
+## 1. Registered Corporate Identity (Never Drift)
+
+1. **Legal Structure:** **One Person Company (OPC) Private Limited** incorporated
+   under the **Companies Act, 2013** (for-profit commercial IT entity — **NOT**
+   a Section 8 non-profit, religious trust, or society).
+2. **Primary Activity (`NIC 62011` + `DPIIT DIPP291795`):** Computer
+   programming, custom software engineering, computational astronomy engines,
+   structured digital Indian Knowledge Systems (IKS) databases, web/mobile
+   platforms, and online skill-development modules.
+3. **Canonical Registered Contact Particulars:**
+   - Registered Office: `C/O Dheerendra Tripathi, Ward No. 02, Gindorhaat, Biaora, Rajgarh, Madhya Pradesh 465677, India`
+   - Official Email: `info@navasanganakah.com` (never publish typos like `info@nusven.com` or `info@navasanganaka.com`)
+   - Legal Pages Hub: `https://www.navasanganakah.com/en/legal/` (`terms`, `privacy`, `app-privacy`, `refund`, `shipping`, `contact`)
+
+---
+
+## 2. Hard Legal & Payment-Gateway Boundaries
+
+1. **100% Digital Deliverables Only (Unless MoA & Policies Amended):**
+   - Per `Terms of Use §2`, every paid product or subscription on our portals
+     is a **digital deliverable** (software access, computational PDF/web reports,
+     structured Vedic/Darshana databases, API quotas, analytical consultations,
+     and online educational modules) billed in INR with GST invoices.
+   - Do **NOT** add e-commerce checkout for physical goods (gemstones,
+     Rudraksha, printed books, havan kits, idol/merchandise shipping) unless
+     Director + CS/CA explicitly amend the Company MoA, GST/HSN setup, and
+     published shipping policies.
+2. **No Charity, Religious Donations, or 80G Flows (Internal Corporate Governance & MoA Boundary; cf. `Companies (Incorporation) Rules 2014, Rule 3(5)`):**
+   - `Companies (Incorporation) Rules 2014, Rule 3(5)` bars an OPC from being incorporated or converted into a Section 8 charitable company, and `Rule 3(6)` restricts non-banking financial investment activities. Because `NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED` is chartered as a for-profit commercial IT entity (`MoA / NIC 62011`) rather than a Section 8 company or Section 12AB/80G charitable trust, soliciting public charity or tax-exempt donations conflicts with our corporate charter, Income Tax `80G` compliance, and payment-gateway onboarding rules.
+   - Accordingly, internal Company policy strictly forbids **"Donate"**, **"Daan"**, **"Charity"**, **"Chanda"**, or **"80G"** buttons/flows anywhere in the codebase or Razorpay checkouts unless routed through a separately incorporated and registered charitable entity.
+3. **No Miracles, Deterministic Predictions, or Medical/Legal Advice (Razorpay / RBI / App Store Compliance):**
+   - Never claim guaranteed life outcomes, cures, black magic, *"100% pakka bhavishyavani"*, or supernatural remedies.
+   - Present every astrology, Upanishad, Samkhya/Yoga, and Vastu feature as
+     **Computational Astronomy, Data Modeling, Structured IKS Education, and
+     Self-Reflective Analytical Software**.
+4. **yagya-ashram Module Guardrail (`MOA / NIC 62011`):**
+   - While operating under the OPC `NIC 62011` corporate shell, `yagya-ashram`
+     is strictly scoped to **software portal workflows, computational Vedic
+     advisories, Shodasha Samskara educational knowledge, and learning modules** —
+     never religious-charity services, direct ritual brokerage, physical ritual
+     kits, or `#donation` / `दान` / `80G` UPI collection without prior Director +
+     CA/CS MoA alignment or a separate charitable entity.
+5. **NIC & Tax Hygiene Checklist (Non-Legal Engineering Flag):**
+   - Before scaling broad consumer SaaS subscriptions, digital publishing, or
+     educational courses globally, confirm appropriate companion NIC/SAC
+     mappings (e.g., `58202`, `62099`, `85499`) with the Company's CS/CA.
+
+---
+
+## 3. Mandatory Verbatim Notices & Footer Compliance
+
+Every public frontend app (`astrology`, `navasanganakah-site`, `nasven-site`,
+`yagya-ashram`, mobile apps where applicable) MUST adhere to `disclaimers.ts`:
+
+1. **`GLOBAL_FOOTER_DISCLAIMER`:** Appears verbatim on every public website
+   footer together with exact `NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED`,
+   `CIN: U62011MP2026OPC087708`, `info@navasanganakah.com`, and working links to
+   Terms, Privacy, Refund & Cancellation, and Contact pages.
+2. **`RESEARCH_OUTPUT_NOTICE`:** Placed directly below every Kundli chart,
+   matchmaking, Panchang, Ashtakavarga, Panchakosha/Triguna, Vastu, or PDF/web
+   calculation output.
+3. **`EDUCATIONAL_PROGRAM_NOTICE`:** Placed on every learning course page and
+   educational checkout screen, explicitly clarifying completion certificates
+   (not statutory university degrees).
+
+*(Never paraphrase or remove approved legal disclaimers without written Director
+consent updating the legal registry first.)*
+
+---
+
+## 4. Phase-1 Product Prioritization Law
+
+1. **Primary Focus (`Astrology + Vedic Science Digital Products First`):**
+   - Active feature engineering prioritizes:
+     1. **Vedic Astronomy & Jyotish Suite** (`frontend/apps/astrology`, `modules/astrology`, `mobile/apps/astrology_offline`),
+     2. **Decoded Veda, Upanishad & Shad-Darshana Digital Tools** (`modules/vedic-os` + structured interactive web/mobile IKS modules per Rule 12),
+     3. **Educational Samskara / Vastu Software Modules** (`yagya-ashram` in software/IKS mode),
+     4. **Legal, Trust & Brand Hygiene** (`navasanganakah-site`, `nasven-site`).
+2. **Non-Deletion & Feature-Freeze Policy for Enterprise SaaS Modules:**
+   - Strictly **DO NOT delete** `books`, `crm`, `desk`, `lms`, `marketplace`,
+     or `portal` codebases or database schemas (`Rule 09`). Active Phase-1
+     modules (`astrology` consultations → `crm_contacts`; `mobile` delta sync →
+     `crm_contacts`, `books_invoices`) already depend on them.
+   - Instead, keep them **publicly dormant & feature-frozen**: exclude from
+     public Cloudflare frontend deploys/navigation during Phase 1, invest zero
+     feature work in them until Phase-1 Vedic suites stabilize, and revive/refine
+     them gradually in Phase 2 (`Rule 09`).

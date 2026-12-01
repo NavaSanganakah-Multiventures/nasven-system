@@ -1,6 +1,9 @@
 # Rule 18 — Dual Runtime & Portability (दोहरा रनटाइम, एक कोड)
 
-> **Status:** PLANNED → applies from the first Workers deployment onward.
+> **Status:** **PARTIAL** — `worker.ts`, `server.ts`, and four adapters (`db`, `mail`,
+> `scheduler`, `storage`) exist; a `secrets` adapter and a single centralized
+> runtime selector (`core/runtime/index.ts`, consolidating adapter checks across
+> `env.ts`, `core/runtime/bindings.ts`, and each adapter `index.ts`) remain **PLANNED**.
 > This rule exists so that moving between Cloudflare Workers and our own VPS
 > stays a **configuration change**, never a rewrite.
 
@@ -10,8 +13,8 @@
 
 | Runtime | Entry | Compute | Database | Storage | Mail | Scheduler |
 |---|---|---|---|---|---|---|
-| `workers` (primary) | `backend/services/core-api/src/worker.ts` | Cloudflare Workers | Neon PostgreSQL via Hyperdrive | R2 | Zoho Mail HTTP API | Queues + Cron Trigger |
-| `node-vps` (fallback) | `backend/services/core-api/src/server.ts` | PM2 on VPS | same PostgreSQL (local or Neon) | local disk vault | SMTP (nodemailer) | `setInterval` |
+| `workers` (primary) | `backend/services/core-api/src/worker.ts` | Cloudflare Workers | Neon PostgreSQL via Hyperdrive | R2 | Public SMTP (`mail.workers.ts`) | Cron Trigger (`tick()`) + DB Outbox |
+| `node-vps` (fallback) | `backend/services/core-api/src/server.ts` | PM2 on VPS | same PostgreSQL (local `127.0.0.1` or Neon) | local disk vault | SMTP (`nodemailer`) | `setInterval` |
 
 1. Both runtimes serve **the same Hono app** (`src/index.ts`). Business code
    never knows which runtime it is on.
@@ -28,9 +31,9 @@ Every runtime-specific capability lives **only** under
 |---|---|---|---|
 | `db` | `query`, `transaction` | `pg` Client on `HYPERDRIVE.connectionString` | `pg` Pool on `127.0.0.1` |
 | `storage` | `saveFile`, `getFile`, `deleteFile` | R2 binding | local disk vault |
-| `mail` | `send` | Zoho Mail HTTP API | nodemailer SMTP |
-| `scheduler` | `every(ms, job)`, `tick()` | Queues consumer + Cron Trigger | `setInterval` |
-| `secrets` | `get(name)` | Worker secrets via `env` | `.env` via `process.loadEnvFile` |
+| `mail` | `send` | SMTP via Cloudflare TCP sockets | nodemailer SMTP |
+| `scheduler` | `start(job)`, `stop()` | Cron Trigger + DB outbox (no Queues) | `setInterval` |
+| `secrets` *(PLANNED)* | `get(name)` | Worker secrets via `env` bindings | `.env` via `process.loadEnvFile` |
 
 Selection happens in the entry point, once, from `RUNTIME`
 (`workers` | `node-vps`). **Never** write `if (runtime === ...)` inside a
@@ -61,10 +64,36 @@ A violation fails CI with the file and line, exactly like Rule 12's line limit.
 2. If the date is ever pinned earlier than `2026-08-04`, add
    `"compatibility_flags": ["nodejs_compat"]` — that also turns on v2 for dates
    from `2024-09-23`.
-3. Never rely on `node:fs` for durability, and never rely on `node:tls` for
-   outbound SMTP (TLS is only partially supported).
+3. Never rely on `node:fs` for durability; for outbound SMTP on Workers, route strictly
+   through `core/adapters/mail/mail.workers.ts` (explicit hostname socket + TLS
+   handling instead of `dns.resolve4`, since `workerd` `node:tls` support is partial).
 4. `pg` is supported through Hyperdrive; `node:crypto`, `node:path`,
    `node:buffer`, `node:process`, `node:stream`, `node:net` are native.
+
+### 4.1 Python Workers & Portable Vedic PDF Boundary
+
+1. Cloudflare Python Workers (`python_workers` flag + Pyodide WebAssembly,
+   `workers.asgi`) executes in a **128 MB RAM** isolate without `uvicorn`,
+   `threading`, `multiprocessing`, persistent local disk, or native Linux C
+   libraries (`Cairo`, `Pango`, `GdkPixbuf`). Consequently, `WeasyPrint` and
+   `/usr/share/fonts/*.ttf` paths in `backend/services/heavy-worker` are
+   **VPS/Linux-only** and cannot run unchanged inside Cloudflare Workers.
+2. **Design Law:** All primary Vedic computational astronomy, grammar/chandas
+   parsing, Samkhya/Nyaya models, and Devanagari HTML+SVG report templates stay
+   **100% pure TypeScript** inside `core-api`, portable across both Workers
+   and `node-vps`.
+3. Server-side binary PDF rendering stays behind a single PDF/report adapter:
+   client/mobile print-to-PDF or Cloudflare Browser Rendering while on
+   Cloudflare, switching cleanly by configuration to local Chromium / Python
+   `WeasyPrint` when VPS mode is active.
+
+### 4.2 Pure Standard Next.js Frontends (`@opennextjs/cloudflare` <-> VPS)
+
+1. Next.js applications under `frontend/apps/*` stay **100% standard Next.js**.
+2. Never import Cloudflare-specific runtime APIs directly inside React components
+   or route handlers unless cleanly isolated in a server adapter.
+3. `@opennextjs/cloudflare` is attached only at CI deploy time (`deploy-frontend.yml`),
+   preserving zero-rewrite execution via `next build && next start` on Linux VPS.
 
 ## 5. Portability gate (the actual guarantee)
 

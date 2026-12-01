@@ -8,9 +8,11 @@
 ---
 
 ## 1. Supreme Mission & Philosophy
-Navasanganakah V-OS merges ancient, deep Vedic sciences, esoterism (गूढ़ रहस्य ज्ञान), Vedanga Jyotish (astrology), Vastu Shastra, and Samkhya philosophy with hyper-scale modern database engineering, C++/Rust backend speed, and FastAPI heavy workers. Every piece of code, architectural advice, and database schema MUST be optimized for <1ms latency, absolute mathematical data isolation, and Vedic operational synchronization.
+Navasanganakah V-OS decodes ancient **Vedic Knowledge Systems (वेद, वेदांग — ज्योतिष, व्याकरण, छन्द, निरुक्त, कल्प, शिक्षा), Upanishads (उपनिषद), and Shad-Darshana (सांख्य, योग, न्याय, वैशेषिक, मीमांसा, वेदांत)** into rigorous, structured digital tools, educational databases, and modern computational software — without distortion or superstition.
 
-We strictly reject the fragmented, multi-database, asynchronous synced approaches of legacy platforms like Zoho. All modules operate on a single, unified, ultra-high-performance PostgreSQL database on `127.0.0.1:5432` using a Zero-Copy In-Database Cross-Module Mesh.
+Technically, every module runs on a **single unified PostgreSQL architecture** (Neon PostgreSQL via Hyperdrive on Cloudflare Workers today, or local PostgreSQL `127.0.0.1:5432` on Linux VPS per Rule 18) using the Zero-Copy In-Database Cross-Module Mesh (`Rule 09`), TypeScript (`Hono.js`) core computation, and portable async rendering.
+
+We strictly reject fragmented multi-database silos and fragile external webhook polling across core modules. All modules operate cleanly under tenant isolation (`org_id UUID`).
 
 ---
 
@@ -50,8 +52,29 @@ We strictly reject the fragmented, multi-database, asynchronous synced approache
 2. **Zero-Overhead Data Validation:** Tax identifiers (GSTIN, PAN, TAN, CIN), Vedic calendar inputs, and JSON structures are parsed via linear $O(n)$ state-transition logic.
 
 ### 2.5 Critical Technical & Security Guardrails
-1. **Single Sovereign Database on 127.0.0.1:5432:** Strictly isolated behind UFW firewall.
-2. **Row-Level Security (RLS) & Multi-Tenancy:** Every table contains `org_id UUID` with composite B-Tree indexes `INDEX (org_id, created_at DESC)`.
-3. **Declarative Partitioning:** High-volume operational tables partitioned by hash of `org_id` or range of `created_at`.
-4. **FastAPI Heavy Worker Pipeline:** CPU-heavy astronomical ephemeris, PDF chart rendering, and AI compute offloaded asynchronously with `HTTP 202 Accepted`.
+1. **Unified Sovereign PostgreSQL (Rule 18 Dual Runtime):** Identical standard SQL schemas, `$1` queries, and additive migrations across Neon PostgreSQL (Cloudflare Workers via Hyperdrive) and local VPS (`127.0.0.1:5432` behind UFW).
+2. **Row-Level Security & Multi-Tenancy:** Every operational table contains `org_id UUID` with composite B-Tree indexes `INDEX (org_id, created_at DESC)`.
+3. **Declarative Partitioning (`PLANNED`):** High-volume operational tables target range/hash partitioning only after an explicit additive migration lands (`Rule 10`).
+4. **Portable Compute First:** Keep primary Vedic/Jyotish/Darshana calculations in deterministic TypeScript (`core-api`) so they execute identically on Cloudflare Workers and VPS; optional heavy compute offloads remain strictly behind portable HTTP adapters.
+
+---
+
+## 3. Decoding Vedas, Upanishads & Shad-Darshana into Digital Products
+
+Every Vedic and philosophical product built under this ecosystem maps a classical Indian Knowledge System (IKS) method into a transparent, verifiable digital tool or database:
+
+1. **Vedanga Jyotish & Surya-Siddhanta (`Time & Chronobiology`):** Planetary computation (`Drik Ganita` / classical Siddhantas), Panchang, Muhurta/Choghadiya/Hora, Varga D1–D60, Dasha, Ashtakavarga, linked cleanly to circadian routine (`Dinacharya` / `Ritucharya`) guidance.
+2. **Upanishads & Yoga (`Antahkarana & Panchakosha-Triguna Lab`):** Taittiriya Upanishad *Panchakosha* (*Annamaya, Pranamaya, Manomaya, Vijnanamaya, Anandamaya*) combined with Samkhya *Triguna* (*Sattva, Rajas, Tamas*) and Patanjali *Yoga Sutra* self-reflection trackers — strictly educational and introspective.
+3. **Veda, Vyakarana, Nirukta & Chandas (`Shruti & Sanskrit Decoder`):** Interactive verse breakdown showing canonical Sanskrit text (with Vedic *Swara* / pitch accents where curated), *Padachheda* (word split), Paninian/Nirukta root meanings, Pingala *Chandas* (laghu-guru meter scanner), and practical life summary in dignified Hindi & English.
+4. **Nyaya & Vaisheshika (`Anvikshiki Reasoning Workbench`):** Structured critical-thinking & decision-analysis tools built around the four *Pramanas* (*Pratyaksha, Anumana, Upamana, Shabda*) and fallacy (*Hetvabhasa*) checks.
+5. **Kalpa, Mimamsa & Vastu (`Spatial & Samskara Educational Guides`):** Geometry/direction five-element (*Panchamahabhuta*) Vastu analyzer and Shodasha Samskara educational knowledge portals (strictly educational software under Rule 20, not physical retail or religious donations).
+
+---
+
+## 4. Cultural Authenticity & Anti-Superstition Standards
+
+1. **No Westernized Gimmick Branding:** Never market Vedic computation as `"NASA precision"` or `"NASA Frontend"` in UI copy or docs. Anchor computation honestly in open astronomical science paired with classical traditions (*Surya-Siddhanta*, *Drik Ganita*, *Brihat Parashara Hora Shastra*, *Kāla-Vidhāna-Śāstra*, *Tajika*, *Jaimini*, *Panini*).
+2. **No Fear-Mongering, Remedies Commerce, or Deterministic Claims:** Frame computational astronomy and cultural wisdom as **Kāla-Vidhāna-Śāstra & statistical probability models** for academic and self-reflective study — NEVER prescribe transactional remedies (*ratna/gemstone* sales, paid *mantra/dana* fixes, *totkas*) or guarantee life outcomes. Guidance emphasizes ethical conduct (*sadachara*), self-discipline, *svadhyaya*, *seva*, and balanced daily living, with mandatory `RESEARCH_OUTPUT_NOTICE` directly below outputs (including *Prashna*, *Nashta Jataka*, *Muhurta*, and chart tools per `Rule 20`).
+3. **Zero Hallucinated Scripture:** Vedic mantras, Upanishad shlokas, and Darshana sutras stored in product databases MUST cite exact source (*Veda/Upanishad/Adhyaya/Mantra* or *Sutra* number) and pass Director/Acharya verification before production publication.
+4. **Dignified Language Priority:** Public Vedic products support clear, culturally accurate **Hindi (Devanagari) + Sanskrit sources** as first-class alongside English.
 
