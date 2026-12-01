@@ -14,16 +14,20 @@
 1. **Zero lock-in, not zero vendor.** The rule was never "run on iron"; it is
    "we can leave in a day". Any host is acceptable only if the same code runs on
    our own VPS with a configuration change and no rewrite (Rule 18).
-2. **Primary runtime:** Cloudflare Workers (Hono API), PostgreSQL on Neon via
-   Hyperdrive, media in R2, dispatch on Queues. **Fallback runtime:** our own VPS,
-   unchanged (`server.ts`, PM2, local PostgreSQL, disk vault, SMTP).
+2. **Primary runtime:** Cloudflare Workers (`worker.ts`, Hono API + Cron Triggers),
+   PostgreSQL on Neon via Hyperdrive, media in R2, and standard Next.js
+   frontends deployed via `@opennextjs/cloudflare` (without vendor-locked code;
+   Cloudflare Queues intentionally omitted per PR #271). **Fallback runtime:**
+   our own VPS, unchanged (`server.ts`, PM2, local PostgreSQL, disk vault, SMTP).
 3. **The database is PostgreSQL in both runtimes.** Same SQL, same `$1`
    placeholders, same additive migrations. Changing dialect is a lock-in decision
    and needs a written Director approval.
 4. **Owned or controlled always:** domain names, DNS, source code, database
    dumps, certificates. These never live only inside a vendor's dashboard.
-5. What Workers cannot host stays on the VPS and is reached over HTTP only:
-   LiveKit/coturn media, the Caddy hosting panel, `pg_dump` backups.
+5. What Workers cannot host stays on the VPS and is reached over HTTP only
+   (and stays optional for primary Cloudflare-only Vedic/Astrology flows):
+   LiveKit/coturn media, the Caddy hosting panel, `pg_dump` backups, and native
+   Linux WeasyPrint heavy worker tasks when VPS mode is active.
 6. Optional integrations (e.g. Gemini demo, SMTP relay) must fail gracefully when
    unconfigured and must never be a dependency of core functionality.
 
@@ -50,14 +54,15 @@
 | `09-sovereign-cross-module-data-mesh.md` | Sovereign in-database cross-module mesh (zero-copy sync, multi-module orgs) |
 | `10-hyper-scale-performance.md` | Hyper-scale performance & billion-record laws (B-Tree RAM bounds, partitioning, async worker) |
 | `11-disaster-recovery.md` | Sovereign disaster recovery & encrypted backups (3-2-1 R2 vault, 1-command restore) |
-| `12-vedic-enterprise-operating-system.md` | Navasanganakah V-OS (Kal-Znyana Muhurta engine, Triguna psychometrics, Vastu spatial intelligence, Paninian CFG parsing) |
+| `12-vedic-enterprise-operating-system.md` | Vedic Knowledge, Upanishads, Shad-Darshana & V-OS (Jyotish, Panchakosha/Triguna, Vastu, Paninian CFG & Cultural Integrity) |
 | `13-marketplace-and-extensions-framework.md` | Marketplace & Zero-Impact Extension Framework (WhatsApp, Arattai, Plivo, unified provider adapters) |
 | `14-autonomous-agents.md` | AI Staff — autonomy ceiling, tool catalogue, approval classes, kill switch, voice, coding agents |
 | `15-observability.md` | Metrics, logs, correlation ids, `/metrics` lockdown, alerts (one stack only) |
 | `16-client-portal.md` | Client Portal — native portal module, client-owned third-party exception (GitHub App, client Cloudflare), credential custody, offboarding |
 | `17-sovereign-offline-mobile-sync.md` | Sovereign Offline Mobile Architecture & Sync Protocol (monorepo `mobile/apps/`, 100% offline-first, default ON sync with sovereign user air-gap override, delta sync) |
-| `18-runtime-portability.md` | Dual Runtime & Portability (`workers` and `node-vps`, adapter boundary under `core/adapters/`) |
+| `18-runtime-portability.md` | Dual Runtime & Portability (`workers` and `node-vps`, adapter boundary under `core/adapters/`, Python/PDF & Next.js portability) |
 | `19-no-secrets-in-repo.md` | No secrets in git history, secret scan rules, rotation & allowlist policy |
+| `20-corporate-compliance-and-vedic-iks.md` | Corporate Registration (`OPC` + `NIC 62011` + `DPIIT`), Mandatory Disclaimers, Razorpay/Store Compliance & Phase-1 Focus |
 
 ## 4. Enforcement (नियम लागू करना)
 

@@ -33,21 +33,22 @@
 
 ---
 
-## 3. Asynchronous Heavy Compute Pipeline (Node.js Non-Blocking Law)
+## 3. Asynchronous Heavy Compute Pipeline (Non-Blocking Law)
 
-1. **Node.js Never Blocks Event Loop:**
-   Node.js (`nasven-core-api`) handles fast, non-blocking I/O (REST APIs, Auth, WebSockets). It must NEVER execute CPU-heavy tasks on the primary thread.
-2. **Heavy Tasks Dispatched to Python Worker:**
-   Tasks requiring heavy CPU compute (PDF generation, OCR text extraction, bulk Excel/CSV processing, AI model calls, complex planetary ephemeris loops) MUST be dispatched to the standalone Python FastAPI Heavy Worker (`nasven-heavy-worker` on port 8000) returning `HTTP 202 Accepted`.
+1. **API Runtime Never Blocks Event Loop:**
+   `nasven-core-api` (on both Cloudflare Workers and Node.js VPS) handles fast, non-blocking I/O. Request paths must not run long blocking loops or spawn unbounded child processes.
+2. **Portable Compute vs Heavy Worker Offload:**
+   - Primary Vedic astronomical math (`astronomy-engine`), Panchang/Muhurta, Paninian parsing, and Devanagari HTML+SVG report generation stay fast and pure TypeScript inside `core-api` so Cloudflare Workers executes them without depending on port 8000.
+   - True batch CPU tasks (bulk OCR, giant CSV/Excel ingestion, heavy VPS `WeasyPrint` batch PDF pipelines) dispatch asynchronously (`HTTP 202 Accepted`) over HTTP when a worker runtime (`PYTHON_WORKER_URL` / VPS) is configured (`Rule 18 §4.1`).
 3. **State Tracking in `system_jobs`:**
-   Every async job is registered in `system_jobs` (`status = 'PENDING'`) and updated upon worker callback (`'COMPLETED'` or `'FAILED'`).
+   Every async job is registered in `system_jobs` (`status = 'PENDING'`) and updated upon worker/adapter completion (`'COMPLETED'` or `'FAILED'`).
 
 ---
 
 ## 4. Connection Pool & Transaction Discipline
 
-1. **Connection Pooling (pg-pool / PgBouncer):**
-   All database clients must be checked out and released immediately in `finally` blocks. Idle open transactions (`IDLE in transaction`) longer than 5 seconds are terminated automatically by server timeouts.
+1. **Connection Pooling (Hyperdrive / pg-pool):**
+   Cloudflare Workers manages PostgreSQL connection pooling via Hyperdrive; VPS deployments manage it via `pg-pool` / PgBouncer (`Rule 18`). Check out clients safely and never hold idle open transactions (`IDLE in transaction`) past 5 seconds.
 2. **Atomic Micro-Transactions:**
    Cross-table updates must execute inside tight `BEGIN...COMMIT` blocks. Long-running locks on operational tables are forbidden.
 3. **Latency Ceilings:**

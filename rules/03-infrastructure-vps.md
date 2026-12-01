@@ -5,8 +5,10 @@
 1. **Primary runtime is Cloudflare Workers** (`worker.ts`), with PostgreSQL on
    Neon reached through Hyperdrive. See Rule 18 for the adapter law.
 2. **The VPS remains the fallback runtime and the home of what Workers cannot do:**
-   LiveKit/coturn media, the Caddy hosting panel, `pg_dump` backups. It must stay
-   deployable from `main` at all times — never left to rot.
+   LiveKit/coturn media, the Caddy hosting panel, `pg_dump` backups, and the
+   Linux Python `WeasyPrint` heavy worker (port 8000). It must stay deployable
+   from `main` at all times — never left to rot, while primary Cloudflare-mode
+   astrology/IKS user flows must NOT fail or stall if port 8000 is inactive (Rule 18).
 3. Every new service must state which runtime it runs on. A service that runs on
    neither is not production code.
 
