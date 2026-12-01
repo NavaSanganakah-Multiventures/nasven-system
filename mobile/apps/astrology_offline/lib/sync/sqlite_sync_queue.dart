@@ -192,7 +192,8 @@ class SqliteSyncQueue implements SyncQueue {
 
   @override
   Future<bool> isMoneyBearing(SyncEnvelope remote) async {
-    if (remote.table == 'books_invoices') return true;
+    // Phase D1: only Vedic consultation fees are money-bearing. The retired
+    // `books_invoices` target is no longer a valid sync table.
     if (remote.table != 'consultations') return false;
     final remoteFee = (remote.payload['fee_paise'] as num?)?.toInt() ?? 0;
     if (remoteFee > 0) return true;
