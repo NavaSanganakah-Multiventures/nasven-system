@@ -4,7 +4,7 @@
 import 'package:flutter/material.dart';
 import '../data/client.dart';
 import '../data/consultation.dart';
-import '../data/crm_repository.dart';
+import '../data/consultation_client_repository.dart';
 import '../screens/consultation_form_screen.dart';
 
 class ClientConsultationsCard extends StatefulWidget {
@@ -17,7 +17,7 @@ class ClientConsultationsCard extends StatefulWidget {
 }
 
 class _ClientConsultationsCardState extends State<ClientConsultationsCard> {
-  final _crmRepo = CrmRepository();
+  final _repository = ConsultationClientRepository();
   List<Consultation> _consultations = [];
   bool _loading = true;
 
@@ -30,7 +30,7 @@ class _ClientConsultationsCardState extends State<ClientConsultationsCard> {
   Future<void> _loadConsultations() async {
     setState(() => _loading = true);
     try {
-      final list = await _crmRepo.getConsultationsByClient(widget.client.id!);
+      final list = await _repository.getConsultationsByClient(widget.client.id!);
       if (mounted) setState(() => _consultations = list);
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -54,7 +54,7 @@ class _ClientConsultationsCardState extends State<ClientConsultationsCard> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('परामर्श इतिहास (CRM)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                const Text('परामर्श इतिहास', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                 TextButton.icon(
                   onPressed: () async {
                     final added = await Navigator.of(context).push<bool>(

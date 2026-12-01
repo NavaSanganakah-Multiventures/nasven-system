@@ -7,20 +7,20 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/client_repository.dart';
-import '../data/crm_repository.dart';
+import '../data/consultation_client_repository.dart';
 import 'notification_service.dart';
 import 'reminder_schedule.dart';
 
 class ReminderSync {
   ReminderSync({
-    CrmRepository? crm,
+    ConsultationClientRepository? repository,
     ClientRepository? clients,
     NotificationService? notifications,
-  }) : _crm = crm ?? CrmRepository(),
+  }) : _repository = repository ?? ConsultationClientRepository(),
        _clients = clients ?? ClientRepository(),
        _notifications = notifications ?? NotificationService.instance;
 
-  final CrmRepository _crm;
+  final ConsultationClientRepository _repository;
   final ClientRepository _clients;
   final NotificationService _notifications;
 
@@ -28,7 +28,7 @@ class ReminderSync {
   /// cannot be scheduled must not take the app down with it.
   Future<int> run({DateTime? now}) async {
     try {
-      final reminders = await _crm.getReminders();
+      final reminders = await _repository.getReminders();
       final clients = await _clients.getClients(showArchived: true);
       final names = <int, String>{
         for (final client in clients)

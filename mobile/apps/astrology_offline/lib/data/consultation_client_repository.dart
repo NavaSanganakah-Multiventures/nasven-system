@@ -1,4 +1,4 @@
-// Repository layer for Consultations and Reminders (CRM) in NASVEN Jyotish.
+// Repository layer for astrologer consultations and reminders in NASVEN Jyotish.
 
 import 'package:sqflite/sqflite.dart';
 import '../sync/outbox_recorder.dart';
@@ -6,8 +6,8 @@ import 'app_database.dart';
 import 'consultation.dart';
 import 'reminder.dart';
 
-class CrmRepository {
-  CrmRepository([Database? db]) : _customDb = db;
+class ConsultationClientRepository {
+  ConsultationClientRepository([Database? db]) : _customDb = db;
 
   final Database? _customDb;
 

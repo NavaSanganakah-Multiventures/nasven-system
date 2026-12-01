@@ -1,15 +1,15 @@
-// Pure-Dart test suite for CRM (Consultations & Reminders).
+// Pure-Dart test suite for consultations and reminders.
 // NASVEN Jyotish Offline.
 //
 // Run directly with:
-//   dart run test/crm_test.dart
+//   dart run test/consultation_client_test.dart
 
 import 'dart:io';
 import 'package:nasven_astrology_offline/data/consultation.dart';
 import 'package:nasven_astrology_offline/data/reminder.dart';
 
 void main() {
-  stdout.writeln('Testing CRM models and calculations...');
+  stdout.writeln('Testing consultation and reminder models...');
 
   // 1. Consultation serialization and fee conversion
   final cRow = <String, Object?>{
@@ -60,5 +60,5 @@ void main() {
   assert(rDone.toRow()['is_done'] == 1, 'toRow is_done should be 1');
   stdout.writeln('  PASS: Reminder model & status toggling');
 
-  stdout.writeln('\x1B[32mALL CRM TESTS PASSED!\x1B[0m');
+  stdout.writeln('\x1B[32mALL CONSULTATION & REMINDER TESTS PASSED!\x1B[0m');
 }
