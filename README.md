@@ -39,10 +39,8 @@ nasven-system/
 │       ├── nasven-site/           (@nasven/nasven-site - Brand & Public Portal on Port 3001)
 │       ├── lms/                   ([DEPRECATED D2] Legacy LMS App on Port 3101)
 │       ├── crm/                   ([DEPRECATED D2] Legacy CRM App on Port 3102)
-│       ├── books/                 ([DEPRECATED D2] Legacy Books App on Port 3103)
 │       ├── desk/                  ([DEPRECATED D2] Legacy Support Desk App)
-│       ├── marketplace/           ([DEPRECATED D2] Legacy App Directory on Port 3106)
-│       └── portal/                ([DEPRECATED D2] Legacy Client Portal on Port 3107)
+│       └── books/                 ([DEPRECATED D2] Legacy Books App on Port 3103)
 │
 └── infrastructure/                [Sovereign VPS Engine & High-Availability Mesh]
     ├── caddy/                     (Caddyfile Reverse Proxy with Automatic SSL via Cloudflare)
@@ -61,7 +59,7 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 
 ### A. Sovereign Vedic Core & Platform Data Mesh (Rule 09 — Transitioning)
 * **Retained Core & Vedic Scope (`Rule 20 §4`):** All retained Vedic/IKS modules (`astrology`, `vedic-os`, `yagya`, `mobile` for `astrology_offline`) and Core Platform services (`auth`, `storage`, `payments`, `subscriptions`, `hosting`, `public`, `settings`, `system`, `jobs`, `integrations`, `ai`) operate on a single unified PostgreSQL database routed via `Rule 18` (`Neon PostgreSQL` via Cloudflare Hyperdrive on `RUNTIME=workers`, or local `127.0.0.1:5432` on VPS fallback).
-* **Phased Non-Vedic Decommissioning (`PLANNED`: Phases D1–D4):** Legacy non-Vedic enterprise SaaS modules (`crm`, `books`, `lms`, `desk`, `marketplace`, `calls`, `social`, `marketing`, `portal`, `ai-staff`) and their schema tables are scheduled for controlled gradual removal per [plan/non-vedic-decommissioning-plan.md](plan/non-vedic-decommissioning-plan.md) — decoupling active `auth`/`astrology`/`subscriptions`/`mobile`/`vedic-os` dependencies first (`D1`), removing frontends (`D2`) and backend modules (`D3`), and running audited drop migrations (`Rule 04 §7`, `D4`).
+* **Phased Non-Vedic Decommissioning (`IN PROGRESS`: Phases D1–D4):** Legacy non-Vedic enterprise SaaS modules (`crm`, `books`, `lms`, `desk`, `marketplace`, `calls`, `social`, `marketing`, `portal`, `ai-staff`) and their schema tables are being removed in controlled phases per [plan/non-vedic-decommissioning-plan.md](plan/non-vedic-decommissioning-plan.md) — `D1` application decoupling is complete, `D2` frontend removal is in progress, `D3` removes backend modules, and `D4` runs audited drop migrations (`Rule 04 §7`).
 * **Tenant & Organization Isolation:** Every active domain and billing table retains `org_id UUID` + `INDEX (org_id, created_at DESC)`, enforcing strict role isolation per `organization_members`.
 
 ### B. Hyper-Scale Billion-Record Performance Laws (Rule 10)
