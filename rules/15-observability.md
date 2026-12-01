@@ -17,7 +17,7 @@
 ## 2. Metric Naming (नाम का कानून)
 
 1. हर metric `nasven_` prefix से शुरू हो — `nasven_http_requests_total`,
-   `nasven_webhook_attempts_total`, `nasven_ai_policy_runs_total`.
+   `nasven_webhook_attempts_total`, `nasven_event_outbox_drained_total`.
 2. नाम में unit स्पष्ट हो: `_ms` (milliseconds), `_bytes`, `_paise` (पैसा),
    `_seconds`. मिली-जुली unit forbidden.
 3. Counter का नाम `_total` पर खत्म हो; gauge के लिए वर्तमान मान; histogram का नाम

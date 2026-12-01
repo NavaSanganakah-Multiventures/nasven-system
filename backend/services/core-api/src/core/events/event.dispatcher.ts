@@ -1,11 +1,11 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Internal Event Dispatcher — turns domain events into policy runs
+ * Internal Event Dispatcher — transactional outbox drain loop
  *
- * Phase 0 scope: on every claimed event the dispatcher matches the org's ACTIVE
- * event-triggered policies, writes a `policy_runs` row and records the action it
- * *would* take in `agent_actions` (status PENDING_APPROVAL). Message sending is
- * Phase 1 — nothing leaves the platform from this loop yet.
+ * Phase D1: event-triggered AI Staff policy execution is retired together with
+ * the non-Vedic modules that produced those events. The dispatcher still claims
+ * and completes outbox rows so the queue never grows, but it no longer imports
+ * `ai-staff` or writes `policy_runs` / `agent_actions`.
  *
  * Rule 18: the clock is not this file's business. On the VPS the scheduler
  * adapter holds a setInterval; on Workers the cron trigger and the queue
@@ -17,10 +17,6 @@ import { EventBus } from './event.bus';
 import { getSchedulerAdapter } from '../adapters/scheduler';
 import { logger } from '../observability/logger';
 import { metrics } from '../observability/metrics.registry';
-import { PolicyService } from '../../modules/ai-staff/policy.service';
-import { AutonomyService } from '../../modules/ai-staff/autonomy.service';
-import { PolicyExecutor } from '../../modules/ai-staff/policy.executor';
-import type { OutboxEvent } from './event.types';
 
 export interface TickResult {
   claimed: number;
@@ -44,7 +40,11 @@ export class EventDispatcher {
     this.running = false;
   }
 
-  /** One pass over the outbox. Safe to call directly from tests. */
+  /**
+   * One pass over the outbox. Safe to call directly from tests.
+   * `matched` and `blocked` stay in the result for caller compatibility; they
+   * are always zero now that no policy engine is attached.
+   */
   public static async tick(): Promise<TickResult> {
     const result: TickResult = { claimed: 0, matched: 0, blocked: 0, failed: 0 };
     if (this.running) return result; // no overlapping passes
@@ -52,25 +52,31 @@ export class EventDispatcher {
 
     try {
       const counter = metrics.counter(
-      'nasven_ai_policy_runs_total',
-      'AI Staff policy runs triggered by internal events',
-      ['outcome']
-    );
-    const events = await EventBus.claimBatch(20);
+        'nasven_event_outbox_drained_total',
+        'Outbox events drained without AI Staff policy execution',
+        ['outcome']
+      );
+      // Deprecated alias: keeps the retired AI-staff series name visible for one
+      // release so external dashboards do not silently go blank. Removed in D3.
+      const legacyCounter = metrics.counter(
+        'nasven_ai_policy_runs_total',
+        'Deprecated: outbox events drained after AI Staff policy retirement',
+        ['outcome']
+      );
+      const events = await EventBus.claimBatch(20);
       result.claimed = events.length;
 
       for (const event of events) {
         try {
-          const outcome = await this.handle(event);
-          if (outcome === 'blocked') result.blocked++;
-          else result.matched += outcome;
           await EventBus.markDone(event.id);
-          counter.inc({ outcome: outcome === 'blocked' ? 'blocked' : 'matched' });
+          counter.inc({ outcome: 'drained' });
+          legacyCounter.inc({ outcome: 'retired_no_policy' });
         } catch (err: any) {
           result.failed++;
-          await EventBus.markFailed(event.id, err?.message || 'handler failed');
+          await EventBus.markFailed(event.id, err?.message || 'drain failed');
           counter.inc({ outcome: 'failed' });
-          logger.error('event_handle_failed', {
+          legacyCounter.inc({ outcome: 'failed' });
+          logger.error('event_drain_failed', {
             event_id: event.id,
             event_type: event.event_type,
             error: err?.message || 'unknown error',
@@ -82,43 +88,5 @@ export class EventDispatcher {
     }
 
     return result;
-  }
-
-  /** Returns the number of executed policies, or 'blocked' when AI Staff is paused. */
-  private static async handle(event: OutboxEvent): Promise<number | 'blocked'> {
-    const settings = await AutonomyService.getSettings(event.org_id);
-    const policies = await PolicyService.activePoliciesForEvent(event.org_id, event.event_type);
-
-    let matchedCount = 0;
-
-    if (settings.kill_switch) {
-      for (const policy of policies) {
-        await PolicyService.recordRun(event.org_id, policy.policy_id, 'EVENT', 'BLOCKED', 0, 0, 'kill switch on');
-      }
-      return 'blocked';
-    }
-
-    for (const policy of policies) {
-      // One execution per matching policy: dry-run, caps, quiet hours, then
-      // ledger + approval. Sending is slice 2; READY is the hand-off point.
-      matchedCount++;
-      try {
-        const policyBody =
-          typeof policy.policy === 'string' ? JSON.parse(policy.policy) : policy.policy;
-        await PolicyExecutor.execute(event.org_id, policyBody, policy.policy_id, 'EVENT', {
-          sourceEventId: event.id,
-        });
-      } catch (err: any) {
-        // One broken policy must not fail the whole event (the others still run).
-        logger.error('policy_execution_failed', {
-          org_id: event.org_id,
-          policy_id: policy.policy_id,
-          event_id: event.id,
-          error: err?.message || 'unknown error',
-        });
-      }
-    }
-
-    return matchedCount;
   }
 }
