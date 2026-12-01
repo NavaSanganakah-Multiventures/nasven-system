@@ -86,8 +86,8 @@ export function ContactSection() {
                 </div>
                 <div className="flex-1">
                   <div className="text-xs text-slate-400 font-mono">Nasven Ecosystem &amp; Platform Inquiries</div>
-                  <a href="mailto:info@nusven.com" className="text-sm font-semibold text-white hover:text-cyan-300 transition-colors">
-                    info@nusven.com
+                  <a href="mailto:info@nasven.com" className="text-sm font-semibold text-white hover:text-cyan-300 transition-colors">
+                    info@nasven.com
                   </a>
                 </div>
               </div>
@@ -102,8 +102,8 @@ export function ContactSection() {
                     <span className="text-sm font-semibold text-cyan-300">
                       <span className="whitespace-nowrap font-bold">NavaSanganakah Multiventures (OPC) Private Limited</span>
                     </span>
-                    <a href="mailto:info@navasanganaka.com" className="text-xs font-mono text-cyan-400 hover:text-cyan-300 transition-colors">
-                      info@navasanganaka.com
+                    <a href="mailto:info@navasanganakah.com" className="text-xs font-mono text-cyan-400 hover:text-cyan-300 transition-colors">
+                      info@navasanganakah.com
                     </a>
                   </div>
                 </div>
