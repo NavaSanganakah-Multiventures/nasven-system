@@ -10,7 +10,7 @@
 1. **Unified Sovereign Monorepo:**
    All native and cross-platform mobile applications (Flutter / Pure Dart / SQLite) reside strictly inside the master `nasven-system` monorepo under `mobile/apps/`:
    - `mobile/apps/astrology_offline` (Aditya Anveshan Jyotish — 100% offline ephemeris & consultations)
-   *(Legacy non-Vedic targets `crm_offline` and `books_offline` were not built as apps and are scheduled for full sync removal across Phases D1–D4 under Rule 20 §4.2.)*
+   *(Legacy non-Vedic targets `crm_offline` and `books_offline` were never built as apps; their backend sync targets were removed in Phase D1 and their tables drop in Phase D4 under Rule 20 §4.2.)*
 2. **Shared Mobile Packages (`mobile/packages/`):**
    Reusable logic, local SQLite schema sync abstractions, UI components, and protocol adapters reside in `mobile/packages/` to ensure zero code duplication.
 3. **No External App Silos:**
@@ -74,7 +74,7 @@
 
 1. **Pure Astrology Consultation & Payment Mesh:**
    - Offline client consultations stored in `astrology_offline` sync solely to dedicated Vedic consultation/client records (`astrology_appointments` / `mobile_sync_records`) and core Razorpay billing tables under `org_id`.
-   - Legacy coupling to `crm_contacts`, `crm_deals`, `books_invoices`, `crm_repository.dart`, and `sqlite_sync_queue.dart` `books_invoices` special-casing MUST be removed in Phase **D1** (`Rule 09 §2.4`).
+   - Legacy coupling to `crm_contacts`, `crm_deals`, `books_invoices`, the former `crm_repository.dart` (now `consultation_client_repository.dart`), and the former `sqlite_sync_queue.dart` `books_invoices` special-casing was removed in Phase **D1** (`Rule 09 §2.4`). These non-Vedic sync targets MUST NOT be reintroduced; their nullable legacy columns drop in Phase D4.
 2. **Unified Sovereign Identity:**
    - The user logs in with their universal NASVEN account credentials.
    - The mobile application binds to the active `org_id`.
