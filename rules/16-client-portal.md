@@ -1,5 +1,7 @@
 # Rule 16 — Client Portal & Client-Owned Third-Party Access (क्लाइंट पोर्टल एवं बाहरी पहुँच संविधान)
 
+> **Status: DEPRECATED** — Legacy `portal` frontend (`frontend/apps/portal`), backend module (`modules/portal`), `admin` portal views, and `portal_*` database tables are scheduled for phased removal across **Phases D1–D4** (`Rule 20 §4.2`, `plan/non-vedic-decommissioning-plan.md`). Core platform infrastructure domains continue under `modules/hosting` and `Rule 03`. Archive this file after **D4**.
+
 **Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | **Brand:** NASVEN
 **Director:** Acharya Pandit Dheerendra Tripathi ("Sir")
 **Source blueprint:** `NASVEN-ARCH-PORTAL-v2.0` (Director-approved, 11 November 2026)

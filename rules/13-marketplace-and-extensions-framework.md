@@ -1,5 +1,7 @@
 # Rule 13 — Marketplace & Zero-Impact Extension Framework (मार्केटप्लेस एवं शून्य-प्रभाव एक्सटेंशन फ्रेमवर्क)
 
+> **Status: DEPRECATED** — Legacy `marketplace` app (`frontend/apps/marketplace`), module (`modules/marketplace`), and `marketplace_*` tables are scheduled for phased removal across **Phases D1–D4** (`Rule 20 §4.2`, `plan/non-vedic-decommissioning-plan.md`). Retained core communication/payment adapters stay self-contained; archive this file after **D4**.
+
 **Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | **Brand:** NASVEN  
 **Scope:** Universal Marketplace Portal (`marketplace.nasven.com`), CRM Communications, Third-Party Telephony & Messaging Ecosystem.
 

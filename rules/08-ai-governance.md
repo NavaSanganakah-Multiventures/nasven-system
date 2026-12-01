@@ -14,6 +14,14 @@
    editing files behind the user's back on the VPS.
 2. AI must show what it will change BEFORE changing; large changes in steps
    with verification between steps.
+3. **PR Size & Merge Ceiling (Permanent Coding Agent Guardrail):** Keep each PR
+   focused (maximum **400 lines diff** and **8 files**; larger initiatives split
+   cleanly across sequential PRs). An AI agent never self-merges; if the Director
+   gives explicit written merge instruction naming a specific PR, merge proceeds
+   strictly when required CI checks are green (`Rule 01`).
+4. **Honest Status Labels (`Rule 06 §4.5`):** Every doc and PR explicitly marks
+   capabilities as **IMPLEMENTED**, **PARTIAL**, or **PLANNED** (`DEPRECATED` when
+   scheduled for removal).
 
 ## 3. Module Isolation for AI
 
@@ -51,9 +59,8 @@
 1. Two different things share this rule file:
    * **Coding agents** (IDE assistants, AI Studio, this assistant) write code under
      Rules 01/06 — branch → PR, gates, human merge.
-   * **Runtime agents** (NASVEN AI Staff) execute business actions inside the product.
-     They are governed by **Rule 14** — autonomy ceiling, tool catalogue, approval
-     classes, kill switch.
+   * **Runtime agents** (`ai-staff` — `[DEPRECATED — Scheduled Removal Phases D1–D4]`)
+     executed business actions inside the legacy SaaS suite under **Rule 14**.
 2. A coding agent must never deploy, merge, or touch production data. A runtime agent
    must never write code, migrate schema, or merge anything.
 3. Both are audited: coding agents in the PR, runtime agents in `agent_actions` +
