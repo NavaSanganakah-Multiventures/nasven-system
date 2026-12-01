@@ -150,8 +150,10 @@ async function main() {
     });
     const appt = created.json?.data?.appointment;
     assert(
-      created.status === 201 && /^CONS-\d{4}-[0-9A-F]{12}$/.test(appt?.token || '') && Boolean(appt?.crm_contact_id),
-      'POST /consultations (guest) -> 201 with high-entropy CONS token & CRM lead link',
+      created.status === 201 &&
+        /^CONS-\d{4}-[0-9A-F]{12}$/.test(appt?.token || '') &&
+        Boolean(appt?.client_name && appt?.phone),
+      'POST /consultations (guest) -> 201 with high-entropy CONS token & direct client contact fields',
       `status=${created.status} token=${appt?.token}`
     );
 

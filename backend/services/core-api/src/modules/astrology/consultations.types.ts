@@ -50,7 +50,6 @@ export interface AppointmentRow {
   duration_minutes?: number | null;
   product_code?: string | null;
   user_id: string | null;
-  crm_contact_id: string | null;
   order_id: string | null;
   token: string;
   client_name: string;

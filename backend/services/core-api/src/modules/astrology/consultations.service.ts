@@ -14,7 +14,7 @@ import {
   type CreateAppointmentInput,
 } from './consultations.types';
 import { ConsultationServiceError } from './consultations.errors';
-import { notifyAppointmentCreated, syncAppointmentToCrm } from './consultations.notify';
+import { notifyAppointmentCreated } from './consultations.notify';
 
 const DEFAULT_MASTER_ORG_ID = '00000000-0000-0000-0000-000000000001';
 
@@ -121,23 +121,24 @@ export async function createAppointment(
   const token = generateAppointmentToken();
   const feePaise = Number(svc.fee_paise || 0);
   const paymentStatus = feePaise === 0 ? 'FREE' : 'PENDING';
-  const crmContactId = await syncAppointmentToCrm(orgId, token, input);
 
+  // Phase D1: client contact fields live directly on astrology_appointments.
+  // No CRM row is created and no crm_contact_id is written.
   const inserted = await db.query<AppointmentRow>(
     `INSERT INTO astrology_appointments (
-       org_id, service_id, user_id, crm_contact_id, token, client_name, phone, email,
+       org_id, service_id, user_id, token, client_name, phone, email,
        birth_date, birth_time, birth_place, latitude, longitude, timezone_offset,
        topic, consultation_mode, preferred_date, preferred_slot, notes,
        fee_paise, currency, payment_status, status
      ) VALUES (
-       $1, $2, $3, $4, $5, $6, $7, $8,
-       $9, $10, $11, $12, $13, $14,
-       $15, $16, $17, $18, $19,
-       $20, $21, $22, 'PENDING'
+       $1, $2, $3, $4, $5, $6, $7,
+       $8, $9, $10, $11, $12, $13,
+       $14, $15, $16, $17, $18,
+       $19, $20, $21, 'PENDING'
      )
      RETURNING *`,
     [
-      orgId, svc.id, input.userId || null, crmContactId, token,
+      orgId, svc.id, input.userId || null, token,
       input.clientName.trim(), input.phone.trim(), input.email ? input.email.trim().toLowerCase() : null,
       input.birthDate || null, input.birthTime || null, input.birthPlace || null,
       input.latitude ?? null, input.longitude ?? null, input.timezoneOffset ?? 5.5,
