@@ -10,8 +10,10 @@
 ## 1. Public Authentication Endpoints
 
 ### 1.0 Universal User Registration (`POST /api/v1/auth/register`)
-The master universal entry point for all NASVEN applications (`lms.nasven.com`, `astro.nasven.com`, `crm.nasven.com`, `admin.nasven.com`).
-Creates an account in `users`, guarantees default master organization (`00000000-0000-0000-0000-000000000001`) existence with zero-foreign-key failure guarantee, baseline LMS student profile, baseline active Astrology API key in `astrology_api_keys`, and issues access/refresh tokens with a root SSO cookie (`Domain=.nasven.com`). Also reconciles orphaned user memberships automatically.
+The master universal entry point for the retained Vedic and Core NASVEN applications (`astrology.nasven.com`, `www.yagyaashram.com`, `www.nasven.com`, `admin.nasven.com`, `account.nasven.com`).
+Creates an account in `users`, guarantees default master organization (`00000000-0000-0000-0000-000000000001`) existence with zero-foreign-key failure guarantee, a baseline active Astrology API key in `astrology_api_keys`, and issues access/refresh tokens with a root SSO cookie (`Domain=.nasven.com`). Also reconciles orphaned user memberships automatically. **Phase D1:** registration no longer writes `lms_student_profiles` or `lms_gamification_profiles`; retired SaaS tables are never touched by Core Auth.
+
+**Status (`Rule 06 §4.5`):** IMPLEMENTED — Registration reads/writes only `users`, `organizations`, `workspaces`, `organization_members`, `user_sessions`, and the Vedic `astrology_api_keys` extension. Database engine: Neon PostgreSQL via Hyperdrive (`pg` adapter); Cloudflare D1 is not used.
 
 * **Headers:** `Content-Type: application/json`
 * **Request Body:**

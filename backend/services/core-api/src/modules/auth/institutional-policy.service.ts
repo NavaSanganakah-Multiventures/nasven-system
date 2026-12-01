@@ -1,8 +1,8 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Institutional Enrollment Policy & Domain Rules Service
- * Enforces statutory regular schooling single-enrollment rules (TC requirement)
- * while allowing unrestricted commercial business organization ownership.
+ * Enforces single-enrollment rules for educational organizations using the
+ * Core `organization_members` mesh only (Phase D1: no LMS scholar tables).
  * Rule 12 compliant: Sub-250 lines modular service.
  */
 
@@ -83,22 +83,10 @@ export class InstitutionalPolicyService {
       [userId, targetOrgId]
     );
 
-    // 2. Check statutory scholar register for STUDYING status in other institutes
-    const activeScholarsRes = await db.query(
-      `SELECT s.org_id, o.name AS school_name
-       FROM lms_scholar_register s
-       JOIN organizations o ON o.id::text = s.org_id::text AND o.is_active = TRUE
-       WHERE s.student_id = $1
-         AND s.status = 'STUDYING'
-         AND s.org_id != $2`,
-      [userId, targetOrgId]
-    );
-
+    // Phase D1: eligibility is evaluated from the Core organization_members mesh
+    // only. The retired LMS scholar register is no longer read by Core Auth.
     const existingSchoolsMap = new Map<string, string>();
     for (const r of activeMembersRes.rows) {
-      existingSchoolsMap.set(r.org_id, r.school_name);
-    }
-    for (const r of activeScholarsRes.rows) {
       existingSchoolsMap.set(r.org_id, r.school_name);
     }
 
