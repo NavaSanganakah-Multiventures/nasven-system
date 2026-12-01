@@ -8,7 +8,7 @@
 import { Context, Next } from 'hono';
 import { db } from '../core/db/pool';
 
-export function featureGate(featureKey: string, moduleScope?: string) {
+export function featureGate(featureKey: string, moduleScope = 'LMS') {
   return async (c: Context, next: Next) => {
     const user = c.get('user');
     const orgId = c.get('orgId') || user?.orgId;
@@ -23,34 +23,32 @@ export function featureGate(featureKey: string, moduleScope?: string) {
     }
 
     try {
-      // Phase D1: no default LMS scope. Core features are gated by plan flags
-      // across every retained module; an explicit scope is still supported.
-      const scopeFilter = moduleScope
-        ? "AND (p.module_scope = $2 OR p.module_scope = 'ALL_IN_ONE')"
-        : '';
       const subRes = await db.query(
-        `SELECT s.custom_features_override, p.name AS plan_name, p.features
+        `SELECT s.*, p.slug AS plan_slug, p.name AS plan_name, p.module_scope, p.features
          FROM organization_subscriptions s
          JOIN subscription_plans p ON s.plan_id = p.plan_id
          WHERE s.org_id = $1 AND s.status IN ('ACTIVE', 'TRIAL')
-           ${scopeFilter}
-         ORDER BY s.created_at ASC`,
-        moduleScope ? [orgId, moduleScope] : [orgId]
+           AND (p.module_scope = $2 OR p.module_scope = 'ALL_IN_ONE')
+         LIMIT 1`,
+        [orgId, moduleScope]
       );
 
       let isAllowed = false;
       let planName = 'Free Community';
 
       if (subRes.rows.length > 0) {
-        planName = subRes.rows[0].plan_name;
+        const sub = subRes.rows[0];
+        planName = sub.plan_name;
 
-        // Allow the feature when ANY active plan grants it. Custom override wins
-        // over the plan's own feature JSONB for the same plan.
-        isAllowed = subRes.rows.some((sub: any) => {
-          const overrides = sub.custom_features_override || {};
-          if (overrides[featureKey] !== undefined) return Boolean(overrides[featureKey]);
-          return Boolean((sub.features || {})[featureKey]);
-        });
+        // 1. Check Custom Override first (Custom negotiated add-on)
+        const overrides = sub.custom_features_override || {};
+        if (overrides[featureKey] !== undefined) {
+          isAllowed = Boolean(overrides[featureKey]);
+        } else {
+          // 2. Check Plan Features JSONB
+          const planFeatures = sub.features || {};
+          isAllowed = Boolean(planFeatures[featureKey]);
+        }
       } else {
         // Fallback: Check if feature is enabled in default Free Plan
         const freeRes = await db.query(
