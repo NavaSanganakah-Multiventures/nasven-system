@@ -9,16 +9,16 @@ import React from 'react';
 import { BookOpen, Heart, Utensils, Compass, ArrowRight } from 'lucide-react';
 
 interface AshramProjectsProps {
-  onOpenDonation: () => void;
+  onOpenShiksha: () => void;
 }
 
-export function AshramProjects({ onOpenDonation }: AshramProjectsProps) {
+export function AshramProjects({ onOpenShiksha }: AshramProjectsProps) {
   const projects = [
     {
       id: 'gurukul',
       title: 'आदित्य वेद पाठशाला एवं गुरुकुल',
       subtitle: 'सनातन वैदिक ऋचाओं एवं संहिताओं का संरक्षण',
-      desc: 'शुक्ल यजुर्वेद, सामवेद, वेदांग एवं वैदिक कर्मकांड का पारंपरिक गुरु-शिष्य परंपरा में नि:शुल्क अध्यापन। बटुकों को आवास, भोजन व संस्कार प्रदान किए जाते हैं।',
+      desc: 'शुक्ल यजुर्वेद, सामवेद, वेदांग एवं वैदिक कर्मकांड का डिजिटल व पारंपरिक गुरु-शिष्य परंपरा के अंतर्गत शैक्षिक अध्ययन संकाय।',
       icon: BookOpen,
       metric: '२५+ बटुक अध्ययनरत',
       accent: 'border-amber-500/30 text-amber-400',
@@ -27,16 +27,16 @@ export function AshramProjects({ onOpenDonation }: AshramProjectsProps) {
       id: 'goshala',
       title: 'सुरभि कामधेनु गोशाला',
       subtitle: 'भारतीय देशी गोवंश का नित्य संरक्षण व संवर्धन',
-      desc: 'आश्रम परिसर में १०० से अधिक देशी गिर, साहीवाल व थारपारकर गोवंश की निःस्वार्थ सेवा। यज्ञ हेतु शुद्ध गोघृत एवं पंचगव्य का निर्माण केवल यहीं से होता है।',
+      desc: 'पारंपरिक भारतीय गोवंश संवर्धन, वैदिक पंचगव्य ज्ञान एवं शास्त्रीय अग्निहोत्र परंपरा के सांस्कृतिक संरक्षण से संबंधित अध्ययन प्रकल्प।',
       icon: Heart,
       metric: '१००+ गोवंश संपदा',
       accent: 'border-emerald-500/30 text-emerald-400',
     },
     {
       id: 'annakshetra',
-      title: 'नित्य अन्नपूर्णा महाप्रसाद क्षेत्र',
-      subtitle: 'साधु, संन्यासी एवं आगंतुक भक्तों हेतु अखंड भंडारा',
-      desc: 'माता अन्नपूर्णा की कृपा से आश्रम में पधारने वाले प्रत्येक साधक, आगंतुक एवं निर्धन बंधुओं हेतु प्रतिदिन दो समय शुद्ध, सात्विक एवं पौष्टिक महाप्रसाद की व्यवस्था।',
+      title: 'वैदिक संस्कार एवं शास्त्र अध्ययन',
+      subtitle: 'षोडश संस्कार, वेदांग व सात्विक जीवन-दर्शन ज्ञानकोश',
+      desc: 'वैदिक संस्कृति, मंत्रार्थ-बोध एवं सात्विक दिनचर्या के प्रामाणिक अध्ययन हेतु डिजिटल भारतीय ज्ञान परंपरा (IKS) प्रकल्प।',
       icon: Utensils,
       metric: '५००+ थाल नित्य प्रसाद',
       accent: 'border-orange-500/30 text-orange-400',
@@ -58,15 +58,14 @@ export function AshramProjects({ onOpenDonation }: AshramProjectsProps) {
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-14 gap-4">
           <div>
             <span className="text-xs font-mono uppercase tracking-widest text-amber-400 block mb-2">
-              • सेवा परमो धर्मः •
+              • भारतीय ज्ञान परंपरा (IKS) •
             </span>
             <h2 className="font-serif text-3xl sm:text-4xl font-bold text-white tracking-wide">
-              आश्रम के स्थायी सेवा प्रकल्प
+              वैदिक शिक्षा एवं सांस्कृतिक प्रकल्प
             </h2>
           </div>
           <p className="text-xs sm:text-sm text-slate-400 max-w-md">
-            यज्ञ आश्रम केवल एक धार्मिक स्थल नहीं, अपितु समाज-सेवा, वेद-विद्या संरक्षण एवं
-            गोसेवा का जाग्रत आध्यात्मिक केंद्र है।
+            वेद-वेदांग संरक्षण, गोसंवर्धन बोध तथा षोडश संस्कारों के शास्त्रीय एवं डिजिटल अध्ययन का संप्रभु ज्ञान केंद्र।
           </p>
         </div>
 
@@ -99,12 +98,12 @@ export function AshramProjects({ onOpenDonation }: AshramProjectsProps) {
                 </div>
 
                 <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between">
-                  <span className="text-[11px] text-slate-400">आश्रम प्रत्यक्ष प्रकल्प</span>
+                  <span className="text-[11px] text-slate-400">डिजिटल एवं शास्त्रीय प्रकल्प</span>
                   <button
-                    onClick={onOpenDonation}
+                    onClick={onOpenShiksha}
                     className="inline-flex items-center gap-1 text-xs font-bold text-amber-400 hover:text-amber-300 transition cursor-pointer"
                   >
-                    <span>प्रकल्प में सहयोग दें</span>
+                    <span>अध्ययन विवरण देखें</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>

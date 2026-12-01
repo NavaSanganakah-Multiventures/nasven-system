@@ -54,16 +54,6 @@ export interface SankalpResponseData {
   created_at: string;
 }
 
-export interface SubmitDonationPayload {
-  donorName: string;
-  donorPhone?: string;
-  donorEmail?: string;
-  amount: number;
-  sevaType: string;
-  paymentMethod?: string;
-  utrNumber?: string;
-}
-
 export interface ApiTestimonial {
   id: string;
   name: string;
@@ -121,27 +111,7 @@ export async function submitYagyaSankalp(
   }
 }
 
-export async function submitSevaDonation(
-  payload: SubmitDonationPayload
-): Promise<{ success: boolean; data?: any; error?: string }> {
-  try {
-    const res = await fetch(`${API_BASE}/api/v1/yagya/donations`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-    const json = await res.json();
-    if (json.success && json.data) {
-      return { success: true, data: json.data };
-    }
-    return { success: false, error: json.error?.message || 'सहयोग विवरण दर्ज नहीं हो सका।' };
-  } catch (err: any) {
-    return { success: false, error: 'सर्वर से संपर्क नहीं हो सका।' };
-  }
-}
+// Legacy seva-donation endpoint removed under Rule 20 (OPC NIC 62011 compliance).
 
 export async function fetchYagyaTestimonials(): Promise<ApiTestimonial[]> {
   try {

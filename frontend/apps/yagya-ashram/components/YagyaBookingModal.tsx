@@ -100,7 +100,7 @@ export function YagyaBookingModal({ initialYagyaId, isOpen, onClose }: YagyaBook
       `*संकल्प तिथि:* ${formatHindiDate(date)}`,
       `*मनोकामना/उद्देश्य:* ${purpose}`,
       `*संपर्क:* ${phone}`,
-      `*प्रसाद डाक पता:* ${address || 'आश्रम प्रत्यक्ष'}`, '',
+      `*नगर / संदर्भ स्थान:* ${address || 'ऑनलाइन डिजिटल परामर्श'}`, '',
       '_हरिः ॐ तत्सत् | यज्ञो वै श्रेष्ठतमं कर्म_',
     ].join('\n');
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
@@ -119,11 +119,11 @@ export function YagyaBookingModal({ initialYagyaId, isOpen, onClose }: YagyaBook
           <div>
             <div className="flex items-center gap-2 text-amber-400 mb-1">
               <Flame className="w-5 h-5" />
-              <span className="text-xs font-mono uppercase tracking-wider">वैदिक यज्ञ संकल्प प्रपत्र</span>
+              <span className="text-xs font-mono uppercase tracking-wider">डिजिटल वैदिक संकल्प एवं परामर्श प्रपत्र</span>
             </div>
-            <h3 id="sankalp-modal-title" className="font-serif text-2xl font-bold text-white mb-1">ऑनलाइन पावन यज्ञ संकल्प</h3>
+            <h3 id="sankalp-modal-title" className="font-serif text-2xl font-bold text-white mb-1">ऑनलाइन वैदिक संकल्प पंजीकरण</h3>
             <p className="text-xs text-slate-400 mb-5 font-sans">
-              आश्रम में आपके नाम एवं गोत्रोच्चार द्वारा आहुति समर्पित की जाएगी तथा पावन भस्म व रक्षासूत्र प्रेषित किया जाएगा।
+              आपके नाम एवं गोत्रोच्चार प्रारूप के साथ डिजिटल संकल्प पत्र तैयार किया जाएगा (पूर्णतः ऑनलाइन व शैक्षिक सेवा — कोई भौतिक सामग्री प्रेषित नहीं की जाती)।
             </p>
 
             {errorMsg && (
@@ -185,13 +185,13 @@ export function YagyaBookingModal({ initialYagyaId, isOpen, onClose }: YagyaBook
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium text-slate-300 mb-1">संकल्प मनोकामना / उद्देश्य</label>
-                  <input value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="उदा. आरोग्य, व्यापार लाभ, कुल वृद्धि" className={inputCls} />
+                  <input value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="उदा. मानसिक शांति, स्वाध्याय, पारिवारिक सद्भाव" className={inputCls} />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-slate-300 mb-1">प्रसाद एवं रक्षासूत्र प्रेषण हेतु डाक पता</label>
-                <textarea rows={2} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="मकान नं., ग्राम/शहर, पिनकोड..." className={inputCls} />
+                <label className="block text-[11px] font-medium text-slate-300 mb-1">नगर / डिजिटल परामर्श विवरण (वैकल्पिक)</label>
+                <textarea rows={2} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="ग्राम/शहर एवं संकल्प संबंधी प्रश्न..." className={inputCls} />
               </div>
 
               <button type="submit" disabled={loading} className="w-full py-3 rounded-xl bg-gradient-to-r from-orange-600 via-amber-500 to-amber-400 hover:from-orange-500 hover:to-amber-300 text-black font-bold text-xs uppercase tracking-wider shadow-xl transition cursor-pointer mt-3 flex items-center justify-center gap-2">

@@ -10,12 +10,12 @@ import { Flame, Calendar, HeartHandshake, MessageCircle, BookOpen } from 'lucide
 
 interface MobileQuickBarProps {
   onOpenBooking: () => void;
-  onOpenDonation: () => void;
+  onOpenShiksha: () => void;
 }
 
-export function MobileQuickBar({ onOpenBooking, onOpenDonation }: MobileQuickBarProps) {
+export function MobileQuickBar({ onOpenBooking, onOpenShiksha }: MobileQuickBarProps) {
   const handleWhatsApp = () => {
-    const text = encodeURIComponent('नमस्ते आचार्य जी, मुझे यज्ञ आश्रम के अनुष्ठान एवं सेवा के विषय में जानकारी चाहिए।');
+    const text = encodeURIComponent('नमस्ते आचार्य जी, मुझे यज्ञ आश्रम डिजिटल पोर्टल के पञ्चाङ्ग व वैदिक शिक्षा के विषय में जानकारी चाहिए।');
     window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
   };
 
@@ -53,13 +53,13 @@ export function MobileQuickBar({ onOpenBooking, onOpenDonation }: MobileQuickBar
           <span className="text-[10px] font-bold text-amber-300 mt-0.5">संकल्प</span>
         </button>
 
-        {/* 4. Donation */}
+        {/* 4. Shiksha */}
         <button
-          onClick={onOpenDonation}
+          onClick={onOpenShiksha}
           className="flex flex-col items-center gap-0.5 text-slate-400 hover:text-amber-400 py-1 transition cursor-pointer"
         >
           <HeartHandshake className="w-4 h-4" />
-          <span className="text-[10px] font-sans font-medium">सहयोग</span>
+          <span className="text-[10px] font-sans font-medium">शिक्षा</span>
         </button>
 
         {/* 5. WhatsApp Contact */}
