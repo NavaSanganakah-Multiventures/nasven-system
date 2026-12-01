@@ -3,7 +3,7 @@
  * Integration Test: Vedic Astrology Deep Reports & PDF Generation Pipeline
  * Tests:
  * 1. POST /api/v1/astrology/reports/deep (sync mode with exportPdf = false) returns 200 OK
- * 2. Planetary longitudes, Lagna, Yogas, Doshas, and Gemstone recommendations are accurate
+ * 2. Planetary longitudes, Lagna, Yogas, Doshas, and zero-gemstone OPC compliance are verified
  * 3. POST /api/v1/astrology/reports/deep (async mode with exportPdf = true) returns 202 Accepted with jobId
  * 4. GET /api/v1/astrology/reports/:job_id returns PENDING status
  * 5. POST /api/v1/jobs/internal/callback updates job to COMPLETED
@@ -81,8 +81,10 @@ async function run() {
   assert(syncRes.status === 200 && syncJson.success, 'Sync deep report returned 200 OK');
   assert(Boolean(syncJson.data?.lagnaRashi), `Lagna Rashi computed: ${syncJson.data?.lagnaRashi}`);
   assert(Boolean(syncJson.data?.planets?.sun), 'Sun planetary positions present');
-  assert(Boolean(syncJson.data?.lifeStone), `Life gemstone recommendation present: ${syncJson.data?.lifeStone}`);
-  assert(Boolean(syncJson.data?.beneficStone), `Benefic gemstone present: ${syncJson.data?.beneficStone}`);
+  assert(
+    syncJson.data?.lifeStone === undefined && syncJson.data?.beneficStone === undefined,
+    'Gemstone fields omitted from deep report payload under Rule 20'
+  );
   assert(Array.isArray(syncJson.data?.yogas), `Yogas list present (${syncJson.data?.totalYogas || 0} yogas found)`);
   assert(Boolean(syncJson.data?.doshas?.manglik), 'Manglik dosha analysis present');
 

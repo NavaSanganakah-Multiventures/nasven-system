@@ -438,12 +438,11 @@ The NASVEN astrology engine supports classical Vedic astronomical frameworks wit
       "yogas": [ ... ],
       "totalYogas": 8,
       "doshas": { "manglik": { ... }, "kaalSarp": { ... }, "generalDoshas": { ... } },
-      "dashaTree": { ... },
-      "lifeStone": "Panna (Emerald)",
-      "beneficStone": "Neelam (Blue Sapphire)"
+      "dashaTree": { ... }
     }
   }
   ```
+- *(Compliance Note: Gemstone fields `lifeStone` / `beneficStone` are intentionally omitted from synchronous JSON and PDF outputs per Rule 20.)*
 - **Asynchronous Accepted Response (`202 Accepted` when `exportPdf` is true):**
   ```json
   {
