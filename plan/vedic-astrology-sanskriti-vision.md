@@ -77,7 +77,7 @@ See [vedic-science-online-products-blueprint.md](./vedic-science-online-products
   1. Fix `nasven-site/components/Footer.tsx` emails (`info@nusven.com` / `info@navasanganaka.com` -> `info@navasanganakah.com`).
   2. Remove `"NASA"` copy and `"ratna/remedy"` phrasing across `frontend/apps/astrology` (`page.tsx`, `ToolShell.tsx`, `ConsultationBanner.tsx`, `report/page.tsx`, `MODULE_GUIDE.md`); add verbatim `GLOBAL_FOOTER_DISCLAIMER` to `astrology` and `yagya-ashram` footers; enforce `RESEARCH_OUTPUT_NOTICE` on all calculators including *Prashna* and *Nashta Jataka*.
   3. Neutralize OPC `#donation` / *annadanam* / *vidyadan* payment UI in `yagya-ashram` (`DonationSection.tsx`, `AshramDarshan.tsx`, `Navbar.tsx`) per `Rule 20 §2.2`.
-  4. Consolidate `Rule 18` runtime selection (`secrets` adapter + `core/runtime/index.ts`) across the backend (`rules/02`, `rules/09`, `rules/12`, `rules/18`, `rules/20`, and `README.md` aligned).
+  4. Consolidate `Rule 18` runtime selection (`secrets` adapter + `core/runtime/index.ts`) across the backend (`rules/02`, `rules/09`, `rules/12`, `rules/18`, `rules/20`, and `README.md` aligned) and remove plaintext `config.vars` / ephemeral random-key secret fallback in `prepare-worker-deploy.ts` (`Rule 05 §2.1`).
 - **Phase 1B — Flagship Web Portal (`astrology` on Cloudflare + Neon):**
   - Dual UX (*Grihastha Mode* + *Scholar/Acharya 21-Tool Mode*), async `202` Devanagari HTML+SVG report PDF pipeline, Razorpay checkout + Neon + email verification.
 - **Phase 1C — Decoded Veda / Upanishad / Darshana Digital Products:**

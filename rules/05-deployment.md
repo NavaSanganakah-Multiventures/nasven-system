@@ -24,10 +24,11 @@ curl health check                (fail = loud error)
 2. Every deploy ends with the API health check (`/health` must be 200/UP).
 3. A failed step aborts the deploy with a visible error — no `|| true` masking.
 
-## 2.1 Workers Deploy Sequence (primary runtime)
+## 2.1 Workers Deploy Sequence (`PARTIAL` — Primary Target Runtime)
 
 ```
 gh pr merge (Director only)  →  main
+# NOTE (KNOWN GAP): export all 4 production secrets in shell first, or use encrypted CI secrets:
 npx tsx backend/scripts/ci/prepare-worker-deploy.ts
 npx wrangler deploy -c infrastructure/cloudflare/wrangler.deploy.json
 curl https://api.nasven.com/health   (must be 200/UP)
@@ -37,8 +38,15 @@ curl https://api.nasven.com/health   (must be 200/UP)
    (`ci:run-migrations`) before the deploy, additive only (rule 04).
 2. `wrangler deploy --dry-run` (`npm run build:worker`) must pass on every PR
    before merge — it is the portability gate of rule 18.
-3. Secrets are set via GitHub Actions (`secrets-sync.yml`) or `wrangler secret put`,
-   never committed and never placed in plain `vars` (rule 07, rule 19).
+3. **Target Rule (`PLANNED` remediation in `prepare-worker-deploy.ts`):** Production
+   secrets (`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `INTERNAL_WORKER_SECRET`,
+   `MIGRATION_ADMIN_SECRET`) MUST live in encrypted Cloudflare Worker secret bindings
+   (`wrangler secret put` / GitHub Actions `secrets-sync.yml`), never in plain `vars`
+   (rule 07, rule 19). **Current Script Gap:** `backend/scripts/ci/prepare-worker-deploy.ts`
+   currently writes those keys into `config.vars` and generates random fallback keys
+   when unset; until a dedicated security PR removes plain `vars` injection and random
+   key generation, operators MUST NOT run it against live sessions without pre-exporting
+   the exact production secrets.
 4. Queue bindings are NOT used (`wrangler.jsonc` stays queue-free per PR #271);
    background scheduling uses Cron Triggers + idempotent PostgreSQL outbox ticks.
 
