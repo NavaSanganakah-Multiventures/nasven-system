@@ -123,7 +123,7 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 ### H. Navasanganakah Vedic Knowledge & Operating System (V-OS) (Rule 12)
 * **Kaal-Jnana & Muhurta Engine (`/api/v1/vedic-os/muhurta`):** Real-time in-memory calculation of Choghadiya (Amrit, Shubh, Labh, Char, etc.) and Planetary Horas without database latency.
 * **Samkhya Tri-Guna Psychometrics (`/api/v1/vedic-os/triguna`):** Analyzes behavioral dynamics across Sattva (wisdom/clarity), Rajas (velocity/execution), and Tamas (stability/archival).
-* **Vastu Shastra Spatial Intelligence (`/api/v1/vedic-os/vastu`):** Maps spaces into 16 cardinal/inter-cardinal zones. *(Legacy cross-queries into `books_invoices` and `desk_tickets` are `[DEPRECATED — Removal Scheduled D1]` per `vastu.service.ts` decoupling.)*
+* **Vastu Shastra Spatial Intelligence (`/api/v1/vedic-os/vastu`):** Maps spaces into 16 cardinal/inter-cardinal zones. *(Legacy cross-queries into `books_invoices` and `desk_tickets` were removed in Phase D1; analytics now derive from `astrology_appointments`.)*
 * **Paninian Deterministic Grammar Parser (`/api/v1/vedic-os/parser`):** Computational Sanskrit-inspired linear $O(n)$ context-free state-machine parsers replacing catastrophic backtracking regex in sub-100 microsecond execution time.
 
 ### I. Zero-Impact Marketplace & Extension Ecosystem (Legacy — DEPRECATED; Removal Planned D1–D4)
@@ -131,11 +131,11 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Write Once, Serve Everywhere:** Extensions written once are accessible across CRM (Click-to-Call, Send-WhatsApp), LMS (batch broadcasts, exam notifications), Books (payment reminders), and Desk (ticket status alerts).
 * **AES-256-GCM Sovereign Credential Vault:** Tenant configurations and vendor API secrets stored in `organization_extensions` are encrypted using in-house AES-256-GCM. Decryption occurs only at the instant of outbound dispatch.
 * **Sub-10ms Inbound Webhook Ingestion:** Inbound webhooks (`POST /api/v1/marketplace/webhooks/:slug`) verify HMAC-SHA256 signatures, parse inbound messages, and log to `extension_activity_logs` in sub-10ms.
-* **Dedicated Marketplace Portal (`frontend/apps/marketplace` on Port 3106):** 1-Click browsing, credential configuration, webhook endpoint display, and real-time communication audit trail at `marketplace.nasven.com`.
+* **Dedicated Marketplace Portal:** *(Removed in Phase D2; retained provider interfaces and the AES-256-GCM credential vault stay self-contained.)*
 
 ### J. Sovereign Offline Mobile Architecture & Delta Sync (Rule 17)
 * **100% Offline-First Mobile App (`mobile/apps/astrology_offline`):** Operates with zero internet connectivity via local SQLite (`schema.sql` v1 + additive `sync_schema.dart` v2 outbox), Pure-Dart Vedic calculations, and AES-256-GCM encrypted backups.
-* **Sovereign Delta Sync API (`/api/v1/mobile/sync/*`):** Bidirectional delta push/pull (`mobile_sync_records`, `sync_audit_logs` via migration `0054`) with strict JWT `org_id` isolation, microsecond server-clock cursors, deletion permanence, and manual conflict flagging *(legacy `crm_contacts` / `books_invoices` sync links scheduled for removal in Phase D1)*.
+* **Sovereign Delta Sync API (`/api/v1/mobile/sync/*`):** Bidirectional delta push/pull (`mobile_sync_records`, `sync_audit_logs` via migration `0054`) with strict JWT `org_id` isolation, microsecond server-clock cursors, deletion permanence, and manual conflict flagging *(legacy `crm_contacts` / `books_invoices` sync links removed in Phase D1)*.
 * **Instant Air-Gap Toggle:** Turning Cloud Sync OFF executes zero background or foreground network requests cleanly.
 
 ---
@@ -157,7 +157,6 @@ npm --prefix frontend/apps/yagya-ashram run dev -- -p 3105 # Vedic IKS Portal (P
 npm run dev:lms         # [DEPRECATED D2] Legacy LMS (Port 3101)
 npm run dev:crm         # [DEPRECATED D2] Legacy CRM (Port 3102)
 npm run dev:books       # [DEPRECATED D2] Legacy Books (Port 3103)
-npm run dev:marketplace # [DEPRECATED D2] Legacy App Directory (Port 3106)
 ```
 
 ---
