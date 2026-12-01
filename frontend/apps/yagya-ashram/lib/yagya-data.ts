@@ -177,19 +177,20 @@ export const CANONICAL_SERVICES: YagyaServiceItem[] = [
 const LEGACY_YAGYA_CLAIM_REGEX =
   /(असाध्य रोग|गंभीर व्याधि|अकाल मृत्यु|ऋण[- ]?मुक्ति|अप्रत्याशित लाभ|मुकदमे|दारिद्रय|तत्काल मुक्ति|संतान सुख|आरोग्य एवं दीर्घायु)/;
 
+const STRICT_MEDICAL_MIRACLE_REGEX =
+  /(असाध्य रोग|गंभीर व्याधि|अकाल मृत्यु|तत्काल मुक्ति|चमत्कार)/;
+
 export function mapApiServicesToItems(apiServices: ApiYagyaService[]): YagyaServiceItem[] {
   if (!apiServices || apiServices.length === 0) return CANONICAL_SERVICES;
   const sanitized = apiServices
     .map((s): YagyaServiceItem | null => {
       const canonical = CANONICAL_SERVICES.find((c) => c.id === s.id);
       const benefits = Array.isArray(s.benefits) ? s.benefits : [];
-      const hasLegacyClaim = LEGACY_YAGYA_CLAIM_REGEX.test(
-        [s.name, s.tagline, s.description, ...benefits].join(' ')
-      );
-      if (canonical && hasLegacyClaim) {
+      const combinedText = [s.name, s.tagline, s.description, ...benefits].join(' ');
+      if (canonical && LEGACY_YAGYA_CLAIM_REGEX.test(combinedText)) {
         return canonical;
       }
-      if (hasLegacyClaim) {
+      if (!canonical && STRICT_MEDICAL_MIRACLE_REGEX.test(combinedText)) {
         return null;
       }
       return {

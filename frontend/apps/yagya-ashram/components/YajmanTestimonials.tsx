@@ -51,7 +51,7 @@ const CANONICAL_TESTIMONIALS: TestimonialItem[] = [
 ];
 
 const LEGACY_TESTIMONIAL_REGEX =
-  /(चमत्कार|डॉक्टरों के आश्चर्य|गंभीर स्वास्थ्य|ऋण[- ]?मुक्ति|संतान सुख|आरोग्य एवं दीर्घायु|बंद पड़े मार्ग)/;
+  /(असाध्य रोग|गंभीर व्याधि|अकाल मृत्यु|चमत्कार|डॉक्टरों के आश्चर्य|गंभीर स्वास्थ्य|ऋण[- ]?मुक्ति|अप्रत्याशित लाभ|मुकदमे|दारिद्रय|तत्काल मुक्ति|संतान सुख|आरोग्य एवं दीर्घायु|बंद पड़े मार्ग)/;
 
 export function YajmanTestimonials() {
   const [testimonials, setTestimonials] = useState<TestimonialItem[]>(CANONICAL_TESTIMONIALS);
