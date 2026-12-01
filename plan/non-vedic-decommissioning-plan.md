@@ -3,7 +3,7 @@
 **Company:** `NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED` | **Brand:** `NASVEN`  
 **CIN:** `U62011MP2026OPC087708` | **NIC Code:** `62011` | **DPIIT:** `DIPP291795`  
 **Director & Founder:** Acharya Pandit Dheerendra Tripathi ("Sir")  
-**Overall Execution Status (`Rule 06 §4.5`):** **PARTIAL** — `D0` rules alignment is complete; `D1` auth decoupling has started. No schema table has been dropped yet.  
+**Overall Execution Status (`Rule 06 §4.5`):** **PARTIAL** — `D0` rules alignment and `D1` application decoupling are complete; `D2`–`D4` deletions are `PLANNED`. No schema table has been dropped yet.  
 **Rollback for this Plan:** Single `git revert`; zero runtime or schema effect until individual PRs D1–D4 execute.
 
 > **Naming note:** `D0–D4` are decommissioning-phase labels only. They have **no relation to Cloudflare D1**. NASVEN uses **Neon PostgreSQL exclusively** (Hyperdrive on Cloudflare Workers, local PostgreSQL on the VPS); Cloudflare D1 is not a dependency and is forbidden under `Rule 18`.
