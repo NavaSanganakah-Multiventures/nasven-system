@@ -29,25 +29,17 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
     if (step === 'OTP') setTimeout(() => otpInputRef.current?.focus(), 100);
   }, [step]);
 
-  const isPortal = typeof window !== 'undefined' && window.location.hostname.includes('portal');
-
   const verifyAndProceed = (token: string, user: any, refreshToken?: string) => {
     let isSuper = user?.isSuperAdmin === true;
-    let role = user?.role;
     if (!isSuper) {
       try {
         const p = JSON.parse(atob(token.split('.')[1]));
         isSuper = p?.isSuperAdmin === true;
-        role = p?.role;
       } catch {
         isSuper = false;
       }
     }
-    if (isPortal && !isSuper && role !== 'OWNER' && role !== 'ADMIN') {
-      setError('पहुँच अस्वीकृत: केवल अधिकृत क्लाइंट ओनर या एडमिन ही प्रवेश कर सकते हैं।');
-      return;
-    }
-    if (!isPortal && !isSuper) {
+    if (!isSuper) {
       setError('पहुँच अस्वीकृत: केवल अधिकृत सुपरएडमिन ही प्रवेश कर सकते हैं।');
       return;
     }
@@ -135,14 +127,12 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
             {step === 'OTP' ? <KeyRound className="w-6 h-6 text-amber-400 animate-pulse" /> : <Shield className="w-6 h-6 text-amber-400" />}
           </div>
           <h2 className="text-xl font-bold font-serif text-slate-100 tracking-tight">
-            {step === 'OTP' ? 'द्वि-चरणीय सुरक्षा सत्यापन (2FA OTP)' : isPortal ? 'NASVEN क्लाइंट डिप्लॉयमेंट व इंटीग्रेशन पोर्टल' : 'NASVEN मास्टर सुपरएडमिन कंसोल'}
+            {step === 'OTP' ? 'द्वि-चरणीय सुरक्षा सत्यापन (2FA OTP)' : 'NASVEN मास्टर सुपरएडमिन कंसोल'}
           </h2>
           <p className="text-xs text-slate-400 leading-relaxed">
             {step === 'OTP'
               ? `आपके अधिकृत ईमेल (${email.trim()}) पर भेजा गया 6-अंकीय सत्यापन कोड दर्ज करें।`
-              : isPortal
-                ? 'क्लाइंट डिलीवरेबल्स, गिटहब व क्लाउडफ्लेयर इंटीग्रेशन वॉल्ट'
-                : 'नवसंगणकः मल्टीवेंचर्स (ओपीसी) प्राइवेट लिमिटेड के केंद्रीय प्रबंधन पोर्टल में प्रवेश करें।'}
+              : 'नवसंगणकः मल्टीवेंचर्स (ओपीसी) प्राइवेट लिमिटेड के केंद्रीय प्रबंधन पोर्टल में प्रवेश करें।'}
           </p>
         </div>
 
