@@ -23,7 +23,7 @@
 ## 2. Declarative Table Partitioning Law (घोषणात्मक विभाजन)
 
 1. **High-Volume Transactional Tables:**
-   Tables scaling beyond tens of millions of records (such as `books_invoices`, `lms_daily_attendance`, `desk_ticket_messages`, `system_jobs`) must be partitioned:
+   Tables scaling beyond tens of millions of records (such as `astrology_appointments`, `mobile_sync_records`, `security_audit_logs`, `system_jobs`) must be partitioned:
    - **Hash Partitioning:** `PARTITION BY HASH (org_id)` across 64 or 128 sub-tables for even tenant distribution.
    - **Range Partitioning:** `PARTITION BY RANGE (created_at)` by year/quarter for historical append-heavy audit streams.
 2. **Partition Pruning:**
@@ -61,7 +61,7 @@
 ## 5. Zero-Copy In-Database Federation
 
 1. **Direct Relational Joins over API Waterfalls:**
-   Cross-module data linking (LMS courses, Books invoices, CRM contacts, Desk tickets) must utilize indexed relational foreign keys within PostgreSQL rather than chained microservice HTTP waterfalls.
+   Cross-module data linking (Astrology consultations, Razorpay orders/payments, Vedic OS profiles, `media_files`) must utilize indexed relational foreign keys within PostgreSQL rather than chained microservice HTTP waterfalls.
 2. **Zero Data Duplication:**
    A contact, student, or client identity must never be copied across separate tables; domain modules reference the single source of truth via relational views.
 

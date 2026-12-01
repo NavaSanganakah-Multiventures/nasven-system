@@ -20,10 +20,8 @@ We strictly reject fragmented multi-database silos and fragile external webhook 
 
 ### 2.1 Kal-Znyana & Muhurta Engine (Vedanga Jyotish)
 1. **Zero-Database Ephemeris Compute:** Calculate real-time planetary transits, Nirayana longitudes, D-10 Dashamsha charts, and Shodashvarga in memory without database latency.
-2. **Operational Enterprise Synchronization:**
-   - **CRM Deals:** Calculate optimal negotiation and contract signing muhurtas (e.g. Amrit, Shubh, Labh Choghadiyas, auspicious Tithis, and Yogakaraka transits).
-   - **Books Invoicing:** Auto-tag invoices and settlements with financial stability muhurtas (Sthira Lagna, Kubera/Mercury hora).
-   - **LMS Vidyarambha:** Dynamic batch onboarding synchronized with Saraswati / Brihaspati yogas and pushya nakshatra.
+2. **Consultancy & Panchang Synchronization:**
+   - Synchronize Acharya consultations, Panchang events, and study modules cleanly with Choghadiya, Hora, and Nakshatra timings (`vedic-os/muhurta`). *(Legacy CRM Deal / Books Invoice / LMS batch synchronization examples are deprecated under Rule 20 §4.2.)*
 3. **Sub-millisecond Algorithms:** Fast astronomical math leveraging RAM caches, PostgreSQL mathematical functions, or Python FastAPI math workers.
 
 ### 2.2 Triguna Psychometrics (Samkhya Philosophy)
@@ -31,8 +29,8 @@ We strictly reject fragmented multi-database silos and fragile external webhook 
    - **Sattva (सत्त्व - Balance, Wisdom, Harmony):** High cognitive clarity, research, auditing, deep strategic tasks.
    - **Rajas (रजस् - Energy, Action, Passion):** High velocity, sales execution, urgent negotiations, outreach.
    - **Tamas (तमस् - Inertia, Lethargy, Stability):** Routine tasks, archival, repetitive operations, long-term endurance.
-2. **Autonomous Dynamic Scoring:** HRMS, LMS, and Desk systems analyze responsiveness, focus duration, velocity, error rates, and task completion times to build an autonomous Triguna Profile Score (`sattva_score`, `rajas_score`, `tamas_score`).
-3. **Right-Fit Task Allocation:** Tickets, deals, and courses are assigned to team members based on psychometric gunas resonance.
+2. **Autonomous Self-Reflection Scoring:** Triguna evaluation tracks responsiveness, focus duration, clarity, and cadence telemetry into `user_triguna_profiles` (`sattva_score`, `rajas_score`, `tamas_score`) purely for personal reflection and educational study *(legacy cross-module dependencies on LMS and Desk retiring across Phases D1–D3)*.
+3. **Constructive Balance Recommendations:** Highlights Sattva/Rajas/Tamas equilibrium and contemplative daily practices cleanly under Rule 20 framing.
 
 ### 2.3 Vastu Shastra Spatial Relational Intelligence
 1. **Spatial Relational Quadrants:** Organizations map their physical workplace or campus into 16 cardinal/inter-cardinal spatial zones:
@@ -45,7 +43,7 @@ We strictly reject fragmented multi-database silos and fragile external webhook 
    - **Vayavya (वायव्य - North-West, Air/Movement/Sales):** Sales dispatch, customer support, marketing.
    - **Uttar (उत्तर - North, Mercury/Kubera/Treasury):** Accounts, treasury, receivables.
    - **Brahmasthan (ब्रह्मस्थान - Center, Ether/Void):** Open gathering space, energy circulation.
-2. **Cross-Module Energy Remediation:** Cross-analyze Books cash-flow patterns against the Agneya/Uttar layout and Desk employee stress indices against workplace seating coordinates.
+2. **Pure Spatial Panchamahabhuta Diagnostics:** Analyze 16 cardinal/inter-cardinal direction zones and Panchamahabhuta geometry cleanly in memory/Vastu tables (`organization_vastu_zones`). *(Legacy `vastu.service.ts` cross-queries on `books_invoices` and `desk_tickets` are scheduled for removal in Phase D1.)*
 
 ### 2.4 Paninian Deterministic Parsing (Computational Sanskrit)
 1. **Context-Free Grammar (CFG) Parsing:** Replace slow, backtracking regexes with deterministic state-machine parsers inspired by Maharishi Panini's *Ashtadhyayi* Sutras (Pratyahara logic).

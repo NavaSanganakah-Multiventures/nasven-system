@@ -42,7 +42,7 @@
    ```bash
    sudo bash infrastructure/scripts/vps-disaster-restore.sh [SNAPSHOT_PATH]
    ```
-3. **5-Minute RTO (Recovery Time Objective):** स्क्रिप्ट स्वतः डेटाबेस, फाइल्स, SSL और सभी 10 PM2 ऐप्स को चालू करेगी।
+3. **5-Minute RTO (Recovery Time Objective):** स्क्रिप्ट स्वतः डेटाबेस, फाइल्स, SSL और सभी सक्रिय Vedic व Core PM2 सेवाओं को चालू करेगी। *(Legacy CRM/Books/LMS PM2 apps retire in Phase D2.)*
 4. **Cloudflare DNS Failover:** बहाली के बाद Cloudflare DNS A-Record को नए VPS IP पर स्विच करना ही अंतिम कदम होगा।
 
 ---

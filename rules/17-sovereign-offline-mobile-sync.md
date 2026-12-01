@@ -10,8 +10,7 @@
 1. **Unified Sovereign Monorepo:**
    All native and cross-platform mobile applications (Flutter / Pure Dart / SQLite) reside strictly inside the master `nasven-system` monorepo under `mobile/apps/`:
    - `mobile/apps/astrology_offline` (Aditya Anveshan Jyotish — 100% offline ephemeris & consultations)
-   - `mobile/apps/crm_offline` (NASVEN Sovereign CRM — field sales, lead capture, client profiles)
-   - `mobile/apps/books_offline` (NASVEN Accounting — offline receipts, billing, expense tracking)
+   *(Legacy non-Vedic targets `crm_offline` and `books_offline` were not built as apps and are scheduled for full sync removal across Phases D1–D4 under Rule 20 §4.2.)*
 2. **Shared Mobile Packages (`mobile/packages/`):**
    Reusable logic, local SQLite schema sync abstractions, UI components, and protocol adapters reside in `mobile/packages/` to ensure zero code duplication.
 3. **No External App Silos:**
@@ -26,7 +25,7 @@
 2. **Local Sovereign Database (SQLite):**
    All business data, local client registries, calculation engines (e.g. Pure-Dart ephemeris, Swiss Ephemeris data files, Lagna, D1-D9 charts, Vimshottari dasha, Panchang), and cache reside entirely within the local SQLite database on the user's device.
 3. **Sub-10ms Local Execution:**
-   Creating a client record, generating a horoscope, logging a CRM lead, or drafting an invoice executes in memory and local disk in under 10ms with zero network latency or spinner blocks.
+   Creating a client consultation record, generating a horoscope, or drafting a session note executes in memory and local disk in under 10ms with zero network latency or spinner blocks.
 
 ---
 
@@ -71,12 +70,11 @@
 
 ---
 
-## 5. Cross-Module Seamless Unified Experience
+## 5. Self-Contained Vedic Mobile & Billing Sync (`Phase D1 Decoupling`)
 
-1. **Astrology to CRM & Books Mesh:**
-   - When an astrologer saves an offline client consultation in `astrology_offline` and sync is enabled:
-     - The client profile links to `crm_contacts` in the central VPS PostgreSQL database under that user's `org_id`.
-     - Consultation fees or dakshina entries automatically map into `books_invoices` or cash ledgers.
+1. **Pure Astrology Consultation & Payment Mesh:**
+   - Offline client consultations stored in `astrology_offline` sync solely to dedicated Vedic consultation/client records (`astrology_appointments` / `mobile_sync_records`) and core Razorpay billing tables under `org_id`.
+   - Legacy coupling to `crm_contacts`, `crm_deals`, `books_invoices`, `crm_repository.dart`, and `sqlite_sync_queue.dart` `books_invoices` special-casing MUST be removed in Phase **D1** (`Rule 09 §2.4`).
 2. **Unified Sovereign Identity:**
    - The user logs in with their universal NASVEN account credentials.
    - The mobile application binds to the active `org_id`.
