@@ -50,11 +50,11 @@ export function Footer({ onOpenSSO, onOpenVision, onOpenLegal }: FooterProps) {
               <div className="pt-2 border-t border-slate-800/80 text-[11px] font-mono space-y-1">
                 <div>
                   <span className="text-slate-400">Hub: </span>
-                  <a href="mailto:info@nusven.com" className="text-cyan-300 hover:underline">info@nusven.com</a>
+                  <a href="mailto:info@nasven.com" className="text-cyan-300 hover:underline">info@nasven.com</a>
                 </div>
                 <div>
                   <span className="text-slate-400">Parent: </span>
-                  <a href="mailto:info@navasanganaka.com" className="text-cyan-300 hover:underline">info@navasanganaka.com</a>
+                  <a href="mailto:info@navasanganakah.com" className="text-cyan-300 hover:underline">info@navasanganakah.com</a>
                 </div>
               </div>
             </div>
