@@ -73,11 +73,11 @@ Every new curated Vedic/Upanishad/Samskara database table and public endpoint in
 
 See [vedic-science-online-products-blueprint.md](./vedic-science-online-products-blueprint.md) for detailed decoding of **Vedas, Vedangas, Upanishads & Shad-Darshana**.
 
-- **Phase 1A — Legal, Brand & Compliance Hygiene (`URGENT`):**
-  1. Fix `nasven-site/components/Footer.tsx` emails (`info@nusven.com` / `info@navasanganaka.com` -> `info@navasanganakah.com`).
-  2. Remove `"NASA"` copy and `"ratna/remedy"` phrasing across `frontend/apps/astrology` (`page.tsx`, `ToolShell.tsx`, `ConsultationBanner.tsx`, `report/page.tsx`, `MODULE_GUIDE.md`); add verbatim `GLOBAL_FOOTER_DISCLAIMER` to `astrology` and `yagya-ashram` footers; enforce `RESEARCH_OUTPUT_NOTICE` on all calculators including *Prashna* and *Nashta Jataka*.
-  3. Neutralize OPC `#donation` / *annadanam* / *vidyadan* payment UI in `yagya-ashram` (`DonationSection.tsx`, `AshramDarshan.tsx`, `Navbar.tsx`) per `Rule 20 §2.2`.
-  4. Consolidate `Rule 18` runtime selection (`secrets` adapter + `core/runtime/index.ts`) across the backend (`rules/02`, `rules/09`, `rules/12`, `rules/18`, `rules/20`, and `README.md` aligned) and remove plaintext `config.vars` / ephemeral random-key secret fallback in `prepare-worker-deploy.ts` (`Rule 05 §2.1`).
+- **Phase 1A — Legal, Brand & Compliance Hygiene (`IMPLEMENTED` for site/astrology/yagya-ashram/Worker-secrets; `Rule 18` unification remaining):**
+  1. Fix `nasven-site/components/Footer.tsx` emails (`info@nusven.com` / `info@navasanganaka.com` -> `info@navasanganakah.com`). *(Merged `#294`)*
+  2. Remove `"NASA"` copy and `"ratna/remedy"` phrasing across `frontend/apps/astrology` & PDF renderer; add verbatim `GLOBAL_FOOTER_DISCLAIMER` & `RESEARCH_OUTPUT_NOTICE`. *(Merged `#295`)*
+  3. Neutralize OPC `#donation` / *annadanam* / *vidyadan* payment UI and add `HTTP 410` cutoff + `0057` sync in `yagya-ashram`. *(Merged `#296`)*
+  4. Consolidate `Rule 18` runtime selection (`secrets` adapter + `core/runtime/index.ts`) across the backend (`rules/02`, `rules/05`, `rules/09`, `rules/12`, `rules/18`, `rules/20`, `README.md` aligned; Worker plaintext `config.vars` & random secret fallback removed per `Rule 05 §2.1`).
 - **Phase 1B — Flagship Web Portal (`astrology` on Cloudflare + Neon):**
   - Dual UX (*Grihastha Mode* + *Scholar/Acharya 21-Tool Mode*), async `202` Devanagari HTML+SVG report PDF pipeline, Razorpay checkout + Neon + email verification.
 - **Phase 1C — Decoded Veda / Upanishad / Darshana Digital Products:**

@@ -28,9 +28,10 @@ curl health check                (fail = loud error)
 
 ```
 gh pr merge (Director only)  →  main
-# NOTE (KNOWN GAP): export all 4 production secrets in shell first, or use encrypted CI secrets:
 npx tsx backend/scripts/ci/prepare-worker-deploy.ts
 npx wrangler deploy -c infrastructure/cloudflare/wrangler.deploy.json
+# Once initially or upon rotation (never in plain config.vars):
+npx tsx backend/scripts/ci/sync-worker-secrets.ts --config=infrastructure/cloudflare/wrangler.deploy.json
 curl https://api.nasven.com/health   (must be 200/UP)
 ```
 
@@ -38,15 +39,17 @@ curl https://api.nasven.com/health   (must be 200/UP)
    (`ci:run-migrations`) before the deploy, additive only (rule 04).
 2. `wrangler deploy --dry-run` (`npm run build:worker`) must pass on every PR
    before merge — it is the portability gate of rule 18.
-3. **Target Rule (`PLANNED` remediation in `prepare-worker-deploy.ts`):** Production
-   secrets (`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `INTERNAL_WORKER_SECRET`,
-   `MIGRATION_ADMIN_SECRET`) MUST live in encrypted Cloudflare Worker secret bindings
-   (`wrangler secret put` / GitHub Actions `secrets-sync.yml`), never in plain `vars`
-   (rule 07, rule 19). **Current Script Gap:** `backend/scripts/ci/prepare-worker-deploy.ts`
-   currently writes those keys into `config.vars` and generates random fallback keys
-   when unset; until a dedicated security PR removes plain `vars` injection and random
-   key generation, operators MUST NOT run it against live sessions without pre-exporting
-   the exact production secrets.
+3. All Worker runtime secrets (`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`,
+   `INTERNAL_WORKER_SECRET`, `MIGRATION_ADMIN_SECRET`, `LIVEKIT_API_KEY`,
+   `LIVEKIT_API_SECRET`, `PORTAL_ENCRYPTION_KEY`, `SMTP_USER`, `SMTP_PASS`,
+   `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`) live
+   exclusively in encrypted Cloudflare Worker secret bindings (`wrangler secret put`
+   via `sync-worker-secrets.ts` invoked by both `deploy-worker.yml` and
+   `secrets-sync.yml`), never in plain `vars` (rule 07, rule 19). `prepare-worker-deploy.ts`
+   rejects any protected secret key in `config.vars` (even empty strings) and never
+   generates ephemeral random signing keys when env vars are unset. CI/VPS-only
+   credentials (`NASVEN_DB_PASSWORD`, `NEON_DATABASE_URL`, `CLOUDFLARE_API_TOKEN`)
+   are likewise blocked in `config.vars` and never pushed to the Worker.
 4. Queue bindings are NOT used (`wrangler.jsonc` stays queue-free per PR #271);
    background scheduling uses Cron Triggers + idempotent PostgreSQL outbox ticks.
 
