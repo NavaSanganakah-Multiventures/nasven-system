@@ -56,6 +56,13 @@ export class EventDispatcher {
         'Outbox events drained without AI Staff policy execution',
         ['outcome']
       );
+      // Deprecated alias: keeps the retired AI-staff series name visible for one
+      // release so external dashboards do not silently go blank. Removed in D3.
+      const legacyCounter = metrics.counter(
+        'nasven_ai_policy_runs_total',
+        'Deprecated: outbox events drained after AI Staff policy retirement',
+        ['outcome']
+      );
       const events = await EventBus.claimBatch(20);
       result.claimed = events.length;
 
@@ -63,10 +70,12 @@ export class EventDispatcher {
         try {
           await EventBus.markDone(event.id);
           counter.inc({ outcome: 'drained' });
+          legacyCounter.inc({ outcome: 'retired_no_policy' });
         } catch (err: any) {
           result.failed++;
           await EventBus.markFailed(event.id, err?.message || 'drain failed');
           counter.inc({ outcome: 'failed' });
+          legacyCounter.inc({ outcome: 'failed' });
           logger.error('event_drain_failed', {
             event_id: event.id,
             event_type: event.event_type,
