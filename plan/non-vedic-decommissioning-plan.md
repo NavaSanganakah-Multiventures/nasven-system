@@ -39,7 +39,8 @@ Sever all active imports and SQL dependencies inside retained modules so Vedic a
    - **Vastu (`IMPLEMENTED`):** `vedic-os/vastu.service.ts` no longer reads `books_invoices` or `desk_tickets`; its financial and stress analytics now derive from `astrology_appointments`, and the admin labels no longer mention Books/Desk.
    - **Event dispatcher (`IMPLEMENTED`):** `core/events/event.dispatcher.ts` no longer imports `ai-staff` or executes policies; it drains the transactional outbox so the queue stays clean until the producers retire in D3. A deprecated `nasven_ai_policy_runs_total` alias keeps external dashboards from going blank until D3.
    - **Contact resolver (`IMPLEMENTED`):** `core/mesh/contact-resolver.ts` no longer queries `crm_contacts`; it keeps only the pure `isUuid` / `asContactId` guards, and the retiring Desk/LMS/Plivo callers link an explicit UUID only.
-   - **Mock DB (`PLANNED`):** Decouple LMS-specific query emulation and seeds from `core/db/{mock-store,mock-seeds}.ts`.
+   - **Integrations webhook (`IMPLEMENTED`):** `integrations/incoming-webhook.controller.ts` writes only to `organization_webhook_logs`; it no longer inserts into `crm_contacts` or `desk_tickets`.
+   - **Mock DB (`PLANNED`, D3):** LMS query emulation and seeds stay until the LMS module is removed; deleting them now would break the retiring endpoints in sandbox mode.
    - **Admin panels:** `ai-staff` copilot panel removed (`IMPLEMENTED`); the `portal` panel route/view and host mode are removed (`IMPLEMENTED`), with the orphaned `views/portal/*` helper files `PLANNED` for deletion.
 
 ### Phase D2 — Frontend Apps & Infrastructure Removal (`PLANNED`)

@@ -130,12 +130,13 @@ async function runTests() {
   assert.ok(webhook.incoming_token.startsWith('inc_'), 'Incoming token must start with inc_');
   console.log('   Webhook created. Incoming token:', webhook.incoming_token);
 
-  // 7. Test Inbound Webhook Ingestion (CRM Lead Capture)
-  console.log('\n7. Testing inbound webhook lead ingestion...');
+  // 7. Test Inbound Webhook Ingestion (generic audit-only)
+  console.log('\n7. Testing inbound webhook generic ingestion...');
   const incomingRes = await fetch(`${BASE_URL}/api/v1/integrations/incoming/${webhook.incoming_token}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      action: 'ingest',
       firstName: 'Shri Ram',
       lastName: 'Prasad',
       email: `ram.${stamp}@ayodhya.test`,
@@ -145,9 +146,10 @@ async function runTests() {
   assert.equal(incomingRes.status, 201, 'Inbound webhook ingestion must return 201');
   const incomingData = await incomingRes.json();
   assert.equal(incomingData.success, true);
-  assert.equal(incomingData.data.action, 'create_contact');
-  assert.equal(incomingData.data.result.contact.first_name, 'Shri Ram');
-  console.log('   Inbound contact ingested directly into CRM:', incomingData.data.result.contact.id);
+  assert.equal(incomingData.data.action, 'ingest');
+  assert.equal(incomingData.data.result.type, 'generic');
+  assert.equal(incomingData.data.result.payload.firstName, 'Shri Ram');
+  console.log('   Inbound payload logged without a CRM/Desk write');
 
   // 8. Test Webhook Dispatch & Audit Logging
   console.log('\n8. Testing outbound test dispatch and audit logging...');
