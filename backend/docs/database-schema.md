@@ -10,7 +10,7 @@
 * Every transactional and operational table enforces an `org_id UUID NOT NULL` column referencing `organizations(id)`.
 * Composite B-Tree indexes on `(org_id, created_at DESC)` and `(org_id, status)` ensure linear scale for millions of organizations.
 * Dependent records (sessions, OTPs, contacts, course lessons, tickets) strictly enforce `ON DELETE CASCADE`.
-* Financial ledger records (`books_invoices`) enforce `ON DELETE RESTRICT` with soft-deletion (`is_deleted = TRUE, deleted_at = NOW()`).
+* Core billing receipts (`billing_invoices`) enforce `ON DELETE RESTRICT` and are immutable financial records; the retiring `books_invoices` ledger keeps soft-deletion (`is_deleted = TRUE, deleted_at = NOW()`) until the Phase D4 safe-drop.
 
 ---
 
@@ -202,6 +202,30 @@
 | `end_date` | `TIMESTAMPTZ` | NULLABLE | Expiry / Renewal timestamp |
 | `custom_features_override` | `JSONB` | NOT NULL DEFAULT `'[]'` | Tenant-specific unlocked features |
 | `custom_quotas_override` | `JSONB` | NOT NULL DEFAULT `'{}'` | Tenant-specific quota boosts |
+
+### `billing_invoices` (Core Subscription & GST Receipts, Migration 0058)
+| Column | Type | Constraints | Description |
+|---|---|---|---|
+| `id` | `UUID` | PRIMARY KEY DEFAULT `gen_random_uuid()` | Receipt Identifier |
+| `org_id` | `UUID` | NOT NULL FK `organizations(id)` ON DELETE RESTRICT | Billed Organization |
+| `invoice_number` | `VARCHAR(80)` | NOT NULL, UNIQUE `(org_id, invoice_number)` | Human-readable receipt number |
+| `customer_name` | `VARCHAR(150)` | NOT NULL | Billed customer / tenant name |
+| `customer_email` | `VARCHAR(150)` | NULL | Receipt delivery email |
+| `subtotal_amount` | `NUMERIC(14,2)` | NOT NULL DEFAULT `0.00` | Plan amount before tax |
+| `tax_amount` | `NUMERIC(14,2)` | NOT NULL DEFAULT `0.00` | GST component (18% of plan amount) |
+| `total_amount` | `NUMERIC(14,2)` | NOT NULL DEFAULT `0.00` | Invoice total (unchanged legacy semantics) |
+| `paid_amount` | `NUMERIC(14,2)` | NOT NULL DEFAULT `0.00` | Amount received |
+| `currency` | `VARCHAR(10)` | NOT NULL DEFAULT `'INR'` | ISO 4217 currency |
+| `status` | `VARCHAR(30)` | NOT NULL DEFAULT `'DRAFT'` | `DRAFT` / `ISSUED` / `PARTIALLY_PAID` / `PAID` / `CANCELLED` |
+| `line_items` | `JSONB` | NOT NULL DEFAULT `'[]'` | Receipt line items |
+| `source_module` | `VARCHAR(50)` | NOT NULL DEFAULT `'subscriptions'` | Producing module |
+| `source_ref_id` | `VARCHAR(100)` | NULL | Source record (e.g. subscription id) |
+| `payment_method` | `VARCHAR(50)` | NULL | `ONLINE`, `BANK_TRANSFER`, etc. |
+| `paid_at` | `TIMESTAMPTZ` | NULL | Payment timestamp |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT `CURRENT_TIMESTAMP` | Creation timestamp |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT `CURRENT_TIMESTAMP` | Update timestamp |
+
+Indexes: `idx_billing_invoices_org_created`, `idx_billing_invoices_org_status`, `idx_billing_invoices_source`.
 
 ### `organization_smtp_settings` (Dual-Zone In-House Tenant SMTP)
 | Column | Type | Constraints | Description |

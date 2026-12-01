@@ -93,3 +93,8 @@ CREATE INDEX IF NOT EXISTS idx_astro_consult_services_org ON astrology_consultat
 CREATE INDEX IF NOT EXISTS idx_astro_appointments_org_created ON astrology_appointments (org_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_astro_appointments_user ON astrology_appointments (org_id, user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_astro_appointments_slot ON astrology_appointments (org_id, preferred_date, preferred_slot, status);
+
+-- Core Billing Invoices (migration 0058)
+CREATE INDEX IF NOT EXISTS idx_billing_invoices_org_created ON billing_invoices (org_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_billing_invoices_org_status ON billing_invoices (org_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_billing_invoices_source ON billing_invoices (org_id, source_module, source_ref_id);
