@@ -38,7 +38,7 @@ export function AshramProjects({ onOpenShiksha }: AshramProjectsProps) {
       subtitle: 'षोडश संस्कार, वेदांग व सात्विक जीवन-दर्शन ज्ञानकोश',
       desc: 'वैदिक संस्कृति, मंत्रार्थ-बोध एवं सात्विक दिनचर्या के प्रामाणिक अध्ययन हेतु डिजिटल भारतीय ज्ञान परंपरा (IKS) प्रकल्प।',
       icon: Utensils,
-      metric: '५००+ थाल नित्य प्रसाद',
+      metric: 'षोडश संस्कार ज्ञान',
       accent: 'border-orange-500/30 text-orange-400',
     },
     {
