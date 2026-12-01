@@ -11,7 +11,6 @@ import { HostingDomainsView } from '@/components/admin/views/hosting-domains-vie
 import { VerificationQueueView } from '@/components/admin/views/verification-queue-view';
 import { VedicOsView } from '@/components/admin/views/vedic-os-view';
 import { IntegrationsView } from '@/components/admin/views/integrations-view';
-import { AiCopilotView } from '@/components/admin/views/ai-copilot-view';
 import { DisasterRecoveryView } from '@/components/admin/views/disaster-recovery-view';
 import { JobsTelemetryView } from '@/components/admin/views/jobs-telemetry-view';
 import { SecuritySessionsView } from '@/components/admin/views/security-sessions-view';
@@ -94,8 +93,6 @@ export function AdminViewsRouter({
       );
     case 'client-portal':
       return <ClientPortalView token={token} tenants={tenants} />;
-    case 'ai-copilot':
-      return <AiCopilotView token={token} />;
     case 'vedic-os':
       return <VedicOsView token={token} />;
     case 'integrations':

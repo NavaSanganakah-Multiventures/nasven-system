@@ -18,7 +18,6 @@ import {
   HardDriveDownload,
   Cpu,
   ShieldCheck,
-  Bot,
   Rocket,
 } from 'lucide-react';
 
@@ -34,7 +33,6 @@ export function AdminSidebar({ activeTab, onTabChange, isSuperAdmin = true }: Ad
   const allNavItems = [
     { id: 'client-portal', label: 'Client Portal (डिप्लॉय)', icon: Rocket },
     { id: 'overview', label: 'Master Overview', icon: LayoutDashboard },
-    { id: 'ai-copilot', label: 'AI Staff Copilot (चैट)', icon: Bot },
     { id: 'vedic-os', label: 'वैदिक V-OS Engine', icon: Sparkles },
     { id: 'tenants', label: 'Tenant Organizations', icon: Building2 },
     { id: 'disaster-recovery', label: 'Disaster Recovery', icon: HardDriveDownload },
