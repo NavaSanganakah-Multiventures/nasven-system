@@ -26,7 +26,7 @@ export function YagyaBookingModal({ initialYagyaId, isOpen, onClose }: YagyaBook
   const [phone, setPhone] = useState('');
   const [date, setDate] = useState('');
   const [address, setAddress] = useState('');
-  const [purpose, setPurpose] = useState('स्वास्थ्य, सुख-समृद्धि एवं शांति');
+  const [purpose, setPurpose] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [token, setToken] = useState('YA-108108');
   const [loading, setLoading] = useState(false);
@@ -98,7 +98,7 @@ export function YagyaBookingModal({ initialYagyaId, isOpen, onClose }: YagyaBook
       `*नक्षत्र/राशि:* ${nakshatra || 'विहित'} / ${rashi || 'विहित'}`,
       `*यज्ञ प्रकार:* ${selectedYagya.name}`,
       `*संकल्प तिथि:* ${formatHindiDate(date)}`,
-      `*मनोकामना/उद्देश्य:* ${purpose}`,
+      `*संकल्प उद्देश्य:* ${purpose || 'मानसिक शांति, स्वाध्याय एवं सात्विक जीवन'}`,
       `*संपर्क:* ${phone}`,
       `*नगर / संदर्भ स्थान:* ${address || 'ऑनलाइन डिजिटल परामर्श'}`, '',
       '_हरिः ॐ तत्सत् | यज्ञो वै श्रेष्ठतमं कर्म_',
@@ -217,7 +217,7 @@ export function YagyaBookingModal({ initialYagyaId, isOpen, onClose }: YagyaBook
                 <p><strong>यजमान:</strong> {fullName} (आत्मज: {parentName})</p>
                 <p><strong>गोत्र:</strong> {gotra} | <strong>नक्षत्र/राशि:</strong> {nakshatra || 'विहित'} / {rashi || 'विहित'}</p>
                 <p><strong>अनुष्ठान:</strong> <span className="text-amber-400 font-bold">{selectedYagya.name}</span></p>
-                <p><strong>तिथि:</strong> {formatHindiDate(date)} | <strong>मनोकामना:</strong> {purpose}</p>
+                <p><strong>तिथि:</strong> {formatHindiDate(date)} | <strong>उद्देश्य:</strong> {purpose || 'मानसिक शांति, स्वाध्याय एवं सात्विक जीवन'}</p>
               </div>
               <p className="text-[10px] text-amber-200/60 italic pt-2 border-t border-amber-500/20 font-serif">
                 “मम आत्मनः श्रुतिस्मृतिपुराणोक्त फलप्राप्त्यर्थं श्रीपरमेश्वरप्रीत्यर्थं च पावन यज्ञ अनुष्ठानम् अहं करिष्ये॥”
