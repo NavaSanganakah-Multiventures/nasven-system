@@ -28,7 +28,7 @@ import { OVERDUE_INVOICE_STATUSES } from '../services/core-api/src/modules/ai-st
 import { asContactId } from '../services/core-api/src/modules/marketplace/plivo.service';
 import { classifyIntent } from '../services/core-api/src/modules/ai-staff/ai-copilot.intents';
 import { localDateString } from '../services/core-api/src/core/time/org-clock';
-import { isUuid, resolveContactIdForUser } from '../services/core-api/src/core/mesh/contact-resolver';
+import { isUuid } from '../services/core-api/src/core/mesh/contact-resolver';
 
 let passed = 0;
 let failed = 0;
@@ -128,8 +128,8 @@ async function testResolverGuards() {
   assert(isUuid('3f2b8c1e-9d4a-4f6b-8a11-2c7d9e5b4a10'), 'A canonical UUID passes');
   assert(!isUuid('lead_12345'), 'A lead id is not a UUID');
   assert(
-    (await resolveContactIdForUser(ORG, 'lead_12345')) === null,
-    'A non-UUID user id resolves to null without a query'
+    asContactId('lead_12345') === null,
+    'A non-UUID contact id resolves to null without a CRM query'
   );
 }
 

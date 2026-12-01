@@ -7,25 +7,17 @@
 import { db } from '../../core/db/pool';
 import { CryptoEngine } from '../../core/security/crypto';
 import { PlivoVoiceProvider } from './providers/plivo-voice.provider';
-import {
-  asContactId,
-  resolveContactIdByPhone,
-} from '../../core/mesh/contact-resolver';
+import { asContactId } from '../../core/mesh/contact-resolver';
 
 export { asContactId };
 
 /**
- * The mesh link for a telephony row: an explicit `contactId` when it is a real
- * UUID, otherwise the contact that owns this phone number (indexed lookup).
- * A lead/deal id is never written here — a UUID-shaped lead id would satisfy the
- * FK *format* and then fail the FK *constraint* (23503) after the call is already
- * bridged, losing the log.
+ * Phase D1: the telephony mesh link is the explicit UUID `contactId` only.
+ * Core no longer resolves CRM contacts from a phone number.
  */
 const meshContactId = async (
-  orgId: string,
-  contactId?: string | null,
-  phone?: string | null
-): Promise<string | null> => asContactId(contactId) || (await resolveContactIdByPhone(orgId, phone));
+  contactId?: string | null
+): Promise<string | null> => asContactId(contactId);
 
 export class PlivoService {
   private static voiceProvider = new PlivoVoiceProvider();
@@ -70,7 +62,7 @@ export class PlivoService {
       [
         orgId,
         extensionId,
-        await meshContactId(orgId, payload.contactId, payload.contactPhone),
+        await meshContactId(payload.contactId),
         payload.agentPhone,
         payload.contactPhone,
         callResult.callUuid,
