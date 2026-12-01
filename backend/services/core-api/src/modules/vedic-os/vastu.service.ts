@@ -77,6 +77,9 @@ export class VastuService {
     const zones = await this.listZones(orgId);
 
     // 2. Fetch Vedic consultation metrics (fee_paise is stored in paise).
+    // `astrology_appointments` has no soft-delete column, so every row counts.
+    // `preferred_date` is ISO-8601 text; the regex guard makes the explicit
+    // date cast safe and keeps calendar ordering deterministic.
     const apptRes = await db.query(
       `SELECT
          COALESCE(SUM(fee_paise) FILTER (WHERE payment_status = 'PAID'), 0) AS paid_fees_paise,
@@ -85,7 +88,8 @@ export class VastuService {
          COUNT(*) FILTER (WHERE status = 'PENDING') AS pending_appointments,
          COUNT(*) FILTER (
            WHERE status = 'PENDING'
-             AND preferred_date <= TO_CHAR(CURRENT_DATE, 'YYYY-MM-DD')
+             AND preferred_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+             AND preferred_date::date <= CURRENT_DATE
          ) AS urgent_appointments
        FROM astrology_appointments
        WHERE org_id = $1`,
