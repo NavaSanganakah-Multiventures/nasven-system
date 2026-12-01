@@ -6,11 +6,7 @@
 
 import { db } from '../../core/db/pool';
 import type { AuthenticatedUser } from '../../middlewares/auth.middleware';
-import {
-  upsertCrmContactFromClient,
-  writeSyncAudit,
-  type SyncQueryFn,
-} from './mobile-sync.crm';
+import { writeSyncAudit, type SyncQueryFn } from './mobile-sync.audit';
 import { decidePushAction, validateIncomingEnvelope } from './mobile-sync.logic';
 import {
   MobileSyncError,
@@ -113,16 +109,13 @@ async function processPushItem(
   }
 
   if (decision.kind === 'UPSERT') {
-    const crmContactId =
-      item.table === 'clients' && !item.isDeleted
-        ? await upsertCrmContactFromClient(q, ctx.orgId, item.id, item.payload)
-        : existing?.crm_contact_id ?? null;
-
+    // Phase D1: mobile sync no longer auto-links into crm_contacts. The legacy
+    // `crm_contact_id` column remains nullable until the Phase D4 safe-drop.
     await q(
       `INSERT INTO mobile_sync_records
          (org_id, app_name, table_name, id, owner_user_id, device_id, payload,
-          sync_status, is_deleted, client_created_at, client_updated_at, crm_contact_id, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, 'SYNCED', $8, $9, $10, $11, clock_timestamp())
+          sync_status, is_deleted, client_created_at, client_updated_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, 'SYNCED', $8, $9, $10, clock_timestamp())
        ON CONFLICT (org_id, app_name, table_name, id) DO UPDATE
          SET owner_user_id = EXCLUDED.owner_user_id,
              device_id = EXCLUDED.device_id,
@@ -130,9 +123,8 @@ async function processPushItem(
              sync_status = 'SYNCED',
              is_deleted = EXCLUDED.is_deleted,
              client_updated_at = EXCLUDED.client_updated_at,
-             crm_contact_id = COALESCE(EXCLUDED.crm_contact_id, mobile_sync_records.crm_contact_id),
              updated_at = CASE
-               WHEN $12::boolean THEN clock_timestamp()
+               WHEN $11::boolean THEN clock_timestamp()
                ELSE mobile_sync_records.updated_at
              END`,
       [
@@ -146,7 +138,6 @@ async function processPushItem(
         item.isDeleted,
         item.createdAtIso,
         item.updatedAtIso,
-        crmContactId,
         decision.bumpServerClock,
       ]
     );
