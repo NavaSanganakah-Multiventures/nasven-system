@@ -50,6 +50,9 @@ const CANONICAL_TESTIMONIALS: TestimonialItem[] = [
   },
 ];
 
+const LEGACY_TESTIMONIAL_REGEX =
+  /(चमत्कार|डॉक्टरों के आश्चर्य|गंभीर स्वास्थ्य|ऋण[- ]?मुक्ति|संतान सुख|आरोग्य एवं दीर्घायु|बंद पड़े मार्ग)/;
+
 export function YajmanTestimonials() {
   const [testimonials, setTestimonials] = useState<TestimonialItem[]>(CANONICAL_TESTIMONIALS);
 
@@ -58,16 +61,27 @@ export function YajmanTestimonials() {
     fetchYagyaTestimonials()
       .then((data: ApiTestimonial[]) => {
         if (active && data.length > 0) {
-          setTestimonials(
-            data.map((t) => ({
-              id: t.id,
-              name: t.name,
-              location: t.location,
-              yagya: t.yagya_name,
-              quote: t.quote,
-              impact: t.impact,
-            }))
-          );
+          const sanitized = data
+            .map((t): TestimonialItem | null => {
+              const hasLegacyClaim = LEGACY_TESTIMONIAL_REGEX.test(
+                [t.yagya_name, t.quote, t.impact].join(' ')
+              );
+              if (hasLegacyClaim) {
+                return CANONICAL_TESTIMONIALS.find((c) => c.name === t.name) || null;
+              }
+              return {
+                id: t.id,
+                name: t.name,
+                location: t.location,
+                yagya: t.yagya_name,
+                quote: t.quote,
+                impact: t.impact,
+              };
+            })
+            .filter((item): item is TestimonialItem => item !== null);
+          if (sanitized.length > 0) {
+            setTestimonials(sanitized);
+          }
         }
       })
       .catch(() => {});

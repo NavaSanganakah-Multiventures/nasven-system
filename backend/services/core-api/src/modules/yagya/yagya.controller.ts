@@ -5,7 +5,7 @@
 
 import { Context } from 'hono';
 import { YagyaService } from './yagya.service';
-import { CreateSankalpInput, CreateDonationInput } from './yagya.types';
+import { CreateSankalpInput } from './yagya.types';
 
 export class YagyaController {
   public static async listServices(c: Context) {
@@ -66,30 +66,17 @@ export class YagyaController {
   }
 
   public static async createDonation(c: Context) {
-    try {
-      const body = (await c.req.json()) as CreateDonationInput;
-      if (!body.donorName || !body.amount || !body.sevaType) {
-        return c.json(
-          {
-            success: false,
-            error: { code: 'VALIDATION_FAILED', message: 'दाता का नाम, राशि एवं सेवा प्रकार अनिवार्य हैं।' },
-          },
-          400
-        );
-      }
-
-      const donation = await YagyaService.recordDonation(body);
-      return c.json(
-        {
-          success: true,
-          message: 'सहयोग संकल्प सफलतापूर्वक दर्ज हुआ। पावन आशीर्वाद।',
-          data: donation,
+    return c.json(
+      {
+        success: false,
+        error: {
+          code: 'DONATIONS_DISABLED_UNDER_OPC',
+          message:
+            'NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED operates as a commercial software and educational portal (NIC 62011); donation pledges are disabled.',
         },
-        201
-      );
-    } catch (err: any) {
-      return c.json({ success: false, error: { code: 'DONATION_RECORD_FAILED', message: err.message } }, 500);
-    }
+      },
+      410
+    );
   }
 
   public static async listTestimonials(c: Context) {

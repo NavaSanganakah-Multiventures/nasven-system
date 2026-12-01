@@ -3,8 +3,8 @@
 **Base URL:** `https://api.nasven.com/api/v1/yagya`  
 **Brand:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED / NASVEN  
 **Public Website:** `https://www.yagyaashram.com`  
-**Domain Scope:** Vedic Yagyas, Daily Agnihotra, Online Sankalps, Seva Donations, and Devotee Faith Testimonials.  
-**Database Tables:** `yagya_services`, `yagya_sankalps`, `yagya_donations`, `yagya_testimonials` (Migration `0021_yagya_ashram_core.sql`).
+**Domain Scope:** Vedic Yagya educational portal workflows, Daily Agnihotra guides, Digital Online Sankalps, and Cultural Devotee Reflections (OPC `NIC 62011` compliant — charitable donations disabled per `Rule 20`).  
+**Database Tables:** `yagya_services`, `yagya_sankalps`, `yagya_donations` *(historical schema retained read-only; donations disabled)*, `yagya_testimonials` (Migrations `0021_yagya_ashram_core.sql`, `0057_yagya_opc_compliance_content_sync.sql`).
 
 ---
 
@@ -12,18 +12,18 @@
 
 | Method | Endpoint | Access | Purpose |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/yagya/services` | Public | List all active Vedic Yagya services with mantras & benefits |
-| `POST` | `/api/v1/yagya/sankalp` | Public / Devotee | Register a Vedic Sankalp & generate persistent token |
-| `GET` | `/api/v1/yagya/sankalp/:token` | Public / Devotee | Verify and fetch Sankalp status by token |
-| `POST` | `/api/v1/yagya/donations` | Public | Record a transparent seva pledge or UPI contribution |
-| `GET` | `/api/v1/yagya/testimonials` | Public | Fetch approved devotee faith testimonials |
+| `GET` | `/api/v1/yagya/services` | Public | List active Vedic IKS & Yagya study catalog entries (`STATUS: IMPLEMENTED`) |
+| `POST` | `/api/v1/yagya/sankalp` | Public / Devotee | Register a digital Vedic Sankalp & generate persistent token (`STATUS: IMPLEMENTED`) |
+| `GET` | `/api/v1/yagya/sankalp/:token` | Public / Devotee | Verify and fetch Sankalp status by token (`STATUS: IMPLEMENTED`) |
+| `POST` | `/api/v1/yagya/donations` | **Deprecated (`410 Gone`)** | Charitable donations disabled under OPC `NIC 62011` compliance (`Rule 20`) |
+| `GET` | `/api/v1/yagya/testimonials` | Public | Fetch approved cultural & educational reflections (`STATUS: IMPLEMENTED`) |
 
 ---
 
 ## 2. API Specifications
 
 ### A. `GET /api/v1/yagya/services`
-Retrieves the canonical catalog of all Vedic Yagyas (Agnihotra, Mahamrityunjaya, Navgrah, Gayatri, Rudrabhishek, Pitrushanti, Lakshmi, Chandi) with categorizations, shlokas, samagri, and dakshina.
+Retrieves the canonical catalog of all Vedic IKS & Yagya study records (Agnihotra, Mahamrityunjaya, Navgrah, Gayatri, Rudrabhishek, Pitrushanti, Lakshmi, Chandi) with categorizations, shlokas, and samagri references.
 
 - **Request Headers:** None (Public)
 - **Success Response (HTTP 200 OK):**
@@ -34,11 +34,11 @@ Retrieves the canonical catalog of all Vedic Yagyas (Agnihotra, Mahamrityunjaya,
     {
       "id": "agnihotra",
       "name": "नित्य दैनिक अग्निहोत्र",
-      "tagline": "गृह-शांति व पर्यावरण शुद्धि का श्रेष्ठतम साधन",
+      "tagline": "सूर्योदय-सूर्यास्त अनुशासन व सात्विक चेतना अभ्यास",
       "category": "daily",
       "shloka": "अग्नये स्वाहा इदं अग्नये न मम। प्रजापतये स्वाहा इदं प्रजापतये न मम॥",
-      "description": "सूर्योदय एवं सूर्यास्त के समय गाय के शुद्ध घृत, अक्षत एवं समिधा द्वारा संपन्न वैदिक हविष्य।",
-      "benefits": ["गृह में सकारात्मक ऊर्जा का संचार", "वातावरण से विषाक्तता का नाश"],
+      "description": "सूर्योदय एवं सूर्यास्त के समय पारंपरिक वैदिक अग्निहोत्र विधि, मंत्रोच्चार एवं कुण्ड-ज्यामिति का शास्त्रीय परिचय।",
+      "benefits": ["गृह में सकारात्मक सात्विक वातावरण की भावना", "दैनिक अनुशासन एवं प्रकृति-कृतज्ञता बोध"],
       "samagri": "देशी गाय का घृत, पलाश/आम की समिधा, अक्षत, गुग्गल",
       "dakshina": 501.0,
       "sort_order": 1
@@ -50,7 +50,7 @@ Retrieves the canonical catalog of all Vedic Yagyas (Agnihotra, Mahamrityunjaya,
 ---
 
 ### B. `POST /api/v1/yagya/sankalp`
-Submits an authentic online Vedic Sankalp into the database. Generates a unique, non-colliding tracking token (`YA-YYYY-XXXXXX`).
+Submits a digital online Vedic Sankalp record into the database. Generates a unique, non-colliding tracking token (`YA-YYYY-XXXXXX`).
 
 - **Request Headers:** `Content-Type: application/json`
 - **Request Body Schema:**
@@ -64,8 +64,8 @@ Submits an authentic online Vedic Sankalp into the database. Generates a unique,
   "yagyaId": "mahamrityunjaya",
   "sankalpDate": "2026-11-15",
   "phone": "+919876543210",
-  "purpose": "आरोग्य, सुख-समृद्धि एवं दीर्घायु लाभ",
-  "address": "वार्ड नं. २, गिंदौरहाट, सुठालिया, राजगढ़ (म.प्र.) - ४६५६७७"
+  "purpose": "मानसिक शांति, स्वाध्याय एवं सात्विक जीवन",
+  "address": "ब्यावरा, राजगढ़ (म.प्र.) - ४६५६७७"
 }
 ```
 - **Success Response (HTTP 201 Created):**
@@ -82,11 +82,11 @@ Submits an authentic online Vedic Sankalp into the database. Generates a unique,
     "nakshatra": "रोहिणी",
     "rashi": "वृषभ",
     "yagya_id": "mahamrityunjaya",
-    "yagya_name": "महामृत्युंजय महायज्ञ",
+    "yagya_name": "महामृत्युंजय मंत्र अनुष्ठान",
     "sankalp_date": "2026-11-15",
     "phone": "+919876543210",
-    "purpose": "आरोग्य, सुख-समृद्धि एवं दीर्घायु लाभ",
-    "address": "वार्ड नं. २, गिंदौरहाट, सुठालिया, राजगढ़ (म.प्र.) - ४६५६७७",
+    "purpose": "मानसिक शांति, स्वाध्याय एवं सात्विक जीवन",
+    "address": "ब्यावरा, राजगढ़ (म.प्र.) - ४६५६७७",
     "status": "REGISTERED",
     "created_at": "2026-11-02T08:00:00.000Z"
   }
@@ -113,30 +113,16 @@ Fetches a previously registered Sankalp for verification, printing, and tracking
 
 ---
 
-### D. `POST /api/v1/yagya/donations`
-Records a transparent seva pledge or UPI contribution.
+### D. `POST /api/v1/yagya/donations` *(Deprecated — HTTP `410 Gone`)*
+Donation collection is permanently disabled under internal OPC governance and `Rule 20` (`NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED`, `NIC 62011`).
 
-- **Request Body:**
+- **Gone Response (HTTP 410 Gone):**
 ```json
 {
-  "donorName": "आलोक शर्मा",
-  "donorPhone": "+919876543210",
-  "donorEmail": "donor@example.com",
-  "amount": 1100,
-  "sevaType": "सुरभि गोमाता नित्य आहार सेवा",
-  "paymentMethod": "UPI",
-  "utrNumber": "UPI-1234567890"
-}
-```
-- **Success Response (HTTP 201 Created):**
-```json
-{
-  "success": true,
-  "message": "सहयोग संकल्प सफलतापूर्वक दर्ज हुआ। पावन आशीर्वाद।",
-  "data": {
-    "token": "SEVA-2026-891234",
-    "amount": "1100.00",
-    "payment_status": "PLEDGED"
+  "success": false,
+  "error": {
+    "code": "DONATIONS_DISABLED_UNDER_OPC",
+    "message": "NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED operates as a commercial software and educational portal (NIC 62011); donation pledges are disabled."
   }
 }
 ```
@@ -144,7 +130,7 @@ Records a transparent seva pledge or UPI contribution.
 ---
 
 ### E. `GET /api/v1/yagya/testimonials`
-Fetches all approved devotee faith stories.
+Fetches all approved cultural reflections (zero miracle/medical outcome claims).
 
 - **Success Response (HTTP 200 OK):**
 ```json
@@ -155,9 +141,9 @@ Fetches all approved devotee faith stories.
       "id": "uuid",
       "name": "डॉ. आलोक शर्मा",
       "location": "भोपाल, म.प्र.",
-      "yagya_name": "महामृत्युंजय महायज्ञ",
-      "quote": "मेरे पूज्य पिताजी गंभीर स्वास्थ्य संकट में थे...",
-      "impact": "आरोग्य एवं दीर्घायु लाभ",
+      "yagya_name": "महामृत्युंजय मंत्र स्वाध्याय",
+      "quote": "कठिन पारिवारिक परिस्थितियों के समय आश्रम के आचार्यों से महामृत्युंजय मंत्र के शुद्ध उच्चारण और संकल्प-ध्यान का मार्गदर्शन मिला...",
+      "impact": "आध्यात्मिक धैर्य व शांति",
       "rating": 5
     }
   ]

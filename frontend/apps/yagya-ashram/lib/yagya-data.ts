@@ -80,10 +80,10 @@ export const CANONICAL_SERVICES: YagyaServiceItem[] = [
     id: 'agnihotra',
     category: 'daily',
     name: 'नित्य दैनिक अग्निहोत्र',
-    tagline: 'गृह-शांति व पर्यावरण शुद्धि का श्रेष्ठतम साधन',
+    tagline: 'सूर्योदय-सूर्यास्त अनुशासन व सात्विक चेतना अभ्यास',
     shloka: 'अग्नये स्वाहा इदं अग्नये न मम। प्रजापतये स्वाहा इदं प्रजापतये न मम॥',
-    description: 'सूर्योदय एवं सूर्यास्त के समय गाय के शुद्ध घृत, अक्षत एवं समिधा द्वारा संपन्न वैदिक हविष्य।',
-    benefits: ['गृह में सकारात्मक ऊर्जा का संचार', 'वातावरण से विषाक्तता का नाश', 'मानसिक शांति व तनाव मुक्ति'],
+    description: 'सूर्योदय एवं सूर्यास्त के समय पारंपरिक वैदिक अग्निहोत्र विधि, मंत्रोच्चार एवं कुण्ड-ज्यामिति का शास्त्रीय परिचय।',
+    benefits: ['गृह में सकारात्मक सात्विक वातावरण की भावना', 'दैनिक अनुशासन एवं प्रकृति-कृतज्ञता बोध', 'मानसिक शांति व एकाग्रता अभ्यास'],
     icon: Flame,
     samagri: 'देशी गाय का घृत, पलाश/आम की समिधा, अक्षत, गुग्गल',
     dakshina: 501,
@@ -174,18 +174,37 @@ export const CANONICAL_SERVICES: YagyaServiceItem[] = [
   },
 ];
 
+const LEGACY_YAGYA_CLAIM_REGEX =
+  /(असाध्य रोग|गंभीर व्याधि|अकाल मृत्यु|ऋण[- ]?मुक्ति|अप्रत्याशित लाभ|मुकदमे|दारिद्रय|तत्काल मुक्ति|संतान सुख|आरोग्य एवं दीर्घायु)/;
+
 export function mapApiServicesToItems(apiServices: ApiYagyaService[]): YagyaServiceItem[] {
   if (!apiServices || apiServices.length === 0) return CANONICAL_SERVICES;
-  return apiServices.map((s) => ({
-    id: s.id,
-    category: s.category,
-    name: s.name,
-    tagline: s.tagline,
-    shloka: s.shloka,
-    description: s.description,
-    benefits: Array.isArray(s.benefits) ? s.benefits : [],
-    samagri: s.samagri,
-    dakshina: s.dakshina,
-    icon: getServiceIcon(s.id, s.category),
-  }));
+  const sanitized = apiServices
+    .map((s): YagyaServiceItem | null => {
+      const canonical = CANONICAL_SERVICES.find((c) => c.id === s.id);
+      const benefits = Array.isArray(s.benefits) ? s.benefits : [];
+      const hasLegacyClaim = LEGACY_YAGYA_CLAIM_REGEX.test(
+        [s.name, s.tagline, s.description, ...benefits].join(' ')
+      );
+      if (canonical && hasLegacyClaim) {
+        return canonical;
+      }
+      if (hasLegacyClaim) {
+        return null;
+      }
+      return {
+        id: s.id,
+        category: s.category,
+        name: s.name,
+        tagline: s.tagline,
+        shloka: s.shloka,
+        description: s.description,
+        benefits,
+        samagri: s.samagri,
+        dakshina: s.dakshina,
+        icon: getServiceIcon(s.id, s.category),
+      };
+    })
+    .filter((item): item is YagyaServiceItem => item !== null);
+  return sanitized.length > 0 ? sanitized : CANONICAL_SERVICES;
 }
