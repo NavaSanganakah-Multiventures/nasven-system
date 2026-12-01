@@ -39,8 +39,7 @@
     "test:astrology-kundli-varga": "tsx backend/tests/test-astrology-kundli-and-varga.ts",
     "lint": "eslint .",
     "clean": "next clean",
-    "dev:books": "npm --prefix frontend/apps/books run dev -- -p 3103",
-    "dev:portal": "npm --prefix frontend/apps/portal run dev -- -p 3107"
+    "dev:books": "npm --prefix frontend/apps/books run dev -- -p 3103"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.5",
