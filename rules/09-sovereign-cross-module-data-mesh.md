@@ -10,7 +10,7 @@
 1. **No External Sync Webhooks or Queue Polling:**
    Proprietary SaaS architectures (like Zoho Books, Zoho CRM, Zoho Desk) rely on fragile external webhooks, scheduled background sync cron jobs (5-15 minute delays), token-based sync connectors, and duplicate records. This creates severe database bloat, sync lag, and data inconsistency.
 2. **Unified Sovereign PostgreSQL Fabric:**
-   In NASVEN, all applications (LMS, Books, CRM, Astrology, Desk, Yagya Ashram) reside within the same sovereign monorepo and operate on the single central PostgreSQL database on `127.0.0.1:5432`.
+   In NASVEN, all applications (LMS, Books, CRM, Astrology, Desk, Yagya Ashram) reside within the same sovereign monorepo and operate on a single unified PostgreSQL database selected via the `Rule 18` `db` adapter (`Neon PostgreSQL` via Cloudflare Hyperdrive on `RUNTIME=workers` primary, or local PostgreSQL on `127.0.0.1:5432` on `RUNTIME=node-vps` dedicated Linux VPS fallback).
 3. **Sub-Millisecond Relational Links:**
    Cross-module data linking (e.g. an LMS student enrollment generating a Books invoice or a CRM lead) executes inside atomic database transactions (`BEGIN...COMMIT`) or queries directly via indexed relational joins (`INDEX (org_id, created_at DESC)`).
    Database load is mathematically minimal (< 1ms execution, 0% background sync overhead).

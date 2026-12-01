@@ -38,11 +38,9 @@
      Rudraksha, printed books, havan kits, idol/merchandise shipping) unless
      Director + CS/CA explicitly amend the Company MoA, GST/HSN setup, and
      published shipping policies.
-2. **No Charity, Religious Donations, or 80G Flows (`Companies Rules 2014, Rule 3(5)`):**
-   - An OPC Private Limited is legally barred from incorporating or operating
-     as a Section 8 charitable/religious trust.
-   - Strictly forbid **"Donate"**, **"Daan"**, **"Charity"**, **"Chanda"**, or
-     **"80G"** buttons/flows anywhere in the codebase or Razorpay checkouts.
+2. **No Charity, Religious Donations, or 80G Flows (Internal Corporate Governance & MoA Boundary; cf. `Companies (Incorporation) Rules 2014, Rule 3(5)`):**
+   - `Companies (Incorporation) Rules 2014, Rule 3(5)` bars an OPC from being incorporated or converted into a Section 8 charitable company, and `Rule 3(6)` restricts non-banking financial investment activities. Because `NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED` is chartered as a for-profit commercial IT entity (`MoA / NIC 62011`) rather than a Section 8 company or Section 12AB/80G charitable trust, soliciting public charity or tax-exempt donations conflicts with our corporate charter, Income Tax `80G` compliance, and payment-gateway onboarding rules.
+   - Accordingly, internal Company policy strictly forbids **"Donate"**, **"Daan"**, **"Charity"**, **"Chanda"**, or **"80G"** buttons/flows anywhere in the codebase or Razorpay checkouts unless routed through a separately incorporated and registered charitable entity.
 3. **No Miracles, Deterministic Predictions, or Medical/Legal Advice (Razorpay / RBI / App Store Compliance):**
    - Never claim guaranteed life outcomes, cures, black magic, *"100% pakka bhavishyavani"*, or supernatural remedies.
    - Present every astrology, Upanishad, Samkhya/Yoga, and Vastu feature as

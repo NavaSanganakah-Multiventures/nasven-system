@@ -28,7 +28,7 @@
 Under `NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED` (`U62011MP2026OPC087708`, `NIC 62011`, `DPIIT DIPP291795`):
 
 1. **100% Digital Deliverables Only (`Terms §2`):** Software access, SaaS subscriptions, computational HTML/PDF reports, structured Vedic databases, analytical consultations, and online educational modules (`INR` GST invoices). Strictly no physical goods retail.
-2. **Zero Charity / Donations / 80G Flows (`Companies Rules 2014, Rule 3(5)`):** OPC entities cannot accept charitable/religious donations. Urgent Phase-1A fix required in `frontend/apps/yagya-ashram` (`DonationSection.tsx`, `AshramDarshan.tsx`) which currently display donation/UPI tiers alongside the OPC CIN/PAN.
+2. **Zero Charity / Donations / 80G Flows (Company Governance Policy & `Rule 20 §2.2`; cf. `Companies (Incorporation) Rules 2014, Rule 3(5)`):** `Rule 3(5)` bars OPCs from incorporating/converting as Section 8 companies, and internal OPC corporate/MoA (`NIC 62011`) & payment-gateway policy prohibits public charitable/religious donation (`दान`) or `80G` collection flows on commercial portals. This requires immediate remediation in `frontend/apps/yagya-ashram` and `backend/services/core-api/src/modules/yagya`.
 3. **No Miracles / Deterministic Claims (Razorpay & App Store Compliance):** Every astrology, Prashna, Nashta Jataka, Upanishad, and Samkhya/Vastu tool frames output strictly as **Kāla-Vidhāna-Śāstra computation and statistical probability**, never deterministic fortune guarantees or medical/legal advice.
 4. **Mandatory Legal Notices (`Handbook §5.1–§5.4` / `disclaimers.ts`):**
    - `GLOBAL_FOOTER_DISCLAIMER` + canonical `info@navasanganakah.com` + `CIN` on every public footer (currently missing on `astrology` and `yagya-ashram` footers; email typos exist in `nasven-site/components/Footer.tsx`).
@@ -77,7 +77,7 @@ See [vedic-science-online-products-blueprint.md](./vedic-science-online-products
   1. Fix `nasven-site/components/Footer.tsx` emails (`info@nusven.com` / `info@navasanganaka.com` -> `info@navasanganakah.com`).
   2. Remove `"NASA"` copy and `"ratna/remedy"` phrasing across `frontend/apps/astrology` (`page.tsx`, `ToolShell.tsx`, `ConsultationBanner.tsx`, `report/page.tsx`, `MODULE_GUIDE.md`); add verbatim `GLOBAL_FOOTER_DISCLAIMER` to `astrology` and `yagya-ashram` footers; enforce `RESEARCH_OUTPUT_NOTICE` on all calculators including *Prashna* and *Nashta Jataka*.
   3. Neutralize OPC `#donation` / *annadanam* / *vidyadan* payment UI in `yagya-ashram` (`DonationSection.tsx`, `AshramDarshan.tsx`, `Navbar.tsx`) per `Rule 20 §2.2`.
-  4. Sync `README.md` with `Rule 18` & `Rule 20` and consolidate `Rule 18` runtime selection (`secrets` adapter + `core/runtime/index.ts`).
+  4. Consolidate `Rule 18` runtime selection (`secrets` adapter + `core/runtime/index.ts`) across the backend (`rules/02`, `rules/09`, `rules/12`, `rules/18`, `rules/20`, and `README.md` aligned).
 - **Phase 1B — Flagship Web Portal (`astrology` on Cloudflare + Neon):**
   - Dual UX (*Grihastha Mode* + *Scholar/Acharya 21-Tool Mode*), async `202` Devanagari HTML+SVG report PDF pipeline, Razorpay checkout + Neon + email verification.
 - **Phase 1C — Decoded Veda / Upanishad / Darshana Digital Products:**

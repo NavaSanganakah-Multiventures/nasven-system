@@ -63,8 +63,8 @@
 ## 7. Zero-Env Database Law & Network Isolation
 
 1. **Permanent DATABASE_URL Elimination:** `DATABASE_URL` is permanently eliminated from all `.env` and `.env.example` files.
-2. **Localhost Unix Domain / Loopback Only:** Database connects internally via `127.0.0.1:5432` / local Unix domain socket.
-3. **Strict Firewall Isolation:** Port 5432 is permanently blocked by UFW from the external internet. All external access occurs exclusively through authenticated REST APIs (`https://api.nasven.com/api/v1/*`). Direct external DB connections are forbidden.
+2. **Runtime-Isolated Private Database Channels (`Rule 18`):** On `RUNTIME=workers`, PostgreSQL connects strictly over Cloudflare `HYPERDRIVE` private binding; on dedicated `node-vps` hosts, PostgreSQL connects internally via `127.0.0.1:5432` / local Unix domain socket.
+3. **Strict Firewall Isolation:** On VPS deployments, port 5432 is permanently blocked by UFW from the external internet. All external access occurs exclusively through authenticated REST APIs (`https://api.nasven.com/api/v1/*`). Direct external DB connections are forbidden.
 
 ## 8. Organization-Scoped RBAC Boundaries & Dual-Zone Storage Vault
 
