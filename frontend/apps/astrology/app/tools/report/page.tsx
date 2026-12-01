@@ -206,21 +206,21 @@ export default function DeepReportToolPage() {
             </div>
           </div>
 
-          {/* Classical Symbolic References (Educational / Cultural Study Only) */}
+          {/* Analytical Lagna & Classical Discipline Summary (Educational Study Only — Zero Gemstone Output) */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-4">
               <h4 className="flex items-center gap-2 text-sm font-semibold text-amber-300">
-                <Sparkles className="h-4 w-4 text-amber-400" /> पारंपरिक लग्न प्रतीक संदर्भ (Traditional Lagna Reference)
+                <Sparkles className="h-4 w-4 text-amber-400" /> खगोलीय लग्न एवं सांख्यिकीय संदर्भ
               </h4>
-              <p className="mt-1 text-sm font-medium text-slate-100">{reportData.lifeStone}</p>
-              <p className="mt-1 text-xs text-slate-400">लग्न के स्वामी ग्रह से संबद्ध पारंपरिक शास्त्रीय प्रतीक संदर्भ (केवल शैक्षिक अध्ययन हेतु; कोई अनिवार्य सलाह नहीं)।</p>
+              <p className="mt-1 text-sm font-medium text-slate-100">गणितीय लग्न राशि {reportData.lagnaRashi}</p>
+              <p className="mt-1 text-xs text-slate-400">जन्म समय एवं अक्षांश-देशांतर के आधार पर खगोलीय गणना संदर्भ (केवल शैक्षिक अध्ययन हेतु; कोई रत्न या अनिवार्य सलाह नहीं)।</p>
             </div>
 
             <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-4">
               <h4 className="flex items-center gap-2 text-sm font-semibold text-emerald-300">
                 <ShieldCheck className="h-4 w-4 text-emerald-400" /> जीवन-अनुशासन व स्वाध्याय दृष्टिकोण
               </h4>
-              <p className="mt-1 text-sm font-medium text-slate-100">{reportData.beneficStone}</p>
+              <p className="mt-1 text-sm font-medium text-slate-100">सदाचार, नित्य स्वाध्याय, संयम एवं विवेक</p>
               <p className="mt-1 text-xs text-slate-400">काल-विधान-शास्त्र में संतुलन हेतु सदाचार, स्वाध्याय एवं नियमित जीवनचर्या को प्रमुख आधार माना गया है।</p>
             </div>
           </div>
