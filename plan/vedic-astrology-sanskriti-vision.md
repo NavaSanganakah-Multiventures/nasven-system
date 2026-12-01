@@ -42,7 +42,7 @@ Under `NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED` (`U62011MP2026OPC0877
 | Layer | Cloudflare + Neon Primary | VPS Fallback (`node-vps`) | Actual Current Status |
 |---|---|---|---|
 | **Backend Entry & Adapters** | `worker.ts` (Hono.js, no Queues per `#271`) | `server.ts` (PM2 + Hono) | **PARTIAL** (`worker.ts` + 4 adapters `db`, `mail`, `scheduler`, `storage` exist; `secrets` adapter & unified `core/runtime/index.ts` selector are **PLANNED**) |
-| **PostgreSQL Database** | Neon PostgreSQL via Hyperdrive | Local `127.0.0.1:5432` or Neon | **IMPLEMENTED** (standard `$1` SQL + additive migrations `0001–0056`; Declarative Partitioning stays **PLANNED** per `Rule 10 §2.3`) |
+| **PostgreSQL Database** | Neon PostgreSQL via Hyperdrive *(live provisioning pending)* | Local `127.0.0.1:5432` or Neon | **PARTIAL** (SQL schemas, `$1` queries & migrations `0001–0056` are **IMPLEMENTED**; live Neon + Hyperdrive binding provisioning/cutover and Declarative Partitioning per `Rule 10 §2.3` remain **PLANNED**) |
 | **Mail Adapter** | Public SMTP over Cloudflare sockets (`mail.workers.ts`) | Nodemailer (`mail.node.ts`) | **IMPLEMENTED** (`mail.workers.ts` + `mail.node.ts` exist; production Neon/Workers SMTP delivery to be verified end-to-end) |
 | **Web Frontends** | Standard Next.js via `@opennextjs/cloudflare` (`deploy-frontend.yml`) | `next build && next start` + Caddy | **PARTIAL** (deploy workflow exists; pure portability across every Phase-1 app & domain route to be verified) |
 | **Offline Mobile** | Flutter SQLite + AES-256-GCM backups + REST sync | Same APK pointed to VPS URL | **PARTIAL** (offline screens & sync client implemented; live sync with Cloudflare Worker + Play Store privacy alignment **PLANNED**) |
