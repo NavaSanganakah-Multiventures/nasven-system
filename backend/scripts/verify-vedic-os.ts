@@ -113,14 +113,14 @@ async function verifyVedicOs() {
   // -------------------------------------------------------------
   console.log('\n----------------------------------------------------------------');
   console.log('४. वास्तु शास्त्र दिक्-व्यवस्था (Vastu Spatial Relational Intelligence)');
-  console.log('   (आग्नेय, उत्तर, नैऋत्य आदि क्षेत्रों का वित्तीय एवं तनाव सहसंबंध)');
+  console.log('   (आग्नेय, उत्तर, नैऋत्य आदि क्षेत्रों का परामर्श-वित्त एवं तनाव सहसंबंध)');
   console.log('----------------------------------------------------------------');
   if (orgRes.rows.length > 0) {
     const orgId = orgRes.rows[0].id;
     const vastuReport = await VastuService.getCrossModuleAnalytics(orgId);
     console.log(`🏛️  कार्यस्थल वास्तु स्थिति:`);
     console.log(`   वित्तीय आभा (Financial Aura): ${vastuReport.financialAura.cashFlowState} (कुल राजस्व: ₹${vastuReport.financialAura.totalRevenue.toLocaleString()})`);
-    console.log(`   कार्यस्थल तनाव सूचकांक (Stress Index): ${vastuReport.stressIndex.workplaceState} (सक्रिय टिकट्स: ${vastuReport.stressIndex.openTickets})`);
+    console.log(`   कार्यस्थल तनाव सूचकांक (Stress Index): ${vastuReport.stressIndex.workplaceState} (लंबित परामर्श: ${vastuReport.stressIndex.openTickets})`);
     console.log('🔮 वास्तु उपचारात्मक अंतर्दृष्टि (Vastu Remediation Insights):');
     vastuReport.remediations.forEach((r) => {
       console.log(`   • [${r.priority}] ${r.direction} (${r.element}): ${r.insight}`);

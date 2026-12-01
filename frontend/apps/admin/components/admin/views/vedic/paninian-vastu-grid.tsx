@@ -100,11 +100,11 @@ export function PaninianVastuGrid({ token, vastuAnalytics }: PaninianVastuGridPr
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800">
-                <span className="text-[10px] text-slate-400 font-mono">वित्तीय स्वास्थ्य (Books Aura)</span>
+                <span className="text-[10px] text-slate-400 font-mono">परामर्श वित्तीय आभा (Consultation Aura)</span>
                 <p className="text-xs font-bold text-emerald-400 mt-0.5">{vastuAnalytics.financialAura.financialHealth}</p>
               </div>
               <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800">
-                <span className="text-[10px] text-slate-400 font-mono">कार्यस्थल तनाव स्तर (Desk Stress)</span>
+                <span className="text-[10px] text-slate-400 font-mono">परामर्श तनाव स्तर (Consultation Stress)</span>
                 <p className="text-xs font-bold text-amber-400 mt-0.5">{vastuAnalytics.stressIndex.stressLevel}</p>
               </div>
             </div>
