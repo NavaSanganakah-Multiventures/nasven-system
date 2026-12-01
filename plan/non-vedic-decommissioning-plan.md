@@ -3,8 +3,10 @@
 **Company:** `NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED` | **Brand:** `NASVEN`  
 **CIN:** `U62011MP2026OPC087708` | **NIC Code:** `62011` | **DPIIT:** `DIPP291795`  
 **Director & Founder:** Acharya Pandit Dheerendra Tripathi ("Sir")  
-**Overall Execution Status (`Rule 06 §4.5`):** **PLANNED** (chartered in `Rule 04 §7`, `Rule 09`, `Rule 20 §4.2`; zero code or schema tables removed in this documentation PR)  
+**Overall Execution Status (`Rule 06 §4.5`):** **PARTIAL** — `D0` rules alignment is complete; `D1` auth decoupling has started. No schema table has been dropped yet.  
 **Rollback for this Plan:** Single `git revert`; zero runtime or schema effect until individual PRs D1–D4 execute.
+
+> **Naming note:** `D0–D4` are decommissioning-phase labels only. They have **no relation to Cloudflare D1**. NASVEN uses **Neon PostgreSQL exclusively** (Hyperdrive on Cloudflare Workers, local PostgreSQL on the VPS); Cloudflare D1 is not a dependency and is forbidden under `Rule 18`.
 
 ---
 
@@ -23,9 +25,9 @@
 ### Phase D0 — Supporting Rules Sync (`PLANNED` Next Docs PRs)
 - Align supporting rules (`02-security.md`, `03-infrastructure-vps.md`, `10-hyper-scale-performance.md`, `11-disaster-recovery.md`, `12-vedic-enterprise-operating-system.md`, `15-observability.md`, `17-sovereign-offline-mobile-sync.md`) with retired SaaS boundaries; add explicit deprecation notices inside `13`, `14`, and `16`.
 
-### Phase D1 — Mandatory Application Decoupling (`PLANNED` Before Any Deletion)
+### Phase D1 — Mandatory Application Decoupling (`IN PROGRESS` Before Any Deletion)
 Sever all active imports and SQL dependencies inside retained modules so Vedic and Core services stand completely independent:
-1. **Auth:** Remove registration inserts (`lms_student_profiles`, `lms_gamification_profiles`) in `auth.service.ts` and `lms_scholar_register` queries in `institutional-policy.service.ts`.
+1. **Auth (`IMPLEMENTED`):** Registration inserts into `lms_student_profiles` / `lms_gamification_profiles` and the `lms_scholar_register` eligibility query were removed in `auth.service.ts` and `institutional-policy.service.ts`. Core Auth now touches only `users`, `organizations`, `workspaces`, `organization_members`, `user_sessions`, and the Vedic `astrology_api_keys` extension on Neon PostgreSQL.
 2. **Astrology Consultations:** Detach `consultations.notify.ts` and `consultations.service.ts` from `crm_contacts` / `crm_contact_id`, storing client consultation contact fields directly on `astrology_appointments` (or dedicated `astrology_*` client table).
 3. **Subscriptions & Payments:** Stop counting `lms_courses` / `lms_scholar_register` in `quota.service.ts` & `subscription.controller.ts`, and stop writing receipts into `books_invoices` (rely on `razorpay_orders`, `razorpay_payments`, `organization_subscriptions`).
 4. **Mobile Sync (`backend` + `mobile/apps/astrology_offline`):** Drop `crm_offline`, `books_offline`, `crm_contacts`, `crm_deals`, and `books_invoices` sync targets from `mobile-sync.*`; rename `astrology_offline/lib/data/crm_repository.dart` -> `astrology_offline/lib/data/consultation_client_repository.dart` (`test/crm_test.dart` -> `test/consultation_client_test.dart`) and remove `books_invoices` special-casing in `sqlite_sync_queue.dart`.

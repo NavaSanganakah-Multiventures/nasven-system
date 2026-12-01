@@ -65,19 +65,8 @@ export class AuthService {
       [orgId, userId, role, JSON.stringify(permissions)]
     );
 
-    // Modular Domain Extensions (Universal Baseline)
-    await db.query(
-      `INSERT INTO lms_student_profiles (student_id, org_id, workspace_id, full_name, email, phone)
-       VALUES ($1, $2, 'ws_default', $3, $4, $5)
-       ON CONFLICT (student_id) DO UPDATE SET full_name = EXCLUDED.full_name`,
-      [userId, orgId, params.fullName, emailNorm, params.phone || null]
-    );
-    await db.query(
-      `INSERT INTO lms_gamification_profiles (student_id, org_id, workspace_id, gyan_points, tier_level, tier_title)
-       VALUES ($1, $2, 'ws_default', 0, 1, 'जिज्ञासु (Seeker)')
-       ON CONFLICT (student_id) DO NOTHING`,
-      [userId, orgId]
-    );
+    // Vedic Domain Extension (Universal Baseline) — Phase D1: no LMS profile rows are
+    // created on registration; retired SaaS tables must not be written by Core Auth.
     const astroApiKey = 'sk_live_' + CryptoEngine.generateSecureToken(24);
     await db.query(
       `INSERT INTO astrology_api_keys (user_id, api_key, status)
