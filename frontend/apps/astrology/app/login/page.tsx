@@ -37,7 +37,7 @@ export default function LoginPage() {
     <main className="mx-auto max-w-md px-4 py-16">
       <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-8">
         <h1 className="mb-1 text-2xl font-bold text-white">लॉगिन</h1>
-        <p className="mb-6 text-sm text-slate-400">अपने Astrology NASA खाते में प्रवेश करें।</p>
+        <p className="mb-6 text-sm text-slate-400">अपने NASVEN Jyotish खाते में प्रवेश करें।</p>
 
         {error && (
           <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">

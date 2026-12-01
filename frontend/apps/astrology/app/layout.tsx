@@ -5,11 +5,11 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 
 export const metadata: Metadata = {
-  title: 'Astrology NASA — वैदिक ज्योतिष गणना मंच',
-  description: 'NASVEN Astrology NASA — Kundali, Dasha, Panchang, Muhurat, Matchmaking aur Vedic weather — apne hi server par, apne hi ganit se.',
+  title: 'NASVEN Jyotish — वैदिक ज्योतिष एवं काल-विधान गणना मंच',
+  description: 'NASVEN Jyotish — Kundali, Dasha, Panchang, Muhurat, Matchmaking aur Kāla-Vidhāna-Śāstra computational astronomy portal.',
   openGraph: {
-    title: 'Astrology NASA — वैदिक ज्योतिष गणना मंच',
-    description: 'Kundali, Dasha, Panchang, Muhurat, Matchmaking aur Vedic weather — apne hi server par.',
+    title: 'NASVEN Jyotish — वैदिक ज्योतिष एवं काल-विधान गणना मंच',
+    description: 'Kundali, Dasha, Panchang, Muhurat, Matchmaking aur Kāla-Vidhāna-Śāstra computational astronomy.',
     type: 'website',
   },
 };

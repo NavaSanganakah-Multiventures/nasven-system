@@ -51,7 +51,7 @@ def process_astrology_deep_report(job_id: str, payload: Dict[str, Any]) -> Dict[
         "birth_details": {"dob": dob, "tob": tob, "lat": lat, "lon": lon},
         "total_yogas_analyzed": 144,
         "dasha_timeline_years": 120,
-        "gemstone_recommendations": ["Panna", "Manikya"],
+        "discipline_framework": "Sattvic lifestyle, self-study, and ethical conduct (Rule 20 — zero gemstone remedies)",
         "summary": f"Complete Vedic Mahadasha & Divisional Charts computed for {native_name}.",
         "completed_at": time.strftime("%Y-%m-%d %H:%M:%S"),
     }

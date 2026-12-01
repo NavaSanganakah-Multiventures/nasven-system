@@ -177,9 +177,6 @@ def render_horoscope_html(payload: Dict[str, Any]) -> str:
     has_ks = kaalsarp.get("hasKaalSarp", False)
     ks_text = f"{kaalsarp.get('type', 'कालसर्प योग')} (श्रेणी: {kaalsarp.get('category', 'सामान्य')})" if has_ks else "कालसर्प दोष से पूर्णतः मुक्त"
 
-    gem_life = payload.get("lifeStone", "पन्ना (Emerald) / माणिक्य (Ruby)")
-    gem_benefic = payload.get("beneficStone", "पुखराज (Yellow Sapphire) / नीलम (Blue Sapphire)")
-
     html = f"""<!DOCTYPE html>
 <html>
 <head>
@@ -207,7 +204,7 @@ def render_horoscope_html(payload: Dict[str, Any]) -> str:
   <div class="header">
     <div>
       <div class="brand">नवासांगणकः मल्टीवेंचर्स (ओपीसी) प्राइवेट लिमिटेड | ब्राण्ड: NASVEN</div>
-      <div class="sub-brand">आदित्य सार्वभौम वैदिक ज्योतिष एवं खगोल होरा विज्ञान संस्थान | NASA JPL Ephemeris परिशुद्धता</div>
+      <div class="sub-brand">आदित्य सार्वभौम वैदिक ज्योतिष एवं खगोल होरा विज्ञान संस्थान | वैदिक काल-विधान एवं खगोलीय गणना प्रणाली</div>
     </div>
   </div>
 
@@ -243,14 +240,14 @@ def render_horoscope_html(payload: Dict[str, Any]) -> str:
   </div>
 
   <div class="box">
-    <div class="title">दोष विश्लेषण एवं वैदिक परिहार</div>
+    <div class="title">शास्त्रीय योग, दोष विश्लेषण एवं स्वाध्याय दृष्टिकोण</div>
     <div style="margin-bottom: 3px;">• <strong>मांगलिक दोष स्थिति:</strong> {m_text}</div>
     <div style="margin-bottom: 3px;">• <strong>कालसर्प योग स्थिति:</strong> {ks_text}</div>
-    <div>• <strong>अनुकूल रत्न परामर्श:</strong> मुख्य भाग्य रत्न: <em>{gem_life}</em> | कारक सहायक रत्न: <em>{gem_benefic}</em></div>
+    <div>• <strong>जीवन-अनुशासन एवं स्वाध्याय दृष्टिकोण:</strong> <em>सदाचार, नित्य स्वाध्याय, संयम एवं विवेक (केवल खगोलीय व सांस्कृतिक अध्ययन हेतु)</em></div>
   </div>
 
   <div class="footer">
-    डिजिटली जनरेटेड जन्मपत्रिका | NASVEN Sovereign Ephemeris Engine | सर्वस्व सर्वाधिकार सुरक्षित © {time.strftime('%Y')} नवासांगणकः मल्टीवेंचर्स (ओपीसी) प्राइवेट लिमिटेड
+    डिजिटली जनरेटेड जन्मपत्रिका (केवल शैक्षिक एवं सांख्यिकीय अध्ययन हेतु) | NASVEN Sovereign Ephemeris Engine | सर्वस्व सर्वाधिकार सुरक्षित © {time.strftime('%Y')} नवासांगणकः मल्टीवेंचर्स (ओपीसी) प्राइवेट लिमिटेड
   </div>
 </body>
 </html>

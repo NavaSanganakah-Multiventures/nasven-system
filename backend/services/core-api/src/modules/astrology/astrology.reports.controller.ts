@@ -1,6 +1,6 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Astrology NASA Module — Deep Reports Controller
+ * Astrology Module — Deep Reports Controller
  * Coordinates Vedic planetary calculations with Python Heavy Worker for PDF generation.
  * Rule 12 compliant: Sub-250 lines modular controller.
  */
@@ -12,21 +12,6 @@ import { ok, fail, logCalculation, logHistory } from './controller-utils';
 import { calculateAstro } from './astro.service';
 import { calculateComprehensiveAnalysisService } from './yogas-doshas.service';
 import { calculateDasha } from './dasha.service';
-
-const RATNA_MAP: Record<number, { lifeStone: string; beneficStone: string }> = {
-  1: { lifeStone: 'Moonga (Red Coral)', beneficStone: 'Pukhraj (Yellow Sapphire)' },
-  2: { lifeStone: 'Heera (Diamond) / White Zircon', beneficStone: 'Panna (Emerald)' },
-  3: { lifeStone: 'Panna (Emerald)', beneficStone: 'Neelam (Blue Sapphire)' },
-  4: { lifeStone: 'Moti (Natural Pearl)', beneficStone: 'Moonga (Red Coral)' },
-  5: { lifeStone: 'Manikya (Ruby)', beneficStone: 'Pukhraj (Yellow Sapphire)' },
-  6: { lifeStone: 'Panna (Emerald)', beneficStone: 'Neelam (Blue Sapphire)' },
-  7: { lifeStone: 'Heera (Diamond) / Opal', beneficStone: 'Neelam (Blue Sapphire)' },
-  8: { lifeStone: 'Moonga (Red Coral)', beneficStone: 'Pukhraj (Yellow Sapphire)' },
-  9: { lifeStone: 'Pukhraj (Yellow Sapphire)', beneficStone: 'Manikya (Ruby)' },
-  10: { lifeStone: 'Neelam (Blue Sapphire)', beneficStone: 'Panna (Emerald)' },
-  11: { lifeStone: 'Neelam (Blue Sapphire)', beneficStone: 'Heera (Diamond)' },
-  12: { lifeStone: 'Pukhraj (Yellow Sapphire)', beneficStone: 'Moti (Pearl)' },
-};
 
 export class AstrologyReportsController {
   public static async generateDeepReport(c: Context) {
@@ -69,8 +54,6 @@ export class AstrologyReportsController {
         'vimshottari'
       );
 
-      const ratna = RATNA_MAP[comprehensive.lagnaRashi] || RATNA_MAP[1];
-
       const reportData = {
         nativeName,
         dob: `${input.year}-${String(input.month).padStart(2, '0')}-${String(input.day).padStart(2, '0')}`,
@@ -86,8 +69,6 @@ export class AstrologyReportsController {
         totalYogas: comprehensive.yogas.totalYogasFound,
         doshas: comprehensive.doshas,
         dashaTree: dasha,
-        lifeStone: ratna.lifeStone,
-        beneficStone: ratna.beneficStone,
       };
 
       logCalculation(c, '/api/v1/astrology/reports/deep', body);

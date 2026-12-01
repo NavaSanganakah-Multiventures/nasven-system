@@ -2,80 +2,26 @@
 
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Astrology NASA Frontend — Majestic Vedic Astrology Landing Page
+ * NASVEN Jyotish Frontend — Responsive Vedic Astrology Landing Page
  * Features: Live Panchang, 1-Click Quick Kundli Hero, Categorized Tools & Consultation.
- * Rule 06 / Rule 12 compliant: Sub-250 lines.
+ * Rule 06 / Rule 12 / Rule 20 compliant: Sub-250 lines.
  */
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import {
-  Sparkles,
-  Orbit,
-  Moon,
-  CalendarDays,
-  HeartHandshake,
-  Flower2,
-  CloudRain,
-  Search,
-  Hash,
-  TrendingUp,
-  Shield,
-  Sun,
-  Compass,
-  Calendar,
-  HelpCircle,
-  FileText,
-  Layers,
-  Grid3x3,
-  BookOpen,
-  GitBranch,
-  Globe,
-  Server,
-  Lock,
-} from 'lucide-react';
+import { Sparkles, Orbit, Server, Lock } from 'lucide-react';
 import { listPlans } from '@/lib/tools';
 import type { PlanRow } from '@/lib/types';
+import { ASTROLOGY_TOOLS_CATALOG, TOOL_CATEGORY_TABS, type ToolCategory } from '@/lib/tools-catalog';
 import QuickKundliHero from '@/components/QuickKundliHero';
 import LivePanchangWidget from '@/components/LivePanchangWidget';
 import ConsultationBanner from '@/components/ConsultationBanner';
-
-interface ToolItem {
-  href: string;
-  icon: any;
-  title: string;
-  desc: string;
-  category: 'kundli' | 'dasha' | 'muhurat' | 'astro';
-}
-
-const ALL_TOOLS: ToolItem[] = [
-  { href: '/tools/report', icon: FileText, title: 'सम्पूर्ण जन्मपत्रिका PDF', desc: 'नासा परिशुद्ध लग्न, महादशा, शुभ योग, दोष परिहार व रत्न PDF', category: 'kundli' },
-  { href: '/tools/astro', icon: Orbit, title: 'कुंडली व ग्रह स्पष्ट', desc: 'ग्रह स्थिति, षड्बल, भाव चलित + SVG चक्र (D1-D60)', category: 'kundli' },
-  { href: '/tools/varga', icon: Layers, title: 'षोडशवर्ग चार्ट (D1-D60)', desc: 'नवमांश (D9), दशमांश (D10), होरा व 16 विभागीय कुंडलियां', category: 'kundli' },
-  { href: '/tools/ashtakavarga', icon: Grid3x3, title: 'अष्टकवर्ग (SAV / BAV)', desc: '12 भाव बिंदु तालिका एवं सप्त-ग्रह भिन्नाष्टकवर्ग विश्लेषण', category: 'kundli' },
-  { href: '/tools/yogas', icon: Sparkles, title: 'वैदिक योग व दोष', desc: 'पंचमहापुरुष, राजयोग, धनयोग, मांगलिक व कालसर्प दोष परिहार', category: 'dasha' },
-  { href: '/tools/sadesati', icon: Shield, title: 'शनि साढ़े साती व ढैया', desc: 'साढ़े साती के 3 चरण, कंटक/अष्टम शनि व जीवन चक्र', category: 'dasha' },
-  { href: '/tools/dasha', icon: Moon, title: 'दशा गणना', desc: 'विम्शोत्तरी, अष्टोत्तरी, योगिनी — 5 स्तर सूक्ष्म वृक्ष', category: 'dasha' },
-  { href: '/tools/kp-jaimini', icon: Compass, title: 'के.पी. व जैमिनी ज्योतिष', desc: 'सब-लॉर्ड, 4-स्तरीय कारक, आत्मकारक (AK) व आरूढ़ पद', category: 'dasha' },
-  { href: '/tools/varshphal', icon: Calendar, title: 'ताजिक वर्षफल', desc: 'वार्षिक सौर वापसी, मुन्था, वर्षेश, ताजिक योग व सहम', category: 'dasha' },
-  { href: '/tools/lalkitab', icon: BookOpen, title: 'लाल किताब चक्र', desc: 'कालपुरुष सिद्धांत से नवग्रहों के लाल किताब भाव व उपाय फल', category: 'dasha' },
-  { href: '/tools/bnn', icon: GitBranch, title: 'भृगु नंदी नाड़ी (BNN)', desc: 'जन्म-तिथि आधारित नाड़ी योग, गुरु आयु प्रगति व करियर-विवाह', category: 'dasha' },
-  { href: '/tools/panchang', icon: CalendarDays, title: 'दैनिक पंचांग', desc: 'तिथि, नक्षत्र, योग, करण, वार, सूर्योदय व सूर्यास्त', category: 'muhurat' },
-  { href: '/tools/choghadiya', icon: Sun, title: 'चौघड़िया व 24 होरा', desc: 'दिन/रात चौघड़िया, होरा, राहुकाल व सर्वकार्य सिद्धि मुहूर्त', category: 'muhurat' },
-  { href: '/tools/muhurat', icon: Flower2, title: 'विवाह मुहूर्त', desc: 'दिन-वार शुभ/अशुभ, खरमास, भद्रा, लग्न शुद्धि व मुहूर्त खिड़की', category: 'muhurat' },
-  { href: '/tools/prashna', icon: HelpCircle, title: 'प्रश्न कुण्डली', desc: 'तात्कालिक प्रश्न कार्य सिद्धि विचार (नौकरी, विवाह, धन, रोग)', category: 'muhurat' },
-  { href: '/tools/matchmaking', icon: HeartHandshake, title: 'कुंडली मिलान', desc: 'अष्टकूट 36 गुण मिलान + ग्रह मैत्री व गहन सिनेस्ट्री', category: 'astro' },
-  { href: '/tools/ephemeris', icon: Globe, title: 'खगोलीय एफेमेरिस', desc: 'दैनिक ग्रह स्पष्ट अंश, वक्री/मार्गी गति व पृथ्वी से दूरी (AU)', category: 'astro' },
-  { href: '/tools/numerology', icon: Hash, title: 'अंक ज्योतिष', desc: 'मूलांक, भाग्यांक, नामांक व अनुकूल रंग/धातु परामर्श', category: 'astro' },
-  { href: '/tools/weather', icon: CloudRain, title: 'वैदिक मौसम', desc: 'मेघ गर्भ वर्षा संभावना + सप्त नाड़ी चक्र विश्लेषण', category: 'astro' },
-  { href: '/tools/transit', icon: TrendingUp, title: 'गोचर व संक्रांति', desc: 'ग्रह राशि/नक्षत्र प्रवेश, गोचर फल व सौर संक्रांति काल', category: 'astro' },
-  { href: '/tools/reverse', icon: Search, title: 'विपरीत गणना', desc: 'नष्ट जातक — ग्रह स्थिति से जन्म काल खोज प्रणाली', category: 'astro' },
-];
+import ResearchOutputNotice from '@/components/ResearchOutputNotice';
 
 export default function HomePage() {
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [apiUp, setApiUp] = useState<boolean | null>(null);
-  const [activeCategory, setActiveCategory] = useState<'all' | 'kundli' | 'dasha' | 'muhurat' | 'astro'>('all');
+  const [activeCategory, setActiveCategory] = useState<'all' | ToolCategory>('all');
 
   useEffect(() => {
     listPlans().then((res) => {
@@ -90,8 +36,8 @@ export default function HomePage() {
 
   const filteredTools =
     activeCategory === 'all'
-      ? ALL_TOOLS
-      : ALL_TOOLS.filter((t) => t.category === activeCategory);
+      ? ASTROLOGY_TOOLS_CATALOG
+      : ASTROLOGY_TOOLS_CATALOG.filter((t) => t.category === activeCategory);
 
   return (
     <main className="mx-auto max-w-7xl px-3 sm:px-4 py-8 space-y-12 sm:space-y-16">
@@ -99,7 +45,7 @@ export default function HomePage() {
       <section className="text-center space-y-6 pt-4 sm:pt-8">
         <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-300">
           <Sparkles className="h-3.5 w-3.5" />
-          <span>यत् पिण्डे तत् ब्रह्माण्डे • 100% संप्रभु स्वदेशी सर्वर • NASA Ephemeris परिशुद्धता</span>
+          <span>यत् पिण्डे तत् ब्रह्माण्डे • दृक्-गणित व सूर्य-सिद्धांत परिशुद्धता • संप्रभु स्वदेशी मंच</span>
         </div>
 
         <h1 className="mx-auto max-w-4xl text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold leading-tight text-white tracking-tight">
@@ -117,8 +63,9 @@ export default function HomePage() {
         </div>
 
         {/* Live Panchang Ticker Widget */}
-        <div className="max-w-4xl mx-auto pt-2">
+        <div className="max-w-4xl mx-auto pt-2 space-y-3 text-left">
           <LivePanchangWidget />
+          <ResearchOutputNotice id="research-output-notice" />
         </div>
       </section>
 
@@ -133,16 +80,10 @@ export default function HomePage() {
 
         {/* Category Tabs */}
         <div className="flex flex-wrap justify-center gap-2 border-b border-slate-800 pb-4">
-          {[
-            { id: 'all', label: 'सभी उपकरण (21)' },
-            { id: 'kundli', label: '🌟 कुण्डली व वर्ग' },
-            { id: 'dasha', label: '🔮 दशा व योग' },
-            { id: 'muhurat', label: '☀️ पंचांग व मुहूर्त' },
-            { id: 'astro', label: '🪐 खगोल, अंक व मिलान' },
-          ].map((tab) => (
+          {TOOL_CATEGORY_TABS.map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveCategory(tab.id as any)}
+              onClick={() => setActiveCategory(tab.id)}
               className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
                 activeCategory === tab.id
                   ? 'bg-amber-500 text-black shadow-md'
@@ -196,15 +137,15 @@ export default function HomePage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
           <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
             <Server className="h-6 w-6 text-amber-400" />
-            <h3 className="font-bold text-white text-sm">100% समर्पित Linux VPS</h3>
+            <h3 className="font-bold text-white text-sm">संप्रभु डेटा व पोर्टेबल स्थापत्य</h3>
             <p className="text-slate-400 leading-relaxed">
-              संपूर्ण backend और PostgreSQL हमारे अपने सर्वर पर संचालित है। डेटा सुरक्षा और गोपनीयता शत-प्रतिशत सुरक्षित है।
+              संपूर्ण API व PostgreSQL हमारे अपने स्वामित्व वाले संप्रभु डेटाबेस पर संचालित हैं। डेटा सुरक्षा और गोपनीयता पूर्णतः सुरक्षित है।
             </p>
           </div>
 
           <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
             <Orbit className="h-6 w-6 text-purple-400" />
-            <h3 className="font-bold text-white text-sm">NASA JPL Ephemeris परिशुद्धता</h3>
+            <h3 className="font-bold text-white text-sm">दृक्-गणित व सूर्य-सिद्धांत परिशुद्धता</h3>
             <p className="text-slate-400 leading-relaxed">
               ग्रह स्पष्ट, मंदोच्च, पात (राहु-केतु) और भाव संधियों की गणना खगोलीय शुद्धता (sub-arcsecond) के साथ निष्पादित होती है।
             </p>
