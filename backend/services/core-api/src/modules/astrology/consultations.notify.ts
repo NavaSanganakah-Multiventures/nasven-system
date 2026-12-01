@@ -1,74 +1,13 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Astrology Consultations — CRM Mesh Sync & Mailer Notifications
+ * Astrology Consultations — Mailer Notifications
+ * Phase D1: consultation contact data lives on `astrology_appointments`; no CRM
+ * table is read or written by the Vedic consultation flow.
  */
 
-import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { MailerService } from '../../core/email/mailer.service';
-import type { AppointmentRow, CreateAppointmentInput } from './consultations.types';
-
-function splitName(fullName: string): { firstName: string; lastName: string | null } {
-  const parts = fullName.trim().split(/\s+/);
-  const firstName = (parts[0] || 'Client').slice(0, 100);
-  const lastName = parts.length > 1 ? parts.slice(1).join(' ').slice(0, 100) : null;
-  return { firstName, lastName };
-}
-
-/**
- * Rule 09 Zero-Copy Mesh: links every consultancy appointment to `crm_contacts`
- * under the same `org_id` so leads appear automatically in NASVEN CRM.
- */
-export async function syncAppointmentToCrm(
-  orgId: string,
-  token: string,
-  input: CreateAppointmentInput
-): Promise<string | null> {
-  try {
-    const cleanPhone = input.phone.trim().slice(0, 30);
-    const cleanEmail = input.email ? input.email.trim().toLowerCase().slice(0, 255) : null;
-
-    const existing = await db.query<{ id: string }>(
-      `SELECT id FROM crm_contacts
-        WHERE org_id = $1 AND (phone = $2 OR ($3::text IS NOT NULL AND LOWER(email) = $3))
-        ORDER BY created_at ASC
-        LIMIT 1`,
-      [orgId, cleanPhone, cleanEmail]
-    );
-
-    if (existing.rows[0]?.id) {
-      return String(existing.rows[0].id);
-    }
-
-    const { firstName, lastName } = splitName(input.clientName);
-    const customFields = {
-      appointment_token: token,
-      topic: input.topic,
-      preferred_date: input.preferredDate,
-      preferred_slot: input.preferredSlot,
-      consultation_mode: input.consultationMode,
-    };
-
-    const inserted = await db.query<{ id: string }>(
-      `INSERT INTO crm_contacts
-         (org_id, first_name, last_name, email, phone, lead_status, lead_source, user_id, custom_fields)
-       VALUES ($1, $2, $3, $4, $5, 'NEW', 'ASTROLOGY_CONSULTATION', $6, $7::jsonb)
-       RETURNING id`,
-      [
-        orgId,
-        firstName,
-        lastName,
-        cleanEmail,
-        cleanPhone,
-        input.userId || null,
-        JSON.stringify(customFields),
-      ]
-    );
-    return inserted.rows[0]?.id ? String(inserted.rows[0].id) : null;
-  } catch {
-    return null;
-  }
-}
+import type { AppointmentRow } from './consultations.types';
 
 function escapeHtml(value: unknown): string {
   return String(value ?? '')

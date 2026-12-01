@@ -1,9 +1,9 @@
-# Astrology NASA API Documentation
+# Astrology Jyotish API Documentation
 
 **Base URL:** `https://api.nasven.com/api/v1/astrology`  
 **Brand:** NASVEN — Vedic Jyotish & Ephemeris Engine  
 **Origin:** Rewritten from `NavaSanganakah-Multiventures/astrology-api` per NASVEN rules.  
-**SSO Integration:** Unified Single Sign-On across all `*.nasven.com` applications (`lms.nasven.com`, `astro.nasven.com`, `crm.nasven.com`, `admin.nasven.com`).  
+**SSO Integration:** Unified Single Sign-On across the retained `*.nasven.com` applications (`astrology.nasven.com`, `admin.nasven.com`, `account.nasven.com`, `www.nasven.com`).  
 **Constitutional Rule 02.5:** Universal Identity & Single User Table Law — All accounts reside strictly in `users`. Obsolete `astrology_users` dropped via Migration `0020`.
 
 All calculation endpoints support:
@@ -531,7 +531,9 @@ Astrology endpoints can be called from browser frontend single-page apps (`astro
 
 ## 5. Consultancy & Appointment Booking API (`/api/v1/astrology/consultations`)
 
-Allows both unauthenticated visitors (guests) and signed-in portal users to book Vedic astrology consultations, automatically links leads to `crm_contacts` (Rule 09), supports optional Razorpay payment for paid consultation tiers, and provides Superadmin appointment management.
+Allows both unauthenticated visitors (guests) and signed-in portal users to book Vedic astrology consultations, stores client contact and birth details directly on `astrology_appointments` (Phase D1: no `crm_contacts` read or write), supports optional Razorpay payment for paid consultation tiers, and provides Superadmin appointment management.
+
+**Status (`Rule 06 §4.5`):** IMPLEMENTED — the consultation flow is Neon PostgreSQL only (Hyperdrive on Workers, local PostgreSQL on the VPS) and has no Cloudflare D1 dependency.
 
 ### `GET /consultations/services`
 - **Auth:** Public

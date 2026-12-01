@@ -50,6 +50,7 @@ export interface AppointmentRow {
   duration_minutes?: number | null;
   product_code?: string | null;
   user_id: string | null;
+  /** @deprecated Legacy CRM FK, nullable and unused by the Vedic flow; dropped in Phase D4. */
   crm_contact_id: string | null;
   order_id: string | null;
   token: string;
