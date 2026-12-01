@@ -17,7 +17,7 @@ Nasven features an enterprise-grade multi-tier licensing and subscription engine
 * **Dynamic Feature Gating (`featureGate`):** Enforces capability checks (e.g. `custom_smtp_server`, `astrology_api_access`). If an organization is on a plan lacking the feature, the API returns `HTTP 403 UPGRADE_REQUIRED`.
 * **Per-Tenant Custom Overrides:** Superadmins can unlock custom features (`custom_features_override`) or expand quotas (`custom_quotas_override`) for specific enterprise clients.
 
-**Status (`Rule 06 §4.5`):** PARTIAL — subscription receipts are written to the Core `billing_invoices` table; LMS quota counting and `quotaGuard` decoupling is the next D1 slice. Database engine: Neon PostgreSQL via Hyperdrive (`pg`); Cloudflare D1 is not used.
+**Status (`Rule 06 §4.5`):** IMPLEMENTED — subscription receipts are written to the Core `billing_invoices` table and quota enforcement reads only `organization_members`; no `lms_*`, `crm_*`, or `books_*` table is queried. The unused `quotaGuard` LMS middleware was removed. Database engine: Neon PostgreSQL via Hyperdrive (`pg`); Cloudflare D1 is not used.
 
 ### 1.2 Dual-Zone SMTP Routing
 * **Zone 1: Master Platform SMTP (`.env`):** System-level notifications, 2FA OTPs, user password resets, and subscription invoices/receipts.
@@ -103,19 +103,15 @@ Nasven features an enterprise-grade multi-tier licensing and subscription engine
       }
     ],
     "effectiveFeatures": [
-      "course_creation",
-      "student_self_enrollment",
-      "livekit_classroom",
-      "whiteboard",
-      "school_scholar_register",
-      "school_tc_engine",
+      "astrology_api_access",
+      "yagya_public_site",
       "custom_smtp_server",
       "all_modules_access"
     ],
     "quotas": {
-      "max_students": 1000000,
-      "max_courses": 100000,
-      "storage_mb": 1000000
+      "users": { "used": 3, "max": 1000000, "unlimited": false },
+      "students": { "used": 0, "max": -1, "unlimited": true, "retired": true },
+      "courses": { "used": 0, "max": -1, "unlimited": true, "retired": true }
     }
   }
 }
@@ -163,30 +159,31 @@ Nasven features an enterprise-grade multi-tier licensing and subscription engine
 
 ---
 
-## 4. Quota Enforcement (Phase 4)
+## 4. Quota Enforcement (Core Members)
 
-Har write operation par plan quotas enforce hote hain. Limit par:
+Phase D1: only the Core `organization_members` mesh is counted. The retired LMS tables (`lms_courses`, `lms_scholar_register`) are never queried.
+
+| Operation | Quota | Endpoint |
+| :-- | :-- | :-- |
+| Member add | `max_users` | `POST /auth/users` |
+
+No ACTIVE subscription → **Community Free** default of 2 active Core members. `-1` = unlimited. Quota service: `backend/services/core-api/src/modules/subscriptions/quota.service.ts`.
+
+On limit the API returns HTTP **402 Payment Required**:
 ```json
 {
   "success": false,
   "error": {
     "code": "QUOTA_EXCEEDED",
-    "quota": "courses",
+    "quota": "users",
     "used": 2,
     "max": 2,
-    "message": "पाठ्यक्रमों की सीमा पूर्ण हो गई है (2/2) — \"Community Gurukul (Free)\" प्लान में यह सीमा है। कृपया उच्च प्लान में अपग्रेड करें।"
+    "message": "सदस्यों की सीमा पूर्ण हो गई है (2/2) — \"Community Free\" प्लान में यह सीमा है। कृपया उच्च प्लान में अपग्रेड करें।"
   }
 }
 ```
-HTTP **402 Payment Required** ke saath.
 
-| Operation | Quota | Endpoint |
-| :-- | :-- | :-- |
-| Course create | `max_courses` | `POST /lms/courses` |
-| Member add | `max_users` | `POST /auth/users` |
-| Scholar register | `max_students` | `POST /lms/school/scholars` |
-
-No ACTIVE subscription → **Community Free plan** defaults (2 users, 2 courses, 50 students). `-1` = unlimited. Quota service: `backend/services/core-api/src/modules/subscriptions/quota.service.ts`.
+`GET /subscriptions/my-entitlements` keeps `students` and `courses` as **unlimited compatibility shims** (`max: -1`, `retired: true`) so the retiring LMS UI keeps rendering until the D2 frontend removal. No cap is enforced there.
 
 ---
 

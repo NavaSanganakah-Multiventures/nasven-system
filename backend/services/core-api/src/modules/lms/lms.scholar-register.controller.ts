@@ -6,7 +6,6 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
-import { enforceQuota } from '../subscriptions/quota.service';
 import { InstitutionalPolicyService } from '../auth/institutional-policy.service';
 
 export class LmsScholarRegisterController {
@@ -19,10 +18,7 @@ export class LmsScholarRegisterController {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'firstName, fatherName, motherName, dateOfBirth, admissionClass, contactPhone required' } }, 400);
     }
 
-    // Subscription quota enforcement (Phase 4) — plan max_students limit.
-    const quotaBlock = await enforceQuota(c, orgId, 'students', 'छात्रों');
-    if (quotaBlock) return quotaBlock;
-
+    // Phase D1: LMS scholar quotas retired; the LMS app/module is removed in D2/D3.
     // Institutional single regular school enrollment policy enforcement
     if (b.studentId) {
       const eligibility = await InstitutionalPolicyService.checkEnrollmentEligibility(b.studentId, orgId);

@@ -6,7 +6,6 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
-import { enforceQuota } from '../subscriptions/quota.service';
 
 export class LmsCoursesController {
   public static async listCourses(c: Context) {
@@ -101,10 +100,7 @@ export class LmsCoursesController {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'title is required' } }, 400);
     }
 
-    // Subscription quota enforcement (Phase 4) — plan max_courses limit.
-    const quotaBlock = await enforceQuota(c, orgId, 'courses', 'पाठ्यक्रमों');
-    if (quotaBlock) return quotaBlock;
-
+    // Phase D1: LMS course quotas retired; the LMS app/module is removed in D2/D3.
     const courseId = body.courseId || `crs_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const workspaceId = body.workspaceId || 'ws_default';
     const slug = body.slug || `${body.title.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Date.now().toString(36)}`;

@@ -37,7 +37,7 @@ export class SubscriptionController {
     try {
       const subRes = await db.query(
         `SELECT s.*, p.name AS plan_name, p.slug AS plan_slug, p.module_scope,
-                p.max_students, p.max_courses, p.max_users, p.max_storage_mb, p.features AS plan_features
+                p.max_users, p.max_storage_mb, p.features AS plan_features
          FROM organization_subscriptions s
          JOIN subscription_plans p ON s.plan_id = p.plan_id
          WHERE s.org_id = $1 AND s.status = 'ACTIVE'
@@ -53,8 +53,6 @@ export class SubscriptionController {
           plan_name: defaultFree.name || 'Community Free',
           plan_slug: defaultFree.slug || 'lms-community-free',
           status: 'ACTIVE',
-          max_students: defaultFree.max_students || 50,
-          max_courses: defaultFree.max_courses || 2,
           max_users: defaultFree.max_users || 2,
           plan_features: defaultFree.features || {},
           custom_features_override: {},
@@ -71,12 +69,17 @@ export class SubscriptionController {
         .filter(([_, enabled]) => Boolean(enabled))
         .map(([k]) => k);
 
-      // Calculate Quotas
-      const scholarCountRes = await db.query("SELECT COUNT(*) FROM lms_scholar_register WHERE org_id = $1 AND status = 'STUDYING'", [orgId]);
-      const courseCountRes = await db.query('SELECT COUNT(*) FROM lms_courses WHERE org_id = $1', [orgId]);
+      // Phase D1: Core quota counts the organization_members mesh only. The
+      // retired LMS tables are never queried. The `students`/`courses` keys stay
+      // as unlimited compatibility shims until the LMS app is removed in D2.
+      const memberCountRes = await db.query(
+        'SELECT COUNT(*) FROM organization_members WHERE org_id = $1 AND is_active = TRUE',
+        [orgId]
+      );
+      const usersUsed = Number(memberCountRes.rows[0].count);
+      const usersMax = Number(planInfo.max_users);
 
-      const studentsUsed = Number(scholarCountRes.rows[0].count);
-      const coursesUsed = Number(courseCountRes.rows[0].count);
+      const retiredLmsQuota = { used: 0, max: -1, unlimited: true, retired: true };
 
       return c.json({
         success: true,
@@ -88,8 +91,9 @@ export class SubscriptionController {
           features: effectiveFeatures,
           effectiveFeatures: featureKeys,
           quotas: {
-            students: { used: studentsUsed, max: Number(planInfo.max_students), unlimited: Number(planInfo.max_students) === -1 },
-            courses: { used: coursesUsed, max: Number(planInfo.max_courses), unlimited: Number(planInfo.max_courses) === -1 },
+            users: { used: usersUsed, max: usersMax, unlimited: usersMax === -1 },
+            students: retiredLmsQuota,
+            courses: retiredLmsQuota,
           },
         },
       });

@@ -1,8 +1,11 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Subscription Quota Enforcement Service
- * Checks plan quotas (users/courses/students) before write operations.
- * Free plan fallback applies when no ACTIVE subscription exists.
+ * Subscription Quota Enforcement Service — Core members only
+ *
+ * Phase D1: the retired LMS counts (`lms_courses`, `lms_scholar_register`) are
+ * no longer queried. Only the Core `organization_members` mesh is counted.
+ * Vedic/Core plans fall back to the Community Free plan when no ACTIVE
+ * subscription exists.
  */
 
 import { Context } from 'hono';
@@ -18,16 +21,14 @@ export interface QuotaCheckResult {
 }
 
 const FREE_PLAN = {
-  name: 'Community Gurukul (Free)',
+  name: 'Community Free',
   maxUsers: 2,
-  maxCourses: 2,
-  maxStudents: 50,
 };
 
-/** Resolves the org's ACTIVE subscription plan (fallback: community free). */
+/** Resolves the org's ACTIVE subscription plan (fallback: Community Free). */
 async function resolvePlan(orgId: string) {
   const res = await db.query(
-    `SELECT p.name AS plan_name, p.max_users, p.max_courses, p.max_students
+    `SELECT p.name AS plan_name, p.max_users
      FROM organization_subscriptions s
      JOIN subscription_plans p ON s.plan_id = p.plan_id
      WHERE s.org_id = $1 AND s.status = 'ACTIVE'
@@ -36,59 +37,32 @@ async function resolvePlan(orgId: string) {
   );
   const row = res.rows[0];
   if (!row) {
-    return {
-      planName: FREE_PLAN.name,
-      maxUsers: FREE_PLAN.maxUsers,
-      maxCourses: FREE_PLAN.maxCourses,
-      maxStudents: FREE_PLAN.maxStudents,
-    };
+    return { planName: FREE_PLAN.name, maxUsers: FREE_PLAN.maxUsers };
   }
-  return {
-    planName: row.plan_name,
-    maxUsers: Number(row.max_users),
-    maxCourses: Number(row.max_courses),
-    maxStudents: Number(row.max_students),
-  };
+  return { planName: row.plan_name, maxUsers: Number(row.max_users) };
 }
 
 /**
- * Checks whether adding one more of `kind` would exceed the org's plan quota.
- * Returns { allowed, used, max, unlimited, planName } — HTTP layer decides the
- * error response (402 Payment Required style).
+ * Checks whether adding one more Core member would exceed the org's plan quota.
+ * Returns { allowed, used, max, unlimited, planName } — the HTTP layer decides
+ * the error response (402 Payment Required style).
  */
-export async function checkQuota(
-  orgId: string,
-  kind: 'users' | 'courses' | 'students'
-): Promise<QuotaCheckResult> {
+export async function checkQuota(orgId: string, kind: 'users'): Promise<QuotaCheckResult> {
   const plan = await resolvePlan(orgId);
 
-  let used = 0;
-  if (kind === 'users') {
-    const r = await db.query(
-      'SELECT COUNT(*) FROM organization_members WHERE org_id = $1 AND is_active = TRUE',
-      [orgId]
-    );
-    used = Number(r.rows[0].count);
-  } else if (kind === 'courses') {
-    const r = await db.query('SELECT COUNT(*) FROM lms_courses WHERE org_id = $1::text', [orgId]);
-    used = Number(r.rows[0].count);
-  } else {
-    const r = await db.query(
-      "SELECT COUNT(*) FROM lms_scholar_register WHERE org_id = $1::text AND status = 'STUDYING'",
-      [orgId]
-    );
-    used = Number(r.rows[0].count);
-  }
-
-  const max = kind === 'users' ? plan.maxUsers : kind === 'courses' ? plan.maxCourses : plan.maxStudents;
-  const unlimited = max === -1;
+  const r = await db.query(
+    'SELECT COUNT(*) FROM organization_members WHERE org_id = $1 AND is_active = TRUE',
+    [orgId]
+  );
+  const used = Number(r.rows[0].count);
+  const max = plan.maxUsers;
 
   return {
-    allowed: unlimited || used < max,
+    allowed: max === -1 || used < max,
     quotaKey: kind,
     used,
     max,
-    unlimited,
+    unlimited: max === -1,
     planName: plan.planName,
   };
 }
@@ -99,15 +73,10 @@ export function quotaExceededMessage(result: QuotaCheckResult, itemLabel: string
 }
 
 /**
- * Enforces the org's plan quota for a write operation.
+ * Enforces the org's Core member quota for a write operation.
  * Returns a Hono JSON error response when exceeded, else null.
  */
-export async function enforceQuota(
-  c: Context,
-  orgId: string,
-  kind: 'users' | 'courses' | 'students',
-  itemLabel: string
-) {
+export async function enforceQuota(c: Context, orgId: string, kind: 'users', itemLabel: string) {
   const quota = await checkQuota(orgId, kind);
   if (quota.allowed) return null;
   return c.json(
