@@ -11,7 +11,6 @@ import {
   Loader2,
   Sparkles,
   ShieldCheck,
-  Gem,
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
@@ -112,7 +111,7 @@ export default function DeepReportToolPage() {
   return (
     <ToolShell
       title="सम्पूर्ण वैदिक जन्मपत्रिका एवं विस्तृत कुण्डली रिपोर्ट"
-      subtitle="नासा JPL-ग्रेड ग्रहीय स्पष्टता, लग्न, षड्बल, विंशोत्तरी महादशा, योग-दोष एवं रत्न परामर्श।"
+      subtitle="दृक्-गणित ग्रहीय स्पष्टता, लग्न, षड्बल, विंशोत्तरी महादशा, योग-दोष एवं शास्त्रीय अध्ययन विश्लेषण।"
     >
       <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
         <div className="mb-4">
@@ -157,7 +156,7 @@ export default function DeepReportToolPage() {
                     ? 'आपकी डिजिटल जन्मपत्रिका PDF सफलतापूर्वक तैयार है!'
                     : pdfJob.status === 'FAILED'
                     ? 'PDF निर्माण में त्रुटि आई।'
-                    : 'नासा JPL परिशुद्ध गणना के साथ PDF निर्मित की जा रही है...'}
+                    : 'दृक्-गणित परिशुद्ध गणना के साथ PDF निर्मित की जा रही है...'}
                 </h4>
                 <p className="text-xs text-slate-400">कार्य पहचान संख्या (Job ID): {pdfJob.jobId}</p>
               </div>
@@ -207,22 +206,22 @@ export default function DeepReportToolPage() {
             </div>
           </div>
 
-          {/* Gemstones Advice */}
+          {/* Classical Symbolic References (Educational / Cultural Study Only) */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-4">
               <h4 className="flex items-center gap-2 text-sm font-semibold text-amber-300">
-                <Gem className="h-4 w-4 text-amber-400" /> मुख्य भाग्य रत्न (Life Stone)
+                <Sparkles className="h-4 w-4 text-amber-400" /> पारंपरिक लग्न प्रतीक संदर्भ (Traditional Lagna Reference)
               </h4>
               <p className="mt-1 text-sm font-medium text-slate-100">{reportData.lifeStone}</p>
-              <p className="mt-1 text-xs text-slate-400">लग्न व भाग्य भाव को सशक्त बनाने हेतु शास्त्रसम्मत संस्तुति।</p>
+              <p className="mt-1 text-xs text-slate-400">लग्न के स्वामी ग्रह से संबद्ध पारंपरिक शास्त्रीय प्रतीक संदर्भ (केवल शैक्षिक अध्ययन हेतु; कोई अनिवार्य सलाह नहीं)।</p>
             </div>
 
             <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-4">
               <h4 className="flex items-center gap-2 text-sm font-semibold text-emerald-300">
-                <ShieldCheck className="h-4 w-4 text-emerald-400" /> शुभ कारक रत्न (Benefic Stone)
+                <ShieldCheck className="h-4 w-4 text-emerald-400" /> जीवन-अनुशासन व स्वाध्याय दृष्टिकोण
               </h4>
               <p className="mt-1 text-sm font-medium text-slate-100">{reportData.beneficStone}</p>
-              <p className="mt-1 text-xs text-slate-400">स्वास्थ्य, बुद्धि व यश संवर्धन हेतु शुभ रत्न।</p>
+              <p className="mt-1 text-xs text-slate-400">काल-विधान-शास्त्र में संतुलन हेतु सदाचार, स्वाध्याय एवं नियमित जीवनचर्या को प्रमुख आधार माना गया है।</p>
             </div>
           </div>
 

@@ -41,7 +41,7 @@ export default function EphemerisToolPage() {
   return (
     <ToolShell
       title="दैनिक खगोलीय एफेमेरिस एवं मंदोच्च"
-      subtitle="NASA JPL आधारित RA, Declination, Ecliptic Longitude, पृथ्वी से दूरी (AU), दैनिक गति व वक्री/मार्गी अवस्था।"
+      subtitle="दृक्-गणित खगोलीय मॉडल आधारित RA, Declination, Ecliptic Longitude, पृथ्वी से दूरी (AU), दैनिक गति व वक्री/मार्गी अवस्था।"
     >
       <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
         <BirthDetailsForm onSubmit={run} loading={loading} />

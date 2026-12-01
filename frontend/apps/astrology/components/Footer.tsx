@@ -2,11 +2,12 @@
 
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Astrology NASA Frontend — Responsive Vedic 4-Column Footer
- * Rule 06 / Rule 12 compliant: Sub-250 lines.
+ * NASVEN Jyotish Frontend — Responsive Vedic 4-Column Footer
+ * Rule 06 / Rule 12 / Rule 20 compliant: Sub-250 lines.
  */
 
 import Link from 'next/link';
+import { GLOBAL_FOOTER_DISCLAIMER } from '@/lib/disclaimers';
 
 const LEGAL_BASE = 'https://www.navasanganakah.com/en/legal';
 
@@ -34,7 +35,7 @@ export default function Footer() {
               </span>
             </div>
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              शास्त्रीय वैदिक ज्योतिष एवं NASA Ephemeris खगोलीय परिशुद्धता का संप्रभु स्वदेशी मंच।
+              शास्त्रीय वैदिक ज्योतिष, सूर्य-सिद्धांत एवं दृक्-गणित खगोलीय गणना का संप्रभु स्वदेशी मंच।
             </p>
             <div className="pt-1 text-[11px] text-slate-500 space-y-1">
               <p className="font-semibold text-slate-400">
@@ -146,8 +147,16 @@ export default function Footer() {
           </div>
         </div>
 
+        {/* Mandatory global compliance disclaimer (Handbook §5.1 / Rule 20 §3) */}
+        <p
+          id="global-disclaimer"
+          className="mt-8 border-t border-slate-800/60 pt-6 text-[11px] leading-relaxed text-slate-500 text-justify"
+        >
+          {GLOBAL_FOOTER_DISCLAIMER}
+        </p>
+
         {/* Bottom Bar */}
-        <div className="mt-10 pt-6 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500 text-center sm:text-left">
+        <div className="mt-6 pt-5 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500 text-center sm:text-left">
           <p>© {new Date().getFullYear()} NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED. सर्वाधिकार सुरक्षित।</p>
           <p className="text-amber-400/80 font-serif">ॐ असतो मा सद्गमय । तमसो मा ज्योतिर्गमय । मृत्योर्मा अमृतं गमय ॥</p>
         </div>

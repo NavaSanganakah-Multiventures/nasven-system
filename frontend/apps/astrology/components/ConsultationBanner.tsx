@@ -28,8 +28,8 @@ export default function ConsultationBanner() {
             <span className="text-amber-400">सीधा व्यक्तिगत परामर्श</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-            जन्मपत्रिका के गहन योगों, महादशा, साढ़े साती, विवाह, करियर, व्यापार व स्वास्थ्य संबंधी 
-            समस्याओं का शास्त्रसम्मत समाधान। शून्य भ्रम, केवल प्रामाणिक वैदिक मार्गदर्शन एवं वैदिक शांति उपाय।
+            जन्मपत्रिका के योगों, महादशा, साढ़े साती, विवाह, करियर व जीवन-दिशा का शास्त्रीय व काल-विधान-शास्त्र
+            आधारित विश्लेषण। शून्य भ्रम — केवल प्रामाणिक अध्ययन, स्वाध्याय एवं नैतिक जीवन-अनुशासन मार्गदर्शन।
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 text-xs text-slate-200">
@@ -39,7 +39,7 @@ export default function ConsultationBanner() {
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-              <span>सटीक रत्न व वैदिक शांति विधान</span>
+              <span>शुभ मुहूर्त व काल-विधान-शास्त्र परामर्श</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
