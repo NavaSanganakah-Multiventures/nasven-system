@@ -4,8 +4,9 @@ name: Deploy API Worker
 # Path filters below are the "sirf jo update hua wahi upload ho" rule: a change
 # to a frontend app or a document does not touch the Worker.
 #
-# wrangler reads infrastructure/cloudflare/wrangler.jsonc, so vars, the
-# Hyperdrive binding, the R2 binding and the queue all come from that one file.
+# wrangler reads infrastructure/cloudflare/wrangler.jsonc (via prepare-worker-deploy.ts),
+# so vars, the Hyperdrive binding, and the R2 binding come from that one file while
+# encrypted Worker secrets are pushed strictly via wrangler secret bindings.
 # The MCP deploy path could not do any of that — this is why deploys belong here.
 
 on:
@@ -73,14 +74,7 @@ jobs:
       - name: Rule 18 — runtime purity gate
         run: npx tsx backend/scripts/ci/check-runtime-purity.ts
 
-      - name: Prepare deployment configuration
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          JWT_ACCESS_SECRET: ${{ secrets.JWT_ACCESS_SECRET }}
-          JWT_REFRESH_SECRET: ${{ secrets.JWT_REFRESH_SECRET }}
-          INTERNAL_WORKER_SECRET: ${{ secrets.INTERNAL_WORKER_SECRET }}
-          MIGRATION_ADMIN_SECRET: ${{ secrets.MIGRATION_ADMIN_SECRET }}
+      - name: Prepare secret-free deployment configuration
         run: npx tsx backend/scripts/ci/prepare-worker-deploy.ts
 
       - name: Build the bundle
@@ -98,6 +92,17 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler deploy -c infrastructure/cloudflare/wrangler.deploy.json
+
+      - name: Sync encrypted core runtime secrets (wrangler secret put)
+        if: ${{ inputs.dry_run != true }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          JWT_ACCESS_SECRET: ${{ secrets.JWT_ACCESS_SECRET }}
+          JWT_REFRESH_SECRET: ${{ secrets.JWT_REFRESH_SECRET }}
+          INTERNAL_WORKER_SECRET: ${{ secrets.INTERNAL_WORKER_SECRET }}
+          MIGRATION_ADMIN_SECRET: ${{ secrets.MIGRATION_ADMIN_SECRET }}
+        run: npx tsx backend/scripts/ci/sync-worker-secrets.ts --config=infrastructure/cloudflare/wrangler.deploy.json
 
       - name: Summary
         if: always()

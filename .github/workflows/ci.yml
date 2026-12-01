@@ -295,6 +295,12 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-ai-providers.ts
 
+      # Worker deploy config sanitizer & encrypted secret uploader (Rule 05 §2.1 / Rule 19).
+      - name: Execute Worker Deploy & Secret Binding Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-worker-deploy-secrets.ts
+
       # AI Copilot: chat sessions, tool dispatch and the 0039 mesh backfill.
       # Needs the real Postgres service (information_schema + real tables).
       - name: Execute AI Copilot & Universal Mesh Suite
