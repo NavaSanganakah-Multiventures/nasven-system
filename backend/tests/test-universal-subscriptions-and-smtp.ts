@@ -97,6 +97,12 @@ async function runSubscriptionAndSmtpTests() {
     entitlementsData.data?.effectiveFeatures?.includes('custom_smtp_server'),
     'Master Org holds custom_smtp_server entitlement'
   );
+  assert(
+    typeof entitlementsData.data?.quotas?.users?.used === 'number' &&
+      entitlementsData.data?.quotas?.students?.retired === true &&
+      entitlementsData.data?.quotas?.courses?.retired === true,
+    'Entitlements report Core user quota; retiring LMS quotas are unlimited shims'
+  );
 
   // 6. Test Feature Gating on Free Organization
   console.log('\n6. Testing Feature Gating (Free Org vs Enterprise Feature)...');
