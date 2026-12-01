@@ -40,8 +40,8 @@
 
 ## 5. Accounts & Universal Single Auth Law
 
-1. **Single User Table (`users`):** All user identities across all monorepo applications (LMS, Astrology, CRM, Books, Admin, Corporate Sites) reside strictly in the central `users` table. Module-specific user tables (e.g. `astrology_users`) are strictly forbidden.
-2. **Modular Extension Profiles:** Module-specific data lives in domain extension tables (e.g. `lms_student_profiles`, `astrology_api_keys`, `crm_profiles`) that reference `users(id)` with `ON DELETE CASCADE`.
+1. **Single User Table (`users`):** All user identities across all monorepo applications (`Astrology, Yagya Ashram, Admin, Account, Corporate Sites`; legacy SaaS apps retiring under Rule 20 §4) reside strictly in the central `users` table. Module-specific user tables (e.g. `astrology_users`) are strictly forbidden.
+2. **Modular Extension Profiles:** Module-specific data lives in domain extension tables (e.g. `astrology_api_keys`; legacy `lms_student_profiles` / `crm_profiles` retiring across Phases D1–D4) that reference `users(id)` with `ON DELETE CASCADE`.
 3. **Universal Gateways Only:** All portal authentication flows strictly through central endpoints:
    - Registration: `POST /api/v1/auth/register`
    - Authentication: `POST /api/v1/auth/login`
@@ -68,8 +68,8 @@
 
 ## 8. Organization-Scoped RBAC Boundaries & Dual-Zone Storage Vault
 
-1. **Strict Context Boundaries:** All permissions are evaluated strictly within the context of the active `(org_id, user_id)` in `organization_members`. A user who is enrolled as `STUDENT` in an educational institute CANNOT access that organization's financial ledgers, GST invoicing, or administrative settings (enforced via `rbacMiddleware` returning HTTP 403 Forbidden).
-2. **Sovereign Multi-Org Provisioning:** Any authenticated user may 1-click auto-provision their separate `BUSINESS` organization (`POST /api/v1/auth/ensure-business-org`) where they are `OWNER` with full Books and CRM permissions, with 100% mathematical data isolation between the two distinct `org_id` UUIDs.
+1. **Strict Context Boundaries:** All permissions are evaluated strictly within the context of the active `(org_id, user_id)` in `organization_members`. A lower-privilege member or client CANNOT access another organization's billing ledgers or administrative settings (enforced via `rbacMiddleware` returning HTTP 403 Forbidden).
+2. **Sovereign Multi-Org Provisioning:** Any authenticated user may 1-click auto-provision their separate `BUSINESS` organization (`POST /api/v1/auth/ensure-business-org`) where they are `OWNER`, with 100% mathematical `org_id` data isolation across organizations. *(Legacy Books/CRM role bindings retire in Phase D1.)*
 3. **Dual-Zone Vault Storage Security:** In-built VPS local storage (`/var/nasven/storage`) is strictly partitioned:
    - **Public Zone (`public/`):** Streamable directly via `/api/v1/storage/public/:file_id` without authentication (avatars, banners, course thumbnails).
    - **Private Vault (`private/`):** Strictly protected under `/api/v1/storage/files/:file_id` requiring valid JWT and tenant `org_id` authorization. Unauthorized callers receive HTTP 403 Forbidden. Zero external cloud storage lock-in.

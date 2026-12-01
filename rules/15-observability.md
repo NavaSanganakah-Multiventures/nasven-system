@@ -26,7 +26,7 @@
 ## 3. Label Cardinality (सबसे आम गलती)
 
 1. Label में **कभी** raw URL, user id, org id, invoice number, phone, email नहीं.
-2. Route label वही Hono pattern हो (`/api/v1/books/invoices/:id`), असली path नहीं.
+2. Route label वही Hono pattern हो (`/api/v1/astrology/consultations/:id`), असली path नहीं.
 3. किसी भी नए label से पहले सोचें: इसकी unique values कितनी होंगी? 50 से ज़्यादा
    संभव हों तो label नहीं — metric बदलें.
 4. PII किसी label में नहीं, किसी log field में unmasked नहीं (phone/email mask).
@@ -63,8 +63,7 @@
 
 1. नई background क्षमता (queue, dispatcher, agent, retry) जोड़ने पर उसका outcome
    counter/histogram उसी PR में जोड़ें — बाद के लिए न छोड़ें.
-2. AI Staff जैसे agentic काम के लिए: runs, tool calls, latency, tokens और cost —
-   चारों दिखने चाहिए, वरना "AI ने क्या किया" का जवाब नहीं मिलेगा.
+2. किसी भी AI या async workflow (`modules/ai`, heavy report jobs; legacy `ai-staff` retiring D1–D4) में runs, latency, tokens और outcome दिखने चाहिए.
 
 ## 8. Verification (जाँच कैसे करें)
 
