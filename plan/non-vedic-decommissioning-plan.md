@@ -3,7 +3,7 @@
 **Company:** `NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED` | **Brand:** `NASVEN`  
 **CIN:** `U62011MP2026OPC087708` | **NIC Code:** `62011` | **DPIIT:** `DIPP291795`  
 **Director & Founder:** Acharya Pandit Dheerendra Tripathi ("Sir")  
-**Overall Execution Status (`Rule 06 §4.5`):** **PARTIAL** — `D0` rules alignment and `D1` application decoupling are complete; `D2`–`D4` deletions are `PLANNED`. No schema table has been dropped yet.  
+**Overall Execution Status (`Rule 06 §4.5`):** **PARTIAL** — `D0` rules alignment and `D1` application decoupling are complete; `D2` frontend removal is in progress; `D3`–`D4` deletions are `PLANNED`. No schema table has been dropped yet.  
 **Rollback for this Plan:** Single `git revert`; zero runtime or schema effect until individual PRs D1–D4 execute.
 
 > **Naming note:** `D0–D4` are decommissioning-phase labels only. They have **no relation to Cloudflare D1**. NASVEN uses **Neon PostgreSQL exclusively** (Hyperdrive on Cloudflare Workers, local PostgreSQL on the VPS); Cloudflare D1 is not a dependency and is forbidden under `Rule 18`.
@@ -44,8 +44,9 @@ Sever all active imports and SQL dependencies inside retained modules so Vedic a
    - **Mock DB (`PLANNED`, D3):** LMS query emulation and seeds stay until the LMS module is removed; deleting them now would break the retiring endpoints in sandbox mode.
    - **Admin panels:** `ai-staff` copilot panel removed (`IMPLEMENTED`); the `portal` panel route/view and host mode are removed (`IMPLEMENTED`), with the orphaned `views/portal/*` helper files `PLANNED` for deletion in D2.
 
-### Phase D2 — Frontend Apps & Infrastructure Removal (`PLANNED`)
+### Phase D2 — Frontend Apps & Infrastructure Removal (`IN PROGRESS`)
 1. Delete `frontend/apps/{crm,books,lms,desk,marketplace,portal}` across scoped small PRs (`<= 400 lines` review batches or structured directory removal PRs).
+   - `marketplace` (`IMPLEMENTED`): app folder, `dev:marketplace` script and PM2 process removed.
 2. Clean `package.json` (`dev:crm`, `dev:books`, `dev:lms`, `dev:portal`, `dev:marketplace`, `test:portal-*`), `infrastructure/pm2/ecosystem.config.js`, `infrastructure/caddy/Caddyfile`, and frontend CI audit hooks.
 3. Delete the orphaned `frontend/apps/admin/components/admin/views/portal/*` helper files (the panel itself was removed in D1).
 

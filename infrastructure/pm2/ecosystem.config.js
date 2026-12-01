@@ -133,19 +133,7 @@ module.exports = {
       },
     },
 
-    // 9. NASVEN Marketplace & Extensions Portal (Port 3106)
-    {
-      name: 'nasven-app-marketplace',
-      script: 'node_modules/next/dist/bin/next',
-      args: 'start -p 3106',
-      cwd: '/home/ubuntu/nasven-backend/frontend/apps/marketplace',
-      env: {
-        NODE_ENV: 'production',
-        PORT: 3106,
-      },
-    },
-
-    // 10. NASVEN Standalone Client Portal (Port 3107)
+    // 9. NASVEN Standalone Client Portal (Port 3107)
     // Dedicated client-facing self-service deliverables & integrations vault
     {
       name: 'nasven-app-portal',
@@ -158,7 +146,7 @@ module.exports = {
       },
     },
 
-    // 9. Python Heavy Compute Worker (Port 8000) — Standalone FastAPI Background Engine
+    // 10. Python Heavy Compute Worker (Port 8000) — Standalone FastAPI Background Engine
     {
       name: 'nasven-heavy-worker',
       script: 'venv/bin/uvicorn',
