@@ -35,7 +35,12 @@ Sever all active imports and SQL dependencies inside retained modules so Vedic a
 4. **Mobile Sync (`backend` + `mobile/apps/astrology_offline`):**
    - **Backend (`IMPLEMENTED`):** `crm_offline`, `books_offline`, `crm_contacts`, `crm_deals`, and `books_invoices` were removed from the allowed apps/tables; the CRM auto-link (`upsertCrmContactFromClient`, `splitClientName`, `crm_contact_id` writes) is gone and `mobile-sync.crm.ts` became `mobile-sync.audit.ts` (audit writer only). Synced clients stay in `mobile_sync_records` with `crm_contact_id = NULL`.
    - **Mobile app (`IMPLEMENTED`):** `crm_repository.dart` is now `consultation_client_repository.dart` (`test/crm_test.dart` -> `test/consultation_client_test.dart`), all call sites use neutral repository naming, and the `books_invoices` special-casing is gone from `sqlite_sync_queue.dart`.
-5. **Vedic OS & Core Mesh:** Remove `books_invoices` / `desk_tickets` queries from `vedic-os/vastu.service.ts`, remove `ai-staff` imports from `core/events/event.dispatcher.ts`, decouple `core/mesh/contact-resolver.ts` and `core/db/{mock-store,mock-seeds}.ts`, and strip `portal` / `ai-staff` panels from `frontend/apps/admin`.
+5. **Vedic OS & Core Mesh:**
+   - **Vastu (`IMPLEMENTED`):** `vedic-os/vastu.service.ts` no longer reads `books_invoices` or `desk_tickets`; its financial and stress analytics now derive from `astrology_appointments`, and the admin labels no longer mention Books/Desk.
+   - **Event dispatcher (`PLANNED`):** Remove the `ai-staff` imports from `core/events/event.dispatcher.ts`.
+   - **Contact resolver (`PLANNED`):** Remove the `crm_contacts` lookups from `core/mesh/contact-resolver.ts` and its retiring-module callers.
+   - **Mock DB (`PLANNED`):** Decouple LMS-specific query emulation and seeds from `core/db/{mock-store,mock-seeds}.ts`.
+   - **Admin panels (`PLANNED`):** Strip the `portal` / `ai-staff` panels from `frontend/apps/admin`.
 
 ### Phase D2 — Frontend Apps & Infrastructure Removal (`PLANNED`)
 1. Delete `frontend/apps/{crm,books,lms,desk,marketplace,portal}` across scoped small PRs (`<= 400 lines` review batches or structured directory removal PRs).

@@ -60,7 +60,12 @@ export class VastuService {
   }
 
   /**
-   * Cross-analyzes Books financials & Desk tickets against workplace spatial zones.
+   * Cross-analyzes Vedic consultation activity against workplace spatial zones.
+   *
+   * Phase D1: this used to read the retiring `books_invoices` and `desk_tickets`
+   * tables. It now reads only `astrology_appointments`, so Vedic OS is fully
+   * decoupled from the non-Vedic Books/Desk modules. The response keys are kept
+   * for API compatibility with the existing admin dashboard.
    */
   public static async getCrossModuleAnalytics(orgId: string): Promise<{
     zonesCount: number;
@@ -71,52 +76,48 @@ export class VastuService {
     // 1. Fetch Zones
     const zones = await this.listZones(orgId);
 
-    // 2. Fetch Books Financial Metrics (Zero-Copy In-DB Mesh)
-    const booksRes = await db.query(
+    // 2. Fetch Vedic consultation metrics (fee_paise is stored in paise).
+    const apptRes = await db.query(
       `SELECT
-         COALESCE(SUM(total_amount), 0) AS total_revenue,
-         COUNT(*) FILTER (WHERE status = 'ISSUED') AS unpaid_count,
-         COALESCE(SUM(total_amount) FILTER (WHERE status = 'ISSUED'), 0) AS unpaid_amount
-       FROM books_invoices
-       WHERE org_id = $1 AND is_deleted = FALSE`,
-      [orgId]
-    );
-    const booksData = booksRes.rows[0];
-    const unpaidAmount = Number(booksData?.unpaid_amount || 0);
-
-    // 3. Fetch Desk Support Metrics
-    const deskRes = await db.query(
-      `SELECT
-         COUNT(*) FILTER (WHERE status = 'OPEN') AS open_count,
-         COUNT(*) FILTER (WHERE priority = 'HIGH' OR priority = 'URGENT') AS critical_count
-       FROM desk_tickets
+         COALESCE(SUM(fee_paise) FILTER (WHERE payment_status = 'PAID'), 0) AS paid_fees_paise,
+         COUNT(*) FILTER (WHERE payment_status = 'PENDING') AS pending_payments,
+         COALESCE(SUM(fee_paise) FILTER (WHERE payment_status = 'PENDING'), 0) AS pending_fees_paise,
+         COUNT(*) FILTER (WHERE status = 'PENDING') AS pending_appointments,
+         COUNT(*) FILTER (
+           WHERE status = 'PENDING'
+             AND preferred_date <= TO_CHAR(CURRENT_DATE, 'YYYY-MM-DD')
+         ) AS urgent_appointments
+       FROM astrology_appointments
        WHERE org_id = $1`,
       [orgId]
     );
-    const deskData = deskRes.rows[0];
-    const openTickets = Number(deskData?.open_count || 0);
-    const criticalTickets = Number(deskData?.critical_count || 0);
+    const apptData = apptRes.rows[0];
+    const paidRevenue = Number(apptData?.paid_fees_paise || 0) / 100;
+    const pendingPayments = Number(apptData?.pending_payments || 0);
+    const pendingAmount = Number(apptData?.pending_fees_paise || 0) / 100;
+    const pendingAppointments = Number(apptData?.pending_appointments || 0);
+    const urgentAppointments = Number(apptData?.urgent_appointments || 0);
 
-    // 4. Synthesize Vastu Insights & Energy Remediation
+    // 3. Synthesize Vastu Insights & Energy Remediation
     const remediations: Array<{ direction: string; element: string; insight: string; priority: string }> = [];
 
     // Agneya (SE - Fire) analysis for cash-flow
-    if (unpaidAmount > 0) {
+    if (pendingAmount > 0) {
       remediations.push({
         direction: 'AGNEYA (South-East)',
         element: 'FIRE (अग्नि)',
-        insight: `Unpaid receivables of ₹${unpaidAmount.toLocaleString()} detected. Activate the South-East quadrant with red/gold warm lighting and ensure no heavy stagnant storage obstructs this cash energy node.`,
-        priority: unpaidAmount > 50000 ? 'HIGH' : 'MEDIUM',
+        insight: `Pending consultation payments of ₹${pendingAmount.toLocaleString()} detected. Activate the South-East quadrant with red/gold warm lighting and ensure no heavy stagnant storage obstructs this cash energy node.`,
+        priority: pendingAmount > 50000 ? 'HIGH' : 'MEDIUM',
       });
     }
 
-    // Vayavya (NW - Air) & Nairritya (SW - Earth) analysis for employee stress
-    if (criticalTickets > 0 || openTickets > 5) {
+    // Vayavya (NW - Air) & Nairritya (SW - Earth) analysis for scheduling stress
+    if (urgentAppointments > 0 || pendingAppointments > 5) {
       remediations.push({
         direction: 'VAYAVYA (North-West) & NAIRRITYA (South-West)',
         element: 'AIR (वायु) & EARTH (पृथ्वी)',
-        insight: `${criticalTickets} critical support tickets active. Support teams in the North-West quadrant require copper or earthen grounding elements to stabilize agitation and reduce escalation frequency.`,
-        priority: criticalTickets > 2 ? 'HIGH' : 'MEDIUM',
+        insight: `${urgentAppointments} consultations are due today or overdue. Consultation teams in the North-West quadrant require copper or earthen grounding elements to stabilize agitation and reduce scheduling pressure.`,
+        priority: urgentAppointments > 2 ? 'HIGH' : 'MEDIUM',
       });
     }
 
@@ -131,14 +132,14 @@ export class VastuService {
     return {
       zonesCount: zones.length,
       financialAura: {
-        totalRevenue: Number(booksData?.total_revenue || 0),
-        unpaidInvoices: Number(booksData?.unpaid_count || 0),
-        cashFlowState: unpaidAmount > 100000 ? 'RESTRICTED_CASH_VELOCITY' : 'HARMONIOUS_FLOW',
+        totalRevenue: paidRevenue,
+        unpaidInvoices: pendingPayments,
+        cashFlowState: pendingAmount > 100000 ? 'RESTRICTED_CASH_VELOCITY' : 'HARMONIOUS_FLOW',
       },
       stressIndex: {
-        openTickets,
-        criticalTickets,
-        workplaceState: criticalTickets > 3 ? 'HIGH_AGITATION_RAJAS' : 'STABLE_SATTVA',
+        openTickets: pendingAppointments,
+        criticalTickets: urgentAppointments,
+        workplaceState: urgentAppointments > 3 ? 'HIGH_AGITATION_RAJAS' : 'STABLE_SATTVA',
       },
       remediations,
     };
