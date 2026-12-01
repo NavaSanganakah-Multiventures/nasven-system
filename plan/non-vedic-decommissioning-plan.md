@@ -1,0 +1,46 @@
+# Non-Vedic Module & Database Decommissioning Plan (Phases D1–D4)
+
+**Company:** `NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED` | **Brand:** `NASVEN`  
+**CIN:** `U62011MP2026OPC087708` | **NIC Code:** `62011` | **DPIIT:** `DIPP291795`  
+**Director & Founder:** Acharya Pandit Dheerendra Tripathi ("Sir")  
+**Overall Execution Status (`Rule 06 §4.5`):** **PLANNED** (chartered in `Rule 04 §7`, `Rule 09`, `Rule 20 §4.2`; zero code or schema tables removed in this documentation PR)  
+**Rollback for this Plan:** Single `git revert`; zero runtime or schema effect until individual PRs D1–D4 execute.
+
+---
+
+## 1. Target Architecture After Completion
+
+- **Retained Vedic / IKS Suite:** `frontend/apps/{astrology,yagya-ashram}`, `mobile/apps/astrology_offline`, and `backend/services/core-api/src/modules/{astrology,vedic-os,yagya,mobile}`.
+- **Retained Corporate & Platform Core:** `frontend/apps/{navasanganakah-site,nasven-site,admin,account}`, and `backend/services/core-api/src/modules/{auth,storage,payments,subscriptions,hosting,public,settings,system,jobs,integrations,ai}`.
+- **Retired Non-Vedic SaaS Surfaces (`D1–D4`):**
+  - *Frontend Apps (6):* `crm`, `books`, `lms`, `desk`, `marketplace`, `portal`.
+  - *Backend Modules (10):* `crm`, `books`, `lms`, `desk`, `marketplace`, `calls`, `social`, `marketing`, `portal`, `ai-staff`.
+
+---
+
+## 2. Gradual Execution Order (Strict Rule 14 §9.3 Sizing: <= 8 Files / PR)
+
+### Phase D0 — Supporting Rules Sync (`PLANNED` Next Docs PR)
+- Align supporting rules (`02`, `03`, `10`, `11`, `12`, `15`, `17`) with retired SaaS boundaries; place explicit deprecation notices in `13`, `14`, and `16`.
+
+### Phase D1 — Mandatory Application Decoupling (`PLANNED` Before Any Deletion)
+Sever all active imports and SQL dependencies inside retained modules so Vedic and Core services stand completely independent:
+1. **Auth:** Remove registration inserts (`lms_student_profiles`, `lms_gamification_profiles`) in `auth.service.ts` and `lms_scholar_register` queries in `institutional-policy.service.ts`.
+2. **Astrology Consultations:** Detach `consultations.notify.ts` and `consultations.service.ts` from `crm_contacts` / `crm_contact_id`, storing client consultation contact fields directly on `astrology_appointments` (or dedicated `astrology_*` client table).
+3. **Subscriptions & Payments:** Stop counting `lms_courses` / `lms_scholar_register` in `quota.service.ts` & `subscription.controller.ts`, and stop writing receipts into `books_invoices` (rely on `razorpay_orders`, `razorpay_payments`, `organization_subscriptions`).
+4. **Mobile Sync (`backend` + `mobile/apps/astrology_offline`):** Drop `crm_offline`, `books_offline`, `crm_contacts`, `crm_deals`, and `books_invoices` sync targets from `mobile-sync.*`; rename `astrology_offline/lib/data/crm_repository.dart` cleanly and remove `books_invoices` special-casing in `sqlite_sync_queue.dart`.
+5. **Vedic OS & Core Mesh:** Remove `books_invoices` / `desk_tickets` queries from `vedic-os/vastu.service.ts`, remove `ai-staff` imports from `core/events/event.dispatcher.ts`, decouple `core/mesh/contact-resolver.ts` and `core/db/{mock-store,mock-seeds}.ts`, and strip `portal` / `ai-staff` panels from `frontend/apps/admin`.
+
+### Phase D2 — Frontend Apps & Infrastructure Removal (`PLANNED`)
+1. Delete `frontend/apps/{crm,books,lms,desk,marketplace,portal}` across scoped small PRs (`<= 400 lines` review batches or structured directory removal PRs).
+2. Clean `package.json` (`dev:crm`, `dev:books`, `dev:lms`, `dev:portal`, `dev:marketplace`, `test:portal-*`), `infrastructure/pm2/ecosystem.config.js`, `infrastructure/caddy/Caddyfile`, and frontend CI audit hooks.
+
+### Phase D3 — Backend Modules, Routes & Legacy Tests Removal (`PLANNED`)
+1. Unmount `crm`, `books`, `lms`, `desk`, `marketplace`, `calls`, `social`, `marketing`, `portal`, `ai-staff` from `backend/services/core-api/src/index.ts`.
+2. Remove those 10 module folders, clean `runtime-purity-baseline.json`, retire non-Vedic `backend/tests/test-*.ts` & CI steps (`ci.yml`, `deploy-vps.yml`), and verify all retained Astrology, Vedic OS, Auth, Yagya, Mobile, and Worker tests pass.
+
+### Phase D4 — Controlled Database Cleanup (`PLANNED`, `Rule 04 §7`)
+1. Verify zero references remain across `backend/services/core-api/src` and `mobile/apps/astrology_offline`.
+2. Capture a pre-drop `pg_dump` backup snapshot on R2 (`Rule 11`) before executing against Neon/VPS production.
+3. Land numbered drop migration (`00NN_retire_non_vedic_tables.sql`) removing `crm_*`, `books_*`, `lms_*`, `desk_*`, `marketplace_*`, `extension_activity_logs`, `portal_*`, `agent_*`, `approval_requests`, `ai_chat_*`, `messaging_*` (leaving `0001–0057` untouched).
+4. Synchronize `backend/shared/database/schema.sql`, `indexes.sql`, and `backend/scripts/ci/verify-database-schema.ts` in the exact same PR and confirm fresh-install + `ci:verify-db` pass. Finally archive retired rules `13`, `14`, and `16`.

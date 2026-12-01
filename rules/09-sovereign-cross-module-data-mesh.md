@@ -1,65 +1,41 @@
-# Rule 09 — Sovereign Cross-Module Data Mesh (स्वदेशी बहु-मॉड्यूल एकीकरण संविधान)
+# Rule 09 — Sovereign Vedic Core & Platform Data Mesh (स्वदेशी वैदिक डेटा एकीकरण संविधान)
 
 **Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | **Brand:** NASVEN  
-**Director:** Acharya Pandit Dheerendra Tripathi ("Sir")
+**Director:** Acharya Pandit Dheerendra Tripathi ("Sir")  
+**Status:** **TRANSITIONING** — Decoupling active Vedic/Core modules from legacy `crm`/`books`/`lms`/`desk` tables prior to phased removal (`Rule 20 §4.2`).
 
 ---
 
-## 1. Zero-Copy In-Database Architecture (Zoho-Antithesis Law)
+## 1. Unified Sovereign PostgreSQL Fabric
 
-1. **No External Sync Webhooks or Queue Polling:**
-   Proprietary SaaS architectures (like Zoho Books, Zoho CRM, Zoho Desk) rely on fragile external webhooks, scheduled background sync cron jobs (5-15 minute delays), token-based sync connectors, and duplicate records. This creates severe database bloat, sync lag, and data inconsistency.
-2. **Unified Sovereign PostgreSQL Fabric:**
-   In NASVEN, all applications (LMS, Books, CRM, Astrology, Desk, Yagya Ashram) reside within the same sovereign monorepo and operate on a single unified PostgreSQL database selected via the `Rule 18` `db` adapter (`Neon PostgreSQL` via Cloudflare Hyperdrive on `RUNTIME=workers` primary, or local PostgreSQL on `127.0.0.1:5432` on `RUNTIME=node-vps` dedicated Linux VPS fallback).
-3. **Sub-Millisecond Relational Links:**
-   Cross-module data linking (e.g. an LMS student enrollment generating a Books invoice or a CRM lead) executes inside atomic database transactions (`BEGIN...COMMIT`) or queries directly via indexed relational joins (`INDEX (org_id, created_at DESC)`).
-   Database load is mathematically minimal (< 1ms execution, 0% background sync overhead).
-
----
-
-## 2. Universal Organization Multi-Module Enablement (`enabled_modules`)
-
-1. **No Application Silos:**
-   An organization is never restricted to a single domain. Any organization can activate any combination or all modules simultaneously:
-   `enabled_modules: ["lms", "books", "crm", "astrology", "desk", "yagya"]`.
-2. **Default Module Configurations by Organization Type:**
-   - `GURUKUL` / `SCHOOL` / `COLLEGE`: Default `["lms", "books", "desk"]`.
-   - `BUSINESS`: Default `["books", "crm", "desk"]`.
-   - `ENTERPRISE`: Default `["lms", "books", "crm", "astrology", "desk", "yagya"]`.
-3. **Autonomous Dynamic Enablement:**
-   The organization `OWNER` can dynamically toggle modules ON or OFF through the organization settings without database schema alterations.
+1. **No External Sync Webhooks or Fragmented Databases:**
+   NASVEN rejects multi-database silos, polling crons, and duplicate customer tables. All retained modules operate on a single unified PostgreSQL database routed via the `Rule 18` `db` adapter (`Neon PostgreSQL` via Cloudflare Hyperdrive on `RUNTIME=workers` primary, or local PostgreSQL `127.0.0.1:5432` on dedicated VPS fallback).
+2. **Retained Vedic & Platform Core Scope:**
+   - **Vedic / IKS Domain Modules:** `astrology`, `vedic-os`, `yagya`, `mobile` (`astrology_offline` sync).
+   - **Shared Platform Core:** `auth`, `storage`, `payments`, `subscriptions`, `hosting`, `public`, `settings`, `system`, `jobs`, `integrations`, `ai`.
+3. **Sub-Millisecond Relational Integrity:**
+   Cross-module links (e.g., an Astrology consultation linked to a Razorpay payment or generated PDF `media_files` asset) execute inside tight atomic transactions (`BEGIN...COMMIT`) using indexed `org_id` joins (`Rule 10 §1.1`).
 
 ---
 
-## 3. Sovereign Multi-Module Ownership (`role = 'OWNER'`)
+## 2. Mandatory Decoupling from Retiring Non-Vedic Tables (`Phase D1`)
 
-1. **Universal Sovereign Authority:**
-   When a user has `role = 'OWNER'` in an organization, that ownership authority automatically applies across **all enabled modules** for that `org_id`:
-   - In **LMS**: Full authority over curricula, courses, batches, faculty, and student admissions.
-   - In **Books**: Full authority over GST invoices, cash receipts, bank ledgers, financial reports.
-   - In **CRM**: Full authority over sales pipelines, leads, conversion funnels, deals.
-   - In **Astrology**: Full authority over Vedic ephemeris consultations and client reports.
-   - In **Desk**: Full authority over customer support, SLAs, and internal resolution notes.
-2. **Strict Multi-Org Context Isolation:**
-   - A user can create and own multiple organizations (unlimited businesses and institutions).
-   - In Org A (their Gurukul), they are `OWNER` (full control over LMS, Books, CRM).
-   - In Org B (an external academy where they are learning), they are `STUDENT` (LMS read-only student access, Books and admin strictly blocked with HTTP 403).
-   - Context is switched cleanly via `POST /api/v1/auth/switch-org` and the universal `OrgSwitcher`.
+Legacy cross-module links to non-Vedic tables (`crm_contacts`, `crm_deals`, `books_invoices`, `lms_*`, `desk_tickets`, `portal_*`, `agent_*`) are **DEPRECATED** and MUST be removed in Phase **D1** before dropping backend modules (**D3**) or database tables (**D4**, `Rule 04 §7`):
+
+1. **Auth (`auth.service.ts`, `institutional-policy.service.ts`):** Stop creating `lms_student_profiles` / `lms_gamification_profiles` rows on user registration and remove `lms_scholar_register` policy queries.
+2. **Astrology (`consultations.*`):** Consultations (`astrology_appointments`) become self-contained (`client_name`, `phone`, `email`, optional `user_id`) and stop inserting/reading `crm_contacts` or `crm_contact_id`.
+3. **Subscriptions & Payments (`subscription.controller.ts`, `quota.service.ts`):** Track subscription billing strictly through `razorpay_orders` / `razorpay_payments` / `organization_subscriptions` without inserting into `books_invoices` or counting `lms_courses` / `lms_scholar_register`.
+4. **Offline Mobile Sync (`mobile-sync.*`, `astrology_offline`):** Retire `crm_offline`, `books_offline`, `crm_contacts`, `crm_deals`, and `books_invoices` sync targets; standardize purely on Vedic client/chart/consultation records.
+5. **Vedic OS (`vastu.service.ts`):** Remove legacy queries against `books_invoices` and `desk_tickets`.
+6. **Core Dispatch & Mock Store (`event.dispatcher.ts`, `contact-resolver.ts`, `mock-store.ts`):** Sever `ai-staff`, `crm_contacts`, and `lms_*` dependencies during D1–D3.
 
 ---
 
-## 4. Universal 360° Profile & Cross-Module Linking
+## 3. Organization Isolation & Authority (`org_id`, `role = 'OWNER'`)
 
-1. **Single Source of Truth for Contacts / Customers / Students:**
-   - When a student enrolls in LMS, their record links to `crm_contacts` with tag `STUDENT` under the same `org_id`.
-   - When an admission or course fee is recorded, a corresponding `books_invoices` record is created with `source_module = 'LMS'` and `source_ref_id = <batch_or_course_id>`.
-   - In CRM, opening a contact profile provides a unified 360° view:
-     - **LMS Tab**: Enrolled courses and attendance.
-     - **Books Tab**: Invoices, total billing, outstanding balance.
-     - **Desk Tab**: Open and resolved support tickets.
-     - **Astrology Tab**: Completed horoscope or kundali consultation records.
-2. **Zero Redundancy (Zero-Copy):**
-   No data is copied between tables; each module reads the relational foreign keys directly in sub-millisecond real-time queries.
+1. **Tenant Isolation Everywhere:** Every active domain and billing table retains `org_id UUID` + `INDEX (org_id, created_at DESC)`.
+2. **Scoped Authority:** An `OWNER` inside an organization exercises sovereign control over enabled Vedic/IKS modules (`enabled_modules`: e.g. `["astrology", "vedic-os", "yagya"]`) while external academy/business roles stay isolated per `organization_members` (`Rule 02 §8.1`).
+3. **Zero Data Duplication:** Vedic client records, consultation appointments, saved kundlis, digital scriptural assets, and payment receipts reference single normalized PostgreSQL records rather than copying profiles across tables.
 
 ## 5. Internal Event Bus Law (outbox, Rule 09.9)
 

@@ -81,20 +81,19 @@ consent updating the legal registry first.)*
 
 ---
 
-## 4. Phase-1 Product Prioritization Law
+## 4. Vedic Core Focus & Phased Non-Vedic Decommissioning Law
 
-1. **Primary Focus (`Astrology + Vedic Science Digital Products First`):**
-   - Active feature engineering prioritizes:
-     1. **Vedic Astronomy & Jyotish Suite** (`frontend/apps/astrology`, `modules/astrology`, `mobile/apps/astrology_offline`),
-     2. **Decoded Veda, Upanishad & Shad-Darshana Digital Tools** (`modules/vedic-os` + structured interactive web/mobile IKS modules per Rule 12),
-     3. **Educational Samskara / Vastu Software Modules** (`yagya-ashram` in software/IKS mode),
-     4. **Legal, Trust & Brand Hygiene** (`navasanganakah-site`, `nasven-site`).
-2. **Non-Deletion & Feature-Freeze Policy for Enterprise SaaS Modules:**
-   - Strictly **DO NOT delete** `books`, `crm`, `desk`, `lms`, `marketplace`,
-     or `portal` codebases or database schemas (`Rule 09`). Active Phase-1
-     modules (`astrology` consultations → `crm_contacts`; `mobile` delta sync →
-     `crm_contacts`, `books_invoices`) already depend on them.
-   - Instead, keep them **publicly dormant & feature-frozen**: exclude from
-     public Cloudflare frontend deploys/navigation during Phase 1, invest zero
-     feature work in them until Phase-1 Vedic suites stabilize, and revive/refine
-     them gradually in Phase 2 (`Rule 09`).
+1. **Primary Retained Stack (`Vedic + Essential Platform Core`):**
+   - **Vedic / IKS Products (`KEEP`):** `frontend/apps/astrology`, `frontend/apps/yagya-ashram`, `mobile/apps/astrology_offline`, and `backend/services/core-api/src/modules/{astrology,vedic-os,yagya,mobile}`.
+   - **Corporate & Platform Core (`KEEP`):** `frontend/apps/{navasanganakah-site,nasven-site,admin,account}`, and `backend/services/core-api/src/modules/{auth,storage,payments,subscriptions,hosting,public,settings,system,jobs,integrations,ai}`.
+2. **Mandated Gradual Removal of Non-Vedic Modules (`PLANNED` Execution: Phases D1–D4):**
+   - Per Director mandate (`2026-12-01`), legacy non-Vedic enterprise SaaS apps and modules MUST be retired cleanly in controlled PR phases so the codebase and PostgreSQL schema remain focused on Vedic Astrology, Vedas, Upanishads, Shad-Darshana, Vastu, and Samskara software:
+     - **Retire Frontend Apps:** `crm`, `books`, `lms`, `desk`, `marketplace`, `portal` (plus legacy `portal` and `ai-staff` views inside `admin`).
+     - **Retire Backend Modules:** `crm`, `books`, `lms`, `desk`, `marketplace`, `calls`, `social`, `marketing`, `portal`, `ai-staff`.
+     - **Retire Non-Vedic Rules & Tables:** Mark `rules/13`, `rules/14`, `rules/16` as `DEPRECATED` (removed once `D3–D4` finish), strip `crm_offline` / `books_offline` from `rules/17`, and drop non-Vedic tables only via `Rule 04 §7`.
+   - **Mandatory Gradual Sequence (Zero Broken Builds):**
+     - **D1 (`Decouple`):** Remove `crm_*`, `books_*`, `lms_*`, `desk_*`, and `ai-staff` dependencies from `auth`, `astrology`, `subscriptions`, `mobile`, `vedic-os`, `mock-store`, `astrology_offline`, and `admin`.
+     - **D2 (`Frontend & Infra`):** Remove retired frontend apps plus their `package.json`, `ecosystem.config.js`, `Caddyfile`, and CI build entries.
+     - **D3 (`Backend & Tests`):** Unmount and delete retired backend modules and their isolated legacy tests.
+     - **D4 (`Database Cleanup`):** Take a pre-drop backup snapshot and apply `00NN_retire_*.sql` + synchronized `schema.sql`, `indexes.sql`, and `verify-database-schema.ts` (`Rule 04 §7`).
+   - Do **NOT** delete code blindly or execute raw `DROP TABLE` manually before D1 decoupling completes.

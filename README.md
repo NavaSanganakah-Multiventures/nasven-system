@@ -30,16 +30,19 @@ nasven-system/
 │   ├── turbo.json                 (Monorepo build cache orchestration)
 │   ├── pnpm-workspace.yaml        (Workspace package linking)
 │   ├── packages/                  (Shared Design System, Tailwind Primitives, SDK & Types)
-│   └── apps/                      (120+ Independent Sovereign Next.js Apps)
+│   └── apps/                      (Sovereign Next.js Apps — Vedic Focus; SaaS Apps Marked DEPRECATED)
 │       ├── admin/                 (@nasven/admin - Superadmin Command Console on Port 3100)
-│       ├── lms/                   (@nasven/lms - Aditya Anveshan Swadhyay Vedika on Port 3101)
-│       ├── crm/                   (@nasven/crm - NASVEN Sovereign CRM on Port 3102)
-│       ├── books/                 (@nasven/books - Sovereign Accounting & ERP on Port 3103)
+│       ├── account/               (@nasven/account - Unified Auth & Profile App)
 │       ├── astrology/             (@nasven/astrology - Vedic Jyotish & Ephemeris on Port 3104)
-│       ├── yagya-ashram/          (@nasven/yagya-ashram - Yagya Ashram Sovereign Portal on Port 3105)
-│       ├── marketplace/           (@nasven/marketplace - Sovereign App & Integration Directory on Port 3106)
-│       ├── portal/                (@nasven/portal - Sovereign Client Self-Service Workspace on Port 3107)
-│       └── nasven-site/           (@nasven/nasven-site - Corporate & Public Portal on Port 3001)
+│       ├── yagya-ashram/          (@nasven/yagya-ashram - Vedic IKS & Samskara Portal on Port 3105)
+│       ├── navasanganakah-site/   (@nasven/navasanganakah-site - Corporate Legal & Bilingual Portal)
+│       ├── nasven-site/           (@nasven/nasven-site - Brand & Public Portal on Port 3001)
+│       ├── lms/                   ([DEPRECATED D2] Legacy LMS App on Port 3101)
+│       ├── crm/                   ([DEPRECATED D2] Legacy CRM App on Port 3102)
+│       ├── books/                 ([DEPRECATED D2] Legacy Books App on Port 3103)
+│       ├── desk/                  ([DEPRECATED D2] Legacy Support Desk App)
+│       ├── marketplace/           ([DEPRECATED D2] Legacy App Directory on Port 3106)
+│       └── portal/                ([DEPRECATED D2] Legacy Client Portal on Port 3107)
 │
 └── infrastructure/                [Sovereign VPS Engine & High-Availability Mesh]
     ├── caddy/                     (Caddyfile Reverse Proxy with Automatic SSL via Cloudflare)
@@ -56,18 +59,10 @@ nasven-system/
 
 All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 
-### A. Sovereign In-Database Cross-Module Mesh (Rule 09)
-* **Zoho-Antithesis Law:** Strictly reject Zoho's fragmented multi-database model with fragile webhooks, API rate limits, and duplicate customer tables. All modules (LMS, Books, CRM, Astrology, Desk, Yagya) operate on a single unified PostgreSQL database routed via `Rule 18` (`Neon PostgreSQL` via Cloudflare Hyperdrive on `RUNTIME=workers`, or local `127.0.0.1:5432` on dedicated Linux VPS fallback).
-* **Zero-Copy In-Database Linking:** Student enrollments, Books invoices, CRM leads, and Desk tickets link in sub-millisecond atomic transactions (`< 1ms` latency, 0% background sync overhead).
-* **Multi-Module Organizations:** An organization can dynamically activate any combination of modules (`enabled_modules` in `organizations.module_settings`). A user with `role = 'OWNER'` exercises sovereign administrative ownership across all enabled modules under that `org_id`.
-* **Universal 360° Profile:** `GET /api/v1/crm/contacts/:id/profile-360` merges CRM deals, Books invoices/ledgers, LMS enrolled courses, and Desk tickets in a single high-performance query, rendered in real time via the dual-tab 360° Data Mesh slideout drawer in the CRM frontend.
-* **1-Click Deal-to-Invoice Conversion (`POST /api/v1/crm/deals/:id/convert-to-invoice`):** Won sales deals in CRM automatically convert into official Books GST invoices with zero-latency in-database linking (`source_module: 'crm'`), instantly updating ledger balances without webhooks.
-* **Books Cross-Module Mesh & CRM Contact Auto-Selection:** Creating an invoice in Books seamlessly links to CRM contacts (`GET /api/v1/crm/contacts`), populating legal customer identity, GSTIN, phone, email, and billing address in 1 click.
-* **Bi-Directional Books ↔ CRM Relational Sync (Migration 0033):** Direct foreign key `books_invoices.contact_id REFERENCES crm_contacts(id)` with index `idx_books_invoices_contact`. Invoices created in Books auto-lookup or auto-upsert into `crm_contacts`, and won deals or payment receipts auto-update deal stages and client ledger profiles in sub-millisecond atomic transactions.
-* **Unified Account Directory (`GET /api/v1/books/customers`):** Returns all CRM contacts joined with live Books billing metrics (`total_billed`, `total_paid`, `outstanding_balance`, `invoice_count`), guaranteeing mathematical symmetry between Books customer ledgers and CRM profiles.
-* **Telephony & Recovery Bridge (Plivo Extension):** Outbound Two-Legged Bridge Calls integrated directly into the CRM Contact Drawer and Books Invoice Detail Panel, enabling single-click balance recovery with call recording. SMS is intentionally not part of this extension.
-* **Unified Revenue & Origin Tracking:** Invoices record `source_module` (`CRM`, `LMS`, `SUBSCRIPTIONS`, `ASTROLOGY`, `YAGYA`, `MANUAL`) with color-coded badges and bounded filtering (`GET /api/v1/books/invoices?source_module=...`). Subscriptions and paid LMS course enrollments automatically write official GST records into `books_invoices`.
-* **Bulk Contact Import (`POST /api/v1/crm/contacts/bulk`):** Atomic CSV parser and batch ingestion for institutional leads, contacts, and corporate partners.
+### A. Sovereign Vedic Core & Platform Data Mesh (Rule 09 — Transitioning)
+* **Retained Core & Vedic Scope (`Rule 20 §4`):** All retained Vedic/IKS modules (`astrology`, `vedic-os`, `yagya`, `mobile` for `astrology_offline`) and Core Platform services (`auth`, `storage`, `payments`, `subscriptions`, `hosting`, `public`, `settings`, `system`, `jobs`, `integrations`, `ai`) operate on a single unified PostgreSQL database routed via `Rule 18` (`Neon PostgreSQL` via Cloudflare Hyperdrive on `RUNTIME=workers`, or local `127.0.0.1:5432` on VPS fallback).
+* **Phased Non-Vedic Decommissioning (`PLANNED`: Phases D1–D4):** Legacy non-Vedic enterprise SaaS modules (`crm`, `books`, `lms`, `desk`, `marketplace`, `calls`, `social`, `marketing`, `portal`, `ai-staff`) and their schema tables are scheduled for controlled gradual removal per [plan/non-vedic-decommissioning-plan.md](plan/non-vedic-decommissioning-plan.md) — decoupling active `auth`/`astrology`/`subscriptions`/`mobile`/`vedic-os` dependencies first (`D1`), removing frontends (`D2`) and backend modules (`D3`), and running audited drop migrations (`Rule 04 §7`, `D4`).
+* **Tenant & Organization Isolation:** Every active domain and billing table retains `org_id UUID` + `INDEX (org_id, created_at DESC)`, enforcing strict role isolation per `organization_members`.
 
 ### B. Hyper-Scale Billion-Record Performance Laws (Rule 10)
 * **B-Tree RAM Bounds:** Every operational table MUST include `org_id UUID` with composite B-Tree indexes (`INDEX (org_id, created_at DESC)`). In a table of 1,000,000,000 (एक अरब) rows, RAM tree depth is bounded to 3-4 hops (~0.1-0.2ms lookup).
@@ -79,7 +74,7 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Correlation IDs:** Every response carries `X-Request-Id` (generated with `crypto.randomUUID()` or propagated when supplied) and the 500 handler echoes it as `error.requestId`. All request logs are single-line JSON (`event: "http_request"` with `request_id`, `route`, `status`, `duration_ms`, `org_id`, `user_id`) — filterable with `jq` and ready for any log collector.
 * **Webhook Delivery Retries:** Outbound webhooks retry transient failures (network error, timeout, `408`, `425`, `429`, `5xx`) with exponential backoff (1s, 5s; max 3 attempts by default, `WEBHOOK_MAX_ATTEMPTS` override) while `4xx` contract errors stay final. Attempt 1 is awaited; retries run in the background so an API response never waits on a slow subscriber. Every attempt is logged in `organization_webhook_logs` with `attempt`, `max_attempts`, a shared `delivery_id` (`X-Nasven-Delivery`, for receiver de-duplication), `next_retry_at`, and the `X-Nasven-Attempt: n/max` header.
 
-### B3. AI Staff — Proactive Agent Foundation (Rule 09.9)
+### B3. AI Staff — Proactive Agent Foundation (Legacy — DEPRECATED; Removal Planned D1–D4)
 * **Autonomy as a ceiling:** `PUT /api/v1/ai-staff/settings` sets the org ceiling (`SUGGEST` | `APPROVE` | `AUTO` | `FULL`, default `APPROVE`) plus quiet hours, daily action/call caps and a monthly AI cost cap. No policy can run above the ceiling, and specific tools (parent calls) are pinned lower still.
 * **Natural-language policies:** `POST /api/v1/ai-staff/policies/preview` takes a Hindi/English sentence ("har Somwar subah 9 baje bakaya fees ka reminder bhejo") and returns the machine-readable policy it understood **plus a dry-run** (how many entities, how much money, real sample names). A deterministic parser handles common phrasings with no model call; the existing AI orchestrator handles the rest.
 * **Nothing runs untrusted:** every policy is validated against a fixed tool/event catalogue (`policy.catalog.ts`), the tool's own ceiling and the org ceiling before it can be saved.
@@ -93,7 +88,7 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 ### C. In-House Security & Role Isolation (Rule 02)
 * **Single Universal Identity:** All users reside strictly in `users`. Roles are strictly isolated per organization in `organization_members` (`uq_org_user`).
 * **Educational Single-School Limit (Default ON):** Schools/Gurukuls enforce statutory single regular enrollment limits requiring Transfer Certificates (TC), while permitting custom coaching policies.
-* **1-Click Business Provisioning (`POST /api/v1/auth/ensure-business-org`):** Authenticated users (including students) can activate their separate business workspace where they are `OWNER` with Books/CRM rights, guaranteeing 100% mathematical data isolation from educational organizations.
+* **1-Click Business Provisioning (`POST /api/v1/auth/ensure-business-org`):** Authenticated users can activate their own isolated organization workspace where they are `OWNER` with 100% mathematical `org_id` data isolation. (Legacy Books/CRM rights decoupling scheduled in Phase D1.)
 * **Zero-Env Database Law (`Rule 02` & `Rule 18`):** `DATABASE_URL` is permanently eliminated. Database connections use Cloudflare `HYPERDRIVE` binding on `workers` or local loopback `127.0.0.1:5432` blocked by UFW on dedicated VPS nodes.
 * **Dual-Zone Storage Vault:** Public assets streamable via `/api/v1/storage/public/:file_id`; confidential records protected under `/api/v1/storage/files/:file_id` requiring valid JWT and tenant authorization.
 * **Superadmin Perimeter IP Guard & Access Hardening (Rule 02.9):** Dual-layer IP allowlist (`ADMIN_ALLOWED_IPS`) with CIDR subnet and wildcard matching on Next.js (`frontend/apps/admin/middleware.ts`) and Core API (`superAdminOnlyMiddleware`). Unauthorized IPs are blocked with HTTP 403 `FORBIDDEN_IP_RESTRICTED`. Includes emergency rescue key (`ADMIN_EMERGENCY_KEY`) for secure bypass during dynamic IP reassignment.
@@ -108,10 +103,9 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Rule 12 (Sub-250 Lines):** No single file in `backend/services/core-api/src` may exceed 250 lines. Modularity is enforced by CI.
 * **Rule 13 (Real-Time API Docs):** Whenever an endpoint is added or modified, `backend/docs/<module>.md` MUST be updated in the exact same turn.
 * **Rule 14 (README Synchronization):** Whenever major architectural laws, modules, or capabilities are introduced, the root `README.md` MUST be updated in the exact same turn.
-* **Rule 20 (Corporate Registration & Vedic IKS Compliance):** All portals operate under `NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED` (`CIN: U62011MP2026OPC087708`, `NIC 62011`) strictly for digital deliverables, educational/research IKS software, and non-deterministic framing — zero donation/80G collection portals, zero physical goods retail, and mandatory verbatim `GLOBAL_FOOTER_DISCLAIMER` & `RESEARCH_OUTPUT_NOTICE` notices.
+* **Rule 20 (Corporate Compliance, Vedic Focus & Phased Non-Vedic Decommissioning):** All portals operate under `NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED` (`CIN: U62011MP2026OPC087708`, `NIC 62011`) strictly for digital deliverables, educational/research IKS software, and non-deterministic framing — zero donation/80G collection portals, zero physical goods retail, and mandatory verbatim `GLOBAL_FOOTER_DISCLAIMER` & `RESEARCH_OUTPUT_NOTICE` notices. Legacy SaaS modules (`crm`, `books`, `lms`, `desk`, `marketplace`, `calls`, `social`, `marketing`, `portal`, `ai-staff`) are marked for controlled gradual removal across Phases **D1–D4** (`Rule 04 §7`, `Rule 20 §4.2`).
 * **AI providers (local-first roadmap):** `GET /api/v1/ai/capabilities` reports each provider as `AVAILABLE` / `NOT_CONFIGURED` / `COMING_SOON` / `UNAVAILABLE` with `installable: false` — the platform never installs or pulls a model. The rented GPU node (`LOCAL_AI_ENABLED` + `LOCAL_AI_BASE_URL`, WireGuard-only) sits before the deterministic fallback and is skipped while it is not provisioned. See `backend/docs/ai-providers.md`.
-* **Rules 14 & 15 (Autonomous Agents, Observability):** `rules/14-autonomous-agents.md` governs AI Staff (autonomy ceiling, tool catalogue, approval classes, kill switch, voice, coding agents); `rules/15-observability.md` governs metrics, logs, correlation ids and the `/metrics` lockdown.
-* **Rule 16 (Client Portal):** `rules/16-client-portal.md` governs the Client Portal module (`backend/services/core-api/src/modules/portal/`) — the narrow, named exception for client-owned GitHub repositories and Cloudflare accounts, AES-256-GCM credential custody, 1-click offboarding and the `portal.*` AI Staff tools.
+* **Rule 15 (Observability) & Legacy Deprecated Rules (`13`, `14`, `16`):** `rules/15-observability.md` governs metrics, logs, correlation ids and `/metrics` lockdown. `rules/13`, `rules/14` (AI Staff), and `rules/16` (Client Portal) are marked `DEPRECATED` pending completion of Phases **D1–D4**.
 
 ### F. Sovereign Vedic Astrology & Ephemeris Engine (Rule 09.5)
 * **Selectable Ayanamsha Systems:** Mathematical support for 7 classical and modern ephemeris standards: Lahiri (Chitra Paksha), B.V. Raman, KP (Krishnamurti Padhdhati), Sri Yukteshwar, True Chitra Paksha, Surya Siddhanta, and Sayana (Tropical 0°).
@@ -132,7 +126,7 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Vastu Shastra Spatial Intelligence (`/api/v1/vedic-os/vastu`):** Maps campus and office quadrants into 16 cardinal/inter-cardinal zones. Cross-analyzes Books receivables (Agneya/Fire & Uttar/Water) and Desk employee stress (Nairritya/Earth & Vayavya/Air) to produce automated architectural and environmental energy remediation insights.
 * **Paninian Deterministic Grammar Parser (`/api/v1/vedic-os/parser`):** Computational Sanskrit-inspired linear $O(n)$ context-free state-machine parsers replacing catastrophic backtracking regex for corporate identifiers (PAN, GSTIN, CIN) in sub-100 microsecond execution time.
 
-### I. Zero-Impact Marketplace & Extension Ecosystem (Rule 13)
+### I. Zero-Impact Marketplace & Extension Ecosystem (Legacy — DEPRECATED; Removal Planned D1–D4)
 * **Zero Core Pollution Law:** External communication tools (WhatsApp Cloud API, Plivo Telephony, Arattai) never contaminate core business logic. They connect via abstract provider interfaces (`IMessagingProvider`, `IVoiceCallProvider`) registered in `ExtensionProviderRegistry`.
 * **Write Once, Serve Everywhere:** Extensions written once are accessible across CRM (Click-to-Call, Send-WhatsApp), LMS (batch broadcasts, exam notifications), Books (payment reminders), and Desk (ticket status alerts).
 * **AES-256-GCM Sovereign Credential Vault:** Tenant configurations and vendor API secrets stored in `organization_extensions` are encrypted using in-house AES-256-GCM. Decryption occurs only at the instant of outbound dispatch.
@@ -158,11 +152,12 @@ npm run start:worker
 
 # Individual Frontend Applications
 npm run dev:admin       # Superadmin Command Console (Port 3100)
-npm run dev:lms         # LMS / Aditya Anveshan Vedika (Port 3101)
-npm run dev:crm         # Sovereign CRM (Port 3102)
-npm run dev:books       # Sovereign Accounting & ERP (Port 3103)
 npm run dev:astrology   # Vedic Jyotish & Ephemeris (Port 3104)
-npm run dev:marketplace # Sovereign App Directory (Port 3106)
+npm --prefix frontend/apps/yagya-ashram run dev -- -p 3105 # Vedic IKS Portal (Port 3105)
+npm run dev:lms         # [DEPRECATED D2] Legacy LMS (Port 3101)
+npm run dev:crm         # [DEPRECATED D2] Legacy CRM (Port 3102)
+npm run dev:books       # [DEPRECATED D2] Legacy Books (Port 3103)
+npm run dev:marketplace # [DEPRECATED D2] Legacy App Directory (Port 3106)
 ```
 
 ---

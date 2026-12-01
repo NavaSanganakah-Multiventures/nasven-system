@@ -2,10 +2,11 @@
 
 ## 1. Additive Only
 
-1. Schema changes are **additive**: `ADD COLUMN IF NOT EXISTS`,
-   `CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`.
+1. Schema changes are **additive** by default: `ADD COLUMN IF NOT EXISTS`,
+   `CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`. Controlled schema
+   retirements (`DROP`) are allowed strictly under **§7** below.
 2. **Never edit an already-applied migration.** Historical migrations are
-   immutable. A change requires a NEW numbered migration file
+   immutable. Any change or cleanup requires a NEW numbered migration file
    (`00NN_description.sql`) in `backend/shared/database/migrations/`.
 
 ## 2. Versioned & Atomic
@@ -59,4 +60,26 @@
    predicate fails the build.
 6. Migration PRs also need the definition-of-done from Rule 06 §5.2: the fresh-install
    chain (schema → migrations → indexes) must pass locally before merge.
+
+## 7. Non-Vedic Table Deprecation & Safe Drop Protocol (`PLANNED` Execution)
+
+To retire legacy non-Vedic modules (`crm`, `books`, `lms`, `desk`, `marketplace`,
+`calls`, `social`, `marketing`, `portal`, `ai-staff`) cleanly per Rule 20 §4 without
+breaking checksums or active Vedic services, every `DROP` migration MUST pass all
+four gates:
+
+1. **Historical Immutability Preserved:** Already-applied migrations (`0001–0057`)
+   remain untouched so `_schema_migrations` SHA-256 verification never drifts.
+2. **Gate 1 — Application Decoupled First:** Zero active TypeScript/Dart queries,
+   foreign-key inserts, routes, or CI suites in `auth`, `astrology`, `vedic-os`,
+   `yagya`, `subscriptions`, `payments`, `mobile`, or `astrology_offline` reference
+   the target tables (Phases **D1–D3** merged prior to Phase **D4**).
+3. **Gate 2 — Pre-Drop Verified Backup:** Before applying any drop migration on a
+   live Neon or VPS database, take a timestamped `pg_dump` snapshot (Rule 11) and
+   record the target commit SHA.
+4. **Gate 3 & 4 — Atomic Symmetry & Clean CI Proof:** The dedicated cleanup migration
+   (`00NN_retire_*.sql`, e.g. `DROP TABLE IF EXISTS ... CASCADE;`) MUST ship in the
+   same PR with synchronized `backend/shared/database/schema.sql`,
+   `backend/shared/database/indexes.sql`, and `backend/scripts/ci/verify-database-schema.ts`,
+   and pass the full fresh-install chain + `ci:verify-db` locally and in CI.
 

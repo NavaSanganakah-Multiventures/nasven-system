@@ -51,18 +51,18 @@
 | `06-code-quality.md` | Rule 12, type/lint gates, module isolation |
 | `07-secrets-and-env.md` | Secret lifecycle (create, store, rotate) |
 | `08-ai-governance.md` | AI/agent guardrails |
-| `09-sovereign-cross-module-data-mesh.md` | Sovereign in-database cross-module mesh (zero-copy sync, multi-module orgs) |
+| `09-sovereign-cross-module-data-mesh.md` | Sovereign Vedic Core & Platform Data Mesh (decoupling legacy SaaS into unified Vedic & Core PostgreSQL tables) |
 | `10-hyper-scale-performance.md` | Hyper-scale performance & billion-record laws (B-Tree RAM bounds, partitioning, async worker) |
 | `11-disaster-recovery.md` | Sovereign disaster recovery & encrypted backups (3-2-1 R2 vault, 1-command restore) |
 | `12-vedic-enterprise-operating-system.md` | Vedic Knowledge, Upanishads, Shad-Darshana & V-OS (Jyotish, Panchakosha/Triguna, Vastu, Paninian CFG & Cultural Integrity) |
-| `13-marketplace-and-extensions-framework.md` | Marketplace & Zero-Impact Extension Framework (WhatsApp, Arattai, Plivo, unified provider adapters) |
-| `14-autonomous-agents.md` | AI Staff — autonomy ceiling, tool catalogue, approval classes, kill switch, voice, coding agents |
+| `13-marketplace-and-extensions-framework.md` | `[DEPRECATED — Scheduled Removal D2–D4]` Legacy Marketplace & Extensions Framework |
+| `14-autonomous-agents.md` | `[DEPRECATED — Scheduled Removal D1–D4]` Legacy AI Staff Automation Framework |
 | `15-observability.md` | Metrics, logs, correlation ids, `/metrics` lockdown, alerts (one stack only) |
-| `16-client-portal.md` | Client Portal — native portal module, client-owned third-party exception (GitHub App, client Cloudflare), credential custody, offboarding |
-| `17-sovereign-offline-mobile-sync.md` | Sovereign Offline Mobile Architecture & Sync Protocol (monorepo `mobile/apps/`, 100% offline-first, default ON sync with sovereign user air-gap override, delta sync) |
+| `16-client-portal.md` | `[DEPRECATED — Scheduled Removal D2–D4]` Legacy Client Portal Module |
+| `17-sovereign-offline-mobile-sync.md` | Sovereign Offline Mobile Architecture & Sync Protocol (`astrology_offline`, 100% offline-first, AES-256-GCM, delta sync) |
 | `18-runtime-portability.md` | Dual Runtime & Portability (`workers` and `node-vps`, adapter boundary under `core/adapters/`, Python/PDF & Next.js portability) |
 | `19-no-secrets-in-repo.md` | No secrets in git history, secret scan rules, rotation & allowlist policy |
-| `20-corporate-compliance-and-vedic-iks.md` | Corporate Registration (`OPC` + `NIC 62011` + `DPIIT`), Mandatory Disclaimers, Razorpay/Store Compliance & Phase-1 Focus |
+| `20-corporate-compliance-and-vedic-iks.md` | Corporate Registration (`OPC` + `NIC 62011` + `DPIIT`), Disclaimers, Vedic Focus & Phased Non-Vedic Decommissioning Law |
 
 ## 4. Enforcement (नियम लागू करना)
 
