@@ -242,25 +242,6 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-ai-staff-foundation.ts
 
-      # Client Portal project schema (Rule 16 §6): 0043 tenancy/index laws + audit scrubbing.
-      - name: Execute Client Portal Project Schema Suite
-        env:
-          NODE_ENV: test
-        run: npx tsx backend/tests/test-portal-project-schema.ts
-
-      # Client Portal credential vault (Rule 16 §3): GCM round-trip, IV, rotation.
-      - name: Execute Client Portal Vault Suite
-        env:
-          NODE_ENV: test
-        run: npx tsx backend/tests/test-portal-connections-vault.ts
-
-      # Client Portal runs honesty (Rule 16 §11.2): SIMULATED is never COMPLETED,
-      # completion requires four pieces of evidence, plane stays off by default.
-      - name: Execute Client Portal Runs Honesty Suite
-        env:
-          NODE_ENV: test
-        run: npx tsx backend/tests/test-portal-runs-and-deployments.ts
-
       # AI Staff outbound packs: templates, phone normalisation, allow-list,
       # transport selection, quiet hours, dispatch guards.
       - name: Execute AI Staff Dispatch Suite

@@ -1,3 +1,5 @@
+> **STATUS: DEPRECATED / REMOVED IN PHASE D3** — The `/api/v1/portal` Client Portal backend module (`modules/portal/*`) was decommissioned under Constitutional Rule 20 (`Vedic / IKS + Core Platform` focus). Retained strictly as historical API/schema reference until Phase D4 table retirement.
+
 # Client Portal — Module Guide & API
 
 **Module:** `backend/services/core-api/src/modules/portal/`

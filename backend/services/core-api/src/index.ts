@@ -22,7 +22,6 @@ import { yagyaRouter } from './modules/yagya/yagya.routes';
 import { integrationsRouter } from './modules/integrations/integrations.routes';
 import { vedicOsRouter } from './modules/vedic-os/vedic-os.routes';
 import { aiStaffRouter } from './modules/ai-staff/ai-staff.routes';
-import { portalRouter } from './modules/portal/portal.routes';
 import { paymentsRouter } from './modules/payments/payments.routes';
 import { publicRouter } from './modules/public/public.routes';
 import { mobileRouter } from './modules/mobile/mobile.routes';
@@ -115,7 +114,6 @@ app.route('/api/v1/yagya', yagyaRouter);
 app.route('/api/v1/integrations', integrationsRouter);
 app.route('/api/v1/vedic-os', vedicOsRouter);
 app.route('/api/v1/ai-staff', aiStaffRouter);
-app.route('/api/v1/portal', portalRouter);
 app.route('/api/v1/payments', paymentsRouter);
 app.route('/api/v1/mobile', mobileRouter);
 
