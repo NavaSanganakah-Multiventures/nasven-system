@@ -5,17 +5,24 @@
 // /api/v1/astrology/billing/products — nothing is hardcoded here.
 
 import { useEffect, useState } from 'react';
+import { Sparkles, FileText, ShieldCheck } from 'lucide-react';
 import { CheckoutButton } from '../../components/checkout-button';
-import { fetchBillingPlans, fetchBillingProducts, type PlanRow, type ProductRow } from '../../lib/billing';
+import ResearchOutputNotice from '../../components/ResearchOutputNotice';
+import {
+  fetchBillingPlans,
+  fetchBillingProducts,
+  type PlanRow,
+  type ProductRow,
+} from '../../lib/billing';
 
 const LEGAL_BASE = 'https://www.navasanganakah.com/en/legal';
 
 const LEGAL_LINKS = [
-  { href: `${LEGAL_BASE}/terms`, label: 'Terms of Use' },
-  { href: `${LEGAL_BASE}/privacy`, label: 'Privacy Policy' },
-  { href: `${LEGAL_BASE}/refund`, label: 'Refund & Cancellation' },
-  { href: `${LEGAL_BASE}/shipping`, label: 'Shipping & Delivery' },
-  { href: `${LEGAL_BASE}/contact`, label: 'Contact Us' },
+  { href: `${LEGAL_BASE}/terms`, label: 'सेवा की शर्तें (Terms)' },
+  { href: `${LEGAL_BASE}/privacy`, label: 'गोपनीयता नीति (Privacy)' },
+  { href: `${LEGAL_BASE}/refund`, label: 'रिफ़ंड एवं रद्दीकरण (Refund)' },
+  { href: `${LEGAL_BASE}/shipping`, label: 'डिजिटल डिलीवरी नीति (Shipping)' },
+  { href: `${LEGAL_BASE}/contact`, label: 'संपर्क करें (Contact)' },
 ];
 
 function rupees(paise: number): string {
@@ -50,42 +57,56 @@ export default function PricingPage() {
   }, []);
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-16 text-white">
-      <h1 className="text-3xl font-semibold">Plans and reports</h1>
-      <p className="mt-3 max-w-2xl text-sm text-white/60">
-        Every item is delivered digitally through this portal. Plans renew automatically until
-        cancelled; single reports are charged once. All amounts are shown in Indian Rupees and
-        include applicable GST as per the invoice.
-      </p>
+    <main className="mx-auto max-w-6xl px-4 py-10 space-y-12 text-white">
+      <section className="rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-500/10 via-slate-900/80 to-slate-950 p-6 sm:p-8 space-y-3">
+        <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs text-amber-300">
+          <Sparkles className="h-3.5 w-3.5" /> पारदर्शी सदस्यता एवं डिजिटल रिपोर्ट शुल्क
+        </div>
+        <h1 className="text-2xl sm:text-3xl font-bold text-white">योजनाएँ एवं सम्पूर्ण जन्मपत्रिका रिपोर्ट</h1>
+        <p className="max-w-3xl text-xs sm:text-sm leading-relaxed text-slate-300">
+          सभी डिजिटल रिपोर्ट और सदस्यता सेवाएँ इसी पोर्टल के माध्यम से तुरंत प्रदान की जाती हैं। सभी राशियाँ भारतीय रुपये (₹) में हैं और चालान के अनुसार लागू GST शामिल है।
+        </p>
+        <div className="pt-2 flex flex-wrap gap-3 text-xs text-slate-300">
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-1.5">
+            <ShieldCheck className="h-3.5 w-3.5 text-amber-400" /> सुरक्षित ऑनलाइन भुगतान
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-1.5">
+            <FileText className="h-3.5 w-3.5 text-amber-400" /> तुरंत PDF एवं API एक्सेस
+          </span>
+        </div>
+      </section>
 
-      {loading && <p className="mt-10 text-sm text-white/50">Loading…</p>}
+      {loading && <p className="text-sm text-slate-400">योजनाएँ व रिपोर्ट सूची लोड हो रही है…</p>}
       {error && (
-        <p className="mt-10 text-sm text-red-400" role="alert">
+        <p className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300" role="alert">
           {error}
         </p>
       )}
 
       {plans.length > 0 && (
-        <section className="mt-12">
-          <h2 className="text-xl font-semibold">Subscription plans</h2>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <section className="space-y-5">
+          <h2 className="text-xl sm:text-2xl font-bold text-white">मासिक एवं वार्षिक सदस्यता योजनाएँ</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {plans.map((plan) => (
-              <article key={plan.name} className="rounded-xl border border-white/10 bg-white/5 p-5">
-                <h3 className="font-semibold">{plan.name}</h3>
-                <p className="mt-2 text-2xl font-bold">{rupees(plan.amount_paise)}</p>
-                <p className="text-xs text-white/50">
-                  per {plan.period ?? 'month'} · dashboard {plan.dashboard_limit} · API{' '}
-                  {plan.api_limit}
-                </p>
-                <div className="mt-4">
+              <article
+                key={plan.name}
+                className={`card-vedic p-6 flex flex-col justify-between space-y-4 ${
+                  plan.name === 'pro' ? 'border-amber-500/50 glow-amber-sm' : ''
+                }`}
+              >
+                <div className="space-y-2">
+                  <h3 className="text-lg font-bold capitalize text-white">{plan.name}</h3>
+                  <p className="text-2xl font-extrabold text-amber-400">{rupees(plan.amount_paise)}</p>
+                  <p className="text-xs text-slate-400">
+                    प्रति {plan.period ?? 'माह'} · डैशबोर्ड {plan.dashboard_limit.toLocaleString('hi-IN')} · API{' '}
+                    {plan.api_limit.toLocaleString('hi-IN')}
+                  </p>
+                </div>
+                <div>
                   {plan.plan_code && plan.purchasable ? (
-                    <CheckoutButton
-                      kind="plan"
-                      code={plan.plan_code}
-                      label="Subscribe"
-                    />
+                    <CheckoutButton kind="plan" code={plan.plan_code} label="सदस्यता लें →" />
                   ) : (
-                    <p className="text-xs text-white/40">Not available for online payment yet.</p>
+                    <p className="text-xs text-slate-500">ऑनलाइन भुगतान के लिए अभी उपलब्ध नहीं।</p>
                   )}
                 </div>
               </article>
@@ -95,24 +116,26 @@ export default function PricingPage() {
       )}
 
       {products.length > 0 && (
-        <section className="mt-14">
-          <h2 className="text-xl font-semibold">Single reports</h2>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <section className="space-y-5">
+          <h2 className="text-xl sm:text-2xl font-bold text-white">एकल जन्मपत्रिका एवं विशेष PDF रिपोर्ट</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {products.map((product) => (
               <article
                 key={product.product_code}
-                className="rounded-xl border border-white/10 bg-white/5 p-5"
+                className="card-vedic p-6 flex flex-col justify-between space-y-4"
               >
-                <h3 className="font-semibold">{product.name}</h3>
-                {product.description && (
-                  <p className="mt-1 text-xs text-white/50">{product.description}</p>
-                )}
-                <p className="mt-2 text-2xl font-bold">{rupees(product.amount_paise)}</p>
-                <div className="mt-4">
+                <div className="space-y-2">
+                  <h3 className="text-base font-bold text-white">{product.name}</h3>
+                  {product.description && (
+                    <p className="text-xs text-slate-400 leading-relaxed">{product.description}</p>
+                  )}
+                  <p className="text-2xl font-extrabold text-amber-400">{rupees(product.amount_paise)}</p>
+                </div>
+                <div>
                   <CheckoutButton
                     kind="report"
                     code={product.product_code}
-                    label="Buy report"
+                    label="रिपोर्ट प्राप्त करें →"
                   />
                 </div>
               </article>
@@ -121,16 +144,11 @@ export default function PricingPage() {
         </section>
       )}
 
-      <p className="mt-14 rounded-xl border border-white/10 bg-white/5 p-5 text-xs leading-relaxed text-white/50">
-        RESEARCH OUTPUT NOTICE: This computational output is generated using mathematical
-        algorithms based on classical astronomical parameters and statistical probability models.
-        It represents theoretical correlations for academic and self-reflective study only and
-        should not be treated as a certainty or a substitute for professional advice.
-      </p>
+      <ResearchOutputNotice id="pricing-research-notice" />
 
-      <nav aria-label="Legal" className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-xs text-white/50">
+      <nav aria-label="Legal" className="flex flex-wrap gap-x-6 gap-y-2 border-t border-slate-800 pt-6 text-xs text-slate-400">
         {LEGAL_LINKS.map((link) => (
-          <a key={link.href} href={link.href} className="hover:text-white">
+          <a key={link.href} href={link.href} target="_blank" rel="noreferrer" className="hover:text-amber-300 transition">
             {link.label}
           </a>
         ))}
