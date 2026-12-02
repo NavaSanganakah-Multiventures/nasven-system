@@ -36,7 +36,6 @@ jobs:
       - name: Audit Production Dependencies
         run: |
           npm audit --omit=dev --audit-level=high
-          npm --prefix frontend/apps/books audit --omit=dev --audit-level=high
           npm --prefix frontend/apps/navasanganakah-site audit --omit=dev --audit-level=high
 
       - name: Strict TypeScript Compilation Check

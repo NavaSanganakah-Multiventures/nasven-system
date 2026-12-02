@@ -36,8 +36,7 @@ nasven-system/
 │       ├── astrology/             (@nasven/astrology - Vedic Jyotish & Ephemeris on Port 3104)
 │       ├── yagya-ashram/          (@nasven/yagya-ashram - Vedic IKS & Samskara Portal on Port 3105)
 │       ├── navasanganakah-site/   (@nasven/navasanganakah-site - Corporate Legal & Bilingual Portal)
-│       ├── nasven-site/           (@nasven/nasven-site - Brand & Public Portal on Port 3001)
-│       └── books/                 ([DEPRECATED D2] Legacy Books App on Port 3103)
+│       └── nasven-site/           (@nasven/nasven-site - Brand & Public Portal on Port 3001)
 │
 └── infrastructure/                [Sovereign VPS Engine & High-Availability Mesh]
     ├── caddy/                     (Caddyfile Reverse Proxy with Automatic SSL via Cloudflare)
@@ -149,7 +148,6 @@ npm run start:worker
 npm run dev:admin       # Superadmin Command Console (Port 3100)
 npm run dev:astrology   # Vedic Jyotish & Ephemeris (Port 3104)
 npm --prefix frontend/apps/yagya-ashram run dev -- -p 3105 # Vedic IKS Portal (Port 3105)
-npm run dev:books       # [DEPRECATED D2] Legacy Books (Port 3103)
 ```
 
 ---
@@ -194,7 +192,7 @@ git pull origin main
 npx tsx backend/scripts/ci/run-migrations.ts
 
 # 3. Reload PM2 services gracefully
-sudo pm2 restart nasven-core-api nasven-app-books && sudo pm2 save
+sudo pm2 restart nasven-core-api nasven-admin-portal && sudo pm2 save
 
 # 4. Verify live production health
 curl -s http://127.0.0.1:3000/health
@@ -211,8 +209,7 @@ Production services status:
 │ 3  │ nasven-site                │ 0.1.0   │ fork    │ 222365   │ online │ 58.3mb   │
 │ 4  │ nasven-app-astrology       │ 15.5.28 │ fork    │ 225340   │ online │ 177.9mb  │
 │ 5  │ nasven-app-yagya-ashram    │ 15.5.28 │ fork    │ 222378   │ online │ 182.8mb  │
-│ 6  │ nasven-app-books           │ 15.5.28 │ fork    │ 228916   │ online │ 172.2mb  │
-│ 7  │ nasven-heavy-worker        │ 1.0.0   │ fork    │ 225338   │ online │ 26.0mb   │
+│ 6  │ nasven-heavy-worker        │ 1.0.0   │ fork    │ 225338   │ online │ 26.0mb   │
 └────┴────────────────────────────┴─────────┴─────────┴──────────┴────────┴──────────┘
 ```
 

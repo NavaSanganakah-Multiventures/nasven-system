@@ -5,7 +5,7 @@
 # Workers, without leaving the monorepo (Rule 03 §1) and using npm only
 # (Rule 05 §2).
 #
-#   ./scripts/frontend/deploy-worker.sh books
+#   ./scripts/frontend/deploy-worker.sh astrology
 #   ./scripts/frontend/deploy-worker.sh all
 #   ./scripts/frontend/deploy-worker.sh all --dry-run
 #
@@ -29,7 +29,7 @@ export NASVEN_API_ORIGIN="${NASVEN_API_ORIGIN:-https://api.nasven.com}"
 
 # Apps that exist today. A directory without package.json is skipped, so this
 # list may name something that has not been created yet without breaking.
-ALL_APPS=(account admin astrology books crm lms marketplace portal yagya-ashram)
+ALL_APPS=(account admin astrology yagya-ashram)
 
 # The hostname each app answers on. A custom domain, never a route: a route is a
 # pattern the zone has to keep, and on 24-11-2026 the nasven.com and www routes

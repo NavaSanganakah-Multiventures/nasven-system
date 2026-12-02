@@ -42,13 +42,12 @@ nasven-system/
 │   ├── turbo.json                 (Monorepo build cache orchestration)
 │   ├── pnpm-workspace.yaml        (Workspace package linking)
 │   ├── packages/                  (Shared UI, Tailwind Config, API SDK Types)
-│   └── apps/                      (120+ Independent Next.js Apps)
+│   └── apps/                      (Retained Next.js Apps — Vedic Focus)
 │       ├── admin/                 (@nasven/admin - Superadmin Command Console on Port 3100)
-│       ├── lms/                   (@nasven/lms - Aditya Anveshan Swadhyay Vedika on Port 3101)
-│       ├── crm/                   (@nasven/crm - NASVEN Sovereign CRM on Port 3102)
-│       ├── books/                 (@nasven/books - Sovereign Accounting & ERP on Port 3103)
+│       ├── account/               (@nasven/account - Unified Auth & Profile App)
 │       ├── astrology/             (@nasven/astrology - Vedic Jyotish & Ephemeris on Port 3104)
 │       ├── yagya-ashram/          (@nasven/yagya-ashram - Yagya Ashram Sovereign Portal on Port 3105)
+│       ├── navasanganakah-site/   (@nasven/navasanganakah-site - Corporate Legal & Bilingual Portal)
 │       └── nasven-site/           (@nasven/nasven-site - Public Landing & Corporate Portal on Port 3001)
 │
 └── infrastructure/                [Sovereign VPS Engine & High-Availability Mesh]

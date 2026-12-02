@@ -104,8 +104,8 @@ export function MuhurtaTrigunaGrid({ muhurta }: MuhurtaTrigunaGridProps) {
 
           <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 text-[11px] text-slate-400 space-y-1">
             <p className="font-semibold text-slate-300">कार्य आबंटन वैदिक सूत्र (Task Allocation Formula):</p>
-            <p>• Rajas उच्च: त्वरित सेल्स व डील क्लोजिंग (CRM Pipeline)</p>
-            <p>• Sattva उच्च: वित्तीय ऑडिट, इनवॉइसिंग व नीति निर्माण (Books)</p>
+            <p>• Rajas उच्च: त्वरित सेल्स व डील क्लोजिंग (व्यवसाय पाइपलाइन)</p>
+            <p>• Sattva उच्च: वित्तीय ऑडिट, इनवॉइसिंग व नीति निर्माण</p>
             <p>• Tamas उच्च: सर्वर मॉनिटरिंग व रूटीन डेटा बैकअप</p>
           </div>
         </div>

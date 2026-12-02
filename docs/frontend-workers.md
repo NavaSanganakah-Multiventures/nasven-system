@@ -14,7 +14,7 @@ Date: 23-11-2026 · Status: **PARTIAL** — two apps live, the rest built by one
 ## One command, one app or all of them
 
 ```bash
-./scripts/frontend/deploy-worker.sh books          # one app
+./scripts/frontend/deploy-worker.sh astrology      # one app
 ./scripts/frontend/deploy-worker.sh all --dry-run  # build everything, deploy nothing
 ./scripts/frontend/deploy-worker.sh all            # build and deploy everything
 ```
@@ -55,16 +55,13 @@ pnpm was removed in PR-29, for two concrete reasons:
 |---|---|---|
 | nasven-site | `nasven-web-nasven-site` | **LIVE** (static export) |
 | navasanganakah-site | `nasven-web-navasanganakah` | **LIVE** (static export) |
-| crm | `nasven-web-crm` | **LIVE** (OpenNext) |
-| books, astrology, lms, admin, marketplace, portal, yagya-ashram | `nasven-web-<app>` | built by the script |
-
-`desk` has no `package.json` — only a `MODULE_GUIDE.md` — so the script skips it.
+| account, astrology, admin, yagya-ashram | `nasven-web-<app>` | built by the script |
 
 ## Two things the sandbox cannot do
 
 1. **A Next build takes 4–5 minutes**, and the sandbox caps a command at 300 s.
-   The `books` build gets through Next and then runs out of time during the
-   OpenNext packaging step. On a machine or in CI it completes in one go.
+   The OpenNext build gets through Next and then runs out of time during the
+   packaging step. On a machine or in CI it completes in one go.
 2. **wrangler cannot reach api.cloudflare.com from the sandbox** (not on the
    egress allowlist), so the deploy step needs to run where the network allows
    it.
@@ -77,7 +74,7 @@ The template carries it, so every app deployed through the script gets one:
 
 ```jsonc
 "routes": [
-  { "pattern": "books.nasven.com", "custom_domain": true }
+  { "pattern": "astrology.nasven.com", "custom_domain": true }
 ]
 ```
 

@@ -8,9 +8,8 @@
  *   frontend/apps/<app>/                 -> Next.js apps (Ports 3100+)
  *   infrastructure/                      -> Caddy, LiveKit, scripts
  *
- * NOTE: Entries for apps not yet built (web, books, astrology, desk,
- *       heavy-worker) are commented out — uncomment only after the app
- *       exists and `npm install`/`next build` has been run for it.
+ * NOTE: Entries for apps not yet built are commented out — uncomment only
+ *       after the app exists and `npm install`/`next build` has been run.
  */
 
 module.exports = {
@@ -83,19 +82,7 @@ module.exports = {
     // PENDING APPLICATIONS — uncomment when the app code ships:
     // ------------------------------------------------------------------
 
-    // 6. NASVEN Books & ERP (Port 3103)
-    {
-      name: 'nasven-app-books',
-      script: 'node_modules/next/dist/bin/next',
-      args: 'start -p 3103',
-      cwd: '/home/ubuntu/nasven-backend/frontend/apps/books',
-      env: {
-        NODE_ENV: 'production',
-        PORT: 3103,
-      },
-    },
-
-    // 7. Vedic Astrology Engine (Port 3104)
+    // 6. Vedic Astrology Engine (Port 3104)
     {
       name: 'nasven-app-astrology',
       script: 'node_modules/next/dist/bin/next',
