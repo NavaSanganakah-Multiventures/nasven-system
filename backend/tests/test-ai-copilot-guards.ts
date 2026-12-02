@@ -25,10 +25,9 @@ import {
   MAX_MESSAGE_LENGTH,
 } from '../services/core-api/src/modules/ai-staff/ai-copilot.service';
 import { OVERDUE_INVOICE_STATUSES } from '../services/core-api/src/modules/ai-staff/ai-copilot.tools';
-import { asContactId } from '../services/core-api/src/modules/marketplace/plivo.service';
 import { classifyIntent } from '../services/core-api/src/modules/ai-staff/ai-copilot.intents';
 import { localDateString } from '../services/core-api/src/core/time/org-clock';
-import { isUuid } from '../services/core-api/src/core/mesh/contact-resolver';
+import { asContactId, isUuid } from '../services/core-api/src/core/mesh/contact-resolver';
 
 let passed = 0;
 let failed = 0;

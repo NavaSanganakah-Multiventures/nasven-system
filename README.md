@@ -120,12 +120,8 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Vastu Shastra Spatial Intelligence (`/api/v1/vedic-os/vastu`):** Maps spaces into 16 cardinal/inter-cardinal zones. *(Legacy cross-queries into `books_invoices` and `desk_tickets` were removed in Phase D1; analytics now derive from `astrology_appointments`.)*
 * **Paninian Deterministic Grammar Parser (`/api/v1/vedic-os/parser`):** Computational Sanskrit-inspired linear $O(n)$ context-free state-machine parsers replacing catastrophic backtracking regex in sub-100 microsecond execution time.
 
-### I. Zero-Impact Marketplace & Extension Ecosystem (Legacy — DEPRECATED; Removal Planned D1–D4)
-* **Zero Core Pollution Law:** External communication tools (WhatsApp Cloud API, Plivo Telephony, Arattai) never contaminate core business logic. They connect via abstract provider interfaces (`IMessagingProvider`, `IVoiceCallProvider`) registered in `ExtensionProviderRegistry`.
-* **Write Once, Serve Everywhere:** Extensions written once are accessible across CRM (Click-to-Call, Send-WhatsApp), LMS (batch broadcasts, exam notifications), Books (payment reminders), and Desk (ticket status alerts).
-* **AES-256-GCM Sovereign Credential Vault:** Tenant configurations and vendor API secrets stored in `organization_extensions` are encrypted using in-house AES-256-GCM. Decryption occurs only at the instant of outbound dispatch.
-* **Sub-10ms Inbound Webhook Ingestion:** Inbound webhooks (`POST /api/v1/marketplace/webhooks/:slug`) verify HMAC-SHA256 signatures, parse inbound messages, and log to `extension_activity_logs` in sub-10ms.
-* **Dedicated Marketplace Portal:** *(Removed in Phase D2; retained provider interfaces and the AES-256-GCM credential vault stay self-contained.)*
+### I. Zero-Impact Marketplace & Extension Ecosystem *(RETIRED IN PHASE D3)*
+* Backend `/api/v1/marketplace/*` extension/Plivo/WhatsApp routes, providers (`modules/marketplace/*`), and frontend `marketplace` app have been retired under Constitutional Rule 20 (`Vedic / IKS + Core Platform` focus). Database table retirement (`marketplace_extensions`, `organization_extensions`, `extension_activity_logs`) is scheduled in Phase D4 per [plan/non-vedic-decommissioning-plan.md](plan/non-vedic-decommissioning-plan.md).
 
 ### J. Sovereign Offline Mobile Architecture & Delta Sync (Rule 17)
 * **100% Offline-First Mobile App (`mobile/apps/astrology_offline`):** Operates with zero internet connectivity via local SQLite (`schema.sql` v1 + additive `sync_schema.dart` v2 outbox), Pure-Dart Vedic calculations, and AES-256-GCM encrypted backups.
@@ -169,7 +165,6 @@ npx tsx backend/tests/test-astrology-deep-reports.ts           # Ephemeris & Wor
 npx tsx backend/tests/test-astrology-ayanamsa-and-pdf.ts       # Ayanamsha Systems, Geocentric Frame & PDF
 npx tsx backend/tests/test-backup-and-disaster-recovery.ts     # Sovereign Backup & Disaster Recovery API
 npx tsx backend/tests/test-admin-ip-allowlist.ts               # Superadmin IP Guard & Perimeter Testing
-npx tsx backend/tests/test-plivo-telephony-and-sms.ts          # Plivo Telephony & SMS Provider Engine
 npx tsx backend/tests/test-observability-and-webhook-retry.ts   # /metrics, Correlation IDs & Webhook Retry Backoff
 npx tsx backend/tests/test-ai-staff-foundation.ts              # AI Staff: autonomy, policy compiler, dry-run, kill switch, event bus
 ```
