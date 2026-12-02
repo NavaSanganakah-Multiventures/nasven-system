@@ -235,33 +235,6 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-otp-log-redaction.ts
 
-      # AI Staff foundation: autonomy ceilings, policy compiler, dry-run,
-      # kill switch and the event outbox — all on the in-memory mock store.
-      - name: Execute AI Staff Foundation Suite
-        env:
-          NODE_ENV: test
-        run: npx tsx backend/tests/test-ai-staff-foundation.ts
-
-      # AI Staff outbound packs: templates, phone normalisation, allow-list,
-      # transport selection, quiet hours, dispatch guards.
-      - name: Execute AI Staff Dispatch Suite
-        env:
-          NODE_ENV: test
-        run: npx tsx backend/tests/test-ai-staff-dispatch.ts
-
-      # AI Copilot planner: strict plan JSON, read-only registry, intent fast path.
-      - name: Execute AI Copilot Planner Suite
-        env:
-          NODE_ENV: test
-        run: npx tsx backend/tests/test-ai-copilot-planner.ts
-
-      # AI Staff approvals: quiet hours, autonomy mapping, the decide guard,
-      # inbox lifecycle, executor kill-switch/no-op paths.
-      - name: Execute AI Staff Approvals Suite
-        env:
-          NODE_ENV: test
-        run: npx tsx backend/tests/test-ai-staff-approvals.ts
-
       # AI providers: capability states (COMING_SOON for an unprovisioned node),
       # installable=false everywhere, and the deterministic fallback.
       - name: Execute AI Providers Suite
@@ -274,18 +247,6 @@ jobs:
         env:
           NODE_ENV: test
         run: npx tsx backend/tests/test-worker-deploy-secrets.ts
-
-      # AI Copilot: chat sessions, tool dispatch and the 0039 mesh backfill.
-      # Needs the real Postgres service (information_schema + real tables).
-      - name: Execute AI Copilot & Universal Mesh Suite
-        env:
-          USE_REAL_DB: 'true'
-          PGHOST: '127.0.0.1'
-          PGPORT: '5432'
-          PGDATABASE: 'nasven_db'
-          PGUSER: 'nasven_user'
-          PGPASSWORD: 'NasvenDB@2026Secure'
-        run: npx tsx backend/tests/test-ai-copilot-and-universal-mesh.ts
 
       - name: Execute Mobile Offline Sync Suite
         env:

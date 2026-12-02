@@ -1,3 +1,5 @@
+> **STATUS: DEPRECATED / REMOVED IN PHASE D3** — The `/api/v1/ai-staff` proactive agent, copilot chat, approval inbox, and outbound dispatch module (`modules/ai-staff/*`) was decommissioned under Constitutional Rule 20 (`Vedic / IKS + Core Platform` focus). Core AI capabilities continue under `/api/v1/ai/*` (`backend/docs/ai-providers.md`). Retained strictly as historical API/schema reference until Phase D4 table retirement.
+
 # AI Staff — Phase 0 Foundation Specification
 
 **Module:** `/api/v1/ai-staff`
