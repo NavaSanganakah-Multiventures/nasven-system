@@ -185,7 +185,7 @@ curl -X POST https://api.nasven.com/api/v1/system/tenants \
 
 **Validation Errors:** `INVALID_INPUT` (400, missing fields), `WEAK_PASSWORD` (400), `FORBIDDEN` (403, non-superadmin), `CREATE_TENANT_FAILED` (400, duplicate slug/email).
 
-The new OWNER can then sign in at `lms.nasven.com/login` and manage ONLY their organization's courses, members, teachers and students (strict org isolation).
+The new OWNER can then sign in at `account.nasven.com/login` and manage ONLY their own organization (strict org isolation).
 
 ---
 

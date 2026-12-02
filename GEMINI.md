@@ -74,18 +74,17 @@ nasven-system/
 When developing locally or reviewing a specific frontend application without running other apps:
 
 1. **Running a Single Frontend App Locally:**
-   - **LMS only:** `npm run dev:lms` (or `cd frontend/apps/lms && npx next dev -p 3101`) -> opens `http://localhost:3101`
    - **Admin only:** `npm run dev:admin` (or `cd frontend/apps/admin && npx next dev -p 3100`) -> opens `http://localhost:3100`
    - **Backend Core API only:** `npm run dev:backend` -> runs Hono server on `http://localhost:3000`
 
 2. **Running Specific Apps on Linux VPS (PM2):**
    ```bash
-   # Start only Core API and LMS:
-   pm2 start infrastructure/pm2/ecosystem.config.js --only "nasven-core-api,nasven-app-lms"
+   # Start only Core API and Astrology:
+   pm2 start infrastructure/pm2/ecosystem.config.js --only "nasven-core-api,nasven-app-astrology"
 
    # Start/Stop any service individually:
-   pm2 stop nasven-app-lms
-   pm2 start nasven-app-lms
+   pm2 stop nasven-app-astrology
+   pm2 start nasven-app-astrology
    ```
 
 3. **Google AI Studio Web Preview Protocol:**

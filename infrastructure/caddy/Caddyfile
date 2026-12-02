@@ -97,17 +97,6 @@ https://livekit.nasven.com {
     }
 }
 
-# Adityanveshan LMS (internal port 3101)
-https://lms.nasven.com {
-    tls /etc/ssl/nasven/lms.nasven.com/cert.pem /etc/ssl/nasven/lms.nasven.com/key.pem
-    encode zstd gzip
-    import security_headers
-
-    reverse_proxy 127.0.0.1:3101 {
-        import proxy_opts
-    }
-}
-
 # Public Web Portal & Brand Landing (internal port 3001)
 https://nasven.com {
     tls /etc/ssl/nasven/nasven.com/cert.pem /etc/ssl/nasven/nasven.com/key.pem

@@ -69,20 +69,15 @@ VPS पर जाने में सिर्फ़ ये तीन चीज�
 
 | Worker | पता | क्या करता है |
 |---|---|---|
-| `nasven-core-api` | `api.nasven.com` | पूरा Hono API — सारे मॉड्यूल (auth, lms, crm, books, desk, astrology, portal, marketplace, ai-staff, hosting…) |
+| `nasven-core-api` | `api.nasven.com` | पूरा Hono API — Vedic और Core मॉड्यूल (auth, astrology, vedic-os, mobile, subscriptions, yagya, hosting…) |
 
 ### फ्रंटएंड (हर ऐप अलग)
 
 | Worker / Pages प्रोजेक्ट | पता |
 |---|---|
 | `nasven-admin` | `admin.nasven.com` |
-| `nasven-lms` | `lms.nasven.com` |
-| `nasven-crm` | `crm.nasven.com` |
-| `nasven-books` | `books.nasven.com` |
+| `nasven-books` | `books.nasven.com` *(retiring D2)* |
 | `nasven-astrology` | `astrology.nasven.com` |
-| `nasven-marketplace` | `marketplace.nasven.com` |
-| `nasven-portal` | `portal.nasven.com` |
-| `nasven-desk` | `desk.nasven.com` |
 | `nasven-yagya-ashram` | `www.yagyaashram.com` |
 | `nasven-site` | `www.nasven.com` |
 | `navasanganakah-site` | `www.navasanganakah.com` |
