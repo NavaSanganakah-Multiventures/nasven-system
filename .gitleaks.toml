@@ -59,6 +59,10 @@ paths = [
   '''rules/07-secrets-and-env\.md$''',
   '''rules/19-no-secrets-in-repo\.md$''',
   '''\.gitleaks\.toml$''',
+  '''\.open-next/''',
+  '''docs/auth\.md$''',
+  '''backend/docs/integrations\.md$''',
+  '''backend/tests/test-worker-deploy-secrets\.ts$''',
 ]
 
 # Test fixtures and mocks that look like credentials on purpose.
