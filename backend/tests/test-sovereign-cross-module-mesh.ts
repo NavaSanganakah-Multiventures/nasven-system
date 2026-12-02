@@ -61,7 +61,7 @@ async function run() {
   assert(getModulesRes.status === 200 && getModulesJson.success, 'Default org modules fetched (200)');
   assert(getModulesJson.data?.enabledModules?.includes('lms'), 'LMS enabled by default for Gurukul');
 
-  // Enable LMS, Books, CRM, Astrology, Desk for this organization
+  // Enable LMS, Books, CRM, Astrology for this organization (Desk retired in Phase D3)
   const updateModulesRes = await app.request(`/api/v1/auth/org-modules?orgId=${orgId}`, {
     method: 'PUT',
     headers: {
@@ -69,15 +69,15 @@ async function run() {
       Authorization: `Bearer ${ownerToken}`,
     },
     body: JSON.stringify({
-      enabledModules: ['lms', 'books', 'crm', 'astrology', 'desk'],
+      enabledModules: ['lms', 'books', 'crm', 'astrology'],
     }),
   });
   const updateModulesJson = await updateModulesRes.json();
   assert(updateModulesRes.status === 200 && updateModulesJson.success, 'Multi-modules enabled for org (200)');
   assert(
-    updateModulesJson.data?.enabledModules?.length === 5 &&
+    updateModulesJson.data?.enabledModules?.length === 4 &&
       updateModulesJson.data?.enabledModules?.includes('crm'),
-    'All 5 suite modules confirmed active on single organization'
+    'All 4 active suite modules confirmed active on single organization'
   );
 
   // 3. Sovereign Multi-Module Operations under SAME org_id
@@ -159,22 +159,6 @@ async function run() {
   assert(createInvoiceRes.status === 201 && createInvoiceJson.success, 'Books Invoice created with sourceModule LMS (201)');
   const invoiceId = createInvoiceJson.data?.id;
 
-  // Desk: Create Support Ticket for this customer
-  const createTicketRes = await app.request('/api/v1/desk/tickets', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${ownerToken}`,
-    },
-    body: JSON.stringify({
-      subject: `Query regarding study material for ${contactName}`,
-      description: `Delivery address inquiry for client ${contactEmail}`,
-      priority: 'MEDIUM',
-    }),
-  });
-  const createTicketJson = await createTicketRes.json();
-  assert(createTicketRes.status === 201 && createTicketJson.success, 'Desk Ticket created for contact (201)');
-
   // 4. Test Universal 360° Profile Query (Rule 09.4)
   console.log('\n--- 4. Testing Universal 360° Profile Integration ---');
   const profile360Res = await app.request(`/api/v1/crm/contacts/${contactId}/profile-360`, {
@@ -193,7 +177,6 @@ async function run() {
   assert(p360?.books?.invoices[0]?.source_module === 'LMS', 'Cross-module source LMS confirmed in profile');
   assert(p360?.metrics?.totalBilled >= 15000, 'Metrics aggregated total billed across Books');
   assert(p360?.crm?.deals?.length >= 1, 'Profile 360 includes CRM deals');
-  assert(p360?.desk?.tickets?.length >= 1, 'Profile 360 includes Desk support tickets');
 
   // 5. Test Role Boundaries (Student cannot access Books / CRM admin)
   console.log('\n--- 5. Verifying Role Boundaries for Enrolled Student ---');

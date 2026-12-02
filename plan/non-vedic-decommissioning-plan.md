@@ -22,8 +22,8 @@
 
 ## 2. Gradual Execution Order (Strict Rule 14 §9.3 Sizing: <= 8 Files / PR)
 
-### Phase D0 — Supporting Rules Sync (`PLANNED` Next Docs PRs)
-- Align supporting rules (`02-security.md`, `03-infrastructure-vps.md`, `10-hyper-scale-performance.md`, `11-disaster-recovery.md`, `12-vedic-enterprise-operating-system.md`, `15-observability.md`, `17-sovereign-offline-mobile-sync.md`) with retired SaaS boundaries; add explicit deprecation notices inside `13`, `14`, and `16`.
+### Phase D0 — Supporting Rules Sync (`IMPLEMENTED` via `#301`, `#302`, `#303`)
+- Aligned supporting rules (`02-security.md`, `03-infrastructure-vps.md`, `10-hyper-scale-performance.md`, `11-disaster-recovery.md`, `12-vedic-enterprise-operating-system.md`, `15-observability.md`, `17-sovereign-offline-mobile-sync.md`) with retired SaaS boundaries; codified permanent coding guardrails in `08-ai-governance.md` and added explicit deprecation notices inside `13`, `14`, and `16`.
 
 ### Phase D1 — Mandatory Application Decoupling (`IMPLEMENTED`; sandbox cleanup deferred)
 All retained production modules are now decoupled from non-Vedic tables. One non-production cleanup remains explicitly `PLANNED`: LMS query emulation in the mock DB (D3). The orphaned admin portal helper files were deleted in D2.
@@ -44,7 +44,7 @@ Sever all active imports and SQL dependencies inside retained modules so Vedic a
    - **Mock DB (`PLANNED`, D3):** LMS query emulation and seeds stay until the LMS module is removed; deleting them now would break the retiring endpoints in sandbox mode.
    - **Admin panels:** `ai-staff` copilot panel removed (`IMPLEMENTED`); the `portal` panel route/view and host mode are removed (`IMPLEMENTED`), and the orphaned `views/portal/*` helper files are deleted (`IMPLEMENTED`).
 
-### Phase D2 — Frontend Apps & Infrastructure Removal (`IN PROGRESS`)
+### Phase D2 — Frontend Apps & Infrastructure Removal (`IMPLEMENTED`)
 1. Delete `frontend/apps/{crm,books,lms,desk,marketplace,portal}` across scoped small PRs (`<= 400 lines` review batches or structured directory removal PRs).
    - `marketplace` (`IMPLEMENTED`): app folder, `dev:marketplace` script and PM2 process removed.
    - `portal` (`IMPLEMENTED`): app folder, `dev:portal` script and PM2 process removed.
@@ -57,7 +57,8 @@ Sever all active imports and SQL dependencies inside retained modules so Vedic a
 
 ### Phase D3 — Backend Modules, Routes & Legacy Tests Removal (`PARTIAL`)
 1. Retire `calls`, `social`, `marketing` (`IMPLEMENTED`): routers unmounted from `backend/services/core-api/src/index.ts`, the three module folders deleted, `runtime-purity-baseline.json` cleaned, and `backend/tests/test-suite-expansion.sh` reduced to the retained AI suite.
-2. Remaining modules (`PLANNED`): unmount and remove `crm`, `books`, `lms`, `desk`, `marketplace`, `portal`, and `ai-staff`; then retire their non-Vedic `backend/tests/test-*.ts` and CI/deploy steps (`ci.yml`, `deploy-vps.yml`), verifying all retained Astrology, Vedic OS, Auth, Yagya, Mobile, and Worker tests pass.
+2. Retire `desk` (`IMPLEMENTED`): unmounted `deskRouter` from `backend/services/core-api/src/index.ts`, deleted all 5 `modules/desk/*` files, removed `/api/v1/desk` calls from `test-all-endpoints.sh`, `test-crm-deals-and-desk-sla.ts`, and `test-sovereign-cross-module-mesh.ts`, and marked `backend/docs/desk.md` retired.
+3. Remaining modules (`PLANNED`): unmount and remove `crm`, `books`, `marketplace`, `lms`, `portal`, and `ai-staff`; retire their non-Vedic `backend/tests/test-*.ts` and CI/deploy steps (`ci.yml`, `deploy-vps.yml`), clean sandbox LMS emulation in `mock-store`/`mock-seeds`, and verify all retained Astrology, Vedic OS, Auth, Yagya, Mobile, and Worker tests pass.
 
 ### Phase D4 — Controlled Database Cleanup (`PLANNED`, `Rule 04 §7`)
 1. Verify zero references remain across `backend/services/core-api/src` and `mobile/apps/astrology_offline`.
