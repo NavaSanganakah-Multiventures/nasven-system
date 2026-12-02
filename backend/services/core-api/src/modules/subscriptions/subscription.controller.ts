@@ -41,6 +41,7 @@ export class SubscriptionController {
          FROM organization_subscriptions s
          JOIN subscription_plans p ON s.plan_id = p.plan_id
          WHERE s.org_id = $1 AND s.status = 'ACTIVE'
+         ORDER BY s.created_at DESC, s.id DESC
          LIMIT 1`,
         [orgId]
       );
@@ -49,8 +50,8 @@ export class SubscriptionController {
       if (!planInfo) {
         const freeRes = await db.query(
           `SELECT * FROM subscription_plans
-           WHERE price_monthly = 0 AND is_active = TRUE
-           ORDER BY sort_order ASC LIMIT 1`
+           WHERE slug = 'vedic-community-free' AND is_active = TRUE
+           LIMIT 1`
         );
         const defaultFree = freeRes.rows[0] || {};
         planInfo = {

@@ -36,7 +36,9 @@ export function featureGate(featureKey: string, moduleScope?: string) {
         subQuery += ` AND (p.module_scope = $${params.length} OR p.module_scope = 'ALL_IN_ONE')`;
       }
 
-      subQuery += ' LIMIT 1';
+      // Deterministic pick: the newest active subscription wins if an org has
+      // more than one (for example during a plan migration window).
+      subQuery += ' ORDER BY s.created_at DESC, s.id DESC LIMIT 1';
       const subRes = await db.query(subQuery, params);
 
       let isAllowed = false;
@@ -56,12 +58,12 @@ export function featureGate(featureKey: string, moduleScope?: string) {
           isAllowed = Boolean(planFeatures[featureKey]);
         }
       } else {
-        // Fallback: use the active zero-price plan (Vedic Community Free),
-        // without coupling the gate to a single LMS-era slug.
+        // Fallback: the approved free plan slug from migration 0059. Pinning
+        // the slug keeps gating stable if another zero-price plan is added.
         const freeRes = await db.query(
           `SELECT features FROM subscription_plans
-           WHERE price_monthly = 0 AND is_active = TRUE
-           ORDER BY sort_order ASC LIMIT 1`
+           WHERE slug = 'vedic-community-free' AND is_active = TRUE
+           LIMIT 1`
         );
         const freeFeatures = freeRes.rows[0]?.features || {};
         isAllowed = Boolean(freeFeatures[featureKey]);

@@ -32,6 +32,7 @@ async function resolvePlan(orgId: string) {
      FROM organization_subscriptions s
      JOIN subscription_plans p ON s.plan_id = p.plan_id
      WHERE s.org_id = $1 AND s.status = 'ACTIVE'
+     ORDER BY s.created_at DESC, s.id DESC
      LIMIT 1`,
     [orgId]
   );
