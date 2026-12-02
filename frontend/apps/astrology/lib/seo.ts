@@ -20,14 +20,16 @@ export function buildPageMetadata({
   title,
   description,
   path,
+  absoluteTitle = false,
 }: {
   title: string;
   description: string;
   path: string;
+  absoluteTitle?: boolean;
 }): Metadata {
   const canonical = path.startsWith('/') ? path : `/${path}`;
   return {
-    title,
+    title: absoluteTitle ? { absolute: title } : title,
     description,
     alternates: { canonical },
     openGraph: {

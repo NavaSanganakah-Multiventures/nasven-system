@@ -7,6 +7,7 @@ export const metadata: Metadata = buildPageMetadata({
   description:
     'पाराशरी व जैमिनी पद्धति से जन्म कुंडली, पंचांग, षोडशवर्ग, अष्टकवर्ग, विम्शोत्तरी दशा, साढ़े साती व गुण मिलान का स्वदेशी वैदिक गणना मंच।',
   path: '/',
+  absoluteTitle: true,
 });
 
 export default function HomePage() {
