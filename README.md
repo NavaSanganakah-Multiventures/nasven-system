@@ -38,8 +38,6 @@ nasven-system/
 │       ├── navasanganakah-site/   (@nasven/navasanganakah-site - Corporate Legal & Bilingual Portal)
 │       ├── nasven-site/           (@nasven/nasven-site - Brand & Public Portal on Port 3001)
 │       ├── lms/                   ([DEPRECATED D2] Legacy LMS App on Port 3101)
-│       ├── crm/                   ([DEPRECATED D2] Legacy CRM App on Port 3102)
-│       ├── desk/                  ([DEPRECATED D2] Legacy Support Desk App)
 │       └── books/                 ([DEPRECATED D2] Legacy Books App on Port 3103)
 │
 └── infrastructure/                [Sovereign VPS Engine & High-Availability Mesh]
@@ -153,7 +151,6 @@ npm run dev:admin       # Superadmin Command Console (Port 3100)
 npm run dev:astrology   # Vedic Jyotish & Ephemeris (Port 3104)
 npm --prefix frontend/apps/yagya-ashram run dev -- -p 3105 # Vedic IKS Portal (Port 3105)
 npm run dev:lms         # [DEPRECATED D2] Legacy LMS (Port 3101)
-npm run dev:crm         # [DEPRECATED D2] Legacy CRM (Port 3102)
 npm run dev:books       # [DEPRECATED D2] Legacy Books (Port 3103)
 ```
 
@@ -199,7 +196,7 @@ git pull origin main
 npx tsx backend/scripts/ci/run-migrations.ts
 
 # 3. Reload PM2 services gracefully
-sudo pm2 restart nasven-core-api nasven-app-books nasven-app-crm && sudo pm2 save
+sudo pm2 restart nasven-core-api nasven-app-books && sudo pm2 save
 
 # 4. Verify live production health
 curl -s http://127.0.0.1:3000/health
@@ -213,13 +210,12 @@ Production services status:
 │ 0  │ nasven-core-api            │ N/A     │ fork    │ 231013   │ online │ 61.2mb   │
 │ 1  │ nasven-admin-portal        │ 15.5.28 │ fork    │ 222340   │ online │ 167.3mb  │
 │ 2  │ nasven-app-lms             │ 15.5.28 │ fork    │ 222351   │ online │ 176.0mb  │
-│ 3  │ nasven-app-crm             │ 15.5.29 │ fork    │ 222352   │ online │ 169.2mb  │
-│ 4  │ navasanganakah-site        │ 0.1.0   │ fork    │ 222359   │ online │ 57.7mb   │
-│ 5  │ nasven-site                │ 0.1.0   │ fork    │ 222365   │ online │ 58.3mb   │
-│ 6  │ nasven-app-astrology       │ 15.5.28 │ fork    │ 225340   │ online │ 177.9mb  │
-│ 7  │ nasven-app-yagya-ashram    │ 15.5.28 │ fork    │ 222378   │ online │ 182.8mb  │
-│ 8  │ nasven-app-books           │ 15.5.28 │ fork    │ 228916   │ online │ 172.2mb  │
-│ 9  │ nasven-heavy-worker        │ 1.0.0   │ fork    │ 225338   │ online │ 26.0mb   │
+│ 3  │ navasanganakah-site        │ 0.1.0   │ fork    │ 222359   │ online │ 57.7mb   │
+│ 4  │ nasven-site                │ 0.1.0   │ fork    │ 222365   │ online │ 58.3mb   │
+│ 5  │ nasven-app-astrology       │ 15.5.28 │ fork    │ 225340   │ online │ 177.9mb  │
+│ 6  │ nasven-app-yagya-ashram    │ 15.5.28 │ fork    │ 222378   │ online │ 182.8mb  │
+│ 7  │ nasven-app-books           │ 15.5.28 │ fork    │ 228916   │ online │ 172.2mb  │
+│ 8  │ nasven-heavy-worker        │ 1.0.0   │ fork    │ 225338   │ online │ 26.0mb   │
 └────┴────────────────────────────┴─────────┴─────────┴──────────┴────────┴──────────┘
 ```
 
