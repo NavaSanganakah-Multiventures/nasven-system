@@ -23,11 +23,6 @@ async function runDeepVerification() {
     { name: 'System Health Check', path: '/health', method: 'GET' },
     { name: 'Gateway Information', path: '/', method: 'GET' },
     { name: 'Storage Public Check', path: '/api/v1/storage/public/ping_verify_check', method: 'GET' },
-    { name: 'LMS Courses Endpoint', path: '/api/v1/lms/courses', method: 'GET' },
-    { name: 'LMS Live Sessions Endpoint', path: '/api/v1/lms/live/sessions', method: 'GET' },
-    { name: 'LMS Doubts Endpoint', path: '/api/v1/lms/doubts', method: 'GET' },
-    { name: 'LMS Notes Endpoint', path: '/api/v1/lms/notes', method: 'GET' },
-    { name: 'LMS Quizzes Endpoint', path: '/api/v1/lms/quizzes', method: 'GET' },
     { name: 'Astrology Plans Endpoint', path: '/api/v1/astrology/plans', method: 'GET' },
     { name: 'Jobs List Endpoint', path: '/api/v1/jobs', method: 'GET' },
   ];

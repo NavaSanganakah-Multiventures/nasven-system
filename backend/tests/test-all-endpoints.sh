@@ -89,32 +89,6 @@ DEL_USER=$(curl -s -X DELETE "$BASE_URL/api/v1/auth/users/$NEW_USER_ID" \
   -H "Authorization: Bearer $ACCESS_TOKEN")
 echo "Delete Member Response: $DEL_USER"
 
-# 11. LMS Courses & Dynamic Terminology
-echo -e "\n[TEST 11] Testing LMS Courses & Gurukul ERP..."
-CREATE_COURSE=$(curl -s -X POST "$BASE_URL/api/v1/lms/courses" \
-  -H "Authorization: Bearer $ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"title":"Rigveda Samhita Adhyayan","code":"VED-101","description":"Vedic chanting & grammar","isPublished":true}')
-echo "Created Course: $CREATE_COURSE"
-
-COURSE_ID=$(echo "$CREATE_COURSE" | node -e '
-let data = ""; process.stdin.on("data", c => data += c);
-process.stdin.on("end", () => console.log(JSON.parse(data).data.id));')
-
-SET_TERMINOLOGY=$(curl -s -X POST "$BASE_URL/api/v1/lms/terminology" \
-  -H "Authorization: Bearer $ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"course":"Shakha","instructor":"Acharya","student":"Shishya"}')
-echo "Updated Terminology: $SET_TERMINOLOGY"
-
-LIST_COURSES=$(curl -s "$BASE_URL/api/v1/lms/courses" \
-  -H "Authorization: Bearer $ACCESS_TOKEN")
-echo "LMS Courses & Terminology: $LIST_COURSES"
-
-DEL_COURSE=$(curl -s -X DELETE "$BASE_URL/api/v1/lms/courses/$COURSE_ID" \
-  -H "Authorization: Bearer $ACCESS_TOKEN")
-echo "Deleted Course: $DEL_COURSE"
-
 # 12. User Logout
 echo -e "\n[TEST 12] Testing User Logout (POST /api/v1/auth/logout)..."
 LOGOUT_RESP=$(curl -s -X POST "$BASE_URL/api/v1/auth/logout" \

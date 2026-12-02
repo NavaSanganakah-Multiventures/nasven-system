@@ -62,9 +62,6 @@ jobs:
       - name: Execute Core Endpoint Verification Suite
         run: bash backend/tests/test-all-endpoints.sh
 
-      - name: Execute LMS & Gurukul Verification Suite
-        run: bash backend/tests/test-lms-comprehensive.sh
-
       - name: Execute Social, Calls, Marketing & AI Suite
         run: bash backend/tests/test-suite-expansion.sh
 

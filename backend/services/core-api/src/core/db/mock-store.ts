@@ -86,10 +86,8 @@ export class MockDatabaseStore {
       }
     }
 
-    const idKey = this.getIdKey(tableName, record);
-    const primaryId = record[idKey] || record.id || `rec_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    record[idKey] = primaryId;
-    if (!record.id) record.id = primaryId;
+    const primaryId = record.id || `rec_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    record.id = primaryId;
 
     if (sql.toUpperCase().includes('ON CONFLICT')) {
       const conflict = this.findConflictRecord(tableName, record);
@@ -118,10 +116,6 @@ export class MockDatabaseStore {
         const u = usersTable.get(String(r.user_id || r.student_id));
         return { ...r, email: u?.email, full_name: u?.full_name, phone: u?.phone };
       });
-    }
-    if (sql.toUpperCase().includes('JOIN LMS_COURSES')) {
-      const ct = this.getTable('lms_courses');
-      allRows = allRows.map((r) => { const c = ct.get(String(r.course_id)); return { ...r, course_title: c?.title, thumbnail_url: c?.thumbnail_url, instructor_name: c?.instructor_name, total_lessons_count: c?.total_lessons_count || 0 }; });
     }
     if (sql.toUpperCase().includes('JOIN SUBSCRIPTION_PLANS')) {
       const pt = this.getTable('subscription_plans');
@@ -175,7 +169,6 @@ export class MockDatabaseStore {
     if (upper.includes('IS_TWO_FACTOR_ENABLED = FALSE')) target.is_two_factor_enabled = false;
     if (upper.includes('IS_USED = TRUE')) target.is_used = true;
     if (upper.includes("STATUS = 'RESOLVED'")) { target.status = 'resolved'; target.is_resolved = true; }
-    if (upper.includes("STATUS = 'COMPLETED'")) { target.status = 'completed'; target.actual_end = new Date().toISOString(); }
     if (upper.includes('LAST_ACTIVE_AT = CURRENT_TIMESTAMP - INTERVAL')) {
       target.last_active_at = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
       target.expires_at = new Date(Date.now() - 3600 * 1000).toISOString();
@@ -183,15 +176,6 @@ export class MockDatabaseStore {
       target.last_active_at = new Date().toISOString();
       target.expires_at = new Date(Date.now() + 2 * 3600 * 1000).toISOString();
     }
-    if (upper.includes('IS_HAND_RAISED = $1')) target.is_hand_raised = Boolean(params[0]);
-    if (upper.includes('CAN_DRAW = $1')) target.can_draw = Boolean(params[0]);
-    if (upper.includes('WHITEBOARD_STATE = $1')) {
-      try { target.whiteboard_state = typeof params[0] === 'string' ? JSON.parse(params[0]) : params[0]; } catch { target.whiteboard_state = params[0]; }
-      target.whiteboard_updated_at = new Date().toISOString();
-    }
-    if (upper.includes('TOTAL_LESSONS_COUNT + 1')) target.total_lessons_count = (target.total_lessons_count || 0) + 1;
-    if (upper.includes('ENROLLMENT_COUNT + 1')) target.enrollment_count = (target.enrollment_count || 0) + 1;
-    if (upper.includes('ANSWERS_COUNT + 1')) target.answers_count = (target.answers_count || 0) + 1;
 
     for (let i = 0; i < params.length; i++) {
       const p = params[i];
@@ -215,18 +199,10 @@ export class MockDatabaseStore {
       const isMatch = params.every((p) => Object.values(r).some((v) => v === p || String(v) === String(p)));
       if (isMatch) {
         table.delete(key);
-        return { rows: [{ id: r.id, course_id: r.course_id || r.id, user_id: r.user_id || r.id }], rowCount: 1, command: 'DELETE' };
+        return { rows: [{ id: r.id, user_id: r.user_id || r.id }], rowCount: 1, command: 'DELETE' };
       }
     }
     return { rows: [], rowCount: 0, command: 'DELETE' };
-  }
-
-  private getIdKey(table: string, rec: Record<string, any>): string {
-    const keys = ['attendance_id', 'course_id', 'module_id', 'lesson_id', 'student_id', 'enrollment_id', 'session_id', 'poll_id', 'doubt_id', 'answer_id', 'quiz_id', 'question_id', 'note_id', 'path_id'];
-    for (const k of keys) {
-      if (rec[k] || table.includes(k.replace('_id', ''))) return k;
-    }
-    return 'id';
   }
 
   private findConflictRecord(tableName: string, record: Record<string, any>): any | null {
@@ -234,12 +210,8 @@ export class MockDatabaseStore {
     for (const r of table.values()) {
       if ((tableName === 'users' && r.email === record.email) ||
           (tableName === 'organization_members' && r.org_id === record.org_id && r.user_id === record.user_id) ||
-          (tableName === 'lms_student_profiles' && r.student_id === record.student_id) ||
-          (tableName === 'lms_enrollments' && r.student_id === record.student_id && r.course_id === record.course_id) ||
-          (tableName === 'lms_lesson_progress' && r.student_id === record.student_id && r.lesson_id === record.lesson_id) ||
           (tableName === 'organization_subscriptions' && r.org_id === record.org_id) ||
-          (tableName === 'organization_smtp_settings' && r.org_id === record.org_id) ||
-          (tableName === 'lms_live_attendees' && r.session_id === record.session_id && r.student_id === record.student_id)) {
+          (tableName === 'organization_smtp_settings' && r.org_id === record.org_id)) {
         return r;
       }
     }
