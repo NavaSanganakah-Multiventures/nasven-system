@@ -28,7 +28,6 @@ async function runDeepVerification() {
     { name: 'LMS Doubts Endpoint', path: '/api/v1/lms/doubts', method: 'GET' },
     { name: 'LMS Notes Endpoint', path: '/api/v1/lms/notes', method: 'GET' },
     { name: 'LMS Quizzes Endpoint', path: '/api/v1/lms/quizzes', method: 'GET' },
-    { name: 'Books Accounts Endpoint', path: '/api/v1/books/accounts', method: 'GET' },
     { name: 'Astrology Plans Endpoint', path: '/api/v1/astrology/plans', method: 'GET' },
     { name: 'Jobs List Endpoint', path: '/api/v1/jobs', method: 'GET' },
   ];

@@ -4,9 +4,9 @@
  *
  * Verifies:
  * 1. Single Universal User Identity with distinct organization-scoped roles.
- * 2. User as STUDENT in School Org cannot access Books ledger (403 Role STUDENT not permitted).
+ * 2. User as STUDENT in School Org cannot access Vedic OS Vastu zones (403 Role STUDENT not permitted).
  * 3. 1-Click Business Org Provisioning (POST /api/v1/auth/ensure-business-org) grants OWNER role in private business.
- * 4. Books ledger and invoice creation succeed in private business org with 200/201.
+ * 4. Vedic OS Vastu zone read and creation succeed in private business org with 200/201.
  * 5. Statutory Single Regular School Enrollment Limit (Default ON) prevents concurrent formal school admission.
  * 6. Institutional policy customization allows schools/coaching to adjust limits.
  * 7. Multi-org switching between School (STUDENT) and Business (OWNER) works seamlessly.
@@ -103,16 +103,16 @@ async function run() {
   studentToken = switchSchoolJson.data?.accessToken;
   assert(switchSchoolJson.data?.role === 'STUDENT', 'Student active role in School Org A confirmed as STUDENT');
 
-  // 4. Student tries to access Books customer ledger with School Org token -> MUST BE FORBIDDEN (403)
-  console.log('\n--- 2. Verifying Role Enforcement in Books & CRM ---');
-  const ledgerForbiddenRes = await app.request('/api/v1/books/customers', {
+  // 4. Student tries to access Vedic OS Vastu zones with School Org token -> MUST BE FORBIDDEN (403)
+  console.log('\n--- 2. Verifying Role Enforcement in Vedic OS & Business Operations ---');
+  const zoneForbiddenRes = await app.request('/api/v1/vedic-os/vastu/zones', {
     method: 'GET',
     headers: { Authorization: `Bearer ${studentToken}` },
   });
-  const ledgerForbiddenJson = await ledgerForbiddenRes.json();
+  const zoneForbiddenJson = await zoneForbiddenRes.json();
   assert(
-    ledgerForbiddenRes.status === 403 && ledgerForbiddenJson.error?.message?.includes('STUDENT'),
-    'Books Customer Ledger correctly rejected with 403 Role STUDENT not permitted'
+    zoneForbiddenRes.status === 403 && zoneForbiddenJson.error?.message?.includes('STUDENT'),
+    'Vedic OS Vastu Zones correctly rejected with 403 Role STUDENT not permitted'
   );
 
   // 5. Student uses 1-Click Business Org Provisioning (POST /api/v1/auth/ensure-business-org)
@@ -131,30 +131,30 @@ async function run() {
   const bizToken = ensureBizJson.data?.accessToken;
   const bizOrgId = ensureBizJson.data?.orgId;
 
-  // 6. With Business Org Token, Books Customer Ledger and Invoicing MUST SUCCEED (200/201)
+  // 6. With Business Org Token, Vedic OS Vastu Zones Read and Create MUST SUCCEED (200/201)
   console.log('\n--- 4. Testing Business Operations with OWNER Role ---');
-  const bizLedgerRes = await app.request('/api/v1/books/customers', {
+  const bizZonesRes = await app.request('/api/v1/vedic-os/vastu/zones', {
     method: 'GET',
     headers: { Authorization: `Bearer ${bizToken}` },
   });
-  const bizLedgerJson = await bizLedgerRes.json();
-  assert(bizLedgerRes.status === 200 && bizLedgerJson.success, 'Books Customer Ledger loaded successfully with OWNER token (200)');
+  const bizZonesJson = await bizZonesRes.json();
+  assert(bizZonesRes.status === 200 && bizZonesJson.success, 'Vedic OS Vastu Zones loaded successfully with OWNER token (200)');
 
-  const createInvoiceRes = await app.request('/api/v1/books/invoices', {
+  const createZoneRes = await app.request('/api/v1/vedic-os/vastu/zones', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${bizToken}`,
     },
     body: JSON.stringify({
-      customerName: 'Shri Ram Traders',
-      status: 'ISSUED',
-      items: [{ description: 'Accounts Register & Pens', qty: 10, unitPrice: 200 }],
+      name: 'Shri Ram Accounting Desk',
+      direction: 'UTTAR',
+      primaryActivity: 'Treasury & Financial Planning',
     }),
   });
-  const createInvoiceJson = await createInvoiceRes.json();
-  assert(createInvoiceRes.status === 201 && createInvoiceJson.success, 'Invoice created in private business org (201)');
-  assert((createInvoiceJson.data?.org_id || createInvoiceJson.data?.invoice?.org_id) === bizOrgId, 'Invoice correctly isolated to business org');
+  const createZoneJson = await createZoneRes.json();
+  assert(createZoneRes.status === 201 && createZoneJson.success, 'Vastu Zone created in private business org (201)');
+  assert(createZoneJson.data?.zone?.org_id === bizOrgId, 'Vastu Zone correctly isolated to business org');
 
   // 7. Test Statutory Institutional Single-School Enrollment Limit (Default ON)
   console.log('\n--- 5. Testing Institutional Single-School Enrollment Limit ---');

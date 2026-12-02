@@ -165,13 +165,11 @@ npm run lint              # ESLint Quality Gate
 ### Running Automated Test Suites
 ```bash
 npx tsx backend/tests/test-org-scoped-roles-and-limits.ts      # Org-Scoped Roles & TC Limits
-npx tsx backend/tests/test-books-payments-and-pdf.ts           # Books GST Invoicing & Payments
 npx tsx backend/tests/test-astrology-deep-reports.ts           # Ephemeris & Worker Dispatch
 npx tsx backend/tests/test-astrology-ayanamsa-and-pdf.ts       # Ayanamsha Systems, Geocentric Frame & PDF
 npx tsx backend/tests/test-backup-and-disaster-recovery.ts     # Sovereign Backup & Disaster Recovery API
 npx tsx backend/tests/test-admin-ip-allowlist.ts               # Superadmin IP Guard & Perimeter Testing
 npx tsx backend/tests/test-plivo-telephony-and-sms.ts          # Plivo Telephony & SMS Provider Engine
-npx tsx backend/tests/test-books-crm-sync-and-plivo-ui.ts      # Books <-> CRM Unified Sync & Telephony Bridge
 npx tsx backend/tests/test-observability-and-webhook-retry.ts   # /metrics, Correlation IDs & Webhook Retry Backoff
 npx tsx backend/tests/test-ai-staff-foundation.ts              # AI Staff: autonomy, policy compiler, dry-run, kill switch, event bus
 ```
