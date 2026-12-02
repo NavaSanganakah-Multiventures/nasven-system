@@ -1,0 +1,24 @@
+# Historical gitleaks fingerprints (commit:file:rule:line) audited on 2026-12-03.
+# Suppresses only these specific historical docs, test mocks, and retired legacy dev defaults
+# without weakening scanning on any future commits or edits.
+
+# Documentation examples and sample tokens
+0932ff037deaba6abff1fc3a359fa7e08a2fb1c6:backend/docs/astrology.md:generic-api-key:588
+6f5cf11625f68d768a0e8c2c941ebc5b1a7d9b73:docs/db-migrations.md:neon-database-url:26
+66fc5d031d332e2571022ee1b974959831b28bf1:backend/docs/public.md:generic-api-key:106
+1e8075950fe7de500b5e176f8d804665c6600a3e:backend/docs/yagya.md:generic-api-key:137
+3f6b427631df25315e9f81d9551cb1586c5d8125:docs/lms.md:generic-api-key:30
+e84597474f7bd08cdaca237e1a7a01888146f244:docs/lms.md:generic-api-key:70
+d6cb7d075aaddb3ebac79ca020887607c736ce00:docs/supabase-integration.md:neon-database-url:24
+d6cb7d075aaddb3ebac79ca020887607c736ce00:docs/supabase-integration.md:neon-database-url:51
+
+# Retired test fixture mock token
+895ee2f1c9acc6dcd87eca857cc6394e928630dd:backend/tests/test-portal-integrations-and-ai-tools.ts:generic-api-key:164
+
+# Retired legacy pre-sovereign local/Supabase defaults (credentials retired/rotated)
+217f90ebe3c122b06ce33a3a7bf0669af2ee7a83:services/core-api/src/core/config/env.ts:neon-database-url:17
+d6cb7d075aaddb3ebac79ca020887607c736ce00:services/core-api/src/core/config/env.ts:neon-database-url:18
+e2fba38daaff32a6f72964a8925daec96606dbfd:setup-vps.sh:neon-database-url:38
+e2fba38daaff32a6f72964a8925daec96606dbfd:setup-vps.sh:nasven-worker-secret:46
+e2fba38daaff32a6f72964a8925daec96606dbfd:docker-compose.yml:nasven-worker-secret:24
+e2fba38daaff32a6f72964a8925daec96606dbfd:docker-compose.yml:neon-database-url:16
