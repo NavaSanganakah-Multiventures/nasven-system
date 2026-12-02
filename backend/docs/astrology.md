@@ -29,8 +29,8 @@ Astrology accounts are 100% harmonized with the central `users` table:
    - No separate user tables. All accounts exist exclusively in `users`.
    - Domain-specific extensions like API keys and usage tracking reside in `astrology_api_keys`, `astrology_api_usage`, and `astrology_kundlis`, all referencing `users(id) ON DELETE CASCADE`.
 2. **Instant Cross-Portal Zero-Click SSO:**
-   - Any user registered via LMS (`lms.nasven.com`) or Central Auth (`/api/v1/auth/*`) is automatically provisioned with an active `astrology_api_keys` row and default `'free'` plan tier.
-   - Cross-subdomain cookie `nasven_access_token` (`Domain=.nasven.com`) enables seamless login across `lms.nasven.com` and `astro.nasven.com` without re-entering credentials.
+   - Any user registered via Central Auth (`account.nasven.com`, `/api/v1/auth/*`) is automatically provisioned with an active `astrology_api_keys` row and default `'free'` plan tier.
+   - Cross-subdomain cookie `nasven_access_token` (`Domain=.nasven.com`) enables seamless login across `account.nasven.com` and `astrology.nasven.com` without re-entering credentials.
 3. **Astrology Self-Registration & Login Endpoints:**
    - `POST /api/v1/auth/register` and `POST /api/v1/auth/login` serve as universal endpoints.
    - `POST /api/v1/astrology/auth/register` and `POST /api/v1/astrology/auth/login` serve as module-level aliases backed by central `AuthService`.

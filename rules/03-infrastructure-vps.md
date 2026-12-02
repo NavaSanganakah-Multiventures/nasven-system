@@ -29,12 +29,9 @@
 | 3001 | NASVEN site (static) | www.nasven.com |
 | 3002 | NAVASANGANAKAH site | www.navasanganakah.com |
 | 3100 | Admin console | admin.nasven.com |
-| 3101 | `[DEPRECATED D2]` Legacy LMS | `lms.nasven.com` *(retiring D2)* |
-| 3102 | `[DEPRECATED D2]` Legacy CRM | `crm.nasven.com` *(retiring D2)* |
 | 3103 | `[DEPRECATED D2]` Legacy Books | `books.nasven.com` *(retiring D2)* |
 | 3104 | Astrology | astrology.nasven.com |
 | 3105 | Yagya Ashram site | www.yagyaashram.com |
-| 3106 | `[DEPRECATED D2]` Legacy Marketplace | `marketplace.nasven.com` *(retiring D2)* |
 | 7880 | LiveKit | livekit.nasven.com |
 | 8000 | Python Heavy Worker | internal (127.0.0.1:8000) |
 
@@ -58,14 +55,14 @@ file, the PM2 ecosystem, the hosting panel domain, and the firewall in one PR.
 2. **Canonical Service Host (`www.domain.com`):**
    - The actual frontend application or static portal strictly binds and serves traffic on `www.domain.com` (`redirect_to = NULL`, reverse proxied to its dedicated internal loopback port).
 3. **Subdomains Exemption:**
-   - Dedicated application subdomains (e.g. `api.nasven.com`, `admin.nasven.com`, `astrology.nasven.com`, `livekit.nasven.com`; legacy `lms.nasven.com`, `crm.nasven.com`, `books.nasven.com`, and `marketplace.nasven.com` retiring in D2) do NOT use `www.` and serve traffic directly on their designated subdomains.
+   - Dedicated application subdomains (e.g. `api.nasven.com`, `admin.nasven.com`, `astrology.nasven.com`, `livekit.nasven.com`; legacy `books.nasven.com` retiring in D2) do NOT use `www.` and serve traffic directly on their designated subdomains.
 
 ## 4. Process Management (PM2) — fallback runtime only
 
 1. Production processes run under PM2 (`ecosystem.config.js`) with fixed names:
    `nasven-core-api`, `nasven-heavy-worker`, `nasven-site`, `navasanganakah-site`,
    `nasven-admin-portal`, `nasven-app-astrology`, `nasven-app-yagya-ashram`
-   *(legacy `nasven-app-lms`, `nasven-app-crm`, `nasven-app-books`, `nasven-app-marketplace`, `nasven-app-portal` scheduled for removal in Phase D2)*.
+   *(legacy `nasven-app-books` scheduled for removal in Phase D2)*.
 2. `pm2 save` after every change; processes survive reboot via `pm2 startup`.
 3. Caddy runs under systemd when available; PM2 fallback only when systemd is
    unavailable (key permissions stay `root:caddy 640` either way).

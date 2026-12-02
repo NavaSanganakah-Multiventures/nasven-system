@@ -103,7 +103,7 @@ export function CreateTenantModal({ onClose, onCreated, token, createTenant }: C
         </form>
 
         <p className="text-[11px] text-slate-500">
-          Owner को apne email-password se lms.nasven.com/login पर प्रवेश मिलेगा — वे अपनी संस्था के courses, teachers और students अलग-अलग manage करेंगे (org isolation).
+          Owner को apne email-password se account.nasven.com/login पर प्रवेश मिलेगा — वे अपनी संस्था की जानकारी अलग-अलग manage करेंगे (org isolation).
         </p>
       </div>
     </div>

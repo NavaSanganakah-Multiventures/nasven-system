@@ -49,7 +49,8 @@ Sever all active imports and SQL dependencies inside retained modules so Vedic a
    - `marketplace` (`IMPLEMENTED`): app folder, `dev:marketplace` script and PM2 process removed.
    - `portal` (`IMPLEMENTED`): app folder, `dev:portal` script and PM2 process removed.
    - `crm` + `desk` (`IMPLEMENTED`): app folders, `dev:crm` script, PM2 process and Caddy site removed.
-2. Clean `package.json` (`dev:crm`, `dev:books`, `dev:lms`, `dev:portal`, `dev:marketplace`, `test:portal-*`), `infrastructure/pm2/ecosystem.config.js`, `infrastructure/caddy/Caddyfile`, and frontend CI audit hooks.
+   - `lms` (`IMPLEMENTED`): app folder, `dev:lms` script, PM2 process and Caddy site removed; corporate-site and admin references now point to `account.nasven.com`.
+2. Remaining cleanup: `dev:books` and `test:portal-*` scripts, frontend CI audit hooks, and the `books` PM2/Caddy entries (all wait for their owning D2/D3 removal).
 3. Delete the orphaned `frontend/apps/admin/components/admin/views/portal/*` helper files (the panel itself was removed in D1).
 
 ### Phase D3 — Backend Modules, Routes & Legacy Tests Removal (`PLANNED`)

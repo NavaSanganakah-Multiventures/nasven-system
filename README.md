@@ -37,7 +37,6 @@ nasven-system/
 │       ├── yagya-ashram/          (@nasven/yagya-ashram - Vedic IKS & Samskara Portal on Port 3105)
 │       ├── navasanganakah-site/   (@nasven/navasanganakah-site - Corporate Legal & Bilingual Portal)
 │       ├── nasven-site/           (@nasven/nasven-site - Brand & Public Portal on Port 3001)
-│       ├── lms/                   ([DEPRECATED D2] Legacy LMS App on Port 3101)
 │       └── books/                 ([DEPRECATED D2] Legacy Books App on Port 3103)
 │
 └── infrastructure/                [Sovereign VPS Engine & High-Availability Mesh]
@@ -150,7 +149,6 @@ npm run start:worker
 npm run dev:admin       # Superadmin Command Console (Port 3100)
 npm run dev:astrology   # Vedic Jyotish & Ephemeris (Port 3104)
 npm --prefix frontend/apps/yagya-ashram run dev -- -p 3105 # Vedic IKS Portal (Port 3105)
-npm run dev:lms         # [DEPRECATED D2] Legacy LMS (Port 3101)
 npm run dev:books       # [DEPRECATED D2] Legacy Books (Port 3103)
 ```
 
@@ -209,13 +207,12 @@ Production services status:
 ├────┼────────────────────────────┼─────────┼─────────┼──────────┼────────┼──────────┤
 │ 0  │ nasven-core-api            │ N/A     │ fork    │ 231013   │ online │ 61.2mb   │
 │ 1  │ nasven-admin-portal        │ 15.5.28 │ fork    │ 222340   │ online │ 167.3mb  │
-│ 2  │ nasven-app-lms             │ 15.5.28 │ fork    │ 222351   │ online │ 176.0mb  │
-│ 3  │ navasanganakah-site        │ 0.1.0   │ fork    │ 222359   │ online │ 57.7mb   │
-│ 4  │ nasven-site                │ 0.1.0   │ fork    │ 222365   │ online │ 58.3mb   │
-│ 5  │ nasven-app-astrology       │ 15.5.28 │ fork    │ 225340   │ online │ 177.9mb  │
-│ 6  │ nasven-app-yagya-ashram    │ 15.5.28 │ fork    │ 222378   │ online │ 182.8mb  │
-│ 7  │ nasven-app-books           │ 15.5.28 │ fork    │ 228916   │ online │ 172.2mb  │
-│ 8  │ nasven-heavy-worker        │ 1.0.0   │ fork    │ 225338   │ online │ 26.0mb   │
+│ 2  │ navasanganakah-site        │ 0.1.0   │ fork    │ 222359   │ online │ 57.7mb   │
+│ 3  │ nasven-site                │ 0.1.0   │ fork    │ 222365   │ online │ 58.3mb   │
+│ 4  │ nasven-app-astrology       │ 15.5.28 │ fork    │ 225340   │ online │ 177.9mb  │
+│ 5  │ nasven-app-yagya-ashram    │ 15.5.28 │ fork    │ 222378   │ online │ 182.8mb  │
+│ 6  │ nasven-app-books           │ 15.5.28 │ fork    │ 228916   │ online │ 172.2mb  │
+│ 7  │ nasven-heavy-worker        │ 1.0.0   │ fork    │ 225338   │ online │ 26.0mb   │
 └────┴────────────────────────────┴─────────┴─────────┴──────────┴────────┴──────────┘
 ```
 

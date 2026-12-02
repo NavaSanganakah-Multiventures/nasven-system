@@ -41,20 +41,7 @@ module.exports = {
       },
     },
 
-    // 3. Adityanveshan LMS (Port 3101)
-    // Requires: npm --prefix frontend/apps/lms install && next build
-    {
-      name: 'nasven-app-lms',
-      script: 'node_modules/next/dist/bin/next',
-      args: 'start -p 3101',
-      cwd: '/home/ubuntu/nasven-backend/frontend/apps/lms',
-      env: {
-        NODE_ENV: 'production',
-        PORT: 3101,
-      },
-    },
-
-    // 4. Public Web Landing Portal (Port 3001) — static export served by server.js
+    // 3. Public Web Landing Portal (Port 3001) — static export served by server.js
     {
       name: 'nasven-site',
       script: 'server.js',
@@ -66,7 +53,7 @@ module.exports = {
       },
     },
 
-    // 5. NAVASANGANAKAH Corporate Site (Port 3002) — Next.js standalone
+    // 4. NAVASANGANAKAH Corporate Site (Port 3002) — Next.js standalone
     {
       name: 'navasanganakah-site',
       script: 'scripts/start.mjs',
@@ -80,7 +67,7 @@ module.exports = {
       },
     },
 
-    // 6. Yagya Ashram Official Site (Port 3105) — Next.js server app
+    // 5. Yagya Ashram Official Site (Port 3105) — Next.js server app
     {
       name: 'nasven-app-yagya-ashram',
       script: 'node_modules/next/dist/bin/next',
@@ -96,7 +83,7 @@ module.exports = {
     // PENDING APPLICATIONS — uncomment when the app code ships:
     // ------------------------------------------------------------------
 
-    // 7. NASVEN Books & ERP (Port 3103)
+    // 6. NASVEN Books & ERP (Port 3103)
     {
       name: 'nasven-app-books',
       script: 'node_modules/next/dist/bin/next',
@@ -108,7 +95,7 @@ module.exports = {
       },
     },
 
-    // 8. Vedic Astrology Engine (Port 3104)
+    // 7. Vedic Astrology Engine (Port 3104)
     {
       name: 'nasven-app-astrology',
       script: 'node_modules/next/dist/bin/next',
@@ -120,7 +107,7 @@ module.exports = {
       },
     },
 
-    // 9. Python Heavy Compute Worker (Port 8000) — Standalone FastAPI Background Engine
+    // 8. Python Heavy Compute Worker (Port 8000) — Standalone FastAPI Background Engine
     {
       name: 'nasven-heavy-worker',
       script: 'venv/bin/uvicorn',
