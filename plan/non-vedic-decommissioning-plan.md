@@ -55,9 +55,9 @@ Sever all active imports and SQL dependencies inside retained modules so Vedic a
 3. Orphaned `frontend/apps/admin/components/admin/views/portal/*` helpers (`IMPLEMENTED`): deleted (the panel itself was removed in D1).
 4. Plan-catalog rebrand (`IMPLEMENTED`): migration `0059_vedic_plan_catalog.sql` installs the six-plan Vedic catalog, rebrands the existing free/master rows in place, deactivates the legacy LMS paid plans, and changes the default scope to `ALL_IN_ONE`; backend feature gates, quota fallback, integration tests, sandbox mock seeds, API/schema docs and the admin console scope/feature vocabulary are updated.
 
-### Phase D3 — Backend Modules, Routes & Legacy Tests Removal (`PLANNED`)
-1. Unmount `crm`, `books`, `lms`, `desk`, `marketplace`, `calls`, `social`, `marketing`, `portal`, `ai-staff` from `backend/services/core-api/src/index.ts`.
-2. Remove those 10 module folders, clean `runtime-purity-baseline.json`, retire non-Vedic `backend/tests/test-*.ts` & CI steps (`ci.yml`, `deploy-vps.yml`), and verify all retained Astrology, Vedic OS, Auth, Yagya, Mobile, and Worker tests pass.
+### Phase D3 — Backend Modules, Routes & Legacy Tests Removal (`PARTIAL`)
+1. Retire `calls`, `social`, `marketing` (`IMPLEMENTED`): routers unmounted from `backend/services/core-api/src/index.ts`, the three module folders deleted, `runtime-purity-baseline.json` cleaned, and `backend/tests/test-suite-expansion.sh` reduced to the retained AI suite.
+2. Remaining modules (`PLANNED`): unmount and remove `crm`, `books`, `lms`, `desk`, `marketplace`, `portal`, and `ai-staff`; then retire their non-Vedic `backend/tests/test-*.ts` and CI/deploy steps (`ci.yml`, `deploy-vps.yml`), verifying all retained Astrology, Vedic OS, Auth, Yagya, Mobile, and Worker tests pass.
 
 ### Phase D4 — Controlled Database Cleanup (`PLANNED`, `Rule 04 §7`)
 1. Verify zero references remain across `backend/services/core-api/src` and `mobile/apps/astrology_offline`.
