@@ -1,9 +1,10 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Master Seed Data for Sandboxed & Offline Execution
- * Synchronized with Database Migrations 0010, 0013, and 0014
+ * Synchronized with Database Migrations 0010, 0013, 0014, and 0059
  */
 
+import { seedMockPlans } from './mock-plan-seeds';
 import { seedYagyaMockDatabase } from './mock-seeds-yagya';
 
 export function seedMockDatabase(getTable: (tableName: string) => Map<string, any>): void {
@@ -95,114 +96,7 @@ export function seedMockDatabase(getTable: (tableName: string) => Map<string, an
   });
 
   const plans = getTable('subscription_plans');
-  plans.set('plan_lms_community_free', {
-    plan_id: 'plan_lms_community_free',
-    name: 'Community Gurukul (Free)',
-    slug: 'lms-community-free',
-    module_scope: 'LMS',
-    description: 'Essential digital LMS for village gurukuls and small educational trusts',
-    price_monthly: 0.00,
-    price_yearly: 0.00,
-    currency: 'INR',
-    max_users: 2,
-    max_students: 50,
-    max_courses: 2,
-    max_storage_mb: 1024,
-    features: {
-      lms_core: true,
-      live_webrtc_classes: false,
-      collaborative_whiteboard: false,
-      school_scholar_register: false,
-      school_tc_engine: false,
-      custom_smtp_server: false,
-    },
-    is_active: true,
-    is_public: true,
-    sort_order: 1,
-    created_at: new Date().toISOString(),
-  });
-
-  plans.set('plan_lms_gurukul_pro', {
-    plan_id: 'plan_lms_gurukul_pro',
-    name: 'Gurukul Digital Pro',
-    slug: 'lms-gurukul-pro',
-    module_scope: 'LMS',
-    description: 'Complete live video classrooms, collaborative whiteboard, quizzes & gamification',
-    price_monthly: 1999.00,
-    price_yearly: 19990.00,
-    currency: 'INR',
-    max_users: 10,
-    max_students: 500,
-    max_courses: -1,
-    max_storage_mb: 10240,
-    features: {
-      lms_core: true,
-      live_webrtc_classes: true,
-      collaborative_whiteboard: true,
-      school_scholar_register: false,
-      school_tc_engine: false,
-      custom_smtp_server: false,
-    },
-    is_active: true,
-    is_public: true,
-    sort_order: 2,
-    created_at: new Date().toISOString(),
-  });
-
-  plans.set('plan_lms_school_enterprise', {
-    plan_id: 'plan_lms_school_enterprise',
-    name: 'School ERP Enterprise',
-    slug: 'lms-school-enterprise',
-    module_scope: 'LMS',
-    description: 'Full statutory school management with Scholar Register, TC Engine, and Custom SMTP',
-    price_monthly: 4999.00,
-    price_yearly: 49990.00,
-    currency: 'INR',
-    max_users: 50,
-    max_students: -1,
-    max_courses: -1,
-    max_storage_mb: 51200,
-    features: {
-      lms_core: true,
-      live_webrtc_classes: true,
-      collaborative_whiteboard: true,
-      school_scholar_register: true,
-      school_tc_engine: true,
-      custom_smtp_server: true,
-    },
-    is_active: true,
-    is_public: true,
-    sort_order: 3,
-    created_at: new Date().toISOString(),
-  });
-
-  plans.set('plan_nasven_all_in_one_master', {
-    plan_id: 'plan_nasven_all_in_one_master',
-    name: 'NASVEN Universal Master Suite',
-    slug: 'all-in-one-suite',
-    module_scope: 'ALL_IN_ONE',
-    description: 'All-inclusive enterprise suite: Full LMS + School ERP + CRM + Books GST + Desk + Custom SMTP',
-    price_monthly: 9999.00,
-    price_yearly: 99990.00,
-    currency: 'INR',
-    max_users: -1,
-    max_students: -1,
-    max_courses: -1,
-    max_storage_mb: 102400,
-    features: {
-      modules: { lms: true, crm: true, books: true, desk: true },
-      lms_core: true,
-      live_webrtc_classes: true,
-      collaborative_whiteboard: true,
-      school_scholar_register: true,
-      school_tc_engine: true,
-      custom_smtp_server: true,
-    },
-    is_active: true,
-    is_public: true,
-    sort_order: 4,
-    created_at: new Date().toISOString(),
-  });
+  seedMockPlans(plans);
 
   const subs = getTable('organization_subscriptions');
   subs.set('sub_master_org_01', {
