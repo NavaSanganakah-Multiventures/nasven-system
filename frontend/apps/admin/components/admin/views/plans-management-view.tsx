@@ -50,7 +50,7 @@ export function PlansManagementView({
       {/* Scope Filter Tabs and Search Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="flex items-center gap-1 p-1 bg-slate-900 border border-slate-800 rounded-xl w-full sm:w-auto">
-          {['ALL', 'LMS', 'CRM', 'BOOKS', 'ALL_IN_ONE'].map((scope) => (
+          {['ALL', 'ASTROLOGY', 'YAGYA', 'VEDIC_OS', 'ALL_IN_ONE'].map((scope) => (
             <button
               key={scope}
               onClick={() => setSelectedScope(scope)}
@@ -112,7 +112,7 @@ export function PlansManagementView({
                 </div>
 
                 <p className="text-xs text-slate-400 mb-4 line-clamp-2">
-                  {plan.description || 'Enterprise grade suite plan for educational institutions.'}
+                  {plan.description || 'ज्योतिष, यज्ञ सेवा एवं वैदिक OS के लिए वैदिक योजना।'}
                 </p>
 
                 {/* Price Display */}
@@ -133,15 +133,9 @@ export function PlansManagementView({
                 {/* Quotas & Limits */}
                 <div className="space-y-1.5 text-xs text-slate-300 mb-4 pb-4 border-b border-slate-800/60">
                   <div className="flex justify-between">
-                    <span className="text-slate-400">अधिकतम छात्र:</span>
+                    <span className="text-slate-400">अधिकतम सदस्य:</span>
                     <span className="font-mono font-semibold text-slate-200">
-                      {plan.max_students === -1 ? 'असीमित (Unlimited)' : plan.max_students}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">अधिकतम कोर्सेज:</span>
-                    <span className="font-mono font-semibold text-slate-200">
-                      {plan.max_courses === -1 ? 'असीमित (Unlimited)' : plan.max_courses}
+                      {plan.max_users === -1 ? 'असीमित (Unlimited)' : plan.max_users}
                     </span>
                   </div>
                   <div className="flex justify-between">
