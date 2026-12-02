@@ -206,7 +206,7 @@
 | `billing_cycle` | `VARCHAR(16)` | NOT NULL DEFAULT `'MONTHLY'` | `'MONTHLY'`, `'YEARLY'`, `'LIFETIME'` |
 | `current_period_start` | `TIMESTAMPTZ` | NOT NULL DEFAULT `CURRENT_TIMESTAMP` | Current billing period start |
 | `current_period_end` | `TIMESTAMPTZ` | NULLABLE | Current billing period end |
-| `custom_features_override` | `JSONB` | NOT NULL DEFAULT `'{}'` | Tenant-specific feature overrides |
+| `custom_features_override` | `JSONB` | NULLABLE DEFAULT `'{}'` | Tenant-specific feature overrides |
 | `auto_renew` | `BOOLEAN` | NOT NULL DEFAULT `TRUE` | Automatic renewal flag |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT `CURRENT_TIMESTAMP` | Creation timestamp |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT `CURRENT_TIMESTAMP` | Update timestamp |

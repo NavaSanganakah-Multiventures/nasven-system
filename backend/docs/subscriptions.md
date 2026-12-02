@@ -239,11 +239,14 @@ On limit the API returns HTTP **402 Payment Required**:
   "moduleScope": "VEDIC_OS",
   "billingCycle": "MONTHLY",
   "price": 2499.00,
+  "priceYearly": 24990.00,
+  "maxUsers": 25,
   "currency": "INR",
   "features": ["vedic_os_access", "astrology_api_access", "custom_smtp_server"],
-  "quotas": { "max_users": 25, "max_students": -1, "max_courses": -1, "storage_mb": 25600 }
+  "quotas": { "max_students": -1, "max_courses": -1, "storage_mb": 25600 }
 }
 ```
+* **Notes:** `maxUsers` is read from the top level; `quotas.max_users` is ignored. If `priceYearly` is omitted, the API derives it as `price * 10`.
 * **Success Response (HTTP 201 Created):**
 ```json
 {
@@ -254,7 +257,7 @@ On limit the API returns HTTP **402 Payment Required**:
     "slug": "vedic-os-institution-pro",
     "module_scope": "VEDIC_OS",
     "price_monthly": "2499.00",
-    "price_yearly": "0.00",
+    "price_yearly": "24990.00",
     "currency": "INR",
     "features": { "vedic_os_access": true, "astrology_api_access": true, "custom_smtp_server": true },
     "is_active": true
@@ -292,10 +295,10 @@ On limit the API returns HTTP **402 Payment Required**:
   "orgId": "00000000-0000-0000-0000-000000000002",
   "planId": "plan_vedic_os_enterprise",
   "billingCycle": "YEARLY",
-  "customFeaturesOverride": { "white_label_branding": true },
-  "customQuotasOverride": { "max_users": 100 }
+  "customFeaturesOverride": { "white_label_branding": true }
 }
 ```
+* **Notes:** Only feature overrides are persisted (`custom_features_override`). Quota overrides are not supported by this endpoint.
 
 ---
 
