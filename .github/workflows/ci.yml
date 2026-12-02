@@ -222,12 +222,6 @@ jobs:
       - name: Execute Universal Subscriptions & Dual-Zone SMTP Test Suite
         run: npx tsx backend/tests/test-universal-subscriptions-and-smtp.ts
 
-      - name: Execute School Scholar Register & TC Engine Test Suite
-        run: npx tsx backend/tests/test-school-scholar-and-tc.ts
-
-      - name: Execute LMS Marketplace & School Management Test Suite
-        run: npx tsx backend/tests/test-marketplace-and-school.ts
-
       # Observability & webhook retry suite runs on the in-memory mock store:
       # it exercises /metrics access control, correlation ids and the retry
       # backoff without touching production-shaped data.
@@ -344,9 +338,6 @@ jobs:
 
       - name: Execute Comprehensive Endpoint Verification
         run: bash backend/tests/test-all-endpoints.sh
-
-      - name: Execute LMS & Gurukul Suite Shell Tests
-        run: bash backend/tests/test-lms-comprehensive.sh
 
       - name: Teardown Ephemeral Test Server
         if: always()

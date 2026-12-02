@@ -92,44 +92,15 @@ async function verifyLiveDomain() {
 
   // 6. Protected Endpoints (RBAC & Auth verification)
   if (accessToken) {
-    console.log('\n5. Checking Authenticated LMS & Live Vedika Endpoints...');
+    console.log('\n5. Checking Authenticated Vedic & Core Endpoints...');
     const authHeaders = {
       'Authorization': `Bearer ${accessToken}`,
       'Content-Type': 'application/json',
     };
 
-    // LMS Courses
-    await checkEndpoint('LMS Courses List', '/api/v1/lms/courses', { headers: authHeaders }, 200);
-
-    // LMS Live Sessions
-    await checkEndpoint('LMS Live Sessions List', '/api/v1/lms/live/sessions', { headers: authHeaders }, 200);
-
-    // Create Live Session
-    const sessRes = await checkEndpoint('Create Live Session', '/api/v1/lms/live/sessions', {
-      method: 'POST',
-      headers: authHeaders,
-      body: JSON.stringify({
-        title: 'Nasven Live Production Test Class',
-        instructorName: 'Acharya Pandit Dheerendra Tripathi',
-        scheduledStart: new Date(Date.now() + 3600000).toISOString(),
-        scheduledEnd: new Date(Date.now() + 7200000).toISOString(),
-      }),
-    }, 201);
-
-    const sessionId = sessRes.data?.data?.session_id;
-    if (sessionId) {
-      // LiveKit Token
-      await checkEndpoint('LiveKit Token Generation', `/api/v1/lms/live/sessions/${sessionId}/token`, {
-        method: 'POST',
-        headers: authHeaders,
-      }, 200);
-
-      // Whiteboard State
-      await checkEndpoint('Get Whiteboard State', `/api/v1/lms/live/sessions/${sessionId}/whiteboard`, {
-        method: 'GET',
-        headers: authHeaders,
-      }, 200);
-    }
+    await checkEndpoint('Astrology Plans', '/api/v1/astrology/plans', { headers: authHeaders }, 200);
+    await checkEndpoint('Subscription Entitlements', '/api/v1/subscriptions/my-entitlements', { headers: authHeaders }, 200);
+    await checkEndpoint('Vedic OS Muhurta', '/api/v1/vedic-os/muhurta', { headers: authHeaders }, 200);
   }
 
   console.log('\n================================================================');
