@@ -174,34 +174,44 @@
 | `certificate_number` | `VARCHAR(64)` | NOT NULL | Sequential Certificate Number |
 | `verification_hash` | `VARCHAR(128)` | NOT NULL | SHA-256 Verification Hash |
 
-### `subscription_plans` (Universal Plan Definitions)
+### `subscription_plans` (Vedic Plan Definitions, Migration `0059`)
 | Column | Type | Constraints | Description |
 |---|---|---|---|
-| `id` | `VARCHAR(64)` | PRIMARY KEY | Unique Plan ID (e.g. `plan_lms_gurukul_pro`) |
-| `plan_name` | `VARCHAR(128)` | NOT NULL | Display name |
-| `plan_code` | `VARCHAR(64)` | NOT NULL UNIQUE | Programmatic identifier (`lms-pro`, `all-in-one-master`) |
-| `module_scope` | `VARCHAR(64)` | NOT NULL DEFAULT `'LMS'` | `'LMS'`, `'CRM'`, `'BOOKS'`, `'DESK'`, `'ALL_IN_ONE'` |
-| `billing_cycle` | `VARCHAR(32)` | NOT NULL DEFAULT `'MONTHLY'` | `'MONTHLY'`, `'YEARLY'`, `'LIFETIME'`, `'FREE'` |
-| `price` | `NUMERIC(10,2)` | NOT NULL DEFAULT `0.00` | Plan price |
-| `currency` | `VARCHAR(3)` | NOT NULL DEFAULT `'INR'` | ISO 4217 Currency Code |
-| `is_active` | `BOOLEAN` | NOT NULL DEFAULT `TRUE` | Active / Purchasable flag |
-| `is_public` | `BOOLEAN` | NOT NULL DEFAULT `TRUE` | Visible on pricing table |
-| `features` | `JSONB` | NOT NULL DEFAULT `'[]'` | Enabled feature flags (`string[]`) |
-| `quotas` | `JSONB` | NOT NULL DEFAULT `'{}'` | Usage limits (`max_students`, `storage_mb`, etc.) |
+| `plan_id` | `VARCHAR(64)` | PRIMARY KEY | Stable plan identifier (e.g. `plan_vedic_jyotish_pro`) |
+| `name` | `VARCHAR(128)` | NOT NULL | Display name |
+| `slug` | `VARCHAR(64)` | NOT NULL UNIQUE | Programmatic identifier (`jyotish-pro`, `vedic-master-suite`) |
+| `module_scope` | `VARCHAR(32)` | NOT NULL DEFAULT `'ALL_IN_ONE'` | `'ASTROLOGY'`, `'YAGYA'`, `'VEDIC_OS'`, `'ALL_IN_ONE'` |
+| `description` | `TEXT` | NULLABLE | Customer-facing description |
+| `price_monthly` | `NUMERIC(10,2)` | NOT NULL DEFAULT `0.00` | Monthly price |
+| `price_yearly` | `NUMERIC(10,2)` | NOT NULL DEFAULT `0.00` | Yearly price |
+| `currency` | `VARCHAR(3)` | NOT NULL DEFAULT `'INR'` | ISO 4217 currency code |
+| `max_users` | `INTEGER` | NOT NULL DEFAULT `5` | Core member quota (`-1` = unlimited) |
+| `max_students` | `INTEGER` | NOT NULL DEFAULT `50` | Retired LMS quota retained for compatibility |
+| `max_courses` | `INTEGER` | NOT NULL DEFAULT `2` | Retired LMS quota retained for compatibility |
+| `max_storage_mb` | `INTEGER` | NOT NULL DEFAULT `1024` | Storage quota in MB |
+| `features` | `JSONB` | NOT NULL DEFAULT `'{}'` | Feature flags (`astrology_api_access`, `custom_smtp_server`, …) |
+| `is_active` | `BOOLEAN` | NOT NULL DEFAULT `TRUE` | Active / purchasable flag |
+| `is_public` | `BOOLEAN` | NOT NULL DEFAULT `TRUE` | Visible on the public pricing catalog |
+| `sort_order` | `INTEGER` | NOT NULL DEFAULT `0` | Catalog ordering (legacy plans use 90/91) |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT `CURRENT_TIMESTAMP` | Creation timestamp |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT `CURRENT_TIMESTAMP` | Update timestamp |
 
 ### `organization_subscriptions` (Tenant Subscription State & Overrides)
 | Column | Type | Constraints | Description |
 |---|---|---|---|
-| `id` | `VARCHAR(64)` | PRIMARY KEY | Subscription Record ID |
+| `id` | `UUID` | PRIMARY KEY DEFAULT `gen_random_uuid()` | Subscription Record ID |
 | `org_id` | `UUID` | FK `organizations(id)` ON DELETE CASCADE | Subscribed Organization |
-| `plan_id` | `VARCHAR(64)` | FK `subscription_plans(id)` | Linked Plan |
-| `module_scope` | `VARCHAR(64)` | NOT NULL DEFAULT `'LMS'` | Module or `'ALL_IN_ONE'` |
-| `status` | `VARCHAR(32)` | NOT NULL DEFAULT `'ACTIVE'` | `'ACTIVE'`, `'TRIALING'`, `'PAST_DUE'`, `'CANCELLED'` |
-| `billing_cycle` | `VARCHAR(32)` | NOT NULL DEFAULT `'MONTHLY'` | Billing Interval |
-| `start_date` | `TIMESTAMPTZ` | NOT NULL DEFAULT `CURRENT_TIMESTAMP` | Start timestamp |
-| `end_date` | `TIMESTAMPTZ` | NULLABLE | Expiry / Renewal timestamp |
-| `custom_features_override` | `JSONB` | NOT NULL DEFAULT `'[]'` | Tenant-specific unlocked features |
-| `custom_quotas_override` | `JSONB` | NOT NULL DEFAULT `'{}'` | Tenant-specific quota boosts |
+| `plan_id` | `VARCHAR(64)` | FK `subscription_plans(plan_id)` | Linked Plan |
+| `status` | `VARCHAR(32)` | NOT NULL DEFAULT `'ACTIVE'` | `'ACTIVE'`, `'TRIAL'`, `'PAST_DUE'`, `'CANCELLED'` |
+| `billing_cycle` | `VARCHAR(16)` | NOT NULL DEFAULT `'MONTHLY'` | `'MONTHLY'`, `'YEARLY'`, `'LIFETIME'` |
+| `current_period_start` | `TIMESTAMPTZ` | NOT NULL DEFAULT `CURRENT_TIMESTAMP` | Current billing period start |
+| `current_period_end` | `TIMESTAMPTZ` | NULLABLE | Current billing period end |
+| `custom_features_override` | `JSONB` | NOT NULL DEFAULT `'{}'` | Tenant-specific feature overrides |
+| `auto_renew` | `BOOLEAN` | NOT NULL DEFAULT `TRUE` | Automatic renewal flag |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT `CURRENT_TIMESTAMP` | Creation timestamp |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT `CURRENT_TIMESTAMP` | Update timestamp |
+
+Unique: `(org_id, plan_id)`.
 
 ### `billing_invoices` (Core Subscription & GST Receipts, Migration 0058)
 | Column | Type | Constraints | Description |
