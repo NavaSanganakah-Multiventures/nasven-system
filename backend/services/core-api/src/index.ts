@@ -16,9 +16,6 @@ import { lmsRouter } from './modules/lms/lms.routes';
 import { booksRouter } from './modules/books/books.routes';
 import { deskRouter } from './modules/desk/desk.routes';
 import { jobsRouter } from './modules/jobs/jobs.routes';
-import { socialRouter } from './modules/social/social.routes';
-import { callsRouter } from './modules/calls/calls.routes';
-import { marketingRouter } from './modules/marketing/marketing.routes';
 import { aiRouter } from './modules/ai/ai.routes';
 import { systemRouter } from './modules/system/system.routes';
 import { hostingRouter } from './modules/hosting/hosting.routes';
@@ -57,7 +54,7 @@ app.get('/', (c) => {
     version: '1.0.0',
     databaseEngine: 'Pure PostgreSQL (Zero Vendor Lock-In)',
     migrationEngine: 'Enterprise Programmatic DDL Pipeline Active',
-    suite: 'Nasven Suite (CRM, LMS/ERP, Books, Desk, Social, Calls, Marketing, AI, Jobs, Subscriptions, Yagya)',
+    suite: 'Nasven Suite (CRM, LMS/ERP, Books, Desk, AI, Jobs, Subscriptions, Yagya, Vedic OS)',
     timestamp: new Date().toISOString(),
   });
 });
@@ -115,9 +112,6 @@ app.route('/api/v1/crm', crmRouter);
 app.route('/api/v1/lms', lmsRouter);
 app.route('/api/v1/books', booksRouter);
 app.route('/api/v1/desk', deskRouter);
-app.route('/api/v1/social', socialRouter);
-app.route('/api/v1/calls', callsRouter);
-app.route('/api/v1/marketing', marketingRouter);
 app.route('/api/v1/public', publicRouter);
 app.route('/api/v1/ai', aiRouter);
 app.route('/api/v1/jobs', jobsRouter);
