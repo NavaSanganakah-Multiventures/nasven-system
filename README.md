@@ -164,11 +164,8 @@ npm run lint              # ESLint Quality Gate
 
 ### Running Automated Test Suites
 ```bash
-npx tsx backend/tests/test-sovereign-cross-module-mesh.ts      # Rule 09 Mesh & 360° Profile
 npx tsx backend/tests/test-org-scoped-roles-and-limits.ts      # Org-Scoped Roles & TC Limits
 npx tsx backend/tests/test-books-payments-and-pdf.ts           # Books GST Invoicing & Payments
-npx tsx backend/tests/test-crm-deals-and-desk-sla.ts           # CRM Deals Pipeline & Desk SLA
-npx tsx backend/tests/test-crm-360-and-deals.ts               # CRM 360° Data Mesh & Deal-to-Invoice Conversion
 npx tsx backend/tests/test-astrology-deep-reports.ts           # Ephemeris & Worker Dispatch
 npx tsx backend/tests/test-astrology-ayanamsa-and-pdf.ts       # Ayanamsha Systems, Geocentric Frame & PDF
 npx tsx backend/tests/test-backup-and-disaster-recovery.ts     # Sovereign Backup & Disaster Recovery API

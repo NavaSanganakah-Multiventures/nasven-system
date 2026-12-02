@@ -141,49 +141,7 @@ async function runTests() {
   assert.ok(callData.data.callUuid, 'Must return callUuid');
   console.log('   Voice call initiated. UUID:', callData.data.callUuid);
 
-  // 8. Create a CRM Contact & Test CRM Quick Actions
-  console.log('\n8. Creating CRM contact & testing 1-Click Call/WhatsApp quick actions...');
-  const createContactRes = await fetch(`${BASE_URL}/api/v1/crm/contacts`, {
-    method: 'POST',
-    headers: authHeaders,
-    body: JSON.stringify({
-      firstName: 'Pandit',
-      lastName: 'Dheerendra',
-      email: `pandit.${stamp}@nasven.test`,
-      phone: '+919876543210',
-      leadStatus: 'NEW',
-    }),
-  });
-  assert.equal(createContactRes.status, 201, 'CRM contact creation must succeed');
-  const contactData = await createContactRes.json();
-  const contactId = contactData.data.id;
-  console.log('   Contact created. ID:', contactId);
-
-  // 8a. 1-Click Call contact
-  console.log('   Triggering POST /api/v1/crm/contacts/:id/call ...');
-  const crmCallRes = await fetch(`${BASE_URL}/api/v1/crm/contacts/${contactId}/call`, {
-    method: 'POST',
-    headers: authHeaders,
-    body: JSON.stringify({ sayText: 'Connecting to prospective student' }),
-  });
-  assert.equal(crmCallRes.status, 200, 'CRM Click-to-call must return 200');
-  const crmCallData = await crmCallRes.json();
-  assert.ok(crmCallData.data.callUuid, 'CRM call must return callUuid');
-  console.log('   1-Click CRM Call initiated successfully:', crmCallData.data.callUuid);
-
-  // 8b. 1-Click WhatsApp contact
-  console.log('   Triggering POST /api/v1/crm/contacts/:id/whatsapp ...');
-  const crmWaRes = await fetch(`${BASE_URL}/api/v1/crm/contacts/${contactId}/whatsapp`, {
-    method: 'POST',
-    headers: authHeaders,
-    body: JSON.stringify({ message: 'Namaste! Your course inquiry has been logged.' }),
-  });
-  assert.equal(crmWaRes.status, 200, 'CRM Send-WhatsApp must return 200');
-  const crmWaData = await crmWaRes.json();
-  assert.ok(crmWaData.data.messageId, 'CRM WhatsApp must return messageId');
-  console.log('   1-Click CRM WhatsApp sent successfully:', crmWaData.data.messageId);
-
-  // 9. Test Inbound Webhook Processing
+  // 9. Test Inbound Webhook Processing (CRM HTTP routes retired in Phase D3)
   console.log('\n9. Testing inbound WhatsApp webhook ingestion...');
   const webhookRes = await fetch(`${BASE_URL}/api/v1/marketplace/webhooks/whatsapp-cloud`, {
     method: 'POST',

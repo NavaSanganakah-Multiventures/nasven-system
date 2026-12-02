@@ -43,29 +43,10 @@ async function runTests() {
     Authorization: `Bearer ${token}`,
   };
 
-  // 2. Create CRM Contact
-  console.log('2. Creating CRM Contact...');
-  const crmRes = await fetch(`${BASE_URL}/api/v1/crm/contacts`, {
-    method: 'POST',
-    headers: authHeaders,
-    body: JSON.stringify({
-      firstName: 'Pandit',
-      lastName: 'Tripathi',
-      email: `client.${stamp}@example.com`,
-      phone: '+919876543210',
-      leadStatus: 'CUSTOMER',
-      customFields: {
-        company_name: 'Nava Sanganakah Vedic Labs',
-        tax_id: '23AAMCN2157L1Z5',
-        address: 'Ward 2, Gindorhaat, Biaora, Madhya Pradesh',
-      },
-    }),
-  });
-  assert.equal(crmRes.status, 201, 'CRM contact should be created (201)');
-  const crmData = await crmRes.json();
-  const contactId = crmData.data?.id;
-  assert.ok(contactId, 'Contact ID must be present');
-  console.log('   CRM Contact created with id:', contactId);
+  // 2. Reference external client id directly (CRM HTTP routes retired in Phase D3)
+  console.log('2. Preparing client reference for Books invoice...');
+  const contactId = `ref-${stamp}`;
+  assert.ok(contactId, 'Reference ID must be present');
 
   // 3. Create Books Invoice linked to CRM Contact
   console.log('3. Recording Books Invoice linked to CRM Contact...');
