@@ -270,7 +270,8 @@ export const calcAdvancedMuhurta = (input: { year: number; month: number; day: n
       abhijitMuhurta: { start: string; end: string; isAuspicious: boolean };
       brahmaMuhurta: { start: string; end: string };
     };
-    dayChoghadiya: any[];
+    dayChoghadiya: Array<{ name: string; ruler: string; isAuspicious: boolean; startTime: string; endTime: string }>;
+    nightChoghadiya?: Array<{ name: string; ruler: string; isAuspicious: boolean; startTime: string; endTime: string }>;
     horas: Array<{ horaNumber: number; ruler: string; rulerHindi: string; isBenefic: boolean; startTime: string; endTime: string }>;
   }>('/muhurat/advanced', { method: 'POST', body: JSON.stringify(input) });
 

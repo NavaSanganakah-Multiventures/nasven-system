@@ -11,28 +11,34 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { CalendarDays, Sun, Moon, Clock, ArrowRight, Sunrise, Compass } from 'lucide-react';
 import { calcPanchang } from '@/lib/tools';
+import { getIstDateInfo } from '@/lib/seo';
 import type { PanchangResult } from '@/lib/types';
 
 export default function LivePanchangWidget() {
   const [panchang, setPanchang] = useState<PanchangResult | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const today = new Date();
-  const dateFormatted = today.toLocaleDateString('hi-IN', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  const istInfo = getIstDateInfo();
+  const dateFormatted = `${istInfo.weekdayHindi}, ${istInfo.hindiDate}`;
 
   useEffect(() => {
     const now = new Date();
+    const { year, month, day } = getIstDateInfo(now);
+    const istParts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(now);
+    const hour = Number(istParts.find((p) => p.type === 'hour')?.value ?? '6');
+    const minute = Number(istParts.find((p) => p.type === 'minute')?.value ?? '0');
+
     calcPanchang({
-      year: now.getFullYear(),
-      month: now.getMonth() + 1,
-      day: now.getDate(),
-      hour: now.getHours(),
-      minute: now.getMinutes(),
+      year,
+      month,
+      day,
+      hour,
+      minute,
       latitude: 28.6139,
       longitude: 77.209,
       timezoneOffset: 5.5,
@@ -56,7 +62,7 @@ export default function LivePanchangWidget() {
               आज का दैनिक पंचांग व शुभ काल
               {loading && <span className="text-[10px] text-amber-400 animate-pulse">(गणना जारी...)</span>}
             </h3>
-            <p className="text-[11px] text-amber-300/80">{dateFormatted} • नई दिल्ली समयानुसार</p>
+            <p suppressHydrationWarning className="text-[11px] text-amber-300/80">{dateFormatted} • नई दिल्ली समयानुसार</p>
           </div>
         </div>
         <div className="flex items-center gap-2">

@@ -1,0 +1,117 @@
+name: Daily Astrology Midnight SEO Ping
+
+# Runs every night at 00:05 IST (18:35 UTC) so daily Panchang, Choghadiya,
+# Muhurat, Ephemeris, and Transit pages are warmed up and submitted for instant indexing.
+
+on:
+  schedule:
+    - cron: '35 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  midnight-seo-ping:
+    name: Warm up & Notify Search Engines
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Warm up daily IST pages & sitemap
+        run: |
+          BASE="https://astrology.nasven.com"
+          for path in "/" "/sitemap.xml" "/tools/panchang" "/tools/choghadiya" "/tools/muhurat" "/tools/ephemeris" "/tools/transit"; do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 "${BASE}${path}" || echo "000")
+            echo "GET ${path} -> HTTP ${code}"
+          done
+
+      - name: Submit daily URLs to IndexNow
+        env:
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+        run: |
+          if [ -z "$INDEXNOW_KEY" ]; then
+            echo "INDEXNOW_KEY secret not set; skipping IndexNow push."
+            exit 0
+          fi
+          curl -sS -X POST "https://api.indexnow.org/indexnow" \
+            -H "Content-Type: application/json; charset=utf-8" \
+            -d "{
+              \"host\": \"astrology.nasven.com\",
+              \"key\": \"${INDEXNOW_KEY}\",
+              \"keyLocation\": \"https://astrology.nasven.com/api/indexnow-key.txt\",
+              \"urlList\": [
+                \"https://astrology.nasven.com/\",
+                \"https://astrology.nasven.com/tools/panchang\",
+                \"https://astrology.nasven.com/tools/choghadiya\",
+                \"https://astrology.nasven.com/tools/muhurat\",
+                \"https://astrology.nasven.com/tools/ephemeris\",
+                \"https://astrology.nasven.com/tools/transit\"
+              ]
+            }" -w "\nIndexNow HTTP %{http_code}\n"
+
+      - name: Notify Google Indexing API v3
+        env:
+          GOOGLE_INDEXING_SA_JSON: ${{ secrets.GOOGLE_INDEXING_SA_JSON }}
+        run: |
+          if [ -z "$GOOGLE_INDEXING_SA_JSON" ]; then
+            echo "GOOGLE_INDEXING_SA_JSON secret not set; skipping Google Indexing API push."
+            exit 0
+          fi
+          python3 - << 'PY'
+          import base64, json, os, subprocess, tempfile, time, urllib.request, urllib.parse
+
+          sa = json.loads(os.environ['GOOGLE_INDEXING_SA_JSON'])
+          now = int(time.time())
+          header = base64.urlsafe_b64encode(json.dumps({'alg': 'RS256', 'typ': 'JWT'}).encode()).rstrip(b'=').decode()
+          claim = base64.urlsafe_b64encode(json.dumps({
+              'iss': sa['client_email'],
+              'scope': 'https://www.googleapis.com/auth/indexing',
+              'aud': 'https://oauth2.googleapis.com/token',
+              'iat': now,
+              'exp': now + 3600,
+          }).encode()).rstrip(b'=').decode()
+          signing_input = f'{header}.{claim}'.encode()
+
+          with tempfile.NamedTemporaryFile('w', delete=False) as kf:
+              kf.write(sa['private_key'])
+              key_path = kf.name
+          try:
+              sig = subprocess.check_output(['openssl', 'dgst', '-sha256', '-sign', key_path], input=signing_input)
+          finally:
+              os.remove(key_path)
+
+          jwt_token = f'{header}.{claim}.' + base64.urlsafe_b64encode(sig).rstrip(b'=').decode()
+          token_req = urllib.request.Request(
+              'https://oauth2.googleapis.com/token',
+              data=urllib.parse.urlencode({
+                  'grant_type': 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+                  'assertion': jwt_token,
+              }).encode(),
+          )
+          with urllib.request.urlopen(token_req, timeout=15) as resp:
+              access_token = json.loads(resp.read().decode())['access_token']
+
+          urls = [
+              'https://astrology.nasven.com/',
+              'https://astrology.nasven.com/tools/panchang',
+              'https://astrology.nasven.com/tools/choghadiya',
+              'https://astrology.nasven.com/tools/muhurat',
+              'https://astrology.nasven.com/tools/ephemeris',
+              'https://astrology.nasven.com/tools/transit',
+          ]
+          for u in urls:
+              req = urllib.request.Request(
+                  'https://indexing.googleapis.com/v3/urlNotifications:publish',
+                  data=json.dumps({'url': u, 'type': 'URL_UPDATED'}).encode(),
+                  headers={
+                      'Authorization': f'Bearer {access_token}',
+                      'Content-Type': 'application/json',
+                  },
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=15) as r:
+                      print(u, '->', r.status)
+              except Exception as e:
+                  print(u, '-> error:', e)
+          PY

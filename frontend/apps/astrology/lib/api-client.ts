@@ -7,22 +7,22 @@ export function getAstroApiBaseUrl(): string {
     // In browser: use relative /api/v1/astrology for Next.js rewrite (100% same-origin, zero CORS)
     return process.env.NEXT_PUBLIC_ASTROLOGY_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1/astrology';
   }
-  return (
-    process.env.INTERNAL_BACKEND_URL
-      ? `${process.env.INTERNAL_BACKEND_URL}/api/v1/astrology`
-      : 'http://127.0.0.1:3000/api/v1/astrology'
-  );
+  const serverOrigin =
+    process.env.NASVEN_API_ORIGIN ||
+    process.env.INTERNAL_BACKEND_URL ||
+    'http://127.0.0.1:3000';
+  return `${serverOrigin.replace(/\/+$/, '')}/api/v1/astrology`;
 }
 
 export function getCoreApiBaseUrl(): string {
   if (typeof window !== 'undefined') {
     return process.env.NEXT_PUBLIC_CORE_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1';
   }
-  return (
-    process.env.INTERNAL_BACKEND_URL
-      ? `${process.env.INTERNAL_BACKEND_URL}/api/v1`
-      : 'http://127.0.0.1:3000/api/v1'
-  );
+  const serverOrigin =
+    process.env.NASVEN_API_ORIGIN ||
+    process.env.INTERNAL_BACKEND_URL ||
+    'http://127.0.0.1:3000';
+  return `${serverOrigin.replace(/\/+$/, '')}/api/v1`;
 }
 
 export const ASTRO_API_BASE_URL = typeof window !== 'undefined' ? '/api/v1/astrology' : 'http://127.0.0.1:3000/api/v1/astrology';

@@ -81,7 +81,14 @@ export default function ToolShell({
         </div>
       )}
 
-      {/* Page Title & Subtitle */}
+      {/* Breadcrumb & Page Title */}
+      <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-[11px] text-slate-400">
+        <Link href="/" className="hover:text-amber-300 transition">मुख्य पृष्ठ</Link>
+        <span>›</span>
+        <Link href="/tools" className="hover:text-amber-300 transition">सभी उपकरण</Link>
+        <span>›</span>
+        <span className="text-amber-300/90 truncate">{title}</span>
+      </nav>
       <header className="mb-6 sm:mb-8">
         <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-white tracking-tight">{title}</h1>
         {subtitle && <p className="mt-1.5 text-xs sm:text-sm text-slate-400 leading-relaxed">{subtitle}</p>}
