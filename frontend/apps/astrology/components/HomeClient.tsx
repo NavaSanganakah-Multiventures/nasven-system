@@ -24,11 +24,19 @@ export default function HomeClient() {
   const [activeCategory, setActiveCategory] = useState<'all' | ToolCategory>('all');
 
   useEffect(() => {
-    listPlans().then((res) => {
-      if (res.success && res.data) {
-        setPlans(res.data.plans);
-      }
-    });
+    let cancelled = false;
+    listPlans()
+      .then((res) => {
+        if (!cancelled && res.success && res.data) {
+          setPlans(res.data.plans);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setPlans([]);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const filteredTools =
