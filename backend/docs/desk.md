@@ -1,6 +1,8 @@
 # Desk (Support & Helpdesk) Documentation
 
-**Module:** `/api/v1/desk`  
+> **Status: DEPRECATED / REMOVED IN PHASE D3** — The `/api/v1/desk/*` HTTP router and `backend/services/core-api/src/modules/desk/` code were retired and removed in Phase **D3** (`Rule 20 §4.2`). Legacy `desk_tickets` and `desk_ticket_messages` PostgreSQL tables remain untouched until Phase **D4** (`Rule 04 §7`).
+
+**Module:** `/api/v1/desk` *(unmounted in Phase D3)*  
 **Brand:** NASVEN  
 **RBAC Permissions:** `desk:read`, `desk:write`, `desk:admin`
 

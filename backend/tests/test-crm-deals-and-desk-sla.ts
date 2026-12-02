@@ -7,10 +7,7 @@
  * 3. Deals can be filtered by pipeline stage and joined with contact details.
  * 4. Fast stage transitions update pipeline velocity and Kanban state.
  * 5. GET /api/v1/crm/deals/summary calculates stage aggregations and win rates.
- * 6. Desk Tickets calculate dynamic SLA countdowns based on priority (2h/8h/24h/48h).
- * 7. Support conversations and internal notes log in desk_ticket_messages.
- * 8. Ticket SLA escalation marks is_escalated = true and boosts priority.
- * 9. Ticket resolution marks status = RESOLVED and timestamps resolved_at.
+ * (Desk SLA endpoints were retired in Phase D3; CRM Deals suite runs independently until CRM D3 removal.)
  */
 
 import { app } from '../services/core-api/src/index';
@@ -167,108 +164,19 @@ async function run() {
   const putDealJson = await putDealRes.json();
   assert(putDealRes.status === 200 && putDealJson.data?.title.includes('Enterprise'), 'Deal details updated via PUT (200)');
 
-  // 11. Create Desk Support Ticket (HIGH Priority - 8h SLA)
-  const ticket1Res = await app.request('/api/v1/desk/tickets', {
-    method: 'POST',
-    headers: authHeader,
-    body: JSON.stringify({
-      subject: 'Assistance needed with Gurukul batch scheduling',
-      description: 'Need help mapping morning and evening slots for residential students.',
-      priority: 'HIGH',
-    }),
-  });
-  const ticket1Json = await ticket1Res.json();
-  assert(ticket1Res.status === 201 && ticket1Json.success, 'Desk Ticket 1 created (201)');
-  const ticket1Id = ticket1Json.data?.id;
-  assert(ticket1Json.data?.priority === 'HIGH', 'Ticket priority is HIGH');
-  assert(ticket1Json.data?.sla?.slaHours === 8, 'Ticket SLA target is 8 hours');
-  assert(ticket1Json.data?.sla?.isBreached === false, 'Ticket SLA is not breached');
-  assert(ticket1Json.data?.sla?.hoursRemaining > 7, `Ticket hours remaining verified (~${ticket1Json.data?.sla?.hoursRemaining}h)`);
-
-  // 12. Create Desk Support Ticket (URGENT Priority - 2h SLA)
-  const ticket2Res = await app.request('/api/v1/desk/tickets', {
-    method: 'POST',
-    headers: authHeader,
-    body: JSON.stringify({
-      subject: 'Critical: Student Exam Grade Export Issue',
-      priority: 'URGENT',
-    }),
-  });
-  const ticket2Json = await ticket2Res.json();
-  assert(ticket2Res.status === 201 && ticket2Json.data?.sla?.slaHours === 2, 'Urgent ticket SLA target is 2 hours');
-  const ticket2Id = ticket2Json.data?.id;
-
-  // 13. List Desk Tickets
-  const listTicketsRes = await app.request('/api/v1/desk/tickets', {
+  // 11. Verify retired /api/v1/desk route returns 404 ROUTE_NOT_FOUND
+  const retiredDeskRes = await app.request('/api/v1/desk/tickets', {
     method: 'GET',
     headers: authHeader,
   });
-  const listTicketsJson = await listTicketsRes.json();
-  assert(listTicketsRes.status === 200 && listTicketsJson.data?.total >= 2, 'Desk tickets listed with SLA details (200)');
+  assert(retiredDeskRes.status === 404, 'Retired /api/v1/desk/tickets endpoint returns 404 (Phase D3)');
 
-  // 14. Add Ticket Reply / Message
-  const msg1Res = await app.request(`/api/v1/desk/tickets/${ticket1Id}/messages`, {
-    method: 'POST',
-    headers: authHeader,
-    body: JSON.stringify({
-      message: 'Hello, our team has reviewed your batch scheduling configuration.',
-      isInternal: false,
-    }),
-  });
-  const msg1Json = await msg1Res.json();
-  assert(msg1Res.status === 201 && msg1Json.success, 'Public reply posted to ticket (201)');
-
-  // 15. Add Ticket Internal Note
-  const msg2Res = await app.request(`/api/v1/desk/tickets/${ticket1Id}/messages`, {
-    method: 'POST',
-    headers: authHeader,
-    body: JSON.stringify({
-      message: 'Internal Note: Checked logs, timetable slot ID was conflicting with Sunday slot.',
-      isInternal: true,
-    }),
-  });
-  const msg2Json = await msg2Res.json();
-  assert(msg2Res.status === 201 && msg2Json.data?.is_internal === true, 'Internal note posted to ticket (201)');
-
-  // 16. List Ticket Messages
-  const listMsgsRes = await app.request(`/api/v1/desk/tickets/${ticket1Id}/messages`, {
-    method: 'GET',
-    headers: authHeader,
-  });
-  const listMsgsJson = await listMsgsRes.json();
-  assert(listMsgsRes.status === 200 && listMsgsJson.data?.total >= 2, 'Ticket messages list retrieved in chronological order');
-
-  // 17. Escalate Ticket
-  const escRes = await app.request(`/api/v1/desk/tickets/${ticket1Id}/escalate`, {
-    method: 'PATCH',
-    headers: authHeader,
-  });
-  const escJson = await escRes.json();
-  assert(escRes.status === 200 && escJson.data?.is_escalated === true, 'Ticket escalated successfully (200)');
-  assert(escJson.data?.priority === 'URGENT', 'Priority boosted to URGENT');
-
-  // 18. Update Ticket Status to RESOLVED
-  const resolveRes = await app.request(`/api/v1/desk/tickets/${ticket1Id}/status`, {
-    method: 'PATCH',
-    headers: authHeader,
-    body: JSON.stringify({ status: 'RESOLVED' }),
-  });
-  const resolveJson = await resolveRes.json();
-  assert(resolveRes.status === 200 && resolveJson.data?.status === 'RESOLVED', 'Ticket marked as RESOLVED (200)');
-  assert(Boolean(resolveJson.data?.resolved_at), 'Ticket resolved_at timestamp recorded');
-
-  // 19. Clean up test records
+  // 12. Clean up test records
   const delDealRes = await app.request(`/api/v1/crm/deals/${deal2Id}`, {
     method: 'DELETE',
     headers: authHeader,
   });
   assert(delDealRes.status === 200, 'Deal deleted successfully (200)');
-
-  const delTicketRes = await app.request(`/api/v1/desk/tickets/${ticket2Id}`, {
-    method: 'DELETE',
-    headers: authHeader,
-  });
-  assert(delTicketRes.status === 200, 'Ticket deleted successfully (200)');
 
   console.log(`\n=================================================`);
   console.log(`TEST RESULTS: ${passed} PASSED | ${failed} FAILED`);

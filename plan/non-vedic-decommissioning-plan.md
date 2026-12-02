@@ -57,7 +57,7 @@ Sever all active imports and SQL dependencies inside retained modules so Vedic a
 
 ### Phase D3 — Backend Modules, Routes & Legacy Tests Removal (`PARTIAL`)
 1. Retire `calls`, `social`, `marketing` (`IMPLEMENTED`): routers unmounted from `backend/services/core-api/src/index.ts`, the three module folders deleted, `runtime-purity-baseline.json` cleaned, and `backend/tests/test-suite-expansion.sh` reduced to the retained AI suite.
-2. Retire `desk` (`IMPLEMENTED`): unmounted `deskRouter` from `backend/services/core-api/src/index.ts`, deleted all 5 `modules/desk/*` files, and removed `/api/v1/desk` assertions from `backend/tests/test-all-endpoints.sh`.
+2. Retire `desk` (`IMPLEMENTED`): unmounted `deskRouter` from `backend/services/core-api/src/index.ts`, deleted all 5 `modules/desk/*` files, removed `/api/v1/desk` calls from `test-all-endpoints.sh`, `test-crm-deals-and-desk-sla.ts`, and `test-sovereign-cross-module-mesh.ts`, and marked `backend/docs/desk.md` retired.
 3. Remaining modules (`PLANNED`): unmount and remove `crm`, `books`, `marketplace`, `lms`, `portal`, and `ai-staff`; retire their non-Vedic `backend/tests/test-*.ts` and CI/deploy steps (`ci.yml`, `deploy-vps.yml`), clean sandbox LMS emulation in `mock-store`/`mock-seeds`, and verify all retained Astrology, Vedic OS, Auth, Yagya, Mobile, and Worker tests pass.
 
 ### Phase D4 — Controlled Database Cleanup (`PLANNED`, `Rule 04 §7`)
