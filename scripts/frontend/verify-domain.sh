@@ -4,7 +4,7 @@
 # Frontend domain check — the test that would have caught `error code: 1003`.
 #
 #   ./scripts/frontend/verify-domain.sh astrology.nasven.com
-#   ./scripts/frontend/verify-domain.sh astrology.nasven.com books.nasven.com
+#   ./scripts/frontend/verify-domain.sh astrology.nasven.com admin.nasven.com
 #
 # Per host, four checks, and any failure makes the script exit 1:
 #   1. DNS      — the host resolves to Cloudflare's edge

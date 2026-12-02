@@ -100,9 +100,9 @@ core/adapters/
 | `next.config.ts` | `serverExternalPackages` हटाना |
 | `.github/workflows/deploy-workers.yml` (नई) | `main` से Workers deploy |
 
-### PR-4 से आगे — 11 फ्रंटएंड Workers (2–3 दिन)
+### PR-4 से आगे — फ्रंटएंड Workers (2–3 दिन)
 
-हर ऐप का अलग Worker: `admin`, `lms`, `crm`, `books`, `astrology`, `marketplace`, `portal`, `desk`, `yagya-ashram`, `nasven-site`, `navasanganakah-site`।
+हर ऐप का अलग Worker: `admin`, `account`, `astrology`, `yagya-ashram`, `nasven-site`, `navasanganakah-site`।
 
 ---
 

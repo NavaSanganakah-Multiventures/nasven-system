@@ -91,7 +91,7 @@ function RegisterForm() {
     <AuthShell
       eyebrow="NASVEN Account"
       title="नया खाता बनाइए"
-      intro="एक ही खाता — Books, CRM, LMS, ज्योतिष और Portal, सबके लिए।"
+      intro="एक ही खाता — ज्योतिष, यज्ञ आश्रम और वैदिक OS, सबके लिए।"
       footer={
         <>
           पहले से खाता है?{' '}

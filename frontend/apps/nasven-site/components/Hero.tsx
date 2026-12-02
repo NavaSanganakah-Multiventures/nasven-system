@@ -27,8 +27,7 @@ export function Hero({ onOpenVision, onExploreEcosystem }: HeroProps) {
   // Every number below is a static, checkable fact and carries a LIVE/BETA/ROADMAP label.
   const edgeLocations = [
     { city: 'nasven.com', region: ':3001', status: 'Static site (PM2)' },
-    { city: 'api.nasven.com', region: ':3000', status: 'Core API (PM2)' },
-    { city: 'books.nasven.com', region: ':3103', status: 'Books app (PM2)' }
+    { city: 'api.nasven.com', region: ':3000', status: 'Core API (PM2)' }
   ];
 
   return (

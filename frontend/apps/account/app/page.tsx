@@ -33,7 +33,7 @@ export default function HomePage() {
 
       <p className="mt-5 max-w-xl text-base leading-relaxed text-mist-400">
         यह NASVEN का केंद्रीय पहचान केंद्र है। एक बार यहाँ लॉगिन कीजिए — और
-        Books, CRM, LMS, ज्योतिष और Portal, हर जगह अपने आप लॉगिन रहिएगा।
+        ज्योतिष, यज्ञ आश्रम और वैदिक OS, हर जगह अपने आप लॉगिन रहिएगा।
       </p>
 
       <div className="mt-10 rounded-xl border border-ink-700 bg-ink-800/60 p-5">

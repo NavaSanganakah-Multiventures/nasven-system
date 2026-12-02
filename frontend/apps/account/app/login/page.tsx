@@ -120,7 +120,7 @@ function LoginForm() {
     <AuthShell
       eyebrow="NASVEN Account"
       title="लॉगिन कीजिए"
-      intro="एक बार यहाँ लॉगिन कीजिए — Books, CRM, LMS, ज्योतिष और Portal, हर जगह अपने आप लॉगिन रहिएगा।"
+      intro="एक बार यहाँ लॉगिन कीजिए — ज्योतिष, यज्ञ आश्रम और वैदिक OS, हर जगह अपने आप लॉगिन रहिएगा।"
       footer={
         <>
           खाता नहीं है?{' '}

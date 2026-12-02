@@ -118,7 +118,7 @@ export default async function RootLayout(
               url: SITE_URL,
               email: "info@navasanganakah.com",
               telephone: "+91-9669509950",
-              description: "DPIIT-recognized product development company. We build, run and host our own software products — Nasven Astrology, Nasven Books, Adityanveshan and Yagya Ashram — and also take on custom engineering for clients.",
+              description: "DPIIT-recognized product development company. We build, run and host our own software products — Nasven Astrology, Yagya Ashram and the Vedic OS platform — and also take on custom engineering for clients.",
               award: "DPIIT Startup India Recognition — Certificate No. DIPP291795 (issued 03-11-2026, valid up to 15-10-2036)",
               address: {
                 "@type": "PostalAddress",

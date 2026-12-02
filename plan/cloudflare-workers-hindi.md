@@ -76,7 +76,6 @@ VPS पर जाने में सिर्फ़ ये तीन चीज�
 | Worker / Pages प्रोजेक्ट | पता |
 |---|---|
 | `nasven-admin` | `admin.nasven.com` |
-| `nasven-books` | `books.nasven.com` *(retiring D2)* |
 | `nasven-astrology` | `astrology.nasven.com` |
 | `nasven-yagya-ashram` | `www.yagyaashram.com` |
 | `nasven-site` | `www.nasven.com` |
