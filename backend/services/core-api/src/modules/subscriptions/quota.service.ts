@@ -4,8 +4,8 @@
  *
  * Phase D1: the retired LMS counts (`lms_courses`, `lms_scholar_register`) are
  * no longer queried. Only the Core `organization_members` mesh is counted.
- * Vedic/Core plans fall back to the Community Free plan when no ACTIVE
- * subscription exists.
+ * Vedic/Core plans fall back to the Vedic Community (Free) plan when no
+ * ACTIVE subscription exists.
  */
 
 import { Context } from 'hono';
@@ -21,17 +21,18 @@ export interface QuotaCheckResult {
 }
 
 const FREE_PLAN = {
-  name: 'Community Free',
+  name: 'Vedic Community (Free)',
   maxUsers: 2,
 };
 
-/** Resolves the org's ACTIVE subscription plan (fallback: Community Free). */
+/** Resolves the org's ACTIVE subscription plan (fallback: Vedic Community). */
 async function resolvePlan(orgId: string) {
   const res = await db.query(
     `SELECT p.name AS plan_name, p.max_users
      FROM organization_subscriptions s
      JOIN subscription_plans p ON s.plan_id = p.plan_id
      WHERE s.org_id = $1 AND s.status = 'ACTIVE'
+     ORDER BY s.created_at DESC, s.id DESC
      LIMIT 1`,
     [orgId]
   );

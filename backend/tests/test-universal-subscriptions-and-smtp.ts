@@ -30,7 +30,14 @@ async function runSubscriptionAndSmtpTests() {
   const plansRes = await fetch(`${BASE_URL}/subscriptions/plans`);
   const plansData = await plansRes.json();
   assert(plansData.success && Array.isArray(plansData.data.plans), 'Fetched public plans list');
-  assert(plansData.data.plans.length >= 3, 'Found seeded plans (Community, Gurukul Pro, School Enterprise)');
+  assert(plansData.data.plans.length >= 6, 'Found the six-plan Vedic catalog');
+  const publicSlugs = plansData.data.plans.map((p: any) => p.slug);
+  assert(
+    publicSlugs.includes('vedic-community-free') &&
+      publicSlugs.includes('jyotish-pro') &&
+      publicSlugs.includes('vedic-master-suite'),
+    'Vedic plan slugs are publicly listed'
+  );
 
   // 2. Superadmin Authentication
   console.log('\n2. Superadmin Authentication...');
@@ -58,12 +65,12 @@ async function runSubscriptionAndSmtpTests() {
     body: JSON.stringify({
       planName: 'Dynamic Vedic University Tier',
       planCode: uniqueCode,
-      moduleScope: 'LMS',
+      moduleScope: 'VEDIC_OS',
       billingCycle: 'YEARLY',
       price: 9999.0,
       currency: 'INR',
-      features: ['course_creation', 'student_self_enrollment', 'livekit_classroom', 'custom_smtp_server'],
-      quotas: { max_students: 10000, max_courses: 500, storage_mb: 50000 },
+      features: ['vedic_os_access', 'custom_smtp_server'],
+      quotas: { max_students: -1, max_courses: -1, storage_mb: 50000 },
     }),
   });
   const createPlanData = await createPlanRes.json();
@@ -80,7 +87,7 @@ async function runSubscriptionAndSmtpTests() {
     },
     body: JSON.stringify({
       price: 8999.0,
-      features: ['course_creation', 'student_self_enrollment', 'livekit_classroom', 'custom_smtp_server', 'school_scholar_register'],
+      features: ['vedic_os_access', 'custom_smtp_server', 'all_modules_access'],
     }),
   });
   const updatePlanData = await updatePlanRes.json();
@@ -155,8 +162,8 @@ async function runSubscriptionAndSmtpTests() {
     'FeatureGate successfully blocked Free Org from custom SMTP (403 UPGRADE_REQUIRED)'
   );
 
-  // 7. Subscribe Free Org to School Enterprise Plan
-  console.log('\n7. Upgrading Free Org to School Enterprise Plan...');
+  // 7. Subscribe Free Org to the Vedic OS Enterprise Plan
+  console.log('\n7. Upgrading Free Org to Vedic OS Enterprise Plan...');
   const upgradeRes = await fetch(`${BASE_URL}/subscriptions/subscribe`, {
     method: 'POST',
     headers: {
@@ -164,14 +171,14 @@ async function runSubscriptionAndSmtpTests() {
       Authorization: `Bearer ${freeToken}`,
     },
     body: JSON.stringify({
-      planId: 'plan_lms_school_enterprise',
+      planId: 'plan_vedic_os_enterprise',
       billingCycle: 'MONTHLY',
     }),
   });
   const upgradeData = await upgradeRes.json();
   assert(
     upgradeRes.status === 201 && upgradeData.success && upgradeData.data?.subscriptionId,
-    'Successfully upgraded tenant to School Enterprise tier'
+    'Successfully upgraded tenant to Vedic OS Enterprise tier'
   );
 
   // 8. Custom SMTP Configuration on Enterprise Tenant
