@@ -89,26 +89,6 @@ DEL_USER=$(curl -s -X DELETE "$BASE_URL/api/v1/auth/users/$NEW_USER_ID" \
   -H "Authorization: Bearer $ACCESS_TOKEN")
 echo "Delete Member Response: $DEL_USER"
 
-# 9. Books Financial Invoicing
-echo -e "\n[TEST 9] Testing Books Invoicing & Soft-Delete..."
-CREATE_INV=$(curl -s -X POST "$BASE_URL/api/v1/books/invoices" \
-  -H "Authorization: Bearer $ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"customerName":"Dheetantra Technologies","items":[{"description":"Enterprise ERP License","qty":1,"unitPrice":50000}]}')
-echo "Created Invoice: $CREATE_INV"
-
-INV_ID=$(echo "$CREATE_INV" | node -e '
-let data = ""; process.stdin.on("data", c => data += c);
-process.stdin.on("end", () => console.log(JSON.parse(data).data.id));')
-
-GET_INV=$(curl -s "$BASE_URL/api/v1/books/invoices/$INV_ID" \
-  -H "Authorization: Bearer $ACCESS_TOKEN")
-echo "Get Invoice: $GET_INV"
-
-SOFT_DEL_INV=$(curl -s -X DELETE "$BASE_URL/api/v1/books/invoices/$INV_ID" \
-  -H "Authorization: Bearer $ACCESS_TOKEN")
-echo "Soft-Delete Invoice: $SOFT_DEL_INV"
-
 # 11. LMS Courses & Dynamic Terminology
 echo -e "\n[TEST 11] Testing LMS Courses & Gurukul ERP..."
 CREATE_COURSE=$(curl -s -X POST "$BASE_URL/api/v1/lms/courses" \

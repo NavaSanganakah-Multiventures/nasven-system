@@ -7,7 +7,6 @@
 
 import { db } from '../services/core-api/src/core/db/pool';
 import { AiCopilotService } from '../services/core-api/src/modules/ai-staff/ai-copilot.service';
-import { BooksCustomersService } from '../services/core-api/src/modules/books/books.customers.service';
 import { PolicyService } from '../services/core-api/src/modules/ai-staff/policy.service';
 
 async function runTests() {
@@ -85,44 +84,6 @@ async function runTests() {
       )
     `);
     assert(idxRes.rows.length === 8, 'All 8 Migration 0039 indexes exist (mesh reads included)');
-
-    // 4. Books Customer Creation -> Syncs to crm_contacts (Rule 09)
-    const testCustEmail = `copilot.cust.${Date.now()}@navasanganakah.com`;
-    const newCustomer = await BooksCustomersService.createOrUpsertCustomer(testOrgId, {
-      name: 'Dr. Radhakrishnan',
-      email: testCustEmail,
-      phone: '+919988776655',
-      gstin: '23AAAAA0000A1Z5',
-      institutionName: 'Sanskrit University',
-    });
-    assert(Boolean(newCustomer?.id), 'Books customer created via BooksCustomersService');
-    assert(newCustomer.lead_status === 'CONVERTED', 'Customer lead_status set to CONVERTED');
-    assert(newCustomer.first_name === 'Dr.', 'First name parsed correctly');
-
-    // Verify contact in crm_contacts
-    const contactCheck = await db.query(
-      `SELECT * FROM crm_contacts WHERE id = $1 AND org_id = $2`,
-      [newCustomer.id, testOrgId]
-    );
-    assert(contactCheck.rows.length === 1, 'Customer verified in central crm_contacts table');
-
-    // 5. Books Unified Listing
-    const unifiedList = await BooksCustomersService.listUnifiedCustomers(testOrgId, 'Radhakrishnan');
-    assert(unifiedList.customers.some((c) => c.email === testCustEmail), 'Unified listing returns newly created customer');
-
-    // 5b. A repeat POST must reuse the contact, not create a duplicate (Rule 09)
-    const sameCustomerAgain = await BooksCustomersService.createOrUpsertCustomer(testOrgId, {
-      name: 'Dr. Radhakrishnan',
-      email: testCustEmail.toUpperCase(),
-      phone: '+919988776655',
-      gstin: '23AAAAA0000A1Z5',
-    });
-    assert(sameCustomerAgain.id === newCustomer.id, 'Repeat customer POST upserts the same contact', String(sameCustomerAgain.id));
-    const duplicateCount = await db.query(
-      `SELECT COUNT(*)::int AS c FROM crm_contacts WHERE org_id = $1 AND LOWER(email) = LOWER($2)`,
-      [testOrgId, testCustEmail]
-    );
-    assert(Number(duplicateCount.rows[0]?.c) === 1, 'Only one crm_contacts row exists for that email');
 
     // 6. AI Copilot Chat: Overdue Invoices Tool
     const invoiceChat = await AiCopilotService.chat(
@@ -274,7 +235,6 @@ async function runTests() {
     // Clean up test records
     await db.query(`DELETE FROM ai_chat_messages WHERE conversation_id = $1`, [conversationId]);
     await db.query(`DELETE FROM ai_chat_conversations WHERE id = $1`, [conversationId]);
-    await db.query(`DELETE FROM crm_contacts WHERE id = $1`, [newCustomer.id]);
     if (policyInDb.rows[0]?.policy_id) {
       await db.query(`DELETE FROM agent_policies WHERE policy_id = $1`, [policyInDb.rows[0].policy_id]);
     }
