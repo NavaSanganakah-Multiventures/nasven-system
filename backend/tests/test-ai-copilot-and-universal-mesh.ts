@@ -8,7 +8,6 @@
 import { db } from '../services/core-api/src/core/db/pool';
 import { AiCopilotService } from '../services/core-api/src/modules/ai-staff/ai-copilot.service';
 import { BooksCustomersService } from '../services/core-api/src/modules/books/books.customers.service';
-import { CrmProfile360Service } from '../services/core-api/src/modules/crm/crm.profile-360.service';
 import { PolicyService } from '../services/core-api/src/modules/ai-staff/policy.service';
 
 async function runTests() {
@@ -272,25 +271,9 @@ async function runTests() {
       await db.query(`DELETE FROM users WHERE id = $1`, [tempUserId]);
     }
 
-    // 12. CRM Profile 360 with Unified Mesh
-    // Insert a test desk ticket linked to the contact
-    const ticketRes = await db.query(
-      `INSERT INTO desk_tickets (org_id, creator_id, contact_id, subject, priority, status, sla_due_at)
-       VALUES ($1, $2, $3, 'Urgent Query regarding ERP', 'HIGH', 'OPEN', NOW() + INTERVAL '8 hours')
-       RETURNING id`,
-      [testOrgId, testUserId, newCustomer.id]
-    );
-    assert(Boolean(ticketRes.rows[0].id), 'Test desk ticket created with explicit contact_id');
-
-    const profile360 = await CrmProfile360Service.getProfile360(testOrgId, newCustomer.id);
-    assert(profile360.contact.id === newCustomer.id, 'CrmProfile360Service finds contact by ID');
-    assert(profile360.desk.tickets.some((t) => t.id === ticketRes.rows[0].id), 'Profile 360 returns linked desk ticket via contact_id');
-    assert(Array.isArray(profile360.comms.logs), 'Profile 360 returns comms logs array');
-
     // Clean up test records
     await db.query(`DELETE FROM ai_chat_messages WHERE conversation_id = $1`, [conversationId]);
     await db.query(`DELETE FROM ai_chat_conversations WHERE id = $1`, [conversationId]);
-    await db.query(`DELETE FROM desk_tickets WHERE id = $1`, [ticketRes.rows[0].id]);
     await db.query(`DELETE FROM crm_contacts WHERE id = $1`, [newCustomer.id]);
     if (policyInDb.rows[0]?.policy_id) {
       await db.query(`DELETE FROM agent_policies WHERE policy_id = $1`, [policyInDb.rows[0].policy_id]);

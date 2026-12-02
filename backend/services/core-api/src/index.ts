@@ -11,7 +11,6 @@ import { observabilityMiddleware } from './middlewares/observability.middleware'
 import { metricsHandler } from './core/observability/metrics.handler';
 import { authRouter } from './modules/auth/auth.routes';
 import { storageRouter } from './modules/storage/storage.routes';
-import { crmRouter } from './modules/crm/crm.routes';
 import { lmsRouter } from './modules/lms/lms.routes';
 import { booksRouter } from './modules/books/books.routes';
 import { jobsRouter } from './modules/jobs/jobs.routes';
@@ -53,7 +52,7 @@ app.get('/', (c) => {
     version: '1.0.0',
     databaseEngine: 'Pure PostgreSQL (Zero Vendor Lock-In)',
     migrationEngine: 'Enterprise Programmatic DDL Pipeline Active',
-    suite: 'Nasven Suite (CRM, LMS/ERP, Books, AI, Jobs, Subscriptions, Yagya, Vedic OS)',
+    suite: 'Nasven Suite (LMS/ERP, Books, AI, Jobs, Subscriptions, Yagya, Vedic OS)',
     timestamp: new Date().toISOString(),
   });
 });
@@ -107,7 +106,6 @@ app.get('/health', async (c) => {
 // Standardized Modular REST API Routing Protocol
 app.route('/api/v1/auth', authRouter);
 app.route('/api/v1/storage', storageRouter);
-app.route('/api/v1/crm', crmRouter);
 app.route('/api/v1/lms', lmsRouter);
 app.route('/api/v1/books', booksRouter);
 app.route('/api/v1/public', publicRouter);

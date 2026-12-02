@@ -1,6 +1,8 @@
 # CRM Module API Documentation
 
-**Module:** `/api/v1/crm`  
+> **Status: DEPRECATED / REMOVED IN PHASE D3** — The `/api/v1/crm/*` HTTP router and `backend/services/core-api/src/modules/crm/` code were retired and removed in Phase **D3** (`Rule 20 §4.2`). Legacy `crm_contacts`, `crm_deals`, and `crm_activities` PostgreSQL tables remain untouched until Phase **D4** (`Rule 04 §7`).
+
+**Module:** `/api/v1/crm` *(unmounted in Phase D3)*  
 **Brand:** NASVEN  
 **RBAC Permissions:** `crm:read`, `crm:write`, `crm:admin`
 

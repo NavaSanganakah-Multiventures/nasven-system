@@ -7,7 +7,6 @@
 import { db } from '../services/core-api/src/core/db/pool';
 import { BooksService } from '../services/core-api/src/modules/books/books.service';
 import { BooksCustomersService } from '../services/core-api/src/modules/books/books.customers.service';
-import { CrmProfile360Service } from '../services/core-api/src/modules/crm/crm.profile-360.service';
 
 async function runTests() {
   console.log('================================================================');
@@ -97,15 +96,7 @@ async function runTests() {
       'Unified customer record aggregates live invoice totals and balance accurately'
     );
 
-    // 7. Test CRM 360-Degree Profile (CRM -> Books sync via Rule 09)
-    const profile360 = await CrmProfile360Service.getProfile360(testOrgId, contactId);
-    assert(profile360.books.invoices.length >= 1, 'CRM 360 Profile retrieves linked Books invoices via contact_id');
-    assert(
-      profile360.metrics.totalBilled >= 50000,
-      'CRM 360 Profile financial metrics match actual Books ledger balances'
-    );
-
-    // 8. Test deal pipeline auto-sync on invoice PAID
+    // 7. Test deal pipeline auto-sync on invoice PAID (CrmProfile360Service retired in Phase D3)
     const dealRes = await db.query(
       `INSERT INTO crm_deals (org_id, title, contact_id, pipeline_stage, amount)
        VALUES ($1, 'Vedic Cloud License Deal', $2, 'NEGOTIATION', 35400)

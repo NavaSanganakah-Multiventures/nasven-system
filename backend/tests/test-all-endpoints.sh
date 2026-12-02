@@ -13,8 +13,8 @@ HEALTH_RESP=$(curl -s "$BASE_URL/health")
 echo "Health Response: $HEALTH_RESP"
 
 # 2. Security Check: Unauthenticated access must fail with 401
-echo -e "\n[TEST 2] Security Check: Unauthenticated CRM Access..."
-UNAUTH_HTTP=$(curl -s -o /dev/null -w "%{http_code}" "$BASE_URL/api/v1/crm/contacts")
+echo -e "\n[TEST 2] Security Check: Unauthenticated Protected Route Access..."
+UNAUTH_HTTP=$(curl -s -o /dev/null -w "%{http_code}" "$BASE_URL/api/v1/subscriptions/my-entitlements")
 echo "HTTP Status (Expected 401): $UNAUTH_HTTP"
 if [ "$UNAUTH_HTTP" -ne 401 ]; then
   echo "Security check failed!" && exit 1
@@ -88,36 +88,6 @@ process.stdin.on("end", () => console.log(JSON.parse(data).data.userId));')
 DEL_USER=$(curl -s -X DELETE "$BASE_URL/api/v1/auth/users/$NEW_USER_ID" \
   -H "Authorization: Bearer $ACCESS_TOKEN")
 echo "Delete Member Response: $DEL_USER"
-
-# 8. CRM Contacts Full CRUD
-echo -e "\n[TEST 8] Testing CRM CRUD Operations..."
-CREATE_CONTACT=$(curl -s -X POST "$BASE_URL/api/v1/crm/contacts" \
-  -H "Authorization: Bearer $ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"firstName":"Suresh","lastName":"Sharma","email":"suresh@example.com","phone":"+919876543210","leadStatus":"QUALIFIED","customFields":{"city":"Biaora"}}')
-echo "Created Contact: $CREATE_CONTACT"
-
-CONTACT_ID=$(echo "$CREATE_CONTACT" | node -e '
-let data = ""; process.stdin.on("data", c => data += c);
-process.stdin.on("end", () => console.log(JSON.parse(data).data.id));')
-
-GET_CONTACT=$(curl -s "$BASE_URL/api/v1/crm/contacts/$CONTACT_ID" \
-  -H "Authorization: Bearer $ACCESS_TOKEN")
-echo "Get Contact: $GET_CONTACT"
-
-UPDATE_CONTACT=$(curl -s -X PUT "$BASE_URL/api/v1/crm/contacts/$CONTACT_ID" \
-  -H "Authorization: Bearer $ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"firstName":"Suresh","lastName":"Sharma","leadStatus":"PROPOSAL_SENT"}')
-echo "Updated Contact: $UPDATE_CONTACT"
-
-LIST_CONTACTS=$(curl -s "$BASE_URL/api/v1/crm/contacts" \
-  -H "Authorization: Bearer $ACCESS_TOKEN")
-echo "List Contacts Count: $(echo "$LIST_CONTACTS" | node -e 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>console.log(JSON.parse(d).data.total));')"
-
-DEL_CONTACT=$(curl -s -X DELETE "$BASE_URL/api/v1/crm/contacts/$CONTACT_ID" \
-  -H "Authorization: Bearer $ACCESS_TOKEN")
-echo "Deleted Contact: $DEL_CONTACT"
 
 # 9. Books Financial Invoicing
 echo -e "\n[TEST 9] Testing Books Invoicing & Soft-Delete..."
