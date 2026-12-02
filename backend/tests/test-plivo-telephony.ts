@@ -86,36 +86,7 @@ async function runTests() {
   const callUuid = bridgeData.data.callUuid;
   console.log('   Bridge call initiated. UUID:', callUuid);
 
-  // 6. Create CRM Contact & Test CRM 1-Click Bridge
-  console.log('\n6. Creating CRM contact & testing CRM 1-Click Bridge action...');
-  const contactRes = await app.request('/api/v1/crm/contacts', {
-    method: 'POST',
-    headers: authHeaders,
-    body: JSON.stringify({
-      firstName: 'Acharya',
-      lastName: 'Dheerendra',
-      email: `acharya.${stamp}@nasven.test`,
-      phone: '+919876543210',
-      leadStatus: 'NEW',
-    }),
-  });
-  assert.equal(contactRes.status, 201, 'Contact creation must succeed');
-  const contactData = (await contactRes.json()) as any;
-  const contactId = contactData.data.id;
-
-  // 6a. CRM Bridge Call
-  const crmBridgeRes = await app.request(`/api/v1/crm/contacts/${contactId}/bridge-call`, {
-    method: 'POST',
-    headers: authHeaders,
-    body: JSON.stringify({
-      agentPhone: '+919876500001',
-      greeting: 'Connecting to prospective student',
-    }),
-  });
-  assert.equal(crmBridgeRes.status, 200, 'CRM Bridge call must return 200');
-  console.log('   CRM 1-Click Bridge call executed successfully');
-
-  // 7. Test Webhook: Plivo Answer URL XML Delivery
+  // 7. Test Webhook: Plivo Answer URL XML Delivery (CRM bridge routes retired in Phase D3)
   console.log('\n7. Testing GET /api/v1/marketplace/plivo/webhooks/answer XML endpoint...');
   const answerRes = await app.request(
     '/api/v1/marketplace/plivo/webhooks/answer?type=bridge&contact=+919876543210&callerId=+919999988888&record=true'
