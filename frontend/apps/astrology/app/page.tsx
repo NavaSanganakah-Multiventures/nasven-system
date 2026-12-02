@@ -17,6 +17,7 @@ import QuickKundliHero from '@/components/QuickKundliHero';
 import LivePanchangWidget from '@/components/LivePanchangWidget';
 import ConsultationBanner from '@/components/ConsultationBanner';
 import ResearchOutputNotice from '@/components/ResearchOutputNotice';
+import SeoFaqSection from '@/components/SeoFaqSection';
 
 export default function HomePage() {
   const [plans, setPlans] = useState<PlanRow[]>([]);
@@ -200,6 +201,7 @@ export default function HomePage() {
           </div>
         </section>
       )}
+      <SeoFaqSection />
     </main>
   );
 }
