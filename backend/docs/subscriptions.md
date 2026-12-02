@@ -13,7 +13,7 @@
 ### 1.1 Universal Dynamic Subscription Engine
 Nasven features an enterprise-grade multi-tier licensing and subscription engine:
 * **Dynamic Superadmin Plan Management:** Plans are stored in PostgreSQL (`subscription_plans`), allowing administrators to create, reprice, customize feature flags, and modify quotas dynamically without codebase restarts.
-* **Granular Multi-Module Scopes:** The retained Vedic/Core plans use `ALL_IN_ONE`; legacy `LMS`, `CRM`, `BOOKS`, and `DESK` scopes remain catalog metadata only and are retired in Phase D2.
+* **Vedic Plan Scopes:** Active plans use `ALL_IN_ONE`, `ASTROLOGY`, `YAGYA` or `VEDIC_OS`. Legacy `LMS`, `CRM`, `BOOKS` and `DESK` plans are inactive history rows retained for audit and are no longer public.
 * **Dynamic Feature Gating (`featureGate`):** Enforces capability checks (e.g. `custom_smtp_server`, `astrology_api_access`). If an organization is on a plan lacking the feature, the API returns `HTTP 403 UPGRADE_REQUIRED`.
 * **Per-Tenant Custom Overrides:** Superadmins can unlock custom features (`custom_features_override`) or expand quotas (`custom_quotas_override`) for specific enterprise clients.
 
@@ -32,43 +32,70 @@ Nasven features an enterprise-grade multi-tier licensing and subscription engine
 * **Method:** `GET`
 * **Authentication:** None (Public Endpoint)
 * **Query Parameters:**
-  - `module` (Optional, string): Filter by module scope (`LMS`, `CRM`, `BOOKS`, `ALL_IN_ONE`).
+  - `scope` (Optional, string): Filter by module scope (`ASTROLOGY`, `YAGYA`, `VEDIC_OS`, `ALL_IN_ONE`). `ALL_IN_ONE` plans are always included.
+* **Vedic Catalog (Migration `0059`):**
+| `plan_id` | Name | Scope | Monthly | Yearly |
+| :-- | :-- | :-- | --: | --: |
+| `plan_lms_community_free` | Vedic Community (Free) | `ALL_IN_ONE` | ₹0 | ₹0 |
+| `plan_vedic_jyotish_pro` | Jyotish Pro | `ASTROLOGY` | ₹999 | ₹9,990 |
+| `plan_vedic_jyotish_acharya` | Jyotish Acharya | `ASTROLOGY` | ₹1,999 | ₹19,990 |
+| `plan_vedic_yagya_seva` | Yagya Seva | `YAGYA` | ₹499 | ₹4,990 |
+| `plan_vedic_os_enterprise` | Vedic OS Enterprise | `VEDIC_OS` | ₹4,999 | ₹49,990 |
+| `plan_nasven_all_in_one_master` | NASVEN Vedic Master Suite | `ALL_IN_ONE` | ₹9,999 | ₹99,990 |
+
 * **Success Response (HTTP 200 OK):**
 ```json
 {
   "success": true,
   "data": {
-    "total": 4,
+    "total": 6,
     "plans": [
       {
-        "id": "plan_lms_community_free",
-        "plan_name": "LMS Community Free",
-        "plan_code": "lms-free",
-        "module_scope": "LMS",
-        "billing_cycle": "FREE",
-        "price": "0.00",
+        "plan_id": "plan_lms_community_free",
+        "name": "Vedic Community (Free)",
+        "slug": "vedic-community-free",
+        "module_scope": "ALL_IN_ONE",
+        "description": "Vedic community access: daily panchang, foundational Jyotish insights and public Yagya Ashram readings.",
+        "price_monthly": "0.00",
+        "price_yearly": "0.00",
         "currency": "INR",
-        "features": ["course_creation", "student_self_enrollment"],
-        "quotas": { "max_students": 100, "max_courses": 5, "storage_mb": 1000 }
+        "max_users": 2,
+        "max_students": 50,
+        "max_courses": 2,
+        "max_storage_mb": 1024,
+        "features": {
+          "vedic_community": true,
+          "astrology_basic": true,
+          "astrology_api_access": false,
+          "custom_smtp_server": false
+        },
+        "is_active": true,
+        "is_public": true,
+        "sort_order": 1
       },
       {
-        "id": "plan_lms_school_enterprise",
-        "plan_name": "School & Institutional Enterprise",
-        "plan_code": "lms-enterprise",
-        "module_scope": "LMS",
-        "billing_cycle": "MONTHLY",
-        "price": "4999.00",
+        "plan_id": "plan_vedic_jyotish_pro",
+        "name": "Jyotish Pro",
+        "slug": "jyotish-pro",
+        "module_scope": "ASTROLOGY",
+        "description": "Professional Jyotish workspace: kundli, shadbala, dasha, panchang and muhurta with API access.",
+        "price_monthly": "999.00",
+        "price_yearly": "9990.00",
         "currency": "INR",
-        "features": [
-          "course_creation",
-          "student_self_enrollment",
-          "livekit_classroom",
-          "whiteboard",
-          "school_scholar_register",
-          "school_tc_engine",
-          "custom_smtp_server"
-        ],
-        "quotas": { "max_students": 50000, "max_courses": 1000, "storage_mb": 100000 }
+        "max_users": 5,
+        "max_students": -1,
+        "max_courses": -1,
+        "max_storage_mb": 10240,
+        "features": {
+          "vedic_community": true,
+          "astrology_basic": true,
+          "astrology_api_access": true,
+          "jyotish_pro": true,
+          "custom_smtp_server": false
+        },
+        "is_active": true,
+        "is_public": true,
+        "sort_order": 2
       }
     ]
   }
@@ -89,27 +116,36 @@ Nasven features an enterprise-grade multi-tier licensing and subscription engine
 {
   "success": true,
   "data": {
-    "organizationId": "00000000-0000-0000-0000-000000000001",
-    "subscriptions": [
-      {
-        "id": "sub_1793250001_abc",
-        "plan_id": "plan_nasven_all_in_one_master",
-        "module_scope": "ALL_IN_ONE",
-        "plan_name": "Nasven All-In-One Enterprise Master",
-        "status": "ACTIVE",
-        "billing_cycle": "YEARLY",
-        "start_date": "2026-10-29T12:00:00.000Z",
-        "end_date": "2027-10-29T12:00:00.000Z"
-      }
-    ],
+    "planName": "NASVEN Vedic Master Suite",
+    "planSlug": "vedic-master-suite",
+    "status": "ACTIVE",
+    "currentPeriodEnd": null,
+    "features": {
+      "vedic_community": true,
+      "astrology_api_access": true,
+      "jyotish_pro": true,
+      "jyotish_acharya": true,
+      "yagya_public_site": true,
+      "yagya_seva_management": true,
+      "vedic_os_access": true,
+      "vedic_os_enterprise": true,
+      "custom_smtp_server": true,
+      "all_modules_access": true
+    },
     "effectiveFeatures": [
+      "vedic_community",
       "astrology_api_access",
+      "jyotish_pro",
+      "jyotish_acharya",
       "yagya_public_site",
+      "yagya_seva_management",
+      "vedic_os_access",
+      "vedic_os_enterprise",
       "custom_smtp_server",
       "all_modules_access"
     ],
     "quotas": {
-      "users": { "used": 3, "max": 1000000, "unlimited": false },
+      "users": { "used": 3, "max": -1, "unlimited": true },
       "students": { "used": 0, "max": -1, "unlimited": true, "retired": true },
       "courses": { "used": 0, "max": -1, "unlimited": true, "retired": true }
     }
@@ -125,7 +161,7 @@ Nasven features an enterprise-grade multi-tier licensing and subscription engine
 * **Request Body:**
 ```json
 {
-  "planId": "plan_lms_school_enterprise",
+  "planId": "plan_vedic_os_enterprise",
   "billingCycle": "YEARLY"
 }
 ```
@@ -133,17 +169,19 @@ Nasven features an enterprise-grade multi-tier licensing and subscription engine
 ```json
 {
   "success": true,
-  "message": "Successfully subscribed to plan School & Institutional Enterprise",
+  "message": "Successfully subscribed to Vedic OS Enterprise",
   "data": {
+    "subscription": {
+      "id": "sub_1793250002_def",
+      "org_id": "00000000-0000-0000-0000-000000000002",
+      "plan_id": "plan_vedic_os_enterprise",
+      "status": "ACTIVE",
+      "billing_cycle": "YEARLY",
+      "current_period_end": "2027-10-29T12:00:00.000Z"
+    },
     "subscriptionId": "sub_1793250002_def",
-    "planId": "plan_lms_school_enterprise",
-    "planName": "School & Institutional Enterprise",
-    "moduleScope": "LMS",
-    "billingCycle": "YEARLY",
-    "status": "ACTIVE",
     "invoiceNumber": "INV-SUB-250002",
-    "amountPaid": 59988,
-    "currency": "INR",
+    "amountPaid": "49990.00",
     "validUntil": "2027-10-29T12:00:00.000Z"
   }
 }
@@ -167,7 +205,7 @@ Phase D1: only the Core `organization_members` mesh is counted. The retired LMS 
 | :-- | :-- | :-- |
 | Member add | `max_users` | `POST /auth/users` |
 
-No ACTIVE subscription → **Community Free** default of 2 active Core members. `-1` = unlimited. Quota service: `backend/services/core-api/src/modules/subscriptions/quota.service.ts`.
+No ACTIVE subscription → **Vedic Community (Free)** default of 2 active Core members. `-1` = unlimited. Quota service: `backend/services/core-api/src/modules/subscriptions/quota.service.ts`.
 
 On limit the API returns HTTP **402 Payment Required**:
 ```json
@@ -178,12 +216,12 @@ On limit the API returns HTTP **402 Payment Required**:
     "quota": "users",
     "used": 2,
     "max": 2,
-    "message": "सदस्यों की सीमा पूर्ण हो गई है (2/2) — \"Community Free\" प्लान में यह सीमा है। कृपया उच्च प्लान में अपग्रेड करें।"
+    "message": "सदस्यों की सीमा पूर्ण हो गई है (2/2) — \"Vedic Community (Free)\" प्लान में यह सीमा है। कृपया उच्च प्लान में अपग्रेड करें।"
   }
 }
 ```
 
-`GET /subscriptions/my-entitlements` keeps `students` and `courses` as **unlimited compatibility shims** (`max: -1`, `retired: true`) so the retiring LMS UI keeps rendering until the D2 frontend removal. No cap is enforced there.
+`GET /subscriptions/my-entitlements` keeps `students` and `courses` as **unlimited compatibility shims** (`max: -1`, `retired: true`) until the backend LMS module is retired in D3. No cap is enforced there.
 
 ---
 
@@ -196,28 +234,32 @@ On limit the API returns HTTP **402 Payment Required**:
 * **Request Body:**
 ```json
 {
-  "planName": "Vedic Gurukul Custom Pro",
-  "planCode": "lms-vedic-pro-2026",
-  "moduleScope": "LMS",
+  "planName": "Vedic OS Institution Pro",
+  "planCode": "vedic-os-institution-pro",
+  "moduleScope": "VEDIC_OS",
   "billingCycle": "MONTHLY",
-  "price": 1499.00,
+  "price": 2499.00,
+  "priceYearly": 24990.00,
+  "maxUsers": 25,
   "currency": "INR",
-  "features": ["course_creation", "student_self_enrollment", "livekit_classroom", "whiteboard"],
-  "quotas": { "max_students": 500, "max_courses": 25, "storage_mb": 5000 }
+  "features": ["vedic_os_access", "astrology_api_access", "custom_smtp_server"],
+  "quotas": { "max_students": -1, "max_courses": -1, "storage_mb": 25600 }
 }
 ```
+* **Notes:** `maxUsers` is read from the top level; `quotas.max_users` is ignored. If `priceYearly` is omitted, the API derives it as `price * 10`.
 * **Success Response (HTTP 201 Created):**
 ```json
 {
   "success": true,
-  "message": "Subscription plan created successfully",
   "data": {
-    "id": "plan_1793250003_jkl",
-    "plan_name": "Vedic Gurukul Custom Pro",
-    "plan_code": "lms-vedic-pro-2026",
-    "module_scope": "LMS",
-    "price": "1499.00",
+    "plan_id": "plan_1793250003_jkl",
+    "name": "Vedic OS Institution Pro",
+    "slug": "vedic-os-institution-pro",
+    "module_scope": "VEDIC_OS",
+    "price_monthly": "2499.00",
+    "price_yearly": "24990.00",
     "currency": "INR",
+    "features": { "vedic_os_access": true, "astrology_api_access": true, "custom_smtp_server": true },
     "is_active": true
   }
 }
@@ -251,12 +293,12 @@ On limit the API returns HTTP **402 Payment Required**:
 ```json
 {
   "orgId": "00000000-0000-0000-0000-000000000002",
-  "planId": "plan_lms_school_enterprise",
+  "planId": "plan_vedic_os_enterprise",
   "billingCycle": "YEARLY",
-  "customFeaturesOverride": ["white-label-branding"],
-  "customQuotasOverride": { "max_students": 100000 }
+  "customFeaturesOverride": { "white_label_branding": true }
 }
 ```
+* **Notes:** Only feature overrides are persisted (`custom_features_override`). Quota overrides are not supported by this endpoint.
 
 ---
 
@@ -322,7 +364,7 @@ On limit the API returns HTTP **402 Payment Required**:
   "success": false,
   "error": {
     "code": "UPGRADE_REQUIRED",
-    "message": "Feature 'custom_smtp_server' is not included in your active subscription plan. Please upgrade to School Enterprise or All-In-One."
+    "message": "Feature 'custom_smtp_server' is not included in your active subscription plan. Please upgrade to Vedic OS Enterprise or the Vedic Master Suite."
   }
 }
 ```
