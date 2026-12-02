@@ -33,8 +33,6 @@
   - `/api/v1/hosting/domains` (list/add/update/delete)
   - `/api/v1/hosting/domains/:id/certificate` (Origin CA upload)
   - `/api/v1/hosting/caddyfile`, `/api/v1/hosting/apply`, `/api/v1/hosting/status`
-  - `/api/v1/portal/integrations/status`, `/api/v1/portal/projects`, `/api/v1/portal/runs`
-  - `/api/v1/portal/clients/:id/offboard` (Cryptographic shredding)
 
 ## 3. Sovereign AI Guardrails
 - Strictly zero external managed cloud services (No Supabase, No Vercel, No AWS).

@@ -1,3 +1,5 @@
+> **STATUS: DEPRECATED / REMOVED IN PHASE D3** — Legacy Client Portal (`modules/portal/*` and `frontend/apps/portal`) has been decommissioned under Constitutional Rule 20. Retained as historical note until Phase D4 table retirement.
+
 # Client Portal — Verification Note (P0)
 
 **Date:** 17 November 2026
