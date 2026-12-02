@@ -3,12 +3,12 @@ import './globals.css';
 import { AuthProvider } from '@/components/AuthProvider';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import { getMetadataBase, getSiteUrl } from '@/lib/seo';
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') || 'https://astrology.nasven.com';
+const SITE_URL = getSiteUrl();
 
 export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL),
+  metadataBase: getMetadataBase(),
   title: {
     default: 'NASVEN Jyotish — वैदिक ज्योतिष एवं काल-विधान गणना मंच',
     template: '%s | NASVEN Jyotish',
@@ -27,9 +27,6 @@ export const metadata: Metadata = {
     'वैदिक ज्योतिष',
     'जन्म कुंडली',
   ],
-  alternates: {
-    canonical: '/',
-  },
   openGraph: {
     title: 'NASVEN Jyotish — वैदिक ज्योतिष एवं काल-विधान गणना मंच',
     description:

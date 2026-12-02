@@ -1,64 +1,20 @@
 import type { MetadataRoute } from 'next';
-
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') || 'https://astrology.nasven.com';
-
-const TOOL_SLUGS = [
-  'ashtakavarga',
-  'astro',
-  'bnn',
-  'choghadiya',
-  'dasha',
-  'ephemeris',
-  'kp-jaimini',
-  'lalkitab',
-  'matchmaking',
-  'muhurat',
-  'numerology',
-  'panchang',
-  'prashna',
-  'report',
-  'reverse',
-  'sadesati',
-  'transit',
-  'varga',
-  'varshphal',
-  'weather',
-  'yogas',
-] as const;
+import { getSiteUrl } from '@/lib/seo';
+import { ASTROLOGY_TOOLS_CATALOG } from '@/lib/tools-catalog';
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  const siteUrl = getSiteUrl();
   const now = new Date();
 
   const staticRoutes: MetadataRoute.Sitemap = [
-    {
-      url: `${SITE_URL}/`,
-      lastModified: now,
-      changeFrequency: 'daily',
-      priority: 1.0,
-    },
-    {
-      url: `${SITE_URL}/tools`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.9,
-    },
-    {
-      url: `${SITE_URL}/consult`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.9,
-    },
-    {
-      url: `${SITE_URL}/pricing`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.8,
-    },
+    { url: `${siteUrl}/`, lastModified: now, changeFrequency: 'daily', priority: 1.0 },
+    { url: `${siteUrl}/tools`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
+    { url: `${siteUrl}/consult`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
+    { url: `${siteUrl}/pricing`, lastModified: now, changeFrequency: 'weekly', priority: 0.8 },
   ];
 
-  const toolRoutes: MetadataRoute.Sitemap = TOOL_SLUGS.map((slug) => ({
-    url: `${SITE_URL}/tools/${slug}`,
+  const toolRoutes: MetadataRoute.Sitemap = ASTROLOGY_TOOLS_CATALOG.map((tool) => ({
+    url: `${siteUrl}${tool.href}`,
     lastModified: now,
     changeFrequency: 'weekly',
     priority: 0.85,
