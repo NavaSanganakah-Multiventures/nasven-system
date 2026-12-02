@@ -170,7 +170,7 @@ The switch lives in `portal.runs.plane.ts`:
 | `PORTAL_EXECUTION_PLANE_ENABLED=1` | Triggers refuse with an explicit error until a real adapter is registered — no silent faking |
 
 API responses for a simulated trigger carry `{ simulated: true, notice: "SIMULATION ONLY …" }` with
-HTTP 202. `npm run test:portal-runs` asserts the whole contract.
+HTTP 202. `npx tsx backend/tests/test-portal-runs-and-deployments.ts` asserts the whole contract.
 
 ## 3. Credential custody
 
@@ -185,8 +185,8 @@ HTTP 202. `npm run test:portal-runs` asserts the whole contract.
 
 ## 4. Tests
 
-- `npx tsx backend/tests/test-portal-connections-vault.ts` (also `npm run test:portal-vault`,
-  wired into `ci.yml`): 26 assertions — round-trip, per-row IV, tamper rejection, empty-secret
+- `npx tsx backend/tests/test-portal-connections-vault.ts` (wired into `ci.yml`):
+  26 assertions — round-trip, per-row IV, tamper rejection, empty-secret
   refusal, rotation across generations, rotation-gap refusal, response shape, migration/schema laws.
 - `npx tsx backend/tests/test-portal-projects-and-cloudflare.ts`: 5 assertions — project model
   shapes, domain uniqueness, tenant isolation, Cloudflare token verification, sanitization.
