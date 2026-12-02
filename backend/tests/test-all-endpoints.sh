@@ -139,28 +139,6 @@ SOFT_DEL_INV=$(curl -s -X DELETE "$BASE_URL/api/v1/books/invoices/$INV_ID" \
   -H "Authorization: Bearer $ACCESS_TOKEN")
 echo "Soft-Delete Invoice: $SOFT_DEL_INV"
 
-# 10. Desk Support Tickets
-echo -e "\n[TEST 10] Testing Desk Support Tickets..."
-CREATE_TICKET=$(curl -s -X POST "$BASE_URL/api/v1/desk/tickets" \
-  -H "Authorization: Bearer $ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"subject":"Assistance with Gurukul batch scheduling","priority":"HIGH"}')
-echo "Created Ticket: $CREATE_TICKET"
-
-TICKET_ID=$(echo "$CREATE_TICKET" | node -e '
-let data = ""; process.stdin.on("data", c => data += c);
-process.stdin.on("end", () => console.log(JSON.parse(data).data.id));')
-
-UPDATE_TICKET=$(curl -s -X PATCH "$BASE_URL/api/v1/desk/tickets/$TICKET_ID/status" \
-  -H "Authorization: Bearer $ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"status":"RESOLVED"}')
-echo "Updated Ticket: $UPDATE_TICKET"
-
-DEL_TICKET=$(curl -s -X DELETE "$BASE_URL/api/v1/desk/tickets/$TICKET_ID" \
-  -H "Authorization: Bearer $ACCESS_TOKEN")
-echo "Deleted Ticket: $DEL_TICKET"
-
 # 11. LMS Courses & Dynamic Terminology
 echo -e "\n[TEST 11] Testing LMS Courses & Gurukul ERP..."
 CREATE_COURSE=$(curl -s -X POST "$BASE_URL/api/v1/lms/courses" \
