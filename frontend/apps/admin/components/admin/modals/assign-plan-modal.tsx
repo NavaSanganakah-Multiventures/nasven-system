@@ -20,7 +20,7 @@ export function AssignPlanModal({
   onSubmit,
 }: AssignPlanModalProps) {
   const [selectedPlanId, setSelectedPlanId] = useState(
-    tenant?.plan_id || plans[0]?.plan_id || 'plan_lms_school_enterprise'
+    tenant?.plan_id || plans[0]?.plan_id || 'plan_vedic_os_enterprise'
   );
   const [billingCycle, setBillingCycle] = useState('YEARLY');
   const [isSubmitting, setIsSubmitting] = useState(false);

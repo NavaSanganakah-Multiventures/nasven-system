@@ -10,27 +10,31 @@ interface CreatePlanModalProps {
 }
 
 const AVAILABLE_FEATURES = [
-  { id: 'lms_core', label: 'कोर एलएमएस व पाठ्यक्रम प्रबंधन' },
-  { id: 'livekit_classroom', label: 'लाइव वीडियो कक्षाएं (LiveKit WebRTC)' },
-  { id: 'collaborative_whiteboard', label: 'वेक्टर लाइव व्हाइटबोर्ड (Collab Whiteboard)' },
-  { id: 'school_scholar_register', label: 'छात्र दाखिल-खारिज रजिस्टर (Scholar Register)' },
-  { id: 'school_tc_engine', label: 'डिजिटल टीसी व प्रमाण-पत्र (QR Verified TC)' },
+  { id: 'vedic_community', label: 'वैदिक समुदाय एक्सेस' },
+  { id: 'astrology_basic', label: 'आधारभूत ज्योतिष (पंचांग एवं कुंडली)' },
+  { id: 'astrology_api_access', label: 'ज्योतिष API एक्सेस' },
+  { id: 'jyotish_pro', label: 'ज्योतिष प्रो टूल्स' },
+  { id: 'jyotish_acharya', label: 'ज्योतिष आचार्य उन्नत टूल्स' },
+  { id: 'yagya_public_site', label: 'सार्वजनिक यज्ञ आश्रम पेज' },
+  { id: 'yagya_seva_management', label: 'यज्ञ सेवा प्रबंधन' },
+  { id: 'vedic_os_access', label: 'वैदिक OS एक्सेस' },
+  { id: 'vedic_os_enterprise', label: 'वैदिक OS एंटरप्राइज़' },
   { id: 'custom_smtp_server', label: 'संस्थागत कस्टम मेलर (Custom SMTP Server)' },
+  { id: 'all_modules_access', label: 'समस्त मॉड्यूल एक्सेस' },
 ];
 
 export function CreatePlanModal({ isOpen, onClose, onSubmit }: CreatePlanModalProps) {
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
-  const [moduleScope, setModuleScope] = useState('LMS');
-  const [priceMonthly, setPriceMonthly] = useState(1999);
-  const [priceYearly, setPriceYearly] = useState(19990);
-  const [maxStudents, setMaxStudents] = useState(500);
-  const [maxCourses, setMaxCourses] = useState(20);
+  const [moduleScope, setModuleScope] = useState('ALL_IN_ONE');
+  const [priceMonthly, setPriceMonthly] = useState(999);
+  const [priceYearly, setPriceYearly] = useState(9990);
+  const [maxUsers, setMaxUsers] = useState(5);
   const [maxStorageMb, setMaxStorageMb] = useState(10240);
   const [description, setDescription] = useState('');
   const [selectedFeatures, setSelectedFeatures] = useState<Record<string, boolean>>({
-    lms_core: true,
-    livekit_classroom: true,
+    vedic_community: true,
+    astrology_basic: true,
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -49,8 +53,7 @@ export function CreatePlanModal({ isOpen, onClose, onSubmit }: CreatePlanModalPr
       moduleScope,
       priceMonthly: Number(priceMonthly),
       priceYearly: Number(priceYearly),
-      maxStudents: Number(maxStudents),
-      maxCourses: Number(maxCourses),
+      maxUsers: Number(maxUsers),
       maxStorageMb: Number(maxStorageMb),
       description,
       features: selectedFeatures,
@@ -84,7 +87,7 @@ export function CreatePlanModal({ isOpen, onClose, onSubmit }: CreatePlanModalPr
                   setName(e.target.value);
                   if (!slug) setSlug(e.target.value.toLowerCase().replace(/\s+/g, '-'));
                 }}
-                placeholder="गुरुकुल आचार्य प्रो"
+                placeholder="ज्योतिष प्रो"
                 className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 focus:outline-none focus:border-amber-500/50"
               />
             </div>
@@ -95,7 +98,7 @@ export function CreatePlanModal({ isOpen, onClose, onSubmit }: CreatePlanModalPr
                 required
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
-                placeholder="lms-acharya-pro"
+                placeholder="jyotish-pro"
                 className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 font-mono focus:outline-none focus:border-amber-500/50"
               />
             </div>
@@ -109,10 +112,10 @@ export function CreatePlanModal({ isOpen, onClose, onSubmit }: CreatePlanModalPr
                 onChange={(e) => setModuleScope(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 focus:outline-none focus:border-amber-500/50"
               >
-                <option value="LMS">LMS (शिक्षा)</option>
-                <option value="CRM">CRM (विक्रय)</option>
-                <option value="BOOKS">BOOKS (जीएसटी बिलिंग)</option>
-                <option value="ALL_IN_ONE">ALL IN ONE (मास्टर सुइट)</option>
+                <option value="ASTROLOGY">ASTROLOGY (ज्योतिष)</option>
+                <option value="YAGYA">YAGYA (यज्ञ आश्रम)</option>
+                <option value="VEDIC_OS">VEDIC OS (वैदिक ऑपरेटिंग सिस्टम)</option>
+                <option value="ALL_IN_ONE">ALL IN ONE (वैदिक मास्टर सुइट)</option>
               </select>
             </div>
             <div>
@@ -137,24 +140,14 @@ export function CreatePlanModal({ isOpen, onClose, onSubmit }: CreatePlanModalPr
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] text-slate-300 mb-1">अधिकतम छात्र (-1 असीमित)</label>
+              <label className="block text-[11px] text-slate-300 mb-1">अधिकतम सदस्य (-1 असीमित)</label>
               <input
                 type="number"
                 required
-                value={maxStudents}
-                onChange={(e) => setMaxStudents(Number(e.target.value))}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 font-mono tabular-nums focus:outline-none focus:border-amber-500/50"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] text-slate-300 mb-1">अधिकतम कोर्सेज</label>
-              <input
-                type="number"
-                required
-                value={maxCourses}
-                onChange={(e) => setMaxCourses(Number(e.target.value))}
+                value={maxUsers}
+                onChange={(e) => setMaxUsers(Number(e.target.value))}
                 className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 font-mono tabular-nums focus:outline-none focus:border-amber-500/50"
               />
             </div>
@@ -176,7 +169,7 @@ export function CreatePlanModal({ isOpen, onClose, onSubmit }: CreatePlanModalPr
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="आधुनिक गुरुकुलों के लिए पूर्ण डिजिटल प्रबंधन"
+              placeholder="ज्योतिष एवं वैदिक OS के लिए पूर्ण डिजिटल योजना"
               className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 focus:outline-none focus:border-amber-500/50"
             />
           </div>
