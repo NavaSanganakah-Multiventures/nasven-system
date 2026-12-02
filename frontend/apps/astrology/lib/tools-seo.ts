@@ -190,24 +190,25 @@ export function buildToolJsonLd(slug: string): Record<string, unknown> {
   const entry = TOOL_SEO_REGISTRY[slug];
   const siteUrl = getSiteUrl();
   const url = `${siteUrl}/tools/${slug}`;
+  const displayName = entry?.title ?? 'वैदिक ज्योतिष उपकरण';
   return {
     '@context': 'https://schema.org',
     '@graph': [
       {
         '@type': 'WebApplication',
-        name: entry?.title ?? slug,
+        name: displayName,
         url,
         applicationCategory: 'UtilitiesApplication',
         operatingSystem: 'All',
         inLanguage: 'hi-IN',
-        description: entry?.description ?? '',
+        description: entry?.description ?? 'NASVEN Jyotish शास्त्रीय वैदिक ज्योतिष गणना उपकरण।',
       },
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'मुख्य पृष्ठ', item: `${siteUrl}/` },
           { '@type': 'ListItem', position: 2, name: 'सभी उपकरण', item: `${siteUrl}/tools` },
-          { '@type': 'ListItem', position: 3, name: entry?.title ?? slug, item: url },
+          { '@type': 'ListItem', position: 3, name: displayName, item: url },
         ],
       },
     ],

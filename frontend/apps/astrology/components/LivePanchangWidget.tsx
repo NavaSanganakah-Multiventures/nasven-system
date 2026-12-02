@@ -11,19 +11,20 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { CalendarDays, Sun, Moon, Clock, ArrowRight, Sunrise, Compass } from 'lucide-react';
 import { calcPanchang } from '@/lib/tools';
-import { getIstDateInfo } from '@/lib/seo';
+import { DEFAULT_DELHI_COORDS, getIstDateInfo } from '@/lib/seo';
 import type { PanchangResult } from '@/lib/types';
 
 export default function LivePanchangWidget() {
   const [panchang, setPanchang] = useState<PanchangResult | null>(null);
   const [loading, setLoading] = useState(true);
-
-  const istInfo = getIstDateInfo();
-  const dateFormatted = `${istInfo.weekdayHindi}, ${istInfo.hindiDate}`;
+  const [dateFormatted, setDateFormatted] = useState('');
 
   useEffect(() => {
     const now = new Date();
-    const { year, month, day } = getIstDateInfo(now);
+    const istInfo = getIstDateInfo(now);
+    setDateFormatted(`${istInfo.weekdayHindi}, ${istInfo.hindiDate}`);
+
+    const { year, month, day } = istInfo;
     const istParts = new Intl.DateTimeFormat('en-GB', {
       timeZone: 'Asia/Kolkata',
       hour: '2-digit',
@@ -39,9 +40,7 @@ export default function LivePanchangWidget() {
       day,
       hour,
       minute,
-      latitude: 28.6139,
-      longitude: 77.209,
-      timezoneOffset: 5.5,
+      ...DEFAULT_DELHI_COORDS,
     })
       .then((res) => {
         if (res.success && res.data) {
@@ -62,7 +61,9 @@ export default function LivePanchangWidget() {
               आज का दैनिक पंचांग व शुभ काल
               {loading && <span className="text-[10px] text-amber-400 animate-pulse">(गणना जारी...)</span>}
             </h3>
-            <p suppressHydrationWarning className="text-[11px] text-amber-300/80">{dateFormatted} • नई दिल्ली समयानुसार</p>
+            <p className="text-[11px] text-amber-300/80">
+              {dateFormatted ? `${dateFormatted} • ` : ''}नई दिल्ली समयानुसार
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-2">

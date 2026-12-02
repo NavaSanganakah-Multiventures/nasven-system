@@ -16,11 +16,13 @@ jobs:
     name: Warm up & Notify Search Engines
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      ASTROLOGY_SITE_URL: ${{ vars.ASTROLOGY_SITE_URL || 'https://astrology.nasven.com' }}
 
     steps:
       - name: Warm up daily IST pages & sitemap
         run: |
-          BASE="https://astrology.nasven.com"
+          BASE="${ASTROLOGY_SITE_URL%/}"
           for path in "/" "/sitemap.xml" "/tools/panchang" "/tools/choghadiya" "/tools/muhurat" "/tools/ephemeris" "/tools/transit"; do
             code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 "${BASE}${path}" || echo "000")
             echo "GET ${path} -> HTTP ${code}"
@@ -34,21 +36,32 @@ jobs:
             echo "INDEXNOW_KEY secret not set; skipping IndexNow push."
             exit 0
           fi
-          curl -sS -X POST "https://api.indexnow.org/indexnow" \
-            -H "Content-Type: application/json; charset=utf-8" \
-            -d "{
-              \"host\": \"astrology.nasven.com\",
-              \"key\": \"${INDEXNOW_KEY}\",
-              \"keyLocation\": \"https://astrology.nasven.com/api/indexnow-key.txt\",
-              \"urlList\": [
-                \"https://astrology.nasven.com/\",
-                \"https://astrology.nasven.com/tools/panchang\",
-                \"https://astrology.nasven.com/tools/choghadiya\",
-                \"https://astrology.nasven.com/tools/muhurat\",
-                \"https://astrology.nasven.com/tools/ephemeris\",
-                \"https://astrology.nasven.com/tools/transit\"
-              ]
-            }" -w "\nIndexNow HTTP %{http_code}\n"
+          python3 - << 'PY'
+          import json, os, urllib.parse, urllib.request
+
+          base = os.environ['ASTROLOGY_SITE_URL'].rstrip('/')
+          host = urllib.parse.urlparse(base).netloc
+          payload = {
+              'host': host,
+              'key': os.environ['INDEXNOW_KEY'],
+              'keyLocation': f'{base}/api/indexnow-key.txt',
+              'urlList': [
+                  f'{base}/',
+                  f'{base}/tools/panchang',
+                  f'{base}/tools/choghadiya',
+                  f'{base}/tools/muhurat',
+                  f'{base}/tools/ephemeris',
+                  f'{base}/tools/transit',
+              ],
+          }
+          req = urllib.request.Request(
+              'https://api.indexnow.org/indexnow',
+              data=json.dumps(payload).encode(),
+              headers={'Content-Type': 'application/json; charset=utf-8'},
+          )
+          with urllib.request.urlopen(req, timeout=15) as resp:
+              print('IndexNow HTTP', resp.status)
+          PY
 
       - name: Notify Google Indexing API v3
         env:
@@ -61,6 +74,7 @@ jobs:
           python3 - << 'PY'
           import base64, json, os, subprocess, tempfile, time, urllib.request, urllib.parse
 
+          base = os.environ['ASTROLOGY_SITE_URL'].rstrip('/')
           sa = json.loads(os.environ['GOOGLE_INDEXING_SA_JSON'])
           now = int(time.time())
           header = base64.urlsafe_b64encode(json.dumps({'alg': 'RS256', 'typ': 'JWT'}).encode()).rstrip(b'=').decode()
@@ -93,12 +107,12 @@ jobs:
               access_token = json.loads(resp.read().decode())['access_token']
 
           urls = [
-              'https://astrology.nasven.com/',
-              'https://astrology.nasven.com/tools/panchang',
-              'https://astrology.nasven.com/tools/choghadiya',
-              'https://astrology.nasven.com/tools/muhurat',
-              'https://astrology.nasven.com/tools/ephemeris',
-              'https://astrology.nasven.com/tools/transit',
+              f'{base}/',
+              f'{base}/tools/panchang',
+              f'{base}/tools/choghadiya',
+              f'{base}/tools/muhurat',
+              f'{base}/tools/ephemeris',
+              f'{base}/tools/transit',
           ]
           for u in urls:
               req = urllib.request.Request(

@@ -1,12 +1,6 @@
 import { getAstroApiBaseUrl } from '@/lib/api-client';
-import { getIstDateInfo } from '@/lib/seo';
+import { DEFAULT_DELHI_COORDS, getIstDateInfo } from '@/lib/seo';
 import type { ApiEnvelope, PanchangResult } from '@/lib/types';
-
-const DELHI_COORDS = {
-  latitude: 28.6139,
-  longitude: 77.209,
-  timezoneOffset: 5.5,
-};
 
 export interface ChoghadiyaSlot {
   name: string;
@@ -35,12 +29,20 @@ async function postServerAstro<T>(path: string, body: Record<string, unknown>): 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
       cache: 'no-store',
-      signal: AbortSignal.timeout(2500),
+      signal: AbortSignal.timeout(5000),
     });
-    if (!res.ok) return null;
-    const json = (await res.json()) as ApiEnvelope<T>;
-    return json.success && json.data ? json.data : null;
-  } catch {
+    if (!res.ok) {
+      console.error(`[server-daily] ${path} returned HTTP ${res.status}`);
+      return null;
+    }
+    const json = (await res.json()) as Partial<ApiEnvelope<T>> | null;
+    if (!json || typeof json !== 'object' || !json.success || !json.data) {
+      console.error(`[server-daily] ${path} returned unexpected envelope`);
+      return null;
+    }
+    return json.data;
+  } catch (err) {
+    console.error(`[server-daily] ${path} failed:`, err instanceof Error ? err.message : err);
     return null;
   }
 }
@@ -53,7 +55,7 @@ export async function fetchTodayDelhiPanchang(): Promise<PanchangResult | null> 
     day,
     hour: 6,
     minute: 0,
-    ...DELHI_COORDS,
+    ...DEFAULT_DELHI_COORDS,
   });
 }
 

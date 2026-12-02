@@ -1,10 +1,21 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import ToolShell from '@/components/ToolShell';
 import { calcAdvancedMuhurta } from '@/lib/tools';
 import type { AdvancedMuhurtaData, ChoghadiyaSlot } from '@/lib/server-daily';
 import { Sun, Moon } from 'lucide-react';
+
+function isValidMuhurtaData(val: unknown): val is AdvancedMuhurtaData {
+  if (!val || typeof val !== 'object') return false;
+  const obj = val as Record<string, unknown>;
+  return (
+    typeof obj.sunrise === 'string' &&
+    typeof obj.sunset === 'string' &&
+    Boolean(obj.timings && typeof obj.timings === 'object') &&
+    Array.isArray(obj.dayChoghadiya)
+  );
+}
 
 function formatTime(iso: string): string {
   try {
@@ -71,24 +82,28 @@ export default function ChoghadiyaToolClient({
   istMonth: number;
   istDay: number;
 }) {
+  const [selectedDate, setSelectedDate] = useState(istIsoDate);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [data, setData] = useState<AdvancedMuhurtaData | null>(initialData);
+  const reqIdRef = useRef(0);
 
   const run = async (params: { year: number; month: number; day: number }) => {
+    const reqId = ++reqIdRef.current;
     setLoading(true);
     setError('');
     try {
       const res = await calcAdvancedMuhurta(params);
-      if (res.success && res.data) {
-        setData(res.data as AdvancedMuhurtaData);
+      if (reqId !== reqIdRef.current) return;
+      if (res.success && isValidMuhurtaData(res.data)) {
+        setData(res.data);
       } else {
         setError(res.error?.message || 'गणना विफल रही।');
       }
     } catch {
-      setError('सर्वर से संपर्क नहीं हो सका।');
+      if (reqId === reqIdRef.current) setError('सर्वर से संपर्क नहीं हो सका।');
     } finally {
-      setLoading(false);
+      if (reqId === reqIdRef.current) setLoading(false);
     }
   };
 
@@ -97,7 +112,7 @@ export default function ChoghadiyaToolClient({
     let cancelled = false;
     calcAdvancedMuhurta({ year: istYear, month: istMonth, day: istDay })
       .then((res) => {
-        if (!cancelled && res.success && res.data) {
+        if (!cancelled && res.success && isValidMuhurtaData(res.data)) {
           setData(res.data);
         }
       })
@@ -119,9 +134,11 @@ export default function ChoghadiyaToolClient({
         <input
           id="choghadiya-date"
           type="date"
-          defaultValue={istIsoDate}
+          value={selectedDate}
           onChange={(e) => {
-            const [y, m, d] = e.target.value.split('-').map(Number);
+            const val = e.target.value;
+            setSelectedDate(val);
+            const [y, m, d] = val.split('-').map(Number);
             if (y && m && d) {
               run({ year: y, month: m, day: d });
             }

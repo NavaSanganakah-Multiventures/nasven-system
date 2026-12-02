@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import ToolShell from '@/components/ToolShell';
 import BirthDetailsForm from '@/components/BirthDetailsForm';
 import { calcPanchang } from '@/lib/tools';
+import { DEFAULT_DELHI_COORDS } from '@/lib/seo';
 import type { PanchangResult, BirthInput } from '@/lib/types';
 
 function fmtTime(iso: string | null): string {
@@ -34,20 +35,22 @@ export default function PanchangToolClient({
 
   useEffect(() => {
     if (initialResult) return;
+    let cancelled = false;
     calcPanchang({
       year: istYear,
       month: istMonth,
       day: istDay,
       hour: 6,
       minute: 0,
-      latitude: 28.6139,
-      longitude: 77.209,
-      timezoneOffset: 5.5,
+      ...DEFAULT_DELHI_COORDS,
     })
       .then((res) => {
-        if (res.success && res.data) setResult(res.data);
+        if (!cancelled && res.success && res.data) setResult(res.data);
       })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [initialResult, istYear, istMonth, istDay]);
 
   const run = async (birth: BirthInput) => {

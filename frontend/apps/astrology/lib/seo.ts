@@ -12,6 +12,12 @@ export function getSiteUrl(): string {
   }
 }
 
+export const DEFAULT_DELHI_COORDS = {
+  latitude: 28.6139,
+  longitude: 77.209,
+  timezoneOffset: 5.5,
+} as const;
+
 export function getMetadataBase(): URL {
   return new URL(getSiteUrl());
 }
