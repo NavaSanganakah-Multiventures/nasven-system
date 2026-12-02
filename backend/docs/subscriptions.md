@@ -192,7 +192,7 @@ Nasven features an enterprise-grade multi-tier licensing and subscription engine
 * Every successful subscription writes a `PAID` receipt to `billing_invoices` with `source_module = 'subscriptions'` and `source_ref_id = organization_subscriptions.id`.
 * Amount semantics are unchanged from the previous Books ledger: `subtotal_amount` = plan price, `tax_amount` = 18% GST, `total_amount` = plan price, `paid_amount` = plan price.
 * The receipt insert is best-effort and never blocks subscription activation; failures are logged as `SUB-INVOICE-WARN`.
-* Migration `0058_core_billing_invoices.sql` also copies historical `books_invoices` rows whose `source_module = 'subscriptions'`, so GST receipt history survives the Phase D4 Books retirement.
+* Migration `0058_core_billing_invoices.sql` also copies historical `books_invoices` rows whose `source_module = 'subscriptions'`, so GST receipt history survived the Phase D4 Books table retirement.
 * `billing_invoices` is additive and Neon PostgreSQL-only; no Cloudflare D1 binding is used.
 
 ---

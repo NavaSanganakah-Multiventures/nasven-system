@@ -255,14 +255,18 @@ async function main() {
     );
 
     const linkRes = await db.query(
-      `SELECT crm_contact_id FROM mobile_sync_records
+      `SELECT id FROM mobile_sync_records
         WHERE org_id = $1 AND app_name = 'astrology_offline'
           AND table_name = 'clients' AND id = $2 LIMIT 1`,
       [orgId, CLIENT_ID]
     );
+    const retiredCrm = await db.query(
+      `SELECT 1 FROM information_schema.tables
+        WHERE table_schema = 'public' AND table_name = 'crm_contacts' LIMIT 1`
+    );
     assert(
-      linkRes.rows.length === 1 && linkRes.rows[0].crm_contact_id === null,
-      'Synced mobile client stays in mobile_sync_records with no CRM auto-link'
+      linkRes.rows.length === 1 && retiredCrm.rows.length === 0,
+      'Synced mobile client stays in mobile_sync_records and the retired crm_contacts table is absent'
     );
 
     const pull1 = await req(`/api/v1/mobile/sync/pull?orgId=${orgId}`, { token });

@@ -55,14 +55,22 @@
 | `10-hyper-scale-performance.md` | Hyper-scale performance & billion-record laws (B-Tree RAM bounds, partitioning, async worker) |
 | `11-disaster-recovery.md` | Sovereign disaster recovery & encrypted backups (3-2-1 R2 vault, 1-command restore) |
 | `12-vedic-enterprise-operating-system.md` | Vedic Knowledge, Upanishads, Shad-Darshana & V-OS (Jyotish, Panchakosha/Triguna, Vastu, Paninian CFG & Cultural Integrity) |
-| `13-marketplace-and-extensions-framework.md` | `[DEPRECATED — Removal Phases D1–D4; archived post-D4]` Legacy Marketplace & Extensions Framework |
-| `14-autonomous-agents.md` | `[DEPRECATED — Removal Phases D1–D4; archived post-D4]` Legacy AI Staff Automation Framework |
 | `15-observability.md` | Metrics, logs, correlation ids, `/metrics` lockdown, alerts (one stack only) |
-| `16-client-portal.md` | `[DEPRECATED — Removal Phases D1–D4; archived post-D4]` Legacy Client Portal Module |
 | `17-sovereign-offline-mobile-sync.md` | Sovereign Offline Mobile Architecture & Sync Protocol (`astrology_offline`, 100% offline-first, AES-256-GCM, delta sync) |
 | `18-runtime-portability.md` | Dual Runtime & Portability (`workers` and `node-vps`, adapter boundary under `core/adapters/`, Python/PDF & Next.js portability) |
 | `19-no-secrets-in-repo.md` | No secrets in git history, secret scan rules, rotation & allowlist policy |
 | `20-corporate-compliance-and-vedic-iks.md` | Corporate Registration (`OPC` + `NIC 62011` + `DPIIT`), Disclaimers, Vedic Focus & Phased Non-Vedic Decommissioning Law |
+
+### Archived rules (`rules/archive/`, Phase D4)
+
+Non-active historical records. They are retained for audit only and MUST NOT be
+used as authority for new work:
+
+| File | Former topic | Successor |
+| ---- | ------------ | --------- |
+| `archive/13-marketplace-and-extensions-framework.md` | Legacy Marketplace & Extensions | `08-ai-governance.md`, `12-vedic-enterprise-operating-system.md` |
+| `archive/14-autonomous-agents.md` | Legacy runtime AI Staff | `08-ai-governance.md` §2.3–2.4, `06-code-quality.md` |
+| `archive/16-client-portal.md` | Legacy Client Portal | `03-infrastructure-vps.md`, `17-sovereign-offline-mobile-sync.md` |
 
 ## 4. Enforcement (नियम लागू करना)
 

@@ -1,9 +1,10 @@
-> **STATUS: DEPRECATED / REMOVED IN PHASE D3** — The `/api/v1/portal` Client Portal backend module (`modules/portal/*`) was decommissioned under Constitutional Rule 20 (`Vedic / IKS + Core Platform` focus). Retained strictly as historical API/schema reference until Phase D4 table retirement.
+> **STATUS: DEPRECATED / REMOVED IN PHASE D3** — The `/api/v1/portal` Client Portal backend module (`modules/portal/*`) was decommissioned under Constitutional Rule 20 (`Vedic / IKS + Core Platform` focus). Retained strictly as historical API/schema reference after Phase D4 table retirement.
+> **Phase D4:** all non-Vedic tables referenced here were dropped by migration `0060_retire_non_vedic_tables.sql`; this document is historical reference only.
 
 # Client Portal — Module Guide & API
 
 **Module:** `backend/services/core-api/src/modules/portal/`
-**Rules:** `rules/16-client-portal.md` (placement, client-owned exception, credential custody), Rule 04, 07, 10, 15
+**Rules (historical):** `rules/archive/16-client-portal.md` (archived in D4), Rule 04, 07, 10, 15
 **Blueprint:** `NASVEN-ARCH-PORTAL-v2.0` (Director-approved, 11 November 2026)
 **Mounted at:** `/api/v1/portal`
 **Access:** Dual-mode RBAC (`authMiddleware` + `portalRbacMiddleware`): Superadmin can act across all clients (?orgId=...); Client Organization OWNER/ADMIN is mathematically scoped to their own `orgId`. Offboard is strictly Director/Superadmin Human-Only.

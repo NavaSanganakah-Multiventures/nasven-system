@@ -111,7 +111,7 @@ When developing locally or reviewing a specific frontend application without run
    - Multi-Tenancy: Every operational table MUST include `org_id UUID` with composite B-Tree indexes (`INDEX (org_id, created_at DESC)`).
 5. **Additive Database Migrations:** Non-breaking additive migrations only (`ADD COLUMN IF NOT EXISTS`).
 6. **Code Modularity Constraint (Rule 12):** No single file in the backend may exceed **250 lines**. Strictly adhere to the Single Responsibility Principle.
-7. **Mandatory Real-Time API Documentation (Rule 13):** Whenever an endpoint is added or modified, update `backend/docs/<module>.md` in the exact same turn with URL, Method, Headers, Request Body, and Success/Error JSON payloads.
+7. **Mandatory Real-Time API Documentation (`rules/08-ai-governance.md` §2.3):** Whenever an endpoint is added or modified, update `backend/docs/<module>.md` in the exact same turn with URL, Method, Headers, Request Body, and Success/Error JSON payloads.
 8. **Sovereign In-Database Cross-Module Mesh Law (Rule 09):**
    - Strictly reject Zoho's fragmented, siloed multi-database model with lagging webhooks and duplicate records.
    - All modules (LMS, Books, CRM, Astrology, Desk, Yagya) operate on the single unified PostgreSQL database via zero-copy relational linking and sub-millisecond atomic transactions.
@@ -124,7 +124,7 @@ When developing locally or reviewing a specific frontend application without run
    - Every operational table MUST include `org_id UUID` with composite B-Tree indexes (`INDEX (org_id, created_at DESC)`) to bound RAM search depth to 3-4 hops (~0.1-0.2ms lookup), sustaining billions (अरबों) of records without performance degradation.
    - High-volume transactional tables leverage PostgreSQL Declarative Partitioning (Hash by `org_id` or Range by `created_at`).
    - Heavy compute tasks (PDFs, OCR, bulk exports, AI) are dispatched to the standalone Python FastAPI Heavy Worker (`HTTP 202 Accepted`), preserving primary database availability.
-11. **Mandatory Real-Time README.md Synchronization Duty (Rule 14):**
+11. **Mandatory Real-Time README.md Synchronization Duty (`rules/08-ai-governance.md` §2.4):**
    - Whenever architectural laws, new modules, major capabilities, or constitutional rules are added, modified, or refactored, the developer/AI MUST immediately update the root `README.md` in the exact same turn to reflect system architecture, active services, and operational guides.
 
 ---

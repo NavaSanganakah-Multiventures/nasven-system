@@ -109,8 +109,8 @@ async function processPushItem(
   }
 
   if (decision.kind === 'UPSERT') {
-    // Phase D1: mobile sync no longer auto-links into crm_contacts. The legacy
-    // `crm_contact_id` column remains nullable until the Phase D4 safe-drop.
+    // Phase D4: mobile sync stores clients in mobile_sync_records only; the
+    // legacy `crm_contact_id` column and crm_contacts table were dropped.
     await q(
       `INSERT INTO mobile_sync_records
          (org_id, app_name, table_name, id, owner_user_id, device_id, payload,

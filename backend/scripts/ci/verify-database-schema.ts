@@ -30,25 +30,7 @@ const REQUIRED_TABLES = [
   'organization_subscriptions',
   'organization_smtp_settings',
   'billing_invoices',
-  // LMS & School ERP Suite
-  'lms_courses',
-  'lms_batches',
-  'lms_batch_students',
-  'lms_daily_attendance',
-  'lms_timetable_slots',
-  'lms_exam_grades',
-  'lms_school_announcements',
-  'lms_scholar_register',
-  'lms_transfer_certificates',
-  'lms_student_certificates',
-  // CRM, Books, Desk, Jobs
-  'crm_contacts',
-  'crm_deals',
-  'crm_activities',
-  'books_invoices',
-  'books_payments',
-  'desk_tickets',
-  'desk_ticket_messages',
+  // Jobs (retired SaaS module tables are asserted absent below)
   'system_jobs',
   // Hosting Panel
   'hosting_domains',
@@ -67,9 +49,6 @@ const REQUIRED_TABLES = [
   'enterprise_muhurta_logs',
   // Central Security Audit Suite
   'security_audit_logs',
-  // AI Copilot Chat Engine (Migration 0039)
-  'ai_chat_conversations',
-  'ai_chat_messages',
   // Astrology Consultancy & Appointments (Migration 0053)
   'astrology_consultation_services',
   'astrology_appointments',
@@ -78,25 +57,47 @@ const REQUIRED_TABLES = [
   'sync_audit_logs',
 ];
 
+// Phase D4 (migration 0060): retired non-Vedic tables MUST be absent.
+// `event_outbox`, `subscription_plans` (and its deactivated plan_lms_* rows)
+// and the Vedic `ashram_seva_bookings` table are deliberately retained.
+const RETIRED_TABLES = [
+  'crm_contacts', 'crm_deals', 'crm_activities',
+  'books_invoices', 'books_payments',
+  'desk_tickets', 'desk_ticket_messages',
+  'lms_student_profiles', 'lms_courses', 'lms_course_modules',
+  'lms_course_lessons', 'lms_enrollments', 'lms_lesson_progress',
+  'lms_gamification_profiles', 'lms_gamification_logs', 'lms_student_badges',
+  'lms_live_sessions', 'lms_live_attendees', 'lms_live_polls', 'lms_live_poll_votes',
+  'lms_doubts', 'lms_doubt_answers', 'lms_quizzes', 'lms_quiz_questions',
+  'lms_quiz_attempts', 'lms_student_notes', 'lms_learning_paths',
+  'lms_batches', 'lms_batch_students', 'lms_daily_attendance',
+  'lms_timetable_slots', 'lms_exam_grades', 'lms_school_announcements',
+  'lms_scholar_register', 'lms_transfer_certificates', 'lms_student_certificates',
+  'marketplace_extensions', 'organization_extensions', 'extension_activity_logs',
+  'portal_connections', 'portal_projects', 'portal_runs', 'portal_audit_log',
+  'portal_milestones', 'portal_task_lists', 'portal_tasks', 'portal_issues',
+  'portal_timelogs', 'portal_intake_responses', 'portal_requests',
+  'portal_quotes', 'portal_payments',
+  'org_ai_settings', 'agent_policies', 'policy_versions', 'policy_runs',
+  'agent_actions', 'action_outcomes', 'approval_requests',
+  'ai_chat_conversations', 'ai_chat_messages',
+  'messaging_opt_outs', 'messaging_consents', 'message_dispatch_log',
+  'social_conversations', 'social_messages', 'call_sessions',
+  'marketing_forms', 'marketing_submissions',
+];
+
+// Legacy FK columns on retained tables, dropped by migration 0060.
+const RETIRED_COLUMNS = [
+  ['astrology_appointments', 'crm_contact_id'],
+  ['mobile_sync_records', 'crm_contact_id'],
+] as const;
+
 // Tables that MUST enforce org_id for multi-tenancy isolation
 const MULTI_TENANT_TABLES = [
   'organization_members',
   'organization_subscriptions',
   'organization_smtp_settings',
   'billing_invoices',
-  'lms_courses',
-  'lms_batches',
-  'lms_school_announcements',
-  'lms_scholar_register',
-  'lms_transfer_certificates',
-  'lms_student_certificates',
-  'crm_contacts',
-  'crm_deals',
-  'crm_activities',
-  'books_invoices',
-  'books_payments',
-  'desk_tickets',
-  'desk_ticket_messages',
   'system_jobs',
   'media_files',
   'organization_api_keys',
@@ -106,8 +107,6 @@ const MULTI_TENANT_TABLES = [
   'user_triguna_profiles',
   'enterprise_muhurta_logs',
   'security_audit_logs',
-  'ai_chat_conversations',
-  'ai_chat_messages',
   'astrology_consultation_services',
   'astrology_appointments',
   'mobile_sync_records',
@@ -119,29 +118,13 @@ const EXPECTED_INDEXES = [
   'idx_orgs_slug',
   'idx_users_email',
   'idx_org_members_lookup',
-  'idx_crm_org_created',
-  'idx_courses_marketplace',
-  'idx_batches_org_active',
-  'idx_daily_attendance_batch_date',
   'idx_yagya_sankalps_status_created',
-  'idx_books_invoices_org_status',
-  'idx_books_invoices_contact',
-  'idx_books_payments_org_created',
   'idx_org_api_keys_org',
   'idx_org_webhooks_org',
   'idx_vastu_zones_org',
   'idx_triguna_profiles_org',
   'idx_muhurta_logs_org',
   'idx_security_audit_org',
-  'idx_desk_tickets_contact',
-  'idx_ai_chat_conv_org_user',
-  'idx_ai_chat_msg_conv',
-  'idx_lms_batch_students_contact',
-  'idx_ext_logs_contact',
-  'idx_crm_org_phone',
-  'idx_ext_logs_org_recipient',
-  'idx_ext_logs_org_sender',
-  'idx_crm_activities_org_contact',
   'idx_astro_consult_services_org',
   'idx_astro_appointments_org_created',
   'idx_billing_invoices_org_created',
@@ -199,6 +182,31 @@ async function verifyDatabaseSchema() {
       } else {
         items.push({ name: t, category: 'Table', status: 'UNMATCHED', details: 'Missing from database schema' });
         errors++;
+      }
+    }
+
+    // 2b. Phase D4: retired non-Vedic tables and legacy FK columns must be gone.
+    console.log('2b. Verifying retired non-Vedic tables are absent...');
+    for (const t of RETIRED_TABLES) {
+      if (liveTables.has(t)) {
+        items.push({ name: t, category: 'Retired', status: 'UNMATCHED', details: 'Retired table still present (migration 0060 pending)' });
+        errors++;
+      } else {
+        items.push({ name: t, category: 'Retired', status: 'MATCHED' });
+      }
+    }
+    const legacyColsRes = await db.query(`
+      SELECT table_name, column_name FROM information_schema.columns
+      WHERE table_schema = 'public' AND column_name = 'crm_contact_id'
+    `);
+    const legacyColumns = new Set(legacyColsRes.rows.map((r: any) => `${r.table_name}.${r.column_name}`));
+    for (const [table, column] of RETIRED_COLUMNS) {
+      const key = `${table}.${column}`;
+      if (legacyColumns.has(key)) {
+        items.push({ name: key, category: 'Retired', status: 'UNMATCHED', details: 'Legacy CRM column still present' });
+        errors++;
+      } else {
+        items.push({ name: key, category: 'Retired', status: 'MATCHED' });
       }
     }
 

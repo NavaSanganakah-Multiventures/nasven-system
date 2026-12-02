@@ -114,7 +114,7 @@ Those exist in `nasven-system`'s CRM. This is a pocket diary, not an ERP.
 | 9 | `feat/mobile-backup` | JSON export/import | 3 |
 
 Each stays inside 400 lines and 8 files, and every file inside 250 lines — the
-repository's own PR limits (`rules/14-autonomous-agents.md` §9.3 and
+repository's own PR limits (`rules/08-ai-governance.md` §2.3 and
 `rules/06-code-quality.md` Rule 12). Where a screen will not fit, split the
 widget from the logic rather than raising the cap.
 

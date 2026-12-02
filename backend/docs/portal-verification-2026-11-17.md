@@ -1,4 +1,5 @@
-> **STATUS: DEPRECATED / REMOVED IN PHASE D3** — Legacy Client Portal (`modules/portal/*` and `frontend/apps/portal`) has been decommissioned under Constitutional Rule 20. Retained as historical note until Phase D4 table retirement.
+> **STATUS: DEPRECATED / REMOVED IN PHASE D3** — Legacy Client Portal (`modules/portal/*` and `frontend/apps/portal`) has been decommissioned under Constitutional Rule 20. Retained as historical note after Phase D4 table retirement.
+> **Phase D4:** all non-Vedic tables referenced here were dropped by migration `0060_retire_non_vedic_tables.sql`; this document is historical reference only.
 
 # Client Portal — Verification Note (P0)
 

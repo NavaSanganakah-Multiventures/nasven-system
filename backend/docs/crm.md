@@ -1,6 +1,7 @@
 # CRM Module API Documentation
 
-> **Status: DEPRECATED / REMOVED IN PHASE D3** — The `/api/v1/crm/*` HTTP router and `backend/services/core-api/src/modules/crm/` code were retired and removed in Phase **D3** (`Rule 20 §4.2`). Legacy `crm_contacts`, `crm_deals`, and `crm_activities` PostgreSQL tables remain untouched until Phase **D4** (`Rule 04 §7`).
+> **Status: DEPRECATED / REMOVED IN PHASE D3** — The `/api/v1/crm/*` HTTP router and `backend/services/core-api/src/modules/crm/` code were retired and removed in Phase **D3** (`Rule 20 §4.2`). Legacy `crm_contacts`, `crm_deals`, and `crm_activities` PostgreSQL tables were dropped in Phase **D4** (`Rule 04 §7`).
+> **Phase D4:** all non-Vedic tables referenced here were dropped by migration `0060_retire_non_vedic_tables.sql`; this document is historical reference only.
 
 **Module:** `/api/v1/crm` *(unmounted in Phase D3)*  
 **Brand:** NASVEN  

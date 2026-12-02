@@ -1,4 +1,5 @@
-> **STATUS: DEPRECATED / REMOVED IN PHASE D3** — The `/api/v1/books` backend module was decommissioned under Constitutional Rule 20 (`Vedic / IKS + Core Platform` focus). Billing invoice records migrated to the Core Platform `/api/v1/subscriptions/invoices` engine (`billing_invoices`). Retained strictly as historical schema/API reference until Phase D4 table retirement.
+> **STATUS: DEPRECATED / REMOVED IN PHASE D3** — The `/api/v1/books` backend module was decommissioned under Constitutional Rule 20 (`Vedic / IKS + Core Platform` focus). Billing invoice records migrated to the Core Platform `/api/v1/subscriptions/invoices` engine (`billing_invoices`). Retained strictly as historical schema/API reference after Phase D4 table retirement.
+> **Phase D4:** all non-Vedic tables referenced here were dropped by migration `0060_retire_non_vedic_tables.sql`; this document is historical reference only.
 
 # Books & GST Invoicing Module Specification
 

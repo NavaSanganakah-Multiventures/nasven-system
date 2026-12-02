@@ -60,8 +60,6 @@ export interface MobileSyncRecordRow {
   is_deleted: boolean;
   client_created_at: string | Date;
   client_updated_at: string | Date;
-  /** @deprecated Legacy nullable column, unused since Phase D1; dropped in D4. */
-  crm_contact_id: string | null;
   created_at: string | Date;
   updated_at: string | Date;
 }

@@ -90,7 +90,7 @@ export class SystemController {
    */
   public static async listTenants(c: Context) {
     try {
-      // Bounded, searchable listing (Rule 16 §10.3, Rule 17 §9). Test residue is
+      // Bounded, searchable listing (Rule 17 §9). Test residue is
       // excluded unless it is asked for by name, so the console shows clients.
       const q = (c.req.query('q') || '').trim();
       const includeTest = c.req.query('includeTest') === 'true';
