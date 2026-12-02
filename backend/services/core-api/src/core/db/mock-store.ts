@@ -131,7 +131,7 @@ export class MockDatabaseStore {
     const filtered = allRows.filter((r) => {
       if (sql.includes('is_deleted = FALSE') && r.is_deleted === true) return false;
       if (sql.includes('is_used = FALSE') && r.is_used === true) return false;
-      if (!/\sOR\s/i.test(sql) && ((sql.includes('is_active = TRUE') && r.is_active === false) || (sql.includes('is_public = TRUE') && r.is_public === false))) return false;
+      if (!/\sOR\s/i.test(sql.replace(/\([^()]*\)/g, ' ')) && ((sql.includes('is_active = TRUE') && r.is_active === false) || (sql.includes('is_public = TRUE') && r.is_public === false))) return false;
       for (let i = 0; i < params.length; i++) {
         const p = params[i];
         const pIdx = i + 1;
