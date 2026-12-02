@@ -53,7 +53,7 @@ Sever all active imports and SQL dependencies inside retained modules so Vedic a
    - `books` (`IMPLEMENTED`): app folder, `dev:books` script, PM2 process, Caddy site, dependabot directory and CI audit hook removed; corporate-site product card, account copy and worker docs updated.
 2. `test:portal-*` npm aliases (`IMPLEMENTED`): removed from `package.json`; the backend portal tests stay until D3 and CI invokes them directly.
 3. Orphaned `frontend/apps/admin/components/admin/views/portal/*` helpers (`IMPLEMENTED`): deleted (the panel itself was removed in D1).
-4. Plan-catalog scope rebrand (`PLANNED`): replace the `LMS` default scope and `lms-community-free` fallback in the subscription catalog with Vedic/core vocabulary, including the mock seeds and docs.
+4. Plan-catalog rebrand (`PARTIAL`): migration `0059_vedic_plan_catalog.sql` installs the six-plan Vedic catalog, rebrands the existing free/master rows in place, deactivates the legacy LMS paid plans, and changes the default scope to `ALL_IN_ONE`; backend feature gates, quota fallback and integration tests are updated. Remaining follow-ups: sandbox mock seeds, API/schema docs, and the admin console scope/feature vocabulary.
 
 ### Phase D3 — Backend Modules, Routes & Legacy Tests Removal (`PLANNED`)
 1. Unmount `crm`, `books`, `lms`, `desk`, `marketplace`, `calls`, `social`, `marketing`, `portal`, `ai-staff` from `backend/services/core-api/src/index.ts`.

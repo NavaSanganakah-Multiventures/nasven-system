@@ -47,7 +47,7 @@ export class PlansAdminController {
     }
 
     const planId = b.planId || `plan_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-    const moduleScope = (b.moduleScope || 'LMS').toUpperCase();
+    const moduleScope = (b.moduleScope || 'ALL_IN_ONE').toUpperCase();
     const priceMonthly = b.priceMonthly !== undefined ? Number(b.priceMonthly) : (b.price !== undefined ? Number(b.price) : 0);
     const priceYearly = b.priceYearly !== undefined ? Number(b.priceYearly) : (b.price !== undefined ? Number(b.price) * 10 : 0);
     const maxStudents = b.maxStudents !== undefined ? Number(b.maxStudents) : (b.quotas?.max_students !== undefined ? Number(b.quotas.max_students) : 50);

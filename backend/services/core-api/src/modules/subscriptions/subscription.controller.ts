@@ -47,11 +47,15 @@ export class SubscriptionController {
 
       let planInfo = subRes.rows[0];
       if (!planInfo) {
-        const freeRes = await db.query("SELECT * FROM subscription_plans WHERE slug = 'lms-community-free' LIMIT 1");
+        const freeRes = await db.query(
+          `SELECT * FROM subscription_plans
+           WHERE price_monthly = 0 AND is_active = TRUE
+           ORDER BY sort_order ASC LIMIT 1`
+        );
         const defaultFree = freeRes.rows[0] || {};
         planInfo = {
-          plan_name: defaultFree.name || 'Community Free',
-          plan_slug: defaultFree.slug || 'lms-community-free',
+          plan_name: defaultFree.name || 'Vedic Community (Free)',
+          plan_slug: defaultFree.slug || 'vedic-community-free',
           status: 'ACTIVE',
           max_users: defaultFree.max_users || 2,
           plan_features: defaultFree.features || {},
@@ -71,7 +75,8 @@ export class SubscriptionController {
 
       // Phase D1: Core quota counts the organization_members mesh only. The
       // retired LMS tables are never queried. The `students`/`courses` keys stay
-      // as unlimited compatibility shims until the LMS app is removed in D2.
+      // as unlimited compatibility shims until the backend LMS module is
+      // retired in D3.
       const memberCountRes = await db.query(
         'SELECT COUNT(*) FROM organization_members WHERE org_id = $1 AND is_active = TRUE',
         [orgId]
