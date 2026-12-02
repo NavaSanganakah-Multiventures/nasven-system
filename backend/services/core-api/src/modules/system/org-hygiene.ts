@@ -1,6 +1,6 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Organization Hygiene — test-residue detection (Rule 16 §11.1, Rule 17 §3)
+ * Organization Hygiene — test-residue detection (Rule 17 §3)
  *
  * The test suites create a real organization on every run, through
  * `POST /auth/register` with an `orgName` such as "Plivo Enterprise Org 1k2j3".

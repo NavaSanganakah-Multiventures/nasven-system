@@ -197,7 +197,7 @@ export const env = {
     : [],
   ADMIN_EMERGENCY_KEY: process.env.ADMIN_EMERGENCY_KEY || '',
 
-  // Client Portal Credential Vault (Rule 16 §3)
+  // Legacy Client Portal credential key — retained only for env compatibility (portal retired in D3)
   // Master key for AES-256-GCM at rest. Generate with 'openssl rand -hex 32'
   // and keep it ONLY in the root-owned VPS .env (chmod 600).
   get PORTAL_ENCRYPTION_KEY(): string {

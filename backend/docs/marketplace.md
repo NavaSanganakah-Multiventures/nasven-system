@@ -1,4 +1,5 @@
-> **STATUS: DEPRECATED / REMOVED IN PHASE D3** — The `/api/v1/marketplace` backend module (extensions, Plivo telephony, WhatsApp/Arattai providers) was decommissioned under Constitutional Rule 20 (`Vedic / IKS + Core Platform` focus). Retained strictly as historical API/schema reference until Phase D4 table retirement.
+> **STATUS: DEPRECATED / REMOVED IN PHASE D3** — The `/api/v1/marketplace` backend module (extensions, Plivo telephony, WhatsApp/Arattai providers) was decommissioned under Constitutional Rule 20 (`Vedic / IKS + Core Platform` focus). Retained strictly as historical API/schema reference after Phase D4 table retirement.
+> **Phase D4:** all non-Vedic tables referenced here were dropped by migration `0060_retire_non_vedic_tables.sql`; this document is historical reference only.
 
 # Marketplace & Extension Ecosystem API Documentation
 

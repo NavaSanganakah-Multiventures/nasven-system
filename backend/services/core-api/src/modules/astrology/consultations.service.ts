@@ -124,8 +124,8 @@ export async function createAppointment(
   const feePaise = Number(svc.fee_paise || 0);
   const paymentStatus = feePaise === 0 ? 'FREE' : 'PENDING';
 
-  // Phase D1: client contact fields live directly on astrology_appointments.
-  // No CRM row is created and no crm_contact_id is written.
+  // Phase D4: client contact fields live directly on astrology_appointments;
+  // the retired crm_contacts table and crm_contact_id column are gone.
   const inserted = await db.query<AppointmentRow>(
     `INSERT INTO astrology_appointments (
        org_id, service_id, user_id, token, client_name, phone, email,

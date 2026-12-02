@@ -61,14 +61,14 @@
 6. Migration PRs also need the definition-of-done from Rule 06 §5.2: the fresh-install
    chain (schema → migrations → indexes) must pass locally before merge.
 
-## 7. Non-Vedic Table Deprecation & Safe Drop Protocol (`PLANNED` Execution)
+## 7. Non-Vedic Table Deprecation & Safe Drop Protocol (`ARTIFACTS IMPLEMENTED`, live apply gated)
 
 To retire legacy non-Vedic modules (`crm`, `books`, `lms`, `desk`, `marketplace`,
 `calls`, `social`, `marketing`, `portal`, `ai-staff`) cleanly per Rule 20 §4 without
 breaking checksums or active Vedic services, every `DROP` migration MUST pass all
 four gates:
 
-1. **Historical Immutability Preserved:** Already-applied migrations (`0001–0057`)
+1. **Historical Immutability Preserved:** Already-applied migrations (`0001–0059`)
    remain untouched so `_schema_migrations` SHA-256 verification never drifts.
 2. **Gate 1 — Application Decoupled First:** Zero active TypeScript/Dart queries,
    foreign-key inserts, routes, or CI suites in `auth`, `astrology`, `vedic-os`,
@@ -82,4 +82,10 @@ four gates:
    same PR with synchronized `backend/shared/database/schema.sql`,
    `backend/shared/database/indexes.sql`, and `backend/scripts/ci/verify-database-schema.ts`,
    and pass the full fresh-install chain + `ci:verify-db` locally and in CI.
+   Phase D4 landed these artifacts as `0060_retire_non_vedic_tables.sql`; the
+   verifier also asserts the retired tables and `crm_contact_id` columns are
+   absent. Gate 2 (pre-drop `pg_dump` on R2) remains a manual, auditable step
+   before the migration is applied to a live database. `event_outbox`,
+   `subscription_plans` (including deactivated `plan_lms_*` rows) and the Vedic
+   `ashram_seva_bookings` table are retained.
 

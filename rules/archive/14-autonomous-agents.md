@@ -1,6 +1,6 @@
 # Rule 14 — Autonomous Agents / AI Staff (स्वायत्त एजेंट अनुशासन)
 
-> **Status: DEPRECATED (Runtime `ai-staff`)** — The `ai-staff` module and legacy enterprise agent tables (`org_ai_settings`, `agent_policies`, `policy_*`, `agent_actions`, `action_outcomes`, `approval_requests`, `ai_chat_*`) are scheduled for phased removal across **Phases D1–D4** (`Rule 20 §4.2`). Permanent coding-agent limits and status-label rules (`§9`, `§11`) reside in `rules/08-ai-governance.md` (`§2.3–2.4`) and `rules/06-code-quality.md`.
+> **Status: ARCHIVED (Phase D4)** — Historical record only. The runtime `ai-staff` module and its tables (`org_ai_settings`, `agent_policies`, `policy_*`, `agent_actions`, `action_outcomes`, `approval_requests`, `ai_chat_*`) were retired in Phases D1–D4 and dropped by migration `0060`. Permanent coding-agent limits and status-label rules now reside in `rules/08-ai-governance.md` (`§2.3–2.4`) and `rules/06-code-quality.md`.
 
 > **मूल नियम:** Agent कभी अपनी मर्ज़ी से नहीं चलता। वह उसी सीमा तक चलता है जो
 > organization ने दी है, उसी शब्दावली का उपयोग करता है जो catalogue में है, और

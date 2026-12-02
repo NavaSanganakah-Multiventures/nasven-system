@@ -9,8 +9,8 @@
 ## 1. Multi-Tenancy Principles
 * Every transactional and operational table enforces an `org_id UUID NOT NULL` column referencing `organizations(id)`.
 * Composite B-Tree indexes on `(org_id, created_at DESC)` and `(org_id, status)` ensure linear scale for millions of organizations.
-* Dependent records (sessions, OTPs, contacts, course lessons, tickets) strictly enforce `ON DELETE CASCADE`.
-* Core billing receipts (`billing_invoices`) enforce `ON DELETE RESTRICT` and are immutable financial records; the retiring `books_invoices` ledger keeps soft-deletion (`is_deleted = TRUE, deleted_at = NOW()`) until the Phase D4 safe-drop.
+* Dependent records (sessions, OTPs, mobile sync records) strictly enforce `ON DELETE CASCADE`.
+* Core billing receipts (`billing_invoices`) enforce `ON DELETE RESTRICT` and are immutable financial records. The legacy `books_invoices` ledger and all other non-Vedic tables were dropped in Phase D4 by migration `0060`.
 
 ---
 

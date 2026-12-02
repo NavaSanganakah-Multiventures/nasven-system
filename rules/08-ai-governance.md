@@ -59,12 +59,14 @@
 1. Two different things share this rule file:
    * **Coding agents** (IDE assistants, AI Studio, this assistant) write code under
      Rules 01/06 — branch → PR, gates, human merge.
-   * **Runtime agents** (`ai-staff` — `[DEPRECATED — Scheduled Removal Phases D1–D4]`)
-     executed business actions inside the legacy SaaS suite under **Rule 14**.
+   * **Runtime agents** (`ai-staff` — `[RETIRED IN D3; tables dropped in D4]`)
+     executed business actions inside the legacy SaaS suite under the now-archived
+     Rule 14 (`rules/archive/14-autonomous-agents.md`).
 2. A coding agent must never deploy, merge, or touch production data. A runtime agent
    must never write code, migrate schema, or merge anything.
-3. Both are audited: coding agents in the PR, runtime agents in `agent_actions` +
-   `security_audit_logs`.
+3. Both are audited: coding agents in the PR; the former runtime agents' legacy
+   `agent_actions` ledger was dropped in D4, so AI activity is audited in
+   `security_audit_logs` and `system_jobs` only.
 
 ## 8. AI Output Is Data, Never Instruction
 

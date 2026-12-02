@@ -1,6 +1,6 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * One-off: flag test-residue organizations (Rule 16 §11.1, Rule 17 §3)
+ * One-off: flag test-residue organizations (Rule 17 §3)
  *
  * Why this exists: the test suites created a real organization on every run
  * ("Plivo Enterprise Org …", "Marketplace Enterprise Org …", "CRM 360 Org …")

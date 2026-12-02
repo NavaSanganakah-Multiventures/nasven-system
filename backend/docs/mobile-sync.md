@@ -81,7 +81,7 @@ Pushes up to `100` client-generated `SyncEnvelope` mutations in an atomic Postgr
   - **Permanent Deletion:** Once `is_deleted = true`, subsequent non-delete edits never resurrect the record.
   - **Last-Write-Wins (LWW):** Non-money records keep whichever timestamp (`updated_at`) is newer.
   - **Money Guard (`consultations` with `fee_paise > 0`):** Stale updates or cross-device fee changes are rejected (`rejected[]`) and recorded as `CONFLICT_FLAGGED` in `sync_audit_logs`.
-  - **No CRM Auto-Link (Phase D1):** Synced `clients` envelopes stay in `mobile_sync_records` only; `crm_contact_id` is left `NULL` and no `crm_contacts` row is written. The legacy nullable column is dropped in Phase D4.
+  - **No CRM Auto-Link (Phase D4):** Synced `clients` envelopes stay in `mobile_sync_records` only. The legacy `crm_contact_id` column and the `crm_contacts` table were dropped by migration `0060`.
 - **Success (`200 OK`):**
 ```json
 {

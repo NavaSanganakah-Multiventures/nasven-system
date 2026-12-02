@@ -13,9 +13,7 @@
   - Database Migrations Telemetry (0001-0029 DDL audit & apply)
   - **Sovereign Hosting Panel** — dynamic domains, Cloudflare Origin CA certificate
     upload, Caddy sync (see backend/docs/panel.md; helper = system script 0007)
-  - **Client Deliverables & Integrations Portal (Rule 16)** — Third-party AES-256-GCM vault
-    inspection (GitHub, Cloudflare, WhatsApp, Razorpay), Cloudflare Pages & VPS project deployments,
-    runs execution telemetry (deploy/migrate/backup), and Director human-only cryptographic offboarding.
+  - **Client Deliverables & Integrations Portal** — *RETIRED in Phase D3; its `portal_*` tables were dropped in Phase D4.* Third-party vault inspection, deployments and offboarding history are retained only in archived docs/rules.
   - Sovereign VPS Port & Service Topology visualizer
 
 ## 2. API Integration

@@ -1,6 +1,6 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Organization Hygiene Test Suite (Rule 16 §11.1, Rule 17 §3.3)
+ * Organization Hygiene Test Suite (Rule 17 §3.3)
  *
  * Validates:
  *  - test-residue detection for the names the suites actually send
