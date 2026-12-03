@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { buildPageMetadata, getIstDateInfo } from '@/lib/seo';
 import HomeClient from '@/components/HomeClient';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 900;
 
 export function generateMetadata(): Metadata {
   const { hindiDate, weekdayHindi } = getIstDateInfo();

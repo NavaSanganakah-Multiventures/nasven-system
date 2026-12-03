@@ -72,7 +72,7 @@ export default function ReverseToolPage() {
 
   return (
     <ToolShell title="नष्ट जातक विपरीत गणना (Lost Birth-Chart Rectifier)" subtitle="नक्षत्र, चरण, राशि अथवा स्पष्ट अंशों से सटीक जन्म-काल खोजें।">
-      <div className="mb-6 rounded-2xl border border-amber-500/30 bg-[#090e1c] p-5 shadow-2xl">
+      <div className="mb-6 rounded-2xl border border-amber-500/30 bg-surface p-5 shadow-2xl">
         <div className="mb-5 flex flex-wrap gap-2 border-b border-slate-800 pb-3">
           {[
             { id: 'nakshatra', label: 'नक्षत्र व चरण आधारित' },
@@ -222,7 +222,7 @@ export default function ReverseToolPage() {
               const dt = new Date(m.matchedDate);
               const istStr = dt.toLocaleString('hi-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'full', timeStyle: 'medium' });
               return (
-                <div key={i} className="flex flex-col justify-between gap-2 rounded-xl border border-slate-800 bg-black/40 p-3 text-xs">
+                <div key={i} className="flex flex-col justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs">
                   <div>
                     <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">{m.accuracy}</span>
                     <p className="mt-2 font-bold text-slate-100">{istStr}</p>

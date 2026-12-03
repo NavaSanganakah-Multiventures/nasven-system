@@ -55,7 +55,7 @@ export default function RegisterPage() {
             आपकी API कुंजी बन गई है। यह <strong className="text-amber-300">केवल एक बार</strong> दिखाई जाती है —
             सुरक्षित रख लें। यह आपके डैशबोर्ड में भी उपलब्ध रहेगी।
           </p>
-          <div className="mb-4 flex items-center gap-2 rounded-lg border border-slate-700 bg-black/40 p-3">
+          <div className="mb-4 flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950/60 p-3">
             <code className="flex-1 truncate text-left font-mono text-xs text-emerald-300">{apiKey}</code>
             <button onClick={copyKey} className="text-slate-300 hover:text-amber-300">
               {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
