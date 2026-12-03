@@ -2,20 +2,25 @@ import type {Metadata} from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Nasven — A Visionary Enterprise in Modern Computing',
-  description: 'Official central hub landing page for Nasven, engineering next-generation educational platforms, real-time social networks, and serverless infrastructure. A registered unit of NavaSanganakah Multiventures (OPC) Private Limited.',
+  metadataBase: new URL('https://nasven.com'),
+  title: 'Nasven — Sovereign Vedic & Computational Systems',
+  description:
+    'Official portal for Nasven, building sovereign Vedic astrology, Yagya Ashram portals, and self-hosted computational infrastructure. A registered unit of NavaSanganakah Multiventures (OPC) Private Limited.',
   icons: {
     icon: '/favicon.svg',
   },
   openGraph: {
-    title: 'Nasven — A Visionary Enterprise in Modern Computing',
-    description: 'Engineering the future of cloud & edge computing. Official technology brand and registered unit of NavaSanganakah Multiventures (OPC) Private Limited.',
+    title: 'Nasven — Sovereign Vedic & Computational Systems',
+    description:
+      'Official technology brand and registered unit of NavaSanganakah Multiventures (OPC) Private Limited.',
+    url: 'https://nasven.com',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Nasven — A Visionary Enterprise in Modern Computing',
-    description: 'Engineering the future of cloud & edge computing. Official technology brand and registered unit of NavaSanganakah Multiventures (OPC) Private Limited.',
+    title: 'Nasven — Sovereign Vedic & Computational Systems',
+    description:
+      'Official technology brand and registered unit of NavaSanganakah Multiventures (OPC) Private Limited.',
   },
 };
 
