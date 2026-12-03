@@ -1,41 +1,70 @@
 name: Dependabot auto-merge
 
-# Enables GitHub's auto-merge for routine Dependabot patch/minor updates.
-# Auto-merge only completes once the required status checks on `main` pass,
-# so nothing lands without the quality gate.
-#
-# `pull_request_target` is used (not `pull_request`) because Dependabot PRs get
-# a read-only token on the `pull_request` event. This workflow never checks out
-# or executes PR code, it only calls the GitHub API.
-
+# GitHub blocks `pull_request_target` by default in public repositories since
+# 2026-12-02, so this workflow runs after the quality gate finishes instead.
+# It never checks out or executes PR code — it only reads PR metadata and calls
+# the GitHub API. Auto-merge still waits for the required status checks.
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review]
+  workflow_run:
+    workflows: ["Nasven Continuous Quality & Symmetry Gate"]
+    types: [completed]
 
 permissions:
   contents: write
   pull-requests: write
+  actions: read
 
 jobs:
   auto-merge:
     name: Auto-merge patch/minor
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch Dependabot metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@v2
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      # Grouped patch/minor PRs may not report a single `update-type`, so the
-      # group name in the title is used as a fallback signal.
-      - name: Enable auto-merge (squash)
-        if: |
-          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
-          steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
-          contains(github.event.pull_request.title, 'patch-and-minor group')
+      - name: Resolve the Dependabot PR
+        id: pr
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-        run: gh pr merge --auto --squash --delete-branch "$PR_URL"
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          row=$(gh pr list --head "$HEAD_BRANCH" --state open \
+            --json number,author,title \
+            --jq '.[] | select(.author.login == "app/dependabot") | "\(.number)\t\(.title)"' \
+            | head -n1)
+          number=$(printf '%s' "$row" | cut -f1)
+          title=$(printf '%s' "$row" | cut -f2-)
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "title=$title" >> "$GITHUB_OUTPUT"
+
+      - name: Enable auto-merge for patch/minor updates
+        if: steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          PR_TITLE: ${{ steps.pr.outputs.title }}
+        run: |
+          lower=$(printf '%s' "$PR_TITLE" | tr '[:upper:]' '[:lower:]')
+          safe=0
+
+          # Grouped patch/minor PRs are created by dependabot.yml itself.
+          if printf '%s' "$lower" | grep -q 'patch-and-minor group'; then
+            safe=1
+          else
+            range=$(printf '%s' "$lower" | sed -n 's/.* from \([^ ]*\) to \([^ ]*\).*/\1 \2/p')
+            from=${range%% *}
+            to=${range##* }
+            from_major=${from%%.*}
+            to_major=${to%%.*}
+            # Same major version => patch or minor bump, never a major upgrade.
+            if [ -n "$from" ] && [ -n "$to" ] && [ "$from_major" = "$to_major" ]; then
+              safe=1
+            fi
+          fi
+
+          if [ "$safe" != "1" ]; then
+            echo "Skipping #$PR_NUMBER (not a patch/minor update): $PR_TITLE"
+            exit 0
+          fi
+
+          gh pr merge "$PR_NUMBER" --auto --squash --delete-branch
