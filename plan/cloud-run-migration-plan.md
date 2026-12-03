@@ -3,18 +3,20 @@
 > **Status:** PLANNED (no production change yet)
 > **Date:** 03-12-2026
 > **Scope:** `backend/services/core-api`, `backend/services/heavy-worker`, deployment/CI. Frontends stay on Cloudflare Workers.
-> **Supersedes:** the "zero code change" assumption in `plan/cloud-run-vps-hybrid-plan.md` (PR #357). The target architecture is the same; the work required is larger.
+> **Relation to #357:** keeps the same target architecture but documents the real work. Track A delivers "zero application-code change"; Track B is the native adapter follow-up.
+>
+> **Two migration tracks:**
+> - **Track A — zero application-code change (recommended first):** mount a GCS bucket as a shared read-write volume in both Cloud Run services. No TypeScript/Python changes; one-time R2 → GCS data copy. See §5A.
+> - **Track B — native R2 adapter (follow-up):** add an S3-compatible adapter. Better performance and cleaner labelling, but requires code changes. §6 describes this track.
 
 ## 0. सार (Hindi)
 
-Live `api.nasven.com` अभी Cloudflare Worker + Neon (Hyperdrive) + R2 पर चल रहा है, VPS पर नहीं। इसलिए Cloud Run migration में सिर्फ़ deploy नहीं, चार बड़े बदलाव चाहिए:
+Live `api.nasven.com` अभी Cloudflare Worker + Neon (Hyperdrive) + R2 पर चल रहा है, VPS पर नहीं। Cloud Run पर जाने के दो रास्ते हैं:
 
-1. **Storage:** local disk की जगह R2 (S3 API) या GCS — वरना existing files और नई PDFs दोनों टूटेंगी।
-2. **Heavy worker:** PDFs shared storage में upload करे; background job response के बाद भी पूरा हो।
-3. **Scheduler:** `setInterval` की जगह Cloud Scheduler.
-4. **Domain/CI:** `api.nasven.com` Worker से हटाकर Cloud Run पर map करना; पुराना API Worker deploy बंद करना।
+- **Track A (पहले यही):** GCS bucket को दोनों Cloud Run services में read-write volume की तरह mount करें। Application code में बदलाव शून्य। R2 का data एक बार GCS में copy करना होगा। Domain, secrets और CI बदलेंगे।
+- **Track B (बाद में, optional):** R2 S3 adapter लिखें। Data copy नहीं चाहिए और performance बेहतर, पर code बदलना पड़ेगा।
 
-DB, CORS, frontends और migrations में बड़ा बदलाव नहीं चाहिए।
+दोनों में common: heavy worker को `--no-cpu-throttling`, domain cutover, secrets, और पुराना API Worker deploy बंद करना। DB, CORS, frontends और migrations में बड़ा बदलाव नहीं चाहिए।
 
 ---
 
@@ -70,12 +72,12 @@ Cloudflare (DNS, WAF, TLS, custom domain api.nasven.com)
   ▼
 Cloud Run: nasven-core-api  (public, asia-south1, min-instances 0)
   ├──► Neon PostgreSQL (pooled connection, SSL)
-  ├──► Cloudflare R2 (S3 API) — media, PDFs, private vault
-  ├──► Cloud Run: nasven-heavy-worker (private ingress)
+  ├──► GCS bucket — media, PDFs, private vault (Track A: read-write mount; Track B: R2 S3 API)
+  ├──► Cloud Run: nasven-heavy-worker (Track A: public + secret; Track B: private ingress)
   ├──► SMTP (ZeptoMail public submission)
   └──► LiveKit (existing VPS WebRTC, unchanged)
   ▲
-  │  Cloud Scheduler → POST /internal/cron/outbox-tick
+  │  Cloud Scheduler → POST /internal/cron/outbox-tick (optional for Track A)
   │
 Artifact Registry ◄── GitHub Actions (Workload Identity Federation)
 Secret Manager ◄── GitHub Actions (secret sync)
@@ -92,15 +94,16 @@ Secret Manager ◄── GitHub Actions (secret sync)
 | D1 | How core-api reaches the private heavy worker | **Direct VPC egress + `--ingress=internal`** | No application code change; keeps the worker off the public internet |
 | D1b | Fallback if VPC egress is too complex | `--ingress=all --no-allow-unauthenticated` + Google ID token | Needs a small code change to mint ID tokens |
 | D1c | MVP fallback | Public worker + `X-Internal-Secret` | Already implemented; least secure |
-| D2 | Shared storage | **R2 via S3 API** | Existing media already lives in R2 → zero data migration; no egress fees |
-| D2b | Alternative | Google Cloud Storage | Native Cloud Run integration, but requires copying existing R2 objects |
+| D2 | Shared storage — **Track A (recommended first)** | **GCS bucket mounted read-write in both services at `/var/nasven/storage`** | Zero application-code change; Cloud Run supports read-write GCS mounts; requires a one-time R2 → GCS copy |
+| D2b | Shared storage — **Track B (follow-up)** | R2 via S3 API | No data copy and better performance, but requires code changes |
+| D2c | If GCS FUSE performance is unacceptable | Filestore NFS mount (also zero application-code) | POSIX-like and faster, but costs more and needs VPC |
 | D3 | Cloud Run region | **Nearest to the Neon region**, not automatically Mumbai | DB round-trip dominates API latency |
 | D4 | `min-instances` | **0 for MVP**, review after cold-start measurements | Cost first; switch to 1 only if login latency is unacceptable |
 | D5 | API container | **Root `Dockerfile` (Hono only)** | Smaller, faster, independent of Next; the Next bridge stays a preview tool |
-| D6 | Scheduler | **Cloud Scheduler → protected endpoint** | Outbox is housekeeping only; no need for a Cloud Run Job yet |
+| D6 | Scheduler | **Keep `setInterval` for Track A**; add Cloud Scheduler later | `claimBatch` uses `FOR UPDATE SKIP LOCKED`, so multiple instances do not duplicate work; idle scale-to-zero only delays housekeeping |
 | D7 | Custom domain | Cloud Run domain mapping; DNS-only during certificate issue, then Cloudflare proxy on | Preserves `cf-connecting-ip` for the IP guard |
 
-**Stop and get written approval for D1, D2, D3 and D5 before Phase 1.** These four shape the code.
+**For Track A, only D1, D3, D4 and D5 need approval.** D2 becomes a config/data migration. For Track B, get written approval for D1, D2b, D3 and D5 before Phase 1.
 
 ---
 
@@ -126,11 +129,91 @@ Secret Manager ◄── GitHub Actions (secret sync)
 | 16 | Health probe | `/health` runs `SELECT 1` on every call | Keep, but configure startup/readiness probes and DB grace | Config | P2 |
 | 17 | CI/CD | No Cloud Run workflow | Build → Artifact Registry → deploy → smoke test via WIF | CI | **P0** |
 
+### 5.1 How Track A changes this table
+
+Track A (GCS volume mount) removes the code changes in rows 1–3:
+
+- The Node adapter keeps writing to `STORAGE_VAULT_PATH`; the path is now a GCS mount shared by both services.
+- The heavy worker keeps writing PDFs to the same path; core reads them from the same mount.
+- `jobs.controller.ts` keeps `'vps_local_disk'`; this is only a label. Rows 1–3 become **config/data migration**, not code.
+- Row 4 becomes config (`--no-cpu-throttling`).
+- Row 5 can stay as-is for MVP because `claimBatch` uses `FOR UPDATE SKIP LOCKED`; Cloud Scheduler is a later improvement.
+- Rows 12–14 remain real limitations, but they are not blockers for the first cutover.
+
+---
+
+## 5A. Track A — zero application-code migration (recommended MVP)
+
+This path gets the API onto Cloud Run without changing any TypeScript or Python application file. It relies on the built-in Cloud Storage volume mount, which supports read-write (`readonly=false`) and does not need Cloud Storage FUSE installed in the image.
+
+### Why it works with the current code
+
+| Current code | What it does | On Track A |
+|---|---|---|
+| `storage.node.ts` | reads/writes `path.resolve(STORAGE_VAULT_PATH)` | the path is a GCS mount, shared by all instances |
+| `pdf_tasks.py` | writes `public/astrology_reports/...` and `private/invoices/...` under `STORAGE_VAULT_PATH` | same path, same keys, same files |
+| `jobs.controller.ts` | reads `storage_key` from the worker callback and inserts `media_files` | unchanged; `vps_local_disk` is only a label |
+| `EventDispatcher` | `setInterval` + `claimBatch` | safe across instances because of `FOR UPDATE SKIP LOCKED`; idle gaps are acceptable for housekeeping |
+
+### Steps
+
+1. **Create a GCS bucket** in the chosen region, for example `nasven-media-prod-<project>`.
+2. **Copy R2 to GCS once**, preserving keys:
+   ```bash
+   rclone sync r2:nasven-media gcs:nasven-media-prod --checksum --progress
+   ```
+   Run it once before cutover and once again immediately before the domain switch to catch new files.
+3. **Grant the runtime service accounts** `roles/storage.objectUser` on the bucket (read + write).
+4. **Mount the bucket in both services** at exactly the same path:
+   ```bash
+   --add-volume name=media,type=cloud-storage,bucket=$MEDIA_BUCKET,readonly=false \
+   --add-volume-mount volume=media,mount-path=/var/nasven/storage
+   ```
+   Set `STORAGE_VAULT_PATH=/var/nasven/storage` on both services.
+5. **Heavy worker:** deploy with `--no-cpu-throttling`, `--memory=1Gi`, `--timeout=300`, `CORE_API_URL=https://api.nasven.com`, and the same `INTERNAL_WORKER_SECRET` as core-api.
+6. **Networking:** the current code sends `X-Internal-Secret`. For the first cutover, the simplest zero-code option is a public worker URL with that secret (`--ingress=all --allow-unauthenticated`). Harden to VPC/internal later.
+7. **Scheduler:** leave `setInterval` running for the MVP. It is idempotent across instances because of `SKIP LOCKED`; scale-to-zero only delays housekeeping.
+8. **Domain, secrets, and CI:** follow Phase 6 and Phase 7; they are unchanged.
+
+### What still changes (not application code)
+
+- R2 → GCS data copy (one-time, plus a final sync before cutover).
+- Cloud Run deploy config, env, secrets, and service accounts.
+- Heavy worker Dockerfile committed + Devanagari fonts (otherwise Hindi PDFs render boxes).
+- `.dockerignore` (optional but strongly recommended).
+- Cloudflare Worker route removal and `deploy-worker.yml` disabled after cutover.
+- Rollback window bookkeeping (see below).
+
+### Caveats
+
+- **GCS FUSE is not fully POSIX-compliant.** There is no file locking; concurrent writes to the same file are last-write-wins. This app writes each file once with a unique name (`<timestamp>_<name>`, `horoscope_<job>_<timestamp>.pdf`), so it is safe. Do not add code that appends to or renames shared files.
+- **It is slower than local disk.** Fine for uploads and PDF generation; keep the heavy worker at `1Gi` memory (GCS FUSE uses about 64 MiB per open write and 1 MiB per read) and the core-api at `512Mi` or more.
+- **`media_files.storage_driver` stays `'vps_local_disk'`.** This is cosmetic; reads and downloads use `storage_key` only. Track B fixes the label.
+- **Rollback window:** after cutover, new files land in GCS; the old Worker reads R2 and will not see them. During the 48-hour rollback window, run the reverse mirror periodically:
+  ```bash
+  rclone sync gcs:nasven-media-prod r2:nasven-media --checksum
+  ```
+  Or shorten the rollback window and accept that files created after cutover are Cloud Run-only.
+- **Admin IP guard** still needs Cloudflare in front so `cf-connecting-ip` is present.
+- **Rate limiting** remains per-instance; for the MVP keep `max-instances=1` if strict login throttling matters, or accept the weaker limit.
+- **VPS-only endpoints** (Caddy, backup) will fail if invoked; they are not part of the public API.
+
+### Acceptance for Track A
+
+- [ ] Upload a file through core-api; restart the core-api revision; the file still downloads.
+- [ ] Generate an astrology PDF; restart both services; the PDF still downloads.
+- [ ] Hindi text in the PDF renders correctly (fonts present).
+- [ ] Run two core-api instances; a job is processed once, and uploads are visible on both.
+- [ ] `media_files.storage_key` values match the objects present in GCS.
+- [ ] Roll back to the Worker and confirm the pre-cutover files are readable.
+
 ---
 
 ## 6. Phased execution
 
 Each phase ends with a verification gate. Do not start the next phase until the gate passes.
+
+> **Track A follows Phase 0 → 2 → 3 → 4 → 6 → 7 plus §5A.** It skips Phase 1 and the Cloud Scheduler part of Phase 5. Track B executes every phase.
 
 ### Phase 0 — GCP foundation (no application changes)
 
@@ -143,14 +226,17 @@ Each phase ends with a verification gate. Do not start the next phase until the 
   - `nasven-deployer@...` (GitHub Actions; only Artifact Registry write + Cloud Run deploy)
 - [ ] Configure Workload Identity Federation for GitHub Actions; store the provider and service account in GitHub secrets.
 - [ ] Create Secret Manager secrets (values never committed): DB password, JWT access/refresh, `INTERNAL_WORKER_SECRET`, `MIGRATION_ADMIN_SECRET`, `PORTAL_ENCRYPTION_KEY`, Razorpay keys, SMTP user/pass, LiveKit key/secret, `METRICS_TOKEN`, `ADMIN_EMERGENCY_KEY`.
-- [ ] Create a VPC network + subnet + Direct VPC egress configuration for Cloud Run (D1).
-- [ ] Create R2 S3 API credentials scoped to the `nasven-media` bucket (D2).
+- [ ] Create a VPC network + subnet + Direct VPC egress configuration for Cloud Run (D1), or plan the public-worker + secret fallback for Track A.
+- [ ] **Track A:** create a GCS bucket (for example `nasven-media-prod-<project>`) in the chosen region; grant the runtime service accounts `roles/storage.objectUser`; copy R2 → GCS with `rclone sync` (run it twice: once now, once immediately before cutover).
+- [ ] **Track B:** create R2 S3 API credentials scoped to the `nasven-media` bucket (D2b).
 - [ ] Raise the R2 bucket CORS if the API will serve browser uploads through presigned URLs (not needed for the current server-side upload path).
 - [ ] Lower the TTL of the `api.nasven.com` DNS record to 60s (do this at least 24h before cutover).
 
 **Gate:** `gcloud run services list` works; a trivial hello-world image deploys and answers on `*.run.app`.
 
-### Phase 1 — Code changes (P0)
+### Phase 1 — Code changes (P0, Track B only)
+
+> **Track A:** skip this phase. Do the container work in Phase 2 and the Track A deploy in §5A. Keep this phase as the follow-up hardening work once the zero-code migration is stable.
 
 #### 1.1 Shared storage adapter
 
@@ -254,7 +340,8 @@ Do not delete the VPS code; the same image must still run on a VPS.
   - `--min-instances=0`, `--max-instances=<cap>`
   - `--memory=1Gi` (WeasyPrint/Pango needs headroom)
   - `--timeout=300` or higher for large reports
-  - env: `CORE_API_URL`, `INTERNAL_WORKER_SECRET`, `R2_*`, `NODE_ENV=production`
+  - env: `CORE_API_URL`, `INTERNAL_WORKER_SECRET`, `NODE_ENV=production`, and either `STORAGE_VAULT_PATH=/var/nasven/storage` + GCS mount (Track A) or `R2_*` (Track B)
+  - Track A: `--add-volume name=media,type=cloud-storage,bucket=$MEDIA_BUCKET,readonly=false --add-volume-mount volume=media,mount-path=/var/nasven/storage`
 - Record the service URL.
 
 **Gate:** from core-api's runtime (VPC or token), `/health` on the worker answers; a direct request from the public internet is refused.
@@ -270,7 +357,8 @@ Do not delete the VPS code; the same image must still run on a VPS.
   - `DATABASE_POOL_MAX=5` (start low)
   - `PYTHON_WORKER_URL=<heavy worker URL>`
   - `INTERNAL_WORKER_SECRET`
-  - `STORAGE_DRIVER=r2`, `R2_*`
+  - **Track A:** `STORAGE_VAULT_PATH=/var/nasven/storage` and the GCS volume mount; do not set `STORAGE_DRIVER`/`R2_*`
+  - **Track B:** `STORAGE_DRIVER=r2`, `R2_*`
   - `ALLOWED_ORIGINS`
   - `METRICS_TOKEN`
 - Do **not** point production DNS at it yet.
@@ -279,7 +367,9 @@ Do not delete the VPS code; the same image must still run on a VPS.
 
 ### Phase 5 — Scheduler, observability, and secrets
 
-- Create the Cloud Scheduler job.
+> **Track A:** skip the Cloud Scheduler job; keep `setInterval` as described in D6 and §5A step 7. Observability and secrets are still required.
+
+- Create the Cloud Scheduler job (Track B).
 - Add uptime checks for `/health` (a 503 from a DB outage should alert).
 - Configure Cloud Logging alerts on 5xx rate, instance restarts, and job failures.
 - Scrape `/metrics` with the bearer token.
@@ -306,6 +396,8 @@ Do not delete the VPS code; the same image must still run on a VPS.
 ---
 
 ## 7. File-by-file change list
+
+> **Track A needs only:** `Dockerfile`, `.dockerignore`, `backend/services/heavy-worker/Dockerfile`, `infrastructure/cloud-run/`, the new workflow, the `wrangler.jsonc` route removal, `deploy-worker.yml` gating, and docs. The storage/adapter/scheduler/feature-gate rows below are Track B.
 
 | File | Change |
 |---|---|
@@ -353,8 +445,9 @@ Do not delete the VPS code; the same image must still run on a VPS.
 | `MIGRATION_ADMIN_SECRET` | **Yes** | Secret Manager |
 | `INTERNAL_WORKER_SECRET` | **Yes** | Must match the worker |
 | `PORTAL_ENCRYPTION_KEY` | **Yes** | Secret Manager |
-| `PYTHON_WORKER_URL` | No | Private worker URL |
-| `STORAGE_DRIVER` | No | `r2` |
+| `PYTHON_WORKER_URL` | No | Worker URL |
+| `STORAGE_VAULT_PATH` | No | `/var/nasven/storage` (Track A GCS mount path) |
+| `STORAGE_DRIVER` | No | `r2` (Track B only; omit on Track A) |
 | `R2_ENDPOINT`, `R2_BUCKET`, `R2_REGION` | No | `auto` for region |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | **Yes** | Secret Manager |
 | `ALLOWED_ORIGINS` | No | Corporate domains |
@@ -364,6 +457,8 @@ Do not delete the VPS code; the same image must still run on a VPS.
 | `RAZORPAY_*`, `SMTP_*`, `LIVEKIT_*` | Mixed | Keys/passwords in Secret Manager |
 | `ADMIN_ALLOWED_IPS`, `ADMIN_EMERGENCY_KEY` | Mixed | Keep the emergency key secret |
 
+**Track A:** omit `STORAGE_DRIVER`, `R2_*`, `SCHEDULER_MODE`, and `CRON_SECRET`; mount the bucket and set `STORAGE_VAULT_PATH` instead. Keep `PYTHON_WORKER_URL` and `INTERNAL_WORKER_SECRET`.
+
 ### heavy-worker (Cloud Run)
 
 | Variable | Secret? | Notes |
@@ -372,9 +467,12 @@ Do not delete the VPS code; the same image must still run on a VPS.
 | `NODE_ENV` | No | `production` |
 | `CORE_API_URL` | No | `https://api.nasven.com` |
 | `INTERNAL_WORKER_SECRET` | **Yes** | Same as core |
-| `R2_ENDPOINT`, `R2_BUCKET`, `R2_REGION` | No | R2 |
-| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | **Yes** | Secret Manager |
-| `STORAGE_DRIVER` | No | `r2` |
+| `STORAGE_VAULT_PATH` | No | `/var/nasven/storage` (Track A GCS mount path) |
+| `R2_ENDPOINT`, `R2_BUCKET`, `R2_REGION` | No | R2 (Track B only) |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | **Yes** | Secret Manager (Track B only) |
+| `STORAGE_DRIVER` | No | `r2` (Track B only) |
+
+**Track A:** omit the R2 variables and mount the bucket at `STORAGE_VAULT_PATH` instead.
 
 ---
 
@@ -398,7 +496,9 @@ gcloud run deploy nasven-core-api \
   --concurrency 40 \
   --timeout 60 \
   --port 8080 \
-  --set-env-vars RUNTIME=node-vps,PLATFORM=cloud-run,NODE_ENV=production,PGSSLMODE=require \
+  --add-volume name=media,type=cloud-storage,bucket=$MEDIA_BUCKET,readonly=false \
+  --add-volume-mount volume=media,mount-path=/var/nasven/storage \
+  --set-env-vars RUNTIME=node-vps,PLATFORM=cloud-run,NODE_ENV=production,PGSSLMODE=require,STORAGE_VAULT_PATH=/var/nasven/storage \
   --set-secrets NASVEN_DB_PASSWORD=nasven-db-password:latest,JWT_ACCESS_SECRET=jwt-access:latest
 
 # Deploy heavy worker (private)
@@ -412,9 +512,12 @@ gcloud run deploy nasven-heavy-worker \
   --max-instances 5 \
   --memory 1Gi \
   --timeout 300 \
-  --port 8080
+  --port 8080 \
+  --add-volume name=media,type=cloud-storage,bucket=$MEDIA_BUCKET,readonly=false \
+  --add-volume-mount volume=media,mount-path=/var/nasven/storage \
+  --set-env-vars STORAGE_VAULT_PATH=/var/nasven/storage,CORE_API_URL=https://api.nasven.com
 
-# Cloud Scheduler
+# Cloud Scheduler (optional for Track A; see §5A step 7)
 gcloud scheduler jobs create http nasven-outbox-tick \
   --schedule "*/1 * * * *" \
   --uri "https://api.nasven.com/internal/cron/outbox-tick" \
@@ -426,6 +529,8 @@ gcloud run domain-mappings create \
   --service nasven-core-api --domain api.nasven.com --region asia-south1
 ```
 
+> The commands above use the Track A GCS mount. For Track B, remove the `--add-volume*` lines and set `STORAGE_DRIVER=r2` plus `R2_*` instead.
+>
 > Cloud Run domain mapping is preferable. If the mapping is unavailable in the chosen region or conflicts with Cloudflare, use a Global External Application Load Balancer with a serverless NEG and CNAME `api.nasven.com` to the load balancer.
 
 ---
@@ -456,6 +561,8 @@ After cutover:
 | `GET /health` on the run.app URL | 200, DB `healthy`, environment `production` |
 | Login / refresh / logout | Works; JWT survives a second instance |
 | Upload → public read → delete | File survives a container restart |
+| GCS mount after restart (Track A) | Upload and PDF are readable after both services restart |
+| Two instances share GCS (Track A) | File written by the worker is readable by core on another instance |
 | Private file without JWT | 403 |
 | PDF report job | `PENDING → COMPLETED`; file downloadable |
 | PDF Hindi text | Devanagari renders, no boxes |
@@ -465,7 +572,8 @@ After cutover:
 | Admin IP guard | Allowed via Cloudflare, blocked for a non-allowlisted IP |
 | `/metrics` without token | 403 |
 | `/metrics` with token | 200 |
-| Cloud Scheduler tick | 200; outbox row drained |
+| Cloud Scheduler tick (Track B) | 200; outbox row drained |
+| `setInterval` outbox drain (Track A) | Outbox stays drained; no duplicate processing with two instances |
 | Scale test (2–5 instances) | No duplicate job execution; DB pool stays under Neon limits |
 | Cold start | Measure; decide `min-instances` |
 | Rollback | Old Worker answers within DNS TTL |
@@ -501,7 +609,9 @@ Rollback must be possible without a code change. If it is not, the migration is 
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| R2 S3 adapter misconfigured | Media 404s / upload failures | Test upload/read/delete before cutover; keep the Worker route for rollback |
+| GCS FUSE semantics (Track A) | Append/rename or concurrent write corrupts data | App uses unique filenames and writes once; do not add append/rename logic; verify before cutover |
+| Rollback misses new files (Track A) | Files created on Cloud Run are absent in R2 | Run reverse `rclone sync` during the rollback window |
+| R2 S3 adapter misconfigured (Track B) | Media 404s / upload failures | Test upload/read/delete before cutover; keep the Worker route for rollback |
 | Heavy worker background task killed | Stuck PDF jobs | Cloud Tasks or `--no-cpu-throttling`; job status visible in DB |
 | Neon connection exhaustion | API 500s under scale | Pooled connection, `DATABASE_POOL_MAX=5`, concurrency cap |
 | Domain mapping / certificate delay | API downtime | DNS-only first; keep Worker route until cert is active |
@@ -523,7 +633,8 @@ Rollback must be possible without a code change. If it is not, the migration is 
 - **Cloud Scheduler:** 3 jobs are free; the tick job is one.
 - **Artifact Registry:** small storage cost; delete old images with a cleanup policy.
 - **Neon:** depends on the plan; watch connection count and compute hours.
-- **R2:** storage + operations; no egress fees, which is why it is the recommended shared store.
+- **GCS (Track A):** storage + operations; media lives in GCS after migration. Reads/writes stay inside the same region, so no cross-region egress.
+- **R2 (Track B):** storage + operations; no egress fees, which is why it is the follow-up option.
 
 Set a GCP budget alert before Phase 4.
 
@@ -533,9 +644,10 @@ Set a GCP budget alert before Phase 4.
 
 - [ ] `api.nasven.com` is served by Cloud Run and `/health` shows a Node `postgresql-pool` mode (not `hyperdrive`).
 - [ ] Media uploads, reads, and deletions work across restarts and multiple instances.
+- [ ] Track A: no TypeScript/Python application file changed; only infra, config, data copy, and docs.
 - [ ] Hindi PDF generation works end to end.
-- [ ] Cloud Scheduler drains the outbox; no `setInterval` scheduler runs on Cloud Run.
-- [ ] VPS-only endpoints return a clean 501.
+- [ ] Scheduler: Cloud Scheduler drains the outbox, or (Track A) `setInterval` is demonstrably duplicate-safe and idle gaps are accepted.
+- [ ] (Track B) VPS-only endpoints return a clean 501; Track A records them as known limitations.
 - [ ] Admin IP guard and `/metrics` behave correctly behind Cloudflare.
 - [ ] CI deploys with WIF and runs a smoke test; rollback is one workflow/route change.
 - [ ] Docs and Rule 18 describe Cloud Run as production, VPS as fallback, Workers as frontend.
@@ -546,10 +658,11 @@ Set a GCP budget alert before Phase 4.
 ## 16. Suggested branch/PR sequence
 
 1. `docs/cloud-run-migration-plan` — this document.
-2. `feat/cloud-run-storage` — storage adapter + heavy worker upload + callback.
-3. `feat/cloud-run-runtime` — scheduler endpoint, dispatch await/queue, feature gates, IP guard.
-4. `feat/cloud-run-containers` — Dockerfiles, `.dockerignore`, fonts.
-5. `feat/cloud-run-deploy` — GCP scripts + GitHub Actions workflow.
-6. `chore/cloud-run-cutover` — domain mapping, Worker route removal, docs.
+2. `feat/cloud-run-zero-code` — Track A: GCS bucket + mounts, heavy Dockerfile fonts, deploy workflow; no application code.
+3. `chore/cloud-run-cutover` — domain mapping, Worker route removal, docs.
+4. `feat/cloud-run-storage` — Track B: storage adapter + heavy worker upload + callback.
+5. `feat/cloud-run-runtime` — Track B: scheduler endpoint, dispatch await/queue, feature gates, IP guard.
+6. `feat/cloud-run-containers` — Track B polish: multi-stage `.dockerignore`, image size.
+7. `feat/cloud-run-deploy` — Track B polish: GCP scripts + workflow hardening.
 
 Each PR must keep `npm run build:node`, `npm run build:worker`, `npm run ci:check-runtime-purity`, and the existing tests green.
