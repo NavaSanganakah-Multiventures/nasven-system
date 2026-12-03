@@ -9,6 +9,14 @@ updates:
     labels:
       - "dependencies"
       - "security"
+    # Batch routine patch/minor bumps into one PR; majors stay individual so
+    # they can be reviewed and migrated deliberately.
+    groups:
+      patch-and-minor:
+        applies-to: version-updates
+        update-types:
+          - "patch"
+          - "minor"
     ignore:
       # TypeScript 7 removes the baseUrl compiler option; requires migration.
       - dependency-name: "typescript"
@@ -29,6 +37,12 @@ updates:
     labels:
       - "dependencies"
       - "security"
+    groups:
+      patch-and-minor:
+        applies-to: version-updates
+        update-types:
+          - "patch"
+          - "minor"
     ignore:
       # lucide-react 1.x removed brand icons still used by navasanganakah-site.
       - dependency-name: "lucide-react"
@@ -50,6 +64,12 @@ updates:
     labels:
       - "dependencies"
       - "security"
+    groups:
+      patch-and-minor:
+        applies-to: version-updates
+        update-types:
+          - "patch"
+          - "minor"
     ignore:
       # TypeScript 7 requires a baseUrl migration (tsconfig.json line 28).
       - dependency-name: "typescript"
@@ -73,3 +93,9 @@ updates:
     labels:
       - "dependencies"
       - "ci"
+    groups:
+      patch-and-minor:
+        applies-to: version-updates
+        update-types:
+          - "patch"
+          - "minor"
