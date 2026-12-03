@@ -1,0 +1,33 @@
+# NASVEN Hybrid Deployment Plan (Cloudflare Workers + Google Cloud Run)
+
+> **Git Sync Status:** Verified `main` is 100% in sync with `origin/main` (`NavaSanganakah-Multiventures/nasven-system.git`) — `0` commits ahead, `0` commits behind.
+
+## 1. Architecture Overview (VPS-Portable, Zero-VPS Today)
+
+- **Frontend:** Cloudflare Workers (`infrastructure/cloudflare/`)
+- **Backend Public Gateway:** Google Cloud Run — `nasven-core-api` (Node.js 22 + Hono.js, Region: `asia-south1` Mumbai, Request-based billing, `min-instances = 0`)
+- **Backend Heavy Worker:** Google Cloud Run — `nasven-heavy-worker` (Python 3.11 + FastAPI, Region: `asia-south1` Mumbai, **Private/Internal** — no direct public access)
+- **Service-to-Service Link:** `core-api` already reads `PYTHON_WORKER_URL` from `backend/services/core-api/src/core/config/env.ts`. Setting `PYTHON_WORKER_URL` to the `heavy-worker` Cloud Run URL routes all heavy jobs through `core-api` with zero code changes.
+- **Database:** Managed PostgreSQL (standard PostgreSQL protocol, portable to local VPS `127.0.0.1:5432` later).
+
+---
+
+## 2. Step-by-Step Execution Plan
+
+1. **Create Feature Branch:**
+   - Per `rules/01-branching-and-git.md`, create a branch from `main` (e.g., `feat/cloud-run-deployment`).
+2. **Verify Dockerfiles:**
+   - Ensure `core-api` and `heavy-worker` have clean production Docker builds listening on `PORT` (default `8080` on Cloud Run).
+3. **Deploy `nasven-heavy-worker` (Private):**
+   - Deploy Python FastAPI service to Cloud Run (`asia-south1`) with internal/authenticated ingress.
+   - Note its internal Cloud Run URL.
+4. **Deploy `nasven-core-api` (Public):**
+   - Deploy Node.js Hono.js service to Cloud Run (`asia-south1`) with `--allow-unauthenticated`, `min-instances=0`, and request-based billing.
+   - Set `PYTHON_WORKER_URL` to the `heavy-worker` URL and configure PostgreSQL connection env vars.
+5. **Custom Domain Mapping:**
+   - Map `api.nasven.com` to `nasven-core-api` in Cloud Run and add the CNAME record in Cloudflare DNS.
+6. **Connect Cloudflare Workers Frontend:**
+   - Point frontend API base URL to `https://api.nasven.com`.
+   - *(Optional)* Add a 5-minute `/health` cron ping (~8,640 req/month = 0.4% of the 2M free tier) to minimize cold starts at ₹0 cost.
+7. **Future VPS Migration:**
+   - When ready to move to a VPS, run the exact same Docker images via `docker compose up` with local PostgreSQL (`127.0.0.1:5432`) — zero application rewrite needed.
