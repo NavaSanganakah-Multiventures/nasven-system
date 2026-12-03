@@ -1,0 +1,41 @@
+name: Dependabot auto-merge
+
+# Enables GitHub's auto-merge for routine Dependabot patch/minor updates.
+# Auto-merge only completes once the required status checks on `main` pass,
+# so nothing lands without the quality gate.
+#
+# `pull_request_target` is used (not `pull_request`) because Dependabot PRs get
+# a read-only token on the `pull_request` event. This workflow never checks out
+# or executes PR code, it only calls the GitHub API.
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    name: Auto-merge patch/minor
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@v2
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      # Grouped patch/minor PRs may not report a single `update-type`, so the
+      # group name in the title is used as a fallback signal.
+      - name: Enable auto-merge (squash)
+        if: |
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
+          contains(github.event.pull_request.title, 'patch-and-minor group')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --squash --delete-branch "$PR_URL"
