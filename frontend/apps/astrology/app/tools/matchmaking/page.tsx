@@ -186,7 +186,7 @@ export default function MatchmakingToolPage() {
             ))}
           </div>
 
-          <div className="mt-4 rounded-lg bg-black/40 p-3 text-sm leading-relaxed text-slate-200 border border-slate-800">
+          <div className="mt-4 rounded-lg bg-slate-950/60 p-3 text-sm leading-relaxed text-slate-200 border border-slate-800">
             <strong className="block text-amber-300 mb-1">ज्योतिषीय निष्कर्ष:</strong>
             {ashtakoot.finalConclusion}
           </div>

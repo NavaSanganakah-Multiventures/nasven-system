@@ -57,7 +57,7 @@ export default function VedicJourneySection() {
             </div>
             <Link
               href={item.href}
-              className="text-xs font-semibold text-amber-400 hover:text-amber-300 transition"
+              className="inline-flex min-h-6 items-center text-xs font-semibold text-amber-400 transition hover:text-amber-300"
             >
               {item.cta}
             </Link>

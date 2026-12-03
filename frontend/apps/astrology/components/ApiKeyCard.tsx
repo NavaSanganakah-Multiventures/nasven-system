@@ -26,7 +26,7 @@ export default function ApiKeyCard({ apiKey }: { apiKey: string | null }) {
       </div>
       {apiKey ? (
         <div className="flex items-center gap-2">
-          <code className="flex-1 truncate rounded-lg bg-black/40 px-3 py-2 font-mono text-xs text-emerald-300">
+          <code className="flex-1 truncate rounded-lg bg-slate-950/60 px-3 py-2 font-mono text-xs text-emerald-300">
             {apiKey}
           </code>
           <button

@@ -48,6 +48,9 @@ export const metadata: Metadata = {
   },
 };
 
+// Runs before paint so the correct theme is applied without a flash.
+const themeScript = `(function(){try{var s=localStorage.getItem('nasven-theme');var d=s?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;var r=document.documentElement;r.classList.toggle('dark',d);r.style.colorScheme=d?'dark':'light';}catch(e){document.documentElement.classList.add('dark');}})();`;
+
 const jsonLd = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -68,15 +71,23 @@ const jsonLd = {
 
 export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
-    <html lang="hi">
-      <body suppressHydrationWarning className="flex min-h-screen flex-col">
+    <html lang="hi" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{__html: themeScript}} />
+      </head>
+      <body className="flex min-h-screen flex-col bg-background text-foreground antialiased">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{__html: JSON.stringify(jsonLd)}}
         />
         <AuthProvider>
+          <a href="#main" className="skip-link">
+            मुख्य सामग्री पर जाएँ
+          </a>
           <Navbar />
-          <div className="flex-1">{children}</div>
+          <div id="main" className="flex-1">
+            {children}
+          </div>
           <Footer />
         </AuthProvider>
       </body>

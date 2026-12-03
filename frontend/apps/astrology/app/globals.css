@@ -1,39 +1,230 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+  One palette, two themes. Semantic tokens drive new components; the neutral
+  and amber scales are remapped so the existing slate-* / amber-* utilities on
+  older tool pages also follow the theme without a line-by-line rewrite.
+*/
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-contrast: var(--accent-contrast);
+
+  --color-white: var(--white);
+
+  --color-slate-50: var(--slate-50);
+  --color-slate-100: var(--slate-100);
+  --color-slate-200: var(--slate-200);
+  --color-slate-300: var(--slate-300);
+  --color-slate-400: var(--slate-400);
+  --color-slate-500: var(--slate-500);
+  --color-slate-600: var(--slate-600);
+  --color-slate-700: var(--slate-700);
+  --color-slate-800: var(--slate-800);
+  --color-slate-900: var(--slate-900);
+  --color-slate-950: var(--slate-950);
+
+  --color-amber-200: var(--amber-200);
+  --color-amber-300: var(--amber-300);
+  --color-amber-400: var(--amber-400);
+  --color-amber-500: var(--amber-500);
+  --color-amber-600: var(--amber-600);
+  --color-amber-950: var(--amber-950);
+
+  --color-red-300: var(--red-300);
+  --color-red-400: var(--red-400);
+  --color-red-500: var(--red-500);
+  --color-red-950: var(--red-950);
+  --color-emerald-200: var(--emerald-200);
+  --color-emerald-300: var(--emerald-300);
+  --color-emerald-400: var(--emerald-400);
+  --color-emerald-500: var(--emerald-500);
+  --color-emerald-950: var(--emerald-950);
+  --color-sky-300: var(--sky-300);
+  --color-sky-400: var(--sky-400);
+  --color-sky-500: var(--sky-500);
+  --color-cyan-300: var(--cyan-300);
+  --color-cyan-400: var(--cyan-400);
+  --color-purple-300: var(--purple-300);
+  --color-purple-400: var(--purple-400);
+  --color-purple-500: var(--purple-500);
+  --color-purple-950: var(--purple-950);
+}
+
+:root {
+  color-scheme: light;
+  --background: #f7f8fc;
+  --foreground: #0d1526;
+  --surface: #ffffff;
+  --surface-2: #eef2f9;
+  --line: #e1e7f1;
+  --muted: #5b6b83;
+  --accent: #b45309;
+  --accent-strong: #d97706;
+  --accent-contrast: #1a1206;
+
+  /* Neutral scale inverted for light surfaces. */
+  --white: #0d1526;
+  --slate-50: #020617;
+  --slate-100: #0f172a;
+  --slate-200: #1e293b;
+  --slate-300: #334155;
+  --slate-400: #55647c;
+  --slate-500: #5f6f88;
+  --slate-600: #8494aa;
+  --slate-700: #c7d2e1;
+  --slate-800: #e1e7f1;
+  --slate-900: #ffffff;
+  --slate-950: #f7f8fc;
+
+  --amber-200: #92400e;
+  --amber-300: #b45309;
+  --amber-400: #b45309;
+  --amber-500: #f59e0b;
+  --amber-600: #d97706;
+  --amber-950: #fef3c7;
+
+  --red-300: #b91c1c;
+  --red-400: #b91c1c;
+  --red-500: #dc2626;
+  --red-950: #fee2e2;
+  --emerald-200: #047857;
+  --emerald-300: #047857;
+  --emerald-400: #047857;
+  --emerald-500: #059669;
+  --emerald-950: #d1fae5;
+  --sky-300: #0369a1;
+  --sky-400: #0369a1;
+  --sky-500: #0284c7;
+  --cyan-300: #0e7490;
+  --cyan-400: #0e7490;
+  --purple-300: #6d28d9;
+  --purple-400: #6d28d9;
+  --purple-500: #7c3aed;
+  --purple-950: #ede9fe;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #070a14;
+  --foreground: #e2e8f0;
+  --surface: #0d1527;
+  --surface-2: #0a1020;
+  --line: #1e293b;
+  --muted: #94a3b8;
+  --accent: #fbbf24;
+  --accent-strong: #f59e0b;
+  --accent-contrast: #1a1206;
+
+  --white: #ffffff;
+  --slate-50: #f8fafc;
+  --slate-100: #f1f5f9;
+  --slate-200: #e2e8f0;
+  --slate-300: #cbd5e1;
+  --slate-400: #94a3b8;
+  --slate-500: #64748b;
+  --slate-600: #475569;
+  --slate-700: #334155;
+  --slate-800: #1e293b;
+  --slate-900: #0f172a;
+  --slate-950: #020617;
+
+  --amber-200: #fde68a;
+  --amber-300: #fcd34d;
+  --amber-400: #fbbf24;
+  --amber-500: #f59e0b;
+  --amber-600: #d97706;
+  --amber-950: #451a03;
+
+  --red-300: #fca5a5;
+  --red-400: #f87171;
+  --red-500: #ef4444;
+  --red-950: #450a0a;
+  --emerald-200: #a7f3d0;
+  --emerald-300: #6ee7b7;
+  --emerald-400: #34d399;
+  --emerald-500: #10b981;
+  --emerald-950: #022c22;
+  --sky-300: #7dd3fc;
+  --sky-400: #38bdf8;
+  --sky-500: #0ea5e9;
+  --cyan-300: #67e8f9;
+  --cyan-400: #22d3ee;
+  --purple-300: #d8b4fe;
+  --purple-400: #c084fc;
+  --purple-500: #a855f7;
+  --purple-950: #3b0764;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
   }
   body {
-    background-color: #070a14;
-    background-image: 
-      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(245, 158, 11, 0.12), transparent),
+    background-color: var(--background);
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -10%, color-mix(in srgb, var(--accent-strong) 12%, transparent), transparent),
       radial-gradient(circle 400px at 85% 20%, rgba(139, 92, 246, 0.05), transparent),
       radial-gradient(circle 500px at 15% 60%, rgba(217, 119, 6, 0.04), transparent);
     background-attachment: fixed;
-    color: #e2e8f0;
+    color: var(--foreground);
     font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
+  }
+  /* One focus ring everywhere: keyboard users must always see where they are. */
+  :focus-visible {
+    outline: 2px solid var(--accent-strong);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent-strong) 30%, transparent);
   }
 }
 
-/* Custom subtle futuristic scrollbars */
+/* Skip link for keyboard and screen-reader users. */
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -100px;
+  z-index: 100;
+  border-radius: 0.75rem;
+  background: var(--accent-strong);
+  color: var(--accent-contrast);
+  padding: 0.6rem 1rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: top 0.15s ease;
+}
+.skip-link:focus {
+  top: 1rem;
+}
+
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #070a14;
+  background: var(--background);
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: var(--line);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #f59e0b;
+  background: var(--accent-strong);
 }
 
-/* Kundli SVG panel — cream background matches chart .bg fill */
+/* Kundli SVG panel — cream chart paper, kept literal in both themes. */
 .kundli-svg-box {
   background: #fffbeb;
   border-radius: 12px;
@@ -47,32 +238,50 @@
   height: auto;
 }
 
-/* Vedic Card & Glow Utilities */
+/* Vedic card & glow utilities now read from the theme tokens. */
 .card-vedic {
-  background: rgba(13, 21, 39, 0.65);
-  border: 1px solid rgba(245, 158, 11, 0.15);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  border: 1px solid var(--line);
   backdrop-filter: blur(12px);
   border-radius: 1rem;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .card-vedic:hover {
-  border-color: rgba(245, 158, 11, 0.4);
-  box-shadow: 0 10px 30px -10px rgba(245, 158, 11, 0.15);
+  border-color: color-mix(in srgb, var(--accent-strong) 45%, transparent);
+  box-shadow: 0 10px 30px -10px color-mix(in srgb, var(--accent-strong) 22%, transparent);
   transform: translateY(-2px);
 }
 
 .glow-amber-sm {
-  box-shadow: 0 0 15px rgba(245, 158, 11, 0.2);
+  box-shadow: 0 0 15px color-mix(in srgb, var(--accent-strong) 22%, transparent);
 }
 .glow-amber-md {
-  box-shadow: 0 0 25px rgba(245, 158, 11, 0.3);
+  box-shadow: 0 0 25px color-mix(in srgb, var(--accent-strong) 32%, transparent);
 }
 
-/* Shimmer animation for live tickers */
+.text-gradient-vedic {
+  background-image: linear-gradient(100deg, var(--accent), color-mix(in srgb, var(--accent) 65%, #f97316), var(--accent-strong));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
 @keyframes shimmerPulse {
   0%, 100% { opacity: 0.8; transform: scale(1); }
   50% { opacity: 1; transform: scale(1.02); }
 }
 .animate-shimmer {
   animation: shimmerPulse 3s infinite ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
