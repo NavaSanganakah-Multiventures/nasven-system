@@ -114,9 +114,13 @@ export default function ChoghadiyaToolClient({
       .then((res) => {
         if (!cancelled && res.success && isValidMuhurtaData(res.data)) {
           setData(res.data);
+        } else if (!cancelled) {
+          setError(res.error?.message || 'दैनिक चौघड़िया लोड नहीं हो सका।');
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setError('दैनिक चौघड़िया लोड नहीं हो सका।');
+      });
     return () => {
       cancelled = true;
     };

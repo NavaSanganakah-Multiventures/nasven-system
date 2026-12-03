@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import ToolShell from '@/components/ToolShell';
 import BirthDetailsForm from '@/components/BirthDetailsForm';
 import { calcPanchang } from '@/lib/tools';
@@ -32,6 +32,7 @@ export default function PanchangToolClient({
   const [result, setResult] = useState<PanchangResult | null>(initialResult);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const reqIdRef = useRef(0);
 
   useEffect(() => {
     if (initialResult) return;
@@ -46,22 +47,35 @@ export default function PanchangToolClient({
     })
       .then((res) => {
         if (!cancelled && res.success && res.data) setResult(res.data);
+        else if (!cancelled) setError(res.error?.message || 'दैनिक पंचांग लोड नहीं हो सका।');
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setError('दैनिक पंचांग लोड नहीं हो सका।');
+      });
     return () => {
       cancelled = true;
     };
   }, [initialResult, istYear, istMonth, istDay]);
 
   const run = async (birth: BirthInput) => {
+    const reqId = ++reqIdRef.current;
     setLoading(true);
     setError('');
-    const res = await calcPanchang(birth);
-    setLoading(false);
-    if (res.success && res.data) setResult(res.data);
-    else {
-      setResult(null);
-      setError(res.error?.message || 'गणना विफल रही।');
+    try {
+      const res = await calcPanchang(birth);
+      if (reqId !== reqIdRef.current) return;
+      if (res.success && res.data) setResult(res.data);
+      else {
+        setResult(null);
+        setError(res.error?.message || 'गणना विफल रही।');
+      }
+    } catch {
+      if (reqId === reqIdRef.current) {
+        setResult(null);
+        setError('सर्वर से संपर्क नहीं हो सका।');
+      }
+    } finally {
+      if (reqId === reqIdRef.current) setLoading(false);
     }
   };
 

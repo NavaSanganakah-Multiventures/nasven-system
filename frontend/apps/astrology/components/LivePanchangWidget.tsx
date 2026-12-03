@@ -20,6 +20,7 @@ export default function LivePanchangWidget() {
   const [dateFormatted, setDateFormatted] = useState('');
 
   useEffect(() => {
+    let cancelled = false;
     const now = new Date();
     const istInfo = getIstDateInfo(now);
     setDateFormatted(`${istInfo.weekdayHindi}, ${istInfo.hindiDate}`);
@@ -43,12 +44,17 @@ export default function LivePanchangWidget() {
       ...DEFAULT_DELHI_COORDS,
     })
       .then((res) => {
-        if (res.success && res.data) {
+        if (!cancelled && res.success && res.data) {
           setPanchang(res.data);
         }
       })
       .catch(() => {})
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (
