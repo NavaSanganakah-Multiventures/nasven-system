@@ -1,0 +1,307 @@
+# Cloud Run — Track A (zero application-code change)
+
+This folder contains the operational path for running the NASVEN backend on
+Google Cloud Run **without changing any TypeScript or Python application file**.
+
+Track A works because both runtimes already read the same storage path:
+
+| Component | Code | Storage behaviour |
+|---|---|---|
+| `core-api` | `storage.node.ts` | reads/writes `STORAGE_VAULT_PATH` |
+| `heavy-worker` | `pdf_tasks.py` | writes under `STORAGE_VAULT_PATH` |
+
+Cloud Run can mount a GCS bucket read-write at that exact path. The only work
+outside the repo is a one-time R2 → GCS copy, plus the usual GCP setup.
+
+> Track B (native R2 S3 adapter) is a later performance/labelling improvement.
+> It requires code changes. Do not block the first cutover on it.
+
+---
+
+## 1. What gets deployed
+
+- `nasven-core-api` — root `Dockerfile`, Hono on Node 20, public.
+- `nasven-heavy-worker` — `backend/services/heavy-worker/Dockerfile`, FastAPI on
+  Python 3.11, public URL protected by the existing `X-Internal-Secret` header
+  (Track A networking; harden to VPC later).
+- Both services mount the same bucket at `/var/nasven/storage` with
+  `STORAGE_VAULT_PATH=/var/nasven/storage`.
+
+The heavy worker image installs Devanagari fonts (`fonts-deva`,
+`fonts-lohit-deva`, `fonts-gargi`, `fonts-noto-core`) and the Pango/HarfBuzz
+libraries. Hindi horoscope PDFs need these; the VPS installs them through
+`infrastructure/scripts/system/0009_install_devanagari_fonts_and_pango.sh`.
+
+---
+
+## 2. One-time GCP setup
+
+```bash
+export PROJECT="your-gcp-project"
+export REGION="asia-south1"
+export MEDIA_BUCKET="nasven-media-prod-${PROJECT}"
+
+gcloud config set project "$PROJECT"
+
+gcloud services enable \
+  run.googleapis.com \
+  cloudbuild.googleapis.com \
+  artifactregistry.googleapis.com \
+  secretmanager.googleapis.com \
+  storage.googleapis.com
+
+gcloud artifacts repositories create nasven \
+  --repository-format=docker \
+  --location="$REGION" \
+  --description="NASVEN backend images"
+
+# Cloud Build must be able to push the images.
+PROJECT_NUMBER="$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')"
+gcloud projects add-iam-policy-binding "$PROJECT" \
+  --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
+  --role="roles/artifactregistry.writer"
+```
+
+### 2.1 Secret Manager
+
+Create each secret once. Use the same values as the current production `.env`.
+
+```bash
+create_secret() {
+  local name="$1"
+  printf '%s' "$2" | gcloud secrets create "$name" --data-file=-
+}
+
+create_secret nasven-db-password      "$NASVEN_DB_PASSWORD"
+create_secret jwt-access              "$JWT_ACCESS_SECRET"
+create_secret jwt-refresh             "$JWT_REFRESH_SECRET"
+create_secret internal-worker         "$INTERNAL_WORKER_SECRET"
+create_secret migration-admin         "$MIGRATION_ADMIN_SECRET"
+create_secret portal-encryption       "$PORTAL_ENCRYPTION_KEY"
+
+# Optional integration secrets (skip if unused)
+create_secret livekit-api-key         "$LIVEKIT_API_KEY"
+create_secret livekit-api-secret      "$LIVEKIT_API_SECRET"
+create_secret smtp-user               "$SMTP_USER"
+create_secret smtp-pass               "$SMTP_PASS"
+create_secret razorpay-key-id         "$RAZORPAY_KEY_ID"
+create_secret razorpay-key-secret     "$RAZORPAY_KEY_SECRET"
+create_secret razorpay-webhook-secret "$RAZORPAY_WEBHOOK_SECRET"
+create_secret metrics-token           "$METRICS_TOKEN"
+```
+
+Secret rotation: create a new secret version. Cloud Run picks `:latest` on the
+next revision, so deploy again (or update the service) after rotation.
+
+### 2.2 R2 → GCS copy
+
+Configure rclone once. You need two remotes: `r2` (source) and `gcs`
+(destination).
+
+```bash
+rclone config
+# Remote 1 — R2
+#   name: r2
+#   storage: s3
+#   provider: Cloudflare
+#   access_key_id / secret_access_key: R2 credentials
+#   endpoint: https://<account-id>.r2.cloudflarestorage.com
+#   region: auto
+#
+# Remote 2 — GCS
+#   name: gcs
+#   storage: google cloud storage
+#   service_account_file: /path/to/service-account.json
+#   (or run: gcloud auth application-default login)
+```
+
+Copy the bucket, preserving keys (`public/...`, `private/...`):
+
+```bash
+rclone sync r2:nasven-media "gcs:${MEDIA_BUCKET}" --checksum --progress
+```
+
+Run it once now and once again immediately before the domain cutover.
+
+---
+
+## 3. Deploy
+
+```bash
+export PROJECT="your-gcp-project"
+export MEDIA_BUCKET="nasven-media-prod-${PROJECT}"
+export PGHOST="your-neon-host"
+export PGDATABASE="neondb"
+export PGUSER="neondb_owner"
+# optional
+# Leave CORE_API_URL unset until cutover: the script defaults it to the deployed
+# core-api *.run.app URL so worker callbacks reach the new service, not the old
+# Worker.
+# export CORE_API_URL="https://api.nasven.com"   # only after the domain cutover
+export ALLOWED_ORIGINS="https://dheetantra.nasven.com,https://navasanganakah.com,https://api.nasven.com"
+
+./infrastructure/cloud-run/deploy-track-a.sh
+```
+
+The script:
+
+1. Creates the bucket if needed and grants `roles/storage.objectUser`.
+2. Builds and pushes both images to Artifact Registry.
+3. Deploys `core-api` with the GCS mount.
+4. Deploys `heavy-worker` with `--no-cpu-throttling`, `1Gi`, 300s timeout.
+5. Updates `core-api` with the worker URL (`PYTHON_WORKER_URL`).
+
+The script grants the runtime service account access to the bucket and to each
+Secret Manager secret it uses. It does **not** change DNS or the Cloudflare
+Worker. Both services stay on `*.run.app` until the checks below pass.
+
+---
+
+## 4. Verification before cutover
+
+Run against the printed `*.run.app` URLs.
+
+- [ ] `curl "$CORE_URL/health"` returns `UP` with the PostgreSQL mode.
+- [ ] Upload a file, restart the core-api revision, download it again.
+- [ ] Generate an astrology PDF, restart both services, download it again.
+- [ ] Hindi text in the PDF renders correctly (not boxes).
+- [ ] Run two core-api instances; a job is processed once and uploads are
+      visible from both.
+- [ ] `media_files.storage_key` values match objects in the bucket:
+      `gcloud storage ls "gs://${MEDIA_BUCKET}/public"`.
+- [ ] A worker request without `X-Internal-Secret` returns 403.
+
+Known Track A limitations (not blockers):
+
+- `media_files.storage_driver` stays `vps_local_disk` (cosmetic label).
+- GCS FUSE is not fully POSIX; the app only writes unique new files, so it is
+  safe. Never add append/rename logic to shared files.
+- `setInterval` housekeeping is safe across instances because `claimBatch`
+  uses `FOR UPDATE SKIP LOCKED`; scale-to-zero only delays housekeeping.
+
+---
+
+## 5. Domain cutover
+
+Do this only after Section 4 passes.
+
+> **Do not use `gcloud run domain-mappings` in `asia-south1`.** Cloud Run domain
+> mappings are preview-only and Google lists only `asia-east1`,
+> `asia-northeast1`, `asia-southeast1`, `europe-north1`, `europe-west1`,
+> `europe-west4`, `us-central1`, `us-east1`, `us-east4` and `us-west1` as
+> supported. For `asia-south1` use the global external Application Load
+> Balancer below (Google's recommended path) or move the service to a
+> supported region and accept the latency/data-residency trade-off.
+
+### 5.1 Global external Application Load Balancer
+
+1. Lower the `api.nasven.com` DNS TTL to 60 seconds and wait for the old TTL.
+2. Reserve a global IP and create the serverless NEG / backend:
+
+   ```bash
+   gcloud compute addresses create nasven-api-ip --global
+   API_IP="$(gcloud compute addresses describe nasven-api-ip --global --format='value(address)')"
+
+   gcloud compute network-endpoint-groups create nasven-core-api-neg \
+     --region="$REGION" \
+     --network-endpoint-type=serverless \
+     --cloud-run-service=nasven-core-api
+
+   gcloud compute backend-services create nasven-core-api-backend --global
+   gcloud compute backend-services add-backend nasven-core-api-backend \
+     --global \
+     --network-endpoint-group=nasven-core-api-neg \
+     --network-endpoint-group-region="$REGION"
+   ```
+
+3. Create the URL map, certificate, proxy and forwarding rule:
+
+   ```bash
+   gcloud compute url-maps create nasven-api-urlmap \
+     --default-service=nasven-core-api-backend
+
+   gcloud compute ssl-certificates create nasven-api-cert \
+     --domains=api.nasven.com --global
+
+   gcloud compute target-https-proxies create nasven-api-https-proxy \
+     --url-map=nasven-api-urlmap \
+     --ssl-certificates=nasven-api-cert
+
+   gcloud compute forwarding-rules create nasven-api-https \
+     --global \
+     --target-https-proxy=nasven-api-https-proxy \
+     --address=nasven-api-ip \
+     --ports=443
+   ```
+
+4. Remove the Worker custom domain so Cloudflare releases `api.nasven.com`:
+   - Delete `routes` from `infrastructure/cloudflare/wrangler.jsonc`, **or**
+   - Detach the custom domain in the Cloudflare dashboard, then deploy/verify.
+5. Add an `A` record `api` → `${API_IP}` as **DNS-only** (grey cloud) until the
+   managed certificate is `ACTIVE`:
+
+   ```bash
+   gcloud compute ssl-certificates describe nasven-api-cert \
+     --global --format='value(managed.status)'
+   ```
+
+   HTTPS is down or returns a certificate warning until Google finishes
+   issuing the certificate (usually minutes, up to 24 hours). Do this in a
+   low-traffic window.
+6. Switch the record back to **proxied** (orange cloud) with SSL mode
+   **Full (strict)** so `cf-connecting-ip` remains available for the admin IP
+   guard.
+7. Disable the API Worker deploy so a later backend change does not take the
+   domain back:
+   - Remove/limit the `push` trigger in `.github/workflows/deploy-worker.yml`,
+     or set the workflow to `workflow_dispatch` only.
+8. Confirm `curl https://api.nasven.com/health` reports the Cloud Run service,
+   not the Worker/Hyperdrive.
+
+### 5.2 If you switch to a domain-mapping region
+
+Set `REGION` to a supported region (for example `asia-southeast1`) before the
+first deploy, then:
+
+```bash
+gcloud beta run domain-mappings create \
+  --service nasven-core-api \
+  --domain api.nasven.com \
+  --region "$REGION"
+```
+
+Add the DNS records Google prints as **DNS-only** until the certificate is
+active, then re-enable the Cloudflare proxy with **Full (strict)**. Cloud Run
+domain mappings are preview-only, so the load balancer remains the safer
+production choice.
+
+---
+
+## 6. Rollback (48-hour window)
+
+1. Re-attach the Worker custom domain / restore the `routes` entry and deploy
+   the Worker.
+2. Reverse-mirror new files from GCS back to R2:
+
+   ```bash
+   rclone sync "gcs:${MEDIA_BUCKET}" r2:nasven-media --checksum
+   ```
+
+3. Point `api.nasven.com` back to the Worker.
+
+Files created on Cloud Run after cutover exist only in GCS until the reverse
+sync runs, so do the sync before switching back.
+
+---
+
+## 7. Cost and scaling defaults
+
+- `core-api`: `min-instances=0`, `max-instances=10`, concurrency 40, 60s timeout.
+- `heavy-worker`: `min-instances=0`, `max-instances=5`, 1Gi, 300s timeout,
+  CPU always allocated (`--no-cpu-throttling`) because FastAPI uses
+  `BackgroundTasks`. **Before domain cutover, set `--min-instances=1`** (or
+  update the service) so scale-to-zero cannot interrupt a PDF job.
+- GCS: storage + operations; keep the bucket in the same region as Cloud Run.
+
+Tune after observing real traffic. Raise `core-api` memory to `512Mi+` if GCS
+FUSE or PDF proxying needs headroom.
