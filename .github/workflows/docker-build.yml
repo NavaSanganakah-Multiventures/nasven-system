@@ -2,7 +2,7 @@ name: Docker Build Check
 
 on:
   push:
-    branches: [main, feat/docker-runtime]
+    branches: [main]
     paths:
       - 'Dockerfile'
       - '.dockerignore'
