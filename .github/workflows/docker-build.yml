@@ -1,6 +1,15 @@
 name: Docker Build Check
 
 on:
+  push:
+    branches: [main, feat/docker-runtime]
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'docker-compose.yml'
+      - 'backend/services/heavy-worker/Dockerfile'
+      - 'backend/services/heavy-worker/requirements.txt'
+      - '.github/workflows/docker-build.yml'
   pull_request:
     paths:
       - 'Dockerfile'
