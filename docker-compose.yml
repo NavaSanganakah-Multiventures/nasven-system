@@ -90,10 +90,6 @@ services:
       NODE_ENV: production
       PLATFORM: vps
     command: ["bash", "infrastructure/scripts/migrate-db.sh"]
-    depends_on:
-      postgres:
-        condition: service_healthy
-        required: false
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
