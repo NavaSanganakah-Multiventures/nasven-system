@@ -219,6 +219,20 @@ WORKER_URL="$(gcloud run services describe "${WORKER_SERVICE}" \
 echo "[cloud-run] heavy-worker staging URL: ${WORKER_URL}"
 
 # ---------------------------------------------------------------------------
+# 6. Wire the worker URL into core-api (the service was deployed first, so this
+#    is the second half of the circular dependency; update, do not replace, the
+#    environment variables set above).
+# ---------------------------------------------------------------------------
+echo "[cloud-run] setting PYTHON_WORKER_URL on ${CORE_SERVICE}"
+gcloud run services update "${CORE_SERVICE}" \
+  --region "${REGION}" \
+  --update-env-vars "PYTHON_WORKER_URL=${WORKER_URL}"
+
+echo "[cloud-run] done."
+echo "[cloud-run] verify: curl -fsS ${CORE_URL}/health"
+echo "[cloud-run] verify: curl -fsS ${WORKER_URL}/health"
+
+# ---------------------------------------------------------------------------
 # 6. Point core-api at the worker and print the next manual steps
 # ---------------------------------------------------------------------------
 gcloud run services update "${CORE_SERVICE}" \
