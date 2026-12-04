@@ -7,6 +7,7 @@ import { Hono } from 'hono';
 import { SystemController } from './system.controller';
 import { TenantVerificationController } from './tenant-verification.controller';
 import { BackupController } from './backup.controller';
+import { CronController } from './cron.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { superAdminOnlyMiddleware, adminIpGuardMiddleware } from '../../middlewares/rbac.middleware';
 
@@ -14,6 +15,10 @@ export const systemRouter = new Hono();
 
 // Status can be inspected by authorized administrators
 systemRouter.get('/migrations/status', SystemController.getMigrationStatus);
+
+// Scheduler-driven internal endpoints. Protected by X-Internal-Secret only, so
+// Cloud Scheduler can call them without a user JWT or an admin IP allowlist.
+systemRouter.post('/internal/cron/outbox-tick', CronController.outboxTick);
 
 // Migration execution (protected by X-Migration-Secret and IP Guard)
 systemRouter.post('/migrations/apply', adminIpGuardMiddleware(), SystemController.applyMigrations);

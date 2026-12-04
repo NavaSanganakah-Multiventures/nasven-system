@@ -100,7 +100,7 @@ Secret Manager ◄── GitHub Actions (secret sync)
 | D3 | Cloud Run region | **`asia-southeast1` (Singapore)** when Neon is in Singapore; otherwise the region nearest to Neon | DB round-trip dominates API latency. Singapore is Tier 2 but avoids the Mumbai LB cost because it supports domain mappings. Keep the region configurable so a later move to Mumbai + LB is a one-variable change |
 | D4 | `min-instances` | **0 for MVP**, review after cold-start measurements | Cost first; switch to 1 only if login latency is unacceptable |
 | D5 | API container | **Root `Dockerfile` (Hono only)** | Smaller, faster, independent of Next; the Next bridge stays a preview tool |
-| D6 | Scheduler | **Keep `setInterval` for Track A**; add Cloud Scheduler later | `claimBatch` uses `FOR UPDATE SKIP LOCKED`, so multiple instances do not duplicate work; idle scale-to-zero only delays housekeeping |
+| D6 | Scheduler | **Keep `setInterval` by default**; the protected tick endpoint is already shipped, so Cloud Scheduler can drive it when `min-instances=0` | `claimBatch` uses `FOR UPDATE SKIP LOCKED`, so multiple instances do not duplicate work; idle scale-to-zero only delays housekeeping |
 | D7 | Custom domain | **Cloud Run domain mapping in `asia-southeast1`** (default, no LB cost); DNS-only during certificate issue, then Cloudflare proxy on. Use the global external Application Load Balancer instead when moving to `asia-south1` or when domain-mapping preview risk is unacceptable | Domain mappings are preview-only but supported in Singapore; Mumbai does not support them, so Mumbai would need the LB (~$18/month). Both paths preserve `cf-connecting-ip` once Cloudflare is proxied |
 
 **For Track A, only D1c, D3, D4 and D5 need approval.** D2 becomes a config/data migration. For Track B, get written approval for D1, D2b, D3 and D5 before Phase 1.
@@ -114,8 +114,8 @@ Secret Manager ◄── GitHub Actions (secret sync)
 | 1 | Storage | Node adapter writes local disk; live data is in R2 | Shared R2/GCS adapter for the Node runtime; heavy worker uploads to the same bucket | **Yes** | **P0** |
 | 2 | Heavy worker output | Writes PDF to local disk, returns `file_name` | Upload PDF, return `storage_key`, `storage_driver`, `is_public` | **Yes** | **P0** |
 | 3 | Media callback | `jobs.controller.ts` hardcodes `'vps_local_disk'` | Use `result.storage_driver` / `result.storage_key` | **Yes** | **P0** |
-| 4 | Heavy worker execution | FastAPI `BackgroundTasks`; core fire-and-forget fetch | CPU always allocated, or Cloud Tasks, or synchronous request | **Yes** | **P0** |
-| 5 | Scheduler | `setInterval` in the API process | Cloud Scheduler + protected tick endpoint, or Cloud Run Job | **Yes** | **P0** |
+| 4 | Heavy worker execution | FastAPI `BackgroundTasks`; core dispatch retries and waits for acceptance (shipped) | CPU always allocated, or Cloud Tasks, or synchronous request | No (shipped) | **P0** |
+| 5 | Scheduler | `setInterval` in the API process; protected tick endpoint shipped | Cloud Scheduler + protected tick endpoint, or Cloud Run Job | No (endpoint shipped) | P2 (optional) |
 | 6 | Domain | Worker owns `api.nasven.com` | Remove Worker route, map domain to Cloud Run, update DNS | Config/CI | **P0** |
 | 7 | Old API deploy | `deploy-worker.yml` redeploys the API Worker on every backend change | Disable or convert to manual/legacy after cutover | CI | **P0** |
 | 8 | Containers | No `.dockerignore`; single-stage; Node 20; `tsx` at runtime; heavy Dockerfile untracked; no Devanagari fonts | Multi-stage, Node 22, `PORT=8080`, fonts, healthcheck, commit Dockerfiles | Infra | **P0** |
@@ -137,7 +137,7 @@ Track A (GCS volume mount) removes the code changes in rows 1–3:
 - The heavy worker keeps writing PDFs to the same path; core reads them from the same mount.
 - `jobs.controller.ts` keeps `'vps_local_disk'`; this is only a label. Rows 1–3 become **config/data migration**, not code.
 - Row 4 becomes config (`--no-cpu-throttling`).
-- Row 5 can stay as-is for MVP because `claimBatch` uses `FOR UPDATE SKIP LOCKED`; Cloud Scheduler is a later improvement.
+- Row 5 is optional for MVP: `claimBatch` uses `FOR UPDATE SKIP LOCKED`, and the protected tick endpoint now exists for Cloud Scheduler when you want external housekeeping.
 - Rows 12–14 remain real limitations, but they are not blockers for the first cutover.
 
 ---
@@ -275,7 +275,7 @@ Each phase ends with a verification gate. Do not start the next phase until the 
 
 Pick one (D1/D4 decision):
 
-- **MVP:** deploy with `--no-cpu-throttling` and keep `BackgroundTasks`; change the core dispatch to `await fetch(...)` with a 30s timeout and record a `FAILED` job on timeout.
+- **MVP (shipped):** deploy with `--no-cpu-throttling` and keep `BackgroundTasks`; core dispatch now retries (3 attempts), waits for the worker's `202`, and marks the job `FAILED` with a 503 if the worker cannot be reached (`modules/jobs/jobs.dispatcher.ts`).
 - **Production:** create a Cloud Tasks queue; core enqueues a task; the worker endpoint processes synchronously and returns 200; Cloud Tasks retries on failure. This removes the long-running-background problem and the need for always-on CPU.
 
 For both: set `CORE_API_URL=https://api.nasven.com` in the worker and keep `INTERNAL_WORKER_SECRET` identical on both services.
@@ -284,11 +284,12 @@ For both: set `CORE_API_URL=https://api.nasven.com` in the worker and keep `INTE
 
 #### 1.5 Scheduler
 
-- Add `POST /internal/cron/outbox-tick` (or `/api/v1/system/internal/outbox-tick`) protected by `X-Internal-Secret` or a dedicated `CRON_SECRET`.
-- Call `EventDispatcher.tick()` and return its result.
-- Add `SCHEDULER_MODE=external`; when set, `server.ts` must not start `NodeSchedulerAdapter`.
+Shipped (optional on Track A):
+
+- `POST /api/v1/system/internal/cron/outbox-tick` is guarded by `X-Internal-Secret` and calls `EventDispatcher.tick()`.
+- It works beside the in-process `setInterval`; `claimBatch` uses `FOR UPDATE SKIP LOCKED`, so overlapping sweeps are safe.
 - Create a Cloud Scheduler job every 1 minute that calls the endpoint with the secret header.
-- Disable or ignore the old `setInterval` path on Cloud Run.
+- A later refinement can add `SCHEDULER_MODE=external` and skip `NodeSchedulerAdapter` on Cloud Run, but it is not required for correctness.
 
 **Acceptance:** a manual call drains an outbox row; Cloud Scheduler runs successfully for 15 minutes; no duplicate overlapping ticks.
 
@@ -403,8 +404,10 @@ Do not delete the VPS code; the same image must still run on a VPS.
 | `backend/services/core-api/src/core/adapters/storage/storage.r2-s3.ts` | **New** S3-compatible adapter |
 | `backend/services/core-api/src/core/adapters/storage/index.ts` | Choose the adapter from `STORAGE_DRIVER` |
 | `backend/services/core-api/src/core/config/env.ts` | Add `PLATFORM`, `STORAGE_DRIVER`, `R2_*`, `SCHEDULER_MODE`, `CRON_SECRET` |
-| `backend/services/core-api/src/modules/jobs/jobs.controller.ts` | Dynamic `storage_driver` / `storage_key`; await dispatch or enqueue |
-| `backend/services/core-api/src/modules/astrology/astrology.reports.controller.ts` | Await dispatch or enqueue |
+| `backend/services/core-api/src/modules/jobs/jobs.controller.ts` | Dynamic `storage_driver` / `storage_key`; dispatch through the shared helper |
+| `backend/services/core-api/src/modules/jobs/jobs.dispatcher.ts` | **New** — retry, await acceptance, mark `FAILED` (shipped) |
+| `backend/services/core-api/src/modules/astrology/astrology.reports.controller.ts` | Uses the shared dispatcher (shipped) |
+| `backend/services/core-api/src/modules/system/cron.controller.ts` | **New** — protected outbox-tick endpoint (shipped) |
 | `backend/services/core-api/src/server.ts` | Do not start the interval scheduler when `SCHEDULER_MODE=external` |
 | `backend/services/core-api/src/index.ts` | Mount the protected cron endpoint |
 | `backend/services/core-api/src/core/security/ip-guard.ts` | Safer proxy-hop selection |
@@ -524,8 +527,10 @@ gcloud run services update nasven-core-api \
   --region asia-southeast1 \
   --update-env-vars PYTHON_WORKER_URL=$WORKER_URL
 
-# Cloud Scheduler: Track B only. Track A keeps the in-process setInterval and
-# does not expose /internal/cron/outbox-tick yet (see §7 Phase 5).
+# Cloud Scheduler (optional): the core-api also exposes
+# POST /api/v1/system/internal/cron/outbox-tick, guarded by X-Internal-Secret.
+# The in-process setInterval still works, so this job is only needed when
+# min-instances=0 and you want housekeeping to run between requests.
 
 # Custom domain: Cloud Run domain mapping (supported in asia-southeast1).
 # This is free and avoids the ~$18/month global load balancer.

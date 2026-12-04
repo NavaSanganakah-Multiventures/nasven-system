@@ -163,6 +163,36 @@ The script grants the runtime service account access to the bucket and to each
 Secret Manager secret it uses. It does **not** change DNS or the Cloudflare
 Worker. Both services stay on `*.run.app` until the checks below pass.
 
+### 3.1 Optional: Cloud Scheduler (scale-to-zero housekeeping)
+
+The core-api keeps its in-process outbox sweep for the VPS, but a Cloud Run
+instance that scales to zero has no process to run it. `POST
+/api/v1/system/internal/cron/outbox-tick` exposes the same sweep to an external
+clock and is protected by `X-Internal-Secret` (the existing
+`INTERNAL_WORKER_SECRET`).
+
+```bash
+CORE_URL="$(gcloud run services describe nasven-core-api \
+  --region="$REGION" --format='value(status.url)')"
+# Use the same value you stored in the internal-worker secret.
+INTERNAL_WORKER_SECRET="$(gcloud secrets versions access latest --secret=internal-worker)"
+
+gcloud scheduler jobs create http nasven-outbox-tick \
+  --location="$REGION" \
+  --schedule="* * * * *" \
+  --uri="${CORE_URL}/api/v1/system/internal/cron/outbox-tick" \
+  --http-method=POST \
+  --headers="X-Internal-Secret=${INTERNAL_WORKER_SECRET}" \
+  --attempt-deadline=30s
+```
+
+If you keep `min-instances=1`, the timer already runs and this job is optional.
+Both paths are safe together: `EventBus.claimBatch` uses `FOR UPDATE SKIP
+LOCKED`, so two sweeps never process the same event.
+
+> The same code runs on the VPS unchanged. The endpoint is additive and only
+> reachable with the internal secret.
+
 ---
 
 ## 4. Verification before cutover
@@ -178,6 +208,8 @@ Run against the printed `*.run.app` URLs.
 - [ ] `media_files.storage_key` values match objects in the bucket:
       `gcloud storage ls "gs://${MEDIA_BUCKET}/public"`.
 - [ ] A worker request without `X-Internal-Secret` returns 403.
+- [ ] `POST /api/v1/system/internal/cron/outbox-tick` without the secret returns
+      403, and with it returns `{ "success": true }`.
 
 Known Track A limitations (not blockers):
 
@@ -186,6 +218,10 @@ Known Track A limitations (not blockers):
   safe. Never add append/rename logic to shared files.
 - `setInterval` housekeeping is safe across instances because `claimBatch`
   uses `FOR UPDATE SKIP LOCKED`; scale-to-zero only delays housekeeping.
+- Job dispatch retries (3 attempts) and waits for the worker to accept the job
+  before answering. If the worker stays unreachable the job is marked `FAILED`
+  and the client gets a 503, so a Cloud Run cold start costs a few seconds
+  instead of a lost job.
 
 ---
 
