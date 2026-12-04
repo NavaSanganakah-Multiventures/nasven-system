@@ -306,10 +306,13 @@ if [ -f "$APP_DIR/infrastructure/caddy/Caddyfile" ]; then
 
         sudo cp "$APP_DIR/infrastructure/caddy/Caddyfile" /etc/caddy/Caddyfile
 
-        # Warn loudly when another reverse proxy (e.g. Coolify/Traefik) owns 80/443
-        if sudo ss -ltn 2>/dev/null | grep -qE ':(80|443)\s'; then
+        # Warn loudly when another reverse proxy (e.g. Coolify/Traefik) owns 80/443.
+        # Caddy itself may already be listening here right after `apt install`
+        # starts the packaged service; that is not a conflict.
+        PROXY_LISTENERS=$(sudo ss -ltnp 2>/dev/null | grep -E ':(80|443)\s' || true)
+        if [ -n "$PROXY_LISTENERS" ] && ! printf '%s' "$PROXY_LISTENERS" | grep -q 'caddy'; then
             echo "⚠ [WARN] Port 80/443 is already in use — another proxy is running:"
-            sudo ss -ltnp 2>/dev/null | grep -E ':(80|443)\s' || true
+            printf '%s\n' "$PROXY_LISTENERS"
             echo "  Stop it first (e.g. Coolify: sudo docker compose -f /data/coolify/source/docker-compose.yml down),"
             echo "  then run: sudo systemctl restart caddy"
         fi
