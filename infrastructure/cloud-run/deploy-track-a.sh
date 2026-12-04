@@ -23,7 +23,7 @@
 #   TAG             default current git short SHA
 #   REPO            Artifact Registry repo, default nasven
 #   RUNTIME_SA      runtime service account; default Compute Engine default SA
-#   CORE_API_URL    callback base URL; default https://api.nasven.com
+#   CORE_API_URL    callback base URL; default is the deployed core-api URL
 #   ALLOWED_ORIGINS default the production origins from env.ts
 #
 # Secrets expected in Secret Manager (create them once, see README.md):
@@ -47,7 +47,7 @@ TAG="${TAG:-$(git rev-parse --short HEAD 2>/dev/null || date +%Y%m%d%H%M%S)}"
 REPO="${REPO:-nasven}"
 CORE_SERVICE="${CORE_SERVICE:-nasven-core-api}"
 WORKER_SERVICE="${WORKER_SERVICE:-nasven-heavy-worker}"
-CORE_API_URL="${CORE_API_URL:-https://api.nasven.com}"
+CORE_API_URL="${CORE_API_URL:-}"
 ALLOWED_ORIGINS="${ALLOWED_ORIGINS:-https://dheetantra.nasven.com,https://navasanganakah.com,https://api.nasven.com}"
 
 IMAGE_BASE="${REGION}-docker.pkg.dev/${PROJECT}/${REPO}"
@@ -85,6 +85,14 @@ gcloud storage buckets add-iam-policy-binding "gs://${MEDIA_BUCKET}" \
   --role="roles/storage.objectUser" \
   >/dev/null
 
+# Cloud Build pushes the images; older projects may not have this binding yet.
+PROJECT_NUMBER="${PROJECT_NUMBER:-$(gcloud projects describe "${PROJECT}" --format='value(projectNumber)')}"
+gcloud projects add-iam-policy-binding "${PROJECT}" \
+  --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
+  --role="roles/artifactregistry.writer" \
+  >/dev/null 2>&1 || \
+  echo "[cloud-run] warning: could not grant Artifact Registry Writer to the Cloud Build service account; build may fail until it is granted."
+
 # ---------------------------------------------------------------------------
 # 2. Build and push images
 # ---------------------------------------------------------------------------
@@ -104,6 +112,10 @@ add_secret() {
   local env_name="$1" secret_name="$2" required="${3:-required}"
   if gcloud secrets describe "${secret_name}" >/dev/null 2>&1; then
     SECRET_ARGS+=("${env_name}=${secret_name}:latest")
+    gcloud secrets add-iam-policy-binding "${secret_name}" \
+      --member="serviceAccount:${RUNTIME_SA}" \
+      --role="roles/secretmanager.secretAccessor" \
+      >/dev/null
   elif [ "${required}" = "required" ]; then
     echo "[cloud-run] missing required Secret Manager secret: ${secret_name}" >&2
     exit 1
@@ -171,7 +183,9 @@ gcloud run deploy "${CORE_SERVICE}" \
 
 CORE_URL="$(gcloud run services describe "${CORE_SERVICE}" \
   --region "${REGION}" --format='value(status.url)')"
+CORE_API_URL="${CORE_API_URL:-${CORE_URL}}"
 echo "[cloud-run] core-api staging URL: ${CORE_URL}"
+echo "[cloud-run] worker callbacks will go to: ${CORE_API_URL}"
 
 # ---------------------------------------------------------------------------
 # 5. Deploy heavy worker (Track A: public URL + existing X-Internal-Secret)

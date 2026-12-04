@@ -54,6 +54,12 @@ gcloud artifacts repositories create nasven \
   --repository-format=docker \
   --location="$REGION" \
   --description="NASVEN backend images"
+
+# Cloud Build must be able to push the images.
+PROJECT_NUMBER="$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')"
+gcloud projects add-iam-policy-binding "$PROJECT" \
+  --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
+  --role="roles/artifactregistry.writer"
 ```
 
 ### 2.1 Secret Manager
@@ -121,7 +127,7 @@ export PGHOST="your-neon-host"
 export PGDATABASE="neondb"
 export PGUSER="neondb_owner"
 # optional
-export CORE_API_URL="https://api.nasven.com"
+export CORE_API_URL="https://api.nasven.com"   # default: the deployed core-api *.run.app URL
 export ALLOWED_ORIGINS="https://dheetantra.nasven.com,https://navasanganakah.com,https://api.nasven.com"
 
 ./infrastructure/cloud-run/deploy-track-a.sh
@@ -135,8 +141,9 @@ The script:
 4. Deploys `heavy-worker` with `--no-cpu-throttling`, `1Gi`, 300s timeout.
 5. Updates `core-api` with the worker URL (`PYTHON_WORKER_URL`).
 
-It does **not** change DNS or the Cloudflare Worker. Both services stay on
-`*.run.app` until the checks below pass.
+The script grants the runtime service account access to the bucket and to each
+Secret Manager secret it uses. It does **not** change DNS or the Cloudflare
+Worker. Both services stay on `*.run.app` until the checks below pass.
 
 ---
 
@@ -217,7 +224,8 @@ sync runs, so do the sync before switching back.
 - `core-api`: `min-instances=0`, `max-instances=10`, concurrency 40, 60s timeout.
 - `heavy-worker`: `min-instances=0`, `max-instances=5`, 1Gi, 300s timeout,
   CPU always allocated (`--no-cpu-throttling`) because FastAPI uses
-  `BackgroundTasks`.
+  `BackgroundTasks`. **Before domain cutover, set `--min-instances=1`** (or
+  update the service) so scale-to-zero cannot interrupt a PDF job.
 - GCS: storage + operations; keep the bucket in the same region as Cloud Run.
 
 Tune after observing real traffic. Raise `core-api` memory to `512Mi+` if GCS

@@ -10,5 +10,3 @@ __pycache__/
 storage_vault/
 tests/
 *.md
-Dockerfile
-.dockerignore
