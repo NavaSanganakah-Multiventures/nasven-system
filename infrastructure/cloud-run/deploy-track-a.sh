@@ -169,6 +169,7 @@ echo "[cloud-run] deploying ${CORE_SERVICE}"
 gcloud run deploy "${CORE_SERVICE}" \
   --image "${IMAGE_BASE}/core-api:${TAG}" \
   --region "${REGION}" \
+  --service-account "${RUNTIME_SA}" \
   --allow-unauthenticated \
   --execution-environment gen2 \
   --min-instances 0 \
@@ -200,6 +201,7 @@ echo "[cloud-run] deploying ${WORKER_SERVICE}"
 gcloud run deploy "${WORKER_SERVICE}" \
   --image "${IMAGE_BASE}/heavy-worker:${TAG}" \
   --region "${REGION}" \
+  --service-account "${RUNTIME_SA}" \
   --ingress all \
   --allow-unauthenticated \
   --no-cpu-throttling \
