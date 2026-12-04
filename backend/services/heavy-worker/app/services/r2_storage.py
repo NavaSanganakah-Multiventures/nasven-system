@@ -1,0 +1,83 @@
+"""
+NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+Cloudflare R2 upload helper for the Python heavy worker.
+
+The worker still renders to the local vault first (WeasyPrint needs a real
+file). When STORAGE_DRIVER=r2 and the credentials are present, the finished
+file is uploaded with the same `<zone>/<orgId>/<name>` style key the Node
+adapter uses, so `media_files.storage_key` stays portable.
+
+If R2 is not configured — or the upload fails — the local file is kept and the
+caller reports `vps_local_disk`, which preserves the current VPS behaviour.
+"""
+
+import logging
+from pathlib import Path
+from typing import Optional
+
+from ..config import (
+    R2_ACCESS_KEY_ID,
+    R2_ACCOUNT_ID,
+    R2_BUCKET,
+    R2_ENDPOINT,
+    R2_PUBLIC_BASE_URL,
+    R2_SECRET_ACCESS_KEY,
+    STORAGE_DRIVER,
+)
+
+logger = logging.getLogger("heavy-worker.r2")
+
+_client = None
+
+
+def r2_enabled() -> bool:
+    return (
+        STORAGE_DRIVER == "r2"
+        and bool(R2_ACCOUNT_ID or R2_ENDPOINT)
+        and bool(R2_ACCESS_KEY_ID)
+        and bool(R2_SECRET_ACCESS_KEY)
+        and bool(R2_BUCKET)
+    )
+
+
+def _get_client():
+    global _client
+    if _client is None:
+        import boto3  # imported lazily so a local-only worker needs no AWS SDK
+
+        _client = boto3.client(
+            "s3",
+            endpoint_url=R2_ENDPOINT or None,
+            aws_access_key_id=R2_ACCESS_KEY_ID,
+            aws_secret_access_key=R2_SECRET_ACCESS_KEY,
+            region_name="auto",
+        )
+    return _client
+
+
+def upload_file(
+    local_path: Path,
+    storage_key: str,
+    content_type: str = "application/pdf",
+) -> bool:
+    """Upload and return True on success. Never raises."""
+    if not r2_enabled():
+        return False
+    try:
+        _get_client().upload_file(
+            str(local_path),
+            R2_BUCKET,
+            storage_key,
+            ExtraArgs={"ContentType": content_type},
+        )
+        logger.info("[R2] uploaded %s -> r2://%s/%s", local_path, R2_BUCKET, storage_key)
+        return True
+    except Exception as exc:  # noqa: BLE001 - fall back to the local vault
+        logger.error("[R2] upload failed for %s: %s", storage_key, exc)
+        return False
+
+
+def public_url(storage_key: str) -> Optional[str]:
+    if not R2_PUBLIC_BASE_URL:
+        return None
+    return f"{R2_PUBLIC_BASE_URL}/{storage_key}"

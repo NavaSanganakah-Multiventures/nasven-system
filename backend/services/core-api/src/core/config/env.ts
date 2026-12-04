@@ -160,6 +160,18 @@ export const env = {
     process.env.STORAGE_VAULT_PATH ||
     (process.env.NODE_ENV === 'production' ? '/var/nasven/storage' : './storage_vault'),
 
+  // Storage driver: `local` keeps the disk vault; `r2` stores objects in
+  // Cloudflare R2 through the S3-compatible API. The key layout is identical.
+  STORAGE_DRIVER: (process.env.STORAGE_DRIVER === 'r2' ? 'r2' : 'local') as
+    | 'local'
+    | 'r2',
+  R2_ACCOUNT_ID: (process.env.R2_ACCOUNT_ID || '').trim(),
+  R2_ACCESS_KEY_ID: (process.env.R2_ACCESS_KEY_ID || '').trim(),
+  R2_SECRET_ACCESS_KEY: (process.env.R2_SECRET_ACCESS_KEY || '').trim(),
+  R2_BUCKET: (process.env.R2_BUCKET || 'nasven-media').trim(),
+  R2_ENDPOINT: (process.env.R2_ENDPOINT || '').trim(),
+  R2_PUBLIC_BASE_URL: (process.env.R2_PUBLIC_BASE_URL || '').trim(),
+
   // Sovereign Hosting Panel (dynamic domains, origin certificates, Caddy sync)
   PANEL_STAGING_DIR:
     process.env.PANEL_STAGING_DIR ||
