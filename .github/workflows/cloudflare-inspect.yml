@@ -1,0 +1,87 @@
+name: Cloudflare Inspect (manual, read-only)
+
+# Read-only inspection of the Cloudflare zone that fronts NASVEN:
+# DNS record for api.nasven.com, Worker routes/custom domains, and the zone
+# SSL mode. It never writes anything and never prints the API token.
+#
+# This exists because the token is a write-only GitHub secret: the only safe
+# way to see what Cloudflare currently serves is to call the API from CI.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: cloudflare-inspect
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    name: Inspect zone, DNS and Worker bindings
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ZONE_NAME: nasven.com
+      API_HOST: api.nasven.com
+
+    steps:
+      - name: Inspect via Cloudflare API
+        run: |
+          set -uo pipefail
+          api() { curl -sS -H "Authorization: Bearer $CF_TOKEN" "https://api.cloudflare.com/client/v4$1"; }
+
+          if [ -z "${CF_TOKEN:-}" ]; then
+            echo "CLOUDFLARE_API_TOKEN is not set — nothing to inspect."
+            exit 0
+          fi
+
+          echo "== token =="
+          api /user/tokens/verify | jq -c '{success, status: .result.status, errors}'
+
+          ZONE_JSON="$(api "/zones?name=$ZONE_NAME")"
+          ZONE_ID="$(printf '%s' "$ZONE_JSON" | jq -r '.result[0].id // empty')"
+          echo "zone=$ZONE_NAME id=${ZONE_ID:-<none>}"
+          if [ -z "$ZONE_ID" ]; then
+            printf '%s\n' "$ZONE_JSON" | jq -c '{success, errors}'
+            exit 0
+          fi
+
+          echo "== zone ssl mode =="
+          api "/zones/$ZONE_ID/settings/ssl" | jq -c '{success, value: .result.value, errors}'
+
+          echo "== dns: $API_HOST =="
+          api "/zones/$ZONE_ID/dns_records?name=$API_HOST" \
+            | jq -c '.result[]? | {name, type, content, proxied, ttl, id}'
+
+          echo "== dns: apex / www =="
+          for n in "$ZONE_NAME" "www.$ZONE_NAME"; do
+            api "/zones/$ZONE_ID/dns_records?name=$n" \
+              | jq -c --arg n "$n" '.result[]? | {name, type, content, proxied, ttl}'
+          done
+
+          echo "== worker routes (zone) =="
+          api "/zones/$ZONE_ID/workers/routes" | jq -c '{success, routes: [.result[]? | {id, pattern, script}]}'
+
+          echo "== worker custom domains (account) =="
+          api "/accounts/$CF_ACCOUNT/workers/domains" \
+            | jq -c '{success, domains: [.result[]? | {id, hostname, service, zone_name, environment}]}'
+
+          echo "== worker scripts (account) =="
+          api "/accounts/$CF_ACCOUNT/workers/scripts?per_page=100" \
+            | jq -c '{success, scripts: [.result[]?.id]}'
+
+          echo "== live response through Cloudflare =="
+          curl -sS -m 15 -D - "https://$API_HOST/health" -o /tmp/live-health.json || true
+          echo "--- health body ---"
+          head -c 800 /tmp/live-health.json 2>/dev/null; echo
+
+          echo "== origin directly (bypass Cloudflare) =="
+          VPS_HOST="${{ secrets.VPS_HOST }}"
+          if [ -n "$VPS_HOST" ]; then
+            curl -sSk -m 12 --resolve "$API_HOST:443:$VPS_HOST" \
+              -w "\norigin https %{http_code}\n" "https://$API_HOST/health" || true
+            curl -sS -m 12 -o /dev/null -w "origin http80 %{http_code}\n" \
+              "http://$VPS_HOST/health" || true
+          fi

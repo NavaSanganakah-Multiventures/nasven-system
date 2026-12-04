@@ -79,3 +79,10 @@ jobs:
             echo "== last deploy log (pm2) =="
             pm2 logs nasven-core-api --lines 15 --nostream 2>/dev/null | tail -20
           EOF
+
+          echo "== origin reachability from the CI runner =="
+          curl -sS -m 12 -o /dev/null -w "http80 %{http_code}\n" \
+            "http://$VPS_HOST/health" || true
+          curl -sSk -m 15 --resolve "api.nasven.com:443:$VPS_HOST" \
+            -w "\nhttps-origin %{http_code}\n" \
+            "https://api.nasven.com/health" || true
