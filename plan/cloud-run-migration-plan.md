@@ -91,9 +91,9 @@ Secret Manager ◄── GitHub Actions (secret sync)
 
 | ID | Decision | Recommended | Why |
 |---|---|---|---|
-| D1 | How core-api reaches the private heavy worker | **Direct VPC egress + `--ingress=internal`** | No application code change; keeps the worker off the public internet |
+| D1 | How core-api reaches the private heavy worker | **Track A: D1c (public + `X-Internal-Secret`); Track B: Direct VPC egress + `--ingress=internal`** | D1c needs no new code; VPC keeps the worker off the public internet for Track B |
 | D1b | Fallback if VPC egress is too complex | `--ingress=all --no-allow-unauthenticated` + Google ID token | Needs a small code change to mint ID tokens |
-| D1c | MVP fallback | Public worker + `X-Internal-Secret` | Already implemented; least secure |
+| D1c | MVP / Track A networking | Public worker + `X-Internal-Secret` | Already implemented; least secure |
 | D2 | Shared storage — **Track A (recommended first)** | **GCS bucket mounted read-write in both services at `/var/nasven/storage`** | Zero application-code change; Cloud Run supports read-write GCS mounts; requires a one-time R2 → GCS copy |
 | D2b | Shared storage — **Track B (follow-up)** | R2 via S3 API | No data copy and better performance, but requires code changes |
 | D2c | If GCS FUSE performance is unacceptable | Filestore NFS mount (also zero application-code) | POSIX-like and faster, but costs more and needs VPC |
@@ -103,7 +103,7 @@ Secret Manager ◄── GitHub Actions (secret sync)
 | D6 | Scheduler | **Keep `setInterval` for Track A**; add Cloud Scheduler later | `claimBatch` uses `FOR UPDATE SKIP LOCKED`, so multiple instances do not duplicate work; idle scale-to-zero only delays housekeeping |
 | D7 | Custom domain | Cloud Run domain mapping; DNS-only during certificate issue, then Cloudflare proxy on | Preserves `cf-connecting-ip` for the IP guard |
 
-**For Track A, only D1, D3, D4 and D5 need approval.** D2 becomes a config/data migration. For Track B, get written approval for D1, D2b, D3 and D5 before Phase 1.
+**For Track A, only D1c, D3, D4 and D5 need approval.** D2 becomes a config/data migration. For Track B, get written approval for D1, D2b, D3 and D5 before Phase 1.
 
 ---
 
@@ -160,7 +160,7 @@ This path gets the API onto Cloud Run without changing any TypeScript or Python 
 1. **Create a GCS bucket** in the chosen region, for example `nasven-media-prod-<project>`.
 2. **Copy R2 to GCS once**, preserving keys:
    ```bash
-   rclone sync r2:nasven-media gcs:nasven-media-prod --checksum --progress
+   rclone sync r2:nasven-media gcs:nasven-media-prod-<project> --checksum --progress
    ```
    Run it once before cutover and once again immediately before the domain switch to catch new files.
 3. **Grant the runtime service accounts** `roles/storage.objectUser` on the bucket (read + write).
@@ -191,7 +191,7 @@ This path gets the API onto Cloud Run without changing any TypeScript or Python 
 - **`media_files.storage_driver` stays `'vps_local_disk'`.** This is cosmetic; reads and downloads use `storage_key` only. Track B fixes the label.
 - **Rollback window:** after cutover, new files land in GCS; the old Worker reads R2 and will not see them. During the 48-hour rollback window, run the reverse mirror periodically:
   ```bash
-  rclone sync gcs:nasven-media-prod r2:nasven-media --checksum
+  rclone sync gcs:nasven-media-prod-<project> r2:nasven-media --checksum
   ```
   Or shorten the rollback window and accept that files created after cutover are Cloud Run-only.
 - **Admin IP guard** still needs Cloudflare in front so `cf-connecting-ip` is present.
@@ -329,13 +329,12 @@ Do not delete the VPS code; the same image must still run on a VPS.
 
 **Acceptance:** both images build from a clean checkout; `docker run -p 8080:8080` answers `/health`; heavy worker answers `/health`; a Hindi PDF renders correctly.
 
-### Phase 3 — Deploy heavy worker (private)
+### Phase 3 — Deploy heavy worker (Track A: public + secret; Track B: private)
 
 - Push the image to Artifact Registry.
 - Deploy with:
   - `--region=<D3>`
-  - `--ingress=internal`
-  - `--no-allow-unauthenticated` (or the D1 choice)
+  - **Networking:** Track A uses `--ingress=all --allow-unauthenticated` and relies on the existing `X-Internal-Secret` header; Track B uses `--ingress=internal --no-allow-unauthenticated` (or the D1 choice)
   - `--no-cpu-throttling` if using BackgroundTasks
   - `--min-instances=0`, `--max-instances=<cap>`
   - `--memory=1Gi` (WeasyPrint/Pango needs headroom)
@@ -344,7 +343,7 @@ Do not delete the VPS code; the same image must still run on a VPS.
   - Track A: `--add-volume name=media,type=cloud-storage,bucket=$MEDIA_BUCKET,readonly=false --add-volume-mount volume=media,mount-path=/var/nasven/storage`
 - Record the service URL.
 
-**Gate:** from core-api's runtime (VPC or token), `/health` on the worker answers; a direct request from the public internet is refused.
+**Gate:** from core-api, `/health` on the worker answers. Track A: a public request without `X-Internal-Secret` gets 403. Track B: a direct request from the public internet is refused.
 
 ### Phase 4 — Deploy core-api to a staging URL
 
@@ -501,12 +500,12 @@ gcloud run deploy nasven-core-api \
   --set-env-vars RUNTIME=node-vps,PLATFORM=cloud-run,NODE_ENV=production,PGSSLMODE=require,STORAGE_VAULT_PATH=/var/nasven/storage \
   --set-secrets NASVEN_DB_PASSWORD=nasven-db-password:latest,JWT_ACCESS_SECRET=jwt-access:latest
 
-# Deploy heavy worker (private)
+# Deploy heavy worker (Track A: public URL + X-Internal-Secret)
 gcloud run deploy nasven-heavy-worker \
   --image asia-south1-docker.pkg.dev/$PROJECT/nasven/heavy-worker:$TAG \
   --region asia-south1 \
-  --ingress internal \
-  --no-allow-unauthenticated \
+  --ingress all \
+  --allow-unauthenticated \
   --no-cpu-throttling \
   --min-instances 0 \
   --max-instances 5 \
@@ -529,7 +528,7 @@ gcloud run domain-mappings create \
   --service nasven-core-api --domain api.nasven.com --region asia-south1
 ```
 
-> The commands above use the Track A GCS mount. For Track B, remove the `--add-volume*` lines and set `STORAGE_DRIVER=r2` plus `R2_*` instead.
+> The commands above use the Track A GCS mount and Track A networking (public worker + `X-Internal-Secret`). For Track B, remove the `--add-volume*` lines, set `STORAGE_DRIVER=r2` plus `R2_*`, and switch the worker to `--ingress internal --no-allow-unauthenticated`.
 >
 > Cloud Run domain mapping is preferable. If the mapping is unavailable in the chosen region or conflicts with Cloudflare, use a Global External Application Load Balancer with a serverless NEG and CNAME `api.nasven.com` to the load balancer.
 
