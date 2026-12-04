@@ -54,7 +54,7 @@ nasven-system/
 All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 
 ### A. Sovereign Vedic Core & Platform Data Mesh (Rule 09 — Transitioning)
-* **Retained Core & Vedic Scope (`Rule 20 §4`):** All retained Vedic/IKS modules (`astrology`, `vedic-os`, `yagya`, `mobile` for `astrology_offline`) and Core Platform services (`auth`, `storage`, `payments`, `subscriptions`, `hosting`, `public`, `settings`, `system`, `jobs`, `integrations`, `ai`) operate on a single unified PostgreSQL database routed via `Rule 18` (`Neon PostgreSQL` via Cloudflare Hyperdrive on `RUNTIME=workers`, or local `127.0.0.1:5432` on VPS fallback).
+* **Retained Core & Vedic Scope (`Rule 20 §4`):** All retained Vedic/IKS modules (`astrology`, `vedic-os`, `yagya`, and the separate `nasven-astrology-offline` repo) and Core Platform services (`auth`, `storage`, `payments`, `subscriptions`, `hosting`, `public`, `settings`, `system`, `jobs`, `integrations`, `ai`) operate on a single unified PostgreSQL database routed via `Rule 18` (`Neon PostgreSQL` via Cloudflare Hyperdrive on `RUNTIME=workers`, or local `127.0.0.1:5432` on VPS fallback).
 * **Phased Non-Vedic Decommissioning (`COMPLETE IN CODE`: Phases D1–D4; live D4 apply gated):** Legacy non-Vedic enterprise SaaS modules (`crm`, `books`, `lms`, `desk`, `marketplace`, `calls`, `social`, `marketing`, `portal`, `ai-staff`) and their schema tables are being removed in controlled phases per [plan/non-vedic-decommissioning-plan.md](plan/non-vedic-decommissioning-plan.md) — `D1` application decoupling, `D2` frontend removal, `D3` backend module removal, and all `D4` schema artifacts are complete; the audited drop migration `0060` (`Rule 04 §7`) is applied only after a pre-drop `pg_dump` snapshot.
 * **Tenant & Organization Isolation:** Every active domain and billing table retains `org_id UUID` + `INDEX (org_id, created_at DESC)`, enforcing strict role isolation per `organization_members`.
 
@@ -115,7 +115,7 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * Backend `/api/v1/marketplace/*` extension/Plivo/WhatsApp routes, providers (`modules/marketplace/*`), and frontend `marketplace` app have been retired under Constitutional Rule 20 (`Vedic / IKS + Core Platform` focus). Database tables (`marketplace_extensions`, `organization_extensions`, `extension_activity_logs`) were dropped in Phase D4 by migration `0060` per [plan/non-vedic-decommissioning-plan.md](plan/non-vedic-decommissioning-plan.md).
 
 ### J. Sovereign Offline Mobile Architecture & Delta Sync (Rule 17)
-* **100% Offline-First Mobile App (`mobile/apps/astrology_offline`):** Operates with zero internet connectivity via local SQLite (`schema.sql` v1 + additive `sync_schema.dart` v2 outbox), Pure-Dart Vedic calculations, and AES-256-GCM encrypted backups.
+* **100% Offline-First Mobile App (`nasven-astrology-offline` repo):** Operates with zero internet connectivity via local SQLite (`schema.sql` v1 + additive `sync_schema.dart` v2 outbox), Pure-Dart Vedic calculations, and AES-256-GCM encrypted backups.
 * **Sovereign Delta Sync API (`/api/v1/mobile/sync/*`):** Bidirectional delta push/pull (`mobile_sync_records`, `sync_audit_logs` via migration `0054`) with strict JWT `org_id` isolation, microsecond server-clock cursors, deletion permanence, and manual conflict flagging *(legacy `crm_contacts` / `books_invoices` sync links removed in Phase D1; `crm_contact_id` column dropped in D4)*.
 * **Instant Air-Gap Toggle:** Turning Cloud Sync OFF executes zero background or foreground network requests cleanly.
 
@@ -215,7 +215,8 @@ warranty** — the software is provided "as is".
 
 - Third-party packages keep their own licences; the Flutter and npm dependency
   trees are unaffected by the licence above.
-- The city directory in `mobile/apps/astrology_offline/assets/data/cities.tsv` is
+- The city directory in `assets/data/cities.tsv` (in the
+  `nasven-astrology-offline` repo) is
   derived from public GeoNames-derived data; keep its attribution when you
   redistribute it.
 - A derivative published on an app store must use its own application id, its own

@@ -84,7 +84,7 @@ consent updating the legal registry first.)*
 ## 4. Vedic Core Focus & Phased Non-Vedic Decommissioning Law
 
 1. **Primary Retained Stack (`Vedic + Essential Platform Core`):**
-   - **Vedic / IKS Products (`KEEP`):** `frontend/apps/astrology`, `frontend/apps/yagya-ashram`, `mobile/apps/astrology_offline`, and `backend/services/core-api/src/modules/{astrology,vedic-os,yagya,mobile}`.
+   - **Vedic / IKS Products (`KEEP`):** `frontend/apps/astrology`, `frontend/apps/yagya-ashram`, `nasven-astrology-offline` (separate repo), and `backend/services/core-api/src/modules/{astrology,vedic-os,yagya,mobile}`.
    - **Corporate & Platform Core (`KEEP`):** `frontend/apps/{navasanganakah-site,nasven-site,admin,account}`, and `backend/services/core-api/src/modules/{auth,storage,payments,subscriptions,hosting,public,settings,system,jobs,integrations,ai}`.
 2. **Mandated Gradual Removal of Non-Vedic Modules (`COMPLETE IN CODE`: Phases D1–D4; live D4 apply gated on pre-drop backup):**
    - **Naming note (`2026-12-01`):** `D1–D4` are NASVEN decommissioning-phase labels only. They are **not** Cloudflare D1. The database is Neon PostgreSQL exclusively (Hyperdrive on Workers, local PostgreSQL on the VPS); Cloudflare D1 is forbidden under `Rule 18`.
