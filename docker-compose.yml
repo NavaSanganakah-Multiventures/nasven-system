@@ -60,6 +60,8 @@ services:
     environment:
       NODE_ENV: production
       PORT: "8000"
+      # Callbacks go to the API container, not the worker's own loopback.
+      CORE_API_URL: http://api:3000
       STORAGE_VAULT_PATH: /var/nasven/storage
     ports:
       - "127.0.0.1:8000:8000"
