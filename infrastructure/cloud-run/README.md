@@ -95,17 +95,24 @@ next revision, so deploy again (or update the service) after rotation.
 
 ### 2.2 R2 → GCS copy
 
-Configure rclone once:
+Configure rclone once. You need two remotes: `r2` (source) and `gcs`
+(destination).
 
 ```bash
 rclone config
-# n) new remote
-# name: r2
-# storage: s3
-# provider: Cloudflare
-# access_key_id / secret_access_key: R2 credentials
-# endpoint: https://<account-id>.r2.cloudflarestorage.com
-# region: auto
+# Remote 1 — R2
+#   name: r2
+#   storage: s3
+#   provider: Cloudflare
+#   access_key_id / secret_access_key: R2 credentials
+#   endpoint: https://<account-id>.r2.cloudflarestorage.com
+#   region: auto
+#
+# Remote 2 — GCS
+#   name: gcs
+#   storage: google cloud storage
+#   service_account_file: /path/to/service-account.json
+#   (or run: gcloud auth application-default login)
 ```
 
 Copy the bucket, preserving keys (`public/...`, `private/...`):
