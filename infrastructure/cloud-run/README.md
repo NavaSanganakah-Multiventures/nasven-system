@@ -182,30 +182,95 @@ Known Track A limitations (not blockers):
 
 Do this only after Section 4 passes.
 
-1. Lower DNS TTL for `api.nasven.com` to 60 seconds and wait for the old TTL.
-2. Remove the Worker custom domain:
-   - Delete `routes` from `infrastructure/cloudflare/wrangler.jsonc`, **or**
-   - Detach the custom domain in the Cloudflare dashboard.
-3. Create the Cloud Run domain mapping:
+> **Do not use `gcloud run domain-mappings` in `asia-south1`.** Cloud Run domain
+> mappings are preview-only and Google lists only `asia-east1`,
+> `asia-northeast1`, `asia-southeast1`, `europe-north1`, `europe-west1`,
+> `europe-west4`, `us-central1`, `us-east1`, `us-east4` and `us-west1` as
+> supported. For `asia-south1` use the global external Application Load
+> Balancer below (Google's recommended path) or move the service to a
+> supported region and accept the latency/data-residency trade-off.
+
+### 5.1 Global external Application Load Balancer
+
+1. Lower the `api.nasven.com` DNS TTL to 60 seconds and wait for the old TTL.
+2. Reserve a global IP and create the serverless NEG / backend:
 
    ```bash
-   gcloud run domain-mappings create \
-     --service nasven-core-api \
-     --domain api.nasven.com \
-     --region asia-south1
+   gcloud compute addresses create nasven-api-ip --global
+   API_IP="$(gcloud compute addresses describe nasven-api-ip --global --format='value(address)')"
+
+   gcloud compute network-endpoint-groups create nasven-core-api-neg \
+     --region="$REGION" \
+     --network-endpoint-type=serverless \
+     --cloud-run-service=nasven-core-api
+
+   gcloud compute backend-services create nasven-core-api-backend --global
+   gcloud compute backend-services add-backend nasven-core-api-backend \
+     --global \
+     --network-endpoint-group=nasven-core-api-neg \
+     --network-endpoint-group-region="$REGION"
    ```
 
-4. Add the shown DNS records as **DNS-only** (grey cloud) until Google issues
-   the certificate.
-5. Switch Cloudflare proxying back on (orange cloud) with SSL mode
+3. Create the URL map, certificate, proxy and forwarding rule:
+
+   ```bash
+   gcloud compute url-maps create nasven-api-urlmap \
+     --default-service=nasven-core-api-backend
+
+   gcloud compute ssl-certificates create nasven-api-cert \
+     --domains=api.nasven.com --global
+
+   gcloud compute target-https-proxies create nasven-api-https-proxy \
+     --url-map=nasven-api-urlmap \
+     --ssl-certificates=nasven-api-cert
+
+   gcloud compute forwarding-rules create nasven-api-https \
+     --global \
+     --target-https-proxy=nasven-api-https-proxy \
+     --address=nasven-api-ip \
+     --ports=443
+   ```
+
+4. Remove the Worker custom domain so Cloudflare releases `api.nasven.com`:
+   - Delete `routes` from `infrastructure/cloudflare/wrangler.jsonc`, **or**
+   - Detach the custom domain in the Cloudflare dashboard, then deploy/verify.
+5. Add an `A` record `api` → `${API_IP}` as **DNS-only** (grey cloud) until the
+   managed certificate is `ACTIVE`:
+
+   ```bash
+   gcloud compute ssl-certificates describe nasven-api-cert \
+     --global --format='value(managed.status)'
+   ```
+
+   HTTPS is down or returns a certificate warning until Google finishes
+   issuing the certificate (usually minutes, up to 24 hours). Do this in a
+   low-traffic window.
+6. Switch the record back to **proxied** (orange cloud) with SSL mode
    **Full (strict)** so `cf-connecting-ip` remains available for the admin IP
    guard.
-6. Disable the API Worker deploy so a later backend change does not take the
+7. Disable the API Worker deploy so a later backend change does not take the
    domain back:
    - Remove/limit the `push` trigger in `.github/workflows/deploy-worker.yml`,
      or set the workflow to `workflow_dispatch` only.
-7. Confirm `curl https://api.nasven.com/health` reports the Cloud Run service,
+8. Confirm `curl https://api.nasven.com/health` reports the Cloud Run service,
    not the Worker/Hyperdrive.
+
+### 5.2 If you switch to a domain-mapping region
+
+Set `REGION` to a supported region (for example `asia-southeast1`) before the
+first deploy, then:
+
+```bash
+gcloud beta run domain-mappings create \
+  --service nasven-core-api \
+  --domain api.nasven.com \
+  --region "$REGION"
+```
+
+Add the DNS records Google prints as **DNS-only** until the certificate is
+active, then re-enable the Cloudflare proxy with **Full (strict)**. Cloud Run
+domain mappings are preview-only, so the load balancer remains the safer
+production choice.
 
 ---
 
