@@ -74,7 +74,7 @@ jobs:
     needs: test-and-validate
     if: ${{ github.event.inputs.deploy_target != 'Test Only (Skip Deployment)' && !cancelled() && !failure() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
 
     steps:
       - name: Checkout Code
@@ -112,6 +112,16 @@ jobs:
             cd "$APP_DIR"
             echo "Pulling latest code on VPS..."
             git pull --ff-only origin main || { echo "[ERROR] git pull failed (non-fast-forward). Manual intervention required."; exit 1; }
+
+            # Fresh machine (reinstalled OS or brand-new instance): the lock file
+            # is absent, so run the one-time bootstrap before the normal deploy.
+            # It installs Node/PostgreSQL/Caddy/PM2, creates the DB and .env,
+            # applies system scripts and verifies port 3000.
+            if [ ! -f /etc/nasven_installed.lock ]; then
+              echo "First boot detected — running one-time VPS bootstrap (15-30 min)..."
+              bash infrastructure/scripts/setup-vps.sh
+              echo "One-time VPS bootstrap finished."
+            fi
 
             echo "Installing dependencies..."
             npm install --legacy-peer-deps

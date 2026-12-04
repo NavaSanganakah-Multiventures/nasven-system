@@ -180,19 +180,28 @@ Set these repository secrets (`Settings → Secrets and variables → Actions`):
 
 | Secret | Example |
 |---|---|
-| `VPS_HOST` | Lightsail static IP |
-| `VPS_USERNAME` | `ubuntu` |
-| `VPS_SSH_KEY` | private key matching the Lightsail key pair |
+| `VPS_HOST` | Lightsail static IP, e.g. `3.6.15.179` |
+| `VPS_USERNAME` | `ubuntu` (Lightsail Ubuntu default) |
+| `VPS_SSH_KEY` | full private key matching the Lightsail key pair |
 | `VPS_PORT` | `22` |
 | `VPS_APP_DIR` | `/home/ubuntu/nasven-backend` |
+
+All five are required. The SSH key secret must be the **complete** private key
+file, including the `-----BEGIN ... PRIVATE KEY-----` and end lines. The key
+pair must be selected/attached when the Lightsail instance is created or the
+OS is reinstalled; if you generate a new key pair, update `VPS_SSH_KEY`.
 
 `deploy-vps.yml` runs on every push to `main`:
 
 1. Lint + build + endpoint tests.
 2. SSH to the VPS.
-3. `git pull --ff-only`, `npm install`, `migrate-db.sh`, `run-scripts.sh`.
-4. Restart `nasven-core-api` and `nasven-heavy-worker`.
-5. Fail loudly if either `/health` check fails.
+3. Clone the repo if `VPS_APP_DIR` is missing.
+4. **Fresh machine only:** if `/etc/nasven_installed.lock` is absent, run
+   `setup-vps.sh` once (Node, PostgreSQL, Caddy, PM2, DB, `.env`, system
+   scripts). The deploy job has a 60-minute timeout for this first run.
+5. `git pull --ff-only`, `npm install`, `migrate-db.sh`, `run-scripts.sh`.
+6. Restart `nasven-core-api` and `nasven-heavy-worker`.
+7. Fail loudly if either `/health` check fails.
 
 Manual deploy:
 
@@ -201,6 +210,22 @@ ssh ubuntu@<STATIC_IP>
 cd /home/ubuntu/nasven-backend
 bash infrastructure/scripts/auto-deploy.sh
 ```
+
+### Resetting an old VPS
+
+A full reset erases the database and `/var/nasven/storage`. Take a snapshot
+first if anything must survive.
+
+1. Lightsail console → instance → **Snapshot** (optional backup), then
+   **Stop**.
+2. **Reinstall OS** (or delete and recreate) with **Ubuntu 24.04** and the
+   **same 2 GB bundle** and **same SSH key pair**.
+3. Re-attach the static IP (`3.6.15.179`) after the instance is running.
+4. Push to `main` (or run the deploy workflow manually). Because the lock file
+   is gone, the workflow bootstraps the clean machine automatically.
+
+The lock file is `/etc/nasven_installed.lock`. Do not delete it on a working
+server unless you intend to re-run the one-time bootstrap.
 
 ---
 
