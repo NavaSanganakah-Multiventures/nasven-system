@@ -19,7 +19,7 @@
 #   PGUSER          database user
 #
 # Optional environment:
-#   REGION          default asia-south1
+#   REGION          default asia-southeast1 (Singapore; domain mapping supported)
 #   TAG             default current git short SHA
 #   REPO            Artifact Registry repo, default nasven
 #   RUNTIME_SA      runtime service account; default Compute Engine default SA
@@ -42,7 +42,7 @@ PGHOST="${PGHOST:?Set PGHOST to the PostgreSQL host}"
 PGDATABASE="${PGDATABASE:?Set PGDATABASE to the PostgreSQL database name}"
 PGUSER="${PGUSER:?Set PGUSER to the PostgreSQL user}"
 
-REGION="${REGION:-asia-south1}"
+REGION="${REGION:-asia-southeast1}"
 TAG="${TAG:-$(git rev-parse --short HEAD 2>/dev/null || date +%Y%m%d%H%M%S)}"
 REPO="${REPO:-nasven}"
 CORE_SERVICE="${CORE_SERVICE:-nasven-core-api}"

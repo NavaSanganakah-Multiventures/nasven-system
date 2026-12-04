@@ -5,8 +5,8 @@
 ## 1. Architecture Overview (VPS-Portable, Zero-VPS Today)
 
 - **Frontend:** Cloudflare Workers (`infrastructure/cloudflare/`)
-- **Backend Public Gateway:** Google Cloud Run — `nasven-core-api` (Node.js — root `Dockerfile` currently uses `node:20-slim`, Hono.js, Region: `asia-south1` Mumbai, Request-based billing, `min-instances = 0`)
-- **Backend Heavy Worker:** Google Cloud Run — `nasven-heavy-worker` (Python 3.11 + FastAPI, Region: `asia-south1` Mumbai, **Private/Internal** — no direct public access)
+- **Backend Public Gateway:** Google Cloud Run — `nasven-core-api` (Node.js — root `Dockerfile` currently uses `node:20-slim`, Hono.js, Region: `asia-southeast1` Singapore, Request-based billing, `min-instances = 0`)
+- **Backend Heavy Worker:** Google Cloud Run — `nasven-heavy-worker` (Python 3.11 + FastAPI, Region: `asia-southeast1` Singapore, **Private/Internal** — no direct public access)
 - **Service-to-Service Link:** `core-api` already reads `PYTHON_WORKER_URL` from `backend/services/core-api/src/core/config/env.ts`. Setting `PYTHON_WORKER_URL` to the `heavy-worker` Cloud Run URL routes all heavy jobs through `core-api` with zero code changes.
 - **Database:** Managed PostgreSQL (standard PostgreSQL protocol, portable to local VPS `127.0.0.1:5432` later).
 - **Storage (`STORAGE_DRIVER` Switch — R2 on Cloud Run, Local Disk on VPS):**
@@ -26,10 +26,10 @@
    - Add a dedicated `backend/services/heavy-worker/Dockerfile` (with Devanagari fonts for Hindi PDFs and `${PORT:-8000}` support) in the implementation PR.
    - Add the one-time `STORAGE_DRIVER` (`r2` | `local`) adapter switch in `core-api` and R2 support in `heavy-worker`.
 3. **Deploy `nasven-heavy-worker` (Private):**
-   - Deploy Python FastAPI service to Cloud Run (`asia-south1`) with internal/authenticated ingress.
+   - Deploy Python FastAPI service to Cloud Run (`asia-southeast1`) with internal/authenticated ingress.
    - Note its internal Cloud Run URL.
 4. **Deploy `nasven-core-api` (Public):**
-   - Deploy Node.js Hono.js service to Cloud Run (`asia-south1`) with `--allow-unauthenticated`, `min-instances=0`, and request-based billing.
+   - Deploy Node.js Hono.js service to Cloud Run (`asia-southeast1`) with `--allow-unauthenticated`, `min-instances=0`, and request-based billing.
    - Set `PYTHON_WORKER_URL` to the `heavy-worker` URL and configure PostgreSQL connection env vars.
 5. **Custom Domain Mapping (Cutover from Worker):**
    - Remove the existing `api.nasven.com` custom domain/route from `infrastructure/cloudflare/wrangler.jsonc` (Cloudflare Worker) first so there is no routing conflict.
