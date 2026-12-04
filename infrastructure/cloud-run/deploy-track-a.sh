@@ -130,8 +130,28 @@ SECRETS="$(IFS=,; echo "${SECRET_ARGS[*]}")"
 # ---------------------------------------------------------------------------
 # 4. Deploy core-api first (its worker URL is filled in after the worker exists)
 # ---------------------------------------------------------------------------
-# @ is the delimiter so comma-containing values such as ALLOWED_ORIGINS survive.
-CORE_ENV="^@^NODE_ENV=production@RUNTIME=node-vps@PLATFORM=cloud-run@PGSSLMODE=require@STORAGE_VAULT_PATH=/var/nasven/storage@DATABASE_POOL_MAX=5@PGHOST=${PGHOST}@PGDATABASE=${PGDATABASE}@PGUSER=${PGUSER}@ALLOWED_ORIGINS=${ALLOWED_ORIGINS}@SMTP_HOST=${SMTP_HOST:-smtp.zeptomail.in}@SMTP_PORT=${SMTP_PORT:-465}@SMTP_SECURE=${SMTP_SECURE:-true}@SMTP_IS_PUBLIC_SUBMISSION=${SMTP_IS_PUBLIC_SUBMISSION:-true}"
+# Use an env file instead of --set-env-vars: ALLOWED_ORIGINS contains commas,
+# which would otherwise be parsed as extra key-value pairs.
+CORE_ENV_FILE="$(mktemp)"
+WORKER_ENV_FILE="$(mktemp)"
+trap 'rm -f "${CORE_ENV_FILE:-}" "${WORKER_ENV_FILE:-}"' EXIT
+
+cat > "${CORE_ENV_FILE}" <<EOF
+NODE_ENV="production"
+RUNTIME="node-vps"
+PLATFORM="cloud-run"
+PGSSLMODE="require"
+PGHOST="${PGHOST}"
+PGDATABASE="${PGDATABASE}"
+PGUSER="${PGUSER}"
+STORAGE_VAULT_PATH="/var/nasven/storage"
+DATABASE_POOL_MAX="5"
+ALLOWED_ORIGINS="${ALLOWED_ORIGINS}"
+SMTP_HOST="${SMTP_HOST:-smtp.zeptomail.in}"
+SMTP_PORT="${SMTP_PORT:-465}"
+SMTP_SECURE="${SMTP_SECURE:-true}"
+SMTP_IS_PUBLIC_SUBMISSION="${SMTP_IS_PUBLIC_SUBMISSION:-true}"
+EOF
 
 echo "[cloud-run] deploying ${CORE_SERVICE}"
 gcloud run deploy "${CORE_SERVICE}" \
@@ -146,7 +166,7 @@ gcloud run deploy "${CORE_SERVICE}" \
   --port 8080 \
   --add-volume name=media,type=cloud-storage,bucket="${MEDIA_BUCKET}",readonly=false \
   --add-volume-mount volume=media,mount-path=/var/nasven/storage \
-  --set-env-vars "${CORE_ENV}" \
+  --env-vars-file "${CORE_ENV_FILE}" \
   --set-secrets "${SECRETS}"
 
 CORE_URL="$(gcloud run services describe "${CORE_SERVICE}" \
@@ -156,6 +176,12 @@ echo "[cloud-run] core-api staging URL: ${CORE_URL}"
 # ---------------------------------------------------------------------------
 # 5. Deploy heavy worker (Track A: public URL + existing X-Internal-Secret)
 # ---------------------------------------------------------------------------
+cat > "${WORKER_ENV_FILE}" <<EOF
+NODE_ENV="production"
+STORAGE_VAULT_PATH="/var/nasven/storage"
+CORE_API_URL="${CORE_API_URL}"
+EOF
+
 echo "[cloud-run] deploying ${WORKER_SERVICE}"
 gcloud run deploy "${WORKER_SERVICE}" \
   --image "${IMAGE_BASE}/heavy-worker:${TAG}" \
@@ -171,7 +197,7 @@ gcloud run deploy "${WORKER_SERVICE}" \
   --port 8080 \
   --add-volume name=media,type=cloud-storage,bucket="${MEDIA_BUCKET}",readonly=false \
   --add-volume-mount volume=media,mount-path=/var/nasven/storage \
-  --set-env-vars "^@^NODE_ENV=production@STORAGE_VAULT_PATH=/var/nasven/storage@CORE_API_URL=${CORE_API_URL}" \
+  --env-vars-file "${WORKER_ENV_FILE}" \
   --set-secrets "INTERNAL_WORKER_SECRET=internal-worker:latest"
 
 WORKER_URL="$(gcloud run services describe "${WORKER_SERVICE}" \
