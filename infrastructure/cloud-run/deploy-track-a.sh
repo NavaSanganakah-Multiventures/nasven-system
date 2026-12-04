@@ -25,6 +25,8 @@
 #   RUNTIME_SA      runtime service account; default Compute Engine default SA
 #   CORE_API_URL    callback base URL; default is the deployed core-api URL
 #   ALLOWED_ORIGINS default the production origins from env.ts
+#   BOOTSTRAP      1 (default) creates the bucket and grants IAM; set 0 when a
+#                  CI deployer identity already has those permissions.
 #
 # Secrets expected in Secret Manager (create them once, see README.md):
 #   nasven-db-password, jwt-access, jwt-refresh, internal-worker,
@@ -63,35 +65,39 @@ echo "[cloud-run] project=${PROJECT} region=${REGION} tag=${TAG}"
 gcloud config set project "${PROJECT}" >/dev/null
 
 # ---------------------------------------------------------------------------
-# 1. GCS bucket + runtime permission (idempotent)
+# 1. Runtime identity and one-time bootstrap (idempotent)
 # ---------------------------------------------------------------------------
-if ! gcloud storage buckets describe "gs://${MEDIA_BUCKET}" >/dev/null 2>&1; then
-  echo "[cloud-run] creating gs://${MEDIA_BUCKET} in ${REGION}"
-  gcloud storage buckets create "gs://${MEDIA_BUCKET}" \
-    --location="${REGION}" \
-    --uniform-bucket-level-access
-else
-  echo "[cloud-run] bucket gs://${MEDIA_BUCKET} already exists"
-fi
-
+PROJECT_NUMBER="${PROJECT_NUMBER:-$(gcloud projects describe "${PROJECT}" --format='value(projectNumber)')}"
 if [ -z "${RUNTIME_SA:-}" ]; then
-  PROJECT_NUMBER="$(gcloud projects describe "${PROJECT}" --format='value(projectNumber)')"
   RUNTIME_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
 fi
 
-echo "[cloud-run] granting roles/storage.objectUser to ${RUNTIME_SA}"
-gcloud storage buckets add-iam-policy-binding "gs://${MEDIA_BUCKET}" \
-  --member="serviceAccount:${RUNTIME_SA}" \
-  --role="roles/storage.objectUser" \
-  >/dev/null
+BOOTSTRAP="${BOOTSTRAP:-1}"
+if [ "${BOOTSTRAP}" = "1" ]; then
+  if ! gcloud storage buckets describe "gs://${MEDIA_BUCKET}" >/dev/null 2>&1; then
+    echo "[cloud-run] creating gs://${MEDIA_BUCKET} in ${REGION}"
+    gcloud storage buckets create "gs://${MEDIA_BUCKET}" \
+      --location="${REGION}" \
+      --uniform-bucket-level-access
+  else
+    echo "[cloud-run] bucket gs://${MEDIA_BUCKET} already exists"
+  fi
 
-# Cloud Build pushes the images; older projects may not have this binding yet.
-PROJECT_NUMBER="${PROJECT_NUMBER:-$(gcloud projects describe "${PROJECT}" --format='value(projectNumber)')}"
-gcloud projects add-iam-policy-binding "${PROJECT}" \
-  --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
-  --role="roles/artifactregistry.writer" \
-  >/dev/null 2>&1 || \
-  echo "[cloud-run] warning: could not grant Artifact Registry Writer to the Cloud Build service account; build may fail until it is granted."
+  echo "[cloud-run] granting roles/storage.objectUser to ${RUNTIME_SA}"
+  gcloud storage buckets add-iam-policy-binding "gs://${MEDIA_BUCKET}" \
+    --member="serviceAccount:${RUNTIME_SA}" \
+    --role="roles/storage.objectUser" \
+    >/dev/null
+
+  # Cloud Build pushes the images; older projects may not have this binding yet.
+  gcloud projects add-iam-policy-binding "${PROJECT}" \
+    --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
+    --role="roles/artifactregistry.writer" \
+    >/dev/null 2>&1 || \
+    echo "[cloud-run] warning: could not grant Artifact Registry Writer to the Cloud Build service account; build may fail until it is granted."
+else
+  echo "[cloud-run] BOOTSTRAP=0: bucket, IAM and Cloud Build permissions are pre-created"
+fi
 
 # ---------------------------------------------------------------------------
 # 2. Build and push images
@@ -112,10 +118,12 @@ add_secret() {
   local env_name="$1" secret_name="$2" required="${3:-required}"
   if gcloud secrets describe "${secret_name}" >/dev/null 2>&1; then
     SECRET_ARGS+=("${env_name}=${secret_name}:latest")
-    gcloud secrets add-iam-policy-binding "${secret_name}" \
-      --member="serviceAccount:${RUNTIME_SA}" \
-      --role="roles/secretmanager.secretAccessor" \
-      >/dev/null
+    if [ "${BOOTSTRAP}" = "1" ]; then
+      gcloud secrets add-iam-policy-binding "${secret_name}" \
+        --member="serviceAccount:${RUNTIME_SA}" \
+        --role="roles/secretmanager.secretAccessor" \
+        >/dev/null
+    fi
   elif [ "${required}" = "required" ]; then
     echo "[cloud-run] missing required Secret Manager secret: ${secret_name}" >&2
     exit 1

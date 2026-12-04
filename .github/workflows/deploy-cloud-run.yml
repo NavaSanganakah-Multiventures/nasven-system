@@ -1,0 +1,110 @@
+name: Deploy Backend to Cloud Run
+
+# Push-to-deploy for the same Node/Python code that also runs on the VPS.
+# Auth is keyless: the job exchanges a GitHub OIDC token for a short-lived
+# Google credential via Workload Identity Federation. No service-account JSON.
+#
+# One-time setup (owner account): infrastructure/cloud-run/bootstrap-github-actions.sh
+# Required GitHub variables:  GCP_PROJECT_ID, GCP_REGION, GCS_MEDIA_BUCKET,
+#   GCP_RUNTIME_SERVICE_ACCOUNT, PGHOST, PGDATABASE, PGUSER
+# Required GitHub secrets:    GCP_WORKLOAD_IDENTITY_PROVIDER, GCP_DEPLOY_SERVICE_ACCOUNT
+# Application secrets already live in Secret Manager (README.md §2.1).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'Dockerfile'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - 'infrastructure/cloud-run/**'
+      - '.github/workflows/deploy-cloud-run.yml'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Image tag (default: the commit SHA)'
+        required: false
+        type: string
+
+concurrency:
+  group: deploy-cloud-run-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    name: Build and deploy both services
+    # Push deploys stay off until the one-time bootstrap is done. Manual runs
+    # always work, so the first deploy can be tested immediately.
+    if: github.event_name == 'workflow_dispatch' || vars.CLOUD_RUN_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    env:
+      PROJECT: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION || 'asia-southeast1' }}
+      MEDIA_BUCKET: ${{ vars.GCS_MEDIA_BUCKET }}
+      RUNTIME_SA: ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
+      PGHOST: ${{ vars.PGHOST }}
+      PGDATABASE: ${{ vars.PGDATABASE }}
+      PGUSER: ${{ vars.PGUSER }}
+      TAG: ${{ inputs.tag || github.sha }}
+      BOOTSTRAP: '0'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Authenticate to Google Cloud (OIDC)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+
+      - name: Validate deployment configuration
+        env:
+          WIF_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          DEPLOY_SA: ${{ secrets.GCP_DEPLOY_SERVICE_ACCOUNT }}
+        run: |
+          missing=0
+          for name in PROJECT MEDIA_BUCKET PGHOST PGDATABASE PGUSER RUNTIME_SA WIF_PROVIDER DEPLOY_SA; do
+            if [ -z "${!name}" ]; then
+              echo "::error::${name} is missing."
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "See infrastructure/cloud-run/README.md (GitHub Actions section)."
+            exit 1
+          fi
+
+      - name: Deploy both Cloud Run services
+        run: |
+          chmod +x infrastructure/cloud-run/deploy-track-a.sh
+          ./infrastructure/cloud-run/deploy-track-a.sh
+
+      - name: Verify the core API is healthy
+        run: |
+          CORE_URL="$(gcloud run services describe nasven-core-api \
+            --region="${REGION}" --format='value(status.url)')"
+          echo "core-api: ${CORE_URL}"
+          for attempt in $(seq 1 30); do
+            if curl -fsS "${CORE_URL}/health" >/dev/null; then
+              echo "core-api is healthy"
+              exit 0
+            fi
+            echo "attempt ${attempt}/30: not healthy yet"
+            sleep 10
+          done
+          echo "::error::core-api did not become healthy within 5 minutes"
+          exit 1
