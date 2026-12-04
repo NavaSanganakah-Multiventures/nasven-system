@@ -1,0 +1,14 @@
+# Keep the heavy-worker build context small and secret-free.
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.env
+.env.*
+storage_vault/
+tests/
+*.md
+Dockerfile
+.dockerignore

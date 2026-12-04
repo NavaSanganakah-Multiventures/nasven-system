@@ -1,0 +1,22 @@
+# Root image = Hono core-api only (Cloud Run Track A / VPS).
+# Keep the build context lean and never bake secrets or local media into it.
+.git/
+.gitignore
+.github/
+node_modules/
+frontend/
+android/
+plan/
+docs/
+rules/
+storage_vault/
+.worker-build/
+.next/
+coverage/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+backend/services/heavy-worker/
+backend/tests/
