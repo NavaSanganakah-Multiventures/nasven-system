@@ -58,6 +58,11 @@ jobs:
             echo "== listeners =="
             sudo ss -ltnp 2>/dev/null | grep -E ':(80|443|3000|8000)\b' || true
 
+            echo "== cloudflared =="
+            systemctl is-active cloudflared 2>&1
+            systemctl is-enabled cloudflared 2>&1
+            sudo journalctl -u cloudflared -n 6 --no-pager 2>&1 | tail -6
+
             echo "== caddy =="
             systemctl is-active caddy 2>&1
             sudo caddy validate --config /etc/caddy/Caddyfile 2>&1 | tail -20
@@ -75,6 +80,12 @@ jobs:
 
             echo "== health :8000 =="
             curl -s --max-time 5 http://127.0.0.1:8000/health; echo
+
+            echo "== health public (tunnel) =="
+            curl -s --max-time 10 https://api.nasven.com/health; echo
+
+            echo "== storage vault =="
+            ls -ld /var/nasven/storage /var/nasven/storage/public /var/nasven/storage/private 2>&1
 
             echo "== memory / disk / swap =="
             free -h

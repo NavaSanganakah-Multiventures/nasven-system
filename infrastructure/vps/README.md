@@ -18,6 +18,7 @@ command below assumes that path.
 | PostgreSQL 17 (local, UFW-blocked) | systemd | 127.0.0.1:5432 |
 | Python heavy worker (FastAPI + WeasyPrint) | PM2 + venv | 127.0.0.1:8000 |
 | Caddy reverse proxy | systemd | 80 / 443 |
+| Cloudflare Tunnel (`cloudflared`, production ingress) | systemd | outbound only |
 | LiveKit, staging DB, replication tools | system scripts 0001–0009 | internal |
 | Swap guard (2 GB) | system script 0010 | — |
 | Heavy-worker venv + PM2 registration | system script 0011 | — |
@@ -102,15 +103,19 @@ pm2 status
 free -h
 curl -s http://127.0.0.1:3000/health
 curl -s http://127.0.0.1:8000/health
+curl -s https://api.nasven.com/health
 sudo swapon --show
+systemctl is-active cloudflared
 ```
 
 Expected:
 
 - `nasven-core-api` and `nasven-heavy-worker` both `online`.
-- `/health` returns `UP` for both ports.
+- `/health` returns `UP` for both local ports, and `https://api.nasven.com/health`
+  reports `"platform":"vps"` / `"mode":"postgresql-pool"`.
 - `Swap:` shows ~2 GB.
 - `/var/nasven/storage/{public,private}` exist.
+- `cloudflared` is `active`.
 
 Logs:
 
@@ -129,9 +134,62 @@ bash infrastructure/scripts/run-scripts.sh
 
 ---
 
-## 5. Public HTTPS (panel-managed)
+## 5. Public HTTPS
 
-Per Rule 03, Caddy and domains are managed by the hosting panel, not by hand.
+Two ingress paths exist on this instance:
+
+- **`api.nasven.com` — Cloudflare Tunnel (current production).** The Lightsail
+  network firewall allows inbound 80 but **blocks inbound 443**, and CI has no
+  AWS credentials to change it. A remotely-managed Cloudflare Tunnel
+  (`nasven-vps`) gives a proxied path to `127.0.0.1:3000` without opening ports
+  or uploading an origin certificate.
+- **Other domains — Caddy.** Caddy still listens on 80/443 and serves the
+  panel-managed domains. Those domains only work externally once inbound 443
+  is opened in the Lightsail **Networking** tab (or each is added to the
+  tunnel's public hostnames).
+
+### `api.nasven.com` via tunnel
+
+Current bindings:
+
+| Item | Value |
+|---|---|
+| Tunnel name | `nasven-vps` |
+| Tunnel ID | `731196a7-5e79-4cfe-97eb-a36c9e3091c1` (recheck in the dashboard) |
+| Ingress | `api.nasven.com` → `http://127.0.0.1:3000` |
+| DNS | proxied `CNAME` → `731196a7-….cfargotunnel.com`, TTL auto |
+| Connector | `cloudflared` systemd service, enabled on boot |
+
+Verify:
+
+```bash
+systemctl status cloudflared --no-pager
+sudo journalctl -u cloudflared -n 20 --no-pager
+curl -s https://api.nasven.com/health
+```
+
+The health payload must contain `"platform":"vps"` and
+`"mode":"postgresql-pool"`. If it reports `"mode":"hyperdrive"`, DNS still
+points at the retired Worker.
+
+Recreate the tunnel from the Cloudflare dashboard:
+
+1. **Networks → Tunnels → Create a tunnel** (`Cloudflared`), name it
+   `nasven-vps`.
+2. Install the connector on the VPS with the dashboard command (adds
+   `/etc/systemd/system/cloudflared.service` and a token; the token is not in
+   this repository). `sudo systemctl enable --now cloudflared`.
+3. **Public hostname:** `api.nasven.com` → `http://127.0.0.1:3000`.
+4. In **DNS**, replace the old record with a proxied `CNAME` to
+   `<TUNNEL_ID>.cfargotunnel.com`. Remove any Worker custom domain bound to
+   `api.nasven.com` first (Workers & Pages → the Worker → Settings → Domains
+   & Routes).
+
+Do not install `cloudflared` from a repo secret manually; rotate the tunnel
+token in the dashboard if it leaks.
+
+### Caddy path (other domains)
+
 After bootstrap, the API listens on `127.0.0.1:3000` only. To reach it before
 the panel is configured, use an SSH tunnel:
 
@@ -140,14 +198,18 @@ ssh -L 3000:127.0.0.1:3000 ubuntu@<STATIC_IP>
 curl http://127.0.0.1:3000/health
 ```
 
-To serve `api.nasven.com`:
+To serve a domain through Caddy:
 
-1. Point the Cloudflare `A` record for `api.nasven.com` at the Lightsail static
-   IP (DNS-only, or proxied with SSL mode **Full (strict)**).
-2. In the Admin hosting panel, add `api.nasven.com` with `redirect_to = NULL`
-   and reverse proxy `127.0.0.1:3000`.
-3. Upload the Cloudflare Origin CA certificate for the domain and press
-   **Apply** (the panel calls `/usr/local/sbin/nasven-caddy-apply`).
+1. Open inbound **443** in the Lightsail **Networking** tab (80 alone is not
+   enough once Caddy redirects to HTTPS).
+2. Point the Cloudflare `A` record at the Lightsail static IP (DNS-only, or
+   proxied with SSL mode **Full (strict)**).
+3. In the Admin hosting panel, add the domain with `redirect_to = NULL` and
+   reverse proxy `127.0.0.1:3000`.
+4. Upload the Cloudflare Origin CA certificate for the domain and press
+   **Apply** (the panel calls `/usr/local/sbin/nasven-caddy-apply`). Per-domain
+   files live in `/etc/ssl/nasven/<domain>/{cert,key}.pem`; system script
+   `0012` generates self-signed fallbacks so Caddy can start before upload.
 
 Do not edit `/etc/caddy/Caddyfile` directly; the next panel apply overwrites it.
 
@@ -264,6 +326,9 @@ from PostgreSQL. Do not treat the instance's own disk as the only copy.
 | Worker health fails | `pm2 logs nasven-heavy-worker --lines 100`; check `venv/bin/uvicorn` exists |
 | PDF OOM / restart | confirm swap is on, worker is `--workers 1`, and only one PDF runs |
 | API 502 from Caddy | `curl 127.0.0.1:3000/health`; check `pm2 status` |
+| `api.nasven.com/health` shows `hyperdrive` | DNS/Worker still bound — see §5 tunnelling steps |
+| External 443 times out | Lightsail networking tab blocks 443; use the tunnel or open the port |
+| Tunnel up but API 502 | `systemctl status cloudflared`; `curl 127.0.0.1:3000/health` |
 | Port 80/443 already used | another proxy (Coolify/Traefik) owns the ports — stop it first |
 
 ---
