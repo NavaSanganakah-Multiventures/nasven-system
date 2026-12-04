@@ -61,6 +61,11 @@ jobs:
             echo "== caddy =="
             systemctl is-active caddy 2>&1
             sudo caddy validate --config /etc/caddy/Caddyfile 2>&1 | tail -20
+            echo "-- cert directories --"
+            sudo ls -1 /etc/ssl/nasven 2>&1
+            echo "-- caddy local TLS probe --"
+            curl -sk -m 5 --resolve api.nasven.com:443:127.0.0.1 \
+              https://api.nasven.com/health; echo
 
             echo "== env flags (non-secret) =="
             grep -E '^(NODE_ENV|PLATFORM|STORAGE_DRIVER|PYTHON_WORKER_URL)=' "$APP_DIR/.env" 2>&1
