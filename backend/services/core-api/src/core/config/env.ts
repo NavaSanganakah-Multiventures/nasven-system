@@ -82,6 +82,14 @@ export const env = {
   RUNTIME: (
     process.env.RUNTIME === 'workers' || isCloudflareWorkers() ? 'workers' : 'node-vps'
   ) as 'workers' | 'node-vps',
+  // Deployment host for the Node runtime. The VPS and Cloud Run run the SAME
+  // `server.ts` and the same adapters; this flag exists only for host-specific
+  // gates and diagnostics. It never changes business behaviour.
+  //   PLATFORM=vps        -> dedicated Linux VPS (canonical target)
+  //   PLATFORM=cloud-run  -> Google Cloud Run (interim host)
+  PLATFORM: (process.env.PLATFORM === 'cloud-run' ? 'cloud-run' : 'vps') as
+    | 'vps'
+    | 'cloud-run',
   // How often the VPS sweeps the event outbox. Workers ignore this: the cron
   // trigger (60s minimum) and the queue consumer drive the same job.
   EVENT_DISPATCH_INTERVAL_MS: Number(process.env.EVENT_DISPATCH_INTERVAL_MS || 5000),

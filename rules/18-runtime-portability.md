@@ -4,8 +4,12 @@
 > `scheduler`, `storage`) exist; a `secrets` adapter and a single centralized
 > runtime selector (`core/runtime/index.ts`, consolidating adapter checks across
 > `env.ts`, `core/runtime/bindings.ts`, and each adapter `index.ts`) remain **PLANNED**.
-> This rule exists so that moving between Cloudflare Workers and our own VPS
-> stays a **configuration change**, never a rewrite.
+>
+> **Direction (04-12-2026):** `node-vps` is the only production runtime. It runs
+> on the VPS (primary) and on Cloud Run (interim) via the same `server.ts`. The
+> `workers` runtime is **retired but kept buildable** so the code can still be
+> hosted there in an emergency. Moving hosts stays a **configuration change**,
+> never a rewrite.
 
 ---
 
@@ -13,8 +17,8 @@
 
 | Runtime | Entry | Compute | Database | Storage | Mail | Scheduler |
 |---|---|---|---|---|---|---|
-| `workers` (primary) | `backend/services/core-api/src/worker.ts` | Cloudflare Workers | Neon PostgreSQL via Hyperdrive | R2 | Public SMTP (`mail.workers.ts`) | Cron Trigger (`tick()`) + DB Outbox |
-| `node-vps` (fallback) | `backend/services/core-api/src/server.ts` | PM2 on VPS | same PostgreSQL (local `127.0.0.1` or Neon) | local disk vault | SMTP (`nodemailer`) | `setInterval` |
+| `node-vps` (**production**) | `backend/services/core-api/src/server.ts` | PM2 on VPS / Cloud Run container | PostgreSQL (local VPS or managed) | local disk vault / GCS FUSE | SMTP (`nodemailer`) | `setInterval` (+ optional Cloud Scheduler tick) |
+| `workers` (retired, buildable) | `backend/services/core-api/src/worker.ts` | Cloudflare Workers | PostgreSQL via Hyperdrive | R2 | Public SMTP (`mail.workers.ts`) | Cron Trigger (`tick()`) + DB Outbox |
 
 1. Both runtimes serve **the same Hono app** (`src/index.ts`). Business code
    never knows which runtime it is on.
@@ -55,7 +59,10 @@ These imports/calls may appear **only** in the adapter folder, the entry files
 Enforcement: `npm run ci:check-runtime-purity` (grep-based gate, added in PR-2).
 A violation fails CI with the file and line, exactly like Rule 12's line limit.
 
-## 4. Node.js compatibility on Workers
+## 4. Node.js compatibility on Workers (legacy path)
+
+> Applies only if the dormant `workers` path is ever revived. Production runs
+> Node directly on the VPS/Cloud Run and does not need these flags.
 
 1. Set `compatibility_date` to **`2026-08-04` or later** (currently `2026-11-21`).
    From that date Cloudflare enables `nodejs_compat` **and `nodejs_compat_v2`**
@@ -105,35 +112,38 @@ npm run build:worker    # wrangler deploy --dry-run
 ```
 
 1. Both green = the code is portable. One red = it is not, and the PR does not merge.
-2. **Zero-code-change test.** Moving hosts may touch exactly two things and
-   nothing else:
+2. **Zero-code-change test.** Moving between the two supported hosts may touch
+   exactly three things and nothing else:
 
-   | Change | Workers -> VPS | VPS -> Workers |
+   | Change | Cloud Run -> VPS | VPS -> Cloud Run |
    |---|---|---|
-   | `RUNTIME` env value | `workers` -> `node-vps` | `node-vps` -> `workers` |
-   | Connection/config | Hyperdrive -> `PGHOST`/`PGUSER`/`PGPASSWORD` | the reverse |
+   | `PLATFORM` env value | `cloud-run` -> `vps` | `vps` -> `cloud-run` |
+   | Connection/config | Cloud SQL/Neon + GCS mount -> local PG + disk vault | the reverse |
+   | DNS | `*.run.app` -> `api.nasven.com` | the reverse |
 
-   No file is edited. No PR is opened. No commit is made. If a migration needs
-   even one line of application code, this rule is violated and the Director
-   must approve it in writing before the change.
+   `RUNTIME` stays `node-vps` on both hosts. No file is edited. No PR is opened.
+   No commit is made. If a move needs even one line of application code, this
+   rule is violated and the Director must approve it in writing first.
 3. Selection is explicit and read **once**, in the entry point:
 
    ```
-   RUNTIME=workers   -> worker.ts   -> adapters/*.workers.ts
-   RUNTIME=node-vps  -> server.ts   -> adapters/*.node.ts
+   RUNTIME=node-vps  -> server.ts   -> adapters/*.node.ts   (production, both hosts)
+   RUNTIME=workers   -> worker.ts   -> adapters/*.workers.ts (retired, emergency only)
    ```
 
-   Both entries and both adapter sets always exist in `main`. Deploying one does
-   not delete the other, so the fallback never rots.
-4. Exactly **one** primary runtime at a time. No third platform, no parallel
-   provider, no "temporary" extra host. Two implementations of the same adapter
-   is the maximum the team can test.
+   Both entries and both adapter sets always exist in `main`. The Workers build
+   is kept green so the dormant path never rots, not because it is deployed.
+4. Exactly **one** production code path (`node-vps`). VPS and Cloud Run are two
+   hosts of that path. No third application, no second provider, no forked
+   backend. Two implementations of the same adapter is the maximum the team can
+   test.
 5. Any PR that breaks one of the two builds must say so in its description and
    name the owner who accepted the loss of portability.
 
 ## 6. What stays on the VPS forever
 
-Workers cannot host these, so the VPS is not going away entirely:
+The API container (VPS or Cloud Run) does not run these, so the VPS is not
+going away entirely:
 
 1. LiveKit / coturn media (WebRTC).
 2. The Caddy hosting panel (`sudo`, certificate files, Caddyfile apply).

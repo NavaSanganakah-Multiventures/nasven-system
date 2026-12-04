@@ -1,14 +1,16 @@
 /**
- * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Cloudflare Workers deployment config for the Core API (Hono).
+ * LEGACY — backend Cloudflare Worker config.
  *
- * Status: PARTIAL — the file is the single source of truth for this Worker, and
- * .github/workflows/deploy-worker.yml deploys it on any backend change. Nothing
- * has been deployed from this file yet: the Worker that exists today was
- * uploaded through the Cloudflare API, which cannot set vars or bindings, so it
- * has never had a database. This file is what gives it one.
+ * The backend deployment target is now the same Node code on Google Cloud Run
+ * (interim) and our own VPS (canonical), both via
+ * `backend/services/core-api/src/server.ts` with `RUNTIME=node-vps`.
  *
- * Deploy:
+ * This file is kept only so the dormant Workers adapter code still has a
+ * buildable contract. Do not deploy it to production. The `api.nasven.com`
+ * custom domain and the cron trigger were removed so a manual deploy can never
+ * take the domain back or run housekeeping twice.
+ *
+ * Deploy (manual, legacy only):
  *   npx wrangler deploy -c infrastructure/cloudflare/wrangler.jsonc
  */
 
@@ -30,15 +32,6 @@
   //   npx wrangler hyperdrive create nasven-neon \
   //     --connection-string="postgres://USER:PASS@HOST/DB?sslmode=require"
   // and paste the returned id below.
-  // Custom domain, not a route. A route is a pattern the zone has to keep, and
-  // on 24-11-2026 the nasven.com and www routes vanished from the zone on their
-  // own — no error, no warning, the site simply stopped answering. A custom
-  // domain is a property of the Worker: Cloudflare owns the DNS record and the
-  // certificate, so there is no pattern to lose.
-  "routes": [
-    { "pattern": "api.nasven.com", "custom_domain": true }
-  ],
-
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
@@ -54,13 +47,8 @@
     }
   ],
 
-  // Housekeeping only: old logs, audit pruning, outbox sweep.
-  "triggers": {
-    // Cron's minimum interval is 60s, so this drives periodic outbox sweeps
-    // on Workers without queue bindings (#271).
-    "crons": ["* * * * *"]
-  },
-
+  // Housekeeping: the Node runtime owns the outbox sweep now. A cron trigger
+  // here would run it twice, so it is deliberately removed.
   "vars": {
     "NODE_ENV": "production",
     "RUNTIME": "workers",

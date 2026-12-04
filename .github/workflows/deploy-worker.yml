@@ -1,8 +1,13 @@
-name: Deploy API Worker
+name: Deploy API Worker (legacy — manual only)
 
-# The API Worker deploys itself — and only when the API actually changed.
-# Path filters below are the "sirf jo update hua wahi upload ho" rule: a change
-# to a frontend app or a document does not touch the Worker.
+# RETIRED DEPLOYMENT PATH.
+# The backend no longer targets Cloudflare Workers. Production runs the same
+# Node code on Google Cloud Run (interim) and on our own VPS (canonical):
+# both use backend/services/core-api/src/server.ts with RUNTIME=node-vps.
+#
+# This workflow is kept manual-only so an emergency Worker redeploy is still
+# possible during the cutover window. Do not add a `push` trigger back.
+# After `api.nasven.com` points at Cloud Run/VPS, delete this workflow.
 #
 # wrangler reads infrastructure/cloudflare/wrangler.jsonc (via prepare-worker-deploy.ts),
 # so vars, the Hyperdrive binding, and the R2 binding come from that one file while
@@ -10,15 +15,6 @@ name: Deploy API Worker
 # The MCP deploy path could not do any of that — this is why deploys belong here.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'backend/**'
-      - 'infrastructure/cloudflare/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'tsconfig.json'
-      - '.github/workflows/deploy-worker.yml'
   workflow_dispatch:
     inputs:
       dry_run:

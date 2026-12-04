@@ -25,6 +25,7 @@ import { paymentsRouter } from './modules/payments/payments.routes';
 import { publicRouter } from './modules/public/public.routes';
 import { mobileRouter } from './modules/mobile/mobile.routes';
 import { db } from './core/db/pool';
+import { env } from './core/config/env';
 
 export const app = new Hono();
 
@@ -92,6 +93,7 @@ app.get('/health', async (c) => {
         ...dbHealth,
       },
       environment: currentEnv,
+      platform: env.PLATFORM,
       uptime: process.uptime(),
     },
     isDown ? 503 : 200

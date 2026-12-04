@@ -16,6 +16,12 @@ outside the repo is a one-time R2 → GCS copy, plus the usual GCP setup.
 > Track B (native R2 S3 adapter) is a later performance/labelling improvement.
 > It requires code changes. Do not block the first cutover on it.
 
+> **Hosting direction (2026-12):** the backend is **VPS-first**. Cloud Run is
+> the **interim host of the same Node runtime** (`server.ts`,
+> `RUNTIME=node-vps`), so moving to the VPS later is an env + DNS change, not a
+> code change. See `infrastructure/DEPLOYMENT-PORTABILITY.md`. The backend
+> Cloudflare Worker is retired (manual-only legacy workflow).
+
 > **Region default: Singapore (`asia-southeast1`).** It supports Cloud Run
 > domain mappings (free custom domain); if your Neon project is in Singapore,
 > this also keeps DB round-trips short.
@@ -232,6 +238,11 @@ Do this only after Section 4 passes.
 The default `REGION` is `asia-southeast1` (Singapore), which supports the free
 Cloud Run domain mapping. `asia-south1` (Mumbai) does **not** support domain
 mappings; use the load balancer in §5.2 if you deploy there.
+
+> If the final target is your own VPS, skip the Cloud Run domain mapping and
+> point `api.nasven.com` at the VPS/Caddy instead. The application code is
+> identical; only DNS and the storage backend differ (see
+> `infrastructure/DEPLOYMENT-PORTABILITY.md`).
 
 Before either option:
 

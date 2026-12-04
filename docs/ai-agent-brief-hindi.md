@@ -18,10 +18,11 @@
 - **कंपनी:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED · ब्रांड: NASVEN
 - **काम वाला रेपो:** `NavaSanganakah-Multiventures/nasven-system-temp-cloudflare`
 - **मुख्य रेपो (संदर्भ के लिए):** `NavaSanganakah-Multiventures/nasven-system`
-- **प्राथमिक रनटाइम:** Cloudflare Workers (Hono API), `worker.ts`
-- **फ़ॉलबैक रनटाइम:** अपना VPS (Node 20 + PM2 + Caddy), `server.ts`
-- **डेटाबेस:** PostgreSQL — Neon पर, Hyperdrive के ज़रिए (दोनों रनटाइम में वही SQL)
-- **स्टोरेज:** R2 (Workers) / लोकल डिस्क वॉल्ट (VPS)
+- **प्राथमिक रनटाइम:** अपना VPS (Node 20 + PM2 + Caddy), `server.ts` (`RUNTIME=node-vps`)
+- **अंतरिम होस्ट:** Google Cloud Run — वही `server.ts`, बस env + DNS अलग (`PLATFORM=cloud-run`)
+- **रिटायर:** बैकएंड Cloudflare Worker (`worker.ts`) — सिर्फ़ manual legacy, production target नहीं
+- **डेटाबेस:** PostgreSQL (VPS पर local या managed; Cloud Run पर managed) — हर जगह वही SQL
+- **स्टोरेज:** लोकल डिस्क वॉल्ट (VPS) / GCS FUSE mount (Cloud Run) / R2 सिर्फ़ अगर Worker फिर चालू हो
 - **बैकएंड का आकार:** 48,454 पंक्ति, 368 फ़ाइलें, 546 `db.query()`, 52 migration
 
 ---
@@ -56,12 +57,12 @@
 
 ## 4. आर्किटेक्चर का सबसे ज़रूरी नियम
 
-> **पहले VPS, फिर Workers। और इंटरफ़ेस वही जो VPS दे सकता है।**
+> **सिर्फ़ VPS। Cloud Run उसी code का अंतरिम ठिकाना है। Workers रिटायर।**
 
-1. हर नई सुविधा पहले `RUNTIME=node-vps` पर बनेगी और चलेगी। Workers उसका दूसरा ठिकाना है।
-2. Adapter का इंटरफ़ेस VPS की क्षमता से तय होगा; Workers को उस तक **ऊपर उठना** पड़ेगा, नीचे नहीं खींचना।
-3. दोहराव सिर्फ़ पाँच adapter में — **~500 पंक्ति, यानी 1%**। बिज़नेस कोड में एक पंक्ति भी दोहरी नहीं।
-4. **VPS पर जाने में बदलेंगी सिर्फ़ तीन चीज़ें:** `RUNTIME`, connection config, DNS। कोई फ़ाइल edit नहीं, कोई PR नहीं, कोई commit नहीं।
+1. हर नई सुविधा `RUNTIME=node-vps` पर बनेगी और चलेगी — VPS और Cloud Run दोनों पर वही code।
+2. Adapter का इंटरफ़ेस VPS की क्षमता से तय होगा; किसी और host को उस तक **ऊपर उठना** पड़ेगा, नीचे नहीं खींचना।
+3. दोहराव सिर्फ़ adapter में — बिज़नेस कोड में एक पंक्ति भी host-specific नहीं।
+4. **Host बदलने में बदलेंगी सिर्फ़ तीन चीज़ें:** `PLATFORM`, connection config, DNS। कोई फ़ाइल edit नहीं, कोई PR नहीं, कोई commit नहीं।
 
 ``` 
 core/adapters/
@@ -98,7 +99,7 @@ core/adapters/
 | `modules/hosting/*` | Caddy पैनल `vps-service` adapter के पीछे |
 | `modules/system/backup.service.ts` | `spawn('bash')` `vps-service` के पीछे |
 | `next.config.ts` | `serverExternalPackages` हटाना |
-| `.github/workflows/deploy-workers.yml` (नई) | `main` से Workers deploy |
+| `.github/workflows/deploy-worker.yml` | **रिटायर** — manual-only legacy, `main` से auto-deploy नहीं |
 
 ### PR-4 से आगे — फ्रंटएंड Workers (2–3 दिन)
 
@@ -149,17 +150,20 @@ You are working on NASVEN's repository:
 NavaSanganakah-Multiventures/nasven-system-temp-cloudflare
 
 Runtime contract (non-negotiable):
-- Primary runtime: Cloudflare Workers (Hono, backend/services/core-api/src/worker.ts)
-- Fallback runtime: own VPS (Node 20 + PM2 + Caddy, src/server.ts)
-- Database: PostgreSQL on Neon via Hyperdrive, in BOTH runtimes. Never SQLite, never D1.
-- Storage: R2 on Workers, local vault on VPS. `node:fs` on Workers is virtual and
-  per-request; it is never used for durable storage.
+- Production runtime: own VPS (Node 20 + PM2 + Caddy) via server.ts, RUNTIME=node-vps.
+- Interim host: Google Cloud Run runs the SAME server.ts with PLATFORM=cloud-run.
+  Moving to the VPS later is env + DNS only, never a code rewrite.
+- The backend Cloudflare Worker (worker.ts) is RETIRED. It must stay buildable
+  (build:worker) but must never be deployed or claim api.nasven.com.
+- Database: PostgreSQL everywhere. Never SQLite, never D1.
+- Storage: local vault on VPS; GCS FUSE mount on Cloud Run; R2 only if the
+  Worker is ever revived.
 
 Design law:
-- Build every feature on the node-vps runtime FIRST. Workers is the second home.
-- Adapter interfaces are shaped by what the VPS can do, not by what Workers can do.
+- Build every feature on the node-vps runtime. There is no second production runtime.
+- Adapter interfaces are shaped by what the VPS can do, not by a host's extras.
 - All runtime-specific code lives only in core/adapters/. Selection happens once,
-  in core/runtime/index.ts, from RUNTIME=workers|node-vps.
+  in core/runtime/index.ts, from RUNTIME=workers|node-vps and PLATFORM=vps|cloud-run.
 - Never write `if (RUNTIME)` in business code.
 
 Forbidden outside core/adapters/, the two entry files and core/config/env.ts:

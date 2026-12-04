@@ -30,23 +30,24 @@ this system (`rules/00-SAMVIDHAN.md` first). Absolute rules:
 1. **Pure Backend Only:** Strictly NO frontend, React, HTML, or UI components in this repository. All UI applications reside in dedicated frontend repositories.
 2. **PostgreSQL Only — One Dialect, Two Runtimes (Zero Rewrite Architecture):**
    - The database is **always PostgreSQL**. Never SQLite, never D1, never a dialect that forces a migration rewrite.
-   - `workers` runtime: PostgreSQL on Neon, reached through the **Hyperdrive** binding.
-   - `node-vps` runtime: the same PostgreSQL, local on the VPS (`127.0.0.1:5432`).
-   - SQL, `$1` placeholders, JSONB and the additive migrations are identical in both. See `rules/18-runtime-portability.md`.
-   - Port 5432 stays blocked by UFW on the VPS; on Workers, access is only through Hyperdrive. All client access is via authenticated REST APIs (`https://api.nasven.com/api/v1/*`).
+   - `node-vps` runtime (production): PostgreSQL — local on the VPS or managed (Neon/Cloud SQL) on Cloud Run.
+   - `workers` runtime (retired, buildable): PostgreSQL via the **Hyperdrive** binding.
+   - SQL, `$1` placeholders, JSONB and the additive migrations are identical everywhere. See `rules/18-runtime-portability.md`.
+   - Port 5432 stays blocked by UFW on the VPS. All client access is via authenticated REST APIs (`https://api.nasven.com/api/v1/*`).
    - Every operational table MUST include `org_id UUID` with composite B-Tree indexes (`INDEX (org_id, created_at DESC)`).
 3. **100% In-House Authentication & Cryptography:**
    - Passwords hashed with `Bcrypt` (12 rounds) or `Argon2id`.
    - OTPs and internal tokens hashed with `SHA-256`.
    - Short-lived stateless JWT access tokens (15 minutes).
    - Long-lived refresh tokens stored directly in PostgreSQL table `user_sessions` (`ON DELETE CASCADE`).
-4. **Dual Runtime — Workers Primary, VPS Fallback (Portable by Rule):**
-   - **Primary:** Hono.js on **Cloudflare Workers** via `backend/services/core-api/src/worker.ts`. Node.js compatibility comes from `compatibility_date >= 2026-08-04`, which enables `nodejs_compat` + `nodejs_compat_v2` by default (the flags themselves are then ignored and must be omitted).
-   - **Fallback:** the same Hono app on our own Linux VPS via `server.ts`, managed by PM2, reverse proxied by Caddy (`api.nasven.com`). Kept deployable from `main` at all times.
-   - **Portability law:** both entries must build on every PR (`build:node` + `build:worker`). Moving between runtimes is a configuration change, never an application rewrite.
-   - Banned regardless of runtime: Catalyst AppSail, AWS Lambda, Firebase Functions, Vercel. They add a second platform without adding portability.
-5. **Dual-Zone Storage Behind One Adapter (R2 on Workers, Disk on VPS):**
-   - Storage is accessed only through `core/adapters/storage.adapter.ts`. `workers` -> **R2**; `node-vps` -> local vault (`/var/nasven/storage`).
+4. **One Runtime, Two Hosts — VPS Primary, Cloud Run Interim (Portable by Rule):**
+   - **Production runtime:** the Hono app via `server.ts` (`RUNTIME=node-vps`) on our own Linux VPS (PM2 + Caddy, `api.nasven.com`).
+   - **Interim host:** the **same** `server.ts` container on Google Cloud Run (`PLATFORM=cloud-run`). Moving between Cloud Run and the VPS is env + DNS only.
+   - **Retired:** the backend Cloudflare Worker (`worker.ts`) is manual-only legacy. It must still build (`build:worker`) so the dormant adapters stay portable, but it is not a deployment target and must not claim `api.nasven.com`.
+   - **Portability law:** both entries must build on every PR (`build:node` + `build:worker`). Moving hosts is a configuration change, never an application rewrite.
+   - Banned regardless of host: Catalyst AppSail, AWS Lambda, Firebase Functions, Vercel. They add a second platform without adding portability.
+5. **Dual-Zone Storage Behind One Adapter (Disk on VPS, GCS mount on Cloud Run, R2 if Workers is ever revived):**
+   - Storage is accessed only through `core/adapters/storage.adapter.ts`. Production `node-vps` -> local vault (`/var/nasven/storage`); on Cloud Run the same path is a GCS FUSE mount; `workers` -> **R2**.
    - `node:fs` on Workers is a **virtual, per-request** filesystem — writes do not persist. It is never used for durable storage.
    - Files never live in PostgreSQL; only metadata in `media_files`.
    - **Dual-Zone Security Architecture:**

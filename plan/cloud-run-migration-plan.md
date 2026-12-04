@@ -3,6 +3,7 @@
 > **Status:** PLANNED (no production change yet)
 > **Date:** 03-12-2026
 > **Scope:** `backend/services/core-api`, `backend/services/heavy-worker`, deployment/CI. Frontends stay on Cloudflare Workers.
+> **Hosting direction (04-12-2026):** the backend is **VPS-first**. Google Cloud Run is the **interim host of the same Node runtime** (`server.ts`, `RUNTIME=node-vps`); moving to the VPS later is env + DNS only, not a code change. The backend Cloudflare Worker is retired (manual-only legacy workflow, no `api.nasven.com` route, no cron). See `infrastructure/DEPLOYMENT-PORTABILITY.md`.
 > **Relation to #357:** keeps the same target architecture but documents the real work. Track A delivers "zero application-code change"; Track B is the native adapter follow-up.
 >
 > **Two migration tracks:**
@@ -11,7 +12,7 @@
 
 ## 0. सार (Hindi)
 
-Live `api.nasven.com` अभी Cloudflare Worker + Neon (Hyperdrive) + R2 पर चल रहा है, VPS पर नहीं। Cloud Run पर जाने के दो रास्ते हैं:
+Live `api.nasven.com` अभी पुराने रास्ते पर है; लक्ष्य यह है कि **VPS canonical runtime** रहे और **अभी interim में Cloud Run** वही Node code चलाए। Backend Cloudflare Worker retire हो रहा है (deploy manual-only, domain/cron हटाए गए)। Cloud Run पर जाने के दो रास्ते हैं:
 
 - **Track A (पहले यही):** GCS bucket को दोनों Cloud Run services में read-write volume की तरह mount करें। Application code में बदलाव शून्य। R2 का data एक बार GCS में copy करना होगा। Domain, secrets और CI बदलेंगे।
 - **Track B (बाद में, optional):** R2 S3 adapter लिखें। Data copy नहीं चाहिए और performance बेहतर, पर code बदलना पड़ेगा।
@@ -29,7 +30,8 @@ Move the public API (`core-api`) and the private compute service (`heavy-worker`
 - Cloudflare as the edge (DNS, WAF, TLS, custom domains).
 - PostgreSQL as the only database (Neon today, portable later).
 - The same Hono application code and the same REST contract.
-- A one-command rollback to the current Cloudflare Worker.
+- A one-command rollback to the previous host (VPS or the legacy Worker) during
+  the cutover window.
 
 ### Non-goals (this migration)
 
