@@ -235,13 +235,8 @@ echo "[cloud-run] verify: curl -fsS ${CORE_URL}/health"
 echo "[cloud-run] verify: curl -fsS ${WORKER_URL}/health"
 
 # ---------------------------------------------------------------------------
-# 6. Point core-api at the worker and print the next manual steps
+# 7. Print the manual steps that follow the deploy
 # ---------------------------------------------------------------------------
-gcloud run services update "${CORE_SERVICE}" \
-  --region "${REGION}" \
-  --update-env-vars "PYTHON_WORKER_URL=${WORKER_URL}" \
-  >/dev/null
-
 cat <<EOF
 
 [cloud-run] Track A deploy complete.
