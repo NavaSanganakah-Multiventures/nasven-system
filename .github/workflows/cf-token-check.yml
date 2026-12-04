@@ -1,0 +1,35 @@
+name: Cloudflare Tunnel Token Check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch tunnel token metadata
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CF_TOKEN" ] || [ -z "$CF_ACCOUNT" ]; then
+            echo "MISSING_SECRETS token=$([ -n "$CF_TOKEN" ] && echo yes || echo no) account=$([ -n "$CF_ACCOUNT" ] && echo yes || echo no)"
+            exit 1
+          fi
+          LIST="$(curl -sS -H "Authorization: Bearer $CF_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/cfd_tunnel?is_deleted=false&name=nasven-vps")"
+          echo "list_success=$(printf '%s' "$LIST" | jq -r '.success')"
+          echo "list_errors=$(printf '%s' "$LIST" | jq -c '.errors')"
+          TUNNEL_ID="$(printf '%s' "$LIST" | jq -r '.result[0].id // empty')"
+          echo "tunnel_id_present=$([ -n "$TUNNEL_ID" ] && echo yes || echo no)"
+          if [ -n "$TUNNEL_ID" ]; then
+            TOK="$(curl -sS -H "Authorization: Bearer $CF_TOKEN" \
+              "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/cfd_tunnel/$TUNNEL_ID/token")"
+            echo "token_success=$(printf '%s' "$TOK" | jq -r '.success')"
+            echo "token_errors=$(printf '%s' "$TOK" | jq -c '.errors')"
+            echo "token_length=$(printf '%s' "$TOK" | jq -r '.result // ""' | wc -c)"
+          fi
