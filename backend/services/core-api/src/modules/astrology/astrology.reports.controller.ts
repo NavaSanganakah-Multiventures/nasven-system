@@ -7,7 +7,7 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
-import { env } from '../../core/config/env';
+import { dispatchJobToWorker } from '../jobs/jobs.dispatcher';
 import { ok, fail, logCalculation, logHistory } from './controller-utils';
 import { calculateAstro } from './astro.service';
 import { calculateComprehensiveAnalysisService } from './yogas-doshas.service';
@@ -89,22 +89,27 @@ export class AstrologyReportsController {
         const job = insertRes.rows[0];
         const jobId = job.id;
 
-        fetch(`${env.PYTHON_WORKER_URL}/internal/jobs/dispatch`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Internal-Secret': env.INTERNAL_WORKER_SECRET,
-          },
-          body: JSON.stringify({
-            jobId,
-            orgId,
-            jobType: 'ASTROLOGY_DEEP_REPORT',
-            payload: reportData,
-          }),
-          signal: AbortSignal.timeout(5000),
-        }).catch((dispatchErr) => {
-          console.warn(`[ASTROLOGY_REPORT] Heavy worker dispatch notice for job ${jobId}: ${dispatchErr.message}`);
+        const dispatched = await dispatchJobToWorker({
+          jobId,
+          orgId,
+          jobType: 'ASTROLOGY_DEEP_REPORT',
+          payload: reportData,
         });
+
+        if (!dispatched) {
+          return c.json(
+            {
+              success: false,
+              error: {
+                code: 'WORKER_UNAVAILABLE',
+                message:
+                  'Background worker is not reachable; the PDF job was marked FAILED. Please retry.',
+              },
+              data: { jobId, status: 'FAILED' },
+            },
+            503
+          );
+        }
 
         return c.json(
           {

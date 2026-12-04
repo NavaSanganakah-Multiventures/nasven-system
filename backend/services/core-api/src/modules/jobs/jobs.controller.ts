@@ -7,6 +7,7 @@
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
+import { dispatchJobToWorker } from './jobs.dispatcher';
 
 export class JobsController {
   public static async listJobs(c: Context) {
@@ -64,24 +65,30 @@ export class JobsController {
       const job = insertRes.rows[0];
       const jobId = job.id;
 
-      // 2. Dispatch non-blocking asynchronous call to Python Heavy Worker
-      fetch(`${env.PYTHON_WORKER_URL}/internal/jobs/dispatch`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Internal-Secret': env.INTERNAL_WORKER_SECRET,
-        },
-        body: JSON.stringify({
-          jobId,
-          orgId,
-          jobType: body.jobType.trim(),
-          payload: body.payload || {},
-        }),
-        signal: AbortSignal.timeout(5000),
-      }).catch((dispatchErr) => {
-        // Log worker communication error without interrupting the client response
-        console.warn(`[JOBS] Heavy worker dispatch notice for job ${jobId}: ${dispatchErr.message}`);
+      // 2. Hand off to the heavy worker before answering. The worker replies as
+      //    soon as it accepts the job, so this is fast; awaiting also makes the
+      //    dispatch reliable when Cloud Run throttles CPU after the response.
+      const dispatched = await dispatchJobToWorker({
+        jobId,
+        orgId,
+        jobType: body.jobType.trim(),
+        payload: body.payload || {},
       });
+
+      if (!dispatched) {
+        return c.json(
+          {
+            success: false,
+            error: {
+              code: 'WORKER_UNAVAILABLE',
+              message:
+                'Background worker is not reachable; the job was marked FAILED. Please retry.',
+            },
+            data: { jobId, status: 'FAILED' },
+          },
+          503
+        );
+      }
 
       return c.json(
         {

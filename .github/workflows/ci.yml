@@ -230,6 +230,20 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-observability-and-webhook-retry.ts
 
+      # Cloud Run bridge: the scheduler tick endpoint must reject callers
+      # without the shared internal secret and succeed with it.
+      - name: Execute Scheduler Endpoints Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-scheduler-endpoints.ts
+
+      # Heavy-worker dispatch must retry a transient failure and mark a job
+      # FAILED when the worker never accepts it.
+      - name: Execute Job Dispatch Reliability Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-job-dispatch.ts
+
       - name: Execute OTP & PII Log Redaction Suite
         env:
           NODE_ENV: test
