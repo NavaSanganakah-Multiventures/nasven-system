@@ -200,8 +200,9 @@ echo -e "\n[8/9] Master admin credential hardening registered (system scripts 00
 # 9. Setup Local Storage Vault (canonical path used by core-api and heavy-worker)
 STORAGE_PATH="/var/nasven/storage"
 sudo mkdir -p "$STORAGE_PATH/public" "$STORAGE_PATH/private"
-sudo chown -R "$(whoami):$(whoami)" "$STORAGE_PATH" 2>/dev/null || true
-chmod -R 750 "$STORAGE_PATH" 2>/dev/null || true
+sudo chown -R "$(whoami):$(whoami)" "$STORAGE_PATH"
+sudo find "$STORAGE_PATH" -type d -exec chmod 750 {} +
+sudo find "$STORAGE_PATH" -type f -exec chmod 640 {} +
 
 # 10. Generate Production .env (ZERO DATABASE URLS - 100% IN-BUILT)
 echo -e "\n[9/9] Generating Secure Production Environment (.env)..."
