@@ -77,7 +77,7 @@ Cloud Run: nasven-core-api  (public, asia-south1, min-instances 0)
   ├──► SMTP (ZeptoMail public submission)
   └──► LiveKit (existing VPS WebRTC, unchanged)
   ▲
-  │  Cloud Scheduler → POST /internal/cron/outbox-tick (optional for Track A)
+  │  Cloud Scheduler → POST /internal/cron/outbox-tick (Track B; Track A uses setInterval)
   │
 Artifact Registry ◄── GitHub Actions (Workload Identity Federation)
 Secret Manager ◄── GitHub Actions (secret sync)
@@ -101,7 +101,7 @@ Secret Manager ◄── GitHub Actions (secret sync)
 | D4 | `min-instances` | **0 for MVP**, review after cold-start measurements | Cost first; switch to 1 only if login latency is unacceptable |
 | D5 | API container | **Root `Dockerfile` (Hono only)** | Smaller, faster, independent of Next; the Next bridge stays a preview tool |
 | D6 | Scheduler | **Keep `setInterval` for Track A**; add Cloud Scheduler later | `claimBatch` uses `FOR UPDATE SKIP LOCKED`, so multiple instances do not duplicate work; idle scale-to-zero only delays housekeeping |
-| D7 | Custom domain | Cloud Run domain mapping; DNS-only during certificate issue, then Cloudflare proxy on | Preserves `cf-connecting-ip` for the IP guard |
+| D7 | Custom domain | **Global external Application Load Balancer + serverless NEG**; DNS-only during certificate issue, then Cloudflare proxy on | Domain mappings are preview-only and not available in `asia-south1`; the LB works in every region and preserves `cf-connecting-ip` for the IP guard |
 
 **For Track A, only D1c, D3, D4 and D5 need approval.** D2 becomes a config/data migration. For Track B, get written approval for D1, D2b, D3 and D5 before Phase 1.
 
@@ -378,8 +378,8 @@ Do not delete the VPS code; the same image must still run on a VPS.
 
 1. Confirm DNS TTL is 60s.
 2. Remove the `api.nasven.com` custom-domain route from `infrastructure/cloudflare/wrangler.jsonc` and deploy the Worker once without it (or delete the Worker's route).
-3. Create the Cloud Run domain mapping for `api.nasven.com`; add the DNS records Google provides.
-4. Keep Cloudflare DNS **DNS-only** until the Google-managed certificate is active.
+3. Create a global external Application Load Balancer with a serverless NEG for `nasven-core-api` and a Google-managed certificate for `api.nasven.com`. Cloud Run domain mappings are preview-only and **not available in `asia-south1`**; use the load balancer (or move the service to a supported region and accept the latency/data-residency trade-off).
+4. Point `api.nasven.com` at the load balancer's static IP and keep Cloudflare DNS **DNS-only** until the Google-managed certificate is active.
 5. Switch Cloudflare proxy **on**; set SSL mode to Full (strict).
 6. Disable `deploy-worker.yml` for the API (or convert it to manual only).
 7. Verify from multiple networks: `/health`, login, upload, PDF job, payments webhook, CORS preflight, admin IP guard, `/metrics` with token.
@@ -464,7 +464,7 @@ Do not delete the VPS code; the same image must still run on a VPS.
 |---|---|---|
 | `PORT` | No | Cloud Run injects `8080` |
 | `NODE_ENV` | No | `production` |
-| `CORE_API_URL` | No | `https://api.nasven.com` |
+| `CORE_API_URL` | No | The core-api `*.run.app` URL until cutover, then `https://api.nasven.com` |
 | `INTERNAL_WORKER_SECRET` | **Yes** | Same as core |
 | `STORAGE_VAULT_PATH` | No | `/var/nasven/storage` (Track A GCS mount path) |
 | `R2_ENDPOINT`, `R2_BUCKET`, `R2_REGION` | No | R2 (Track B only) |
@@ -490,6 +490,7 @@ gcloud run deploy nasven-core-api \
   --image asia-south1-docker.pkg.dev/$PROJECT/nasven/core-api:$TAG \
   --region asia-south1 \
   --allow-unauthenticated \
+  --execution-environment gen2 \
   --min-instances 0 \
   --max-instances 10 \
   --concurrency 40 \
@@ -507,6 +508,7 @@ gcloud run deploy nasven-heavy-worker \
   --ingress all \
   --allow-unauthenticated \
   --no-cpu-throttling \
+  --execution-environment gen2 \
   --min-instances 0 \
   --max-instances 5 \
   --memory 1Gi \
@@ -514,23 +516,42 @@ gcloud run deploy nasven-heavy-worker \
   --port 8080 \
   --add-volume name=media,type=cloud-storage,bucket=$MEDIA_BUCKET,readonly=false \
   --add-volume-mount volume=media,mount-path=/var/nasven/storage \
-  --set-env-vars STORAGE_VAULT_PATH=/var/nasven/storage,CORE_API_URL=https://api.nasven.com
+  --set-env-vars STORAGE_VAULT_PATH=/var/nasven/storage,CORE_API_URL=$CORE_URL
 
-# Cloud Scheduler (optional for Track A; see §5A step 7)
-gcloud scheduler jobs create http nasven-outbox-tick \
-  --schedule "*/1 * * * *" \
-  --uri "https://api.nasven.com/internal/cron/outbox-tick" \
-  --http-method POST \
-  --headers "X-Internal-Secret=$CRON_SECRET"
+# Wire the worker back into core-api. Use the printed *.run.app URLs until the
+# domain cutover; do not point either service at api.nasven.com yet.
+gcloud run services update nasven-core-api \
+  --region asia-south1 \
+  --update-env-vars PYTHON_WORKER_URL=$WORKER_URL
 
-# Domain mapping
-gcloud run domain-mappings create \
-  --service nasven-core-api --domain api.nasven.com --region asia-south1
+# Cloud Scheduler: Track B only. Track A keeps the in-process setInterval and
+# does not expose /internal/cron/outbox-tick yet (see §7 Phase 5).
+
+# Custom domain: global external Application Load Balancer + serverless NEG.
+# Do not use `gcloud run domain-mappings` in asia-south1; that feature is
+# preview-only and unavailable in this region.
+gcloud compute addresses create nasven-api-ip --global
+gcloud compute network-endpoint-groups create nasven-core-api-neg \
+  --region=asia-south1 --network-endpoint-type=serverless \
+  --cloud-run-service=nasven-core-api
+gcloud compute backend-services create nasven-core-api-backend --global
+gcloud compute backend-services add-backend nasven-core-api-backend --global \
+  --network-endpoint-group=nasven-core-api-neg \
+  --network-endpoint-group-region=asia-south1
+gcloud compute url-maps create nasven-api-urlmap \
+  --default-service=nasven-core-api-backend
+gcloud compute ssl-certificates create nasven-api-cert \
+  --domains=api.nasven.com --global
+gcloud compute target-https-proxies create nasven-api-https-proxy \
+  --url-map=nasven-api-urlmap --ssl-certificates=nasven-api-cert
+gcloud compute forwarding-rules create nasven-api-https \
+  --global --target-https-proxy=nasven-api-https-proxy \
+  --address=nasven-api-ip --ports=443
 ```
 
 > The commands above use the Track A GCS mount and Track A networking (public worker + `X-Internal-Secret`). For Track B, remove the `--add-volume*` lines, set `STORAGE_DRIVER=r2` plus `R2_*`, and switch the worker to `--ingress internal --no-allow-unauthenticated`.
 >
-> Cloud Run domain mapping is preferable. If the mapping is unavailable in the chosen region or conflicts with Cloudflare, use a Global External Application Load Balancer with a serverless NEG and CNAME `api.nasven.com` to the load balancer.
+> If you prefer Cloud Run domain mappings, deploy to a supported region (for example `asia-southeast1`) instead of `asia-south1`. Domain mappings are preview-only, so the load balancer above is the recommended production path.
 
 ---
 
@@ -588,8 +609,8 @@ After cutover:
 3. Lower DNS TTL to 60s at least 24h earlier.
 4. Run the test matrix against `*.run.app`.
 5. Remove the Worker custom-domain route.
-6. Create the Cloud Run domain mapping; add DNS records.
-7. Wait for the certificate; enable Cloudflare proxy.
+6. Point the DNS record at the load balancer's static IP and wait for the Google-managed certificate to become active.
+7. Re-enable Cloudflare proxy (Full strict).
 8. Monitor 5xx, latency, DB connections, and job failures for 60 minutes.
 9. Keep the Worker script and old revision for 48 hours.
 
@@ -613,7 +634,7 @@ Rollback must be possible without a code change. If it is not, the migration is 
 | R2 S3 adapter misconfigured (Track B) | Media 404s / upload failures | Test upload/read/delete before cutover; keep the Worker route for rollback |
 | Heavy worker background task killed | Stuck PDF jobs | Cloud Tasks or `--no-cpu-throttling`; job status visible in DB |
 | Neon connection exhaustion | API 500s under scale | Pooled connection, `DATABASE_POOL_MAX=5`, concurrency cap |
-| Domain mapping / certificate delay | API downtime | DNS-only first; keep Worker route until cert is active |
+| Load balancer / certificate delay | API downtime while the certificate is issued | Cut over in a low-traffic window; certificate usually issues in minutes, up to 24h |
 | Cloudflare proxy + Google cert conflict | TLS errors | DNS-only during issuance; then Full (strict) |
 | Cold start | Slow first login | Measure; `min-instances=1` if needed; bundle the server |
 | VPS-only endpoint called | 500s in admin UI | Feature gate with 501 and a clear message |
@@ -658,7 +679,7 @@ Set a GCP budget alert before Phase 4.
 
 1. `docs/cloud-run-migration-plan` — this document.
 2. `feat/cloud-run-zero-code` — Track A: GCS bucket + mounts, heavy Dockerfile fonts, deploy workflow; no application code.
-3. `chore/cloud-run-cutover` — domain mapping, Worker route removal, docs.
+3. `chore/cloud-run-cutover` — load balancer + certificate, Worker route removal, docs.
 4. `feat/cloud-run-storage` — Track B: storage adapter + heavy worker upload + callback.
 5. `feat/cloud-run-runtime` — Track B: scheduler endpoint, dispatch await/queue, feature gates, IP guard.
 6. `feat/cloud-run-containers` — Track B polish: multi-stage `.dockerignore`, image size.
