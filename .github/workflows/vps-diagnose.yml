@@ -1,0 +1,81 @@
+name: VPS Diagnostics (manual, read-only)
+
+# Manual, read-only inspection of the live VPS through the same SSH secrets the
+# deploy workflow uses. Prints no secret values and changes nothing.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: vps-diagnose
+  cancel-in-progress: false
+
+jobs:
+  diagnose:
+    name: Inspect VPS state
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: SSH diagnostics
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USERNAME || 'ubuntu' }}
+          VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          APP_DIR: ${{ secrets.VPS_APP_DIR || '/home/ubuntu/nasven-backend' }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_KEY" ]; then
+            echo "VPS_HOST or VPS_SSH_KEY missing — nothing to inspect."
+            exit 0
+          fi
+
+          mkdir -p ~/.ssh
+          echo "$VPS_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+          ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "APP_DIR='$APP_DIR' bash -s" << 'EOF'
+            set +e
+            echo "== identity =="
+            whoami
+            pwd
+
+            echo "== app tree =="
+            ls -ld "$APP_DIR" 2>&1
+            ls -ld "$APP_DIR/backend/services/heavy-worker" 2>&1
+            ls -ld "$APP_DIR/backend/services/heavy-worker/venv" 2>&1
+            ls -l  "$APP_DIR/backend/services/heavy-worker/venv/bin/uvicorn" 2>&1
+            if [ -x "$APP_DIR/backend/services/heavy-worker/venv/bin/uvicorn" ]; then
+              echo "UVICORN_EXECUTABLE=yes"
+            else
+              echo "UVICORN_EXECUTABLE=no"
+            fi
+
+            echo "== pm2 processes =="
+            pm2 jlist 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{for(const p of JSON.parse(s)){const e=p.pm2_env||{};console.log(p.name,'status='+e.status,'cwd='+(e.pm_cwd||e.cwd||'?'),'script='+(e.pm_exec_path||'?'),'interp='+(e.exec_interpreter||'?'))}}catch(err){console.log('pm2 json parse failed:',err.message)}})"
+
+            echo "== listeners =="
+            sudo ss -ltnp 2>/dev/null | grep -E ':(80|443|3000|8000)\b' || true
+
+            echo "== caddy =="
+            systemctl is-active caddy 2>&1
+            sudo caddy validate --config /etc/caddy/Caddyfile 2>&1 | tail -20
+
+            echo "== env flags (non-secret) =="
+            grep -E '^(NODE_ENV|PLATFORM|STORAGE_DRIVER|PYTHON_WORKER_URL)=' "$APP_DIR/.env" 2>&1
+
+            echo "== health :3000 =="
+            curl -s --max-time 5 http://127.0.0.1:3000/health; echo
+
+            echo "== health :8000 =="
+            curl -s --max-time 5 http://127.0.0.1:8000/health; echo
+
+            echo "== memory / disk / swap =="
+            free -h
+            df -h / | tail -2
+            sudo swapon --show
+
+            echo "== last deploy log (pm2) =="
+            pm2 logs nasven-core-api --lines 15 --nostream 2>/dev/null | tail -20
+          EOF
