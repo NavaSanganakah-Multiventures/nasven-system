@@ -2,8 +2,11 @@
 
 This is the runbook for provisioning the interim production VPS on an
 **AWS Lightsail 2 GB** instance (`Small-2GB`, 2 vCPU / 2 GB RAM / 60 GB SSD).
-The runtime is the canonical `node-vps` path: Hono `server.ts` under PM2,
-local PostgreSQL, Caddy, and the Python FastAPI heavy worker on port 8000.
+The runtime is Docker Compose: Hono `server.ts`, the Python FastAPI heavy
+worker, Caddy and `cloudflared` run as containers. PostgreSQL is managed
+(Neon) and reached through `DATABASE_URL`. The one-time host bootstrap still
+provisions the machine (swap, Caddy config, origin certificates, storage
+vault); Docker then takes over the application processes.
 
 The repository target is a checkout at `/home/ubuntu/nasven-backend`; every
 command below assumes that path.
@@ -14,11 +17,12 @@ command below assumes that path.
 
 | Component | Runtime | Port |
 |---|---|---|
-| Hono core API (`server.ts`, PM2) | Node.js 20 + tsx | 127.0.0.1:3000 |
-| PostgreSQL 17 (local, UFW-blocked) | systemd | 127.0.0.1:5432 |
-| Python heavy worker (FastAPI + WeasyPrint) | PM2 + venv | 127.0.0.1:8000 |
-| Caddy reverse proxy | systemd | 80 / 443 |
-| Cloudflare Tunnel (`cloudflared`, production ingress) | systemd | outbound only |
+| Hono core API (`server.ts`) | Docker `nasven/core-api` | 127.0.0.1:3000 |
+| Managed PostgreSQL (Neon) | external via `DATABASE_URL` | TLS |
+| Python heavy worker (FastAPI + WeasyPrint) | Docker `nasven/heavy-worker` | 127.0.0.1:8000 |
+| Caddy reverse proxy | Docker (host network) | 80 / 443 |
+| Cloudflare Tunnel (`cloudflared`) | Docker (host network) | outbound only |
+| Legacy local PostgreSQL | systemd (disabled after cutover) | 127.0.0.1:5432 |
 | LiveKit, staging DB, replication tools | system scripts 0001–0009 | internal |
 | Swap guard (2 GB) | system script 0010 | — |
 | Heavy-worker venv + PM2 registration | system script 0011 | — |
@@ -92,36 +96,37 @@ The script performs, in order:
 9. System scripts `0001`–`0011` (including 2 GB swap and the heavy worker).
 
 The first run can take 15–30 minutes on a 2 GB instance because the Python
-worker downloads WeasyPrint/Pango wheels.
+worker downloads WeasyPrint/Pango wheels. The host PM2/Caddy units created here
+are legacy: the first Docker deploy stops them and starts the containers
+(`api`, `heavy-worker`, `caddy`, `cloudflared`).
 
 ---
 
 ## 4. Verify
 
 ```bash
-pm2 status
+sudo docker compose ps
 free -h
 curl -s http://127.0.0.1:3000/health
 curl -s http://127.0.0.1:8000/health
 curl -s https://api.nasven.com/health
 sudo swapon --show
-systemctl is-active cloudflared
 ```
 
 Expected:
 
-- `nasven-core-api` and `nasven-heavy-worker` both `online`.
+- `api`, `heavy-worker`, `caddy` and `cloudflared` are `Up`/`healthy`.
 - `/health` returns `UP` for both local ports, and `https://api.nasven.com/health`
   reports `"platform":"vps"` / `"mode":"postgresql-pool"`.
 - `Swap:` shows ~2 GB.
 - `/var/nasven/storage/{public,private}` exist.
-- `cloudflared` is `active`.
+- The database reports `mode: postgresql-pool` and `platform: vps`.
 
 Logs:
 
 ```bash
-pm2 logs nasven-core-api --lines 100
-pm2 logs nasven-heavy-worker --lines 100
+sudo docker compose logs --tail=100 api
+sudo docker compose logs --tail=100 heavy-worker
 ```
 
 If the heavy worker is missing (older checkout), run the system-script runner
@@ -247,8 +252,10 @@ Set these repository secrets (`Settings → Secrets and variables → Actions`):
 | `VPS_SSH_KEY` | full private key matching the Lightsail key pair |
 | `VPS_PORT` | `22` |
 | `VPS_APP_DIR` | `/home/ubuntu/nasven-backend` |
+| `NEON_DATABASE_URL` | managed PostgreSQL URL (`?sslmode=require`) |
 
-All five are required. The SSH key secret must be the **complete** private key
+The TCP secrets above plus `NEON_DATABASE_URL` are required. `CLOUDFLARE_API_TOKEN`
+and `CLOUDFLARE_ACCOUNT_ID` are read to refresh the tunnel token on each deploy. The SSH key secret must be the **complete** private key
 file, including the `-----BEGIN ... PRIVATE KEY-----` and end lines. The key
 pair must be selected/attached when the Lightsail instance is created or the
 OS is reinstalled; if you generate a new key pair, update `VPS_SSH_KEY`.
@@ -256,14 +263,20 @@ OS is reinstalled; if you generate a new key pair, update `VPS_SSH_KEY`.
 `deploy-vps.yml` runs on every push to `main`:
 
 1. Lint + build + endpoint tests.
-2. SSH to the VPS.
+2. SSH to the VPS and refresh `DATABASE_URL` + `TUNNEL_TOKEN` in `.env`.
 3. Clone the repo if `VPS_APP_DIR` is missing.
 4. **Fresh machine only:** if `/etc/nasven_installed.lock` is absent, run
-   `setup-vps.sh` once (Node, PostgreSQL, Caddy, PM2, DB, `.env`, system
-   scripts). The deploy job has a 60-minute timeout for this first run.
-5. `git pull --ff-only`, `npm install`, `migrate-db.sh`, `run-scripts.sh`.
-6. Restart `nasven-core-api` and `nasven-heavy-worker`.
-7. Fail loudly if either `/health` check fails.
+   `setup-vps.sh` once for the host prerequisites (swap, Caddy config, certs,
+   storage, `.env`).
+5. `docker compose build` for the API and worker.
+6. `docker compose run --rm migrate` against Neon.
+7. Start `api`, `heavy-worker`, `caddy` and `cloudflared`.
+8. Fail loudly if local or public `/health` checks fail.
+
+The first Docker deploy also stops the legacy PM2 apps and host
+`caddy`/`cloudflared` units; it rolls them back automatically if health checks
+fail. See `infrastructure/docker/README.md` for the stack, commands and manual
+rollback.
 
 Manual deploy:
 
@@ -323,12 +336,12 @@ from PostgreSQL. Do not treat the instance's own disk as the only copy.
 | `setup-vps.sh` exits immediately | `/etc/nasven_installed.lock` exists — this is expected; use `auto-deploy.sh` |
 | `apt update` fails | broken third-party source under `/etc/apt/sources.list.d/` |
 | Caddy does not start | missing per-domain certs — add the domain in the panel, then Apply |
-| Worker health fails | `pm2 logs nasven-heavy-worker --lines 100`; check `venv/bin/uvicorn` exists |
+| Worker health fails | `sudo docker compose logs --tail=100 heavy-worker` |
 | PDF OOM / restart | confirm swap is on, worker is `--workers 1`, and only one PDF runs |
-| API 502 from Caddy | `curl 127.0.0.1:3000/health`; check `pm2 status` |
+| API 502 from Caddy | `curl 127.0.0.1:3000/health`; `sudo docker compose ps` |
 | `api.nasven.com/health` shows `hyperdrive` | DNS/Worker still bound — see §5 tunnelling steps |
 | External 443 times out | Lightsail networking tab blocks 443; use the tunnel or open the port |
-| Tunnel up but API 502 | `systemctl status cloudflared`; `curl 127.0.0.1:3000/health` |
+| Tunnel up but API 502 | `sudo docker compose logs cloudflared`; `curl 127.0.0.1:3000/health` |
 | Port 80/443 already used | another proxy (Coolify/Traefik) owns the ports — stop it first |
 
 ---
@@ -364,10 +377,10 @@ Lightsail machine can be deleted), switch the same code to Cloudflare R2.
    R2_PUBLIC_BASE_URL=https://media.nasven.com
    ```
 
-4. Restart both processes:
+4. Restart both containers:
 
    ```bash
-   pm2 restart nasven-core-api nasven-heavy-worker
+   sudo docker compose up -d --force-recreate api heavy-worker
    ```
 
 Both the Hono API and the Python worker read the same `.env`. New uploads and
@@ -375,9 +388,8 @@ generated PDFs go to R2; `media_files.storage_key` keeps the identical
 `<public|private>/<orgId>/<name>` layout, so switching back is only an env
 change.
 
-> If the worker virtualenv was created before `boto3` was added to
-> `requirements.txt`, install it once:
-> `backend/services/heavy-worker/venv/bin/pip install -r backend/services/heavy-worker/requirements.txt`
+> The Docker image installs `requirements.txt` at build time, so a dependency
+> change needs `sudo docker compose build heavy-worker`.
 
 ### Behaviour by zone
 

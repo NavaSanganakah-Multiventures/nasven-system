@@ -1,0 +1,173 @@
+#!/bin/bash
+# ==============================================================================
+# NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+# Docker Compose production deploy (idempotent)
+#
+# Called by .github/workflows/deploy-vps.yml over SSH. Builds the API and
+# heavy-worker images, runs schema migrations against DATABASE_URL, then starts
+# the full stack. The first run also cuts over from the legacy PM2/systemd
+# units and rolls them back automatically if health verification fails.
+#
+# Environment (injected by CI, optional when running by hand):
+#   NASVEN_DATABASE_URL   value for DATABASE_URL in .env
+#   NASVEN_TUNNEL_TOKEN   Cloudflare Tunnel token for the cloudflared container
+# ==============================================================================
+
+set -euo pipefail
+
+APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$APP_DIR"
+
+COMPOSE=(sudo docker compose -f "$APP_DIR/docker-compose.yml")
+LOCK_FILE="/etc/nasven_docker.lock"
+
+log() { echo "[docker-deploy] $*"; }
+
+if [ ! -f .env ]; then
+    log "ERROR: $APP_DIR/.env is missing. Run infrastructure/scripts/setup-vps.sh once."
+    exit 1
+fi
+chmod 600 .env
+
+upsert_env() {
+    local key="$1" value="$2"
+    KEY="$key" VALUE="$value" python3 - <<'PY'
+import os, pathlib
+key, value = os.environ["KEY"], os.environ["VALUE"]
+path = pathlib.Path(".env")
+lines = path.read_text().splitlines()
+out, replaced = [], False
+for line in lines:
+    if line.startswith(key + "="):
+        if not replaced:
+            out.append(f"{key}={value}")
+            replaced = True
+        continue
+    out.append(line)
+if not replaced:
+    out.append(f"{key}={value}")
+path.write_text("\n".join(out) + "\n")
+PY
+}
+
+if [ -n "${NASVEN_DATABASE_URL:-}" ]; then
+    upsert_env DATABASE_URL "$NASVEN_DATABASE_URL"
+    log "DATABASE_URL updated from CI secret."
+fi
+if [ -n "${NASVEN_TUNNEL_TOKEN:-}" ]; then
+    upsert_env TUNNEL_TOKEN "$NASVEN_TUNNEL_TOKEN"
+    log "TUNNEL_TOKEN updated from CI secret."
+fi
+
+if ! grep -q '^DATABASE_URL=' .env; then
+    log "ERROR: DATABASE_URL is not set. Refusing to start the stack against an unknown database."
+    exit 1
+fi
+if ! grep -q '^TUNNEL_TOKEN=' .env; then
+    log "WARN: TUNNEL_TOKEN is not set; public api.nasven.com will stay offline."
+fi
+
+# --- Docker installation (idempotent) --------------------------------------
+if ! sudo docker compose version >/dev/null 2>&1; then
+    log "Installing Docker..."
+    bash "$APP_DIR/infrastructure/scripts/system/0013_install_docker.sh"
+fi
+
+wait_api() {
+    for _ in $(seq 1 40); do
+        if curl -sf --max-time 5 http://127.0.0.1:3000/health | grep -q '"status":"UP"'; then
+            return 0
+        fi
+        sleep 3
+    done
+    return 1
+}
+
+wait_worker() {
+    for _ in $(seq 1 40); do
+        if curl -sf --max-time 5 http://127.0.0.1:8000/health | grep -q '"status":"UP"'; then
+            return 0
+        fi
+        sleep 3
+    done
+    return 1
+}
+
+wait_public() {
+    for _ in $(seq 1 30); do
+        body="$(curl -sf --max-time 10 https://api.nasven.com/health || true)"
+        if printf '%s' "$body" | grep -q '"platform":"vps"'; then
+            echo "$body"
+            return 0
+        fi
+        sleep 4
+    done
+    return 1
+}
+
+rollback_cutover() {
+    log "Rolling back to the legacy PM2/systemd runtime..."
+    "${COMPOSE[@]}" down --remove-orphans >/dev/null 2>&1 || true
+    sudo systemctl enable --now postgresql >/dev/null 2>&1 || true
+    sudo systemctl enable --now caddy >/dev/null 2>&1 || true
+    sudo systemctl enable --now cloudflared >/dev/null 2>&1 || true
+    pm2 resurrect >/dev/null 2>&1 || true
+    log "Rollback finished. Check pm2 status and the systemd units."
+}
+
+# --- Build first (host services still serving) ------------------------------
+log "Building images..."
+"${COMPOSE[@]}" build api heavy-worker
+
+log "Applying database migrations..."
+"${COMPOSE[@]}" run --rm migrate
+
+FIRST_CUTOVER=0
+if [ ! -f "$LOCK_FILE" ]; then
+    FIRST_CUTOVER=1
+    log "First Docker deploy: cutting over from PM2 + systemd."
+    pm2 save >/dev/null 2>&1 || true
+    pm2 delete nasven-core-api nasven-heavy-worker >/dev/null 2>&1 || true
+    sudo systemctl disable --now caddy >/dev/null 2>&1 || true
+    sudo systemctl disable --now cloudflared >/dev/null 2>&1 || true
+    trap rollback_cutover ERR
+fi
+
+log "Starting containers..."
+"${COMPOSE[@]}" up -d --remove-orphans api heavy-worker caddy cloudflared
+
+log "Waiting for local health checks..."
+if ! wait_api; then
+    log "API health failed."
+    "${COMPOSE[@]}" logs --tail=60 api || true
+    if [ "$FIRST_CUTOVER" -eq 1 ]; then false; fi
+    exit 1
+fi
+if ! wait_worker; then
+    log "Heavy-worker health failed."
+    "${COMPOSE[@]}" logs --tail=60 heavy-worker || true
+    if [ "$FIRST_CUTOVER" -eq 1 ]; then false; fi
+    exit 1
+fi
+
+log "Waiting for public health through the tunnel..."
+if ! PUBLIC_BODY="$(wait_public)"; then
+    log "Public tunnel health failed."
+    "${COMPOSE[@]}" logs --tail=60 cloudflared || true
+    if [ "$FIRST_CUTOVER" -eq 1 ]; then false; fi
+    exit 1
+fi
+log "Public health: $PUBLIC_BODY"
+
+if [ "$FIRST_CUTOVER" -eq 1 ]; then
+    trap - ERR
+    sudo touch "$LOCK_FILE"
+    # Neon is the database now; the legacy local PostgreSQL is no longer used.
+    sudo systemctl disable --now postgresql >/dev/null 2>&1 || true
+    log "Cutover complete. Legacy PostgreSQL stopped (data retained on disk)."
+else
+    sudo touch "$LOCK_FILE" 2>/dev/null || true
+fi
+
+"${COMPOSE[@]}" ps
+log "Deployment finished successfully."

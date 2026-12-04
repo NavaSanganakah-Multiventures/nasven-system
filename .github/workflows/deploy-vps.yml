@@ -87,12 +87,39 @@ jobs:
           VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
           APP_DIR: ${{ secrets.VPS_APP_DIR || '/home/ubuntu/nasven-backend' }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
         run: |
           if [ -z "$VPS_HOST" ] || [ -z "$VPS_KEY" ]; then
             echo "Notice: VPS_HOST or VPS_SSH_KEY not set in GitHub Secrets. Skipping automated SSH deploy step."
-            echo "You can deploy directly on your VPS anytime using bash infrastructure/scripts/setup-vps.sh."
             exit 0
           fi
+          if [ -z "$NEON_DATABASE_URL" ]; then
+            echo "::error::NEON_DATABASE_URL is not set. The Docker stack needs DATABASE_URL."
+            exit 1
+          fi
+
+          # The tunnel token is account-scoped and never stored in the repo.
+          # Re-fetch it on every deploy so the container always has the current
+          # token, even after a tunnel rotation.
+          TUNNEL_TOKEN=""
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            TUNNEL_ID="$(curl -sS -H "Authorization: Bearer $CF_TOKEN" \
+              "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/cfd_tunnel?is_deleted=false&name=nasven-vps" \
+              | jq -r '.result[0].id // empty')"
+            if [ -n "$TUNNEL_ID" ]; then
+              TUNNEL_TOKEN="$(curl -sS -H "Authorization: Bearer $CF_TOKEN" \
+                "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/cfd_tunnel/$TUNNEL_ID/token" \
+                | jq -r '.result // empty')"
+            fi
+          fi
+          if [ -z "$TUNNEL_TOKEN" ]; then
+            echo "::warning::Could not fetch the nasven-vps tunnel token; existing TUNNEL_TOKEN will be reused."
+          fi
+
+          DB_B64="$(printf '%s' "$NEON_DATABASE_URL" | base64 -w0)"
+          TOKEN_B64="$(printf '%s' "$TUNNEL_TOKEN" | base64 -w0)"
 
           echo "Setting up SSH agent..."
           mkdir -p ~/.ssh
@@ -100,8 +127,9 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
-          echo "Connecting to VPS ($VPS_HOST) and executing deployment..."
-          ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "APP_DIR='$APP_DIR' bash -s" << 'EOF'
+          echo "Connecting to VPS ($VPS_HOST) and executing Docker deployment..."
+          ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
+            "APP_DIR='$APP_DIR' NASVEN_DATABASE_URL_B64='$DB_B64' NASVEN_TUNNEL_TOKEN_B64='$TOKEN_B64' bash -s" << 'EOF'
             set -e
             APP_DIR="${APP_DIR:-/home/ubuntu/nasven-backend}"
             if [ ! -d "$APP_DIR" ]; then
@@ -110,57 +138,22 @@ jobs:
             fi
 
             cd "$APP_DIR"
-            # Normalise to an absolute path: VPS_APP_DIR may be relative (for
-            # example "nasven-backend"). Later steps build paths such as
-            # "$APP_DIR/backend/services/heavy-worker"; a relative value would
-            # be resolved against the already-entered directory and double up.
             APP_DIR="$(pwd)"
             echo "Pulling latest code on VPS..."
             git pull --ff-only origin main || { echo "[ERROR] git pull failed (non-fast-forward). Manual intervention required."; exit 1; }
 
-            # Fresh machine (reinstalled OS or brand-new instance): the lock file
-            # is absent, so run the one-time bootstrap before the normal deploy.
-            # It installs Node/PostgreSQL/Caddy/PM2, creates the DB and .env,
-            # applies system scripts and verifies port 3000.
+            # Fresh machine: keep the host bootstrap (swap, Caddy config, certs,
+            # storage vault). Docker then takes over the application processes.
             if [ ! -f /etc/nasven_installed.lock ]; then
-              echo "First boot detected — running one-time VPS bootstrap (15-30 min)..."
+              echo "First boot detected — running one-time host bootstrap (15-30 min)..."
               bash infrastructure/scripts/setup-vps.sh
-              echo "One-time VPS bootstrap finished."
+              echo "One-time host bootstrap finished."
             fi
 
-            echo "Installing dependencies..."
-            npm install --legacy-peer-deps
+            NASVEN_DATABASE_URL="$(printf '%s' "$NASVEN_DATABASE_URL_B64" | base64 -d)"
+            NASVEN_TUNNEL_TOKEN="$(printf '%s' "$NASVEN_TUNNEL_TOKEN_B64" | base64 -d)"
+            export NASVEN_DATABASE_URL NASVEN_TUNNEL_TOKEN
 
-            echo "Applying latest database migrations (atomic, version-tracked, fail-fast)..."
-            chmod +x infrastructure/scripts/migrate-db.sh
-            bash infrastructure/scripts/migrate-db.sh
-
-            echo "Executing unapplied system scripts..."
-            chmod +x infrastructure/scripts/run-scripts.sh
-            bash infrastructure/scripts/run-scripts.sh
-
-            echo "Restarting Hono Custom Server under PM2..."
-            pm2 restart nasven-core-api || pm2 start "npx tsx backend/services/core-api/src/server.ts" --name "nasven-core-api"
-            pm2 save
-
-            sleep 2
-            echo "Verifying local API health..."
-            curl -sf http://127.0.0.1:3000/health || { echo "[ERROR] API health check failed after restart."; exit 1; }
-
-            echo "Restarting Python heavy worker (Port 8000)..."
-            WORKER_DIR="$APP_DIR/backend/services/heavy-worker"
-            if [ -x "$WORKER_DIR/venv/bin/uvicorn" ]; then
-              cd "$WORKER_DIR"
-              pm2 restart nasven-heavy-worker || pm2 start venv/bin/uvicorn \
-                --name nasven-heavy-worker \
-                --interpreter none \
-                -- app.main:app --host 127.0.0.1 --port 8000 --workers 1
-              pm2 save
-              sleep 2
-              curl -sf http://127.0.0.1:8000/health || { echo "[ERROR] Heavy worker health check failed after restart."; exit 1; }
-            else
-              echo "[WARN] Heavy worker venv missing. Run: bash infrastructure/scripts/run-scripts.sh"
-            fi
-
-            echo "Deployment to VPS completed successfully!"
+            chmod +x infrastructure/scripts/docker-deploy.sh
+            bash infrastructure/scripts/docker-deploy.sh
           EOF

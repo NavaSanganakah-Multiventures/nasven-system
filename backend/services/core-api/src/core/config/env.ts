@@ -104,6 +104,9 @@ export const env = {
 
   // Database parameters, consumed only by core/adapters/db/. The Workers
   // adapter ignores these entirely and reads the Hyperdrive binding instead.
+  // DATABASE_URL wins when set (managed Postgres such as Neon); otherwise the
+  // PG* variables point at the in-built local PostgreSQL.
+  DATABASE_URL: (process.env.DATABASE_URL || '').trim(),
   DB_POOL_MAX: Number(process.env.DATABASE_POOL_MAX || 20),
   DB_HOST: process.env.PGHOST || '127.0.0.1',
   DB_PORT: Number(process.env.PGPORT || 5432),

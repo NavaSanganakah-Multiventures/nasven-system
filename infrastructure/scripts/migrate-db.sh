@@ -18,14 +18,27 @@ echo "=================================================================="
 echo "NASVEN SQL MIGRATION RUNNER (Atomic TS Engine)"
 echo "=================================================================="
 
-# Load in-built DB credentials generated during one-time setup
-export PGPASSWORD="$(grep -E '^NASVEN_DB_PASSWORD=' .env | cut -d= -f2- || true)"
-if [ -z "$PGPASSWORD" ]; then
-    echo "[ERROR] NASVEN_DB_PASSWORD missing in $APP_DIR/.env. Run infrastructure/scripts/setup-vps.sh first."
+# Load in-built DB credentials generated during one-time setup. When the app
+# runs in Docker against a managed Postgres, the credentials arrive as
+# environment variables instead and .env may be absent from the image.
+if [ -f .env ]; then
+    if [ -z "${NASVEN_DB_PASSWORD:-}" ]; then
+        export NASVEN_DB_PASSWORD="$(grep -E '^NASVEN_DB_PASSWORD=' .env | head -1 | cut -d= -f2- || true)"
+    fi
+    if [ -z "${DATABASE_URL:-}" ]; then
+        export DATABASE_URL="$(grep -E '^DATABASE_URL=' .env | head -1 | cut -d= -f2- || true)"
+    fi
+fi
+
+if [ -n "${DATABASE_URL:-}" ]; then
+    echo "[migrate] Using DATABASE_URL (host $(printf '%s' "$DATABASE_URL" | sed -E 's#^[^@]*@##; s#/.*##'))"
+elif [ -z "${NASVEN_DB_PASSWORD:-}" ]; then
+    echo "[ERROR] neither DATABASE_URL nor NASVEN_DB_PASSWORD is set. Provision the database first."
     exit 1
 fi
 
-NODE_ENV=production PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=nasven_db PGUSER=nasven_user \
+NODE_ENV=production PGHOST="${PGHOST:-127.0.0.1}" PGPORT="${PGPORT:-5432}" \
+PGDATABASE="${PGDATABASE:-nasven_db}" PGUSER="${PGUSER:-nasven_user}" \
   npx tsx backend/scripts/ci/run-migrations.ts
 
 echo "=================================================================="

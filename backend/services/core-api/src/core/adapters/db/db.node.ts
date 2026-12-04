@@ -7,7 +7,7 @@
  * and a guarded in-memory fallback outside production.
  */
 
-import { Pool } from 'pg';
+import { Pool, type PoolConfig } from 'pg';
 import { env } from '../../config/env';
 import type { DbAdapter, DbHealth, DbPoolStats, DbQueryFn, DbQueryResult } from './index';
 
@@ -19,41 +19,76 @@ export class NodeDbAdapter implements DbAdapter {
     if (this.pool) return this.pool;
 
     const password = env.DB_PASSWORD;
+    const connectionString = env.DATABASE_URL;
 
     // Fail-fast in production: no credentials => no pool (queries throw loudly).
-    if (!password && env.NODE_ENV === 'production') {
+    if (!connectionString && !password && env.NODE_ENV === 'production') {
       console.error(
-        '[NASVEN-DB] FATAL: NASVEN_DB_PASSWORD is not set in production. ' +
-          'Run infrastructure/scripts/setup-vps.sh to provision credentials.'
+        '[NASVEN-DB] FATAL: neither DATABASE_URL nor NASVEN_DB_PASSWORD is set in production. ' +
+          'Provision the database credentials before starting the API.'
       );
       return null;
     }
 
-    const localHosts = new Set(['127.0.0.1', 'localhost', '::1', '0.0.0.0', 'host.docker.internal']);
-    const isLocal = localHosts.has(env.DB_HOST);
-    const sslMode = process.env.PGSSLMODE?.toLowerCase();
-    const useSsl =
-      process.env.DB_SSL === 'true' ||
-      sslMode === 'require' ||
-      sslMode === 'verify-ca' ||
-      sslMode === 'verify-full' ||
-      (!isLocal && sslMode !== 'disable');
-
+    const localHosts = new Set(['127.0.0.1', 'localhost', '::1', '0.0.0.0', 'host.docker.internal', 'postgres']);
     const rejectUnauthorized =
       process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' &&
-      sslMode !== 'no-verify';
+      process.env.PGSSLMODE?.toLowerCase() !== 'no-verify';
 
-    this.pool = new Pool({
-      host: env.DB_HOST,
-      port: env.DB_PORT,
-      database: env.DB_NAME,
-      user: env.DB_USER,
-      password: password || 'dev-local-password-change-me',
-      ssl: useSsl ? { rejectUnauthorized } : false,
-      max: env.DB_POOL_MAX,
-      idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 5000,
-    });
+    let poolConfig: PoolConfig;
+
+    if (connectionString) {
+      // Managed Postgres (Neon, RDS, ...) — SSL is on by default unless the URL
+      // explicitly disables it. `sslmode=require` still verifies the server
+      // certificate; set DB_SSL_REJECT_UNAUTHORIZED=false only for self-signed
+      // origins.
+      let parsed: URL;
+      try {
+        parsed = new URL(connectionString);
+      } catch {
+        throw new Error('[NASVEN-DB] DATABASE_URL is not a valid PostgreSQL URL.');
+      }
+      const sslMode = (parsed.searchParams.get('sslmode') || process.env.PGSSLMODE || '').toLowerCase();
+      const isLocal = localHosts.has(parsed.hostname);
+      const useSsl =
+        sslMode === 'disable'
+          ? false
+          : sslMode === 'require' || sslMode === 'verify-ca' || sslMode === 'verify-full'
+            ? true
+            : !isLocal;
+
+      poolConfig = {
+        connectionString,
+        ssl: useSsl ? { rejectUnauthorized } : false,
+        max: env.DB_POOL_MAX,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 10000,
+      };
+    } else {
+      const isLocal = localHosts.has(env.DB_HOST);
+      const sslMode = process.env.PGSSLMODE?.toLowerCase();
+      const useSsl =
+        process.env.DB_SSL === 'true' ||
+        sslMode === 'require' ||
+        sslMode === 'verify-ca' ||
+        sslMode === 'verify-full' ||
+        (!isLocal && sslMode !== 'disable');
+
+      poolConfig = {
+        host: env.DB_HOST,
+        port: env.DB_PORT,
+        database: env.DB_NAME,
+        user: env.DB_USER,
+        password: password || 'dev-local-password-change-me',
+        ssl: useSsl ? { rejectUnauthorized } : false,
+        max: env.DB_POOL_MAX,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 5000,
+      };
+    }
+
+    this.pool = new Pool(poolConfig);
+
 
     this.pool.on('error', (err) => {
       // Never swallow: a silent pool failure is how production dies quietly.

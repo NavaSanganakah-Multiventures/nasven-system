@@ -55,13 +55,17 @@ jobs:
             echo "== pm2 processes =="
             pm2 jlist 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{for(const p of JSON.parse(s)){const e=p.pm2_env||{};console.log(p.name,'status='+e.status,'cwd='+(e.pm_cwd||e.cwd||'?'),'script='+(e.pm_exec_path||'?'),'interp='+(e.exec_interpreter||'?'))}}catch(err){console.log('pm2 json parse failed:',err.message)}})"
 
+            echo "== docker =="
+            sudo docker compose -f "$APP_DIR/docker-compose.yml" ps 2>&1
+            sudo docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}' 2>&1
+            sudo docker system df 2>&1 | head -5
+
             echo "== listeners =="
             sudo ss -ltnp 2>/dev/null | grep -E ':(80|443|3000|8000)\b' || true
 
             echo "== cloudflared =="
-            systemctl is-active cloudflared 2>&1
-            systemctl is-enabled cloudflared 2>&1
-            sudo journalctl -u cloudflared -n 6 --no-pager 2>&1 | tail -6
+            systemctl is-active cloudflared 2>&1 || true
+            sudo docker compose -f "$APP_DIR/docker-compose.yml" logs --tail=8 cloudflared 2>&1 | tail -8
 
             echo "== caddy =="
             systemctl is-active caddy 2>&1
