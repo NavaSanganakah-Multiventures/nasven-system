@@ -212,6 +212,10 @@ Before either option:
 
 ### 5.1 Cloud Run domain mapping (default: Singapore)
 
+Shortcut: `./infrastructure/cloud-run/cutover-domain.sh` verifies domain
+ownership, creates the mapping, and prints the DNS records. It does not touch
+DNS or the Cloudflare Worker.
+
 ```bash
 gcloud beta run domain-mappings create \
   --service nasven-core-api \
