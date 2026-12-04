@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- NASVEN launch background — the same indigo the app opens with, so the
-         window does not flash white before Flutter draws its first frame. -->
-    <color name="nasven_launch">#2C2465</color>
-</resources>
