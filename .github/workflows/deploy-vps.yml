@@ -110,6 +110,11 @@ jobs:
             fi
 
             cd "$APP_DIR"
+            # Normalise to an absolute path: VPS_APP_DIR may be relative (for
+            # example "nasven-backend"). Later steps build paths such as
+            # "$APP_DIR/backend/services/heavy-worker"; a relative value would
+            # be resolved against the already-entered directory and double up.
+            APP_DIR="$(pwd)"
             echo "Pulling latest code on VPS..."
             git pull --ff-only origin main || { echo "[ERROR] git pull failed (non-fast-forward). Manual intervention required."; exit 1; }
 
