@@ -61,6 +61,23 @@ sleep 2
 echo "Verifying local API health..."
 curl -sf http://127.0.0.1:3000/health || { echo "[ERROR] API health check failed after restart."; exit 1; }
 
+# Python heavy worker (PDF / OCR). System script 0011 creates the venv once;
+# on older VPS trees without it, skip loudly instead of failing the API deploy.
+WORKER_DIR="$APP_DIR/backend/services/heavy-worker"
+if [ -x "$WORKER_DIR/venv/bin/uvicorn" ]; then
+    echo "Restarting Python heavy worker (Port 8000)..."
+    cd "$WORKER_DIR"
+    pm2 restart nasven-heavy-worker || pm2 start venv/bin/uvicorn \
+        --name nasven-heavy-worker \
+        --interpreter none \
+        -- app.main:app --host 127.0.0.1 --port 8000 --workers 1
+    pm2 save
+    sleep 2
+    curl -sf http://127.0.0.1:8000/health || { echo "[ERROR] Heavy worker health check failed after restart."; exit 1; }
+else
+    echo "[WARN] Heavy worker venv missing. Run: bash infrastructure/scripts/run-scripts.sh"
+fi
+
 echo "=================================================================="
 echo "🎉 PRODUCTION DEPLOYMENT & SEEDING COMPLETED SUCCESSFULLY!"
 echo "Production server is running on Port 3000 (api.nasven.com)."

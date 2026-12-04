@@ -12,6 +12,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Load environment variables from root or local .env if present
 def _load_env_file():
     candidates = [
+        # Monorepo root: <repo>/.env (layout: backend/services/heavy-worker)
+        BASE_DIR.parents[2] / ".env",
         BASE_DIR.parent.parent / ".env",
         Path("/home/ubuntu/nasven-backend/.env"),
         Path.cwd() / ".env",

@@ -95,10 +95,12 @@ module.exports = {
     },
 
     // 8. Python Heavy Compute Worker (Port 8000) — Standalone FastAPI Background Engine
+    //    One Uvicorn worker only: WeasyPrint PDF renders are memory-heavy and a
+    //    2 GB Lightsail instance cannot safely run two of them side by side.
     {
       name: 'nasven-heavy-worker',
       script: 'venv/bin/uvicorn',
-      args: 'app.main:app --host 127.0.0.1 --port 8000 --workers 2',
+      args: 'app.main:app --host 127.0.0.1 --port 8000 --workers 1',
       cwd: '/home/ubuntu/nasven-backend/backend/services/heavy-worker',
       interpreter: 'none',
       env: {

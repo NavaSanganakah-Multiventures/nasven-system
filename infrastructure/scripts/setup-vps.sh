@@ -197,10 +197,11 @@ sudo -u postgres psql -d nasven_db -v ON_ERROR_STOP=1 < "$APP_DIR/backend/shared
 #  password to a per-VPS random value and locks demo accounts).
 echo -e "\n[8/9] Master admin credential hardening registered (system scripts 0006/0008)."
 
-# 9. Setup Local Storage Vault
-STORAGE_PATH="/home/ubuntu/nasven_storage"
-mkdir -p "$STORAGE_PATH"
-chmod 755 "$STORAGE_PATH"
+# 9. Setup Local Storage Vault (canonical path used by core-api and heavy-worker)
+STORAGE_PATH="/var/nasven/storage"
+sudo mkdir -p "$STORAGE_PATH/public" "$STORAGE_PATH/private"
+sudo chown -R "$(whoami):$(whoami)" "$STORAGE_PATH" 2>/dev/null || true
+chmod -R 750 "$STORAGE_PATH" 2>/dev/null || true
 
 # 10. Generate Production .env (ZERO DATABASE URLS - 100% IN-BUILT)
 echo -e "\n[9/9] Generating Secure Production Environment (.env)..."
@@ -212,6 +213,7 @@ WORKER_SEC=$(openssl rand -hex 24)
 cat << EOF > .env
 NODE_ENV=production
 PORT=3000
+PLATFORM=vps
 NASVEN_VPS_LIVE=true
 NASVEN_DB_PASSWORD=$INTERNAL_DB_PASS
 JWT_ACCESS_SECRET=$JWT_ACC_SEC
@@ -219,16 +221,16 @@ JWT_REFRESH_SECRET=$JWT_REF_SEC
 JWT_ACCESS_EXPIRES_IN=15m
 JWT_REFRESH_EXPIRES_IN=30d
 INTERNAL_WORKER_SECRET=$WORKER_SEC
+PYTHON_WORKER_URL=http://127.0.0.1:8000
+CORE_API_URL=http://127.0.0.1:3000
+WORKER_HOST=127.0.0.1
+WORKER_PORT=8000
+STORAGE_VAULT_PATH=/var/nasven/storage
 ALLOWED_ORIGINS=https://dheetantra.nasven.com,https://navasanganakah.com,https://*.nasven.com,https://*.navasanganakah.com
 MIGRATION_ADMIN_SECRET=$MIG_SEC
 EOF
 
 chmod 600 .env
-
-# Ensure In-Built Local Storage Vault Directories
-sudo mkdir -p /var/nasven/storage/public /var/nasven/storage/private
-sudo chown -R "$(whoami):$(whoami)" /var/nasven/storage 2>/dev/null || true
-chmod -R 750 /var/nasven/storage 2>/dev/null || true
 
 # Launch Custom Server (TypeScript runs directly via tsx)
 echo -e "\nLaunching PM2 process (nasven-core-api)..."

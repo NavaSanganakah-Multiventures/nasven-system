@@ -81,7 +81,6 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Execute Deployment on Linux VPS
-        if: ${{ env.VPS_HOST != '' }}
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USERNAME || 'ubuntu' }}
@@ -102,7 +101,7 @@ jobs:
           ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
           echo "Connecting to VPS ($VPS_HOST) and executing deployment..."
-          ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" bash -s << 'EOF'
+          ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "APP_DIR='$APP_DIR' bash -s" << 'EOF'
             set -e
             APP_DIR="${APP_DIR:-/home/ubuntu/nasven-backend}"
             if [ ! -d "$APP_DIR" ]; then
@@ -132,5 +131,21 @@ jobs:
             sleep 2
             echo "Verifying local API health..."
             curl -sf http://127.0.0.1:3000/health || { echo "[ERROR] API health check failed after restart."; exit 1; }
+
+            echo "Restarting Python heavy worker (Port 8000)..."
+            WORKER_DIR="$APP_DIR/backend/services/heavy-worker"
+            if [ -x "$WORKER_DIR/venv/bin/uvicorn" ]; then
+              cd "$WORKER_DIR"
+              pm2 restart nasven-heavy-worker || pm2 start venv/bin/uvicorn \
+                --name nasven-heavy-worker \
+                --interpreter none \
+                -- app.main:app --host 127.0.0.1 --port 8000 --workers 1
+              pm2 save
+              sleep 2
+              curl -sf http://127.0.0.1:8000/health || { echo "[ERROR] Heavy worker health check failed after restart."; exit 1; }
+            else
+              echo "[WARN] Heavy worker venv missing. Run: bash infrastructure/scripts/run-scripts.sh"
+            fi
+
             echo "Deployment to VPS completed successfully!"
           EOF

@@ -40,3 +40,8 @@ id_rsa*
 infrastructure/cloudflare/wrangler.deploy.json
 .worker-build/
 
+# Python heavy worker artefacts (venv is created on the VPS, never committed)
+__pycache__/
+*.pyc
+backend/services/heavy-worker/venv/
+

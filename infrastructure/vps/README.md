@@ -1,0 +1,252 @@
+# NASVEN VPS Bootstrap — AWS Lightsail 2 GB
+
+This is the runbook for provisioning the interim production VPS on an
+**AWS Lightsail 2 GB** instance (`Small-2GB`, 2 vCPU / 2 GB RAM / 60 GB SSD).
+The runtime is the canonical `node-vps` path: Hono `server.ts` under PM2,
+local PostgreSQL, Caddy, and the Python FastAPI heavy worker on port 8000.
+
+The repository target is a checkout at `/home/ubuntu/nasven-backend`; every
+command below assumes that path.
+
+---
+
+## 0. What the bootstrap installs
+
+| Component | Runtime | Port |
+|---|---|---|
+| Hono core API (`server.ts`, PM2) | Node.js 20 + tsx | 127.0.0.1:3000 |
+| PostgreSQL 17 (local, UFW-blocked) | systemd | 127.0.0.1:5432 |
+| Python heavy worker (FastAPI + WeasyPrint) | PM2 + venv | 127.0.0.1:8000 |
+| Caddy reverse proxy | systemd | 80 / 443 |
+| LiveKit, staging DB, replication tools | system scripts 0001–0009 | internal |
+| Swap guard (2 GB) | system script 0010 | — |
+| Heavy-worker venv + PM2 registration | system script 0011 | — |
+
+`setup-vps.sh` is a **one-time** bootstrap: it writes
+`/etc/nasven_installed.lock` and records itself in
+`system_script_executions`. Re-running it exits immediately. Later changes are
+applied with `infrastructure/scripts/auto-deploy.sh` (which runs
+`migrate-db.sh` + `run-scripts.sh`).
+
+---
+
+## 1. Recreate the Lightsail instance
+
+1. Lightsail console → **Create instance**.
+2. Region: the region that already holds your data (`ap-south-1` Mumbai or
+   `ap-southeast-1` Singapore — keep it stable).
+3. Blueprint: **Ubuntu 24.04 LTS**.
+4. Plan: **Small-2GB ($12/month, 2 vCPU, 2 GB RAM, 60 GB SSD)**.
+5. Attach the SSH key you already use, create, and wait for **Running**.
+6. Allocate a **static IP** and attach it (otherwise the public IP changes on
+   reboot).
+
+Keep the instance at one bundle. The Lightsail free / credit allowance is per
+account and per bundle; a second bundle is billed separately.
+
+---
+
+## 2. First SSH and repository checkout
+
+```bash
+ssh ubuntu@<STATIC_IP>
+
+sudo apt-get update -y
+sudo apt-get install -y git
+git clone https://github.com/NavaSanganakah-Multiventures/nasven-system.git \
+  /home/ubuntu/nasven-backend
+cd /home/ubuntu/nasven-backend
+```
+
+If the repository already exists:
+
+```bash
+cd /home/ubuntu/nasven-backend
+git pull --ff-only origin main
+```
+
+---
+
+## 3. One-time bootstrap
+
+Run as the **ubuntu user**, without `sudo` in front. The script calls `sudo`
+where it needs root and must keep PM2 under the login user:
+
+```bash
+cd /home/ubuntu/nasven-backend
+bash infrastructure/scripts/setup-vps.sh
+```
+
+The script performs, in order:
+
+1. `apt` health check, Node.js 20, PM2.
+2. PostgreSQL + least-privilege `nasven_user` / `nasven_db`.
+3. Schema, migrations and composite indexes.
+4. `npm install --legacy-peer-deps`.
+5. Local storage vault at `/var/nasven/storage`.
+6. `.env` for the deploy user (`chmod 600`) with random JWT, worker and
+   migration secrets.
+7. PM2 `nasven-core-api` on port 3000.
+8. Caddy install and configuration copy.
+9. System scripts `0001`–`0011` (including 2 GB swap and the heavy worker).
+
+The first run can take 15–30 minutes on a 2 GB instance because the Python
+worker downloads WeasyPrint/Pango wheels.
+
+---
+
+## 4. Verify
+
+```bash
+pm2 status
+free -h
+curl -s http://127.0.0.1:3000/health
+curl -s http://127.0.0.1:8000/health
+sudo swapon --show
+```
+
+Expected:
+
+- `nasven-core-api` and `nasven-heavy-worker` both `online`.
+- `/health` returns `UP` for both ports.
+- `Swap:` shows ~2 GB.
+- `/var/nasven/storage/{public,private}` exist.
+
+Logs:
+
+```bash
+pm2 logs nasven-core-api --lines 100
+pm2 logs nasven-heavy-worker --lines 100
+```
+
+If the heavy worker is missing (older checkout), run the system-script runner
+again; the runner skips everything already recorded and applies only the new
+scripts:
+
+```bash
+bash infrastructure/scripts/run-scripts.sh
+```
+
+---
+
+## 5. Public HTTPS (panel-managed)
+
+Per Rule 03, Caddy and domains are managed by the hosting panel, not by hand.
+After bootstrap, the API listens on `127.0.0.1:3000` only. To reach it before
+the panel is configured, use an SSH tunnel:
+
+```bash
+ssh -L 3000:127.0.0.1:3000 ubuntu@<STATIC_IP>
+curl http://127.0.0.1:3000/health
+```
+
+To serve `api.nasven.com`:
+
+1. Point the Cloudflare `A` record for `api.nasven.com` at the Lightsail static
+   IP (DNS-only, or proxied with SSL mode **Full (strict)**).
+2. In the Admin hosting panel, add `api.nasven.com` with `redirect_to = NULL`
+   and reverse proxy `127.0.0.1:3000`.
+3. Upload the Cloudflare Origin CA certificate for the domain and press
+   **Apply** (the panel calls `/usr/local/sbin/nasven-caddy-apply`).
+
+Do not edit `/etc/caddy/Caddyfile` directly; the next panel apply overwrites it.
+
+---
+
+## 6. Resource budget on 2 GB
+
+| Process | Idle RSS (approx.) |
+|---|---:|
+| Ubuntu + systemd + Caddy | 300–400 MB |
+| PostgreSQL | 150–250 MB |
+| Hono core API | 150–250 MB |
+| Python heavy worker (FastAPI only) | 150–250 MB |
+| LiveKit | 80–120 MB |
+| **Idle total** | **~850 MB – 1.3 GB** |
+| One WeasyPrint PDF render (spike) | +400–800 MB |
+
+Rules for this size:
+
+- One worker process (`--workers 1`), one PDF job at a time.
+- Keep the 2 GB swap enabled; `vm.swappiness=10`.
+- Do not run staging, LiveKit and a PDF burst at the same time on a 2 GB box.
+- Upgrade to 4 GB before enabling heavy parallel PDF traffic.
+
+---
+
+## 7. Deploy from GitHub Actions
+
+Set these repository secrets (`Settings → Secrets and variables → Actions`):
+
+| Secret | Example |
+|---|---|
+| `VPS_HOST` | Lightsail static IP |
+| `VPS_USERNAME` | `ubuntu` |
+| `VPS_SSH_KEY` | private key matching the Lightsail key pair |
+| `VPS_PORT` | `22` |
+| `VPS_APP_DIR` | `/home/ubuntu/nasven-backend` |
+
+`deploy-vps.yml` runs on every push to `main`:
+
+1. Lint + build + endpoint tests.
+2. SSH to the VPS.
+3. `git pull --ff-only`, `npm install`, `migrate-db.sh`, `run-scripts.sh`.
+4. Restart `nasven-core-api` and `nasven-heavy-worker`.
+5. Fail loudly if either `/health` check fails.
+
+Manual deploy:
+
+```bash
+ssh ubuntu@<STATIC_IP>
+cd /home/ubuntu/nasven-backend
+bash infrastructure/scripts/auto-deploy.sh
+```
+
+---
+
+## 8. Backups
+
+Nightly PostgreSQL dumps are handled by `infrastructure/backups/r2-backup.sh`.
+It writes `/var/nasven/backups/nasven_db_<timestamp>.sql.gz`, keeps seven days
+locally, and copies the dump to the `r2:nasven-backups/database/` prefix when
+`rclone` is installed.
+
+One-time setup on the VPS:
+
+```bash
+sudo apt-get install -y rclone
+rclone config          # create a remote named "r2" (S3-compatible, Cloudflare R2)
+sudo crontab -e        # add: 30 2 * * * /home/ubuntu/nasven-backend/infrastructure/backups/r2-backup.sh
+```
+
+`pg_dump` connects as `nasven_user` over `127.0.0.1`; give cron a `~/.pgpass`
+entry for that user (mode `600`) so the dump needs no interactive password.
+Run the script once by hand and restore the dump into a scratch database before
+relying on it.
+
+Media files live in `/var/nasven/storage`; mirror or back them up separately
+from PostgreSQL. Do not treat the instance's own disk as the only copy.
+
+---
+
+## 9. Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| `setup-vps.sh` exits immediately | `/etc/nasven_installed.lock` exists — this is expected; use `auto-deploy.sh` |
+| `apt update` fails | broken third-party source under `/etc/apt/sources.list.d/` |
+| Caddy does not start | missing per-domain certs — add the domain in the panel, then Apply |
+| Worker health fails | `pm2 logs nasven-heavy-worker --lines 100`; check `venv/bin/uvicorn` exists |
+| PDF OOM / restart | confirm swap is on, worker is `--workers 1`, and only one PDF runs |
+| API 502 from Caddy | `curl 127.0.0.1:3000/health`; check `pm2 status` |
+| Port 80/443 already used | another proxy (Coolify/Traefik) owns the ports — stop it first |
+
+---
+
+## 10. Lightsail free / credit note
+
+Lightsail's 750 free hours per month apply while the account's offer is
+active; after it ends the `$12/month` bundle is charged to the account. Keep
+the AWS Billing → Free Tier and Credits pages checked, and keep PostgreSQL
+backups plus media copies outside the instance so an expiry never becomes a
+data-loss event.
