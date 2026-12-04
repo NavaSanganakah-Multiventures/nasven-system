@@ -68,7 +68,9 @@ not know the difference.
 
 ## 3. Moving VPS → Cloud Run (current interim path)
 
-1. Run `infrastructure/cloud-run/deploy-track-a.sh` (it deploys the same code).
+1. Run `infrastructure/cloud-run/deploy-track-a.sh` (it deploys the same code),
+   or let `.github/workflows/deploy-cloud-run.yml` do it on every backend push
+   (one-time setup: `bootstrap-github-actions.sh`; see the Cloud Run README §3.2).
 2. Copy media from the VPS vault to GCS with `rclone`.
 3. Test the `*.run.app` URLs; then optionally create the domain mapping.
 4. Keep the VPS `pm2` service stopped or on standby for rollback.

@@ -199,6 +199,66 @@ LOCKED`, so two sweeps never process the same event.
 > The same code runs on the VPS unchanged. The endpoint is additive and only
 > reachable with the internal secret.
 
+### 3.2 Push-to-deploy with GitHub Actions
+
+`.github/workflows/deploy-cloud-run.yml` runs `deploy-track-a.sh` on every push
+to `main` that touches the backend, and can also be started manually. It
+authenticates with **Workload Identity Federation** (GitHub OIDC), so there is
+no service-account JSON in GitHub.
+
+**One-time setup** (run as a project owner, e.g. in Cloud Shell):
+
+```bash
+export PROJECT="your-gcp-project"
+export GITHUB_REPO="NavaSanganakah-Multiventures/nasven-system"
+export MEDIA_BUCKET="nasven-media-prod-${PROJECT}"
+
+./infrastructure/cloud-run/bootstrap-github-actions.sh
+```
+
+The script creates the Artifact Registry repo, the runtime/deployer service
+accounts, the media bucket, the Cloud Build staging bucket, and the WIF
+pool/provider. It prints the exact GitHub settings at the end.
+
+It does **not** create application secrets — run `§2.1` first.
+
+**GitHub repository variables** (Settings → Secrets and variables → Actions →
+Variables):
+
+| Variable | Example |
+|---|---|
+| `GCP_PROJECT_ID` | `nasven-prod-123456` |
+| `GCP_REGION` | `asia-southeast1` |
+| `CLOUD_RUN_DEPLOY_ENABLED` | `true` — set **after** the first manual run passes |
+| `GCS_MEDIA_BUCKET` | `nasven-media-prod-nasven-prod-123456` |
+| `GCP_RUNTIME_SERVICE_ACCOUNT` | `nasven-runtime@PROJECT.iam.gserviceaccount.com` |
+| `PGHOST` | Neon/Cloud SQL host |
+| `PGDATABASE` | `neondb` |
+| `PGUSER` | `neondb_owner` |
+
+**GitHub repository secrets:**
+
+| Secret | Value printed by the bootstrap script |
+|---|---|
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | `projects/.../providers/github-main` |
+| `GCP_DEPLOY_SERVICE_ACCOUNT` | `nasven-gh-deployer@PROJECT.iam.gserviceaccount.com` |
+
+The workflow sets `BOOTSTRAP=0`: the deployer may build and deploy, but it
+cannot create buckets or grant IAM. Those stay owner-only, which is why the
+first bootstrap is a manual step.
+
+After the first green run, every backend merge deploys both services and the
+workflow fails loudly if `core-api` does not answer `/health`. To roll back,
+send traffic to the previous revision (Cloud Run keeps it):
+
+```bash
+gcloud run revisions list --service nasven-core-api --region "$REGION"
+gcloud run services update-traffic nasven-core-api \
+  --region "$REGION" --to-revisions "<previous-revision>=100"
+```
+
+Or revert the commit on `main`; the workflow redeploys the reverted code.
+
 ---
 
 ## 4. Verification before cutover
