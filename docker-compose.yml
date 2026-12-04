@@ -1,65 +1,139 @@
-# Nasven Backend Complete VPS Stack (Node.js API + PostgreSQL 17)
-# Single command launch: docker compose up -d
+# NASVEN production stack — Docker Compose
 #
-# SECURITY: All secrets are injected via environment (`.env` file or shell env).
-# Required variables (copy from .env.example):
-#   POSTGRES_PASSWORD, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, MIGRATION_ADMIN_SECRET
-# Database is bound to 127.0.0.1 only — never exposed to public interfaces.
+# Runtime layout (all application processes are containers):
+#   cloudflared  -> public api.nasven.com tunnel -> 127.0.0.1:3000
+#   caddy        -> 80/443 for panel-managed domains (host network)
+#   api          -> Hono core API, 127.0.0.1:3000
+#   heavy-worker -> FastAPI + WeasyPrint, 127.0.0.1:8000
+#   migrate      -> one-shot schema migration runner against DATABASE_URL
+#
+# The database is external (`DATABASE_URL`, e.g. Neon). Start the optional
+# `local-db` profile only when you deliberately want the in-built PostgreSQL:
+#   docker compose --profile local-db up -d postgres
+#
+# Secrets live in `.env` next to this file (mode 600). Do not commit it.
+
+name: nasven
+
+x-app-env: &app-env
+  NODE_ENV: production
+  PLATFORM: vps
+  PORT: "3000"
+  PYTHON_WORKER_URL: http://heavy-worker:8000
+  STORAGE_VAULT_PATH: /var/nasven/storage
+  DATABASE_POOL_MAX: "10"
 
 services:
-  nasven-api:
+  api:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: nasven-core-api
-    restart: always
+    image: nasven/core-api:latest
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      <<: *app-env
     ports:
       - "127.0.0.1:3000:3000"
-    environment:
-      - NODE_ENV=production
-      - PORT=3000
-      - PGHOST=postgres
-      - PGPORT=5432
-      - PGDATABASE=nasven_db
-      - PGUSER=nasven_user
-      - NASVEN_DB_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (set it in .env)}
-      - DATABASE_SSL=false
-      - DATABASE_POOL_MAX=20
-      - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET is required (set it in .env)}
-      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required (set it in .env)}
-      - JWT_ACCESS_EXPIRES_IN=15m
-      - JWT_REFRESH_EXPIRES_IN=30d
-      - ALLOWED_ORIGINS=https://dheetantra.nasven.com,https://navasanganakah.com,https://*.nasven.com
-      - MIGRATION_ADMIN_SECRET=${MIGRATION_ADMIN_SECRET:?MIGRATION_ADMIN_SECRET is required (set it in .env)}
-      - STORAGE_DRIVER=local_disk
-      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID:-}
-      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET:-}
-      - RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET:-}
-      - STORAGE_LOCAL_PATH=/app/storage_vault
     volumes:
-      - nasven_media_vault:/app/storage_vault
+      - "${STORAGE_HOST_PATH:-/var/nasven/storage}:/var/nasven/storage"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  heavy-worker:
+    build:
+      context: ./backend/services/heavy-worker
+      dockerfile: Dockerfile
+    image: nasven/heavy-worker:latest
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: "8000"
+      STORAGE_VAULT_PATH: /var/nasven/storage
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - "${STORAGE_HOST_PATH:-/var/nasven/storage}:/var/nasven/storage"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: nasven/core-api:latest
+    restart: "no"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PLATFORM: vps
+    command: ["bash", "infrastructure/scripts/migrate-db.sh"]
     depends_on:
       postgres:
         condition: service_healthy
+        required: false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    # Host networking keeps the panel-generated Caddyfile working unchanged:
+    # it proxies to 127.0.0.1:3000 and to other host services on 127.0.0.1.
+    network_mode: host
+    volumes:
+      - /etc/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /etc/ssl/nasven:/etc/ssl/nasven:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - .env
+    command: ["tunnel", "--no-autoupdate", "run"]
+
+  # Optional in-built PostgreSQL. Disabled by default because production uses
+  # DATABASE_URL. Enable with `--profile local-db`.
   postgres:
     image: postgres:17-alpine
-    container_name: nasven-postgres-db
-    restart: always
+    profiles: ["local-db"]
+    restart: unless-stopped
     environment:
-      - POSTGRES_USER=nasven_user
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (set it in .env)}
-      - POSTGRES_DB=nasven_db
-    ports:
-      - "127.0.0.1:5432:5432"
+      POSTGRES_USER: ${PGUSER:-nasven_user}
+      POSTGRES_PASSWORD: ${NASVEN_DB_PASSWORD:?NASVEN_DB_PASSWORD is required}
+      POSTGRES_DB: ${PGDATABASE:-nasven_db}
     volumes:
       - nasven_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U nasven_user -d nasven_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${PGUSER:-nasven_user} -d ${PGDATABASE:-nasven_db}"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
 volumes:
+  caddy_data:
+  caddy_config:
   nasven_pgdata:
-  nasven_media_vault:
