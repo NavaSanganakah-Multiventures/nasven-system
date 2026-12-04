@@ -18,8 +18,9 @@ serve(
     hostname: '0.0.0.0',
   },
   (info) => {
+    const host = env.PLATFORM === 'cloud-run' ? 'Cloud Run (interim)' : 'VPS';
     console.log(
-      `[NASVEN-SUITE] Dedicated VPS Core API Server running on port ${info.port} (${env.NODE_ENV})`
+      `[NASVEN-SUITE] Core API Server running on port ${info.port} (${host}, ${env.NODE_ENV})`
     );
     console.log(`[NASVEN-SUITE] Standalone Custom Server listener active.`);
     console.log(

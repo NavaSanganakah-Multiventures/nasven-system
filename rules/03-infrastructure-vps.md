@@ -1,15 +1,20 @@
 # Rule 03 — Infrastructure & VPS (आधारभूत ढांचा)
 
-## 0. Runtime Split (प्राथमिक: Workers, वैकल्पिक: VPS)
+## 0. Runtime Split (प्राथमिक: VPS, अंतरिम: Cloud Run)
 
-1. **Primary runtime is Cloudflare Workers** (`worker.ts`), with PostgreSQL on
-   Neon reached through Hyperdrive. See Rule 18 for the adapter law.
-2. **The VPS remains the fallback runtime and the home of what Workers cannot do:**
-   LiveKit/coturn media, the Caddy hosting panel, `pg_dump` backups, and the
-   Linux Python `WeasyPrint` heavy worker (port 8000). It must stay deployable
-   from `main` at all times — never left to rot, while primary Cloudflare-mode
-   astrology/IKS user flows must NOT fail or stall if port 8000 is inactive (Rule 18).
-3. Every new service must state which runtime it runs on. A service that runs on
+1. **Primary runtime is our own Linux VPS** (`server.ts`, `RUNTIME=node-vps`,
+   PM2 + Caddy). Google Cloud Run is the **interim host of the same Node
+   process**; it is not a second application and needs no code fork. See Rule 18
+   for the adapter law and `infrastructure/DEPLOYMENT-PORTABILITY.md`.
+2. **The backend Cloudflare Worker is retired** (04-12-2026): `worker.ts` and the
+   `workers` adapters stay dormant/buildable, but production must not deploy
+   them. `deploy-worker.yml` is manual-only and has no `api.nasven.com` route.
+3. **The VPS is also the home of what the API container cannot do:** LiveKit/coturn
+   media, the Caddy hosting panel, `pg_dump` backups, and the Linux Python
+   `WeasyPrint` heavy worker (port 8000). It must stay deployable from `main` at
+   all times — never left to rot, while astrology/IKS user flows must NOT fail or
+   stall if port 8000 is inactive (Rule 18).
+4. Every new service must state which runtime it runs on. A service that runs on
    neither is not production code.
 
 ## 1. One Repo, One Stack

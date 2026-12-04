@@ -14,20 +14,21 @@
 1. **Zero lock-in, not zero vendor.** The rule was never "run on iron"; it is
    "we can leave in a day". Any host is acceptable only if the same code runs on
    our own VPS with a configuration change and no rewrite (Rule 18).
-2. **Primary runtime:** Cloudflare Workers (`worker.ts`, Hono API + Cron Triggers),
-   PostgreSQL on Neon via Hyperdrive, media in R2, and standard Next.js
-   frontends deployed via `@opennextjs/cloudflare` (without vendor-locked code;
-   Cloudflare Queues intentionally omitted per PR #271). **Fallback runtime:**
-   our own VPS, unchanged (`server.ts`, PM2, local PostgreSQL, disk vault, SMTP).
-3. **The database is PostgreSQL in both runtimes.** Same SQL, same `$1`
+2. **Primary runtime (04-12-2026 direction):** our own Linux VPS —
+   `server.ts` on Node 20, PM2, local PostgreSQL or managed Postgres, disk vault,
+   SMTP. **Interim host:** Google Cloud Run runs the *same* `server.ts` and the
+   same `RUNTIME=node-vps` adapters; only env, storage endpoint and DNS differ.
+   The backend Cloudflare Worker (`worker.ts`) is **retired** (manual-only
+   legacy, no production domain, no cron). Frontends may still run on
+   Cloudflare Workers/Pages.
+3. **The database is PostgreSQL everywhere.** Same SQL, same `$1`
    placeholders, same additive migrations. Changing dialect is a lock-in decision
    and needs a written Director approval.
 4. **Owned or controlled always:** domain names, DNS, source code, database
    dumps, certificates. These never live only inside a vendor's dashboard.
-5. What Workers cannot host stays on the VPS and is reached over HTTP only
-   (and stays optional for primary Cloudflare-only Vedic/Astrology flows):
-   LiveKit/coturn media, the Caddy hosting panel, `pg_dump` backups, and native
-   Linux WeasyPrint heavy worker tasks when VPS mode is active.
+5. What the API container does not run stays on the VPS and is reached over HTTP
+   only: LiveKit/coturn media, the Caddy hosting panel, `pg_dump` backups, and
+   native Linux WeasyPrint heavy worker tasks.
 6. Optional integrations (e.g. Gemini demo, SMTP relay) must fail gracefully when
    unconfigured and must never be a dependency of core functionality.
 

@@ -1,6 +1,12 @@
 # Secrets — one source of truth
 
-Date: 22-11-2026 · Status: **PLANNED** (workflows committed; secrets not yet added)
+Date: 22-11-2026 · Status: **LEGACY (Workers retired 04-12-2026)**
+
+> Production hosts are now the VPS (primary) and Cloud Run (interim), both
+> running `RUNTIME=node-vps`. Their secrets come from the host env file
+> (`.env`) or Google Secret Manager — not from Wrangler. The workflow below is
+> kept only for the manual rollback path; see
+> `infrastructure/DEPLOYMENT-PORTABILITY.md`.
 
 ## The rule
 

@@ -2,8 +2,8 @@
 
 ## 1. Release Source
 
-1. Both runtimes deploy **only from `main`** (rule 01). Feature branches never
-   touch production — neither the VPS nor the Worker.
+1. Every host deploys **only from `main`** (rule 01). Feature branches never
+   touch production — neither the VPS, Cloud Run, nor the retired Worker.
 2. CI (`deploy-vps.yml`) may auto-deploy from main; manual deploys use
    `infrastructure/scripts/auto-deploy.sh`.
 
@@ -24,7 +24,12 @@ curl health check                (fail = loud error)
 2. Every deploy ends with the API health check (`/health` must be 200/UP).
 3. A failed step aborts the deploy with a visible error — no `|| true` masking.
 
-## 2.1 Workers Deploy Sequence (`PARTIAL` — Primary Target Runtime)
+## 2.1 Legacy Workers Deploy Sequence (`RETIRED` — manual only)
+
+> Since 04-12-2026 the backend runs the same `server.ts` on **Cloud Run
+> (interim)** and the **VPS (primary)**. Do not deploy the Worker unless you are
+> performing an emergency rollback during the cutover window. §2 is the sequence
+> for both supported hosts; only the env file and DNS differ.
 
 ```
 gh pr merge (Director only)  →  main
@@ -35,10 +40,11 @@ npx tsx backend/scripts/ci/sync-worker-secrets.ts --config=infrastructure/cloudf
 curl https://api.nasven.com/health   (must be 200/UP)
 ```
 
-1. Migrations are **not** run by the Worker. They run from CI against Neon
+1. Migrations are **not** run by the Worker. They run from CI
    (`ci:run-migrations`) before the deploy, additive only (rule 04).
-2. `wrangler deploy --dry-run` (`npm run build:worker`) must pass on every PR
-   before merge — it is the portability gate of rule 18.
+2. `wrangler deploy --dry-run` (`npm run build:worker`) must still pass on every
+   PR — it keeps the dormant adapter code buildable (portability gate of rule 18),
+   not because the Worker is a deployment target.
 3. All Worker runtime secrets (`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`,
    `INTERNAL_WORKER_SECRET`, `MIGRATION_ADMIN_SECRET`, `LIVEKIT_API_KEY`,
    `LIVEKIT_API_SECRET`, `PORTAL_ENCRYPTION_KEY`, `SMTP_USER`, `SMTP_PASS`,
