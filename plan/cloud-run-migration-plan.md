@@ -70,7 +70,7 @@ Cloudflare (DNS, WAF, TLS, custom domain api.nasven.com)
   ├──► Cloudflare Workers frontends ──► https://api.nasven.com
   │
   ▼
-Cloud Run: nasven-core-api  (public, asia-south1, min-instances 0)
+Cloud Run: nasven-core-api  (public, asia-southeast1, min-instances 0)
   ├──► Neon PostgreSQL (pooled connection, SSL)
   ├──► GCS bucket — media, PDFs, private vault (Track A: read-write mount; Track B: R2 S3 API)
   ├──► Cloud Run: nasven-heavy-worker (Track A: public + secret; Track B: private ingress)
@@ -97,11 +97,11 @@ Secret Manager ◄── GitHub Actions (secret sync)
 | D2 | Shared storage — **Track A (recommended first)** | **GCS bucket mounted read-write in both services at `/var/nasven/storage`** | Zero application-code change; Cloud Run supports read-write GCS mounts; requires a one-time R2 → GCS copy |
 | D2b | Shared storage — **Track B (follow-up)** | R2 via S3 API | No data copy and better performance, but requires code changes |
 | D2c | If GCS FUSE performance is unacceptable | Filestore NFS mount (also zero application-code) | POSIX-like and faster, but costs more and needs VPC |
-| D3 | Cloud Run region | **Nearest to the Neon region**, not automatically Mumbai | DB round-trip dominates API latency |
+| D3 | Cloud Run region | **`asia-southeast1` (Singapore)** when Neon is in Singapore; otherwise the region nearest to Neon | DB round-trip dominates API latency. Singapore is Tier 2 but avoids the Mumbai LB cost because it supports domain mappings. Keep the region configurable so a later move to Mumbai + LB is a one-variable change |
 | D4 | `min-instances` | **0 for MVP**, review after cold-start measurements | Cost first; switch to 1 only if login latency is unacceptable |
 | D5 | API container | **Root `Dockerfile` (Hono only)** | Smaller, faster, independent of Next; the Next bridge stays a preview tool |
 | D6 | Scheduler | **Keep `setInterval` for Track A**; add Cloud Scheduler later | `claimBatch` uses `FOR UPDATE SKIP LOCKED`, so multiple instances do not duplicate work; idle scale-to-zero only delays housekeeping |
-| D7 | Custom domain | **Global external Application Load Balancer + serverless NEG**; DNS-only during certificate issue, then Cloudflare proxy on | Domain mappings are preview-only and not available in `asia-south1`; the LB works in every region and preserves `cf-connecting-ip` for the IP guard |
+| D7 | Custom domain | **Cloud Run domain mapping in `asia-southeast1`** (default, no LB cost); DNS-only during certificate issue, then Cloudflare proxy on. Use the global external Application Load Balancer instead when moving to `asia-south1` or when domain-mapping preview risk is unacceptable | Domain mappings are preview-only but supported in Singapore; Mumbai does not support them, so Mumbai would need the LB (~$18/month). Both paths preserve `cf-connecting-ip` once Cloudflare is proxied |
 
 **For Track A, only D1c, D3, D4 and D5 need approval.** D2 becomes a config/data migration. For Track B, get written approval for D1, D2b, D3 and D5 before Phase 1.
 
@@ -378,8 +378,8 @@ Do not delete the VPS code; the same image must still run on a VPS.
 
 1. Confirm DNS TTL is 60s.
 2. Remove the `api.nasven.com` custom-domain route from `infrastructure/cloudflare/wrangler.jsonc` and deploy the Worker once without it (or delete the Worker's route).
-3. Create a global external Application Load Balancer with a serverless NEG for `nasven-core-api` and a Google-managed certificate for `api.nasven.com`. Cloud Run domain mappings are preview-only and **not available in `asia-south1`**; use the load balancer (or move the service to a supported region and accept the latency/data-residency trade-off).
-4. Point `api.nasven.com` at the load balancer's static IP and keep Cloudflare DNS **DNS-only** until the Google-managed certificate is active.
+3. In `asia-southeast1`, create the Cloud Run domain mapping for `api.nasven.com` (`gcloud beta run domain-mappings create`). Domain mappings are preview-only but supported there and cost nothing. If the service later moves to `asia-south1` (Mumbai), use the global external Application Load Balancer + serverless NEG + Google-managed certificate instead, because mappings are not available in Mumbai.
+4. Add the DNS records Google prints, and keep Cloudflare DNS **DNS-only** until the Google-managed certificate is active. For the LB path, point `api.nasven.com` at the load balancer's static IP instead.
 5. Switch Cloudflare proxy **on**; set SSL mode to Full (strict).
 6. Disable `deploy-worker.yml` for the API (or convert it to manual only).
 7. Verify from multiple networks: `/health`, login, upload, PDF job, payments webhook, CORS preflight, admin IP guard, `/metrics` with token.
@@ -480,15 +480,15 @@ Do not delete the VPS code; the same image must still run on a VPS.
 ```bash
 # Artifact Registry
 gcloud artifacts repositories create nasven \
-  --repository-format=docker --location=asia-south1
+  --repository-format=docker --location=asia-southeast1
 
 # Build and push
-gcloud builds submit --tag asia-south1-docker.pkg.dev/$PROJECT/nasven/core-api:$(git rev-parse --short HEAD) .
+gcloud builds submit --tag asia-southeast1-docker.pkg.dev/$PROJECT/nasven/core-api:$(git rev-parse --short HEAD) .
 
 # Deploy core-api
 gcloud run deploy nasven-core-api \
-  --image asia-south1-docker.pkg.dev/$PROJECT/nasven/core-api:$TAG \
-  --region asia-south1 \
+  --image asia-southeast1-docker.pkg.dev/$PROJECT/nasven/core-api:$TAG \
+  --region asia-southeast1 \
   --allow-unauthenticated \
   --execution-environment gen2 \
   --min-instances 0 \
@@ -503,8 +503,8 @@ gcloud run deploy nasven-core-api \
 
 # Deploy heavy worker (Track A: public URL + X-Internal-Secret)
 gcloud run deploy nasven-heavy-worker \
-  --image asia-south1-docker.pkg.dev/$PROJECT/nasven/heavy-worker:$TAG \
-  --region asia-south1 \
+  --image asia-southeast1-docker.pkg.dev/$PROJECT/nasven/heavy-worker:$TAG \
+  --region asia-southeast1 \
   --ingress all \
   --allow-unauthenticated \
   --no-cpu-throttling \
@@ -521,37 +521,28 @@ gcloud run deploy nasven-heavy-worker \
 # Wire the worker back into core-api. Use the printed *.run.app URLs until the
 # domain cutover; do not point either service at api.nasven.com yet.
 gcloud run services update nasven-core-api \
-  --region asia-south1 \
+  --region asia-southeast1 \
   --update-env-vars PYTHON_WORKER_URL=$WORKER_URL
 
 # Cloud Scheduler: Track B only. Track A keeps the in-process setInterval and
 # does not expose /internal/cron/outbox-tick yet (see §7 Phase 5).
 
-# Custom domain: global external Application Load Balancer + serverless NEG.
-# Do not use `gcloud run domain-mappings` in asia-south1; that feature is
-# preview-only and unavailable in this region.
-gcloud compute addresses create nasven-api-ip --global
-gcloud compute network-endpoint-groups create nasven-core-api-neg \
-  --region=asia-south1 --network-endpoint-type=serverless \
-  --cloud-run-service=nasven-core-api
-gcloud compute backend-services create nasven-core-api-backend --global
-gcloud compute backend-services add-backend nasven-core-api-backend --global \
-  --network-endpoint-group=nasven-core-api-neg \
-  --network-endpoint-group-region=asia-south1
-gcloud compute url-maps create nasven-api-urlmap \
-  --default-service=nasven-core-api-backend
-gcloud compute ssl-certificates create nasven-api-cert \
-  --domains=api.nasven.com --global
-gcloud compute target-https-proxies create nasven-api-https-proxy \
-  --url-map=nasven-api-urlmap --ssl-certificates=nasven-api-cert
-gcloud compute forwarding-rules create nasven-api-https \
-  --global --target-https-proxy=nasven-api-https-proxy \
-  --address=nasven-api-ip --ports=443
+# Custom domain: Cloud Run domain mapping (supported in asia-southeast1).
+# This is free and avoids the ~$18/month global load balancer.
+gcloud beta run domain-mappings create \
+  --service nasven-core-api \
+  --domain api.nasven.com \
+  --region asia-southeast1
+
+# Add the DNS records printed by the command as DNS-only until the managed
+# certificate is ACTIVE, then enable the Cloudflare proxy (Full strict).
 ```
 
 > The commands above use the Track A GCS mount and Track A networking (public worker + `X-Internal-Secret`). For Track B, remove the `--add-volume*` lines, set `STORAGE_DRIVER=r2` plus `R2_*`, and switch the worker to `--ingress internal --no-allow-unauthenticated`.
 >
-> If you prefer Cloud Run domain mappings, deploy to a supported region (for example `asia-southeast1`) instead of `asia-south1`. Domain mappings are preview-only, so the load balancer above is the recommended production path.
+> **If you move to Mumbai (`asia-south1`)**, domain mappings are not available there. Use the global external Application Load Balancer + serverless NEG + Google-managed certificate instead (see `infrastructure/cloud-run/README.md` §5.2). That path works in every region but adds ~$18/month for the forwarding rule.
+>
+> Domain mappings are **Preview**; the Singapore default trades a little preview risk for zero LB cost. Move to the LB path if you need the stricter production guarantee.
 
 ---
 
