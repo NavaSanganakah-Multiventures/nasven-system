@@ -275,3 +275,60 @@ active; after it ends the `$12/month` bundle is charged to the account. Keep
 the AWS Billing → Free Tier and Credits pages checked, and keep PostgreSQL
 backups plus media copies outside the instance so an expiry never becomes a
 data-loss event.
+
+---
+
+## 11. Media storage: local disk or Cloudflare R2
+
+The default driver is `local`: files live in `/var/nasven/storage` and are
+streamed by the API. To keep media off the instance (recommended, because the
+Lightsail machine can be deleted), switch the same code to Cloudflare R2.
+
+1. Create an R2 bucket (for example `nasven-media`).
+2. Create an R2 API token with **Object Read & Write** for that bucket. Note
+   the account ID, Access Key ID and Secret Access Key.
+3. Append to `/home/ubuntu/nasven-backend/.env`:
+
+   ```bash
+   STORAGE_DRIVER=r2
+   R2_ACCOUNT_ID=<cloudflare-account-id>
+   R2_ACCESS_KEY_ID=<access-key-id>
+   R2_SECRET_ACCESS_KEY=<secret-access-key>
+   R2_BUCKET=nasven-media
+   # Optional: custom domain or r2.dev URL for public objects
+   R2_PUBLIC_BASE_URL=https://media.nasven.com
+   ```
+
+4. Restart both processes:
+
+   ```bash
+   pm2 restart nasven-core-api nasven-heavy-worker
+   ```
+
+Both the Hono API and the Python worker read the same `.env`. New uploads and
+generated PDFs go to R2; `media_files.storage_key` keeps the identical
+`<public|private>/<orgId>/<name>` layout, so switching back is only an env
+change.
+
+> If the worker virtualenv was created before `boto3` was added to
+> `requirements.txt`, install it once:
+> `backend/services/heavy-worker/venv/bin/pip install -r backend/services/heavy-worker/requirements.txt`
+
+### Behaviour by zone
+
+| Zone | Storage | Delivery |
+|---|---|---|
+| `public/...` | R2 (or disk) | `302` redirect to `R2_PUBLIC_BASE_URL` when set, otherwise streamed by the API |
+| `private/...` | R2 (or disk) | Always streamed by the authenticated, tenant-checked API |
+
+`R2_PUBLIC_BASE_URL` must point at a **public** bucket/domain. Never make the
+private prefix public. If the variable is empty, public files fall back to the
+API stream, which still works.
+
+### Rollback
+
+Set `STORAGE_DRIVER=local` and restart. Existing R2 objects are untouched;
+files created on R2 before the switch are still readable through the R2
+credentials, so roll back only after copying them to the disk vault if you
+need them locally.
+

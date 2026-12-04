@@ -11,6 +11,7 @@
 
 import { env } from '../../config/env';
 import { NodeStorageAdapter } from './storage.node';
+import { R2StorageAdapter } from './storage.r2';
 import { WorkersStorageAdapter } from './storage.workers';
 
 export interface StorageUploadResult {
@@ -29,6 +30,11 @@ export interface StorageAdapterContract {
   ): Promise<StorageUploadResult>;
   getFile(storageKey: string): Promise<Buffer>;
   deleteFile(storageKey: string): Promise<boolean>;
+  /**
+   * Optional direct public URL (CDN/R2). Returning null means the caller keeps
+   * streaming the bytes through the API, which is what the local vault does.
+   */
+  getPublicUrl?(storageKey: string): string | null;
 }
 
 let adapter: StorageAdapterContract | null = null;
@@ -36,7 +42,13 @@ let adapter: StorageAdapterContract | null = null;
 /** The single place the storage driver is chosen (Rule 18 §5.3). */
 export function getStorageAdapter(): StorageAdapterContract {
   if (!adapter) {
-    adapter = env.RUNTIME === 'workers' ? new WorkersStorageAdapter() : new NodeStorageAdapter();
+    if (env.RUNTIME === 'workers') {
+      adapter = new WorkersStorageAdapter();
+    } else if (env.STORAGE_DRIVER === 'r2') {
+      adapter = new R2StorageAdapter();
+    } else {
+      adapter = new NodeStorageAdapter();
+    }
   }
   return adapter;
 }

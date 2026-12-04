@@ -60,6 +60,9 @@ export class StorageController {
       const urlPath = isPublic
         ? `/api/v1/storage/public/${saved.id}`
         : `/api/v1/storage/files/${saved.id}`;
+      const directUrl = isPublic
+        ? storageAdapter.getPublicUrl(uploadResult.storageKey)
+        : null;
 
       return c.json(
         {
@@ -67,7 +70,7 @@ export class StorageController {
           data: {
             ...saved,
             isPublic,
-            url: urlPath,
+            url: directUrl || urlPath,
             accessType: isPublic ? 'PUBLIC_STREAM' : 'AUTH_RESTRICTED_VAULT',
           },
         },
@@ -117,6 +120,13 @@ export class StorageController {
           403
         );
       }
+
+      // R2 public bucket: let the CDN serve the bytes instead of the VPS.
+      const directUrl =
+        record.storage_driver === 'cloudflare_r2'
+          ? storageAdapter.getPublicUrl(record.storage_key)
+          : null;
+      if (directUrl) return c.redirect(directUrl, 302);
 
       const buffer = await storageAdapter.getFile(record.storage_key);
 

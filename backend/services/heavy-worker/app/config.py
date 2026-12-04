@@ -49,6 +49,17 @@ CORE_API_URL = os.getenv("CORE_API_URL", "http://127.0.0.1:3000")
 DEFAULT_STORAGE = "/var/nasven/storage" if os.getenv("NODE_ENV") == "production" else str(BASE_DIR.parent.parent / "storage_vault")
 STORAGE_VAULT_PATH = os.getenv("STORAGE_VAULT_PATH", DEFAULT_STORAGE)
 
+# Media storage driver: "local" = disk vault, "r2" = Cloudflare R2 (S3 API)
+STORAGE_DRIVER = os.getenv("STORAGE_DRIVER", "local").strip().lower()
+R2_ACCOUNT_ID = os.getenv("R2_ACCOUNT_ID", "").strip()
+R2_ACCESS_KEY_ID = os.getenv("R2_ACCESS_KEY_ID", "").strip()
+R2_SECRET_ACCESS_KEY = os.getenv("R2_SECRET_ACCESS_KEY", "").strip()
+R2_BUCKET = os.getenv("R2_BUCKET", "nasven-media").strip()
+R2_ENDPOINT = os.getenv("R2_ENDPOINT", "").strip() or (
+    f"https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com" if R2_ACCOUNT_ID else ""
+)
+R2_PUBLIC_BASE_URL = os.getenv("R2_PUBLIC_BASE_URL", "").strip().rstrip("/")
+
 # Worker Service Settings
 HOST = os.getenv("WORKER_HOST", "127.0.0.1")
 PORT = int(os.getenv("WORKER_PORT", "8000"))

@@ -35,6 +35,11 @@ export class StorageAdapter {
   public async deleteFile(storageKey: string): Promise<boolean> {
     return getStorageAdapter().deleteFile(storageKey);
   }
+
+  /** Direct public URL when the driver provides one (R2), otherwise null. */
+  public getPublicUrl(storageKey: string): string | null {
+    return getStorageAdapter().getPublicUrl?.(storageKey) ?? null;
+  }
 }
 
 export const storageAdapter = new StorageAdapter();

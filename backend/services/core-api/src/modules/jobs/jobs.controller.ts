@@ -183,6 +183,8 @@ export class JobsController {
 
           if (uploaderId) {
             const isPublic = result.is_public ?? true;
+            const storageDriver =
+              result.storage_driver === 'cloudflare_r2' ? 'cloudflare_r2' : 'vps_local_disk';
             const storageKey =
               result.storage_key ||
               (isPublic
@@ -190,13 +192,14 @@ export class JobsController {
                 : `private/invoices/${result.file_name}`);
             const mediaInsert = await db.query(
               `INSERT INTO media_files (org_id, uploaded_by, file_name, file_size, mime_type, storage_driver, storage_key, is_public)
-               VALUES ($1, $2, $3, $4, 'application/pdf', 'vps_local_disk', $5, $6)
+               VALUES ($1, $2, $3, $4, 'application/pdf', $5, $6, $7)
                RETURNING id`,
               [
                 jobOrgId,
                 uploaderId,
                 result.file_name,
                 Number(result.file_size) || 0,
+                storageDriver,
                 storageKey,
                 isPublic,
               ]

@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict
 from ..config import STORAGE_VAULT_PATH
+from ..services.r2_storage import public_url, upload_file
 
 def generate_invoice_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
     """
@@ -69,12 +70,18 @@ def generate_invoice_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[str, Any]
             f.write(raw_content)
         file_size = len(raw_content)
 
+    storage_key = f"private/invoices/{file_name}"
+    uploaded = upload_file(file_path, storage_key)
+
     return {
         "file_path": str(file_path),
         "file_name": file_name,
         "file_size": file_size,
         "invoice_id": invoice_id,
         "customer_name": customer_name,
+        "storage_key": storage_key,
+        "is_public": False,
+        "storage_driver": "cloudflare_r2" if uploaded else "vps_local_disk",
     }
 
 from .astrology_pdf_renderer import render_horoscope_html
@@ -129,13 +136,17 @@ def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[
                 f.write(raw_content)
             file_size = len(raw_content)
 
+    storage_key = f"public/astrology_reports/{file_name}"
+    uploaded = upload_file(file_path, storage_key)
+
     return {
         "file_path": str(file_path),
         "file_name": file_name,
         "file_size": file_size,
         "native_name": native_name,
-        "storage_key": f"public/astrology_reports/{file_name}",
+        "storage_key": storage_key,
         "is_public": True,
-        "download_url": f"/api/v1/storage/public/{file_name}",
+        "storage_driver": "cloudflare_r2" if uploaded else "vps_local_disk",
+        "download_url": public_url(storage_key) or f"/api/v1/storage/public/{file_name}",
         "completed_at": time.strftime("%Y-%m-%d %H:%M:%S"),
     }
