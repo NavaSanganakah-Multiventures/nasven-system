@@ -76,7 +76,8 @@ jobs:
           echo "Rendered: $PDF"
           sudo apt-get update -qq
           sudo apt-get install -y -qq poppler-utils
-          pdfinfo "$PDF" | grep -E '^(Pages|Page size)'
+          pdfinfo "$PDF" | tee "$RUNNER_TEMP/pdfinfo.txt"
+          grep -qiE '^Producer:.*WeasyPrint' "$RUNNER_TEMP/pdfinfo.txt"
           pdftotext "$PDF" "$RUNNER_TEMP/horoscope.txt"
           cat "$RUNNER_TEMP/horoscope.txt"
           grep -q 'ग्रह' "$RUNNER_TEMP/horoscope.txt"
@@ -91,5 +92,6 @@ jobs:
           if-no-files-found: ignore
           path: |
             ${{ runner.temp }}/pdf-out/**/*.pdf
+            ${{ runner.temp }}/pdfinfo.txt
             ${{ runner.temp }}/horoscope.txt
             ${{ runner.temp }}/horoscope-page*.png

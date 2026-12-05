@@ -199,7 +199,6 @@ def main() -> int:
 
     assert result.get("engine") == "weasyprint", f"Expected WeasyPrint, got {result.get('engine')!r}"
     assert pdf_bytes.startswith(b"%PDF-"), "Output is not a PDF"
-    assert b"WeasyPrint" in pdf_bytes, "PDF metadata does not identify WeasyPrint"
     assert b"ReportLab" not in pdf_bytes, "PDF was produced by the removed ReportLab fallback"
     assert result["file_size"] >= 10 * 1024, f"PDF is suspiciously small: {result['file_size']} bytes"
 
