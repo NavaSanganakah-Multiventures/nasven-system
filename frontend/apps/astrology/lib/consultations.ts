@@ -84,11 +84,16 @@ export const fetchSlotAvailability = (date: string) =>
     'public'
   );
 
+// create / track / checkout / verify are guest-capable handlers on the PRODUCT
+// router, so they use `optional`: product base always, bearer attached only
+// when signed in (which links the booking to the account). `auto` would send
+// logged-out visitors to the public calculation namespace, where these routes
+// do not exist (404) — guest booking and token tracking were broken that way.
 export const createConsultationBooking = (payload: CreateAppointmentPayload) =>
   astroCall<{ appointment: AppointmentRecord }>(
     '/consultations',
     { method: 'POST', body: JSON.stringify(payload) },
-    'auto'
+    'optional'
   );
 
 export const trackConsultationBooking = (token: string, phoneLast4?: string) => {
@@ -96,7 +101,7 @@ export const trackConsultationBooking = (token: string, phoneLast4?: string) => 
   return astroCall<{ appointment: AppointmentRecord }>(
     `/consultations/track/${encodeURIComponent(token.trim())}${qs}`,
     {},
-    'auto'
+    'optional'
   );
 };
 
@@ -107,7 +112,7 @@ export const createConsultationCheckout = (id: string, token: string) =>
   astroCall<CreatedOrder>(
     `/consultations/${encodeURIComponent(id)}/checkout`,
     { method: 'POST', body: JSON.stringify({ token }) },
-    'auto'
+    'optional'
   );
 
 export const verifyConsultationPayment = (
@@ -122,7 +127,7 @@ export const verifyConsultationPayment = (
   astroCall<{ appointment: AppointmentRecord }>(
     `/consultations/${encodeURIComponent(id)}/verify-payment`,
     { method: 'POST', body: JSON.stringify(payload) },
-    'auto'
+    'optional'
   );
 
 export const listAdminConsultations = (status = 'ALL') =>

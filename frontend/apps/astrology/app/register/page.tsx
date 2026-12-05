@@ -7,9 +7,11 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { KeyRound, Copy, Check } from 'lucide-react';
 import { registerAccount, saveApiKeyLocally } from '@/lib/auth';
+import { useAuth } from '@/components/AuthProvider';
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { refreshUser } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -27,6 +29,10 @@ export default function RegisterPage() {
     if (res.success && res.data) {
       setApiKey(res.data.apiKey);
       saveApiKeyLocally(res.data.apiKey);
+      // Registration already stored a live session, but AuthProvider only
+      // hydrates on mount / AUTH_EVENT — without this the navbar kept showing
+      // "logged out" and /dashboard bounced back to /login.
+      await refreshUser();
     } else {
       setError(res.error?.message || 'पंजीकरण विफल रहा।');
     }
@@ -63,10 +69,10 @@ export default function RegisterPage() {
           </div>
           <div className="flex gap-3">
             <button
-              onClick={() => router.push('/login')}
+              onClick={() => router.push('/dashboard')}
               className="flex-1 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-400"
             >
-              लॉगिन करें
+              डैशबोर्ड जाएँ
             </button>
             <Link
               href="/tools"

@@ -217,7 +217,34 @@ export function buildLoginUrl(returnTo?: string, reason = 'session_expired'): st
 // ---------------------------------------------------------------------------
 // Request wrapper
 // ---------------------------------------------------------------------------
-export type AuthMode = 'auto' | 'api-key' | 'bearer' | 'public' | 'anonymous';
+export type AuthMode = 'auto' | 'api-key' | 'bearer' | 'public' | 'anonymous' | 'optional';
+
+/**
+ * Bounded fetch. Without a deadline a stalled connection leaves protected
+ * screens on their loading state forever (`isAuthReady` never flips), which
+ * reads as a broken UI rather than a network problem. The abort surfaces as
+ * the usual friendly NETWORK_ERROR envelope.
+ */
+export async function fetchWithTimeout(
+  input: string,
+  init: RequestInit = {},
+  timeoutMs = 20000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const callerSignal = init.signal;
+  const onCallerAbort = () => controller.abort();
+  if (callerSignal) {
+    if (callerSignal.aborted) controller.abort();
+    else callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+  }
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+    if (callerSignal) callerSignal.removeEventListener('abort', onCallerAbort);
+  }
+}
 
 /** Codes that mean "the credential is gone", never "the calculation failed". */
 const AUTH_ERROR_CODES = new Set([
@@ -237,7 +264,8 @@ const SESSION_EXPIRED_MESSAGE =
 async function astroFetch(
   path: string,
   options: RequestInit = {},
-  authMode: AuthMode = 'auto'
+  authMode: AuthMode = 'auto',
+  stripCredential = false
 ): Promise<Response> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -274,12 +302,23 @@ async function astroFetch(
       // No credential → anonymous public namespace, never the metered product.
       usePublic = true;
     }
+  } else if (authMode === 'optional' && !stripCredential) {
+    // Product base with the bearer attached only when one exists. Used by the
+    // guest-capable consultation endpoints (create / track / checkout), whose
+    // handlers live on the product router and optionally link the booking to
+    // the signed-in user — the public namespace does not mirror them, so
+    // routing guests there 404s the whole booking flow.
+    const token = getAccessToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+      headers['x-nasven-source'] = 'dashboard';
+    }
   }
 
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
   const baseUrl = usePublic ? getPublicAstroApiBaseUrl() : getAstroApiBaseUrl();
   const url = `${baseUrl}${cleanPath}`;
-  return fetch(url, { ...options, headers });
+  return fetchWithTimeout(url, { ...options, headers });
 }
 
 let refreshPromise: Promise<string | null> | null = null;
@@ -295,7 +334,7 @@ export async function refreshAuthSession(): Promise<string | null> {
 
   refreshPromise = (async () => {
     try {
-      const res = await fetch(`${CORE_API_BASE_URL}/auth/refresh`, {
+      const res = await fetchWithTimeout(`${CORE_API_BASE_URL}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken }),
@@ -347,7 +386,7 @@ export async function astroCall<T>(
       };
     }
 
-    if (res.status === 401 && (authMode === 'auto' || authMode === 'bearer')) {
+    if (res.status === 401 && (authMode === 'auto' || authMode === 'bearer' || authMode === 'optional')) {
       const code = data?.error?.code as string | undefined;
       const refreshed = await refreshAuthSession();
 
@@ -360,6 +399,14 @@ export async function astroCall<T>(
         // showing the backend's "invalid or expired JWT" sentence.
         if (code === 'INVALID_API_KEY' || code === 'API_KEY_REVOKED') setApiKey(null);
         res = await astroFetch(path, options, 'anonymous');
+        data = await res.json().catch(() => null);
+      } else if (authMode === 'optional' && hadCredential && getAccessToken() === credentialBefore) {
+        // Guest-capable endpoint: a dead credential must not dead-end the
+        // booking. Clear it and retry on the product base without one; the
+        // handler treats the request as a guest booking (and simply does not
+        // link it to the expired account).
+        clearAuthState();
+        res = await astroFetch(path, options, 'optional', true);
         data = await res.json().catch(() => null);
       } else if (hadCredential && getAccessToken() === credentialBefore) {
         // A login may have replaced the credential while the refresh failed;
@@ -426,7 +473,7 @@ export async function publicCall<T>(
 ): Promise<ApiEnvelope<T>> {
   try {
     const cleanPath = path.startsWith('/') ? path : `/${path}`;
-    const res = await fetch(`${getCoreApiBaseUrl()}${cleanPath}`, {
+    const res = await fetchWithTimeout(`${getCoreApiBaseUrl()}${cleanPath}`, {
       ...options,
       headers: { Accept: 'application/json', ...(options.headers as Record<string, string>) },
     });
@@ -464,15 +511,19 @@ export async function astroFetchRaw(
   options: RequestInit = {},
   authMode: AuthMode = 'auto'
 ): Promise<Response> {
-  const hadCredential = Boolean(getAccessToken() || getApiKey());
+  const credentialBefore = getAccessToken();
+  const hadCredential = Boolean(credentialBefore || getApiKey());
   let res = await astroFetch(path, options, authMode);
-  if (res.status === 401 && (authMode === 'auto' || authMode === 'bearer')) {
+  if (res.status === 401 && (authMode === 'auto' || authMode === 'bearer' || authMode === 'optional')) {
     const refreshed = await refreshAuthSession();
     if (refreshed) {
       res = await astroFetch(path, options, authMode);
     } else if (authMode === 'auto') {
       res = await astroFetch(path, options, 'anonymous');
-    } else if (hadCredential) {
+    } else if (authMode === 'optional' && hadCredential && getAccessToken() === credentialBefore) {
+      clearAuthState();
+      res = await astroFetch(path, options, 'optional', true);
+    } else if (hadCredential && getAccessToken() === credentialBefore) {
       clearAuthState();
       notifySessionExpired();
     }
