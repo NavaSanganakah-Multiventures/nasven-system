@@ -89,9 +89,7 @@ export const setAccessToken = (token: string | null): void => {
   if (token) {
     localStorage.setItem(NASVEN_ACCESS_TOKEN_KEY, token);
     localStorage.setItem(ASTRO_ACCESS_TOKEN_KEY, token);
-    // The JWT lives 2h. A 30-day cookie would only keep handing the API a
-    // token it must reject; the refresh cookie is the long-lived one.
-    setCookie(NASVEN_ACCESS_TOKEN_KEY, token, 2 / 24);
+    setCookie(NASVEN_ACCESS_TOKEN_KEY, token, 2 / 24); // JWT lives 2h; refresh cookie is the long-lived one
   } else {
     localStorage.removeItem(NASVEN_ACCESS_TOKEN_KEY);
     localStorage.removeItem(ASTRO_ACCESS_TOKEN_KEY);
