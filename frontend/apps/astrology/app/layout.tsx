@@ -1,6 +1,7 @@
 import type {Metadata} from 'next';
 import './globals.css';
 import { AuthProvider } from '@/components/AuthProvider';
+import SessionExpiredRedirect from '@/components/SessionExpiredRedirect';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { getMetadataBase, getSiteUrl } from '@/lib/seo';
@@ -81,6 +82,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
           dangerouslySetInnerHTML={{__html: JSON.stringify(jsonLd)}}
         />
         <AuthProvider>
+          <SessionExpiredRedirect />
           <a href="#main" className="skip-link">
             मुख्य सामग्री पर जाएँ
           </a>

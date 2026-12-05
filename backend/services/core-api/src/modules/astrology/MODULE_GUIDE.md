@@ -31,7 +31,7 @@ modules/astrology/
   astrology-public.middleware.ts public quota only (50/day/IP → 429)
   usage.service.ts               usage + calculation-history audit logging
   controller-utils.ts            standard { success, data } responses + logging
-  auth.controller/service        register / login / me (bcrypt + CryptoEngine JWT)
+  profile.controller             astrology extension profile (plan / API key / usage)
   plans.controller               public plan list
   kundli.controller/service      save / list saved kundlis (Bearer only)
   report-error.controller        admin error report via in-house SMTP
@@ -42,8 +42,11 @@ modules/astrology/
 
 ## 3. Auth Model (reference parity)
 
-- **Public:** `/plans`, `/auth/register`, `/auth/login`, `/admin/report-error`
-- **Dashboard (Bearer JWT):** `/auth/me`, `/kundli` — token signed by
+- **Auth gateway:** registration, login, refresh, logout and `/me` live only at
+  the central `/api/v1/auth/*` gateway (Rule 02 §5.3). This module has no
+  `/astrology/auth/*` routes.
+- **Public:** `/plans`, `/billing/products`, `/admin/report-error`
+- **Dashboard (Bearer JWT):** `/profile`, `/kundli` — token signed by
   `CryptoEngine.signAccessToken`, plan resolved fresh from DB on every request.
 - **API (x-api-key):** every calculation endpoint — key from
   `astrology_api_keys` with `active` status.

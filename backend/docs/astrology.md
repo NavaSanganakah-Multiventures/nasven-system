@@ -32,26 +32,28 @@ Astrology accounts are 100% harmonized with the central `users` table:
 2. **Instant Cross-Portal Zero-Click SSO:**
    - Any user registered via Central Auth (`account.nasven.com`, `/api/v1/auth/*`) is automatically provisioned with an active `astrology_api_keys` row and default `'free'` plan tier.
    - Cross-subdomain cookie `nasven_access_token` (`Domain=.nasven.com`) enables seamless login across `account.nasven.com` and `astrology.nasven.com` without re-entering credentials.
-3. **Astrology Self-Registration & Login Endpoints:**
-   - `POST /api/v1/auth/register` and `POST /api/v1/auth/login` serve as universal endpoints.
-   - `POST /api/v1/astrology/auth/register` and `POST /api/v1/astrology/auth/login` serve as module-level aliases backed by central `AuthService`.
+3. **One Central Auth Gateway (Rule 02 §5.3):**
+   - Registration, login, refresh, logout and session verification exist **only** at `POST/GET /api/v1/auth/*` (`register`, `login`, `refresh`, `logout`, `me`).
+   - The astrology module has **no** `/astrology/auth/*` routes. It never grows a second auth system; `GET /api/v1/astrology/profile` only reads the module's extension data (plan, API key, usage) after the shared session guard has verified the identity.
+   - Central registration automatically provisions an `astrology_api_keys` row and returns `data.astrologyApiKey`.
 
-### `POST /auth/register` (Module Alias)
+### `POST /api/v1/auth/register`
 - **Headers:** `Content-Type: application/json`
-- **Body:** `{ "name": "Pandit Ji", "email": "user@nasven.com", "password": "securePassword123" }`
+- **Body:** `{ "fullName": "Pandit Ji", "email": "user@nasven.com", "password": "securePassword123" }`
 - **Status:** `201 Created`
 - **Response:**
   ```json
   {
     "success": true,
     "data": {
-      "message": "User registered successfully. You can now login.",
-      "apiKey": "sk_live_..."
+      "user": { "id": "...", "email": "user@nasven.com", "fullName": "Pandit Ji" },
+      "tokens": { "accessToken": "eyJhbGciOi...", "refreshToken": "...", "expiresIn": "2h" },
+      "astrologyApiKey": "sk_live_..."
     }
   }
   ```
 
-### `POST /auth/login` (Module Alias)
+### `POST /api/v1/auth/login`
 - **Headers:** `Content-Type: application/json`
 - **Body:** `{ "email": "user@nasven.com", "password": "securePassword123" }`
 - **Status:** `200 OK`
@@ -61,21 +63,16 @@ Astrology accounts are 100% harmonized with the central `users` table:
   {
     "success": true,
     "data": {
-      "token": "eyJhbGciOi...",
-      "user": {
-        "id": "e32f23bd-3b28-400f-b2f2-f4d211057d4e",
-        "name": "Pandit Ji",
-        "email": "user@nasven.com",
-        "plan": "free",
-        "api_key": "sk_live_..."
-      }
+      "user": { "id": "...", "email": "user@nasven.com", "fullName": "Pandit Ji" },
+      "tokens": { "accessToken": "eyJhbGciOi...", "refreshToken": "...", "expiresIn": "2h" }
     }
   }
   ```
 
-### `GET /auth/me`
+### `GET /api/v1/astrology/profile`
 - **Headers:** `Authorization: Bearer <access_token>`
 - **Status:** `200 OK`
+- **Note:** Not an auth route — it returns the astrology extension profile for the identity verified by the central session guard.
 - **Response:**
   ```json
   {
@@ -102,6 +99,16 @@ Astrology accounts are 100% harmonized with the central `users` table:
     }
   }
   ```
+
+### Session expiry contract (all portals)
+- A dead token returns HTTP 401 with `TOKEN_EXPIRED` or `INVALID_TOKEN` (never
+  a module-specific code), matching the central auth middleware.
+- The frontend must never render the backend sentence. It clears the stale
+  credential and sends the person to `/login?next=<safe-path>&reason=session_expired`.
+- Anonymous-capable tool calls fall back to `/api/v1/public/astrology/*`
+  instead of blocking the visitor with a 401.
+- The admin console shows its login modal with the same "session expired"
+  notice, so both auth surfaces behave identically.
 
 ---
 

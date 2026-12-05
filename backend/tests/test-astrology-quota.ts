@@ -50,13 +50,13 @@ async function run() {
   assert(Boolean(token), 'Access token received');
   assert(Boolean(apiKey), 'Astrology API key received');
 
-  // 2. Fetch initial /auth/me state
-  const me0Res = await app.request('/api/v1/astrology/auth/me', {
+  // 2. Fetch initial /profile state
+  const me0Res = await app.request('/api/v1/astrology/profile', {
     method: 'GET',
     headers: { Authorization: `Bearer ${token}` },
   });
   const me0Json = await me0Res.json();
-  assert(me0Res.status === 200 && me0Json.success, 'Initial /auth/me fetched');
+  assert(me0Res.status === 200 && me0Json.success, 'Initial /profile fetched');
   const initialDashboard = me0Json.data.usage.dashboard_calls;
   const initialApi = me0Json.data.usage.api_calls;
   console.log(`Initial usage -> dashboard_calls: ${initialDashboard}, api_calls: ${initialApi}`);
@@ -77,8 +77,8 @@ async function run() {
   // Allow fire-and-forget async audit logging to complete
   await new Promise((r) => setTimeout(r, 100));
 
-  // 4. Verify /auth/me: dashboard_calls incremented, api_calls unchanged
-  const me1Res = await app.request('/api/v1/astrology/auth/me', {
+  // 4. Verify /profile: dashboard_calls incremented, api_calls unchanged
+  const me1Res = await app.request('/api/v1/astrology/profile', {
     method: 'GET',
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -106,8 +106,8 @@ async function run() {
 
   await new Promise((r) => setTimeout(r, 100));
 
-  // 6. Verify /auth/me: api_calls incremented, dashboard_calls unchanged
-  const me2Res = await app.request('/api/v1/astrology/auth/me', {
+  // 6. Verify /profile: api_calls incremented, dashboard_calls unchanged
+  const me2Res = await app.request('/api/v1/astrology/profile', {
     method: 'GET',
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -136,8 +136,8 @@ async function run() {
 
   await new Promise((r) => setTimeout(r, 100));
 
-  // 8. Verify /auth/me: Bearer token takes precedence as dashboard call
-  const me3Res = await app.request('/api/v1/astrology/auth/me', {
+  // 8. Verify /profile: Bearer token takes precedence as dashboard call
+  const me3Res = await app.request('/api/v1/astrology/profile', {
     method: 'GET',
     headers: { Authorization: `Bearer ${token}` },
   });

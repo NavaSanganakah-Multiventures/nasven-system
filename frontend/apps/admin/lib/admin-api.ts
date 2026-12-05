@@ -3,7 +3,7 @@
  * Typed Client API Interface for Master Superadmin Console
  */
 
-import { setAdminSession } from './use-admin-session';
+import { markAdminSessionExpired, setAdminSession } from './use-admin-session';
 
 const BASE_URL = '/api/v1';
 
@@ -14,10 +14,12 @@ export async function refreshAdminToken(): Promise<string | null> {
   adminRefreshPromise = (async () => {
     try {
       if (typeof window === 'undefined') return null;
+      const hadAccess = Boolean(localStorage.getItem('nasven_admin_token'));
       const refreshToken = localStorage.getItem('nasven_admin_refresh_token');
       if (!refreshToken) {
         // Nothing can renew this session; do not leave the console looking
         // signed in while every request is rejected.
+        if (hadAccess) markAdminSessionExpired();
         setAdminSession(null, null);
         return null;
       }
@@ -39,6 +41,7 @@ export async function refreshAdminToken(): Promise<string | null> {
       // 400/401/403 means the refresh token is dead (expired, revoked, or the
       // account changed). A network error is left alone: it is not a logout.
       if (res.status === 400 || res.status === 401 || res.status === 403) {
+        if (hadAccess) markAdminSessionExpired();
         setAdminSession(null, null);
       }
       return null;

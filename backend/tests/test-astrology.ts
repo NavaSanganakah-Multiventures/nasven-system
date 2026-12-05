@@ -6,6 +6,7 @@
 export {};
 
 const BASE = 'http://127.0.0.1:3000/api/v1/astrology';
+const CORE = 'http://127.0.0.1:3000/api/v1';
 
 let passed = 0;
 let failed = 0;
@@ -53,24 +54,38 @@ async function runAstrologySuite() {
   const plans = await req('/plans');
   assert(plans.status === 200 && plans.json.success && Array.isArray(plans.json.data.plans), 'GET /plans → 200 with plans');
 
-  // 2. Register + login (astrology product users)
-  const reg = await req('/auth/register', { method: 'POST', body: { name: 'ऑडिट जातक', email, password: pass } });
-  assert(reg.status === 201 && reg.json.success && typeof reg.json.data.apiKey === 'string', 'POST /auth/register → 201 with apiKey');
+  // 2. Register + login through the one central auth gateway
+  const regRes = await fetch(`${CORE}/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fullName: 'ऑडिट जातक', email, password: pass }),
+  });
+  const reg = { status: regRes.status, json: await regRes.json().catch(() => null) };
+  const apiKey = reg.json?.data?.astrologyApiKey;
+  assert(
+    reg.status === 201 && reg.json.success && typeof apiKey === 'string',
+    'POST /api/v1/auth/register → 201 with astrology API key'
+  );
 
-  const login = await req('/auth/login', { method: 'POST', body: { email, password: pass } });
-  const token = login.json?.data?.token;
-  assert(login.status === 200 && Boolean(token), 'POST /auth/login → 200 with token');
+  const loginRes = await fetch(`${CORE}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: pass }),
+  });
+  const login = { status: loginRes.status, json: await loginRes.json().catch(() => null) };
+  const token = login.json?.data?.tokens?.accessToken;
+  assert(login.status === 200 && Boolean(token), 'POST /api/v1/auth/login → 200 with token');
 
-  // 3. Me (Bearer)
-  const me = await req('/auth/me', { token });
-  assert(me.status === 200 && me.json.success && me.json.data.user.plan === 'free', 'GET /auth/me → 200 free plan');
+  // 3. Astrology extension profile (Bearer)
+  const me = await req('/profile', { token });
+  assert(me.status === 200 && me.json.success && me.json.data.user.plan === 'free', 'GET /astrology/profile → 200 free plan');
 
   // 4. Calculation without credentials → 401
   const noAuth = await req('/astro', { method: 'POST', body: DOB });
   assert(noAuth.status === 401, 'POST /astro without credentials → 401');
 
   // 5. Astro via API key
-  const astro = await req('/astro', { method: 'POST', apiKey: reg.json.data.apiKey, body: DOB });
+  const astro = await req('/astro', { method: 'POST', apiKey: apiKey, body: DOB });
   assert(
     astro.status === 200 && astro.json.success &&
       astro.json.data.planets && astro.json.data.planets.sun && astro.json.data.planets.sun.rashi >= 1 &&
@@ -79,69 +94,69 @@ async function runAstrologySuite() {
   );
 
   // 6. Dasha systems
-  const dasha = await req('/dasha', { method: 'POST', apiKey: reg.json.data.apiKey, body: DOB });
+  const dasha = await req('/dasha', { method: 'POST', apiKey: apiKey, body: DOB });
   assert(dasha.status === 200 && Array.isArray(dasha.json.data.dashas), 'POST /dasha → 200 with dasha tree');
 
-  const ashtottari = await req('/dasha/ashtottari', { method: 'POST', apiKey: reg.json.data.apiKey, body: DOB });
+  const ashtottari = await req('/dasha/ashtottari', { method: 'POST', apiKey: apiKey, body: DOB });
   assert(ashtottari.status === 200 && Array.isArray(ashtottari.json.data.dashas), 'POST /dasha/ashtottari → 200');
 
-  const yogini = await req('/dasha/yogini', { method: 'POST', apiKey: reg.json.data.apiKey, body: DOB });
+  const yogini = await req('/dasha/yogini', { method: 'POST', apiKey: apiKey, body: DOB });
   assert(yogini.status === 200 && Array.isArray(yogini.json.data.dashas), 'POST /dasha/yogini → 200');
 
   // 7. Panchang / Ephemeris / Shadbala / Bhavachalit
-  const panchang = await req('/panchang', { method: 'POST', apiKey: reg.json.data.apiKey, body: DOB });
+  const panchang = await req('/panchang', { method: 'POST', apiKey: apiKey, body: DOB });
   assert(panchang.status === 200 && panchang.json.data.tithi && panchang.json.data.nakshatra, 'POST /panchang → 200 tithi+nakshatra');
 
-  const ephemeris = await req('/ephemeris', { method: 'POST', apiKey: reg.json.data.apiKey, body: DOB });
+  const ephemeris = await req('/ephemeris', { method: 'POST', apiKey: apiKey, body: DOB });
   assert(ephemeris.status === 200 && ephemeris.json.data.sun && typeof ephemeris.json.data.sun.distanceAU === 'number', 'POST /ephemeris → 200');
 
-  const shadbala = await req('/shadbala', { method: 'POST', apiKey: reg.json.data.apiKey, body: DOB });
+  const shadbala = await req('/shadbala', { method: 'POST', apiKey: apiKey, body: DOB });
   assert(shadbala.status === 200 && shadbala.json.data.sun && typeof shadbala.json.data.sun.total_rupas === 'number', 'POST /shadbala → 200');
 
-  const bhavachalit = await req('/bhavachalit', { method: 'POST', apiKey: reg.json.data.apiKey, body: DOB });
+  const bhavachalit = await req('/bhavachalit', { method: 'POST', apiKey: apiKey, body: DOB });
   assert(bhavachalit.status === 200 && Array.isArray(bhavachalit.json.data) && bhavachalit.json.data.length === 12, 'POST /bhavachalit → 200 12 houses');
 
   // 8. Gochar / Ashtakvarga / Varga
-  const gochar = await req('/gochar', { method: 'POST', apiKey: reg.json.data.apiKey, body: DOB });
+  const gochar = await req('/gochar', { method: 'POST', apiKey: apiKey, body: DOB });
   assert(gochar.status === 200 && gochar.json.data.gochar.sun && gochar.json.data.natalMoonRashi >= 1, 'POST /gochar → 200');
 
-  const ashtakvarga = await req('/ashtakvarga', { method: 'POST', apiKey: reg.json.data.apiKey, body: DOB });
+  const ashtakvarga = await req('/ashtakvarga', { method: 'POST', apiKey: apiKey, body: DOB });
   assert(ashtakvarga.status === 200 && ashtakvarga.json.data.sarvashtakvarga, 'POST /ashtakvarga → 200');
 
-  const varga = await req('/varga', { method: 'POST', apiKey: reg.json.data.apiKey, body: DOB });
+  const varga = await req('/varga', { method: 'POST', apiKey: apiKey, body: DOB });
   assert(varga.status === 200 && varga.json.data.D9 && varga.json.data.D9.planets.Ascendant.rashiNum >= 1, 'POST /varga → 200 D9');
 
   // 9. Sankranti (Sun ingress into Makar = Capricorn index 9)
-  const sankranti = await req('/sankranti', { method: 'POST', apiKey: reg.json.data.apiKey, body: { year: 2025, rashiIndex: 9 } });
+  const sankranti = await req('/sankranti', { method: 'POST', apiKey: apiKey, body: { year: 2025, rashiIndex: 9 } });
   assert(sankranti.status === 200 && sankranti.json.data.rashiName && sankranti.json.data.timestampUTC, 'POST /sankranti → 200');
 
   // 10. Transit searches
   const transitRashi = await req('/transit/rashi', {
-    method: 'POST', apiKey: reg.json.data.apiKey,
+    method: 'POST', apiKey: apiKey,
     body: { planet: 'moon', rashiIndex: 0, startYear: 2025 },
   });
   assert(transitRashi.status === 200 && transitRashi.json.data.timestampUTC, 'POST /transit/rashi → 200');
 
   const transitNak = await req('/transit/nakshatra', {
-    method: 'POST', apiKey: reg.json.data.apiKey,
+    method: 'POST', apiKey: apiKey,
     body: { planet: 'moon', nakshatraIndex: 0, startYear: 2025 },
   });
   assert(transitNak.status === 200 && transitNak.json.data.timestampUTC, 'POST /transit/nakshatra → 200');
 
   // 11. Lal Kitab / Mandochch / Numerology
-  const lalkitab = await req('/lalkitab', { method: 'POST', apiKey: reg.json.data.apiKey, body: DOB });
+  const lalkitab = await req('/lalkitab', { method: 'POST', apiKey: apiKey, body: DOB });
   assert(lalkitab.status === 200 && lalkitab.json.data.planets.sun.house >= 1, 'POST /lalkitab → 200');
 
-  const mandochch = await req('/mandochch', { method: 'POST', apiKey: reg.json.data.apiKey, body: { dateString: '2025-01-01' } });
+  const mandochch = await req('/mandochch', { method: 'POST', apiKey: apiKey, body: { dateString: '2025-01-01' } });
   assert(mandochch.status === 200 && mandochch.json.data.sun.astronomicalState, 'POST /mandochch → 200');
 
-  const numerology = await req('/numerology', { method: 'POST', apiKey: reg.json.data.apiKey, body: { year: 1990, month: 1, day: 1, name: 'Ramesh' } });
+  const numerology = await req('/numerology', { method: 'POST', apiKey: apiKey, body: { year: 1990, month: 1, day: 1, name: 'Ramesh' } });
   assert(numerology.status === 200 && numerology.json.data.radicalNumber === 1, 'POST /numerology → 200 moolank 1');
 
   // 12. Chart SVG
   const svg = await fetch(`${BASE}/chart/svg`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-api-key': reg.json.data.apiKey },
+    headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey },
     body: JSON.stringify(DOB),
   });
   const svgText = await svg.text();
@@ -151,7 +166,7 @@ async function runAstrologySuite() {
   const boyProfile = { dateIST: '01/01/1990, 10:30:00 AM', lat: 28.6139, lon: 77.209 };
   const girlProfile = { dateIST: '15/03/1993, 02:15:00 PM', lat: 22.7196, lon: 75.8577 };
   const ashtakoot = await req('/matchmaking/ashtakoot', {
-    method: 'POST', apiKey: reg.json.data.apiKey, body: { boyProfile, girlProfile },
+    method: 'POST', apiKey: apiKey, body: { boyProfile, girlProfile },
   });
   assert(
     ashtakoot.status === 200 && typeof ashtakoot.json.data.totalScore === 'number' &&
@@ -161,13 +176,13 @@ async function runAstrologySuite() {
 
   // 14. Synastry
   const synastry = await req('/matchmaking/synastry', {
-    method: 'POST', apiKey: reg.json.data.apiKey, body: { boyProfile, girlProfile },
+    method: 'POST', apiKey: apiKey, body: { boyProfile, girlProfile },
   });
   assert(synastry.status === 200 && typeof synastry.json.data.percentageScore === 'number', 'POST /matchmaking/synastry → 200');
 
   // 15. Muhurat (small window)
   const muhurat = await req('/muhurat/vivah', {
-    method: 'POST', apiKey: reg.json.data.apiKey,
+    method: 'POST', apiKey: apiKey,
     body: {
       boyDetails: { rashiNum: 2 },
       girlDetails: { rashiNum: 7 },
@@ -181,32 +196,32 @@ async function runAstrologySuite() {
 
   // 16. Weather / Sapt Nadi
   const rain = await req('/weather/rain', {
-    method: 'POST', apiKey: reg.json.data.apiKey,
+    method: 'POST', apiKey: apiKey,
     body: { dateIST: '25/06/2026, 12:00:00 PM', lat: 28.6139, lon: 77.209 },
   });
   assert(rain.status === 200 && typeof rain.json.data.rainProbabilityPercentage === 'number', 'POST /weather/rain → 200');
 
   const saptnadi = await req('/weather/saptnadi', {
-    method: 'POST', apiKey: reg.json.data.apiKey,
+    method: 'POST', apiKey: apiKey,
     body: { dateIST: '25/06/2026, 12:00:00 PM' },
   });
   assert(saptnadi.status === 200 && saptnadi.json.data.planets.length === 9, 'POST /weather/saptnadi → 200 nine grahas');
 
   // 17. BNN endpoints
-  const bnnYogas = await req('/bnn/yogas', { method: 'POST', apiKey: reg.json.data.apiKey, body: { dateString: '1990-01-01' } });
+  const bnnYogas = await req('/bnn/yogas', { method: 'POST', apiKey: apiKey, body: { dateString: '1990-01-01' } });
   assert(bnnYogas.status === 200 && Array.isArray(bnnYogas.json.data.bhriguYogas), 'POST /bnn/yogas → 200');
 
-  const bnnTiming = await req('/bnn/timing', { method: 'POST', apiKey: reg.json.data.apiKey, body: { dateString: '1990-01-01', targetAge: 35 } });
+  const bnnTiming = await req('/bnn/timing', { method: 'POST', apiKey: apiKey, body: { dateString: '1990-01-01', targetAge: 35 } });
   assert(bnnTiming.status === 200 && bnnTiming.json.data.progressedJupiterSign, 'POST /bnn/timing → 200');
 
   const bnnCareer = await req('/bnn/career-marriage', {
-    method: 'POST', apiKey: reg.json.data.apiKey, body: { dateString: '1990-01-01', gender: 'male' },
+    method: 'POST', apiKey: apiKey, body: { dateString: '1990-01-01', gender: 'male' },
   });
   assert(bnnCareer.status === 200 && bnnCareer.json.data.career.prediction, 'POST /bnn/career-marriage → 200');
 
   // 18. Reverse (rashi search, small window)
   const reverse = await req('/reverse', {
-    method: 'POST', apiKey: reg.json.data.apiKey,
+    method: 'POST', apiKey: apiKey,
     body: { targetRashis: { sun: 10 }, startYear: 2025, endYear: 2025 },
   });
   assert(

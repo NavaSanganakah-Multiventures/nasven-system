@@ -171,15 +171,15 @@ async function main() {
 
     // Normal registered user must be blocked from superadmin endpoints, allowed on /mine
     const userEmail = `consult.user.${Date.now()}@nasven.com`;
-    await req('/api/v1/astrology/auth/register', {
+    await req('/api/v1/auth/register', {
       method: 'POST',
-      body: { name: 'Consult User', email: userEmail, password: 'UserPass@123' },
+      body: { fullName: 'Consult User', email: userEmail, password: 'UserPass@123' },
     });
-    const userLogin = await req('/api/v1/astrology/auth/login', {
+    const userLogin = await req('/api/v1/auth/login', {
       method: 'POST',
       body: { email: userEmail, password: 'UserPass@123' },
     });
-    const userToken = userLogin.json?.data?.token as string;
+    const userToken = userLogin.json?.data?.tokens?.accessToken as string;
     assert(Boolean(userToken), 'Normal user logged in for appointment check');
 
     const userBooking = await req(BASE, {
