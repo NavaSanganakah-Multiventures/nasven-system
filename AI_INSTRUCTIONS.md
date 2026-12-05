@@ -27,11 +27,11 @@ this system (`rules/00-SAMVIDHAN.md` first). Absolute rules:
 ---
 
 ## 1. Immutable Architectural Laws
-1. **Pure Backend Only:** Strictly NO frontend, React, HTML, or UI components in this repository. All UI applications reside in dedicated frontend repositories.
-2. **PostgreSQL Only — One Dialect, Two Runtimes (Zero Rewrite Architecture):**
+1. **Monorepo backend + frontends:** The backend lives in `backend/`; every frontend lives in `frontend/apps/*` in the same monorepo. Backend services contain no UI code; frontends are deployed to Cloudflare Workers.
+2. **PostgreSQL Only — One Dialect, One Managed Database:**
    - The database is **always PostgreSQL**. Never SQLite, never D1, never a dialect that forces a migration rewrite.
-   - `node-vps` runtime (production): PostgreSQL — local on the VPS or managed (Neon/Cloud SQL) on Cloud Run.
-   - `workers` runtime (retired, buildable): PostgreSQL via the **Hyperdrive** binding.
+   - Production (`node-vps`, Docker on the VPS): **Neon PostgreSQL** supplied as `DATABASE_URL` (TLS). The VPS does not host production PostgreSQL.
+   - `workers` runtime (retired, buildable): PostgreSQL via the **Hyperdrive** binding — emergency only.
    - SQL, `$1` placeholders, JSONB and the additive migrations are identical everywhere. See `rules/18-runtime-portability.md`.
    - Port 5432 stays blocked by UFW on the VPS. All client access is via authenticated REST APIs (`https://api.nasven.com/api/v1/*`).
    - Every operational table MUST include `org_id UUID` with composite B-Tree indexes (`INDEX (org_id, created_at DESC)`).
@@ -40,14 +40,14 @@ this system (`rules/00-SAMVIDHAN.md` first). Absolute rules:
    - OTPs and internal tokens hashed with `SHA-256`.
    - Short-lived stateless JWT access tokens (15 minutes).
    - Long-lived refresh tokens stored directly in PostgreSQL table `user_sessions` (`ON DELETE CASCADE`).
-4. **One Runtime, Two Hosts — VPS Primary, Cloud Run Interim (Portable by Rule):**
-   - **Production runtime:** the Hono app via `server.ts` (`RUNTIME=node-vps`) on our own Linux VPS (PM2 + Caddy, `api.nasven.com`).
-   - **Interim host:** the **same** `server.ts` container on Google Cloud Run (`PLATFORM=cloud-run`). Moving between Cloud Run and the VPS is env + DNS only.
+4. **One Runtime, One Host — VPS Docker (Portable by Rule):**
+   - **Production runtime:** the Hono app via `server.ts` (`RUNTIME=node-vps`) in the Docker Compose stack on our own Linux VPS (`api.nasven.com`).
+   - **Not used:** Google Cloud Run. The code stays portable, but only the VPS is deployed today.
    - **Retired:** the backend Cloudflare Worker (`worker.ts`) is manual-only legacy. It must still build (`build:worker`) so the dormant adapters stay portable, but it is not a deployment target and must not claim `api.nasven.com`.
    - **Portability law:** both entries must build on every PR (`build:node` + `build:worker`). Moving hosts is a configuration change, never an application rewrite.
    - Banned regardless of host: Catalyst AppSail, AWS Lambda, Firebase Functions, Vercel. They add a second platform without adding portability.
-5. **Dual-Zone Storage Behind One Adapter (Disk on VPS, GCS mount on Cloud Run, R2 if Workers is ever revived):**
-   - Storage is accessed only through `core/adapters/storage.adapter.ts`. Production `node-vps` -> local vault (`/var/nasven/storage`); on Cloud Run the same path is a GCS FUSE mount; `workers` -> **R2**.
+5. **Dual-Zone Storage Behind One Adapter (VPS disk default, R2 opt-in):**
+   - Storage is accessed only through `core/adapters/storage.adapter.ts`. Production defaults to the VPS vault (`/var/nasven/storage`, `STORAGE_DRIVER=local`); Cloudflare R2 (`STORAGE_DRIVER=r2`) is opt-in for media/public downloads.
    - `node:fs` on Workers is a **virtual, per-request** filesystem — writes do not persist. It is never used for durable storage.
    - Files never live in PostgreSQL; only metadata in `media_files`.
    - **Dual-Zone Security Architecture:**
@@ -63,23 +63,23 @@ this system (`rules/00-SAMVIDHAN.md` first). Absolute rules:
 7. **Instant Sub-Second Event-Driven Peer Replication & Hub-and-Spoke Mesh Protocol:**
    - **Kernel Inotify Storage Replication (`lsyncd` daemon):** The moment any file is uploaded or created in `/var/nasven/storage/` on any node, Linux `inotify` kernel events immediately trigger sub-second mirroring across all connected peer nodes.
    - **Sub-100ms PostgreSQL Logical Streaming (`nasven_pub`):** Database writes on any node stream WAL events in sub-100ms to maintain real-time database symmetry.
-   - Setup Instant Replication: `bash scripts/setup-instant-replication.sh <PEER_VPS_IP>`
-8. **Sandboxed Staging Environment (Port 3001) & 1-Click Prod-to-Staging Clone:**
-   - Isolated Staging sandbox runs on Port `3001` (`nasven-staging-api`), database `nasven_staging_db`, and storage `/var/nasven/storage_staging`.
-   - Setup Staging: `bash scripts/setup-staging.sh`
-   - 1-Click Clone Prod (3000) -> Staging (3001): `bash scripts/clone-prod-to-staging.sh`
-   - Testing on Port 3001 is 100% sandboxed and **NEVER** affects Port 3000 Production.
+   - Setup Instant Replication: `bash infrastructure/scripts/setup-instant-replication.sh <PEER_VPS_IP>`
+8. **Sandboxed Staging Database & 1-Click Prod-to-Staging Clone:**
+   - Staging uses the separate database `nasven_staging_db` and storage `/var/nasven/storage_staging`; it is not part of the production compose stack.
+   - Setup Staging: `bash infrastructure/scripts/setup-staging.sh`
+   - 1-Click Clone Prod -> Staging: `bash infrastructure/scripts/clone-prod-to-staging.sh`
+   - Testing staging is **NEVER** allowed to affect the production API or Neon database.
 9. **Enterprise Multi-VPS Continuous Auto-Sync & Deep Verification Engine:**
-   - 1-Click Multi-VPS Migration: `bash scripts/vps-sync.sh <TARGET_VPS_IP>`
-   - Continuous Automated Sync Daemon (Cron): `bash scripts/vps-cron-sync.sh <TARGET_VPS_IP>`
-   - Deep Verification & Diff Engine: `npx tsx scripts/vps-verify-sync.ts`
+   - 1-Click Multi-VPS Migration: `bash infrastructure/scripts/vps-sync.sh <TARGET_VPS_IP>`
+   - Continuous Automated Sync Daemon (Cron): `bash infrastructure/scripts/vps-cron-sync.sh <TARGET_VPS_IP>`
+   - Deep Verification & Diff Engine: `npx tsx infrastructure/scripts/vps-verify-sync.ts`
 10. **Async Heavy Worker Pipeline:**
    - Node.js never blocks the event loop with CPU-heavy tasks.
    - Heavy tasks (PDF, OCR, bulk CSV/Excel, AI) are dispatched to Python FastAPI worker with `INTERNAL_WORKER_SECRET`, returning `HTTP 202 Accepted`.
 11. **Dual Migration System & Script Migration Protocol (.sh Tracking):**
    - **One-Time Bootstrap (`setup-vps.sh`):** Strictly restricted to the first initial provisioning. Once executed, it is permanently locked via `/etc/nasven_installed.lock` and database registry.
    - **Schema Migrations (`_schema_migrations`):** Versioned `.sql` files in `backend/shared/database/migrations/` execute inside atomic transactions and run strictly once.
-   - **System Script Migrations (`system_script_executions`):** When any new service, daemon, or system configuration (e.g. LiveKit, Coturn, Replication, Staging, UFW rules, cron jobs) is introduced, the developer MUST add a versioned `.sh` script in `scripts/system/<version>_<name>.sh`.
+   - **System Script Migrations (`system_script_executions`):** When any new service, daemon, or system configuration (e.g. LiveKit, Coturn, Replication, Staging, UFW rules, cron jobs) is introduced, the developer MUST add a versioned `.sh` script in `infrastructure/scripts/system/<version>_<name>.sh`.
    - These scripts run via `infrastructure/scripts/run-scripts.sh`. Any script that has already run is skipped permanently and tracked with sha256 checksums in PostgreSQL table `system_script_executions`.
    - Master production secrets are maintained in VPS local `.env` and backed up in Cloudflare KV.
 12. **Code Modularity Constraint:**
@@ -95,65 +95,47 @@ this system (`rules/00-SAMVIDHAN.md` first). Absolute rules:
 ## 2. Monorepo Layout
 ```text
 /
-├── services/
-│   ├── core-api/                     # Node.js 20/22 + TypeScript + Hono.js
-│   │   ├── src/
-│   │   │   ├── core/config/env.ts    # Central .env parser (Zero Database Envs)
-│   │   │   ├── core/security/        # In-House Bcrypt, SHA-256, JWT Engine
-│   │   │   ├── core/db/pool.ts       # In-Built Local PostgreSQL Pool (127.0.0.1)
-│   │   │   ├── core/db/migrator.ts   # Atomic Schema Migration Engine
-│   │   │   ├── core/adapters/        # Unified Storage Adapter (VPS Local Disk)
-│   │   │   ├── middlewares/          # In-House Auth, RBAC, CORS
-│   │   │   ├── modules/              # Sub-250 lines modular routes & controllers
-│   │   │   │   ├── auth/             # In-House Auth (Signup, Login, 2FA, OTP, Reset)
-│   │   │   │   ├── storage/          # Media Upload & Dual-Zone Streaming
-│   │   │   │   ├── crm/              # Contacts, Leads, Deals (Multi-tenant)
-│   │   │   │   ├── lms/              # Dynamic Gurukul-to-University Suite
-│   │   │   │   ├── books/            # GST Invoicing, Ledger with Soft-Delete
-│   │   │   │   ├── desk/             # Tickets, SLA, Assignments
-│   │   │   │   └── jobs/             # Async Heavy Compute Dispatcher
-│   │   │   ├── index.ts              # Central Hono Application
-│   │   │   └── server.ts             # Standalone Production Server Entry
-│   │
-│   └── heavy-worker/                 # Python 3.11+ Standalone FastAPI Worker
-│       ├── app/main.py               # Background task processor (HTTP 202 Accepted)
-│       └── requirements.txt
+├── backend/
+│   ├── services/
+│   │   ├── core-api/                 # Node.js 22 + TypeScript + Hono.js (Docker `api`, port 3000)
+│   │   │   ├── src/
+│   │   │   │   ├── core/config/env.ts    # Central env parser (reads DATABASE_URL)
+│   │   │   │   ├── core/security/        # In-house Bcrypt, SHA-256, JWT engine
+│   │   │   │   ├── core/db/pool.ts       # PostgreSQL pool (Neon via DATABASE_URL)
+│   │   │   │   ├── core/db/migrator.ts   # Atomic schema migration engine
+│   │   │   │   ├── core/adapters/        # Storage adapter (local vault / R2)
+│   │   │   │   ├── middlewares/          # Auth, RBAC, CORS
+│   │   │   │   ├── modules/              # Sub-250-line modular routes & controllers
+│   │   │   │   ├── index.ts              # Central Hono application
+│   │   │   │   └── server.ts             # Production entry (RUNTIME=node-vps)
+│   │   └── heavy-worker/             # Python 3.11+ FastAPI worker (Docker, port 8000)
+│   ├── shared/database/              # schema.sql, indexes.sql, migrations/
+│   ├── scripts/ci/                   # Line limits, DB symmetry, migration runner
+│   ├── tests/                        # Integration & regression suites
+│   └── docs/                         # Authoritative API specifications
 │
-├── shared/
-│   └── database/
-│       ├── schema.sql                # Central Multi-Tenant PostgreSQL Schema
-│       ├── indexes.sql               # Composite B-Tree Indexes
-│       ├── cleanup-cron.sql          # Auto-Purge Cron for Expired OTPs/Sessions
-│       └── migrations/               # Atomic Incremental SQL Migrations (0001 - 0009+)
+├── frontend/
+│   ├── packages/                     # Shared design system, Tailwind, SDK types
+│   └── apps/                         # Next.js apps → Cloudflare Workers via OpenNext
+│       ├── nasven-site/              # www.nasven.com
+│       ├── navasanganakah-site/      # www.navasanganakah.com
+│       ├── admin/                    # admin.nasven.com
+│       ├── account/
+│       ├── astrology/                # astrology.nasven.com
+│       └── yagya-ashram/             # www.yagyaashram.com
 │
-├── scripts/
-│   ├── setup-instant-replication.sh  # Instant Sub-Second Inotify File & PgLogical Setup
-│   ├── setup-staging.sh              # Sandboxed Staging Sandbox Installer (Port 3001)
-│   ├── clone-prod-to-staging.sh      # 1-Click Prod (Port 3000) -> Staging (Port 3001) Clone
-│   ├── vps-sync.sh                   # Enterprise 1-Click Multi-VPS Migration & Data Sync
-│   ├── vps-cron-sync.sh              # Continuous Automated Background Replication Daemon
-│   ├── vps-verify-sync.ts            # Deep System Verification & Difference-Checking Engine
-│   ├── run-scripts.sh                # Enterprise Script Migration Runner (.sh tracking)
-│   ├── setup-livekit.sh              # Standalone LiveKit Server Setup Helper
-│   ├── setup-coturn.sh               # Standalone Coturn STUN/TURN Setup Helper
-│   └── system/                       # Versioned One-Time Bash Migrations
-│       ├── 0001_initial_system_hardening.sh
-│       ├── 0002_setup_livekit_server.sh
-│       ├── 0003_setup_vps_replication.sh
-│       ├── 0004_setup_staging_and_cdc_sync.sh
-│       └── 0005_setup_instant_lsyncd_and_logical_replication.sh
+├── infrastructure/
+│   ├── docker/                       # Backend-only VPS Compose runbook
+│   ├── caddy/                        # Caddy reverse proxy (panel-managed)
+│   ├── pm2/                          # LEGACY/rollback only
+│   ├── livekit/  coturn/  mesh-network/
+│   └── scripts/                      # setup-vps, docker-deploy, backups, staging
 │
-├── Caddyfile                         # Exclusive Reverse Proxy (api.nasven.com + LiveKit WS)
-├── setup-vps.sh                      # Strictly ONE-TIME Initial VPS Provisioning & Hard-Lock
-└── docs/                             # Mandatory Technical Documentation
-    ├── database-schema.md
-    ├── auth.md
-    ├── storage.md
-    ├── crm.md
-    ├── lms.md
-    ├── books.md
-    ├── desk.md
-    └── worker.md
+├── rules/                            # Constitution (read before any work)
+├── plan/                             # Decommissioning & migration plans
+├── docker-compose.yml                # Backend stack: api, heavy-worker, migrate, caddy, cloudflared
+├── README.md  AI_INSTRUCTIONS.md  GEMINI.md
+└── docs/                             # Mandatory technical documentation
 ```
 
 ---
@@ -167,31 +149,32 @@ You are the Lead Autonomous Backend AI Developer for "NAVASANGANAKAH MULTIVENTUR
 [CORE ARCHITECTURAL LAWS - NEVER VIOLATE]
 1. PURE BACKEND ONLY: Strictly NO frontend/UI code (React, HTML, Next.js components) in this repository.
 2. MONOREPO STRUCTURE:
-   - /services/core-api/: Node.js 20/22 + Hono.js (REST APIs, In-House Auth, RBAC, WebSockets).
-   - /services/heavy-worker/: Python 3.11 + FastAPI (Background heavy compute: PDF generation, OCR, bulk Excel/CSV, AI).
-   - /shared/database/: PostgreSQL schemas, migrations, and cleanup scripts.
-   - /scripts/: Migration runner (run-scripts.sh), instant replication (setup-instant-replication.sh), 1-click replication (vps-sync.sh), continuous cron sync (vps-cron-sync.sh), verification (vps-verify-sync.ts), staging setup (setup-staging.sh), and versioned bash scripts (scripts/system/).
-   - /docs/: Mandatory module-wise technical markdown files.
-3. 100% DEDICATED VPS ENGINE & ZERO-ENV IN-BUILT POSTGRESQL:
-   - The backend runs exclusively on a Dedicated/Self-Hosted Linux VPS custom server (Node.js 20/22 + Hono via server.ts + PM2 / Docker) with Caddy reverse proxy and internal PostgreSQL.
-   - ZERO DATABASE ENVS: DATABASE_URL is eliminated from all .env files. Database connects internally via 127.0.0.1:5432 and is blocked from external networks.
+   - backend/services/core-api/: Node.js 20/22 + Hono.js (REST APIs, In-House Auth, RBAC, WebSockets). Runs as Docker `api`.
+   - backend/services/heavy-worker/: Python 3.11 + FastAPI (PDF generation, OCR, bulk Excel/CSV, AI). Runs as Docker `heavy-worker`.
+   - backend/shared/database/: PostgreSQL schemas, migrations, and cleanup scripts.
+   - backend/scripts/ + infrastructure/scripts/: migration runner, instant replication, 1-click replication, cron sync, verification, staging setup, Docker deploy, and versioned bash scripts (infrastructure/scripts/system/).
+   - frontend/apps/: Next.js apps deployed to Cloudflare Workers via OpenNext.
+   - backend/docs/: Mandatory module-wise technical markdown files.
+3. DEDICATED VPS DOCKER BACKEND + NEON POSTGRESQL:
+   - The backend runs exclusively as a Docker Compose stack on our own Linux VPS (api, heavy-worker, migrate, caddy, cloudflared), built from server.ts.
+   - The database is external Neon PostgreSQL supplied through DATABASE_URL (TLS). The VPS does not host production PostgreSQL; port 5432 stays blocked.
 4. INSTANT SUB-SECOND INOTIFY REPLICATION & PGLOGICAL:
    - Storage replication uses kernel inotify events via lsyncd (delay = 1s): file uploaded on Node A instantly mirrors across all connected nodes over encrypted SSH rsync.
    - PostgreSQL logical publication (nasven_pub) streams WAL writes in sub-100ms.
-   - Command: bash scripts/setup-instant-replication.sh <PEER_VPS_IP>
+   - Command: bash infrastructure/scripts/setup-instant-replication.sh <PEER_VPS_IP>
 5. SOVEREIGN LIVEKIT WEBRTC & LOW-RAM COLLABORATIVE WHITEBOARD:
    - Live classrooms run directly on our VPS using LiveKit Server (~40-100MB RAM, zero heavy Java monoliths).
    - Signaling on port 7880 proxied via Caddy (wss://api.nasven.com/livekit -> 127.0.0.1:7880). WebRTC media UDP 50000-60000.
    - Collaborative whiteboard streams lightweight vector JSON coordinates (sub-30ms, <2KB/s, <10MB RAM).
-6. STAGING SANDBOX (PORT 3001) & PROD-TO-STAGING CLONE:
-   - Sandboxed Staging environment runs on Port 3001 (nasven-staging-api, nasven_staging_db, /var/nasven/storage_staging).
-   - Setup Staging: bash scripts/setup-staging.sh
-   - 1-Click Clone Prod -> Staging: bash scripts/clone-prod-to-staging.sh
-   - Testing on Port 3001 NEVER affects Port 3000 Production.
+6. SANDBOXED STAGING DATABASE & PROD-TO-STAGING CLONE:
+   - Staging uses the separate database nasven_staging_db and storage /var/nasven/storage_staging; it is not part of the production compose stack.
+   - Setup Staging: bash infrastructure/scripts/setup-staging.sh
+   - 1-Click Clone Prod -> Staging: bash infrastructure/scripts/clone-prod-to-staging.sh
+   - Testing staging NEVER affects the production API or Neon database.
 7. ONE-TIME BOOTSTRAP & DUAL MIGRATION PROTECTION:
    - setup-vps.sh runs strictly ONCE on initial server setup. Permanent lock prevents re-execution.
    - SQL migrations track via _schema_migrations.
-   - System bash scripts track via system_script_executions in scripts/system/.
+   - System bash scripts track via system_script_executions in infrastructure/scripts/system/.
    - Master production secrets stored in VPS .env and backed up securely in Cloudflare KV.
 8. CODE MODULARITY: No single file may exceed 250 lines. Strict adherence to Single Responsibility Principle.
 9. MANDATORY REAL-TIME API DOCUMENTATION (ZERO FRONTEND AMBIGUITY):
@@ -200,7 +183,7 @@ You are the Lead Autonomous Backend AI Developer for "NAVASANGANAKAH MULTIVENTUR
    - Frontend developers must be able to integrate without any guesswork, ambiguity, or missing fields.
 
 [POSTGRESQL & MULTI-TENANCY RULES]
-1. Single Central PostgreSQL Database connected locally via pg-pool on 127.0.0.1:5432.
+1. Single Neon PostgreSQL Database reached via pg-pool over TLS using DATABASE_URL.
 2. Multi-Tenancy: Every operational table MUST include org_id (UUID) with composite B-Tree indexes (INDEX (org_id, created_at DESC)).
 3. Foreign Keys & Cascades:
    - Use explicit FOREIGN KEY constraints on all relational columns.
@@ -215,10 +198,10 @@ You are the Lead Autonomous Backend AI Developer for "NAVASANGANAKAH MULTIVENTUR
 4. RBAC Middleware: Validate JWT, enforce active org_id isolation, and check granular permissions on every request.
 
 [STORAGE & ASYNC WORKER PROTOCOL]
-1. 100% In-Built Local VPS Storage (Zero Storage Envs):
-   - All file uploads/downloads route through In-Built VPS Local Storage (/var/nasven/storage).
+1. Storage Adapter (VPS disk default, R2 opt-in):
+   - All file uploads/downloads route through the storage adapter. Default STORAGE_DRIVER=local writes to /var/nasven/storage; STORAGE_DRIVER=r2 uses Cloudflare R2 for media/public downloads.
    - Dual-Zone Isolation: Public assets streamable via /api/v1/storage/public/:file_id; Confidential files streamable only via /api/v1/storage/files/:file_id.
-   - STORAGE_DRIVER is completely eliminated from .env. Never store binary blobs in PostgreSQL; metadata only in media_files.
+   - Never store binary blobs in PostgreSQL; metadata only in media_files.
 2. Node.js to Python Async Pipeline:
    - Node.js inserts a job into PostgreSQL system_jobs (status: 'PENDING') and triggers async HTTP call to Python worker with INTERNAL_WORKER_SECRET.
 
