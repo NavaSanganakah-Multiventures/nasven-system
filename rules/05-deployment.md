@@ -103,9 +103,15 @@ curl https://api.nasven.com/health   (must be 200/UP)
      `wrangler.jsonc`, and comments the Preview URL on the PR.
    - A manual Preview is
      `./scripts/frontend/deploy-worker.sh <app> --preview [--name <preview>]`.
+     It is deleted with
+     `gh workflow run deploy-frontend-preview.yml -f app=<app> -f preview_name=<preview> -f delete_preview=true`
+     (or `npx wrangler preview delete --name <preview>`); previews must not
+     linger after review.
    - A Preview must never attach a custom domain and must never receive
      production traffic. Preview URLs are `workers.dev` only and carry
      `X-Robots-Tag: noindex`. The Preview is deleted when its PR closes.
+     Enabling the `workers.dev` **preview** toggle does not enable the
+     production `workers.dev` URL: production answers on its custom domain only.
    - Requires Wrangler `>= 4.135.0`; both deploy paths install `wrangler@latest`
      at build time, so the version is never stale in the repo.
 4. **Production frontend deploy:** only after the PR is merged into `main`,
