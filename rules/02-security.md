@@ -60,11 +60,11 @@
 2. Silent `|| true` on migration/DB operations is forbidden in production paths.
 3. Failure is loud and logged; failures are never masked by mock fallback in production.
 
-## 7. Zero-Env Database Law & Network Isolation
+## 7. Managed Database & Network Isolation
 
-1. **Permanent DATABASE_URL Elimination:** `DATABASE_URL` is permanently eliminated from all `.env` and `.env.example` files.
-2. **Runtime-Isolated Private Database Channels (`Rule 18`):** On `RUNTIME=workers`, PostgreSQL connects strictly over Cloudflare `HYPERDRIVE` private binding; on dedicated `node-vps` hosts, PostgreSQL connects internally via `127.0.0.1:5432` / local Unix domain socket.
-3. **Strict Firewall Isolation:** On VPS deployments, port 5432 is permanently blocked by UFW from the external internet. All external access occurs exclusively through authenticated REST APIs (`https://api.nasven.com/api/v1/*`). Direct external DB connections are forbidden.
+1. **Single managed database (`DATABASE_URL`):** Production uses **Neon PostgreSQL** exclusively, supplied through the `DATABASE_URL` repository secret → VPS `.env` (mode 600). The URL is never committed to git (`Rule 19`). The VPS does not host a production PostgreSQL.
+2. **One private channel:** On `RUNTIME=node-vps`, the `db` adapter connects to Neon over TLS using `DATABASE_URL`; the retired `workers` path may only use the Hyperdrive binding. Do not add a second database dialect.
+3. **Strict firewall isolation:** The VPS blocks port 5432 from the internet by UFW; no local PostgreSQL listener is required. All client access flows through authenticated REST APIs (`https://api.nasven.com/api/v1/*`). Direct external DB connections are forbidden.
 
 ## 8. Organization-Scoped RBAC Boundaries & Dual-Zone Storage Vault
 

@@ -9,7 +9,7 @@
 ## 1. Unified Sovereign PostgreSQL Fabric
 
 1. **No External Sync Webhooks or Fragmented Databases:**
-   NASVEN rejects multi-database silos, polling crons, and duplicate customer tables. All retained modules operate on a single unified PostgreSQL database routed via the `Rule 18` `db` adapter (`Neon PostgreSQL` via Cloudflare Hyperdrive on `RUNTIME=workers` primary, or local PostgreSQL `127.0.0.1:5432` on dedicated VPS fallback).
+   NASVEN rejects multi-database silos, polling crons, and duplicate customer tables. All retained modules operate on a single unified **Neon PostgreSQL** database reached through the `Rule 18` `db` adapter (`DATABASE_URL`, TLS). The Workers/Hyperdrive path is retired and local VPS PostgreSQL is not used in production.
 2. **Retained Vedic & Platform Core Scope:**
    - **Vedic / IKS Domain Modules:** `astrology`, `vedic-os`, `yagya`, `mobile` (`astrology_offline` sync).
    - **Shared Platform Core:** `auth`, `storage`, `payments`, `subscriptions`, `hosting`, `public`, `settings`, `system`, `jobs`, `integrations`, `ai`.
