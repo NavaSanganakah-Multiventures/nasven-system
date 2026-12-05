@@ -64,13 +64,13 @@ def build_kundli_overlay(lagna_rashi: int, planet_dict: Dict[str, Any]) -> str:
     }
 
     rp = {
-        1:  {"top": 105, "left": 125},
+        1:  {"top": 16,  "left": 128},
         2:  {"top": 55,  "left": 75},
         3:  {"top": 95,  "left": 40},
         4:  {"top": 130, "left": 95},
         5:  {"top": 160, "left": 40},
         6:  {"top": 195, "left": 75},
-        7:  {"top": 145, "left": 125},
+        7:  {"top": 226, "left": 128},
         8:  {"top": 195, "left": 180},
         9:  {"top": 160, "left": 215},
         10: {"top": 130, "left": 160},
