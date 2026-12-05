@@ -139,6 +139,18 @@ jobs:
 
             cd "$APP_DIR"
             APP_DIR="$(pwd)"
+
+            # The VPS is a deploy mirror, not a development checkout. An older
+            # deploy left tracked-file drift (a chmod and an npm lockfile
+            # rewrite) and `git pull --ff-only` then refused to run forever.
+            # Discard tracked changes; untracked runtime files such as .env are
+            # kept. File modes are irrelevant: scripts run via `bash <script>`.
+            git config core.fileMode false
+            if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+              echo "[WARN] Discarding local changes to tracked files on the VPS."
+              git reset --hard HEAD
+            fi
+
             echo "Pulling latest code on VPS..."
             git pull --ff-only origin main || { echo "[ERROR] git pull failed (non-fast-forward). Manual intervention required."; exit 1; }
 
@@ -154,7 +166,7 @@ jobs:
             NASVEN_TUNNEL_TOKEN="$(printf '%s' "$NASVEN_TUNNEL_TOKEN_B64" | base64 -d)"
             export NASVEN_DATABASE_URL NASVEN_TUNNEL_TOKEN
 
-            chmod +x infrastructure/scripts/docker-deploy.sh
+            chmod +x infrastructure/scripts/docker-deploy.sh 2>/dev/null || true
             bash infrastructure/scripts/docker-deploy.sh
 
             # Frontend apps are NOT deployed here. Every frontend lives on
