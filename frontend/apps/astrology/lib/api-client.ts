@@ -127,7 +127,7 @@ export const getApiKey = () =>
 
 export const setApiKey = (key: string | null) => {
   if (typeof window === 'undefined') return;
-  if (key) localStorage.setItem(API_KEY_KEY, key); // lgtm[js/clear-text-storage-of-sensitive-data] -- user's own API credential; the dashboard uses it for x-api-key calls
+  if (key) localStorage.setItem(API_KEY_KEY, key);
   else localStorage.removeItem(API_KEY_KEY);
 };
 
@@ -144,7 +144,7 @@ export const getStoredUser = <T>(): T | null => {
 
 export const setStoredUser = <T>(user: T | null) => {
   if (typeof window === 'undefined') return;
-  if (user) localStorage.setItem(USER_KEY, JSON.stringify(user)); // lgtm[js/clear-text-storage-of-sensitive-data] -- cached profile, same user-owned credential
+  if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
   else localStorage.removeItem(USER_KEY);
 };
 
