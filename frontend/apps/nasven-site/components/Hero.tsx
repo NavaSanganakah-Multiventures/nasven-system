@@ -24,10 +24,10 @@ interface HeroProps {
 
 export function Hero({ onOpenVision, onExploreEcosystem }: HeroProps) {
   // Rule 06 / Ranneeti report §4: no simulated telemetry on a public page.
-  // Every number below is a static, checkable fact and carries a LIVE/BETA/ROADMAP label.
+  // Every entry below is a static, checkable fact and carries a LIVE/BETA/ROADMAP label.
   const edgeLocations = [
-    { city: 'nasven.com', region: ':3001', status: 'Static site (PM2)' },
-    { city: 'api.nasven.com', region: ':3000', status: 'Core API (PM2)' }
+    { city: 'www.nasven.com', region: 'Cloudflare Workers', status: 'Frontend (Static)' },
+    { city: 'api.nasven.com', region: 'Cloudflare Tunnel', status: 'Core API (Docker + VPS)' }
   ];
 
   return (
@@ -197,7 +197,7 @@ export function Hero({ onOpenVision, onExploreEcosystem }: HeroProps) {
               <div className="py-4">
                 <div className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-2 flex items-center justify-between">
                   <span>Routing Topology</span>
-                  <span className="text-cyan-400">Our VPS behind Caddy</span>
+                  <span className="text-cyan-400">API via Cloudflare Tunnel · Frontend via Workers</span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
