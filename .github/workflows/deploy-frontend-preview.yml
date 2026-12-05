@@ -127,6 +127,19 @@ jobs:
         working-directory: frontend/apps/${{ matrix.app }}
         run: npm install --no-save --no-audit --no-fund @opennextjs/cloudflare@latest wrangler@latest
 
+      - name: Diagnose preview URLs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          echo "wrangler: $(npx wrangler --version)"
+          echo "--- account workers.dev subdomain ---"
+          curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | jq -c .
+          echo "--- worker script settings ---"
+          curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/nasven-web-nasven-site/script-settings" | jq -c . || true
+
       - name: Copy the shared OpenNext + wrangler config
         env:
           APP: ${{ matrix.app }}
