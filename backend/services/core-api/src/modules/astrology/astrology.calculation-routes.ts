@@ -3,8 +3,8 @@
  * Astrology NASA Module — Calculation Route Table
  *
  * The same calculation controllers are mounted twice:
- *   - /api/v1/astrology/*        guarded by astrologyAuthMiddleware (Bearer/API key)
- *   - /api/v1/guest/astrology/*  guarded by astrologyGuestMiddleware (50/day/IP)
+ *   - /api/v1/astrology/*         guarded by astrologyAuthMiddleware (Bearer/API key)
+ *   - /api/v1/public/astrology/*  guarded by astrologyPublicMiddleware (50/day/IP)
  *
  * Keeping the table in one place stops the two namespaces from drifting apart.
  * Rule 12 compliant: Sub-250 lines.

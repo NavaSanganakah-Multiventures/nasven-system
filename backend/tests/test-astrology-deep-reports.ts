@@ -2,12 +2,12 @@
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Integration Test: Vedic Astrology Deep Reports & PDF Generation Pipeline
  * Tests:
- * 1. POST /api/v1/guest/astrology/reports/deep (sync mode with exportPdf = false) returns 200 OK
+ * 1. POST /api/v1/public/astrology/reports/deep (sync mode with exportPdf = false) returns 200 OK
  * 2. Planetary longitudes, Lagna, Yogas, Doshas, and zero-gemstone OPC compliance are verified
- * 3. POST /api/v1/guest/astrology/reports/deep (async mode with exportPdf = true) returns 202 Accepted with jobId
- * 4. GET /api/v1/guest/astrology/reports/:job_id returns PENDING status
+ * 3. POST /api/v1/public/astrology/reports/deep (async mode with exportPdf = true) returns 202 Accepted with jobId
+ * 4. GET /api/v1/public/astrology/reports/:job_id returns PENDING status
  * 5. POST /api/v1/jobs/internal/callback updates job to COMPLETED
- * 6. GET /api/v1/guest/astrology/reports/:job_id returns COMPLETED status with downloadUrl
+ * 6. GET /api/v1/public/astrology/reports/:job_id returns COMPLETED status with downloadUrl
  */
 
 import { app } from '../services/core-api/src/index';
@@ -69,7 +69,7 @@ async function run() {
 
   // 2. Test Synchronous Deep Report (exportPdf: false)
   console.log('\n--- 1. Testing Synchronous Deep Report ---');
-  const syncRes = await app.request('/api/v1/guest/astrology/reports/deep', {
+  const syncRes = await app.request('/api/v1/public/astrology/reports/deep', {
     method: 'POST',
     headers: authHeaders,
     body: JSON.stringify({
@@ -90,7 +90,7 @@ async function run() {
 
   // 3. Test Asynchronous Deep Report with PDF Dispatch (exportPdf: true)
   console.log('\n--- 2. Testing Asynchronous Deep Report & PDF Dispatch ---');
-  const asyncRes = await app.request('/api/v1/guest/astrology/reports/deep', {
+  const asyncRes = await app.request('/api/v1/public/astrology/reports/deep', {
     method: 'POST',
     headers: authHeaders,
     body: JSON.stringify({
@@ -106,7 +106,7 @@ async function run() {
 
   // 4. Test Querying Job Status
   console.log('\n--- 3. Testing Report Job Status Query ---');
-  const statusRes = await app.request(`/api/v1/guest/astrology/reports/${jobId}`, {
+  const statusRes = await app.request(`/api/v1/public/astrology/reports/${jobId}`, {
     method: 'GET',
     headers: authHeaders,
   });
@@ -140,7 +140,7 @@ async function run() {
 
   // 6. Test Querying Completed Job Status
   console.log('\n--- 5. Verifying Completed Status & Download URL ---');
-  const completedStatusRes = await app.request(`/api/v1/guest/astrology/reports/${jobId}`, {
+  const completedStatusRes = await app.request(`/api/v1/public/astrology/reports/${jobId}`, {
     method: 'GET',
     headers: authHeaders,
   });

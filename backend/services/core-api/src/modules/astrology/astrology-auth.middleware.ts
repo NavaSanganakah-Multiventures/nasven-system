@@ -12,7 +12,7 @@ import { CryptoEngine } from '../../core/security/crypto';
 import { checkUserSession } from '../../middlewares/session-guard';
 import { generateApiKey } from './usage.service';
 
-/** Dummy owner used by the guest namespace; never a real user. */
+/** Dummy owner used by the public calculation namespace; never a real user. */
 export const GUEST_USER_ID = '00000000-0000-0000-0000-000000000000';
 
 export interface AstrologyAuthContext {
@@ -178,7 +178,7 @@ export async function astrologyAuthMiddleware(c: Context, next: Next) {
         error: {
           code: 'MISSING_CREDENTIALS',
           message:
-            'Authentication required. Send Authorization: Bearer <token> or x-api-key. Logged-out visitors can use /api/v1/guest/astrology.',
+            'Authentication required. Send Authorization: Bearer <token> or x-api-key. Logged-out visitors can use /api/v1/public/astrology.',
         },
       },
       401

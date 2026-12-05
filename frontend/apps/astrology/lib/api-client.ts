@@ -26,19 +26,19 @@ export function getCoreApiBaseUrl(): string {
 }
 
 /**
- * Anonymous trial namespace. Logged-out visitors are routed here instead of
+ * Anonymous public namespace. Logged-out visitors are routed here instead of
  * the metered product so the real /api/v1/astrology API always requires a
  * credential. The server enforces 50 calculations / 24h / IP.
  */
-export function getGuestAstroApiBaseUrl(): string {
+export function getPublicAstroApiBaseUrl(): string {
   if (typeof window !== 'undefined') {
-    return process.env.NEXT_PUBLIC_ASTROLOGY_GUEST_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1/guest/astrology';
+    return process.env.NEXT_PUBLIC_ASTROLOGY_PUBLIC_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1/public/astrology';
   }
   const serverOrigin =
     process.env.NASVEN_API_ORIGIN ||
     process.env.INTERNAL_BACKEND_URL ||
     'http://127.0.0.1:3000';
-  return `${serverOrigin.replace(/\/+$/, '')}/api/v1/guest/astrology`;
+  return `${serverOrigin.replace(/\/+$/, '')}/api/v1/public/astrology`;
 }
 
 export const ASTRO_API_BASE_URL = typeof window !== 'undefined' ? '/api/v1/astrology' : 'http://127.0.0.1:3000/api/v1/astrology';
@@ -200,7 +200,7 @@ async function astroFetch(
     ...(options.headers as Record<string, string>),
   };
 
-  let useGuest = false;
+  let usePublic = false;
 
   if (authMode === 'api-key') {
     const key = getApiKey();
@@ -224,13 +224,13 @@ async function astroFetch(
       headers['x-api-key'] = key;
       headers['x-nasven-source'] = 'api';
     } else {
-      // No credential → anonymous trial namespace, never the metered product.
-      useGuest = true;
+      // No credential → anonymous public namespace, never the metered product.
+      usePublic = true;
     }
   }
 
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
-  const baseUrl = useGuest ? getGuestAstroApiBaseUrl() : getAstroApiBaseUrl();
+  const baseUrl = usePublic ? getPublicAstroApiBaseUrl() : getAstroApiBaseUrl();
   const url = `${baseUrl}${cleanPath}`;
   return fetch(url, { ...options, headers });
 }

@@ -18,7 +18,7 @@ import { hostingRouter } from './modules/hosting/hosting.routes';
 import { subscriptionRouter } from './modules/subscriptions/subscription.routes';
 import { settingsRouter } from './modules/settings/settings.routes';
 import { astrologyRouter } from './modules/astrology/astrology.routes';
-import { astrologyGuestRouter } from './modules/astrology/astrology.guest.routes';
+import { astrologyPublicRouter } from './modules/astrology/astrology.public.routes';
 import { yagyaRouter } from './modules/yagya/yagya.routes';
 import { integrationsRouter } from './modules/integrations/integrations.routes';
 import { vedicOsRouter } from './modules/vedic-os/vedic-os.routes';
@@ -104,6 +104,7 @@ app.get('/health', async (c) => {
 // Standardized Modular REST API Routing Protocol
 app.route('/api/v1/auth', authRouter);
 app.route('/api/v1/storage', storageRouter);
+app.route('/api/v1/public/astrology', astrologyPublicRouter);
 app.route('/api/v1/public', publicRouter);
 app.route('/api/v1/ai', aiRouter);
 app.route('/api/v1/jobs', jobsRouter);
@@ -112,7 +113,6 @@ app.route('/api/v1/hosting', hostingRouter);
 app.route('/api/v1/subscriptions', subscriptionRouter);
 app.route('/api/v1/settings', settingsRouter);
 app.route('/api/v1/astrology', astrologyRouter);
-app.route('/api/v1/guest/astrology', astrologyGuestRouter);
 app.route('/api/v1/yagya', yagyaRouter);
 app.route('/api/v1/integrations', integrationsRouter);
 app.route('/api/v1/vedic-os', vedicOsRouter);

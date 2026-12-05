@@ -5,7 +5,7 @@
  * Enhanced with authentic Parashari, Jaimini, KP, Tajika & Muhurta engines.
  *
  * Every calculation route here requires a real credential (Bearer JWT or
- * x-api-key). Logged-out visitors use the separate /api/v1/guest/astrology
+ * x-api-key). Logged-out visitors use the public /api/v1/public/astrology
  * namespace instead, so this product API can never be called anonymously.
  *
  * Rule 12 compliant: Sub-250 lines.
@@ -43,7 +43,7 @@ astrologyRouter.get('/kundli', astrologyUserMiddleware, AstrologyKundliControlle
 astrologyRouter.delete('/kundli/:id', astrologyUserMiddleware, AstrologyKundliController.remove);
 
 // Calculation routes — strict: x-api-key OR Bearer JWT + monthly quota.
-// No credential → 401 MISSING_CREDENTIALS (guest traffic uses /api/v1/guest).
+// No credential → 401 MISSING_CREDENTIALS (anonymous tools use /api/v1/public).
 registerCalculationRoutes(astrologyRouter, astrologyAuthMiddleware);
 
 // Consultancy & Appointment Bookings (Guest + Authenticated + Superadmin)

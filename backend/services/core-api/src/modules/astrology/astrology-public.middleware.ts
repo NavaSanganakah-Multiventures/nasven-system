@@ -1,11 +1,12 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Astrology NASA Module — Guest Calculation Guard
+ * Astrology NASA Module — Public Calculation Guard
  *
- * Deliberately separate from astrologyAuthMiddleware. This middleware never
- * accepts a Bearer token or API key and never touches a real user's quota; it
- * only applies the anonymous trial limit (50 calculations / 24h / IP) before
- * handing the request to the same controllers as the metered product.
+ * Guards the anonymous tool surface inside the public astrology namespace
+ * (/api/v1/public/astrology/*). It never accepts a Bearer token or API key and
+ * never touches a real user's quota; it only applies the anonymous trial limit
+ * (50 calculations / 24h / IP) before handing the request to the same
+ * controllers as the metered product.
  *
  * Rule 12 compliant: Sub-250 lines.
  */
@@ -15,9 +16,9 @@ import { db } from '../../core/db/pool';
 import { resolveIpAddress } from './usage.service';
 import { GUEST_USER_ID, type AstrologyAuthContext } from './astrology-auth.middleware';
 
-const GUEST_DAILY_LIMIT = 50;
+const PUBLIC_DAILY_LIMIT = 50;
 
-export async function astrologyGuestMiddleware(c: Context, next: Next) {
+export async function astrologyPublicMiddleware(c: Context, next: Next) {
   const ip = resolveIpAddress(c);
   const guestRes = await db
     .query<{ count: string }>(
@@ -28,7 +29,7 @@ export async function astrologyGuestMiddleware(c: Context, next: Next) {
     .catch(() => ({ rows: [{ count: '0' }] }));
   const count = Number(guestRes.rows[0]?.count || 0);
 
-  if (count >= GUEST_DAILY_LIMIT) {
+  if (count >= PUBLIC_DAILY_LIMIT) {
     return c.json(
       {
         success: false,

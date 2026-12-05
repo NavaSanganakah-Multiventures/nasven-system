@@ -34,26 +34,26 @@ The homepage (`app/page.tsx`) and `/tools/panchang` read these routes through
 `lib/server-daily.ts` and render the result in the initial HTML. The simplified
 panchang form uses the same route via `calcPublicPanchang()`.
 
-## Guest Trial Namespace (Separate From the Product API)
+## Public Namespace (Read-Only Data + Anonymous Tools)
 Anonymous tool usage never touches the metered `/api/v1/astrology/*` product.
-The browser client routes logged-out calls to a dedicated namespace:
+Both cached data and logged-out calculations live in the same public namespace:
 
 | Caller | Base URL | Guard |
 |---|---|---|
 | Logged-in user (Bearer JWT) | `/api/v1/astrology/*` | monthly dashboard quota |
 | API customer (`x-api-key`) | `/api/v1/astrology/*` | monthly API quota |
-| Logged-out visitor | `/api/v1/guest/astrology/*` | 50 calculations / 24h / IP |
-| Crawler / homepage SSR | `/api/v1/public/astrology/*` | cached read-only, no quota |
+| Logged-out visitor | `/api/v1/public/astrology/*` (POST) | 50 calculations / 24h / IP |
+| Crawler / homepage SSR | `/api/v1/public/astrology/*` (GET) | cached read-only, no quota |
 
 Calling `/api/v1/astrology/*` without a credential returns HTTP 401
-`MISSING_CREDENTIALS`. The guest namespace mounts the same controllers, so
+`MISSING_CREDENTIALS`. The public namespace mounts the same controllers, so
 behaviour is unchanged for visitors, but the product API can never be used
-anonymously and the guest limit stays exactly 50/day/IP
-(`GUEST_LIMIT_REACHED`). The guest namespace does not expose `/kundli`,
+anonymously and the anonymous limit stays exactly 50/day/IP
+(`GUEST_LIMIT_REACHED`). The public namespace does not expose `/kundli`,
 `/auth/*`, billing, consultations or admin routes.
 
 Deployment note: backend and frontend must ship together. The new frontend
-calls `/api/v1/guest/astrology/*`, and the new backend stops accepting
+calls `/api/v1/public/astrology/*`, and the new backend stops accepting
 anonymous calls on `/api/v1/astrology/*`.
 
 ## Optional GitHub Secrets for Instant Indexing APIs
