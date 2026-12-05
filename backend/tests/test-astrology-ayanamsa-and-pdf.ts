@@ -4,8 +4,8 @@
  * Verifies that:
  * 1. Ayanamsa system selection (Lahiri, Raman, KP, Yukteshwar, Sayana) computes accurate sidereal offsets.
  * 2. Geocentric (Earth-center) vs Topocentric (surface parallax) calculations operate accurately.
- * 3. POST /api/v1/astrology/astro returns customized ayanamsa and coordinate frame metadata.
- * 4. POST /api/v1/astrology/reports/deep dispatches PDF generation to heavy worker (HTTP 202).
+ * 3. POST /api/v1/public/astrology/astro returns customized ayanamsa and coordinate frame metadata.
+ * 4. POST /api/v1/public/astrology/reports/deep dispatches PDF generation to heavy worker (HTTP 202).
  * 5. Worker callback registers generated PDF in media_files and streams via public storage proxy.
  */
 
@@ -78,10 +78,10 @@ async function run() {
   // ---------------------------------------------------------------------------
   // Part 3: API Planetary Calculations with Ayanamsa & Coordinate Parameters
   // ---------------------------------------------------------------------------
-  console.log('\n--- 3. Testing POST /api/v1/astrology/astro with Parameters ---');
+  console.log('\n--- 3. Testing POST /api/v1/public/astrology/astro with Parameters ---');
 
   // Test 3.1: Default call (Lahiri + Geocentric)
-  const defaultRes = await app.request('/api/v1/astrology/astro', {
+  const defaultRes = await app.request('/api/v1/public/astrology/astro', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -118,7 +118,7 @@ async function run() {
   );
 
   // Test 3.2: Custom Raman Ayanamsa + Topocentric
-  const customRes = await app.request('/api/v1/astrology/astro', {
+  const customRes = await app.request('/api/v1/public/astrology/astro', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -151,7 +151,7 @@ async function run() {
   // Part 4: Deep Report & Asynchronous PDF Generation Pipeline
   // ---------------------------------------------------------------------------
   console.log('\n--- 4. Testing Deep Report & Async PDF Export ---');
-  const reportRes = await app.request('/api/v1/astrology/reports/deep', {
+  const reportRes = await app.request('/api/v1/public/astrology/reports/deep', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

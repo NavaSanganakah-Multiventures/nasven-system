@@ -9,7 +9,8 @@
 All calculation endpoints support:
 - **Dashboard & Cross-App Portal:** `Authorization: Bearer <access_token>` header (or cross-domain SSO cookie). Attributed as `source: 'dashboard'` and consumes the user's monthly `dashboard_limit` (100 calculations/month on Free tier). Also supports optional explicit header `x-nasven-source: dashboard`.
 - **External Public API:** `x-api-key: <api_key>` header (without Bearer token, or with `x-nasven-source: api`). Attributed as `source: 'api'` and consumes the user's monthly `api_limit` (50 calls/month on Free tier).
-- **Public Guest Access:** Portal visitors without credentials receive an IP-rate-limited guest quota (50 calculations/day per IP) for basic calculators (Panchang, Kundli, Reverse, etc.). Exceeding guest quota returns HTTP 429 (`GUEST_LIMIT_REACHED`).
+- **Public Guest Access (same public namespace):** Anonymous visitors must call `https://api.nasven.com/api/v1/public/astrology/*`, not `/api/v1/astrology/*`. The public namespace runs the same calculators behind an IP-rate-limited quota (50 calculations/day per IP) and never touches a real user's account or quota. Exceeding it returns HTTP 429 (`GUEST_LIMIT_REACHED`). Calling the metered `/api/v1/astrology/*` calculation routes without a credential returns HTTP 401 (`MISSING_CREDENTIALS`).
+- **Public Read-Only Data:** `GET /api/v1/public/astrology/panchang` and `GET /api/v1/public/astrology/muhurat/today` are cached, unauthenticated, read-only endpoints for the website and crawlers (no quota, no DB writes).
 
 ### CORS & Origin Security Policy
 - Official domains (`*.nasven.com`, `*.navasanganakah.com`, `*.yagyaashram.com`), local loopbacks (`localhost`, `127.0.0.1`), and cloud preview environments (`*.run.app`, `*.googleusercontent.com`, `*.usercontent.goog`) are whitelisted.

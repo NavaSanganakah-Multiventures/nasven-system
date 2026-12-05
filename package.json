@@ -22,6 +22,8 @@
     "test:otp-redaction": "tsx backend/tests/test-otp-log-redaction.ts",
     "test:org-hygiene": "tsx backend/tests/test-org-hygiene.ts",
     "test:public-site": "tsx backend/tests/test-public-site-api.ts",
+    "test:public-astrology": "tsx backend/tests/test-public-astrology-api.ts",
+    "test:astrology-public-isolation": "tsx backend/tests/test-astrology-public-isolation.ts",
     "test:mobile-sync": "tsx backend/tests/test-mobile-sync.ts",
     "flag:test-orgs": "tsx backend/scripts/flag-test-orgs.ts",
     "test:ai-providers": "tsx backend/tests/test-ai-providers.ts",

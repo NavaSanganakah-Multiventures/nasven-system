@@ -2,7 +2,7 @@
 // Har calculation endpoint ka typed wrapper. UI sirf in functions ko bulata hai.
 // भविष्य की अलग गणित सेवा yahin integrate hogi (api-client base badal kar).
 
-import { astroCall, astroFetchRaw } from './api-client';
+import { astroCall, astroFetchRaw, publicCall } from './api-client';
 import type {
   ApiEnvelope,
   AstroResult,
@@ -52,6 +52,25 @@ export const calcDasha = (input: BirthInput & { targetDate?: string; currentMaha
 
 export const calcPanchang = (input: BirthInput) =>
   astroCall<PanchangResult>('/panchang', { method: 'POST', body: JSON.stringify(input) });
+
+/**
+ * Public panchang — no login, no API key, no guest quota.
+ * Used by the simplified panchang form; the server caches the response.
+ */
+export const calcPublicPanchang = (input: {
+  date?: string;
+  lat?: number;
+  lon?: number;
+  tz?: number;
+}) => {
+  const params = new URLSearchParams();
+  if (input.date) params.set('date', input.date);
+  if (typeof input.lat === 'number') params.set('lat', String(input.lat));
+  if (typeof input.lon === 'number') params.set('lon', String(input.lon));
+  if (typeof input.tz === 'number') params.set('tz', String(input.tz));
+  const query = params.toString();
+  return publicCall<PanchangResult>(`/public/astrology/panchang${query ? `?${query}` : ''}`);
+};
 
 export const calcGochar = (input: BirthInput & { targetDate?: string }) =>
   astroCall<GocharResult>('/gochar', { method: 'POST', body: JSON.stringify(input) });

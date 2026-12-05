@@ -1,4 +1,4 @@
-import { getAstroApiBaseUrl } from '@/lib/api-client';
+import { getCoreApiBaseUrl, getPublicAstroApiBaseUrl } from '@/lib/api-client';
 import { DEFAULT_DELHI_COORDS, getIstDateInfo } from '@/lib/seo';
 import type { EphemerisBodyRow } from '@/lib/tools';
 import type { ApiEnvelope, PanchangResult, RainPrediction } from '@/lib/types';
@@ -38,7 +38,7 @@ export interface SaptNadiRow {
 
 async function postServerAstro<T>(path: string, body: Record<string, unknown>): Promise<T | null> {
   try {
-    const res = await fetch(`${getAstroApiBaseUrl()}${path}`, {
+    const res = await fetch(`${getPublicAstroApiBaseUrl()}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -61,25 +61,63 @@ async function postServerAstro<T>(path: string, body: Record<string, unknown>): 
   }
 }
 
-export async function fetchTodayDelhiPanchang(): Promise<PanchangResult | null> {
-  const { year, month, day } = getIstDateInfo();
-  return postServerAstro<PanchangResult>('/panchang', {
-    year,
-    month,
-    day,
-    hour: 6,
-    minute: 0,
-    ...DEFAULT_DELHI_COORDS,
+/**
+ * Reads the public, unauthenticated, edge-cached astrology namespace.
+ * This is deliberately not the metered `/api/v1/astrology/*` product: it needs
+ * no credentials, writes nothing and cannot exhaust a guest quota.
+ */
+async function getServerPublic<T>(path: string): Promise<T | null> {
+  try {
+    // Do not let Next cache a transient 404 from a not-yet-deployed API.
+    // The public endpoint carries its own CDN Cache-Control, so the edge
+    // absorbs repeat traffic even though this fetch is uncached.
+    const res = await fetch(`${getCoreApiBaseUrl()}${path}`, {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) {
+      console.error(`[server-daily] public ${path} returned HTTP ${res.status}`);
+      return null;
+    }
+    const json = (await res.json()) as Partial<ApiEnvelope<T>> | null;
+    if (!json || typeof json !== 'object' || !json.success || !json.data) {
+      console.error(`[server-daily] public ${path} returned unexpected envelope`);
+      return null;
+    }
+    return json.data;
+  } catch (err) {
+    console.error(`[server-daily] public ${path} failed:`, err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+function publicQuery(isoDate: string, coords = DEFAULT_DELHI_COORDS): string {
+  const params = new URLSearchParams({
+    date: isoDate,
+    lat: String(coords.latitude),
+    lon: String(coords.longitude),
+    tz: String(coords.timezoneOffset),
   });
+  return params.toString();
+}
+
+export async function fetchTodayDelhiPanchang(): Promise<PanchangResult | null> {
+  const { isoDate } = getIstDateInfo();
+  return getServerPublic<PanchangResult>(
+    `/public/astrology/panchang?${publicQuery(isoDate)}`
+  );
+}
+
+export async function fetchTodayDelhiMuhurat(): Promise<AdvancedMuhurtaData | null> {
+  const { isoDate } = getIstDateInfo();
+  return getServerPublic<AdvancedMuhurtaData>(
+    `/public/astrology/muhurat/today?${publicQuery(isoDate)}`
+  );
 }
 
 export async function fetchTodayDelhiChoghadiya(): Promise<AdvancedMuhurtaData | null> {
-  const { year, month, day } = getIstDateInfo();
-  return postServerAstro<AdvancedMuhurtaData>('/muhurat/advanced', {
-    year,
-    month,
-    day,
-  });
+  return fetchTodayDelhiMuhurat();
 }
 
 export async function fetchTodayDelhiEphemeris(): Promise<{

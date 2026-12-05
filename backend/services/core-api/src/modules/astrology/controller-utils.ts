@@ -4,7 +4,7 @@
  */
 
 import { Context } from 'hono';
-import { AstrologyAuthContext } from './astrology-auth.middleware';
+import { AstrologyAuthContext, GUEST_USER_ID } from './astrology-auth.middleware';
 import { logApiUsage, logCalculationHistory, resolveIpAddress } from './usage.service';
 
 export function ok(c: Context, data: unknown, status = 200): Response {
@@ -31,7 +31,7 @@ export function logCalculation(
 ): void {
   const authCtx = authCtxOf(c);
   const ip = resolveIpAddress(c);
-  if (authCtx && authCtx.userId !== '00000000-0000-0000-0000-000000000000') {
+  if (authCtx && authCtx.userId !== GUEST_USER_ID) {
     logApiUsage(authCtx, endpoint, JSON.stringify(requestBody), ip);
   }
 }

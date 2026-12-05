@@ -6,11 +6,21 @@ import PlansSection from '@/components/home/PlansSection';
 import ToolShowcase from '@/components/home/ToolShowcase';
 import TrustPillars from '@/components/home/TrustPillars';
 import { Container } from '@/components/ui/Container';
+import type { PanchangResult } from '@/lib/types';
+import type { AdvancedMuhurtaData } from '@/lib/server-daily';
 
-export default function HomeClient() {
+export default function HomeClient({
+  panchang,
+  muhurat,
+  dateLabel,
+}: {
+  panchang: PanchangResult | null;
+  muhurat: AdvancedMuhurtaData | null;
+  dateLabel: string;
+}) {
   return (
     <main>
-      <HeroSection />
+      <HeroSection panchang={panchang} muhurat={muhurat} dateLabel={dateLabel} />
       <Container className="space-y-14 py-12 sm:space-y-20 sm:py-16">
         <VedicJourneySection />
         <ToolShowcase />

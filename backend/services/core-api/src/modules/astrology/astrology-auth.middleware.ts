@@ -10,7 +10,10 @@ import { Context, Next } from 'hono';
 import { db } from '../../core/db/pool';
 import { CryptoEngine } from '../../core/security/crypto';
 import { checkUserSession } from '../../middlewares/session-guard';
-import { generateApiKey, resolveIpAddress } from './usage.service';
+import { generateApiKey } from './usage.service';
+
+/** Dummy owner used by the public calculation namespace; never a real user. */
+export const GUEST_USER_ID = '00000000-0000-0000-0000-000000000000';
 
 export interface AstrologyAuthContext {
   userId: string;
@@ -169,38 +172,21 @@ export async function astrologyAuthMiddleware(c: Context, next: Next) {
       source: 'api',
     };
   } else {
-    const ip = resolveIpAddress(c);
-    const guestRes = await db.query<{ count: string }>(
-      `SELECT COUNT(*) AS count FROM astrology_calculation_history WHERE ip_address = $1 AND created_at >= NOW() - INTERVAL '24 hours'`,
-      [ip]
-    ).catch(() => ({ rows: [{ count: '0' }] }));
-    const count = Number(guestRes.rows[0]?.count || 0);
-
-    if (count >= 50) {
-      return c.json(
-        {
-          success: false,
-          error: {
-            code: 'GUEST_LIMIT_REACHED',
-            message: 'निःशुल्क अतिथि गणना सीमा समाप्त हो गई है। कृपया असीमित गणना हेतु लॉगिन करें।',
-          },
+    return c.json(
+      {
+        success: false,
+        error: {
+          code: 'MISSING_CREDENTIALS',
+          message:
+            'Authentication required. Send Authorization: Bearer <token> or x-api-key. Logged-out visitors can use /api/v1/public/astrology.',
         },
-        429
-      );
-    }
-
-    authCtx = {
-      userId: '00000000-0000-0000-0000-000000000000',
-      planType: 'free',
-      apiKeyId: null,
-      source: 'dashboard',
-    };
+      },
+      401
+    );
   }
 
-  if (authCtx.userId !== '00000000-0000-0000-0000-000000000000') {
-    const quotaError = await enforceQuota(c, authCtx);
-    if (quotaError) return quotaError;
-  }
+  const quotaError = await enforceQuota(c, authCtx);
+  if (quotaError) return quotaError;
 
   c.set('astrologyAuth', authCtx);
   await next();

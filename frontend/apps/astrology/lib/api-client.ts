@@ -25,6 +25,22 @@ export function getCoreApiBaseUrl(): string {
   return `${serverOrigin.replace(/\/+$/, '')}/api/v1`;
 }
 
+/**
+ * Anonymous public namespace. Logged-out visitors are routed here instead of
+ * the metered product so the real /api/v1/astrology API always requires a
+ * credential. The server enforces 50 calculations / 24h / IP.
+ */
+export function getPublicAstroApiBaseUrl(): string {
+  if (typeof window !== 'undefined') {
+    return process.env.NEXT_PUBLIC_ASTROLOGY_PUBLIC_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1/public/astrology';
+  }
+  const serverOrigin =
+    process.env.NASVEN_API_ORIGIN ||
+    process.env.INTERNAL_BACKEND_URL ||
+    'http://127.0.0.1:3000';
+  return `${serverOrigin.replace(/\/+$/, '')}/api/v1/public/astrology`;
+}
+
 export const ASTRO_API_BASE_URL = typeof window !== 'undefined' ? '/api/v1/astrology' : 'http://127.0.0.1:3000/api/v1/astrology';
 export const CORE_API_BASE_URL = typeof window !== 'undefined' ? '/api/v1' : 'http://127.0.0.1:3000/api/v1';
 
@@ -184,6 +200,8 @@ async function astroFetch(
     ...(options.headers as Record<string, string>),
   };
 
+  let usePublic = false;
+
   if (authMode === 'api-key') {
     const key = getApiKey();
     if (key) {
@@ -205,11 +223,14 @@ async function astroFetch(
     } else if (key) {
       headers['x-api-key'] = key;
       headers['x-nasven-source'] = 'api';
+    } else {
+      // No credential → anonymous public namespace, never the metered product.
+      usePublic = true;
     }
   }
 
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
-  const baseUrl = getAstroApiBaseUrl();
+  const baseUrl = usePublic ? getPublicAstroApiBaseUrl() : getAstroApiBaseUrl();
   const url = `${baseUrl}${cleanPath}`;
   return fetch(url, { ...options, headers });
 }
@@ -303,6 +324,48 @@ export async function astroCall<T>(
         message: err?.message
           ? `नेटवर्क त्रुटि: ${err.message}`
           : 'नेटवर्क त्रुटि — API से सम्पर्क नहीं हो सका। कृपया पुनः प्रयास करें।',
+      },
+    };
+  }
+}
+
+/**
+ * Calls the unauthenticated, cached public API namespace (`/api/v1/public`).
+ * No token, no API key, no quota — safe for SSR, crawlers and logged-out users.
+ */
+export async function publicCall<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<ApiEnvelope<T>> {
+  try {
+    const cleanPath = path.startsWith('/') ? path : `/${path}`;
+    const res = await fetch(`${getCoreApiBaseUrl()}${cleanPath}`, {
+      ...options,
+      headers: { Accept: 'application/json', ...(options.headers as Record<string, string>) },
+    });
+
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      return {
+        success: false,
+        error: {
+          code: data?.error?.code || 'REQUEST_FAILED',
+          message: data?.error?.message || `HTTP Error ${res.status}: ${res.statusText}`,
+        },
+      };
+    }
+    if (data && typeof data === 'object' && 'success' in data) {
+      return data as ApiEnvelope<T>;
+    }
+    return { success: true, data: data as T };
+  } catch (err: any) {
+    return {
+      success: false,
+      error: {
+        code: 'NETWORK_ERROR',
+        message: err?.message
+          ? `नेटवर्क त्रुटि: ${err.message}`
+          : 'नेटवर्क त्रुटि — सार्वजनिक पंचांग से सम्पर्क नहीं हो सका।',
       },
     };
   }
