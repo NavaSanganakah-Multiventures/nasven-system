@@ -66,6 +66,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/pdf-out"
           docker run --rm \
             -e STORAGE_VAULT_PATH=/out \
+            -e PYTHONPATH=/app \
             -v "$RUNNER_TEMP/pdf-out:/out" \
             -v "$PWD/backend/services/heavy-worker/tests:/tests:ro" \
             nasven/heavy-worker:ci \
