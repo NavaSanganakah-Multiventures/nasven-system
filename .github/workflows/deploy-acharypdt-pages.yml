@@ -92,7 +92,7 @@ jobs:
           echo "Zone id found."
 
           # Apex needs a (proxied) record for the edge redirect rule to fire.
-          APEX=$(curl -s -H "$AUTH" "$API/zones/$ZONE_ID/dns_records?name=acharypdt.com&per_page=1" \
+          APEX=$(curl -s -H "$AUTH" "$API/zones/$ZONE_ID/dns_records?name=acharypdt.com&type=A&per_page=1" \
             | jq -r '.result[0].id // empty')
           if [ -z "$APEX" ]; then
             curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" \
@@ -115,8 +115,10 @@ jobs:
             "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/acharypdt/domains" \
             | jq -c '{success, errors, result: .result.status}'
 
-          # Apex -> www permanent redirect (301), preserving path + query
-          RULE='{"action":"redirect","description":"acharypdt.com to www.acharypdt.com","enabled":true,"expression":"(http.host eq \"acharypdt.com\") and (http.request.uri.path matches \"^/(.*)$\")","action_parameters":{"from_url":"https://www.acharypdt.com/$1","preserve_query_string":true,"status_code":301}}'
+          # Apex -> www permanent redirect (301), preserving path + query.
+          # The v4 schema takes from_value.target_url.expression (a string
+          # from_url is rejected: invalid JSON: unknown field "from_url").
+          RULE='{"action":"redirect","description":"acharypdt.com to www.acharypdt.com","enabled":true,"expression":"http.host eq \"acharypdt.com\"","action_parameters":{"from_value":{"preserve_query_string":true,"status_code":301,"target_url":{"expression":"concat(\"https://www.acharypdt.com\", http.request.uri.path)"}}}}'
           RULESET_ID=$(curl -s -H "$AUTH" "$API/zones/$ZONE_ID/rulesets/phases/http_request_dynamic_redirect/entrypoint" \
             | jq -r '.result.id // empty')
           if [ -z "$RULESET_ID" ]; then
