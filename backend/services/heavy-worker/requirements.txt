@@ -1,7 +1,9 @@
-fastapi>=0.110.0
-uvicorn[standard]>=0.28.0
-httpx>=0.27.0
-pydantic>=2.6.0
-reportlab>=4.1.0
-weasyprint>=60.0
-boto3>=1.34.0
+fastapi==0.104.2
+uvicorn[standard]==0.24.0
+starlette==0.27.0
+httpx==0.27.0
+pydantic==2.5.3
+reportlab==4.0.8
+weasyprint==61.2
+boto3==1.34.0
+botocore==1.34.0
