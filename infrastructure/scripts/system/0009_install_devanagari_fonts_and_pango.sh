@@ -43,8 +43,8 @@ fi
 
 WORKER_VENV="$APP_DIR/backend/services/heavy-worker/venv"
 if [ -d "$WORKER_VENV" ]; then
-  echo "[SYSTEM-0009] Ensuring weasyprint is installed in heavy-worker venv..."
-  "$WORKER_VENV/bin/pip" install --quiet weasyprint>=60.0 || true
+  echo "[SYSTEM-0009] Syncing heavy-worker Python dependencies (pinned WeasyPrint/pydyf)..."
+  "$WORKER_VENV/bin/pip" install --quiet -r "$APP_DIR/backend/services/heavy-worker/requirements.txt" || true
 fi
 
 echo "[SYSTEM-0009] DEVANAGARI FONTS & PANGO SHAPING ENGINE INSTALLED SUCCESSFULLY!"

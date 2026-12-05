@@ -101,6 +101,21 @@ async function run() {
       defaultJson.data?.calculationMode === 'geocentric',
     'Default uses Lahiri and Geocentric mode'
   );
+  // The PDF prints "गति" from these fields; they must reach the worker payload.
+  assert(
+    typeof defaultJson.data?.planets?.sun?.dailySpeed === 'number' &&
+      defaultJson.data?.planets?.sun?.isRetrograde === false,
+    'Sun exposes daily speed and is never retrograde'
+  );
+  assert(
+    defaultJson.data?.planets?.moon?.isRetrograde === false,
+    'Moon is never marked retrograde'
+  );
+  assert(
+    defaultJson.data?.planets?.rahu?.isRetrograde === true &&
+      defaultJson.data?.planets?.ketu?.isRetrograde === true,
+    'Rahu and Ketu are always retrograde'
+  );
 
   // Test 3.2: Custom Raman Ayanamsa + Topocentric
   const customRes = await app.request('/api/v1/astrology/astro', {
