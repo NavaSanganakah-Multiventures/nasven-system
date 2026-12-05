@@ -69,6 +69,17 @@ Astrology accounts are 100% harmonized with the central `users` table:
   }
   ```
 
+- **2FA accounts:** when the account has two-factor authentication enabled, a
+  successful password check returns `200 OK` with a challenge instead of a
+  session:
+  ```json
+  { "success": true, "data": { "requiresTwoFactor": true, "twoFactorToken": "...", "method": "EMAIL_OTP", "expiresIn": "5m" } }
+  ```
+  The website must ask for the emailed code and call
+  `POST /api/v1/auth/2fa/verify` with `{ twoFactorToken, code }`; only that
+  response contains `tokens`. A challenge is **not** a login — treating it as
+  one leaves the visitor on a protected page without a session.
+
 ### `GET /api/v1/astrology/profile`
 - **Headers:** `Authorization: Bearer <access_token>`
 - **Status:** `200 OK`

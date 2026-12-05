@@ -309,7 +309,10 @@ export async function refreshAuthSession(): Promise<string | null> {
         }
         return newAccessToken;
       }
-      clearAuthState();
+      // The user may have signed in while this refresh was in flight. Only wipe
+      // state that still belongs to the credential we tried: otherwise a failed
+      // background refresh erases the session a fresh login just created.
+      if (getRefreshToken() === refreshToken) clearAuthState();
       return null;
     } catch {
       return null;
@@ -327,7 +330,8 @@ export async function astroCall<T>(
   authMode: AuthMode = 'auto'
 ): Promise<ApiEnvelope<T>> {
   try {
-    const hadCredential = Boolean(getAccessToken() || getApiKey());
+    const credentialBefore = getAccessToken();
+    const hadCredential = Boolean(credentialBefore || getApiKey());
     let res = await astroFetch(path, options, authMode);
     let data = await res.json().catch(() => null);
 
@@ -357,7 +361,9 @@ export async function astroCall<T>(
         if (code === 'INVALID_API_KEY' || code === 'API_KEY_REVOKED') setApiKey(null);
         res = await astroFetch(path, options, 'anonymous');
         data = await res.json().catch(() => null);
-      } else if (hadCredential) {
+      } else if (hadCredential && getAccessToken() === credentialBefore) {
+        // A login may have replaced the credential while the refresh failed;
+        // in that case the session is new and must survive.
         clearAuthState();
         notifySessionExpired();
       }
