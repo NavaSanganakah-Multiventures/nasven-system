@@ -5,11 +5,11 @@
 > runtime selector (`core/runtime/index.ts`, consolidating adapter checks across
 > `env.ts`, `core/runtime/bindings.ts`, and each adapter `index.ts`) remain **PLANNED**.
 >
-> **Direction (04-12-2026):** `node-vps` is the only production runtime. It runs
-> on the VPS (primary) and on Cloud Run (interim) via the same `server.ts`. The
-> `workers` runtime is **retired but kept buildable** so the code can still be
-> hosted there in an emergency. Moving hosts stays a **configuration change**,
-> never a rewrite.
+> **Direction (08-12-2026):** `node-vps` is the only production runtime. It runs
+> on the VPS as a Docker Compose stack via the same `server.ts`; the database is
+> external Neon (`DATABASE_URL`). Cloud Run is not used. The `workers` runtime is
+> **retired but kept buildable** so the code can still be hosted there in an
+> emergency. Moving hosts stays a **configuration change**, never a rewrite.
 
 ---
 
@@ -17,7 +17,7 @@
 
 | Runtime | Entry | Compute | Database | Storage | Mail | Scheduler |
 |---|---|---|---|---|---|---|
-| `node-vps` (**production**) | `backend/services/core-api/src/server.ts` | PM2 on VPS / Cloud Run container | PostgreSQL (local VPS or managed) | local disk vault / GCS FUSE | SMTP (`nodemailer`) | `setInterval` (+ optional Cloud Scheduler tick) |
+| `node-vps` (**production**) | `backend/services/core-api/src/server.ts` | Docker Compose on VPS | Neon PostgreSQL (`DATABASE_URL`, external) | local disk vault (R2 opt-in) | SMTP (`nodemailer`) | `setInterval` |
 | `workers` (retired, buildable) | `backend/services/core-api/src/worker.ts` | Cloudflare Workers | PostgreSQL via Hyperdrive | R2 | Public SMTP (`mail.workers.ts`) | Cron Trigger (`tick()`) + DB Outbox |
 
 1. Both runtimes serve **the same Hono app** (`src/index.ts`). Business code
@@ -62,7 +62,7 @@ A violation fails CI with the file and line, exactly like Rule 12's line limit.
 ## 4. Node.js compatibility on Workers (legacy path)
 
 > Applies only if the dormant `workers` path is ever revived. Production runs
-> Node directly on the VPS/Cloud Run and does not need these flags.
+> Node in Docker on the VPS and does not need these flags.
 
 1. Set `compatibility_date` to **`2026-08-04` or later** (currently `2026-11-21`).
    From that date Cloudflare enables `nodejs_compat` **and `nodejs_compat_v2`**
@@ -99,8 +99,9 @@ A violation fails CI with the file and line, exactly like Rule 12's line limit.
 1. Next.js applications under `frontend/apps/*` stay **100% standard Next.js**.
 2. Never import Cloudflare-specific runtime APIs directly inside React components
    or route handlers unless cleanly isolated in a server adapter.
-3. `@opennextjs/cloudflare` is attached only at CI deploy time (`deploy-frontend.yml`),
-   preserving zero-rewrite execution via `next build && next start` on Linux VPS.
+3. `@opennextjs/cloudflare` is attached only at CI deploy time
+   (`deploy-frontend.yml`); production frontends run on Cloudflare Workers, not
+   on the VPS.
 
 ## 5. Portability gate (the actual guarantee)
 
@@ -112,42 +113,36 @@ npm run build:worker    # wrangler deploy --dry-run
 ```
 
 1. Both green = the code is portable. One red = it is not, and the PR does not merge.
-2. **Zero-code-change test.** Moving between the two supported hosts may touch
-   exactly three things and nothing else:
-
-   | Change | Cloud Run -> VPS | VPS -> Cloud Run |
-   |---|---|---|
-   | `PLATFORM` env value | `cloud-run` -> `vps` | `vps` -> `cloud-run` |
-   | Connection/config | Cloud SQL/Neon + GCS mount -> local PG + disk vault | the reverse |
-   | DNS | `*.run.app` -> `api.nasven.com` | the reverse |
-
-   `RUNTIME` stays `node-vps` on both hosts. No file is edited. No PR is opened.
-   No commit is made. If a move needs even one line of application code, this
-   rule is violated and the Director must approve it in writing first.
+2. **Zero-code-change test.** A future host move may touch exactly three things
+   and nothing else: the `PLATFORM` env value, the connection/config values
+   (database URL, storage mount, SMTP endpoint) and DNS. `RUNTIME` stays
+   `node-vps`. No file is edited, no PR is opened, no commit is made. If a move
+   needs even one line of application code, this rule is violated and the
+   Director must approve it in writing first.
 3. Selection is explicit and read **once**, in the entry point:
 
    ```
-   RUNTIME=node-vps  -> server.ts   -> adapters/*.node.ts   (production, both hosts)
+   RUNTIME=node-vps  -> server.ts   -> adapters/*.node.ts   (production, VPS)
    RUNTIME=workers   -> worker.ts   -> adapters/*.workers.ts (retired, emergency only)
    ```
 
    Both entries and both adapter sets always exist in `main`. The Workers build
    is kept green so the dormant path never rots, not because it is deployed.
-4. Exactly **one** production code path (`node-vps`). VPS and Cloud Run are two
-   hosts of that path. No third application, no second provider, no forked
-   backend. Two implementations of the same adapter is the maximum the team can
-   test.
+4. Exactly **one** production code path (`node-vps`), running on the VPS. The
+   code stays portable, but no second host is deployed today. No third
+   application, no second provider, no forked backend. Two implementations of
+   the same adapter is the maximum the team can test.
 5. Any PR that breaks one of the two builds must say so in its description and
    name the owner who accepted the loss of portability.
 
 ## 6. What stays on the VPS forever
 
-The API container (VPS or Cloud Run) does not run these, so the VPS is not
+The API container on the VPS does not run these, so the VPS is not
 going away entirely:
 
 1. LiveKit / coturn media (WebRTC).
 2. The Caddy hosting panel (`sudo`, certificate files, Caddyfile apply).
-3. `pg_dump`-based backup scripts (unless Neon's own restore replaces them).
+3. `pg_dump`-based off-site backup scripts for Neon (Neon PITR is the first line of recovery).
 
 These must be reachable from the API as **plain HTTP services**, never as
 in-process code, so that the API itself stays portable.

@@ -5,16 +5,20 @@
 
 ---
 
-## 1. Monorepo Mobile Standard (`mobile/apps/<app_name>`)
+## 1. Mobile Repository Standard
 
-1. **Unified Sovereign Monorepo:**
-   All native and cross-platform mobile applications (Flutter / Pure Dart / SQLite) reside strictly inside the master `nasven-system` monorepo under `mobile/apps/`:
-   - `nasven-astrology-offline` repo (Aditya Anveshan Jyotish — 100% offline ephemeris & consultations)
-   *(Legacy non-Vedic targets `crm_offline` and `books_offline` were never built as apps; their backend sync targets were removed in Phase D1 and their tables were dropped in Phase D4 under Rule 20 §4.2.)*
-2. **Shared Mobile Packages (`mobile/packages/`):**
-   Reusable logic, local SQLite schema sync abstractions, UI components, and protocol adapters reside in `mobile/packages/` to ensure zero code duplication.
-3. **No External App Silos:**
-   Dedicated external mobile repositories are strictly prohibited. Monorepo architecture guarantees atomic versioning, shared CI gates, and instant alignment with backend API schemas.
+1. **Approved external repository (`nasven-astrology-offline`):**
+   The Vedic offline app lives in its own private repository,
+   `NavaSanganakah-Multiventures/nasven-astrology-offline`, with its own CI and
+   release pipeline. It is the single approved external mobile repo.
+2. **Shared contracts stay in the monorepo (`mobile/`):**
+   Reusable sync/API contracts and schema notes that both the app and backend
+   need live under `mobile/packages/` (or `backend/docs/mobile*.md`). The backend
+   side is `backend/services/core-api/src/modules/mobile`.
+3. **New mobile apps default to the monorepo** under `mobile/apps/<app_name>`
+   unless the Director approves a separate repository in writing. A separate
+   repo must still consume the same `/api/v1/mobile/sync/*` contract and pass
+   the same CI gates.
 
 ---
 

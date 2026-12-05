@@ -3,33 +3,44 @@
 ## 1. Release Source
 
 1. Every host deploys **only from `main`** (rule 01). Feature branches never
-   touch production — neither the VPS, Cloud Run, nor the retired Worker.
-2. CI (`deploy-vps.yml`) may auto-deploy from main; manual deploys use
-   `infrastructure/scripts/auto-deploy.sh`.
+   touch production — neither the VPS nor the retired Worker.
+2. CI (`deploy-vps.yml`) auto-deploys the backend from main. A manual backend
+   deploy runs `infrastructure/scripts/docker-deploy.sh`; `auto-deploy.sh` is
+   legacy PM2 and must not be used.
 
-## 2. Fixed Deploy Sequence
+## 2. Fixed Deploy Sequence (Docker on the VPS)
+
+The VPS is a **deploy mirror**, not a development checkout. It runs only the
+Docker Compose backend stack (`api`, `heavy-worker`, `migrate`, `caddy`,
+`cloudflared`); frontends are never built or served there.
 
 ```
-git pull --ff-only origin main   (कभी reset --hard नहीं)
-npm install --legacy-peer-deps
-migrate-db.sh                    (version-tracked, atomic)
-run-scripts.sh                   (unapplied system scripts)
-[frontend builds if changed]     (npm --prefix frontend/apps/<app> run build)
-pm2 restart <process> && pm2 save
-curl health check                (fail = loud error)
+cd "$APP_DIR"
+git config core.fileMode false
+# Discard tracked-file drift left by older deploys. Untracked runtime files
+# such as .env are preserved. This is the ONLY approved reset on the VPS.
+git reset --hard HEAD
+git pull --ff-only origin main
+bash infrastructure/scripts/docker-deploy.sh   # build + migrate + up + health
+curl health check                              # /health must be 200/UP
 ```
 
-1. `git reset --hard` on the VPS is FORBIDDEN — local VPS state may only be
-   discarded through an explicit, approved procedure.
-2. Every deploy ends with the API health check (`/health` must be 200/UP).
-3. A failed step aborts the deploy with a visible error — no `|| true` masking.
+1. Production deploy is `.github/workflows/deploy-vps.yml` →
+   `infrastructure/scripts/docker-deploy.sh`; it is idempotent.
+2. `git reset --hard HEAD` is allowed **only** inside the deploy pipeline and
+   **only** for tracked files; it may not touch `.env` or other untracked
+   runtime state. No operator runs it by hand on the VPS.
+3. The database is external Neon (`DATABASE_URL`); the VPS does not host
+   PostgreSQL. Migrations run in the one-shot `migrate` container.
+4. Every deploy ends with the API health check (`/health` must be 200/UP).
+5. A failed step aborts the deploy with a visible error — no `|| true` masking.
 
 ## 2.1 Legacy Workers Deploy Sequence (`RETIRED` — manual only)
 
-> Since 04-12-2026 the backend runs the same `server.ts` on **Cloud Run
-> (interim)** and the **VPS (primary)**. Do not deploy the Worker unless you are
-> performing an emergency rollback during the cutover window. §2 is the sequence
-> for both supported hosts; only the env file and DNS differ.
+> Since 08-12-2026 production is **VPS Docker only**: Neon is the database and
+> every frontend is on Cloudflare. Google Cloud Run is not used. Do not deploy
+> the Worker unless you are performing an emergency rollback; §2 is the only
+> production sequence.
 
 ```
 gh pr merge (Director only)  →  main
@@ -61,13 +72,11 @@ curl https://api.nasven.com/health   (must be 200/UP)
 
 ## 3. Zero-Downtime & Rollback
 
-1. API restarts under PM2 are rolling per-process; DB migrations must be
+1. Docker Compose restarts containers with healthchecks; DB migrations must be
    backward-compatible (additive) so old code keeps working during rollout.
-2. Rollback = redeploy the previous `main` commit (git revert/revert-PR),
-   then re-run migrations only if the new migration is reversible by design.
-   On Workers, `wrangler rollback` restores the previous version instantly.
-   Cross-runtime rollback is a DNS record: point `api.nasven.com` back to the
-   VPS IP. Target: under 5 minutes, no code revert.
+2. Rollback = redeploy the previous `main` commit (git revert/revert-PR), then
+   re-run migrations only if the new migration is reversible by design. Target:
+   under 5 minutes, no manual host edit.
 3. Before switching traffic between VPS nodes: verify health on the target
    (`vps-verify-sync.ts`), then update Cloudflare DNS — never blind.
 
@@ -82,10 +91,9 @@ curl https://api.nasven.com/health   (must be 200/UP)
    - `@opennextjs/cloudflare` and generated `wrangler.jsonc` are applied strictly
      at CI build time without polluting app source or `package-lock.json`.
    - API URLs come strictly from build/env (`NEXT_PUBLIC_API_BASE`).
-3. **Fallback (VPS PM2 + Caddy — zero code rewrite):**
-   - Static exports (`out/`): served on their fixed loopback ports.
-   - Dynamic Next.js apps (`astrology`, `navasanganakah-site`, `yagya-ashram`,
-     `admin`, etc.): `next build && next start` on fixed internal ports (rule 03).
+3. **No VPS frontend fallback:** the VPS runs backend containers only. A
+   frontend that cannot be deployed as a Cloudflare Worker is a release blocker,
+   not a reason to start PM2 on the VPS.
 
 ## 5. Release Communication
 
