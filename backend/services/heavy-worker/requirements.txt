@@ -4,6 +4,11 @@ starlette==0.27.0
 httpx==0.27.0
 pydantic==2.5.3
 reportlab==4.0.8
-weasyprint==61.2
+# WeasyPrint renders the Devanagari horoscope. pydyf is the PDF backend and its
+# API is not stable across minor versions: 0.11+ removed the constructor
+# arguments WeasyPrint 61 used, which silently broke every horoscope PDF.
+# Keep the pair pinned together and covered by the docker-build smoke test.
+weasyprint==70.0
+pydyf==0.13.0
 boto3==1.34.0
 botocore==1.34.0

@@ -10,6 +10,7 @@ on:
       - 'backend/services/heavy-worker/Dockerfile'
       - 'backend/services/heavy-worker/requirements.txt'
       - 'backend/services/heavy-worker/app/**'
+      - 'backend/services/heavy-worker/tests/**'
       - '.github/workflows/docker-build.yml'
   pull_request:
     paths:
@@ -19,6 +20,7 @@ on:
       - 'backend/services/heavy-worker/Dockerfile'
       - 'backend/services/heavy-worker/requirements.txt'
       - 'backend/services/heavy-worker/app/**'
+      - 'backend/services/heavy-worker/tests/**'
       - '.github/workflows/docker-build.yml'
   workflow_dispatch:
 
@@ -58,3 +60,35 @@ jobs:
           docker logs worker || true
           docker rm -f worker || true
           exit 1
+
+      - name: Render a real horoscope PDF
+        run: |
+          mkdir -p "$RUNNER_TEMP/pdf-out"
+          docker run --rm \
+            -e STORAGE_VAULT_PATH=/out \
+            -v "$RUNNER_TEMP/pdf-out:/out" \
+            -v "$PWD/backend/services/heavy-worker/tests:/tests:ro" \
+            nasven/heavy-worker:ci \
+            python /tests/pdf_smoke.py
+
+          PDF="$(find "$RUNNER_TEMP/pdf-out" -name '*.pdf' -print -quit)"
+          echo "Rendered: $PDF"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils
+          pdfinfo "$PDF" | grep -E '^(Pages|Page size)'
+          pdftotext "$PDF" "$RUNNER_TEMP/horoscope.txt"
+          cat "$RUNNER_TEMP/horoscope.txt"
+          grep -q 'ग्रह' "$RUNNER_TEMP/horoscope.txt"
+          grep -q 'जन्म' "$RUNNER_TEMP/horoscope.txt"
+          pdftoppm -png -r 110 -f 1 -l 1 "$PDF" "$RUNNER_TEMP/horoscope-page"
+
+      - name: Upload rendered horoscope PDF
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: heavy-worker-horoscope-pdf
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/pdf-out/**/*.pdf
+            ${{ runner.temp }}/horoscope.txt
+            ${{ runner.temp }}/horoscope-page*.png

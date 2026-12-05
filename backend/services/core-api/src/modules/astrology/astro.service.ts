@@ -44,6 +44,9 @@ export interface AstroBodyResult {
   nakshatraName: string;
   nakshatra_swami: string;
   bhav: number;
+  /** Daily motion in degrees. Negative means retrograde (vakri). */
+  dailySpeed?: number;
+  isRetrograde?: boolean;
 }
 
 const PLANETS: Array<{ eng: string; hin: string; body: Body }> = [
@@ -117,16 +120,29 @@ export function calculateAstro(input: AstroInput): {
     ...getVedicDetails(lagnaNirayana),
   };
 
+  // Compare with the previous sidereal day to derive speed/retrogression.
+  // Ephemeris already does this; the deep report reused `positions` without
+  // it, so every planet was printed as "मार्गी" in the PDF.
+  const previousTime = new AstroTime(new Date(dateObj.getTime() - 24 * 60 * 60 * 1000));
+
   for (const p of PLANETS) {
     const ecl = getBodyEcliptic(p.body, time, observer, calculationMode);
+    const previous = getBodyEcliptic(p.body, previousTime, observer, calculationMode);
     const sayana = ecl.elon;
     const nirayana = normalizeAngle(sayana - ayanamsa);
+
+    let dailySpeed = sayana - previous.elon;
+    if (dailySpeed < -180) dailySpeed += 360;
+    if (dailySpeed > 180) dailySpeed -= 360;
+    const isRetrograde = dailySpeed < 0 && p.eng !== 'Sun' && p.eng !== 'Moon';
 
     positions[p.eng.toLowerCase()] = {
       name: p.hin,
       sayana,
       nirayana,
       latitude: ecl.elat,
+      dailySpeed,
+      isRetrograde,
       ...getVedicDetails(nirayana),
     };
   }
@@ -138,6 +154,7 @@ export function calculateAstro(input: AstroInput): {
     sayana: rahuSayana,
     nirayana: rahuNirayana,
     latitude: 0,
+    isRetrograde: true,
     ...getVedicDetails(rahuNirayana),
   };
 
@@ -148,6 +165,7 @@ export function calculateAstro(input: AstroInput): {
     sayana: ketuSayana,
     nirayana: ketuNirayana,
     latitude: 0,
+    isRetrograde: true,
     ...getVedicDetails(ketuNirayana),
   };
 

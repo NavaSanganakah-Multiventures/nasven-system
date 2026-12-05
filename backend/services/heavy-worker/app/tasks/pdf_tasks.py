@@ -4,12 +4,15 @@ Heavy PDF Generation Task Runner
 Renders sovereign GST Invoices, Scholar Certificates, and Vedic Reports.
 """
 
+import logging
 import os
 import time
 from pathlib import Path
 from typing import Any, Dict
 from ..config import STORAGE_VAULT_PATH
 from ..services.r2_storage import public_url, upload_file
+
+logger = logging.getLogger("heavy-worker.pdf")
 
 def generate_invoice_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
     """
@@ -86,11 +89,28 @@ def generate_invoice_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[str, Any]
 
 from .astrology_pdf_renderer import render_horoscope_html
 
+# Anything smaller than this cannot contain the report we render (fonts alone
+# are larger). It catches the "PDF exists but is effectively empty" failure.
+MIN_PDF_BYTES = 10 * 1024
+
+def _render_horoscope_pdf(html_content: str, file_path: Path) -> None:
+    """Render the horoscope with WeasyPrint and reject invalid/empty output."""
+    import weasyprint
+
+    weasyprint.HTML(string=html_content).write_pdf(str(file_path))
+
+    size = file_path.stat().st_size if file_path.is_file() else 0
+    if size < MIN_PDF_BYTES:
+        raise RuntimeError(f"WeasyPrint output is too small to be a report ({size} bytes)")
+    with open(file_path, "rb") as rendered:
+        if not rendered.read(5).startswith(b"%PDF-"):
+            raise RuntimeError("WeasyPrint output is not a valid PDF document")
+
 def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
     """
     Renders comprehensive Vedic Astrology Janma Patrika / Horoscope Report PDF.
-    Uses WeasyPrint + Pango for 100% authentic Devanagari text shaping,
-    North Indian Kundli (D1) grid, planetary positions, yogas, doshas & pariharas.
+    Uses WeasyPrint + Pango for authentic Devanagari text shaping, the North
+    Indian Kundli (D1) grid, planetary positions, yogas, doshas & pariharas.
     """
     native_name = payload.get("nativeName", "Seeker")
     vault_dir = Path(STORAGE_VAULT_PATH) / "public" / "astrology_reports"
@@ -98,44 +118,18 @@ def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[
     file_name = f"horoscope_{job_id}_{int(time.time())}.pdf"
     file_path = vault_dir / file_name
 
-    # 1. Primary Engine: WeasyPrint with Pango / HarfBuzz Devanagari text shaping
     try:
-        import weasyprint
         html_content = render_horoscope_html(payload)
-        weasyprint.HTML(string=html_content).write_pdf(str(file_path))
-        file_size = os.path.getsize(str(file_path))
+        _render_horoscope_pdf(html_content, file_path)
+        engine = "weasyprint"
     except Exception as exc:
-        # 2. Fallback Engine: ReportLab with basic TrueType canvas if WeasyPrint encounters system issue
-        try:
-            from reportlab.lib.pagesizes import letter
-            from reportlab.pdfgen import canvas
-            from reportlab.pdfbase import pdfmetrics
-            from reportlab.pdfbase.ttfonts import TTFont
-            import glob
+        logger.exception("Astrology PDF rendering failed for job %s", job_id)
+        # The previous ReportLab fallback could not shape Devanagari and emitted
+        # a one-line "PDF" that still looked successful. A visible FAILED job is
+        # safer than serving a broken horoscope.
+        raise RuntimeError(f"Astrology PDF rendering failed: {exc}") from exc
 
-            font_candidates = glob.glob("/usr/share/fonts/**/*.ttf", recursive=True)
-            deva_font = next((f for f in font_candidates if any(x in f.lower() for x in ["gargi", "lohit", "nakula", "sahadeva"])), None)
-            font_name = "Helvetica"
-            if deva_font:
-                try:
-                    pdfmetrics.registerFont(TTFont("DevanagariFallback", deva_font))
-                    font_name = "DevanagariFallback"
-                except Exception:
-                    pass
-
-            c = canvas.Canvas(str(file_path), pagesize=letter)
-            c.setFont(font_name, 14)
-            c.drawString(50, 750, f"NAVASANGANAKAH NASVEN - {native_name}")
-            c.setFont(font_name, 10)
-            c.drawString(50, 720, f"Astrology Janma Patrika: {payload.get('dob', '')} {payload.get('tob', '')}")
-            c.save()
-            file_size = os.path.getsize(str(file_path))
-        except Exception:
-            raw_content = f"%PDF-1.4\n% NASVEN Sovereign Vedic Horoscope: {native_name}\n%%EOF"
-            with open(file_path, "w", encoding="utf-8") as f:
-                f.write(raw_content)
-            file_size = len(raw_content)
-
+    file_size = os.path.getsize(str(file_path))
     storage_key = f"public/astrology_reports/{file_name}"
     uploaded = upload_file(file_path, storage_key)
 
@@ -146,6 +140,7 @@ def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[
         "native_name": native_name,
         "storage_key": storage_key,
         "is_public": True,
+        "engine": engine,
         "storage_driver": "cloudflare_r2" if uploaded else "vps_local_disk",
         "download_url": public_url(storage_key) or f"/api/v1/storage/public/{file_name}",
         "completed_at": time.strftime("%Y-%m-%d %H:%M:%S"),
