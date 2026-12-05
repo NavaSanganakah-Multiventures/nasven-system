@@ -29,6 +29,11 @@ on:
         description: 'Preview name (default: preview-<branch>)'
         type: string
         required: false
+      delete_preview:
+        description: 'Delete the named preview instead of creating it'
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: preview-${{ github.event.pull_request.number || github.ref_name }}
@@ -98,6 +103,7 @@ jobs:
     if: >-
       needs.resolve.outputs.has_apps == 'true' &&
       github.event.action != 'closed' &&
+      !(github.event_name == 'workflow_dispatch' && inputs.delete_preview) &&
       (github.event_name != 'pull_request' ||
        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
@@ -247,10 +253,11 @@ jobs:
     name: Delete Preview (${{ matrix.app }})
     needs: resolve
     if: >-
-      github.event_name == 'pull_request' &&
-      github.event.action == 'closed' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      needs.resolve.outputs.has_apps == 'true'
+      needs.resolve.outputs.has_apps == 'true' &&
+      ((github.event_name == 'pull_request' &&
+        github.event.action == 'closed' &&
+        github.event.pull_request.head.repo.full_name == github.repository) ||
+       (github.event_name == 'workflow_dispatch' && inputs.delete_preview))
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -259,7 +266,7 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v7
@@ -270,13 +277,19 @@ jobs:
         working-directory: frontend/apps/${{ matrix.app }}
         env:
           APP: ${{ matrix.app }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PREVIEW_NAME: >-
+            ${{ github.event_name == 'workflow_dispatch'
+                && (inputs.preview_name || format('preview-{0}', github.ref_name))
+                || format('pr-{0}', github.event.pull_request.number) }}
         run: |
+          name="$(printf '%s' "$PREVIEW_NAME" | tr '[:upper:]' '[:lower:]' \
+            | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-31)"
+          name="${name:-preview-manual}"
           . "$GITHUB_WORKSPACE/scripts/frontend/hostname-for.sh"
           host="$(hostname_for "$APP")"
           sed -e "s/__APP__/$APP/g" -e "s|__HOST__|$host|g" \
             "$GITHUB_WORKSPACE/infrastructure/cloudflare/frontend-worker.template.jsonc" > wrangler.jsonc
-          npx --yes wrangler@latest preview delete --name "pr-$PR_NUMBER" --skip-confirmation \
-            || echo "no preview for $APP (already gone)"
+          npx --yes wrangler@latest preview delete --name "$name" --skip-confirmation \
+            || echo "no preview '$name' for $APP (already gone)"
