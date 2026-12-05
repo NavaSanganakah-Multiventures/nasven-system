@@ -1,46 +1,55 @@
 # Rule 03 — Infrastructure & VPS (आधारभूत ढांचा)
 
-## 0. Runtime Split (प्राथमिक: VPS, अंतरिम: Cloud Run)
+## 0. Runtime Split (VPS backend, Cloudflare frontends)
 
-1. **Primary runtime is our own Linux VPS** (`server.ts`, `RUNTIME=node-vps`,
-   PM2 + Caddy). Google Cloud Run is the **interim host of the same Node
-   process**; it is not a second application and needs no code fork. See Rule 18
-   for the adapter law and `infrastructure/DEPLOYMENT-PORTABILITY.md`.
-2. **The backend Cloudflare Worker is retired** (04-12-2026): `worker.ts` and the
+1. **The VPS runs the backend only** — a Docker Compose stack (`api`,
+   `heavy-worker`, `migrate`, `caddy`, `cloudflared`) built from the same
+   `server.ts` (`RUNTIME=node-vps`). Compose is the production process manager;
+   PM2 is legacy/rollback only. Google Cloud Run is not used.
+2. **The database is external Neon PostgreSQL** (`DATABASE_URL`, TLS). The VPS
+   does not host a production PostgreSQL; the optional `local-db` compose
+   profile is for deliberate offline/debug use only.
+3. **Every frontend is deployed to Cloudflare Workers (OpenNext)** through
+   `deploy-frontend.yml`. The VPS never builds, serves or reverse-proxies a
+   frontend; there is no PM2 frontend entry and no frontend port.
+4. **The backend Cloudflare Worker is retired** (04-12-2026): `worker.ts` and the
    `workers` adapters stay dormant/buildable, but production must not deploy
    them. `deploy-worker.yml` is manual-only and has no `api.nasven.com` route.
-3. **The VPS is also the home of what the API container cannot do:** LiveKit/coturn
+5. **The VPS is also the home of what the API container cannot do:** LiveKit/coturn
    media, the Caddy hosting panel, `pg_dump` backups, and the Linux Python
    `WeasyPrint` heavy worker (port 8000). It must stay deployable from `main` at
    all times — never left to rot, while astrology/IKS user flows must NOT fail or
    stall if port 8000 is inactive (Rule 18).
-4. Every new service must state which runtime it runs on. A service that runs on
+6. Every new service must state which runtime it runs on. A service that runs on
    neither is not production code.
 
 ## 1. One Repo, One Stack
 
 1. Everything lives in the single monorepo: `backend/`, `frontend/apps/*`,
-   `infrastructure/`, `rules/`, `plan/`. No parallel external repos for code
-   that serves production (historical repos are archived after integration).
-2. New frontend app = `frontend/apps/<name>/` with: package.json named
-   `@nasven/<name>`, `MODULE_GUIDE.md`, PM2 ecosystem entry, hosting-panel
-   domain entry — all four, always.
+   `infrastructure/`, `rules/`, `plan/`. The offline astrology app is the single
+   approved external repo (`nasven-astrology-offline`); historical repos are
+   archived after integration.
+2. New backend service = a `docker-compose.yml` service with a healthcheck.
+   New frontend app = `frontend/apps/<name>/` with package.json named
+   `@nasven/<name>`, `MODULE_GUIDE.md`, a `deploy-frontend.yml` target and a
+   Cloudflare hostname — no PM2 entry and no VPS port.
 
-## 2. Fixed Port Topology (स्थिर तालिका)
+## 2. Fixed Port Topology (VPS)
 
-| Port | Service | Domain |
-| ---- | ------- | ------ |
-| 3000 | Core API (Hono) | api.nasven.com |
-| 3001 | NASVEN site (static) | www.nasven.com |
-| 3002 | NAVASANGANAKAH site | www.navasanganakah.com |
-| 3100 | Admin console | admin.nasven.com |
-| 3104 | Astrology | astrology.nasven.com |
-| 3105 | Yagya Ashram site | www.yagyaashram.com |
-| 7880 | LiveKit | livekit.nasven.com |
-| 8000 | Python Heavy Worker | internal (127.0.0.1:8000) |
+| Port | Service | Exposure |
+| ---- | ------- | -------- |
+| 3000 | Core API (Docker `api`) | 127.0.0.1; public via cloudflared → api.nasven.com |
+| 7880 | LiveKit | 127.0.0.1; proxied by Caddy/panel |
+| 8000 | Python Heavy Worker (Docker) | 127.0.0.1 only |
+| 80/443 | Caddy (Docker, host network) | panel-managed domains |
+| 22 | SSH | direct VPS static IP only |
 
-All Node services bind `127.0.0.1` only. Adding a port requires updating this
-file, the PM2 ecosystem, the hosting panel domain, and the firewall in one PR.
+Frontend hostnames (`www.nasven.com`, `admin.nasven.com`, `astrology.nasven.com`,
+`www.navasanganakah.com`, `www.yagyaashram.com`) are **Cloudflare Worker
+routes**, not VPS ports. All backend Node/Python services bind `127.0.0.1` (or
+the Docker network) only. Adding a VPS port requires updating this file and
+`docker-compose.yml` in one PR; adding a frontend hostname belongs to the
+Cloudflare deploy config.
 
 ## 3. Caddy & Hosting Panel (एकमात्र तरीका)
 
@@ -48,27 +57,31 @@ file, the PM2 ecosystem, the hosting panel domain, and the firewall in one PR.
    `hosting_domains` table. Never edit `/etc/caddy/Caddyfile` by hand.
 2. Domain lifecycle: add domain (panel) → upload Origin CA cert (panel) →
    **Apply** → Caddy validates, installs and reloads via the scoped helper.
-3. Redirects (`nasven.com → www.nasven.com`) are panel-managed
-   (`redirect_to`), never hard-coded in files.
+3. Redirects for **Cloudflare-hosted** domains (`nasven.com → www.nasven.com`)
+   are Cloudflare Worker/route rules; redirects for **panel-managed** domains
+   remain `redirect_to` in `hosting_domains`. Never hard-code either in files.
 
 ### 3.1 Canonical Apex-to-WWW Redirection Law (कैनोनिकल Apex-से-WWW रीडायरेक्शन नियम)
 
 1. **Naked/Apex Root Domains (`domain.com`):**
    - Every naked/root apex domain without a subdomain (e.g. `nasven.com`, `navasanganakah.com`, `yagyaashram.com`) MUST ALWAYS permanently redirect (`HTTP 301`) to its canonical `www.` counterpart (`www.nasven.com`, `www.navasanganakah.com`, `www.yagyaashram.com`).
-   - In table `hosting_domains`, the apex record MUST specify `redirect_to = 'www.<domain>'`.
+   - For a Cloudflare-hosted domain this is a Worker/route redirect; for a panel-managed domain the apex record MUST specify `redirect_to = 'www.<domain>'`.
 2. **Canonical Service Host (`www.domain.com`):**
-   - The actual frontend application or static portal strictly binds and serves traffic on `www.domain.com` (`redirect_to = NULL`, reverse proxied to its dedicated internal loopback port).
+   - The frontend is served on `www.domain.com` by its Cloudflare Worker (preferred) or, for a panel-managed legacy app, by Caddy on a dedicated internal loopback port (`redirect_to = NULL`). The VPS runs no frontend.
 3. **Subdomains Exemption:**
    - Dedicated application subdomains (e.g. `api.nasven.com`, `admin.nasven.com`, `astrology.nasven.com`, `livekit.nasven.com`) do NOT use `www.` and serve traffic directly on their designated subdomains.
 
-## 4. Process Management (PM2) — fallback runtime only
+## 4. Process Management (Docker Compose)
 
-1. Production processes run under PM2 (`ecosystem.config.js`) with fixed names:
-   `nasven-core-api`, `nasven-heavy-worker`, `nasven-site`, `navasanganakah-site`,
-   `nasven-admin-portal`, `nasven-app-astrology`, `nasven-app-yagya-ashram`.
-2. `pm2 save` after every change; processes survive reboot via `pm2 startup`.
-3. Caddy runs under systemd when available; PM2 fallback only when systemd is
-   unavailable (key permissions stay `root:caddy 640` either way).
+1. Production backend processes run as Docker Compose services in
+   `docker-compose.yml`: `api`, `heavy-worker`, `migrate` (one-shot), `caddy`,
+   `cloudflared`. PM2 is legacy/rollback only and must contain no frontend
+   entries.
+2. `deploy-vps.yml` runs `infrastructure/scripts/docker-deploy.sh`, which builds
+   the images, runs migrations in the one-shot `migrate` container, starts the
+   stack and verifies local + public health.
+3. Caddy runs in the `caddy` container with host networking so the
+   panel-generated Caddyfile keeps working; TLS keys stay `root:caddy 640`.
 
 ## 5. Provisioning & Bootstrap
 
@@ -82,6 +95,7 @@ file, the PM2 ecosystem, the hosting panel domain, and the firewall in one PR.
 
 ## 6. Backups
 
-1. Nightly `pg_dump` + rclone to R2 (`infrastructure/backups/r2-backup.sh`).
+1. Nightly `pg_dump` of the Neon database plus a storage-vault snapshot,
+   encrypted and uploaded to R2 (`infrastructure/backups/r2-backup.sh`).
 2. A backup is only real after a **restore test**; test monthly.
 3. Storage vault mirroring via lsyncd where replication is configured.

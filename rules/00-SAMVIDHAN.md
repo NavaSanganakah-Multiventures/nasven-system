@@ -14,13 +14,16 @@
 1. **Zero lock-in, not zero vendor.** The rule was never "run on iron"; it is
    "we can leave in a day". Any host is acceptable only if the same code runs on
    our own VPS with a configuration change and no rewrite (Rule 18).
-2. **Primary runtime (04-12-2026 direction):** our own Linux VPS —
-   `server.ts` on Node 20, PM2, local PostgreSQL or managed Postgres, disk vault,
-   SMTP. **Interim host:** Google Cloud Run runs the *same* `server.ts` and the
-   same `RUNTIME=node-vps` adapters; only env, storage endpoint and DNS differ.
-   The backend Cloudflare Worker (`worker.ts`) is **retired** (manual-only
-   legacy, no production domain, no cron). Frontends may still run on
-   Cloudflare Workers/Pages.
+2. **Primary runtime (08-12-2026 direction):** our own Linux VPS runs the
+   backend as a **Docker Compose** stack (`api`, `heavy-worker`, `migrate`,
+   `caddy`, `cloudflared`) from `server.ts` (`RUNTIME=node-vps`). The database is
+   **external Neon PostgreSQL** supplied through `DATABASE_URL`; the VPS does not
+   host a production PostgreSQL. Storage stays on the VPS disk vault by default
+   (Cloudflare R2 is opt-in via `STORAGE_DRIVER`). The backend Cloudflare Worker
+   (`worker.ts`) is **retired** (manual-only legacy, no production domain, no
+   cron); Google Cloud Run is not used in production. **Every frontend** is
+   deployed to **Cloudflare Workers via OpenNext**; no frontend is built, served
+   or process-managed on the VPS.
 3. **The database is PostgreSQL everywhere.** Same SQL, same `$1`
    placeholders, same additive migrations. Changing dialect is a lock-in decision
    and needs a written Director approval.
