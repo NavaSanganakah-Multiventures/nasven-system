@@ -36,19 +36,6 @@ const ASTRO_REFRESH_TOKEN_KEY = 'astrology_nasa_refresh_token';
 const USER_KEY = 'astrology_nasa_user';
 const API_KEY_KEY = 'astrology_nasa_api_key';
 
-/**
- * Fired on this tab whenever auth storage changes. `storage` only fires in
- * other tabs, so without this the UI kept showing a signed-in user after a
- * failed refresh or a local logout.
- */
-export const AUTH_EVENT = 'nasven_auth_event';
-
-function announceAuthChange(): void {
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new Event(AUTH_EVENT));
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Cross-Subdomain SSO Cookie Utilities (*.nasven.com, *.navasanganakah.com)
 // ---------------------------------------------------------------------------
@@ -162,6 +149,19 @@ export const setStoredUser = <T>(user: T | null) => {
   if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
   else localStorage.removeItem(USER_KEY);
 };
+
+/**
+ * Fired on this tab whenever auth storage changes. `storage` only fires in
+ * other tabs, so without this the UI kept showing a signed-in user after a
+ * failed refresh or a local logout.
+ */
+export const AUTH_EVENT = 'nasven_auth_event';
+
+function announceAuthChange(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(AUTH_EVENT));
+  }
+}
 
 export const clearAuthState = () => {
   setAccessToken(null);

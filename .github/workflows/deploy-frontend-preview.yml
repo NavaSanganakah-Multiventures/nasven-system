@@ -190,13 +190,17 @@ jobs:
           url="$(printf '%s\n' "$json" | jq -er '.preview.urls[0] // .deployment.urls[0]')"
           echo "preview_name=$name" >> "$GITHUB_OUTPUT"
           echo "preview_url=$url" >> "$GITHUB_OUTPUT"
-          printf '%s\n' "$url" > preview-url.txt
+          # Name the file after the app. With `merge-multiple` every artifact
+          # used to contain `preview-url.txt`, so the second app overwrote the
+          # first and the PR comment showed only one URL, labelled "preview-url".
+          mkdir -p preview-urls
+          printf '%s\n' "$url" > "preview-urls/${{ matrix.app }}.txt"
 
       - name: Upload the Preview URL
         uses: actions/upload-artifact@v4
         with:
           name: preview-url-${{ matrix.app }}
-          path: frontend/apps/${{ matrix.app }}/preview-url.txt
+          path: frontend/apps/${{ matrix.app }}/preview-urls/${{ matrix.app }}.txt
           retention-days: 1
 
       - name: Summary
