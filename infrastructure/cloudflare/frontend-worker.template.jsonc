@@ -19,6 +19,11 @@
   // not worth the risk.
   "compatibility_flags": ["nodejs_compat"],
 
+  // Previews need a workers.dev URL, but `workers_dev` defaults to false when a
+  // custom-domain route exists. This enables the workers.dev Preview URL only;
+  // the production Worker keeps answering on the custom domain.
+  "preview_urls": true,
+
   // Custom domain, not a route. A route is a pattern the zone has to keep, and
   // on 24-11-2026 the nasven.com and www routes vanished from the zone on their
   // own — no error, no warning, the site simply stopped answering. A custom
@@ -47,5 +52,16 @@
   "vars": {
     "NODE_ENV": "production",
     "NASVEN_API_ORIGIN": "https://api.nasven.com"
+  },
+
+  // Cloudflare Worker Previews (Rule 05 §4.3). `wrangler preview` reads this
+  // block; top-level vars are NOT inherited by a Preview. Values stay identical
+  // because Next.js expects NODE_ENV=production at runtime, but the Preview is
+  // only ever served on its own workers.dev URL — never the custom domain.
+  "previews": {
+    "vars": {
+      "NODE_ENV": "production",
+      "NASVEN_API_ORIGIN": "https://api.nasven.com"
+    }
   }
 }

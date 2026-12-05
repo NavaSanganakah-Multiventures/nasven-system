@@ -192,6 +192,21 @@ nasven-cloudflared-1    running   api.nasven.com tunnel
 Frontends are not deployed here. `deploy-frontend.yml` builds each changed app
 with `@opennextjs/cloudflare` and deploys it to its Cloudflare Worker.
 
+### Preview before production
+
+Every website change is reviewed on a **Cloudflare Preview** first. Opening a PR
+that touches `frontend/apps/**` makes `deploy-frontend-preview.yml` run
+`wrangler preview`; it comments the isolated `workers.dev` URL on the PR. The
+custom domain and live traffic are untouched, and the preview is deleted when
+the PR closes. Manual preview:
+
+```bash
+./scripts/frontend/deploy-worker.sh nasven-site --preview
+./scripts/frontend/deploy-worker.sh nasven-site --preview --name review-1
+```
+
+Production deploys only after merge to `main`.
+
 ---
 
 ## License

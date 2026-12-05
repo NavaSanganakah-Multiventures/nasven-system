@@ -1,0 +1,295 @@
+name: Deploy Frontend Preview (Cloudflare)
+
+# Cloudflare Worker Previews (Wrangler >= 4.135.0) — Rule 05 §4.3.
+#
+# This workflow NEVER runs `wrangler deploy`. Each pull request gets an isolated
+# Preview under the same Worker, served on its own workers.dev URL, with the
+# `previews` block from the branch. The production custom domain and production
+# traffic are never touched.
+#
+# Repository secrets are unavailable to forked pull requests, so the preview
+# job only runs when the PR head is in this repository.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths:
+      - 'frontend/apps/**'
+      - 'frontend/cloudflare/**'
+      - 'scripts/frontend/**'
+      - '.github/workflows/deploy-frontend-preview.yml'
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 'App folder under frontend/apps'
+        type: string
+        required: true
+        default: 'nasven-site'
+      preview_name:
+        description: 'Preview name (default: preview-<branch>)'
+        type: string
+        required: false
+      delete_preview:
+        description: 'Delete the named preview instead of creating it'
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  NASVEN_API_ORIGIN: https://api.nasven.com
+
+jobs:
+  resolve:
+    name: Resolve apps
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+      has_apps: ${{ steps.list.outputs.has_apps }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          # The PR head, not the merge ref: a closed/merged PR may no longer have
+          # a merge ref, and the preview must reflect exactly the branch content.
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+          fetch-depth: 0
+
+      - name: Build the matrix
+        id: list
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          REQUESTED: ${{ inputs.app }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ ! -d "frontend/apps/$REQUESTED" ]; then
+              echo "::error::frontend/apps/$REQUESTED does not exist."
+              exit 1
+            fi
+            list=$(jq -n -c --arg a "$REQUESTED" '[$a]')
+          else
+            git fetch --no-tags origin \
+              "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}" >/dev/null 2>&1 || true
+            changed=$(git diff --name-only "origin/${BASE_REF}...HEAD" -- frontend/apps/ \
+              | awk -F/ 'NF>=3{print $3}' | sort -u)
+            apps=()
+            for a in $changed; do
+              if [ -d "frontend/apps/$a" ] && [ -f "frontend/apps/$a/package.json" ] \
+                && ! grep -qE 'output:\s*["'\'']export["'\'']' "frontend/apps/$a"/next.config.* 2>/dev/null; then
+                apps+=("$a")
+              fi
+            done
+            if [ "${#apps[@]}" -eq 0 ]; then
+              echo "matrix={\"app\":[]}" >> "$GITHUB_OUTPUT"
+              echo "has_apps=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            list=$(printf '%s\n' "${apps[@]}" | jq -R -s -c 'split("\n") | map(select(length > 0))')
+          fi
+          echo "matrix={\"app\":$list}" >> "$GITHUB_OUTPUT"
+          echo "has_apps=true" >> "$GITHUB_OUTPUT"
+
+  preview:
+    name: Deploy Preview (${{ matrix.app }})
+    needs: resolve
+    if: >-
+      needs.resolve.outputs.has_apps == 'true' &&
+      github.event.action != 'closed' &&
+      !(github.event_name == 'workflow_dispatch' && inputs.delete_preview) &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.resolve.outputs.matrix) }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install app dependencies
+        working-directory: frontend/apps/${{ matrix.app }}
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+
+      # Build-time only, exactly like deploy-frontend.yml. wrangler@latest is
+      # required because Previews need >= 4.135.0.
+      - name: Install the Cloudflare adapter
+        working-directory: frontend/apps/${{ matrix.app }}
+        run: npm install --no-save --no-audit --no-fund @opennextjs/cloudflare@latest wrangler@latest
+
+      # `preview_urls: true` only takes effect on `wrangler deploy`, which this
+      # workflow must never run. Enable the workers.dev PREVIEW toggle through
+      # the API instead, preserving the production workers.dev state: custom
+      # domain traffic is never touched and the production URL stays as-is.
+      - name: Ensure workers.dev Preview URLs are enabled
+        env:
+          APP: ${{ matrix.app }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/nasven-web-$APP/subdomain"
+          state="$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api")"
+          printf '%s\n' "$state" | jq -c .
+          enabled="$(printf '%s' "$state" | jq -r '.result.enabled // false')"
+          body="$(jq -nc --argjson enabled "$enabled" '{enabled:$enabled, previews_enabled:true}')"
+          curl -sS -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" --data "$body" "$api" | jq -c .
+
+      - name: Copy the shared OpenNext + wrangler config
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          cp frontend/cloudflare/open-next.config.ts "frontend/apps/$APP/open-next.config.ts"
+          . scripts/frontend/hostname-for.sh
+          host="$(hostname_for "$APP")"
+          sed -e "s/__APP__/$APP/g" -e "s|__HOST__|$host|g" \
+            frontend/cloudflare/wrangler.template.jsonc \
+            > "frontend/apps/$APP/wrangler.jsonc"
+
+      - name: Build the Worker bundle
+        working-directory: frontend/apps/${{ matrix.app }}
+        run: npx opennextjs-cloudflare build
+
+      - name: Create or update the Preview
+        id: preview
+        working-directory: frontend/apps/${{ matrix.app }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PREVIEW_NAME: >-
+            ${{ github.event_name == 'workflow_dispatch'
+                && (inputs.preview_name || format('preview-{0}', github.ref_name))
+                || format('pr-{0}', github.event.pull_request.number) }}
+        run: |
+          set -o pipefail
+          # Sanitize a manual name; CI names (pr-<n>) are already valid.
+          name="$(printf '%s' "$PREVIEW_NAME" | tr '[:upper:]' '[:lower:]' \
+            | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-31)"
+          name="${name:-preview-manual}"
+          output="$(npx wrangler preview --name "$name" --json)"
+          printf '%s\n' "$output"
+          # `wrangler preview --json` still prints asset-upload progress lines
+          # before the JSON object, so keep the object from its opening brace.
+          json="$(printf '%s\n' "$output" | sed -n '/^{/,$p')"
+          url="$(printf '%s\n' "$json" | jq -er '.preview.urls[0] // .deployment.urls[0]')"
+          echo "preview_name=$name" >> "$GITHUB_OUTPUT"
+          echo "preview_url=$url" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$url" > preview-url.txt
+
+      - name: Upload the Preview URL
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-url-${{ matrix.app }}
+          path: frontend/apps/${{ matrix.app }}/preview-url.txt
+          retention-days: 1
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Preview — frontend/apps/${{ matrix.app }}"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Status | ${{ job.status }} |"
+            echo "| Preview name | ${{ steps.preview.outputs.preview_name || 'not created' }} |"
+            echo "| URL | ${{ steps.preview.outputs.preview_url || 'not created' }} |"
+            echo "| Production | untouched |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  report:
+    name: Comment Preview URLs
+    needs: preview
+    if: >-
+      always() && github.event_name == 'pull_request' &&
+      needs.preview.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Preview URLs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: preview-url-*
+          path: preview-urls
+          merge-multiple: true
+
+      - name: Comment on the Pull Request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          body="### Cloudflare Preview
+          Production is untouched. Review the change on the preview URL before merge."
+          found=0
+          for f in preview-urls/*.txt; do
+            [ -f "$f" ] || continue
+            app="$(basename "$f" .txt)"
+            body="${body}
+          - **${app}**: $(cat "$f")"
+            found=1
+          done
+          if [ "$found" -eq 0 ]; then
+            body="${body}
+          - No preview URL was captured. Check the *Deploy Preview* job log."
+          fi
+          gh pr comment "$PR_NUMBER" --body "$body" --edit-last --create-if-none
+
+  cleanup:
+    name: Delete Preview (${{ matrix.app }})
+    needs: resolve
+    if: >-
+      needs.resolve.outputs.has_apps == 'true' &&
+      ((github.event_name == 'pull_request' &&
+        github.event.action == 'closed' &&
+        github.event.pull_request.head.repo.full_name == github.repository) ||
+       (github.event_name == 'workflow_dispatch' && inputs.delete_preview))
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.resolve.outputs.matrix) }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Delete the Preview
+        working-directory: frontend/apps/${{ matrix.app }}
+        env:
+          APP: ${{ matrix.app }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PREVIEW_NAME: >-
+            ${{ github.event_name == 'workflow_dispatch'
+                && (inputs.preview_name || format('preview-{0}', github.ref_name))
+                || format('pr-{0}', github.event.pull_request.number) }}
+        run: |
+          name="$(printf '%s' "$PREVIEW_NAME" | tr '[:upper:]' '[:lower:]' \
+            | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-31)"
+          name="${name:-preview-manual}"
+          . "$GITHUB_WORKSPACE/scripts/frontend/hostname-for.sh"
+          host="$(hostname_for "$APP")"
+          sed -e "s/__APP__/$APP/g" -e "s|__HOST__|$host|g" \
+            "$GITHUB_WORKSPACE/infrastructure/cloudflare/frontend-worker.template.jsonc" > wrangler.jsonc
+          npx --yes wrangler@latest preview delete --name "$name" --skip-confirmation \
+            || echo "no preview '$name' for $APP (already gone)"
