@@ -36,5 +36,16 @@
   "vars": {
     "NODE_ENV": "production",
     "NASVEN_API_ORIGIN": "https://api.nasven.com"
+  },
+
+  // Cloudflare Worker Previews (Rule 05 §4.3). `wrangler preview` reads this
+  // block; top-level vars are NOT inherited by a Preview. Values stay identical
+  // because Next.js expects NODE_ENV=production at runtime, but the Preview is
+  // only ever served on its own workers.dev URL — never the custom domain.
+  "previews": {
+    "vars": {
+      "NODE_ENV": "production",
+      "NASVEN_API_ORIGIN": "https://api.nasven.com"
+    }
   }
 }

@@ -3,7 +3,10 @@
 ## 1. Release Source
 
 1. Every host deploys **only from `main`** (rule 01). Feature branches never
-   touch production — neither the VPS nor the retired Worker.
+   touch production — neither the VPS, a frontend custom domain, nor the retired
+   Worker. A Cloudflare **Preview** (§4.3) is not production: it runs an isolated
+   copy under the same Worker, on its own `workers.dev` URL, with no custom
+   domain and no production traffic.
 2. CI (`deploy-vps.yml`) auto-deploys the backend from main. A manual backend
    deploy runs `infrastructure/scripts/docker-deploy.sh`; `auto-deploy.sh` is
    legacy PM2 and must not be used.
@@ -91,7 +94,24 @@ curl https://api.nasven.com/health   (must be 200/UP)
    - `@opennextjs/cloudflare` and generated `wrangler.jsonc` are applied strictly
      at CI build time without polluting app source or `package-lock.json`.
    - API URLs come strictly from build/env (`NEXT_PUBLIC_API_BASE`).
-3. **No VPS frontend fallback:** the VPS runs backend containers only. A
+3. **Preview is mandatory for content/UI changes (Cloudflare Worker Previews):**
+   - Every frontend change is first inspected on a **Preview**, never on the live
+     site. Production is not a review environment.
+   - CI (`.github/workflows/deploy-frontend-preview.yml`) runs
+     `wrangler preview --name pr-<number>` on every PR that touches
+     `frontend/apps/**`, uses the `previews` block from the branch's
+     `wrangler.jsonc`, and comments the Preview URL on the PR.
+   - A manual Preview is
+     `./scripts/frontend/deploy-worker.sh <app> --preview [--name <preview>]`.
+   - A Preview must never attach a custom domain and must never receive
+     production traffic. Preview URLs are `workers.dev` only and carry
+     `X-Robots-Tag: noindex`. The Preview is deleted when its PR closes.
+   - Requires Wrangler `>= 4.135.0`; both deploy paths install `wrangler@latest`
+     at build time, so the version is never stale in the repo.
+4. **Production frontend deploy:** only after the PR is merged into `main`,
+   `deploy-frontend.yml` runs `wrangler deploy` for the changed apps. Nobody runs
+   `wrangler deploy` from a feature branch or a developer workstation.
+5. **No VPS frontend fallback:** the VPS runs backend containers only. A
    frontend that cannot be deployed as a Cloudflare Worker is a release blocker,
    not a reason to start PM2 on the VPS.
 
