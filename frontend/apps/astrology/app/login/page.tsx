@@ -2,11 +2,17 @@
 
 // Astrology NASA — Login page
 
-import { useState, FormEvent } from 'react';
+import { useState, useEffect, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { loginAccount } from '@/lib/auth';
 import { useAuth } from '@/components/AuthProvider';
+
+/** Only same-origin paths are accepted, so `?next=` cannot become an open redirect. */
+function safeNext(raw: string | null): string {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/dashboard';
+  return raw;
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -15,6 +21,18 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [nextPath, setNextPath] = useState('/dashboard');
+  const [notice, setNotice] = useState('');
+
+  // Read the query string on the client so the page stays statically renderable
+  // and `useSearchParams` does not force a Suspense boundary.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setNextPath(safeNext(params.get('next')));
+    if (params.get('reason') === 'session_expired') {
+      setNotice('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।');
+    }
+  }, []);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -24,7 +42,7 @@ export default function LoginPage() {
     setLoading(false);
     if (res.success) {
       refreshUser();
-      router.push('/dashboard');
+      router.replace(nextPath);
     } else {
       setError(res.error?.message || 'लॉगिन विफल रहा।');
     }
@@ -38,6 +56,12 @@ export default function LoginPage() {
       <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-8">
         <h1 className="mb-1 text-2xl font-bold text-white">लॉगिन</h1>
         <p className="mb-6 text-sm text-slate-400">अपने NASVEN Jyotish खाते में प्रवेश करें।</p>
+
+        {notice && !error && (
+          <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
+            {notice}
+          </div>
+        )}
 
         {error && (
           <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
@@ -67,6 +91,11 @@ export default function LoginPage() {
           खाता नहीं है?{' '}
           <Link href="/register" className="text-amber-400 hover:underline">
             पंजीकरण करें
+          </Link>
+        </p>
+        <p className="mt-2 text-center text-xs text-slate-500">
+          <Link href="/" className="hover:text-amber-400 hover:underline">
+            बिना लॉगिन अतिथि के रूप में जारी रखें
           </Link>
         </p>
       </div>

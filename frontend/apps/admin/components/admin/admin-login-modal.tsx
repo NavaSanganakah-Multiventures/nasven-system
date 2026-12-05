@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Shield, ArrowRight, Lock, Mail, KeyRound, ArrowLeft, Loader2, RefreshCw } from 'lucide-react';
 import { adminApi } from '@/lib/admin-api';
+import { ADMIN_AUTH_NOTICE_KEY } from '@/lib/use-admin-session';
 
 interface AdminLoginModalProps {
   onSuccess: (token: string, user: any, refreshToken?: string) => void;
@@ -17,7 +18,21 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
   const [countdown, setCountdown] = useState(300);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const otpInputRef = useRef<HTMLInputElement>(null);
+
+  // A dead session is surfaced as a calm notice, not as a red 401 sentence.
+  useEffect(() => {
+    try {
+      const stored = sessionStorage.getItem(ADMIN_AUTH_NOTICE_KEY);
+      if (stored) {
+        sessionStorage.removeItem(ADMIN_AUTH_NOTICE_KEY);
+        setNotice(stored);
+      }
+    } catch {
+      // Ignore storage restrictions; the modal is still usable.
+    }
+  }, []);
 
   useEffect(() => {
     if (step !== 'OTP' || countdown <= 0) return;
@@ -135,6 +150,12 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
               : 'नवसंगणकः मल्टीवेंचर्स (ओपीसी) प्राइवेट लिमिटेड के केंद्रीय प्रबंधन पोर्टल में प्रवेश करें।'}
           </p>
         </div>
+
+        {notice && !error && (
+          <div className="mb-5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
+            {notice}
+          </div>
+        )}
 
         {error && (
           <div className="mb-5 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs">

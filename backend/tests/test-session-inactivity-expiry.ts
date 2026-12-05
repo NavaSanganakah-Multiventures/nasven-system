@@ -96,7 +96,7 @@ async function run() {
      WHERE id = $1`,
     [session.id]
   );
-  const astrologyMe = await app.request('/api/v1/astrology/auth/me', {
+  const astrologyMe = await app.request('/api/v1/astrology/profile', {
     method: 'GET',
     headers: { Authorization: `Bearer ${newAccessToken}` },
   });

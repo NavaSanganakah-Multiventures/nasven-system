@@ -40,6 +40,19 @@ function currentMonth(): string {
   return new Date().toISOString().substring(0, 7);
 }
 
+/**
+ * One error shape for every token failure, matching the central auth
+ * middleware. The frontend keys off these codes to decide between "refresh the
+ * session" and "send the person to the login page"; a raw `invalid or expired`
+ * sentence must never reach the screen.
+ */
+function tokenFailure(error: unknown): { code: string; message: string } {
+  const expired = error instanceof Error && error.name === 'TokenExpiredError';
+  return expired
+    ? { code: 'TOKEN_EXPIRED', message: 'Access token has expired. Please log in again.' }
+    : { code: 'INVALID_TOKEN', message: 'Access token is invalid or corrupted.' };
+}
+
 interface UserPlanInfo {
   planType: string;
   apiKeyId: string | null;
@@ -139,11 +152,8 @@ export async function astrologyAuthMiddleware(c: Context, next: Next) {
         apiKeyId: planInfo.apiKeyId,
         source: 'dashboard',
       };
-    } catch {
-      return c.json(
-        { success: false, error: { code: 'INVALID_TOKEN', message: 'Unauthorized: invalid or expired JWT token' } },
-        401
-      );
+    } catch (error) {
+      return c.json({ success: false, error: tokenFailure(error) }, 401);
     }
   } else if (apiKey) {
     const keyRes = await db.query<ApiKeyRow>(
@@ -224,11 +234,8 @@ export async function astrologyUserMiddleware(c: Context, next: Next) {
       apiKeyId: planInfo.apiKeyId,
       source: 'dashboard',
     } as AstrologyAuthContext);
-  } catch {
-    return c.json(
-      { success: false, error: { code: 'INVALID_TOKEN', message: 'Unauthorized: invalid or expired JWT token' } },
-      401
-    );
+  } catch (error) {
+    return c.json({ success: false, error: tokenFailure(error) }, 401);
   }
 
   await next();

@@ -186,9 +186,53 @@ export const clearAuthState = () => {
 };
 
 // ---------------------------------------------------------------------------
+// Central session-expiry signal
+//
+// Every app must react to a dead session the same way: never show the raw
+// backend sentence ("Unauthorized: invalid or expired JWT token"), clear the
+// stale credential and send the person to the login screen. The API client
+// raises this event once; the layout owns the redirect.
+// ---------------------------------------------------------------------------
+export const SESSION_EXPIRED_EVENT = 'nasven_session_expired';
+
+export function notifySessionExpired(returnTo?: string): void {
+  if (typeof window === 'undefined') return;
+  const target = returnTo || `${window.location.pathname}${window.location.search}`;
+  window.dispatchEvent(
+    new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { returnTo: target } })
+  );
+}
+
+/** Builds the login URL with a safe same-origin return path. */
+export function buildLoginUrl(returnTo?: string, reason = 'session_expired'): string {
+  const params = new URLSearchParams();
+  if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
+    params.set('next', returnTo);
+  }
+  if (reason) params.set('reason', reason);
+  const query = params.toString();
+  return query ? `/login?${query}` : '/login';
+}
+
+// ---------------------------------------------------------------------------
 // Request wrapper
 // ---------------------------------------------------------------------------
-export type AuthMode = 'auto' | 'api-key' | 'bearer' | 'public';
+export type AuthMode = 'auto' | 'api-key' | 'bearer' | 'public' | 'anonymous';
+
+/** Codes that mean "the credential is gone", never "the calculation failed". */
+const AUTH_ERROR_CODES = new Set([
+  'INVALID_TOKEN',
+  'TOKEN_EXPIRED',
+  'MISSING_CREDENTIALS',
+  'UNAUTHORIZED',
+  'SESSION_EXPIRED',
+  'SESSION_INACTIVE',
+  'INVALID_API_KEY',
+  'API_KEY_REVOKED',
+]);
+
+const SESSION_EXPIRED_MESSAGE =
+  'आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।';
 
 async function astroFetch(
   path: string,
@@ -200,7 +244,10 @@ async function astroFetch(
     ...(options.headers as Record<string, string>),
   };
 
-  let usePublic = false;
+  // `anonymous` is the public calculation namespace (no credential, 50/day/IP).
+  // `public` keeps the product base for genuinely public product routes such as
+  // `/plans`; it must not silently send a stale token.
+  let usePublic = authMode === 'anonymous';
 
   if (authMode === 'api-key') {
     const key = getApiKey();
@@ -280,34 +327,68 @@ export async function astroCall<T>(
   authMode: AuthMode = 'auto'
 ): Promise<ApiEnvelope<T>> {
   try {
+    const hadCredential = Boolean(getAccessToken() || getApiKey());
     let res = await astroFetch(path, options, authMode);
+    let data = await res.json().catch(() => null);
+
+    if (res.status === 401 && authMode === 'api-key') {
+      const code = data?.error?.code as string | undefined;
+      if (code === 'INVALID_API_KEY' || code === 'API_KEY_REVOKED') setApiKey(null);
+      return {
+        success: false,
+        error: {
+          code: code || 'INVALID_API_KEY',
+          message: 'API Key अमान्य या निष्क्रिय है। कृपया नई कुंजी दर्ज करें।',
+        },
+      };
+    }
 
     if (res.status === 401 && (authMode === 'auto' || authMode === 'bearer')) {
+      const code = data?.error?.code as string | undefined;
       const refreshed = await refreshAuthSession();
+
       if (refreshed) {
         res = await astroFetch(path, options, authMode);
+        data = await res.json().catch(() => null);
+      } else if (authMode === 'auto') {
+        // A stale token or key must not break a tool that works anonymously.
+        // Drop it and continue in the public namespace (50/day/IP) instead of
+        // showing the backend's "invalid or expired JWT" sentence.
+        if (code === 'INVALID_API_KEY' || code === 'API_KEY_REVOKED') setApiKey(null);
+        res = await astroFetch(path, options, 'anonymous');
+        data = await res.json().catch(() => null);
+      } else if (hadCredential) {
+        clearAuthState();
+        notifySessionExpired();
       }
     }
 
-    const data = await res.json().catch(() => null);
-
     if (!res.ok) {
+      const code = data?.error?.code as string | undefined;
+
+      // Auth failures never leak the raw backend message. Protected calls also
+      // raise the central session-expired event so the layout can redirect.
+      if (res.status === 401 || (code && AUTH_ERROR_CODES.has(code))) {
+        return {
+          success: false,
+          error: { code: 'AUTH_REQUIRED', message: SESSION_EXPIRED_MESSAGE },
+        };
+      }
+
       let msg =
         data?.error?.message ||
         data?.message ||
         `HTTP Error ${res.status}: ${res.statusText}`;
 
-      if (data?.error?.code === 'MISSING_CREDENTIALS' || res.status === 401) {
-        msg = data?.error?.message || 'कृपया गणना के लिए लॉगिन करें या API Key दर्ज करें।';
-      } else if (data?.error?.code === 'QUOTA_EXCEEDED' || res.status === 402) {
+      if (code === 'QUOTA_EXCEEDED' || res.status === 402) {
         msg = data?.error?.message || 'आपकी मासिक गणना सीमा समाप्त हो गई है। कृपया प्लान अपग्रेड करें।';
-      } else if (data?.error?.code === 'GUEST_LIMIT_REACHED' || res.status === 429) {
+      } else if (code === 'GUEST_LIMIT_REACHED' || res.status === 429) {
         msg = data?.error?.message || 'निःशुल्क अतिथि गणना सीमा समाप्त हो गई है। कृपया लॉगिन करें।';
       }
 
       return {
         success: false,
-        error: { code: data?.error?.code || 'REQUEST_FAILED', message: msg },
+        error: { code: code || 'REQUEST_FAILED', message: msg },
       };
     }
 
@@ -377,11 +458,17 @@ export async function astroFetchRaw(
   options: RequestInit = {},
   authMode: AuthMode = 'auto'
 ): Promise<Response> {
+  const hadCredential = Boolean(getAccessToken() || getApiKey());
   let res = await astroFetch(path, options, authMode);
   if (res.status === 401 && (authMode === 'auto' || authMode === 'bearer')) {
     const refreshed = await refreshAuthSession();
     if (refreshed) {
       res = await astroFetch(path, options, authMode);
+    } else if (authMode === 'auto') {
+      res = await astroFetch(path, options, 'anonymous');
+    } else if (hadCredential) {
+      clearAuthState();
+      notifySessionExpired();
     }
   }
   return res;

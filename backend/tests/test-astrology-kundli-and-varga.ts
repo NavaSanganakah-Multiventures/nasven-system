@@ -74,15 +74,15 @@ async function main() {
   // 3. Real PostgreSQL CRUD lifecycle (CI)
   if (process.env.USE_REAL_DB === 'true') {
     const email = `kundli.crud.${Date.now()}@nasven.com`;
-    await req('/api/v1/astrology/auth/register', {
+    await req('/api/v1/auth/register', {
       method: 'POST',
-      body: { name: 'Kundli Tester', email, password: 'TestPass@123' },
+      body: { fullName: 'Kundli Tester', email, password: 'TestPass@123' },
     });
-    const login = await req('/api/v1/astrology/auth/login', {
+    const login = await req('/api/v1/auth/login', {
       method: 'POST',
       body: { email, password: 'TestPass@123' },
     });
-    const token = login.json?.data?.token as string;
+    const token = login.json?.data?.tokens?.accessToken as string;
     assert(Boolean(token), 'Test user logged in for Kundli lifecycle');
 
     const badUuid = await req('/api/v1/astrology/kundli/not-a-uuid', { method: 'DELETE', token });

@@ -191,8 +191,14 @@ export async function loginAccount(
   }
 }
 
+/**
+ * Session identity comes from the central `/api/v1/auth/*` gateway; this call
+ * only reads the astrology extension profile (plan, API key, usage). It is
+ * deliberately not an `/auth/*` route, so the module cannot grow a second
+ * authentication system (Rule 02 §5.3).
+ */
 export async function fetchMe(): Promise<ApiEnvelope<MeResult>> {
-  return astroCall<MeResult>('/auth/me', {}, 'bearer');
+  return astroCall<MeResult>('/profile', {}, 'bearer');
 }
 
 /**

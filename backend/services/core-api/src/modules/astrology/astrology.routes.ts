@@ -15,7 +15,7 @@ import { Hono } from 'hono';
 import { astrologyAuthMiddleware, astrologyUserMiddleware } from './astrology-auth.middleware';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
-import { AstrologyAuthController } from './auth.controller';
+import { AstrologyProfileController } from './profile.controller';
 import { AstrologyPlansController } from './plans.controller';
 import { AstrologyKundliController } from './kundli.controller';
 import { AstrologyReportErrorController } from './report-error.controller';
@@ -29,15 +29,16 @@ export const astrologyRouter = new Hono();
 // Public routes (no credentials)
 astrologyRouter.get('/plans', AstrologyPlansController.list);
 astrologyRouter.get('/billing/products', AstrologyBillingController.products);
-astrologyRouter.post('/auth/register', AstrologyAuthController.register);
-astrologyRouter.post('/auth/login', AstrologyAuthController.login);
 astrologyRouter.post('/admin/report-error', AstrologyReportErrorController.report);
 
-// Dashboard user routes (Bearer JWT only)
+// Dashboard user routes (Bearer JWT only).
+// Login / register / refresh / logout live exclusively at the central
+// `/api/v1/auth/*` gateway (Rule 02 §5.3). `/profile` is astrology's own
+// extension data, not an auth endpoint.
 astrologyRouter.post('/billing/checkout', astrologyUserMiddleware, AstrologyBillingController.checkout);
 astrologyRouter.post('/billing/verify', astrologyUserMiddleware, AstrologyBillingController.verify);
 astrologyRouter.post('/billing/subscribe', astrologyUserMiddleware, AstrologyBillingController.subscribe);
-astrologyRouter.get('/auth/me', astrologyUserMiddleware, AstrologyAuthController.me);
+astrologyRouter.get('/profile', astrologyUserMiddleware, AstrologyProfileController.profile);
 astrologyRouter.post('/kundli', astrologyUserMiddleware, AstrologyKundliController.save);
 astrologyRouter.get('/kundli', astrologyUserMiddleware, AstrologyKundliController.list);
 astrologyRouter.delete('/kundli/:id', astrologyUserMiddleware, AstrologyKundliController.remove);

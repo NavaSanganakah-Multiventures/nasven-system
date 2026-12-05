@@ -75,6 +75,25 @@ function getAdminTokenSnapshot(): string | null {
   }
 }
 
+/**
+ * A dead session must read as "log in again", never as a raw 401. The console
+ * is a single page, so the login modal is its redirect target; this notice is
+ * handed to that modal through sessionStorage.
+ */
+export const ADMIN_AUTH_NOTICE_KEY = 'nasven_admin_auth_notice';
+
+export function markAdminSessionExpired(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    sessionStorage.setItem(
+      ADMIN_AUTH_NOTICE_KEY,
+      'आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।'
+    );
+  } catch {
+    // Storage can be unavailable; the login modal still appears.
+  }
+}
+
 export function setAdminSession(token: string | null, user: any = null, refreshToken?: string | null) {
   if (typeof window === 'undefined') return;
   const isAllowed = user?.isSuperAdmin === true;
