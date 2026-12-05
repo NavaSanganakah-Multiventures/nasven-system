@@ -10,6 +10,11 @@
   // nodejs_compat_v2 are on by default, so the flags are deliberately omitted.
   "compatibility_flags": ["nodejs_compat"],
 
+  // Previews need a workers.dev URL, but `workers_dev` defaults to false when a
+  // custom-domain route exists. This enables the workers.dev Preview URL only;
+  // the production Worker keeps answering on the custom domain.
+  "preview_urls": true,
+
   // Custom domain, not a route — identical to
   // infrastructure/cloudflare/frontend-worker.template.jsonc. This file had
   // lost the block, so a Worker deployed from here had no custom domain at all

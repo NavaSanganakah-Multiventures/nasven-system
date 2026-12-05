@@ -160,7 +160,10 @@ jobs:
           name="${name:-preview-manual}"
           output="$(npx wrangler preview --name "$name" --json)"
           printf '%s\n' "$output"
-          url="$(printf '%s' "$output" | jq -er '.preview.urls[0]')"
+          # `wrangler preview --json` still prints asset-upload progress lines
+          # before the JSON object, so keep the object from its opening brace.
+          json="$(printf '%s\n' "$output" | sed -n '/^{/,$p')"
+          url="$(printf '%s\n' "$json" | jq -er '.preview.urls[0] // .deployment.urls[0]')"
           echo "preview_name=$name" >> "$GITHUB_OUTPUT"
           echo "preview_url=$url" >> "$GITHUB_OUTPUT"
           printf '%s\n' "$url" > preview-url.txt
