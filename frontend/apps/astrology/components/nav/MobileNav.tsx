@@ -10,7 +10,7 @@ import { NAV_GROUPS, PRIMARY_LINKS, toolsByCategory } from './nav-config';
 
 export default function MobileNav({ open, onClose }: { open: boolean; onClose: () => void }) {
   const pathname = usePathname();
-  const { user, isLoggedIn, logout } = useAuth();
+  const { user, isLoggedIn, isAuthReady, logout } = useAuth();
 
   if (!open) return null;
 
@@ -80,7 +80,9 @@ export default function MobileNav({ open, onClose }: { open: boolean; onClose: (
       </nav>
 
       <div className="mt-5 flex items-center justify-between border-t border-line pt-4 text-xs">
-        {isLoggedIn ? (
+        {!isAuthReady ? (
+          <span aria-hidden="true" />
+        ) : isLoggedIn ? (
           <>
             <Link
               href="/dashboard"

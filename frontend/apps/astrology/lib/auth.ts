@@ -4,6 +4,7 @@
 import {
   CORE_API_BASE_URL,
   astroCall,
+  fetchWithTimeout,
   getAccessToken,
   setAccessToken,
   setRefreshToken,
@@ -53,7 +54,7 @@ export async function registerAccount(
   password: string
 ): Promise<ApiEnvelope<RegisterResult>> {
   try {
-    const res = await fetch(`${CORE_API_BASE_URL}/auth/register`, {
+    const res = await fetchWithTimeout(`${CORE_API_BASE_URL}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ fullName: name, email, password }),
@@ -172,7 +173,7 @@ export async function loginAccount(
   password: string
 ): Promise<ApiEnvelope<LoginResult>> {
   try {
-    const res = await fetch(`${CORE_API_BASE_URL}/auth/login`, {
+    const res = await fetchWithTimeout(`${CORE_API_BASE_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
@@ -239,7 +240,7 @@ export async function verifyTwoFactorLogin(
   code: string
 ): Promise<ApiEnvelope<LoginResult>> {
   try {
-    const res = await fetch(`${CORE_API_BASE_URL}/auth/2fa/verify`, {
+    const res = await fetchWithTimeout(`${CORE_API_BASE_URL}/auth/2fa/verify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ twoFactorToken, code }),
@@ -284,7 +285,7 @@ export async function resendTwoFactorLogin(
   twoFactorToken: string
 ): Promise<ApiEnvelope<{ message?: string }>> {
   try {
-    const res = await fetch(`${CORE_API_BASE_URL}/auth/2fa/resend`, {
+    const res = await fetchWithTimeout(`${CORE_API_BASE_URL}/auth/2fa/resend`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ twoFactorToken }),
@@ -333,7 +334,7 @@ export async function fetchMe(): Promise<ApiEnvelope<MeResult>> {
 export async function logout(): Promise<void> {
   const token = getAccessToken();
   try {
-    await fetch(`${CORE_API_BASE_URL}/auth/logout`, {
+    await fetchWithTimeout(`${CORE_API_BASE_URL}/auth/logout`, {
       method: 'POST',
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       credentials: 'include',

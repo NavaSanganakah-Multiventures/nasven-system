@@ -15,7 +15,7 @@ import MobileNav from './nav/MobileNav';
  */
 export default function Navbar() {
   const pathname = usePathname();
-  const { user, isLoggedIn, logout } = useAuth();
+  const { user, isLoggedIn, isAuthReady, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
@@ -52,7 +52,11 @@ export default function Navbar() {
 
           <ThemeToggle className="hidden sm:inline-flex" />
 
-          {isLoggedIn ? (
+          {!isAuthReady ? (
+            // Hold the auth slot until hydration settles — flashing
+            // "लॉगिन / पंजीकरण" at a signed-in user reads as a broken login.
+            <span aria-hidden="true" className="hidden w-[150px] sm:block" />
+          ) : isLoggedIn ? (
             <div className="hidden items-center gap-2 sm:flex">
               <Link
                 href="/dashboard"
