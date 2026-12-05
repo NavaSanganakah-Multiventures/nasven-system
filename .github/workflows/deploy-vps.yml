@@ -156,4 +156,18 @@ jobs:
 
             chmod +x infrastructure/scripts/docker-deploy.sh
             bash infrastructure/scripts/docker-deploy.sh
+
+            # --- Build and deploy the static frontend site (www.nasven.com) ---
+            # nasven-site is a Next.js static export served via Caddy -> server.js (PM2, port 3001)
+            echo "Building static frontend site (nasven-site)..."
+            cd "$APP_DIR/frontend/apps/nasven-site"
+            npm install --legacy-peer-deps --no-audit --no-fund
+            npm run build
+            # Restart the PM2 static file server so it picks up the new ./out
+            pm2 restart nasven-site 2>/dev/null || {
+              echo "nasven-site not in PM2 yet, starting fresh..."
+              pm2 start "node server.js" --name "nasven-site" --cwd "$APP_DIR/frontend/apps/nasven-site"
+              pm2 save
+            }
+            echo "Static frontend site deployed."
           EOF
