@@ -10,7 +10,7 @@
 ## 1. Supreme Mission & Philosophy
 Navasanganakah V-OS decodes ancient **Vedic Knowledge Systems (वेद, वेदांग — ज्योतिष, व्याकरण, छन्द, निरुक्त, कल्प, शिक्षा), Upanishads (उपनिषद), and Shad-Darshana (सांख्य, योग, न्याय, वैशेषिक, मीमांसा, वेदांत)** into rigorous, structured digital tools, educational databases, and modern computational software — without distortion or superstition.
 
-Technically, every module runs on a **single unified PostgreSQL architecture** (Neon PostgreSQL via Hyperdrive on Cloudflare Workers today, or local PostgreSQL `127.0.0.1:5432` on Linux VPS per Rule 18) using the Zero-Copy In-Database Cross-Module Mesh (`Rule 09`), TypeScript (`Hono.js`) core computation, and portable async rendering.
+Technically, every module runs on a **single unified PostgreSQL architecture** (Neon PostgreSQL reached over TLS via `DATABASE_URL` from the VPS Docker API; the Workers and local VPS PostgreSQL paths are retired per Rule 18) using the Zero-Copy In-Database Cross-Module Mesh (`Rule 09`), TypeScript (`Hono.js`) core computation, and portable async rendering.
 
 We strictly reject fragmented multi-database silos and fragile external webhook polling across core modules. All modules operate cleanly under tenant isolation (`org_id UUID`).
 
@@ -50,7 +50,7 @@ We strictly reject fragmented multi-database silos and fragile external webhook 
 2. **Zero-Overhead Data Validation:** Tax identifiers (GSTIN, PAN, TAN, CIN), Vedic calendar inputs, and JSON structures are parsed via linear $O(n)$ state-transition logic.
 
 ### 2.5 Critical Technical & Security Guardrails
-1. **Unified Sovereign PostgreSQL (Rule 18 Dual Runtime):** Identical standard SQL schemas, `$1` queries, and additive migrations across Neon PostgreSQL (Cloudflare Workers via Hyperdrive) and local VPS (`127.0.0.1:5432` behind UFW).
+1. **Unified Sovereign PostgreSQL (Rule 18):** Identical standard SQL schemas, `$1` queries, and additive migrations against Neon PostgreSQL over TLS (`DATABASE_URL`); the Workers/Hyperdrive and local-VPS-PostgreSQL variants are retired.
 2. **Row-Level Security & Multi-Tenancy:** Every operational table contains `org_id UUID` with composite B-Tree indexes `INDEX (org_id, created_at DESC)`.
 3. **Declarative Partitioning (`PLANNED`):** High-volume operational tables target range/hash partitioning only after an explicit additive migration lands (`Rule 10`).
 4. **Portable Compute First:** Keep primary Vedic/Jyotish/Darshana calculations in deterministic TypeScript (`core-api`) so they execute identically on Cloudflare Workers and VPS; optional heavy compute offloads remain strictly behind portable HTTP adapters.

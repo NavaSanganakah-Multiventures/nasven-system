@@ -36,7 +36,7 @@
 ## 3. Asynchronous Heavy Compute Pipeline (Non-Blocking Law)
 
 1. **API Runtime Never Blocks Event Loop:**
-   `nasven-core-api` (on both Cloudflare Workers and Node.js VPS) handles fast, non-blocking I/O. Request paths must not run long blocking loops or spawn unbounded child processes.
+   `nasven-core-api` (the VPS Docker `api` container; the Workers path is retired) handles fast, non-blocking I/O. Request paths must not run long blocking loops or spawn unbounded child processes.
 2. **Portable Compute vs Heavy Worker Offload:**
    - Primary Vedic astronomical math (`astronomy-engine`), Panchang/Muhurta, Paninian parsing, and Devanagari HTML+SVG report generation stay fast and pure TypeScript inside `core-api` so Cloudflare Workers executes them without depending on port 8000.
    - True batch CPU tasks (bulk OCR, giant CSV/Excel ingestion, heavy VPS `WeasyPrint` batch PDF pipelines) dispatch asynchronously (`HTTP 202 Accepted`) over HTTP when a worker runtime (`PYTHON_WORKER_URL` / VPS) is configured (`Rule 18 §4.1`).
@@ -47,8 +47,8 @@
 
 ## 4. Connection Pool & Transaction Discipline
 
-1. **Connection Pooling (Hyperdrive / pg-pool):**
-   Cloudflare Workers manages PostgreSQL connection pooling via Hyperdrive; VPS deployments manage it via `pg-pool` / PgBouncer (`Rule 18`). Check out clients safely and never hold idle open transactions (`IDLE in transaction`) past 5 seconds.
+1. **Connection Pooling (pg-pool / Neon pooling):**
+   The VPS Docker `api` container uses `pg-pool` against Neon; Neon's own pooler may be used in front of it. Hyperdrive applies only to the retired Workers path (`Rule 18`). Check out clients safely and never hold idle open transactions (`IDLE in transaction`) past 5 seconds.
 2. **Atomic Micro-Transactions:**
    Cross-table updates must execute inside tight `BEGIN...COMMIT` blocks. Long-running locks on operational tables are forbidden.
 3. **Latency Ceilings:**
