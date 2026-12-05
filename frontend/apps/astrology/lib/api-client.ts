@@ -25,6 +25,22 @@ export function getCoreApiBaseUrl(): string {
   return `${serverOrigin.replace(/\/+$/, '')}/api/v1`;
 }
 
+/**
+ * Anonymous trial namespace. Logged-out visitors are routed here instead of
+ * the metered product so the real /api/v1/astrology API always requires a
+ * credential. The server enforces 50 calculations / 24h / IP.
+ */
+export function getGuestAstroApiBaseUrl(): string {
+  if (typeof window !== 'undefined') {
+    return process.env.NEXT_PUBLIC_ASTROLOGY_GUEST_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1/guest/astrology';
+  }
+  const serverOrigin =
+    process.env.NASVEN_API_ORIGIN ||
+    process.env.INTERNAL_BACKEND_URL ||
+    'http://127.0.0.1:3000';
+  return `${serverOrigin.replace(/\/+$/, '')}/api/v1/guest/astrology`;
+}
+
 export const ASTRO_API_BASE_URL = typeof window !== 'undefined' ? '/api/v1/astrology' : 'http://127.0.0.1:3000/api/v1/astrology';
 export const CORE_API_BASE_URL = typeof window !== 'undefined' ? '/api/v1' : 'http://127.0.0.1:3000/api/v1';
 
@@ -184,6 +200,8 @@ async function astroFetch(
     ...(options.headers as Record<string, string>),
   };
 
+  let useGuest = false;
+
   if (authMode === 'api-key') {
     const key = getApiKey();
     if (key) {
@@ -205,11 +223,14 @@ async function astroFetch(
     } else if (key) {
       headers['x-api-key'] = key;
       headers['x-nasven-source'] = 'api';
+    } else {
+      // No credential → anonymous trial namespace, never the metered product.
+      useGuest = true;
     }
   }
 
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
-  const baseUrl = getAstroApiBaseUrl();
+  const baseUrl = useGuest ? getGuestAstroApiBaseUrl() : getAstroApiBaseUrl();
   const url = `${baseUrl}${cleanPath}`;
   return fetch(url, { ...options, headers });
 }

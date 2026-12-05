@@ -319,6 +319,19 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-public-astrology-api.ts
 
+      # Guest isolation: the metered /api/v1/astrology API must reject anonymous
+      # callers; logged-out tools use /api/v1/guest/astrology with the 50/day/IP
+      # cap, and that namespace must never expose account or admin routes.
+      - name: Execute Astrology Guest Isolation Suite
+        env:
+          USE_REAL_DB: 'true'
+          PGHOST: '127.0.0.1'
+          PGPORT: '5432'
+          PGDATABASE: 'nasven_db'
+          PGUSER: 'nasven_user'
+          PGPASSWORD: 'NasvenDB@2026Secure'
+        run: npx tsx backend/tests/test-astrology-guest-isolation.ts
+
       - name: Execute Comprehensive Endpoint Verification
         run: bash backend/tests/test-all-endpoints.sh
 

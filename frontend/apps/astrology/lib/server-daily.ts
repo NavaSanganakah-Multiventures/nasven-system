@@ -1,4 +1,4 @@
-import { getAstroApiBaseUrl, getCoreApiBaseUrl } from '@/lib/api-client';
+import { getCoreApiBaseUrl, getGuestAstroApiBaseUrl } from '@/lib/api-client';
 import { DEFAULT_DELHI_COORDS, getIstDateInfo } from '@/lib/seo';
 import type { EphemerisBodyRow } from '@/lib/tools';
 import type { ApiEnvelope, PanchangResult, RainPrediction } from '@/lib/types';
@@ -38,7 +38,7 @@ export interface SaptNadiRow {
 
 async function postServerAstro<T>(path: string, body: Record<string, unknown>): Promise<T | null> {
   try {
-    const res = await fetch(`${getAstroApiBaseUrl()}${path}`, {
+    const res = await fetch(`${getGuestAstroApiBaseUrl()}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

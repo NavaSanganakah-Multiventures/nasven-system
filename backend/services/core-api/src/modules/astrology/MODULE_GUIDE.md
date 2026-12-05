@@ -1,7 +1,7 @@
 # Astrology NASA Module Guide
 
 **Module:** `backend/services/core-api/src/modules/astrology/`
-**Route Prefix:** `/api/v1/astrology`
+**Route Prefix:** `/api/v1/astrology` (strict auth) and `/api/v1/guest/astrology` (anonymous trial)
 **API Reference:** `backend/docs/astrology.md`
 **Database:** `nasven_db` — tables prefixed `astrology_*` (migration `0018_astrology_nasa_core.sql`)
 **Engine:** `astronomy-engine` (open-source, zero vendor lock-in)
@@ -25,7 +25,10 @@
 ```
 modules/astrology/
   astrology.routes.ts            route wiring (public / dashboard / calculation)
+  astrology.calculation-routes.ts shared calculation table (metered + guest)
+  astrology.guest.routes.ts      anonymous trial namespace (/api/v1/guest/astrology)
   astrology-auth.middleware.ts   x-api-key + Bearer + monthly quota (402)
+  astrology-guest.middleware.ts  guest quota only (50/day/IP → 429)
   usage.service.ts               usage + calculation-history audit logging
   controller-utils.ts            standard { success, data } responses + logging
   auth.controller/service        register / login / me (bcrypt + CryptoEngine JWT)
@@ -44,6 +47,11 @@ modules/astrology/
   `CryptoEngine.signAccessToken`, plan resolved fresh from DB on every request.
 - **API (x-api-key):** every calculation endpoint — key from
   `astrology_api_keys` with `active` status.
+- **Strict calculation guard:** `/api/v1/astrology/*` calculation routes return
+  HTTP 401 `MISSING_CREDENTIALS` when neither Bearer nor x-api-key is present.
+- **Guest namespace:** `/api/v1/guest/astrology/*` runs the same controllers for
+  logged-out visitors, capped at 50 calculations / 24h / IP (HTTP 429
+  `GUEST_LIMIT_REACHED`). It never reaches account, billing or admin routes.
 - **Quota:** monthly `astrology_api_usage` count per (user, source) vs plan
   limits; over-limit = HTTP 402. Usage logged only after a successful response.
 
