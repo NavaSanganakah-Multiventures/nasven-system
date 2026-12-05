@@ -6,7 +6,14 @@ on:
       - main
     paths:
       - 'frontend/apps/acharypdt-site/**'
+      - '.github/workflows/deploy-acharypdt-pages.yml'
   workflow_dispatch:
+
+# Cloudflare Pages project for this static Vite site. The name is `acharypdt`
+# (acharypdt.pages.dev) because the obvious `acharypdt-site` subdomain already
+# belongs to an unrelated Pages project in another account — Pages project
+# names are globally unique subdomains, and the deploy fails with code 8000007
+# / a taken-subdomain error when the name is not free in this account.
 
 jobs:
   deploy:
@@ -29,10 +36,96 @@ jobs:
         working-directory: frontend/apps/acharypdt-site
         run: npm run build
 
+      # `wrangler pages deploy` refuses to deploy to a project that does not
+      # exist yet (error 8000007), so create it once, idempotently.
+      - name: Ensure the Pages project exists
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          API="https://api.cloudflare.com/client/v4"
+          AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          PROJECT="acharypdt"
+          status=$(curl -s -o /tmp/project.json -w "%{http_code}" -H "$AUTH" \
+            "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJECT")
+          if [ "$status" = "404" ]; then
+            echo "Creating Pages project $PROJECT ..."
+            curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" \
+              -d "{\"name\":\"$PROJECT\",\"production_branch\":\"main\"}" \
+              "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects" \
+              | jq -e '.success' >/dev/null || { cat /tmp/project.json; exit 1; }
+          elif [ "$status" != "200" ]; then
+            echo "::error::Unexpected status $status reading Pages project $PROJECT"
+            cat /tmp/project.json
+            exit 1
+          fi
+          echo "Pages project $PROJECT is ready."
+
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=acharypdt-site --branch=main
+          command: pages deploy dist --project-name=acharypdt --branch=main --commit-dirty=true
           workingDirectory: frontend/apps/acharypdt-site
+
+      # Best effort: attach www.acharypdt.com to the Pages project and redirect
+      # the apex domain to it. Needs the acharypdt.com zone in this Cloudflare
+      # account and a token allowed to edit DNS/rules; when either is missing
+      # this step only warns — the site is already live on *.pages.dev and the
+      # same steps can be done by hand in the dashboard.
+      - name: Attach www.acharypdt.com and redirect apex to www
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set +e
+          API="https://api.cloudflare.com/client/v4"
+          AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          ZONE_ID=$(curl -s -H "$AUTH" "$API/zones?name=acharypdt.com" \
+            | jq -r '.result[0].id // empty')
+          if [ -z "$ZONE_ID" ]; then
+            echo "::warning::Zone acharypdt.com not found in this Cloudflare account — skipping domain attach. Add www.acharypdt.com as a custom domain on the acharypdt Pages project in the dashboard."
+            exit 0
+          fi
+          echo "Zone id found."
+
+          # Apex needs a (proxied) record for the edge redirect rule to fire.
+          APEX=$(curl -s -H "$AUTH" "$API/zones/$ZONE_ID/dns_records?name=acharypdt.com&per_page=1" \
+            | jq -r '.result[0].id // empty')
+          if [ -z "$APEX" ]; then
+            curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" \
+              -d '{"type":"A","name":"acharypdt.com","content":"192.0.2.1","proxied":true,"ttl":60,"comment":"Pages apex - redirects to www"}' \
+              "$API/zones/$ZONE_ID/dns_records" | jq -c '{success, errors}'
+          fi
+
+          # www -> Pages project
+          WWW=$(curl -s -H "$AUTH" "$API/zones/$ZONE_ID/dns_records?name=www.acharypdt.com&type=CNAME&per_page=1" \
+            | jq -r '.result[0].id // empty')
+          if [ -z "$WWW" ]; then
+            curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" \
+              -d '{"type":"CNAME","name":"www","content":"acharypdt.pages.dev","proxied":true,"ttl":60}' \
+              "$API/zones/$ZONE_ID/dns_records" | jq -c '{success, errors}'
+          fi
+
+          # Register the custom domain on the Pages project
+          curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" \
+            -d '{"name":"www.acharypdt.com"}' \
+            "$API/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/acharypdt/domains" \
+            | jq -c '{success, errors, result: .result.status}'
+
+          # Apex -> www permanent redirect (301), preserving path + query
+          RULE='{"action":"redirect","description":"acharypdt.com to www.acharypdt.com","enabled":true,"expression":"(http.host eq \"acharypdt.com\") and (http.request.uri.path matches \"^/(.*)$\")","action_parameters":{"from_url":"https://www.acharypdt.com/$1","preserve_query_string":true,"status_code":301}}'
+          RULESET_ID=$(curl -s -H "$AUTH" "$API/zones/$ZONE_ID/rulesets/phases/http_request_dynamic_redirect/entrypoint" \
+            | jq -r '.result.id // empty')
+          if [ -z "$RULESET_ID" ]; then
+            curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" \
+              -d "{\"name\":\"domain-redirects\",\"kind\":\"zone\",\"phase\":\"http_request_dynamic_redirect\",\"rules\":[$RULE]}" \
+              "$API/zones/$ZONE_ID/rulesets" | jq -c '{success, errors}'
+          else
+            curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" \
+              -d "{\"rules\":[$RULE]}" \
+              "$API/zones/$ZONE_ID/rulesets/$RULESET_ID/rules" | jq -c '{success, errors}'
+          fi
+          echo "Domain setup attempted. Verify DNS propagation, then https://www.acharypdt.com should serve the site and https://acharypdt.com should 301 to it."
