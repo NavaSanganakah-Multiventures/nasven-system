@@ -54,7 +54,9 @@ jobs:
             changed=$(git diff --name-only HEAD~1 HEAD -- frontend/apps/ | awk -F/ 'NF>=3{print $3}' | sort -u)
             apps=()
             for a in $changed; do
-              if [ -d "frontend/apps/$a" ] && [ -f "frontend/apps/$a/package.json" ] && ! grep -qE 'output:\s*["'\'']export["'\'']' "frontend/apps/$a"/next.config.* 2>/dev/null; then
+              # acharypdt-site is a Vite static site deployed to Cloudflare
+              # Pages (deploy-acharypdt-pages.yml), not a Next.js Worker.
+              if [ "$a" != "acharypdt-site" ] && [ -d "frontend/apps/$a" ] && [ -f "frontend/apps/$a/package.json" ] && ! grep -qE 'output:\s*["'\'']export["'\'']' "frontend/apps/$a"/next.config.* 2>/dev/null; then
                 apps+=("$a")
               fi
             done
@@ -65,7 +67,7 @@ jobs:
             fi
             list=$(printf '%s\n' "${apps[@]}" | jq -R -s -c 'split("\n") | map(select(length > 0))')
           elif [ "$REQUESTED" = "all" ]; then
-            list=$(ls frontend/apps | jq -R -s -c 'split("\n") | map(select(length > 0))')
+            list=$(ls frontend/apps | grep -v '^acharypdt-site$' | jq -R -s -c 'split("\n") | map(select(length > 0))')
           else
             if [ ! -d "frontend/apps/$REQUESTED" ]; then
               echo "::error::frontend/apps/$REQUESTED does not exist."
