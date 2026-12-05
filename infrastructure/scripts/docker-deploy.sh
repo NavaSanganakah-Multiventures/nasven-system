@@ -169,5 +169,20 @@ else
     sudo touch "$LOCK_FILE" 2>/dev/null || true
 fi
 
+# --- Legacy frontend processes must not run on the VPS ----------------------
+# Frontends are deployed to Cloudflare (see .github/workflows/deploy-frontend.yml).
+# PM2 entries such as `nasven-site` are leftovers from the old VPS hosting and
+# would keep serving stale builds on loopback ports. Remove them after the
+# backend is confirmed healthy.
+if command -v pm2 >/dev/null 2>&1; then
+    for app in nasven-site nasven-admin-portal navasanganakah-site; do
+        if pm2 describe "$app" >/dev/null 2>&1; then
+            log "Removing legacy PM2 frontend process: $app"
+            pm2 delete "$app" >/dev/null 2>&1 || true
+        fi
+    done
+    pm2 save >/dev/null 2>&1 || true
+fi
+
 "${COMPOSE[@]}" ps
 log "Deployment finished successfully."

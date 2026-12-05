@@ -13,7 +13,7 @@
 
 hostname_for() {
   case "$1" in
-    nasven-site)         echo "nasven.com" ;;
+    nasven-site)         echo "www.nasven.com" ;;
     navasanganakah-site) echo "navasanganakah.com" ;;
     yagya-ashram)        echo "yagyaashram.com" ;;
     account)             echo "account.nasven.com" ;;

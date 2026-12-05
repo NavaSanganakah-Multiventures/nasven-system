@@ -2,7 +2,7 @@ import type { MetadataRoute } from 'next';
 
 export const dynamic = 'force-static';
 
-const SITE_URL = 'https://nasven.com';
+const SITE_URL = 'https://www.nasven.com';
 
 export default function robots(): MetadataRoute.Robots {
   return {

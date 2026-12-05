@@ -2,7 +2,7 @@ import type {Metadata} from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://nasven.com'),
+  metadataBase: new URL('https://www.nasven.com'),
   title: 'Nasven — Sovereign Vedic & Computational Systems',
   description:
     'Official portal for Nasven, building sovereign Vedic astrology, Yagya Ashram portals, and self-hosted computational infrastructure. A registered unit of NavaSanganakah Multiventures (OPC) Private Limited.',
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     title: 'Nasven — Sovereign Vedic & Computational Systems',
     description:
       'Official technology brand and registered unit of NavaSanganakah Multiventures (OPC) Private Limited.',
-    url: 'https://nasven.com',
+    url: 'https://www.nasven.com',
     type: 'website',
   },
   twitter: {
