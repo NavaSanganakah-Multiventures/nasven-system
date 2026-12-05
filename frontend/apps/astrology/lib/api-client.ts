@@ -36,6 +36,19 @@ const ASTRO_REFRESH_TOKEN_KEY = 'astrology_nasa_refresh_token';
 const USER_KEY = 'astrology_nasa_user';
 const API_KEY_KEY = 'astrology_nasa_api_key';
 
+/**
+ * Fired on this tab whenever auth storage changes. `storage` only fires in
+ * other tabs, so without this the UI kept showing a signed-in user after a
+ * failed refresh or a local logout.
+ */
+export const AUTH_EVENT = 'nasven_auth_event';
+
+function announceAuthChange(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(AUTH_EVENT));
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Cross-Subdomain SSO Cookie Utilities (*.nasven.com, *.navasanganakah.com)
 // ---------------------------------------------------------------------------
@@ -89,7 +102,9 @@ export const setAccessToken = (token: string | null): void => {
   if (token) {
     localStorage.setItem(NASVEN_ACCESS_TOKEN_KEY, token);
     localStorage.setItem(ASTRO_ACCESS_TOKEN_KEY, token);
-    setCookie(NASVEN_ACCESS_TOKEN_KEY, token);
+    // The JWT lives 2h. A 30-day cookie would only keep handing the API a
+    // token it must reject; the refresh cookie is the long-lived one.
+    setCookie(NASVEN_ACCESS_TOKEN_KEY, token, 2 / 24);
   } else {
     localStorage.removeItem(NASVEN_ACCESS_TOKEN_KEY);
     localStorage.removeItem(ASTRO_ACCESS_TOKEN_KEY);
@@ -153,6 +168,7 @@ export const clearAuthState = () => {
   setRefreshToken(null);
   setApiKey(null);
   setStoredUser(null);
+  announceAuthChange();
 };
 
 // ---------------------------------------------------------------------------

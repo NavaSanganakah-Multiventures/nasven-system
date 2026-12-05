@@ -2,7 +2,7 @@
 // Talks to /api/v1/astrology/billing/* and opens Razorpay Checkout.
 // No price is computed here: the server sends the amount from the database.
 
-import { getAstroApiBaseUrl, getAccessToken } from './api-client';
+import { getAstroApiBaseUrl, getAccessToken, refreshAuthSession } from './api-client';
 
 export interface PlanRow {
   name: string;
@@ -48,14 +48,25 @@ interface Envelope<T> {
 }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = getAccessToken();
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...(init.headers as Record<string, string> | undefined),
+  const send = () => {
+    const token = getAccessToken();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...(init.headers as Record<string, string> | undefined),
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return fetch(`${getAstroApiBaseUrl()}${path}`, { ...init, headers });
   };
-  if (token) headers.Authorization = `Bearer ${token}`;
 
-  const response = await fetch(`${getAstroApiBaseUrl()}${path}`, { ...init, headers });
+  let response = await send();
+  // Billing used to bypass the shared client, so an expired access token broke
+  // checkout even though the refresh token could have renewed it.
+  if (response.status === 401) {
+    const renewed = await refreshAuthSession();
+    if (renewed) {
+      response = await send();
+    }
+  }
   const body = (await response.json()) as Envelope<T>;
 
   if (!response.ok || !body.success || !body.data) {

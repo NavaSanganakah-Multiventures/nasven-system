@@ -87,6 +87,27 @@ async function run() {
   assert(Boolean(newAccessToken), 'New access token issued on refresh');
   assert(refJson.data?.expiresIn === '2h', 'New access token reports 2h expiry');
 
+  // 5b. Astrology requests are authenticated activity too. Before the shared
+  // session guard, this middleware verified the JWT but never slid the session,
+  // so someone actively calculating charts was logged out after 2 hours.
+  await db.query(
+    `UPDATE user_sessions
+     SET last_active_at = CURRENT_TIMESTAMP - INTERVAL '1 hour 55 minutes'
+     WHERE id = $1`,
+    [session.id]
+  );
+  const astrologyMe = await app.request('/api/v1/astrology/auth/me', {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${newAccessToken}` },
+  });
+  assert(astrologyMe.status === 200, 'Astrology authenticated request succeeds inside the 2h window');
+  const touched = await db.query(
+    `SELECT last_active_at FROM user_sessions WHERE id = $1`,
+    [session.id]
+  );
+  const touchedAgeMs = Date.now() - new Date(touched.rows[0].last_active_at).getTime();
+  assert(touchedAgeMs < 5 * 60 * 1000, 'Astrology request slid last_active_at forward');
+
   // 6. Test Inactivity Expiration on HTTP Request (> 2 hours inactivity)
   // Simulate 2 hours and 5 minutes of inactivity by artificially updating last_active_at
   await db.query(

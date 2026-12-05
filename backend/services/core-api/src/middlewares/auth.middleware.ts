@@ -2,24 +2,46 @@
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * In-House Authentication Middleware
  * Enforces JWT Access Token validation and 2-Hour Inactivity Session Expiry.
+ *
+ * Accepts the token from `Authorization: Bearer` first, then from the universal
+ * SSO cookie (`nasven_access_token`, Domain=.nasven.com). Rule 02 §5.4 promises
+ * zero-click cross-subdomain SSO through that cookie; before this the cookie was
+ * written by every login and read by no API route.
  */
 
 import { Context, Next } from 'hono';
 import { CryptoEngine, TokenPayload } from '../core/security/crypto';
-import { db } from '../core/db/pool';
-import { touchUserSession } from '../modules/auth/org-resolution.helper';
+import { checkUserSession } from './session-guard';
 
 export interface AuthenticatedUser extends TokenPayload {
   token: string;
 }
 
-const INACTIVITY_TIMEOUT_MS = 2 * 60 * 60 * 1000; // 2 hours
-const ACTIVITY_THROTTLE_MS = 60 * 1000; // 1 minute throttled DB update
+function cookieValue(c: Context, name: string): string | null {
+  const cookie = c.req.header('cookie') || '';
+  const match = cookie.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1].trim());
+  } catch {
+    return match[1].trim();
+  }
+}
+
+/** Bearer header first; the SSO cookie is the cross-app fallback. */
+export function readAccessToken(c: Context): string | null {
+  const authHeader = c.req.header('Authorization');
+  if (authHeader?.startsWith('Bearer ')) {
+    const token = authHeader.slice(7).trim();
+    if (token) return token;
+  }
+  return cookieValue(c, 'nasven_access_token');
+}
 
 export async function authMiddleware(c: Context, next: Next) {
-  const authHeader = c.req.header('Authorization');
+  const token = readAccessToken(c);
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  if (!token) {
     return c.json(
       {
         success: false,
@@ -32,65 +54,15 @@ export async function authMiddleware(c: Context, next: Next) {
     );
   }
 
-  const token = authHeader.split(' ')[1];
-
   try {
     const payload = CryptoEngine.verifyAccessToken(token);
 
-    // Enforce 2-Hour Inactivity Session Window when sessionId is present
-    if (payload.sessionId) {
-      let sessionRes;
-      try {
-        sessionRes = await db.query(
-          `SELECT last_active_at, expires_at FROM user_sessions WHERE id = $1`,
-          [payload.sessionId]
-        );
-      } catch (err: any) {
-        if (err?.message?.includes('last_active_at')) {
-          sessionRes = await db.query(
-            `SELECT created_at AS last_active_at, expires_at FROM user_sessions WHERE id = $1`,
-            [payload.sessionId]
-          );
-        } else {
-          throw err;
-        }
-      }
-
-      if (sessionRes.rows.length === 0) {
-        return c.json(
-          {
-            success: false,
-            error: {
-              code: 'SESSION_REVOKED',
-              message: 'Session has been revoked or expired. Please log in again.',
-            },
-          },
-          401
-        );
-      }
-
-      const { last_active_at, expires_at } = sessionRes.rows[0];
-      const now = Date.now();
-      const lastActiveTime = new Date(last_active_at || expires_at).getTime();
-
-      if (now - lastActiveTime > INACTIVITY_TIMEOUT_MS || new Date(expires_at).getTime() < now) {
-        db.query(`DELETE FROM user_sessions WHERE id = $1`, [payload.sessionId]).catch(() => {});
-        return c.json(
-          {
-            success: false,
-            error: {
-              code: 'SESSION_INACTIVE_EXPIRED',
-              message: 'Auth token has expired due to 2 hours of inactivity. Please log in again.',
-            },
-          },
-          401
-        );
-      }
-
-      // Slide inactivity window: update last_active_at if more than 1 minute has elapsed
-      if (now - lastActiveTime > ACTIVITY_THROTTLE_MS) {
-        touchUserSession(payload.sessionId).catch(() => {});
-      }
+    const session = await checkUserSession(payload);
+    if (!session.ok) {
+      return c.json(
+        { success: false, error: { code: session.code, message: session.message } },
+        session.status
+      );
     }
 
     c.set('user', { ...payload, token });
@@ -110,4 +82,22 @@ export async function authMiddleware(c: Context, next: Next) {
       401
     );
   }
+}
+
+/**
+ * Sets `user` when a validly-signed token is present, but never rejects.
+ * Logout needs the identity even when the access token has already expired:
+ * deleting the session is exactly what that request is for.
+ */
+export async function optionalAuthMiddleware(c: Context, next: Next) {
+  const token = readAccessToken(c);
+  if (token) {
+    try {
+      const payload = CryptoEngine.verifyAccessTokenAllowExpired(token);
+      c.set('user', { ...payload, token });
+    } catch {
+      // A forged or malformed token simply has no identity to log out.
+    }
+  }
+  await next();
 }

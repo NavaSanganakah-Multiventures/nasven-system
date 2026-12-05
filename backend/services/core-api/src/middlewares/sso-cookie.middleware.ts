@@ -6,6 +6,11 @@
 
 import { Context, Next } from 'hono';
 
+// The access JWT lives 2h; a 30-day cookie would only keep handing clients a
+// stale token (and made the old cross-app SSO read an expired JWT). The refresh
+// cookie keeps its long life and is what actually renews the session.
+const ACCESS_COOKIE_MAX_AGE = 7200;
+
 export async function ssoAttachCookieMiddleware(c: Context, next: Next): Promise<void> {
   await next();
   if (c.res.status === 200 || c.res.status === 201) {
@@ -30,7 +35,7 @@ export async function ssoAttachCookieMiddleware(c: Context, next: Next): Promise
       if (token && typeof token === 'string') {
         c.res.headers.append(
           'Set-Cookie',
-          `nasven_access_token=${token}; Path=/; Max-Age=2592000; SameSite=Lax; Secure${domain}`
+          `nasven_access_token=${token}; Path=/; Max-Age=${ACCESS_COOKIE_MAX_AGE}; SameSite=Lax; Secure${domain}`
         );
       }
       if (refreshToken && typeof refreshToken === 'string') {

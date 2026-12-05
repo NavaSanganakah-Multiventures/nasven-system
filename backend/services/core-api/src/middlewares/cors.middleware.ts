@@ -90,6 +90,12 @@ function isOriginPermitted(origin: string, c: Context): boolean {
       return true;
     }
 
+    // 4b. Cloudflare Worker Previews of our own apps (Rule 05 §4.3), served
+    // under the account's workers.dev subdomain — never the production domain.
+    if (host.endsWith('.nasven.workers.dev')) {
+      return true;
+    }
+
     // 5. Configured ALLOWED_ORIGINS env list
     const envOrigins = process.env.ALLOWED_ORIGINS?.split(',').map((o) => o.trim()) || [];
     for (const entry of envOrigins) {

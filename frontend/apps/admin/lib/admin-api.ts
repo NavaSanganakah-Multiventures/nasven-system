@@ -3,6 +3,8 @@
  * Typed Client API Interface for Master Superadmin Console
  */
 
+import { setAdminSession } from './use-admin-session';
+
 const BASE_URL = '/api/v1';
 
 let adminRefreshPromise: Promise<string | null> | null = null;
@@ -13,6 +15,12 @@ export async function refreshAdminToken(): Promise<string | null> {
     try {
       if (typeof window === 'undefined') return null;
       const refreshToken = localStorage.getItem('nasven_admin_refresh_token');
+      if (!refreshToken) {
+        // Nothing can renew this session; do not leave the console looking
+        // signed in while every request is rejected.
+        setAdminSession(null, null);
+        return null;
+      }
       const res = await fetch(`${BASE_URL}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -28,6 +36,11 @@ export async function refreshAdminToken(): Promise<string | null> {
         window.dispatchEvent(new Event('nasven_admin_auth_event'));
         return newAccess;
       }
+      // 400/401/403 means the refresh token is dead (expired, revoked, or the
+      // account changed). A network error is left alone: it is not a logout.
+      if (res.status === 400 || res.status === 401 || res.status === 403) {
+        setAdminSession(null, null);
+      }
       return null;
     } catch {
       return null;
@@ -41,7 +54,11 @@ export async function refreshAdminToken(): Promise<string | null> {
 export async function adminFetch(url: string, init: RequestInit = {}): Promise<Response> {
   const reqInit: RequestInit = { credentials: 'include', ...init };
   let res = await fetch(url, reqInit);
-  if (res.status === 401 && typeof window !== 'undefined') {
+  // Credential-checking endpoints answer 401 for a wrong password/OTP;
+  // refreshing there would turn a typo into a logout. Protected /auth/* routes
+  // (sessions, security, audit) must still refresh.
+  const isCredentialCheck = /\/(auth\/login|auth\/2fa\/verify|auth\/2fa\/resend)(\?|$)/.test(url);
+  if (res.status === 401 && typeof window !== 'undefined' && !isCredentialCheck) {
     const newToken = await refreshAdminToken();
     if (newToken) {
       const headers = new Headers(reqInit.headers || {});

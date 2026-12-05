@@ -204,8 +204,29 @@ export class AuthService {
     };
   }
 
-  public static async logout(userId: string) {
-    await db.query('DELETE FROM user_sessions WHERE user_id = $1', [userId]);
+  /**
+   * Revokes one session (the current device) when its id is known. Falling back
+   * to every session of the user is deliberate for callers that only have a
+   * userId, but a normal logout must never sign the user out of other devices.
+   */
+  public static async logout(userId: string, sessionId?: string) {
+    if (sessionId) {
+      await db.query('DELETE FROM user_sessions WHERE id = $1 AND user_id = $2', [sessionId, userId]);
+    } else {
+      await db.query('DELETE FROM user_sessions WHERE user_id = $1', [userId]);
+    }
+    return { success: true };
+  }
+
+  /**
+   * Logout without a usable access token: the refresh token is enough to find
+   * and delete its own session. Idempotent — an unknown token revokes nothing.
+   */
+  public static async logoutByRefreshToken(rawRefreshToken: string) {
+    if (!rawRefreshToken) return { success: true };
+    await db.query('DELETE FROM user_sessions WHERE refresh_token_hash = $1', [
+      CryptoEngine.sha256(rawRefreshToken),
+    ]);
     return { success: true };
   }
 }
