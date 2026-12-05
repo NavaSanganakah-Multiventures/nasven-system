@@ -17,7 +17,7 @@ hostname_for() {
     navasanganakah-site) echo "navasanganakah.com" ;;
     yagya-ashram)        echo "yagyaashram.com" ;;
     account)             echo "account.nasven.com" ;;
-    acharypdt-site)      echo "acharypdt.com" ;;
+    acharypdt-site)      echo "www.acharypdt.com" ;;
     *)                   echo "$1.nasven.com" ;;
   esac
 }
