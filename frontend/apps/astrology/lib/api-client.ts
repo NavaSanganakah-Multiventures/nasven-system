@@ -308,6 +308,48 @@ export async function astroCall<T>(
   }
 }
 
+/**
+ * Calls the unauthenticated, cached public API namespace (`/api/v1/public`).
+ * No token, no API key, no quota — safe for SSR, crawlers and logged-out users.
+ */
+export async function publicCall<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<ApiEnvelope<T>> {
+  try {
+    const cleanPath = path.startsWith('/') ? path : `/${path}`;
+    const res = await fetch(`${getCoreApiBaseUrl()}${cleanPath}`, {
+      ...options,
+      headers: { Accept: 'application/json', ...(options.headers as Record<string, string>) },
+    });
+
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      return {
+        success: false,
+        error: {
+          code: data?.error?.code || 'REQUEST_FAILED',
+          message: data?.error?.message || `HTTP Error ${res.status}: ${res.statusText}`,
+        },
+      };
+    }
+    if (data && typeof data === 'object' && 'success' in data) {
+      return data as ApiEnvelope<T>;
+    }
+    return { success: true, data: data as T };
+  } catch (err: any) {
+    return {
+      success: false,
+      error: {
+        code: 'NETWORK_ERROR',
+        message: err?.message
+          ? `नेटवर्क त्रुटि: ${err.message}`
+          : 'नेटवर्क त्रुटि — सार्वजनिक पंचांग से सम्पर्क नहीं हो सका।',
+      },
+    };
+  }
+}
+
 /** Raw fetch for non-JSON responses (SVG chart). */
 export async function astroFetchRaw(
   path: string,

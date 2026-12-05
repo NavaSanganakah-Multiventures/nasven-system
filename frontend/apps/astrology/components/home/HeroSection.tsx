@@ -6,6 +6,8 @@ import ResearchOutputNotice from '@/components/ResearchOutputNotice';
 import { Badge } from '@/components/ui/Badge';
 import { buttonVariants } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
+import type { PanchangResult } from '@/lib/types';
+import type { AdvancedMuhurtaData } from '@/lib/server-daily';
 
 const STATS = [
   { value: '21+', label: 'शास्त्रीय उपकरण' },
@@ -14,7 +16,15 @@ const STATS = [
   { value: '100%', label: 'स्वदेशी इंजन' },
 ];
 
-export default function HeroSection() {
+export default function HeroSection({
+  panchang,
+  muhurat,
+  dateLabel,
+}: {
+  panchang: PanchangResult | null;
+  muhurat: AdvancedMuhurtaData | null;
+  dateLabel: string;
+}) {
   return (
     <section className="relative overflow-hidden border-b border-line/60">
       <div
@@ -66,7 +76,7 @@ export default function HeroSection() {
         </div>
 
         <div className="mx-auto max-w-4xl space-y-3 pt-2 text-left">
-          <LivePanchangWidget />
+          <LivePanchangWidget panchang={panchang} muhurat={muhurat} dateLabel={dateLabel} />
           <ResearchOutputNotice id="research-output-notice" />
         </div>
       </Container>

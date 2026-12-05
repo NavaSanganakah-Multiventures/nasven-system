@@ -312,6 +312,13 @@ jobs:
           PGPASSWORD: 'NasvenDB@2026Secure'
         run: npx tsx backend/tests/test-auto-refresh-auth.ts
 
+      # Public cached astrology endpoints: no auth, no DB writes, ETag/304 and
+      # CDN cache headers are part of the contract the website depends on.
+      - name: Execute Public Astrology Cache Contract Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-public-astrology-api.ts
+
       - name: Execute Comprehensive Endpoint Verification
         run: bash backend/tests/test-all-endpoints.sh
 
