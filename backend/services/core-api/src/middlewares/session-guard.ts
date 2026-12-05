@@ -1,0 +1,79 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Shared session guard.
+ *
+ * Every middleware that accepts a Bearer access token must run the same session
+ * check. Before this file existed, only the core auth middleware did: the
+ * astrology middleware verified the JWT and nothing else, so a session whose
+ * owner was busy calculating charts was never touched. Its `last_active_at`
+ * stayed at login time, the 2-hour inactivity window closed anyway, and the
+ * refresh call that followed the access-token expiry failed with a dead
+ * session. That is the "refresh token does not work" report.
+ */
+
+import { db } from '../core/db/pool';
+import type { TokenPayload } from '../core/security/crypto';
+import { touchUserSession } from '../modules/auth/org-resolution.helper';
+
+export const INACTIVITY_TIMEOUT_MS = 2 * 60 * 60 * 1000; // 2 hours
+const ACTIVITY_THROTTLE_MS = 60 * 1000; // 1 minute
+
+export type SessionCheck =
+  | { ok: true }
+  | { ok: false; status: 401; code: string; message: string };
+
+/**
+ * Validates the DB session behind an access-token payload and slides its
+ * inactivity window. Tokens without a sessionId (legacy) are accepted as-is.
+ */
+export async function checkUserSession(payload: TokenPayload): Promise<SessionCheck> {
+  if (!payload.sessionId) return { ok: true };
+
+  let sessionRes;
+  try {
+    sessionRes = await db.query(
+      `SELECT last_active_at, expires_at FROM user_sessions WHERE id = $1`,
+      [payload.sessionId]
+    );
+  } catch (err: any) {
+    if (err?.message?.includes('last_active_at')) {
+      sessionRes = await db.query(
+        `SELECT created_at AS last_active_at, expires_at FROM user_sessions WHERE id = $1`,
+        [payload.sessionId]
+      );
+    } else {
+      throw err;
+    }
+  }
+
+  if (sessionRes.rows.length === 0) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'SESSION_REVOKED',
+      message: 'Session has been revoked or expired. Please log in again.',
+    };
+  }
+
+  const { last_active_at, expires_at } = sessionRes.rows[0];
+  const now = Date.now();
+  const lastActiveTime = new Date(last_active_at || expires_at).getTime();
+
+  if (now - lastActiveTime > INACTIVITY_TIMEOUT_MS || new Date(expires_at).getTime() < now) {
+    db.query(`DELETE FROM user_sessions WHERE id = $1`, [payload.sessionId]).catch(() => {});
+    return {
+      ok: false,
+      status: 401,
+      code: 'SESSION_INACTIVE_EXPIRED',
+      message: 'Auth token has expired due to 2 hours of inactivity. Please log in again.',
+    };
+  }
+
+  if (now - lastActiveTime > ACTIVITY_THROTTLE_MS) {
+    // Awaited so the slide is durable before the request continues (a dropped
+    // promise would leave the old timestamp in place), but never fatal.
+    await touchUserSession(payload.sessionId).catch(() => {});
+  }
+
+  return { ok: true };
+}

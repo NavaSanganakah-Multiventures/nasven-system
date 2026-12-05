@@ -80,6 +80,17 @@ export class CryptoEngine {
   }
 
   /**
+   * Verifies the signature but ignores `exp`. Used only by logout: an expired
+   * access token still identifies the session that must be revoked.
+   */
+  public static verifyAccessTokenAllowExpired(token: string): TokenPayload {
+    return jwt.verify(token, env.JWT_ACCESS_SECRET, {
+      issuer: 'nasven-core-api',
+      ignoreExpiration: true,
+    }) as TokenPayload;
+  }
+
+  /**
    * Encrypts sensitive credentials (like SMTP passwords) with AES-256-GCM.
    */
   public static encryptAes256Gcm(text: string): string {

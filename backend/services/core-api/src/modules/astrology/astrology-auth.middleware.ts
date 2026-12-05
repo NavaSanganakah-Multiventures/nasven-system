@@ -9,6 +9,7 @@
 import { Context, Next } from 'hono';
 import { db } from '../../core/db/pool';
 import { CryptoEngine } from '../../core/security/crypto';
+import { checkUserSession } from '../../middlewares/session-guard';
 import { generateApiKey, resolveIpAddress } from './usage.service';
 
 export interface AstrologyAuthContext {
@@ -115,6 +116,13 @@ export async function astrologyAuthMiddleware(c: Context, next: Next) {
     const token = authHeader.split(' ')[1];
     try {
       const payload = CryptoEngine.verifyAccessToken(token);
+      const session = await checkUserSession(payload);
+      if (!session.ok) {
+        return c.json(
+          { success: false, error: { code: session.code, message: session.message } },
+          session.status
+        );
+      }
       const planInfo = await resolvePlanInfo(payload.userId);
       if (!planInfo) {
         return c.json(
@@ -210,6 +218,13 @@ export async function astrologyUserMiddleware(c: Context, next: Next) {
 
   try {
     const payload = CryptoEngine.verifyAccessToken(authHeader.split(' ')[1]);
+    const session = await checkUserSession(payload);
+    if (!session.ok) {
+      return c.json(
+        { success: false, error: { code: session.code, message: session.message } },
+        session.status
+      );
+    }
     const planInfo = await resolvePlanInfo(payload.userId);
     if (!planInfo) {
       return c.json(

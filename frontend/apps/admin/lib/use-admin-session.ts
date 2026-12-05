@@ -96,6 +96,22 @@ export function setAdminSession(token: string | null, user: any = null, refreshT
   window.dispatchEvent(new Event(AUTH_EVENT));
 }
 
+/**
+ * Clears local admin state and, best-effort, revokes the server session.
+ * The old logout only removed localStorage: the `user_sessions` row and the
+ * `.nasven.com` cookies stayed alive.
+ */
+export function clearAdminSession(): void {
+  if (typeof window === 'undefined') return;
+  const token = localStorage.getItem('nasven_admin_token');
+  void fetch('/api/v1/auth/logout', {
+    method: 'POST',
+    credentials: 'include',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  }).catch(() => {});
+  setAdminSession(null, null);
+}
+
 export function useAdminSession() {
   const isMounted = useIsMounted();
 
@@ -117,6 +133,6 @@ export function useAdminSession() {
     adminUser,
     login: (authToken: string, user: unknown, refreshToken?: string | null) =>
       setAdminSession(authToken, user, refreshToken),
-    logout: () => setAdminSession(null, null),
+    logout: () => clearAdminSession(),
   };
 }

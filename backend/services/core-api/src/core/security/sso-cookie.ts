@@ -14,7 +14,7 @@ export function attachSsoCookie(c: Context, token: string): void {
 
   c.header(
     'Set-Cookie',
-    `nasven_access_token=${token}; Path=/; Max-Age=2592000; SameSite=Lax; Secure${domain}`
+    `nasven_access_token=${token}; Path=/; Max-Age=7200; SameSite=Lax; Secure${domain}`
   );
 }
 

@@ -120,9 +120,22 @@ export class AuthController {
 
   public static async logout(c: Context) {
     try {
-      const user = c.get('user');
+      const user = c.get('user') as { userId?: string; sessionId?: string } | undefined;
       if (user?.userId) {
-        await AuthService.logout(user.userId);
+        // One device logs out; other devices keep their own sessions.
+        await AuthService.logout(user.userId, user.sessionId);
+      } else {
+        // Access token already expired or absent: the refresh token still
+        // identifies this session, so logout can revoke it from body or cookie.
+        const body = await c.req.json().catch(() => ({}));
+        const cookie = c.req.header('cookie') || '';
+        const match = cookie.match(/nasven_refresh_token=([^;]+)/);
+        const refreshToken =
+          (typeof body?.refreshToken === 'string' && body.refreshToken) ||
+          (match ? decodeURIComponent(match[1].trim()) : null);
+        if (refreshToken) {
+          await AuthService.logoutByRefreshToken(refreshToken);
+        }
       }
       return c.json({ success: true, message: 'Logged out successfully' });
     } catch (err: any) {

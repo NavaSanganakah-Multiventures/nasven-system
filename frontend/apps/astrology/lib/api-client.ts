@@ -89,7 +89,7 @@ export const setAccessToken = (token: string | null): void => {
   if (token) {
     localStorage.setItem(NASVEN_ACCESS_TOKEN_KEY, token);
     localStorage.setItem(ASTRO_ACCESS_TOKEN_KEY, token);
-    setCookie(NASVEN_ACCESS_TOKEN_KEY, token);
+    setCookie(NASVEN_ACCESS_TOKEN_KEY, token, 2 / 24); // JWT lives 2h; refresh cookie is the long-lived one
   } else {
     localStorage.removeItem(NASVEN_ACCESS_TOKEN_KEY);
     localStorage.removeItem(ASTRO_ACCESS_TOKEN_KEY);
@@ -148,11 +148,25 @@ export const setStoredUser = <T>(user: T | null) => {
   else localStorage.removeItem(USER_KEY);
 };
 
+/**
+ * Fired on this tab whenever auth storage changes. `storage` only fires in
+ * other tabs, so without this the UI kept showing a signed-in user after a
+ * failed refresh or a local logout.
+ */
+export const AUTH_EVENT = 'nasven_auth_event';
+
+function announceAuthChange(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(AUTH_EVENT));
+  }
+}
+
 export const clearAuthState = () => {
   setAccessToken(null);
   setRefreshToken(null);
   setApiKey(null);
   setStoredUser(null);
+  announceAuthChange();
 };
 
 // ---------------------------------------------------------------------------

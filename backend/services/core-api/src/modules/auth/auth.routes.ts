@@ -11,7 +11,7 @@ import { InstitutionalPolicyController } from './institutional-policy.controller
 import { OrgModulesController } from './org-modules.controller';
 import { SessionController } from './session.controller';
 import { SecuritySettingsController } from './security-settings.controller';
-import { authMiddleware } from '../../middlewares/auth.middleware';
+import { authMiddleware, optionalAuthMiddleware } from '../../middlewares/auth.middleware';
 import { rbacMiddleware } from '../../middlewares/rbac.middleware';
 import { ssoAttachCookieMiddleware, ssoClearCookieMiddleware } from '../../middlewares/sso-cookie.middleware';
 
@@ -40,7 +40,7 @@ authRouter.put('/institutional-rules', authMiddleware, rbacMiddleware(['OWNER', 
 authRouter.get('/institutional-rules/eligibility', authMiddleware, InstitutionalPolicyController.checkEligibility);
 authRouter.get('/org-modules', authMiddleware, OrgModulesController.getModules);
 authRouter.put('/org-modules', authMiddleware, rbacMiddleware(['OWNER', 'ADMIN']), OrgModulesController.updateModules);
-authRouter.post('/logout', authMiddleware, ssoClearCookieMiddleware, AuthController.logout);
+authRouter.post('/logout', optionalAuthMiddleware, ssoClearCookieMiddleware, AuthController.logout);
 authRouter.post('/2fa/enable', authMiddleware, AuthController.enableTwoFactor);
 authRouter.post('/2fa/disable', authMiddleware, AuthController.disableTwoFactor);
 

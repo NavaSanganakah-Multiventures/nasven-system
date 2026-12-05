@@ -89,6 +89,31 @@ async function run() {
   assert(loginCookies.includes('nasven_access_token'), 'Login set-cookie includes nasven_access_token');
   assert(loginCookies.includes('nasven_refresh_token'), 'Login set-cookie includes nasven_refresh_token');
 
+  // 4b. Cross-subdomain SSO: the access cookie alone authenticates a request.
+  const cookieMe = await app.request('/api/v1/auth/me', {
+    method: 'GET',
+    headers: { cookie: `nasven_access_token=${loginJson.data?.tokens?.accessToken}` },
+  });
+  assert(cookieMe.status === 200, 'GET /auth/me succeeds with only the SSO access cookie');
+
+  // 4c. Logout with no Bearer token at all (expired access token path) still
+  // revokes the session named by the refresh cookie.
+  const cookieLogout = await app.request('/api/v1/auth/logout', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      cookie: `nasven_refresh_token=${loginJson.data?.tokens?.refreshToken}`,
+    },
+    body: JSON.stringify({}),
+  });
+  assert(cookieLogout.status === 200, 'Logout works with only the refresh cookie');
+  const revokedRefresh = await app.request('/api/v1/auth/refresh', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken: loginJson.data?.tokens?.refreshToken }),
+  });
+  assert(revokedRefresh.status === 401, 'Refresh token is revoked after cookie-only logout');
+
   // 5. Invalid / Non-existent Refresh Token returns 401
   const badRefRes = await app.request('/api/v1/auth/refresh', {
     method: 'POST',

@@ -4,6 +4,7 @@
 import {
   CORE_API_BASE_URL,
   astroCall,
+  getAccessToken,
   setAccessToken,
   setRefreshToken,
   setApiKey,
@@ -194,7 +195,22 @@ export async function fetchMe(): Promise<ApiEnvelope<MeResult>> {
   return astroCall<MeResult>('/auth/me', {}, 'bearer');
 }
 
-export function logout(): void {
+/**
+ * Signs out for real: revoke the server-side session first, then clear local
+ * state. Clearing only localStorage left the DB session and the `.nasven.com`
+ * cookies alive, so the next request could quietly sign the user back in.
+ */
+export async function logout(): Promise<void> {
+  const token = getAccessToken();
+  try {
+    await fetch(`${CORE_API_BASE_URL}/auth/logout`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: 'include',
+    });
+  } catch {
+    // Offline logout still clears this device; the session will expire server-side.
+  }
   clearAuthState();
 }
 
