@@ -31,7 +31,7 @@ nasven-system/
 │   ├── services/
 │   │   ├── core-api/              (Node.js 22 + TypeScript + Hono.js on Port 3000)
 │   │   └── heavy-worker/          (Python 3.11 FastAPI Async Worker on Port 8000)
-│   ├── shared/database/           (In-Built Local PostgreSQL Schema & Migrations 0001-0015)
+│   ├── shared/database/           (PostgreSQL Schema & Migrations; production DB is Neon via DATABASE_URL)
 │   ├── scripts/ci/                (Quality gates: line limits, DB symmetry, migrations)
 │   ├── tests/                     (End-to-End integration test suites)
 │   └── docs/                      (Authoritative API Specifications - Zero Frontend Guesswork)
@@ -42,17 +42,18 @@ nasven-system/
 │   ├── turbo.json                 (Monorepo build cache orchestration)
 │   ├── pnpm-workspace.yaml        (Workspace package linking)
 │   ├── packages/                  (Shared UI, Tailwind Config, API SDK Types)
-│   └── apps/                      (Retained Next.js Apps — Vedic Focus)
-│       ├── admin/                 (@nasven/admin - Superadmin Command Console on Port 3100)
+│   └── apps/                      (Retained Next.js Apps — Vedic Focus; deployed to Cloudflare Workers)
+│       ├── admin/                 (@nasven/admin - Superadmin Command Console → admin.nasven.com)
 │       ├── account/               (@nasven/account - Unified Auth & Profile App)
-│       ├── astrology/             (@nasven/astrology - Vedic Jyotish & Ephemeris on Port 3104)
-│       ├── yagya-ashram/          (@nasven/yagya-ashram - Yagya Ashram Sovereign Portal on Port 3105)
-│       ├── navasanganakah-site/   (@nasven/navasanganakah-site - Corporate Legal & Bilingual Portal)
-│       └── nasven-site/           (@nasven/nasven-site - Public Landing & Corporate Portal on Port 3001)
+│       ├── astrology/             (@nasven/astrology - Vedic Jyotish & Ephemeris → astrology.nasven.com)
+│       ├── yagya-ashram/          (@nasven/yagya-ashram - Yagya Ashram Sovereign Portal → www.yagyaashram.com)
+│       ├── navasanganakah-site/   (@nasven/navasanganakah-site - Corporate Legal & Bilingual Portal → www.navasanganakah.com)
+│       └── nasven-site/           (@nasven/nasven-site - Public Landing & Corporate Portal → www.nasven.com)
 │
 └── infrastructure/                [Sovereign VPS Engine & High-Availability Mesh]
+    ├── docker/                    (Backend-only VPS Compose runbook: api, heavy-worker, migrate, caddy, cloudflared)
     ├── caddy/                     (Caddyfile Reverse Proxy, Auto-SSL via Cloudflare)
-    ├── pm2/                       (Production Multi-Port Process Ecosystem - ecosystem.config.js)
+    ├── pm2/                       (LEGACY/rollback only — production backend runs via Docker Compose)
     ├── livekit/                   (Standalone Sovereign WebRTC Media Server on Port 7880)
     ├── coturn/                    (STUN/TURN Media Relay Server on Port 3478)
     ├── mesh-network/              (WireGuard 10.100.0.x Secure Private VPN Mesh on Port 51820)
@@ -64,9 +65,9 @@ nasven-system/
 ## 2. Production Purity vs Development Mode Law (Zero Contamination)
 
 ### A. Production Purity Law (Strictly Enforced)
-1. **Pure Production Isolation:** In production, every frontend application and backend service runs on its dedicated internal port managed by PM2 (`infrastructure/pm2/ecosystem.config.js`) and reverse proxied by Caddy (`infrastructure/caddy/Caddyfile`).
+1. **Production Isolation:** In production the backend runs as the Docker Compose stack (`api`, `heavy-worker`, `migrate`, `caddy`, `cloudflared`); every frontend is deployed to Cloudflare Workers. PM2 is legacy/rollback only.
 2. **Root Gateway Cleanliness:** The root `app/page.tsx` must strictly return the **Headless Backend Gateway Status JSON** in production (`NODE_ENV === 'production'`). Never commit UI components, modal dialogues, or temporary preview hacks to the root or backend.
-3. **Database Production Integrity:** The in-memory Mock Database Store is strictly restricted to development/unit-testing environments. In production mode, queries must execute directly against PostgreSQL on `127.0.0.1:5432`. If the database is unreachable in production, the system must fail loudly rather than silently corrupting data into memory.
+3. **Database Production Integrity:** The in-memory Mock Database Store is strictly restricted to development/unit-testing environments. In production, queries execute directly against **Neon PostgreSQL** via `DATABASE_URL` (TLS). If the database is unreachable, the system must fail loudly rather than silently corrupting data into memory.
 4. **Git Lockfile Integrity:** Never delete or bypass `package-lock.json`. All CI workflows depend on it for deterministic builds.
 
 ### B. Development Mode & Frontend Execution Protocol
@@ -76,15 +77,16 @@ When developing locally or reviewing a specific frontend application without run
    - **Admin only:** `npm run dev:admin` (or `cd frontend/apps/admin && npx next dev -p 3100`) -> opens `http://localhost:3100`
    - **Backend Core API only:** `npm run dev:backend` -> runs Hono server on `http://localhost:3000`
 
-2. **Running Specific Apps on Linux VPS (PM2):**
+2. **Running the Backend Stack (Docker):**
    ```bash
-   # Start only Core API and Astrology:
-   pm2 start infrastructure/pm2/ecosystem.config.js --only "nasven-core-api,nasven-app-astrology"
+   # Start the full backend stack (api, heavy-worker, migrate, caddy, cloudflared)
+   docker compose up -d --build
 
-   # Start/Stop any service individually:
-   pm2 stop nasven-app-astrology
-   pm2 start nasven-app-astrology
+   # Follow logs / stop
+   docker compose logs -f api
+   docker compose down
    ```
+   Frontends are developed per app (`npm --prefix frontend/apps/<app> run dev`) and deployed to Cloudflare; they are never started with PM2 on the VPS.
 
 3. **Google AI Studio Web Preview Protocol:**
    - Google AI Studio renders the root preview at `http://localhost:3000/`.
@@ -105,16 +107,16 @@ When developing locally or reviewing a specific frontend application without run
    - **Strictly No Guesswork:** Guessing schema fields, API parameters, or styling without reading the respective `.md` specification is strictly prohibited.
 2. **Pure Backend Scoping:** Strictly zero UI components inside `backend/`.
 3. **Zero Cloud Lock-in:** Strictly NO external proprietary third-party managed services (No Vercel, No Supabase Auth, No AWS S3 default SDKs). Everything operates on sovereign self-hosted infrastructure.
-4. **100% In-Built Local PostgreSQL Database (Zero-Env Architecture):**
-   - Single central PostgreSQL running locally on the Linux VPS (`127.0.0.1:5432`).
-   - `DATABASE_URL` is completely banned from `.env` and `.env.example`.
+4. **Managed Neon PostgreSQL (`DATABASE_URL`):**
+   - Production uses a single Neon PostgreSQL database reached over TLS via `DATABASE_URL` (GitHub secret → VPS `.env`, mode 600).
+   - The VPS does not host production PostgreSQL; the optional `local-db` compose profile is for deliberate offline/debug use only.
    - Multi-Tenancy: Every operational table MUST include `org_id UUID` with composite B-Tree indexes (`INDEX (org_id, created_at DESC)`).
 5. **Additive Database Migrations:** Non-breaking additive migrations only (`ADD COLUMN IF NOT EXISTS`).
 6. **Code Modularity Constraint (Rule 12):** No single file in the backend may exceed **250 lines**. Strictly adhere to the Single Responsibility Principle.
 7. **Mandatory Real-Time API Documentation (`rules/08-ai-governance.md` §2.3):** Whenever an endpoint is added or modified, update `backend/docs/<module>.md` in the exact same turn with URL, Method, Headers, Request Body, and Success/Error JSON payloads.
 8. **Sovereign In-Database Cross-Module Mesh Law (Rule 09):**
    - Strictly reject Zoho's fragmented, siloed multi-database model with lagging webhooks and duplicate records.
-   - All modules (LMS, Books, CRM, Astrology, Desk, Yagya) operate on the single unified PostgreSQL database via zero-copy relational linking and sub-millisecond atomic transactions.
+   - All retained modules (Astrology, Vedic-OS, Yagya, and Platform Core) operate on the single Neon PostgreSQL database via zero-copy relational linking and sub-millisecond atomic transactions.
    - Organizations are multi-module (`enabled_modules` in `module_settings`). A user with `role = 'OWNER'` in an organization exercises sovereign ownership across all active modules under that `org_id`.
 9. **Universal Single User Identity with Organization-Scoped Roles & Institutional Limits:**
    - Single universal identity in `users` table; roles are strictly scoped per organization in `organization_members` (`uq_org_user`).

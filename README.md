@@ -21,7 +21,7 @@ nasven-system/
 │   ├── services/
 │   │   ├── core-api/              (Node.js 22 LTS + TypeScript + Hono.js on Port 3000)
 │   │   └── heavy-worker/          (Python 3.11 FastAPI Standalone Async Worker on Port 8000)
-│   ├── shared/database/           (In-Built Local PostgreSQL Schemas & Migrations 0001-0029)
+│   ├── shared/database/           (PostgreSQL Schemas & Migrations 0001-0029; Neon is the production DB)
 │   ├── scripts/ci/                (Automated Modularity, Line-Limit & Schema Symmetry Verifiers)
 │   ├── tests/                     (End-to-End API Integration & Regression Test Suites)
 │   └── docs/                      (Authoritative Technical API Specifications - Zero Guesswork)
@@ -30,17 +30,18 @@ nasven-system/
 │   ├── turbo.json                 (Monorepo build cache orchestration)
 │   ├── pnpm-workspace.yaml        (Workspace package linking)
 │   ├── packages/                  (Shared Design System, Tailwind Primitives, SDK & Types)
-│   └── apps/                      (Sovereign Next.js Apps — Vedic Focus; SaaS Apps Marked DEPRECATED)
-│       ├── admin/                 (@nasven/admin - Superadmin Command Console on Port 3100)
+│   └── apps/                      (Sovereign Next.js Apps — Vedic Focus; deployed to Cloudflare Workers)
+│       ├── admin/                 (@nasven/admin - Superadmin Command Console → admin.nasven.com)
 │       ├── account/               (@nasven/account - Unified Auth & Profile App)
-│       ├── astrology/             (@nasven/astrology - Vedic Jyotish & Ephemeris on Port 3104)
-│       ├── yagya-ashram/          (@nasven/yagya-ashram - Vedic IKS & Samskara Portal on Port 3105)
-│       ├── navasanganakah-site/   (@nasven/navasanganakah-site - Corporate Legal & Bilingual Portal)
-│       └── nasven-site/           (@nasven/nasven-site - Brand & Public Portal on Port 3001)
+│       ├── astrology/             (@nasven/astrology - Vedic Jyotish & Ephemeris → astrology.nasven.com)
+│       ├── yagya-ashram/          (@nasven/yagya-ashram - Vedic IKS & Samskara Portal → www.yagyaashram.com)
+│       ├── navasanganakah-site/   (@nasven/navasanganakah-site - Corporate Legal & Bilingual Portal → www.navasanganakah.com)
+│       └── nasven-site/           (@nasven/nasven-site - Brand & Public Portal → www.nasven.com)
 │
 └── infrastructure/                [Sovereign VPS Engine & High-Availability Mesh]
+    ├── docker/                    (Backend-only VPS Compose runbook: api, heavy-worker, migrate, caddy, cloudflared)
     ├── caddy/                     (Caddyfile Reverse Proxy with Automatic SSL via Cloudflare)
-    ├── pm2/                       (Production Multi-Port Ecosystem - ecosystem.config.js)
+    ├── pm2/                       (LEGACY/rollback only — production backend runs via Docker Compose)
     ├── livekit/                   (Standalone Sovereign WebRTC Media Server on Port 7880)
     ├── coturn/                    (STUN/TURN Media Relay Server on Port 3478)
     ├── mesh-network/              (WireGuard 10.100.0.x Secure Private VPN Mesh on Port 51820)
@@ -54,7 +55,7 @@ nasven-system/
 All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 
 ### A. Sovereign Vedic Core & Platform Data Mesh (Rule 09 — Transitioning)
-* **Retained Core & Vedic Scope (`Rule 20 §4`):** All retained Vedic/IKS modules (`astrology`, `vedic-os`, `yagya`, and the separate `nasven-astrology-offline` repo) and Core Platform services (`auth`, `storage`, `payments`, `subscriptions`, `hosting`, `public`, `settings`, `system`, `jobs`, `integrations`, `ai`) operate on a single unified PostgreSQL database routed via `Rule 18` (`Neon PostgreSQL` via Cloudflare Hyperdrive on `RUNTIME=workers`, or local `127.0.0.1:5432` on VPS fallback).
+* **Retained Core & Vedic Scope (`Rule 20 §4`):** All retained Vedic/IKS modules (`astrology`, `vedic-os`, `yagya`, and the separate `nasven-astrology-offline` repo) and Core Platform services (`auth`, `storage`, `payments`, `subscriptions`, `hosting`, `public`, `settings`, `system`, `jobs`, `integrations`, `ai`) operate on a single unified **Neon PostgreSQL** database reached through the `Rule 18` `db` adapter (`DATABASE_URL`, TLS). The Workers/Hyperdrive path is retired and local VPS PostgreSQL is not used in production.
 * **Phased Non-Vedic Decommissioning (`COMPLETE IN CODE`: Phases D1–D4; live D4 apply gated):** Legacy non-Vedic enterprise SaaS modules (`crm`, `books`, `lms`, `desk`, `marketplace`, `calls`, `social`, `marketing`, `portal`, `ai-staff`) and their schema tables are being removed in controlled phases per [plan/non-vedic-decommissioning-plan.md](plan/non-vedic-decommissioning-plan.md) — `D1` application decoupling, `D2` frontend removal, `D3` backend module removal, and all `D4` schema artifacts are complete; the audited drop migration `0060` (`Rule 04 §7`) is applied only after a pre-drop `pg_dump` snapshot.
 * **Tenant & Organization Isolation:** Every active domain and billing table retains `org_id UUID` + `INDEX (org_id, created_at DESC)`, enforcing strict role isolation per `organization_members`.
 
@@ -75,12 +76,12 @@ All development is governed by `rules/00-SAMVIDHAN.md`. Key foundational rules:
 * **Single Universal Identity:** All users reside strictly in `users`. Roles are strictly isolated per organization in `organization_members` (`uq_org_user`).
 * **Educational Single-School Limit (Default ON):** Schools/Gurukuls enforce statutory single regular enrollment limits requiring Transfer Certificates (TC), while permitting custom coaching policies.
 * **1-Click Business Provisioning (`POST /api/v1/auth/ensure-business-org`):** Authenticated users can activate their own isolated organization workspace where they are `OWNER` with 100% mathematical `org_id` data isolation. (Legacy Books/CRM rights decoupling scheduled in Phase D1.)
-* **Zero-Env Database Law (`Rule 02` & `Rule 18`):** `DATABASE_URL` is permanently eliminated. Database connections use Cloudflare `HYPERDRIVE` binding on `workers` or local loopback `127.0.0.1:5432` blocked by UFW on dedicated VPS nodes.
+* **Managed Database Law (`Rule 02` & `Rule 18`):** Production uses **Neon PostgreSQL** through `DATABASE_URL` (TLS), supplied as a GitHub secret → VPS `.env`. The retired `workers` path may use the `HYPERDRIVE` binding; local VPS PostgreSQL is not used in production.
 * **Dual-Zone Storage Vault:** Public assets streamable via `/api/v1/storage/public/:file_id`; confidential records protected under `/api/v1/storage/files/:file_id` requiring valid JWT and tenant authorization.
 * **Superadmin Perimeter IP Guard & Access Hardening (Rule 02.9):** Dual-layer IP allowlist (`ADMIN_ALLOWED_IPS`) with CIDR subnet and wildcard matching on Next.js (`frontend/apps/admin/middleware.ts`) and Core API (`superAdminOnlyMiddleware`). Unauthorized IPs are blocked with HTTP 403 `FORBIDDEN_IP_RESTRICTED`. Includes emergency rescue key (`ADMIN_EMERGENCY_KEY`) for secure bypass during dynamic IP reassignment.
 
 ### D. Sovereign Disaster Recovery & Encrypted Backups (Rule 11)
-* **3-2-1 Backup Strategy:** Primary VPS + Local 7-day snapshot cache (`/var/nasven/backups`) + Off-site Cloudflare R2 Vault (`nasven-backups/snapshots`).
+* **3-2-1 Backup Strategy:** Primary Neon DB + VPS storage vault + Local 7-day snapshot cache (`/var/nasven/backups`) + Off-site Cloudflare R2 Vault (`nasven-backups/snapshots`).
 * **Zero-Knowledge Military Encryption:** Snapshots are encrypted with `OpenSSL AES-256-CBC` and PBKDF2 (100,000 iterations). Raw database dumps, file vaults, and secrets are unreadable without the Master Passphrase.
 * **1-Command Outbound Pull Restore:** Brand-new Ubuntu VPS instances restore in under 5 minutes with zero cloud lock-in via `sudo bash infrastructure/scripts/vps-disaster-restore.sh`.
 * **Superadmin Control APIs:** `POST /api/v1/system/backups/trigger`, `GET /api/v1/system/backups`, and `GET /api/v1/system/backups/status`.
@@ -163,35 +164,33 @@ npx tsx backend/tests/test-observability-and-webhook-retry.ts   # /metrics, Corr
 
 ## 5. Deployment Protocol & Zero-Downtime Releases
 
-All production releases occur on the Dedicated Linux VPS (`3.6.15.179`) via PM2 and Caddy:
+The VPS runs the **backend only**, as a Docker Compose stack (`api`,
+`heavy-worker`, `migrate`, `caddy`, `cloudflared`). The database is external
+Neon (`DATABASE_URL`); every frontend is deployed to Cloudflare Workers.
+
 ```bash
-# 1. Pull latest code on main branch
-git pull origin main
+# Automatic: push to main → .github/workflows/deploy-vps.yml
+#            → infrastructure/scripts/docker-deploy.sh
+#            (build images → run migrations → compose up → health checks)
 
-# 2. Execute incremental database migrations atomically
-npx tsx backend/scripts/ci/run-migrations.ts
+# Manual backend deploy on the VPS
+bash infrastructure/scripts/docker-deploy.sh
 
-# 3. Reload PM2 services gracefully
-sudo pm2 restart nasven-core-api nasven-admin-portal && sudo pm2 save
-
-# 4. Verify live production health
-curl -s http://127.0.0.1:3000/health
+# Verify live production health
+curl -s https://api.nasven.com/health
 ```
 
-Production services status:
+Production containers:
+
 ```text
-┌────┬────────────────────────────┬─────────┬─────────┬──────────┬────────┬──────────┐
-│ id │ name                       │ version │ mode    │ pid      │ status │ mem      │
-├────┼────────────────────────────┼─────────┼─────────┼──────────┼────────┼──────────┤
-│ 0  │ nasven-core-api            │ N/A     │ fork    │ 231013   │ online │ 61.2mb   │
-│ 1  │ nasven-admin-portal        │ 15.5.28 │ fork    │ 222340   │ online │ 167.3mb  │
-│ 2  │ navasanganakah-site        │ 0.1.0   │ fork    │ 222359   │ online │ 57.7mb   │
-│ 3  │ nasven-site                │ 0.1.0   │ fork    │ 222365   │ online │ 58.3mb   │
-│ 4  │ nasven-app-astrology       │ 15.5.28 │ fork    │ 225340   │ online │ 177.9mb  │
-│ 5  │ nasven-app-yagya-ashram    │ 15.5.28 │ fork    │ 222378   │ online │ 182.8mb  │
-│ 6  │ nasven-heavy-worker        │ 1.0.0   │ fork    │ 225338   │ online │ 26.0mb   │
-└────┴────────────────────────────┴─────────┴─────────┴──────────┴────────┴──────────┘
+nasven-api-1            healthy   127.0.0.1:3000
+nasven-heavy-worker-1   healthy   127.0.0.1:8000
+nasven-caddy-1          running   80/443
+nasven-cloudflared-1    running   api.nasven.com tunnel
 ```
+
+Frontends are not deployed here. `deploy-frontend.yml` builds each changed app
+with `@opennextjs/cloudflare` and deploys it to its Cloudflare Worker.
 
 ---
 
