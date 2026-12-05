@@ -127,18 +127,23 @@ jobs:
         working-directory: frontend/apps/${{ matrix.app }}
         run: npm install --no-save --no-audit --no-fund @opennextjs/cloudflare@latest wrangler@latest
 
-      - name: Diagnose preview URLs
+      # `preview_urls: true` only takes effect on `wrangler deploy`, which this
+      # workflow must never run. Enable the workers.dev PREVIEW toggle through
+      # the API instead, preserving the production workers.dev state: custom
+      # domain traffic is never touched and the production URL stays as-is.
+      - name: Ensure workers.dev Preview URLs are enabled
         env:
+          APP: ${{ matrix.app }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          echo "wrangler: $(npx wrangler --version)"
-          echo "--- account workers.dev subdomain ---"
-          curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | jq -c .
-          echo "--- worker script settings ---"
-          curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/nasven-web-nasven-site/script-settings" | jq -c . || true
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/nasven-web-$APP/subdomain"
+          state="$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api")"
+          printf '%s\n' "$state" | jq -c .
+          enabled="$(printf '%s' "$state" | jq -r '.result.enabled // false')"
+          body="$(jq -nc --argjson enabled "$enabled" '{enabled:$enabled, previews_enabled:true}')"
+          curl -sS -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" --data "$body" "$api" | jq -c .
 
       - name: Copy the shared OpenNext + wrangler config
         env:
