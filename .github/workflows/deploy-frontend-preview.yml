@@ -231,6 +231,10 @@ jobs:
       - name: Comment on the Pull Request
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # This job never checks out the repo, so `gh` needs the slug to know
+          # which pull request to comment on. Without it: "fatal: not a git
+          # repository" and the preview URLs were never posted.
+          GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           body="### Cloudflare Preview
