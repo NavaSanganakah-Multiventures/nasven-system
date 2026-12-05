@@ -24,7 +24,7 @@ export default function ToolShell({
   requiresAuth?: boolean;
   showResearchNotice?: boolean;
 }) {
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, isAuthReady } = useAuth();
   const pathname = usePathname();
   const current = ASTROLOGY_TOOLS_CATALOG.find((tool) => tool.href === pathname);
   const related = current
@@ -32,6 +32,16 @@ export default function ToolShell({
         (tool) => tool.category === current.category && tool.href !== current.href
       ).slice(0, 3)
     : [];
+
+  // Hold the login wall until hydration ends; otherwise a signed-in person
+  // briefly sees "login required" on a hard refresh.
+  if (requiresAuth && !isAuthReady) {
+    return (
+      <main className="mx-auto w-full max-w-2xl px-4 py-16 text-center sm:px-6">
+        <p className="text-sm text-muted">लोड हो रहा है…</p>
+      </main>
+    );
+  }
 
   if (requiresAuth && !isLoggedIn) {
     return (
@@ -60,7 +70,7 @@ export default function ToolShell({
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
-      {!isLoggedIn ? (
+      {isAuthReady && !isLoggedIn ? (
         <Alert tone="info" className="mb-6">
           <span className="font-semibold text-foreground">अतिथि मोड:</span> आप सीधे गणना कर सकते हैं।
           कुंडलियों को स्थायी सहेजने व उच्च कोटा हेतु निःशुल्क जुड़ें।

@@ -1,11 +1,11 @@
 'use client';
 
-// Astrology NASA — Login page
+// Astrology NASA — Login page (password + optional 2FA step)
 
 import { useState, useEffect, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { loginAccount } from '@/lib/auth';
+import { loginAccount, resendTwoFactorLogin, verifyTwoFactorLogin } from '@/lib/auth';
 import { useAuth } from '@/components/AuthProvider';
 
 /** Only same-origin paths are accepted, so `?next=` cannot become an open redirect. */
@@ -24,6 +24,14 @@ export default function LoginPage() {
   const [nextPath, setNextPath] = useState('/dashboard');
   const [notice, setNotice] = useState('');
 
+  // 2FA is a second step, not an error: the password check succeeds and the
+  // central gateway returns a five-minute challenge instead of a session.
+  const [step, setStep] = useState<'credentials' | 'two-factor'>('credentials');
+  const [twoFactorToken, setTwoFactorToken] = useState('');
+  const [otp, setOtp] = useState('');
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
+
   // Read the query string on the client so the page stays statically renderable
   // and `useSearchParams` does not force a Suspense boundary.
   useEffect(() => {
@@ -34,17 +42,54 @@ export default function LoginPage() {
     }
   }, []);
 
+  /** Waits for the auth context before navigating, so the destination does not
+   *  see `isLoggedIn: false` and bounce back to this page. */
+  const finishLogin = async () => {
+    await refreshUser();
+    router.replace(nextPath);
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
     const res = await loginAccount(email, password);
     setLoading(false);
+    if (res.success && res.data?.requiresTwoFactor) {
+      setTwoFactorToken(res.data.twoFactorToken || '');
+      setNotice('इस खाते पर दो-चरणीय सुरक्षा चालू है। ईमेल पर भेजा गया 6 अंकों का कोड दर्ज करें।');
+      setStep('two-factor');
+      return;
+    }
     if (res.success) {
-      refreshUser();
-      router.replace(nextPath);
+      await finishLogin();
     } else {
       setError(res.error?.message || 'लॉगिन विफल रहा।');
+    }
+  };
+
+  const verifyOtp = async (e: FormEvent) => {
+    e.preventDefault();
+    setOtpLoading(true);
+    setError('');
+    const res = await verifyTwoFactorLogin(twoFactorToken, otp.trim());
+    setOtpLoading(false);
+    if (res.success) {
+      await finishLogin();
+    } else {
+      setError(res.error?.message || 'कोड सत्यापित नहीं हो सका।');
+    }
+  };
+
+  const resend = async () => {
+    setResendLoading(true);
+    setError('');
+    const res = await resendTwoFactorLogin(twoFactorToken);
+    setResendLoading(false);
+    if (res.success) {
+      setNotice('नया कोड आपके ईमेल पर भेज दिया गया है।');
+    } else {
+      setError(res.error?.message || 'नया कोड नहीं भेजा जा सका।');
     }
   };
 
@@ -54,8 +99,14 @@ export default function LoginPage() {
   return (
     <main className="mx-auto max-w-md px-4 py-16">
       <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-8">
-        <h1 className="mb-1 text-2xl font-bold text-white">लॉगिन</h1>
-        <p className="mb-6 text-sm text-slate-400">अपने NASVEN Jyotish खाते में प्रवेश करें।</p>
+        <h1 className="mb-1 text-2xl font-bold text-white">
+          {step === 'two-factor' ? 'दो-चरणीय सत्यापन' : 'लॉगिन'}
+        </h1>
+        <p className="mb-6 text-sm text-slate-400">
+          {step === 'two-factor'
+            ? 'ईमेल पर भेजा गया कोड दर्ज करें।'
+            : 'अपने NASVEN Jyotish खाते में प्रवेश करें।'}
+        </p>
 
         {notice && !error && (
           <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
@@ -69,35 +120,103 @@ export default function LoginPage() {
           </div>
         )}
 
-        <form onSubmit={submit} className="space-y-4">
-          <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">ईमेल</span>
-            <input type="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} required />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">पासवर्ड</span>
-            <input type="password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
-          </label>
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-400 disabled:opacity-50"
-          >
-            {loading ? 'प्रवेश हो रहा है…' : 'प्रवेश करें'}
-          </button>
-        </form>
+        {step === 'credentials' ? (
+          <>
+            <form onSubmit={submit} className="space-y-4">
+              <label className="block">
+                <span className="mb-1 block text-xs text-slate-400">ईमेल</span>
+                <input
+                  type="email"
+                  className={inputCls}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="username"
+                  required
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs text-slate-400">पासवर्ड</span>
+                <input
+                  type="password"
+                  className={inputCls}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  required
+                  minLength={8}
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-400 disabled:opacity-50"
+              >
+                {loading ? 'प्रवेश हो रहा है…' : 'प्रवेश करें'}
+              </button>
+            </form>
 
-        <p className="mt-6 text-center text-sm text-slate-400">
-          खाता नहीं है?{' '}
-          <Link href="/register" className="text-amber-400 hover:underline">
-            पंजीकरण करें
-          </Link>
-        </p>
-        <p className="mt-2 text-center text-xs text-slate-500">
-          <Link href="/" className="hover:text-amber-400 hover:underline">
-            बिना लॉगिन अतिथि के रूप में जारी रखें
-          </Link>
-        </p>
+            <p className="mt-6 text-center text-sm text-slate-400">
+              खाता नहीं है?{' '}
+              <Link href="/register" className="text-amber-400 hover:underline">
+                पंजीकरण करें
+              </Link>
+            </p>
+            <p className="mt-2 text-center text-xs text-slate-500">
+              <Link href="/" className="hover:text-amber-400 hover:underline">
+                बिना लॉगिन अतिथि के रूप में जारी रखें
+              </Link>
+            </p>
+          </>
+        ) : (
+          <>
+            <form onSubmit={verifyOtp} className="space-y-4">
+              <label className="block">
+                <span className="mb-1 block text-xs text-slate-400">6 अंकों का कोड</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  className={`${inputCls} tracking-[0.4em]`}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                  required
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={otpLoading || otp.length !== 6}
+                className="w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-400 disabled:opacity-50"
+              >
+                {otpLoading ? 'सत्यापन हो रहा है…' : 'सत्यापित करें'}
+              </button>
+            </form>
+
+            <div className="mt-4 flex items-center justify-between text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('credentials');
+                  setOtp('');
+                  setError('');
+                  setNotice('');
+                }}
+                className="text-slate-400 hover:text-amber-400"
+              >
+                ← ईमेल/पासवर्ड पर वापस
+              </button>
+              <button
+                type="button"
+                onClick={resend}
+                disabled={resendLoading}
+                className="text-amber-400 hover:underline disabled:opacity-50"
+              >
+                {resendLoading ? 'भेजा जा रहा है…' : 'नया कोड भेजें'}
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </main>
   );

@@ -115,6 +115,58 @@ export async function registerAccount(
   }
 }
 
+/** Central login payload: a session, or a 2FA challenge, or neither. */
+interface CentralLoginData {
+  user?: { id?: string; email?: string; fullName?: string; name?: string };
+  tokens?: { accessToken?: string; refreshToken?: string };
+  requiresTwoFactor?: boolean;
+  twoFactorToken?: string;
+}
+
+/**
+ * Stores the issued tokens and hydrates the astrology extension profile.
+ *
+ * A missing `/profile` answer must never turn a real login into a crash: the
+ * form used to read `json.data.user.id` unconditionally, so a 2FA challenge (a
+ * 200 without `user`) threw a TypeError and the screen said "network error".
+ */
+async function hydrateSession(data: CentralLoginData): Promise<ApiEnvelope<LoginResult>> {
+  const token = data.tokens?.accessToken;
+  if (token) setAccessToken(token);
+  const refresh = data.tokens?.refreshToken;
+  if (refresh) setRefreshToken(refresh);
+
+  const meRes = await fetchMe();
+  if (meRes.success && meRes.data?.user) {
+    setStoredUser<AuthUser>(meRes.data.user);
+    if (meRes.data.user.api_key) setApiKey(meRes.data.user.api_key);
+    return { success: true, data: { token: token || '', user: meRes.data.user } };
+  }
+
+  // The central gateway issued this token a moment ago, so a rejected profile
+  // call is a real failure — report it instead of pretending the login worked.
+  if (meRes.error?.code === 'AUTH_REQUIRED') {
+    return { success: false, error: meRes.error };
+  }
+
+  const centralUser = data.user;
+  const fallbackUser: AuthUser = {
+    id: centralUser?.id || '',
+    name: centralUser?.fullName || centralUser?.name || centralUser?.email || 'NASVEN user',
+    email: centralUser?.email || '',
+    plan: 'free',
+    api_key: null,
+  };
+  setStoredUser<AuthUser>(fallbackUser);
+  return { success: true, data: { token: token || '', user: fallbackUser } };
+}
+
+function authErrorMessage(json: Record<string, any>): string {
+  const code = json.error?.code as string | undefined;
+  if (code === 'AUTH_FAILED') return 'ईमेल या पासवर्ड सही नहीं है।';
+  return json.error?.message || 'लॉगिन विफल रहा।';
+}
+
 export async function loginAccount(
   email: string,
   password: string
@@ -136,46 +188,33 @@ export async function loginAccount(
       };
     }
     if (json.success && json.data) {
-      const token = json.data.tokens?.accessToken;
-      if (token) setAccessToken(token);
-      const refresh = json.data.tokens?.refreshToken;
-      if (refresh) setRefreshToken(refresh);
-
-      // Hydrate user profile & astrology details
-      const meRes = await fetchMe();
-      if (meRes.success && meRes.data) {
-        setStoredUser<AuthUser>(meRes.data.user);
-        if (meRes.data.user.api_key) setApiKey(meRes.data.user.api_key);
+      // 2FA is a 200 with a challenge, not a session. The caller must ask for
+      // the OTP; treating this as success signs nobody in.
+      if (json.data.requiresTwoFactor) {
         return {
           success: true,
           data: {
-            token: token || '',
-            user: meRes.data.user,
+            requiresTwoFactor: true,
+            twoFactorToken: json.data.twoFactorToken,
           },
         };
       }
-
-      const fallbackUser: AuthUser = {
-        id: json.data.user.id,
-        name: json.data.user.fullName || json.data.user.name,
-        email: json.data.user.email,
-        plan: 'free',
-        api_key: null,
-      };
-      setStoredUser<AuthUser>(fallbackUser);
-      return {
-        success: true,
-        data: {
-          token: token || '',
-          user: fallbackUser,
-        },
-      };
+      if (!json.data.tokens?.accessToken) {
+        return {
+          success: false,
+          error: {
+            code: 'AUTH_FAILED',
+            message: 'लॉगिन पूरा नहीं हो सका। कृपया पुनः प्रयास करें।',
+          },
+        };
+      }
+      return hydrateSession(json.data);
     }
     return {
       success: false,
       error: {
         code: json.error?.code || 'AUTH_FAILED',
-        message: json.error?.message || 'Invalid email or password',
+        message: authErrorMessage(json),
       },
     };
   } catch (err) {
@@ -187,6 +226,91 @@ export async function loginAccount(
         code: 'NETWORK_ERROR',
         message: 'नेटवर्क त्रुटि — API तक पहुँच नहीं हो सकी। कृपया पुनः प्रयास करें।',
       },
+    };
+  }
+}
+
+/**
+ * Second step of a 2FA login. The challenge token only proves the password was
+ * correct; the session exists only after this call returns tokens.
+ */
+export async function verifyTwoFactorLogin(
+  twoFactorToken: string,
+  code: string
+): Promise<ApiEnvelope<LoginResult>> {
+  try {
+    const res = await fetch(`${CORE_API_BASE_URL}/auth/2fa/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ twoFactorToken, code }),
+    });
+    const { json, reason } = await readJson(res);
+    if (!json) {
+      return {
+        success: false,
+        error: {
+          code: 'API_UNREACHABLE',
+          message: reason || 'API तक पहुँच नहीं बनी। कृपया पुनः प्रयास करें।',
+        },
+      };
+    }
+    if (json.success && json.data?.tokens?.accessToken) {
+      return hydrateSession(json.data);
+    }
+    return {
+      success: false,
+      error: {
+        code: json.error?.code || '2FA_FAILED',
+        message:
+          json.error?.code === '2FA_FAILED'
+            ? 'कोड सही नहीं है या समय समाप्त हो गया। कृपया नया कोड भेजें।'
+            : json.error?.message || 'सत्यापन विफल रहा।',
+      },
+    };
+  } catch (err) {
+    console.error('[astrology] 2FA verify failed', err);
+    return {
+      success: false,
+      error: {
+        code: 'NETWORK_ERROR',
+        message: 'नेटवर्क त्रुटि — सत्यापन पूरा नहीं हो सका। कृपया पुनः प्रयास करें।',
+      },
+    };
+  }
+}
+
+/** Resends the 2FA email OTP for an active challenge token. */
+export async function resendTwoFactorLogin(
+  twoFactorToken: string
+): Promise<ApiEnvelope<{ message?: string }>> {
+  try {
+    const res = await fetch(`${CORE_API_BASE_URL}/auth/2fa/resend`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ twoFactorToken }),
+    });
+    const { json, reason } = await readJson(res);
+    if (!json) {
+      return {
+        success: false,
+        error: { code: 'API_UNREACHABLE', message: reason || 'API तक पहुँच नहीं बनी।' },
+      };
+    }
+    if (json.success) {
+      return { success: true, data: json.data || {} };
+    }
+    return {
+      success: false,
+      error: {
+        code: json.error?.code || '2FA_RESEND_FAILED',
+        message: json.error?.message || 'नया कोड नहीं भेजा जा सका।',
+      },
+    };
+  } catch (err) {
+    console.error('[astrology] 2FA resend failed', err);
+    return {
+      success: false,
+      error: { code: 'NETWORK_ERROR', message: 'नेटवर्क त्रुटि — कोड नहीं भेजा जा सका।' },
     };
   }
 }

@@ -14,7 +14,7 @@ import {
 const FILTERS: Array<'ALL' | AppointmentStatus> = ['ALL', 'PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'];
 
 export default function ManageConsultationsPage() {
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, isAuthReady } = useAuth();
   const [filter, setFilter] = useState<'ALL' | AppointmentStatus>('ALL');
   const [items, setItems] = useState<AppointmentRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,7 +36,7 @@ export default function ManageConsultationsPage() {
   };
 
   useEffect(() => {
-    if (!isLoggedIn) return;
+    if (!isAuthReady || !isLoggedIn) return;
     let active = true;
     listAdminConsultations(filter).then((res) => {
       if (!active) return;
@@ -51,7 +51,7 @@ export default function ManageConsultationsPage() {
     return () => {
       active = false;
     };
-  }, [isLoggedIn, filter]);
+  }, [isAuthReady, isLoggedIn, filter]);
 
   const applyUpdate = async (id: string, status: AppointmentStatus) => {
     setSavingId(id);
@@ -67,6 +67,14 @@ export default function ManageConsultationsPage() {
       setError(res.error?.message || 'अपडेट विफल रहा।');
     }
   };
+
+  if (!isAuthReady) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-14 text-center">
+        <p className="text-sm text-slate-400">लोड हो रहा है…</p>
+      </main>
+    );
+  }
 
   if (!isLoggedIn) {
     return (

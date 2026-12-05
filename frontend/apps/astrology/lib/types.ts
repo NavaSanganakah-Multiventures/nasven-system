@@ -145,8 +145,16 @@ export interface AuthUser {
 }
 
 export interface LoginResult {
-  token: string;
-  user: AuthUser;
+  /** Present once the central gateway has issued a session. */
+  token?: string;
+  user?: AuthUser;
+  /**
+   * The password step succeeded but the account has 2FA enabled, so the central
+   * gateway returned a five-minute challenge instead of a session. The login
+   * screen must ask for the emailed OTP and never claim the person is signed in.
+   */
+  requiresTwoFactor?: boolean;
+  twoFactorToken?: string;
 }
 
 export interface MeResult {

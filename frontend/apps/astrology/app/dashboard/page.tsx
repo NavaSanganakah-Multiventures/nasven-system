@@ -17,7 +17,7 @@ import type { MeResult, SavedKundli } from '@/lib/types';
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, isAuthReady } = useAuth();
   const [me, setMe] = useState<MeResult | null>(null);
   const [kundlis, setKundlis] = useState<SavedKundli[]>([]);
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
@@ -35,8 +35,12 @@ export default function DashboardPage() {
   const [kSaveErr, setKSaveErr] = useState('');
 
   useEffect(() => {
+    // Wait for the first session check. Redirecting on the initial
+    // `isLoggedIn: false` sent freshly logged-in users back to /login before
+    // AuthProvider had finished hydrating.
+    if (!isAuthReady) return;
     if (!isLoggedIn) {
-      router.replace('/login');
+      router.replace('/login?next=/dashboard');
       return;
     }
     let active = true;
@@ -54,7 +58,7 @@ export default function DashboardPage() {
     return () => {
       active = false;
     };
-  }, [isLoggedIn, router]);
+  }, [isAuthReady, isLoggedIn, router]);
 
   const saveK = async (e: FormEvent) => {
     e.preventDefault();
@@ -95,6 +99,13 @@ export default function DashboardPage() {
     }
   };
 
+  if (!isAuthReady) {
+    return (
+      <main className="mx-auto max-w-5xl px-4 py-8">
+        <p className="text-sm text-slate-400">लोड हो रहा है…</p>
+      </main>
+    );
+  }
   if (!isLoggedIn) return null;
 
   const inputCls =
