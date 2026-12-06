@@ -1,7 +1,7 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Two-Factor Authentication (2FA) Service
- * 100% In-House Engine: Supports Email OTP & TOTP Authenticator Apps
+ * 100% In-House Engine: Email OTP (TOTP is rejected until fully implemented)
  */
 
 import jwt from 'jsonwebtoken';
@@ -14,6 +14,7 @@ import { logger, maskEmail, sanitizeLogError } from '../../core/observability/lo
 import { SecurityAuditService } from './security-audit.service';
 import { insertUserSession } from './org-resolution.helper';
 import { AdminAccessError, assertSuperAdminUser } from './admin-access';
+import { resolveTwoFactorMethod } from './two-factor-method';
 
 export class TwoFactorService {
   /**
@@ -23,6 +24,7 @@ export class TwoFactorService {
     user: { id: string; email: string; full_name: string; two_factor_method?: string },
     clientContext?: { ipAddress?: string; userAgent?: string }
   ) {
+    const method = resolveTwoFactorMethod(user.two_factor_method);
     const otp = CryptoEngine.generateOtp();
     const otpHash = CryptoEngine.sha256(otp);
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
@@ -56,7 +58,7 @@ export class TwoFactorService {
     return {
       requiresTwoFactor: true,
       twoFactorToken,
-      method: user.two_factor_method || 'EMAIL_OTP',
+      method,
       expiresIn: '5m',
       devOtp: env.NODE_ENV !== 'production' ? otp : undefined,
     };
@@ -228,8 +230,9 @@ export class TwoFactorService {
   }
 
   public static async enableTwoFactor(userId: string, method: string = 'EMAIL_OTP') {
-    await db.query(`UPDATE users SET is_two_factor_enabled = TRUE, two_factor_method = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [userId, method]);
-    return { success: true, message: `Two-Factor Authentication (${method}) enabled successfully.` };
+    const supportedMethod = resolveTwoFactorMethod(method);
+    await db.query(`UPDATE users SET is_two_factor_enabled = TRUE, two_factor_method = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [userId, supportedMethod]);
+    return { success: true, message: `Two-Factor Authentication (${supportedMethod}) enabled successfully.` };
   }
 
   public static async disableTwoFactor(userId: string, currentPass: string) {
