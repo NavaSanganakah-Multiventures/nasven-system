@@ -103,6 +103,15 @@ export function forgotPasswordFailure(err: any): Failure {
 
 export function resetPasswordFailure(err: any): Failure {
   const msg = err?.message || '';
+  if (/too many/i.test(msg)) {
+    return {
+      status: 429,
+      error: {
+        code: 'TOO_MANY_ATTEMPTS',
+        message: 'बहुत ज़्यादा गलत कोड दर्ज हुए। कृपया नया रीसेट कोड माँगें।',
+      },
+    };
+  }
   if (/at least 8/i.test(msg)) {
     return {
       status: 400,

@@ -76,7 +76,16 @@ CREATE TABLE IF NOT EXISTS user_otps (
     purpose VARCHAR(50) NOT NULL, -- 'SIGNUP', 'LOGIN', 'PASSWORD_RESET'
     expires_at TIMESTAMPTZ NOT NULL,
     is_used BOOLEAN NOT NULL DEFAULT FALSE,
+    attempts INTEGER NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Durable login/2FA brute-force lockout shared by every API instance.
+CREATE TABLE IF NOT EXISTS login_attempts (
+    identifier VARCHAR(255) PRIMARY KEY,
+    failed_attempts INTEGER NOT NULL DEFAULT 0,
+    locked_until TIMESTAMPTZ,
+    last_attempt_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Media Files Table (Strictly metadata only - No blobs in DB)

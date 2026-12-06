@@ -84,7 +84,7 @@ export class TwoFactorService {
       throw new Error('Invalid token purpose');
     }
 
-    const lockout = LoginRateLimiter.checkLockout(payload.email);
+    const lockout = await LoginRateLimiter.checkLockout(payload.email);
     if (lockout.locked) {
       throw new Error(`अत्यधिक असफल प्रयास। सुरक्षा कारणों से यह खाता ${lockout.waitSeconds} सेकंड के लिए अवरुद्ध है।`);
     }
@@ -99,7 +99,7 @@ export class TwoFactorService {
     );
 
     if (otpRes.rows.length === 0) {
-      const lockRes = LoginRateLimiter.recordFailure(payload.email);
+      const lockRes = await LoginRateLimiter.recordFailure(payload.email);
       SecurityAuditService.recordEvent({ userId: payload.userId, email: payload.email, eventType: '2FA_FAILED', severity: 'WARNING', ipAddress: clientContext?.ipAddress, userAgent: clientContext?.userAgent }).catch(() => {});
       if (lockRes.isNowLocked) {
         throw new Error(`अमान्य OTP कोड। 5 असफल प्रयासों के कारण खाता 15 मिनट के लिए अवरुद्ध कर दिया गया है।`);
@@ -107,7 +107,7 @@ export class TwoFactorService {
       throw new Error('Invalid or expired OTP code');
     }
 
-    LoginRateLimiter.recordSuccess(payload.email);
+    await LoginRateLimiter.recordSuccess(payload.email);
 
     // Mark OTP as used
     await db.query('UPDATE user_otps SET is_used = TRUE WHERE id = $1', [otpRes.rows[0].id]);

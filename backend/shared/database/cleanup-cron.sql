@@ -22,6 +22,11 @@ BEGIN
     WHERE status IN ('COMPLETED', 'FAILED')
       AND updated_at < CURRENT_TIMESTAMP - INTERVAL '30 days';
 
+    -- 4. Delete stale brute-force counters (lockout over, quiet for a day)
+    DELETE FROM login_attempts
+    WHERE last_attempt_at < CURRENT_TIMESTAMP - INTERVAL '1 day'
+      AND (locked_until IS NULL OR locked_until < CURRENT_TIMESTAMP);
+
     RAISE NOTICE 'Nasven cleanup maintenance completed successfully.';
 END;
 $$ LANGUAGE plpgsql;

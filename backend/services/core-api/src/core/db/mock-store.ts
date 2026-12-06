@@ -11,6 +11,7 @@ interface MockQueryResult {
 }
 
 import { seedMockDatabase } from './mock-seeds';
+import { applyLoginAttemptUpsert, applyResetOtpAttemptClaim } from './mock-auth';
 
 export class MockDatabaseStore {
   private static instance: MockDatabaseStore;
@@ -89,6 +90,10 @@ export class MockDatabaseStore {
     const primaryId = record.id || `rec_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     record.id = primaryId;
 
+    // Durable login lockout is a Postgres upsert; mirror the same window and
+    // lock rules here so dev/mock runs still cap failed logins.
+    if (tableName === 'login_attempts') return applyLoginAttemptUpsert(table, params);
+
     if (sql.toUpperCase().includes('ON CONFLICT')) {
       const conflict = this.findConflictRecord(tableName, record);
       if (conflict) {
@@ -151,6 +156,17 @@ export class MockDatabaseStore {
     const table = this.getTable(tableName);
     const rows = Array.from(table.values());
     const upper = sql.toUpperCase();
+
+    // Password-reset attempt claim (`attempts = attempts + 1` plus a hash
+    // comparison in RETURNING): the newest live code for this identifier.
+    if (tableName === 'user_otps' && upper.includes('ATTEMPTS')) {
+      const candidates = rows.filter(
+        (r) => String(r.identifier) === String(params[0]) && r.is_used !== true
+      );
+      const target = candidates[candidates.length - 1];
+      if (!target) return { rows: [], rowCount: 0, command: 'UPDATE' };
+      return applyResetOtpAttemptClaim(target, params);
+    }
 
     const target = rows.find((r) => params.some((p) => p !== null && p !== undefined && Object.values(r).some((v) => v === p || String(v) === String(p))));
     if (!target) return { rows: [], rowCount: 0, command: 'UPDATE' };

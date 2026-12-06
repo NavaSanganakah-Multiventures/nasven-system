@@ -1,61 +1,99 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * In-House Sliding Window Rate Limiter & Brute-Force Guard
- * Protects Authentication & 2FA endpoints against credential stuffing and brute force
+ * Durable login/2FA brute-force guard.
+ *
+ * This used to be a process-local `Map`. A restart — or a second API instance —
+ * forgot every lockout, so five wrong passwords could be retried forever by
+ * cycling instances. Every check now reads and writes `login_attempts`, so the
+ * lockout is shared by the whole deployment and survives a deploy.
+ *
+ * The attempts are keyed by the normalised email, matching the previous
+ * behaviour. Successful login/2FA clears the row.
  */
 
-interface AttemptRecord {
-  count: number;
-  lockedUntil?: number;
+import { db } from '../db/pool';
+
+interface AttemptRow {
+  failed_attempts: number;
+  locked_until: string | Date | null;
 }
 
 export class LoginRateLimiter {
-  private static attempts = new Map<string, AttemptRecord>();
   private static readonly MAX_FAILED_ATTEMPTS = 5;
-  private static readonly LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
+  private static readonly LOCKOUT_DURATION_MS = 15 * 60 * 1000;
   private static readonly ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
 
-  public static checkLockout(identifier: string): { locked: boolean; waitSeconds?: number } {
-    const key = identifier.toLowerCase().trim();
-    const record = this.attempts.get(key);
-    if (!record) return { locked: false };
-
-    if (record.lockedUntil && record.lockedUntil > Date.now()) {
-      const waitSeconds = Math.ceil((record.lockedUntil - Date.now()) / 1000);
-      return { locked: true, waitSeconds };
-    }
-
-    if (record.lockedUntil && record.lockedUntil <= Date.now()) {
-      this.attempts.delete(key);
-      return { locked: false };
-    }
-
-    return { locked: false };
+  private static key(identifier: string): string {
+    return identifier.toLowerCase().trim();
   }
 
-  public static recordFailure(identifier: string): { isNowLocked: boolean; waitSeconds?: number } {
-    const key = identifier.toLowerCase().trim();
-    const now = Date.now();
-    const record = this.attempts.get(key) || { count: 0 };
-
-    record.count += 1;
-    if (record.count >= this.MAX_FAILED_ATTEMPTS) {
-      record.lockedUntil = now + this.LOCKOUT_DURATION_MS;
-      this.attempts.set(key, record);
-      return { isNowLocked: true, waitSeconds: Math.ceil(this.LOCKOUT_DURATION_MS / 1000) };
-    }
-
-    this.attempts.set(key, record);
-    setTimeout(() => {
-      const r = this.attempts.get(key);
-      if (r && !r.lockedUntil) this.attempts.delete(key);
-    }, this.ATTEMPT_WINDOW_MS);
-
-    return { isNowLocked: false };
+  private static lockoutFrom(value: string | Date | null | undefined): {
+    locked: boolean;
+    waitSeconds?: number;
+  } {
+    if (!value) return { locked: false };
+    const remaining = new Date(value).getTime() - Date.now();
+    if (remaining <= 0) return { locked: false };
+    return { locked: true, waitSeconds: Math.ceil(remaining / 1000) };
   }
 
-  public static recordSuccess(identifier: string) {
-    this.attempts.delete(identifier.toLowerCase().trim());
+  public static async checkLockout(
+    identifier: string
+  ): Promise<{ locked: boolean; waitSeconds?: number }> {
+    const res = await db.query<{ locked_until: string | null }>(
+      'SELECT locked_until FROM login_attempts WHERE identifier = $1',
+      [LoginRateLimiter.key(identifier)]
+    );
+    return LoginRateLimiter.lockoutFrom(res.rows[0]?.locked_until);
+  }
+
+  public static async recordFailure(
+    identifier: string
+  ): Promise<{ isNowLocked: boolean; waitSeconds?: number }> {
+    const res = await db.query<AttemptRow>(
+      `INSERT INTO login_attempts (identifier, failed_attempts, locked_until, last_attempt_at)
+       VALUES ($1, 1, NULL, NOW())
+       ON CONFLICT (identifier) DO UPDATE SET
+         failed_attempts = CASE
+           WHEN login_attempts.locked_until IS NOT NULL AND login_attempts.locked_until > NOW()
+             THEN login_attempts.failed_attempts
+           WHEN login_attempts.locked_until IS NOT NULL AND login_attempts.locked_until <= NOW()
+             THEN 1
+           WHEN login_attempts.last_attempt_at < NOW() - ($2 || ' milliseconds')::interval
+             THEN 1
+           ELSE login_attempts.failed_attempts + 1
+         END,
+         locked_until = CASE
+           WHEN login_attempts.locked_until IS NOT NULL AND login_attempts.locked_until > NOW()
+             THEN login_attempts.locked_until
+           WHEN (
+             CASE
+               WHEN login_attempts.locked_until IS NOT NULL AND login_attempts.locked_until <= NOW()
+                 THEN 1
+               WHEN login_attempts.last_attempt_at < NOW() - ($2 || ' milliseconds')::interval
+                 THEN 1
+               ELSE login_attempts.failed_attempts + 1
+             END
+           ) >= $3 THEN NOW() + ($4 || ' milliseconds')::interval
+           ELSE NULL
+         END,
+         last_attempt_at = NOW()
+       RETURNING failed_attempts, locked_until`,
+      [
+        LoginRateLimiter.key(identifier),
+        String(LoginRateLimiter.ATTEMPT_WINDOW_MS),
+        LoginRateLimiter.MAX_FAILED_ATTEMPTS,
+        String(LoginRateLimiter.LOCKOUT_DURATION_MS),
+      ]
+    );
+
+    const { locked, waitSeconds } = LoginRateLimiter.lockoutFrom(res.rows[0]?.locked_until);
+    return locked ? { isNowLocked: true, waitSeconds } : { isNowLocked: false };
+  }
+
+  public static async recordSuccess(identifier: string): Promise<void> {
+    await db.query('DELETE FROM login_attempts WHERE identifier = $1', [
+      LoginRateLimiter.key(identifier),
+    ]);
   }
 }
-

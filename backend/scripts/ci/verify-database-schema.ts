@@ -23,6 +23,7 @@ const REQUIRED_TABLES = [
   'organization_members',
   'user_sessions',
   'user_otps',
+  'login_attempts',
   'system_script_executions',
   'media_files',
   // Subscriptions, Core Billing & Dual-Zone Mailer
@@ -118,6 +119,7 @@ const EXPECTED_INDEXES = [
   'idx_orgs_slug',
   'idx_users_email',
   'idx_org_members_lookup',
+  'idx_login_attempts_last_attempt',
   'idx_yagya_sankalps_status_created',
   'idx_org_api_keys_org',
   'idx_org_webhooks_org',
