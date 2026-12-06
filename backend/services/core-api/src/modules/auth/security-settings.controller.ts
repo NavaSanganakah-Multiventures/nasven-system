@@ -28,8 +28,11 @@ export class SecuritySettingsController {
       const user = c.get('user');
       if (!user) return c.json({ success: false, error: { message: 'Unauthorized' } }, 401);
 
-      const limit = Number(c.req.query('limit')) || 50;
-      const offset = Number(c.req.query('offset')) || 0;
+      // Rule 10 §1.3 — bounded pagination. These values used to reach
+      // PostgreSQL unclamped, so `?limit=1000000` pulled the whole audit trail
+      // and `?limit=-1` / `?offset=-5` failed the query with a 500.
+      const limit = Math.min(Math.max(Math.trunc(Number(c.req.query('limit'))) || 50, 1), 100);
+      const offset = Math.max(Math.trunc(Number(c.req.query('offset'))) || 0, 0);
 
       const logs = await SecurityAuditService.listLogs({
         userId: user.isSuperAdmin ? undefined : user.userId,
