@@ -4,6 +4,7 @@
  */
 
 import { Context } from 'hono';
+import crypto from 'node:crypto';
 import { env } from '../config/env';
 
 /**
@@ -109,5 +110,17 @@ export function verifyEmergencyRescueKey(c: Context): boolean {
   const queryKey = c.req.query('admin_rescue_key');
   const provided = headerKey || queryKey;
 
-  return Boolean(provided && provided.trim() === env.ADMIN_EMERGENCY_KEY.trim());
+  return Boolean(provided && timingSafeEquals(provided.trim(), env.ADMIN_EMERGENCY_KEY.trim()));
+}
+
+/**
+ * Constant-time string comparison. A plain `===` returns as soon as two bytes
+ * differ, which leaks the shared prefix length of the rescue key through
+ * response timing. Comparing fixed-length digests keeps the work identical for
+ * every candidate and cannot throw on mismatched input lengths.
+ */
+function timingSafeEquals(candidate: string, expected: string): boolean {
+  const a = crypto.createHash('sha256').update(candidate, 'utf8').digest();
+  const b = crypto.createHash('sha256').update(expected, 'utf8').digest();
+  return crypto.timingSafeEqual(a, b);
 }

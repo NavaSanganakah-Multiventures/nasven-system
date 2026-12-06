@@ -113,7 +113,9 @@ export class WebhooksController {
   public static async listLogs(c: Context) {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
     const webhookId = c.req.query('webhookId');
-    const limit = Number(c.req.query('limit') || 50);
+    // Rule 10 §1.3 — bounded pagination. Unclamped, `?limit=-1` reached
+    // PostgreSQL as a negative LIMIT and failed the request with a 500.
+    const limit = Math.min(Math.max(Math.trunc(Number(c.req.query('limit'))) || 50, 1), 100);
 
     if (!orgId) {
       return c.json({ success: false, error: { code: 'UNAUTHORIZED', message: 'Missing orgId' } }, 401);
