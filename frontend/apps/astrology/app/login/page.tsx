@@ -9,6 +9,12 @@ import { loginAccount, resendTwoFactorLogin, verifyTwoFactorLogin } from '@/lib/
 /** Only same-origin paths are accepted, so `?next=` cannot become an open redirect. */
 function safeNext(raw: string | null): string {
   if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/dashboard';
+  // Never send a just-signed-in person back to the auth screens; that turns a
+  // stale `next` value into an apparent login loop.
+  if (raw === '/login' || raw.startsWith('/login?') || raw.startsWith('/login/')) return '/dashboard';
+  if (raw === '/register' || raw.startsWith('/register?') || raw.startsWith('/register/')) {
+    return '/dashboard';
+  }
   return raw;
 }
 

@@ -299,6 +299,10 @@ const AUTH_ERROR_CODES = new Set([
 const SESSION_EXPIRED_MESSAGE =
   'आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।';
 
+/** Shown when the gateway could not confirm the session — the login is intact. */
+const SESSION_UNVERIFIED_MESSAGE =
+  'सर्वर से पुष्टि नहीं हो पाई। आपका लॉगिन सुरक्षित है — कृपया पुनः प्रयास करें।';
+
 async function astroFetch(
   path: string,
   options: RequestInit = {},
@@ -361,16 +365,36 @@ async function astroFetch(
 
 let refreshPromise: Promise<string | null> | null = null;
 
+/**
+ * True only when the refresh endpoint explicitly rejected the refresh token.
+ *
+ * A failed refresh is not automatically a dead session: the gateway can be
+ * unreachable, return a 502/524, answer with an HTML error page, or time out.
+ * The old code wiped the stored credential on all of those, so a single blip
+ * during a page load logged the person out and the guarded page immediately
+ * bounced them to /login — the "login works, then the login page opens again"
+ * loop. Callers may only discard the session when this is true.
+ */
+let refreshWasRejected = false;
+
+export function wasRefreshRejected(): boolean {
+  return refreshWasRejected;
+}
+
 export async function refreshAuthSession(): Promise<string | null> {
   if (refreshPromise) return refreshPromise;
 
   const refreshToken = getRefreshToken();
   if (!refreshToken) {
+    // Without a refresh token nothing can renew this access token, so a
+    // rejected request really is the end of the session.
+    refreshWasRejected = true;
     clearAuthState();
     return null;
   }
 
   refreshPromise = (async () => {
+    refreshWasRejected = false;
     try {
       const res = await fetchWithTimeout(`${CORE_API_BASE_URL}/auth/refresh`, {
         method: 'POST',
@@ -386,12 +410,23 @@ export async function refreshAuthSession(): Promise<string | null> {
         }
         return newAccessToken;
       }
+
+      const code = json?.error?.code as string | undefined;
+      const definitive =
+        res.status === 401 || res.status === 403 || (code ? AUTH_ERROR_CODES.has(code) : false);
+      if (!definitive) {
+        // 5xx / HTML body / unexpected status: the gateway is unwell, not the
+        // session. Keep the credential for the next attempt.
+        return null;
+      }
+      refreshWasRejected = true;
       // The user may have signed in while this refresh was in flight. Only wipe
       // state that still belongs to the credential we tried: otherwise a failed
       // background refresh erases the session a fresh login just created.
       if (getRefreshToken() === refreshToken) clearAuthState();
       return null;
     } catch {
+      // Network error or timeout — nothing was decided, keep the session.
       return null;
     } finally {
       refreshPromise = null;
@@ -439,18 +474,24 @@ export async function astroCall<T>(
         res = await astroFetch(path, options, 'anonymous');
         data = await res.json().catch(() => null);
       } else if (authMode === 'optional' && hadCredential && getAccessToken() === credentialBefore) {
-        // Guest-capable endpoint: a dead credential must not dead-end the
-        // booking. Clear it and retry on the product base without one; the
-        // handler treats the request as a guest booking (and simply does not
-        // link it to the expired account).
-        clearAuthState();
+        // A dead or unverifiable credential must not dead-end the booking; the
+        // handler treats the retried request as a guest booking.
+        if (wasRefreshRejected()) clearAuthState();
         res = await astroFetch(path, options, 'optional', true);
         data = await res.json().catch(() => null);
       } else if (hadCredential && getAccessToken() === credentialBefore) {
-        // A login may have replaced the credential while the refresh failed;
-        // in that case the session is new and must survive.
-        clearAuthState();
-        notifySessionExpired();
+        if (wasRefreshRejected()) {
+          // The refresh endpoint explicitly rejected the refresh token.
+          clearAuthState();
+          notifySessionExpired();
+        } else {
+          // We could not reach the refresh endpoint. The session is unverified,
+          // not dead — say so instead of signing the person out.
+          return {
+            success: false,
+            error: { code: 'NETWORK_ERROR', message: SESSION_UNVERIFIED_MESSAGE },
+          };
+        }
       }
     }
 
@@ -558,10 +599,9 @@ export async function astroFetchRaw(
       res = await astroFetch(path, options, authMode);
     } else if (authMode === 'auto') {
       res = await astroFetch(path, options, 'anonymous');
-    } else if (authMode === 'optional' && hadCredential && getAccessToken() === credentialBefore) {
-      clearAuthState();
-      res = await astroFetch(path, options, 'optional', true);
-    } else if (hadCredential && getAccessToken() === credentialBefore) {
+    } else if (hadCredential && getAccessToken() === credentialBefore && wasRefreshRejected()) {
+      // Only a definitive refresh rejection ends the session (see
+      // refreshAuthSession); a gateway blip must not sign anyone out.
       clearAuthState();
       notifySessionExpired();
     }

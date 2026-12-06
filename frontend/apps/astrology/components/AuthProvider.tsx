@@ -18,7 +18,6 @@ import {
   getStoredUser,
   setStoredUser,
   setApiKey,
-  clearAuthState,
   refreshAuthSession,
 } from '@/lib/api-client';
 import { logout as doLogout, fetchMe } from '@/lib/auth';
@@ -45,6 +44,10 @@ interface AuthContextValue {
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
+
+/** Error codes that mean "this session is gone" are handled inside the API
+ *  client: it clears storage only when the refresh endpoint definitively
+ *  rejects the token. Everything else is transient and must not log out. */
 
 const AuthContext = createContext<AuthContextValue>({
   user: null,
@@ -98,15 +101,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // A temporary network failure is not a logout.
-      if (res.error?.code === 'NETWORK_ERROR' && stored) {
-        setUser(stored);
+      // Only a credential that is actually gone means "logged out". When the
+      // refresh endpoint definitively rejects a token it clears storage, so a
+      // stored credential here means this failure came from the gateway, a
+      // timeout or one specific endpoint — not from a dead session. Treating
+      // that as a logout is what produced the login -> dashboard -> login loop.
+      const stillHasCredential = Boolean(getAccessToken() || getRefreshToken());
+      if (stillHasCredential) {
+        console.warn(
+          '[astrology] session check failed but credential is intact:',
+          res.error?.code || 'UNKNOWN_ERROR'
+        );
+        const fallbackUser: AuthUser = stored || {
+          id: '',
+          name: 'NASVEN user',
+          email: '',
+          plan: 'free',
+          api_key: null,
+        };
+        setUser(fallbackUser);
         setIsLoggedIn(true);
         return;
       }
 
-      // Refresh was tried inside fetchMe and failed: the session is really gone.
-      clearAuthState();
+      // The refresh endpoint rejected the token and cleared it: really signed out.
       setUser(null);
       setIsLoggedIn(false);
     } finally {
