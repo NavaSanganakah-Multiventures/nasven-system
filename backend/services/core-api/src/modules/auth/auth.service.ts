@@ -105,7 +105,7 @@ export class AuthService {
     requireSuperAdmin = false
   ) {
     const emailNorm = email.toLowerCase().trim();
-    const lockout = LoginRateLimiter.checkLockout(emailNorm);
+    const lockout = await LoginRateLimiter.checkLockout(emailNorm);
     if (lockout.locked) {
       SecurityAuditService.recordEvent({
         email: emailNorm, eventType: 'RATE_LIMIT_LOCKOUT', severity: 'CRITICAL',
@@ -118,7 +118,7 @@ export class AuthService {
     const user = userRes.rows[0];
 
     if (!user || !(await CryptoEngine.comparePassword(pass, user.password_hash))) {
-      LoginRateLimiter.recordFailure(emailNorm);
+      await LoginRateLimiter.recordFailure(emailNorm);
       SecurityAuditService.recordEvent({
         email: emailNorm, eventType: 'LOGIN_FAILED', severity: 'WARNING',
         ipAddress: clientContext?.ipAddress, userAgent: clientContext?.userAgent
@@ -126,7 +126,7 @@ export class AuthService {
       throw new Error('Invalid email or password');
     }
 
-    LoginRateLimiter.recordSuccess(emailNorm);
+    await LoginRateLimiter.recordSuccess(emailNorm);
 
     // The admin console must refuse a normal account before a 2FA challenge or
     // a session exists; the client-side `isSuperAdmin` check is not a boundary.

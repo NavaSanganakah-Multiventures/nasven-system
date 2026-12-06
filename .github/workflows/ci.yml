@@ -312,6 +312,11 @@ jobs:
           PGPASSWORD: 'NasvenDB@2026Secure'
         run: npx tsx backend/tests/test-auto-refresh-auth.ts
 
+      # Password-reset OTPs and login share a durable attempt store; five bad
+      # guesses must cap the code/identifier even across API instances.
+      - name: Execute Auth Brute-Force Cap Suite
+        run: npx tsx backend/tests/test-auth-attempt-caps.ts
+
       # Public cached astrology endpoints: no auth, no DB writes, ETag/304 and
       # CDN cache headers are part of the contract the website depends on.
       - name: Execute Public Astrology Cache Contract Suite

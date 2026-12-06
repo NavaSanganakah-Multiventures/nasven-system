@@ -142,18 +142,22 @@ export class AstrologyConsultationsController {
       'local';
     const tokenKey = `astro-track:${clientIp}:${token.toUpperCase()}`;
     const ipKey = `astro-track-ip:${clientIp}`;
-    if (LoginRateLimiter.checkLockout(tokenKey).locked || LoginRateLimiter.checkLockout(ipKey).locked) {
+    const [tokenLock, ipLock] = await Promise.all([
+      LoginRateLimiter.checkLockout(tokenKey),
+      LoginRateLimiter.checkLockout(ipKey),
+    ]);
+    if (tokenLock.locked || ipLock.locked) {
       return failConsult(c, 429, 'RATE_LIMITED', 'अत्यधिक प्रयास किए गए। कृपया कुछ मिनट बाद पुनः प्रयास करें।');
     }
 
     try {
       const orgId = await resolveConsultOrgId();
       const appointment = await trackAppointment(orgId, token, phoneLast4 || undefined, optionalUserId(c));
-      LoginRateLimiter.recordSuccess(tokenKey);
+      await LoginRateLimiter.recordSuccess(tokenKey);
       return c.json({ success: true, data: { appointment } });
     } catch (err) {
-      LoginRateLimiter.recordFailure(tokenKey);
-      LoginRateLimiter.recordFailure(ipKey);
+      await LoginRateLimiter.recordFailure(tokenKey);
+      await LoginRateLimiter.recordFailure(ipKey);
       return handleConsultError(c, err, 'TRACK_FAILED');
     }
   }

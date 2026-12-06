@@ -184,6 +184,11 @@ Transparently refreshes the 2-hour access token using sliding window inactivity 
 ```
 * **Cookies Set:** `nasven_access_token` and `nasven_refresh_token` on `Domain=.nasven.com`.
 
+### 1.4 Password Reset OTP Attempt Cap (`POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/reset-password`)
+The reset code is a 6-digit OTP with a 15-minute lifetime. Each submitted code consumes one attempt; after **5** wrong guesses the code is burned and every further reset attempt fails with `HTTP 429 Too Many Attempts` (`TOO_MANY_ATTEMPTS`) until a new code is requested. The counter lives on `user_otps.attempts`, so it is shared by every API instance and cannot be reset by a restart or by hitting a different node.
+
+Login, 2FA and password-reset throttling use the durable `login_attempts` table (5 failures / 15-minute window, 15-minute lockout) instead of process memory.
+
 ---
 
 ## 1A. Admin Console Authentication (`/api/v1/admin/auth/*`)

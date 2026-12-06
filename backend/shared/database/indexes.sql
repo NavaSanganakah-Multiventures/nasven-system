@@ -18,6 +18,7 @@ CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON user_sessions (expires_at);
 CREATE INDEX IF NOT EXISTS idx_sessions_user_last_active ON user_sessions (user_id, last_active_at DESC);
 CREATE INDEX IF NOT EXISTS idx_sessions_last_active ON user_sessions (last_active_at DESC);
 CREATE INDEX IF NOT EXISTS idx_otps_identifier ON user_otps (identifier, purpose);
+CREATE INDEX IF NOT EXISTS idx_login_attempts_last_attempt ON login_attempts (last_attempt_at);
 
 -- Media Files Indexes
 CREATE INDEX IF NOT EXISTS idx_media_org_created ON media_files (org_id, created_at DESC);
