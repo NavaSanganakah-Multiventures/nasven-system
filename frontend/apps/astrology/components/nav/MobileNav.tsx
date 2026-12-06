@@ -21,16 +21,18 @@ export default function MobileNav({ open, onClose }: { open: boolean; onClose: (
     <>
       {/* Tap outside closes the panel. Without this the menu stayed open over
           the page and swallowed taps meant for the content behind it. */}
+      {/* The header has backdrop-blur, which makes it the containing block for
+          fixed children — so this stays absolute from the header's bottom. */}
       <button
         type="button"
         aria-label="नेविगेशन बंद करें"
         onClick={onClose}
-        className="fixed inset-x-0 bottom-0 top-16 z-40 bg-black/30 lg:hidden"
+        className="absolute inset-x-0 top-full z-40 h-[100dvh] bg-black/30 lg:hidden"
       />
       <div
-      id="mobile-nav"
-      className="absolute inset-x-0 top-full max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-line bg-background/98 px-4 pb-8 pt-4 shadow-2xl backdrop-blur-xl lg:hidden"
-    >
+        id="mobile-nav"
+        className="absolute inset-x-0 top-full z-50 max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-line bg-background/98 px-4 pb-8 pt-4 shadow-2xl backdrop-blur-xl lg:hidden"
+      >
       <div className="mb-4 flex items-center gap-2">
         <Link
           href="/consult"
