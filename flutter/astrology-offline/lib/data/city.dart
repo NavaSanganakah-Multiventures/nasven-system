@@ -6,6 +6,44 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+/// Folds Latin diacritics to plain ASCII so "Rājkot" is found by "rajkot".
+///
+/// Devanagari is left untouched: a Hindi query is matched against the Hindi
+/// name directly.
+String foldCityText(String input) {
+  final String lower = input.toLowerCase();
+  final StringBuffer out = StringBuffer();
+  for (final int rune in lower.runes) {
+    final String ch = String.fromCharCode(rune);
+    out.write(_latinFold[ch] ?? ch);
+  }
+  return out.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+
+const Map<String, String> _latinFold = <String, String>{
+  'à': 'a', 'á': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a', 'å': 'a',
+  'ā': 'a', 'ă': 'a', 'ą': 'a', 'ǎ': 'a',
+  'ç': 'c', 'ć': 'c', 'č': 'c',
+  'ď': 'd', 'đ': 'd', 'ð': 'd',
+  'è': 'e', 'é': 'e', 'ê': 'e', 'ë': 'e', 'ē': 'e', 'ė': 'e',
+  'ę': 'e', 'ě': 'e',
+  'ğ': 'g', 'ġ': 'g', 'ǧ': 'g',
+  'ì': 'i', 'í': 'i', 'î': 'i', 'ï': 'i', 'ī': 'i', 'į': 'i', 'ı': 'i',
+  'ł': 'l', 'ľ': 'l', 'ĺ': 'l', 'ḷ': 'l',
+  'ñ': 'n', 'ń': 'n', 'ň': 'n', 'ṇ': 'n', 'ṅ': 'n',
+  'ò': 'o', 'ó': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o', 'ø': 'o',
+  'ō': 'o', 'ő': 'o', 'ŏ': 'o', 'ǒ': 'o',
+  'ŕ': 'r', 'ř': 'r', 'ṛ': 'r', 'ṝ': 'r',
+  'ś': 's', 'š': 's', 'ş': 's', 'ṣ': 's', 'ș': 's',
+  'ť': 't', 'ţ': 't', 'ṭ': 't', 'ț': 't',
+  'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u', 'ū': 'u', 'ů': 'u',
+  'ű': 'u', 'ų': 'u', 'ǔ': 'u',
+  'ý': 'y', 'ÿ': 'y', 'ŷ': 'y',
+  'ź': 'z', 'ž': 'z', 'ż': 'z', 'ẓ': 'z',
+  'ḥ': 'h', 'ṃ': 'm', 'ṁ': 'm',
+  'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'þ': 'th',
+};
+
 class City {
   const City({
     required this.name,
@@ -15,6 +53,8 @@ class City {
     required this.latitude,
     required this.longitude,
     required this.tzOffset,
+    this.aliases = '',
+    this.searchName = '',
   });
 
   final String name;
@@ -24,6 +64,12 @@ class City {
   final double latitude;
   final double longitude;
   final double tzOffset;
+
+  /// `|`-separated alternate spellings (old names, common transliterations).
+  final String aliases;
+
+  /// [name] folded to ASCII, precomputed once at parse time.
+  final String searchName;
 
   bool get isIndia => countryCode == 'IN';
 
@@ -58,6 +104,7 @@ class City {
         latitude.toString(),
         longitude.toString(),
         tzOffset.toString(),
+        aliases,
       ].join('\t');
 
   static City fromRow(String line) {
@@ -70,6 +117,8 @@ class City {
       latitude: double.tryParse(f[4]) ?? 0,
       longitude: double.tryParse(f[5]) ?? 0,
       tzOffset: double.tryParse(f[6]) ?? 5.5,
+      aliases: f.length > 7 ? f[7] : '',
+      searchName: foldCityText(f[0]),
     );
   }
 }
@@ -110,6 +159,83 @@ List<City> parseCityRows(String raw) {
   return cities;
 }
 
+/// Ranks [all] against [query]: exact names first, then prefixes, then
+/// substrings, then state/country matches. Indian towns win ties.
+List<City> rankCityMatches(List<City> all, String query, {int limit = 60}) {
+  final String raw = query.trim();
+  final String q = foldCityText(raw);
+  if (q.isEmpty) return popularMatches(all, limit: limit);
+
+  final List<City> exact = <City>[];
+  final List<City> prefix = <City>[];
+  final List<City> contains = <City>[];
+  final List<City> region = <City>[];
+
+  for (final City c in all) {
+    final String name =
+        c.searchName.isEmpty ? foldCityText(c.name) : c.searchName;
+    final String hi = c.hindiName;
+    final String reg = foldCityText(c.region);
+    final String country = foldCityText(c.countryName);
+
+    bool aliasExact = false;
+    bool aliasPrefix = false;
+    bool aliasContains = false;
+    if (c.aliases.isNotEmpty) {
+      for (final String alias in c.aliases.split('|')) {
+        if (alias == q) {
+          aliasExact = true;
+          break;
+        }
+        if (alias.startsWith(q)) aliasPrefix = true;
+        if (alias.contains(q)) aliasContains = true;
+      }
+    }
+
+    if (name == q || hi == raw || aliasExact) {
+      exact.add(c);
+    } else if (name.startsWith(q) || hi.startsWith(raw) || aliasPrefix) {
+      prefix.add(c);
+    } else if (name.contains(q) || hi.contains(raw) || aliasContains) {
+      contains.add(c);
+    } else if (reg.contains(q) || country.contains(q)) {
+      region.add(c);
+    }
+  }
+
+  int byCountry(City a, City b) {
+    if (a.isIndia == b.isIndia) return a.name.compareTo(b.name);
+    return a.isIndia ? -1 : 1;
+  }
+
+  exact.sort(byCountry);
+  prefix.sort(byCountry);
+  contains.sort(byCountry);
+  region.sort(byCountry);
+
+  return <City>[...exact, ...prefix, ...contains, ...region]
+      .take(limit)
+      .toList();
+}
+
+/// The curated first screen when the query is empty, in the listed order.
+List<City> popularMatches(List<City> all, {int limit = 60}) {
+  final List<City> out = <City>[];
+  for (final String name in popularCities) {
+    final String folded = foldCityText(name);
+    for (final City c in all) {
+      final String n =
+          c.searchName.isEmpty ? foldCityText(c.name) : c.searchName;
+      if (n == folded || c.aliases.split('|').contains(folded)) {
+        if (!out.contains(c)) out.add(c);
+        break;
+      }
+    }
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
 class CityRepository {
   CityRepository._();
 
@@ -132,52 +258,24 @@ class CityRepository {
   Future<List<City>> search(String query, {int limit = 60}) async {
     await load();
     final List<City> all = _all ?? const <City>[];
-    final String q = query.trim().toLowerCase();
-    if (q.isEmpty) {
-      return all.where((City c) => popularCities.contains(c.name)).take(limit).toList();
-    }
-
-    final List<City> exact = <City>[];
-    final List<City> prefix = <City>[];
-    final List<City> contains = <City>[];
-    final List<City> region = <City>[];
-
-    for (final City c in all) {
-      final String name = c.name.toLowerCase();
-      final String hi = c.hindiName;
-      if (name == q || hi == query.trim()) {
-        exact.add(c);
-      } else if (name.startsWith(q) || hi.startsWith(query.trim())) {
-        prefix.add(c);
-      } else if (name.contains(q) || hi.contains(query.trim())) {
-        contains.add(c);
-      } else if (c.region.toLowerCase().contains(q) || c.countryName.contains(query.trim())) {
-        region.add(c);
-      }
-      // Scan the whole directory: an early break used to miss an exact match
-      // that sat after a long run of weaker prefix matches.
-    }
-
-    int byCountry(City a, City b) {
-      if (a.isIndia == b.isIndia) return a.name.compareTo(b.name);
-      return a.isIndia ? -1 : 1;
-    }
-
-    exact.sort(byCountry);
-    prefix.sort(byCountry);
-    contains.sort(byCountry);
-    region.sort(byCountry);
-
-    return <City>[...exact, ...prefix, ...contains, ...region].take(limit).toList();
+    return rankCityMatches(all, query, limit: limit);
   }
 
-  static const List<String> popularCities = <String>[
-    'Ujjain', 'Delhi', 'New Delhi', 'Mumbai', 'Jaipur', 'Lucknow', 'Varanasi',
-    'Haridwar', 'Mathura', 'Vrindavan', 'Prayagraj', 'Ayodhya', 'Amritsar',
-    'Ahmedabad', 'Surat', 'Pune', 'Nagpur', 'Indore', 'Bhopal', 'Patna',
-    'Kolkata', 'Chennai', 'Bengaluru', 'Hyderabad', 'Chandigarh', 'Jodhpur',
-    'Udaipur', 'Raipur', 'Ranchi', 'Bhubaneswar', 'Guwahati', 'Thiruvananthapuram',
-    'Kochi', 'Coimbatore', 'Kathmandu', 'Colombo', 'Dubai', 'London', 'Toronto',
-    'New York', 'Singapore', 'Sydney', 'Moscow',
-  ];
+  /// Synchronous variant for the inline autocomplete; returns nothing until
+  /// [load] has finished (main.dart warms it at startup).
+  List<City> searchSync(String query, {int limit = 60}) {
+    final List<City>? all = _all;
+    if (all == null) return const <City>[];
+    return rankCityMatches(all, query, limit: limit);
+  }
 }
+
+const List<String> popularCities = <String>[
+  'Ujjain', 'Delhi', 'New Delhi', 'Mumbai', 'Jaipur', 'Lucknow', 'Varanasi',
+  'Haridwar', 'Mathura', 'Vrindavan', 'Prayagraj', 'Ayodhya', 'Amritsar',
+  'Ahmedabad', 'Surat', 'Pune', 'Nagpur', 'Indore', 'Bhopal', 'Patna',
+  'Kolkata', 'Chennai', 'Bengaluru', 'Hyderabad', 'Chandigarh', 'Jodhpur',
+  'Udaipur', 'Raipur', 'Ranchi', 'Bhubaneswar', 'Guwahati', 'Thiruvananthapuram',
+  'Kochi', 'Coimbatore', 'Kathmandu', 'Colombo', 'Dubai', 'London', 'Toronto',
+  'New York', 'Singapore', 'Sydney', 'Moscow',
+];

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../data/city.dart';
 import '../widgets/city_picker.dart';
+import '../widgets/city_search_field.dart';
 import '../data/client.dart';
 import '../data/client_repository.dart';
 
@@ -99,15 +100,19 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
   }
 
   /// Fills place, coordinates and time zone from the bundled city directory.
-  Future<void> _pickCity() async {
-    final City? city = await showCityPicker(context);
-    if (city == null || !mounted) return;
+  void _applyCity(City city) {
     setState(() {
       _placeController.text = city.placeLabel;
       _latController.text = city.latitude.toStringAsFixed(4);
       _lonController.text = city.longitude.toStringAsFixed(4);
       _tzController.text = city.tzOffset.toString();
     });
+  }
+
+  Future<void> _pickCity() async {
+    final City? city = await showCityPicker(context);
+    if (city == null || !mounted) return;
+    _applyCity(city);
   }
 
   Future<void> _pickDate() async {
@@ -247,24 +252,13 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _input(_placeController, 'जन्म स्थान *',
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'जन्म स्थान अनिवार्य है'
-                          : null),
-                ),
-                const SizedBox(width: 8),
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: OutlinedButton.icon(
-                    onPressed: _pickCity,
-                    icon: const Icon(Icons.travel_explore, size: 18),
-                    label: const Text('खोजें'),
-                  ),
-                ),
-              ],
+            CitySearchField(
+              controller: _placeController,
+              onSelected: _applyCity,
+              onBrowse: _pickCity,
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? 'जन्म स्थान अनिवार्य है'
+                  : null,
             ),
             const SizedBox(height: 12),
             LayoutBuilder(

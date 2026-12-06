@@ -28,6 +28,9 @@ learning/quiz layer, no cloud account — just the chart work.
   its app bar.
 - Research opens graha spashta (true / mean / mandoch / sheeghroch) and the 3D
   sky map, with a live mode, time slider and city picker.
+- The birth form searches **36,000+ places inline** — Hindi, English, old and
+  new spellings (Rajkot / Rājkot, Solapur / Sholapur, Bangalore / Bengaluru) —
+  and fills latitude, longitude and time zone in one tap.
 - Gun Milan has a searchable client picker and shows both kundlis side by side.
 
 ## Gun Milan
@@ -41,10 +44,10 @@ tables, bhakoot, nadi, and Mangal dosha from Lagna, Moon and Venus.
 | | |
 |---|---|
 | Package | `com.nasven.astrology.offline` |
-| Version | `0.9.1+10` |
+| Version | `0.9.2+11` |
 | Stack | Flutter 3.50.1 / Dart 3.5+, sqflite |
 | Min Android | see `android/app/build.gradle.kts` |
-| Gates | `flutter analyze` clean · `flutter test` 122 passing |
+| Gates | `flutter analyze` clean · `flutter test` 127 passing |
 
 Cloud sync is **not shipped** in this build: `lib/sync/sync_feature.dart` keeps
 the Rule 17 card hidden and the Android manifest carries no INTERNET
