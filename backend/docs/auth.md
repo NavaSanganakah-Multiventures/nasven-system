@@ -112,6 +112,8 @@ Authenticates email and password against `users`. Issues JWT tokens and cross-su
 
 ### 1.2b Two-Factor Challenge & Verification (`POST /api/v1/auth/2fa/verify`)
 When `is_two_factor_enabled` is true, `/api/v1/auth/login` dispatches an OTP email and responds with `requiresTwoFactor: true` and a temporary `twoFactorToken` (5-minute validity).
+
+**Supported method:** `EMAIL_OTP` is the only currently implemented second factor. Requests to enable `TOTP` are rejected until authenticator-secret enrollment, provisioning, and TOTP verification are implemented end-to-end.
 * **Headers:** `Content-Type: application/json`
 * **Request Body:**
 ```json
