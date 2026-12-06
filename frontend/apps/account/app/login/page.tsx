@@ -39,6 +39,13 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
+  // The password step is only half a login when 2FA is on: the gateway answers
+  // with a five-minute challenge, so the OTP step must exist here too.
+  const [twoFactorToken, setTwoFactorToken] = useState('');
+  const [otp, setOtp] = useState('');
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -62,6 +69,9 @@ function LoginForm() {
       // 2FA is a 200 with a challenge, not an error. Treating it as success
       // would tell someone they are signed in when they are not.
       if (body.data?.requiresTwoFactor) {
+        setTwoFactorToken(body.data.twoFactorToken ?? '');
+        setOtp('');
+        setOtpError(null);
         setStatus('two-factor');
         return;
       }
@@ -77,17 +87,96 @@ function LoginForm() {
     }
   }
 
+  async function verifyOtp(event: React.FormEvent) {
+    event.preventDefault();
+    if (!/^\d{6}$/.test(otp.trim())) {
+      setOtpError('6 अंकों का कोड दर्ज करें।');
+      return;
+    }
+    setOtpError(null);
+    setOtpBusy(true);
+    try {
+      await postJson('/api/v1/auth/2fa/verify', {
+        twoFactorToken,
+        code: otp.trim(),
+      });
+      setStatus('signed-in');
+    } catch (cause) {
+      setOtpError(
+        cause instanceof ApiError && cause.status === 429
+          ? cause.message
+          : 'कोड गलत या समय-समाप्त है। नया कोड माँगें।',
+      );
+    } finally {
+      setOtpBusy(false);
+    }
+  }
+
+  async function resendOtp() {
+    setOtpError(null);
+    setNotice(null);
+    try {
+      await postJson('/api/v1/auth/2fa/resend', { twoFactorToken });
+      setNotice('नया कोड आपके ईमेल पर भेज दिया गया है।');
+    } catch (cause) {
+      setOtpError(
+        cause instanceof ApiError
+          ? cause.message
+          : 'नया कोड नहीं भेजा जा सका। दोबारा कोशिश कीजिए।',
+      );
+    }
+  }
+
   if (status === 'two-factor') {
     return (
       <AuthShell
         eyebrow="NASVEN Account"
         title="दो-चरणीय सत्यापन"
-        intro="इस खाते पर दो-चरणीय सुरक्षा चालू है। आपके ईमेल पर एक कोड भेजा गया है।"
+        intro="इस खाते पर दो-चरणीय सुरक्षा चालू है। आपके ईमेल पर 6 अंकों का कोड भेजा गया है।"
       >
-        <p className="text-sm leading-relaxed text-mist-400">
-          कोड डालने का पन्ना अगले चरण में जुड़ रहा है। तब तक कृपया दोबारा लॉगिन
-          न कीजिए — कोड 5 मिनट तक चलेगा।
-        </p>
+        {notice ? (
+          <p className="mb-4 rounded-lg border border-signal-500/30 bg-signal-500/10 px-3 py-2 text-xs text-signal-300">
+            {notice}
+          </p>
+        ) : null}
+
+        <form onSubmit={verifyOtp} noValidate>
+          <FormField
+            label="6 अंकों का कोड"
+            value={otp}
+            onChange={setOtp}
+            autoComplete="one-time-code"
+            error={otpError ?? undefined}
+            disabled={otpBusy}
+          />
+
+          <button
+            type="submit"
+            disabled={otpBusy || otp.trim().length !== 6}
+            className="w-full rounded-lg bg-signal-500 px-4 py-2.5 text-sm font-semibold text-ink-950 disabled:opacity-50"
+          >
+            {otpBusy ? 'सत्यापित हो रहा है…' : 'कोड सत्यापित करें'}
+          </button>
+        </form>
+
+        <div className="mt-4 flex items-center justify-between text-xs text-mist-400">
+          <button type="button" onClick={resendOtp} className="text-signal-400 underline">
+            नया कोड भेजें
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setStatus('idle');
+              setTwoFactorToken('');
+              setOtp('');
+              setOtpError(null);
+              setNotice(null);
+            }}
+            className="underline"
+          >
+            दूसरे खाते से लॉगिन करें
+          </button>
+        </div>
       </AuthShell>
     );
   }
