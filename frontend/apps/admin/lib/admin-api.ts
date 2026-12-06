@@ -6,6 +6,9 @@
 import { markAdminSessionExpired, setAdminSession } from './use-admin-session';
 
 const BASE_URL = '/api/v1';
+// Admin auth lives on its own server-side-gated API; every other admin call
+// keeps using the shared gateway.
+const AUTH_BASE_URL = '/api/v1/admin/auth';
 
 let adminRefreshPromise: Promise<string | null> | null = null;
 
@@ -23,7 +26,7 @@ export async function refreshAdminToken(): Promise<string | null> {
         setAdminSession(null, null);
         return null;
       }
-      const res = await fetch(`${BASE_URL}/auth/refresh`, {
+      const res = await fetch(`${AUTH_BASE_URL}/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -198,7 +201,7 @@ export interface AdminIpTestResult {
 
 export const adminApi = {
   async login(email: string, password: string) {
-    const res = await adminFetch(`${BASE_URL}/auth/login`, {
+    const res = await adminFetch(`${AUTH_BASE_URL}/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
@@ -207,7 +210,7 @@ export const adminApi = {
   },
 
   async verifyTwoFactor(twoFactorToken: string, code: string) {
-    const res = await adminFetch(`${BASE_URL}/auth/2fa/verify`, {
+    const res = await adminFetch(`${AUTH_BASE_URL}/2fa/verify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ twoFactorToken, code }),
@@ -423,7 +426,7 @@ export const adminApi = {
   },
 
   async resendTwoFactor(twoFactorToken: string) {
-    const res = await adminFetch(`${BASE_URL}/auth/2fa/resend`, {
+    const res = await adminFetch(`${AUTH_BASE_URL}/2fa/resend`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ twoFactorToken }),
