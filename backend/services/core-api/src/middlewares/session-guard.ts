@@ -60,7 +60,10 @@ export async function checkUserSession(payload: TokenPayload): Promise<SessionCh
   const lastActiveTime = new Date(last_active_at || expires_at).getTime();
 
   if (now - lastActiveTime > INACTIVITY_TIMEOUT_MS || new Date(expires_at).getTime() < now) {
-    db.query(`DELETE FROM user_sessions WHERE id = $1`, [payload.sessionId]).catch(() => {});
+    // Awaited: a fire-and-forget delete let the next query still see the dead
+    // session (the inactivity suite asserts the row is gone when the 401 is
+    // returned). The delete is never fatal — the token is rejected regardless.
+    await db.query(`DELETE FROM user_sessions WHERE id = $1`, [payload.sessionId]).catch(() => {});
     return {
       ok: false,
       status: 401,
