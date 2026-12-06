@@ -24,6 +24,9 @@ pubspec.lock
 # OpenNext build output
 frontend/apps/*/.open-next/
 
+# Vite static build output
+frontend/apps/*/dist/
+
 # Signing material — never committed (rule 12)
 *.jks
 *.keystore
