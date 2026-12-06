@@ -7,11 +7,17 @@
  * credential. Keeping the redirect here (instead of inside `fetch`) means the
  * event can fire from any call, in any component, and the person still lands on
  * the login page with a safe `next` path — never on a raw 401 sentence.
+ *
+ * The redirect is limited to protected pages: a visitor with an expired SSO
+ * cookie may open the homepage or any tool anonymously, and bouncing them to
+ * /login just because a background session check failed is wrong. On public
+ * pages the event only updates the navbar to the guest state.
  */
 
 import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { SESSION_EXPIRED_EVENT, buildLoginUrl } from '@/lib/api-client';
+import { isProtectedPath } from '@/lib/auth-routes';
 
 export default function SessionExpiredRedirect() {
   const router = useRouter();
@@ -19,7 +25,9 @@ export default function SessionExpiredRedirect() {
 
   useEffect(() => {
     const onExpired = (event: Event) => {
-      // Login and registration are where we are sending people; never loop.
+      // Public pages never redirect. Login and registration are where we are
+      // sending people; never loop.
+      if (!isProtectedPath(pathname)) return;
       if (pathname.startsWith('/login') || pathname.startsWith('/register')) return;
 
       const detail = (event as CustomEvent<{ returnTo?: string }>).detail;
