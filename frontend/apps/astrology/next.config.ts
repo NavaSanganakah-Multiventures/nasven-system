@@ -37,6 +37,21 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  async headers() {
+    return [
+      {
+        // Pages must never be served from a stale cache. A cached HTML copy
+        // keeps pointing at JS bundles from an older deployment, so a fix that
+        // is already live could appear not to work (the old bundle's auth gate
+        // kept redirecting to /login). Hashed /_next/static files stay
+        // immutable, so only the document itself is revalidated.
+        source: '/((?!api|_next/static|_next/image|favicon.ico).*)',
+        headers: [
+          { key: 'Cache-Control', value: 'no-store, must-revalidate' },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return [
       {

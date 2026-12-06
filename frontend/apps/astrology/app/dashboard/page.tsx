@@ -6,6 +6,7 @@ import { useEffect, useState, FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { fetchMe } from '@/lib/auth';
+import { getAccessToken, getRefreshToken } from '@/lib/api-client';
 import { deleteKundli, listKundlis, saveKundli } from '@/lib/tools';
 import { listMyConsultations, type AppointmentRecord } from '@/lib/consultations';
 import { useAuth } from '@/components/AuthProvider';
@@ -17,7 +18,7 @@ import type { MeResult, SavedKundli } from '@/lib/types';
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { isLoggedIn, isAuthReady, isAuthChecking } = useAuth();
+  const { isLoggedIn, isAuthReady, isAuthChecking, refreshUser } = useAuth();
   // A session check that is still running is not a logged-out state.
   const authSettled = isAuthReady && !isAuthChecking;
   const [me, setMe] = useState<MeResult | null>(null);
@@ -54,7 +55,12 @@ export default function DashboardPage() {
     // /login while their own session was still being verified.
     if (!authSettled) return;
     if (!isLoggedIn) {
-      router.replace('/login?next=/dashboard&reason=login_required');
+      // A token that exists but could not be verified is a network problem,
+      // not a logout. Bouncing here is what produced the "login -> dashboard
+      // -> login again" loop; offer a retry instead.
+      if (!getAccessToken() && !getRefreshToken()) {
+        router.replace('/login?next=/dashboard&reason=login_required');
+      }
       return;
     }
     let active = true;
@@ -140,7 +146,35 @@ export default function DashboardPage() {
       </main>
     );
   }
-  if (!isLoggedIn) return null;
+  if (!isLoggedIn) {
+    // No redirect here: the effect only leaves the page when there is no
+    // credential at all. With a credential present this is a failed check.
+    return (
+      <main className="mx-auto max-w-xl px-4 py-16 text-center">
+        <h1 className="mb-2 text-xl font-bold text-white">सत्र सत्यापित नहीं हो सका</h1>
+        <p className="mb-6 text-sm text-slate-400">
+          आपका लॉगिन सुरक्षित है, पर सर्वर से पुष्टि नहीं हो पाई। नेटवर्क जाँचकर पुनः प्रयास करें।
+        </p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              void refreshUser();
+            }}
+            className="rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-400"
+          >
+            फिर जाँचें
+          </button>
+          <a
+            href="/login?next=/dashboard"
+            className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-200 hover:border-amber-500"
+          >
+            लॉगिन करें
+          </a>
+        </div>
+      </main>
+    );
+  }
 
   const inputCls =
     'w-full rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-amber-500';
