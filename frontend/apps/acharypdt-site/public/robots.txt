@@ -1,6 +1,4 @@
 User-agent: *
 Allow: /
-Disallow: /api/admin/
-Disallow: /admin
 
-Sitemap: https://acharypdt.com/sitemap.xml
+Sitemap: https://www.acharypdt.com/sitemap.xml

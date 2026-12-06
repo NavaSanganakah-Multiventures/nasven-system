@@ -1,20 +1,35 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# आचार्य पंडित धीरेन्द्र त्रिपाठी — आधिकारिक वेबसाइट
 
-# Run and deploy your AI Studio app
+आचार्य पंडित धीरेन्द्र त्रिपाठी (वैदिक ज्योतिषाचार्य एवं खगोलीय गणितज्ञ) की आधिकारिक
+वेबसाइट। यह एक Vite + React साइट है जिसे Cloudflare Pages पर `www.acharypdt.com` के लिए
+तैनात किया जाता है।
 
-This contains everything you need to run your app locally.
+## विषय-वस्तु
 
-View your app in AI Studio: https://ai.studio/apps/96dca875-7f2d-4a93-8890-f7d1289d2b4e
+- वैदिक ज्योतिष, खगोलीय गणना और आध्यात्मिक मार्गदर्शन का परिचय
+- सेवाएँ — कुंडली विश्लेषण, परामर्श, मुहूर्त, वास्तु, विवाह मिलान, वार्षिक फल
+- WhatsApp-आधारित परामर्श बुकिंग एवं संपर्क फॉर्म (कोई बैकएंड आवश्यक नहीं)
+- नव संस्कृतम् (.ns) तकनीकी पहल
+- संस्थागत जानकारी — नवसंगणक मल्टीवेंचर्स (OPC) प्रा. लि., CIN `U62011MP2026OPC087708`
 
-## Run Locally
+## स्थानीय विकास
 
-**Prerequisites:**  Node.js
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm run build      # dist/ बनाता है
+npm run preview    # production build का पूर्वावलोकन
+npm run lint       # TypeScript जाँच
+```
 
+## तैनाती
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+`.github/workflows/deploy-acharypdt-pages.yml` के माध्यम से `main` पर push करने पर
+Cloudflare Pages प्रोजेक्ट `acharypdt` पर तैनाती होती है। `public/_redirects` SPA
+राउटिंग को सक्षम रखता है।
+
+## संपर्क
+
+- फोन/WhatsApp: +91 96695 09952
+- ईमेल: info@acharypdt.com
+- पता: यज्ञ आश्रम, वार्ड नं. 02, गिंदौरहाट, ब्यावरा, राजगढ़, मध्य प्रदेश – 465677

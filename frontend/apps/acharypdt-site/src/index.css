@@ -1,14 +1,22 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Mukta:wght@300;400;500;600;700&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Playfair Display", serif;
-  --font-mono: "JetBrains Mono", monospace;
-  
-  --color-gold: #D4AF37;
-  --color-gold-light: #F9E29C;
-  --color-zinc-950: #09090b;
+  --font-sans: "Mukta", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Cormorant Garamond", "Tiro Devanagari Hindi", Georgia, serif;
+  --font-deva: "Tiro Devanagari Hindi", "Mukta", serif;
+
+  --color-ivory: #fbf7ef;
+  --color-cream: #f5edde;
+  --color-sand: #eadfcb;
+  --color-ink: #241a14;
+  --color-ink-soft: #5b4a3f;
+  --color-maroon: #6e2230;
+  --color-maroon-dark: #4a1420;
+  --color-saffron: #b96a24;
+  --color-gold: #a97f35;
+  --color-gold-light: #e3c98f;
+  --color-forest: #2e4638;
 }
 
 html {
@@ -16,41 +24,140 @@ html {
 }
 
 body {
-  @apply bg-black text-white antialiased selection:bg-white selection:text-black;
+  @apply bg-ivory text-ink antialiased;
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(185, 106, 36, 0.07), transparent 32rem),
+    radial-gradient(circle at 88% 22%, rgba(110, 34, 48, 0.05), transparent 28rem);
 }
 
-/* Custom Utilities */
-@layer utilities {
-  .glass {
-    @apply bg-white/5 backdrop-blur-xl border border-white/10;
-  }
-  
-  .glass-dark {
-    @apply bg-black/40 backdrop-blur-2xl border border-white/5;
-  }
-  
-  .text-gradient {
-    @apply bg-clip-text text-transparent bg-gradient-to-b from-white to-white/40;
-  }
-  
-  .text-gold-gradient {
-    @apply bg-clip-text text-transparent bg-gradient-to-br from-gold-light via-gold to-gold/50;
-  }
-
-  .atmosphere-glow {
-    background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.03) 0%, transparent 70%);
-  }
+::selection {
+  @apply bg-maroon text-ivory;
 }
 
-/* Scrollbar Styling */
 ::-webkit-scrollbar {
-  width: 6px;
+  width: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  @apply bg-black;
+  background: var(--color-cream);
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-white/10 rounded-full hover:bg-white/20 transition-colors;
+  background: color-mix(in srgb, var(--color-gold) 55%, transparent);
+  border-radius: 999px;
+}
+
+@layer base {
+  h1, h2, h3, h4 {
+    @apply font-serif;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+}
+
+@layer utilities {
+  .container-page {
+    @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.32em] text-saffron;
+  }
+
+  .display {
+    @apply font-serif leading-[1.05] tracking-[-0.01em];
+  }
+
+  .card {
+    @apply rounded-[1.75rem] border border-ink/10 bg-white/60 shadow-[0_18px_50px_-35px_rgba(36,26,20,0.45)] backdrop-blur-sm;
+  }
+
+  .card-solid {
+    @apply rounded-[1.75rem] border border-ink/10 bg-cream;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-maroon/40 focus-visible:ring-offset-2 focus-visible:ring-offset-ivory;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-maroon/40 focus-visible:ring-offset-2 focus-visible:ring-offset-ivory bg-maroon text-ivory shadow-[0_12px_30px_-12px_rgba(110,34,48,0.7)] hover:-translate-y-0.5 hover:bg-maroon-dark;
+  }
+
+  .btn-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-maroon/40 focus-visible:ring-offset-2 focus-visible:ring-offset-ivory border border-ink/20 bg-transparent text-ink hover:-translate-y-0.5 hover:border-maroon/50 hover:text-maroon;
+  }
+
+  .btn-gold {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-maroon/40 focus-visible:ring-offset-2 focus-visible:ring-offset-ivory bg-gold text-ivory hover:-translate-y-0.5 hover:bg-[#916c2c];
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-maroon/40 focus-visible:ring-offset-2 focus-visible:ring-offset-ivory text-ink-soft hover:text-maroon;
+  }
+
+  .link-underline {
+    @apply relative after:absolute after:-bottom-1 after:left-0 after:h-px after:w-0 after:bg-maroon after:transition-all after:duration-300 hover:after:w-full;
+  }
+
+  .pattern-grid {
+    background-image:
+      linear-gradient(to right, rgba(36, 26, 20, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(36, 26, 20, 0.045) 1px, transparent 1px);
+    background-size: 56px 56px;
+  }
+
+  .pattern-dots {
+    background-image: radial-gradient(rgba(36, 26, 20, 0.1) 0.8px, transparent 0.8px);
+    background-size: 18px 18px;
+  }
+
+  .gold-rule {
+    background: linear-gradient(90deg, transparent, var(--color-gold-light), transparent);
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .prose-hi {
+    @apply text-[1.05rem] leading-[1.85] text-ink-soft;
+  }
+
+  .slow-spin {
+    animation: slow-spin 70s linear infinite;
+  }
+
+  .float-soft {
+    animation: float-soft 7s ease-in-out infinite;
+  }
+}
+
+@keyframes slow-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes float-soft {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .slow-spin,
+  .float-soft {
+    animation: none;
+  }
 }
