@@ -10,6 +10,17 @@ import Link from 'next/link';
 import { Flame, Lock, Mail, User, ArrowRight, ShieldCheck, Phone, Eye, EyeOff } from 'lucide-react';
 import { toHindiDigits } from '@/lib/panchang-calc';
 
+/** The shared session keys every NASVEN portal reads. The API also sets the
+ *  `.nasven.com` cookie, but this portal lives on yagyaashram.com, so it keeps
+ *  the same Bearer token locally instead of pretending the cookie covers it. */
+function storeSession(tokens?: { accessToken?: string; refreshToken?: string } | null) {
+  if (typeof window === 'undefined' || !tokens?.accessToken) return;
+  window.localStorage.setItem('nasven_access_token', tokens.accessToken);
+  if (tokens.refreshToken) {
+    window.localStorage.setItem('nasven_refresh_token', tokens.refreshToken);
+  }
+}
+
 export default function AuthPage() {
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState('');
@@ -19,6 +30,10 @@ export default function AuthPage() {
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  // 2FA is a second step of the same central login, not a separate system.
+  const [step, setStep] = useState<'credentials' | 'two-factor'>('credentials');
+  const [twoFactorToken, setTwoFactorToken] = useState('');
+  const [otp, setOtp] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,22 +47,92 @@ export default function AuthPage() {
       const res = await fetch(`https://api.nasven.com${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify(body),
       });
       const data = await res.json();
       setLoading(false);
 
+      if (data.success && data.data?.requiresTwoFactor) {
+        setTwoFactorToken(data.data.twoFactorToken || '');
+        setOtp('');
+        setStep('two-factor');
+        setMessage({
+          ok: true,
+          text: 'इस खाते पर दो-चरणीय सुरक्षा चालू है। ईमेल पर भेजा गया 6 अंकों का कोड दर्ज करें।',
+        });
+        return;
+      }
+
       if (data.success) {
+        storeSession(data.data?.tokens);
         setMessage({
           ok: true,
           text: isRegister
-            ? 'पंजीकरण सफल! आप अब अपने खाते में प्रवेश कर सकते हैं।'
+            ? 'पंजीकरण सफल! आप अब लॉगिन हैं।'
             : `स्वागत है, ${data.data?.user?.fullName || 'यजमान'} जी! आप सफलतापूर्वक प्रमाणित हो चुके हैं।`,
         });
         if (isRegister) setIsRegister(false);
       } else {
         setMessage({ ok: false, text: data.error?.message || 'प्रमाणीकरण विफल रहा। कृपया पुनः प्रयास करें।' });
       }
+    } catch {
+      setLoading(false);
+      setMessage({ ok: false, text: 'गेटवे से संपर्क स्थापित नहीं हो सका। कृपया इंटरनेट जांचें।' });
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(otp.trim())) {
+      setMessage({ ok: false, text: 'कृपया 6 अंकों का कोड दर्ज करें।' });
+      return;
+    }
+    setLoading(true);
+    setMessage(null);
+    try {
+      const res = await fetch('https://api.nasven.com/api/v1/auth/2fa/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ twoFactorToken, code: otp.trim() }),
+      });
+      const data = await res.json();
+      setLoading(false);
+      if (data.success && data.data?.tokens?.accessToken) {
+        storeSession(data.data.tokens);
+        setMessage({
+          ok: true,
+          text: `स्वागत है, ${data.data?.user?.fullName || 'यजमान'} जी! आप सफलतापूर्वक प्रमाणित हो चुके हैं।`,
+        });
+        setStep('credentials');
+        setOtp('');
+        return;
+      }
+      setMessage({ ok: false, text: 'कोड गलत या समय-समाप्त है। कृपया नया कोड माँगें।' });
+    } catch {
+      setLoading(false);
+      setMessage({ ok: false, text: 'गेटवे से संपर्क स्थापित नहीं हो सका। कृपया इंटरनेट जांचें।' });
+    }
+  };
+
+  const handleResendOtp = async () => {
+    setLoading(true);
+    setMessage(null);
+    try {
+      const res = await fetch('https://api.nasven.com/api/v1/auth/2fa/resend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ twoFactorToken }),
+      });
+      const data = await res.json();
+      setLoading(false);
+      setMessage(
+        data.success
+          ? { ok: true, text: 'नया कोड आपके ईमेल पर भेज दिया गया है।' }
+          : { ok: false, text: data.error?.message || 'नया कोड नहीं भेजा जा सका।' },
+      );
     } catch {
       setLoading(false);
       setMessage({ ok: false, text: 'गेटवे से संपर्क स्थापित नहीं हो सका। कृपया इंटरनेट जांचें।' });
@@ -101,6 +186,7 @@ export default function AuthPage() {
             </div>
           )}
 
+          {step === 'credentials' ? (
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {isRegister && (
               <div>
@@ -186,7 +272,55 @@ export default function AuthPage() {
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
+          ) : (
+            <form onSubmit={handleVerifyOtp} className="space-y-3.5">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-300 mb-1">6 अंकों का कोड *</label>
+                <div className="relative">
+                  <ShieldCheck className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+                  <input
+                    required
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                    placeholder="______"
+                    autoComplete="one-time-code"
+                    className={`pl-10 tracking-[0.4em] font-mono ${inputCls}`}
+                  />
+                </div>
+              </div>
 
+              <button
+                type="submit"
+                disabled={loading || otp.trim().length !== 6}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-orange-600 via-amber-500 to-amber-400 hover:from-orange-500 hover:to-amber-300 text-black font-bold text-xs uppercase tracking-wider transition cursor-pointer disabled:opacity-50 mt-4 flex items-center justify-center gap-1.5"
+              >
+                <span>{loading ? 'सत्यापन हो रहा है...' : 'कोड सत्यापित करें'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+
+              <div className="flex items-center justify-between pt-1 text-[11px]">
+                <button
+                  type="button"
+                  onClick={handleResendOtp}
+                  disabled={loading}
+                  className="text-amber-400 hover:text-amber-300 transition cursor-pointer disabled:opacity-50"
+                >
+                  नया कोड भेजें
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setStep('credentials'); setOtp(''); setTwoFactorToken(''); setMessage(null); }}
+                  className="text-slate-400 hover:text-slate-300 transition cursor-pointer"
+                >
+                  दूसरे खाते से लॉगिन करें
+                </button>
+              </div>
+            </form>
+          )}
+
+          {step === 'credentials' && (
           <div className="pt-5 mt-5 border-t border-slate-800 text-center">
             <button
               onClick={() => { setIsRegister(!isRegister); setMessage(null); }}
@@ -195,6 +329,7 @@ export default function AuthPage() {
               {isRegister ? 'पहले से खाता है? यहाँ लॉग इन करें' : 'नया यजमान खाता बनाना चाहते हैं? यहाँ क्लिक करें'}
             </button>
           </div>
+          )}
         </div>
       </main>
 
