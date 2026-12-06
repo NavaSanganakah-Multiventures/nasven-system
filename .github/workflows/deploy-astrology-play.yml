@@ -1,27 +1,23 @@
-name: Deploy to Google Play
+name: Deploy — NASVEN Jyotish (Google Play)
 
-# Every app-code merge to main builds a signed AAB and uploads it to the Play
-# production track. Docs/workflow-only changes do not trigger a deploy.
+# Builds the Flutter app in flutter/astrology-offline and uploads a signed AAB
+# to Google Play. Every app-code merge to main deploys; docs and unrelated
+# monorepo changes do not.
 #
-# Required repository secrets:
-#   KEYSTORE_BASE64                    base64 of the upload keystore
-#   KEYSTORE_PASSWORD                  store password
-#   KEY_ALIAS                          key alias
-#   KEY_PASSWORD                       key password
-#   PLAY_SERVICE_ACCOUNT_JSON   service-account JSON with Play access
-#
-# The app must already exist in Play Console, and the service account must be
-# invited under Users and permissions with release access.
+# Required repository secrets (already present in this repository):
+#   KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD
+#   PLAY_SERVICE_ACCOUNT_JSON
 
 on:
   push:
     branches: [main]
     paths:
-      - 'lib/**'
-      - 'assets/**'
-      - 'android/**'
-      - 'pubspec.yaml'
-      - 'pubspec.lock'
+      - 'flutter/astrology-offline/lib/**'
+      - 'flutter/astrology-offline/assets/**'
+      - 'flutter/astrology-offline/android/**'
+      - 'flutter/astrology-offline/pubspec.yaml'
+      - 'flutter/astrology-offline/pubspec.lock'
+      - 'flutter/astrology-offline/distribution/**'
   workflow_dispatch:
     inputs:
       track:
@@ -39,8 +35,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: play-deploy-${{ github.ref }}
+  group: astrology-play-${{ github.ref }}
   cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: flutter/astrology-offline
 
 jobs:
   deploy:
@@ -62,10 +62,8 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Resolve dependencies
-        run: flutter pub get
-
       - name: Check the release secrets
+        working-directory: .
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -107,6 +105,9 @@ jobs:
           storeFile=upload-keystore.jks
           EOF
 
+      - name: Resolve dependencies
+        run: flutter pub get
+
       - name: Analyse and test
         run: |
           flutter analyze
@@ -122,7 +123,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nasven-jyotish-play-aab
-          path: build/app/outputs/bundle/release/*.aab
+          path: flutter/astrology-offline/build/app/outputs/bundle/release/*.aab
           if-no-files-found: error
 
       - name: Upload to Google Play
@@ -130,11 +131,12 @@ jobs:
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.nasven.astrology.offline
-          releaseFiles: build/app/outputs/bundle/release/app-release.aab
+          releaseFiles: flutter/astrology-offline/build/app/outputs/bundle/release/app-release.aab
           tracks: ${{ github.event.inputs.track || 'production' }}
           status: ${{ github.event.inputs.status || 'completed' }}
-          whatsNewDirectory: distribution/whatsnew
+          whatsNewDirectory: flutter/astrology-offline/distribution/whatsnew
 
       - name: Remove the keystore
         if: always()
-        run: rm -f android/upload-keystore.jks android/key.properties
+        working-directory: .
+        run: rm -f flutter/astrology-offline/android/upload-keystore.jks flutter/astrology-offline/android/key.properties
