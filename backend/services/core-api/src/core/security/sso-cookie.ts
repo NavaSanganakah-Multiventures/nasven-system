@@ -2,6 +2,12 @@
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Universal Single Sign-On (SSO) Cookie Utility
  * Attaches shared session cookies across all *.nasven.com / *.navasanganakah.com subdomains.
+ *
+ * These cookies are intentionally **not** HttpOnly. Cross-subdomain SSO works by
+ * every app reading `nasven_access_token` / `nasven_refresh_token` from
+ * `document.cookie` and mirroring it into its own storage. Adding HttpOnly here
+ * silently breaks that sync (the browser sends the cookie, but no app can read
+ * it), so it must not be "hardened" back without redesigning SSO first.
  */
 
 import { Context } from 'hono';

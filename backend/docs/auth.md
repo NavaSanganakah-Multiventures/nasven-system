@@ -158,7 +158,9 @@ Dispatches a fresh 6-digit OTP to the user's email with a 45-second rate-limit c
 ```
 
 ### 1.3 Refresh Access Token (`POST /api/v1/auth/refresh`)
-Transparently refreshes the 2-hour access token using sliding window inactivity semantics. Supports either JSON body or automatic HttpOnly cross-subdomain cookie `nasven_refresh_token`.
+Transparently refreshes the 2-hour access token using sliding window inactivity semantics. Supports either JSON body or the automatic cross-subdomain cookie `nasven_refresh_token`.
+
+> **Cookie policy:** `nasven_access_token` and `nasven_refresh_token` are deliberately **not** `HttpOnly`. Every app on `*.nasven.com` reads them from `document.cookie` and mirrors the session locally, which is what makes one login work across all subdomains. Adding `HttpOnly` breaks that sync; it can only be reintroduced together with a server-side SSO flow.
 
 * **2-Hour Inactivity Policy:** Sessions expire exactly 2 hours after their `last_active_at` timestamp. If a user is active within the 2-hour window, refreshing slides the expiration window forward by another 2 hours. If a user remains completely inactive for > 2 hours, the session is purged from PostgreSQL `user_sessions`, and all subsequent requests or refresh attempts fail with `HTTP 401 Unauthorized` (`SESSION_INACTIVE_EXPIRED`), requiring the user to re-authenticate.
 * **Headers:** `Content-Type: application/json`

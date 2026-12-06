@@ -2,6 +2,10 @@
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Universal SSO Cookie Middleware
  * Automatically attaches/clears cross-subdomain authentication cookies on *.nasven.com.
+ *
+ * No HttpOnly by design: the astrology/account clients read these cookies from
+ * `document.cookie` to keep one session across every subdomain. See
+ * core/security/sso-cookie.ts for the full rationale.
  */
 
 import { Context, Next } from 'hono';
