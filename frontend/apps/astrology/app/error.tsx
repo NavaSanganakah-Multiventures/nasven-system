@@ -19,8 +19,8 @@ export default function AppError({
 
   return (
     <main className="mx-auto flex min-h-[70vh] w-full max-w-xl flex-col items-center justify-center px-4 py-16 text-center">
-      <h1 className="mb-2 text-2xl font-bold text-white">पृष्ठ लोड नहीं हो सका</h1>
-      <p className="mb-6 text-sm text-slate-400">
+      <h1 className="mb-2 text-2xl font-bold text-foreground">पृष्ठ लोड नहीं हो सका</h1>
+      <p className="mb-6 text-sm text-muted">
         कुछ तकनीकी समस्या आ गई। नीचे से पुनः प्रयास करें — आपका खाता व डेटा सुरक्षित है।
       </p>
       <div className="flex flex-wrap justify-center gap-3">
@@ -33,13 +33,13 @@ export default function AppError({
         </button>
         <a
           href="/dashboard"
-          className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-200 hover:border-amber-500"
+          className="rounded-lg border border-line px-4 py-2.5 text-sm font-semibold text-foreground hover:border-amber-500"
         >
           डैशबोर्ड
         </a>
         <a
           href="/"
-          className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-200 hover:border-amber-500"
+          className="rounded-lg border border-line px-4 py-2.5 text-sm font-semibold text-foreground hover:border-amber-500"
         >
           मुख्य पृष्ठ
         </a>

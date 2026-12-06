@@ -292,6 +292,7 @@ const AUTH_ERROR_CODES = new Set([
   'UNAUTHORIZED',
   'SESSION_EXPIRED',
   'SESSION_INACTIVE',
+  'SESSION_INACTIVE_EXPIRED',
   'INVALID_API_KEY',
   'API_KEY_REVOKED',
 ]);
@@ -504,6 +505,19 @@ export async function astroCall<T>(
         return {
           success: false,
           error: { code: 'AUTH_REQUIRED', message: SESSION_EXPIRED_MESSAGE },
+        };
+      }
+
+      // Permission failures arrive in English ("Access denied: Master System
+      // Superadmin privileges required."). A Hindi screen must not print that
+      // verbatim; the caller only needs to know it is not allowed.
+      if (res.status === 403) {
+        return {
+          success: false,
+          error: {
+            code: code || 'FORBIDDEN',
+            message: 'इस कार्य के लिए आपके खाते को अनुमति नहीं है।',
+          },
         };
       }
 

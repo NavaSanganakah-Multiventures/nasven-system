@@ -11,21 +11,25 @@ import { PasswordResetService } from './password-reset.service';
 import { TwoFactorController } from './two-factor.controller';
 import { extractClientContext } from '../../core/security/client-context';
 import { enforceQuota } from '../subscriptions/quota.service';
+import {
+  parseRegistration,
+  registrationFailure,
+  loginFailure,
+  forgotPasswordFailure,
+  resetPasswordFailure,
+  refreshFailure,
+} from './auth.errors';
 
 export class AuthController {
   public static async register(c: Context) {
     try {
-      const body = await c.req.json();
-      if (!body.email || !body.password || !body.fullName) {
-        return c.json(
-          { success: false, error: { code: 'INVALID_INPUT', message: 'Email, password, and fullName are required' } },
-          400
-        );
-      }
-      const result = await AuthService.register(body);
+      const body = await c.req.json().catch(() => null);
+      const input = parseRegistration(body);
+      const result = await AuthService.register({ ...(body as object), ...input });
       return c.json({ success: true, message: 'User registered successfully', data: result }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'REGISTRATION_FAILED', message: err.message } }, 400);
+      const failure = registrationFailure(err);
+      return c.json({ success: false, error: failure.error }, failure.status);
     }
   }
 
@@ -39,18 +43,21 @@ export class AuthController {
 
   public static async login(c: Context) {
     try {
-      const body = await c.req.json();
-      if (!body.email || !body.password) {
+      const body = await c.req.json().catch(() => null);
+      const email = typeof body?.email === 'string' ? body.email : '';
+      const password = typeof body?.password === 'string' ? body.password : '';
+      if (!email || !password) {
         return c.json(
           { success: false, error: { code: 'INVALID_INPUT', message: 'Email and password are required' } },
           400
         );
       }
       const clientCtx = extractClientContext(c);
-      const result = await AuthService.login(body.email, body.password, clientCtx);
+      const result = await AuthService.login(email, password, clientCtx);
       return c.json({ success: true, data: result });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'AUTH_FAILED', message: err.message } }, 401);
+      const failure = loginFailure(err);
+      return c.json({ success: false, error: failure.error }, failure.status);
     }
   }
 
@@ -82,7 +89,8 @@ export class AuthController {
       const result = await PasswordResetService.forgotPassword(body.email);
       return c.json({ success: true, data: result });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'FORGOT_FAILED', message: err.message } }, 400);
+      const failure = forgotPasswordFailure(err);
+      return c.json({ success: false, error: failure.error }, failure.status);
     }
   }
 
@@ -98,7 +106,8 @@ export class AuthController {
       const result = await PasswordResetService.resetPassword(body.email, body.otp, body.newPassword);
       return c.json({ success: true, data: result });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'RESET_FAILED', message: err.message } }, 400);
+      const failure = resetPasswordFailure(err);
+      return c.json({ success: false, error: failure.error }, failure.status);
     }
   }
 
@@ -114,7 +123,8 @@ export class AuthController {
       const result = await AuthService.refreshAccessToken(token);
       return c.json({ success: true, data: result });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'REFRESH_FAILED', message: err.message } }, 401);
+      const failure = refreshFailure(err);
+      return c.json({ success: false, error: failure.error }, failure.status);
     }
   }
 

@@ -2,19 +2,18 @@ import Link from 'next/link';
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-6 text-center">
-      <h1 className="text-6xl font-bold text-amber-400 mb-4">404</h1>
-      <h2 className="text-2xl font-semibold mb-2">पृष्ठ उपलब्ध नहीं है (Page Not Found)</h2>
-      <p className="text-slate-400 max-w-md mb-6">
+    <div className="flex min-h-[70vh] flex-col items-center justify-center p-6 text-center">
+      <h1 className="mb-4 text-6xl font-bold text-accent">404</h1>
+      <h2 className="mb-2 text-2xl font-semibold text-foreground">पृष्ठ उपलब्ध नहीं है (Page Not Found)</h2>
+      <p className="mb-6 max-w-md text-muted">
         यह पृष्ठ ज्योतिष पंचांग या कुण्डली तंत्र में उपलब्ध नहीं है। कृपया मुख्य पृष्ठ पर लौटें।
       </p>
       <Link
         href="/"
-        className="px-6 py-2.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-medium transition-colors"
+        className="rounded-lg bg-accent px-6 py-2.5 font-medium text-black transition-opacity hover:opacity-90"
       >
         मुख्य पृष्ठ पर जाएँ
       </Link>
     </div>
   );
 }
-

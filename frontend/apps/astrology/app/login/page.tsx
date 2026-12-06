@@ -44,6 +44,8 @@ export default function LoginPage() {
       setNotice('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।');
     } else if (reason === 'login_required') {
       setNotice('इस पृष्ठ को देखने के लिए लॉगिन आवश्यक है।');
+    } else if (reason === 'logged_out') {
+      setNotice('आप सफलतापूर्वक लॉगआउट हो गए हैं।');
     }
   }, []);
 
@@ -152,7 +154,6 @@ export default function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"
                   required
-                  minLength={8}
                 />
               </label>
               <button
@@ -163,6 +164,15 @@ export default function LoginPage() {
                 {loading ? 'प्रवेश हो रहा है…' : 'प्रवेश करें'}
               </button>
             </form>
+
+            <p className="mt-4 text-center text-xs">
+              <Link
+                href="/forgot-password"
+                className="text-slate-400 hover:text-amber-400 hover:underline"
+              >
+                पासवर्ड भूल गए?
+              </Link>
+            </p>
 
             <p className="mt-6 text-center text-sm text-slate-400">
               खाता नहीं है?{' '}

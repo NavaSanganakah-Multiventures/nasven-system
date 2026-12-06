@@ -45,9 +45,23 @@ const nextConfig: NextConfig = {
         // is already live could appear not to work (the old bundle's auth gate
         // kept redirecting to /login). Hashed /_next/static files stay
         // immutable, so only the document itself is revalidated.
-        source: '/((?!api|_next/static|_next/image|favicon.ico).*)',
+        // sitemap/robots and generated images are not HTML documents.
+        source:
+          '/((?!api|_next/static|_next/image|favicon.ico|icon.svg|apple-icon|opengraph-image|twitter-image|sitemap.xml|robots.txt).*)',
         headers: [
           { key: 'Cache-Control', value: 'no-store, must-revalidate' },
+        ],
+      },
+      {
+        // Baseline browser protections. There was no CSP/frame/referrer policy
+        // at all, so the login pages could be framed and MIME-sniffed.
+        source: '/(.*)',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
         ],
       },
     ];

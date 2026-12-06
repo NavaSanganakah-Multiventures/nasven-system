@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ShieldAlert, CheckCircle2, RefreshCw } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { fetchMe } from '@/lib/auth';
 import {
   listAdminConsultations,
   updateAdminConsultation,
@@ -23,6 +24,36 @@ export default function ManageConsultationsPage() {
   const [meetingDrafts, setMeetingDrafts] = useState<Record<string, string>>({});
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  // The page is only for the master superadmin. Checking that up front means a
+  // normal signed-in person never sees the admin controls (the API still
+  // enforces the rule, this is the matching screen).
+  const [isSuperadmin, setIsSuperadmin] = useState(false);
+  const [checkingAdmin, setCheckingAdmin] = useState(true);
+  const [gateError, setGateError] = useState('');
+  const [adminRetry, setAdminRetry] = useState(0);
+
+  useEffect(() => {
+    if (!authSettled || !isLoggedIn) {
+      setCheckingAdmin(false);
+      return;
+    }
+    let active = true;
+    setCheckingAdmin(true);
+    setGateError('');
+    fetchMe().then((res) => {
+      if (!active) return;
+      setCheckingAdmin(false);
+      if (res.success && res.data) {
+        setIsSuperadmin(Boolean(res.data.user.is_superadmin));
+      } else {
+        setIsSuperadmin(false);
+        setGateError('एडमिन अधिकार की पुष्टि नहीं हो सकी। कृपया पुनः प्रयास करें।');
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [authSettled, isLoggedIn, adminRetry]);
 
   const load = async (statusFilter = filter) => {
     setLoading(true);
@@ -37,7 +68,7 @@ export default function ManageConsultationsPage() {
   };
 
   useEffect(() => {
-    if (!authSettled || !isLoggedIn) return;
+    if (!authSettled || !isLoggedIn || !isSuperadmin) return;
     let active = true;
     listAdminConsultations(filter).then((res) => {
       if (!active) return;
@@ -52,7 +83,7 @@ export default function ManageConsultationsPage() {
     return () => {
       active = false;
     };
-  }, [authSettled, isLoggedIn, filter]);
+  }, [authSettled, isLoggedIn, isSuperadmin, filter]);
 
   const applyUpdate = async (id: string, status: AppointmentStatus) => {
     setSavingId(id);
@@ -69,7 +100,7 @@ export default function ManageConsultationsPage() {
     }
   };
 
-  if (!authSettled) {
+  if (!authSettled || (isLoggedIn && checkingAdmin)) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-14 text-center">
         <p className="text-sm text-slate-400">लोड हो रहा है…</p>
@@ -83,8 +114,48 @@ export default function ManageConsultationsPage() {
         <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-amber-400" />
         <h1 className="text-xl font-bold text-white">सुपरएडमिन लॉगिन आवश्यक है</h1>
         <p className="mt-2 text-sm text-slate-400">कृपया पहले मास्टर एडमिन खाते से लॉगिन करें।</p>
-        <Link href="/login" className="mt-5 inline-block rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-black">
+        <Link href="/login?next=/consult/manage" className="mt-5 inline-block rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-black">
           लॉगिन करें
+        </Link>
+      </main>
+    );
+  }
+
+  if (gateError) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-14 text-center">
+        <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-amber-400" />
+        <h1 className="text-xl font-bold text-white">एडमिन अधिकार जाँचे नहीं जा सके</h1>
+        <p className="mt-2 text-sm text-slate-400">{gateError}</p>
+        <div className="mt-5 flex flex-wrap justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => setAdminRetry((n) => n + 1)}
+            className="rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-black hover:bg-amber-400"
+          >
+            फिर जाँचें
+          </button>
+          <Link
+            href="/dashboard"
+            className="rounded-lg border border-slate-700 px-5 py-2 text-sm font-semibold text-slate-200 hover:border-amber-500"
+          >
+            डैशबोर्ड
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  if (!isSuperadmin) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-14 text-center">
+        <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-amber-400" />
+        <h1 className="text-xl font-bold text-white">यह पृष्ठ केवल मुख्य एडमिन के लिए है</h1>
+        <p className="mt-2 text-sm text-slate-400">
+          आपका खाता साइन-इन है, पर परामर्श प्रबंधन का अधिकार केवल सुपरएडमिन के पास है।
+        </p>
+        <Link href="/dashboard" className="mt-5 inline-block rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-black">
+          डैशबोर्ड पर जाएँ
         </Link>
       </main>
     );

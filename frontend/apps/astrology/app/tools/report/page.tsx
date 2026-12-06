@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ToolShell from '@/components/ToolShell';
 import QueryBirthForm from '@/components/QueryBirthForm';
 import { generateDeepReport, getReportStatus } from '@/lib/tools';
@@ -26,6 +26,23 @@ export default function DeepReportToolPage() {
     status: string;
     downloadUrl: string | null;
   } | null>(null);
+  // The status poll must stop when the page unmounts; otherwise a navigation
+  // leaves a timer writing state into a component that no longer exists.
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pollRef.current) clearInterval(pollRef.current);
+    };
+  }, []);
+
+  const stopPolling = () => {
+    if (pollRef.current) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+    setPdfGenerating(false);
+  };
 
   const runCalculation = async (birth: BirthInput) => {
     setLoading(true);
@@ -71,9 +88,11 @@ export default function DeepReportToolPage() {
           downloadUrl: null,
         });
 
-        // Poll job status until completed
+        // Poll job status until completed. A PDF can take longer than 45s, so
+        // allow up to two minutes; the timer is tracked and cleared on unmount.
+        if (pollRef.current) clearInterval(pollRef.current);
         let attempts = 0;
-        const interval = setInterval(async () => {
+        pollRef.current = setInterval(async () => {
           attempts++;
           try {
             const statusRes = await getReportStatus(jobId);
@@ -85,17 +104,16 @@ export default function DeepReportToolPage() {
               });
 
               if (statusRes.data.status === 'COMPLETED' || statusRes.data.status === 'FAILED') {
-                clearInterval(interval);
-                setPdfGenerating(false);
+                stopPolling();
+                return;
               }
             }
           } catch {
             // Keep polling
           }
 
-          if (attempts > 30) {
-            clearInterval(interval);
-            setPdfGenerating(false);
+          if (attempts > 80) {
+            stopPolling();
           }
         }, 1500);
       } else {

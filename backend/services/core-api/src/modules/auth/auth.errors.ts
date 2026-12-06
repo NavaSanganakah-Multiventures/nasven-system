@@ -1,0 +1,151 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Authentication input validation and failure mapping.
+ *
+ * The controller used to return `err.message` for every failure, which leaked
+ * database and TypeError text (for example `params.email.toLowerCase is not a
+ * function`) to the browser. Only validation sentences are safe to echo; every
+ * other fault is mapped to a stable code and a generic message here.
+ */
+
+export class ValidationError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string
+  ) {
+    super(message);
+    this.name = 'ValidationError';
+  }
+}
+
+export type FailureStatus = 400 | 401 | 409 | 429 | 500;
+
+export interface Failure {
+  status: FailureStatus;
+  error: { code: string; message: string };
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+export const MIN_PASSWORD_LENGTH = 8;
+
+export interface RegistrationInput {
+  email: string;
+  password: string;
+  fullName: string;
+}
+
+/** Validates and normalises the registration body before it reaches SQL. */
+export function parseRegistration(body: unknown): RegistrationInput {
+  if (!body || typeof body !== 'object') {
+    throw new ValidationError('INVALID_INPUT', 'Request body must be valid JSON');
+  }
+  const raw = body as Record<string, unknown>;
+  const email = typeof raw.email === 'string' ? raw.email.trim() : '';
+  const password = typeof raw.password === 'string' ? raw.password : '';
+  const fullName = typeof raw.fullName === 'string' ? raw.fullName.trim() : '';
+
+  if (!email || !password || !fullName) {
+    throw new ValidationError('INVALID_INPUT', 'Email, password, and fullName are required');
+  }
+  if (!EMAIL_PATTERN.test(email)) {
+    throw new ValidationError('INVALID_EMAIL', 'Please enter a valid email address');
+  }
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    throw new ValidationError(
+      'WEAK_PASSWORD',
+      `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`
+    );
+  }
+  return { email, password, fullName };
+}
+
+export function registrationFailure(err: any): Failure {
+  if (err instanceof ValidationError) {
+    return { status: 400, error: { code: err.code, message: err.message } };
+  }
+  if (/already exists/i.test(err?.message || '')) {
+    return {
+      status: 409,
+      error: {
+        code: 'EMAIL_EXISTS',
+        message: 'An account already exists with this email address',
+      },
+    };
+  }
+  console.error('[auth] registration failed', err);
+  return {
+    status: 500,
+    error: { code: 'REGISTRATION_FAILED', message: 'Registration failed. Please try again.' },
+  };
+}
+
+export function loginFailure(err: any): Failure {
+  const msg = err?.message || '';
+  // A temporary lockout is actionable and must reach the person; every other
+  // failure looks the same from outside and must not leak internals.
+  if (msg.startsWith('अत्यधिक असफल')) {
+    return { status: 429, error: { code: 'ACCOUNT_LOCKED', message: msg } };
+  }
+  return {
+    status: 401,
+    error: { code: 'AUTH_FAILED', message: 'Invalid email or password' },
+  };
+}
+
+export function forgotPasswordFailure(err: any): Failure {
+  // Never reveal whether the address exists, and never leak internals.
+  console.error('[auth] forgot-password failed', err);
+  return {
+    status: 400,
+    error: { code: 'FORGOT_FAILED', message: 'Could not send a reset code. Please try again.' },
+  };
+}
+
+export function resetPasswordFailure(err: any): Failure {
+  const msg = err?.message || '';
+  if (/at least 8/i.test(msg)) {
+    return {
+      status: 400,
+      error: {
+        code: 'WEAK_PASSWORD',
+        message: 'New password must be at least 8 characters long',
+      },
+    };
+  }
+  if (/invalid|expired/i.test(msg)) {
+    return {
+      status: 400,
+      error: { code: 'INVALID_OTP', message: 'Invalid or expired verification code' },
+    };
+  }
+  console.error('[auth] reset-password failed', err);
+  return {
+    status: 400,
+    error: { code: 'RESET_FAILED', message: 'Password could not be reset. Please try again.' },
+  };
+}
+
+export function refreshFailure(err: any): Failure {
+  const msg = err?.message || '';
+  // The 2-hour inactivity sentence is written for the person and explains why
+  // they must sign in again; keep it (and its documented code) intact.
+  if (/अक्रियता|2 घंटे/i.test(msg)) {
+    return {
+      status: 401,
+      error: { code: 'SESSION_INACTIVE_EXPIRED', message: msg },
+    };
+  }
+  if (/expired/i.test(msg)) {
+    return {
+      status: 401,
+      error: {
+        code: 'SESSION_EXPIRED',
+        message: 'सत्र समाप्त हो चुका है। कृपया पुनः लॉगिन करें।',
+      },
+    };
+  }
+  return {
+    status: 401,
+    error: { code: 'REFRESH_FAILED', message: 'Invalid or expired refresh token' },
+  };
+}
