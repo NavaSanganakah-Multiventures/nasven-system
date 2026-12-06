@@ -83,6 +83,35 @@ async function runAuthSuite() {
   const aToken = adminLogin.json?.data?.tokens?.accessToken;
   assert(Boolean(aToken), 'Admin login (suite bootstrap)');
 
+  // 6b. Dedicated admin auth gateway: normal accounts are refused server-side,
+  // and an admin session refreshes only through the admin endpoint.
+  const normalOnAdminApi = await req('/admin/auth/login', {
+    method: 'POST',
+    body: { email, password: pass },
+  });
+  assert(
+    normalOnAdminApi.status === 403 && normalOnAdminApi.json?.error?.code === 'ADMIN_ACCESS_DENIED',
+    'POST /admin/auth/login as STUDENT → 403 ADMIN_ACCESS_DENIED'
+  );
+
+  const adminGateway = await req('/admin/auth/login', {
+    method: 'POST',
+    body: { email: 'dheetantra@nasven.com', password: 'Nasven@2026Secure' },
+  });
+  const gatewayRefresh = adminGateway.json?.data?.tokens?.refreshToken;
+  assert(
+    adminGateway.status === 200 && Boolean(adminGateway.json?.data?.tokens?.accessToken),
+    'POST /admin/auth/login as superadmin → 200 tokens'
+  );
+  const adminRefresh = await req('/admin/auth/refresh', {
+    method: 'POST',
+    body: { refreshToken: gatewayRefresh },
+  });
+  assert(
+    adminRefresh.status === 200 && Boolean(adminRefresh.json?.data?.accessToken),
+    'POST /admin/auth/refresh as superadmin → 200 new access token'
+  );
+
   const members = await req('/auth/users', { token: aToken });
   assert(members.status === 200 && members.json.success, 'GET /auth/users (admin) → 200');
 
@@ -101,8 +130,18 @@ async function runAuthSuite() {
   // 7. RBAC: student cannot list users
   const reLogin = await req('/auth/login', { method: 'POST', body: { email, password: pass } });
   const sToken2 = reLogin.json?.data?.tokens?.accessToken;
+  const sRefresh2 = reLogin.json?.data?.tokens?.refreshToken;
   const studentUsers = await req('/auth/users', { token: sToken2 });
   assert(studentUsers.status === 403, 'GET /auth/users as STUDENT → 403 (RBAC)');
+
+  const normalAdminRefresh = await req('/admin/auth/refresh', {
+    method: 'POST',
+    body: { refreshToken: sRefresh2 },
+  });
+  assert(
+    normalAdminRefresh.status === 403 && normalAdminRefresh.json?.error?.code === 'ADMIN_ACCESS_DENIED',
+    'POST /admin/auth/refresh as STUDENT → 403 ADMIN_ACCESS_DENIED'
+  );
 
   // 8. Regular signup (org member) + cleanup
   const signup = await req('/auth/signup', {

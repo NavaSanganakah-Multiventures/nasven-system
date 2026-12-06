@@ -13,6 +13,7 @@ import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
 import { logger, maskEmail, sanitizeLogError } from '../../core/observability/logger';
 import { SecurityAuditService } from './security-audit.service';
 import { insertUserSession } from './org-resolution.helper';
+import { AdminAccessError, assertSuperAdminUser } from './admin-access';
 
 export class TwoFactorService {
   /**
@@ -67,7 +68,8 @@ export class TwoFactorService {
   public static async verifyTwoFactor(
     twoFactorToken: string,
     code: string,
-    clientContext?: { ipAddress?: string; userAgent?: string }
+    clientContext?: { ipAddress?: string; userAgent?: string },
+    requireSuperAdmin = false
   ) {
     let payload: any;
     try {
@@ -123,6 +125,7 @@ export class TwoFactorService {
     }
 
     const user = userRes.rows[0];
+    if (requireSuperAdmin && !user.is_superadmin) throw new AdminAccessError();
     const orgId = user.org_id || '00000000-0000-0000-0000-000000000000';
     const isSuperAdmin = Boolean(user.is_superadmin);
     const role = user.role || (isSuperAdmin ? 'OWNER' : 'MEMBER');
@@ -174,7 +177,7 @@ export class TwoFactorService {
   /**
    * Resends a fresh two-factor OTP with 45s rate-limit cooldown.
    */
-  public static async resendTwoFactor(twoFactorToken: string) {
+  public static async resendTwoFactor(twoFactorToken: string, requireSuperAdmin = false) {
     let payload: any;
     try {
       payload = jwt.verify(twoFactorToken, env.JWT_ACCESS_SECRET, {
@@ -187,6 +190,8 @@ export class TwoFactorService {
     if (payload.purpose !== 'two_factor_challenge') {
       throw new Error('Invalid token purpose');
     }
+
+    if (requireSuperAdmin) await assertSuperAdminUser(payload.userId);
 
     const recentRes = await db.query(
       `SELECT created_at FROM user_otps

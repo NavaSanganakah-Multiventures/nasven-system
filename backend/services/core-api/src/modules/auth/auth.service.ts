@@ -12,6 +12,7 @@ import { MultiOrgService } from './multi-org.service';
 import { originForTestAwareness } from '../system/org-hygiene';
 import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
 import { SecurityAuditService } from './security-audit.service';
+import { AdminAccessError } from './admin-access';
 import {
   ensureMasterOrgId,
   resolveActiveMembership,
@@ -97,7 +98,12 @@ export class AuthService {
     };
   }
 
-  public static async login(email: string, pass: string, clientContext?: { ipAddress?: string; userAgent?: string }) {
+  public static async login(
+    email: string,
+    pass: string,
+    clientContext?: { ipAddress?: string; userAgent?: string },
+    requireSuperAdmin = false
+  ) {
     const emailNorm = email.toLowerCase().trim();
     const lockout = LoginRateLimiter.checkLockout(emailNorm);
     if (lockout.locked) {
@@ -121,6 +127,10 @@ export class AuthService {
     }
 
     LoginRateLimiter.recordSuccess(emailNorm);
+
+    // The admin console must refuse a normal account before a 2FA challenge or
+    // a session exists; the client-side `isSuperAdmin` check is not a boundary.
+    if (requireSuperAdmin && !user.is_superadmin) throw new AdminAccessError();
 
     if (user.is_two_factor_enabled) {
       return TwoFactorService.generateChallenge(user, clientContext);
@@ -161,7 +171,7 @@ export class AuthService {
     };
   }
 
-  public static async refreshAccessToken(rawRefreshToken: string) {
+  public static async refreshAccessToken(rawRefreshToken: string, requireSuperAdmin = false) {
     const refreshHash = CryptoEngine.sha256(rawRefreshToken);
     const sessionRes = await db.query(
       `SELECT s.*, u.email, u.is_superadmin, u.last_active_org_id FROM user_sessions s
@@ -175,6 +185,7 @@ export class AuthService {
     }
 
     const session = sessionRes.rows[0];
+    if (requireSuperAdmin && !session.is_superadmin) throw new AdminAccessError();
     const now = Date.now();
     const lastActive = new Date(session.last_active_at || session.created_at || now).getTime();
     if (now - lastActive > 2 * 60 * 60 * 1000 || new Date(session.expires_at).getTime() < now) {
