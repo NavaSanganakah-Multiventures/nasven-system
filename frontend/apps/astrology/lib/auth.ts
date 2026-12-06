@@ -137,29 +137,22 @@ async function hydrateSession(data: CentralLoginData): Promise<ApiEnvelope<Login
   const refresh = data.tokens?.refreshToken;
   if (refresh) setRefreshToken(refresh);
 
-  const meRes = await fetchMe();
-  if (meRes.success && meRes.data?.user) {
-    setStoredUser<AuthUser>(meRes.data.user);
-    if (meRes.data.user.api_key) setApiKey(meRes.data.user.api_key);
-    return { success: true, data: { token: token || '', user: meRes.data.user } };
-  }
-
-  // The central gateway issued this token a moment ago, so a rejected profile
-  // call is a real failure — report it instead of pretending the login worked.
-  if (meRes.error?.code === 'AUTH_REQUIRED') {
-    return { success: false, error: meRes.error };
-  }
-
+  // Store the identity the gateway just returned and finish here. The old
+  // version awaited a second `/astrology/profile` round-trip before reporting
+  // success, so the login button sat lifeless for seconds on a slow network
+  // and a stalled profile call could hold the whole flow. The destination page
+  // hydrates the richer profile (plan, API key, usage) through AuthProvider,
+  // which already owns the "checking" state.
   const centralUser = data.user;
-  const fallbackUser: AuthUser = {
+  const user: AuthUser = {
     id: centralUser?.id || '',
     name: centralUser?.fullName || centralUser?.name || centralUser?.email || 'NASVEN user',
     email: centralUser?.email || '',
     plan: 'free',
     api_key: null,
   };
-  setStoredUser<AuthUser>(fallbackUser);
-  return { success: true, data: { token: token || '', user: fallbackUser } };
+  setStoredUser<AuthUser>(user);
+  return { success: true, data: { token: token || '', user } };
 }
 
 function authErrorMessage(json: Record<string, any>): string {

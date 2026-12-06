@@ -3,10 +3,8 @@
 // Astrology NASA — Login page (password + optional 2FA step)
 
 import { useState, useEffect, FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { loginAccount, resendTwoFactorLogin, verifyTwoFactorLogin } from '@/lib/auth';
-import { useAuth } from '@/components/AuthProvider';
 
 /** Only same-origin paths are accepted, so `?next=` cannot become an open redirect. */
 function safeNext(raw: string | null): string {
@@ -15,8 +13,6 @@ function safeNext(raw: string | null): string {
 }
 
 export default function LoginPage() {
-  const router = useRouter();
-  const { refreshUser } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -37,16 +33,23 @@ export default function LoginPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setNextPath(safeNext(params.get('next')));
-    if (params.get('reason') === 'session_expired') {
+    const reason = params.get('reason');
+    if (reason === 'session_expired') {
       setNotice('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।');
+    } else if (reason === 'login_required') {
+      setNotice('इस पृष्ठ को देखने के लिए लॉगिन आवश्यक है।');
     }
   }, []);
 
-  /** Waits for the auth context before navigating, so the destination does not
-   *  see `isLoggedIn: false` and bounce back to this page. */
-  const finishLogin = async () => {
-    await refreshUser();
-    router.replace(nextPath);
+  /**
+   * The central gateway has already stored a live session. A full navigation
+   * is deterministic: it does not wait for an RSC round-trip and it cannot be
+   * swallowed by a router that is mid-transition — which is why the button
+   * used to look dead for several seconds. The destination page hydrates the
+   * session from storage and holds its own gate until the check settles.
+   */
+  const finishLogin = () => {
+    window.location.replace(nextPath);
   };
 
   const submit = async (e: FormEvent) => {
@@ -62,7 +65,7 @@ export default function LoginPage() {
       return;
     }
     if (res.success) {
-      await finishLogin();
+      finishLogin();
     } else {
       setError(res.error?.message || 'लॉगिन विफल रहा।');
     }
