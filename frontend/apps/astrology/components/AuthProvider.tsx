@@ -153,7 +153,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     setUser(null);
     setIsLoggedIn(false);
+    // Clear storage before navigating: the revoke request is best-effort and
+    // must never keep the person on a protected page (that was the logout bug
+    // on /dashboard — the page stayed until a manual reload).
     void doLogout();
+    if (typeof window !== 'undefined') {
+      window.location.replace('/login?reason=logged_out');
+    }
   }, []);
 
   return (

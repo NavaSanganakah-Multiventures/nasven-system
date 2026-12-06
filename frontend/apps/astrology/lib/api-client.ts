@@ -507,6 +507,19 @@ export async function astroCall<T>(
         };
       }
 
+      // Permission failures arrive in English ("Access denied: Master System
+      // Superadmin privileges required."). A Hindi screen must not print that
+      // verbatim; the caller only needs to know it is not allowed.
+      if (res.status === 403) {
+        return {
+          success: false,
+          error: {
+            code: code || 'FORBIDDEN',
+            message: 'इस कार्य के लिए आपके खाते को अनुमति नहीं है।',
+          },
+        };
+      }
+
       let msg =
         data?.error?.message ||
         data?.message ||

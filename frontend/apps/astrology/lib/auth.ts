@@ -6,6 +6,7 @@ import {
   astroCall,
   fetchWithTimeout,
   getAccessToken,
+  getRefreshToken,
   setAccessToken,
   setRefreshToken,
   setApiKey,
@@ -100,7 +101,7 @@ export async function registerAccount(
       success: false,
       error: {
         code: json.error?.code || 'REGISTRATION_FAILED',
-        message: json.error?.message || 'Registration failed',
+        message: registerErrorMessage(json),
       },
     };
   } catch (err) {
@@ -155,10 +156,38 @@ async function hydrateSession(data: CentralLoginData): Promise<ApiEnvelope<Login
   return { success: true, data: { token: token || '', user } };
 }
 
+/**
+ * The central gateway answers registration failures with English sentences.
+ * They must never reach a Hindi screen verbatim: a duplicate email, a weak
+ * password and an internal error all look the same to the person otherwise.
+ */
+function registerErrorMessage(json: Record<string, any>): string {
+  const code = json.error?.code as string | undefined;
+  const raw = (json.error?.message as string) || '';
+  if (code === 'WEAK_PASSWORD' || /at least 8/i.test(raw)) {
+    return 'पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।';
+  }
+  if (code === 'INVALID_EMAIL' || /valid email/i.test(raw)) {
+    return 'कृपया मान्य ईमेल पता दर्ज करें।';
+  }
+  if (code === 'INVALID_INPUT') {
+    return 'कृपया नाम, ईमेल और पासवर्ड सही ढंग से भरें।';
+  }
+  if (/already exists/i.test(raw)) {
+    return 'इस ईमेल से खाता पहले से मौजूद है। कृपया लॉगिन करें।';
+  }
+  return 'पंजीकरण पूरा नहीं हो सका। कृपया पुनः प्रयास करें।';
+}
+
 function authErrorMessage(json: Record<string, any>): string {
   const code = json.error?.code as string | undefined;
-  if (code === 'AUTH_FAILED') return 'ईमेल या पासवर्ड सही नहीं है।';
-  return json.error?.message || 'लॉगिन विफल रहा।';
+  const raw = (json.error?.message as string) || '';
+  // A temporary lockout is not a wrong password and must say so.
+  if (code === 'ACCOUNT_LOCKED' || /अत्यधिक असफल/.test(raw)) return raw;
+  if (code === 'AUTH_FAILED' || /invalid email or password/i.test(raw)) {
+    return 'ईमेल या पासवर्ड सही नहीं है।';
+  }
+  return 'लॉगिन विफल रहा। कृपया पुनः प्रयास करें।';
 }
 
 export async function loginAccount(
@@ -320,24 +349,123 @@ export async function fetchMe(): Promise<ApiEnvelope<MeResult>> {
 }
 
 /**
- * Signs out for real: revoke the server-side session first, then clear local
- * state. Clearing only localStorage left the DB session and the `.nasven.com`
- * cookies alive, so the next request could quietly sign the user back in.
+ * Signs out for real. Local state is cleared **first** so the UI can never
+ * look signed in while the revoke request is in flight — waiting for the
+ * network is what left a logged-out person sitting on /dashboard with a
+ * "session could not be verified" card. The credentials are captured before
+ * clearing so the server can still revoke the session (body + header), and
+ * the revoke itself is allowed to fail: this device is already signed out.
  */
 export async function logout(): Promise<void> {
   const token = getAccessToken();
+  const refreshToken = getRefreshToken();
+  clearAuthState();
   try {
     await fetchWithTimeout(`${CORE_API_BASE_URL}/auth/logout`, {
       method: 'POST',
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(refreshToken ? { refreshToken } : {}),
       credentials: 'include',
+      // The caller navigates away immediately after logout; keepalive lets the
+      // revoke reach the gateway instead of being cancelled by the unload.
+      keepalive: true,
     });
   } catch {
     // Offline logout still clears this device; the session will expire server-side.
   }
-  clearAuthState();
 }
 
 export function saveApiKeyLocally(apiKey: string): void {
   setApiKey(apiKey);
+}
+
+/** Step 1 of password recovery: ask the gateway to email a 6-digit code. */
+export async function requestPasswordReset(
+  email: string
+): Promise<ApiEnvelope<{ message?: string }>> {
+  try {
+    const res = await fetchWithTimeout(`${CORE_API_BASE_URL}/auth/forgot-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    const { json, reason } = await readJson(res);
+    if (!json) {
+      return {
+        success: false,
+        error: {
+          code: 'API_UNREACHABLE',
+          message: reason || 'API तक पहुँच नहीं बनी। कृपया पुनः प्रयास करें।',
+        },
+      };
+    }
+    if (json.success) return { success: true, data: json.data || {} };
+    return {
+      success: false,
+      error: {
+        code: json.error?.code || 'FORGOT_FAILED',
+        message: 'रीसेट कोड नहीं भेजा जा सका। कृपया पुनः प्रयास करें।',
+      },
+    };
+  } catch (err) {
+    console.error('[astrology] password reset request failed', err);
+    return {
+      success: false,
+      error: {
+        code: 'NETWORK_ERROR',
+        message: 'नेटवर्क त्रुटि — कोड नहीं भेजा जा सका। कृपया पुनः प्रयास करें।',
+      },
+    };
+  }
+}
+
+/** Step 2 of password recovery: verify the emailed code and set a new password. */
+export async function resetPassword(
+  email: string,
+  otp: string,
+  newPassword: string
+): Promise<ApiEnvelope<{ message?: string }>> {
+  try {
+    const res = await fetchWithTimeout(`${CORE_API_BASE_URL}/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, otp, newPassword }),
+    });
+    const { json, reason } = await readJson(res);
+    if (!json) {
+      return {
+        success: false,
+        error: {
+          code: 'API_UNREACHABLE',
+          message: reason || 'API तक पहुँच नहीं बनी। कृपया पुनः प्रयास करें।',
+        },
+      };
+    }
+    if (json.success) return { success: true, data: json.data || {} };
+    const raw = (json.error?.message as string) || '';
+    return {
+      success: false,
+      error: {
+        code: json.error?.code || 'RESET_FAILED',
+        message:
+          /at least 8/i.test(raw)
+            ? 'नया पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।'
+            : /invalid or expired/i.test(raw)
+              ? 'कोड सही नहीं है या समय समाप्त हो गया। कृपया नया कोड भेजें।'
+              : 'पासवर्ड रीसेट नहीं हो सका। कृपया पुनः प्रयास करें।',
+      },
+    };
+  } catch (err) {
+    console.error('[astrology] password reset failed', err);
+    return {
+      success: false,
+      error: {
+        code: 'NETWORK_ERROR',
+        message: 'नेटवर्क त्रुटि — पासवर्ड रीसेट नहीं हो सका। कृपया पुनः प्रयास करें।',
+      },
+    };
+  }
 }

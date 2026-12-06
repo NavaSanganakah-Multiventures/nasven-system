@@ -119,6 +119,14 @@ export default function DashboardPage() {
     }
   };
 
+  const retryProfile = async () => {
+    setLoading(true);
+    await refreshUser();
+    const res = await fetchMe();
+    if (res.success && res.data) setMe(res.data);
+    setLoading(false);
+  };
+
   if (!authSettled) {
     return (
       <main className="mx-auto max-w-5xl px-4 py-8">
@@ -147,8 +155,27 @@ export default function DashboardPage() {
     );
   }
   if (!isLoggedIn) {
-    // No redirect here: the effect only leaves the page when there is no
-    // credential at all. With a credential present this is a failed check.
+    // A missing credential is a plain "please log in", not a failed check.
+    // Rendering the "unverified" card for a deliberate logout (or a guest)
+    // told people their session was broken when they had simply signed out.
+    if (!getAccessToken() && !getRefreshToken()) {
+      return (
+        <main className="mx-auto max-w-xl px-4 py-16 text-center">
+          <h1 className="mb-2 text-xl font-bold text-white">लॉगिन आवश्यक है</h1>
+          <p className="mb-6 text-sm text-slate-400">
+            डैशबोर्ड देखने के लिए कृपया अपने खाते से लॉगिन करें।
+          </p>
+          <a
+            href="/login?next=/dashboard&reason=login_required"
+            className="inline-block rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-black hover:bg-amber-400"
+          >
+            लॉगिन करें
+          </a>
+        </main>
+      );
+    }
+    // A credential exists but the gateway could not confirm it: keep the
+    // session, explain the situation, offer a retry.
     return (
       <main className="mx-auto max-w-xl px-4 py-16 text-center">
         <h1 className="mb-2 text-xl font-bold text-white">सत्र सत्यापित नहीं हो सका</h1>
@@ -196,7 +223,20 @@ export default function DashboardPage() {
       {loading ? (
         <p className="text-sm text-slate-400">लोड हो रहा है…</p>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <>
+          {!me && (
+            <div className="mb-4 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm text-amber-200">
+              <p>प्रोफ़ाइल जानकारी अभी लोड नहीं हो सकी — आपका लॉगिन सुरक्षित है।</p>
+              <button
+                type="button"
+                onClick={() => void retryProfile()}
+                className="mt-2 rounded-lg border border-amber-500/40 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/10"
+              >
+                फिर जाँचें
+              </button>
+            </div>
+          )}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <ApiKeyCard apiKey={me?.user.api_key || null} />
 
           <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
@@ -237,7 +277,8 @@ export default function DashboardPage() {
               </div>
             </div>
           </div>
-        </div>
+          </div>
+        </>
       )}
 
       {/* Save kundli */}

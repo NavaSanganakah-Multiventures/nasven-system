@@ -29,6 +29,27 @@ function rupees(paise: number): string {
   return `₹${(paise / 100).toLocaleString('en-IN')}`;
 }
 
+/**
+ * `period` is null in the database for plans that have no billing cycle yet.
+ * Printing "प्रति माह" for those invented a monthly price that did not exist.
+ */
+function periodLabel(period: string | null): string | null {
+  if (!period) return null;
+  const p = period.toLowerCase();
+  if (p.startsWith('month')) return 'माह';
+  if (p.startsWith('year') || p === 'annual') return 'वर्ष';
+  if (p.startsWith('quarter')) return 'तिमाही';
+  if (p.startsWith('week')) return 'सप्ताह';
+  if (p.startsWith('day')) return 'दिन';
+  return period;
+}
+
+function planPrice(plan: PlanRow): { amount: number; custom: boolean } {
+  const amount = Number(plan.amount_paise);
+  // A negative amount is the backend's "contact us / custom" marker, not -₹1.
+  return { amount: Number.isFinite(amount) ? amount : 0, custom: !Number.isFinite(amount) || amount < 0 };
+}
+
 export default function PricingPage() {
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [products, setProducts] = useState<ProductRow[]>([]);
@@ -45,7 +66,10 @@ export default function PricingPage() {
         setProducts(productRows);
       })
       .catch((err: Error) => {
-        if (!cancelled) setError(err.message);
+        // The billing client throws the backend sentence + HTTP status; that
+        // English string must not become the pricing page's error banner.
+        console.error('[astrology] pricing load failed', err);
+        if (!cancelled) setError('योजनाएँ अभी लोड नहीं हो सकीं। कृपया पृष्ठ पुनः लोड करें।');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -87,7 +111,10 @@ export default function PricingPage() {
         <section className="space-y-5">
           <h2 className="text-xl sm:text-2xl font-bold text-white">मासिक एवं वार्षिक सदस्यता योजनाएँ</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {plans.map((plan) => (
+            {plans.map((plan) => {
+              const price = planPrice(plan);
+              const period = periodLabel(plan.period);
+              return (
               <article
                 key={plan.name}
                 className={`card-vedic p-6 flex flex-col justify-between space-y-4 ${
@@ -96,21 +123,37 @@ export default function PricingPage() {
               >
                 <div className="space-y-2">
                   <h3 className="text-lg font-bold capitalize text-white">{plan.name}</h3>
-                  <p className="text-2xl font-extrabold text-amber-400">{rupees(plan.amount_paise)}</p>
+                  <p className="text-2xl font-extrabold text-amber-400">
+                    {price.custom ? 'कस्टम' : rupees(price.amount)}
+                  </p>
                   <p className="text-xs text-slate-400">
-                    प्रति {plan.period ?? 'माह'} · डैशबोर्ड {plan.dashboard_limit.toLocaleString('hi-IN')} · API{' '}
+                    {period ? `प्रति ${period} · ` : ''}डैशबोर्ड{' '}
+                    {plan.dashboard_limit.toLocaleString('hi-IN')} · API{' '}
                     {plan.api_limit.toLocaleString('hi-IN')}
                   </p>
                 </div>
                 <div>
-                  {plan.plan_code && plan.purchasable ? (
+                  {price.custom ? (
+                    <p className="text-xs text-slate-500">
+                      कस्टम योजना —{' '}
+                      <a
+                        href={`${LEGAL_BASE}/contact`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-amber-400 hover:underline"
+                      >
+                        हमसे संपर्क करें
+                      </a>
+                    </p>
+                  ) : plan.plan_code && plan.purchasable ? (
                     <CheckoutButton kind="plan" code={plan.plan_code} label="सदस्यता लें →" />
                   ) : (
                     <p className="text-xs text-slate-500">ऑनलाइन भुगतान के लिए अभी उपलब्ध नहीं।</p>
                   )}
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
