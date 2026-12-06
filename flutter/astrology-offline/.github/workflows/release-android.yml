@@ -1,0 +1,198 @@
+name: Release — NASVEN Jyotish (Android)
+
+# Builds the signed release bundle the Play Console needs and keeps it somewhere
+# permanent: every run publishes a GitHub Release with the AAB, the APKs and a
+# checksum file, so a build is never lost when the workflow artifacts expire.
+#
+# Run it from the Actions tab, or push a tag like v0.4.0.
+#
+# Secrets required (Settings → Secrets and variables → Actions):
+#   KEYSTORE_BASE64     base64 of the upload keystore:  base64 -w0 nasven-jyotish-upload.jks
+#   KEYSTORE_PASSWORD   store password
+#   KEY_ALIAS           key alias (for example nasven-upload)
+#   KEY_PASSWORD        key password
+#
+# Optional — mirror the same files into Cloudflare R2 as well:
+#   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET
+#
+# Without the keystore secrets the workflow still runs, produces an unsigned
+# bundle and says so; without the R2 secrets the R2 step is skipped.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Signed release AAB and APKs
+    # Switch to a self-hosted machine by setting the repository variable
+    # RUNNER_LABELS = self-hosted (Settings → Secrets and variables → Actions
+    # → Variables). Without it, GitHub-hosted runners are used.
+    runs-on: ${{ vars.RUNNER_LABELS || 'ubuntu-latest' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Restore the upload keystore
+        id: keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "No keystore secret found — this run produces an unsigned bundle only." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Analyse and test
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Build the app bundle
+        run: flutter build appbundle --release
+
+      - name: Build the APKs
+        run: flutter build apk --release --split-per-abi
+
+      - name: Collect the files and their checksums
+        id: collect
+        run: |
+          set -euo pipefail
+          VERSION_LINE=$(grep '^version:' pubspec.yaml | awk '{print $2}')
+          NAME=${VERSION_LINE%%+*}
+          CODE=${VERSION_LINE##*+}
+          OUT="$RUNNER_TEMP/release"
+          mkdir -p "$OUT"
+          cp build/app/outputs/bundle/release/*.aab "$OUT"/ 2>/dev/null || true
+          cp build/app/outputs/flutter-apk/*.apk "$OUT"/ 2>/dev/null || true
+          ( cd "$OUT" && sha256sum ./* > SHA256SUMS.txt )
+          ls -la "$OUT"
+          echo "out=$OUT" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "signed=${{ steps.keystore.outputs.signed }}" >> "$GITHUB_OUTPUT"
+          {
+            echo "### NASVEN Jyotish release build"
+            echo ""
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Version | $NAME (build $CODE) |"
+            echo "| Signed | ${{ steps.keystore.outputs.signed }} |"
+            echo "| Files | $(ls "$OUT" | tr '\n' ' ') |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish as a GitHub Release (permanent storage)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          OUT="${{ steps.collect.outputs.out }}"
+          NAME="${{ steps.collect.outputs.name }}"
+          CODE="${{ steps.collect.outputs.code }}"
+          SIGNED="${{ steps.collect.outputs.signed }}"
+
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="v${NAME}-b${CODE}-run${GITHUB_RUN_NUMBER}"
+          fi
+
+          SIGN_LINE="signed with the upload key"
+          [ "$SIGNED" = "true" ] || SIGN_LINE="UNSIGNED — keystore secrets are missing, do not upload this to Play"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$OUT"/* --clobber
+          else
+            gh release create "$TAG" \
+              --title "NASVEN Jyotish ${NAME} (build ${CODE})" \
+              --notes "Android release build from commit ${GITHUB_SHA:0:7}.
+
+          - $SIGN_LINE
+          - Files: AAB for the Play Console, split APKs for direct install, SHA256SUMS.txt
+          - Built by the release-android workflow, run ${GITHUB_RUN_NUMBER}" \
+              "$OUT"/*
+          fi
+
+          {
+            echo ""
+            echo "Release: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Mirror to Cloudflare R2 (optional)
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${R2_ACCOUNT_ID:-}" ] || [ -z "${R2_BUCKET:-}" ]; then
+            echo "R2 secrets not set — skipping the mirror." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          OUT="${{ steps.collect.outputs.out }}"
+          NAME="${{ steps.collect.outputs.name }}"
+          CODE="${{ steps.collect.outputs.code }}"
+          export AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID"
+          export AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY"
+          export AWS_DEFAULT_REGION=auto
+          DEST="s3://${R2_BUCKET}/nasven-jyotish/android/${NAME}-build${CODE}"
+          for f in "$OUT"/*; do
+            aws s3 cp "$f" "$DEST/$(basename "$f")" --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          done
+          echo "Mirrored to $DEST" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the bundle (workflow artifact, 90 days)
+        uses: actions/upload-artifact@v7
+        with:
+          name: nasven-jyotish-aab
+          path: build/app/outputs/bundle/release/*.aab
+          if-no-files-found: error
+
+      - name: Upload the APKs (workflow artifact, 90 days)
+        uses: actions/upload-artifact@v7
+        with:
+          name: nasven-jyotish-apks
+          path: build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: warn
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -f android/upload-keystore.jks android/key.properties

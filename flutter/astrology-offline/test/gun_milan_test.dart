@@ -1,0 +1,252 @@
+// Ashtakoota: varna, vashya, tara, graha maitri and mangal dosha.
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nasven_astrology_offline/engine/constants.dart';
+import 'package:nasven_astrology_offline/engine/ephemeris.dart';
+import 'package:nasven_astrology_offline/engine/gun_milan.dart';
+
+PlanetPosition _inRashi(String id, String name, int rashi) =>
+    PlanetPosition.fromLongitude(
+      id: id,
+      nameHindi: name,
+      nirayanaLon: (rashi - 1) * degPerRashi + 5,
+    );
+
+PlanetPosition _inNakshatra(String id, String name, int nakshatra) =>
+    PlanetPosition.fromLongitude(
+      id: id,
+      nameHindi: name,
+      nirayanaLon: (nakshatra - 1) * degPerNakshatra + 5,
+    );
+
+GunMilanResult _match(PlanetPosition boyMoon, PlanetPosition girlMoon) =>
+    GunMilanEngine.calculate(
+      boyMoon: boyMoon,
+      girlMoon: girlMoon,
+      boyMars: _inRashi('mars', 'मंगल', 1),
+      girlMars: _inRashi('mars', 'मंगल', 7),
+    );
+
+int _koota(GunMilanResult result, String name) =>
+    result.kootas.firstWhere((KootaScore k) => k.name == name).got;
+
+void main() {
+  group('Varna', () {
+    test('follows the classical element grouping', () {
+      expect(GunMilanEngine.varnaName(1), 'क्षत्रिय'); // Aries, fire
+      expect(GunMilanEngine.varnaName(2), 'वैश्य'); // Taurus, earth
+      expect(GunMilanEngine.varnaName(3), 'शूद्र'); // Gemini, air
+      expect(GunMilanEngine.varnaName(4), 'ब्राह्मण'); // Cancer, water
+      expect(GunMilanEngine.varnaName(8), 'ब्राह्मण'); // Scorpio, water
+      expect(GunMilanEngine.varnaName(9), 'क्षत्रिय'); // Sagittarius, fire
+      expect(GunMilanEngine.varnaName(10), 'वैश्य'); // Capricorn, earth
+      expect(GunMilanEngine.varnaName(11), 'शूद्र'); // Aquarius, air
+      expect(GunMilanEngine.varnaName(12), 'ब्राह्मण'); // Pisces, water
+    });
+  });
+
+  group('Vashya', () {
+    test('same group is full, manushya with chatushpada/jalachara is one', () {
+      expect(
+          _koota(
+              _match(
+                  _inRashi('moon', 'चन्द्र', 1), _inRashi('moon', 'चन्द्र', 2)),
+              'वश्य'),
+          2);
+      expect(
+          _koota(
+              _match(
+                  _inRashi('moon', 'चन्द्र', 1), _inRashi('moon', 'चन्द्र', 3)),
+              'वश्य'),
+          1);
+      expect(
+          _koota(
+              _match(
+                  _inRashi('moon', 'चन्द्र', 1), _inRashi('moon', 'चन्द्र', 5)),
+              'वश्य'),
+          0);
+      expect(
+          _koota(
+              _match(
+                  _inRashi('moon', 'चन्द्र', 1), _inRashi('moon', 'चन्द्र', 4)),
+              'वश्य'),
+          0);
+    });
+  });
+
+  group('Gana', () {
+    test('standard nakshatra mapping', () {
+      expect(GunMilanEngine.ganaNameForNakshatra(1), 'देव'); // Ashwini
+      expect(GunMilanEngine.ganaNameForNakshatra(6), 'मनुष्य'); // Ardra
+      expect(GunMilanEngine.ganaNameForNakshatra(9), 'राक्षस'); // Ashlesha
+      expect(GunMilanEngine.ganaNameForNakshatra(15), 'देव'); // Swati
+      expect(GunMilanEngine.ganaNameForNakshatra(16), 'राक्षस'); // Vishakha
+      expect(GunMilanEngine.ganaNameForNakshatra(19), 'राक्षस'); // Mula
+      expect(GunMilanEngine.ganaNameForNakshatra(22), 'देव'); // Shravana
+      expect(GunMilanEngine.ganaNameForNakshatra(23), 'राक्षस'); // Dhanishta
+      expect(GunMilanEngine.ganaNameForNakshatra(27), 'देव'); // Revati
+    });
+
+    test('same gana is six, Deva-Manushya five, Rakshasa zero', () {
+      expect(_koota(_match(_inNakshatra('moon', 'चन्द्र', 1), _inNakshatra('moon', 'चन्द्र', 1)), 'गण'), 6);
+      expect(_koota(_match(_inNakshatra('moon', 'चन्द्र', 2), _inNakshatra('moon', 'चन्द्र', 1)), 'गण'), 5);
+      expect(_koota(_match(_inNakshatra('moon', 'चन्द्र', 3), _inNakshatra('moon', 'चन्द्र', 1)), 'गण'), 0);
+    });
+  });
+
+  group('Yoni', () {
+    test('standard nakshatra mapping', () {
+      expect(GunMilanEngine.yoniNameForNakshatra(1), 'अश्व'); // Ashwini
+      expect(GunMilanEngine.yoniNameForNakshatra(4), 'सर्प'); // Rohini
+      expect(GunMilanEngine.yoniNameForNakshatra(5), 'सर्प'); // Mrigashira
+      expect(GunMilanEngine.yoniNameForNakshatra(8), 'मेष'); // Pushya
+      expect(GunMilanEngine.yoniNameForNakshatra(9), 'मार्जार'); // Ashlesha
+      expect(GunMilanEngine.yoniNameForNakshatra(13), 'महिष'); // Hasta
+      expect(GunMilanEngine.yoniNameForNakshatra(14), 'व्याघ्र'); // Chitra
+      expect(GunMilanEngine.yoniNameForNakshatra(21), 'नकुल'); // U.Ashadha
+      expect(GunMilanEngine.yoniNameForNakshatra(23), 'सिंह'); // Dhanishta
+      expect(GunMilanEngine.yoniNameForNakshatra(24), 'अश्व'); // Shatabhisha
+      expect(GunMilanEngine.yoniNameForNakshatra(27), 'गज'); // Revati
+    });
+
+    test('same yoni is four and an enemy pair is zero', () {
+      expect(_koota(_match(_inNakshatra('moon', 'चन्द्र', 1), _inNakshatra('moon', 'चन्द्र', 24)), 'योनि'), 4);
+      expect(_koota(_match(_inNakshatra('moon', 'चन्द्र', 1), _inNakshatra('moon', 'चन्द्र', 13)), 'योनि'), 0);
+    });
+  });
+
+  group('Tara', () {
+    test('same nakshatra is Janma for both directions, so zero', () {
+      final result = _match(
+        _inNakshatra('moon', 'चन्द्र', 1),
+        _inNakshatra('moon', 'चन्द्र', 1),
+      );
+      expect(_koota(result, 'तारा'), 0);
+    });
+
+    test('Ashwini girl to Bharani boy is auspicious both ways', () {
+      final result = _match(
+        _inNakshatra('moon', 'चन्द्र', 2), // boy Bharani
+        _inNakshatra('moon', 'चन्द्र', 1), // girl Ashwini
+      );
+      expect(_koota(result, 'तारा'), 3);
+    });
+
+    test('Ashwini girl to Krittika boy has one bad tara', () {
+      final result = _match(
+        _inNakshatra('moon', 'चन्द्र', 3), // boy Krittika
+        _inNakshatra('moon', 'चन्द्र', 1), // girl Ashwini
+      );
+      expect(_koota(result, 'तारा'), 1);
+    });
+  });
+
+  group('Graha Maitri', () {
+    test('same lord and mutual friends get five', () {
+      expect(
+          _koota(
+              _match(
+                  _inRashi('moon', 'चन्द्र', 1), _inRashi('moon', 'चन्द्र', 1)),
+              'ग्रह मैत्री'),
+          5);
+      expect(
+          _koota(
+              _match(
+                  _inRashi('moon', 'चन्द्र', 1), _inRashi('moon', 'चन्द्र', 5)),
+              'ग्रह मैत्री'),
+          5);
+      expect(
+          _koota(
+              _match(
+                  _inRashi('moon', 'चन्द्र', 1), _inRashi('moon', 'चन्द्र', 9)),
+              'ग्रह मैत्री'),
+          5);
+    });
+
+    test('one friend and one neutral gets four', () {
+      expect(
+          _koota(
+              _match(
+                  _inRashi('moon', 'चन्द्र', 1), _inRashi('moon', 'चन्द्र', 4)),
+              'ग्रह मैत्री'),
+          4);
+    });
+
+    test('both neutral gets three', () {
+      expect(
+          _koota(
+              _match(
+                  _inRashi('moon', 'चन्द्र', 1), _inRashi('moon', 'चन्द्र', 2)),
+              'ग्रह मैत्री'),
+          3);
+      expect(
+          _koota(
+              _match(
+                  _inRashi('moon', 'चन्द्र', 1), _inRashi('moon', 'चन्द्र', 7)),
+              'ग्रह मैत्री'),
+          3);
+    });
+
+    test('an enemy relation never gets more than one', () {
+      expect(
+          _koota(
+              _match(
+                  _inRashi('moon', 'चन्द्र', 1), _inRashi('moon', 'चन्द्र', 3)),
+              'ग्रह मैत्री'),
+          1);
+      expect(
+          _koota(
+              _match(
+                  _inRashi('moon', 'चन्द्र', 1), _inRashi('moon', 'चन्द्र', 6)),
+              'ग्रह मैत्री'),
+          1);
+      expect(
+          _koota(
+              _match(_inRashi('moon', 'चन्द्र', 1),
+                  _inRashi('moon', 'चन्द्र', 10)),
+              'ग्रह मैत्री'),
+          1);
+    });
+  });
+
+  group('Mangal Dosha', () {
+    test('is checked from Lagna, Moon and Venus', () {
+      final PlanetPosition boyLagna = _inRashi('lagna', 'लग्न', 1); // Aries
+      final PlanetPosition boyMoon = _inRashi('moon', 'चन्द्र', 3); // Gemini
+      final PlanetPosition boyMars = _inRashi('mars', 'मंगल', 1); // Aries
+      final PlanetPosition girlMoon = _inRashi('moon', 'चन्द्र', 7);
+      final PlanetPosition girlMars = _inRashi('mars', 'मंगल', 1);
+
+      final GunMilanResult withoutLagna = GunMilanEngine.calculate(
+        boyMoon: boyMoon,
+        girlMoon: girlMoon,
+        boyMars: boyMars,
+        girlMars: girlMars,
+      );
+      expect(withoutLagna.mangalDoshaBoy, isFalse,
+          reason: 'from the Moon alone Mars is in the 11th');
+
+      final GunMilanResult withLagna = GunMilanEngine.calculate(
+        boyMoon: boyMoon,
+        girlMoon: girlMoon,
+        boyMars: boyMars,
+        girlMars: girlMars,
+        boyLagna: boyLagna,
+      );
+      expect(withLagna.mangalDoshaBoy, isTrue,
+          reason: 'from the Lagna Mars is in the 1st');
+    });
+  });
+
+  test('a match never exceeds 36 points and reports all eight kootas', () {
+    final GunMilanResult result = GunMilanEngine.calculate(
+      boyMoon: _inRashi('moon', 'चन्द्र', 4),
+      girlMoon: _inRashi('moon', 'चन्द्र', 8),
+      boyMars: _inRashi('mars', 'मंगल', 1),
+      girlMars: _inRashi('mars', 'मंगल', 7),
+    );
+    expect(result.total, inInclusiveRange(0, 36));
+    expect(result.maxTotal, 36);
+    expect(result.kootas, hasLength(8));
+  });
+}

@@ -1,0 +1,236 @@
+# NASVEN Jyotish — Offline (Android)
+
+**Status: v1 IMPLEMENTED.** The 9 v1 milestones are implemented and covered by
+tests. Rule 17 Sovereign Cloud Sync is **BUILT BUT HIDDEN**: the envelope, the
+conflict law, the sync run, the SQLite outbox and the HTTPS transport all exist
+and are tested, but `lib/sync/sync_feature.dart` keeps the UI off and the
+Android manifest carries no INTERNET permission, so the shipping build stays
+air-gapped. The report pipeline is **PARTIAL**: A4 HTML generation, the native
+print adapter and PDF-via-share-sheet are implemented; the ring on a physical
+device is still unverified (spike PR #213).
+
+Product: a fully offline, NASVEN-branded Android chart app sold to astrologers
+as a one-time purchase. No login, no server, no network call. The astrologer's
+clients' data never leaves the phone.
+
+Plan: `PLAN.md` in this folder.
+
+## What exists today
+
+| Piece | File |
+| --- | --- |
+| Project + dependencies | `pubspec.yaml` |
+| Lint rules | `analysis_options.yaml` |
+| App entry, routes | `lib/main.dart` |
+| Local database, profile read/write | `lib/data/app_database.dart` |
+| Schema v1 | `lib/data/schema.sql` |
+| First-run setup | `lib/screens/setup_screen.dart` |
+| Schema guard tests | `test/schema_test.dart` |
+| Vedic & Astronomy constants | `lib/engine/constants.dart` |
+| Lahiri Ayanamsa engine | `lib/engine/ayanamsa.dart` |
+| 9 Planets Sidereal Ephemeris | `lib/engine/ephemeris.dart` |
+| Ascendant (Lagna) engine | `lib/engine/lagna.dart` |
+| D1, Moon, D9 Kundli calculator | `lib/engine/chart_calculator.dart` |
+| Chart engine verification suite | `test/chart_engine_test.dart` |
+| Vimshottari Dasha engine | `lib/engine/dasha.dart` |
+| Vedic Panchang engine | `lib/engine/panchang.dart` |
+| Dasha & Panchang test suite | `test/dasha_panchang_test.dart` |
+| Client model & UTC converter | `lib/data/client.dart` |
+| Client repository (SQLite) | `lib/data/client_repository.dart` |
+| Client list screen with search | `lib/screens/clients_screen.dart` |
+| Client add / edit birth form | `lib/screens/client_form_screen.dart` |
+| Client detail overview hub | `lib/screens/client_detail_screen.dart` |
+| Client test suite | `test/client_test.dart` |
+| North Indian Diamond Chart | `lib/widgets/north_indian_chart.dart` |
+| Gun Milan (Ashtakoota) engine + tables | `lib/engine/gun_milan.dart`, `lib/engine/gun_milan_tables.dart` |
+| Match screen + searchable client picker | `lib/screens/match_screen.dart`, `lib/widgets/client_picker.dart` |
+| Gun Milan edge-case tests | `test/gun_milan_test.dart` |
+| Seven-Tab Kundli Screen | `lib/screens/chart_screen.dart` |
+| Visual Chart Tab (D1, Moon, D9, Gochar) | `lib/screens/tabs/chart_view_tab.dart` |
+| Planetary Positions Tab | `lib/screens/tabs/grahas_tab.dart` |
+| Vimshottari Dasha Tab | `lib/screens/tabs/dasha_tab.dart` |
+| Vedic Panchang Tab | `lib/screens/tabs/panchang_tab.dart` |
+| Chart pipeline test suite | `test/chart_screen_test.dart` |
+| Consultation model (fee, mode, notes) | `lib/data/consultation.dart` |
+| Reminder model (followup, birthday) | `lib/data/reminder.dart` |
+| Consultation & reminder repository | `lib/data/consultation_client_repository.dart` |
+| Consultation entry form | `lib/screens/consultation_form_screen.dart` |
+| Reminders & followup hub (Settings → स्मरण) | `lib/screens/reminders_screen.dart` |
+| Reminder alarm policy (what rings, when) | `lib/notifications/reminder_schedule.dart` |
+| Local notification scheduler | `lib/notifications/notification_service.dart` |
+| Reminder → alarm sync (on start and on change) | `lib/notifications/reminder_sync.dart` |
+| Reminder schedule test suite | `test/reminder_schedule_test.dart` |
+| Client consultations card | `lib/widgets/client_consultations_card.dart` |
+| Consultation & reminder test suite | `test/consultation_client_test.dart` |
+| A4 HTML report & SVG Kundli generator | `lib/report/report_generator.dart` |
+| Native print adapter & local file saver | `lib/report/platform_printer.dart` |
+| Report preview screen | `lib/screens/report_preview_screen.dart` |
+| Report action buttons (print / PDF share / HTML) | `lib/report/report_actions.dart` |
+| Report file-name law (safe, Devanagari-aware) | `lib/report/report_file_name.dart` |
+| Report file-name test suite | `test/report_file_name_test.dart` |
+| Report generation test suite | `test/report_generator_test.dart` |
+| Backup service & Rule 17 sync settings | `lib/data/backup_service.dart` |
+| Sealed backup envelope (AES-256-GCM + PBKDF2) | `lib/data/backup_crypto.dart` |
+| Backup files on disk (sealed, legacy read) | `lib/data/backup_vault.dart` |
+| Restore flow (pick, unlock, confirm) | `lib/screens/backup_restore_flow.dart` |
+| Passphrase prompt / backup file chooser | `lib/widgets/passphrase_prompt.dart`, `lib/widgets/backup_file_picker.dart` |
+| Backup & Sync settings hub | `lib/screens/backup_screen.dart` |
+| Backup, crypto & vault test suite | `test/backup_test.dart`, `test/backup_crypto_test.dart` |
+| Chart cache with staleness law | `lib/data/chart_repository.dart`, `lib/engine/chart_freshness.dart` |
+| Birth-edit chart invalidation | `lib/data/chart_invalidation.dart` |
+| Chart payload codec (store/read) | `lib/data/chart_codec.dart` |
+| Chart freshness, codec & cache tests | `test/chart_freshness_test.dart`, `test/chart_codec_test.dart`, `test/chart_invalidation_test.dart`, `test/repository_cache_test.dart` |
+| Coordinate / UTC-offset formatting | `lib/data/geo_format.dart` |
+| Month panchang isolate worker | `lib/engine/panchang_month.dart` |
+| Sync UI feature flag (off) | `lib/sync/sync_feature.dart` |
+| Version shown in Settings | `lib/app_info.dart` |
+| Rule 17 sync envelope (§4.1) | `lib/sync/sync_envelope.dart` |
+| Conflict resolution law (§4.3) | `lib/sync/conflict_resolver.dart` |
+| Sync run: push, pull, resolve | `lib/sync/sync_engine.dart` |
+| Transport interface + HTTPS transport (UI hidden) | `lib/sync/sync_transport.dart`, `lib/sync/http_sync_transport.dart` |
+| Sync envelope, conflict & engine tests | `test/sync_envelope_test.dart`, `test/sync_engine_test.dart` |
+| Modern Vedic Material 3 Theme | `lib/theme/app_theme.dart` |
+| Live Sky Gochar & Transit screen | `lib/screens/live_gochar_screen.dart` |
+| Research engine: mean elements, spashta rows, sky frame | `lib/engine/mean_elements.dart`, `graha_research.dart`, `sky_frame.dart`, `bright_stars.dart` |
+| Research screen + 3D sky map | `lib/screens/research/`, `lib/widgets/sky_map_painter.dart`, `lib/widgets/sky_map_view.dart` |
+| Research tests | `test/mean_elements_test.dart`, `test/graha_research_test.dart`, `test/sky_frame_test.dart`, `test/research_widget_test.dart` |
+| 5-Tab Bottom Navigation Shell | `lib/screens/home_shell_screen.dart` |
+| Theme & Gochar tests | `test/theme_test.dart` |
+| Engine data guards | `test/vimsopaka_test.dart`, `test/ashtakavarga_test.dart`, `test/gun_milan_test.dart` |
+| CI | `.github/workflows/flutter.yml` |
+
+## Gun Milan rules
+
+`lib/engine/gun_milan.dart` follows the classical Ashtakoota:
+
+- **वर्ण** by element: fire → क्षत्रिय, earth → वैश्य, air → शूद्र, water →
+  ब्राह्मण. The groom's varna must be equal or higher.
+- **वश्य**: same group 2; मनुष्य with चतुष्पद/जलचर 1; everything else 0.
+- **तारा**: inclusive count from one nakshatra to the other, reduced to 1..9;
+  1, 3, 5 and 7 are inauspicious. Both directions good → 3, one → 1.
+- **ग्रह मैत्री**: friend/neutral/enemy in both directions, scoring 5/4/3/1/0.
+  The Moon-lord key must be `चंद्र` (anusvara), matching `rashiLordsHindi`;
+  mixing it with the graha's display name `चन्द्र` made every Moon relation
+  neutral.
+- **गण and योनि** use the standard 27-nakshatra mapping. The old tables had
+  Ardra and Swati in the wrong gana and most yonis shifted; the enemy pairs
+  (अश्व–महिष, गज–सिंह, मेष–वानर, सर्प–नकुल, श्वान–मृग, मार्जार–मूषक,
+  गौ–व्याघ्र) now score 0.
+- **भकूट and नाड़ी** use the standard tables.
+- **मंगल दोष** is checked from लग्न, चन्द्र and शुक्र, not the Moon alone.
+
+`test/gun_milan_test.dart` pins the edge cases: same nakshatra (जन्म तारा),
+Ashwini→Bharani, friend/neutral/enemy maitri, vashya mismatches, and a chart
+where the dosha appears from the Lagna but not from the Moon.
+
+## Research & sky map
+
+`ResearchScreen` has three tabs:
+
+1. **ग्रह स्पष्ट** — true (स्पष्ट), mean (मध्यम), aphelion (मंदोच्च) and
+   perihelion (शीघ्रोच्च) for the nine grahas plus Uranus/Neptune, with rashi,
+   nakshatra/pada, gati, distance, declination and alt/az.
+2. **आकाश मानचित्र** — a location-aware 3D sky map with two projections:
+   **ग्लोब** (orthographic, the whole celestial sphere at once; front bright,
+   back dimmed, **free 360° trackball rotation with inertia**) and **डोम**
+   (gnomonic, a limited field of view). Both use
+   `geoVector` → equatorial of date → RA/Dec → local sidereal time → alt/az,
+   with drag/pinch, horizon, cardinal directions, zodiac belt, constellation
+   lines, bright stars, planets and the lagna crosshair. A **live mode** refreshes
+   the sky every 15 seconds without resetting the camera; a **time-lapse** moves
+   it 10 minutes per second; **full-screen** and **search** make the map usable
+   on a phone. The time slider and city picker move it manually. Tap a body or
+   star for its alt/az, and use the chips to centre on the lagna or any planet.
+3. **गणना** — ayanamsa, LST, obliquity, lagna and the model notes.
+
+Engine files:
+
+- `mean_elements.dart` — JPL J2000 elements + Kepler solver + Meeus lunar mean.
+- `graha_research.dart` — the table rows.
+- `sky_frame.dart` — alt/az for bodies, lagna, stars, ecliptic and rashi marks.
+- `bright_stars.dart` — a compact bright-star catalogue.
+- `constellations.dart` — line pairs for ten major constellations.
+
+The true positions come from `astro_ephemeris`; the mean side is labelled as a
+J2000 mean-element model. मंदोच्च/शीघ्रोच्च are heliocentric orbital
+aphelion/perihelion, not a claim of the classical epicycle value. The sky frame
+is built in an isolate; the map is a `CustomPainter`, so it stays offline and
+light on low-end phones.
+
+## Platform folders are generated, not committed
+
+`android/` and `ios/` are produced once by:
+
+```bash
+cd mobile/apps/astrology_offline
+flutter create --platforms=android --org com.nasven --project-name nasven_astrology_offline .
+```
+
+They are generated rather than committed because they are almost entirely
+Gradle and Xcode boilerplate, and committing them pushes a single change past
+the 8-file PR limit. They will be committed once, in their own PR, before the
+first APK is built.
+
+## Two things found by actually running the analyzer
+
+1. **Flutter 3.50 deprecates `package:flutter/material.dart`** in favour of
+   `package:material_ui/material_ui.dart` (which exists on pub.dev at 1.11.1).
+   That is a framework-wide migration, not a one-line change, so CI runs
+   `flutter analyze --fatal-warnings` and not `--fatal-infos`; otherwise every
+   PR fails on a deprecation we have deliberately deferred. The migration is
+   its own task.
+2. **The SQL splitter is a pure-Dart file** (`lib/data/sql_splitter.dart`) with
+   no Flutter import, so its tests run without a Flutter SDK at all. It was
+   moved out of `app_database.dart` for exactly that reason.
+
+## Decisions this scaffold locks
+
+1. **`sqflite`, not `drift`.** Six tables and hand-written queries. No code
+   generation step, so CI stays fast and the build stays reproducible on any
+   machine. Revisit only if reactive queries become painful.
+2. **Schema is a `.sql` file, not Dart strings.** It can be read, diffed and
+   tested like SQL, which is what it is.
+3. **`engine_version` on every chart, `is_stale` flag beside it.**
+   `ChartRepository` enforces it: a chart from another build is marked stale and
+   recomputed, never shown as current. Marked on app start for all old rows.
+4. **Backups are sealed, not plaintext.** AES-256-GCM under a PBKDF2 key from
+   the user's passphrase; a wrong passphrase or a tampered file fails loudly
+   instead of restoring half a client list.
+5. **Money in integer paise.** Guarded by a test.
+6. **No sync columns.** Guarded by a test, so nobody adds `server_id` by habit.
+7. **A birth edit invalidates the chart cache.** `ClientRepository.updateClient`
+   marks the client's charts stale when `dob`, `tob`, `tz_offset`, `lat` or
+   `lon` changes, and `ChartRepository.loadFresh` ignores `is_stale = 1`.
+   Guarded by `test/chart_invalidation_test.dart` and
+   `test/repository_cache_test.dart`.
+8. **Android Auto Backup is off.** `android:allowBackup="false"` plus
+   `res/xml/data_extraction_rules.xml` keep client data out of cloud backup and
+   device-to-device transfer.
+9. **Cloud sync is hidden until it is real.** `SyncFeature.enabled = false`
+   keeps the login card out of the shipping build while the protocol and
+   transport remain tested.
+
+## Milestones
+
+- All 9 v1 milestones IMPLEMENTED and verified by tests (122 tests passing).
+- Reminder alarms: IMPLEMENTED — local notifications at 09:00 on the due date,
+  re-armed after reboot, rebuilt from the database on every start.
+- Rule 17 cloud sync: BUILT BUT HIDDEN — protocol, conflict law, run loop,
+  SQLite outbox and HTTPS transport implemented and tested; the UI flag is off
+  and the manifest has no INTERNET permission.
+
+## Gates
+
+`flutter analyze`, `flutter test` — wired in CI. On 2026-12-05 both were run
+locally on Flutter 3.50.1 / Dart 3.14.0: `flutter test` = **122 passed**;
+`flutter analyze` = **No issues found**. The schema itself was validated against
+SQLite before commit: applied cleanly, inserts succeeded, and the check
+constraints rejected a bad `chart_type`, a negative fee and a duplicate chart.
+`test/repository_cache_test.dart` now also exercises the real schema in an
+in-memory SQLite database.
+
+## Rules that apply
+
+- `mobile/apps/<name>/` mirrors `frontend/apps/<name>/`; one app per folder.
+- File cap 250 lines, PR cap 400 lines and 8 files (Rule 12, Rule 14 §9.3).
+- No network calls in this app, ever.
