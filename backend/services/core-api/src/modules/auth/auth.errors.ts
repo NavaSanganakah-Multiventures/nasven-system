@@ -126,14 +126,26 @@ export function resetPasswordFailure(err: any): Failure {
 }
 
 export function refreshFailure(err: any): Failure {
-  const expired = /expired|अक्रियता/i.test(err?.message || '');
+  const msg = err?.message || '';
+  // The 2-hour inactivity sentence is written for the person and explains why
+  // they must sign in again; keep it (and its documented code) intact.
+  if (/अक्रियता|2 घंटे/i.test(msg)) {
+    return {
+      status: 401,
+      error: { code: 'SESSION_INACTIVE_EXPIRED', message: msg },
+    };
+  }
+  if (/expired/i.test(msg)) {
+    return {
+      status: 401,
+      error: {
+        code: 'SESSION_EXPIRED',
+        message: 'सत्र समाप्त हो चुका है। कृपया पुनः लॉगिन करें।',
+      },
+    };
+  }
   return {
     status: 401,
-    error: expired
-      ? {
-          code: 'SESSION_EXPIRED',
-          message: 'सत्र समाप्त हो चुका है। कृपया पुनः लॉगिन करें।',
-        }
-      : { code: 'REFRESH_FAILED', message: 'Invalid or expired refresh token' },
+    error: { code: 'REFRESH_FAILED', message: 'Invalid or expired refresh token' },
   };
 }
