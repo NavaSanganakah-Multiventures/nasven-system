@@ -3,7 +3,9 @@
  *
  * Always https://api.nasven.com — never a local rewrite to 127.0.0.1, which would
  * work on the VPS and mean nothing on Workers. Credentials are always sent: the
- * session is an HttpOnly cookie on .nasven.com and the browser drops it otherwise.
+ * API sets the session cookie on .nasven.com and the browser drops it otherwise.
+ * That cookie is deliberately readable by JS (no HttpOnly) so every subdomain can
+ * mirror the same session; see backend/services/core-api/src/core/security/sso-cookie.ts.
  */
 
 const API_BASE =
