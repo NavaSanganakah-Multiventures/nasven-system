@@ -1,6 +1,7 @@
 # In-House Authentication & Security API Documentation
 
 **Base Gateway URL:** `https://api.nasven.com/api/v1/auth`  
+**Admin Console Gateway:** `https://api.nasven.com/api/v1/admin/auth`  
 **API Version:** `v1` | **Protocol:** 100% In-House Cryptography & Token Engine  
 **Corporate Standards:** Bcrypt 12 Rounds, Stateless JWT (2h Sliding Window with Inactivity Expiry), SHA-256 OTPs, Multi-Device Revocation  
 **Constitutional Rule 02.5:** Universal Identity & Single User Table Law — All accounts reside strictly in `users`.
@@ -182,6 +183,24 @@ Transparently refreshes the 2-hour access token using sliding window inactivity 
 }
 ```
 * **Cookies Set:** `nasven_access_token` and `nasven_refresh_token` on `Domain=.nasven.com`.
+
+---
+
+## 1A. Admin Console Authentication (`/api/v1/admin/auth/*`)
+
+The admin console is **not** allowed to use the public gateway. Every route below runs the same password/OTP engine with `requireSuperAdmin = true`, so a normal NASVEN account is refused with `403 ADMIN_ACCESS_DENIED` **before** a session or a 2FA challenge is created. A demoted superadmin cannot refresh into a new token either. These routes set **no SSO cookies**, keeping the console isolated from the public portals.
+
+| Method | Route | Behaviour |
+|---|---|---|
+| `POST` | `/api/v1/admin/auth/login` | password check → `is_superadmin` check → 2FA challenge or tokens |
+| `POST` | `/api/v1/admin/auth/2fa/verify` | challenge accepted only for a superadmin |
+| `POST` | `/api/v1/admin/auth/2fa/resend` | refuses a challenge whose user is no longer superadmin |
+| `POST` | `/api/v1/admin/auth/refresh` | only superadmin sessions get a new access token |
+| `POST` | `/api/v1/admin/auth/logout` | revokes the admin session (Bearer or refresh token) |
+
+A wrong password still returns the generic `401 AUTH_FAILED`; `403 ADMIN_ACCESS_DENIED` is returned only after a correct password, so the endpoint does not reveal who is an admin to someone without the password.
+
+> **One gateway for public apps:** astrology, account, yagya-ashram and the marketing site all authenticate through the single `/api/v1/auth/*` gateway (the marketing site hands off to `account.nasven.com/login`). The public `/api/v1/public/auth/otp/*` routes only verify an email address and create a `public_sessions` record; they do **not** create a NASVEN user session and must never be presented as SSO.
 
 ---
 
