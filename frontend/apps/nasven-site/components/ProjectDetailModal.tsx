@@ -137,7 +137,7 @@ export function ProjectDetailModal({ project, onClose, onOpenSSO }: ProjectDetai
             }}
             className="w-full sm:w-auto px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-md shadow-cyan-500/20"
           >
-            <span>Launch with Nasven SSO</span>
+            <span>Continue with NASVEN Account</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </button>
         </div>

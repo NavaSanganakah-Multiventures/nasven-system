@@ -57,8 +57,13 @@ whitelists `nasven.com` and `*.nasven.com`, so no proxy is needed.
 | What | Route | Served by |
 |---|---|---|
 | Contact form | `POST /api/v1/public/inquiry` | `modules/public` in core-api |
-| OTP send | `POST /api/v1/public/auth/otp/send` | same |
-| OTP verify | `POST /api/v1/public/auth/otp/verify` | same |
+
+Sign-in is **not** handled here. The "NASVEN Account Login" buttons send the
+visitor to the account app (`NEXT_PUBLIC_ACCOUNT_URL`, default
+`https://account.nasven.com/login`) with a `return_to` path, so there is exactly
+one login API for every public app. This site used to run its own email-OTP flow
+and call it SSO, but that only wrote a `public_sessions` token nothing else read,
+so the visitor was never actually signed in anywhere.
 
 Until PR #164 these routes existed only in a Cloudflare worker that production never
 ran, so both forms failed silently. If the API is unreachable or SMTP is not configured,
