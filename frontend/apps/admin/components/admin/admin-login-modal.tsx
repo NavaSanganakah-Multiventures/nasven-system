@@ -75,6 +75,12 @@ export function AdminLoginModal({ onSuccess }: AdminLoginModalProps) {
         setOtpCode('');
       } else if (res.success && res.data?.tokens?.accessToken) {
         verifyAndProceed(res.data.tokens.accessToken, res.data.user, res.data.tokens?.refreshToken);
+      } else if (res.error?.code === 'ADMIN_ACCESS_DENIED') {
+        setError('पहुँच अस्वीकृत: यह खाता सुपरएडमिन नहीं है।');
+      } else if (res.error?.code === 'AUTH_FAILED') {
+        setError('ईमेल या पासवर्ड गलत है। कृपया जाँचें।');
+      } else if (res.error?.code === 'ACCOUNT_LOCKED') {
+        setError(res.error?.message || 'अत्यधिक असफल प्रयासों के कारण खाता अस्थायी रूप से अवरुद्ध है।');
       } else {
         setError(res.error?.message || 'अमान्य सुपरएडमिन क्रेडेंशियल्स। कृपया अपनी जानकारी जाँचें।');
       }

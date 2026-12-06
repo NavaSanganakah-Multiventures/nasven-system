@@ -123,10 +123,15 @@ export function setAdminSession(token: string | null, user: any = null, refreshT
 export function clearAdminSession(): void {
   if (typeof window === 'undefined') return;
   const token = localStorage.getItem('nasven_admin_token');
-  void fetch('/api/v1/auth/logout', {
+  const refreshToken = localStorage.getItem('nasven_admin_refresh_token');
+  void fetch('/api/v1/admin/auth/logout', {
     method: 'POST',
     credentials: 'include',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(refreshToken ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(refreshToken ? { body: JSON.stringify({ refreshToken }) } : {}),
   }).catch(() => {});
   setAdminSession(null, null);
 }
