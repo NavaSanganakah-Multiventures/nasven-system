@@ -44,6 +44,32 @@ export function getPublicAstroApiBaseUrl(): string {
 export const ASTRO_API_BASE_URL = typeof window !== 'undefined' ? '/api/v1/astrology' : 'http://127.0.0.1:3000/api/v1/astrology';
 export const CORE_API_BASE_URL = typeof window !== 'undefined' ? '/api/v1' : 'http://127.0.0.1:3000/api/v1';
 
+// Storage can throw instead of returning null (Safari private mode, some
+// in-app webviews with site data blocked). An exception inside getAccessToken
+// used to crash hydration and leave every button on the page dead, so all
+// storage access goes through these guards.
+function lsGet(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function lsSet(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    /* storage blocked */
+  }
+}
+function lsRemove(key: string): void {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    /* storage blocked */
+  }
+}
+
 // Unified storage keys across NASVEN apps
 const NASVEN_ACCESS_TOKEN_KEY = 'nasven_access_token';
 const NASVEN_REFRESH_TOKEN_KEY = 'nasven_refresh_token';
@@ -65,8 +91,12 @@ export function getCookieDomain(): string {
 
 export function getCookie(name: string): string | null {
   if (typeof window === 'undefined') return null;
-  const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
-  return match ? decodeURIComponent(match[2]) : null;
+  try {
+    const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
+    return match ? decodeURIComponent(match[2]) : null;
+  } catch {
+    return null;
+  }
 }
 
 export function setCookie(name: string, value: string, days = 30): void {
@@ -75,14 +105,22 @@ export function setCookie(name: string, value: string, days = 30): void {
   const domainStr = domain ? `; domain=${domain}` : '';
   const expires = new Date(Date.now() + days * 864e5).toUTCString();
   const secureStr = window.location.protocol === 'https:' ? '; Secure' : '';
-  document.cookie = `${name}=${encodeURIComponent(value)}; path=/; expires=${expires}; SameSite=Lax${domainStr}${secureStr}`;
+  try {
+    document.cookie = `${name}=${encodeURIComponent(value)}; path=/; expires=${expires}; SameSite=Lax${domainStr}${secureStr}`;
+  } catch {
+    /* cookies blocked by the browser */
+  }
 }
 
 export function clearCookie(name: string): void {
   if (typeof window === 'undefined') return;
   const domain = getCookieDomain();
   const domainStr = domain ? `; domain=${domain}` : '';
-  document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax${domainStr}`;
+  try {
+    document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax${domainStr}`;
+  } catch {
+    /* cookies blocked by the browser */
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -90,66 +128,66 @@ export function clearCookie(name: string): void {
 // ---------------------------------------------------------------------------
 export const getAccessToken = (): string | null => {
   if (typeof window === 'undefined') return null;
-  const local = localStorage.getItem(NASVEN_ACCESS_TOKEN_KEY);
+  const local = lsGet(NASVEN_ACCESS_TOKEN_KEY);
   if (local) return local;
   const cookie = getCookie(NASVEN_ACCESS_TOKEN_KEY);
   if (cookie) {
-    localStorage.setItem(NASVEN_ACCESS_TOKEN_KEY, cookie);
+    lsSet(NASVEN_ACCESS_TOKEN_KEY, cookie);
     return cookie;
   }
-  return localStorage.getItem(ASTRO_ACCESS_TOKEN_KEY);
+  return lsGet(ASTRO_ACCESS_TOKEN_KEY);
 };
 
 export const setAccessToken = (token: string | null): void => {
   if (typeof window === 'undefined') return;
   if (token) {
-    localStorage.setItem(NASVEN_ACCESS_TOKEN_KEY, token);
-    localStorage.setItem(ASTRO_ACCESS_TOKEN_KEY, token);
+    lsSet(NASVEN_ACCESS_TOKEN_KEY, token);
+    lsSet(ASTRO_ACCESS_TOKEN_KEY, token);
     setCookie(NASVEN_ACCESS_TOKEN_KEY, token, 2 / 24); // JWT lives 2h; refresh cookie is the long-lived one
   } else {
-    localStorage.removeItem(NASVEN_ACCESS_TOKEN_KEY);
-    localStorage.removeItem(ASTRO_ACCESS_TOKEN_KEY);
+    lsRemove(NASVEN_ACCESS_TOKEN_KEY);
+    lsRemove(ASTRO_ACCESS_TOKEN_KEY);
     clearCookie(NASVEN_ACCESS_TOKEN_KEY);
   }
 };
 
 export const getRefreshToken = (): string | null => {
   if (typeof window === 'undefined') return null;
-  const local = localStorage.getItem(NASVEN_REFRESH_TOKEN_KEY);
+  const local = lsGet(NASVEN_REFRESH_TOKEN_KEY);
   if (local) return local;
   const cookie = getCookie(NASVEN_REFRESH_TOKEN_KEY);
   if (cookie) {
-    localStorage.setItem(NASVEN_REFRESH_TOKEN_KEY, cookie);
+    lsSet(NASVEN_REFRESH_TOKEN_KEY, cookie);
     return cookie;
   }
-  return localStorage.getItem(ASTRO_REFRESH_TOKEN_KEY);
+  return lsGet(ASTRO_REFRESH_TOKEN_KEY);
 };
 
 export const setRefreshToken = (token: string | null): void => {
   if (typeof window === 'undefined') return;
   if (token) {
-    localStorage.setItem(NASVEN_REFRESH_TOKEN_KEY, token);
-    localStorage.setItem(ASTRO_REFRESH_TOKEN_KEY, token);
+    lsSet(NASVEN_REFRESH_TOKEN_KEY, token);
+    lsSet(ASTRO_REFRESH_TOKEN_KEY, token);
     setCookie(NASVEN_REFRESH_TOKEN_KEY, token);
   } else {
-    localStorage.removeItem(NASVEN_REFRESH_TOKEN_KEY);
-    localStorage.removeItem(ASTRO_REFRESH_TOKEN_KEY);
+    lsRemove(NASVEN_REFRESH_TOKEN_KEY);
+    lsRemove(ASTRO_REFRESH_TOKEN_KEY);
     clearCookie(NASVEN_REFRESH_TOKEN_KEY);
   }
 };
 
 export const getApiKey = () =>
-  typeof window !== 'undefined' ? localStorage.getItem(API_KEY_KEY) : null;
+  typeof window !== 'undefined' ? lsGet(API_KEY_KEY) : null;
 
 export const setApiKey = (key: string | null) => {
   if (typeof window === 'undefined') return;
-  if (key) localStorage.setItem(API_KEY_KEY, key);
-  else localStorage.removeItem(API_KEY_KEY);
+  if (key) lsSet(API_KEY_KEY, key);
+  else lsRemove(API_KEY_KEY);
 };
 
 export const getStoredUser = <T>(): T | null => {
   if (typeof window === 'undefined') return null;
-  const raw = localStorage.getItem(USER_KEY);
+  const raw = lsGet(USER_KEY);
   if (!raw) return null;
   try {
     return JSON.parse(raw) as T;
@@ -160,8 +198,8 @@ export const getStoredUser = <T>(): T | null => {
 
 export const setStoredUser = <T>(user: T | null) => {
   if (typeof window === 'undefined') return;
-  if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
-  else localStorage.removeItem(USER_KEY);
+  if (user) lsSet(USER_KEY, JSON.stringify(user));
+  else lsRemove(USER_KEY);
 };
 
 /**

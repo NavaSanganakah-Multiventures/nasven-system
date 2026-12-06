@@ -3,14 +3,12 @@
 // Astrology NASA — Register page (API key ek baar dikhaya jata hai)
 
 import { useState, FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { KeyRound, Copy, Check } from 'lucide-react';
 import { registerAccount, saveApiKeyLocally } from '@/lib/auth';
 import { useAuth } from '@/components/AuthProvider';
 
 export default function RegisterPage() {
-  const router = useRouter();
   const { refreshUser } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -32,7 +30,10 @@ export default function RegisterPage() {
       // Registration already stored a live session, but AuthProvider only
       // hydrates on mount / AUTH_EVENT — without this the navbar kept showing
       // "logged out" and /dashboard bounced back to /login.
-      await refreshUser();
+      // Fire-and-forget: the card must appear instantly, and a click that
+      // follows immediately is handled by the destination gate (which waits
+      // for the in-flight check instead of treating it as a logout).
+      void refreshUser();
     } else {
       setError(res.error?.message || 'पंजीकरण विफल रहा।');
     }
@@ -68,18 +69,18 @@ export default function RegisterPage() {
             </button>
           </div>
           <div className="flex gap-3">
-            <button
-              onClick={() => router.push('/dashboard')}
-              className="flex-1 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-400"
+            <a
+              href="/dashboard"
+              className="flex-1 rounded-lg bg-amber-500 px-4 py-2.5 text-center text-sm font-semibold text-black hover:bg-amber-400"
             >
               डैशबोर्ड जाएँ
-            </button>
-            <Link
+            </a>
+            <a
               href="/tools"
-              className="flex-1 rounded-lg border border-slate-700 px-4 py-2.5 text-sm text-slate-200 hover:border-amber-500"
+              className="flex-1 rounded-lg border border-slate-700 px-4 py-2.5 text-center text-sm text-slate-200 hover:border-amber-500"
             >
               उपकरण देखें
-            </Link>
+            </a>
           </div>
         </div>
       </main>

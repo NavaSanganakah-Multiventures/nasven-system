@@ -10,7 +10,7 @@ import { NAV_GROUPS, PRIMARY_LINKS, toolsByCategory } from './nav-config';
 
 export default function MobileNav({ open, onClose }: { open: boolean; onClose: () => void }) {
   const pathname = usePathname();
-  const { user, isLoggedIn, isAuthReady, logout } = useAuth();
+  const { user, isLoggedIn, isAuthReady, isAuthChecking, logout } = useAuth();
 
   if (!open) return null;
 
@@ -18,7 +18,16 @@ export default function MobileNav({ open, onClose }: { open: boolean; onClose: (
     pathname === href || (href !== '/' && pathname.startsWith(`${href}/`));
 
   return (
-    <div
+    <>
+      {/* Tap outside closes the panel. Without this the menu stayed open over
+          the page and swallowed taps meant for the content behind it. */}
+      <button
+        type="button"
+        aria-label="नेविगेशन बंद करें"
+        onClick={onClose}
+        className="fixed inset-x-0 bottom-0 top-16 z-40 bg-black/30 lg:hidden"
+      />
+      <div
       id="mobile-nav"
       className="absolute inset-x-0 top-full max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-line bg-background/98 px-4 pb-8 pt-4 shadow-2xl backdrop-blur-xl lg:hidden"
     >
@@ -80,7 +89,7 @@ export default function MobileNav({ open, onClose }: { open: boolean; onClose: (
       </nav>
 
       <div className="mt-5 flex items-center justify-between border-t border-line pt-4 text-xs">
-        {!isAuthReady ? (
+        {!isAuthReady || isAuthChecking ? (
           <span aria-hidden="true" />
         ) : isLoggedIn ? (
           <>
@@ -113,6 +122,7 @@ export default function MobileNav({ open, onClose }: { open: boolean; onClose: (
           </>
         )}
       </div>
-    </div>
+      </div>
+    </>
   );
 }

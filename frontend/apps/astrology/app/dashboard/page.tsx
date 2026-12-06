@@ -17,7 +17,9 @@ import type { MeResult, SavedKundli } from '@/lib/types';
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { isLoggedIn, isAuthReady } = useAuth();
+  const { isLoggedIn, isAuthReady, isAuthChecking } = useAuth();
+  // A session check that is still running is not a logged-out state.
+  const authSettled = isAuthReady && !isAuthChecking;
   const [me, setMe] = useState<MeResult | null>(null);
   const [kundlis, setKundlis] = useState<SavedKundli[]>([]);
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
@@ -33,14 +35,26 @@ export default function DashboardPage() {
   const [kCity, setKCity] = useState('New Delhi');
   const [kSaveMsg, setKSaveMsg] = useState('');
   const [kSaveErr, setKSaveErr] = useState('');
+  // If the session check hangs (bad connection, blocked storage) the screen
+  // must offer a way out instead of an endless "loading" sentence.
+  const [slowCheck, setSlowCheck] = useState(false);
 
   useEffect(() => {
-    // Wait for the first session check. Redirecting on the initial
-    // `isLoggedIn: false` sent freshly logged-in users back to /login before
-    // AuthProvider had finished hydrating.
-    if (!isAuthReady) return;
+    if (authSettled) {
+      setSlowCheck(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlowCheck(true), 12000);
+    return () => clearTimeout(timer);
+  }, [authSettled]);
+
+  useEffect(() => {
+    // Wait until the session check settles. Redirecting on the initial or
+    // in-flight `isLoggedIn: false` sent freshly registered users back to
+    // /login while their own session was still being verified.
+    if (!authSettled) return;
     if (!isLoggedIn) {
-      router.replace('/login?next=/dashboard');
+      router.replace('/login?next=/dashboard&reason=login_required');
       return;
     }
     let active = true;
@@ -58,7 +72,7 @@ export default function DashboardPage() {
     return () => {
       active = false;
     };
-  }, [isAuthReady, isLoggedIn, router]);
+  }, [authSettled, isLoggedIn, router]);
 
   const saveK = async (e: FormEvent) => {
     e.preventDefault();
@@ -99,10 +113,30 @@ export default function DashboardPage() {
     }
   };
 
-  if (!isAuthReady) {
+  if (!authSettled) {
     return (
       <main className="mx-auto max-w-5xl px-4 py-8">
-        <p className="text-sm text-slate-400">लोड हो रहा है…</p>
+        <p className="text-sm text-slate-400">सत्र जाँचा जा रहा है…</p>
+        {slowCheck ? (
+          <div className="mt-4 space-y-3 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm text-amber-200">
+            <p>सत्र सत्यापन में समय लग रहा है। नेटवर्क धीमा हो सकता है।</p>
+            <div className="flex flex-wrap gap-3">
+              <a
+                href="/login?next=/dashboard"
+                className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-black hover:bg-amber-400"
+              >
+                लॉगिन करें
+              </a>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="rounded-lg border border-amber-500/40 px-4 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/10"
+              >
+                पुनः लोड करें
+              </button>
+            </div>
+          </div>
+        ) : null}
       </main>
     );
   }

@@ -2,7 +2,15 @@
 
 // Astrology NASA — Auth context (user state + auto SSO hydration + logout)
 
-import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  ReactNode,
+  useCallback,
+} from 'react';
 import {
   AUTH_EVENT,
   getAccessToken,
@@ -26,6 +34,14 @@ interface AuthContextValue {
    * login page.
    */
   isAuthReady: boolean;
+  /**
+   * True while a session check is in flight. `isAuthReady` only records that
+   * the *first* check finished, so it stays true during later checks. A screen
+   * that gates on `isLoggedIn` must also wait for this: right after
+   * registration a check is running while `isLoggedIn` is still false, and
+   * treating that as a logout bounced fresh accounts straight back to /login.
+   */
+  isAuthChecking: boolean;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
@@ -34,6 +50,7 @@ const AuthContext = createContext<AuthContextValue>({
   user: null,
   isLoggedIn: false,
   isAuthReady: false,
+  isAuthChecking: true,
   logout: () => undefined,
   refreshUser: async () => undefined,
 });
@@ -42,8 +59,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isAuthReady, setIsAuthReady] = useState(false);
+  const [isAuthChecking, setIsAuthChecking] = useState(false);
+  // Several checks can overlap (mount + AUTH_EVENT + a login finishing); the
+  // flag must only clear when the last one settles.
+  const checksInFlight = useRef(0);
 
   const refreshUser = useCallback(async () => {
+    checksInFlight.current += 1;
+    setIsAuthChecking(true);
     try {
       let token = getAccessToken();
       const stored = getStoredUser<AuthUser>();
@@ -87,6 +110,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       setIsLoggedIn(false);
     } finally {
+      checksInFlight.current = Math.max(0, checksInFlight.current - 1);
+      if (checksInFlight.current === 0) setIsAuthChecking(false);
       setIsAuthReady(true);
     }
   }, []);
@@ -114,7 +139,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, isLoggedIn, isAuthReady, logout, refreshUser }}>
+    <AuthContext.Provider
+      value={{ user, isLoggedIn, isAuthReady, isAuthChecking, logout, refreshUser }}
+    >
       {children}
     </AuthContext.Provider>
   );
