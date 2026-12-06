@@ -8,14 +8,32 @@ import { IdentitySection } from '@/components/IdentitySection';
 import { ArchitectureSection } from '@/components/ArchitectureSection';
 import { ContactSection } from '@/components/ContactSection';
 import { Footer } from '@/components/Footer';
-import { SSOModal } from '@/components/SSOModal';
 import { VisionModal } from '@/components/VisionModal';
 import { ProjectDetailModal } from '@/components/ProjectDetailModal';
 import { LegalModal } from '@/components/LegalModal';
 import { EcosystemProject } from '@/components/types';
 
+/**
+ * Sign-in on the marketing site is a hand-off, not a second identity system.
+ *
+ * This site used to run its own email-OTP flow against `/api/v1/public/auth/otp`
+ * and label the result "universal SSO". That endpoint only proves the email
+ * address and writes a token nothing else reads, so the visitor was never
+ * signed in anywhere. The one place that can create a real NASVEN session is
+ * the account app, so the button now goes there with a return path.
+ */
+const ACCOUNT_URL =
+  process.env.NEXT_PUBLIC_ACCOUNT_URL || 'https://account.nasven.com';
+
+function goToLogin() {
+  if (typeof window === 'undefined') return;
+  const returnTo = `${window.location.origin}${window.location.pathname}`;
+  window.location.assign(
+    `${ACCOUNT_URL}/login?return_to=${encodeURIComponent(returnTo)}`,
+  );
+}
+
 export default function NasvenHomePage() {
-  const [isSSOOpen, setIsSSOOpen] = useState(false);
   const [isVisionOpen, setIsVisionOpen] = useState(false);
   const [selectedProject, setSelectedProject] = useState<EcosystemProject | null>(null);
   const [legalModalType, setLegalModalType] = useState<string | null>(null);
@@ -31,7 +49,7 @@ export default function NasvenHomePage() {
     <div className="min-h-screen bg-[#070b14] text-slate-100 flex flex-col font-sans selection:bg-cyan-500/30 selection:text-cyan-200">
       {/* Sticky Navigation */}
       <Navbar 
-        onOpenSSO={() => setIsSSOOpen(true)}
+        onOpenSSO={goToLogin}
         onOpenVision={() => setIsVisionOpen(true)}
       />
 
@@ -60,17 +78,12 @@ export default function NasvenHomePage() {
 
       {/* Global Footer */}
       <Footer 
-        onOpenSSO={() => setIsSSOOpen(true)}
+        onOpenSSO={goToLogin}
         onOpenVision={() => setIsVisionOpen(true)}
         onOpenLegal={(type) => setLegalModalType(type)}
       />
 
       {/* Interactive Modals */}
-      <SSOModal 
-        isOpen={isSSOOpen}
-        onClose={() => setIsSSOOpen(false)}
-      />
-
       <VisionModal 
         isOpen={isVisionOpen}
         onClose={() => setIsVisionOpen(false)}
@@ -79,7 +92,7 @@ export default function NasvenHomePage() {
       <ProjectDetailModal 
         project={selectedProject}
         onClose={() => setSelectedProject(null)}
-        onOpenSSO={() => setIsSSOOpen(true)}
+        onOpenSSO={goToLogin}
       />
 
       <LegalModal 

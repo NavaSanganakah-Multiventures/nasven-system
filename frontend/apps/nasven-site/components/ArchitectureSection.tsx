@@ -72,10 +72,10 @@ export function ArchitectureSection() {
     sso: {
       title: 'Nasven Unified Single Sign-On (SSO)',
       subtitle: 'Centralized Cryptographic Identity Token Gate',
-      description: 'Single cryptographic identity fabric securing every Nasven service, offering passwordless Email OTP verification and enterprise OAuth.',
+      description: 'Single cryptographic identity fabric securing every Nasven service, with email one-time-code two-factor verification and enterprise OAuth.',
       details: [
         'Ed25519 cryptographic tokens verified directly at the edge without database roundtrips',
-        'Hybrid authentication: Enterprise Social OAuth and custom Edge OTP verification',
+        'Hybrid authentication: Enterprise Social OAuth and email one-time-code two-factor verification',
         'Granular role-based access control (RBAC) across educational, social, and cloud platforms'
       ],
       tag: 'Security & Auth',

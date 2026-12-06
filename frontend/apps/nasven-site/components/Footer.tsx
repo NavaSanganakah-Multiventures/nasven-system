@@ -90,7 +90,7 @@ export function Footer({ onOpenSSO, onOpenVision, onOpenLegal }: FooterProps) {
                   onClick={onOpenSSO}
                   className="text-cyan-400 hover:text-cyan-300 font-medium transition-colors text-left"
                 >
-                  Nasven SSO Portal →
+                  NASVEN Account Login →
                 </button>
               </li>
             </ul>

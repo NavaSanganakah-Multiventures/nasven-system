@@ -118,7 +118,7 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
               <span className="absolute inset-0 bg-gradient-to-r from-cyan-500 via-blue-500 to-indigo-600 rounded-xl transition-all duration-300 group-hover:opacity-100 opacity-80" />
               <span className="relative flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-[11px] bg-[#090e1a] text-white font-medium text-xs sm:text-sm transition-all duration-300 group-hover:bg-[#070b14] group-hover:text-cyan-200">
                 <Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-400 group-hover:scale-110 transition-transform" />
-                <span className="tracking-wide font-medium whitespace-nowrap">Nasven SSO Login</span>
+                <span className="tracking-wide font-medium whitespace-nowrap">NASVEN Account Login</span>
               </span>
             </button>
 
@@ -185,7 +185,7 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
                   className="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-medium text-sm flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20"
                 >
                   <Lock className="w-4 h-4" />
-                  <span>Access Nasven SSO</span>
+                  <span>NASVEN Account Login</span>
                 </button>
               </div>
 

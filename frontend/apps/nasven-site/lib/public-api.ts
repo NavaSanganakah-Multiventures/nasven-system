@@ -10,8 +10,6 @@ export const PUBLIC_API_BASE =
 
 export const PUBLIC_API = {
   inquiry: `${PUBLIC_API_BASE}/api/v1/public/inquiry`,
-  otpSend: `${PUBLIC_API_BASE}/api/v1/public/auth/otp/send`,
-  otpVerify: `${PUBLIC_API_BASE}/api/v1/public/auth/otp/verify`,
 };
 
 /** The API answers `{ success, error: { code, message } }`; older code sent a bare string. */
