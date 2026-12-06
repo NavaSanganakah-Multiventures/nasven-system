@@ -21,7 +21,7 @@ export class TwoFactorService {
    * Generates a two-factor challenge during login.
    */
   public static async generateChallenge(
-    user: { id: string; email: string; full_name: string; two_factor_method?: string },
+    user: { id: string; email: string; full_name: string; two_factor_method?: string | null },
     clientContext?: { ipAddress?: string; userAgent?: string }
   ) {
     const method = resolveTwoFactorMethod(user.two_factor_method);
