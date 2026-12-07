@@ -352,6 +352,38 @@ CREATE TABLE IF NOT EXISTS razorpay_webhook_events (
 );
 
 -- =============================================================================
+-- Astrology NASA core: subscription plans + API keys (migrations 0018/0020,
+-- hashes-only since 0064, plaintext column dropped in 0065)
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS astrology_plans (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(50) NOT NULL UNIQUE,
+    dashboard_limit INTEGER NOT NULL,
+    api_limit INTEGER NOT NULL,
+    price_inr NUMERIC(10, 2) NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO astrology_plans (name, dashboard_limit, api_limit, price_inr) VALUES
+    ('free', 100, 50, 0),
+    ('pro', 1000, 5000, 999),
+    ('enterprise', 100000, 1000000, -1)
+ON CONFLICT (name) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS astrology_api_keys (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    api_key_hash VARCHAR(64),
+    api_key_last4 VARCHAR(4),
+    status VARCHAR(20) NOT NULL DEFAULT 'active',
+    plan_type VARCHAR(50) NOT NULL DEFAULT 'free' REFERENCES astrology_plans(name),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_astro_api_keys_hash
+    ON astrology_api_keys (api_key_hash) WHERE api_key_hash IS NOT NULL;
+
+-- =============================================================================
 -- Astrology Consultancy Services & Appointment Bookings (migration 0053)
 -- =============================================================================
 CREATE TABLE IF NOT EXISTS astrology_consultation_services (

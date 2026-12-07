@@ -56,6 +56,9 @@ const REQUIRED_TABLES = [
   // Astrology Consultancy & Appointments (Migration 0053)
   'astrology_consultation_services',
   'astrology_appointments',
+  // Astrology NASA core keys/plans (Migrations 0018/0020, hashes 0064)
+  'astrology_plans',
+  'astrology_api_keys',
   // Sovereign Offline Mobile Delta Sync (Migration 0054)
   'mobile_sync_records',
   'sync_audit_logs',

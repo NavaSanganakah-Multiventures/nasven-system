@@ -184,7 +184,7 @@ export class MockDatabaseStore {
       if (upper.includes('IS_ACTIVE = FALSE') || params[7] === false) target.is_active = false;
     }
     if (tableName === 'astrology_api_keys') {
-      if (upper.includes('API_KEY_HASH = $2')) { target.api_key_hash = params[1]; if (upper.includes('API_KEY = NULL')) target.api_key = null; }
+      if (upper.includes('API_KEY_HASH = $2')) target.api_key_hash = params[1];
       if (upper.includes('API_KEY_LAST4 = $3')) target.api_key_last4 = params[2];
       if (upper.includes('PLAN_TYPE = $2')) target.plan_type = params[1];
     }
