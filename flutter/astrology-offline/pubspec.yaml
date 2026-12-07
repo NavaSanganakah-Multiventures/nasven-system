@@ -1,7 +1,7 @@
 name: nasven_astrology_offline
 description: NASVEN Jyotish — fully offline chart app for practising astrologers.
 publish_to: none
-version: 0.11.0+13
+version: 0.12.0+14
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
@@ -29,3 +29,17 @@ flutter:
   assets:
     - lib/data/schema.sql
     - assets/data/cities.tsv
+  # "नक्षत्र-रात" typography (OFL-1.1, see assets/fonts/*-OFL.txt):
+  # Rozha One carries Devanagari display headlines; Hind carries body text.
+  # Bundled (not fetched) — the app stays fully offline.
+  fonts:
+    - family: RozhaOne
+      fonts:
+        - asset: assets/fonts/RozhaOne-Regular.ttf
+    - family: Hind
+      fonts:
+        - asset: assets/fonts/Hind-Regular.ttf
+        - asset: assets/fonts/Hind-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Hind-SemiBold.ttf
+          weight: 600

@@ -78,7 +78,8 @@ Plan: `PLAN.md` in this folder.
 | Sync run: push, pull, resolve | `lib/sync/sync_engine.dart` |
 | Transport interface + HTTPS transport (UI hidden) | `lib/sync/sync_transport.dart`, `lib/sync/http_sync_transport.dart` |
 | Sync envelope, conflict & engine tests | `test/sync_envelope_test.dart`, `test/sync_engine_test.dart` |
-| Modern Vedic Material 3 Theme | `lib/theme/app_theme.dart` |
+| Modern Vedic Material 3 Theme ("नक्षत्र-रात": indigo+gold, Rozha One/Hind) | `lib/theme/app_theme.dart`, `lib/theme/design_tokens.dart`, `lib/theme/theme_components.dart` |
+| Hero starfield motif | `lib/theme/starfield_painter.dart` |
 | Live Sky Gochar & Transit screen | `lib/screens/live_gochar_screen.dart` |
 | Research engine: mean elements, spashta rows, sky frame | `lib/engine/mean_elements.dart`, `graha_research.dart`, `sky_frame.dart`, `bright_stars.dart` |
 | Research screen + 3D sky map | `lib/screens/research/`, `lib/widgets/sky_map_painter.dart`, `lib/widgets/sky_map_view.dart` |

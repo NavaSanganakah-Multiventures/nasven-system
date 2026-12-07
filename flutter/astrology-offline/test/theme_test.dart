@@ -12,7 +12,7 @@ void main() {
       final theme = AppTheme.lightTheme;
 
       expect(theme.useMaterial3, isTrue);
-      expect(theme.colorScheme.primary, equals(AppTheme.goldPrimary));
+      expect(theme.colorScheme.primary, equals(AppTheme.indigo));
       expect(theme.colorScheme.surface, equals(AppTheme.surfaceLight));
       expect(theme.colorScheme.onSurface, equals(AppTheme.inkLight));
       expect(theme.colorScheme.onSurfaceVariant, isNotNull);
@@ -25,13 +25,29 @@ void main() {
       final theme = AppTheme.darkTheme;
 
       expect(theme.useMaterial3, isTrue);
-      expect(theme.colorScheme.primary, equals(AppTheme.goldDark));
+      expect(theme.colorScheme.primary, equals(const Color(0xFFB9B0FF)));
       expect(theme.colorScheme.surface, equals(AppTheme.surfaceDark));
       expect(theme.colorScheme.onSurface, equals(AppTheme.inkDark));
       expect(theme.colorScheme.onSurfaceVariant, equals(AppTheme.inkSoftDark));
       expect(theme.scaffoldBackgroundColor, equals(AppTheme.bgDark));
       expect(theme.cardTheme.elevation, equals(0));
       expect(theme.tabBarTheme.unselectedLabelColor, equals(AppTheme.inkSoftDark));
+    });
+
+    test('नक्षत्र-रात typefaces: serif display, Hind body', () {
+      final TextTheme text = AppTheme.lightTheme.textTheme;
+      expect(text.headlineMedium?.fontFamily, 'RozhaOne');
+      expect(text.titleLarge?.fontFamily, 'RozhaOne');
+      expect(text.bodyMedium?.fontFamily, 'Hind');
+      expect(text.labelSmall?.fontFamily, 'Hind');
+      // Gold carries the accents: FAB fill and tab underline.
+      final ButtonStyle? fabStyle =
+          AppTheme.lightTheme.floatingActionButtonTheme.style;
+      expect(fabStyle, isNotNull);
+      expect(AppTheme.lightTheme.tabBarTheme.indicatorColor,
+          equals(AppTheme.goldDeep));
+      expect(AppTheme.darkTheme.tabBarTheme.indicatorColor,
+          equals(AppTheme.gold));
     });
 
     test('input and button themes maintain consistent height and radius', () {

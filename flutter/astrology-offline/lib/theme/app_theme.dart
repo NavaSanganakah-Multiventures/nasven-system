@@ -4,14 +4,19 @@
 
 import 'package:flutter/material.dart';
 import 'design_tokens.dart';
+import 'starfield_painter.dart';
 import 'theme_components.dart';
 
 class AppTheme {
   const AppTheme._();
 
   static const Color indigo = Color(0xFF4B3F9E);
-  static const Color saffron = Color(0xFFC2761B);
-  static const Color gold = Color(0xFFE0B15C);
+
+  /// एंटीक स्वर्ण — "नक्षत्र-रात" का accent रंग (indigo के साथ जोड़ी)।
+  /// Bright gold is for fills on dark (FAB, stars); deep gold is the same
+  /// hue darkened enough to carry small text/icons on light surfaces.
+  static const Color gold = Color(0xFFE3B341);
+  static const Color goldDeep = Color(0xFF9A6B12);
   static const Color teal = Color(0xFF0E7C86);
 
   static const Color bgLight = Color(0xFFF5F4FB);
@@ -27,10 +32,6 @@ class AppTheme {
   static const Color borderDark = Color(0xFF2E2A44);
   static const Color inkDark = Color(0xFFECE9F7);
   static const Color inkSoftDark = Color(0xFFA9A4C4);
-
-  static const Color goldPrimary = indigo;
-  static const Color goldDark = Color(0xFFB9B0FF);
-  static const Color goldLight = gold;
 
   static LinearGradient heroGradient(Brightness brightness) {
     if (brightness == Brightness.dark) {
@@ -53,7 +54,7 @@ class AppTheme {
       onPrimary: Colors.white,
       primaryContainer: Color(0xFFE7E3FF),
       onPrimaryContainer: Color(0xFF211A57),
-      secondary: saffron,
+      secondary: goldDeep,
       onSecondary: Colors.white,
       secondaryContainer: Color(0xFFFBEBDA),
       onSecondaryContainer: Color(0xFF4A2A05),
@@ -80,7 +81,7 @@ class AppTheme {
       onPrimary: Color(0xFF241C6B),
       primaryContainer: Color(0xFF2E2760),
       onPrimaryContainer: Color(0xFFE4E0FF),
-      secondary: Color(0xFFF0B25E),
+      secondary: gold,
       onSecondary: Color(0xFF2A1B04),
       secondaryContainer: Color(0xFF3A2A12),
       onSecondaryContainer: Color(0xFFFFE2B8),
@@ -163,9 +164,12 @@ class HeroHeader extends StatelessWidget {
           bottomRight: Radius.circular(AppRadius.xl),
         ),
       ),
-      child: SafeArea(
-        bottom: false,
-        child: Column(
+      child: Stack(
+        children: <Widget>[
+          const Positioned.fill(child: NakshatraSkyOverlay()),
+          SafeArea(
+            bottom: false,
+            child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Row(
@@ -193,8 +197,10 @@ class HeroHeader extends StatelessWidget {
               const SizedBox(height: AppSpace.lg),
               child!,
             ],
-          ],
-        ),
+            ],
+            ),
+          ),
+        ],
       ),
     );
   }
