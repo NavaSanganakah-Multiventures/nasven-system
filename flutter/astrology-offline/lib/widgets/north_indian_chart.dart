@@ -3,6 +3,8 @@
 
 import 'package:flutter/material.dart';
 import '../engine/chart_calculator.dart';
+import '../theme/design_tokens.dart';
+import '../theme/graha_colors.dart';
 
 const Map<String, String> planetHindiAbbr = {
   'sun': 'सू',
@@ -26,6 +28,7 @@ class NorthIndianChart extends StatelessWidget {
     this.lineColor,
     this.rashiColor,
     this.textColor,
+    this.accentColor,
   });
 
   final ChartPayload chart;
@@ -35,6 +38,10 @@ class NorthIndianChart extends StatelessWidget {
   final Color? rashiColor;
   final Color? textColor;
 
+  /// Gold double-rule border ("नक्षत्र-रात" chart art). Defaults to the
+  /// brightness-aware gold from [GrahaColors.accent].
+  final Color? accentColor;
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -42,6 +49,7 @@ class NorthIndianChart extends StatelessWidget {
     final lines = lineColor ?? (isDark ? const Color(0xFF6E62B8) : const Color(0xFFB9B2E0));
     final rashi = rashiColor ?? (isDark ? const Color(0xFFF0B25E) : const Color(0xFF8A6A1F));
     final text = textColor ?? (isDark ? const Color(0xFFECE9F7) : const Color(0xFF1B1A2B));
+    final accent = accentColor ?? GrahaColors.accent(dark: isDark);
 
     return Center(
       child: Container(
@@ -49,8 +57,8 @@ class NorthIndianChart extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
           color: bg,
-          border: Border.all(color: lines, width: 2),
-          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: accent, width: 2),
+          borderRadius: BorderRadius.circular(10),
           boxShadow: [
             BoxShadow(
               color: lines.withAlpha(isDark ? 55 : 30),
@@ -66,6 +74,8 @@ class NorthIndianChart extends StatelessWidget {
             lineColor: lines,
             rashiColor: rashi,
             textColor: text,
+            accentColor: accent,
+            dark: isDark,
           ),
         ),
       ),
@@ -79,12 +89,16 @@ class _NorthIndianChartPainter extends CustomPainter {
     required this.lineColor,
     required this.rashiColor,
     required this.textColor,
+    required this.accentColor,
+    required this.dark,
   });
 
   final ChartPayload chart;
   final Color lineColor;
   final Color rashiColor;
   final Color textColor;
+  final Color accentColor;
+  final bool dark;
 
   static const _houseCenters = [
     Offset(0.50, 0.22), // H1 (Top diamond)
@@ -124,6 +138,17 @@ class _NorthIndianChartPainter extends CustomPainter {
       ..close();
     canvas.drawPath(path, linePaint);
 
+    // Gold inner rule: the double border that frames every printed kundli,
+    // echoing the report's plate border at reading size.
+    final Rect inset = Rect.fromLTWH(5, 5, w - 10, h - 10);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(inset, const Radius.circular(5)),
+      Paint()
+        ..color = accentColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+
     // Draw house contents (rashi number + planet abbreviations)
     for (int i = 1; i <= 12; i++) {
       final detail = chart.houses[i];
@@ -143,19 +168,16 @@ class _NorthIndianChartPainter extends CustomPainter {
         color: rashiColor,
       );
 
-      // Draw Planets in this house
+      // Draw Planets in this house as graha-colour chips.
       if (detail.planets.isNotEmpty) {
-        final abbrs = detail.planets
-            .map((p) => planetHindiAbbr[p] ?? p)
-            .join(' ');
-
-        _drawText(
-          canvas: canvas,
-          text: abbrs,
-          position: Offset(cx, cy + 4),
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: textColor,
+        paintGrahaChips(
+          canvas,
+          planets: detail.planets,
+          abbreviations: planetHindiAbbr,
+          center: Offset(cx, cy + 6),
+          maxWidth: w * 0.24,
+          dark: dark,
+          fallback: textColor,
         );
       }
     }
@@ -176,6 +198,8 @@ class _NorthIndianChartPainter extends CustomPainter {
           color: color,
           fontSize: fontSize,
           fontWeight: fontWeight,
+          fontFamily: AppType.bodyFamily,
+          fontFeatures: AppType.tabular,
         ),
       ),
       textDirection: TextDirection.ltr,

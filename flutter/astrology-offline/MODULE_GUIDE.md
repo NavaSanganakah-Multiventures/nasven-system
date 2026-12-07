@@ -41,7 +41,7 @@ Plan: `PLAN.md` in this folder.
 | Client add / edit birth form | `lib/screens/client_form_screen.dart` |
 | Client detail overview hub | `lib/screens/client_detail_screen.dart` |
 | Client test suite | `test/client_test.dart` |
-| North Indian Diamond Chart | `lib/widgets/north_indian_chart.dart` |
+| North Indian Diamond Chart (graha-colour chips, gold double-rule) | `lib/widgets/north_indian_chart.dart`, `lib/theme/graha_colors.dart` |
 | Gun Milan (Ashtakoota) engine + tables | `lib/engine/gun_milan.dart`, `lib/engine/gun_milan_tables.dart` |
 | Match screen + searchable client picker | `lib/screens/match_screen.dart`, `lib/widgets/client_picker.dart` |
 | Gun Milan edge-case tests | `test/gun_milan_test.dart` |
