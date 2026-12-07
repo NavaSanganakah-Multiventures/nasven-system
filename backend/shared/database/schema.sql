@@ -472,3 +472,39 @@ CREATE TABLE IF NOT EXISTS billing_invoices (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_billing_invoice_org_no UNIQUE (org_id, invoice_number)
 );
+
+-- ==============================================================================
+-- OAuth 2.0 Authorization-Code Clients & Grants (migration 0062)
+-- NASVEN is its own identity provider; only digests of client secrets and
+-- single-use authorization codes are stored.
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS oauth_clients (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    client_id VARCHAR(80) NOT NULL UNIQUE,
+    client_secret_hash VARCHAR(128),
+    name VARCHAR(120) NOT NULL,
+    redirect_uris TEXT[] NOT NULL,
+    is_public BOOLEAN NOT NULL DEFAULT FALSE,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS oauth_authorization_codes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    code_hash VARCHAR(128) NOT NULL UNIQUE,
+    client_id VARCHAR(80) NOT NULL REFERENCES oauth_clients(client_id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    redirect_uri TEXT NOT NULL,
+    scope TEXT NOT NULL DEFAULT 'profile email',
+    code_challenge VARCHAR(128),
+    code_challenge_method VARCHAR(10),
+    expires_at TIMESTAMPTZ NOT NULL,
+    consumed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_oauth_codes_client
+    ON oauth_authorization_codes (client_id);
+
+CREATE INDEX IF NOT EXISTS idx_oauth_codes_expiry
+    ON oauth_authorization_codes (expires_at);

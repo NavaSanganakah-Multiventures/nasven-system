@@ -15,8 +15,10 @@ import { safeRedirectUri, safeReturnTo } from '../../lib/redirect-policy';
  * point at our own hosts (lib/redirect-policy).
  *
  * The API sets the session cookie on .nasven.com, so a 200 here signs the user in
- * across every subdomain. The authorization code a client needs comes from
- * /oauth/authorize (PR-G); until then this page says so instead of pretending.
+ * across every subdomain. When an OAuth client started the flow, `return_to` is
+ * the exact /oauth/authorize URL: after login the browser goes back there, the
+ * API mints a single-use code, and the client receives it at its registered
+ * redirect URI. See backend/docs/oauth.md.
  */
 
 type Status = 'idle' | 'working' | 'signed-in' | 'two-factor';
@@ -76,7 +78,7 @@ function LoginForm() {
         return;
       }
 
-      setStatus('signed-in');
+      completeSignIn();
     } catch (cause) {
       setStatus('idle');
       setError(
@@ -100,7 +102,7 @@ function LoginForm() {
         twoFactorToken,
         code: otp.trim(),
       });
-      setStatus('signed-in');
+      completeSignIn();
     } catch (cause) {
       setOtpError(
         cause instanceof ApiError && cause.status === 429
@@ -125,6 +127,19 @@ function LoginForm() {
           : 'नया कोड नहीं भेजा जा सका। दोबारा कोशिश कीजिए।',
       );
     }
+  }
+
+  /**
+   * When the page was opened by /oauth/authorize, `return_to` is that exact
+   * authorize URL. Returning to it lets the API mint the one-time code and send
+   * the browser on to the client — with state, scope and PKCE intact.
+   */
+  function completeSignIn() {
+    if (returnTo) {
+      window.location.assign(returnTo);
+      return;
+    }
+    setStatus('signed-in');
   }
 
   if (status === 'two-factor') {
@@ -189,8 +204,7 @@ function LoginForm() {
         intro="आपकी पहचान बन गई है।"
       >
         <p className="text-sm leading-relaxed text-mist-400">
-          अगला चरण — अनुमति और वापसी — अभी जुड़ रहा है। तब तक बाक़ी NASVEN ऐप्स पर
-          आप पहले से लॉगिन मिलेंगे।
+          आपकी पहचान बन गई है। बाक़ी NASVEN ऐप्स पर आप पहले से लॉगिन मिलेंगे।
         </p>
 
         {returnTo ? (
@@ -226,7 +240,7 @@ function LoginForm() {
       {clientId ? (
         <p className="mb-4 rounded-lg border border-ink-700 bg-ink-950/60 px-3 py-2 text-xs text-mist-400">
           अनुरोध <span className="font-mono">{clientId}</span> से आया है। लॉगिन के
-          बाद वापस भेजने की पुष्टि अगले चरण में जुड़ेगी।
+          बाद आपको इसी ऐप पर वापस भेजा जाएगा।
           {redirectUri ? null : (
             <span className="block text-alert-400">वापसी का पता मान्य नहीं था, अनदेखा किया गया।</span>
           )}

@@ -207,6 +207,9 @@ Email verification uses the same `user_otps.attempts` counter (purpose `EMAIL_VE
 
 Login, 2FA and password-reset throttling use the durable `login_attempts` table (5 failures / 15-minute window, 15-minute lockout) instead of process memory.
 
+### 1.5 OAuth 2.0 Authorization Code (`/api/v1/oauth/*`)
+NASVEN is its own identity provider. Browser and server clients obtain an authorization code from `GET /api/v1/oauth/authorize` (using the `.nasven.com` SSO session) and exchange it at `POST /api/v1/oauth/token` for a normal session-backed access token. Codes are single-use, expire in five minutes, are bound to one client and one exact redirect URI, and are stored only as SHA-256 digests. Public clients must use PKCE (S256). Client registration is superadmin-only at `/api/v1/admin/auth/oauth/clients`. Full contract: [oauth.md](./oauth.md).
+
 ---
 
 ## 1A. Admin Console Authentication (`/api/v1/admin/auth/*`)
@@ -220,6 +223,9 @@ The admin console is **not** allowed to use the public gateway. Every route belo
 | `POST` | `/api/v1/admin/auth/2fa/resend` | refuses a challenge whose user is no longer superadmin |
 | `POST` | `/api/v1/admin/auth/refresh` | only superadmin sessions get a new access token |
 | `POST` | `/api/v1/admin/auth/logout` | revokes the admin session (Bearer or refresh token) |
+| `GET` | `/api/v1/admin/auth/oauth/clients` | lists OAuth clients (superadmin only) |
+| `POST` | `/api/v1/admin/auth/oauth/clients` | creates a client; secret returned once (superadmin only) |
+| `DELETE` | `/api/v1/admin/auth/oauth/clients/:clientId` | deactivates a client (superadmin only) |
 
 A wrong password still returns the generic `401 AUTH_FAILED`; `403 ADMIN_ACCESS_DENIED` is returned only after a correct password, so the endpoint does not reveal who is an admin to someone without the password.
 

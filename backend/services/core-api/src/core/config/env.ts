@@ -203,6 +203,13 @@ export const env = {
   SMTP_FROM_EMAIL: process.env.SMTP_FROM_EMAIL || 'info@navasanganakah.com',
   SMTP_FROM_NAME: 'NAVASANGANAKAH MULTIVENTURES (NASVEN)',
 
+  // Login console used when /oauth/authorize has no session yet.
+  ACCOUNT_LOGIN_URL:
+    (process.env.ACCOUNT_LOGIN_URL || '').trim() ||
+    (process.env.NODE_ENV === 'production'
+      ? 'https://account.nasven.com/login'
+      : 'http://localhost:3108/login'),
+
   // CORS Origins
   ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS
     ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim())

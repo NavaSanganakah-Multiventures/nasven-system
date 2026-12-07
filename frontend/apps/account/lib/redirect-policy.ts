@@ -38,9 +38,10 @@ export function safeReturnTo(raw: string | null | undefined): string | null {
 }
 
 /**
- * The same rule for the OIDC `redirect_uri`, which must match what is registered
- * for the client. Here we can only check that it is ours; PR-G compares it with
- * the client record, which is the authoritative check.
+ * The same rule for the OAuth `redirect_uri`, which must match what is
+ * registered for the client. Here we can only check that it is ours; the API
+ * compares it with the client record before issuing a code (see
+ * backend/docs/oauth.md), which is the authoritative check.
  */
 export function safeRedirectUri(raw: string | null | undefined): string | null {
   return safeReturnTo(raw);
