@@ -6,6 +6,7 @@
 // `test/gun_milan_test.dart`.
 
 import 'constants.dart';
+import 'chart_calculator.dart';
 import 'ephemeris.dart';
 import 'mangal_dosha.dart';
 
@@ -20,8 +21,10 @@ class KootaScore {
   });
 
   final String name;
-  final int got;
-  final int max;
+
+  /// Fractional (half-point) scoring is classical for tara/vashya/maitri.
+  final double got;
+  final double max;
   final String detail;
 }
 
@@ -38,8 +41,8 @@ class GunMilanResult {
   });
 
   final List<KootaScore> kootas;
-  final int total;
-  final int maxTotal;
+  final double total;
+  final double maxTotal;
   final String verdict;
   final bool mangalDoshaBoy;
   final bool mangalDoshaGirl;
@@ -75,8 +78,8 @@ class GunMilanEngine {
     final int girlVarna = _varnaByRashi[girlMoon.rashi - 1];
     kootas.add(KootaScore(
       name: 'वर्ण',
-      got: boyVarna <= girlVarna ? 1 : 0,
-      max: 1,
+      got: boyVarna <= girlVarna ? 1.0 : 0.0,
+      max: 1.0,
       detail: 'वर: ${_varnaName[boyVarna]} · वधू: ${_varnaName[girlVarna]}',
     ));
 
@@ -86,7 +89,7 @@ class GunMilanEngine {
     kootas.add(KootaScore(
       name: 'वश्य',
       got: _vashyaScore(boyVashya, girlVashya),
-      max: 2,
+      max: 2.0,
       detail: 'वर: ${_vashyaName[boyVashya]} · वधू: ${_vashyaName[girlVashya]}',
     ));
 
@@ -97,10 +100,8 @@ class GunMilanEngine {
     final bool boyToGirlGood = _taraGood(boyToGirl);
     kootas.add(KootaScore(
       name: 'तारा',
-      got: girlToBoyGood && boyToGirlGood
-          ? 3
-          : (girlToBoyGood || boyToGirlGood ? 1 : 0),
-      max: 3,
+      got: (girlToBoyGood ? 1.5 : 0.0) + (boyToGirlGood ? 1.5 : 0.0),
+      max: 3.0,
       detail: 'वधू→वर ${girlToBoyGood ? 'शुभ' : 'अशुभ'} · '
           'वर→वधू ${boyToGirlGood ? 'शुभ' : 'अशुभ'}',
     ));
@@ -110,7 +111,7 @@ class GunMilanEngine {
     final int girlYoni = _yoniOfNakshatra[girlMoon.nakshatra - 1];
     kootas.add(KootaScore(
       name: 'योनि',
-      got: _yoniMatrix[boyYoni][girlYoni],
+      got: _yoniMatrix[boyYoni][girlYoni].toDouble(),
       max: 4,
       detail: 'वर: ${_yoniName[boyYoni]} · वधू: ${_yoniName[girlYoni]}',
     ));
@@ -118,11 +119,11 @@ class GunMilanEngine {
     // 5. ग्रह मैत्री (5)
     final String boyLord = rashiLordsHindi[boyMoon.rashi - 1];
     final String girlLord = rashiLordsHindi[girlMoon.rashi - 1];
-    final int maitriGot = _maitriScore(boyLord, girlLord);
+    final double maitriGot = _maitriScore(boyLord, girlLord);
     kootas.add(KootaScore(
       name: 'ग्रह मैत्री',
       got: maitriGot,
-      max: 5,
+      max: 5.0,
       detail: 'वर: $boyLord (${_relationLabel(_relation(boyLord, girlLord))}) · '
           'वधू: $girlLord (${_relationLabel(_relation(girlLord, boyLord))})',
     ));
@@ -140,7 +141,7 @@ class GunMilanEngine {
       <int>[5, 6, 1],
       <int>[0, 1, 6],
     ];
-    final int ganaScore = ganaTable[boyGana][girlGana];
+    final double ganaScore = ganaTable[boyGana][girlGana].toDouble();
     // Points stay raw; a low gana with mutual-friend sign lords is noted
     // as parihara (dosha-bhanga), the way printed tables annotate it.
     final String ganaNote =
@@ -150,7 +151,7 @@ class GunMilanEngine {
     kootas.add(KootaScore(
       name: 'गण',
       got: ganaScore,
-      max: 6,
+      max: 6.0,
       detail: 'वर: ${_ganaName[boyGana]} · वधू: ${_ganaName[girlGana]}$ganaNote',
     ));
 
@@ -165,15 +166,17 @@ class GunMilanEngine {
     String bhakootDetail = bhakootDosha
         ? 'राशि दूरी $gap — भकूट दोष'
         : 'राशि दूरी $gap — दोष नहीं';
-    if (bhakootDosha && boyLord == girlLord) {
-      bhakootDetail += ' · भंग: राशि-स्वामी एक ($boyLord)';
+    final bool bhakootCancelledByLord = bhakootDosha && boyLord == girlLord;
+    if (bhakootCancelledByLord) {
+      // Book rule: same sign-lord restores the full 7 points.
+      bhakootDetail += ' · भंग: राशि-स्वामी एक ($boyLord) — 7 गुण';
     } else if (bhakootDosha && maitriGot == 5) {
       bhakootDetail += ' · भंग: राशि-स्वामी परस्पर मित्र';
     }
     kootas.add(KootaScore(
       name: 'भकूट',
-      got: bhakootDosha ? 0 : 7,
-      max: 7,
+      got: (bhakootDosha && !bhakootCancelledByLord) ? 0.0 : 7.0,
+      max: 7.0,
       detail: bhakootDetail,
     ));
 
@@ -201,12 +204,13 @@ class GunMilanEngine {
     }
     kootas.add(KootaScore(
       name: 'नाड़ी',
-      got: boyNadi == girlNadi ? 0 : 8,
-      max: 8,
+      got: boyNadi == girlNadi ? 0.0 : 8.0,
+      max: 8.0,
       detail: nadiDetail,
     ));
 
-    final int total = kootas.fold(0, (int a, KootaScore k) => a + k.got);
+    final double total =
+        kootas.fold<double>(0.0, (double a, KootaScore k) => a + k.got);
     final String verdict = total >= 28
         ? 'उत्तम मिलान'
         : (total >= 18
@@ -243,7 +247,7 @@ class GunMilanEngine {
     return GunMilanResult(
       kootas: kootas,
       total: total,
-      maxTotal: 36,
+      maxTotal: 36.0,
       verdict: verdict,
       mangalDoshaBoy: boyMangal.present,
       mangalDoshaGirl: girlMangal.present,
@@ -262,12 +266,19 @@ class GunMilanEngine {
     return _vashyaGroup[idx];
   }
 
-  static int _vashyaScore(int boy, int girl) {
-    if (boy == girl) return 2;
-    if (boy == 1 && (girl == 0 || girl == 2)) return 1;
-    if (girl == 1 && (boy == 0 || boy == 2)) return 1;
-    return 0;
-  }
+  /// Fractional vashya matrix [groom class][bride class], as printed in the
+  /// koota chakras (half-points are real). Symmetric table; a published
+  /// variant zeroes the chatushpada-vanachara half point both ways — the
+  /// 0.5 used here follows the other independent implementation.
+  static const List<List<double>> _vashyaMatrix = <List<double>>[
+    <double>[2, 1, 1, 0.5, 1], // chatushpada
+    <double>[1, 2, 0.5, 0, 1], // manava
+    <double>[1, 0.5, 2, 1, 1], // jalachara
+    <double>[0.5, 0, 1, 2, 0], // vanachara
+    <double>[1, 1, 1, 0, 2], // keeta
+  ];
+
+  static double _vashyaScore(int boy, int girl) => _vashyaMatrix[boy][girl];
 
   /// Inclusive count from [fromNak] to [toNak], reduced to 1..9.
   static int _taraRemainder(int fromNak, int toNak) {
@@ -278,8 +289,11 @@ class GunMilanEngine {
     return rem == 0 ? 9 : rem;
   }
 
+  // Vipat (3), Pratyak (5) and Naidhana (7) are the inauspicious taras in
+  // matching practice; Janma (1) counts good here (book tara-chakra and
+  // both web implementations agree). Scored 1.5 per good direction.
   static bool _taraGood(int remainder) =>
-      remainder != 1 && remainder != 3 && remainder != 5 && remainder != 7;
+      remainder != 3 && remainder != 5 && remainder != 7;
 
   static _Relation _relation(String from, String to) {
     if (from == to) return _Relation.friend;
@@ -298,15 +312,70 @@ class GunMilanEngine {
         _Relation.enemy => 'शत्रु',
       };
 
-  static int _maitriScore(String boyLord, String girlLord) {
-    if (boyLord == girlLord) return 5;
+  static double _maitriScore(String boyLord, String girlLord) {
+    if (boyLord == girlLord) return 5.0;
     final _Relation boySees = _relation(boyLord, girlLord);
     final _Relation girlSees = _relation(girlLord, boyLord);
-    if (boySees == _Relation.friend && girlSees == _Relation.friend) return 5;
-    if (boySees == _Relation.neutral && girlSees == _Relation.neutral) return 3;
-    if (boySees == _Relation.enemy && girlSees == _Relation.enemy) return 0;
-    if (boySees == _Relation.enemy || girlSees == _Relation.enemy) return 1;
-    return 4;
+    if (boySees == _Relation.friend && girlSees == _Relation.friend) return 5.0;
+    if (boySees == _Relation.neutral && girlSees == _Relation.neutral) return 3.0;
+    if (boySees == _Relation.enemy && girlSees == _Relation.enemy) return 0.0;
+    if (boySees == _Relation.enemy || girlSees == _Relation.enemy) {
+      // Enemy+friend = 1; enemy+neutral = 0.5 (fractional, both sources).
+      return (boySees == _Relation.friend || girlSees == _Relation.friend)
+          ? 1.0
+          : 0.5;
+    }
+    return 4.0; // friend + neutral
+  }
+
+  /// पञ्चधा मैत्री label for the two Moon-sign lords — DISPLAY ONLY.
+  ///
+  /// The match score above stays naisargika-only (per the user's
+  /// instruction: panchadha has no scoring role in milan here); this label
+  /// combines the natural relation (boy lord -> girl lord) with the
+  /// tatkalika relation between the two lords' actual signs:
+  /// mutual 5/9 (or conjunction) = mitra, 2/12-4/10-6/8 = shatru, else sama.
+  /// Combined: F+F अतिमित्र · F+N मित्र · F+E & N+N सम · N+E शत्रु · E+E अतिशत्रु.
+  static String panchadhaLabel(ChartPayload boy, ChartPayload girl) {
+    final PlanetPosition? boyMoon = boy.planets['moon'];
+    final PlanetPosition? girlMoon = girl.planets['moon'];
+    if (boyMoon == null || girlMoon == null) return '';
+    final String boyLord = rashiLordsHindi[boyMoon.rashi - 1];
+    final String girlLord = rashiLordsHindi[girlMoon.rashi - 1];
+    final _Relation nisargika = _relation(boyLord, girlLord);
+
+    const Map<String, String> lordIds = <String, String>{
+      'सूर्य': 'sun',
+      'चंद्र': 'moon',
+      'मंगल': 'mars',
+      'बुध': 'mercury',
+      'गुरु': 'jupiter',
+      'शुक्र': 'venus',
+      'शनि': 'saturn',
+    };
+    final PlanetPosition? boyLordPos = boy.planets[lordIds[boyLord]];
+    final PlanetPosition? girlLordPos = girl.planets[lordIds[girlLord]];
+    _Relation tatkalika = _Relation.neutral;
+    if (boyLordPos != null && girlLordPos != null) {
+      int off = (girlLordPos.rashi - boyLordPos.rashi) % 12;
+      if (off < 0) off += 12;
+      if (off == 0 || off == 4 || off == 8) {
+        tatkalika = _Relation.friend;
+      } else if (off == 1 || off == 11 || off == 3 || off == 9 || off == 5 || off == 7) {
+        tatkalika = _Relation.enemy;
+      }
+    }
+
+    final String a = nisargika.name;
+    final String b = tatkalika.name;
+    final List<String> pair = <String>[a, b]..sort();
+    return switch (pair.join('+')) {
+      'friend+friend' => 'अतिमित्र',
+      'friend+neutral' => 'मित्र',
+      'enemy+friend' || 'neutral+neutral' => 'सम',
+      'enemy+neutral' => 'शत्रु',
+      _ => 'अतिशत्रु',
+    };
   }
 
   /// Varna (0 ब्राह्मण … 3 शूद्र) for a moon-sign, 1..12. Public for tests.
