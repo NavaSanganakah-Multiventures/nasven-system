@@ -52,6 +52,7 @@ export function generateApiKey(): string {
  * Lookup hashes the presented value and compares digests via the unique index.
  */
 export function hashApiKey(apiKey: string): string {
+  // codeql[js/insufficient-password-hash] -- Keys are 256-bit CSPRNG tokens, not human passwords (those use bcrypt); a fast SHA-256 digest is the correct storage form, same as OAuth client secrets (migration 0062).
   return crypto.createHash('sha256').update(apiKey).digest('hex');
 }
 
