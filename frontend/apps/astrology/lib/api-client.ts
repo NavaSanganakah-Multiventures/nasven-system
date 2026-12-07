@@ -57,7 +57,10 @@ function lsGet(key: string): string | null {
 }
 function lsSet(key: string, value: string): void {
   try {
-    // codeql[js/clear-text-storage-sensitive-data] -- Documented SSO design (backend/docs/auth.md cookie policy): short-lived, server-revocable session tokens are mirrored in localStorage/.nasven.com cookies so one login works across every app subdomain.
+    // Documented SSO design (backend/docs/auth.md cookie policy):
+    // short-lived, server-revocable session tokens are mirrored in
+    // localStorage/.nasven.com cookies so one login works across apps.
+    // codeql[js/clear-text-storage-sensitive-data]
     window.localStorage.setItem(key, value);
   } catch {
     /* storage blocked */
