@@ -240,10 +240,10 @@ void main() {
     test('a money collision is flagged for the astrologer, not overwritten', () async {
       final queue = FakeQueue()
         ..localUpdatedAtById['fee'] = '2026-11-20T05:00:00Z'
-        ..moneyTables.add('consultations');
+        ..moneyTables.add('clients');
       const remote = SyncEnvelope(
         id: 'fee',
-        table: 'consultations',
+        table: 'clients',
         orgId: 'org-1',
         createdAt: '2026-11-01T05:00:00Z',
         updatedAt: '2026-11-22T05:00:00Z',

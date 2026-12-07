@@ -4,8 +4,7 @@ Standalone repository for the **NASVEN Jyotish** offline Android app, extracted
 from [`nasven-system`](https://github.com/NavaSanganakah-Multiventures/nasven-system).
 
 A fully offline chart app for practising astrologers: clients, kundli (D1 /
-Moon / D9), Vimshottari dasha, panchang, gochar, consultations, reminders and
-local PDF reports. **No login, no server, no network permission** — the
+Moon / D9), Vimshottari dasha, panchang, gochar and local PDF reports. **No login, no server, no network permission** — the
 astrologer's client data never leaves the phone.
 
 The **Research** section adds graha spashta (true / mean / mandoch / sheeghroch)
@@ -17,11 +16,12 @@ trackball rotation and inertia**, a **time-lapse** (10 minutes per second),
 planet-centre chips. A dome mode keeps the classic limited field of view.
 
 Built for speed: the main shell is **आज · जातक · गोचर · मिलान · पंचांग · सेटिंग्स**.
-The app opens on **आज** — today's consultations, overdue follow-ups, this
-month's dakshina and the next 7 days of birthdays/reminders — so the day's
-plan is visible before anything else. A jātak tap opens the kundli, and a new
-jātak opens its chart immediately. No learning/quiz layer, no cloud account —
-just the chart work.
+The app opens on **आज** — today's panchang (tithi, nakshatra, yoga, karana,
+sunrise/sunset, Rahu Kaal) and the next 7 days of jātak birthdays, so the
+day starts with the sky, not a to-do list. A jātak tap opens the kundli, and
+a new jātak opens its chart immediately. Business features (consultations,
+fees, reminders) are **not** in this app — they live in the separate CRM app.
+No learning/quiz layer, no cloud account — just the chart work.
 
 ## Fast professional workflow
 
@@ -47,7 +47,7 @@ tables, bhakoot, nadi, and Mangal dosha from Lagna, Moon and Venus.
 | | |
 |---|---|
 | Package | `com.nasven.astrology.offline` |
-| Version | `0.10.0+12` |
+| Version | `0.11.0+13` |
 | Stack | Flutter 3.50.1 / Dart 3.5+, sqflite |
 | Min Android | see `android/app/build.gradle.kts` |
 | Gates | `flutter analyze` clean · `flutter test` passing |

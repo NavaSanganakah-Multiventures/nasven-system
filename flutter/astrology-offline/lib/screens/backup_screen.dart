@@ -20,7 +20,7 @@ class _BackupScreenState extends State<BackupScreen> {
   final _service = BackupService();
   final _vault = BackupVault();
   SyncConfig _config = const SyncConfig();
-  Map<String, int> _counts = {'clients': 0, 'consultations': 0, 'reminders': 0};
+  Map<String, int> _counts = {'clients': 0};
   bool _loading = true;
 
   @override
@@ -94,10 +94,7 @@ class _BackupScreenState extends State<BackupScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              'रीस्टोर संपन्न: ${res.clientsRestored} जातक, '
-              '${res.consultationsRestored} परामर्श, ${res.remindersRestored} रिमाइंडर।',
-            ),
+            content: Text('रीस्टोर संपन्न: ${res.clientsRestored} जातक।'),
           ),
         );
       }
@@ -145,7 +142,7 @@ class _BackupScreenState extends State<BackupScreen> {
           children: [
             const Text('स्थानीय JSON बैकअप (Local Backup)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
             const SizedBox(height: 8),
-            Text('संपूर्ण जातक डेटा, परामर्श और रिमाइंडर्स को डिवाइस पर JSON प्रारूप में बैकअप करें।', style: TextStyle(fontSize: 13, color: colors.onSurface)),
+            Text('संपूर्ण जातक डेटा को डिवाइस पर JSON प्रारूप में बैकअप करें।', style: TextStyle(fontSize: 13, color: colors.onSurface)),
             const SizedBox(height: 16),
             ElevatedButton.icon(
               onPressed: _handleExport,
@@ -182,8 +179,6 @@ class _BackupScreenState extends State<BackupScreen> {
             const Text('स्थानीय डेटा आंकड़े', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
             const Divider(height: 16),
             _statRow('कुल जातक (Clients):', '${_counts["clients"]}'),
-            _statRow('परामर्श प्रविष्टियाँ (Consultations):', '${_counts["consultations"]}'),
-            _statRow('सक्रिय रिमाइंडर्स (Reminders):', '${_counts["reminders"]}'),
           ],
         ),
       ),

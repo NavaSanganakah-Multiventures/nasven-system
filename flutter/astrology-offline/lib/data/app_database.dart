@@ -66,7 +66,8 @@ class AppDatabase {
   static final AppDatabase instance = AppDatabase._();
 
   /// Bump only with a migration written in `onUpgrade`. Never silently.
-  static const int schemaVersion = 2;
+  /// v3 (2026-12-07): CRM layer removed — consultations/reminders dropped.
+  static const int schemaVersion = 3;
 
   static const String _dbFileName = 'nasven_jyotish.db';
 
@@ -91,9 +92,29 @@ class AppDatabase {
         if (from < 2) {
           await ensureSyncSchema(db);
           await backfillSyncOutbox(db);
-          return;
         }
-        throw StateError('No migration path from $from to $to');
+        if (from < 3) {
+          // CRM हटाया गया (CRM अब अलग ऐप में है): परामर्श व स्मरण tables
+          // गिराई गईं, और sync outbox में उन tables की बची पंक्तियाँ भी
+          // साफ़ की गईं ताकि हट चुके tables का कोई pending envelope न बचे।
+          // Runs after the v2 backfill above, so a v1 -> v3 jump passes
+          // through the same state a v2 install already had.
+          await db.execute('DROP TABLE IF EXISTS reminders');
+          await db.execute('DROP TABLE IF EXISTS consultations');
+          await db.delete(
+            'sync_outbox',
+            where: 'table_name IN (?, ?)',
+            whereArgs: const <String>['consultations', 'reminders'],
+          );
+          await db.delete(
+            'sync_deferred_remote',
+            where: 'table_name IN (?, ?)',
+            whereArgs: const <String>['consultations', 'reminders'],
+          );
+        }
+        if (from > to) {
+          throw StateError('No migration path from $from to $to');
+        }
       },
     );
   }

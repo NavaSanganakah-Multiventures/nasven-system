@@ -36,15 +36,9 @@ class SyncConfig {
 }
 
 class ImportResult {
-  const ImportResult({
-    required this.clientsRestored,
-    required this.consultationsRestored,
-    required this.remindersRestored,
-  });
+  const ImportResult({required this.clientsRestored});
 
   final int clientsRestored;
-  final int consultationsRestored;
-  final int remindersRestored;
 }
 
 class BackupService {
@@ -84,8 +78,6 @@ class BackupService {
       limit: 1,
     );
     final clientRows = await db.query('clients');
-    final consultRows = await db.query('consultations');
-    final reminderRows = await db.query('reminders');
 
     return {
       'app': 'nasven_jyotish',
@@ -93,55 +85,7 @@ class BackupService {
       'exported_at': DateTime.now().toUtc().toIso8601String(),
       'profile': profileRows.isEmpty ? null : profileRows.first,
       'clients': clientRows,
-      'consultations': consultRows,
-      'reminders': reminderRows,
     };
-  }
-
-  /// A restore must be idempotent: importing the same backup twice should not
-  /// double the consultation ledger or the reminder list.
-  static Future<bool> _consultationExists(
-    DatabaseExecutor db,
-    Map<String, Object?> row,
-  ) async {
-    final rows = await db.query(
-      'consultations',
-      columns: const <String>['id'],
-      where: 'client_id = ? AND held_on = ? AND mode = ? '
-          "AND COALESCE(subject, '') = ? AND COALESCE(notes, '') = ? "
-          "AND fee_paise = ? AND COALESCE(follow_up_on, '') = ? AND status = ?",
-      whereArgs: <Object?>[
-        row['client_id'],
-        row['held_on'],
-        row['mode'],
-        row['subject'] ?? '',
-        row['notes'] ?? '',
-        row['fee_paise'],
-        row['follow_up_on'] ?? '',
-        row['status'],
-      ],
-      limit: 1,
-    );
-    return rows.isNotEmpty;
-  }
-
-  static Future<bool> _reminderExists(
-    DatabaseExecutor db,
-    Map<String, Object?> row,
-  ) async {
-    final rows = await db.query(
-      'reminders',
-      columns: const <String>['id'],
-      where: "client_id IS ? AND due_on = ? AND kind = ? AND COALESCE(note, '') = ?",
-      whereArgs: <Object?>[
-        row['client_id'],
-        row['due_on'],
-        row['kind'],
-        row['note'] ?? '',
-      ],
-      limit: 1,
-    );
-    return rows.isNotEmpty;
   }
 
   Future<ImportResult> importFromJsonMap(Map<String, dynamic> data) async {
@@ -151,8 +95,6 @@ class BackupService {
 
     final db = await _db;
     int cCount = 0;
-    int conCount = 0;
-    int rCount = 0;
 
     await db.transaction((txn) async {
       if (data['profile'] != null) {
@@ -185,53 +127,21 @@ class BackupService {
         cCount++;
       }
 
-      final consultList = (data['consultations'] as List?) ?? [];
-      for (final raw in consultList) {
-        final row = Map<String, Object?>.from(raw as Map);
-        final oldClientId = row['client_id'] as int?;
-        final targetClientId = oldToNewClientIds[oldClientId] ?? oldClientId;
-        if (targetClientId == null) continue;
+      // Backups made before v0.11 also carry 'consultations' and
+      // 'reminders' keys (the removed CRM layer). They are ignored on
+      // purpose: clients restore, CRM data does not come back.
 
-        final cleanRow = Map<String, Object?>.from(row)
-          ..remove('id')
-          ..['client_id'] = targetClientId;
-        if (await _consultationExists(txn, cleanRow)) continue;
-        await txn.insert('consultations', cleanRow);
-        conCount++;
-      }
-
-      final reminderList = (data['reminders'] as List?) ?? [];
-      for (final raw in reminderList) {
-        final row = Map<String, Object?>.from(raw as Map);
-        final oldClientId = row['client_id'] as int?;
-        final targetClientId = oldClientId != null ? (oldToNewClientIds[oldClientId] ?? oldClientId) : null;
-
-        final cleanRow = Map<String, Object?>.from(row)
-          ..remove('id')
-          ..['client_id'] = targetClientId;
-        if (await _reminderExists(txn, cleanRow)) continue;
-        await txn.insert('reminders', cleanRow);
-        rCount++;
-      }
     });
 
-    return ImportResult(
-      clientsRestored: cCount,
-      consultationsRestored: conCount,
-      remindersRestored: rCount,
-    );
+    return ImportResult(clientsRestored: cCount);
   }
 
   Future<Map<String, int>> getRecordCounts() async {
     final db = await _db;
     final cRes = await db.rawQuery('SELECT COUNT(*) as count FROM clients WHERE is_archived = 0');
-    final conRes = await db.rawQuery('SELECT COUNT(*) as count FROM consultations');
-    final rRes = await db.rawQuery('SELECT COUNT(*) as count FROM reminders WHERE is_done = 0');
 
     return {
       'clients': (cRes.first['count'] as num?)?.toInt() ?? 0,
-      'consultations': (conRes.first['count'] as num?)?.toInt() ?? 0,
-      'reminders': (rRes.first['count'] as num?)?.toInt() ?? 0,
     };
   }
 }

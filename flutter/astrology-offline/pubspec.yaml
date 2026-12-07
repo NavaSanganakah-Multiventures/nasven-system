@@ -1,7 +1,7 @@
 name: nasven_astrology_offline
 description: NASVEN Jyotish — fully offline chart app for practising astrologers.
 publish_to: none
-version: 0.10.0+12
+version: 0.11.0+13
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
@@ -16,9 +16,6 @@ dependencies:
   astro_ephemeris: ^0.1.0
   # AES-GCM + PBKDF2 for the encrypted backup envelope (Rule 02 / Rule 17).
   cryptography: ^2.7.0
-  # Local reminder alarms — on-device only, never a push service (Rule 17).
-  flutter_local_notifications: ^19.0.0
-  timezone: ^0.10.0
 
 dev_dependencies:
   flutter_test:

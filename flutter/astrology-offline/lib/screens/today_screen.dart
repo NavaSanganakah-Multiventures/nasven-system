@@ -1,25 +1,20 @@
-// "आज" डैशबोर्ड — ऐप खोलते ही दिन की योजना: बैठकें, बकाया, दक्षिणा, जन्मदिन।
-// गणना का नियम lib/data/today_summary.dart में, टाइलें lib/widgets/today_tiles.dart में।
-
-import 'dart:async';
+// "आज" टैब — आज का पंचांग और आगामी जन्मदिन। CRM हटाने के बाद (v0.11)
+// यहाँ बैठक/बकाया/दक्षिणा जैसी कोई व्यावसायिक बात नहीं है: सिर्फ़ ज्योतिष।
+// जन्मदिन का नियम lib/data/today_summary.dart में है; पंचांग engine से आता है।
 
 import 'package:flutter/material.dart';
 
 import '../data/client.dart';
 import '../data/client_repository.dart';
-import '../data/consultation.dart';
-import '../data/consultation_client_repository.dart';
-import '../data/reminder.dart';
 import '../data/today_summary.dart';
-import '../notifications/reminder_sync.dart';
+import '../engine/muhurta.dart';
+import '../engine/panchang.dart';
 import '../theme/app_theme.dart';
 import '../theme/design_tokens.dart';
-import '../widgets/today_rows.dart';
 import '../widgets/today_tiles.dart';
 import 'chart_screen.dart';
-import 'client_detail_screen.dart';
 import 'client_form_screen.dart';
-import 'reminders_screen.dart';
+import 'panchang_calendar_screen.dart';
 
 const List<String> _weekdays = <String>[
   'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार', 'रविवार',
@@ -42,11 +37,19 @@ class TodayScreen extends StatefulWidget {
 
 class _TodayScreenState extends State<TodayScreen> {
   final ClientRepository _clients = ClientRepository();
-  final ConsultationClientRepository _crm = ConsultationClientRepository();
 
   TodaySummary? _summary;
+  PanchangDetail? _panchang;
+  MuhurtaResult? _muhurta;
   bool _loading = true;
   String? _error;
+
+  /// पंचांग का स्थान। तिथि/नक्षत्र पूरे भारत में लगभग एक से होते हैं;
+  /// सूर्योदय आदि में मिनटों का अंतर आता है, इसलिए स्थान साथ लिखा है और
+  /// पूरे विवरण के लिए पंचांग-टैब (अपने शहर सहित) खुलता है।
+  static const double _lat = 23.1765; // उज्जैन
+  static const double _lon = 75.7885;
+  static const double _tz = 5.5;
 
   @override
   void initState() {
@@ -64,25 +67,27 @@ class _TodayScreenState extends State<TodayScreen> {
     if (showSpinner && mounted) setState(() => _loading = true);
     try {
       final DateTime now = DateTime.now();
-      final List<Client> all = <Client>[
-        ...await _clients.getClients(),
-        ...await _clients.getClients(showArchived: true),
-      ];
-      final List<Consultation> monthConsultations =
-          await _crm.getConsultationsBetween(
-        TodaySummary.dateKey(DateTime(now.year, now.month, 1)),
-        TodaySummary.dateKey(now),
+      final List<Client> clients = await _clients.getClients();
+
+      // पंचांग-कैलेंडर वाला ही नियम: दिन सूर्योदय से शुरू होता है, और
+      // 06:00 स्थानीय समय उसका स्थिर मान है (panchang_calendar_screen)।
+      final DateTime localSix = DateTime(now.year, now.month, now.day, 6);
+      final PanchangDetail panchang = PanchangEngine.calculatePanchang(
+        utcTime: localSix.subtract(
+          Duration(minutes: (_tz * 60).round()),
+        ),
+        latitude: _lat,
+        longitude: _lon,
+        tzOffsetHours: _tz,
       );
-      final List<Reminder> openReminders = await _crm.getReminders();
-      final TodaySummary summary = TodaySummary.build(
-        today: now,
-        clients: all,
-        consultations: monthConsultations,
-        openReminders: openReminders,
-      );
+      final MuhurtaResult? muhurta = _muhurtaFor(now, panchang);
+
+      final TodaySummary summary = TodaySummary.build(today: now, clients: clients);
       if (!mounted) return;
       setState(() {
         _summary = summary;
+        _panchang = panchang;
+        _muhurta = muhurta;
         _error = null;
       });
     } catch (_) {
@@ -90,6 +95,22 @@ class _TodayScreenState extends State<TodayScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  MuhurtaResult? _muhurtaFor(DateTime day, PanchangDetail p) {
+    final DateTime? sunrise = _parse(day, p.sunriseTime);
+    final DateTime? sunset = _parse(day, p.sunsetTime);
+    if (sunrise == null || sunset == null || !sunset.isAfter(sunrise)) return null;
+    return MuhurtaEngine.calculate(date: day, sunrise: sunrise, sunset: sunset);
+  }
+
+  static DateTime? _parse(DateTime day, String hhmm) {
+    final List<String> parts = hhmm.split(':');
+    if (parts.length < 2) return null;
+    final int? h = int.tryParse(parts[0].trim());
+    final int? m = int.tryParse(parts[1].trim());
+    if (h == null || m == null) return null;
+    return DateTime(day.year, day.month, day.day, h, m);
   }
 
   Future<void> _openChart(Client? client) async {
@@ -100,32 +121,12 @@ class _TodayScreenState extends State<TodayScreen> {
     await _load(showSpinner: false);
   }
 
-  Future<void> _openDetail(int? clientId) async {
-    if (clientId == null) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ClientDetailScreen(clientId: clientId),
-      ),
-    );
-    await _load(showSpinner: false);
-  }
-
-  Future<void> _markDone(Reminder reminder) async {
-    if (reminder.id == null) return;
-    await _crm.setReminderDone(reminder.id!, true);
-    unawaited(ReminderSync().run());
-    await _load(showSpinner: false);
-  }
-
   @override
   Widget build(BuildContext context) {
     final TodaySummary? s = _summary;
     final DateTime day = s?.date ?? DateTime.now();
     final String dateLine =
         '${_weekdays[day.weekday - 1]} · ${day.day} ${_months[day.month - 1]} ${day.year}';
-    final String? countLine = s == null
-        ? null
-        : 'आज ${s.todayConsultations.length} बैठक · ${s.dueReminders.length} बकाया';
 
     return Scaffold(
       body: RefreshIndicator(
@@ -136,7 +137,7 @@ class _TodayScreenState extends State<TodayScreen> {
           children: <Widget>[
             HeroHeader(
               title: 'आज',
-              subtitle: countLine == null ? dateLine : '$dateLine\n$countLine',
+              subtitle: dateLine,
               trailing: IconButton(
                 tooltip: 'ताज़ा करें',
                 icon: const Icon(Icons.refresh, color: Colors.white),
@@ -187,40 +188,11 @@ class _TodayScreenState extends State<TodayScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          TodayStatsRow(summary: s),
-          TodaySection(
-            title: 'आज की बैठक',
-            emptyText:
-                s.todayConsultations.isEmpty ? 'आज कोई बैठक नहीं है।' : null,
-            children: <Widget>[
-              for (final Consultation c in s.todayConsultations)
-                TodayConsultationTile(
-                  summary: s,
-                  consultation: c,
-                  onTap: () => _openChart(s.clientsById[c.clientId]),
-                ),
-            ],
-          ),
-          TodaySection(
-            title: 'बकाया स्मरण',
-            emptyText: s.dueReminders.isEmpty
-                ? 'कुछ भी बकाया नहीं — सब शांत है।'
-                : null,
-            children: <Widget>[
-              for (final Reminder r in s.dueReminders)
-                TodayReminderTile(
-                  summary: s,
-                  reminder: r,
-                  isDue: true,
-                  onTap: () => _openDetail(r.clientId),
-                  onToggleDone: () => _markDone(r),
-                ),
-            ],
-          ),
+          _panchangCard(),
           TodaySection(
             title: 'आगामी जन्मदिन (7 दिन)',
             emptyText: s.upcomingBirthdays.isEmpty
-                ? 'अगले 7 दिनों में कोई जन्मदिन नहीं।'
+                ? 'अगले 7 दिनों में किसी जातक का जन्मदिन नहीं है।'
                 : null,
             children: <Widget>[
               for (final UpcomingBirthday b in s.upcomingBirthdays)
@@ -230,24 +202,56 @@ class _TodayScreenState extends State<TodayScreen> {
                 ),
             ],
           ),
-          TodaySection(
-            title: 'अगले 7 दिनों के स्मरण',
-            emptyText: s.upcomingReminders.isEmpty
-                ? 'अगले 7 दिनों में कोई स्मरण नहीं।'
-                : null,
-            children: <Widget>[
-              for (final Reminder r in s.upcomingReminders)
-                TodayReminderTile(
-                  summary: s,
-                  reminder: r,
-                  isDue: false,
-                  onTap: () => _openDetail(r.clientId),
-                  onToggleDone: null,
-                ),
-            ],
-          ),
           const SizedBox(height: AppSpace.xl),
           _quickActions(),
+        ],
+      ),
+    );
+  }
+
+  Widget _panchangCard() {
+    final PanchangDetail? p = _panchang;
+    if (p == null) return const SizedBox.shrink();
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: AppSpace.card,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text('आज का पंचांग · उज्जैन', style: AppType.text.titleMedium),
+            const SizedBox(height: AppSpace.sm),
+            _row('तिथि', '${p.tithiName} (${p.paksha} पक्ष · ${p.tithiNumber})'),
+            _row('नक्षत्र', '${p.nakshatraName} (पद ${p.pada})'),
+            _row('योग', p.yogaName),
+            _row('करण', p.karanaName),
+            _row('सूर्योदय', p.sunriseTime),
+            _row('सूर्यास्त', p.sunsetTime),
+            _row('राहु काल', _muhurta?.rahuKaal.range ?? '—'),
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              'स्थान बदलकर पूरा पंचांग पंचांग-टैब में देखें।',
+              style: AppType.text.bodySmall
+                  ?.copyWith(color: colors.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _row(String label, String value) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: <Widget>[
+          Text(label,
+              style: AppType.text.bodyMedium
+                  ?.copyWith(color: colors.onSurfaceVariant)),
+          Text(value, style: AppType.text.bodyMedium),
         ],
       ),
     );
@@ -261,12 +265,12 @@ class _TodayScreenState extends State<TodayScreen> {
             onPressed: () async {
               await Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                    builder: (_) => const RemindersScreen()),
+                    builder: (_) => const PanchangCalendarScreen()),
               );
               await _load(showSpinner: false);
             },
-            icon: const Icon(Icons.notifications_active_outlined),
-            label: const Text('सभी स्मरण'),
+            icon: const Icon(Icons.calendar_month_outlined),
+            label: const Text('पंचांग कैलेंडर'),
           ),
         ),
         const SizedBox(width: AppSpace.sm),

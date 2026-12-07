@@ -1,8 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- Reminder alarms are local. No INTERNET permission on purpose (Rule 17). -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- No INTERNET permission on purpose (Rule 17), and no notification
+         permission either: the CRM reminder alarms were removed in v0.11. -->
     <!-- The app answers "No" to the Play advertising-ID question. This line makes
          that true even if a future dependency tries to add the permission through
          its own library manifest: the merge is forced to drop it. -->
@@ -39,21 +38,6 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <!-- Re-arms the scheduled reminders after a reboot or an app update,
-             so an alarm is never silently lost. -->
-        <receiver
-            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
-            android:exported="false" />
-        <receiver
-            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED"/>
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
-                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
-                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
-            </intent-filter>
-        </receiver>
         <!-- Hands a rendered PDF to the share sheet (WhatsApp, mail, files).
              Only the report cache directory is exposed. -->
         <provider

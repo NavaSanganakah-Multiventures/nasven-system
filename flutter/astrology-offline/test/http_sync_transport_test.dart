@@ -122,19 +122,4 @@ void main() {
     expect(row['is_archived'], 0);
   });
 
-  test('remoteToConsultationRow marks deleted tombstones cancelled', () {
-    const env = SyncEnvelope(
-      id: '550e8400-e29b-41d4-a716-446655440009',
-      table: 'consultations',
-      orgId: 'org-1',
-      createdAt: '2026-11-30T04:00:00Z',
-      updatedAt: '2026-11-30T05:00:00Z',
-      isDeleted: true,
-      payload: {'fee_paise': 110000, 'held_on': '2026-11-30'},
-    );
-    final row = remoteToConsultationRow(env, 42);
-    expect(row['client_id'], 42);
-    expect(row['status'], 'cancelled');
-    expect(row['fee_paise'], 110000);
-  });
 }
