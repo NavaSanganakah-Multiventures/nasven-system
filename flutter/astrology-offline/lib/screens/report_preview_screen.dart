@@ -1,7 +1,10 @@
 // Report Preview and Printing screen for NASVEN Jyotish Offline.
 // Rule 12 & Rule 17 compliant.
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../data/app_database.dart';
 import '../data/client.dart';
 import '../engine/chart_calculator.dart';
@@ -11,6 +14,8 @@ import '../report/platform_printer.dart';
 import '../report/report_actions.dart';
 import '../report/report_file_name.dart';
 import '../report/report_generator.dart';
+import '../theme/design_tokens.dart';
+import '../widgets/report_web_preview.dart';
 
 class ReportPreviewScreen extends StatefulWidget {
   const ReportPreviewScreen({super.key, required this.client});
@@ -71,12 +76,14 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
         moonNirayanaLon: moonLon,
       );
 
+      final String fontFaceCss = await _loadFontFaceCss();
       final html = ReportGenerator.generateHtml(
         client: widget.client,
         profile: prof,
         chart: chart,
         panchang: panchang,
         dasha: dasha,
+        fontFaceCss: fontFaceCss,
       );
 
       if (mounted) {
@@ -96,6 +103,34 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
   /// One safe, Devanagari-aware base name for print, PDF share and HTML save.
   String get _fileBase =>
       ReportFileName.build(clientName: widget.client.name, on: DateTime.now());
+
+  /// Bundled faces as base64 @font-face, so the preview (and the saved
+  /// HTML file) renders in the app's own Rozha One/Hind typefaces — the
+  /// same faces the native print adapter injects for the PDF. Any asset
+  /// failure degrades to system fonts instead of breaking the report.
+  Future<String> _loadFontFaceCss() async {
+    const List<(String, String, int)> faces = <(String, String, int)>[
+      ('Rozha One', 'assets/fonts/RozhaOne-Regular.ttf', 400),
+      ('Hind', 'assets/fonts/Hind-Regular.ttf', 400),
+      ('Hind', 'assets/fonts/Hind-Medium.ttf', 500),
+      ('Hind', 'assets/fonts/Hind-SemiBold.ttf', 600),
+    ];
+    final StringBuffer sb = StringBuffer();
+    try {
+      for (final (String family, String path, int weight) in faces) {
+        final ByteData bytes = await rootBundle.load(path);
+        final String b64 = base64Encode(bytes.buffer.asUint8List());
+        sb.writeln(
+          "@font-face{font-family:'$family';"
+          "src:url(data:font/ttf;base64,$b64) format('truetype');"
+          "font-weight:$weight;font-style:normal;}",
+        );
+      }
+    } catch (_) {
+      return '';
+    }
+    return sb.toString();
+  }
 
   Future<void> _handlePrint() async {
     final html = _html;
@@ -167,6 +202,8 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                     const SizedBox(height: 16),
                     _buildActionButtons(),
                     const SizedBox(height: 16),
+                    _buildPreviewCard(),
+                    const SizedBox(height: 16),
                     _buildPreviewDetails(),
                   ],
                 ),
@@ -176,10 +213,11 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
   Widget _buildHeaderCard() {
     return Card(
       elevation: 0,
-      color: const Color(0xFF8A6D3B).withAlpha(15),
+      color: Theme.of(context).colorScheme.secondaryContainer.withAlpha(90),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: const Color(0xFF8A6D3B).withAlpha(40)),
+        side: BorderSide(
+            color: Theme.of(context).colorScheme.secondary.withAlpha(80)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -210,6 +248,36 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
         onSharePdf: _handleSharePdf,
         onSaveHtml: _handleSaveHtml,
       );
+
+  /// The actual report HTML in a WebView — what the PDF will look like,
+  /// instead of a text summary that never matched the printout.
+  Widget _buildPreviewCard() {
+    final String? html = _html;
+    if (html == null) return const SizedBox.shrink();
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text('प्रीव्यू — PDF ऐसा ही दिखेगा', style: AppType.text.titleSmall),
+            const SizedBox(height: AppSpace.xs),
+            Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: colors.outlineVariant),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: ReportWebPreview(html: html),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _buildPreviewDetails() {
     final chart = _chart;

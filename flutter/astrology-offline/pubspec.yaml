@@ -16,6 +16,9 @@ dependencies:
   astro_ephemeris: ^0.1.0
   # AES-GCM + PBKDF2 for the encrypted backup envelope (Rule 02 / Rule 17).
   cryptography: ^2.7.0
+  # Report preview only (renders the same HTML the print adapter gets).
+  # Loads data: URLs, never the network — the app stays offline.
+  webview_flutter: ^4.10.0
 
 dev_dependencies:
   flutter_test:
@@ -29,6 +32,12 @@ flutter:
   assets:
     - lib/data/schema.sql
     - assets/data/cities.tsv
+    # Same files as the `fonts:` families below, listed as assets too so the
+    # report preview can embed them (base64 @font-face) via rootBundle.
+    - assets/fonts/RozhaOne-Regular.ttf
+    - assets/fonts/Hind-Regular.ttf
+    - assets/fonts/Hind-Medium.ttf
+    - assets/fonts/Hind-SemiBold.ttf
   # "नक्षत्र-रात" typography (OFL-1.1, see assets/fonts/*-OFL.txt):
   # Rozha One carries Devanagari display headlines; Hind carries body text.
   # Bundled (not fetched) — the app stays fully offline.
