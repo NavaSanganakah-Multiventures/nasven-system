@@ -1,0 +1,60 @@
+# NASVEN Jyotish (offline Flutter app) — quality gate only.
+#
+# The Play deploy workflow (.github/workflows/deploy-astrology-play.yml)
+# runs `flutter analyze` + `flutter test` too, but only after a merge to
+# main, when it is already too late to stop a broken build cheaply. This
+# workflow runs the same two gates on every pull request that touches the
+# app, so a red flutter check blocks the merge instead of discovering the
+# failure inside the release pipeline. It deploys nothing and needs no
+# secrets.
+
+name: Flutter — Jyotish Offline Check
+
+on:
+  pull_request:
+    paths:
+      - 'flutter/astrology-offline/**'
+      - '.github/workflows/flutter-offline-check.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'flutter/astrology-offline/**'
+      - '.github/workflows/flutter-offline-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flutter-offline-check-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: flutter/astrology-offline
+
+jobs:
+  analyze-and-test:
+    name: flutter analyze + test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Analyse
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
