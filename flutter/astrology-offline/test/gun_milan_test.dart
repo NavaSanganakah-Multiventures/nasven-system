@@ -92,6 +92,12 @@ void main() {
       expect(_koota(_match(_inNakshatra('moon', 'चन्द्र', 2), _inNakshatra('moon', 'चन्द्र', 1)), 'गण'), 5);
       expect(_koota(_match(_inNakshatra('moon', 'चन्द्र', 3), _inNakshatra('moon', 'चन्द्र', 1)), 'गण'), 0);
     });
+
+    test('Manushya-Rakshasa scores one (the missing point)', () {
+      // Bharani (2, Manushya) with Krittika (3, Rakshasa), both directions.
+      expect(_koota(_match(_inNakshatra('moon', 'चन्द्र', 2), _inNakshatra('moon', 'चन्द्र', 3)), 'गण'), 1);
+      expect(_koota(_match(_inNakshatra('moon', 'चन्द्र', 3), _inNakshatra('moon', 'चन्द्र', 2)), 'गण'), 1);
+    });
   });
 
   group('Yoni', () {
@@ -107,6 +113,27 @@ void main() {
       expect(GunMilanEngine.yoniNameForNakshatra(23), 'सिंह'); // Dhanishta
       expect(GunMilanEngine.yoniNameForNakshatra(24), 'अश्व'); // Shatabhisha
       expect(GunMilanEngine.yoniNameForNakshatra(27), 'गज'); // Revati
+    });
+
+    test('Shwana-Mriga are sworn enemies (zero) and Horse-Serpent friends (three)', () {
+      // Ardra (6, dog) with Anuradha (17, deer): enemy pair.
+      expect(_koota(_match(_inNakshatra('moon', 'चन्द्र', 6), _inNakshatra('moon', 'चन्द्र', 17)), 'योनि'), 0);
+      // Ashwini (1, horse) with Rohini (4, serpent): friendly pair.
+      expect(_koota(_match(_inNakshatra('moon', 'चन्द्र', 1), _inNakshatra('moon', 'चन्द्र', 4)), 'योनि'), 3);
+    });
+
+    test('nadi follows the six-nakshatra cycle', () {
+      int nadiScore(int boyNak, int girlNak) =>
+          _koota(_match(_inNakshatra('moon', 'चन्द्र', boyNak), _inNakshatra('moon', 'चन्द्र', girlNak)), 'नाड़ी');
+      // Hasta (13) is Adi like Ashwini (1): same nadi, zero.
+      expect(nadiScore(13, 1), 0);
+      // Hasta (Adi) with Bharani (2, Madhya): full points.
+      expect(nadiScore(13, 2), 8);
+      // Revati (27) is Antya like Krittika (3): zero.
+      expect(nadiScore(27, 3), 0);
+      // Swati (15) is Antya, not Adi: zero with Revati, full with Hasta.
+      expect(nadiScore(15, 27), 0);
+      expect(nadiScore(15, 13), 8);
     });
 
     test('same yoni is four and an enemy pair is zero', () {
