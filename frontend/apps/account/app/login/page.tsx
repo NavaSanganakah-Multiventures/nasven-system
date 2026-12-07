@@ -47,7 +47,20 @@ function LoginForm() {
   const [otp, setOtp] = useState('');
   const [otpBusy, setOtpBusy] = useState(false);
   const [otpError, setOtpError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(() => {
+    // Apps hand off to this form with ?reason=… (session expired, login
+    // required, logged out): say why the person is looking at it again.
+    switch (params.get('reason')) {
+      case 'session_expired':
+        return 'आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।';
+      case 'login_required':
+        return 'इस पृष्ठ को देखने के लिए लॉगिन आवश्यक है।';
+      case 'logged_out':
+        return 'आप सफलतापूर्वक लॉगआउट हो गए हैं।';
+      default:
+        return null;
+    }
+  });
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -244,6 +257,12 @@ function LoginForm() {
           {redirectUri ? null : (
             <span className="block text-alert-400">वापसी का पता मान्य नहीं था, अनदेखा किया गया।</span>
           )}
+        </p>
+      ) : null}
+
+      {notice ? (
+        <p className="mb-4 rounded-lg border border-signal-500/30 bg-signal-500/10 px-3 py-2 text-xs text-signal-300">
+          {notice}
         </p>
       ) : null}
 

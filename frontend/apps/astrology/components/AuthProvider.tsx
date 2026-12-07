@@ -13,6 +13,7 @@ import {
 } from 'react';
 import {
   AUTH_EVENT,
+  buildLoginUrl,
   getAccessToken,
   getRefreshToken,
   getStoredUser,
@@ -158,7 +159,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // on /dashboard — the page stayed until a manual reload).
     void doLogout();
     if (typeof window !== 'undefined') {
-      window.location.replace('/login?reason=logged_out');
+      // The login screen itself lives on the account app now.
+      window.location.replace(buildLoginUrl(undefined, 'logged_out'));
     }
   }, []);
 

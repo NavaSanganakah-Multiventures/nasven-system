@@ -4,9 +4,8 @@
 
 import { useEffect, useState, FormEvent } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { fetchMe } from '@/lib/auth';
-import { getAccessToken, getRefreshToken } from '@/lib/api-client';
+import { buildLoginUrl, getAccessToken, getRefreshToken } from '@/lib/api-client';
 import { deleteKundli, listKundlis, saveKundli } from '@/lib/tools';
 import { listMyConsultations, type AppointmentRecord } from '@/lib/consultations';
 import { useAuth } from '@/components/AuthProvider';
@@ -17,7 +16,6 @@ import SavedKundlisSection from '@/components/SavedKundlisSection';
 import type { MeResult, SavedKundli } from '@/lib/types';
 
 export default function DashboardPage() {
-  const router = useRouter();
   const { isLoggedIn, isAuthReady, isAuthChecking, refreshUser } = useAuth();
   // A session check that is still running is not a logged-out state.
   const authSettled = isAuthReady && !isAuthChecking;
@@ -59,7 +57,7 @@ export default function DashboardPage() {
       // not a logout. Bouncing here is what produced the "login -> dashboard
       // -> login again" loop; offer a retry instead.
       if (!getAccessToken() && !getRefreshToken()) {
-        router.replace('/login?next=/dashboard&reason=login_required');
+        window.location.replace(buildLoginUrl('/dashboard', 'login_required'));
       }
       return;
     }
@@ -78,7 +76,7 @@ export default function DashboardPage() {
     return () => {
       active = false;
     };
-  }, [authSettled, isLoggedIn, router]);
+  }, [authSettled, isLoggedIn]);
 
   const saveK = async (e: FormEvent) => {
     e.preventDefault();
