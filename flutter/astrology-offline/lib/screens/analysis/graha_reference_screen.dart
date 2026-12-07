@@ -37,7 +37,7 @@ class GrahaReferenceScreen extends StatelessWidget {
           for (final GrahaReference r in items) _GrahaCard(graha: r),
           if (grahaId == null) ...<Widget>[
             const SizedBox(height: AppSpace.md),
-            _NoteBlock(
+            const _NoteBlock(
               title: 'ग्रह-दिशा और दिग्बल दिशा एक नहीं हैं',
               body: 'ग्रह-दिशा वह दिक्-स्वामित्व है जो ज्योतिष-रत्नाकर देता है; '
                   'दिग्बल दिशा वह दिशा है जिसमें ग्रह बलवान होता है (बृहत् पराशर होरा '
