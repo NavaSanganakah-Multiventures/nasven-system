@@ -26,7 +26,7 @@ export default function AccountAuthRedirect({
     const url = buildAccountAuthUrl(path, {
       next: withReturnTo ? params.get('next') : null,
       reason: path === '/login' ? params.get('reason') : null,
-      defaultNext: path === '/register' ? '/dashboard' : undefined,
+      defaultNext: path === '/forgot-password' ? undefined : '/dashboard',
     });
     setHref(url);
     window.location.replace(url);
