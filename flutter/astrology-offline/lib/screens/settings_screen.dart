@@ -11,7 +11,6 @@ import 'gochar_calendar_screen.dart';
 import 'muhurta_finder_screen.dart';
 import 'panchang_calendar_screen.dart';
 import 'privacy_screen.dart';
-import 'reminders_screen.dart';
 import 'research/research_screen.dart';
 import 'setup_screen.dart';
 
@@ -157,14 +156,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: AppSpace.xs),
-          _tile(
-            icon: Icons.notifications_active_outlined,
-            title: 'स्मरण और फ़ॉलो-अप',
-            subtitle: 'जन्मदिन, वर्षगाँठ और परामर्श फ़ॉलो-अप',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const RemindersScreen()),
-            ),
-          ),
           const SizedBox(height: AppSpace.lg),
           _sectionLabel('नीति'),
           _tile(

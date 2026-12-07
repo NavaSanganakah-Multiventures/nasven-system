@@ -74,34 +74,10 @@ void main() {
             'updated_at': '2026-11-22T08:00:00Z',
           }
         ],
-        'consultations': [
-          {
-            'id': 1,
-            'client_id': 10,
-            'held_on': '2026-11-22',
-            'mode': 'call',
-            'subject': 'कैरियर परामर्श',
-            'fee_paise': 110000,
-            'created_at': '2026-11-22T08:30:00Z',
-          }
-        ],
-        'reminders': [
-          {
-            'id': 1,
-            'client_id': 10,
-            'due_on': '2026-11-25',
-            'kind': 'followup',
-            'note': 'कैरियर फ़ॉलो-अप',
-            'is_done': 0,
-            'created_at': '2026-11-22T08:30:00Z',
-          }
-        ],
       };
 
       expect(sampleBackup['app'], equals('nasven_jyotish'));
       expect(sampleBackup['clients'], hasLength(1));
-      expect(sampleBackup['consultations'], hasLength(1));
-      expect(sampleBackup['reminders'], hasLength(1));
     });
   });
 }

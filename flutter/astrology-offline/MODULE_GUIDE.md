@@ -51,17 +51,6 @@ Plan: `PLAN.md` in this folder.
 | Vimshottari Dasha Tab | `lib/screens/tabs/dasha_tab.dart` |
 | Vedic Panchang Tab | `lib/screens/tabs/panchang_tab.dart` |
 | Chart pipeline test suite | `test/chart_screen_test.dart` |
-| Consultation model (fee, mode, notes) | `lib/data/consultation.dart` |
-| Reminder model (followup, birthday) | `lib/data/reminder.dart` |
-| Consultation & reminder repository | `lib/data/consultation_client_repository.dart` |
-| Consultation entry form | `lib/screens/consultation_form_screen.dart` |
-| Reminders & followup hub (Settings → स्मरण) | `lib/screens/reminders_screen.dart` |
-| Reminder alarm policy (what rings, when) | `lib/notifications/reminder_schedule.dart` |
-| Local notification scheduler | `lib/notifications/notification_service.dart` |
-| Reminder → alarm sync (on start and on change) | `lib/notifications/reminder_sync.dart` |
-| Reminder schedule test suite | `test/reminder_schedule_test.dart` |
-| Client consultations card | `lib/widgets/client_consultations_card.dart` |
-| Consultation & reminder test suite | `test/consultation_client_test.dart` |
 | A4 HTML report & SVG Kundli generator | `lib/report/report_generator.dart` |
 | Native print adapter & local file saver | `lib/report/platform_printer.dart` |
 | Report preview screen | `lib/screens/report_preview_screen.dart` |
@@ -94,7 +83,7 @@ Plan: `PLAN.md` in this folder.
 | Research engine: mean elements, spashta rows, sky frame | `lib/engine/mean_elements.dart`, `graha_research.dart`, `sky_frame.dart`, `bright_stars.dart` |
 | Research screen + 3D sky map | `lib/screens/research/`, `lib/widgets/sky_map_painter.dart`, `lib/widgets/sky_map_view.dart` |
 | Research tests | `test/mean_elements_test.dart`, `test/graha_research_test.dart`, `test/sky_frame_test.dart`, `test/research_widget_test.dart` |
-| "आज" Dashboard (today's consultations, due follow-ups, month dakshina, upcoming birthdays/reminders) | `lib/screens/today_screen.dart`, `lib/data/today_summary.dart` |
+| "आज" tab (today's panchang at Ujjain + next-7-days birthdays; CRM removed in v0.11) | `lib/screens/today_screen.dart`, `lib/data/today_summary.dart`, `lib/widgets/today_tiles.dart` |
 | "आज" dashboard rule tests | `test/today_summary_test.dart` |
 | 6-Tab Bottom Navigation Shell (आज first) | `lib/screens/home_shell_screen.dart` |
 | Theme & Gochar tests | `test/theme_test.dart` |
@@ -198,7 +187,7 @@ first APK is built.
 4. **Backups are sealed, not plaintext.** AES-256-GCM under a PBKDF2 key from
    the user's passphrase; a wrong passphrase or a tampered file fails loudly
    instead of restoring half a client list.
-5. **Money in integer paise.** Guarded by a test.
+5. **Schema v3 removes the CRM layer.** The `consultations` and `reminders` tables are dropped by migration (and purged from the sync outbox); old backups restore their clients and ignore the CRM keys. CRM lives in its own app now — this app is charts only, and carries no notification permission or plugin.
 6. **No sync columns.** Guarded by a test, so nobody adds `server_id` by habit.
 7. **A birth edit invalidates the chart cache.** `ClientRepository.updateClient`
    marks the client's charts stale when `dob`, `tob`, `tz_offset`, `lat` or
@@ -215,8 +204,10 @@ first APK is built.
 ## Milestones
 
 - All 9 v1 milestones IMPLEMENTED and verified by tests (127 tests passing).
-- Reminder alarms: IMPLEMENTED — local notifications at 09:00 on the due date,
-  re-armed after reboot, rebuilt from the database on every start.
+- CRM removed in v0.11: consultations, fees ledger and reminder alarms are gone
+  (schema v3 migration drops both tables); business tracking lives in the
+  separate CRM app. The "आज" tab now shows the day's panchang and upcoming
+  birthdays only.
 - Rule 17 cloud sync: BUILT BUT HIDDEN — protocol, conflict law, run loop,
   SQLite outbox and HTTPS transport implemented and tested; the UI flag is off
   and the manifest has no INTERNET permission.
@@ -236,3 +227,4 @@ in-memory SQLite database.
 - `mobile/apps/<name>/` mirrors `frontend/apps/<name>/`; one app per folder.
 - File cap 250 lines, PR cap 400 lines and 8 files (Rule 12, Rule 14 §9.3).
 - No network calls in this app, ever.
+

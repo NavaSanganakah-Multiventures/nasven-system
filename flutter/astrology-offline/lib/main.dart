@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'data/app_database.dart';
 import 'data/city.dart';
 import 'data/chart_repository.dart';
-import 'notifications/reminder_sync.dart';
 import 'screens/home_shell_screen.dart';
 import 'screens/setup_screen.dart';
 import 'theme/app_theme.dart';
@@ -19,7 +18,6 @@ Future<void> main() async {
   try {
     final AstrologerProfile? profile = await AppDatabase.instance.loadProfile();
     await ChartRepository().markStaleForEngineChange();
-    unawaited(ReminderSync().run());
     await ThemeController.instance.load();
     runApp(JyotishApp(hasProfile: profile != null));
     // Warm the city index after the first frame so the first search in the

@@ -155,18 +155,16 @@ void main() {
       ],
     };
 
+    // The fixture still carries pre-v0.11 'consultations'/'reminders' keys
+    // on purpose: an old backup must restore its clients and quietly drop
+    // the CRM rows, never crash on tables that no longer exist.
     test('importing the same backup twice does not duplicate rows', () async {
       final BackupService service = BackupService(db);
       await service.importFromJsonMap(backup());
       final ImportResult second = await service.importFromJsonMap(backup());
 
       expect(second.clientsRestored, 1, reason: 'the existing client is updated');
-      expect(second.consultationsRestored, 0);
-      expect(second.remindersRestored, 0);
-
       expect(await _count(db, 'clients'), 1);
-      expect(await _count(db, 'consultations'), 1);
-      expect(await _count(db, 'reminders'), 1);
     });
   });
 }

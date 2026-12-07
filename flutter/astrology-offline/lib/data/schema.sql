@@ -1,10 +1,13 @@
--- NASVEN Jyotish Offline — schema v1
+-- NASVEN Jyotish Offline — schema v3
 -- Local SQLite on the device. No network, no server, no sync.
+--
+-- v3 removed the CRM layer (consultations + reminders tables dropped by
+-- migration in app_database.dart): CRM lives in its own app now; this app
+-- is charts only. Fresh installs never create those tables.
 --
 -- Conventions:
 --   * dates are TEXT, ISO-8601 ('YYYY-MM-DD'), times are TEXT 'HH:MM:SS'
 --   * instants are TEXT, ISO-8601 UTC with a Z suffix
---   * money is INTEGER, paise (never float)
 --   * deletes are soft: is_archived = 1
 
 PRAGMA foreign_keys = ON;
@@ -60,35 +63,6 @@ CREATE TABLE charts (
 );
 
 CREATE INDEX idx_charts_client ON charts(client_id);
-
-CREATE TABLE consultations (
-  id           INTEGER PRIMARY KEY AUTOINCREMENT,
-  client_id    INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
-  held_on      TEXT    NOT NULL,                 -- 'YYYY-MM-DD'
-  mode         TEXT    NOT NULL CHECK (mode IN ('call','whatsapp','person','other')),
-  subject      TEXT,
-  notes        TEXT,
-  fee_paise    INTEGER NOT NULL DEFAULT 0
-               CHECK (fee_paise >= 0 AND typeof(fee_paise) = 'integer'),
-  follow_up_on TEXT,
-  status       TEXT    NOT NULL DEFAULT 'done' CHECK (status IN ('planned','done','cancelled')),
-  created_at   TEXT    NOT NULL
-);
-
-CREATE INDEX idx_consult_client ON consultations(client_id, held_on DESC);
-CREATE INDEX idx_consult_follow ON consultations(follow_up_on) WHERE follow_up_on IS NOT NULL;
-
-CREATE TABLE reminders (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  client_id  INTEGER REFERENCES clients(id) ON DELETE CASCADE,
-  due_on     TEXT    NOT NULL,                   -- 'YYYY-MM-DD'
-  kind       TEXT    NOT NULL CHECK (kind IN ('birthday','anniversary','followup','muhurat','custom')),
-  note       TEXT,
-  is_done    INTEGER NOT NULL DEFAULT 0 CHECK (is_done IN (0,1)),
-  created_at TEXT    NOT NULL
-);
-
-CREATE INDEX idx_reminders_due ON reminders(is_done, due_on);
 
 CREATE TABLE reports (
   id               INTEGER PRIMARY KEY AUTOINCREMENT,

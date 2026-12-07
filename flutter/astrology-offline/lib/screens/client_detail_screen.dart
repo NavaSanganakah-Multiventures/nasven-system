@@ -3,12 +3,9 @@
 import 'package:flutter/material.dart';
 import '../data/client.dart';
 import '../data/client_repository.dart';
-import '../data/consultation_client_repository.dart';
 import '../data/geo_format.dart';
-import '../widgets/client_consultations_card.dart';
 import 'chart_screen.dart';
 import 'client_form_screen.dart';
-import 'consultation_form_screen.dart';
 import 'report_preview_screen.dart';
 
 class ClientDetailScreen extends StatefulWidget {
@@ -22,10 +19,7 @@ class ClientDetailScreen extends StatefulWidget {
 
 class _ClientDetailScreenState extends State<ClientDetailScreen> {
   final _repository = ClientRepository();
-  final _fees = ConsultationClientRepository();
   Client? _client;
-  int _totalFeesPaise = 0;
-  int _monthFeesPaise = 0;
   bool _loading = true;
 
   @override
@@ -38,18 +32,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
     setState(() => _loading = true);
     try {
       final c = await _repository.getClient(widget.clientId);
-      final int total = await _fees.getFeesForClient(widget.clientId);
-      final int month = await _fees.getFeesForClientThisMonth(
-        widget.clientId,
-        DateTime.now(),
-      );
-      if (mounted) {
-        setState(() {
-          _client = c;
-          _totalFeesPaise = total;
-          _monthFeesPaise = month;
-        });
-      }
+      if (mounted) setState(() => _client = c);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -89,21 +72,6 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
         title: Text(client.name),
         actions: [
           IconButton(
-            icon: const Icon(Icons.note_add_outlined),
-            tooltip: 'परामर्श जोड़ें',
-            onPressed: () async {
-              await Navigator.of(context).push<bool>(
-                MaterialPageRoute(
-                  builder: (_) => ConsultationFormScreen(
-                    clientId: client.id!,
-                    clientName: client.name,
-                  ),
-                ),
-              );
-              await _loadClient();
-            },
-          ),
-          IconButton(
             icon: const Icon(Icons.edit_outlined),
             tooltip: 'विवरण सुधारें',
             onPressed: () async {
@@ -132,8 +100,6 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
           const SizedBox(height: 16),
           _buildActionButtons(client),
           const SizedBox(height: 12),
-          _buildFeeCard(),
-          const SizedBox(height: 12),
           _buildInfoSection('पारिवारिक विवरण', [
             _buildInfoRow('पिता का नाम', client.fatherName ?? '—'),
             _buildInfoRow('माता का नाम', client.motherName ?? '—'),
@@ -160,8 +126,6 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
               ),
             ]),
           ],
-          const SizedBox(height: 12),
-          ClientConsultationsCard(client: client),
         ],
       ),
     );
@@ -253,45 +217,6 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildFeeCard() {
-    final ColorScheme colors = Theme.of(context).colorScheme;
-    final String total = (_totalFeesPaise / 100).toStringAsFixed(0);
-    final String month = (_monthFeesPaise / 100).toStringAsFixed(0);
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: colors.outline),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Icon(Icons.receipt_long_outlined, color: colors.secondary),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'दक्षिणा / शुल्क',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'कुल: ₹$total · इस माह: ₹$month',
-                    style:
-                        TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 

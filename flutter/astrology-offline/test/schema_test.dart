@@ -1,5 +1,5 @@
-// Guards the two things a future edit can quietly break:
-// the set of tables, and the rule that money is stored as integer paise.
+// Guards the things a future edit can quietly break:
+// the set of tables, and that the removed CRM tables stay removed.
 
 import 'dart:io';
 
@@ -25,11 +25,11 @@ void main() {
         )
         .toList();
 
-    expect(created.length, 6, reason: 'six tables, got: $created');
+    expect(created.length, 4, reason: 'four tables, got: $created');
     expect(created, containsAll(<String>['astrologer_profile', 'charts']));
   });
 
-  test('schema declares every v1 table', () {
+  test('schema declares every table', () {
     final tables = RegExp(
       r'CREATE TABLE\s+(\w+)',
       caseSensitive: false,
@@ -41,8 +41,6 @@ void main() {
         'astrologer_profile',
         'clients',
         'charts',
-        'consultations',
-        'reminders',
         'reports',
       ]),
     );
@@ -71,25 +69,16 @@ void main() {
     }
   });
 
-  test('a fractional fee cannot be stored', () {
-    // SQLite INTEGER affinity stores 125.5 as REAL, so a plain >= 0 check is
-    // not enough; the column guards typeof() as well.
-    expect(
-      schema.contains("typeof(fee_paise) = 'integer'"),
-      isTrue,
-      reason: 'fee_paise must reject REAL values, not only negatives',
-    );
-  });
-
-  test('money is integer paise, never a float', () {
-    expect(schema.contains('fee_paise    INTEGER'), isTrue);
-    expect(
-      RegExp(
-        r'fee\w*\s+(REAL|FLOAT|DOUBLE)',
-        caseSensitive: false,
-      ).hasMatch(schema),
-      isFalse,
-    );
+  test('the CRM tables stay removed', () {
+    // CRM (consultations + reminders) moved to its own app in v0.11;
+    // schema v3 must not quietly grow them back.
+    for (final crm in <String>['consultations', 'reminders']) {
+      expect(
+        schema.toLowerCase().contains('create table $crm'),
+        isFalse,
+        reason: '$crm must stay out of the chart app',
+      );
+    }
   });
 
   test('charts carry an engine version and a stale flag', () {

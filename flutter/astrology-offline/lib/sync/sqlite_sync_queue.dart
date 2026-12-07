@@ -192,22 +192,12 @@ class SqliteSyncQueue implements SyncQueue {
 
   @override
   Future<bool> isMoneyBearing(SyncEnvelope remote) async {
-    // Phase D1: only Vedic consultation fees are money-bearing. The retired
-    // `books_invoices` target is no longer a valid sync table.
-    if (remote.table != 'consultations') return false;
-    final remoteFee = (remote.payload['fee_paise'] as num?)?.toInt() ?? 0;
-    if (remoteFee > 0) return true;
-    final db = await _db;
-    final rows = await db.query(
-      'sync_outbox',
-      columns: const ['payload_json'],
-      where: 'id = ? AND table_name = ?',
-      whereArgs: [remote.id, remote.table],
-      limit: 1,
-    );
-    if (rows.isEmpty) return false;
-    final localPayload = jsonDecode(rows.first['payload_json'] as String) as Map;
-    return ((localPayload['fee_paise'] as num?)?.toInt() ?? 0) > 0;
+    // No money-bearing table exists in this app anymore: consultation fees
+    // went with the CRM layer (schema v3), and the retired `books_invoices`
+    // target is not a valid sync table either. The conflict law can still
+    // flag a table as money-bearing via its own registry (tests do), but
+    // the queue itself never treats a row as money.
+    return false;
   }
 
   @override

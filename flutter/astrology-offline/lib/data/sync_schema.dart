@@ -73,19 +73,6 @@ Future<void> backfillSyncOutbox(DatabaseExecutor db) async {
   final orgId = (rawOrg != null && rawOrg.trim().isNotEmpty) ? rawOrg.trim() : 'unassigned';
   final now = DateTime.now().toUtc().toIso8601String();
 
-  final clientSyncIds = <int, String>{};
-  final existingMapRows = await db.query(
-    'sync_outbox',
-    columns: const ['id', 'local_row_id'],
-    where: 'table_name = ? AND local_row_id IS NOT NULL',
-    whereArgs: const ['clients'],
-  );
-  for (final r in existingMapRows) {
-    final lid = (r['local_row_id'] as num?)?.toInt();
-    final uuid = r['id'] as String?;
-    if (lid != null && uuid != null) clientSyncIds[lid] = uuid;
-  }
-
   final clients = await db.rawQuery('''
     SELECT c.* FROM clients c
     WHERE NOT EXISTS (
@@ -95,7 +82,6 @@ Future<void> backfillSyncOutbox(DatabaseExecutor db) async {
   for (final c in clients) {
     final id = (c['id'] as num).toInt();
     final uuid = generateUuidV4();
-    clientSyncIds[id] = uuid;
     final payload = Map<String, Object?>.from(c)..remove('id');
     final createdAt = (c['created_at'] as String?) ?? now;
     final updatedAt = (c['updated_at'] as String?) ?? createdAt;
@@ -112,33 +98,4 @@ Future<void> backfillSyncOutbox(DatabaseExecutor db) async {
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
-  for (final table in const ['consultations', 'reminders']) {
-    final rows = await db.rawQuery('''
-      SELECT t.* FROM $table t
-      WHERE NOT EXISTS (
-        SELECT 1 FROM sync_outbox o WHERE o.table_name = '$table' AND o.local_row_id = t.id
-      )
-    ''');
-    for (final row in rows) {
-      final id = (row['id'] as num).toInt();
-      final clientId = (row['client_id'] as num?)?.toInt();
-      final clientSyncId = clientId != null ? clientSyncIds[clientId] : null;
-      final payload = <String, Object?>{
-        ...Map<String, Object?>.from(row)..remove('id'),
-        if (clientSyncId != null) 'client_sync_id': clientSyncId,
-      };
-      final createdAt = (row['created_at'] as String?) ?? now;
-      await db.insert('sync_outbox', <String, Object?>{
-        'id': generateUuidV4(),
-        'table_name': table,
-        'local_row_id': id,
-        'org_id': orgId,
-        'created_at': createdAt,
-        'updated_at': createdAt,
-        'sync_status': 'PENDING',
-        'is_deleted': 0,
-        'payload_json': jsonEncode(payload),
-      }, conflictAlgorithm: ConflictAlgorithm.ignore);
-    }
-  }
 }
