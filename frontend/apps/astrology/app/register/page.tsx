@@ -109,11 +109,13 @@ export default function RegisterPage() {
             <label className="block">
               <span className="mb-1 block text-xs text-slate-400">सत्यापन कोड</span>
               <input
-                className={inputCls}
+                className={`${inputCls} tracking-[0.2em]`}
                 value={otp}
-                onChange={(e) => setOtp(e.target.value)}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
                 inputMode="numeric"
                 autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
                 required
               />
             </label>

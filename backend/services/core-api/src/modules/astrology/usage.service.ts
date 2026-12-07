@@ -47,7 +47,18 @@ export function generateApiKey(): string {
   return 'ak_' + crypto.randomBytes(32).toString('hex');
 }
 
-/** Client IP resolution behind Caddy (no third-party header dependency). */
+/**
+ * Client IP resolution behind Cloudflare + Caddy.
+ * Order matches core/security/ip-guard extractClientIp: cf-connecting-ip
+ * (set by Cloudflare itself, not client-spoofable) first, then x-real-ip,
+ * then the first X-Forwarded-For hop. Trusting XFF first let any guest
+ * rotate a fake header value and evade the anonymous daily limit entirely.
+ */
 export function resolveIpAddress(c: { req: { header(name: string): string | undefined } }): string {
-  return c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || c.req.header('x-real-ip') || 'unknown';
+  return (
+    c.req.header('cf-connecting-ip')?.trim() ||
+    c.req.header('x-real-ip')?.trim() ||
+    c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
+    'unknown'
+  );
 }

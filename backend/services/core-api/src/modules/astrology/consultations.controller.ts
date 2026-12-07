@@ -6,6 +6,7 @@
 
 import type { Context } from 'hono';
 import { CryptoEngine } from '../../core/security/crypto';
+import { checkUserSession } from '../../middlewares/session-guard';
 import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
 import {
   APPOINTMENT_SOURCE_CHANNELS,
@@ -23,15 +24,24 @@ import {
   resolveConsultOrgId,
   trackAppointment,
 } from './consultations.service';
+import { resolveIpAddress } from './usage.service';
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
 
-function optionalUserId(c: Context): string | null {
+/**
+ * Optional identity for guest-capable endpoints. A presented token must pass
+ * the same session guard as every other Bearer route (session-guard rule): a
+ * signature-only check would link bookings to accounts whose session was
+ * revoked or logged out. Any failure degrades to guest, never an error.
+ */
+async function optionalUserId(c: Context): Promise<string | null> {
   const authHeader = c.req.header('Authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
   try {
-    return CryptoEngine.verifyAccessToken(authHeader.split(' ')[1]).userId;
+    const payload = CryptoEngine.verifyAccessToken(authHeader.split(' ')[1]);
+    const session = await checkUserSession(payload);
+    return session.ok ? payload.userId : null;
   } catch {
     return null;
   }
@@ -124,7 +134,7 @@ export class AstrologyConsultationsController {
     try {
       const orgId = await resolveConsultOrgId();
       const appointment = await createAppointment(orgId, {
-        userId: optionalUserId(c),
+        userId: await optionalUserId(c),
         serviceSlug: typeof body.serviceSlug === 'string' ? body.serviceSlug : 'initial-callback',
         clientName,
         phone,
@@ -159,10 +169,7 @@ export class AstrologyConsultationsController {
     const phoneLast4 = (c.req.query('phoneLast4') || '').trim();
     if (!token) return failConsult(c, 400, 'TOKEN_REQUIRED', 'Appointment token is required.');
 
-    const clientIp =
-      c.req.header('cf-connecting-ip') ||
-      c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
-      'local';
+    const clientIp = resolveIpAddress(c);
     const tokenKey = `astro-track:${clientIp}:${token.toUpperCase()}`;
     const ipKey = `astro-track-ip:${clientIp}`;
     const [tokenLock, ipLock] = await Promise.all([
@@ -175,7 +182,7 @@ export class AstrologyConsultationsController {
 
     try {
       const orgId = await resolveConsultOrgId();
-      const appointment = await trackAppointment(orgId, token, phoneLast4 || undefined, optionalUserId(c));
+      const appointment = await trackAppointment(orgId, token, phoneLast4 || undefined, await optionalUserId(c));
       await LoginRateLimiter.recordSuccess(tokenKey);
       return c.json({ success: true, data: { appointment } });
     } catch (err) {

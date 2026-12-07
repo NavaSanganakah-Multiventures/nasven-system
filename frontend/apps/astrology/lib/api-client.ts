@@ -293,6 +293,8 @@ const AUTH_ERROR_CODES = new Set([
   'SESSION_EXPIRED',
   'SESSION_INACTIVE',
   'SESSION_INACTIVE_EXPIRED',
+  'SESSION_REVOKED',
+  'SESSION_REQUIRED',
   'INVALID_API_KEY',
   'API_KEY_REVOKED',
 ]);
@@ -387,6 +389,10 @@ export async function refreshAuthSession(): Promise<string | null> {
 
   const refreshToken = getRefreshToken();
   if (!refreshToken) {
+    // Another tab may have signed in while this call was being prepared: if a
+    // refresh token has appeared since, use it instead of wiping the fresh
+    // login's storage. (refreshPromise is still null here, so recursing is safe.)
+    if (getRefreshToken()) return refreshAuthSession();
     // Without a refresh token nothing can renew this access token, so a
     // rejected request really is the end of the session.
     refreshWasRejected = true;
@@ -502,6 +508,13 @@ export async function astroCall<T>(
       // Auth failures never leak the raw backend message. Protected calls also
       // raise the central session-expired event so the layout can redirect.
       if (res.status === 401 || (code && AUTH_ERROR_CODES.has(code))) {
+        // Bearer calls that still fail after a refresh attempt (e.g. the
+        // session was revoked between refresh and retry) must raise the same
+        // session-expired event as the definitive-reject path above, or a
+        // protected page shows an error card instead of redirecting to login.
+        if (res.status === 401 && authMode === 'bearer' && hadCredential) {
+          notifySessionExpired();
+        }
         return {
           success: false,
           error: { code: 'AUTH_REQUIRED', message: SESSION_EXPIRED_MESSAGE },

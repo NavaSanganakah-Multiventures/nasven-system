@@ -17,7 +17,7 @@ export class BusinessOrgController {
       }
 
       const body = await c.req.json().catch(() => ({}));
-      const result = await BusinessOrgService.ensureBusinessOrg(user.userId, body?.orgName);
+      const result = await BusinessOrgService.ensureBusinessOrg(user.userId, body?.orgName, user.sessionId);
 
       const statusCode = result.isNew ? 201 : 200;
       return c.json(

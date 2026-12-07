@@ -165,7 +165,8 @@ jobs:
           cp frontend/cloudflare/open-next.config.ts "frontend/apps/$APP/open-next.config.ts"
           . scripts/frontend/hostname-for.sh
           host="$(hostname_for "$APP")"
-          sed -e "s/__APP__/$APP/g" -e "s|__HOST__|$host|g" \
+          routes="$(routes_json_for "$APP")"
+          sed -e "s/__APP__/$APP/g" -e "s|__ROUTES__|$routes|g" \
             frontend/cloudflare/wrangler.template.jsonc \
             > "frontend/apps/$APP/wrangler.jsonc"
 
@@ -304,7 +305,8 @@ jobs:
           name="${name:-preview-manual}"
           . "$GITHUB_WORKSPACE/scripts/frontend/hostname-for.sh"
           host="$(hostname_for "$APP")"
-          sed -e "s/__APP__/$APP/g" -e "s|__HOST__|$host|g" \
+          routes="$(routes_json_for "$APP")"
+          sed -e "s/__APP__/$APP/g" -e "s|__ROUTES__|$routes|g" \
             "$GITHUB_WORKSPACE/infrastructure/cloudflare/frontend-worker.template.jsonc" > wrangler.jsonc
           npx --yes wrangler@latest preview delete --name "$name" --skip-confirmation \
             || echo "no preview '$name' for $APP (already gone)"

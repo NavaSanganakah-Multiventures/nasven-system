@@ -8,6 +8,7 @@
  */
 
 import { app } from '../services/core-api/src/index';
+import { CryptoEngine } from '../services/core-api/src/core/security/crypto';
 
 let passed = 0;
 let failed = 0;
@@ -26,6 +27,11 @@ function assert(condition: boolean, name: string, detail?: string) {
 function skip(name: string, why: string) {
   console.log(`[SKIP] ${name} — ${why}`);
   skipped++;
+}
+
+function decodeJwtPayload(token: string): Record<string, any> {
+  const part = token.split('.')[1] || '';
+  return JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
 }
 
 async function req(
@@ -153,6 +159,20 @@ async function main() {
     body: { status: 'CONFIRMED' },
   });
   assert(adminPatchNoAuth.status === 401, 'PATCH /consultations/admin/:id without token -> 401');
+
+  // Every issuance path binds a sessionId, so a correctly signed token with
+  // none can only be forged or stale: the session guard must refuse it before
+  // any user lookup (works without a DB user).
+  const sessionless = CryptoEngine.signAccessToken({
+    userId: '00000000-0000-0000-0000-000000000099',
+    email: 'ghost@nasven.com',
+  });
+  const sessionlessRes = await req('/api/v1/astrology/profile', { token: sessionless });
+  assert(
+    sessionlessRes.status === 401 && sessionlessRes.json?.error?.code === 'SESSION_REQUIRED',
+    'Session-less access token -> 401 SESSION_REQUIRED on astrology user routes',
+    `status=${sessionlessRes.status} body=${JSON.stringify(sessionlessRes.json)}`
+  );
 
   // 3. Full database-backed round trip
   if (process.env.USE_REAL_DB === 'true') {
@@ -285,6 +305,44 @@ async function main() {
     const adminForbidden = await req(`${BASE}/admin`, { token: userToken });
     assert(adminForbidden.status === 403, 'GET /consultations/admin rejects non-superadmin with 403');
 
+    // Org-switch must re-issue a token bound to the SAME session: a
+    // session-less switch token would escape revocation and inactivity expiry.
+    const masterOrgId = '00000000-0000-0000-0000-000000000001';
+    const switched = await req('/api/v1/auth/switch-org', {
+      method: 'POST',
+      token: userToken,
+      body: { orgId: masterOrgId },
+    });
+    const switchedToken: string | undefined = switched.json?.data?.accessToken;
+    const switchedSession = switchedToken ? decodeJwtPayload(switchedToken)?.sessionId : undefined;
+    const loginSession = decodeJwtPayload(userToken)?.sessionId;
+    assert(
+      switched.status === 200 && Boolean(switchedSession) && switchedSession === loginSession,
+      'POST /auth/switch-org issues a token bound to the current session',
+      `status=${switched.status} body=${JSON.stringify(switched.json)}`
+    );
+    const profileSwitched = await req('/api/v1/astrology/profile', { token: switchedToken });
+    assert(profileSwitched.status === 200, 'Switched-org token works on astrology user routes');
+
+    // The superadmin gate rechecks the database: a forged isSuperAdmin claim
+    // stapled onto a real non-superadmin session must still be refused.
+    const forgedClaims = decodeJwtPayload(userToken);
+    const forgedSuperadmin = CryptoEngine.signAccessToken({
+      userId: forgedClaims.userId,
+      email: forgedClaims.email,
+      sessionId: forgedClaims.sessionId,
+      orgId: forgedClaims.orgId,
+      role: 'OWNER',
+      permissions: ['*'],
+      isSuperAdmin: true,
+    });
+    const forgedAdmin = await req(`${BASE}/admin`, { token: forgedSuperadmin });
+    assert(
+      forgedAdmin.status === 403 && forgedAdmin.json?.error?.code === 'FORBIDDEN_SUPERADMIN_ONLY',
+      'Forged isSuperAdmin claim on a non-superadmin session -> 403 (DB recheck)',
+      `status=${forgedAdmin.status} body=${JSON.stringify(forgedAdmin.json)}`
+    );
+
     // Superadmin login confirms slot and blocks double booking
     const adminLogin = await req('/api/v1/auth/login', {
       method: 'POST',
@@ -327,6 +385,51 @@ async function main() {
       doubleBook.status === 409,
       'Booking already confirmed slot fails with 409 SLOT_UNAVAILABLE',
       `status=${doubleBook.status} body=${JSON.stringify(doubleBook.json)}`
+    );
+
+    // After logout the old access token's signature still verifies, but its
+    // session is gone: optional-auth booking must degrade to guest and NOT
+    // link the appointment to the account.
+    const revokedEmail = `consult.revoked.${Date.now()}@nasven.com`;
+    const revokedReg = await req('/api/v1/auth/register', {
+      method: 'POST',
+      body: { fullName: 'Revoked User', email: revokedEmail, password: 'UserPass@123' },
+    });
+    await req('/api/v1/auth/verify-email', {
+      method: 'POST',
+      body: { email: revokedEmail, otp: revokedReg.json?.data?.devOtp },
+    });
+    const revokedLogin = await req('/api/v1/auth/login', {
+      method: 'POST',
+      body: { email: revokedEmail, password: 'UserPass@123' },
+    });
+    const revokedToken = revokedLogin.json?.data?.tokens?.accessToken as string;
+    const revokedRefresh = revokedLogin.json?.data?.tokens?.refreshToken as string;
+    assert(Boolean(revokedToken && revokedRefresh), 'Revocation-check user logged in');
+
+    const logoutRes = await req('/api/v1/auth/logout', {
+      method: 'POST',
+      token: revokedToken,
+      body: { refreshToken: revokedRefresh },
+    });
+    assert(logoutRes.status === 200, 'POST /auth/logout revokes the session');
+
+    const guestAfterRevoke = await req(BASE, {
+      method: 'POST',
+      token: revokedToken,
+      body: {
+        serviceSlug: 'initial-callback',
+        clientName: 'Revoked Booker',
+        phone: '9833334444',
+        consultationMode: 'call',
+        preferredDate: testDate,
+        preferredSlot: '05:00 PM',
+      },
+    });
+    assert(
+      guestAfterRevoke.status === 201 && guestAfterRevoke.json?.data?.appointment?.user_id === null,
+      'Booking with a revoked-session token lands as guest (user_id null), not linked',
+      `status=${guestAfterRevoke.status} body=${JSON.stringify(guestAfterRevoke.json)}`
     );
   } else {
     skip('DB-backed consultation lifecycle', 'set USE_REAL_DB=true to run PostgreSQL round-trip');
