@@ -32,9 +32,9 @@ void main() {
   });
 
   test('elements are measured at sunrise, not 06:00', () {
-    // 2026-12-06, Ujjain: at 06:00 the tithi is still Krishna Dwadashi,
-    // but at actual sunrise (06:55) Krishna Trayodashi has begun — the
-    // classical day-start, which is what a printed panchang shows.
+    // 2026-12-06, Ujjain: Trayodashi begins in the small hours and is the
+    // tithi at sunrise (06:55) — the classical day-start a printed
+    // panchang shows (Drik Panchang: Trayodashi to 02:22 next day).
     final PanchangDetail p = PanchangEngine.calculateForSunrise(
       localDate: DateTime(2026, 12, 6),
       latitude: 23.1765,
@@ -81,6 +81,43 @@ void main() {
     );
     expect(p.paksha, 'कृष्ण');
     expect(p.tithiName, 'चतुर्दशी');
+  });
+
+  group('moonrise/moonset and end times (vs Drik Panchang, Dec 2026)', () {
+    PanchangDetail forDay(int d, {double lat = 23.1765, double lon = 75.7885}) =>
+        PanchangEngine.calculateForSunrise(
+          localDate: DateTime(2026, 12, d),
+          latitude: lat,
+          longitude: lon,
+          tzOffsetHours: 5.5,
+        );
+
+    test('Dec 6 Ujjain: moonset in the afternoon, no civil-day moonrise owed', () {
+      final PanchangDetail p = forDay(6);
+      expect(p.moonsetTime, startsWith('15:'));
+      // Moonrose in the small hours belongs to the previous civil day's
+      // early morning in this window; Dec 7 (below) carries the rise.
+      expect(p.tithiEndsAt, isNotNull);
+      expect(p.tithiEndsAt!.isAfter(DateTime.utc(2026, 12, 6, 20, 30)), isTrue);
+      expect(p.tithiEndsAt!.isBefore(DateTime.utc(2026, 12, 6, 21, 15)), isTrue,
+          reason: 'Trayodashi ends ~02:22 IST Dec 7 (Drik)');
+      expect(p.nakshatraEndsAt, isNotNull);
+      expect(p.nakshatraEndsAt!.isAfter(DateTime.utc(2026, 12, 6, 7, 45)), isTrue);
+      expect(p.nakshatraEndsAt!.isBefore(DateTime.utc(2026, 12, 6, 8, 35)), isTrue,
+          reason: 'Swati ends ~13:38 IST (Drik)');
+    });
+
+    test('Dec 7 Ujjain: moonrise in the early morning', () {
+      final PanchangDetail p = forDay(7);
+      expect(p.moonriseTime, startsWith('05:'));
+      expect(p.moonsetTime, startsWith('16:'));
+    });
+
+    test('end labels carry the next-day prefix when needed', () {
+      final PanchangDetail p = forDay(6);
+      expect(p.tithiEndLabel, startsWith('कल '));
+      expect(p.tithiEndLabel, contains('02:2'));
+    });
   });
 
   test('sunrise/sunset strings stay valid HH:MM across the year', () {

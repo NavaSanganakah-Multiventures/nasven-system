@@ -7,6 +7,7 @@ import '../../engine/chart_calculator.dart';
 import '../../engine/ephemeris.dart';
 import '../../engine/gochar_phala.dart';
 import '../../engine/karakas.dart';
+import '../../engine/panchang.dart';
 import '../../engine/shadbala.dart';
 import '../../engine/sudarshan.dart';
 import '../../engine/vimsopaka.dart';
@@ -113,8 +114,24 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   }
 
   Widget _shadbala() {
-    final ShadbalaResult result =
-        ShadbalaEngine.calculate(widget.d1, utcTime: DateTime.now().toUtc());
+    // Shadbala is a birth-moment strength: evaluate at the birth instant,
+    // with day/night from the actual sunrise/sunset at the birth place
+    // (passing "now" made kala/cheshta describe today, not the native).
+    final DateTime birthUtc = widget.client.toUtcDateTime();
+    final PanchangDetail birthPanchang = PanchangEngine.calculatePanchang(
+      utcTime: birthUtc,
+      latitude: widget.client.lat,
+      longitude: widget.client.lon,
+      tzOffsetHours: widget.client.tzOffset,
+    );
+    final String tob = widget.client.tob;
+    final bool dayBirth = !(tob.compareTo(birthPanchang.sunriseTime) < 0 ||
+        tob.compareTo(birthPanchang.sunsetTime) >= 0);
+    final ShadbalaResult result = ShadbalaEngine.calculate(
+      widget.d1,
+      utcTime: birthUtc,
+      dayBirth: dayBirth,
+    );
     return FactsScreen(
       title: 'षड्बल',
       subtitle: 'कुल बल रूपों में (60 षष्ट्यंश = 1 रूप) · बलवान: ${result.strongest}',
@@ -129,8 +146,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             tone: r.rupas >= 6 ? 1 : (r.rupas >= 5 ? 0 : 2),
           ),
       ],
-      footer: 'सरलीकृत कार्यान्वयन: जहाँ शास्त्र में सप्तवर्गज बल जैसी सारणियाँ चाहिए, वहाँ '
-          'घटक अलग-अलग दिखाए गए हैं ताकि गणना जाँची जा सके।',
+      footer: 'सरलीकृत कार्यान्वयन: स्थान-बल में सप्तवर्गज/केन्द्रादि तथा काल-बल के '
+          'त्रिभाग/अब्द/मास/वार/होरा उप-भाग अभी सरल हैं — घटक अलग-अलग दिखाए गए हैं '
+          'ताकि गणना जाँची जा सके।',
     );
   }
 

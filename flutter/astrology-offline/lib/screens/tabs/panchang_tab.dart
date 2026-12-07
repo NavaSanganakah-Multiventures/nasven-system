@@ -86,7 +86,8 @@ class PanchangTab extends StatelessWidget {
               icon: Icons.calendar_today,
               title: 'तिथि (Tithi)',
               value: '${panchang.tithiName} (${panchang.paksha} पक्ष)',
-              subtitle: 'प्रगति: ${panchang.tithiProgressPercent.toStringAsFixed(1)}% व्यतीत',
+              subtitle: 'प्रगति: ${panchang.tithiProgressPercent.toStringAsFixed(1)}% व्यतीत'
+                  '${panchang.tithiEndLabel.isEmpty ? '' : ' · समाप्ति ${panchang.tithiEndLabel}'}',
             ),
             const Divider(height: 16),
             _buildItem(
@@ -94,7 +95,8 @@ class PanchangTab extends StatelessWidget {
               icon: Icons.stars,
               title: 'नक्षत्र (Nakshatra)',
               value: '${panchang.nakshatraName} (पद ${panchang.pada})',
-              subtitle: 'नक्षत्र स्वामी: ${panchang.nakshatraLord}',
+              subtitle: 'नक्षत्र स्वामी: ${panchang.nakshatraLord}'
+                  '${panchang.nakshatraEndLabel.isEmpty ? '' : ' · समाप्ति ${panchang.nakshatraEndLabel}'}',
             ),
             const Divider(height: 16),
             _buildItem(
@@ -109,6 +111,20 @@ class PanchangTab extends StatelessWidget {
               icon: Icons.timelapse,
               title: 'करण (Karana)',
               value: panchang.karanaName,
+            ),
+            const Divider(height: 16),
+            _buildItem(
+              context: context,
+              icon: Icons.nightlight_round_outlined,
+              title: 'चन्द्रोदय (Moonrise)',
+              value: panchang.moonriseTime.isEmpty ? '—' : panchang.moonriseTime,
+            ),
+            const Divider(height: 16),
+            _buildItem(
+              context: context,
+              icon: Icons.mode_night_outlined,
+              title: 'चन्द्रास्त (Moonset)',
+              value: panchang.moonsetTime.isEmpty ? '—' : panchang.moonsetTime,
             ),
           ],
         ),
