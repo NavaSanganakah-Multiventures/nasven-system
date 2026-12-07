@@ -150,7 +150,7 @@ class TodayStatsRow extends StatelessWidget {
 }
 
 class TodayStatusChip extends StatelessWidget {
-  const TodayStatusChip({required this.label, required this.color});
+  const TodayStatusChip({super.key, required this.label, required this.color});
 
   final String label;
   final Color color;
