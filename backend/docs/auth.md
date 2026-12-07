@@ -12,9 +12,9 @@
 
 ### 1.0 Universal User Registration (`POST /api/v1/auth/register`)
 The master universal entry point for the retained Vedic and Core NASVEN applications (`astrology.nasven.com`, `www.yagyaashram.com`, `www.nasven.com`, `admin.nasven.com`, `account.nasven.com`).
-Creates an account in `users`, guarantees default master organization (`00000000-0000-0000-0000-000000000001`) existence with zero-foreign-key failure guarantee, a baseline active Astrology API key in `astrology_api_keys`, and issues access/refresh tokens with a root SSO cookie (`Domain=.nasven.com`). Also reconciles orphaned user memberships automatically. **Phase D1:** registration no longer writes `lms_student_profiles` or `lms_gamification_profiles`; retired SaaS tables are never touched by Core Auth.
+Creates an account in `users`, guarantees default master organization (`00000000-0000-0000-0000-000000000001`) existence with zero-foreign-key failure guarantee, and a baseline active Astrology API key in `astrology_api_keys`. **Registration no longer proves the email address and no longer signs anyone in:** the account starts with `is_verified = FALSE`, a 6-digit code is emailed, and no session, token, cookie or API key is returned until `/auth/verify-email` succeeds. **Phase D1:** registration no longer writes `lms_student_profiles` or `lms_gamification_profiles`; retired SaaS tables are never touched by Core Auth.
 
-**Status (`Rule 06 §4.5`):** IMPLEMENTED — Registration reads/writes only `users`, `organizations`, `workspaces`, `organization_members`, `user_sessions`, and the Vedic `astrology_api_keys` extension. Database engine: Neon PostgreSQL via Hyperdrive (`pg` adapter); Cloudflare D1 is not used.
+**Status (`Rule 06 §4.5`):** IMPLEMENTED — Registration reads/writes only `users`, `organizations`, `workspaces`, `organization_members`, `user_otps`, and the Vedic `astrology_api_keys` extension. Database engine: Neon PostgreSQL via Hyperdrive (`pg` adapter); Cloudflare D1 is not used.
 
 * **Headers:** `Content-Type: application/json`
 * **Request Body:**
@@ -39,15 +39,13 @@ Creates an account in `users`, guarantees default master organization (`00000000
       "orgId": "00000000-0000-0000-0000-000000000001",
       "role": "STUDENT"
     },
-    "tokens": {
-      "accessToken": "eyJhbGciOi...",
-      "refreshToken": "7c8e...",
-      "expiresIn": "2h"
-    },
-    "astrologyApiKey": "sk_live_..."
+    "requiresEmailVerification": true,
+    "expiresIn": "15m",
+    "devOtp": "123456"
   }
 }
 ```
+`devOtp` is returned only outside production (`NODE_ENV !== 'production'`) so local and CI runs can automate the step; production responses omit it.
 
 ### 1.1 Organization Owner Registration (`POST /api/v1/auth/signup`)
 Alias / forwarder to `/api/v1/auth/register` with organization name support.
@@ -68,7 +66,8 @@ Alias / forwarder to `/api/v1/auth/register` with organization name support.
   "message": "User registered successfully",
   "data": {
     "user": { "id": "usr_uuid", "email": "acharya@nasven.com", "fullName": "Acharya Pandit Dheerendra Tripathi", "orgId": "org_uuid", "role": "OWNER" },
-    "tokens": { "accessToken": "eyJhbGciOi...", "refreshToken": "e0117741...", "expiresIn": "2h" }
+    "requiresEmailVerification": true,
+    "expiresIn": "15m"
   }
 }
 ```
@@ -76,8 +75,25 @@ Alias / forwarder to `/api/v1/auth/register` with organization name support.
 ### 1.1b Global Student Self-Registration (`POST /api/v1/auth/student/register`)
 Backwards-compatible forwarder to `/api/v1/auth/register`.
 
+### 1.1c Email Verification (`POST /api/v1/auth/verify-email`)
+Confirms ownership of the registered address and flips `users.is_verified` to `TRUE`. The code is stored in `user_otps` (purpose `EMAIL_VERIFY`, 15-minute TTL) and shares the atomic attempt counter with password reset. Five wrong codes burn the row; a new code must be requested.
+
+* **Request Body:**
+```json
+{ "email": "user@example.com", "otp": "123456" }
+```
+* **Success Response (HTTP 200):** `{ "success": true, "data": { "verified": true } }`
+* **Failures:** `400 INVALID_OTP` (wrong/expired/burned), `429 TOO_MANY_ATTEMPTS` (attempt cap reached), `409 ALREADY_VERIFIED` (already done).
+
+### 1.1d Resend Verification Code (`POST /api/v1/auth/verify-email/resend`)
+Issues a new code after a 60-second cooldown. For unknown or already-verified addresses it answers `200 { "sent": false }`, so the endpoint cannot be used to enumerate accounts.
+
+* **Request Body:** `{ "email": "user@example.com" }`
+* **Success Response (HTTP 200):** `{ "success": true, "data": { "sent": true, "expiresIn": "15m", "devOtp": "123456" } }` (`devOtp` non-production only)
+* **Failure:** `429 RESEND_COOLDOWN` while the cooldown is active.
+
 ### 1.2 User Login (`POST /api/v1/auth/login`)
-Authenticates email and password against `users`. Issues JWT tokens and cross-subdomain SSO cookie `nasven_access_token` (`Domain=.nasven.com; SameSite=Lax; Secure`).
+Authenticates email and password against `users`. Issues JWT tokens and cross-subdomain SSO cookie `nasven_access_token` (`Domain=.nasven.com; SameSite=Lax; Secure`). An account whose email is not verified is refused **before** any 2FA challenge or session is created: `403 EMAIL_NOT_VERIFIED`.
 * **Headers:** `Content-Type: application/json`
 * **Request Body:**
 ```json
@@ -186,6 +202,8 @@ Transparently refreshes the 2-hour access token using sliding window inactivity 
 
 ### 1.4 Password Reset OTP Attempt Cap (`POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/reset-password`)
 The reset code is a 6-digit OTP with a 15-minute lifetime. Each submitted code consumes one attempt; after **5** wrong guesses the code is burned and every further reset attempt fails with `HTTP 429 Too Many Attempts` (`TOO_MANY_ATTEMPTS`) until a new code is requested. The counter lives on `user_otps.attempts`, so it is shared by every API instance and cannot be reset by a restart or by hitting a different node.
+
+Email verification uses the same `user_otps.attempts` counter (purpose `EMAIL_VERIFY`) and the same 5-guess burn rule. Resends are additionally separated by a 60-second cooldown (`RESEND_COOLDOWN`).
 
 Login, 2FA and password-reset throttling use the durable `login_attempts` table (5 failures / 15-minute window, 15-minute lockout) instead of process memory.
 

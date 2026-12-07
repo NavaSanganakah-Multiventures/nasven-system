@@ -8,15 +8,26 @@ echo "NASVEN SUITE - RETAINED AI MODULE TEST SUITE"
 echo "Testing the retained AI assistant endpoints"
 echo "=================================================================="
 
-# 1. Login to get Access Token
-LOGIN_RES=$(curl -s -X POST "$BASE_URL/api/v1/auth/signup" \
+# 1. Register, verify the emailed code, then login for an Access Token
+SUITE_EMAIL="director_$(date +%s)@nasven.com"
+SUITE_PASS="DheeTantra#2026"
+SIGNUP_RES=$(curl -s -X POST "$BASE_URL/api/v1/auth/signup" \
   -H "Content-Type: application/json" \
-  -d "{\"email\":\"director_$(date +%s)@nasven.com\",\"password\":\"DheeTantra#2026\",\"fullName\":\"Acharya Dheerendra Tripathi\",\"orgName\":\"Nasven Global HQ\"}")
+  -d "{\"email\":\"$SUITE_EMAIL\",\"password\":\"$SUITE_PASS\",\"fullName\":\"Acharya Dheerendra Tripathi\",\"orgName\":\"Nasven Global HQ\"}")
+
+DEV_OTP=$(echo "$SIGNUP_RES" | node -e 'let data = ""; process.stdin.on("data", c => data += c); process.stdin.on("end", () => console.log(JSON.parse(data).data?.devOtp || ""));')
+curl -s -X POST "$BASE_URL/api/v1/auth/verify-email" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"$SUITE_EMAIL\",\"otp\":\"$DEV_OTP\"}" >/dev/null
+
+LOGIN_RES=$(curl -s -X POST "$BASE_URL/api/v1/auth/login" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"$SUITE_EMAIL\",\"password\":\"$SUITE_PASS\"}")
 
 ACCESS_TOKEN=$(echo "$LOGIN_RES" | node -e 'let data = ""; process.stdin.on("data", c => data += c); process.stdin.on("end", () => console.log(JSON.parse(data).data?.tokens?.accessToken || ""));')
 
 if [ -z "$ACCESS_TOKEN" ]; then
-  echo "Failed to acquire access token: $LOGIN_RES"
+  echo "Failed to acquire access token after email verification: $LOGIN_RES"
   exit 1
 fi
 echo "[AUTH] Acquired Access Token: ${ACCESS_TOKEN:0:25}..."

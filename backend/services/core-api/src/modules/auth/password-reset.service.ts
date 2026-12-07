@@ -9,9 +9,7 @@ import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { MailerService } from '../../core/email/mailer.service';
 import { logger, maskEmail, sanitizeLogError } from '../../core/observability/logger';
-
-/** A 6-digit reset code is only useful to an attacker if guesses are capped. */
-const MAX_RESET_OTP_ATTEMPTS = 5;
+import { burnOtp, claimOtpAttempt, MAX_OTP_ATTEMPTS } from './otp-attempts';
 
 export class PasswordResetService {
   /**
@@ -80,40 +78,23 @@ export class PasswordResetService {
     }
     const userId = userRes.rows[0].id;
 
-    // Claim one attempt against the newest live reset code in a single
-    // statement. Incrementing before the comparison means a wrong guess is
-    // always counted; the row lock taken by UPDATE serialises parallel guesses.
-    const otpHash = CryptoEngine.sha256(otp.trim());
-    const otpRes = await db.query(
-      `UPDATE user_otps
-       SET attempts = attempts + 1
-       WHERE id = (
-         SELECT id FROM user_otps
-         WHERE identifier = $1 AND purpose = 'PASSWORD_RESET'
-           AND is_used = FALSE AND expires_at > CURRENT_TIMESTAMP
-         ORDER BY created_at DESC
-         LIMIT 1
-       )
-       RETURNING id, otp_hash = $2 AS matched, attempts`,
-      [emailNorm, otpHash]
-    );
-
-    const otpRow = otpRes.rows[0];
-    if (!otpRow) {
+    // Claim one attempt against the newest live reset code. A wrong guess is
+    // always counted; reaching the cap burns the code.
+    const claim = await claimOtpAttempt(emailNorm, 'PASSWORD_RESET', otp);
+    if (!claim) {
       throw new Error('Invalid or expired verification code');
     }
 
-    if (!otpRow.matched) {
-      if (Number(otpRow.attempts) >= MAX_RESET_OTP_ATTEMPTS) {
-        // Burn the code so even a later correct guess cannot be used.
-        await db.query('UPDATE user_otps SET is_used = TRUE WHERE id = $1', [otpRow.id]);
+    if (!claim.matched) {
+      if (claim.attempts >= MAX_OTP_ATTEMPTS) {
+        await burnOtp(claim.id);
         throw new Error('Too many invalid verification attempts');
       }
       throw new Error('Invalid or expired verification code');
     }
 
     // Mark OTP as used
-    await db.query('UPDATE user_otps SET is_used = TRUE WHERE id = $1', [otpRow.id]);
+    await burnOtp(claim.id);
 
     // Hash new password with 12-round bcrypt
     const newPasswordHash = await CryptoEngine.hashPassword(newPass);

@@ -30,7 +30,7 @@ async function run() {
   const email = `refresh.test.${stamp}@nasven.com`;
   const password = 'RefreshPassword@1234';
 
-  // 1. User Registration
+  // 1. User Registration (no session until the email is proven)
   const regRes = await app.request('/api/v1/auth/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -38,16 +38,37 @@ async function run() {
   });
   const regJson = await regRes.json();
   assert(regRes.status === 201 && regJson.success, 'Registration succeeded (201)');
+  assert(
+    regJson.data?.requiresEmailVerification === true,
+    'Registration requires email verification'
+  );
+  const devOtp = regJson.data?.devOtp;
+  assert(typeof devOtp === 'string', 'Registration returned a dev verification code');
 
-  const accessToken = regJson.data?.tokens?.accessToken;
-  const refreshToken = regJson.data?.tokens?.refreshToken;
-  assert(Boolean(accessToken), 'Registration returned accessToken');
-  assert(Boolean(refreshToken), 'Registration returned refreshToken');
+  const verifyRes = await app.request('/api/v1/auth/verify-email', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, otp: devOtp }),
+  });
+  assert(verifyRes.status === 200, 'Registration code verifies the email (200)');
 
-  // Verify registration Set-Cookie headers
-  const regCookies = regRes.headers.get('set-cookie') || '';
-  assert(regCookies.includes('nasven_access_token'), 'Registration set-cookie includes nasven_access_token');
-  assert(regCookies.includes('nasven_refresh_token'), 'Registration set-cookie includes nasven_refresh_token');
+  // 1b. Login issues the session and SSO cookies.
+  let loginRes = await app.request('/api/v1/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  let loginJson = await loginRes.json();
+  assert(loginRes.status === 200 && loginJson.success, 'Login succeeded after verification (200)');
+
+  const accessToken = loginJson.data?.tokens?.accessToken;
+  const refreshToken = loginJson.data?.tokens?.refreshToken;
+  assert(Boolean(accessToken), 'Login returned accessToken');
+  assert(Boolean(refreshToken), 'Login returned refreshToken');
+
+  const loginCookies = loginRes.headers.get('set-cookie') || '';
+  assert(loginCookies.includes('nasven_access_token'), 'Login set-cookie includes nasven_access_token');
+  assert(loginCookies.includes('nasven_refresh_token'), 'Login set-cookie includes nasven_refresh_token');
 
   // 2. Refresh via JSON Body
   const refBodyRes = await app.request('/api/v1/auth/refresh', {
@@ -77,17 +98,7 @@ async function run() {
   assert(refCookieRes.status === 200 && refCookieJson.success, 'POST /auth/refresh via Cookie header succeeded (200)');
   assert(Boolean(refCookieJson.data?.accessToken), 'Cookie refresh returned fresh accessToken');
 
-  // 4. User Login sets both tokens and cookies
-  const loginRes = await app.request('/api/v1/auth/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
-  });
-  const loginJson = await loginRes.json();
-  assert(loginRes.status === 200 && loginJson.success, 'Login succeeded (200)');
-  const loginCookies = loginRes.headers.get('set-cookie') || '';
-  assert(loginCookies.includes('nasven_access_token'), 'Login set-cookie includes nasven_access_token');
-  assert(loginCookies.includes('nasven_refresh_token'), 'Login set-cookie includes nasven_refresh_token');
+  // 4. Login was already exercised in step 1b; the same session powers 4b/4c.
 
   // 4b. Cross-subdomain SSO: the access cookie alone authenticates a request.
   const cookieMe = await app.request('/api/v1/auth/me', {

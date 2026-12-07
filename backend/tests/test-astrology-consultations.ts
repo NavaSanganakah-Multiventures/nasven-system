@@ -171,10 +171,15 @@ async function main() {
 
     // Normal registered user must be blocked from superadmin endpoints, allowed on /mine
     const userEmail = `consult.user.${Date.now()}@nasven.com`;
-    await req('/api/v1/auth/register', {
+    const userReg = await req('/api/v1/auth/register', {
       method: 'POST',
       body: { fullName: 'Consult User', email: userEmail, password: 'UserPass@123' },
     });
+    const userVerify = await req('/api/v1/auth/verify-email', {
+      method: 'POST',
+      body: { email: userEmail, otp: userReg.json?.data?.devOtp },
+    });
+    assert(userVerify.status === 200, 'Consultation test user verified their email');
     const userLogin = await req('/api/v1/auth/login', {
       method: 'POST',
       body: { email: userEmail, password: 'UserPass@123' },

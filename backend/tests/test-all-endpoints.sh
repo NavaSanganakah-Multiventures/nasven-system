@@ -30,7 +30,29 @@ SIGNUP_RESP=$(curl -s -X POST "$BASE_URL/api/v1/auth/signup" \
   -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\",\"fullName\":\"Acharya Dheerendra Tripathi\",\"orgName\":\"Nasven Global Sansthan\"}")
 echo "Signup Response: $SIGNUP_RESP"
 
-ACCESS_TOKEN=$(echo "$SIGNUP_RESP" | node -e '
+# Registration no longer signs the account in: confirm the emailed code first.
+DEV_OTP=$(echo "$SIGNUP_RESP" | node -e '
+let data = "";
+process.stdin.on("data", c => data += c);
+process.stdin.on("end", () => {
+  const json = JSON.parse(data);
+  console.log(json.data.devOtp || "");
+});')
+
+echo -e "\n[TEST 3b] Verifying Email (POST /api/v1/auth/verify-email)..."
+VERIFY_RESP=$(curl -s -X POST "$BASE_URL/api/v1/auth/verify-email" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"$EMAIL\",\"otp\":\"$DEV_OTP\"}")
+echo "Verify Response: $VERIFY_RESP"
+
+# 4. User Login
+echo -e "\n[TEST 4] Testing User Login (POST /api/v1/auth/login)..."
+LOGIN_RESP=$(curl -s -X POST "$BASE_URL/api/v1/auth/login" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}")
+echo "Login Response: $LOGIN_RESP"
+
+ACCESS_TOKEN=$(echo "$LOGIN_RESP" | node -e '
 let data = "";
 process.stdin.on("data", c => data += c);
 process.stdin.on("end", () => {
@@ -38,7 +60,7 @@ process.stdin.on("end", () => {
   console.log(json.data.tokens.accessToken);
 });')
 
-REFRESH_TOKEN=$(echo "$SIGNUP_RESP" | node -e '
+REFRESH_TOKEN=$(echo "$LOGIN_RESP" | node -e '
 let data = "";
 process.stdin.on("data", c => data += c);
 process.stdin.on("end", () => {
@@ -47,13 +69,6 @@ process.stdin.on("end", () => {
 });')
 
 echo "Acquired Access Token: ${ACCESS_TOKEN:0:25}..."
-
-# 4. User Login
-echo -e "\n[TEST 4] Testing User Login (POST /api/v1/auth/login)..."
-LOGIN_RESP=$(curl -s -X POST "$BASE_URL/api/v1/auth/login" \
-  -H "Content-Type: application/json" \
-  -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}")
-echo "Login Response: $LOGIN_RESP"
 
 # 5. Get User Profile Context
 echo -e "\n[TEST 5] Testing User Context (GET /api/v1/auth/me)..."

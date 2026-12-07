@@ -45,8 +45,25 @@ async function run() {
   const regJson = await regRes.json();
   assert(regRes.status === 201 && regJson.success, 'User registered successfully');
 
-  const token: string = regJson.data?.tokens?.accessToken;
-  const apiKey: string = regJson.data?.astrologyApiKey;
+  await app.request('/api/v1/auth/verify-email', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, otp: regJson.data?.devOtp }),
+  });
+  const loginRes = await app.request('/api/v1/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  const loginJson = await loginRes.json();
+  const token: string = loginJson.data?.tokens?.accessToken;
+
+  const profileRes = await app.request('/api/v1/astrology/profile', {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const profileJson = await profileRes.json();
+  const apiKey: string = profileJson.data?.user?.api_key;
   assert(Boolean(token), 'Access token received');
   assert(Boolean(apiKey), 'Astrology API key received');
 

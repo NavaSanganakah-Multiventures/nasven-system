@@ -74,15 +74,16 @@ async function verifyLiveDomain() {
     console.log('         Access Token acquired via Signup');
   }
 
-  // 5. Auth Login
-  const loginRes = await checkEndpoint('Auth Login', '/api/v1/auth/login', {
+  // 5. Auth Login — production never returns devOtp, so this address stays
+  // unverified and login must be refused until the owner clicks the email.
+  const loginRes = await checkEndpoint('Auth Login (unverified → 403)', '/api/v1/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       email: testEmail,
       password: 'NasvenPassword@2026',
     }),
-  }, 200);
+  }, 403);
 
   if (loginRes.data?.data?.accessToken) {
     accessToken = loginRes.data.data.accessToken;

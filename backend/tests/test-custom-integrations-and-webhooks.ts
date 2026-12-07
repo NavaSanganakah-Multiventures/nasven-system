@@ -40,8 +40,22 @@ async function runTests() {
 
   assert.equal(regRes.status, 201, 'User registration must succeed with 201');
   const regData = await regRes.json();
-  const token = regData.data.tokens.accessToken;
   const orgId = regData.data.user.orgId;
+
+  const emailVerifyRes = await fetch(`${BASE_URL}/api/v1/auth/verify-email`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: testEmail, otp: regData.data.devOtp }),
+  });
+  assert.equal(emailVerifyRes.status, 200, 'Email verification must succeed');
+
+  const loginRes = await fetch(`${BASE_URL}/api/v1/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: testEmail, password: testPassword }),
+  });
+  const loginData = await loginRes.json();
+  const token = loginData.data?.tokens?.accessToken;
   assert.ok(token, 'Access token must be present');
   console.log('   User registered. Org ID:', orgId);
 

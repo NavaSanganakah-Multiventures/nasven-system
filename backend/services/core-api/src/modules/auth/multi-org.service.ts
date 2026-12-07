@@ -8,7 +8,7 @@
 import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
 import { originForTestAwareness } from '../system/org-hygiene';
-import { insertUserSession } from './org-resolution.helper';
+import { EmailVerificationService } from './email-verification.service';
 
 export interface RegisterOrgInput {
   name: string;
@@ -67,7 +67,7 @@ export class MultiOrgService {
     const passwordHash = await CryptoEngine.hashPassword(input.ownerPassword);
     const userRes = await db.query(
       `INSERT INTO users (email, phone, password_hash, full_name, is_verified, last_active_org_id)
-       VALUES ($1, $2, $3, $4, TRUE, $5) RETURNING id, email`,
+       VALUES ($1, $2, $3, $4, FALSE, $5) RETURNING id, email`,
       [emailNorm, input.ownerPhone || null, passwordHash, input.ownerName, orgId]
     );
     const userId = userRes.rows[0].id;
@@ -79,19 +79,9 @@ export class MultiOrgService {
       [orgId, userId]
     );
 
-    const rawRefreshToken = CryptoEngine.generateSecureToken(32);
-    const refreshHash = CryptoEngine.sha256(rawRefreshToken);
-    const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
-    const sessionId = await insertUserSession(userId, refreshHash, expiresAt);
-
-    const accessToken = CryptoEngine.signAccessToken({
-      userId,
-      email: emailNorm,
-      sessionId,
-      orgId,
-      role: 'OWNER',
-      permissions: ['*'],
-    });
+    // The owner account is real but unproven: no session is issued and no token
+    // is returned until the emailed code confirms the address.
+    const verification = await EmailVerificationService.request(emailNorm);
 
     return {
       user: { id: userId, email: emailNorm, fullName: input.ownerName, orgId, role: 'OWNER' },
@@ -103,7 +93,9 @@ export class MultiOrgService {
         verificationStatus: 'PENDING',
         message: 'Organization created. Verification is pending — public marketplace listing unlocks after superadmin verification.',
       },
-      tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '2h' },
+      requiresEmailVerification: true,
+      expiresIn: verification.expiresIn,
+      devOtp: verification.devOtp,
     };
   }
 

@@ -10,21 +10,38 @@ import {
   compact,
   validateEmail,
   validateFullName,
+  validateOtp,
   validatePassword,
   type FieldErrors,
 } from '../../lib/validation';
 
 /**
- * Registration.
+ * Registration in two steps.
  *
- * The API takes { email, password, fullName } and answers 201 with the new user,
- * and — because the route runs ssoAttachCookieMiddleware — it also sets the session
- * cookie. So a successful registration is a sign-in, not a step before one. The
- * screen says that rather than sending someone to /login they do not need.
- * It also accepts orgName, which is what decides whether the person becomes OWNER
- * of a new organisation or a STUDENT — so the field is optional and says so, rather
- * than silently defaulting someone into the wrong role.
+ * The API takes { email, password, fullName } and answers 201 with
+ * `requiresEmailVerification: true` — but no session, because the address is
+ * still unproven. The emailed six-digit code is confirmed here, and only then
+ * does the person go to /login. Registration used to sign someone in with an
+ * unverified address, which let anyone squat an address they did not own.
+ *
+ * It also accepts orgName, which decides whether the person becomes OWNER of a
+ * new organisation or a STUDENT — so the field is optional and says so.
  */
+
+interface RegistrationResponse {
+  success: boolean;
+  data?: {
+    user?: { email?: string };
+    requiresEmailVerification?: boolean;
+    expiresIn?: string;
+    devOtp?: string;
+  };
+}
+
+interface VerificationResponse {
+  success: boolean;
+  data?: { verified?: boolean };
+}
 
 function RegisterForm() {
   const params = useSearchParams();
@@ -34,10 +51,13 @@ function RegisterForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [orgName, setOrgName] = useState('');
+  const [otp, setOtp] = useState('');
+  const [devOtp, setDevOtp] = useState('');
+  const [step, setStep] = useState<'form' | 'verify' | 'done'>('form');
+  const [notice, setNotice] = useState<string | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -53,36 +73,151 @@ function RegisterForm() {
 
     setBusy(true);
     try {
-      await postJson('/api/v1/auth/register', {
+      const body = await postJson<RegistrationResponse>('/api/v1/auth/register', {
         fullName: fullName.trim(),
         email: email.trim(),
         password,
         ...(orgName.trim() ? { orgName: orgName.trim() } : {}),
       });
-      setDone(true);
+      setDevOtp(body.data?.devOtp ?? '');
+      setStep('verify');
+      setNotice('आपके ईमेल पर 6 अंकों का सत्यापन कोड भेजा गया है।');
     } catch (cause) {
-      setBusy(false);
       setFormError(
         cause instanceof ApiError
           ? cause.message
           : 'पंजीकरण नहीं हो सका। दोबारा कोशिश कीजिए।',
       );
+    } finally {
+      setBusy(false);
     }
   }
 
-  if (done) {
+  async function confirm(event: React.FormEvent) {
+    event.preventDefault();
+    setFormError(null);
+    const otpError = validateOtp(otp);
+    if (otpError) {
+      setErrors({ otp: otpError });
+      return;
+    }
+    setErrors({});
+
+    setBusy(true);
+    try {
+      await postJson<VerificationResponse>('/api/v1/auth/verify-email', {
+        email: email.trim(),
+        otp: otp.trim(),
+      });
+      setStep('done');
+    } catch (cause) {
+      setFormError(
+        cause instanceof ApiError
+          ? cause.message
+          : 'सत्यापन पूरा नहीं हो सका। दोबारा कोशिश कीजिए।',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resend() {
+    setFormError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const body = await postJson<RegistrationResponse>('/api/v1/auth/verify-email/resend', {
+        email: email.trim(),
+      });
+      if (body.data?.devOtp) setDevOtp(body.data.devOtp);
+      setNotice('यदि इस पते को सत्यापन चाहिए, तो नया कोड भेज दिया गया है।');
+    } catch (cause) {
+      setFormError(
+        cause instanceof ApiError
+          ? cause.message
+          : 'नया कोड नहीं भेजा जा सका।',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (step === 'done') {
+    const loginHref = returnTo
+      ? `/login?return_to=${encodeURIComponent(returnTo)}`
+      : '/login';
     return (
       <AuthShell
         eyebrow="NASVEN Account"
-        title="खाता बन गया"
-        intro="आपकी पहचान तैयार है और आप लॉगिन हो चुके हैं।"
+        title="ईमेल सत्यापित"
+        intro="खाता तैयार है। अब लॉगिन कीजिए।"
       >
         <a
-          href={returnTo ?? '/login'}
+          href={loginHref}
           className="inline-block rounded-lg bg-signal-500 px-4 py-2.5 text-sm font-medium text-ink-950"
         >
-          आगे बढ़िए
+          लॉगिन कीजिए
         </a>
+      </AuthShell>
+    );
+  }
+
+  if (step === 'verify') {
+    return (
+      <AuthShell
+        eyebrow="NASVEN Account"
+        title="ईमेल सत्यापित कीजिए"
+        intro={`${email.trim()} पर भेजा गया 6 अंकों का कोड दर्ज कीजिए।`}
+        footer={
+          <>
+            गलत पता?{' '}
+            <button type="button" onClick={() => setStep('form')} className="text-signal-400 underline">
+              वापस जाइए
+            </button>
+          </>
+        }
+      >
+        {devOtp ? (
+          <p className="mb-4 rounded-lg border border-signal-500/40 bg-signal-500/10 px-3 py-2 text-xs text-signal-300">
+            डेवलपमेंट कोड: <strong>{devOtp}</strong>
+          </p>
+        ) : null}
+        {notice ? (
+          <p className="mb-4 text-sm leading-relaxed text-mist-300">{notice}</p>
+        ) : null}
+
+        <form onSubmit={confirm} noValidate>
+          <FormField
+            label="सत्यापन कोड"
+            value={otp}
+            onChange={setOtp}
+            autoComplete="one-time-code"
+            error={errors.otp}
+            hint="6 अंकों का कोड"
+            disabled={busy}
+          />
+
+          {formError ? (
+            <p role="alert" className="mb-4 text-sm leading-relaxed text-alert-400">{formError}</p>
+          ) : null}
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full rounded-lg bg-signal-500 px-4 py-2.5 text-sm font-semibold text-ink-950 disabled:opacity-50"
+          >
+            {busy ? 'सत्यापित हो रहा है…' : 'सत्यापित कीजिए'}
+          </button>
+        </form>
+
+        <button
+          type="button"
+          onClick={resend}
+          disabled={busy}
+          className="mt-4 w-full text-center text-sm text-signal-400 underline disabled:opacity-50"
+        >
+          नया कोड भेजिए
+        </button>
       </AuthShell>
     );
   }

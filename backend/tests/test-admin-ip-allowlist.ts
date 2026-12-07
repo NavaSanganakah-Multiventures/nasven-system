@@ -49,19 +49,32 @@ async function run() {
   // Part 2: Setup Users & Test Identities
   console.log('\n--- 2. Setting Up Test Identities ---');
   // Tenant user
+  const tenantEmail = `regular.user.${stamp}@nasven.com`;
+  const tenantPassword = 'UserPass@123';
   const tenantRes = await app.request('/api/v1/auth/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       fullName: 'Standard User',
-      email: `regular.user.${stamp}@nasven.com`,
-      password: 'UserPass@123',
+      email: tenantEmail,
+      password: tenantPassword,
       orgName: `Tenant Org ${stamp}`,
     }),
   });
   const tenantJson = await tenantRes.json();
-  const tenantToken = tenantJson.data?.tokens?.accessToken;
   assert(tenantRes.status === 201, 'Standard tenant user registered');
+  await app.request('/api/v1/auth/verify-email', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: tenantEmail, otp: tenantJson.data?.devOtp }),
+  });
+  const tenantLoginRes = await app.request('/api/v1/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: tenantEmail, password: tenantPassword }),
+  });
+  const tenantLoginJson = await tenantLoginRes.json();
+  const tenantToken = tenantLoginJson.data?.tokens?.accessToken;
 
   // Superadmin user
   const adminEmail = `superadmin.ip.${stamp}@nasven.com`;
@@ -77,6 +90,11 @@ async function run() {
   });
   const adminJson = await adminRes.json();
   const adminId = adminJson.data?.user?.id;
+  await app.request('/api/v1/auth/verify-email', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: adminEmail, otp: adminJson.data?.devOtp }),
+  });
   await db.query('UPDATE users SET is_superadmin = TRUE WHERE id = $1', [adminId]);
 
   const loginRes = await app.request('/api/v1/auth/login', {

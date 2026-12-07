@@ -5,6 +5,7 @@
 
 import { Hono } from 'hono';
 import { AuthController } from './auth.controller';
+import { EmailVerificationController } from './email-verification.controller';
 import { MultiOrgController } from './multi-org.controller';
 import { BusinessOrgController } from './business-org.controller';
 import { InstitutionalPolicyController } from './institutional-policy.controller';
@@ -27,6 +28,8 @@ authRouter.post('/2fa/verify', ssoAttachCookieMiddleware, AuthController.verifyT
 authRouter.post('/2fa/resend', AuthController.resendTwoFactor);
 authRouter.post('/forgot-password', AuthController.forgotPassword);
 authRouter.post('/reset-password', AuthController.resetPassword);
+authRouter.post('/verify-email', EmailVerificationController.verify);
+authRouter.post('/verify-email/resend', EmailVerificationController.resend);
 authRouter.post('/refresh', ssoAttachCookieMiddleware, AuthController.refresh);
 
 // Protected User Profile, Multi-Org & 2FA Management Routes
