@@ -35,7 +35,7 @@ Astrology accounts are 100% harmonized with the central `users` table:
 3. **One Central Auth Gateway (Rule 02 §5.3):**
    - Registration, login, refresh, logout and session verification exist **only** at `POST/GET /api/v1/auth/*` (`register`, `login`, `refresh`, `logout`, `me`).
    - The astrology module has **no** `/astrology/auth/*` routes. It never grows a second auth system; `GET /api/v1/astrology/profile` only reads the module's extension data (plan, API key, usage) after the shared session guard has verified the identity.
-   - Central registration automatically provisions an `astrology_api_keys` row and returns `data.astrologyApiKey`.
+   - Central registration automatically provisions an `astrology_api_keys` row (SHA-256 digest + last4 only, migration `0064` — plaintext keys are never stored or returned at registration). The owner reveals a usable key exactly once via `POST /api/v1/astrology/profile/api-key/regenerate`, which also rotates: the previous key stops working immediately. `GET /profile` returns `api_key: null` plus `api_key_last4` for masked display.
 
 ### `POST /api/v1/auth/register`
 - **Headers:** `Content-Type: application/json`
@@ -95,7 +95,8 @@ Astrology accounts are 100% harmonized with the central `users` table:
         "email": "user@nasven.com",
         "plan": "free",
         "joined_at": "2026-11-01T10:00:00Z",
-        "api_key": "sk_live_...",
+        "api_key": null,
+        "api_key_last4": "a1b2",
         "api_key_status": "active"
       },
       "limits": {

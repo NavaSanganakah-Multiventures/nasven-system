@@ -6,6 +6,7 @@
  */
 
 import { CryptoEngine } from '../../core/security/crypto';
+import { apiKeyLast4, hashApiKey } from '../astrology/usage.service';
 import { db } from '../../core/db/pool';
 import { TwoFactorService } from './two-factor.service';
 import { MultiOrgService } from './multi-org.service';
@@ -69,11 +70,13 @@ export class AuthService {
 
     // Vedic Domain Extension (Universal Baseline) — Phase D1: no LMS profile rows are
     // created on registration; retired SaaS tables must not be written by Core Auth.
+    // The baseline key is stored as a digest only (migration 0064); its plaintext
+    // is never returned here — the owner reveals a key via profile regenerate.
     const astroApiKey = 'sk_live_' + CryptoEngine.generateSecureToken(24);
     await db.query(
-      `INSERT INTO astrology_api_keys (user_id, api_key, status)
-       VALUES ($1, $2, 'active') ON CONFLICT DO NOTHING`,
-      [userId, astroApiKey]
+      `INSERT INTO astrology_api_keys (user_id, api_key_hash, api_key_last4, status)
+       VALUES ($1, $2, $3, 'active') ON CONFLICT DO NOTHING`,
+      [userId, hashApiKey(astroApiKey), apiKeyLast4(astroApiKey)]
     );
 
     // Registration proves nothing about the address yet: no session is issued

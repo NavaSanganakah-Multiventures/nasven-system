@@ -6,6 +6,7 @@
 
 import crypto from 'node:crypto';
 import { db } from '../../core/db/pool';
+import { CryptoEngine } from '../../core/security/crypto';
 import type { AstrologyAuthContext } from './astrology-auth.middleware';
 
 export function currentMonthKey(): string {
@@ -45,6 +46,19 @@ export function logCalculationHistory(
 /** API key generation: 'ak_' + 32 random bytes hex (matches reference format). */
 export function generateApiKey(): string {
   return 'ak_' + crypto.randomBytes(32).toString('hex');
+}
+
+/**
+ * SHA-256 hex digest of a key — the only form stored at rest (migration 0064).
+ * Lookup hashes the presented value and compares digests via the unique index.
+ */
+export function hashApiKey(apiKey: string): string {
+  return CryptoEngine.sha256(apiKey);
+}
+
+/** Masked-display suffix ("••••••a1b2") persisted alongside the digest. */
+export function apiKeyLast4(apiKey: string): string {
+  return apiKey.slice(-4);
 }
 
 /**

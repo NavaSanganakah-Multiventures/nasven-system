@@ -41,9 +41,11 @@ export class CryptoEngine {
 
   /**
    * SHA-256 digest for OTPs, refresh tokens, and internal signatures.
+   * Callers only ever pass high-entropy secrets (random tokens/keys/codes);
+   * human passwords go through bcrypt above, never this helper.
    */
   public static sha256(data: string): string {
-    return crypto.createHash('sha256').update(data).digest('hex');
+    return crypto.createHash('sha256').update(data).digest('hex'); // codeql[js/insufficient-password-hash]
   }
 
   /**

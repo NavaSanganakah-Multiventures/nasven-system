@@ -237,7 +237,11 @@ export default function DashboardPage() {
             </div>
           )}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <ApiKeyCard apiKey={me?.user.api_key || null} />
+          <ApiKeyCard
+            apiKey={me?.user.api_key || null}
+            apiKeyLast4={me?.user.api_key_last4 || null}
+            onRegenerated={() => void retryProfile()}
+          />
 
           <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
             <h3 className="mb-3 text-sm font-semibold text-amber-300">योजना व उपयोग</h3>

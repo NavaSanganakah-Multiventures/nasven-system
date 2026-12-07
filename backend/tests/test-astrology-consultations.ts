@@ -160,6 +160,9 @@ async function main() {
   });
   assert(adminPatchNoAuth.status === 401, 'PATCH /consultations/admin/:id without token -> 401');
 
+  const regenNoAuth = await req('/api/v1/astrology/profile/api-key/regenerate', { method: 'POST' });
+  assert(regenNoAuth.status === 401, 'POST /profile/api-key/regenerate without token -> 401');
+
   // Every issuance path binds a sessionId, so a correctly signed token with
   // none can only be forged or stale: the session guard must refuse it before
   // any user lookup (works without a DB user).

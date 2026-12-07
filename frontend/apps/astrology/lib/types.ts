@@ -166,6 +166,7 @@ export interface MeResult {
     is_superadmin?: boolean;
     joined_at: string;
     api_key: string | null;
+    api_key_last4: string | null;
     api_key_status: string | null;
   };
   limits: { dashboard: number; api: number };

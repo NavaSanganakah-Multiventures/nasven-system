@@ -63,9 +63,20 @@ async function run() {
     headers: { Authorization: `Bearer ${token}` },
   });
   const profileJson = await profileRes.json();
-  const apiKey: string = profileJson.data?.user?.api_key;
+  // Keys are digests at rest (migration 0064): profile masks them, so the
+  // usable plaintext comes from the one-time regenerate response.
+  const regenRes = await app.request('/api/v1/astrology/profile/api-key/regenerate', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const regenJson = await regenRes.json();
+  const apiKey: string = regenJson.data?.apiKey;
   assert(Boolean(token), 'Access token received');
-  assert(Boolean(apiKey), 'Astrology API key received');
+  assert(profileJson.data?.user?.api_key === null, 'Profile never returns the plaintext API key');
+  assert(
+    regenRes.status === 200 && typeof apiKey === 'string' && apiKey.startsWith('ak_'),
+    'API key revealed once via regenerate'
+  );
 
   // 2. Fetch initial /profile state
   const me0Res = await app.request('/api/v1/astrology/profile', {
