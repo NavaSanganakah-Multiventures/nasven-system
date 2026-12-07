@@ -34,11 +34,11 @@ class NakshatraPageTransitionsBuilder extends PageTransitionsBuilder {
 /// The builder set AppTheme installs for every platform.
 const PageTransitionsTheme nakshatraPageTransitions = PageTransitionsTheme(
   builders: <TargetPlatform, PageTransitionsBuilder>{
-    TargetPlatform.android: const NakshatraPageTransitionsBuilder(),
-    TargetPlatform.iOS: const FadeUpwardsPageTransitionsBuilder(),
-    TargetPlatform.linux: const FadeUpwardsPageTransitionsBuilder(),
-    TargetPlatform.macOS: const FadeUpwardsPageTransitionsBuilder(),
-    TargetPlatform.windows: const FadeUpwardsPageTransitionsBuilder(),
-    TargetPlatform.fuchsia: const FadeUpwardsPageTransitionsBuilder(),
+    TargetPlatform.android: NakshatraPageTransitionsBuilder(),
+    TargetPlatform.iOS: FadeUpwardsPageTransitionsBuilder(),
+    TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+    TargetPlatform.macOS: FadeUpwardsPageTransitionsBuilder(),
+    TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
+    TargetPlatform.fuchsia: FadeUpwardsPageTransitionsBuilder(),
   },
 );
