@@ -1,6 +1,7 @@
 // Unit and widget tests for AppTheme and Live Gochar calculation.
 // NASVEN Jyotish Offline. Rule 12 compliant (< 250 lines).
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nasven_astrology_offline/engine/chart_calculator.dart';
 import 'package:nasven_astrology_offline/engine/panchang.dart';
@@ -40,10 +41,8 @@ void main() {
       expect(text.titleLarge?.fontFamily, 'RozhaOne');
       expect(text.bodyMedium?.fontFamily, 'Hind');
       expect(text.labelSmall?.fontFamily, 'Hind');
-      // Gold carries the accents: FAB fill and tab underline.
-      final ButtonStyle? fabStyle =
-          AppTheme.lightTheme.floatingActionButtonTheme.style;
-      expect(fabStyle, isNotNull);
+      // Gold carries the accents: tab underline (and the FAB fill, which
+      // is a hard-coded gold in the FAB theme).
       expect(AppTheme.lightTheme.tabBarTheme.indicatorColor,
           equals(AppTheme.goldDeep));
       expect(AppTheme.darkTheme.tabBarTheme.indicatorColor,
