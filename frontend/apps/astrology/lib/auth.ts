@@ -17,7 +17,10 @@ import type { AuthUser, LoginResult, MeResult, ApiEnvelope } from './types';
 
 export interface RegisterResult {
   message: string;
-  apiKey: string;
+  email: string;
+  requiresEmailVerification: boolean;
+  /** Present only outside production; lets CI and local dev automate the step. */
+  devOtp?: string;
 }
 
 /**
@@ -71,29 +74,16 @@ export async function registerAccount(
       };
     }
     if (json.success && json.data) {
-      if (json.data.tokens?.accessToken) {
-        setAccessToken(json.data.tokens.accessToken);
-      }
-      if (json.data.tokens?.refreshToken) {
-        setRefreshToken(json.data.tokens.refreshToken);
-      }
-      if (json.data.astrologyApiKey) {
-        setApiKey(json.data.astrologyApiKey);
-      }
-      if (json.data.user) {
-        setStoredUser({
-          id: json.data.user.id,
-          name: json.data.user.fullName || json.data.user.name,
-          email: json.data.user.email,
-          plan: 'free',
-          api_key: json.data.astrologyApiKey,
-        });
-      }
+      // Registration no longer signs anyone in: no session/tokens and no API
+      // key until the emailed code is confirmed. The register page shows the
+      // verification step; the key appears in the dashboard after login.
       return {
         success: true,
         data: {
-          message: 'Account created successfully',
-          apiKey: json.data.astrologyApiKey || '',
+          message: 'Verification code sent',
+          email: json.data.user?.email || email,
+          requiresEmailVerification: json.data.requiresEmailVerification === true,
+          devOtp: json.data.devOtp,
         },
       };
     }
@@ -113,6 +103,84 @@ export async function registerAccount(
         code: 'NETWORK_ERROR',
         message: 'नेटवर्क त्रुटि — API तक पहुँच नहीं हो सकी। कृपया पुनः प्रयास करें।',
       },
+    };
+  }
+}
+
+function verificationErrorMessage(json: Record<string, any>): string {
+  const code = json.error?.code as string | undefined;
+  if (code === 'TOO_MANY_ATTEMPTS') {
+    return 'बहुत ज़्यादा गलत कोड दर्ज हुए। कृपया नया कोड माँगें।';
+  }
+  if (code === 'RESEND_COOLDOWN') {
+    return 'नया कोड माँगने से पहले एक मिनट रुकिए।';
+  }
+  if (code === 'ALREADY_VERIFIED') {
+    return 'यह ईमेल पहले ही सत्यापित है। अब लॉगिन कीजिए।';
+  }
+  if (code === 'INVALID_OTP') {
+    return 'कोड गलत या समय-समाप्त है।';
+  }
+  return 'सत्यापन पूरा नहीं हो सका। कृपया पुनः प्रयास करें।';
+}
+
+/** Confirms the emailed code; a session still requires a normal login. */
+export async function verifyEmail(
+  email: string,
+  otp: string
+): Promise<ApiEnvelope<{ verified: boolean }>> {
+  try {
+    const res = await fetchWithTimeout(`${CORE_API_BASE_URL}/auth/verify-email`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, otp }),
+    });
+    const { json, reason } = await readJson(res);
+    if (!json) {
+      return { success: false, error: { code: 'API_UNREACHABLE', message: reason || 'API तक पहुँच नहीं बनी।' } };
+    }
+    if (json.success) {
+      return { success: true, data: { verified: json.data?.verified === true } };
+    }
+    return {
+      success: false,
+      error: { code: json.error?.code || 'VERIFICATION_FAILED', message: verificationErrorMessage(json) },
+    };
+  } catch (err) {
+    console.error('[astrology] email verification request failed', err);
+    return {
+      success: false,
+      error: { code: 'NETWORK_ERROR', message: 'नेटवर्क त्रुटि — API तक पहुँच नहीं हो सकी।' },
+    };
+  }
+}
+
+/** Requests another verification code (server enforces the 60s cooldown). */
+export async function resendVerification(
+  email: string
+): Promise<ApiEnvelope<{ sent: boolean; devOtp?: string }>> {
+  try {
+    const res = await fetchWithTimeout(`${CORE_API_BASE_URL}/auth/verify-email/resend`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    const { json, reason } = await readJson(res);
+    if (!json) {
+      return { success: false, error: { code: 'API_UNREACHABLE', message: reason || 'API तक पहुँच नहीं बनी।' } };
+    }
+    if (json.success) {
+      return { success: true, data: { sent: json.data?.sent === true, devOtp: json.data?.devOtp } };
+    }
+    return {
+      success: false,
+      error: { code: json.error?.code || 'RESEND_FAILED', message: verificationErrorMessage(json) },
+    };
+  } catch (err) {
+    console.error('[astrology] verification resend failed', err);
+    return {
+      success: false,
+      error: { code: 'NETWORK_ERROR', message: 'नेटवर्क त्रुटि — API तक पहुँच नहीं हो सकी।' },
     };
   }
 }
@@ -184,6 +252,9 @@ function authErrorMessage(json: Record<string, any>): string {
   const raw = (json.error?.message as string) || '';
   // A temporary lockout is not a wrong password and must say so.
   if (code === 'ACCOUNT_LOCKED' || /अत्यधिक असफल/.test(raw)) return raw;
+  if (code === 'EMAIL_NOT_VERIFIED') {
+    return 'पहले ईमेल सत्यापित करें — आपके इनबॉक्स में भेजा गया 6 अंकों का कोड दर्ज कीजिए।';
+  }
   if (code === 'AUTH_FAILED' || /invalid email or password/i.test(raw)) {
     return 'ईमेल या पासवर्ड सही नहीं है।';
   }

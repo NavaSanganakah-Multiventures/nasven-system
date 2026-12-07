@@ -74,10 +74,15 @@ async function main() {
   // 3. Real PostgreSQL CRUD lifecycle (CI)
   if (process.env.USE_REAL_DB === 'true') {
     const email = `kundli.crud.${Date.now()}@nasven.com`;
-    await req('/api/v1/auth/register', {
+    const reg = await req('/api/v1/auth/register', {
       method: 'POST',
       body: { fullName: 'Kundli Tester', email, password: 'TestPass@123' },
     });
+    const verify = await req('/api/v1/auth/verify-email', {
+      method: 'POST',
+      body: { email, otp: reg.json?.data?.devOtp },
+    });
+    assert(verify.status === 200, 'Kundli test user verified their email');
     const login = await req('/api/v1/auth/login', {
       method: 'POST',
       body: { email, password: 'TestPass@123' },

@@ -30,8 +30,9 @@ export default function AuthPage() {
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  // 2FA is a second step of the same central login, not a separate system.
-  const [step, setStep] = useState<'credentials' | 'two-factor'>('credentials');
+  // 2FA and email verification are each a second step of the same central
+  // flow, not separate systems.
+  const [step, setStep] = useState<'credentials' | 'two-factor' | 'verify-email'>('credentials');
   const [twoFactorToken, setTwoFactorToken] = useState('');
   const [otp, setOtp] = useState('');
 
@@ -53,6 +54,18 @@ export default function AuthPage() {
       const data = await res.json();
       setLoading(false);
 
+      if (data.success && data.data?.requiresEmailVerification) {
+        setOtp('');
+        setStep('verify-email');
+        setMessage({
+          ok: true,
+          text: data.data?.devOtp
+            ? `आपके ईमेल पर 6 अंकों का सत्यापन कोड भेजा गया है। (डेवलपमेंट कोड: ${data.data.devOtp})`
+            : 'आपके ईमेल पर 6 अंकों का सत्यापन कोड भेजा गया है।',
+        });
+        return;
+      }
+
       if (data.success && data.data?.requiresTwoFactor) {
         setTwoFactorToken(data.data.twoFactorToken || '');
         setOtp('');
@@ -68,11 +81,8 @@ export default function AuthPage() {
         storeSession(data.data?.tokens);
         setMessage({
           ok: true,
-          text: isRegister
-            ? 'पंजीकरण सफल! आप अब लॉगिन हैं।'
-            : `स्वागत है, ${data.data?.user?.fullName || 'यजमान'} जी! आप सफलतापूर्वक प्रमाणित हो चुके हैं।`,
+          text: `स्वागत है, ${data.data?.user?.fullName || 'यजमान'} जी! आप सफलतापूर्वक प्रमाणित हो चुके हैं।`,
         });
-        if (isRegister) setIsRegister(false);
       } else {
         setMessage({ ok: false, text: data.error?.message || 'प्रमाणीकरण विफल रहा। कृपया पुनः प्रयास करें।' });
       }
@@ -90,6 +100,50 @@ export default function AuthPage() {
     }
     setLoading(true);
     setMessage(null);
+
+    if (step === 'verify-email') {
+      try {
+        const res = await fetch('https://api.nasven.com/api/v1/auth/verify-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ email, otp: otp.trim() }),
+        });
+        const data = await res.json();
+        if (!data.success) {
+          setLoading(false);
+          setMessage({ ok: false, text: data.error?.message || 'कोड गलत या समय-समाप्त है।' });
+          return;
+        }
+        // Verified means "may log in", not "is logged in": sign in with the
+        // password the person just chose, so the next click is not a detour.
+        const loginRes = await fetch('https://api.nasven.com/api/v1/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ email, password }),
+        });
+        const loginData = await loginRes.json();
+        setLoading(false);
+        setStep('credentials');
+        setIsRegister(false);
+        setOtp('');
+        if (loginData.success && loginData.data?.tokens?.accessToken) {
+          storeSession(loginData.data.tokens);
+          setMessage({
+            ok: true,
+            text: `ईमेल सत्यापित! स्वागत है, ${loginData.data?.user?.fullName || 'यजमान'} जी।`,
+          });
+        } else {
+          setMessage({ ok: true, text: 'ईमेल सत्यापित! अब कृपया लॉगिन कीजिए।' });
+        }
+      } catch {
+        setLoading(false);
+        setMessage({ ok: false, text: 'गेटवे से संपर्क स्थापित नहीं हो सका। कृपया इंटरनेट जांचें।' });
+      }
+      return;
+    }
+
     try {
       const res = await fetch('https://api.nasven.com/api/v1/auth/2fa/verify', {
         method: 'POST',
@@ -120,12 +174,17 @@ export default function AuthPage() {
     setLoading(true);
     setMessage(null);
     try {
-      const res = await fetch('https://api.nasven.com/api/v1/auth/2fa/resend', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ twoFactorToken }),
-      });
+      const res = await fetch(
+        step === 'verify-email'
+          ? 'https://api.nasven.com/api/v1/auth/verify-email/resend'
+          : 'https://api.nasven.com/api/v1/auth/2fa/resend',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(step === 'verify-email' ? { email } : { twoFactorToken }),
+        },
+      );
       const data = await res.json();
       setLoading(false);
       setMessage(
@@ -311,7 +370,7 @@ export default function AuthPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setStep('credentials'); setOtp(''); setTwoFactorToken(''); setMessage(null); }}
+                  onClick={() => { setStep('credentials'); setOtp(''); setTwoFactorToken(''); setMessage(null); if (step === 'verify-email') setIsRegister(false); }}
                   className="text-slate-400 hover:text-slate-300 transition cursor-pointer"
                 >
                   दूसरे खाते से लॉगिन करें

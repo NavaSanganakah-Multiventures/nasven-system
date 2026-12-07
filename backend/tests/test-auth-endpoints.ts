@@ -52,6 +52,11 @@ async function runAuthSuite() {
     body: { email, password: pass, fullName: 'ऑडिट साधक' },
   });
   assert(reg.status === 201 && reg.json.success, 'POST /auth/student/register → 201');
+  const regVerify = await req('/auth/verify-email', {
+    method: 'POST',
+    body: { email, otp: reg.json?.data?.devOtp },
+  });
+  assert(regVerify.status === 200, 'POST /auth/verify-email → 200 (registration)');
 
   // 2. Student login
   const login = await req('/auth/login', { method: 'POST', body: { email, password: pass } });
@@ -144,11 +149,17 @@ async function runAuthSuite() {
   );
 
   // 8. Regular signup (org member) + cleanup
+  const signupEmail = `signup.audit.${stamp}@nasven.com`;
   const signup = await req('/auth/signup', {
     method: 'POST',
-    body: { email: `signup.audit.${stamp}@nasven.com`, password: pass, fullName: 'साइनअप ऑडिट' },
+    body: { email: signupEmail, password: pass, fullName: 'साइनअप ऑडिट' },
   });
   assert(signup.status === 201 && signup.json.success, 'POST /auth/signup → 201');
+  const signupVerify = await req('/auth/verify-email', {
+    method: 'POST',
+    body: { email: signupEmail, otp: signup.json?.data?.devOtp },
+  });
+  assert(signupVerify.status === 200, 'POST /auth/verify-email → 200 (signup)');
 
   // 9. Forgot password (best-effort — may need SMTP)
   const forgot = await req('/auth/forgot-password', { method: 'POST', body: { email } });
@@ -160,6 +171,11 @@ async function runAuthSuite() {
     method: 'POST',
     body: { email: twoFaEmail, password: pass, fullName: '2FA ऑडिट साधक' },
   });
+  const twoFaVerify = await req('/auth/verify-email', {
+    method: 'POST',
+    body: { email: twoFaEmail, otp: twoFaReg.json?.data?.devOtp },
+  });
+  assert(twoFaVerify.status === 200, 'POST /auth/verify-email → 200 (2FA user)');
   const twoFaLogin = await req('/auth/login', { method: 'POST', body: { email: twoFaEmail, password: pass } });
   const twoFaToken = twoFaLogin.json?.data?.tokens?.accessToken;
   const twoFaUserId = twoFaLogin.json?.data?.user?.id;

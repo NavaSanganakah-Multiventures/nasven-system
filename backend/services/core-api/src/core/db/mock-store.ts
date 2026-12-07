@@ -11,7 +11,7 @@ interface MockQueryResult {
 }
 
 import { seedMockDatabase } from './mock-seeds';
-import { applyLoginAttemptUpsert, applyResetOtpAttemptClaim } from './mock-auth';
+import { applyLoginAttemptUpsert, applyOtpAttemptClaim } from './mock-auth';
 
 export class MockDatabaseStore {
   private static instance: MockDatabaseStore;
@@ -157,15 +157,19 @@ export class MockDatabaseStore {
     const rows = Array.from(table.values());
     const upper = sql.toUpperCase();
 
-    // Password-reset attempt claim (`attempts = attempts + 1` plus a hash
-    // comparison in RETURNING): the newest live code for this identifier.
+    // OTP attempt claim (`attempts = attempts + 1` plus a hash comparison in
+    // RETURNING): the newest live code for this identifier and purpose.
     if (tableName === 'user_otps' && upper.includes('ATTEMPTS')) {
+      const purpose = params[2];
       const candidates = rows.filter(
-        (r) => String(r.identifier) === String(params[0]) && r.is_used !== true
+        (r) =>
+          String(r.identifier) === String(params[0]) &&
+          (purpose === undefined || String(r.purpose) === String(purpose)) &&
+          r.is_used !== true
       );
       const target = candidates[candidates.length - 1];
       if (!target) return { rows: [], rowCount: 0, command: 'UPDATE' };
-      return applyResetOtpAttemptClaim(target, params);
+      return applyOtpAttemptClaim(target, params);
     }
 
     const target = rows.find((r) => params.some((p) => p !== null && p !== undefined && Object.values(r).some((v) => v === p || String(v) === String(p))));
@@ -181,6 +185,7 @@ export class MockDatabaseStore {
     }
 
     if (upper.includes('IS_DELETED = TRUE')) { target.is_deleted = true; target.deleted_at = new Date().toISOString(); }
+    if (upper.includes('IS_VERIFIED = TRUE')) target.is_verified = true;
     if (upper.includes('IS_TWO_FACTOR_ENABLED = TRUE')) target.is_two_factor_enabled = true;
     if (upper.includes('IS_TWO_FACTOR_ENABLED = FALSE')) target.is_two_factor_enabled = false;
     if (upper.includes('IS_USED = TRUE')) target.is_used = true;

@@ -125,9 +125,27 @@ async function runSubscriptionAndSmtpTests() {
     }),
   });
   const registerFreeData = await registerFreeRes.json();
-  assert(registerFreeData.success && registerFreeData.data?.tokens?.accessToken, 'Created test Free Organization');
-  const freeToken = registerFreeData.data?.tokens?.accessToken;
-  const freeOrgId = registerFreeData.data?.user?.orgId;
+  assert(
+    registerFreeData.success && registerFreeData.data?.requiresEmailVerification === true,
+    'Created test Free Organization (verification pending)'
+  );
+
+  const freeVerifyRes = await fetch(`${BASE_URL}/auth/verify-email`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: testFreeEmail, otp: registerFreeData.data?.devOtp }),
+  });
+  assert(freeVerifyRes.status === 200, 'Verified test Free Organization email');
+
+  const freeLoginRes = await fetch(`${BASE_URL}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: testFreeEmail, password: 'StrongPassword@2026' }),
+  });
+  const freeLoginData = await freeLoginRes.json();
+  assert(freeLoginData.success && freeLoginData.data?.tokens?.accessToken, 'Free Organization owner logged in');
+  const freeToken = freeLoginData.data?.tokens?.accessToken;
+  const freeOrgId = freeLoginData.data?.user?.orgId || freeLoginData.data?.activeOrgId;
 
   // 6b. New SaaS lifecycle: self-signed-up orgs start PENDING and paid
   //     subscriptions require superadmin verification.

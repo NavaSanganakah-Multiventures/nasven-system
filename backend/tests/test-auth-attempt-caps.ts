@@ -46,10 +46,19 @@ async function req(
 }
 
 async function register(email: string, password: string) {
-  return req('/auth/student/register', {
+  const reg = await req('/auth/student/register', {
     method: 'POST',
     body: { email, password, fullName: 'प्रयास सीमा परीक्षण' },
   });
+  // Registration issues no session until the address is proven; the reset and
+  // lockout checks below need a verified account.
+  if (reg.status === 201 && reg.json?.data?.devOtp) {
+    await req('/auth/verify-email', {
+      method: 'POST',
+      body: { email, otp: reg.json.data.devOtp },
+    });
+  }
+  return reg;
 }
 
 async function requestResetCode(email: string): Promise<string | null> {

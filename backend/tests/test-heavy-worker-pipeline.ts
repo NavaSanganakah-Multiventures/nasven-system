@@ -45,7 +45,18 @@ async function run() {
   const regJson = await regRes.json();
   assert(regRes.status === 201 && regJson.success, 'Registration succeeded (201)');
 
-  const token: string = regJson.data?.tokens?.accessToken;
+  await app.request('/api/v1/auth/verify-email', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, otp: regJson.data?.devOtp }),
+  });
+  const loginRes = await app.request('/api/v1/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  const loginJson = await loginRes.json();
+  const token: string = loginJson.data?.tokens?.accessToken;
   assert(Boolean(token), 'Access token received');
 
   const authHeader = {

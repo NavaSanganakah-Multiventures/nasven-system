@@ -54,18 +54,24 @@ async function runAstrologySuite() {
   const plans = await req('/plans');
   assert(plans.status === 200 && plans.json.success && Array.isArray(plans.json.data.plans), 'GET /plans → 200 with plans');
 
-  // 2. Register + login through the one central auth gateway
+  // 2. Register + verify + login through the one central auth gateway
   const regRes = await fetch(`${CORE}/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ fullName: 'ऑडिट जातक', email, password: pass }),
   });
   const reg = { status: regRes.status, json: await regRes.json().catch(() => null) };
-  const apiKey = reg.json?.data?.astrologyApiKey;
   assert(
-    reg.status === 201 && reg.json.success && typeof apiKey === 'string',
-    'POST /api/v1/auth/register → 201 with astrology API key'
+    reg.status === 201 && reg.json?.data?.requiresEmailVerification === true,
+    'POST /api/v1/auth/register → 201 requiring email verification'
   );
+
+  const verifyRes = await fetch(`${CORE}/auth/verify-email`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, otp: reg.json?.data?.devOtp }),
+  });
+  assert(verifyRes.status === 200, 'POST /api/v1/auth/verify-email → 200');
 
   const loginRes = await fetch(`${CORE}/auth/login`, {
     method: 'POST',
@@ -76,9 +82,11 @@ async function runAstrologySuite() {
   const token = login.json?.data?.tokens?.accessToken;
   assert(login.status === 200 && Boolean(token), 'POST /api/v1/auth/login → 200 with token');
 
-  // 3. Astrology extension profile (Bearer)
+  // 3. Astrology extension profile (Bearer) — also issues the baseline API key
   const me = await req('/profile', { token });
+  const apiKey = me.json?.data?.user?.api_key;
   assert(me.status === 200 && me.json.success && me.json.data.user.plan === 'free', 'GET /astrology/profile → 200 free plan');
+  assert(typeof apiKey === 'string' && apiKey.startsWith('sk_live_'), 'Astrology profile exposes the baseline API key');
 
   // 4. Calculation without credentials → 401
   const noAuth = await req('/astro', { method: 'POST', body: DOB });

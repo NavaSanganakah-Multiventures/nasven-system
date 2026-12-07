@@ -49,8 +49,21 @@ async function run() {
   });
   const schoolAJson = await schoolARes.json();
   assert((schoolARes.status === 200 || schoolARes.status === 201) && schoolAJson.success, 'School Org A created');
+  assert(schoolAJson.data?.requiresEmailVerification === true, 'School Org A owner must verify email');
   const schoolAOrgId = schoolAJson.data?.organization?.orgId;
-  const schoolAdminToken = schoolAJson.data?.tokens?.accessToken;
+  const schoolAVerifyRes = await app.request('/api/v1/auth/verify-email', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: schoolAdminEmail, otp: schoolAJson.data?.devOtp }),
+  });
+  assert(schoolAVerifyRes.status === 200, 'School Org A owner verified email');
+  const schoolALoginRes = await app.request('/api/v1/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: schoolAdminEmail, password }),
+  });
+  const schoolALoginJson = await schoolALoginRes.json();
+  const schoolAdminToken = schoolALoginJson.data?.tokens?.accessToken;
 
   // 2. Register Student in School Org A
   const studentRegRes = await app.request('/api/v1/auth/register', {
@@ -65,6 +78,12 @@ async function run() {
   const studentRegJson = await studentRegRes.json();
   assert(studentRegRes.status === 201 && studentRegJson.success, 'Student registered successfully (201)');
   const studentUserId = studentRegJson.data?.user?.id;
+  const studentVerifyRes = await app.request('/api/v1/auth/verify-email', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: studentEmail, otp: studentRegJson.data?.devOtp }),
+  });
+  assert(studentVerifyRes.status === 200, 'Student verified email');
 
   // Enroll student as STUDENT in School Org A
   const addStudentRes = await app.request('/api/v1/auth/users', {
@@ -172,7 +191,20 @@ async function run() {
   });
   const schoolBJson = await schoolBRes.json();
   const schoolBOrgId = schoolBJson.data?.organization?.orgId;
-  const schoolBAdminToken = schoolBJson.data?.tokens?.accessToken;
+  assert(schoolBJson.data?.requiresEmailVerification === true, 'School Org B owner must verify email');
+  const schoolBVerifyRes = await app.request('/api/v1/auth/verify-email', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: `school.b.${stamp}@nasven.com`, otp: schoolBJson.data?.devOtp }),
+  });
+  assert(schoolBVerifyRes.status === 200, 'School Org B owner verified email');
+  const schoolBLoginRes = await app.request('/api/v1/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: `school.b.${stamp}@nasven.com`, password }),
+  });
+  const schoolBLoginJson = await schoolBLoginRes.json();
+  const schoolBAdminToken = schoolBLoginJson.data?.tokens?.accessToken;
 
   // School B checks eligibility of this student who is already studying in School Org A
   const eligCheckRes = await app.request(

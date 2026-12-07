@@ -34,14 +34,32 @@ SIGNUP_RESP=$(curl -s -X POST "$BASE_URL/api/v1/auth/signup" \
   -d "{\"email\":\"$EMAIL\",\"password\":\"$INITIAL_PASS\",\"fullName\":\"Acharya Pandit Dheerendra Tripathi\",\"orgName\":\"Nasven Gurukul Global\"}")
 echo "Signup Response: $SIGNUP_RESP"
 
-ACCESS_TOKEN=$(echo "$SIGNUP_RESP" | node -e '
+# Registration requires email verification before any session is issued.
+DEV_OTP=$(echo "$SIGNUP_RESP" | node -e '
+let data = ""; process.stdin.on("data", c => data += c);
+process.stdin.on("end", () => {
+  const json = JSON.parse(data);
+  console.log(json.data.devOtp || "");
+});')
+
+echo -e "\n[TEST 3b] Verifying Email (POST /api/v1/auth/verify-email)..."
+VERIFY_RESP=$(curl -s -X POST "$BASE_URL/api/v1/auth/verify-email" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"$EMAIL\",\"otp\":\"$DEV_OTP\"}")
+echo "Verify Response: $VERIFY_RESP"
+
+LOGIN_RESP=$(curl -s -X POST "$BASE_URL/api/v1/auth/login" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"$EMAIL\",\"password\":\"$INITIAL_PASS\"}")
+
+ACCESS_TOKEN=$(echo "$LOGIN_RESP" | node -e '
 let data = ""; process.stdin.on("data", c => data += c);
 process.stdin.on("end", () => {
   const json = JSON.parse(data);
   console.log(json.data.tokens.accessToken);
 });')
 
-REFRESH_TOKEN=$(echo "$SIGNUP_RESP" | node -e '
+REFRESH_TOKEN=$(echo "$LOGIN_RESP" | node -e '
 let data = ""; process.stdin.on("data", c => data += c);
 process.stdin.on("end", () => {
   const json = JSON.parse(data);
@@ -49,7 +67,7 @@ process.stdin.on("end", () => {
 });')
 
 if [ -z "$ACCESS_TOKEN" ]; then
-  echo "Error: Access token not generated during signup!" && exit 1
+  echo "Error: Access token not generated after email verification!" && exit 1
 fi
 echo "Acquired Access Token: ${ACCESS_TOKEN:0:30}..."
 

@@ -18,7 +18,7 @@ export class ValidationError extends Error {
   }
 }
 
-export type FailureStatus = 400 | 401 | 409 | 429 | 500;
+export type FailureStatus = 400 | 401 | 403 | 409 | 429 | 500;
 
 export interface Failure {
   status: FailureStatus;
@@ -86,9 +86,60 @@ export function loginFailure(err: any): Failure {
   if (msg.startsWith('अत्यधिक असफल')) {
     return { status: 429, error: { code: 'ACCOUNT_LOCKED', message: msg } };
   }
+  if (msg === 'EMAIL_NOT_VERIFIED') {
+    return {
+      status: 403,
+      error: {
+        code: 'EMAIL_NOT_VERIFIED',
+        message: 'कृपया पहले ईमेल सत्यापित करें। आपके ईमेल पर भेजा गया 6 अंकों का कोड दर्ज कीजिए।',
+      },
+    };
+  }
   return {
     status: 401,
     error: { code: 'AUTH_FAILED', message: 'Invalid email or password' },
+  };
+}
+
+export function emailVerificationFailure(err: any): Failure {
+  const msg = err?.message || '';
+  if (/too many/i.test(msg)) {
+    return {
+      status: 429,
+      error: {
+        code: 'TOO_MANY_ATTEMPTS',
+        message: 'बहुत ज़्यादा गलत कोड दर्ज हुए। कृपया नया सत्यापन कोड माँगें।',
+      },
+    };
+  }
+  if (/wait \d+ seconds/i.test(msg)) {
+    return {
+      status: 429,
+      error: {
+        code: 'RESEND_COOLDOWN',
+        message: 'कृपया नया कोड माँगने से पहले एक मिनट रुकिए।',
+      },
+    };
+  }
+  if (/already verified/i.test(msg)) {
+    return {
+      status: 409,
+      error: {
+        code: 'ALREADY_VERIFIED',
+        message: 'यह ईमेल पहले ही सत्यापित है। अब लॉगिन कीजिए।',
+      },
+    };
+  }
+  if (/invalid|expired/i.test(msg)) {
+    return {
+      status: 400,
+      error: { code: 'INVALID_OTP', message: 'कोड गलत या समय-समाप्त है।' },
+    };
+  }
+  console.error('[auth] email verification failed', err);
+  return {
+    status: 400,
+    error: { code: 'VERIFICATION_FAILED', message: 'सत्यापन पूरा नहीं हो सका। दोबारा कोशिश कीजिए।' },
   };
 }
 

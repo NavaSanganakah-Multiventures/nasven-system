@@ -38,9 +38,28 @@ async function run() {
   });
   assert(regRes.status === 201, 'Registration succeeds with 201');
   const regJson = await regRes.json();
-  const token = regJson.data?.tokens?.accessToken;
-  const refreshToken = regJson.data?.tokens?.refreshToken;
-  const expiresIn = regJson.data?.tokens?.expiresIn;
+  assert(
+    regJson.data?.requiresEmailVerification === true,
+    'Registration requires email verification'
+  );
+
+  const verifyRes = await app.request('/api/v1/auth/verify-email', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, otp: regJson.data?.devOtp }),
+  });
+  assert(verifyRes.status === 200, 'Email verification succeeds (200)');
+
+  const loginRes = await app.request('/api/v1/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  const loginJson = await loginRes.json();
+  assert(loginRes.status === 200 && loginJson.success, 'Login succeeds after verification (200)');
+  const token = loginJson.data?.tokens?.accessToken;
+  const refreshToken = loginJson.data?.tokens?.refreshToken;
+  const expiresIn = loginJson.data?.tokens?.expiresIn;
 
   assert(Boolean(token), 'Access token received');
   assert(Boolean(refreshToken), 'Refresh token received');
@@ -135,14 +154,14 @@ async function run() {
 
   // 7. Test Inactivity Expiration on Refresh Attempt (> 2 hours inactivity)
   // Create another session with expired inactivity
-  const loginRes = await app.request('/api/v1/auth/login', {
+  const reloginRes = await app.request('/api/v1/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
   });
-  assert(loginRes.status === 200, 'Login succeeds with 200');
-  const loginJson = await loginRes.json();
-  const secondRefresh = loginJson.data?.tokens?.refreshToken;
+  assert(reloginRes.status === 200, 'Login succeeds with 200');
+  const reloginJson = await reloginRes.json();
+  const secondRefresh = reloginJson.data?.tokens?.refreshToken;
 
   // Age the second session by 2 hours and 10 minutes
   await db.query(

@@ -205,10 +205,15 @@ async function main() {
   } else {
     const uniq = Date.now();
     const email = `mobile-sync-${uniq}@nasven.com`;
-    await req('/api/v1/auth/register', {
+    const reg = await req('/api/v1/auth/register', {
       method: 'POST',
       body: { fullName: 'Mobile Sync Jyotishi', email, password: 'SyncUser@2026Secure' },
     });
+    const verify = await req('/api/v1/auth/verify-email', {
+      method: 'POST',
+      body: { email, otp: reg.json?.data?.devOtp },
+    });
+    assert(verify.status === 200, 'Mobile sync test user verified their email');
     const login = await req('/api/v1/auth/login', {
       method: 'POST',
       body: { email, password: 'SyncUser@2026Secure' },

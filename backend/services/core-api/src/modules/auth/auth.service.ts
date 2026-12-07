@@ -13,6 +13,7 @@ import { originForTestAwareness } from '../system/org-hygiene';
 import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
 import { SecurityAuditService } from './security-audit.service';
 import { AdminAccessError } from './admin-access';
+import { EmailVerificationService } from './email-verification.service';
 import {
   ensureMasterOrgId,
   resolveActiveMembership,
@@ -55,7 +56,7 @@ export class AuthService {
 
     const userRes = await db.query(
       `INSERT INTO users (email, phone, password_hash, full_name, is_verified, last_active_org_id)
-       VALUES ($1, $2, $3, $4, TRUE, $5) RETURNING id, email, full_name`,
+       VALUES ($1, $2, $3, $4, FALSE, $5) RETURNING id, email, full_name`,
       [emailNorm, params.phone || null, passwordHash, params.fullName, orgId]
     );
     const userId = userRes.rows[0].id;
@@ -75,26 +76,15 @@ export class AuthService {
       [userId, astroApiKey]
     );
 
-    const rawRefreshToken = CryptoEngine.generateSecureToken(32);
-    const refreshHash = CryptoEngine.sha256(rawRefreshToken);
-    const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
-
-    const sessionId = await insertUserSession(userId, refreshHash, expiresAt);
-
-    const accessToken = CryptoEngine.signAccessToken({
-      userId,
-      email: emailNorm,
-      sessionId,
-      orgId,
-      role,
-      permissions,
-      isSuperAdmin: false,
-    });
+    // Registration proves nothing about the address yet: no session is issued
+    // and no token is returned until the emailed code is confirmed.
+    const verification = await EmailVerificationService.request(emailNorm);
 
     return {
       user: { id: userId, email: emailNorm, fullName: params.fullName, orgId, role },
-      tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '2h' },
-      astrologyApiKey: astroApiKey,
+      requiresEmailVerification: true,
+      expiresIn: verification.expiresIn,
+      devOtp: verification.devOtp,
     };
   }
 
@@ -131,6 +121,16 @@ export class AuthService {
     // The admin console must refuse a normal account before a 2FA challenge or
     // a session exists; the client-side `isSuperAdmin` check is not a boundary.
     if (requireSuperAdmin && !user.is_superadmin) throw new AdminAccessError();
+
+    // A correct password is not enough until the address is proven. Refuse
+    // before a 2FA challenge or a session is created.
+    if (user.is_verified !== true) {
+      SecurityAuditService.recordEvent({
+        userId: user.id, email: user.email, eventType: 'LOGIN_BLOCKED_UNVERIFIED',
+        severity: 'WARNING', ipAddress: clientContext?.ipAddress, userAgent: clientContext?.userAgent,
+      }).catch(() => {});
+      throw new Error('EMAIL_NOT_VERIFIED');
+    }
 
     if (user.is_two_factor_enabled) {
       return TwoFactorService.generateChallenge(user, clientContext);

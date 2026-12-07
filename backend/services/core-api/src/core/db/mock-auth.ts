@@ -41,7 +41,7 @@ export function applyLoginAttemptUpsert(table: Map<string, any>, params: any[]):
   return { rows: [row], rowCount: 1, command: 'INSERT' };
 }
 
-export function applyResetOtpAttemptClaim(target: Record<string, any>, params: any[]): MockResult {
+export function applyOtpAttemptClaim(target: Record<string, any>, params: any[]): MockResult {
   const expired = target.expires_at && new Date(target.expires_at).getTime() <= Date.now();
   if (target.is_used === true || expired) return { rows: [], rowCount: 0, command: 'UPDATE' };
   target.attempts = Number(target.attempts || 0) + 1;
