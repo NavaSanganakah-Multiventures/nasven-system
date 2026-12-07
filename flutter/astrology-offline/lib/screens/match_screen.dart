@@ -74,6 +74,8 @@ class _MatchScreenState extends State<MatchScreen> {
         girlLagna: girlChart.planets['lagna'],
         boyVenus: boyChart.planets['venus'],
         girlVenus: girlChart.planets['venus'],
+        boyJupiter: boyChart.planets['jupiter'],
+        girlJupiter: girlChart.planets['jupiter'],
       );
     });
   }
@@ -247,7 +249,8 @@ class _MatchScreenState extends State<MatchScreen> {
                   children: <Widget>[
                     Expanded(
                       child: Text(
-                        'वर मंगल दोष: ${r.mangalDoshaBoy ? 'हाँ' : 'नहीं'}',
+                        'वर मंगल दोष: ${r.mangalDoshaBoy ? 'हाँ' : 'नहीं'}'
+                        '${r.mangalBoyDetail.isEmpty ? '' : ' · ${r.mangalBoyDetail}'}',
                         style: AppType.text.bodySmall?.copyWith(
                           color: r.mangalDoshaBoy
                               ? colors.error
@@ -257,7 +260,8 @@ class _MatchScreenState extends State<MatchScreen> {
                     ),
                     Expanded(
                       child: Text(
-                        'वधू मंगल दोष: ${r.mangalDoshaGirl ? 'हाँ' : 'नहीं'}',
+                        'वधू मंगल दोष: ${r.mangalDoshaGirl ? 'हाँ' : 'नहीं'}'
+                        '${r.mangalGirlDetail.isEmpty ? '' : ' · ${r.mangalGirlDetail}'}',
                         textAlign: TextAlign.right,
                         style: AppType.text.bodySmall?.copyWith(
                           color: r.mangalDoshaGirl
