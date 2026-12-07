@@ -11,7 +11,8 @@
 import { Hono } from 'hono';
 import { AdminAuthController } from './admin-auth.controller';
 import { AuthController } from './auth.controller';
-import { optionalAuthMiddleware } from '../../middlewares/auth.middleware';
+import { OAuthClientController } from './oauth-clients.controller';
+import { optionalAuthMiddleware, authMiddleware } from '../../middlewares/auth.middleware';
 
 export const adminAuthRouter = new Hono();
 
@@ -20,3 +21,9 @@ adminAuthRouter.post('/2fa/verify', AdminAuthController.verifyTwoFactor);
 adminAuthRouter.post('/2fa/resend', AdminAuthController.resendTwoFactor);
 adminAuthRouter.post('/refresh', AdminAuthController.refresh);
 adminAuthRouter.post('/logout', optionalAuthMiddleware, AuthController.logout);
+
+// OAuth client registry (superadmin only; the controller re-checks the flag in
+// the database, so a stale public session in the same browser is not enough).
+adminAuthRouter.get('/oauth/clients', authMiddleware, OAuthClientController.list);
+adminAuthRouter.post('/oauth/clients', authMiddleware, OAuthClientController.create);
+adminAuthRouter.delete('/oauth/clients/:clientId', authMiddleware, OAuthClientController.deactivate);

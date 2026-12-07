@@ -50,6 +50,9 @@ const REQUIRED_TABLES = [
   'enterprise_muhurta_logs',
   // Central Security Audit Suite
   'security_audit_logs',
+  // OAuth 2.0 authorization-code clients & grants (migration 0062)
+  'oauth_clients',
+  'oauth_authorization_codes',
   // Astrology Consultancy & Appointments (Migration 0053)
   'astrology_consultation_services',
   'astrology_appointments',
@@ -120,6 +123,8 @@ const EXPECTED_INDEXES = [
   'idx_users_email',
   'idx_org_members_lookup',
   'idx_login_attempts_last_attempt',
+  'idx_oauth_codes_client',
+  'idx_oauth_codes_expiry',
   'idx_yagya_sankalps_status_created',
   'idx_org_api_keys_org',
   'idx_org_webhooks_org',

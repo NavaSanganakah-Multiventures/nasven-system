@@ -185,6 +185,9 @@ export class MockDatabaseStore {
     }
 
     if (upper.includes('IS_DELETED = TRUE')) { target.is_deleted = true; target.deleted_at = new Date().toISOString(); }
+    if (upper.includes('IS_SUPERADMIN = TRUE')) target.is_superadmin = true;
+    if (upper.includes('IS_ACTIVE = FALSE')) target.is_active = false;
+    if (upper.includes('CONSUMED_AT = CURRENT_TIMESTAMP')) target.consumed_at = new Date().toISOString();
     if (upper.includes('IS_VERIFIED = TRUE')) target.is_verified = true;
     if (upper.includes('IS_TWO_FACTOR_ENABLED = TRUE')) target.is_two_factor_enabled = true;
     if (upper.includes('IS_TWO_FACTOR_ENABLED = FALSE')) target.is_two_factor_enabled = false;
