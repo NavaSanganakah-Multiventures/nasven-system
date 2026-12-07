@@ -34,10 +34,10 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  // Deployed as a Cloudflare Worker (OpenNext), same as nasven-site. A static
-  // export cannot be packaged by the adapter (and left this app outside the
-  // push-deploy matrix entirely); standalone output also makes headers()
-  // below actually apply — output:'export' silently dropped them.
+  // Deployed as a Cloudflare Worker (OpenNext), same as nasven-site. The
+  // previous static-export mode cannot be packaged by the adapter (and left
+  // this app outside the push-deploy matrix entirely); standalone output also
+  // makes headers() below actually apply — export mode silently dropped them.
   output: 'standalone',
   // Keep the export app-rooted inside the monorepo.
   outputFileTracingRoot: path.resolve(process.cwd()),
