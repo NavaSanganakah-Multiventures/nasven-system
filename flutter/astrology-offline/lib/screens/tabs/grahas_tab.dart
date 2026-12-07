@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import '../../engine/chart_calculator.dart';
 import '../../engine/ephemeris.dart';
+import '../analysis/graha_reference_screen.dart';
 
 const Map<String, String> planetHindiNames = {
   'lagna': 'लग्न (Lagna)',
@@ -40,7 +41,7 @@ class GrahasTab extends StatelessWidget {
             children: [
               Icon(Icons.swipe, size: 14, color: colors.onSurfaceVariant),
               const SizedBox(width: 6),
-              Text('क्षैतिज स्क्रॉल करें (Swipe horizontally to view all)',
+              Text('स्क्रॉल करें · ग्रह के नाम पर टैप करें (Tap a graha for its परिचय)',
                   style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
             ],
           ),
@@ -55,6 +56,7 @@ class GrahasTab extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             child: DataTable(
               columnSpacing: 16,
+              showCheckboxColumn: false,
               headingRowColor: WidgetStateProperty.all(colors.primary.withAlpha(20)),
               columns: const [
                 DataColumn(label: Text('ग्रह', style: TextStyle(fontWeight: FontWeight.bold))),
@@ -92,6 +94,9 @@ class GrahasTab extends StatelessWidget {
         : (isRetro ? scheme.error : (isStation ? scheme.secondary : scheme.tertiary));
 
     return DataRow(
+      // Tapping a graha opens its classical reference sheet. लग्न is not a
+      // graha, so it has no sheet and no tap.
+      onSelectChanged: isLagna ? null : (bool? _) => _openReference(context, key),
       cells: [
         DataCell(Text(name, style: const TextStyle(fontWeight: FontWeight.w600))),
         DataCell(Text(pos.rashiName)),
@@ -109,6 +114,14 @@ class GrahasTab extends StatelessWidget {
         DataCell(Text(pos.nakshatraLord)),
         DataCell(Text(pos.rashiLord)),
       ],
+    );
+  }
+
+  void _openReference(BuildContext context, String grahaId) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => GrahaReferenceScreen(grahaId: grahaId),
+      ),
     );
   }
 }
