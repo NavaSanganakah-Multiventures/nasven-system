@@ -30,9 +30,9 @@ function skip(name: string, why: string) {
 
 async function req(
   path: string,
-  options: { method?: string; token?: string; body?: unknown } = {}
-): Promise<{ status: number; json: any }> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  options: { method?: string; token?: string; body?: unknown; extraHeaders?: Record<string, string> } = {}
+): Promise<{ status: number; json: any; headers: Headers }> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', ...(options.extraHeaders || {}) };
   if (options.token) headers.Authorization = `Bearer ${options.token}`;
   const res = await app.request(path, {
     method: options.method || 'GET',
@@ -45,7 +45,7 @@ async function req(
           : JSON.stringify(options.body),
   });
   const json = await res.json().catch(() => null);
-  return { status: res.status, json };
+  return { status: res.status, json, headers: res.headers };
 }
 
 async function main() {
@@ -104,6 +104,41 @@ async function main() {
   assert(
     badAvail.status === 400 && badAvail.json?.error?.code === 'INVALID_DATE',
     'GET /consultations/availability validates YYYY-MM-DD'
+  );
+
+  // The acharypdt site shares this API; only known origin sites may book.
+  const badSource = await req(BASE, {
+    method: 'POST',
+    body: {
+      clientName: 'Raghav',
+      phone: '9876543210',
+      preferredDate: '2026-12-15',
+      preferredSlot: '10:00 AM',
+      sourceChannel: 'telegram',
+    },
+  });
+  assert(
+    badSource.status === 400 && badSource.json?.error?.code === 'INVALID_SOURCE_CHANNEL',
+    'POST /consultations rejects an unknown sourceChannel'
+  );
+
+  const corsOk = await req(`${BASE}/availability?date=2026-12-15`, {
+    method: 'OPTIONS',
+    extraHeaders: { Origin: 'https://www.acharypdt.com', 'Access-Control-Request-Method': 'GET' },
+  });
+  assert(
+    corsOk.status === 204 &&
+      corsOk.headers.get('access-control-allow-origin') === 'https://www.acharypdt.com',
+    'CORS preflight from www.acharypdt.com is allowed (shared booking API)'
+  );
+
+  const corsBad = await req(`${BASE}/availability?date=2026-12-15`, {
+    method: 'OPTIONS',
+    extraHeaders: { Origin: 'https://evil.example', 'Access-Control-Request-Method': 'GET' },
+  });
+  assert(
+    corsBad.status === 403 && corsBad.json?.error?.code === 'ORIGIN_FORBIDDEN',
+    'CORS preflight from an unknown origin stays blocked'
   );
 
   // 2. Auth boundary checks
@@ -167,6 +202,28 @@ async function main() {
     assert(
       trackOk.status === 200 && trackOk.json?.data?.appointment?.token === appt.token,
       'GET /consultations/track succeeds with matching phoneLast4'
+    );
+
+    // The Acharya PDT site books into this same table (one shared calendar);
+    // its origin is recorded so the admin queue can show where it came from.
+    const acharyaBooking = await req(BASE, {
+      method: 'POST',
+      body: {
+        serviceSlug: 'kundli-vichar',
+        clientName: 'Acharya Site Visitor',
+        phone: '9822223333',
+        email: 'visitor@acharypdt.example',
+        consultationMode: 'call',
+        sourceChannel: 'acharypdt',
+        preferredDate: testDate,
+        preferredSlot: '12:00 PM',
+      },
+    });
+    assert(
+      acharyaBooking.status === 201 &&
+        acharyaBooking.json?.data?.appointment?.source_channel === 'acharypdt',
+      'Booking with sourceChannel=acharypdt lands in the same table tagged acharypdt',
+      `status=${acharyaBooking.status} body=${JSON.stringify(acharyaBooking.json)}`
     );
 
     // Normal registered user must be blocked from superadmin endpoints, allowed on /mine

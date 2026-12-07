@@ -8,7 +8,7 @@
 
 - वैदिक ज्योतिष, खगोलीय गणना और आध्यात्मिक मार्गदर्शन का परिचय
 - सेवाएँ — कुंडली विश्लेषण, परामर्श, मुहूर्त, वास्तु, विवाह मिलान, वार्षिक फल
-- WhatsApp-आधारित परामर्श बुकिंग एवं संपर्क फॉर्म (कोई बैकएंड आवश्यक नहीं)
+- परामर्श बुकिंग NASVEN central API (`/api/v1/astrology/consultations`, `sourceChannel: acharypdt`) से उसी `astrology_appointments` डेटाबेस में दर्ज होती है जो astrology साइट (`astrology.nasven.com`) उपयोग करती है — दोनों साइटों का appointment कैलेंडर एक ही है, और पुष्टि astrology साइट के `/consult/manage` एडमिन पृष्ठ पर होती है। पुराना स्थानीय SQLite सर्वर (`acharya.db`) हटा दिया गया है; WhatsApp संपर्क विकल्प के रूप में बना है
 - नव संस्कृतम् (.ns) तकनीकी पहल
 - संस्थागत जानकारी — नवसंगणक मल्टीवेंचर्स (OPC) प्रा. लि., CIN `U62011MP2026OPC087708`
 
@@ -16,11 +16,13 @@
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
+npm run dev        # http://localhost:3000 (Vite; बुकिंग के लिए core API :3000 पर चल रहा हो तो localhost अपने आप उसी से जुड़ता है)
 npm run build      # dist/ बनाता है
 npm run preview    # production build का पूर्वावलोकन
 npm run lint       # TypeScript जाँच
 ```
+
+API base बदलना हो तो `.env.example` देखें (`VITE_NASVEN_API_BASE_URL`)। Production में डिफ़ॉल्ट `https://api.nasven.com/api/v1/astrology` है।
 
 ## तैनाती
 

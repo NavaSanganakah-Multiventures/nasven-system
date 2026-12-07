@@ -21,6 +21,7 @@ export function bookingMessage(data: {
   time?: string;
   birth?: string;
   message?: string;
+  token?: string;
 }): string {
   return [
     'नमस्ते आचार्य जी,',
@@ -34,6 +35,7 @@ export function bookingMessage(data: {
     data.time ? `पसंदीदा समय: ${data.time}` : '',
     data.birth ? `जन्म विवरण: ${data.birth}` : '',
     data.message ? `प्रश्न/संदेश: ${data.message}` : '',
+    data.token ? `बुकिंग टोकन: ${data.token}` : '',
     '',
     'कृपया उपलब्ध समय एवं शुल्क की जानकारी दें। धन्यवाद।',
   ]

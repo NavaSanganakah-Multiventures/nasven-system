@@ -3,38 +3,127 @@ import { ArrowRight, CalendarDays, CheckCircle2, Clock, Mail, MessageCircle, Pho
 import SEO from '../components/SEO';
 import { PageHero, Reveal } from '../components/ui';
 import { bookingMessage, mailtoUrl, openWhatsApp } from '../lib/contact';
-import { DISCLAIMER, SERVICES, SITE } from '../data/site';
+import {
+  CENTRAL_SLOTS,
+  createConsultationBooking,
+  fetchConsultationServices,
+  fetchSlotAvailability,
+  type AppointmentRecord,
+  type ConsultationMode,
+  type ConsultationService,
+  type SlotAvailability,
+} from '../lib/consultations';
+import { DISCLAIMER, SITE } from '../data/site';
 
 interface FormState {
   name: string;
   phone: string;
   email: string;
-  service: string;
+  serviceSlug: string;
+  mode: ConsultationMode;
   date: string;
-  time: string;
-  birth: string;
+  slot: string;
+  birthDate: string;
+  birthTime: string;
+  birthPlace: string;
   message: string;
+}
+
+const MODE_LABELS: Record<ConsultationMode, string> = {
+  video: 'वीडियो कॉल',
+  call: 'फ़ोन कॉल',
+  in_person: 'प्रत्यक्ष भेंट (यज्ञ आश्रम)',
+};
+
+function tomorrowIso(): string {
+  return new Date(Date.now() + 864e5).toISOString().split('T')[0];
 }
 
 const initialForm: FormState = {
   name: '',
   phone: '',
   email: '',
-  service: SERVICES[0].title,
-  date: '',
-  time: '',
-  birth: '',
+  serviceSlug: '',
+  mode: 'call',
+  date: tomorrowIso(),
+  slot: '',
+  birthDate: '',
+  birthTime: '',
+  birthPlace: '',
   message: '',
 };
 
 export default function BookingPage() {
   const [form, setForm] = React.useState<FormState>(initialForm);
   const [errors, setErrors] = React.useState<Partial<Record<keyof FormState, string>>>({});
-  const [sent, setSent] = React.useState(false);
+  const [services, setServices] = React.useState<ConsultationService[]>([]);
+  const [servicesError, setServicesError] = React.useState('');
+  const [slots, setSlots] = React.useState<SlotAvailability[]>([]);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [submitError, setSubmitError] = React.useState('');
+  const [booked, setBooked] = React.useState<AppointmentRecord | null>(null);
 
   const update = (key: keyof FormState, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
     setErrors((current) => ({ ...current, [key]: '' }));
+  };
+
+  const loadAvailability = React.useCallback(async (dateStr: string) => {
+    const res = await fetchSlotAvailability(dateStr);
+    if (res.success && res.data?.slots?.length) {
+      const fetched = res.data.slots;
+      setSlots(fetched);
+      setForm((current) => {
+        const keep = fetched.some((s) => s.slot === current.slot && s.available);
+        const first = fetched.find((s) => s.available);
+        return keep || !first ? current : { ...current, slot: first.slot };
+      });
+    } else {
+      // Optimistic fallback: the API still rejects a confirmed-slot clash.
+      setSlots(CENTRAL_SLOTS.map((slot) => ({ slot, available: true })));
+    }
+  }, []);
+
+  React.useEffect(() => {
+    let active = true;
+    fetchConsultationServices().then((res) => {
+      if (!active) return;
+      if (res.success && res.data?.services?.length) {
+        const list = res.data.services;
+        setServices(list);
+        setForm((current) =>
+          current.serviceSlug
+            ? current
+            : {
+                ...current,
+                serviceSlug: list[0].slug,
+                mode: list[0].supported_modes[0] || 'call',
+              }
+        );
+      } else {
+        setServicesError('सेवाओं की सूची लोड नहीं हो सकी। आप सीधे WhatsApp से बुकिंग भेज सकते हैं।');
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (form.date) void loadAvailability(form.date);
+  }, [form.date, loadAvailability]);
+
+  const activeService = services.find((s) => s.slug === form.serviceSlug) || null;
+  const availableModes = activeService?.supported_modes?.length ? activeService.supported_modes : (['call'] as ConsultationMode[]);
+
+  const selectService = (slug: string) => {
+    const svc = services.find((s) => s.slug === slug);
+    setForm((current) => ({
+      ...current,
+      serviceSlug: slug,
+      mode: svc && !svc.supported_modes.includes(current.mode) ? svc.supported_modes[0] || 'call' : current.mode,
+    }));
+    setErrors((current) => ({ ...current, serviceSlug: '' }));
   };
 
   const validate = (): boolean => {
@@ -45,15 +134,58 @@ export default function BookingPage() {
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
       next.email = 'कृपया सही ईमेल पता लिखें।';
     }
+    if (!form.date) next.date = 'कृपया पसंदीदा तिथि चुनें।';
+    if (!form.slot) next.slot = 'कृपया पसंदीदा समय चुनें।';
+    if (!form.serviceSlug) next.serviceSlug = 'कृपया सेवा चुनें।';
     setErrors(next);
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const whatsappText = (token?: string) =>
+    bookingMessage({
+      name: form.name,
+      phone: form.phone,
+      email: form.email || undefined,
+      service: activeService?.title,
+      date: form.date,
+      time: form.slot,
+      birth: [form.birthDate, form.birthTime, form.birthPlace].filter(Boolean).join(', ') || undefined,
+      message: form.message || undefined,
+      token,
+    });
+
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!validate()) return;
-    openWhatsApp(bookingMessage(form));
-    setSent(true);
+    setSubmitting(true);
+    setSubmitError('');
+    const res = await createConsultationBooking({
+      serviceSlug: form.serviceSlug,
+      clientName: form.name.trim(),
+      phone: form.phone.trim(),
+      email: form.email.trim() || undefined,
+      birthDate: form.birthDate || undefined,
+      birthTime: form.birthTime || undefined,
+      birthPlace: form.birthPlace.trim() || undefined,
+      topic: activeService?.title || 'परामर्श',
+      consultationMode: form.mode,
+      preferredDate: form.date,
+      preferredSlot: form.slot,
+      notes: form.message.trim() || undefined,
+    });
+    setSubmitting(false);
+    if (res.success && res.data?.appointment) {
+      setBooked(res.data.appointment);
+    } else {
+      setSubmitError(res.error?.message || 'बुकिंग दर्ज नहीं हो सकी। कृपया पुनः प्रयास करें या WhatsApp से संपर्क करें।');
+    }
+  };
+
+  const resetBooking = () => {
+    setBooked(null);
+    setSubmitError('');
+    setForm((current) => ({ ...initialForm, name: current.name, phone: current.phone, email: current.email, serviceSlug: current.serviceSlug, mode: current.mode }));
+    void loadAvailability(form.date);
   };
 
   const today = new Date().toISOString().split('T')[0];
@@ -76,7 +208,7 @@ export default function BookingPage() {
               <span className="text-maroon">संवाद शुरू करें</span>
             </>
           }
-          description="नीचे फॉर्म भरें — विवरण WhatsApp पर पहुँचेगा और आचार्य जी की टीम उपलब्ध समय एवं शुल्क की पुष्टि करेगी।"
+          description="नीचे फॉर्म भरें — आपकी बुकिंग सीधे दर्ज हो जाएगी और आचार्य जी की टीम उपलब्ध समय एवं शुल्क की पुष्टि करेगी।"
         >
           <span className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-ivory/70 px-4 py-2 text-xs font-medium text-ink-soft">
             <Clock size={14} className="text-gold" />
@@ -87,33 +219,39 @@ export default function BookingPage() {
         <section className="py-16 sm:py-20">
           <div className="container-page grid gap-8 lg:grid-cols-[1.35fr_0.65fr]">
             <Reveal>
-              {sent ? (
+              {booked ? (
                 <div className="rounded-[2rem] border border-forest/20 bg-white/75 p-8 text-center sm:p-12">
                   <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-forest/10 text-forest">
                     <CheckCircle2 size={32} />
                   </span>
-                  <h2 className="display mt-6 text-3xl text-ink">WhatsApp खुल गया है</h2>
+                  <h2 className="display mt-6 text-3xl text-ink">अपॉइंटमेंट दर्ज हो गया</h2>
                   <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-ink-soft">
-                    आपका विवरण संदेश में तैयार है। कृपया WhatsApp पर <strong>भेजें</strong> दबाएँ।
-                    यदि विंडो नहीं खुली हो तो नीचे दिए बटन से दोबारा प्रयास करें।
+                    आपकी बुकिंग प्राप्त हो गई है। आचार्य जी की टीम समय एवं शुल्क की पुष्टि करेगी।
+                    अपना बुकिंग टोकन सुरक्षित रखें — इससे{' '}
+                    <a className="underline" href="https://astrology.nasven.com/consult" target="_blank" rel="noreferrer">
+                      astrology.nasven.com/consult
+                    </a>{' '}
+                    पर मोबाइल के अंतिम 4 अंकों के साथ स्थिति देख सकते हैं।
+                  </p>
+                  <p className="mx-auto mt-5 w-fit rounded-xl border border-gold/40 bg-cream/70 px-5 py-3 font-mono text-lg font-bold tracking-wider text-maroon">
+                    {booked.token}
+                  </p>
+                  <p className="mt-3 text-xs text-ink-soft/75">
+                    {booked.preferred_date} · {booked.preferred_slot} · स्थिति: लंबित (पुष्टि प्रतीक्षित)
                   </p>
                   <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
                     <button
                       type="button"
-                      onClick={() => openWhatsApp(bookingMessage(form))}
+                      onClick={() => openWhatsApp(whatsappText(booked.token))}
                       className="btn-primary"
                     >
                       <MessageCircle size={16} />
-                      WhatsApp फिर खोलें
+                      WhatsApp पर भी विवरण भेजें
                     </button>
-                    <button type="button" onClick={() => setSent(false)} className="btn-outline">
-                      विवरण बदलें
+                    <button type="button" onClick={resetBooking} className="btn-outline">
+                      नई बुकिंग करें
                     </button>
                   </div>
-                  <p className="mt-6 text-xs text-ink-soft/70">
-                    वैकल्पिक: <a className="underline" href={`tel:${SITE.phoneRaw}`}>{SITE.phone}</a> ·{' '}
-                    <a className="underline" href={`mailto:${SITE.email}`}>{SITE.email}</a>
-                  </p>
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="rounded-[2rem] border border-ink/10 bg-white/70 p-6 sm:p-9">
@@ -124,6 +262,12 @@ export default function BookingPage() {
                     </div>
                     <CalendarDays size={28} className="shrink-0 text-gold" />
                   </div>
+
+                  {servicesError && (
+                    <p className="mb-5 rounded-lg border border-red-300/60 bg-red-50 px-3 py-2 text-xs text-red-800">
+                      {servicesError}
+                    </p>
+                  )}
 
                   <div className="grid gap-5 sm:grid-cols-2">
                     <Field label="आपका नाम *" error={errors.name}>
@@ -158,47 +302,85 @@ export default function BookingPage() {
                       />
                     </Field>
 
-                    <Field label="सेवा चुनें">
+                    <Field label="सेवा चुनें *" error={errors.serviceSlug}>
                       <select
-                        value={form.service}
-                        onChange={(event) => update('service', event.target.value)}
-                        className={inputClass()}
+                        value={form.serviceSlug}
+                        onChange={(event) => selectService(event.target.value)}
+                        disabled={services.length === 0}
+                        className={inputClass(errors.serviceSlug)}
                       >
-                        {SERVICES.map((service) => (
-                          <option key={service.slug} value={service.title}>
+                        {services.length === 0 && <option value="">सेवाएँ लोड हो रही हैं…</option>}
+                        {services.map((service) => (
+                          <option key={service.slug} value={service.slug}>
                             {service.title}
+                            {service.fee_paise > 0 ? ` — ₹${Math.round(service.fee_paise / 100)}` : ' — निःशुल्क'}
                           </option>
                         ))}
-                        <option value="अन्य / समझ नहीं आ रहा">अन्य / समझ नहीं आ रहा</option>
                       </select>
                     </Field>
 
-                    <Field label="पसंदीदा तिथि">
+                    <Field label="परामर्श का माध्यम">
+                      <select
+                        value={form.mode}
+                        onChange={(event) => update('mode', event.target.value)}
+                        className={inputClass()}
+                      >
+                        {availableModes.map((mode) => (
+                          <option key={mode} value={mode}>
+                            {MODE_LABELS[mode]}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+
+                    <Field label="पसंदीदा तिथि *" error={errors.date}>
                       <input
                         type="date"
                         min={today}
                         value={form.date}
                         onChange={(event) => update('date', event.target.value)}
-                        className={inputClass()}
+                        className={inputClass(errors.date)}
                       />
                     </Field>
 
-                    <Field label="पसंदीदा समय">
-                      <input
-                        type="time"
-                        value={form.time}
-                        onChange={(event) => update('time', event.target.value)}
-                        className={inputClass()}
-                      />
+                    <Field label="पसंदीदा समय *" error={errors.slot}>
+                      <select
+                        value={form.slot}
+                        onChange={(event) => update('slot', event.target.value)}
+                        className={inputClass(errors.slot)}
+                      >
+                        <option value="">समय चुनें</option>
+                        {slots.map((s) => (
+                          <option key={s.slot} value={s.slot} disabled={!s.available}>
+                            {s.slot}{s.available ? '' : ' (भरा हुआ)'}
+                          </option>
+                        ))}
+                      </select>
                     </Field>
                   </div>
 
-                  <div className="mt-5">
-                    <Field label="जन्म विवरण (तिथि, समय, स्थान)">
+                  <div className="mt-5 grid gap-5 sm:grid-cols-3">
+                    <Field label="जन्म तिथि">
                       <input
-                        value={form.birth}
-                        onChange={(event) => update('birth', event.target.value)}
-                        placeholder="उदा. 12 मार्च 1995, प्रातः 6:40, ब्यावरा (म.प्र.)"
+                        type="date"
+                        value={form.birthDate}
+                        onChange={(event) => update('birthDate', event.target.value)}
+                        className={inputClass()}
+                      />
+                    </Field>
+                    <Field label="जन्म समय">
+                      <input
+                        type="time"
+                        value={form.birthTime}
+                        onChange={(event) => update('birthTime', event.target.value)}
+                        className={inputClass()}
+                      />
+                    </Field>
+                    <Field label="जन्म स्थान">
+                      <input
+                        value={form.birthPlace}
+                        onChange={(event) => update('birthPlace', event.target.value)}
+                        placeholder="उदा. ब्यावरा (म.प्र.)"
                         className={inputClass()}
                       />
                     </Field>
@@ -216,15 +398,30 @@ export default function BookingPage() {
                     </Field>
                   </div>
 
-                  <button type="submit" className="btn-primary mt-7 w-full py-4">
-                    <MessageCircle size={17} />
-                    WhatsApp पर बुकिंग भेजें
+                  {submitError && (
+                    <p className="mt-4 rounded-lg border border-red-300/60 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+                      {submitError}
+                    </p>
+                  )}
+
+                  <button type="submit" disabled={submitting || services.length === 0} className="btn-primary mt-7 w-full py-4 disabled:opacity-60">
+                    <CalendarDays size={17} />
+                    {submitting ? 'अपॉइंटमेंट दर्ज हो रहा है…' : 'अपॉइंटमेंट बुक करें'}
                   </button>
 
-                  <p className="mt-4 flex items-start gap-2 text-[11px] leading-relaxed text-ink-soft/75">
-                    <ShieldCheck size={14} className="mt-0.5 shrink-0 text-forest" />
-                    आपकी जानकारी केवल परामर्श-संबंधी संवाद के लिए उपयोग होगी और गोपनीय रहेगी।
-                  </p>
+                  <div className="mt-4 flex items-start justify-between gap-3">
+                    <p className="flex items-start gap-2 text-[11px] leading-relaxed text-ink-soft/75">
+                      <ShieldCheck size={14} className="mt-0.5 shrink-0 text-forest" />
+                      आपकी जानकारी केवल परामर्श-संबंधी संवाद के लिए उपयोग होगी और गोपनीय रहेगी।
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openWhatsApp(whatsappText())}
+                      className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-maroon underline-offset-2 hover:underline"
+                    >
+                      <MessageCircle size={13} /> WhatsApp से बुकिंग भेजें
+                    </button>
+                  </div>
                 </form>
               )}
             </Reveal>
@@ -257,7 +454,7 @@ export default function BookingPage() {
                     </p>
                   </div>
                   <div className="mt-6 border-t border-ivory/15 pt-5 text-xs leading-relaxed text-ivory/60">
-                    समय भारतीय मानक समय (IST) के अनुसार है। बुकिंग की पुष्टि WhatsApp पर की जाएगी।
+                    समय भारतीय मानक समय (IST) के अनुसार है। बुकिंग की पुष्टि कॉल या WhatsApp पर की जाएगी।
                   </div>
                 </div>
               </Reveal>

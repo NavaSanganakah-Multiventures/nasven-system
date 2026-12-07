@@ -206,6 +206,11 @@ export default function ManageConsultationsPage() {
                 <span className="font-mono font-bold text-amber-300">{a.token}</span>{' '}
                 <span className="ml-2 text-sm font-semibold text-white">{a.client_name}</span>
                 <span className="ml-2 text-slate-400">({a.phone}{a.email ? ` • ${a.email}` : ''})</span>
+                {a.source_channel === 'acharypdt' && (
+                  <span className="ml-2 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                    acharypdt.com से
+                  </span>
+                )}
               </div>
               <span className="rounded-full bg-slate-800 px-2.5 py-0.5 font-semibold text-white">
                 {a.status} • {a.payment_status}
