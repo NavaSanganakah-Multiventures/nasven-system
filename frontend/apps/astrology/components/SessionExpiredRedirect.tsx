@@ -15,12 +15,11 @@
  */
 
 import { useEffect } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { SESSION_EXPIRED_EVENT, buildLoginUrl } from '@/lib/api-client';
 import { isProtectedPath } from '@/lib/auth-routes';
 
 export default function SessionExpiredRedirect() {
-  const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
@@ -32,12 +31,13 @@ export default function SessionExpiredRedirect() {
 
       const detail = (event as CustomEvent<{ returnTo?: string }>).detail;
       const returnTo = detail?.returnTo || `${pathname}${window.location.search}`;
-      router.replace(buildLoginUrl(returnTo));
+      // Login lives on the account app — a full navigation is required.
+      window.location.replace(buildLoginUrl(returnTo, 'session_expired'));
     };
 
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
-  }, [pathname, router]);
+  }, [pathname]);
 
   return null;
 }

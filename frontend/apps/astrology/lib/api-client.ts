@@ -258,15 +258,55 @@ export function notifySessionExpired(returnTo?: string): void {
   );
 }
 
-/** Builds the login URL with a safe same-origin return path. */
-export function buildLoginUrl(returnTo?: string, reason = 'session_expired'): string {
-  const params = new URLSearchParams();
-  if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
-    params.set('next', returnTo);
+/**
+ * Login, registration and password recovery live on the account app
+ * (account.nasven.com) — this app only consumes the SSO session. These
+ * helpers build account-app URLs with a safe return path. The account app
+ * re-validates `return_to` against its own host allowlist (https + nasven
+ * domains), so a tampered value degrades to its signed-in screen, never an
+ * open redirect. (Local dev note: its https-only rule means an http
+ * localhost return_to is ignored there — production is unaffected.)
+ */
+function safeNextPath(next?: string | null): string | null {
+  if (!next || !next.startsWith('/') || next.startsWith('//')) return null;
+  // Never bounce back to an auth redirect screen (loop).
+  if (
+    next === '/login' || next.startsWith('/login?') || next.startsWith('/login/') ||
+    next === '/register' || next.startsWith('/register?') || next.startsWith('/register/') ||
+    next === '/forgot-password' || next.startsWith('/forgot-password?') || next.startsWith('/forgot-password/')
+  ) {
+    return null;
   }
-  if (reason) params.set('reason', reason);
+  return next;
+}
+
+export function getAccountOrigin(): string {
+  const override = process.env.NEXT_PUBLIC_ACCOUNT_ORIGIN?.replace(/\/+$/, '');
+  if (override) return override;
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') return 'http://localhost:3108';
+  }
+  return 'https://account.nasven.com';
+}
+
+export function buildAccountAuthUrl(
+  path: '/login' | '/register' | '/forgot-password',
+  opts: { next?: string | null; reason?: string | null; defaultNext?: string } = {}
+): string {
+  const params = new URLSearchParams();
+  if (path !== '/forgot-password' && typeof window !== 'undefined') {
+    const next = safeNextPath(opts.next) || opts.defaultNext || null;
+    if (next) params.set('return_to', `${window.location.origin}${next}`);
+  }
+  if (opts.reason) params.set('reason', opts.reason);
   const query = params.toString();
-  return query ? `/login?${query}` : '/login';
+  return `${getAccountOrigin()}${path}${query ? `?${query}` : ''}`;
+}
+
+/** Builds the account-app login URL with a safe same-origin return path. */
+export function buildLoginUrl(returnTo?: string, reason?: string): string {
+  return buildAccountAuthUrl('/login', { next: returnTo, reason });
 }
 
 // ---------------------------------------------------------------------------
