@@ -28,7 +28,7 @@ GunMilanResult _match(PlanetPosition boyMoon, PlanetPosition girlMoon) =>
       girlMars: _inRashi('mars', 'मंगल', 7),
     );
 
-int _koota(GunMilanResult result, String name) =>
+double _koota(GunMilanResult result, String name) =>
     result.kootas.firstWhere((KootaScore k) => k.name == name).got;
 
 String _detail(GunMilanResult result, String name) =>
