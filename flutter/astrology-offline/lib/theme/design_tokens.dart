@@ -101,18 +101,29 @@ class AppSize {
 class AppType {
   const AppType._();
 
+  /// "नक्षत्र-रात" typefaces (bundled, OFL — see pubspec `fonts:`).
+  /// Rozha One is a Devanagari display serif with a single strong weight;
+  /// Hind is the humanist Devanagari workhorse for body text. Headlines in
+  /// serif + body in Hind is the app's typographic signature — the system
+  /// font alone made every screen look like any other Material app.
+  static const String displayFamily = 'RozhaOne';
+  static const String bodyFamily = 'Hind';
+
+  /// Tabular figures so degrees, dates and counts align in dense tables.
+  static const List<FontFeature> tabular = <FontFeature>[FontFeature('tnum')];
+
   static const TextTheme text = TextTheme(
-    displaySmall: TextStyle(fontSize: 30, height: 1.32, fontWeight: FontWeight.w700, letterSpacing: -0.4),
-    headlineMedium: TextStyle(fontSize: 24, height: 1.38, fontWeight: FontWeight.w700, letterSpacing: -0.2),
-    headlineSmall: TextStyle(fontSize: 20, height: 1.40, fontWeight: FontWeight.w600),
-    titleLarge: TextStyle(fontSize: 18, height: 1.42, fontWeight: FontWeight.w600),
-    titleMedium: TextStyle(fontSize: 16, height: 1.45, fontWeight: FontWeight.w600),
-    titleSmall: TextStyle(fontSize: 14, height: 1.45, fontWeight: FontWeight.w600),
-    bodyLarge: TextStyle(fontSize: 16, height: 1.58),
-    bodyMedium: TextStyle(fontSize: 14, height: 1.58),
-    bodySmall: TextStyle(fontSize: 12.5, height: 1.52),
-    labelLarge: TextStyle(fontSize: 15, height: 1.30, fontWeight: FontWeight.w600),
-    labelMedium: TextStyle(fontSize: 13, height: 1.30, fontWeight: FontWeight.w600),
-    labelSmall: TextStyle(fontSize: 11.5, height: 1.30, fontWeight: FontWeight.w500, letterSpacing: 0.3),
+    displaySmall: TextStyle(fontFamily: displayFamily, fontSize: 30, height: 1.32, fontWeight: FontWeight.w400, letterSpacing: -0.4),
+    headlineMedium: TextStyle(fontFamily: displayFamily, fontSize: 24, height: 1.38, fontWeight: FontWeight.w400, letterSpacing: -0.2),
+    headlineSmall: TextStyle(fontFamily: displayFamily, fontSize: 20, height: 1.40, fontWeight: FontWeight.w400),
+    titleLarge: TextStyle(fontFamily: displayFamily, fontSize: 18, height: 1.42, fontWeight: FontWeight.w400),
+    titleMedium: TextStyle(fontFamily: bodyFamily, fontSize: 16, height: 1.45, fontWeight: FontWeight.w600, fontFeatures: tabular),
+    titleSmall: TextStyle(fontFamily: bodyFamily, fontSize: 14, height: 1.45, fontWeight: FontWeight.w600, fontFeatures: tabular),
+    bodyLarge: TextStyle(fontFamily: bodyFamily, fontSize: 16, height: 1.58, fontFeatures: tabular),
+    bodyMedium: TextStyle(fontFamily: bodyFamily, fontSize: 14, height: 1.58, fontFeatures: tabular),
+    bodySmall: TextStyle(fontFamily: bodyFamily, fontSize: 12.5, height: 1.52, fontFeatures: tabular),
+    labelLarge: TextStyle(fontFamily: bodyFamily, fontSize: 15, height: 1.30, fontWeight: FontWeight.w600, fontFeatures: tabular),
+    labelMedium: TextStyle(fontFamily: bodyFamily, fontSize: 13, height: 1.30, fontWeight: FontWeight.w600, fontFeatures: tabular),
+    labelSmall: TextStyle(fontFamily: bodyFamily, fontSize: 11.5, height: 1.30, fontWeight: FontWeight.w500, letterSpacing: 0.3, fontFeatures: tabular),
   );
 }

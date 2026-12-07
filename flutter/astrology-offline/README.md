@@ -15,6 +15,11 @@ trackball rotation and inertia**, a **time-lapse** (10 minutes per second),
 **full-screen**, search, constellation lines, a zodiac belt, tap-to-inspect and
 planet-centre chips. A dome mode keeps the classic limited field of view.
 
+Design: **नक्षत्र-रात** — deep indigo night sky, antique-gold accents, Rozha One
+Devanagari serif headlines over Hind body text, a quiet nakshatra starfield in
+the hero headers, and a gold-on-indigo launcher/self icon. Charts only: business
+features live in the separate CRM app.
+
 Built for speed: the main shell is **आज · जातक · गोचर · मिलान · पंचांग · सेटिंग्स**.
 The app opens on **आज** — today's panchang (tithi, nakshatra, yoga, karana,
 sunrise/sunset, Rahu Kaal) and the next 7 days of jātak birthdays, so the
@@ -47,7 +52,7 @@ tables, bhakoot, nadi, and Mangal dosha from Lagna, Moon and Venus.
 | | |
 |---|---|
 | Package | `com.nasven.astrology.offline` |
-| Version | `0.11.0+13` |
+| Version | `0.12.0+14` |
 | Stack | Flutter 3.50.1 / Dart 3.5+, sqflite |
 | Min Android | see `android/app/build.gradle.kts` |
 | Gates | `flutter analyze` clean · `flutter test` passing |

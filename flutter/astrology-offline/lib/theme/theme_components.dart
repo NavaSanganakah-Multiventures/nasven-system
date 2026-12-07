@@ -22,7 +22,9 @@ class ChromeTheme {
   static NavigationBarThemeData navigationBar(ColorScheme c) => NavigationBarThemeData(
         backgroundColor: c.surface,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: c.primary.withValues(alpha: 0.16),
+        // Gold-tinted pill ("नक्षत्र-रात" accent); the indigo icon/label on
+        // top of it keeps contrast high in both themes.
+        indicatorColor: c.secondaryContainer,
         indicatorShape: const RoundedRectangleBorder(borderRadius: AppRadius.chip),
         elevation: 0,
         height: 70,
@@ -43,7 +45,9 @@ class ChromeTheme {
   static TabBarThemeData tabBar(ColorScheme c) => TabBarThemeData(
         labelColor: c.primary,
         unselectedLabelColor: c.onSurfaceVariant,
-        indicatorColor: c.primary,
+        // Gold underline: the one warm line under whichever kundli tab the
+        // astrologer is reading.
+        indicatorColor: c.secondary,
         indicatorSize: TabBarIndicatorSize.tab,
         dividerColor: Colors.transparent,
         labelStyle: AppType.text.labelMedium,
@@ -162,8 +166,10 @@ class ControlTheme {
       );
 
   static FloatingActionButtonThemeData fab(ColorScheme c) => FloatingActionButtonThemeData(
-        backgroundColor: c.primary,
-        foregroundColor: c.onPrimary,
+        // The primary action ("नई कुण्डली") carries the gold: it is the one
+        // button an astrologer taps all day, so it wears the accent.
+        backgroundColor: const Color(0xFFE3B341),
+        foregroundColor: const Color(0xFF2A1B04),
         elevation: 2,
         extendedTextStyle: AppType.text.labelLarge,
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.button),

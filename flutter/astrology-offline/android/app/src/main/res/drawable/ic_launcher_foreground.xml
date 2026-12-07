@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "नक्षत्र-रात" launcher mark: a gold four-point nakshatra inside the
+     zodiac ring, on the indigo adaptive background. Art stays inside the
+     center 66dp safe zone of the 108dp canvas, so circle/squircle masks
+     never clip it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- zodiac ring -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M54,28 a26,26 0 1,1 -0.01,0"
+        android:strokeWidth="3"
+        android:strokeColor="#E3B341" />
+    <!-- nakshatra sparkle -->
+    <path
+        android:fillColor="#E3B341"
+        android:pathData="M54,36 L58.5,49.5 L72,54 L58.5,58.5 L54,72 L49.5,58.5 L36,54 L49.5,49.5 Z" />
+    <!-- dot on the ring, top -->
+    <path
+        android:fillColor="#E3B341"
+        android:pathData="M54,25.5 m-2.5,0 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0" />
+    <!-- dot on the ring, right -->
+    <path
+        android:fillColor="#FFF3D6"
+        android:pathData="M80,52 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+</vector>
