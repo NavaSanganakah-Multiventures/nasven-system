@@ -18,12 +18,16 @@ class MatchScreen extends StatefulWidget {
   State<MatchScreen> createState() => _MatchScreenState();
 }
 
+String _fmtScore(double v) =>
+    v == v.roundToDouble() ? '${v.toInt()}' : v.toStringAsFixed(1);
+
 class _MatchScreenState extends State<MatchScreen> {
   final ClientRepository _repo = ClientRepository();
   List<Client> _clients = <Client>[];
   Client? _boy;
   Client? _girl;
   GunMilanResult? _result;
+  String _panchadha = '';
   bool _loading = true;
 
   @override
@@ -65,6 +69,7 @@ class _MatchScreenState extends State<MatchScreen> {
     final ChartPayload boyChart = _chartOf(boy);
     final ChartPayload girlChart = _chartOf(girl);
     setState(() {
+      _panchadha = GunMilanEngine.panchadhaLabel(boyChart, girlChart);
       _result = GunMilanEngine.calculate(
         boyMoon: boyChart.planets['moon']!,
         girlMoon: girlChart.planets['moon']!,
@@ -230,7 +235,7 @@ class _MatchScreenState extends State<MatchScreen> {
             padding: const EdgeInsets.all(AppSpace.lg),
             child: Column(
               children: <Widget>[
-                Text('${r.total} / ${r.maxTotal} गुण',
+                Text('${_fmtScore(r.total)} / ${_fmtScore(r.maxTotal)} गुण',
                     style: AppType.text.displaySmall
                         ?.copyWith(color: colors.primary)),
                 const SizedBox(height: AppSpace.xxs),
@@ -293,14 +298,18 @@ class _MatchScreenState extends State<MatchScreen> {
                           children: <Widget>[
                             Text(r.kootas[i].name,
                                 style: AppType.text.titleSmall),
-                            Text(r.kootas[i].detail,
+                            Text(
+                                r.kootas[i].name == 'ग्रह मैत्री' &&
+                                        _panchadha.isNotEmpty
+                                    ? '${r.kootas[i].detail} · पञ्चधा: $_panchadha'
+                                    : r.kootas[i].detail,
                                 style: AppType.text.bodySmall
                                     ?.copyWith(color: colors.onSurfaceVariant)),
                           ],
                         ),
                       ),
                       Text(
-                        '${r.kootas[i].got}/${r.kootas[i].max}',
+                        '${_fmtScore(r.kootas[i].got)}/${_fmtScore(r.kootas[i].max)}',
                         style: AppType.text.titleSmall?.copyWith(
                           color: r.kootas[i].got == r.kootas[i].max
                               ? colors.tertiary

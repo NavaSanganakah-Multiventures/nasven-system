@@ -99,10 +99,14 @@ Plan: `PLAN.md` in this folder.
 
 - **वर्ण** by element: fire → क्षत्रिय, earth → वैश्य, air → शूद्र, water →
   ब्राह्मण. The groom's varna must be equal or higher.
-- **वश्य**: same group 2; मनुष्य with चतुष्पद/जलचर 1; everything else 0.
+- **वश्य**: fractional book matrix (½ points exist) over degree-refined
+  half-sign classes (धनु/मकर split at 15°) — see `gun_milan.dart`.
 - **तारा**: inclusive count from one nakshatra to the other, reduced to 1..9;
-  1, 3, 5 and 7 are inauspicious. Both directions good → 3, one → 1.
-- **ग्रह मैत्री**: friend/neutral/enemy in both directions, scoring 5/4/3/1/0.
+  Vipat/Pratyak/Naidhana (3/5/7) are inauspicious, Janma (1) counts good.
+  1.5 points per good direction (fractional, as in the koota chakras).
+- **ग्रह मैत्री**: friend/neutral/enemy in both directions, scoring
+  5/4/3/1/0.5/0 (enemy+neutral is a half point). पञ्चधा मैत्री (naisargika +
+  tatkalika) is computed for display only and never changes the score.
   The Moon-lord key must be `चंद्र` (anusvara), matching `rashiLordsHindi`;
   mixing it with the graha's display name `चन्द्र` made every Moon relation
   neutral.
