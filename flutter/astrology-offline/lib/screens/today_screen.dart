@@ -11,6 +11,7 @@ import '../engine/muhurta.dart';
 import '../engine/panchang.dart';
 import '../theme/app_theme.dart';
 import '../theme/design_tokens.dart';
+import '../widgets/sun_arc.dart';
 import '../widgets/today_tiles.dart';
 import 'chart_screen.dart';
 import 'client_form_screen.dart';
@@ -41,6 +42,8 @@ class _TodayScreenState extends State<TodayScreen> {
   TodaySummary? _summary;
   PanchangDetail? _panchang;
   MuhurtaResult? _muhurta;
+  DateTime? _sunrise;
+  DateTime? _sunset;
   bool _loading = true;
   String? _error;
 
@@ -81,6 +84,8 @@ class _TodayScreenState extends State<TodayScreen> {
         tzOffsetHours: _tz,
       );
       final MuhurtaResult? muhurta = _muhurtaFor(now, panchang);
+      final DateTime? sunrise = _parse(now, panchang.sunriseTime);
+      final DateTime? sunset = _parse(now, panchang.sunsetTime);
 
       final TodaySummary summary = TodaySummary.build(today: now, clients: clients);
       if (!mounted) return;
@@ -88,6 +93,8 @@ class _TodayScreenState extends State<TodayScreen> {
         _summary = summary;
         _panchang = panchang;
         _muhurta = muhurta;
+        _sunrise = sunrise;
+        _sunset = sunset;
         _error = null;
       });
     } catch (_) {
@@ -113,10 +120,12 @@ class _TodayScreenState extends State<TodayScreen> {
     return DateTime(day.year, day.month, day.day, h, m);
   }
 
-  Future<void> _openChart(Client? client) async {
+  Future<void> _openChart(Client? client, {String? heroTag}) async {
     if (client == null) return;
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => ChartScreen(client: client)),
+      MaterialPageRoute<void>(
+        builder: (_) => ChartScreen(client: client, heroTag: heroTag),
+      ),
     );
     await _load(showSpinner: false);
   }
@@ -198,7 +207,11 @@ class _TodayScreenState extends State<TodayScreen> {
               for (final UpcomingBirthday b in s.upcomingBirthdays)
                 TodayBirthdayTile(
                   birthday: b,
-                  onTap: () => _openChart(s.clientsById[b.clientId]),
+                  onTap: () => _openChart(
+                    s.clientsById[b.clientId],
+                    heroTag: 'jatak-avatar-today-${b.clientId}',
+                  ),
+                  heroTag: 'jatak-avatar-today-${b.clientId}',
                 ),
             ],
           ),
@@ -229,6 +242,18 @@ class _TodayScreenState extends State<TodayScreen> {
             _row('सूर्योदय', p.sunriseTime),
             _row('सूर्यास्त', p.sunsetTime),
             _row('राहु काल', _muhurta?.rahuKaal.range ?? '—'),
+            if (_sunrise != null && _sunset != null) ...<Widget>[
+              const SizedBox(height: AppSpace.sm),
+              SizedBox(
+                width: double.infinity,
+                height: 56,
+                child: SunArc(
+                  sunrise: _sunrise!,
+                  sunset: _sunset!,
+                  now: DateTime.now(),
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpace.xs),
             Text(
               'स्थान बदलकर पूरा पंचांग पंचांग-टैब में देखें।',

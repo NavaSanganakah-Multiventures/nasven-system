@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 import 'design_tokens.dart';
+import 'page_transitions.dart';
 import 'starfield_painter.dart';
 import 'theme_components.dart';
 
@@ -127,6 +128,7 @@ class AppTheme {
       switchTheme: ControlTheme.switchTheme(c),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: c.primary),
       splashFactory: InkSparkle.splashFactory,
+      pageTransitionsTheme: nakshatraPageTransitions,
     );
   }
 }

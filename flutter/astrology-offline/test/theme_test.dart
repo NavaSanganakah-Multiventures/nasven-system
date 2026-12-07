@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nasven_astrology_offline/engine/chart_calculator.dart';
 import 'package:nasven_astrology_offline/engine/panchang.dart';
 import 'package:nasven_astrology_offline/theme/app_theme.dart';
+import 'package:nasven_astrology_offline/theme/page_transitions.dart';
 
 void main() {
   group('AppTheme tests', () {
@@ -47,6 +48,11 @@ void main() {
           equals(AppTheme.goldDeep));
       expect(AppTheme.darkTheme.tabBarTheme.indicatorColor,
           equals(AppTheme.gold));
+      // Every route push drifts+fades the Nakshatra way (phase 3).
+      expect(
+        AppTheme.lightTheme.pageTransitionsTheme.builders[TargetPlatform.android],
+        isA<NakshatraPageTransitionsBuilder>(),
+      );
     });
 
     test('input and button themes maintain consistent height and radius', () {

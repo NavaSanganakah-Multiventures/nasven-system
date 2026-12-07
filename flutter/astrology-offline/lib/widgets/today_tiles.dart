@@ -74,10 +74,14 @@ class TodayBirthdayTile extends StatelessWidget {
     super.key,
     required this.birthday,
     required this.onTap,
+    this.heroTag,
   });
 
   final UpcomingBirthday birthday;
   final VoidCallback? onTap;
+
+  /// When set, the avatar flies into the kundli screen (shared element).
+  final String? heroTag;
 
   @override
   Widget build(BuildContext context) {
@@ -92,17 +96,7 @@ class TodayBirthdayTile extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: <Widget>[
-          Container(
-            width: AppSize.avatar,
-            height: AppSize.avatar,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.primary.withValues(alpha: 0.10),
-              shape: BoxShape.circle,
-            ),
-            child: Text(b.clientName.characters.first,
-                style: AppType.text.titleMedium?.copyWith(color: colors.primary)),
-          ),
+          _avatarTile(b, colors, heroTag),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(
@@ -121,4 +115,20 @@ class TodayBirthdayTile extends StatelessWidget {
       ),
     );
   }
+}
+
+Widget _avatarTile(UpcomingBirthday b, ColorScheme colors, String? heroTag) {
+  final Widget box = Container(
+    width: AppSize.avatar,
+    height: AppSize.avatar,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: colors.primary.withValues(alpha: 0.10),
+      shape: BoxShape.circle,
+    ),
+    child: Text(b.clientName.characters.first,
+        style: AppType.text.titleMedium?.copyWith(color: colors.primary)),
+  );
+  if (heroTag == null) return box;
+  return Hero(tag: heroTag, child: box);
 }
