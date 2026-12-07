@@ -35,8 +35,8 @@ void main() {
       // Mid-January: Sun in Capricorn (rashi 10) — its digbala rashi.
       final DateTime jan = DateTime.utc(2026, 1, 15, 12);
       expect(_row(_chartAt(jan), jan, 'सूर्य').dig, 60.0);
-      // Mid-July: Sun in Cancer (rashi 4), opposite Capricorn.
-      final DateTime jul = DateTime.utc(2026, 7, 15, 12);
+      // Late July: Sun in Cancer (rashi 4), opposite Capricorn.
+      final DateTime jul = DateTime.utc(2026, 7, 25, 12);
       expect(_row(_chartAt(jul), jul, 'सूर्य').dig, 0.0);
       // Mars also peaks in rashi 10; Jupiter/Mercury in rashi 1.
       expect(_row(_chartAt(jan), jan, 'मंगल').dig,
