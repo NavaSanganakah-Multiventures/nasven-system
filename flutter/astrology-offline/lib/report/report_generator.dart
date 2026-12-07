@@ -81,12 +81,16 @@ class ReportGenerator {
     return sb.toString();
   }
 
+  /// [fontFaceCss] optionally carries embedded @font-face rules (base64
+  /// bundled fonts) so preview/PDF render in the app's own typefaces
+  /// instead of the WebView's system fonts. Empty = system fallback.
   static String generateHtml({
     required Client client,
     required AstrologerProfile? profile,
     required ChartPayload chart,
     required PanchangDetail panchang,
     required DashaTreeResult dasha,
+    String fontFaceCss = '',
   }) {
     final String profName = _e(profile?.name ?? 'ज्योतिषाचार्य');
     final String firmName = _e(profile?.firmName ?? 'वैदिक ज्योतिष परामर्श केंद्र');
@@ -107,6 +111,7 @@ class ReportGenerator {
 <meta charset="utf-8">
 <title>${_e(client.name)} — जन्म कुण्डली रिपोर्ट</title>
 <style>
+$fontFaceCss
   @page { size: A4 portrait; margin: 12mm 10mm; }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { font-family: "Hind", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif; font-size: 10pt; color: #1B1A2B; margin: 0; background: #fff; }

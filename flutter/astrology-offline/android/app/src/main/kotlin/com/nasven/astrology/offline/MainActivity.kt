@@ -12,9 +12,11 @@ import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import android.webkit.WebView
+import android.util.Base64
 import android.webkit.WebViewClient
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
+import org.json.JSONArray
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -35,6 +37,9 @@ class MainActivity : FlutterActivity() {
 
     // Held so the WebView is not collected while the print adapter is running.
     private var pendingWebView: WebView? = null
+
+    // Built once from the bundled font assets (see fontFaceCss below).
+    private var cachedFontCss: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -63,10 +68,17 @@ class MainActivity : FlutterActivity() {
             override fun onPageFinished(view: WebView, url: String) {
                 val printManager = getSystemService(Context.PRINT_SERVICE) as? PrintManager
                 val printAdapter = webView.createPrintDocumentAdapter(jobName)
-                printManager?.print(jobName, printAdapter, PrintAttributes.Builder().build())
+                // Same A4/300dpi attributes as the share-PDF path, so the
+                // print dialog's "Save as PDF" matches the shared PDF
+                // instead of the device-default paper size.
+                val attributes = PrintAttributes.Builder()
+                    .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                    .setResolution(PrintAttributes.Resolution("pdf", "pdf", 300, 300))
+                    .build()
+                printManager?.print(jobName, printAdapter, attributes)
             }
         }
-        webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+        webView.loadDataWithBaseURL(null, withEmbeddedFonts(html), "text/html", "UTF-8", null)
     }
 
     private fun shareHtmlAsPdf(html: String, filename: String, result: MethodChannel.Result) {
@@ -109,7 +121,53 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
-        webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+        webView.loadDataWithBaseURL(null, withEmbeddedFonts(html), "text/html", "UTF-8", null)
+    }
+
+    /**
+     * Inserts @font-face rules (base64) for the app's bundled Rozha One /
+     * Hind faces right after the opening <style> tag, so the WebView print
+     * adapter renders the report in the app's own typography instead of
+     * system fonts. Font bytes come from the APK assets (FontManifest);
+     * any failure degrades to system fonts. Skipped when the HTML already
+     * carries embedded faces (the on-screen preview path).
+     */
+    private fun withEmbeddedFonts(html: String): String {
+        if (html.contains("@font-face")) return html
+        val css = fontFaceCss()
+        if (css.isEmpty()) return html
+        val idx = html.indexOf("<style>")
+        if (idx < 0) return html
+        return html.substring(0, idx + 7) + "\n" + css + html.substring(idx + 7)
+    }
+
+    private fun fontFaceCss(): String {
+        cachedFontCss?.let { return it }
+        val sb = StringBuilder()
+        try {
+            val manifestText = assets.open("flutter_assets/FontManifest.json")
+                .bufferedReader().use { it.readText() }
+            val families = JSONArray(manifestText)
+            for (i in 0 until families.length()) {
+                val fam = families.getJSONObject(i)
+                val family = fam.optString("family")
+                val fonts = fam.optJSONArray("fonts") ?: continue
+                for (j in 0 until fonts.length()) {
+                    val f = fonts.getJSONObject(j)
+                    val assetPath = f.optString("asset")
+                    val bytes = assets.open("flutter_assets/$assetPath").use { it.readBytes() }
+                    val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    val weight = f.optInt("weight", 400)
+                    sb.append("@font-face{font-family:'").append(family)
+                        .append("';src:url(data:font/ttf;base64,").append(b64)
+                        .append(") format('truetype');font-weight:").append(weight)
+                        .append(";font-style:normal;}\n")
+                }
+            }
+        } catch (error: Exception) {
+            sb.clear()
+        }
+        return sb.toString().also { cachedFontCss = it }
     }
 
     private fun shareFile(file: File, result: MethodChannel.Result) {
