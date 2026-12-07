@@ -11,6 +11,7 @@ import {
   openRazorpayCheckout,
   startPlanSubscription,
 } from '../lib/billing';
+import { buildLoginUrl, getAccessToken, getRefreshToken } from '../lib/api-client';
 
 type Kind = 'report' | 'plan';
 
@@ -33,6 +34,15 @@ export function CheckoutButton({ kind, code, label, customer, className }: Props
     setMessage(null);
 
     try {
+      // Buying needs an account: logged-out visitors go to the account-app
+      // login (returning here afterwards) instead of a raw 401 from billing.
+      if (!getAccessToken() && !getRefreshToken()) {
+        window.location.replace(
+          buildLoginUrl(window.location.pathname + window.location.search, 'login_required')
+        );
+        return;
+      }
+
       if (kind === 'plan') {
         const subscription = await startPlanSubscription(code);
         if (!subscription.shortUrl) {
@@ -51,7 +61,16 @@ export function CheckoutButton({ kind, code, label, customer, className }: Props
       );
       router.refresh();
     } catch (error) {
-      setMessage((error as Error).message || 'Payment could not be completed');
+      const msg = (error as Error).message || 'Payment could not be completed';
+      // Session died between the pre-check and the API call (billing throws
+      // "… (HTTP 401)"): send the person to login, not to an error string.
+      if (msg.includes('(HTTP 401)')) {
+        window.location.replace(
+          buildLoginUrl(window.location.pathname + window.location.search, 'session_expired')
+        );
+        return;
+      }
+      setMessage(msg);
     } finally {
       setBusy(false);
     }

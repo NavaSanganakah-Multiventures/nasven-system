@@ -163,6 +163,28 @@ async function main() {
   const regenNoAuth = await req('/api/v1/astrology/profile/api-key/regenerate', { method: 'POST' });
   assert(regenNoAuth.status === 401, 'POST /profile/api-key/regenerate without token -> 401');
 
+  // Error reports are public by design (browser telemetry) but throttled:
+  // malformed JSON is a clean 400, and repeat reports from one IP lock out.
+  const badReport = await req('/api/v1/astrology/admin/report-error', { method: 'POST', body: '{bad-json' });
+  assert(
+    badReport.status === 400 && badReport.json?.error?.code === 'INVALID_JSON',
+    'POST /admin/report-error rejects malformed JSON with 400'
+  );
+
+  const reportStatuses: number[] = [];
+  for (let i = 0; i < 6; i += 1) {
+    const r = await req('/api/v1/astrology/admin/report-error', {
+      method: 'POST',
+      body: { message: 'probe error', url: 'https://astrology.nasven.com/tools/astro', source: 'test', lineno: 1, colno: 2 },
+    });
+    reportStatuses.push(r.status);
+  }
+  assert(
+    reportStatuses.slice(0, 5).every((s) => s === 200) && reportStatuses[5] === 429,
+    'POST /admin/report-error throttles repeat reports from one IP (429 after 5)',
+    `statuses=${reportStatuses.join(',')}`
+  );
+
   // Every issuance path binds a sessionId, so a correctly signed token with
   // none can only be forged or stale: the session guard must refuse it before
   // any user lookup (works without a DB user).
