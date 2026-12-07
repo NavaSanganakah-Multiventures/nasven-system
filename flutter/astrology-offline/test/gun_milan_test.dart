@@ -359,13 +359,13 @@ void main() {
           reason: 'chatushpada with chatushpada scores two');
     });
 
-    test('bhakoot note names the same-lord cancellation, points stay zero', () {
+    test('bhakoot same-lord cancellation restores full 7 (book rule)', () {
       // Taurus (Venus) to Libra (Venus): 6/8 pair dosha, same lord.
       final GunMilanResult r = _match(
         _inRashi('moon', 'चन्द्र', 2),
         _inRashi('moon', 'चन्द्र', 7),
       );
-      expect(_koota(r, 'भकूट'), 0);
+      expect(_koota(r, 'भकूट'), 7);
       expect(_detail(r, 'भकूट'), contains('भंग'));
     });
 
