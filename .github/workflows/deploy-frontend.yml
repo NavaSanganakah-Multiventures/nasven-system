@@ -147,6 +147,31 @@ jobs:
           mkdir -p .open-next/assets
           printf '/_next/static/*\n  Cache-Control: public, max-age=31536000, immutable\n' > .open-next/assets/_headers
 
+      # navasanganakah-site: www still has legacy DNS records from the old
+      # deployment; a Worker custom domain needs a clean slate to claim it.
+      # Best-effort — wrangler fails loudly if the claim cannot be made.
+      - name: Clear legacy www DNS records (navasanganakah-site only)
+        if: ${{ matrix.app == 'navasanganakah-site' && inputs.dry_run != true }}
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set +e
+          API="https://api.cloudflare.com/client/v4"
+          AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          ZONE_ID=$(curl -s -H "$AUTH" "$API/zones?name=navasanganakah.com" | jq -r '.result[0].id // empty')
+          if [ -z "$ZONE_ID" ]; then
+            echo "::warning::Zone navasanganakah.com not found — skipping www DNS clear."
+            exit 0
+          fi
+          IDS=$(curl -s -H "$AUTH" "$API/zones/$ZONE_ID/dns_records?name=www.navasanganakah.com&per_page=100" | jq -r '.result[].id')
+          for id in $IDS; do
+            echo "Deleting www record $id"
+            curl -s -X DELETE -H "$AUTH" "$API/zones/$ZONE_ID/dns_records/$id" | jq -c '{success, errors}'
+          done
+          echo "www DNS cleared for the Worker custom domain."
+
       - name: Deploy
         if: ${{ inputs.dry_run != true }}
         working-directory: frontend/apps/${{ matrix.app }}

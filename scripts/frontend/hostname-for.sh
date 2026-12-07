@@ -14,7 +14,10 @@
 hostname_for() {
   case "$1" in
     nasven-site)         echo "www.nasven.com" ;;
-    navasanganakah-site) echo "navasanganakah.com" ;;
+    # Apex AND www: lib/site.ts calls www canonical (DEFAULT_SITE_URL), and
+    # next.config redirects the apex there — both hosts are custom domains
+    # on the same Worker (the yagya-ashram pattern).
+    navasanganakah-site) echo "www.navasanganakah.com navasanganakah.com" ;;
     # Apex AND www, because the app itself calls www canonical: app/layout.tsx
     # metadataBase, the OG url and app/sitemap.ts all point at
     # https://www.yagyaashram.com. With only the apex attached, www had no DNS

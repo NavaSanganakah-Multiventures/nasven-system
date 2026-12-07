@@ -62,6 +62,18 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: '/(.*)', headers: securityHeaders }];
   },
+  // Canonical host is www (see lib/site.ts DEFAULT_SITE_URL); the apex
+  // redirects there. Both hosts are custom domains on this Worker.
+  async redirects() {
+    return [
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'navasanganakah.com' }],
+        destination: 'https://www.navasanganakah.com/:path*',
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;
