@@ -118,11 +118,17 @@ class GunMilanEngine {
     // 6. गण (6)
     final int boyGana = _ganaOfNakshatra[boyMoon.nakshatra - 1];
     final int girlGana = _ganaOfNakshatra[girlMoon.nakshatra - 1];
-    final int ganaScore = boyGana == girlGana
-        ? 6
-        : ((boyGana == 0 && girlGana == 1) || (boyGana == 1 && girlGana == 0)
-            ? 5
-            : 0);
+    // Deva/Manushya/Rakshasa: same gana 6; Deva–Manushya 5;
+    // Manushya–Rakshasa 1 (was missing — a whole point lost on such pairs);
+    // Deva–Rakshasa 0. Some texts score a few of these cells asymmetrically
+    // (groom-Deva with bride-Manushya at 6, Deva–Rakshasa at 1); the
+    // symmetric textbook table is used here and flagged for review.
+    const List<List<int>> ganaTable = <List<int>>[
+      <int>[6, 5, 0],
+      <int>[5, 6, 1],
+      <int>[0, 1, 6],
+    ];
+    final int ganaScore = ganaTable[boyGana][girlGana];
     kootas.add(KootaScore(
       name: 'गण',
       got: ganaScore,

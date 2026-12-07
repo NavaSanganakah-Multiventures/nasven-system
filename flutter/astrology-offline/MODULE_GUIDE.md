@@ -110,7 +110,17 @@ Plan: `PLAN.md` in this folder.
   Ardra and Swati in the wrong gana and most yonis shifted; the enemy pairs
   (अश्व–महिष, गज–सिंह, मेष–वानर, सर्प–नकुल, श्वान–मृग, मार्जार–मूषक,
   गौ–व्याघ्र) now score 0.
-- **भकूट and नाड़ी** use the standard tables.
+- **गण scoring** (corrected Dec 2026): same gana 6, देव–मनुष्य 5,
+  मनुष्य–राक्षस 1 (was missing), देव–राक्षस 0. Some texts score two of these
+  cells asymmetrically; the symmetric textbook table is used and flagged.
+- **योनि matrix** (re-derived Dec 2026): the full 14×14 BPHS animal-affinity
+  table, verified against two independent implementations (they differ only
+  on Horse–Deer). The nakshatra→animal mapping follows the published
+  14-animal convention (हस्त = महिष, शतभिषा = अश्व, भाद्रपद जोड़ी = सिंह/गौ);
+  a second tradition with a 15th yoni (नर) exists — see PR notes.
+- **भकूट** uses the standard pairs (2/12, 5/9, 6/8). **नाड़ी** follows the
+  repeating six-nakshatra cycle [आदि, मध्य, अन्त्य, अन्त्य, मध्य, आदि]
+  (corrected Dec 2026; the old hand table drifted from Hasta onward).
 - **मंगल दोष** is checked from लग्न, चन्द्र and शुक्र, not the Moon alone.
 
 `test/gun_milan_test.dart` pins the edge cases: same nakshatra (जन्म तारा),

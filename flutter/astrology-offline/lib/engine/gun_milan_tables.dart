@@ -32,22 +32,26 @@ const List<String> _yoniName = <String>[
   'मूषक', 'गौ', 'महिष', 'व्याघ्र', 'मृग', 'वानर', 'नकुल',
 ];
 
-// 14×14, 4 = same … 0 = enemy. The seven enemy pairs are 0.
+// 14x14 animal-maitri table, 4 = same … 0 = sworn enemy. Re-derived Dec 2026
+// from the BPHS yoni-affinity table as published by two independent
+// implementations (they agree on every cell except Horse–Deer: 3 vs 1;
+// 3 is used here). The previous matrix was a hand-pattern that missed the
+// Shwana–Mriga enmity and scored several friendly pairs as neutral.
 const List<List<int>> _yoniMatrix = <List<int>>[
-  <int>[4, 2, 2, 2, 2, 2, 2, 2, 1, 0, 1, 1, 1, 1],
-  <int>[2, 4, 3, 3, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2],
-  <int>[2, 3, 4, 3, 2, 2, 2, 2, 3, 2, 2, 0, 2, 2],
-  <int>[2, 3, 3, 4, 2, 2, 2, 1, 2, 2, 2, 2, 2, 0],
-  <int>[2, 0, 2, 2, 4, 2, 2, 2, 2, 2, 2, 2, 2, 2],
-  <int>[2, 2, 2, 2, 2, 4, 2, 2, 2, 2, 0, 2, 1, 2],
-  <int>[2, 2, 2, 2, 2, 2, 4, 0, 2, 2, 2, 2, 2, 2],
-  <int>[2, 2, 2, 1, 2, 2, 0, 4, 2, 2, 2, 2, 2, 2],
-  <int>[1, 2, 3, 2, 2, 2, 2, 2, 4, 3, 0, 2, 2, 2],
-  <int>[0, 2, 2, 2, 2, 2, 2, 2, 3, 4, 3, 2, 2, 2],
-  <int>[1, 2, 2, 2, 2, 0, 2, 2, 0, 3, 4, 2, 2, 2],
-  <int>[1, 2, 0, 2, 2, 2, 2, 2, 2, 2, 2, 4, 2, 2],
-  <int>[1, 2, 0, 2, 2, 1, 2, 2, 2, 2, 2, 2, 4, 3],
-  <int>[1, 2, 2, 0, 2, 2, 2, 2, 2, 2, 2, 2, 3, 4],
+  <int>[4, 2, 2, 3, 1, 2, 2, 2, 1, 0, 1, 3, 3, 2],
+  <int>[2, 4, 3, 3, 0, 2, 2, 2, 2, 3, 1, 2, 3, 2],
+  <int>[2, 3, 4, 2, 1, 1, 2, 1, 3, 3, 1, 2, 0, 3],
+  <int>[3, 3, 2, 4, 2, 2, 1, 1, 1, 1, 2, 2, 2, 0],
+  <int>[1, 0, 1, 2, 4, 1, 1, 2, 1, 1, 1, 1, 2, 2],
+  <int>[2, 2, 1, 2, 1, 4, 2, 1, 2, 2, 1, 0, 2, 1],
+  <int>[2, 2, 2, 1, 1, 2, 4, 0, 2, 2, 1, 3, 3, 2],
+  <int>[2, 2, 1, 1, 2, 1, 0, 4, 2, 2, 2, 2, 2, 1],
+  <int>[1, 2, 3, 1, 1, 2, 2, 2, 4, 3, 0, 3, 2, 2],
+  <int>[0, 3, 3, 1, 1, 2, 2, 2, 3, 4, 1, 2, 2, 2],
+  <int>[1, 1, 1, 2, 1, 1, 1, 2, 0, 1, 4, 1, 1, 2],
+  <int>[3, 2, 2, 2, 1, 0, 3, 2, 3, 2, 1, 4, 2, 2],
+  <int>[3, 3, 0, 2, 2, 2, 3, 2, 2, 2, 1, 2, 4, 3],
+  <int>[2, 2, 3, 0, 2, 1, 2, 1, 2, 2, 2, 2, 3, 4],
 ];
 
 // Deva, Manushya, Rakshasa.
@@ -57,10 +61,13 @@ const List<int> _ganaOfNakshatra = <int>[
 ];
 const List<String> _ganaName = <String>['देव', 'मनुष्य', 'राक्षस'];
 
-// Adi, Madhya, Antya.
+// Adi, Madhya, Antya — the repeating six-nakshatra cycle
+// [Adi, Madhya, Antya, Antya, Madhya, Adi], the same cycle two independent
+// implementations publish (verified against web sources, Dec 2026).
+// The previous hand-written table drifted from index 12 onward.
 const List<int> _nadiOfNakshatra = <int>[
-  0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 2, 1,
-  0, 0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0,
+  0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 0, 1,
+  2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 0, 1, 2,
 ];
 const List<String> _nadiName = <String>['आदि', 'मध्य', 'अन्त्य'];
 
