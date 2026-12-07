@@ -1,7 +1,7 @@
 import type { NextConfig } from 'next';
 import path from 'node:path';
 
-// Rule 02 (security) — sent on every response from the Node server.
+// Rule 02 (security) — sent on every response by the Worker (next.config headers).
 // CSP is Report-Only on purpose: it cannot break the site while we collect
 // violations. Flip it to enforcing only after a clean report.
 const securityHeaders = [
@@ -34,9 +34,11 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  // Static export: the site is served from Cloudflare Workers as plain files.
-  // There are no API routes and no server components that need a Node runtime.
-  output: 'export',
+  // Deployed as a Cloudflare Worker (OpenNext), same as nasven-site. A static
+  // export cannot be packaged by the adapter (and left this app outside the
+  // push-deploy matrix entirely); standalone output also makes headers()
+  // below actually apply — output:'export' silently dropped them.
+  output: 'standalone',
   // Keep the export app-rooted inside the monorepo.
   outputFileTracingRoot: path.resolve(process.cwd()),
   reactStrictMode: true,
@@ -57,11 +59,9 @@ const nextConfig: NextConfig = {
     ],
   },
   transpilePackages: ['motion'],
+  async headers() {
+    return [{ source: '/(.*)', headers: securityHeaders }];
+  },
 };
-
-// `headers()` is silently dropped by `output: 'export'`, so the same list is
-// sent by the Worker instead — see infrastructure/cloudflare/static-site.mjs.
-// Exported here so the two cannot drift apart unnoticed.
-export { securityHeaders };
 
 export default nextConfig;

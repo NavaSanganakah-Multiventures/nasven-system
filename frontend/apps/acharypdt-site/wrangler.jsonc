@@ -1,6 +1,26 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "acharypdt",
+  "name": "nasven-web-acharypdt-site",
   "compatibility_date": "2026-05-08",
-  "pages_build_output_dir": "./dist"
+
+  // Static-assets Worker (no script): the Vite build in dist/ is served at
+  // the edge, with SPA fallback for client-side routes. This replaced the
+  // Cloudflare Pages project — frontends live on Workers, only the backend
+  // runs on our own server.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  },
+
+  // Custom domain is a property of the Worker (Cloudflare owns the DNS
+  // record + certificate); the apex redirects to www at the zone level
+  // (see deploy-acharypdt-worker.yml).
+  "routes": [
+    { "pattern": "www.acharypdt.com", "custom_domain": true }
+  ],
+
+  "observability": {
+    "enabled": true
+  }
 }
