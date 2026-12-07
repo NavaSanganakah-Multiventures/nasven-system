@@ -37,6 +37,7 @@ class TodaySummary {
     required this.date,
     required this.clientsById,
     required this.upcomingBirthdays,
+    required this.monthBirthdayCount,
   });
 
   /// जिस स्थानीय दिन के लिए सार बना है (समय 00:00)।
@@ -47,6 +48,9 @@ class TodaySummary {
 
   /// अगले [upcomingDays] दिनों (आज सहित) में आने वाले जन्मदिन।
   final List<UpcomingBirthday> upcomingBirthdays;
+
+  /// इस माह में जन्मदिन रखने वाले सक्रिय जातकों की गिनती (दिखाने के लिए)।
+  final int monthBirthdayCount;
 
   /// `YYYY-MM-DD` — डेटाबेस में तिथियाँ इसी रूप में रहती हैं (schema.sql)।
   static String dateKey(DateTime value) {
@@ -105,10 +109,16 @@ class TodaySummary {
       return byDate != 0 ? byDate : a.clientName.compareTo(b.clientName);
     });
 
+    final int monthCount = clients
+        .where((Client c) =>
+            !c.isArchived && (parseDateKey(c.dob)?.month ?? -1) == day.month)
+        .length;
+
     return TodaySummary(
       date: day,
       clientsById: byId,
       upcomingBirthdays: birthdays,
+      monthBirthdayCount: monthCount,
     );
   }
 
