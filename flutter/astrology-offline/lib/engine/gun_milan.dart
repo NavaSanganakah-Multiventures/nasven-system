@@ -7,6 +7,7 @@
 
 import 'constants.dart';
 import 'ephemeris.dart';
+import 'mangal_dosha.dart';
 
 part 'gun_milan_tables.dart';
 
@@ -32,6 +33,8 @@ class GunMilanResult {
     required this.verdict,
     required this.mangalDoshaBoy,
     required this.mangalDoshaGirl,
+    this.mangalBoyDetail = '',
+    this.mangalGirlDetail = '',
   });
 
   final List<KootaScore> kootas;
@@ -40,9 +43,15 @@ class GunMilanResult {
   final String verdict;
   final bool mangalDoshaBoy;
   final bool mangalDoshaGirl;
+
+  /// Why (or why not): hit houses, house-sign exceptions and the
+  /// cancellations (parihara) that removed the dosha. Empty = no hits.
+  final String mangalBoyDetail;
+  final String mangalGirlDetail;
 }
 
 enum _Relation { friend, neutral, enemy }
+
 
 class GunMilanEngine {
   const GunMilanEngine._();
@@ -56,6 +65,8 @@ class GunMilanEngine {
     PlanetPosition? girlLagna,
     PlanetPosition? boyVenus,
     PlanetPosition? girlVenus,
+    PlanetPosition? boyJupiter,
+    PlanetPosition? girlJupiter,
   }) {
     final List<KootaScore> kootas = <KootaScore>[];
 
@@ -69,9 +80,9 @@ class GunMilanEngine {
       detail: 'वर: ${_varnaName[boyVarna]} · वधू: ${_varnaName[girlVarna]}',
     ));
 
-    // 2. वश्य (2)
-    final int boyVashya = _vashyaGroup[boyMoon.rashi - 1];
-    final int girlVashya = _vashyaGroup[girlMoon.rashi - 1];
+    // 2. वश्य (2) — half-sign refined for Dhanu/Makara by Moon degree.
+    final int boyVashya = _vashyaClass(boyMoon);
+    final int girlVashya = _vashyaClass(girlMoon);
     kootas.add(KootaScore(
       name: 'वश्य',
       got: _vashyaScore(boyVashya, girlVashya),
@@ -107,9 +118,10 @@ class GunMilanEngine {
     // 5. ग्रह मैत्री (5)
     final String boyLord = rashiLordsHindi[boyMoon.rashi - 1];
     final String girlLord = rashiLordsHindi[girlMoon.rashi - 1];
+    final int maitriGot = _maitriScore(boyLord, girlLord);
     kootas.add(KootaScore(
       name: 'ग्रह मैत्री',
-      got: _maitriScore(boyLord, girlLord),
+      got: maitriGot,
       max: 5,
       detail: 'वर: $boyLord (${_relationLabel(_relation(boyLord, girlLord))}) · '
           'वधू: $girlLord (${_relationLabel(_relation(girlLord, boyLord))})',
@@ -129,11 +141,17 @@ class GunMilanEngine {
       <int>[0, 1, 6],
     ];
     final int ganaScore = ganaTable[boyGana][girlGana];
+    // Points stay raw; a low gana with mutual-friend sign lords is noted
+    // as parihara (dosha-bhanga), the way printed tables annotate it.
+    final String ganaNote =
+        (ganaScore <= 1 && maitriGot == 5)
+            ? ' · भंग: राशि-स्वामी परस्पर मित्र'
+            : '';
     kootas.add(KootaScore(
       name: 'गण',
       got: ganaScore,
       max: 6,
-      detail: 'वर: ${_ganaName[boyGana]} · वधू: ${_ganaName[girlGana]}',
+      detail: 'वर: ${_ganaName[boyGana]} · वधू: ${_ganaName[girlGana]}$ganaNote',
     ));
 
     // 7. भकूट (7) — 2/12, 5/9 and 6/8 are the dosha pairs.
@@ -142,25 +160,50 @@ class GunMilanEngine {
     gap += 1;
     final bool bhakootDosha =
         gap == 2 || gap == 5 || gap == 6 || gap == 8 || gap == 9 || gap == 12;
+    // Parihara notes (points unchanged): same sign-lord, or sign lords who
+    // are mutual friends, are the classical bhakoot cancellations.
+    String bhakootDetail = bhakootDosha
+        ? 'राशि दूरी $gap — भकूट दोष'
+        : 'राशि दूरी $gap — दोष नहीं';
+    if (bhakootDosha && boyLord == girlLord) {
+      bhakootDetail += ' · भंग: राशि-स्वामी एक ($boyLord)';
+    } else if (bhakootDosha && maitriGot == 5) {
+      bhakootDetail += ' · भंग: राशि-स्वामी परस्पर मित्र';
+    }
     kootas.add(KootaScore(
       name: 'भकूट',
       got: bhakootDosha ? 0 : 7,
       max: 7,
-      detail: bhakootDosha
-          ? 'राशि दूरी $gap — भकूट दोष'
-          : 'राशि दूरी $gap — दोष नहीं',
+      detail: bhakootDetail,
     ));
 
     // 8. नाड़ी (8)
     final int boyNadi = _nadiOfNakshatra[boyMoon.nakshatra - 1];
     final int girlNadi = _nadiOfNakshatra[girlMoon.nakshatra - 1];
+    // Parihara notes (points unchanged): same nadi with one of Moon-sign /
+    // nakshatra shared-but-not-both is the classical nadi cancellation;
+    // mutual-friend sign lords soften it.
+    String nadiDetail;
+    if (boyNadi == girlNadi) {
+      nadiDetail = 'दोनों ${_nadiName[boyNadi]} नाड़ी — नाड़ी दोष';
+      if (boyMoon.rashi == girlMoon.rashi &&
+          boyMoon.nakshatra != girlMoon.nakshatra) {
+        nadiDetail += ' · भंग: राशि समान, नक्षत्र भिन्न';
+      } else if (boyMoon.nakshatra == girlMoon.nakshatra &&
+          boyMoon.rashi != girlMoon.rashi) {
+        nadiDetail += ' · भंग: नक्षत्र समान, राशि भिन्न';
+      } else if (boyLord != girlLord && maitriGot == 5) {
+        nadiDetail += ' · बाधा कम: राशि-स्वामी परस्पर मित्र';
+      }
+    } else {
+      nadiDetail =
+          'वर: ${_nadiName[boyNadi]} · वधू: ${_nadiName[girlNadi]}';
+    }
     kootas.add(KootaScore(
       name: 'नाड़ी',
       got: boyNadi == girlNadi ? 0 : 8,
       max: 8,
-      detail: boyNadi == girlNadi
-          ? 'दोनों ${_nadiName[boyNadi]} नाड़ी — नाड़ी दोष'
-          : 'वर: ${_nadiName[boyNadi]} · वधू: ${_nadiName[girlNadi]}',
+      detail: nadiDetail,
     ));
 
     final int total = kootas.fold(0, (int a, KootaScore k) => a + k.got);
@@ -170,33 +213,53 @@ class GunMilanEngine {
             ? 'शुभ मिलान'
             : (total >= 12 ? 'सामान्य — विचार करें' : 'कम मिलान'));
 
+    // Mangal: hits, house-sign exceptions and cancellations per chart,
+    // then the mutual rule — if both are net manglik, both are cancelled.
+    MangalVerdict boyMangal = MangalDosha.analyse(
+      moon: boyMoon,
+      mars: boyMars,
+      lagna: boyLagna,
+      venus: boyVenus,
+      jupiter: boyJupiter,
+    );
+    MangalVerdict girlMangal = MangalDosha.analyse(
+      moon: girlMoon,
+      mars: girlMars,
+      lagna: girlLagna,
+      venus: girlVenus,
+      jupiter: girlJupiter,
+    );
+    if (boyMangal.present && girlMangal.present) {
+      boyMangal = MangalVerdict(
+        present: false,
+        detail: '${boyMangal.detail} · परस्पर मंगलिक — भंग',
+      );
+      girlMangal = MangalVerdict(
+        present: false,
+        detail: '${girlMangal.detail} · परस्पर मंगलिक — भंग',
+      );
+    }
+
     return GunMilanResult(
       kootas: kootas,
       total: total,
       maxTotal: 36,
       verdict: verdict,
-      mangalDoshaBoy: _mangalDosha(boyMoon, boyMars, boyLagna, boyVenus),
-      mangalDoshaGirl: _mangalDosha(girlMoon, girlMars, girlLagna, girlVenus),
+      mangalDoshaBoy: boyMangal.present,
+      mangalDoshaGirl: girlMangal.present,
+      mangalBoyDetail: boyMangal.detail,
+      mangalGirlDetail: girlMangal.detail,
     );
   }
 
-  /// Mars in 1, 2, 4, 7, 8 or 12 from the Lagna, the Moon or Venus.
-  static bool _mangalDosha(
-    PlanetPosition moon,
-    PlanetPosition mars, [
-    PlanetPosition? lagna,
-    PlanetPosition? venus,
-  ]) {
-    for (final PlanetPosition? base in <PlanetPosition?>[lagna, moon, venus]) {
-      if (base == null) continue;
-      int gap = (mars.rashi - base.rashi) % 12;
-      if (gap < 0) gap += 12;
-      gap += 1;
-      if (gap == 1 || gap == 2 || gap == 4 || gap == 7 || gap == 8 || gap == 12) {
-        return true;
-      }
-    }
-    return false;
+  /// Degree-refined vashya class: Sagittarius splits manava (first half) /
+  /// chatushpada (second), Capricorn chatushpada / jalachara — the classical
+  /// half-sign rule, using the Moon's degree inside its sign.
+  static int _vashyaClass(PlanetPosition moon) {
+    final int idx = moon.rashi - 1;
+    if (idx == 8) return moon.degreeInRashi < 15 ? 1 : 0; // Dhanu
+    if (idx == 9) return moon.degreeInRashi < 15 ? 0 : 2; // Makara
+    return _vashyaGroup[idx];
   }
 
   static int _vashyaScore(int boy, int girl) {

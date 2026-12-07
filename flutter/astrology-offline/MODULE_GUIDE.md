@@ -121,7 +121,14 @@ Plan: `PLAN.md` in this folder.
 - **भकूट** uses the standard pairs (2/12, 5/9, 6/8). **नाड़ी** follows the
   repeating six-nakshatra cycle [आदि, मध्य, अन्त्य, अन्त्य, मध्य, आदि]
   (corrected Dec 2026; the old hand table drifted from Hasta onward).
-- **मंगल दोष** is checked from लग्न, चन्द्र and शुक्र, not the Moon alone.
+- **मंगल दोष** is checked from लग्न, चन्द्र and शुक्र, not the Moon alone,
+  with house-sign exceptions and cancellations (मंगल स्वराशि/उच्च, गुरु-युति/
+  दृष्टि, चन्द्र-युति, परस्पर मंगलिक-भंग) — `lib/engine/mangal_dosha.dart`.
+  Net verdicts only; the hit houses and cancelled reasons are reported.
+- **वश्य** is degree-refined for धनु/मकर (half-sign split at 15°).
+- **दोष-भंग टिप्पणियाँ:** bhakoot (same lord / mutual-friend lords), nadi
+  (same rashi or same nakshatra) and gana (friendly lords) cancellations are
+  named in the koota detail without changing the raw points.
 
 `test/gun_milan_test.dart` pins the edge cases: same nakshatra (जन्म तारा),
 Ashwini→Bharani, friend/neutral/enemy maitri, vashya mismatches, and a chart

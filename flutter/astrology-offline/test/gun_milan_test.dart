@@ -30,6 +30,12 @@ GunMilanResult _match(PlanetPosition boyMoon, PlanetPosition girlMoon) =>
 int _koota(GunMilanResult result, String name) =>
     result.kootas.firstWhere((KootaScore k) => k.name == name).got;
 
+String _detail(GunMilanResult result, String name) =>
+    result.kootas.firstWhere((KootaScore k) => k.name == name).detail;
+
+PlanetPosition _atLon(String id, String name, double lon) =>
+    PlanetPosition.fromLongitude(id: id, nameHindi: name, nirayanaLon: lon);
+
 void main() {
   group('Varna', () {
     test('follows the classical element grouping', () {
@@ -239,10 +245,10 @@ void main() {
   group('Mangal Dosha', () {
     test('is checked from Lagna, Moon and Venus', () {
       final PlanetPosition boyLagna = _inRashi('lagna', 'लग्न', 1); // Aries
-      final PlanetPosition boyMoon = _inRashi('moon', 'चन्द्र', 3); // Gemini
-      final PlanetPosition boyMars = _inRashi('mars', 'मंगल', 1); // Aries
+      final PlanetPosition boyMoon = _inRashi('moon', 'चन्द्र', 2); // Taurus
+      final PlanetPosition boyMars = _inRashi('mars', 'मंगल', 4); // Cancer
       final PlanetPosition girlMoon = _inRashi('moon', 'चन्द्र', 7);
-      final PlanetPosition girlMars = _inRashi('mars', 'मंगल', 1);
+      final PlanetPosition girlMars = _inRashi('mars', 'मंगल', 4); // Cancer: 10th from her Moon, no dosha
 
       final GunMilanResult withoutLagna = GunMilanEngine.calculate(
         boyMoon: boyMoon,
@@ -251,7 +257,7 @@ void main() {
         girlMars: girlMars,
       );
       expect(withoutLagna.mangalDoshaBoy, isFalse,
-          reason: 'from the Moon alone Mars is in the 11th');
+          reason: 'from the Moon alone Mars is in the 3rd (no dosha house)');
 
       final GunMilanResult withLagna = GunMilanEngine.calculate(
         boyMoon: boyMoon,
@@ -261,7 +267,123 @@ void main() {
         boyLagna: boyLagna,
       );
       expect(withLagna.mangalDoshaBoy, isTrue,
-          reason: 'from the Lagna Mars is in the 1st');
+          reason: 'from the Lagna Mars is in the 4th (dosha, no cancellation)');
+      expect(withLagna.mangalBoyDetail, contains('लग्न'));
+    });
+
+    test('own-sign and exalted Mars cancel the dosha (parihara)', () {
+      // Mars in Aries (own) in the 7th from the Moon: cancelled.
+      final GunMilanResult own = GunMilanEngine.calculate(
+        boyMoon: _inRashi('moon', 'चन्द्र', 7), // Libra
+        girlMoon: _inRashi('moon', 'चन्द्र', 1),
+        boyMars: _inRashi('mars', 'मंगल', 1), // Aries
+        girlMars: _inRashi('mars', 'मंगल', 5),
+      );
+      expect(own.mangalDoshaBoy, isFalse);
+      expect(own.mangalBoyDetail, contains('भंग'));
+      expect(own.mangalBoyDetail, contains('स्वराशि'));
+
+      // Mars in Capricorn (exalted) in the 4th from the Moon: cancelled.
+      final GunMilanResult exalted = GunMilanEngine.calculate(
+        boyMoon: _inRashi('moon', 'चन्द्र', 7), // Libra
+        girlMoon: _inRashi('moon', 'चन्द्र', 1),
+        boyMars: _inRashi('mars', 'मंगल', 10), // Capricorn
+        girlMars: _inRashi('mars', 'मंगल', 5),
+      );
+      expect(exalted.mangalDoshaBoy, isFalse);
+      expect(exalted.mangalBoyDetail, contains('उच्च'));
+    });
+
+    test('Jupiter aspecting Mars cancels; house-sign exception exempts', () {
+      // Mars Taurus in 2nd from Moon Aries (hit); Jupiter Scorpio is in the
+      // 7th from Mars (Jupiter aspects Mars) -> cancelled.
+      final GunMilanResult byJupiter = GunMilanEngine.calculate(
+        boyMoon: _inRashi('moon', 'चन्द्र', 1),
+        girlMoon: _inRashi('moon', 'चन्द्र', 1),
+        boyMars: _inRashi('mars', 'मंगल', 2), // Taurus
+        girlMars: _inRashi('mars', 'मंगल', 5),
+        boyJupiter: _inRashi('jupiter', 'गुरु', 8), // Scorpio
+      );
+      expect(byJupiter.mangalDoshaBoy, isFalse);
+      expect(byJupiter.mangalBoyDetail, contains('गुरु-दृष्टि'));
+
+      // Mars Gemini in 2nd from Moon Taurus: Gemini is the house-2
+      // exception sign, so no hit at all.
+      final GunMilanResult exempt = GunMilanEngine.calculate(
+        boyMoon: _inRashi('moon', 'चन्द्र', 2), // Taurus
+        girlMoon: _inRashi('moon', 'चन्द्र', 1),
+        boyMars: _inRashi('mars', 'मंगल', 3), // Gemini
+        girlMars: _inRashi('mars', 'मंगल', 5),
+      );
+      expect(exempt.mangalDoshaBoy, isFalse);
+      expect(exempt.mangalBoyDetail, contains('अपवाद'));
+    });
+
+    test('both partners manglik cancels both (mutual parihara)', () {
+      final GunMilanResult r = GunMilanEngine.calculate(
+        boyMoon: _inRashi('moon', 'चन्द्र', 1), // Aries
+        girlMoon: _inRashi('moon', 'चन्द्र', 1), // Aries
+        boyMars: _inRashi('mars', 'मंगल', 4), // Cancer: 4th from Aries
+        girlMars: _inRashi('mars', 'मंगल', 7), // Libra: 7th from Aries
+      );
+      expect(r.mangalDoshaBoy, isFalse);
+      expect(r.mangalDoshaGirl, isFalse);
+      expect(r.mangalBoyDetail, contains('परस्पर'));
+      expect(r.mangalGirlDetail, contains('परस्पर'));
+    });
+  });
+
+  group('Vashya half-sign and parihara notes (PR-B)', () {
+    test('Sagittarius Moon splits manava/chatushpada at 15 degrees', () {
+      // Girl Moon Aries (5 deg, chatushpada) via _match defaults.
+      final GunMilanResult firstHalf = GunMilanEngine.calculate(
+        boyMoon: _atLon('moon', 'चन्द्र', 240 + 14), // Sagittarius 14 deg
+        girlMoon: _inRashi('moon', 'चन्द्र', 1),
+        boyMars: _inRashi('mars', 'मंगल', 1),
+        girlMars: _inRashi('mars', 'मंगल', 7),
+      );
+      expect(_koota(firstHalf, 'वश्य'), 1,
+          reason: 'manava with chatushpada scores one');
+
+      final GunMilanResult secondHalf = GunMilanEngine.calculate(
+        boyMoon: _atLon('moon', 'चन्द्र', 240 + 16), // Sagittarius 16 deg
+        girlMoon: _inRashi('moon', 'चन्द्र', 1),
+        boyMars: _inRashi('mars', 'मंगल', 1),
+        girlMars: _inRashi('mars', 'मंगल', 7),
+      );
+      expect(_koota(secondHalf, 'वश्य'), 2,
+          reason: 'chatushpada with chatushpada scores two');
+    });
+
+    test('bhakoot note names the same-lord cancellation, points stay zero', () {
+      // Taurus (Venus) to Libra (Venus): 6/8 pair dosha, same lord.
+      final GunMilanResult r = _match(
+        _inRashi('moon', 'चन्द्र', 2),
+        _inRashi('moon', 'चन्द्र', 7),
+      );
+      expect(_koota(r, 'भकूट'), 0);
+      expect(_detail(r, 'भकूट'), contains('भंग'));
+    });
+
+    test('nadi note names same-rashi cancellation, points stay zero', () {
+      // Krittika (3) and Rohini (4): both Antya, both Taurus Moon sign.
+      final GunMilanResult r = _match(
+        _inNakshatra('moon', 'चन्द्र', 3),
+        _inNakshatra('moon', 'चन्द्र', 4),
+      );
+      expect(_koota(r, 'नाड़ी'), 0);
+      expect(_detail(r, 'नाड़ी'), contains('भंग'));
+    });
+
+    test('gana note names the lords-friends cancellation', () {
+      // Bharani (Manushya, Aries lord Mangal) with Jyeshtha (Rakshasa,
+      // Scorpio lord Mangal): gana = 1 (low), same sign-lord (maitri 5).
+      final GunMilanResult r = _match(
+        _inNakshatra('moon', 'चन्द्र', 2),
+        _inNakshatra('moon', 'चन्द्र', 18),
+      );
+      expect(_koota(r, 'गण'), 1);
+      expect(_detail(r, 'गण'), contains('भंग'));
     });
   });
 
