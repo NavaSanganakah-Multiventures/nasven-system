@@ -6,7 +6,9 @@
 
 import 'package:flutter/material.dart';
 
+import '../data/city.dart';
 import '../engine/muhurta.dart';
+import '../widgets/city_picker.dart';
 import '../engine/panchang.dart';
 import '../theme/design_tokens.dart';
 
@@ -63,9 +65,11 @@ class MuhurtaFinderScreen extends StatefulWidget {
 }
 
 class _MuhurtaFinderScreenState extends State<MuhurtaFinderScreen> {
-  static const double _lat = 23.1765;
-  static const double _lon = 75.7885;
-  static const double _tz = 5.5;
+  // Default Ujjain; changeable via the AppBar city button.
+  double _lat = 23.1765;
+  double _lon = 75.7885;
+  double _tz = 5.5;
+  String _cityName = 'उज्जैन';
 
   DateTime _date = DateTime.now();
   _Purpose _purpose = _purposes.first;
@@ -81,10 +85,9 @@ class _MuhurtaFinderScreenState extends State<MuhurtaFinderScreen> {
   }
 
   void _compute() {
-    final DateTime local = DateTime(_date.year, _date.month, _date.day, 6);
-    final DateTime utc = local.subtract(Duration(minutes: (_tz * 60).round()));
-    final PanchangDetail p = PanchangEngine.calculatePanchang(
-      utcTime: utc,
+    // Elements at actual sunrise (classical day-start), in the chosen city.
+    final PanchangDetail p = PanchangEngine.calculateForSunrise(
+      localDate: _date,
       latitude: _lat,
       longitude: _lon,
       tzOffsetHours: _tz,
@@ -110,6 +113,18 @@ class _MuhurtaFinderScreenState extends State<MuhurtaFinderScreen> {
     final int? m = int.tryParse(parts[1].trim());
     if (h == null || m == null) return null;
     return DateTime(_date.year, _date.month, _date.day, h, m);
+  }
+
+  Future<void> _pickCity() async {
+    final City? city = await showCityPicker(context);
+    if (city == null || !mounted) return;
+    setState(() {
+      _lat = city.latitude;
+      _lon = city.longitude;
+      _tz = city.tzOffset;
+      _cityName = city.hindiName.isNotEmpty ? city.hindiName : city.name;
+    });
+    _compute();
   }
 
   Future<void> _pickDate() async {
@@ -148,6 +163,11 @@ class _MuhurtaFinderScreenState extends State<MuhurtaFinderScreen> {
       appBar: AppBar(
         title: const Text('मुहूर्त खोज'),
         actions: <Widget>[
+          IconButton(
+            tooltip: 'शहर चुनें ($_cityName)',
+            icon: const Icon(Icons.location_city_outlined),
+            onPressed: _pickCity,
+          ),
           IconButton(
             tooltip: 'तारीख़ चुनें',
             icon: const Icon(Icons.event),

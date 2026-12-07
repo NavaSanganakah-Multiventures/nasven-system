@@ -138,6 +138,26 @@ class PanchangEngine {
   static String karanaNameAt(int karanaIndex) =>
       _resolveKaranaName(karanaIndex.clamp(0, 59));
 
+  /// Wall-clock fields (year..minute) in a zone with UTC offset
+  /// [tzOffsetHours] as the corresponding UTC instant.
+  ///
+  /// This MUST go through DateTime.utc on the fields: constructing a local
+  /// DateTime and subtracting the offset double-counts on devices whose
+  /// zone equals the target zone (the common Indian case) — the instant
+  /// silently shifts hours earlier, which is exactly how the panchang
+  /// page came to show the previous tithi. Public for tests.
+  static DateTime utcFromWallClock(DateTime wallFields, double tzOffsetHours) {
+    final DateTime asUtc = DateTime.utc(
+      wallFields.year,
+      wallFields.month,
+      wallFields.day,
+      wallFields.hour,
+      wallFields.minute,
+      wallFields.second,
+    );
+    return asUtc.subtract(Duration(minutes: (tzOffsetHours * 60).round()));
+  }
+
   /// Panchang for the classical day, which starts at sunrise: elements
   /// (tithi/nakshatra/yoga/karana) are measured at actual sunrise, not at a
   /// fixed 06:00 stand-in. Two passes — the first finds sunrise for the
@@ -149,11 +169,10 @@ class PanchangEngine {
     required double longitude,
     double tzOffsetHours = 5.5,
   }) {
-    final int tzMins = (tzOffsetHours * 60).round();
     final DateTime localSix =
         DateTime(localDate.year, localDate.month, localDate.day, 6);
     final PanchangDetail first = calculatePanchang(
-      utcTime: localSix.subtract(Duration(minutes: tzMins)),
+      utcTime: utcFromWallClock(localSix, tzOffsetHours),
       latitude: latitude,
       longitude: longitude,
       tzOffsetHours: tzOffsetHours,
@@ -161,20 +180,22 @@ class PanchangEngine {
     final DateTime? sunriseLocal = _parseHHMM(localDate, first.sunriseTime);
     if (sunriseLocal == null) return first;
     return calculatePanchang(
-      utcTime: sunriseLocal.subtract(Duration(minutes: tzMins)),
+      utcTime: utcFromWallClock(sunriseLocal, tzOffsetHours),
       latitude: latitude,
       longitude: longitude,
       tzOffsetHours: tzOffsetHours,
     );
   }
 
+  /// Wall-clock HH:MM on [day] as a UTC-flagged DateTime holding those
+  /// fields (NOT a local instant) — pass through [utcFromWallClock].
   static DateTime? _parseHHMM(DateTime day, String hhmm) {
     final List<String> parts = hhmm.split(':');
     if (parts.length < 2) return null;
     final int? h = int.tryParse(parts[0].trim());
     final int? m = int.tryParse(parts[1].trim());
     if (h == null || m == null) return null;
-    return DateTime(day.year, day.month, day.day, h, m);
+    return DateTime.utc(day.year, day.month, day.day, h, m);
   }
 
   static String _resolveKaranaName(int karanaIndex) {
@@ -236,7 +257,9 @@ class PanchangEngine {
   }
 
   static int _dayOfYear(DateTime date) {
-    return date.difference(DateTime(date.year, 1, 1)).inDays + 1;
+    // Field-based (zone-safe): date's fields are wall-clock fields here.
+    final DateTime asUtc = DateTime.utc(date.year, date.month, date.day);
+    return asUtc.difference(DateTime.utc(date.year, 1, 1)).inDays + 1;
   }
 
   static String _formatMinsToLocalTime(double utcMins, double tzOffsetHours) {
