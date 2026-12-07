@@ -3,9 +3,11 @@
 
 import 'dart:math' as math;
 
+
 import 'ayanamsa.dart';
 import 'constants.dart';
 import 'ephemeris.dart';
+import 'moon_times.dart';
 
 class PanchangDetail {
   const PanchangDetail({
@@ -25,6 +27,12 @@ class PanchangDetail {
     required this.vaarName,
     required this.sunriseTime,
     required this.sunsetTime,
+    this.moonriseTime = '',
+    this.moonsetTime = '',
+    this.tithiEndsAt,
+    this.nakshatraEndsAt,
+    this.tithiEndLabel = '',
+    this.nakshatraEndLabel = '',
   });
 
   final int tithiIndex; // 0..29
@@ -48,6 +56,21 @@ class PanchangDetail {
   final String sunriseTime; // "HH:MM"
   final String sunsetTime; // "HH:MM"
 
+  /// Moonrise/moonset on the local civil date of this reading, "HH:MM"
+  /// local. Empty when the event does not occur that civil day (the Moon
+  /// rises ~50 minutes later each day, so some days have none).
+  final String moonriseTime;
+  final String moonsetTime;
+
+  /// Instants (UTC) when the current tithi / nakshatra ends.
+  final DateTime? tithiEndsAt;
+  final DateTime? nakshatraEndsAt;
+
+  /// Those instants formatted in this reading's zone ("02:22" or
+  /// "कल 02:22" when they fall on the next civil day), for display.
+  final String tithiEndLabel;
+  final String nakshatraEndLabel;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'tithi': {
       'index': tithiIndex + 1,
@@ -65,7 +88,14 @@ class PanchangDetail {
     'yoga': {'index': yogaIndex, 'name': yogaName},
     'karana': {'index': karanaIndex, 'name': karanaName},
     'vaar': vaarName,
-    'timing': {'sunrise': sunriseTime, 'sunset': sunsetTime},
+    'timing': {
+      'sunrise': sunriseTime,
+      'sunset': sunsetTime,
+      'moonrise': moonriseTime,
+      'moonset': moonsetTime,
+      'tithi_ends_at': tithiEndsAt?.toIso8601String(),
+      'nakshatra_ends_at': nakshatraEndsAt?.toIso8601String(),
+    },
   };
 }
 
@@ -114,6 +144,29 @@ class PanchangEngine {
       tzOffsetHours: tzOffsetHours,
     );
 
+    final MoonTimes moonTimes = moonRiseSet(
+      utcTime: utcTime,
+      latitude: latitude,
+      longitude: longitude,
+      tzOffsetHours: tzOffsetHours,
+    );
+    final DateTime? tithiEnd = nextLongitudeBoundary(
+      from: utcTime,
+      at: (DateTime u) => moonElongationAt(u),
+      target: ((tithiDiff / degPerTithi).floor() + 1) * degPerTithi,
+      wrap: 360,
+    );
+    final DateTime? nakEnd = nextLongitudeBoundary(
+      from: utcTime,
+      at: (DateTime u) => moonSayanaLonAt(u),
+      // Nakshatra boundaries sit at multiples of 13.333° in the NIRAYANA
+      // frame; at() returns sayana longitude, so the target is the next
+      // nirayana boundary shifted by the ayanamsa into the sayana frame.
+      target: ((moonNirayana / degPerNakshatra).floor() + 1) * degPerNakshatra +
+          calculateLahiriAyanamsaFromUtc(utcTime),
+      wrap: 360,
+    );
+
     return PanchangDetail(
       tithiIndex: tithiIdx,
       tithiName: tithiNamesHindi[tithiIdx],
@@ -131,8 +184,15 @@ class PanchangEngine {
       vaarName: vaarNamesHindi[vaarIdx],
       sunriseTime: sunTimes.sunrise,
       sunsetTime: sunTimes.sunset,
+      moonriseTime: moonTimes.rise,
+      moonsetTime: moonTimes.set,
+      tithiEndsAt: tithiEnd,
+      nakshatraEndsAt: nakEnd,
+      tithiEndLabel: formatEndLabel(tithiEnd, utcTime, tzOffsetHours),
+      nakshatraEndLabel: formatEndLabel(nakEnd, utcTime, tzOffsetHours),
     );
   }
+
 
   /// Karana name for a 0-based half-tithi index (0..59). Public for tests.
   static String karanaNameAt(int karanaIndex) =>
@@ -276,6 +336,7 @@ class PanchangEngine {
     return '$hStr:$mStr';
   }
 }
+
 
 class _SunTimes {
   const _SunTimes(this.sunrise, this.sunset);

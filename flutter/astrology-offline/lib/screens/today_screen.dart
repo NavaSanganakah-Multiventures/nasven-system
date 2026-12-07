@@ -265,6 +265,10 @@ class _TodayScreenState extends State<TodayScreen> {
             _row('करण', p.karanaName),
             _row('सूर्योदय', p.sunriseTime),
             _row('सूर्यास्त', p.sunsetTime),
+            _row('चन्द्रोदय', p.moonriseTime.isEmpty ? '—' : p.moonriseTime),
+            _row('चन्द्रास्त', p.moonsetTime.isEmpty ? '—' : p.moonsetTime),
+            _row('तिथि समाप्ति', p.tithiEndLabel.isEmpty ? '—' : p.tithiEndLabel),
+            _row('नक्षत्र समाप्ति', p.nakshatraEndLabel.isEmpty ? '—' : p.nakshatraEndLabel),
             _row('राहु काल', _muhurta?.rahuKaal.range ?? '—'),
             if (_sunrise != null && _sunset != null) ...<Widget>[
               const SizedBox(height: AppSpace.sm),

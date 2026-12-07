@@ -234,6 +234,10 @@ class _PanchangCalendarScreenState extends State<PanchangCalendarScreen> {
                 _fact('करण', p.karanaName),
                 _fact('सूर्योदय', p.sunriseTime),
                 _fact('सूर्यास्त', p.sunsetTime),
+                _fact('चन्द्रोदय', p.moonriseTime.isEmpty ? '—' : p.moonriseTime),
+                _fact('चन्द्रास्त', p.moonsetTime.isEmpty ? '—' : p.moonsetTime),
+                _fact('तिथि समाप्ति', p.tithiEndLabel.isEmpty ? '—' : p.tithiEndLabel),
+                _fact('नक्षत्र समाप्ति', p.nakshatraEndLabel.isEmpty ? '—' : p.nakshatraEndLabel),
               ],
             ),
             if (_selectedMuhurta != null) ...<Widget>[
