@@ -1,26 +1,28 @@
 // Panchang fixes (Dec 2026): the 60-karana sequence, sunrise-day tithi, and
 // the wall-clock conversion behind the "previous tithi" bug.
 //
-// The karana cycle was running 7 names instead of the classical 8, so every
-// karana after the first cycle was misnamed. The sequence below is the
-// classical one: Kimstughna, then Bava..Shakuni seven times, then
-// Chatushpada, Naga, and Shakuni to close the lunar month.
+// The karana cycle now follows the printed-table scheme (Manorama-tika
+// karana table, cross-checked with Drik Panchang for Dec 2026): SEVEN
+// movable karanas (Bava..Vishti) cycling 8 times, with Shakuni a fixed
+// karana opening the closing four from Krishna Chaturdashi's second half.
+// (An 8-name cycle was tried in Dec 2026 and reverted: it shifts every
+// later karana one step against both the book and Drik Panchang.)
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nasven_astrology_offline/engine/panchang.dart';
 
 const List<String> _movable = <String>[
-  'बव', 'बालव', 'कौलव', 'तैतिल', 'गर', 'वणिज', 'विष्टि', 'शकुनि',
+  'बव', 'बालव', 'कौलव', 'तैतिल', 'गर', 'वणिज', 'विष्टि',
 ];
 
 void main() {
   test('the 60 karanas follow the classical sequence', () {
     final List<String> expected = <String>[
       'किस्तुघ्न',
-      for (int cycle = 0; cycle < 7; cycle++) ..._movable,
+      for (int cycle = 0; cycle < 8; cycle++) ..._movable,
+      'शकुनि',
       'चतुष्पाद',
       'नाग',
-      'शकुनि',
     ];
     expect(expected, hasLength(60));
     for (int i = 0; i < 60; i++) {
@@ -42,6 +44,17 @@ void main() {
     expect(p.paksha, 'कृष्ण');
     expect(p.tithiName, 'त्रयोदशी');
     expect(p.sunriseTime, '06:55');
+  });
+
+  test('Dec 7 sunrise karana is Vishti (Chaturdashi first half)', () {
+    final PanchangDetail p = PanchangEngine.calculateForSunrise(
+      localDate: DateTime(2026, 12, 7),
+      latitude: 23.1765,
+      longitude: 75.7885,
+      tzOffsetHours: 5.5,
+    );
+    expect(p.tithiName, 'चतुर्दशी');
+    expect(p.karanaName, 'विष्टि');
   });
 
   test('utcFromWallClock converts fields, not the device-zone instant', () {
