@@ -22,8 +22,11 @@
    (Cloudflare R2 is opt-in via `STORAGE_DRIVER`). The backend Cloudflare Worker
    (`worker.ts`) is **retired** (manual-only legacy, no production domain, no
    cron); Google Cloud Run is not used in production. **Every frontend** is
-   deployed to **Cloudflare Workers via OpenNext**; no frontend is built, served
-   or process-managed on the VPS.
+   deployed to **Cloudflare Workers** (OpenNext for Next.js apps,
+   static-assets Worker for Vite/static apps) — **Cloudflare Pages is banned**
+   for this repo's frontends, and no frontend is built, served or
+   process-managed on the VPS. Enforced by CI (`check-frontend-topology.ts`,
+   Rule 05 §4).
 3. **The database is PostgreSQL everywhere.** Same SQL, same `$1`
    placeholders, same additive migrations. Changing dialect is a lock-in decision
    and needs a written Director approval.
@@ -42,6 +45,9 @@
 2. Every agent and developer MUST read `rules/00-SAMVIDHAN.md`, the rule file relevant
    to their task, and the module's `MODULE_GUIDE.md` before touching code.
 3. Systematic execution only — no ad-hoc actions on production.
+4. **Stop-and-inform law:** if a task contradicts these rules, matches no rule, or is
+   unclear in any part — make **no changes** and inform the Director (Sir) first.
+   Never improvise around the constitution or quietly decide on Sir's behalf.
 
 ## 3. Rule Files (पढ़ने का क्रम)
 

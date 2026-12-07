@@ -47,6 +47,9 @@ jobs:
       - name: Enforce Rule 18 Runtime Purity (adapters only)
         run: npx tsx backend/scripts/ci/check-runtime-purity.ts
 
+      - name: Enforce Frontend Topology (Workers only, never Pages)
+        run: npx tsx backend/scripts/ci/check-frontend-topology.ts
+
       - name: Portability Gate — node build
         run: npm run build:node
 
