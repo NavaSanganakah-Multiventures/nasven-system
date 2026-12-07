@@ -54,8 +54,9 @@ jobs:
             changed=$(git diff --name-only HEAD~1 HEAD -- frontend/apps/ | awk -F/ 'NF>=3{print $3}' | sort -u)
             apps=()
             for a in $changed; do
-              # acharypdt-site is a Vite static site deployed to Cloudflare
-              # Pages (deploy-acharypdt-pages.yml), not a Next.js Worker.
+              # acharypdt-site is a Vite static site deployed as a Cloudflare
+              # Workers static-assets worker (deploy-acharypdt-worker.yml),
+              # not an OpenNext app.
               if [ "$a" != "acharypdt-site" ] && [ -d "frontend/apps/$a" ] && [ -f "frontend/apps/$a/package.json" ] && ! grep -qE 'output:\s*["'\'']export["'\'']' "frontend/apps/$a"/next.config.* 2>/dev/null; then
                 apps+=("$a")
               fi

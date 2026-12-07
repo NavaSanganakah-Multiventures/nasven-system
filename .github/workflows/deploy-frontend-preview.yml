@@ -71,7 +71,7 @@ jobs:
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             if [ "$REQUESTED" = "acharypdt-site" ]; then
-              echo "::error::acharypdt-site is a Vite static site deployed via deploy-acharypdt-pages.yml, not a Next.js Worker preview."
+              echo "::error::acharypdt-site is a Vite static site deployed via deploy-acharypdt-worker.yml, not a Next.js Worker preview."
               exit 1
             fi
             if [ ! -d "frontend/apps/$REQUESTED" ]; then
@@ -86,9 +86,9 @@ jobs:
               | awk -F/ 'NF>=3{print $3}' | sort -u)
             apps=()
             for a in $changed; do
-              # acharypdt-site is a Vite static site deployed to Cloudflare
-              # Pages (deploy-acharypdt-pages.yml), not a Next.js Worker —
-              # same exclusion as deploy-frontend.yml.
+              # acharypdt-site is a Vite static site deployed as a Cloudflare
+              # Workers static-assets worker (deploy-acharypdt-worker.yml),
+              # not an OpenNext app — same exclusion as deploy-frontend.yml.
               if [ "$a" != "acharypdt-site" ] && [ -d "frontend/apps/$a" ] && [ -f "frontend/apps/$a/package.json" ] \
                 && ! grep -qE 'output:\s*["'\'']export["'\'']' "frontend/apps/$a"/next.config.* 2>/dev/null; then
                 apps+=("$a")

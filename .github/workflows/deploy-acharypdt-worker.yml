@@ -1,0 +1,125 @@
+name: Deploy Acharypdt Site to Cloudflare Workers
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'frontend/apps/acharypdt-site/**'
+      - '.github/workflows/deploy-acharypdt-worker.yml'
+  workflow_dispatch:
+
+# Static-assets Worker for this Vite SPA (wrangler.jsonc in the app dir:
+# assets from dist/ with SPA fallback, www.acharypdt.com as a custom domain).
+# This replaced the Cloudflare Pages project — frontends live on Workers;
+# only the backend runs on our own server.
+#
+# Cutover order matters: the config is validated with a dry run BEFORE the
+# old Pages CNAME for www is deleted, and the custom-domain route is only
+# claimed by the real deploy. If the deploy fails after the DNS delete, the
+# rollback is to recreate the www CNAME -> acharypdt.pages.dev (proxied);
+# the old Pages project and its last deployment are left untouched.
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: 'frontend/apps/acharypdt-site/package-lock.json'
+
+      - name: Install dependencies
+        working-directory: frontend/apps/acharypdt-site
+        run: npm install --legacy-peer-deps
+
+      - name: Build
+        working-directory: frontend/apps/acharypdt-site
+        run: npm run build
+
+      # Validate the assets-only config before touching DNS.
+      - name: Validate Worker config (dry run)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --dry-run --outdir=.wrangler-dry-run
+          workingDirectory: frontend/apps/acharypdt-site
+
+      # A custom-domain route needs a clean DNS slate under www: remove the
+      # old Pages CNAME/A records first (best effort, zone may be absent).
+      - name: Clear existing www DNS records for the Worker custom domain
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set +e
+          API="https://api.cloudflare.com/client/v4"
+          AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          ZONE_ID=$(curl -s -H "$AUTH" "$API/zones?name=acharypdt.com" \
+            | jq -r '.result[0].id // empty')
+          if [ -z "$ZONE_ID" ]; then
+            echo "::warning::Zone acharypdt.com not found — skipping DNS clear; wrangler will claim the custom domain if it can."
+            exit 0
+          fi
+          IDS=$(curl -s -H "$AUTH" "$API/zones/$ZONE_ID/dns_records?name=www.acharypdt.com&per_page=100" \
+            | jq -r '.result[].id')
+          for id in $IDS; do
+            echo "Deleting www record $id"
+            curl -s -X DELETE -H "$AUTH" "$API/zones/$ZONE_ID/dns_records/$id" | jq -c '{success, errors}'
+          done
+          echo "www DNS cleared for the Worker custom domain."
+
+      - name: Deploy to Cloudflare Workers
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+          workingDirectory: frontend/apps/acharypdt-site
+
+      # Best effort: keep the apex -> www permanent redirect in place.
+      - name: Ensure apex redirects to www
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set +e
+          API="https://api.cloudflare.com/client/v4"
+          AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          ZONE_ID=$(curl -s -H "$AUTH" "$API/zones?name=acharypdt.com" \
+            | jq -r '.result[0].id // empty')
+          if [ -z "$ZONE_ID" ]; then
+            echo "::warning::Zone acharypdt.com not found — skipping apex redirect setup."
+            exit 0
+          fi
+
+          # Apex needs a (proxied) record for the edge redirect rule to fire.
+          APEX=$(curl -s -H "$AUTH" "$API/zones/$ZONE_ID/dns_records?name=acharypdt.com&type=A&per_page=1" \
+            | jq -r '.result[0].id // empty')
+          if [ -z "$APEX" ]; then
+            curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" \
+              -d '{"type":"A","name":"acharypdt.com","content":"192.0.2.1","proxied":true,"ttl":60,"comment":"Worker apex - redirects to www"}' \
+              "$API/zones/$ZONE_ID/dns_records" | jq -c '{success, errors}'
+          fi
+
+          # Apex -> www permanent redirect (301), preserving path + query.
+          RULE='{"action":"redirect","description":"acharypdt.com to www.acharypdt.com","enabled":true,"expression":"http.host eq \"acharypdt.com\"","action_parameters":{"from_value":{"preserve_query_string":true,"status_code":301,"target_url":{"expression":"concat(\"https://www.acharypdt.com\", http.request.uri.path)"}}}}'
+          RULESET_ID=$(curl -s -H "$AUTH" "$API/zones/$ZONE_ID/rulesets/phases/http_request_dynamic_redirect/entrypoint" \
+            | jq -r '.result.id // empty')
+          if [ -z "$RULESET_ID" ]; then
+            curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" \
+              -d "{\"name\":\"domain-redirects\",\"kind\":\"zone\",\"phase\":\"http_request_dynamic_redirect\",\"rules\":[$RULE]}" \
+              "$API/zones/$ZONE_ID/rulesets" | jq -c '{success, errors}'
+          else
+            curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" \
+              -d "{\"rules\":[$RULE]}" \
+              "$API/zones/$ZONE_ID/rulesets/$RULESET_ID/rules" | jq -c '{success, errors}'
+          fi
+          echo "Apex redirect ensured. Verify: https://www.acharypdt.com serves the Worker, https://acharypdt.com 301s to it."

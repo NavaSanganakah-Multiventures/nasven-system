@@ -1,7 +1,7 @@
 # आचार्य पंडित धीरेन्द्र त्रिपाठी — आधिकारिक वेबसाइट
 
 आचार्य पंडित धीरेन्द्र त्रिपाठी (वैदिक ज्योतिषाचार्य एवं खगोलीय गणितज्ञ) की आधिकारिक
-वेबसाइट। यह एक Vite + React साइट है जिसे Cloudflare Pages पर `www.acharypdt.com` के लिए
+वेबसाइट। यह एक Vite + React साइट है जिसे Cloudflare Worker (static assets) पर `www.acharypdt.com` के लिए
 तैनात किया जाता है।
 
 ## विषय-वस्तु
@@ -26,9 +26,10 @@ API base बदलना हो तो `.env.example` देखें (`VITE_NAS
 
 ## तैनाती
 
-`.github/workflows/deploy-acharypdt-pages.yml` के माध्यम से `main` पर push करने पर
-Cloudflare Pages प्रोजेक्ट `acharypdt` पर तैनाती होती है। `public/_redirects` SPA
-राउटिंग को सक्षम रखता है।
+`.github/workflows/deploy-acharypdt-worker.yml` के माध्यम से `main` पर push करने पर
+Cloudflare Worker `nasven-web-acharypdt-site` पर तैनाती होती है (`wrangler.jsonc` में
+static assets + SPA fallback)। सभी frontends Workers पर रहते हैं; backend ही हमारे
+server (VPS) पर रहता है।
 
 ## संपर्क
 
