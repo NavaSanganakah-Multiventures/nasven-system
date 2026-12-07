@@ -24,6 +24,23 @@ class ConsultationClientRepository {
     return rows.map(Consultation.fromRow).toList();
   }
 
+  /// Consultations whose [Consultation.heldOn] falls between two `YYYY-MM-DD`
+  /// keys (both inclusive), oldest first. The "आज" dashboard reads the current
+  /// month-to-date slice through this instead of loading the whole ledger.
+  Future<List<Consultation>> getConsultationsBetween(
+    String fromInclusive,
+    String toInclusive,
+  ) async {
+    final db = await _db;
+    final rows = await db.query(
+      'consultations',
+      where: 'held_on BETWEEN ? AND ?',
+      whereArgs: [fromInclusive, toInclusive],
+      orderBy: 'held_on ASC, id ASC',
+    );
+    return rows.map(Consultation.fromRow).toList();
+  }
+
   Future<List<Consultation>> getRecentConsultations({int limit = 50}) async {
     final db = await _db;
     final rows = await db.query(

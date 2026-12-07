@@ -1,4 +1,5 @@
-// Modern 5-tab navigation shell for NASVEN Jyotish.
+// Modern 6-tab navigation shell for NASVEN Jyotish.
+// "आज" is first: the app opens on the day's plan, not on the client list.
 
 import 'package:flutter/material.dart';
 import 'clients_screen.dart';
@@ -6,6 +7,7 @@ import 'live_gochar_screen.dart';
 import 'match_screen.dart';
 import 'panchang_calendar_screen.dart';
 import 'settings_screen.dart';
+import 'today_screen.dart';
 
 class HomeShellScreen extends StatefulWidget {
   const HomeShellScreen({super.key, this.initialIndex = 0});
@@ -31,8 +33,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       body: IndexedStack(
         index: _currentIndex,
         children: <Widget>[
+          TodayScreen(active: _currentIndex == 0),
           const ClientsScreen(),
-          LiveGocharScreen(active: _currentIndex == 1),
+          LiveGocharScreen(active: _currentIndex == 2),
           const MatchScreen(),
           const PanchangCalendarScreen(),
           const SettingsScreen(),
@@ -42,6 +45,11 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         selectedIndex: _currentIndex,
         onDestinationSelected: (index) => setState(() => _currentIndex = index),
         destinations: const <NavigationDestination>[
+          NavigationDestination(
+            icon: Icon(Icons.today_outlined),
+            selectedIcon: Icon(Icons.today),
+            label: 'आज',
+          ),
           NavigationDestination(
             icon: Icon(Icons.people_outline),
             selectedIcon: Icon(Icons.people),

@@ -94,7 +94,9 @@ Plan: `PLAN.md` in this folder.
 | Research engine: mean elements, spashta rows, sky frame | `lib/engine/mean_elements.dart`, `graha_research.dart`, `sky_frame.dart`, `bright_stars.dart` |
 | Research screen + 3D sky map | `lib/screens/research/`, `lib/widgets/sky_map_painter.dart`, `lib/widgets/sky_map_view.dart` |
 | Research tests | `test/mean_elements_test.dart`, `test/graha_research_test.dart`, `test/sky_frame_test.dart`, `test/research_widget_test.dart` |
-| 5-Tab Bottom Navigation Shell | `lib/screens/home_shell_screen.dart` |
+| "आज" Dashboard (today's consultations, due follow-ups, month dakshina, upcoming birthdays/reminders) | `lib/screens/today_screen.dart`, `lib/data/today_summary.dart` |
+| "आज" dashboard rule tests | `test/today_summary_test.dart` |
+| 6-Tab Bottom Navigation Shell (आज first) | `lib/screens/home_shell_screen.dart` |
 | Theme & Gochar tests | `test/theme_test.dart` |
 | Engine data guards | `test/vimsopaka_test.dart`, `test/ashtakavarga_test.dart`, `test/gun_milan_test.dart` |
 | CI | `.github/workflows/flutter.yml` |
