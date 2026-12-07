@@ -9,7 +9,9 @@ import 'package:flutter/material.dart';
 
 import '../engine/muhurta.dart';
 import '../engine/panchang.dart';
+import '../data/city.dart';
 import '../engine/panchang_month.dart';
+import '../widgets/city_picker.dart';
 import '../theme/design_tokens.dart';
 
 class PanchangCalendarScreen extends StatefulWidget {
@@ -20,10 +22,12 @@ class PanchangCalendarScreen extends StatefulWidget {
 }
 
 class _PanchangCalendarScreenState extends State<PanchangCalendarScreen> {
-  // Ujjain is the reference meridian for the classical panchang.
-  static const double _lat = 23.1765;
-  static const double _lon = 75.7885;
-  static const double _tz = 5.5;
+  // Ujjain is the classical reference meridian and the default; the user
+  // can switch to their own city (sunrise/tithi then match their panchang).
+  double _lat = 23.1765;
+  double _lon = 75.7885;
+  double _tz = 5.5;
+  String _cityName = 'उज्जैन';
 
   late DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   late DateTime _selected = DateTime.now();
@@ -41,17 +45,26 @@ class _PanchangCalendarScreenState extends State<PanchangCalendarScreen> {
   }
 
   PanchangDetail _panchangFor(DateTime day) {
-    // The classical day starts at sunrise; 06:00 local is a close, stable stand-in.
-    final DateTime local = DateTime(day.year, day.month, day.day, 6);
-    final DateTime utc = local.subtract(
-      Duration(minutes: (_tz * 60).round()),
-    );
-    return PanchangEngine.calculatePanchang(
-      utcTime: utc,
+    // Elements measured at actual sunrise (the classical day-start).
+    return PanchangEngine.calculateForSunrise(
+      localDate: day,
       latitude: _lat,
       longitude: _lon,
       tzOffsetHours: _tz,
     );
+  }
+
+  Future<void> _pickCity() async {
+    final City? city = await showCityPicker(context);
+    if (city == null || !mounted) return;
+    setState(() {
+      _lat = city.latitude;
+      _lon = city.longitude;
+      _tz = city.tzOffset;
+      _cityName = city.hindiName.isNotEmpty ? city.hindiName : city.name;
+    });
+    await _loadMonth();
+    _select(_selected);
   }
 
   Future<void> _loadMonth() async {
@@ -134,6 +147,11 @@ class _PanchangCalendarScreenState extends State<PanchangCalendarScreen> {
         title: const Text('पंचांग कैलेंडर'),
         actions: <Widget>[
           IconButton(
+            tooltip: 'शहर चुनें',
+            icon: const Icon(Icons.location_city_outlined),
+            onPressed: _pickCity,
+          ),
+          IconButton(
             tooltip: 'तारीख़ चुनें',
             icon: const Icon(Icons.event),
             onPressed: _pickDate,
@@ -143,6 +161,20 @@ class _PanchangCalendarScreenState extends State<PanchangCalendarScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xxl),
         children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.sm),
+            child: Row(
+              children: <Widget>[
+                const Icon(Icons.location_on_outlined, size: 18),
+                const SizedBox(width: AppSpace.xxs),
+                Text(_cityName, style: AppType.text.labelLarge),
+                TextButton(
+                  onPressed: _pickCity,
+                  child: const Text('शहर बदलें'),
+                ),
+              ],
+            ),
+          ),
           _selectedCard(),
           const SizedBox(height: AppSpace.md),
           _monthHeader(),
