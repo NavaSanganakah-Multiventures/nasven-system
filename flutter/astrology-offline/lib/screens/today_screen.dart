@@ -43,6 +43,10 @@ class _TodayScreenState extends State<TodayScreen> {
 
   TodaySummary? _summary;
   PanchangDetail? _panchang;
+
+  /// Panchang at this very instant (अभी चल रही तिथि) — the day card shows
+  /// the sunrise tithi, this shows what is running right now.
+  PanchangDetail? _nowPanchang;
   MuhurtaResult? _muhurta;
   DateTime? _sunrise;
   DateTime? _sunset;
@@ -84,6 +88,12 @@ class _TodayScreenState extends State<TodayScreen> {
         tzOffsetHours: _tz,
       );
       final MuhurtaResult? muhurta = _muhurtaFor(now, panchang);
+      final PanchangDetail nowPanchang = PanchangEngine.calculatePanchang(
+        utcTime: now.toUtc(),
+        latitude: _lat,
+        longitude: _lon,
+        tzOffsetHours: _tz,
+      );
       final DateTime? sunrise = _parse(now, panchang.sunriseTime);
       final DateTime? sunset = _parse(now, panchang.sunsetTime);
 
@@ -92,6 +102,7 @@ class _TodayScreenState extends State<TodayScreen> {
       setState(() {
         _summary = summary;
         _panchang = panchang;
+        _nowPanchang = nowPanchang;
         _muhurta = muhurta;
         _sunrise = sunrise;
         _sunset = sunset;
@@ -211,7 +222,7 @@ class _TodayScreenState extends State<TodayScreen> {
         children: <Widget>[
           _panchangCard(),
           TodaySection(
-            title: 'आगामी जन्मदिन (7 दिन)',
+            title: 'आगामी जन्मदिन (7 दिन) · इस माह ${s.monthBirthdayCount}',
             emptyText: s.upcomingBirthdays.isEmpty
                 ? 'अगले 7 दिनों में किसी जातक का जन्मदिन नहीं है।'
                 : null,
@@ -259,6 +270,8 @@ class _TodayScreenState extends State<TodayScreen> {
               ],
             ),
             const SizedBox(height: AppSpace.sm),
+            _nowStrip(p),
+            const SizedBox(height: AppSpace.sm),
             _row('तिथि', '${p.tithiName} (${p.paksha} पक्ष · ${p.tithiNumber})'),
             _row('नक्षत्र', '${p.nakshatraName} (पद ${p.pada})'),
             _row('योग', p.yogaName),
@@ -290,6 +303,88 @@ class _TodayScreenState extends State<TodayScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// "अभी" strip: the tithi/nakshatra running right now (the card below
+  /// shows the day's sunrise values), current choghadiya + hora, and how
+  /// far the current tithi has run. Differs from the day card only while
+  /// a tithi change lands later in the day — exactly the confusion this
+  /// strip exists to prevent.
+  Widget _nowStrip(PanchangDetail dayP) {
+    final PanchangDetail? np = _nowPanchang;
+    if (np == null) return const SizedBox.shrink();
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    final DateTime now = DateTime.now();
+    String muhuratText = '';
+    final MuhurtaResult? m = _muhurta;
+    if (m != null) {
+      String choghadiya = '';
+      for (final MuhurtaSlot s in m.choghadiya) {
+        if (!now.isBefore(s.start) && now.isBefore(s.end)) {
+          choghadiya = s.name;
+          break;
+        }
+      }
+      String hora = '';
+      for (final MuhurtaSlot s in m.hora) {
+        if (!now.isBefore(s.start) && now.isBefore(s.end)) {
+          hora = s.name;
+          break;
+        }
+      }
+      final List<String> parts = <String>[
+        if (choghadiya.isNotEmpty) choghadiya,
+        if (hora.isNotEmpty) '$hora होरा',
+      ];
+      if (parts.isNotEmpty) muhuratText = parts.join(' · ');
+    }
+    final bool changed = np.tithiIndex != dayP.tithiIndex;
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.sm),
+      decoration: BoxDecoration(
+        color: colors.secondaryContainer.withValues(alpha: 0.55),
+        borderRadius: AppRadius.chip,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(Icons.access_time, size: 16, color: colors.onSecondaryContainer),
+              const SizedBox(width: AppSpace.xxs),
+              Expanded(
+                child: Text(
+                  'अभी: ${np.paksha} ${np.tithiName} · ${np.nakshatraName}',
+                  style: AppType.text.titleSmall
+                      ?.copyWith(color: colors.onSecondaryContainer),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.xxs),
+          Text(
+            changed
+                ? 'दिन की तिथि (सूर्योदय) से आगे बढ़ी हुई${muhuratText.isEmpty ? '' : ' · $muhuratText'}'
+                : (muhuratText.isEmpty ? 'दिन की तिथि ही चल रही है' : 'अभी का मुहूर्त: $muhuratText'),
+            style: AppType.text.bodySmall
+                ?.copyWith(color: colors.onSecondaryContainer.withValues(alpha: 0.8)),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          LinearProgressIndicator(
+            value: (np.tithiProgressPercent / 100).clamp(0.0, 1.0),
+            minHeight: 5,
+            backgroundColor: colors.onSecondaryContainer.withValues(alpha: 0.15),
+            color: colors.secondary,
+          ),
+          const SizedBox(height: AppSpace.xxs),
+          Text(
+            'तिथि ${np.tithiProgressPercent.toStringAsFixed(0)}% व्यतीत${np.tithiEndLabel.isEmpty ? '' : ' · समाप्ति ${np.tithiEndLabel}'}',
+            style: AppType.text.bodySmall
+                ?.copyWith(color: colors.onSecondaryContainer.withValues(alpha: 0.8)),
+          ),
+        ],
       ),
     );
   }

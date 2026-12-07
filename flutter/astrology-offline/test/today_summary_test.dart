@@ -84,6 +84,16 @@ void main() {
     });
   });
 
+  test('monthBirthdayCount counts active clients born this month', () {
+    final TodaySummary s = buildFor(DateTime(2026, 1, 10), clients: <Client>[
+      client(id: 1, dob: '1990-01-15'),
+      client(id: 2, dob: '1985-01-28'),
+      client(id: 3, dob: '1992-02-02'),
+      client(id: 4, dob: '1991-01-05', isArchived: true),
+    ]);
+    expect(s.monthBirthdayCount, 2);
+  });
+
   test('खाली सार', () {
     final TodaySummary s = buildFor(DateTime(2026, 12, 7, 23, 59));
     expect(s.date, DateTime(2026, 12, 7));
