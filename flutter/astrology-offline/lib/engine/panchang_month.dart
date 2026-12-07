@@ -18,10 +18,9 @@ List<Map<String, Object>> computeMonthPanchang(Map<String, Object> args) {
   final List<Map<String, Object>> rows = <Map<String, Object>>[];
 
   for (int day = 1; day <= days; day++) {
-    final DateTime local = DateTime(year, month, day, 6);
-    final DateTime utc = local.subtract(Duration(minutes: (tz * 60).round()));
-    final PanchangDetail p = PanchangEngine.calculatePanchang(
-      utcTime: utc,
+    // Elements at actual sunrise (the classical day-start), not 06:00.
+    final PanchangDetail p = PanchangEngine.calculateForSunrise(
+      localDate: DateTime(year, month, day),
       latitude: lat,
       longitude: lon,
       tzOffsetHours: tz,

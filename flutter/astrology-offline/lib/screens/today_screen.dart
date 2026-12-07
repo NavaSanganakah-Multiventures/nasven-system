@@ -11,6 +11,8 @@ import '../engine/muhurta.dart';
 import '../engine/panchang.dart';
 import '../theme/app_theme.dart';
 import '../theme/design_tokens.dart';
+import '../data/city.dart';
+import '../widgets/city_picker.dart';
 import '../widgets/sun_arc.dart';
 import '../widgets/today_tiles.dart';
 import 'chart_screen.dart';
@@ -50,9 +52,10 @@ class _TodayScreenState extends State<TodayScreen> {
   /// पंचांग का स्थान। तिथि/नक्षत्र पूरे भारत में लगभग एक से होते हैं;
   /// सूर्योदय आदि में मिनटों का अंतर आता है, इसलिए स्थान साथ लिखा है और
   /// पूरे विवरण के लिए पंचांग-टैब (अपने शहर सहित) खुलता है।
-  static const double _lat = 23.1765; // उज्जैन
-  static const double _lon = 75.7885;
-  static const double _tz = 5.5;
+  double _lat = 23.1765; // उज्जैन (default; changeable below)
+  double _lon = 75.7885;
+  double _tz = 5.5;
+  String _cityName = 'उज्जैन';
 
   @override
   void initState() {
@@ -72,13 +75,10 @@ class _TodayScreenState extends State<TodayScreen> {
       final DateTime now = DateTime.now();
       final List<Client> clients = await _clients.getClients();
 
-      // पंचांग-कैलेंडर वाला ही नियम: दिन सूर्योदय से शुरू होता है, और
-      // 06:00 स्थानीय समय उसका स्थिर मान है (panchang_calendar_screen)।
-      final DateTime localSix = DateTime(now.year, now.month, now.day, 6);
-      final PanchangDetail panchang = PanchangEngine.calculatePanchang(
-        utcTime: localSix.subtract(
-          Duration(minutes: (_tz * 60).round()),
-        ),
+      // दिन सूर्योदय से शुरू होता है — तत्व सूर्योदय के क्षण पर मापे जाते
+      // हैं (पंचांग-कैलेंडर वाला ही नियम)।
+      final PanchangDetail panchang = PanchangEngine.calculateForSunrise(
+        localDate: DateTime(now.year, now.month, now.day),
         latitude: _lat,
         longitude: _lon,
         tzOffsetHours: _tz,
@@ -102,6 +102,18 @@ class _TodayScreenState extends State<TodayScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _pickCity() async {
+    final City? city = await showCityPicker(context);
+    if (city == null || !mounted) return;
+    setState(() {
+      _lat = city.latitude;
+      _lon = city.longitude;
+      _tz = city.tzOffset;
+      _cityName = city.hindiName.isNotEmpty ? city.hindiName : city.name;
+    });
+    await _load(showSpinner: false);
   }
 
   MuhurtaResult? _muhurtaFor(DateTime day, PanchangDetail p) {
@@ -233,7 +245,19 @@ class _TodayScreenState extends State<TodayScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text('आज का पंचांग · उज्जैन', style: AppType.text.titleMedium),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text('आज का पंचांग · $_cityName',
+                      style: AppType.text.titleMedium),
+                ),
+                IconButton(
+                  tooltip: 'शहर बदलें',
+                  icon: const Icon(Icons.location_city_outlined, size: 20),
+                  onPressed: _pickCity,
+                ),
+              ],
+            ),
             const SizedBox(height: AppSpace.sm),
             _row('तिथि', '${p.tithiName} (${p.paksha} पक्ष · ${p.tithiNumber})'),
             _row('नक्षत्र', '${p.nakshatraName} (पद ${p.pada})'),

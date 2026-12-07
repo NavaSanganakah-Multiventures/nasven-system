@@ -55,17 +55,20 @@ const List<String> yogaNamesHindi = [
   'शुक्ल', 'ब्रह्म', 'ऐन्द्र', 'वैधृति',
 ];
 
-/// 7 Movable Karanas (repeating 8 times from 2nd half of Shukla Pratipada to 1st half of Krishna Chaturdashi).
+/// 8 Movable Karanas, cycling 7 times (half-tithis 2..57 of the lunar month,
+/// i.e. 2nd half of Shukla Pratipada to 1st half of Krishna Chaturdashi).
+/// Shakuni belongs to the cycle (and also closes the month as a fixed karana).
 const List<String> movableKaranasHindi = [
-  'बव', 'बालव', 'कौलव', 'तैतिल', 'गर', 'वणिज', 'विष्टि',
+  'बव', 'बालव', 'कौलव', 'तैतिल', 'गर', 'वणिज', 'विष्टि', 'शकुनि',
 ];
 
-/// 4 Fixed Karanas (Kintughna, Shakuni, Chatushpada, Naga).
+/// Fixed karanas by 0-based half-tithi index: 1st Kimstughna, then the last
+/// three — Chatushpada (58th half, 1-based), Naga (59th), Shakuni (60th).
 const Map<int, String> fixedKaranasHindi = {
   0: 'किस्तुघ्न',
-  57: 'शकुनि',
-  58: 'चतुष्पाद',
-  59: 'नाग',
+  57: 'चतुष्पाद',
+  58: 'नाग',
+  59: 'शकुनि',
 };
 
 const List<String> vaarNamesHindi = [

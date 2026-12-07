@@ -134,11 +134,54 @@ class PanchangEngine {
     );
   }
 
+  /// Karana name for a 0-based half-tithi index (0..59). Public for tests.
+  static String karanaNameAt(int karanaIndex) =>
+      _resolveKaranaName(karanaIndex.clamp(0, 59));
+
+  /// Panchang for the classical day, which starts at sunrise: elements
+  /// (tithi/nakshatra/yoga/karana) are measured at actual sunrise, not at a
+  /// fixed 06:00 stand-in. Two passes — the first finds sunrise for the
+  /// date, the second measures the elements there. Falls back to the
+  /// 06:00 reading when sunrise cannot be parsed (polar edge cases).
+  static PanchangDetail calculateForSunrise({
+    required DateTime localDate,
+    required double latitude,
+    required double longitude,
+    double tzOffsetHours = 5.5,
+  }) {
+    final int tzMins = (tzOffsetHours * 60).round();
+    final DateTime localSix =
+        DateTime(localDate.year, localDate.month, localDate.day, 6);
+    final PanchangDetail first = calculatePanchang(
+      utcTime: localSix.subtract(Duration(minutes: tzMins)),
+      latitude: latitude,
+      longitude: longitude,
+      tzOffsetHours: tzOffsetHours,
+    );
+    final DateTime? sunriseLocal = _parseHHMM(localDate, first.sunriseTime);
+    if (sunriseLocal == null) return first;
+    return calculatePanchang(
+      utcTime: sunriseLocal.subtract(Duration(minutes: tzMins)),
+      latitude: latitude,
+      longitude: longitude,
+      tzOffsetHours: tzOffsetHours,
+    );
+  }
+
+  static DateTime? _parseHHMM(DateTime day, String hhmm) {
+    final List<String> parts = hhmm.split(':');
+    if (parts.length < 2) return null;
+    final int? h = int.tryParse(parts[0].trim());
+    final int? m = int.tryParse(parts[1].trim());
+    if (h == null || m == null) return null;
+    return DateTime(day.year, day.month, day.day, h, m);
+  }
+
   static String _resolveKaranaName(int karanaIndex) {
     if (fixedKaranasHindi.containsKey(karanaIndex)) {
       return fixedKaranasHindi[karanaIndex]!;
     }
-    final int movableIdx = (karanaIndex - 1) % 7;
+    final int movableIdx = (karanaIndex - 1) % 8;
     return movableKaranasHindi[movableIdx];
   }
 
@@ -197,11 +240,13 @@ class PanchangEngine {
   }
 
   static String _formatMinsToLocalTime(double utcMins, double tzOffsetHours) {
-    double localMins = (utcMins + (tzOffsetHours * 60.0)) % 1440.0;
-    if (localMins < 0) localMins += 1440.0;
+    // Round the total first: rounding the minute part alone turned
+    // 10:59.7 into 10:00 (hour never carried).
+    int totalMins = (utcMins + (tzOffsetHours * 60.0)).round();
+    totalMins = ((totalMins % 1440) + 1440) % 1440;
 
-    final int hours = (localMins / 60.0).floor() % 24;
-    final int mins = (localMins % 60.0).round() % 60;
+    final int hours = totalMins ~/ 60;
+    final int mins = totalMins % 60;
 
     final String hStr = hours.toString().padLeft(2, '0');
     final String mStr = mins.toString().padLeft(2, '0');
