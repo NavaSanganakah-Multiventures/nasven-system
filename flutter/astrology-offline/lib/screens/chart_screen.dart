@@ -10,6 +10,7 @@ import '../data/client.dart';
 import '../engine/chart_calculator.dart';
 import '../engine/dasha.dart';
 import '../engine/panchang.dart';
+import '../theme/design_tokens.dart';
 import 'client_form_screen.dart';
 import 'report_preview_screen.dart';
 import 'research/research_screen.dart';
@@ -19,9 +20,14 @@ import 'tabs/grahas_tab.dart';
 import 'tabs/panchang_tab.dart';
 
 class ChartScreen extends StatefulWidget {
-  const ChartScreen({super.key, required this.client});
+  const ChartScreen({super.key, required this.client, this.heroTag});
 
   final Client client;
+
+  /// Shared-element tag of the avatar the user tapped (list or आज tab).
+  /// Null = no flight source (opened from form/detail), destination hero
+  /// simply appears without animating.
+  final String? heroTag;
 
   @override
   State<ChartScreen> createState() => _ChartScreenState();
@@ -133,6 +139,35 @@ class _ChartScreenState extends State<ChartScreen> {
       length: 7,
       child: Scaffold(
         appBar: AppBar(
+          leadingWidth: 104,
+          leading: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              IconButton(
+                tooltip: 'वापस',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+              Hero(
+                tag: widget.heroTag ?? 'jatak-avatar-list-${widget.client.id ?? widget.client.name}',
+                child: CircleAvatar(
+                  radius: 17,
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.12),
+                  child: Text(
+                    widget.client.name.isNotEmpty
+                        ? widget.client.name.characters.first
+                        : 'ज',
+                    style: AppType.text.titleSmall?.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
           title: Text('${widget.client.name} — कुण्डली'),
           actions: <Widget>[
             IconButton(

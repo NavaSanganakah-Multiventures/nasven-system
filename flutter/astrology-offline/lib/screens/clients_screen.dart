@@ -6,6 +6,7 @@ import '../data/client.dart';
 import '../data/client_repository.dart';
 import '../theme/app_theme.dart';
 import '../theme/design_tokens.dart';
+import '../widgets/entrance.dart';
 import '../widgets/theme_toggle_button.dart';
 import 'chart_screen.dart';
 import 'client_detail_screen.dart';
@@ -96,7 +97,10 @@ class _ClientsScreenState extends State<ClientsScreen> {
                   itemCount: _clients.length,
                   separatorBuilder: (_, __) =>
                       const SizedBox(height: AppSpace.xs),
-                  itemBuilder: (context, index) => _clientCard(_clients[index]),
+                  itemBuilder: (context, index) => StaggerIn(
+                    index: index,
+                    child: _clientCard(_clients[index]),
+                  ),
                 ),
               ),
           ],
@@ -281,7 +285,9 @@ class _ClientsScreenState extends State<ClientsScreen> {
           padding: const EdgeInsets.all(AppSpace.md),
           child: Row(
             children: <Widget>[
-              Container(
+              Hero(
+                tag: 'jatak-avatar-list-${client.id ?? client.name}',
+                child: Container(
                 width: AppSize.avatar,
                 height: AppSize.avatar,
                 alignment: Alignment.center,
@@ -294,6 +300,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
                 child: Text(initial,
                     style: AppType.text.titleMedium
                         ?.copyWith(color: colors.primary)),
+              ),
               ),
               const SizedBox(width: AppSpace.sm),
               Expanded(
