@@ -1,10 +1,10 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AuthShell } from '../../components/auth-shell';
 import { FormField } from '../../components/form-field';
-import { ApiError, postJson } from '../../lib/api';
+import { ApiError, getJson, postJson } from '../../lib/api';
 import { safeRedirectUri, safeReturnTo } from '../../lib/redirect-policy';
 
 /**
@@ -61,6 +61,28 @@ function LoginForm() {
         return null;
     }
   });
+
+  // Already signed in (valid SSO cookie)? Skip the form entirely: return
+  // straight to the app that handed off here, or show the signed-in screen.
+  // A failed probe just falls through to the form below.
+  useEffect(() => {
+    let active = true;
+    getJson('/api/v1/auth/me')
+      .then(() => {
+        if (!active) return;
+        if (returnTo) {
+          window.location.assign(returnTo);
+          return;
+        }
+        setStatus('signed-in');
+      })
+      .catch(() => {
+        // No valid session — the form is the right surface.
+      });
+    return () => {
+      active = false;
+    };
+  }, [returnTo]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();

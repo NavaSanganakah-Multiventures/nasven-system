@@ -159,8 +159,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // on /dashboard — the page stayed until a manual reload).
     void doLogout();
     if (typeof window !== 'undefined') {
-      // The login screen itself lives on the account app now.
-      window.location.replace(buildLoginUrl(undefined, 'logged_out'));
+      // The login screen itself lives on the account app now; return to the
+      // astrology home after any subsequent login instead of stranding the
+      // person on the account app's signed-in screen.
+      window.location.replace(buildLoginUrl('/', 'logged_out'));
     }
   }, []);
 
