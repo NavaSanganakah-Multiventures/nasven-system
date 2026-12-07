@@ -7,6 +7,7 @@ import { Context, Next } from 'hono';
 import { AuthenticatedUser } from './auth.middleware';
 import { env } from '../core/config/env';
 import { extractClientIp, isIpAllowed, verifyEmergencyRescueKey } from '../core/security/ip-guard';
+import { db } from '../core/db/pool';
 import { SecurityAuditService } from '../modules/auth/security-audit.service';
 
 function recordPerimeterRejection(c: Context, clientIp: string, user?: AuthenticatedUser) {
@@ -115,6 +116,32 @@ export function superAdminOnlyMiddleware() {
     }
 
     if (!user.isSuperAdmin) {
+      return c.json(
+        {
+          success: false,
+          error: {
+            code: 'FORBIDDEN_SUPERADMIN_ONLY',
+            message: 'Access denied: Master System Superadmin privileges required.',
+          },
+        },
+        403
+      );
+    }
+
+    // The claim is only as fresh as the token (up to 2h). The database is the
+    // authority: a demoted superadmin must lose access now, not at token
+    // expiry — the same recheck the OAuth client registry applies. Fail closed.
+    let isSuperAdminNow = false;
+    try {
+      const res = await db.query<{ is_superadmin: boolean }>(
+        'SELECT is_superadmin FROM users WHERE id = $1',
+        [user.userId]
+      );
+      isSuperAdminNow = Boolean(res.rows[0]?.is_superadmin);
+    } catch {
+      isSuperAdminNow = false;
+    }
+    if (!isSuperAdminNow) {
       return c.json(
         {
           success: false,

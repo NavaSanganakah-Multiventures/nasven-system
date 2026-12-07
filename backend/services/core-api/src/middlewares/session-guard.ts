@@ -24,10 +24,21 @@ export type SessionCheck =
 
 /**
  * Validates the DB session behind an access-token payload and slides its
- * inactivity window. Tokens without a sessionId (legacy) are accepted as-is.
+ * inactivity window. A token without a sessionId is rejected outright: every
+ * issuance path (login, refresh, 2FA, OAuth exchange, org switch/create) binds
+ * the session it verified, so a session-less token can only be a forgery or a
+ * stale pre-binding token — and accepting it would exempt it from revocation
+ * and inactivity expiry entirely.
  */
 export async function checkUserSession(payload: TokenPayload): Promise<SessionCheck> {
-  if (!payload.sessionId) return { ok: true };
+  if (!payload.sessionId) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'SESSION_REQUIRED',
+      message: 'This access token is not bound to a sign-in session. Please log in again.',
+    };
+  }
 
   let sessionRes;
   try {

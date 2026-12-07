@@ -38,15 +38,31 @@ export async function getMe(userId: string): Promise<MeResponse> {
   );
   const keyRow = keyRes.rows[0];
   let apiKey = keyRow?.api_key || null;
-  const keyStatus = keyRow?.status || 'active';
+  let keyStatus = keyRow?.status || 'active';
   const planType = keyRow?.plan_type || 'free';
 
   if (!apiKey) {
-    apiKey = generateApiKey();
-    await db.query(
-      `INSERT INTO astrology_api_keys (user_id, api_key, status, plan_type) VALUES ($1, $2, 'active', 'free')`,
-      [userId, apiKey]
+    // First-ever profile load can race itself (AuthProvider mount + dashboard
+    // + API page all call /profile). ON CONFLICT DO NOTHING mirrors
+    // resolvePlanInfo: the loser re-reads the winner's key instead of 500ing
+    // on the unique constraint.
+    const candidate = generateApiKey();
+    const inserted = await db.query<{ api_key: string; status: string }>(
+      `INSERT INTO astrology_api_keys (user_id, api_key, status, plan_type)
+       VALUES ($1, $2, 'active', 'free') ON CONFLICT DO NOTHING RETURNING api_key, status`,
+      [userId, candidate]
     );
+    if (inserted.rows[0]) {
+      apiKey = inserted.rows[0].api_key;
+      keyStatus = inserted.rows[0].status || keyStatus;
+    } else {
+      const againRes = await db.query<{ api_key: string; status: string }>(
+        `SELECT api_key, status FROM astrology_api_keys WHERE user_id = $1 AND status = 'active' ORDER BY created_at ASC LIMIT 1`,
+        [userId]
+      );
+      apiKey = againRes.rows[0]?.api_key || candidate;
+      if (againRes.rows[0]) keyStatus = againRes.rows[0].status || keyStatus;
+    }
   }
 
   const planRes = await db.query<{ dashboard_limit: number; api_limit: number }>(

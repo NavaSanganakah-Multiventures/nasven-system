@@ -107,7 +107,8 @@ export class MultiOrgService {
    */
   public static async createOrgForUser(
     userId: string,
-    input: { name: string; orgType?: string; contactEmail?: string; contactPhone?: string }
+    input: { name: string; orgType?: string; contactEmail?: string; contactPhone?: string },
+    sessionId?: string
   ) {
     const userRes = await db.query('SELECT id, email, is_superadmin FROM users WHERE id = $1', [userId]);
     if (userRes.rows.length === 0) {
@@ -154,6 +155,7 @@ export class MultiOrgService {
     const accessToken = CryptoEngine.signAccessToken({
       userId,
       email: user.email,
+      sessionId,
       orgId,
       role: 'OWNER',
       permissions: ['*'],

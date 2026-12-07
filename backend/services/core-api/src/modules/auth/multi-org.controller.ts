@@ -81,7 +81,7 @@ export class MultiOrgController {
           400
         );
       }
-      const result = await MultiOrgService.createOrgForUser(user.userId, body);
+      const result = await MultiOrgService.createOrgForUser(user.userId, body, user.sessionId);
       return c.json(
         {
           success: true,
@@ -108,7 +108,7 @@ export class MultiOrgController {
           400
         );
       }
-      const result = await OrgSwitchService.switchOrg(user.userId, body.orgId);
+      const result = await OrgSwitchService.switchOrg(user.userId, body.orgId, user.sessionId);
       return c.json({
         success: true,
         message: 'Active organization switched successfully',
