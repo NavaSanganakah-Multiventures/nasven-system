@@ -70,6 +70,10 @@ jobs:
           REQUESTED: ${{ inputs.app }}
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$REQUESTED" = "acharypdt-site" ]; then
+              echo "::error::acharypdt-site is a Vite static site deployed via deploy-acharypdt-pages.yml, not a Next.js Worker preview."
+              exit 1
+            fi
             if [ ! -d "frontend/apps/$REQUESTED" ]; then
               echo "::error::frontend/apps/$REQUESTED does not exist."
               exit 1
@@ -82,7 +86,10 @@ jobs:
               | awk -F/ 'NF>=3{print $3}' | sort -u)
             apps=()
             for a in $changed; do
-              if [ -d "frontend/apps/$a" ] && [ -f "frontend/apps/$a/package.json" ] \
+              # acharypdt-site is a Vite static site deployed to Cloudflare
+              # Pages (deploy-acharypdt-pages.yml), not a Next.js Worker —
+              # same exclusion as deploy-frontend.yml.
+              if [ "$a" != "acharypdt-site" ] && [ -d "frontend/apps/$a" ] && [ -f "frontend/apps/$a/package.json" ] \
                 && ! grep -qE 'output:\s*["'\'']export["'\'']' "frontend/apps/$a"/next.config.* 2>/dev/null; then
                 apps+=("$a")
               fi
