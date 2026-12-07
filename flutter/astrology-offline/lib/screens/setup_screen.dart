@@ -6,6 +6,8 @@
 import 'package:flutter/material.dart';
 
 import '../data/app_database.dart';
+import '../theme/design_tokens.dart';
+import '../widgets/sky_line_art.dart';
 
 class SetupScreen extends StatefulWidget {
   const SetupScreen({super.key});
@@ -68,9 +70,12 @@ class _SetupScreenState extends State<SetupScreen> {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
+              const Center(child: SkyLineArt()),
+              const SizedBox(height: 16),
               Text(
                 'ये जानकारी हर रिपोर्ट के शीर्ष पर छपेगी।',
-                style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                style: AppType.text.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                textAlign: TextAlign.center,
               ),
               const SizedBox(height: 20),
               _field(_name, 'आपका नाम', isRequired: true),
@@ -79,6 +84,8 @@ class _SetupScreenState extends State<SetupScreen> {
               _field(_email, 'ईमेल', keyboard: TextInputType.emailAddress),
               _field(_address, 'पता', maxLines: 3),
               const SizedBox(height: 28),
+              const Center(child: OmDivider()),
+              const SizedBox(height: 20),
               FilledButton(
                 onPressed: _saving ? null : _save,
                 child: Padding(
