@@ -7,6 +7,7 @@ import '../data/client_repository.dart';
 import '../theme/app_theme.dart';
 import '../theme/design_tokens.dart';
 import '../widgets/entrance.dart';
+import '../widgets/sky_line_art.dart';
 import '../widgets/theme_toggle_button.dart';
 import 'chart_screen.dart';
 import 'client_detail_screen.dart';
@@ -228,18 +229,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            Container(
-              padding: const EdgeInsets.all(AppSpace.lg),
-              decoration: BoxDecoration(
-                color: colors.primary.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                searching ? Icons.search_off : Icons.person_add_alt_1_outlined,
-                size: 40,
-                color: colors.primary,
-              ),
-            ),
+            const SkyLineArt(),
             const SizedBox(height: AppSpace.md),
             Text(
               searching
@@ -259,6 +249,8 @@ class _ClientsScreenState extends State<ClientsScreen> {
               style: AppType.text.bodySmall
                   ?.copyWith(color: colors.onSurfaceVariant),
             ),
+            const SizedBox(height: AppSpace.md),
+            const OmDivider(),
           ],
         ),
       ),
