@@ -19,6 +19,14 @@ export const CONSULTATION_SLOTS = [
 ] as const;
 
 export const VALID_CONSULTATION_MODES: readonly ConsultationMode[] = ['video', 'call', 'in_person'];
+
+/**
+ * Frontends that book into the shared appointment table. 'acharypdt' is the
+ * Acharya Pandit Dheerendra Tripathi site (www.acharypdt.com); both sites use
+ * this one database since migration 0063.
+ */
+export const APPOINTMENT_SOURCE_CHANNELS = ['astrology', 'acharypdt'] as const;
+export type AppointmentSourceChannel = (typeof APPOINTMENT_SOURCE_CHANNELS)[number];
 export const VALID_APPOINTMENT_STATUSES: readonly AppointmentStatus[] = [
   'PENDING',
   'CONFIRMED',
@@ -63,6 +71,7 @@ export interface AppointmentRow {
   timezone_offset: number | null;
   topic: string;
   consultation_mode: ConsultationMode;
+  source_channel: AppointmentSourceChannel;
   preferred_date: string;
   preferred_slot: string;
   notes: string | null;
@@ -91,6 +100,7 @@ export interface CreateAppointmentInput {
   timezoneOffset?: number;
   topic: string;
   consultationMode: ConsultationMode;
+  sourceChannel?: AppointmentSourceChannel;
   preferredDate: string;
   preferredSlot: string;
   notes?: string;

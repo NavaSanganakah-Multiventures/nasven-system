@@ -8,8 +8,10 @@ import type { Context } from 'hono';
 import { CryptoEngine } from '../../core/security/crypto';
 import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
 import {
+  APPOINTMENT_SOURCE_CHANNELS,
   CONSULTATION_SLOTS,
   VALID_CONSULTATION_MODES,
+  type AppointmentSourceChannel,
   type ConsultationMode,
 } from './consultations.types';
 import { failConsult, handleConsultError } from './consultations.errors';
@@ -99,6 +101,26 @@ export class AstrologyConsultationsController {
       return failConsult(c, 400, 'INVALID_MODE', 'consultationMode must be video, call, or in_person.');
     }
 
+    // Origin site, recorded on the shared appointment row. The astrology site
+    // omits it (default 'astrology'); acharypdt.com sends 'acharypdt'. Anything
+    // else is refused so unknown sites cannot write into the calendar.
+    const rawSource = body.sourceChannel ?? body.source_channel;
+    let sourceChannel: AppointmentSourceChannel | undefined;
+    if (rawSource !== undefined && rawSource !== null && rawSource !== '') {
+      if (
+        typeof rawSource !== 'string' ||
+        !(APPOINTMENT_SOURCE_CHANNELS as readonly string[]).includes(rawSource)
+      ) {
+        return failConsult(
+          c,
+          400,
+          'INVALID_SOURCE_CHANNEL',
+          'sourceChannel must be astrology or acharypdt.'
+        );
+      }
+      sourceChannel = rawSource as AppointmentSourceChannel;
+    }
+
     try {
       const orgId = await resolveConsultOrgId();
       const appointment = await createAppointment(orgId, {
@@ -118,6 +140,7 @@ export class AstrologyConsultationsController {
             : 5.5,
         topic,
         consultationMode: mode,
+        sourceChannel,
         preferredDate,
         preferredSlot,
         notes: typeof body.notes === 'string' ? body.notes.slice(0, 2000) : undefined,

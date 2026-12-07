@@ -134,6 +134,7 @@ const EXPECTED_INDEXES = [
   'idx_security_audit_org',
   'idx_astro_consult_services_org',
   'idx_astro_appointments_org_created',
+  'idx_astro_appointments_source',
   'idx_billing_invoices_org_created',
   'idx_billing_invoices_org_status',
   'idx_billing_invoices_source',

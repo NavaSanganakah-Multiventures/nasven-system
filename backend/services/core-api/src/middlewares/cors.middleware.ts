@@ -76,7 +76,11 @@ function isOriginPermitted(origin: string, c: Context): boolean {
       host === 'navasanganakah.com' ||
       host.endsWith('.navasanganakah.com') ||
       host === 'yagyaashram.com' ||
-      host.endsWith('.yagyaashram.com')
+      host.endsWith('.yagyaashram.com') ||
+      // Acharya PDT official site (same organisation): its booking page uses
+      // the shared consultation API and writes to astrology_appointments.
+      host === 'acharypdt.com' ||
+      host.endsWith('.acharypdt.com')
     ) {
       return true;
     }

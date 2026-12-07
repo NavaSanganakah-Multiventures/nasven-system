@@ -40,6 +40,7 @@ export interface AppointmentRecord {
   birth_place: string | null;
   topic: string;
   consultation_mode: ConsultationMode;
+  source_channel?: string | null;
   preferred_date: string;
   preferred_slot: string;
   notes: string | null;
@@ -65,6 +66,7 @@ export interface CreateAppointmentPayload {
   timezoneOffset?: number;
   topic: string;
   consultationMode: ConsultationMode;
+  sourceChannel?: 'astrology' | 'acharypdt';
   preferredDate: string;
   preferredSlot: string;
   notes?: string;

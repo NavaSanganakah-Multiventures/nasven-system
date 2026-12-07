@@ -130,7 +130,7 @@ export async function createAppointment(
     `INSERT INTO astrology_appointments (
        org_id, service_id, user_id, token, client_name, phone, email,
        birth_date, birth_time, birth_place, latitude, longitude, timezone_offset,
-       topic, consultation_mode, preferred_date, preferred_slot, notes,
+       topic, consultation_mode, source_channel, preferred_date, preferred_slot, notes,
        fee_paise, currency, payment_status, status
      ) VALUES (
        $1, $2, $3, $4, $5, $6, $7,
@@ -144,7 +144,8 @@ export async function createAppointment(
       input.clientName.trim(), input.phone.trim(), input.email ? input.email.trim().toLowerCase() : null,
       input.birthDate || null, input.birthTime || null, input.birthPlace || null,
       input.latitude ?? null, input.longitude ?? null, input.timezoneOffset ?? DEFAULT_TIMEZONE_OFFSET,
-      input.topic.trim(), input.consultationMode, input.preferredDate, input.preferredSlot,
+      input.topic.trim(), input.consultationMode, input.sourceChannel || 'astrology',
+      input.preferredDate, input.preferredSlot,
       input.notes?.trim() || null, feePaise, svc.currency || 'INR', paymentStatus,
     ]
   );

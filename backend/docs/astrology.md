@@ -554,6 +554,8 @@ Allows both unauthenticated visitors (guests) and signed-in portal users to book
 
 **Status (`Rule 06 §4.5`):** IMPLEMENTED — the consultation flow is Neon PostgreSQL only (Hyperdrive on Workers, local PostgreSQL on the VPS) and has no Cloudflare D1 dependency.
 
+**One shared appointment database (migration `0063`):** both `astrology.nasven.com` and the Acharya PDT site (`www.acharypdt.com`) book into `astrology_appointments`. The origin site is recorded in `source_channel` (`astrology` by default, `acharypdt` when the Acharya site sends `sourceChannel: "acharypdt"`), so the superadmin queue at `/consult/manage` shows both sites' requests with an origin badge and slot conflicts are resolved against one calendar. Unknown channels are refused (`400 INVALID_SOURCE_CHANNEL`). The Acharya site's former local SQLite server (`acharya.db`) is retired; CORS allows `acharypdt.com` origins for this API.
+
 ### `GET /consultations/services`
 - **Auth:** Public
 - **Response (`200 OK`):**
@@ -606,7 +608,7 @@ Allows both unauthenticated visitors (guests) and signed-in portal users to book
   }
   ```
 - **Response (`201 Created`):** `{ "success": true, "message": "...", "data": { "appointment": { "id": "uuid", "token": "CONS-2026-A1B2C3D4E5F6", "status": "PENDING", "payment_status": "FREE", ... } } }`
-- **Errors:** `400 INVALID_JSON | INVALID_NAME | INVALID_PHONE | INVALID_EMAIL | INVALID_DATE | INVALID_SLOT | INVALID_MODE | INVALID_SERVICE | UNSUPPORTED_MODE`, `409 SLOT_UNAVAILABLE`
+- **Errors:** `400 INVALID_JSON | INVALID_NAME | INVALID_PHONE | INVALID_EMAIL | INVALID_DATE | INVALID_SLOT | INVALID_MODE | INVALID_SOURCE_CHANNEL | INVALID_SERVICE | UNSUPPORTED_MODE`, `409 SLOT_UNAVAILABLE`
 
 ### `GET /consultations/track/:token?phoneLast4=3210`
 - **Auth:** Guest (`phoneLast4` required) or Bearer owner (rate-limited by IP/token to prevent brute-force)

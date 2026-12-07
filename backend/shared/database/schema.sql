@@ -391,6 +391,8 @@ CREATE TABLE IF NOT EXISTS astrology_appointments (
     topic VARCHAR(120) NOT NULL DEFAULT 'general',
     consultation_mode VARCHAR(20) NOT NULL DEFAULT 'call'
         CHECK (consultation_mode IN ('video', 'call', 'in_person')),
+    source_channel VARCHAR(40) NOT NULL DEFAULT 'astrology'
+        CHECK (source_channel IN ('astrology', 'acharypdt')),
     preferred_date VARCHAR(20) NOT NULL,
     preferred_slot VARCHAR(40) NOT NULL,
     notes TEXT,
