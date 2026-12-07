@@ -7,7 +7,6 @@ import '../../engine/chart_calculator.dart';
 import '../../engine/ephemeris.dart';
 import '../../engine/gochar_phala.dart';
 import '../../engine/karakas.dart';
-import '../../engine/remedies.dart';
 import '../../engine/shadbala.dart';
 import '../../engine/sudarshan.dart';
 import '../../engine/vimsopaka.dart';
@@ -16,6 +15,7 @@ import '../../engine/yogas.dart';
 import '../../theme/design_tokens.dart';
 import 'ashtakavarga_screen.dart';
 import 'facts_screen.dart';
+import 'graha_reference_screen.dart';
 import 'varga_screen.dart';
 
 class AnalysisScreen extends StatefulWidget {
@@ -55,7 +55,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           () => _push(_varshaphal())),
       _Tile(Icons.route_outlined, 'गोचर फल', 'साढ़े साती, ढैया और गोचर के भाव',
           () => _push(_gocharPhala())),
-      _Tile(Icons.healing_outlined, 'उपाय', 'रत्न, मंत्र, रुद्राक्ष और दान', () => _push(_remedies())),
+      _Tile(Icons.menu_book_outlined, 'ग्रह परिचय',
+          'रत्न, धातु, वृक्ष, उच्च-नीच और दिशा — स्रोत सहित',
+          () => _push(const GrahaReferenceScreen())),
     ];
 
     return Scaffold(
@@ -291,26 +293,6 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           ),
       ],
       footer: 'साढ़े साती = शनि जन्म-चन्द्र से 12, 1 या 2 भाव में; ढैया = 4 या 8 भाव में।',
-    );
-  }
-
-  Widget _remedies() {
-    final List<FactRow> rows = <FactRow>[];
-    for (final Remedy r in remedies) {
-      rows.add(FactRow(
-        label: r.grahaHindi,
-        value: r.gemstone,
-        note: 'उपरत्न: ${r.gemstoneUpRatna} · धातु: ${r.metal}\n'
-            'मंत्र: ${r.mantra} · जप: ${r.japaCount}\n'
-            'रुद्राक्ष: ${r.rudraksha} · दान: ${r.daan}\n'
-            'वार: ${r.day} · देवता: ${r.deity} · रंग: ${r.colour}',
-      ));
-    }
-    return FactsScreen(
-      title: 'उपाय',
-      subtitle: 'शास्त्रीय रत्न, मंत्र और दान',
-      rows: rows,
-      footer: 'रत्न धारण करने से पहले योग्य ज्योतिषी से सलाह लें — हर रत्न हर कुण्डली के लिए नहीं होता।',
     );
   }
 }

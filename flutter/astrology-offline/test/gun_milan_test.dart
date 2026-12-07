@@ -1,6 +1,7 @@
 // Ashtakoota: varna, vashya, tara, graha maitri and mangal dosha.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nasven_astrology_offline/engine/chart_calculator.dart';
 import 'package:nasven_astrology_offline/engine/constants.dart';
 import 'package:nasven_astrology_offline/engine/ephemeris.dart';
 import 'package:nasven_astrology_offline/engine/gun_milan.dart';
@@ -27,7 +28,7 @@ GunMilanResult _match(PlanetPosition boyMoon, PlanetPosition girlMoon) =>
       girlMars: _inRashi('mars', 'मंगल', 7),
     );
 
-int _koota(GunMilanResult result, String name) =>
+double _koota(GunMilanResult result, String name) =>
     result.kootas.firstWhere((KootaScore k) => k.name == name).got;
 
 String _detail(GunMilanResult result, String name) =>
@@ -70,13 +71,15 @@ void main() {
               _match(
                   _inRashi('moon', 'चन्द्र', 1), _inRashi('moon', 'चन्द्र', 5)),
               'वश्य'),
-          0);
+          0.5,
+          reason: 'chatushpada-vanachara scores a half point (book matrix)');
       expect(
           _koota(
               _match(
                   _inRashi('moon', 'चन्द्र', 1), _inRashi('moon', 'चन्द्र', 4)),
               'वश्य'),
-          0);
+          1,
+          reason: 'chatushpada-jalachara scores one (book matrix)');
     });
   });
 
@@ -129,7 +132,7 @@ void main() {
     });
 
     test('nadi follows the six-nakshatra cycle', () {
-      int nadiScore(int boyNak, int girlNak) =>
+      double nadiScore(int boyNak, int girlNak) =>
           _koota(_match(_inNakshatra('moon', 'चन्द्र', boyNak), _inNakshatra('moon', 'चन्द्र', girlNak)), 'नाड़ी');
       // Hasta (13) is Adi like Ashwini (1): same nadi, zero.
       expect(nadiScore(13, 1), 0);
@@ -149,12 +152,12 @@ void main() {
   });
 
   group('Tara', () {
-    test('same nakshatra is Janma for both directions, so zero', () {
+    test('same nakshatra (Janma tara) counts good both ways: full 3', () {
       final result = _match(
         _inNakshatra('moon', 'चन्द्र', 1),
         _inNakshatra('moon', 'चन्द्र', 1),
       );
-      expect(_koota(result, 'तारा'), 0);
+      expect(_koota(result, 'तारा'), 3);
     });
 
     test('Ashwini girl to Bharani boy is auspicious both ways', () {
@@ -170,7 +173,8 @@ void main() {
         _inNakshatra('moon', 'चन्द्र', 3), // boy Krittika
         _inNakshatra('moon', 'चन्द्र', 1), // girl Ashwini
       );
-      expect(_koota(result, 'तारा'), 1);
+      expect(_koota(result, 'तारा'), 1.5,
+          reason: 'one Vipat direction (3) out of two good directions');
     });
   });
 
@@ -226,19 +230,19 @@ void main() {
               _match(
                   _inRashi('moon', 'चन्द्र', 1), _inRashi('moon', 'चन्द्र', 3)),
               'ग्रह मैत्री'),
-          1);
+          0.5);
       expect(
           _koota(
               _match(
                   _inRashi('moon', 'चन्द्र', 1), _inRashi('moon', 'चन्द्र', 6)),
               'ग्रह मैत्री'),
-          1);
+          0.5);
       expect(
           _koota(
               _match(_inRashi('moon', 'चन्द्र', 1),
                   _inRashi('moon', 'चन्द्र', 10)),
               'ग्रह मैत्री'),
-          1);
+          0.5);
     });
   });
 
@@ -355,13 +359,13 @@ void main() {
           reason: 'chatushpada with chatushpada scores two');
     });
 
-    test('bhakoot note names the same-lord cancellation, points stay zero', () {
+    test('bhakoot same-lord cancellation restores full 7 (book rule)', () {
       // Taurus (Venus) to Libra (Venus): 6/8 pair dosha, same lord.
       final GunMilanResult r = _match(
         _inRashi('moon', 'चन्द्र', 2),
         _inRashi('moon', 'चन्द्र', 7),
       );
-      expect(_koota(r, 'भकूट'), 0);
+      expect(_koota(r, 'भकूट'), 7);
       expect(_detail(r, 'भकूट'), contains('भंग'));
     });
 
@@ -384,6 +388,98 @@ void main() {
       );
       expect(_koota(r, 'गण'), 1);
       expect(_detail(r, 'गण'), contains('भंग'));
+    });
+  });
+
+  group('Bhakoot same-lord and Panchadha display (Dec 2026)', () {
+    String detailOf(GunMilanResult r, String name) =>
+        r.kootas.firstWhere((KootaScore k) => k.name == name).detail;
+
+    test('bhakoot dosha with the same sign-lord restores full 7', () {
+      // Taurus (Venus) and Libra (Venus): 6/8 pair, same lord.
+      final GunMilanResult r = _match(
+        _inRashi('moon', 'चन्द्र', 2),
+        _inRashi('moon', 'चन्द्र', 7),
+      );
+      expect(_koota(r, 'भकूट'), 7);
+      expect(detailOf(r, 'भकूट'), contains('7 गुण'));
+    });
+
+    test('bhakoot dosha with different lords stays zero', () {
+      // Aries (Mars) to Taurus (Venus): 2/12 pair, different lords.
+      final GunMilanResult r = _match(
+        _inRashi('moon', 'चन्द्र', 1),
+        _inRashi('moon', 'चन्द्र', 2),
+      );
+      expect(_koota(r, 'भकूट'), 0);
+    });
+
+    ChartPayload chartWith({
+      required int lagnaRashi,
+      required Map<String, double> lons,
+    }) {
+      const Map<String, String> names = <String, String>{
+        'sun': 'सूर्य', 'moon': 'चन्द्र', 'mars': 'मंगल', 'mercury': 'बुध',
+        'jupiter': 'गुरु', 'venus': 'शुक्र', 'saturn': 'शनि',
+        'rahu': 'राहु', 'ketu': 'केतु',
+      };
+      final Map<String, PlanetPosition> planets = <String, PlanetPosition>{
+        for (final MapEntry<String, double> e in lons.entries)
+          e.key: PlanetPosition.fromLongitude(
+            id: e.key,
+            nameHindi: names[e.key] ?? e.key,
+            nirayanaLon: e.value,
+          ),
+      };
+      planets['lagna'] = PlanetPosition.fromLongitude(
+        id: 'lagna',
+        nameHindi: 'लग्न',
+        nirayanaLon: (lagnaRashi - 1) * 30.0 + 10,
+      );
+      final Map<int, HouseDetail> houses = <int, HouseDetail>{
+        for (int h = 1; h <= 12; h++)
+          h: HouseDetail(
+            houseNum: h,
+            rashi: ((lagnaRashi - 1 + h - 1) % 12) + 1,
+            rashiName: rashiNamesHindi[((lagnaRashi - 1 + h - 1) % 12)],
+            planets: planets.entries
+                .where((MapEntry<String, PlanetPosition> e) =>
+                    e.value.rashi == ((lagnaRashi - 1 + h - 1) % 12) + 1)
+                .map((MapEntry<String, PlanetPosition> e) => e.key)
+                .toList(),
+          ),
+      };
+      return ChartPayload(
+        chartType: 'd1',
+        engineVersion: 'test',
+        computedAt: '2026-12-07T00:00:00.000Z',
+        lagnaRashi: lagnaRashi,
+        planets: planets,
+        houses: houses,
+      );
+    }
+
+    test('panchadha label combines natural and tatkalika relations', () {
+      // Boy: Moon Aries (lord Mangal in Virgo). Girl: Moon Taurus (lord
+      // Shukra in Pisces). Naisargika Mangal->Shukra = neutral; tatkalika
+      // Virgo->Pisces offset 6 = sama. सम expected.
+      final ChartPayload boy = chartWith(
+        lagnaRashi: 1,
+        lons: <String, double>{
+          'moon': 10,
+          'mars': 160, // Virgo
+          'venus': 130,
+        },
+      );
+      final ChartPayload girl = chartWith(
+        lagnaRashi: 2,
+        lons: <String, double>{
+          'moon': 40, // Taurus
+          'venus': 340, // Pisces
+          'mars': 100,
+        },
+      );
+      expect(GunMilanEngine.panchadhaLabel(boy, girl), 'सम');
     });
   });
 

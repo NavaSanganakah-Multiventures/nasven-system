@@ -262,7 +262,7 @@ class PanchangEngine {
     if (fixedKaranasHindi.containsKey(karanaIndex)) {
       return fixedKaranasHindi[karanaIndex]!;
     }
-    final int movableIdx = (karanaIndex - 1) % 8;
+    final int movableIdx = (karanaIndex - 1) % 7;
     return movableKaranasHindi[movableIdx];
   }
 

@@ -11,11 +11,18 @@ class PlatformPrinter {
 
   static const _channel = MethodChannel('com.nasven.jyotish/print');
 
+  /// Removes @font-face blocks before the HTML crosses the platform
+  /// channel (embedded base64 fonts would risk the ~1MB Binder limit).
+  /// The Kotlin side re-injects the same faces from APK assets, so the
+  /// printed PDF keeps the app's typography.
+  static String _stripEmbeddedFonts(String html) =>
+      html.replaceAll(RegExp(r'@font-face\{[^}]*\}'), '');
+
   /// Invokes Android native PrintManager to print or "Save as PDF".
   static Future<bool> printHtml(String html, {String title = 'NASVEN_Kundali'}) async {
     try {
       final success = await _channel.invokeMethod<bool>('printHtml', {
-        'html': html,
+        'html': _stripEmbeddedFonts(html),
         'title': title,
       });
       return success ?? false;
@@ -39,7 +46,7 @@ class PlatformPrinter {
   }) async {
     try {
       final shared = await _channel.invokeMethod<bool>('sharePdf', {
-        'html': html,
+        'html': _stripEmbeddedFonts(html),
         'filename': filename,
       });
       return shared ?? false;
