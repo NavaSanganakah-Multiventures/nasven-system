@@ -57,7 +57,7 @@ class _SunArcPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final double horizonY = size.height * 0.82;
-    final double margin = 14;
+    const double margin = 14;
     final double radius = math.min((size.width - margin * 2) / 2, size.height * 0.72);
     final Offset center = Offset(size.width / 2, horizonY);
 
