@@ -132,7 +132,7 @@ void main() {
     });
 
     test('nadi follows the six-nakshatra cycle', () {
-      int nadiScore(int boyNak, int girlNak) =>
+      double nadiScore(int boyNak, int girlNak) =>
           _koota(_match(_inNakshatra('moon', 'चन्द्र', boyNak), _inNakshatra('moon', 'चन्द्र', girlNak)), 'नाड़ी');
       // Hasta (13) is Adi like Ashwini (1): same nadi, zero.
       expect(nadiScore(13, 1), 0);
