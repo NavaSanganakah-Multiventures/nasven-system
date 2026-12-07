@@ -15,9 +15,27 @@ hostname_for() {
   case "$1" in
     nasven-site)         echo "www.nasven.com" ;;
     navasanganakah-site) echo "navasanganakah.com" ;;
-    yagya-ashram)        echo "yagyaashram.com" ;;
+    # Apex AND www, because the app itself calls www canonical: app/layout.tsx
+    # metadataBase, the OG url and app/sitemap.ts all point at
+    # https://www.yagyaashram.com. With only the apex attached, www had no DNS
+    # record at all and browsers answered DNS_PROBE_FINISHED_NXDOMAIN.
+    yagya-ashram)        echo "yagyaashram.com www.yagyaashram.com" ;;
     account)             echo "account.nasven.com" ;;
     acharypdt-site)      echo "www.acharypdt.com" ;;
     *)                   echo "$1.nasven.com" ;;
   esac
+}
+
+# The wrangler `routes` array for an app, as JSON. hostname_for() may return more
+# than one host for an app that answers on both an apex and its www; rendering the
+# array here keeps every deploy path (script and CI) attaching exactly the same
+# custom domains.
+routes_json_for() {
+  local hosts h out=""
+  hosts="$(hostname_for "$1")"
+  for h in $hosts; do
+    [ -n "$out" ] && out="$out,"
+    out="$out{\"pattern\":\"$h\",\"custom_domain\":true}"
+  done
+  printf '[%s]' "$out"
 }

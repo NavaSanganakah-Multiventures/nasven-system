@@ -106,10 +106,12 @@ jobs:
         working-directory: frontend/apps/${{ matrix.app }}
         run: npm install --no-save --no-audit --no-fund @opennextjs/cloudflare@latest wrangler@latest
 
-      # __HOST__ is rendered from scripts/frontend/hostname-for.sh — the same file
+      # __ROUTES__ is rendered from scripts/frontend/hostname-for.sh — the same file
       # scripts/frontend/deploy-worker.sh sources — so the CI path and the manual
-      # path attach the same custom domain. Until now this template had no routes
+      # path attach the same custom domains. Until now this template had no routes
       # block at all, so a CI-deployed Worker only answered on *.workers.dev.
+      # Every host the app answers on is rendered, so an app with an apex and a www
+      # keeps both; a single __HOST__ dropped the second one on every deploy.
       - name: Copy the shared OpenNext + wrangler config
         env:
           APP: ${{ matrix.app }}
@@ -117,10 +119,11 @@ jobs:
           cp frontend/cloudflare/open-next.config.ts "frontend/apps/$APP/open-next.config.ts"
           . scripts/frontend/hostname-for.sh
           host="$(hostname_for "$APP")"
-          sed -e "s/__APP__/$APP/g" -e "s|__HOST__|$host|g" \
+          routes="$(routes_json_for "$APP")"
+          sed -e "s/__APP__/$APP/g" -e "s|__ROUTES__|$routes|g" \
             frontend/cloudflare/wrangler.template.jsonc \
             > "frontend/apps/$APP/wrangler.jsonc"
-          echo "--- generated wrangler.jsonc (custom domain: $host) ---"
+          echo "--- generated wrangler.jsonc (custom domains: $host) ---"
           cat "frontend/apps/$APP/wrangler.jsonc"
 
       # next.config rewrites are evaluated at BUILD time, so the API origin must be

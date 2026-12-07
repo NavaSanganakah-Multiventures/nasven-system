@@ -136,10 +136,12 @@ deploy_one() {
   fi
 
   # Render the shared template into the app, so the settings live in one file.
-  local host
-  host="$(hostname_for "$app")"
-  sed -e "s/__APP__/$app/g" -e "s/__HOST__/$host/g" "$TEMPLATE" > wrangler.jsonc
-  echo "  [2/5] wrangler.jsonc rendered from the template (custom domain: $host)"
+  # Every host the app answers on goes into the routes array, not just the first.
+  local hosts routes
+  hosts="$(hostname_for "$app")"
+  routes="$(routes_json_for "$app")"
+  sed -e "s/__APP__/$app/g" -e "s|__ROUTES__|$routes|g" "$TEMPLATE" > wrangler.jsonc
+  echo "  [2/5] wrangler.jsonc rendered from the template (custom domains: $hosts)"
 
   if [ ! -f open-next.config.ts ]; then
     cat > open-next.config.ts <<'TS'

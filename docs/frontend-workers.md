@@ -78,14 +78,21 @@ The template carries it, so every app deployed through the script gets one:
 ]
 ```
 
-The script fills `__HOST__` from a small table:
+The script fills `__ROUTES__` from a small table (an app may answer on more than
+one host — every host in the table becomes a custom domain in the `routes`
+array):
 
-| App | Hostname |
+| App | Hostname(s) |
 |---|---|
 | `nasven-site` | `nasven.com` |
 | `navasanganakah-site` | `navasanganakah.com` |
-| `yagya-ashram` | `yagyaashram.com` |
+| `yagya-ashram` | `yagyaashram.com` + `www.yagyaashram.com` |
 | everything else | `<app>.nasven.com` |
+
+`yagya-ashram` needs both: the app's `metadataBase`, its OG url and its
+`sitemap.ts` all point at `https://www.yagyaashram.com`, so www is the canonical
+host. While only the apex was attached, `www.yagyaashram.com` had no DNS record
+at all and browsers answered `DNS_PROBE_FINISHED_NXDOMAIN`.
 
 `wrangler deploy` then creates the domain, the DNS record and the certificate in
 one step — nothing to click.

@@ -29,9 +29,12 @@
   // own — no error, no warning, the site simply stopped answering. A custom
   // domain is a property of the Worker: Cloudflare owns the DNS record and the
   // certificate, so there is no pattern to lose.
-  "routes": [
-    { "pattern": "__HOST__", "custom_domain": true }
-  ],
+  //
+  // __ROUTES__ is rendered from scripts/frontend/hostname-for.sh. It is an array
+  // because an app may answer on more than one host: yagya-ashram serves the
+  // apex and www.yagyaashram.com (the host its own metadata and sitemap call
+  // canonical). A single __HOST__ silently dropped the second one on deploy.
+  "routes": __ROUTES__,
 
   "assets": {
     "directory": ".open-next/assets",

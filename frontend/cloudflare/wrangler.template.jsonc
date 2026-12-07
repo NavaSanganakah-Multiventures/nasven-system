@@ -15,13 +15,15 @@
   // the production Worker keeps answering on the custom domain.
   "preview_urls": true,
 
-  // Custom domain, not a route — identical to
+  // Custom domain(s), not a route — identical to
   // infrastructure/cloudflare/frontend-worker.template.jsonc. This file had
   // lost the block, so a Worker deployed from here had no custom domain at all
   // and only answered on *.workers.dev. Two templates, one shape.
-  "routes": [
-    { "pattern": "__HOST__", "custom_domain": true }
-  ],
+  //
+  // __ROUTES__ is rendered from scripts/frontend/hostname-for.sh, so an app that
+  // answers on more than one host (yagya-ashram: apex + www) attaches every one
+  // of them; with a single __HOST__ the second host was dropped on each deploy.
+  "routes": __ROUTES__,
 
   "assets": {
     "directory": ".open-next/assets",
