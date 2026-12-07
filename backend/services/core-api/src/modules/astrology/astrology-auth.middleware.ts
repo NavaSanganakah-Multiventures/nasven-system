@@ -10,7 +10,7 @@ import { Context, Next } from 'hono';
 import { db } from '../../core/db/pool';
 import { CryptoEngine } from '../../core/security/crypto';
 import { checkUserSession } from '../../middlewares/session-guard';
-import { generateApiKey } from './usage.service';
+import { apiKeyLast4, generateApiKey, hashApiKey } from './usage.service';
 
 /** Dummy owner used by the public calculation namespace; never a real user. */
 export const GUEST_USER_ID = '00000000-0000-0000-0000-000000000000';
@@ -78,11 +78,11 @@ async function resolvePlanInfo(userId: string): Promise<UserPlanInfo | null> {
 
   const apiKey = generateApiKey();
   const insertRes = await db.query<{ id: string }>(
-    `INSERT INTO astrology_api_keys (user_id, api_key, status, plan_type)
-     VALUES ($1, $2, 'active', 'free')
+    `INSERT INTO astrology_api_keys (user_id, api_key_hash, api_key_last4, status, plan_type)
+     VALUES ($1, $2, $3, 'active', 'free')
      ON CONFLICT DO NOTHING
      RETURNING id`,
-    [userId, apiKey]
+    [userId, hashApiKey(apiKey), apiKeyLast4(apiKey)]
   );
   return {
     planType: 'free',
@@ -159,8 +159,8 @@ export async function astrologyAuthMiddleware(c: Context, next: Next) {
     const keyRes = await db.query<ApiKeyRow>(
       `SELECT ak.id, ak.user_id, ak.status, ak.plan_type
          FROM astrology_api_keys ak
-        WHERE ak.api_key = $1`,
-      [apiKey]
+        WHERE ak.api_key_hash = $1`,
+      [hashApiKey(apiKey)]
     );
     const keyRow = keyRes.rows[0];
     if (!keyRow) {

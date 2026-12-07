@@ -183,7 +183,11 @@ export class MockDatabaseStore {
       if (params[6]) { try { target.features = typeof params[6] === 'string' ? JSON.parse(params[6]) : params[6]; } catch {} }
       if (upper.includes('IS_ACTIVE = FALSE') || params[7] === false) target.is_active = false;
     }
-
+    if (tableName === 'astrology_api_keys') {
+      if (upper.includes('API_KEY_HASH = $2')) { target.api_key_hash = params[1]; if (upper.includes('API_KEY = NULL')) target.api_key = null; }
+      if (upper.includes('API_KEY_LAST4 = $3')) target.api_key_last4 = params[2];
+      if (upper.includes('PLAN_TYPE = $2')) target.plan_type = params[1];
+    }
     if (upper.includes('IS_DELETED = TRUE')) { target.is_deleted = true; target.deleted_at = new Date().toISOString(); }
     if (upper.includes('IS_SUPERADMIN = TRUE')) target.is_superadmin = true;
     if (upper.includes('IS_ACTIVE = FALSE')) target.is_active = false;

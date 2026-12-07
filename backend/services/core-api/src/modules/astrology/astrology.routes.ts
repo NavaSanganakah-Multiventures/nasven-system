@@ -39,6 +39,7 @@ astrologyRouter.post('/billing/checkout', astrologyUserMiddleware, AstrologyBill
 astrologyRouter.post('/billing/verify', astrologyUserMiddleware, AstrologyBillingController.verify);
 astrologyRouter.post('/billing/subscribe', astrologyUserMiddleware, AstrologyBillingController.subscribe);
 astrologyRouter.get('/profile', astrologyUserMiddleware, AstrologyProfileController.profile);
+astrologyRouter.post('/profile/api-key/regenerate', astrologyUserMiddleware, AstrologyProfileController.regenerateApiKey);
 astrologyRouter.post('/kundli', astrologyUserMiddleware, AstrologyKundliController.save);
 astrologyRouter.get('/kundli', astrologyUserMiddleware, AstrologyKundliController.list);
 astrologyRouter.delete('/kundli/:id', astrologyUserMiddleware, AstrologyKundliController.remove);

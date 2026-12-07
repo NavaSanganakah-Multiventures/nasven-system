@@ -4,7 +4,8 @@
  */
 
 import { db } from '../../core/db/pool';
-import { generateApiKey } from './usage.service';
+import { SecurityAuditService } from '../auth/security-audit.service';
+import { apiKeyLast4, generateApiKey, hashApiKey } from './usage.service';
 
 export interface MeResponse {
   user: {
@@ -15,6 +16,7 @@ export interface MeResponse {
     is_superadmin?: boolean;
     joined_at: string;
     api_key: string | null;
+    api_key_last4: string | null;
     api_key_status: string | null;
   };
   limits: { dashboard: number; api: number };
@@ -32,36 +34,43 @@ export async function getMe(userId: string): Promise<MeResponse> {
   const user = userRes.rows[0];
   if (!user) throw new Error('User not found');
 
-  const keyRes = await db.query<{ api_key: string; status: string; plan_type: string }>(
-    `SELECT api_key, status, plan_type FROM astrology_api_keys WHERE user_id = $1 AND status = 'active' ORDER BY created_at ASC LIMIT 1`,
+  const keyRes = await db.query<{ api_key_last4: string | null; status: string; plan_type: string }>(
+    `SELECT api_key_last4, status, plan_type FROM astrology_api_keys WHERE user_id = $1 AND status = 'active' ORDER BY created_at ASC LIMIT 1`,
     [userId]
   );
   const keyRow = keyRes.rows[0];
-  let apiKey = keyRow?.api_key || null;
+  // Hashes only at rest (migration 0064): the plaintext secret is returned
+  // exactly once — here when this call created the row, or from the
+  // regenerate endpoint. Every other read is masked (last4).
+  let apiKey: string | null = null;
+  let keyLast4: string | null = keyRow?.api_key_last4 || null;
   let keyStatus = keyRow?.status || 'active';
   const planType = keyRow?.plan_type || 'free';
 
-  if (!apiKey) {
+  if (!keyRow) {
     // First-ever profile load can race itself (AuthProvider mount + dashboard
     // + API page all call /profile). ON CONFLICT DO NOTHING mirrors
-    // resolvePlanInfo: the loser re-reads the winner's key instead of 500ing
-    // on the unique constraint.
+    // resolvePlanInfo: the loser re-reads the winner's masked row instead of
+    // 500ing on the unique constraint.
     const candidate = generateApiKey();
-    const inserted = await db.query<{ api_key: string; status: string }>(
-      `INSERT INTO astrology_api_keys (user_id, api_key, status, plan_type)
-       VALUES ($1, $2, 'active', 'free') ON CONFLICT DO NOTHING RETURNING api_key, status`,
-      [userId, candidate]
+    const inserted = await db.query<{ api_key_last4: string; status: string }>(
+      `INSERT INTO astrology_api_keys (user_id, api_key_hash, api_key_last4, status, plan_type)
+       VALUES ($1, $2, $3, 'active', 'free') ON CONFLICT DO NOTHING RETURNING api_key_last4, status`,
+      [userId, hashApiKey(candidate), apiKeyLast4(candidate)]
     );
     if (inserted.rows[0]) {
-      apiKey = inserted.rows[0].api_key;
+      apiKey = candidate;
+      keyLast4 = inserted.rows[0].api_key_last4 || apiKeyLast4(candidate);
       keyStatus = inserted.rows[0].status || keyStatus;
     } else {
-      const againRes = await db.query<{ api_key: string; status: string }>(
-        `SELECT api_key, status FROM astrology_api_keys WHERE user_id = $1 AND status = 'active' ORDER BY created_at ASC LIMIT 1`,
+      const againRes = await db.query<{ api_key_last4: string | null; status: string }>(
+        `SELECT api_key_last4, status FROM astrology_api_keys WHERE user_id = $1 AND status = 'active' ORDER BY created_at ASC LIMIT 1`,
         [userId]
       );
-      apiKey = againRes.rows[0]?.api_key || candidate;
-      if (againRes.rows[0]) keyStatus = againRes.rows[0].status || keyStatus;
+      if (againRes.rows[0]) {
+        keyLast4 = againRes.rows[0].api_key_last4;
+        keyStatus = againRes.rows[0].status || keyStatus;
+      }
     }
   }
 
@@ -93,6 +102,7 @@ export async function getMe(userId: string): Promise<MeResponse> {
       is_superadmin: Boolean(user.is_superadmin),
       joined_at: user.created_at,
       api_key: apiKey,
+      api_key_last4: keyLast4,
       api_key_status: keyStatus,
     },
     limits: {
@@ -101,4 +111,58 @@ export async function getMe(userId: string): Promise<MeResponse> {
     },
     usage: { month, api_calls: apiCalls, dashboard_calls: dashboardCalls },
   };
+}
+
+export interface RegeneratedApiKey {
+  apiKey: string;
+  apiKeyLast4: string;
+  planType: string;
+}
+
+/**
+ * Rotates the caller's API key: the active row's digest is replaced in place
+ * (the old key stops working immediately) and its plan tier carries over.
+ * The plaintext is returned exactly once — afterwards only its hash and
+ * last4 survive anywhere.
+ */
+export async function regenerateApiKey(
+  userId: string,
+  context: { ipAddress?: string; userAgent?: string } = {}
+): Promise<RegeneratedApiKey> {
+  const userRes = await db.query<{ email: string }>(
+    'SELECT email FROM users WHERE id = $1',
+    [userId]
+  );
+  const email = userRes.rows[0]?.email;
+  if (!email) throw new Error('User not found');
+
+  const fresh = generateApiKey();
+  const updated = await db.query<{ plan_type: string }>(
+    `UPDATE astrology_api_keys
+        SET api_key_hash = $2, api_key_last4 = $3, api_key = NULL
+      WHERE user_id = $1 AND status = 'active'
+      RETURNING plan_type`,
+    [userId, hashApiKey(fresh), apiKeyLast4(fresh)]
+  );
+
+  let planType = updated.rows[0]?.plan_type || 'free';
+  if (updated.rows.length === 0) {
+    await db.query(
+      `INSERT INTO astrology_api_keys (user_id, api_key_hash, api_key_last4, status, plan_type)
+       VALUES ($1, $2, $3, 'active', $4)`,
+      [userId, hashApiKey(fresh), apiKeyLast4(fresh), planType]
+    );
+  }
+
+  void SecurityAuditService.recordEvent({
+    userId,
+    email,
+    eventType: 'API_KEY_REGENERATED',
+    severity: 'INFO',
+    ipAddress: context.ipAddress,
+    userAgent: context.userAgent,
+    metadata: { api_key_last4: apiKeyLast4(fresh) },
+  }).catch(() => {});
+
+  return { apiKey: fresh, apiKeyLast4: apiKeyLast4(fresh), planType };
 }

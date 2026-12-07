@@ -420,6 +420,18 @@ export async function fetchMe(): Promise<ApiEnvelope<MeResult>> {
 }
 
 /**
+ * Rotates the caller's astrology API key. Keys exist only as digests now
+ * (migration 0064), so this response is the one moment the new plaintext is
+ * visible — the dashboard shows it once and stores it locally for this
+ * browser; the old key stops working immediately.
+ */
+export async function regenerateApiKey(): Promise<
+  ApiEnvelope<{ apiKey: string; apiKeyLast4: string; apiKeyStatus: string; plan: string }>
+> {
+  return astroCall('/profile/api-key/regenerate', { method: 'POST' }, 'bearer');
+}
+
+/**
  * Signs out for real. Local state is cleared **first** so the UI can never
  * look signed in while the revoke request is in flight — waiting for the
  * network is what left a logged-out person sitting on /dashboard with a

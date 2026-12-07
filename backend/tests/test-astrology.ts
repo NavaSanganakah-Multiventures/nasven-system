@@ -82,11 +82,30 @@ async function runAstrologySuite() {
   const token = login.json?.data?.tokens?.accessToken;
   assert(login.status === 200 && Boolean(token), 'POST /api/v1/auth/login → 200 with token');
 
-  // 3. Astrology extension profile (Bearer) — also issues the baseline API key
+  // 3. Astrology extension profile (Bearer). Keys are hashes at rest now:
+  // profile never returns the plaintext — regenerate reveals a fresh one once.
   const me = await req('/profile', { token });
-  const apiKey = me.json?.data?.user?.api_key;
   assert(me.status === 200 && me.json.success && me.json.data.user.plan === 'free', 'GET /astrology/profile → 200 free plan');
-  assert(typeof apiKey === 'string' && apiKey.startsWith('sk_live_'), 'Astrology profile exposes the baseline API key');
+  assert(
+    me.json?.data?.user?.api_key === null &&
+      typeof me.json?.data?.user?.api_key_last4 === 'string' &&
+      me.json.data.user.api_key_last4.length === 4,
+    'GET /astrology/profile masks the API key (hash at rest, last4 only)'
+  );
+
+  const regen = await req('/profile/api-key/regenerate', { method: 'POST', token });
+  let apiKey = regen.json?.data?.apiKey;
+  assert(
+    regen.status === 200 && typeof apiKey === 'string' && apiKey.startsWith('ak_'),
+    'POST /profile/api-key/regenerate → 200 reveals the new key once'
+  );
+
+  const meAfterRegen = await req('/profile', { token });
+  assert(
+    meAfterRegen.json?.data?.user?.api_key === null &&
+      meAfterRegen.json?.data?.user?.api_key_last4 === apiKey.slice(-4),
+    'Profile after regenerate still masks the key (last4 matches)'
+  );
 
   // 4. Calculation without credentials → 401
   const noAuth = await req('/astro', { method: 'POST', body: DOB });
@@ -100,6 +119,17 @@ async function runAstrologySuite() {
       astro.json.data.planets.lagna && astro.json.data.ayanamsa.name === 'Lahiri',
     'POST /astro with x-api-key → 200 full positions'
   );
+
+  // 5b. Rotating the key kills the previous one immediately.
+  const regen2 = await req('/profile/api-key/regenerate', { method: 'POST', token });
+  const apiKey2 = regen2.json?.data?.apiKey;
+  const oldKeyRes = await req('/astro', { method: 'POST', apiKey, body: DOB });
+  assert(
+    oldKeyRes.status === 401 && oldKeyRes.json?.error?.code === 'INVALID_API_KEY',
+    'Previous API key stops working after regenerate'
+  );
+  assert(typeof apiKey2 === 'string' && apiKey2 !== apiKey, 'Second regenerate mints a different key');
+  apiKey = apiKey2;
 
   // 6. Dasha systems
   const dasha = await req('/dasha', { method: 'POST', apiKey: apiKey, body: DOB });

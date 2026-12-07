@@ -127,6 +127,7 @@ const EXPECTED_INDEXES = [
   'idx_oauth_codes_expiry',
   'idx_yagya_sankalps_status_created',
   'idx_org_api_keys_org',
+  'uq_astro_api_keys_hash',
   'idx_org_webhooks_org',
   'idx_vastu_zones_org',
   'idx_triguna_profiles_org',
