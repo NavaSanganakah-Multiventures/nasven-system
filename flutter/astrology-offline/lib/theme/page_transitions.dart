@@ -32,11 +32,11 @@ class NakshatraPageTransitionsBuilder extends PageTransitionsBuilder {
 }
 
 /// The builder set AppTheme installs for every platform. (Not const:
-/// CupertinoPageTransitionsBuilder has no const constructor.)
+/// the map mixes builder instances; this app targets Android first.)
 final PageTransitionsTheme nakshatraPageTransitions = PageTransitionsTheme(
   builders: <TargetPlatform, PageTransitionsBuilder>{
     TargetPlatform.android: const NakshatraPageTransitionsBuilder(),
-    TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+    TargetPlatform.iOS: const FadeUpwardsPageTransitionsBuilder(),
     TargetPlatform.linux: const FadeUpwardsPageTransitionsBuilder(),
     TargetPlatform.macOS: const FadeUpwardsPageTransitionsBuilder(),
     TargetPlatform.windows: const FadeUpwardsPageTransitionsBuilder(),
