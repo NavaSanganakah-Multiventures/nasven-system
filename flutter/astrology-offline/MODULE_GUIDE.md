@@ -51,7 +51,7 @@ Plan: `PLAN.md` in this folder.
 | Vimshottari Dasha Tab | `lib/screens/tabs/dasha_tab.dart` |
 | Vedic Panchang Tab | `lib/screens/tabs/panchang_tab.dart` |
 | Chart pipeline test suite | `test/chart_screen_test.dart` |
-| A4 HTML report & SVG Kundli generator | `lib/report/report_generator.dart` |
+| A4 HTML report & SVG Kundli generator (print palette = app tokens) | `lib/report/report_generator.dart` |
 | Native print adapter & local file saver | `lib/report/platform_printer.dart` |
 | Report preview screen | `lib/screens/report_preview_screen.dart` |
 | Report action buttons (print / PDF share / HTML) | `lib/report/report_actions.dart` |
