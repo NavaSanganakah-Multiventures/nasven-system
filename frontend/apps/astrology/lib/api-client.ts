@@ -60,8 +60,7 @@ function lsSet(key: string, value: string): void {
     // Documented SSO design (backend/docs/auth.md cookie policy):
     // short-lived, server-revocable session tokens are mirrored in
     // localStorage/.nasven.com cookies so one login works across apps.
-    // codeql[js/clear-text-storage-of-sensitive-data]
-    window.localStorage.setItem(key, value);
+    window.localStorage.setItem(key, value); // codeql[js/clear-text-storage-of-sensitive-data]
   } catch {
     /* storage blocked */
   }

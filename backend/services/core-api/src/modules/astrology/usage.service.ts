@@ -54,8 +54,7 @@ export function generateApiKey(): string {
 export function hashApiKey(apiKey: string): string {
   // Keys are 256-bit CSPRNG tokens, not human passwords (those use bcrypt);
   // a fast SHA-256 digest is the correct storage form, as for OAuth secrets.
-  // codeql[js/insufficient-password-hash]
-  return crypto.createHash('sha256').update(apiKey).digest('hex');
+  return crypto.createHash('sha256').update(apiKey).digest('hex'); // codeql[js/insufficient-password-hash]
 }
 
 /** Masked-display suffix ("••••••a1b2") persisted alongside the digest. */
