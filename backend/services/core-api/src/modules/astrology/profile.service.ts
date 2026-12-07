@@ -139,7 +139,7 @@ export async function regenerateApiKey(
   const fresh = generateApiKey();
   const updated = await db.query<{ plan_type: string }>(
     `UPDATE astrology_api_keys
-        SET api_key_hash = $2, api_key_last4 = $3, api_key = NULL
+        SET api_key_hash = $2, api_key_last4 = $3
       WHERE user_id = $1 AND status = 'active'
       RETURNING plan_type`,
     [userId, hashApiKey(fresh), apiKeyLast4(fresh)]
