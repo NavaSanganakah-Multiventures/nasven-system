@@ -91,6 +91,9 @@ Plan: `PLAN.md` in this folder.
 | 6-Tab Bottom Navigation Shell (आज first) | `lib/screens/home_shell_screen.dart` |
 | Theme & Gochar tests | `test/theme_test.dart` |
 | Engine data guards | `test/vimsopaka_test.dart`, `test/ashtakavarga_test.dart`, `test/gun_milan_test.dart` |
+| ग्रह परिचय — classical graha associations, each field with its text | `lib/engine/graha_reference.dart`, `test/graha_reference_test.dart` |
+| ग्रह परिचय screen (index of nine, or one graha) | `lib/screens/analysis/graha_reference_screen.dart` |
+| The two mandatory notices, word for word | `lib/content/notices.dart` |
 | CI | `.github/workflows/flutter.yml` |
 
 ## Gun Milan rules
@@ -133,6 +136,37 @@ Plan: `PLAN.md` in this folder.
 `test/gun_milan_test.dart` pins the edge cases: same nakshatra (जन्म तारा),
 Ashwini→Bharani, friend/neutral/enemy maitri, vashya mismatches, and a chart
 where the dosha appears from the Lagna but not from the Moon.
+
+## ग्रह परिचय (graha reference)
+
+The विश्लेषण hub used to carry an **उपाय** screen: a table of gemstone, metal,
+mantra with japa count, rudraksha, daan and deity per graha. It was removed on
+07-12-2026 — suggesting ratna, mantra or daan is against the brand rule, and the
+screen was exactly the high-risk category a payment gateway flags. Nothing was
+lost that a reference needs.
+
+What replaced it is `lib/engine/graha_reference.dart`: nine grahas, sixteen
+fields each — स्वराशि, उच्च and नीच with degrees, मूलत्रिकोण with its range,
+रत्न, धातु, वृक्ष and वृक्ष-वर्ग, वस्त्र-रंग, ग्रह-दिशा, दिग्बल दिशा, लिंग,
+शुभ/पाप, अनाज, क्षेत्र, स्वाद — and a `matBhed` line wherever the texts
+disagree. Every field names its source:
+
+- **फलदीपिका** — श्लोक ६ (degrees), अध्याय २ tables (धातु, वस्त्र-रंग, स्वाद,
+  रत्न, अनाज, क्षेत्र), श्लोक ३७ (वृक्ष-वर्ग).
+- **बृहत् पराशर होरा शास्त्र** — समिधा श्लोक २१ (ग्रह-वृक्ष), षड्बल (दिग्बल).
+- **ज्योतिष-रत्नाकर** — ग्रह-दिशा.
+- **मुहूर्त-चिंतामणि** — नवरत्न श्लोक ९–११ (रत्न, धातु).
+- **सर्वार्थ-चिन्तामणि** — श्लोक ७६ (लिंग, शुभ/पाप).
+
+Two things the table deliberately keeps apart: **ग्रह-दिशा** (the direction a
+graha rules) and **दिग्बल दिशा** (where it is strong in षड्बल). And where the
+texts differ — शुक्र's मूलत्रिकोण ०°–५° against ०°–१५°, राहु/केतु's उच्च, बुध
+and चन्द्र's धातु — both readings are recorded rather than one being picked
+silently.
+
+`test/graha_reference_test.dart` runs as pure Dart (`dart test/...` with a
+package config) and also scans the copy for धारण/जप/मंत्र/दान/पूजा/गारंटी/
+भविष्यवाणी, so the table cannot drift back into a prescription.
 
 ## Research & sky map
 
@@ -223,7 +257,7 @@ first APK is built.
 
 ## Milestones
 
-- All 9 v1 milestones IMPLEMENTED and verified by tests (127 tests passing).
+- All 9 v1 milestones IMPLEMENTED. The 127-test figure below is from 05-12-2026; the suite has grown since (144 `test()` calls at the 07-12-2026 review), so count it before quoting a number.
 - CRM removed in v0.11: consultations, fees ledger and reminder alarms are gone
   (schema v3 migration drops both tables); business tracking lives in the
   separate CRM app. The "आज" tab now shows the day's panchang and upcoming
