@@ -4,6 +4,10 @@ name: Build APK artifact (one-off)
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'flutter/astrology-offline/**'
+      - '.github/workflows/build-apk-artifact.yml'
 
 permissions:
   contents: read
