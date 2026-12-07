@@ -4,6 +4,8 @@
 
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
+
 import '../data/app_database.dart';
 import '../data/client.dart';
 import '../data/geo_format.dart';
@@ -16,9 +18,18 @@ import '../engine/varga.dart';
 import '../engine/yogas.dart';
 import '../engine/panchang.dart';
 import '../widgets/north_indian_chart.dart';
+import '../theme/graha_colors.dart';
 
 class ReportGenerator {
   const ReportGenerator._();
+
+  // Print translation of the app's "नक्षत्र-रात" tokens: foregrounds and rules
+  // take the app's indigo + antique gold; the warm ivory paper boxes stay,
+  // because a printed kundli lives on paper, not on the night gradient.
+  static String _hex(Color c) {
+    String h(double v) => (v * 255).round().toRadixString(16).padLeft(2, '0');
+    return '#${h(c.r)}${h(c.g)}${h(c.b)}'.toUpperCase();
+  }
 
   /// Escapes user-entered text before it reaches the HTML report.
   ///
@@ -37,10 +48,10 @@ class ReportGenerator {
     final sb = StringBuffer();
     sb.writeln('<svg viewBox="0 0 400 400" width="$size" height="$size" '
         'xmlns="http://www.w3.org/2000/svg" class="kundli-svg" '
-        'style="background:#fffdf9; border:1.5px solid #8a6d3b; border-radius:4px;">');
-    sb.writeln('  <line x1="0" y1="0" x2="400" y2="400" stroke="#8a6d3b" stroke-width="1.5"/>');
-    sb.writeln('  <line x1="0" y1="400" x2="400" y2="0" stroke="#8a6d3b" stroke-width="1.5"/>');
-    sb.writeln('  <polygon points="200,0 400,200 200,400 0,200" fill="none" stroke="#8a6d3b" stroke-width="1.5"/>');
+        'style="background:#fffdf9; border:1.5px solid #9A6B12; border-radius:4px;">');
+    sb.writeln('  <line x1="0" y1="0" x2="400" y2="400" stroke="#9A6B12" stroke-width="1.5"/>');
+    sb.writeln('  <line x1="0" y1="400" x2="400" y2="0" stroke="#9A6B12" stroke-width="1.5"/>');
+    sb.writeln('  <polygon points="200,0 400,200 200,400 0,200" fill="none" stroke="#9A6B12" stroke-width="1.5"/>');
 
     for (int i = 1; i <= 12; i++) {
       final detail = chart.houses[i];
@@ -48,13 +59,22 @@ class ReportGenerator {
       final cx = _houseCenters[i - 1][0];
       final cy = _houseCenters[i - 1][1];
 
-      sb.writeln('  <text x="$cx" y="${cy - 12}" fill="#b8860b" '
+      sb.writeln('  <text x="$cx" y="${cy - 12}" fill="#9A6B12" '
           'font-size="13" font-weight="bold" text-anchor="middle" font-family="sans-serif">${detail.rashi}</text>');
 
       if (detail.planets.isNotEmpty) {
-        final abbrs = detail.planets.map((p) => planetHindiAbbr[p] ?? p).join(' ');
-        sb.writeln('  <text x="$cx" y="${cy + 8}" fill="#221100" '
-            'font-size="14" font-weight="600" text-anchor="middle" font-family="sans-serif">$abbrs</text>');
+        // Same graha colours as the on-screen chart (phase 2), so the
+        // printout and the phone agree planet by planet.
+        final spans = detail.planets.map((p) {
+          final String ink = _hex(GrahaColors.forGraha(
+            p,
+            dark: false,
+            fallback: const Color(0xFF1B1A2B),
+          ));
+          return '<tspan fill="$ink">${_e(planetHindiAbbr[p] ?? p)} </tspan>';
+        }).join();
+        sb.writeln('  <text x="$cx" y="${cy + 8}" fill="#1B1A2B" '
+            'font-size="14" font-weight="600" text-anchor="middle" font-family="sans-serif">$spans</text>');
       }
     }
     sb.writeln('</svg>');
@@ -89,28 +109,28 @@ class ReportGenerator {
 <style>
   @page { size: A4 portrait; margin: 12mm 10mm; }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif; font-size: 10pt; color: #221100; margin: 0; background: #fff; }
+  body { font-family: "Hind", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif; font-size: 10pt; color: #1B1A2B; margin: 0; background: #fff; }
   .sheet { width: 100%; max-width: 210mm; margin: 0 auto; }
-  .head { border: 1.5pt solid #8a6d3b; border-radius: 6px; padding: 4mm 6mm; text-align: center; background: #fffdf9; margin-bottom: 4mm; }
-  .head .om { font-size: 11pt; color: #b8860b; font-weight: bold; margin-bottom: 1mm; }
-  .head .firm { font-size: 14pt; font-weight: 800; color: #6b4f1d; }
-  .head .astro { font-size: 11pt; font-weight: 600; color: #443322; margin-top: 1mm; }
-  .head .meta { font-size: 8.5pt; color: #665544; margin-top: 1mm; }
-  .sec-title { font-size: 11pt; font-weight: bold; color: #6b4f1d; border-bottom: 1pt solid #d8c9a8; padding-bottom: 1mm; margin: 3mm 0 2mm; }
+  .head { border: 1.5pt solid #9A6B12; border-radius: 6px; padding: 4mm 6mm; text-align: center; background: #fffdf9; margin-bottom: 4mm; }
+  .head .om { font-size: 11pt; color: #9A6B12; font-weight: bold; margin-bottom: 1mm; }
+  .head .firm { font-family: "Rozha One", "Noto Serif Devanagari", Georgia, serif; font-size: 15pt; font-weight: 800; color: #4B3F9E; }
+  .head .astro { font-size: 11pt; font-weight: 600; color: #3A3752; margin-top: 1mm; }
+  .head .meta { font-size: 8.5pt; color: #5E5B75; margin-top: 1mm; }
+  .sec-title { font-family: "Rozha One", "Noto Serif Devanagari", Georgia, serif; font-size: 11pt; font-weight: bold; color: #4B3F9E; border-bottom: 1pt solid #CFC9E4; padding-bottom: 1mm; margin: 3mm 0 2mm; }
   .grid-2 { display: flex; gap: 4mm; }
   .col-1 { flex: 1; }
-  .info-box { background: #fdfbf7; border: 0.8pt solid #e6dcce; border-radius: 4px; padding: 2.5mm 3.5mm; font-size: 9pt; }
-  .info-row { display: flex; justify-content: space-between; padding: 1mm 0; border-bottom: 0.4pt dashed #eee2d0; }
+  .info-box { background: #FBFAFE; border: 0.8pt solid #E2DEF0; border-radius: 4px; padding: 2.5mm 3.5mm; font-size: 9pt; }
+  .info-row { display: flex; justify-content: space-between; padding: 1mm 0; border-bottom: 0.4pt dashed #E6E2F2; }
   .info-row:last-child { border-bottom: none; }
-  .info-label { color: #776655; font-weight: 500; }
-  .info-val { font-weight: 600; color: #221100; }
+  .info-label { color: #5E5B75; font-weight: 500; }
+  .info-val { font-weight: 600; color: #1B1A2B; }
   .kundli-wrap { display: flex; justify-content: center; align-items: center; }
   table { width: 100%; border-collapse: collapse; font-size: 8pt; margin-top: 1.5mm; }
-  th, td { border: 0.5pt solid #d8c9a8; padding: 1.2mm 1.5mm; text-align: left; }
-  th { background: #f7f1e6; color: #6b4f1d; font-weight: 700; font-size: 8pt; }
+  th, td { border: 0.5pt solid #CFC9E4; padding: 1.2mm 1.5mm; text-align: left; }
+  th { background: #EFEBF9; color: #4B3F9E; font-weight: 700; font-size: 8pt; }
   td.num { text-align: right; }
-  .foot { margin-top: 6mm; border-top: 1pt solid #8a6d3b; padding-top: 2.5mm; display: flex; justify-content: space-between; font-size: 8pt; color: #776655; align-items: flex-end; }
-  .sign-box { text-align: center; min-width: 45mm; border-top: 0.8pt dashed #8a6d3b; padding-top: 1.5mm; margin-top: 6mm; }
+  .foot { margin-top: 6mm; border-top: 1pt solid #9A6B12; padding-top: 2.5mm; display: flex; justify-content: space-between; font-size: 8pt; color: #5E5B75; align-items: flex-end; }
+  .sign-box { text-align: center; min-width: 45mm; border-top: 0.8pt dashed #9A6B12; padding-top: 1.5mm; margin-top: 6mm; }
 </style>
 </head>
 <body>
@@ -147,7 +167,7 @@ class ReportGenerator {
     </div>
     <div class="col-1">
       <div class="info-box" style="height: 100%;">
-        <div style="font-weight: bold; color: #6b4f1d; margin-bottom: 1.5mm;">पंचांग शुद्धि विवरण</div>
+        <div style="font-weight: bold; color: #4B3F9E; margin-bottom: 1.5mm;">पंचांग शुद्धि विवरण</div>
         <div class="info-row"><span class="info-label">तिथि:</span><span class="info-val">${panchang.paksha} ${panchang.tithiName}</span></div>
         <div class="info-row"><span class="info-label">वार:</span><span class="info-val">${panchang.vaarName}</span></div>
         <div class="info-row"><span class="info-label">नक्षत्र:</span><span class="info-val">${panchang.nakshatraName} (चरण ${panchang.pada})</span></div>
@@ -190,7 +210,7 @@ class ReportGenerator {
   <div class="foot">
     <div>
       <div>${_e(profile?.footerNote ?? '॥ सर्वे भवन्तु सुखिनः सर्वे सन्तु निरामयाः ॥')}</div>
-      <div style="font-size: 7.5pt; color: #998877; margin-top: 1mm;">इंजन $engineVersion · NASVEN Jyotish Sovereign Offline Engine</div>
+      <div style="font-size: 7.5pt; color: #8B88A3; margin-top: 1mm;">इंजन $engineVersion · NASVEN Jyotish Sovereign Offline Engine</div>
     </div>
     <div class="sign-box">
       <div>हस्ताक्षर ज्योतिषाचार्य</div>
@@ -276,13 +296,13 @@ class ReportGenerator {
     }
     out.writeln('</tr></tbody></table>');
     out.writeln(
-        '<div style="font-size:7.5pt;color:#776655;margin-top:1mm;">कुल ${av.total} बिन्दु · 28 से अधिक बिन्दु वाली राशि गोचर में शुभ</div>');
+        '<div style="font-size:7.5pt;color:#5E5B75;margin-top:1mm;">कुल ${av.total} बिन्दु · 28 से अधिक बिन्दु वाली राशि गोचर में शुभ</div>');
 
     // --- yogas --------------------------------------------------------------
     final List<Yoga> yogas = YogaEngine.detect(chart);
     out.writeln('<div class="sec-title">कुण्डली में योग</div>');
     if (yogas.isEmpty) {
-      out.writeln('<div style="font-size:8.5pt;color:#776655;">कोई विशेष योग नहीं मिला।</div>');
+      out.writeln('<div style="font-size:8.5pt;color:#5E5B75;">कोई विशेष योग नहीं मिला।</div>');
     } else {
       out.writeln('<table><thead><tr><th>योग</th><th>आधार</th></tr></thead><tbody>');
       for (final Yoga y in yogas) {
