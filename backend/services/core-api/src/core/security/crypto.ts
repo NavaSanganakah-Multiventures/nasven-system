@@ -45,8 +45,7 @@ export class CryptoEngine {
    * human passwords go through bcrypt above, never this helper.
    */
   public static sha256(data: string): string {
-    // codeql[js/insufficient-password-hash]
-    return crypto.createHash('sha256').update(data).digest('hex');
+    return crypto.createHash('sha256').update(data).digest('hex'); // codeql[js/insufficient-password-hash]
   }
 
   /**
