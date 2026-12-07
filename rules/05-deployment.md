@@ -120,6 +120,17 @@ curl https://api.nasven.com/health   (must be 200/UP)
 5. **No VPS frontend fallback:** the VPS runs backend containers only. A
    frontend that cannot be deployed as a Cloudflare Worker is a release blocker,
    not a reason to start PM2 on the VPS.
+6. **Topology law (non-negotiable):** frontends live **only** on Cloudflare
+   Workers — OpenNext Workers for Next.js apps, static-assets Workers for
+   Vite/static apps (e.g. `acharypdt-site` via `deploy-acharypdt-worker.yml`).
+   **Cloudflare Pages is banned** for every app in this repo (no `pages deploy`,
+   no Pages projects, no `*.pages.dev` serving). The backend deploys **only**
+   to our VPS (`deploy-vps.yml` from `server.ts`); no Cloud Run or backend
+   Worker deploy workflows may exist. Every app in `frontend/apps/` must have
+   an automatic deploy path on merge (the push matrix, or a dedicated
+   static-assets workflow) — an app that can only be deployed by hand, or
+   that falls out of the matrix (e.g. static-export output), is a release
+   blocker. Enforced in CI by `backend/scripts/ci/check-frontend-topology.ts`.
 
 ## 5. Release Communication
 

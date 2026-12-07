@@ -7,6 +7,11 @@
    `rules/00-SAMVIDHAN.md` → the rule file for its task → the module's
    `MODULE_GUIDE.md` → relevant `backend/docs/*.md`.
 2. If the task has no matching rule, the agent must ASK first, never assume.
+3. **Stop-and-inform law:** if a task contradicts any rule, matches no rule,
+   or is unclear in any part, the agent MUST stop, make **no changes**, and
+   inform Sir with the specific conflict or question before proceeding.
+   Improvising around the constitution — or quietly deciding on Sir's behalf —
+   is forbidden. (समझ न आए या नियम से मेल न खाए तो पहले सूचना; बदलाव बिल्कुल नहीं।)
 
 ## 2. Branch Rule Applies to AI Too
 

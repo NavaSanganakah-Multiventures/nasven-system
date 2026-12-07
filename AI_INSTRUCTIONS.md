@@ -23,11 +23,16 @@ this system (`rules/00-SAMVIDHAN.md` first). Absolute rules:
   (`rules/03-infrastructure-vps.md`).
 - Additive migrations only; never edit applied migrations
   (`rules/04-database-migrations.md`).
+- Frontends always on **Cloudflare Workers only** (OpenNext or static-assets)
+  — **Cloudflare Pages is banned**; the backend deploys only to our VPS
+  (`rules/05-deployment.md` §4, enforced by `check-frontend-topology.ts`).
+- **Stop-and-inform:** if a task contradicts the rules, matches no rule, or is
+  unclear — make no changes and inform Sir first (`rules/08-ai-governance.md` §1).
 
 ---
 
 ## 1. Immutable Architectural Laws
-1. **Monorepo backend + frontends:** The backend lives in `backend/`; every frontend lives in `frontend/apps/*` in the same monorepo. Backend services contain no UI code; frontends are deployed to Cloudflare Workers.
+1. **Monorepo backend + frontends:** The backend lives in `backend/`; every frontend lives in `frontend/apps/*` in the same monorepo. Backend services contain no UI code; frontends are deployed to Cloudflare Workers only (OpenNext/static-assets) — **Cloudflare Pages is banned** for this repo's frontends (Rule 05 §4).
 2. **PostgreSQL Only — One Dialect, One Managed Database:**
    - The database is **always PostgreSQL**. Never SQLite, never D1, never a dialect that forces a migration rewrite.
    - Production (`node-vps`, Docker on the VPS): **Neon PostgreSQL** supplied as `DATABASE_URL` (TLS). The VPS does not host production PostgreSQL.
