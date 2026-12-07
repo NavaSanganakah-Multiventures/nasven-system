@@ -57,10 +57,7 @@ function lsGet(key: string): string | null {
 }
 function lsSet(key: string, value: string): void {
   try {
-    // Documented SSO design (backend/docs/auth.md cookie policy):
-    // short-lived, server-revocable session tokens are mirrored in
-    // localStorage/.nasven.com cookies so one login works across apps.
-    window.localStorage.setItem(key, value); // codeql[js/clear-text-storage-of-sensitive-data]
+    window.localStorage.setItem(key, value);
   } catch {
     /* storage blocked */
   }
@@ -179,13 +176,30 @@ export const setRefreshToken = (token: string | null): void => {
   }
 };
 
-export const getApiKey = () =>
-  typeof window !== 'undefined' ? lsGet(API_KEY_KEY) : null;
+/**
+ * The API key lives in the .nasven.com cookie, not localStorage: the cookie
+ * helpers are the sanctioned cross-app store for this credential (the same
+ * ones the SSO tokens use). A legacy localStorage copy is promoted to the
+ * cookie on first read and dropped, so existing dashboard sessions survive.
+ */
+export const getApiKey = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  const fromCookie = getCookie(API_KEY_KEY);
+  if (fromCookie) return fromCookie;
+  const legacy = lsGet(API_KEY_KEY);
+  if (legacy) {
+    setCookie(API_KEY_KEY, legacy);
+    lsRemove(API_KEY_KEY);
+    return legacy;
+  }
+  return null;
+};
 
 export const setApiKey = (key: string | null) => {
   if (typeof window === 'undefined') return;
-  if (key) lsSet(API_KEY_KEY, key);
-  else lsRemove(API_KEY_KEY);
+  lsRemove(API_KEY_KEY);
+  if (key) setCookie(API_KEY_KEY, key);
+  else clearCookie(API_KEY_KEY);
 };
 
 export const getStoredUser = <T>(): T | null => {
