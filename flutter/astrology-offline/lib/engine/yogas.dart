@@ -2,6 +2,8 @@
 //
 // Only yogas that can be decided from the D1 chart are detected here, and each
 // one states the condition it matched so the reading can be checked.
+// Deliberately absent: महाभाग्य — it needs day/night birth context the
+// chart payload does not carry, and a parity-only guess would misfire.
 
 import 'ephemeris.dart';
 import 'chart_calculator.dart';
@@ -122,11 +124,36 @@ class YogaEngine {
         if (gap == 1 || gap == 11 || gap == 0) lonely = false;
       }
       if (lonely) {
-        yogas.add(const Yoga(
-          name: 'केमद्रुम योग',
-          detail: 'चन्द्रमा के आगे-पीछे कोई ग्रह नहीं — मन में एकाकीपन',
-          isBenefic: false,
-        ));
+        // केमद्रुम भंग — Jupiter in a kendra from the Moon or from the Lagna
+        // lifts the isolation, so the yoga is reported cancelled instead.
+        final PlanetPosition? jup = chart.planets['jupiter'];
+        bool jupiterKendra = false;
+        if (jup != null) {
+          int jgap = (jup.rashi - moon.rashi) % 12;
+          if (jgap < 0) jgap += 12;
+          final int jHouse = houseOf('jupiter');
+          jupiterKendra = jgap == 0 ||
+              jgap == 3 ||
+              jgap == 6 ||
+              jgap == 9 ||
+              jHouse == 1 ||
+              jHouse == 4 ||
+              jHouse == 7 ||
+              jHouse == 10;
+        }
+        if (jupiterKendra) {
+          yogas.add(const Yoga(
+            name: 'केमद्रुम भंग',
+            detail: 'चन्द्र के आगे-पीछे ग्रह नहीं, पर गुरु केन्द्र में — केमद्रुम भंग',
+            isBenefic: true,
+          ));
+        } else {
+          yogas.add(const Yoga(
+            name: 'केमद्रुम योग',
+            detail: 'चन्द्रमा के आगे-पीछे कोई ग्रह नहीं — मन में एकाकीपन',
+            isBenefic: false,
+          ));
+        }
       }
     }
 
@@ -177,6 +204,125 @@ class YogaEngine {
               isBenefic: true,
             ));
           }
+        }
+      }
+    }
+
+    // ---- Lunar yogas from graha positions around the Moon (offsets are
+    // 0-based from the Moon sign: 1 = 2nd from Moon, 11 = 12th, 5/6/7 =
+    // 6th/7th/8th). Sun and the nodes do not count for Sunapha/Anapha.
+    if (moon != null) {
+      int rel(String id) {
+        final PlanetPosition? pp = chart.planets[id];
+        if (pp == null) return -99;
+        int g = (pp.rashi - moon.rashi) % 12;
+        if (g < 0) g += 12;
+        return g;
+      }
+
+      bool hasAt(int offset) => <String>['mars', 'mercury', 'jupiter', 'venus', 'saturn']
+          .any((String id) => rel(id) == offset);
+
+      // सुनफा / अनफा / दुरुधुरा — graha(s) in the 2nd / 12th from the Moon.
+      final bool sunapha = hasAt(1);
+      final bool anapha = hasAt(11);
+      if (sunapha && anapha) {
+        yogas.add(const Yoga(
+          name: 'दुरुधुरा योग',
+          detail: 'चन्द्रमा के दोनों ओर (दूसरे व बारहवें) ग्रह — धन और यश',
+          isBenefic: true,
+        ));
+      } else if (sunapha) {
+        yogas.add(const Yoga(
+          name: 'सुनफा योग',
+          detail: 'चन्द्रमा से दूसरे भाव में ग्रह — धनवान और प्रसिद्ध',
+          isBenefic: true,
+        ));
+      } else if (anapha) {
+        yogas.add(const Yoga(
+          name: 'अनफा योग',
+          detail: 'चन्द्रमा से बारहवें भाव में ग्रह — प्रसिद्धि और ऐश्वर्य',
+          isBenefic: true,
+        ));
+      }
+
+      // अधि — benefics in the 6th/7th/8th from the Moon.
+      const List<String> adhiGrahas = <String>['jupiter', 'venus', 'mercury'];
+      final List<String> adhiFound = <String>[];
+      for (final String id in adhiGrahas) {
+        final int r = rel(id);
+        if (r == 5 || r == 6 || r == 7) {
+          adhiFound.add(chart.planets[id]!.nameHindi);
+        }
+      }
+      if (adhiFound.isNotEmpty) {
+        yogas.add(Yoga(
+          name: 'अधि योग',
+          detail: 'चन्द्रमा से 6/7/8वें ${adhiFound.join(', ')} — नेतृत्व और सम्मान',
+          isBenefic: true,
+        ));
+      }
+
+      // शकट — Jupiter in the 6th/8th/12th from the Moon; kendra Jupiter
+      // (from the Lagna) cancels it.
+      final PlanetPosition? jup2 = chart.planets['jupiter'];
+      if (jup2 != null) {
+        final int jr = rel('jupiter');
+        if (jr == 5 || jr == 7 || jr == 11) {
+          final int jHouse = houseOf('jupiter');
+          final bool jupKendra =
+              jHouse == 1 || jHouse == 4 || jHouse == 7 || jHouse == 10;
+          if (jupKendra) {
+            yogas.add(const Yoga(
+              name: 'शकट भंग',
+              detail: 'गुरु चन्द्रमा से 6/8/12वें, पर लग्न से केन्द्र में — शकट भंग',
+              isBenefic: true,
+            ));
+          } else {
+            yogas.add(const Yoga(
+              name: 'शकट योग',
+              detail: 'गुरु चन्द्रमा से 6/8/12वें भाव में — उतार-चढ़ाव भरा भाग्य',
+              isBenefic: false,
+            ));
+          }
+        }
+      }
+
+      // कालसर्प — all seven grahas on one side of the Rahu–Ketu axis.
+      final PlanetPosition? rahu = chart.planets['rahu'];
+      final PlanetPosition? ketu = chart.planets['ketu'];
+      if (rahu != null && ketu != null) {
+        double relToRahu(PlanetPosition pp) {
+          double d = (pp.nirayanaLon - rahu.nirayanaLon) % 360;
+          if (d < 0) d += 360;
+          return d;
+        }
+
+        final double ketuRel = relToRahu(ketu);
+        bool allIn(double lo, double hi) {
+          for (final String id in <String>[
+            'sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn',
+          ]) {
+            final PlanetPosition? pp = chart.planets[id];
+            if (pp == null) return false;
+            final double r = relToRahu(pp);
+            if (r <= lo || r >= hi) return false;
+          }
+          return true;
+        }
+
+        if (allIn(0, ketuRel)) {
+          yogas.add(const Yoga(
+            name: 'कालसर्प योग',
+            detail: 'सभी ग्रह राहु–केतु के एक ही ओर — जीवन में संघर्ष और देरी के बाद सफलता',
+            isBenefic: false,
+          ));
+        } else if (allIn(ketuRel, 360)) {
+          yogas.add(const Yoga(
+            name: 'कालसर्प योग',
+            detail: 'सभी ग्रह राहु–केतु के एक ही ओर — जीवन में संघर्ष और देरी के बाद सफलता',
+            isBenefic: false,
+          ));
         }
       }
     }

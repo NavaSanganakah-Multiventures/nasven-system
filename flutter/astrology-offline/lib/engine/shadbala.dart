@@ -2,10 +2,14 @@
 //
 // This is a working implementation of the classical scheme: स्थान (position),
 // दिग् (direction), काल (time), चेष्टा (motion), नैसर्गिक (natural) and दृक्
-// (aspect). Where a full textbook treatment needs tables the app does not carry
-// (e.g. saptavargaja bala), the value is stated as a simplified component so a
-// jyotishi can see exactly what was counted.
+// (aspect). Still simplified in two stated places (Dec 2026 audit): the
+// saptavargaja/kendradi blend inside स्थान, and काल's tribhaga/abda/masa/
+// vara/hora sub-components. The digbala distance, required minima, and the
+// birth-moment evaluation below follow BPHS as published (PVR/PanchangBodh).
 
+import 'dart:math' as math;
+
+import 'ayanamsa.dart';
 import 'ephemeris.dart';
 import 'chart_calculator.dart';
 import 'constants.dart';
@@ -44,9 +48,12 @@ class ShadbalaResult {
 class ShadbalaEngine {
   const ShadbalaEngine._();
 
+  static const double _deg = math.pi / 180.0;
+  static const double _rad = 180.0 / math.pi;
+
   /// Minimum required strength in रूप (Parashara).
   static const Map<String, double> requiredRupas = <String, double>{
-    'sun': 5.0, 'moon': 6.0, 'mars': 5.0, 'mercury': 7.0,
+    'sun': 6.5, 'moon': 6.0, 'mars': 5.0, 'mercury': 7.0,
     'jupiter': 6.5, 'venus': 5.5, 'saturn': 5.0,
   };
 
@@ -66,7 +73,15 @@ class ShadbalaEngine {
     'mercury': 25.71, 'mars': 17.14, 'saturn': 8.57,
   };
 
-  static ShadbalaResult calculate(ChartPayload chart, {required DateTime utcTime}) {
+  /// [utcTime] is the birthinstant the chart was computed for (kala and
+  /// cheshta are birth-moment strengths, not today's). [dayBirth] says
+  /// whether the birth fell between local sunrise and sunset; when null it
+  /// is approximated from the UTC hour (legacy fallback).
+  static ShadbalaResult calculate(
+    ChartPayload chart, {
+    required DateTime utcTime,
+    bool? dayBirth,
+  }) {
     final List<BalaRow> rows = <BalaRow>[];
 
     for (final String id in <String>['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn']) {
@@ -92,13 +107,17 @@ class ShadbalaEngine {
       final int target = digRashi[id]!;
       int d = (p.rashi - target) % 12;
       if (d < 0) d += 12;
-      final double dig = (d <= 6 ? d : 12 - d) * 10.0; // 0..60
+      // Maximum (60) AT the digbala rashi, falling 10 per sign away to 0
+      // opposite. (Was inverted: 0 at the target, 60 opposite.)
+      final double dig = 60.0 - (d <= 6 ? d : 12 - d) * 10.0; // 0..60
 
-      // काल बल — day/night (nathonnatha) + paksha.
-      final int hourUtc = utcTime.hour;
-      final bool dayBirth = hourUtc >= 6 && hourUtc < 18;
+      // काल बल — day/night (nathonnatha) at the BIRTH place/time + paksha.
+      // Mercury is strong by day and night alike (60 always).
+      final bool isDay = dayBirth ?? (utcTime.hour >= 6 && utcTime.hour < 18);
       final bool nightStrong = id == 'moon' || id == 'saturn' || id == 'mars';
-      final double nathonnatha = (dayBirth != nightStrong) ? 60.0 : 30.0;
+      final double nathonnatha = id == 'mercury'
+          ? 60.0
+          : ((isDay != nightStrong) ? 60.0 : 30.0);
 
       final PlanetPosition? moon = chart.planets['moon'];
       final PlanetPosition? sun = chart.planets['sun'];
@@ -109,13 +128,27 @@ class ShadbalaEngine {
         paksha = (phase / 180.0).clamp(0.0, 1.0) * 60.0;
         if (id == 'moon') paksha = 60.0 - paksha * 0.5;
       }
-      final double kala = ((nathonnatha + paksha) / 2).clamp(0, 60).toDouble();
+      double kala = ((nathonnatha + paksha) / 2).clamp(0, 60).toDouble();
+      if (id == 'sun') {
+        // Sun's kala counts ayana bala (declination) instead of paksha:
+        // full at summer-solstice declination, zero at winter solstice.
+        final double sayanaLon =
+            p.nirayanaLon + calculateLahiriAyanamsaFromUtc(utcTime);
+        final double decl = math.asin(
+              math.sin(sayanaLon * _deg) * math.sin(23.44 * _deg),
+            ) *
+            _rad;
+        final double ayana = (decl / 24.0 * 60.0).clamp(0.0, 60.0).toDouble();
+        kala = ((nathonnatha + ayana) / 2).clamp(0, 60).toDouble();
+      }
 
       // चेष्टा बल — how fast the graha moves against its mean speed.
       final double mean = planetMeanSpeedDegPerDay[id] ?? 1.0;
       final double ratio = (p.gati.abs() / mean).clamp(0.0, 2.0);
+      // Sun/Moon cheshta is 0 here; their motional strength is counted as
+      // ayana/paksha inside kala bala (PVR convention above).
       final double cheshta = id == 'sun' || id == 'moon'
-          ? 30.0
+          ? 0.0
           : (ratio >= 1 ? 60.0 - (ratio - 1) * 20 : 30.0 + (1 - ratio) * 30).clamp(0, 60).toDouble();
 
       // दृक् बल — simplified Parashara aspect: full on the 7th, 3/4 on 4th/8th,
@@ -136,7 +169,9 @@ class ShadbalaEngine {
         final bool benefic = other.key == 'jupiter' || other.key == 'venus' || other.key == 'mercury';
         drik += (benefic ? 1 : -1) * factor * 15.0;
       }
-      final double drikClamped = drik.clamp(-30.0, 30.0) + 30.0;
+      // Drik bala may go negative under net malefic aspect — classical,
+      // never clamped to zero (the old +30 shift hid exactly that).
+      final double drikClamped = drik.clamp(-30.0, 30.0);
 
       rows.add(BalaRow(
         grahaHindi: p.nameHindi,
