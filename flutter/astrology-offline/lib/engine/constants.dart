@@ -55,20 +55,28 @@ const List<String> yogaNamesHindi = [
   'शुक्ल', 'ब्रह्म', 'ऐन्द्र', 'वैधृति',
 ];
 
-/// 8 Movable Karanas, cycling 7 times (half-tithis 2..57 of the lunar month,
-/// i.e. 2nd half of Shukla Pratipada to 1st half of Krishna Chaturdashi).
-/// Shakuni belongs to the cycle (and also closes the month as a fixed karana).
+/// 7 Movable (चर) karanas, cycling 8 times through half-tithis 2..57
+/// (2nd half of Shukla Pratipada to 1st half of Krishna Chaturdashi).
+/// Shakuni is NOT part of the cycle — it is a fixed karana (below).
+/// Book scheme (Manorama-tika karana table, verified Dec 2026 against the
+/// printed table and Drik Panchang): "बव, बालव, कौलव, तैतिल, गर, वणिज,
+/// विष्टि ये सात चर करण" and the four fixed karanas begin at the second
+/// half of Krishna Chaturdashi and end with Kimstughna in the first half
+/// of Shukla Pratipada.
 const List<String> movableKaranasHindi = [
-  'बव', 'बालव', 'कौलव', 'तैतिल', 'गर', 'वणिज', 'विष्टि', 'शकुनि',
+  'बव', 'बालव', 'कौलव', 'तैतिल', 'गर', 'वणिज', 'विष्टि',
 ];
 
-/// Fixed karanas by 0-based half-tithi index: 1st Kimstughna, then the last
-/// three — Chatushpada (58th half, 1-based), Naga (59th), Shakuni (60th).
+/// Fixed (स्थिर) karanas by 0-based half-tithi index: Kimstughna opens the
+/// month (Shukla Pratipada first half); the closing three — Shakuni,
+/// Chatushpada, Naga — run from Krishna Chaturdashi's second half through
+/// Amavasya. (An earlier 8-name cycle here was wrong: it displaced every
+/// later karana by one step against the printed panchangs.)
 const Map<int, String> fixedKaranasHindi = {
   0: 'किस्तुघ्न',
-  57: 'चतुष्पाद',
-  58: 'नाग',
-  59: 'शकुनि',
+  57: 'शकुनि',
+  58: 'चतुष्पाद',
+  59: 'नाग',
 };
 
 const List<String> vaarNamesHindi = [
