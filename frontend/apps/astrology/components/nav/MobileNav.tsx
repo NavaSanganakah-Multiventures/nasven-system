@@ -17,6 +17,14 @@ export default function MobileNav({ open, onClose }: { open: boolean; onClose: (
   const isActive = (href: string) =>
     pathname === href || (href !== '/' && pathname.startsWith(`${href}/`));
 
+  // Return to the page the visitor opened the menu from, not always /dashboard.
+  const next =
+    pathname && pathname !== '/' && !pathname.startsWith('/login') && !pathname.startsWith('/register')
+      ? pathname
+      : null;
+  const loginHref = next ? `/login?next=${encodeURIComponent(next)}` : '/login';
+  const registerHref = next ? `/register?next=${encodeURIComponent(next)}` : '/register';
+
   return (
     <>
       {/* Tap outside closes the panel. Without this the menu stayed open over
@@ -115,10 +123,10 @@ export default function MobileNav({ open, onClose }: { open: boolean; onClose: (
           </>
         ) : (
           <>
-            <Link href="/login" onClick={onClose} className="text-slate-300 hover:text-foreground">
+            <Link href={loginHref} onClick={onClose} className="text-slate-300 hover:text-foreground">
               लॉगिन करें
             </Link>
-            <Link href="/register" onClick={onClose} className="font-semibold text-accent">
+            <Link href={registerHref} onClick={onClose} className="font-semibold text-accent">
               निःशुल्क खाता बनाएं →
             </Link>
           </>
