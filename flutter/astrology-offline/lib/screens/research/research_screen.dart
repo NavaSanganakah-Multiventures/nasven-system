@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/city.dart';
 import '../../data/client.dart';
+import '../../engine/panchang.dart';
 import '../../theme/design_tokens.dart';
 import '../../widgets/city_picker.dart';
 import 'calculation_tab.dart';
@@ -95,9 +96,9 @@ class _ResearchScreenState extends State<ResearchScreen> {
       time.hour,
       time.minute,
     );
-    final DateTime utc = picked.subtract(
-      Duration(minutes: (ctx.tzOffset * 60).round()),
-    );
+    // Wall-clock fields, not a device-local instant: the phone may be in a
+    // different timezone than the chart, and subtracting twice shifts the sky.
+    final DateTime utc = PanchangEngine.utcFromWallClock(picked, ctx.tzOffset);
     _controller.setLive(false);
     _controller.setBaseTime(utc);
   }

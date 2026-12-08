@@ -72,8 +72,18 @@ class AppDatabase {
   static const String _dbFileName = 'nasven_jyotish.db';
 
   Database? _db;
+  Future<Database>? _opening;
 
-  Future<Database> get database async => _db ??= await _open();
+  /// Cached *future*, not just the result: the chart screen opens d1/moon/d9
+  /// concurrently, and `_db ??= await _open()` let all three run onCreate.
+  Future<Database> get database {
+    final Database? existing = _db;
+    if (existing != null) return Future<Database>.value(existing);
+    return _opening ??= _open().then((Database db) {
+      _db = db;
+      return db;
+    });
+  }
 
   Future<Database> _open() async {
     final dir = await getApplicationDocumentsDirectory();
@@ -147,7 +157,9 @@ class AppDatabase {
   }
 
   Future<void> close() async {
-    await _db?.close();
+    final Database? opening = _db;
     _db = null;
+    _opening = null;
+    await opening?.close();
   }
 }

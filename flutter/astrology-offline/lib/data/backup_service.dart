@@ -92,6 +92,11 @@ class BackupService {
     if (data['app'] != 'nasven_jyotish') {
       throw const FormatException('अमान्य बैकअप फ़ाइल प्रारूप (Invalid NASVEN backup)');
     }
+    // Backups from the future are not ours to interpret.
+    final String? version = data['version'] as String?;
+    if (version != null && version != '1.0.0') {
+      throw FormatException('असमर्थित बैकअप संस्करण: $version');
+    }
 
     final db = await _db;
     int cCount = 0;
@@ -119,7 +124,15 @@ class BackupService {
         int newId;
         if (existing.isNotEmpty) {
           newId = existing.first['id'] as int;
-          await txn.update('clients', cleanRow, where: 'id = ?', whereArgs: [newId]);
+          // Never let an older backup overwrite edits made after it: compare
+          // the ISO timestamps and keep the local row when it is newer.
+          final String localStamp = (existing.first['updated_at'] as String?) ?? '';
+          final String incomingStamp = (cleanRow['updated_at'] as String?) ?? '';
+          if (incomingStamp.isNotEmpty && localStamp.compareTo(incomingStamp) > 0) {
+            // Local row is newer — keep it, only map the old id.
+          } else {
+            await txn.update('clients', cleanRow, where: 'id = ?', whereArgs: [newId]);
+          }
         } else {
           newId = await txn.insert('clients', cleanRow);
         }

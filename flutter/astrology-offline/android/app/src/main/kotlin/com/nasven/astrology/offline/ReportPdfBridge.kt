@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.CancellationSignal
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.print.PageRange
 import android.print.PdfPrintHelper
@@ -12,8 +14,12 @@ import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.print.PrintManager
+import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.content.FileProvider
@@ -25,42 +31,92 @@ import java.io.File
  * Renders the report HTML through the Android print framework, for both the
  * system print dialog ("Save as PDF") and the direct PDF share.
  *
- * Three long-standing failure modes are handled here:
+ * Notes on the implementation, because each one fixed a real failure:
  *
  * 1. A WebView that is never attached to the window can lay out as zero-sized;
  *    the print adapter then reports one or two pages and writes a truncated,
- *    scrambled document. The view is attached (1x1, transparent, non-focusable)
- *    and explicitly measured/laid out to an A4 page before printing.
- * 2. `loadDataWithBaseURL` with base64 fonts approaches the WebView data-URL
- *    limit (the four bundled faces alone are ~1.6 MB of base64). The HTML is
- *    written to a cache file and loaded over `file://`, and the faces are
- *    referenced as `file:///android_asset/` URLs instead of being inlined.
- * 3. Fonts and the first frame need a moment before the print adapter lays the
- *    document out; the job starts after a short settle delay.
+ *    scrambled document. The view is attached behind Flutter at A4 dimensions
+ *    and explicitly measured/laid out before printing.
+ * 2. The HTML is loaded from a cache file over `file://` instead of through
+ *    `loadDataWithBaseURL`, which has a data-URL size ceiling. The bundled
+ *    fonts are base64-inlined here, into the file — never across the method
+ *    channel (Binder's ~1 MB transaction limit) and never as `file://`
+ *    subresources (blocked as unique origins on Android 11+).
+ * 3. The font families are emitted as the report CSS asks for them
+ *    (`RozhaOne` -> `Rozha One`), otherwise the PDF silently uses system
+ *    fonts and paginates differently from the on-screen preview.
+ * 4. Only one job runs at a time: a second tap cannot destroy the WebView a
+ *    first job is still writing through.
  */
 class ReportPdfBridge(private val activity: Activity) {
     private companion object {
         const val A4_WIDTH_CSS_PX = 794
         const val A4_HEIGHT_CSS_PX = 1123
         const val SETTLE_MS = 400L
+        const val TIMEOUT_MS = 20000L
     }
 
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var webView: WebView? = null
     private var cachedFontCss: String? = null
+    @Volatile
+    private var busy = false
+    @Volatile
+    private var jobToken = 0
 
     /** Opens the system print dialog (the user can "Save as PDF" there). */
-    fun print(html: String, jobName: String) {
-        val view = newWebView()
+    fun print(html: String, jobName: String, result: MethodChannel.Result) {
+        if (!beginJob()) {
+            result.success(false)
+            return
+        }
+        val token = jobToken
+        val view = try {
+            newWebView()
+        } catch (error: Exception) {
+            busy = false
+            result.success(false)
+            return
+        }
+        startTimeout(token) { finishPrint(result, false) }
         view.webViewClient = object : WebViewClient() {
             override fun onPageFinished(w: WebView, url: String) {
+                if (token != jobToken) return
                 w.postDelayed({
+                    if (token != jobToken) return@postDelayed
                     layoutForPrint(w)
                     val manager =
                         activity.getSystemService(Context.PRINT_SERVICE) as? PrintManager
-                    if (manager != null) {
+                    if (manager == null) {
+                        finishPrint(result, false)
+                        return@postDelayed
+                    }
+                    try {
                         manager.print(jobName, w.createPrintDocumentAdapter(jobName), attributes())
+                        // Keep this WebView: the print job may still be laying it
+                        // out and writing pages. The next job or dispose() frees it.
+                        busy = false
+                        result.success(true)
+                    } catch (error: Exception) {
+                        finishPrint(result, false)
                     }
                 }, SETTLE_MS)
+            }
+
+            override fun onReceivedError(
+                w: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError,
+            ) {
+                if (request.isForMainFrame) finishPrint(result, false)
+            }
+
+            override fun onRenderProcessGone(
+                w: WebView,
+                detail: RenderProcessGoneDetail,
+            ): Boolean {
+                finishPrint(result, false)
+                return true
             }
         }
         load(view, html)
@@ -68,25 +124,77 @@ class ReportPdfBridge(private val activity: Activity) {
 
     /** Renders the report to a PDF file and opens the Android share sheet. */
     fun sharePdf(html: String, filename: String, result: MethodChannel.Result) {
-        val view = newWebView()
+        if (!beginJob()) {
+            result.success(false)
+            return
+        }
+        val token = jobToken
+        val view = try {
+            newWebView()
+        } catch (error: Exception) {
+            busy = false
+            result.success(false)
+            return
+        }
+        startTimeout(token) { finishShare(result, view, false) }
         view.webViewClient = object : WebViewClient() {
             override fun onPageFinished(w: WebView, url: String) {
-                w.postDelayed({ writeAndShare(w, filename, result) }, SETTLE_MS)
+                if (token != jobToken) return
+                w.postDelayed({
+                    if (token != jobToken) return@postDelayed
+                    writeAndShare(w, filename, result)
+                }, SETTLE_MS)
+            }
+
+            override fun onReceivedError(
+                w: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError,
+            ) {
+                if (request.isForMainFrame) finishShare(result, w, false)
+            }
+
+            override fun onRenderProcessGone(
+                w: WebView,
+                detail: RenderProcessGoneDetail,
+            ): Boolean {
+                finishShare(result, w, false)
+                return true
             }
         }
         load(view, html)
     }
 
     /** Frees the hidden WebView when the activity goes away. */
-    fun dispose() = release()
+    fun dispose() {
+        mainHandler.removeCallbacksAndMessages(null)
+        release(webView)
+        webView = null
+    }
+
+    private fun beginJob(): Boolean {
+        if (busy) return false
+        busy = true
+        jobToken++
+        return true
+    }
+
+    private fun startTimeout(token: Int, onTimeout: () -> Unit) {
+        mainHandler.postDelayed({
+            if (token == jobToken && busy) onTimeout()
+        }, TIMEOUT_MS)
+    }
 
     private fun newWebView(): WebView {
-        release()
+        release(webView)
         val view = WebView(activity)
         view.settings.apply {
             javaScriptEnabled = false
             allowFileAccess = true
-            allowFileAccessFromFileURLs = true
+            // Fonts are inlined as data URIs, so no file subresource access is
+            // needed; keeping it off avoids the Android 11+ unique-origin
+            // behavior and narrows the attack surface.
+            allowFileAccessFromFileURLs = false
             loadWithOverviewMode = false
             useWideViewPort = false
         }
@@ -133,7 +241,9 @@ class ReportPdfBridge(private val activity: Activity) {
 
     private fun attributes(): PrintAttributes = PrintAttributes.Builder()
         .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-        .setResolution(PrintAttributes.Resolution("pdf", "pdf", 300, 300))
+        // 150 dpi keeps memory sane on low-RAM phones; text stays vector, only
+        // images are sampled at this rate.
+        .setResolution(PrintAttributes.Resolution("pdf", "pdf", 150, 150))
         .build()
 
     private fun writeAndShare(view: WebView, filename: String, result: MethodChannel.Result) {
@@ -154,19 +264,42 @@ class ReportPdfBridge(private val activity: Activity) {
                 descriptor = descriptor,
                 file = file,
                 onSuccess = {
+                    // The adapter reports on a worker thread: only close the
+                    // descriptor here, every View/channel call hops to the UI.
                     closeQuietly(descriptor)
-                    release()
-                    shareFile(file, result)
+                    activity.runOnUiThread {
+                        release(view)
+                        busy = false
+                        shareFile(file, result)
+                    }
                 },
                 onError = {
                     closeQuietly(descriptor)
-                    release()
-                    result.success(false)
+                    finishShare(result, view, false)
                 },
             )
         } catch (error: Exception) {
-            release()
-            result.success(false)
+            finishShare(result, view, false)
+        }
+    }
+
+    private fun finishPrint(result: MethodChannel.Result, success: Boolean) {
+        activity.runOnUiThread {
+            release(webView)
+            busy = false
+            result.success(success)
+        }
+    }
+
+    private fun finishShare(
+        result: MethodChannel.Result,
+        view: WebView,
+        success: Boolean,
+    ) {
+        activity.runOnUiThread {
+            release(view)
+            busy = false
+            result.success(success)
         }
     }
 
@@ -193,11 +326,10 @@ class ReportPdfBridge(private val activity: Activity) {
     }
 
     /**
-     * Inserts @font-face rules pointing at the bundled faces inside the APK
-     * (`file:///android_asset/...`) instead of base64 data. The HTML was
-     * stripped of its embedded faces by the Dart side, so this is the single
-     * place fonts enter the print path. Skips pages that already carry faces
-     * and degrades to system fonts when the manifest is unreadable.
+     * Inserts @font-face rules with base64 data URIs into the HTML that is
+     * written to the cache file. Inlining here (not over the method channel,
+     * not as file:// subresources) is what makes the PDF use the same faces
+     * as the preview on every Android version.
      */
     private fun withFontFaces(html: String): String {
         if (html.contains("@font-face")) return html
@@ -220,16 +352,20 @@ class ReportPdfBridge(private val activity: Activity) {
             for (i in 0 until families.length()) {
                 val fam = families.getJSONObject(i)
                 val family = fam.optString("family")
+                val cssFamily = if (family == "RozhaOne") "Rozha One" else family
                 val fonts = fam.optJSONArray("fonts") ?: continue
                 for (j in 0 until fonts.length()) {
                     val f = fonts.getJSONObject(j)
                     val assetPath = f.optString("asset")
                     if (assetPath.isEmpty()) continue
+                    val bytes = activity.assets
+                        .open("flutter_assets/$assetPath")
+                        .use { it.readBytes() }
+                    val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
                     val weight = f.optInt("weight", 400)
-                    sb.append("@font-face{font-family:'").append(family)
-                        .append("';src:url('file:///android_asset/flutter_assets/")
-                        .append(assetPath)
-                        .append("') format('truetype');font-weight:").append(weight)
+                    sb.append("@font-face{font-family:'").append(cssFamily)
+                        .append("';src:url(data:font/ttf;base64,").append(b64)
+                        .append(") format('truetype');font-weight:").append(weight)
                         .append(";font-style:normal;}\n")
                 }
             }
@@ -239,9 +375,9 @@ class ReportPdfBridge(private val activity: Activity) {
         return sb.toString().also { cachedFontCss = it }
     }
 
-    private fun release() {
-        val view = webView ?: return
-        webView = null
+    private fun release(view: WebView?) {
+        if (view == null) return
+        if (webView === view) webView = null
         (view.parent as? ViewGroup)?.removeView(view)
         view.destroy()
     }

@@ -9,11 +9,16 @@ class ReportActions extends StatelessWidget {
     required this.onPrint,
     required this.onSharePdf,
     required this.onSaveHtml,
+    this.enabled = true,
   });
 
   final VoidCallback onPrint;
   final VoidCallback onSharePdf;
   final VoidCallback onSaveHtml;
+
+  /// False while a print/PDF job is running, so a double tap cannot start two
+  /// renders (the native bridge now rejects them, but disabled UI is clearer).
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +26,7 @@ class ReportActions extends StatelessWidget {
     return Column(
       children: [
         ElevatedButton.icon(
-          onPressed: onPrint,
+          onPressed: enabled ? onPrint : null,
           icon: const Icon(Icons.print),
           label: const Text('प्रिंट करें / PDF सहेजें (Print / Save PDF)'),
           style: ElevatedButton.styleFrom(
@@ -33,7 +38,7 @@ class ReportActions extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          onPressed: onSharePdf,
+          onPressed: enabled ? onSharePdf : null,
           icon: const Icon(Icons.share),
           label: const Text('PDF शेयर करें (WhatsApp)'),
           style: OutlinedButton.styleFrom(
@@ -43,7 +48,7 @@ class ReportActions extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          onPressed: onSaveHtml,
+          onPressed: enabled ? onSaveHtml : null,
           icon: const Icon(Icons.save_alt),
           label: const Text('HTML फ़ाइल सहेजें (Save HTML)'),
           style: OutlinedButton.styleFrom(
