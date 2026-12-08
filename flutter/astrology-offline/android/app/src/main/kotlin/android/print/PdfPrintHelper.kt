@@ -12,11 +12,15 @@ import java.util.concurrent.Executors
 /**
  * Drives a [PrintDocumentAdapter] to completion without the system dialog.
  *
- * The adapter is asked how many pages it laid out ([PrintDocumentInfo.pageCount])
- * and is then asked for exactly that range. Requesting `PageRange.ALL_PAGES`
- * directly can reach the WebView exporter as an unbounded range and some
- * systems then write only the first page or two; an explicit `0..count-1`
- * range always produces the complete document.
+ * Page ranges: the adapter is asked how many pages it laid out and is then
+ * asked for exactly that range. **But WebView never reports a page count** —
+ * `AwPrintDocumentAdapter.onLayout` builds its [PrintDocumentInfo] without
+ * calling `setPageCount(...)`, so `pageCount` is always
+ * `PAGE_COUNT_UNKNOWN` (-1). Treating that as "no pages" is what made the
+ * share button fail. When the count is unknown the whole document is
+ * requested with `PageRange.ALL_PAGES`, which the adapter normalises
+ * internally to "every page" and the exporter validates against the real
+ * count once it has rendered.
  *
  * Threading matters, and was the reason the share button used to fail:
  * the platform calls `onLayout` on the main thread but `onWrite` on a worker
@@ -90,24 +94,25 @@ object PdfPrintHelper {
             }
         }
 
-        fun layout(attempt: Int) {
+        fun layout() {
             adapter.onLayout(
                 null,
                 attributes,
                 CancellationSignal(),
                 object : PrintDocumentAdapter.LayoutResultCallback() {
                     override fun onLayoutFinished(info: PrintDocumentInfo, changed: Boolean) {
-                        if (info.pageCount <= 0) {
-                            if (attempt < 2) {
-                                Log.w(TAG, "Layout reported 0 pages; retrying")
-                                main.postDelayed({ layout(attempt + 1) }, 600)
-                            } else {
-                                finish(false, "no pages")
-                            }
-                            return
+                        // WebView's AwPrintDocumentAdapter never sets pageCount (stays
+                        // PAGE_COUNT_UNKNOWN == -1). When count is unknown, request
+                        // the full document via ALL_PAGES; the exporter normalises it
+                        // once rendering finishes.
+                        val pages = if (info.pageCount > 0) {
+                            Log.d(TAG, "Adapter laid out ${info.pageCount} pages -> ${file.name}")
+                            arrayOf(PageRange(0, info.pageCount - 1))
+                        } else {
+                            Log.d(TAG, "Page count unknown (${info.pageCount}), requesting ALL_PAGES")
+                            arrayOf(PageRange.ALL_PAGES)
                         }
-                        Log.d(TAG, "Adapter laid out ${info.pageCount} pages -> ${file.name}")
-                        write(arrayOf(PageRange(0, info.pageCount - 1)))
+                        write(pages)
                     }
 
                     override fun onLayoutFailed(error: CharSequence?) {
@@ -126,7 +131,7 @@ object PdfPrintHelper {
         main.post {
             try {
                 adapter.onStart()
-                layout(0)
+                layout()
             } catch (error: Throwable) {
                 Log.w(TAG, "Layout threw", error)
                 finish(false, "layout threw")
