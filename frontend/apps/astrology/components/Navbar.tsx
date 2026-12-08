@@ -15,7 +15,7 @@ import MobileNav from './nav/MobileNav';
  */
 export default function Navbar() {
   const pathname = usePathname();
-  const { user, isLoggedIn, isAuthReady, isAuthChecking, logout } = useAuth();
+  const { user, isLoggedIn, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
@@ -52,11 +52,14 @@ export default function Navbar() {
 
           <ThemeToggle className="hidden sm:inline-flex" />
 
-          {!isAuthReady || isAuthChecking ? (
-            // Hold the auth slot until hydration settles — flashing
-            // "लॉगिन / पंजीकरण" at a signed-in user reads as a broken login.
-            <span aria-hidden="true" className="hidden w-[150px] sm:block" />
-          ) : isLoggedIn ? (
+          {/* Auth controls must never wait on the session check to become
+              visible. The old code replaced the whole login/register block
+              with an invisible spacer until `isAuthReady` flipped, so a slow
+              or unreachable auth endpoint left the header with no way in at
+              all. Default to the signed-out links; the provider swaps them for
+              the account/logout controls as soon as it knows there is a
+              session. */}
+          {isLoggedIn ? (
             <div className="hidden items-center gap-2 sm:flex">
               <Link
                 href="/dashboard"
@@ -91,6 +94,20 @@ export default function Navbar() {
               </Link>
             </div>
           )}
+
+          {/* Mobile auth entry. Below `sm` the auth block above is hidden and
+              the only login link used to sit at the bottom of the drawer —
+              after every tool group, off-screen on a phone. This gives the
+              header a visible, tappable account/login target at all times. */}
+          <Link
+            href={isLoggedIn ? '/dashboard' : '/login'}
+            aria-label={isLoggedIn ? 'मेरा खाता' : 'लॉगिन करें'}
+            title={isLoggedIn ? 'मेरा खाता' : 'लॉगिन करें'}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface/80 px-2.5 py-2 text-xs font-medium text-slate-300 transition hover:border-accent/40 hover:text-foreground sm:hidden"
+          >
+            <User className="h-4 w-4 text-accent" aria-hidden="true" />
+            <span>{isLoggedIn ? 'खाता' : 'लॉगिन'}</span>
+          </Link>
 
           <button
             type="button"
