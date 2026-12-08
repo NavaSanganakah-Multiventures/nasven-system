@@ -1,12 +1,22 @@
-# OAuth 2.0 Authorization Code
+# OpenID Connect (OIDC) & OAuth 2.0 Authorization Code
 
+**Status:** **IMPLEMENTED** (`0066_oidc_provider_core.sql`, `oidc.service.ts`, `oidc.controller.ts`, `test-oidc-provider.ts`)  
+**Discovery:** `https://api.nasven.com/.well-known/openid-configuration` (also `/api/v1/oauth/.well-known/openid-configuration`)  
+**JWKS:** `https://api.nasven.com/.well-known/jwks.json`  
 **Base URL:** `https://api.nasven.com/api/v1/oauth`  
 **Client registry (superadmin):** `https://api.nasven.com/api/v1/admin/auth/oauth/clients`  
 **Login console used for the round-trip:** `https://account.nasven.com/login`
 
-NASVEN is its own identity provider. A client application never sees a password and never talks to the login screen directly: the browser logs in once on `account.nasven.com` (which sets the `.nasven.com` SSO cookie), and the client receives a short-lived authorization code that it exchanges server-side for a NASVEN access token.
+NASVEN is a sovereign **OpenID Connect 1.0 + OAuth 2.0** identity provider. Every portal (`astrology`, `yagya-ashram`, `admin`, `nasven-site`, and mobile sync clients) authenticates via Authorization Code + PKCE (`S256`). The browser signs in once on `account.nasven.com` (setting `HttpOnly` IdP session cookies on `api.nasven.com`), and each client exchanges its single-use authorization code for an `access_token`, `id_token`, and `refresh_token`.
 
-This is OAuth 2.0, not full OIDC: there is no `id_token`, discovery document or `userinfo` endpoint yet. The issued access token is the same session-backed JWT every NASVEN API already accepts.
+First-party public PKCE clients seeded by migration `0066_oidc_provider_core.sql`:
+- `nasven_astrology_web` (`astrology.nasven.com/auth/callback`)
+- `nasven_yagya_web` (`yagyaashram.com/auth/callback`, `www.yagyaashram.com/auth/callback`)
+- `nasven_admin_web` (`admin.nasven.com/auth/callback`, uses `prompt=login`)
+- `nasven_site_web` (`www.nasven.com/auth/callback`, `nasven.com/auth/callback`)
+- `nasven_corp_web` (`www.navasanganakah.com/auth/callback`, `navasanganakah.com/auth/callback`)
+- `nasven_acharya_web` (`www.acharypdt.com/auth/callback`, `acharypdt.com/auth/callback`)
+- `nasven_astrology_offline` (`http://127.0.0.1:43821/auth/callback`, `http://localhost:43821/auth/callback`)
 
 ---
 
@@ -56,13 +66,16 @@ Send the browser to:
 
 ```http
 GET /api/v1/oauth/authorize?response_type=code
-    &client_id=nvs_…
+    &client_id=nasven_astrology_web
     &redirect_uri=https%3A%2F%2Fastrology.nasven.com%2Fauth%2Fcallback
     &state=<opaque anti-CSRF value>
-    &scope=profile%20email
+    &nonce=<random replay-defense value>
+    &scope=openid%20profile%20email
 ```
 
-Optional PKCE (required for public clients):
+Optional parameters:
+- `prompt=login` (forces fresh sign-in on `account.nasven.com`, used by `admin.nasven.com`) or `prompt=none` (returns `error=login_required` when unauthenticated).
+- PKCE (required for public clients):
 
 ```http
     &code_challenge=<BASE64URL(SHA256(verifier))>
@@ -72,7 +85,7 @@ Optional PKCE (required for public clients):
 Behaviour:
 
 1. `client_id` and `redirect_uri` are checked **before** anything else. An unknown/inactive client or an unregistered redirect URI is answered with JSON `400`; it never redirects, so this endpoint cannot be used as an open redirect.
-2. `response_type` must be `code`. Supported scopes are `profile` and `email` (default `profile email`).
+2. `response_type` must be `code`. Supported scopes are `openid`, `profile`, and `email` (default `openid profile email`).
 3. With no valid session, the browser is redirected to:
    `https://account.nasven.com/login?client_id=…&redirect_uri=…&return_to=<the full authorize URL>`
    After login (including 2FA) the console returns to that exact URL, so `state`, `scope` and PKCE survive the round-trip.
@@ -108,14 +121,22 @@ JSON with the same fields (camelCase or snake_case) is also accepted.
 ```json
 {
   "access_token": "eyJhbGciOi…",
+  "id_token": "eyJhbGciOi…",
   "token_type": "Bearer",
   "expires_in": 7200,
   "refresh_token": "…",
-  "scope": "profile email"
+  "scope": "openid profile email"
 }
 ```
 
-The access token is a normal NASVEN JWT with `userId`, `orgId`, `role`, `permissions` and a `sessionId`, so it can be used against every existing API. The session also makes the token revocable through `/api/v1/auth/sessions`.
+Also supports `grant_type=refresh_token` (`refresh_token`, `client_id`, and `client_secret` for confidential clients).
+
+### OIDC UserInfo & Logout
+
+- `GET /api/v1/oauth/userinfo` (`Authorization: Bearer <access_token>`): returns `{ sub, name, email, email_verified, org_id, role, permissions, is_superadmin }`.
+- `GET /api/v1/oauth/logout?post_logout_redirect_uri=...`: revokes the active session, clears `HttpOnly` IdP cookies, and redirects to any origin registered in `oauth_clients`.
+
+The access token is a normal NASVEN JWT with `userId`, `orgId`, `role`, `permissions` and a `sessionId`, so it can be used against every existing API. The session also makes the token revocable through `/api/v1/auth/sessions`. `id_token` is signed with `RS256` when `OIDC_PRIVATE_KEY` is configured (published at `/.well-known/jwks.json`), or `HS256` fallback otherwise.
 
 Token checks, in order:
 

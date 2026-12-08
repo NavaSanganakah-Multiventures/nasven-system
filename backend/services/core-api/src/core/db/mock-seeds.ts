@@ -109,5 +109,41 @@ export function seedMockDatabase(getTable: (tableName: string) => Map<string, an
     created_at: new Date().toISOString(),
   });
 
+  const oauthClients = getTable('oauth_clients');
+  const seedClients = [
+    {
+      client_id: 'nasven_astrology_web',
+      name: 'NASVEN Jyotish Web',
+      redirect_uris: ['https://astrology.nasven.com/auth/callback', 'http://localhost:3104/auth/callback'],
+    },
+    {
+      client_id: 'nasven_yagya_web',
+      name: 'Yagya Ashram Portal',
+      redirect_uris: ['https://yagyaashram.com/auth/callback', 'http://localhost:3105/auth/callback'],
+    },
+    {
+      client_id: 'nasven_admin_web',
+      name: 'NASVEN Superadmin Console',
+      redirect_uris: ['https://admin.nasven.com/auth/callback', 'http://localhost:3100/auth/callback'],
+    },
+    {
+      client_id: 'nasven_site_web',
+      name: 'NASVEN Public Hub',
+      redirect_uris: ['https://www.nasven.com/auth/callback', 'http://localhost:3000/auth/callback'],
+    },
+  ];
+  for (const c of seedClients) {
+    oauthClients.set(c.client_id, {
+      id: c.client_id,
+      client_id: c.client_id,
+      client_secret_hash: null,
+      name: c.name,
+      redirect_uris: c.redirect_uris,
+      is_public: true,
+      is_active: true,
+      created_at: new Date().toISOString(),
+    });
+  }
+
   seedYagyaMockDatabase(getTable);
 }

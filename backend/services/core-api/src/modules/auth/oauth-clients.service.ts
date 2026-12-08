@@ -15,8 +15,8 @@ import { db } from '../../core/db/pool';
 import { CryptoEngine } from '../../core/security/crypto';
 import { OAuthError } from './oauth.errors';
 
-export const SUPPORTED_SCOPES = ['profile', 'email'] as const;
-export const DEFAULT_SCOPE = 'profile email';
+export const SUPPORTED_SCOPES = ['openid', 'profile', 'email'] as const;
+export const DEFAULT_SCOPE = 'openid profile email';
 
 export interface OAuthClient {
   id: string;

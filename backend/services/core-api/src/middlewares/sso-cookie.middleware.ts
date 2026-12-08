@@ -1,19 +1,56 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Universal SSO Cookie Middleware
- * Automatically attaches/clears cross-subdomain authentication cookies on *.nasven.com.
+ * Universal IdP Session Cookie Middleware
  *
- * No HttpOnly by design: the astrology/account clients read these cookies from
- * `document.cookie` to keep one session across every subdomain. See
- * core/security/sso-cookie.ts for the full rationale.
+ * Attaches and clears HttpOnly IdP session cookies (`nasven_access_token`,
+ * `nasven_refresh_token`) on the core API origin (`api.nasven.com`).
+ * Frontends authenticate exclusively via OpenID Connect (Authorization Code + PKCE)
+ * against `/api/v1/oauth/authorize`, so no frontend needs to read cookies via JS.
  */
 
 import { Context, Next } from 'hono';
 
-// The access JWT lives 2h; a 30-day cookie would only keep handing clients a
-// stale token (and made the old cross-app SSO read an expired JWT). The refresh
-// cookie keeps its long life and is what actually renews the session.
 const ACCESS_COOKIE_MAX_AGE = 7200;
+
+function cookieAttributes(c: Context): { domain: string; secure: string } {
+  const host = (c.req.header('host') || '').toLowerCase();
+  const isLoopback = host.startsWith('localhost') || host.startsWith('127.0.0.1');
+  let domain = '';
+  if (host.includes('nasven.com')) domain = '; Domain=.nasven.com';
+  else if (host.includes('navasanganakah.com')) domain = '; Domain=.navasanganakah.com';
+  return {
+    domain,
+    secure: isLoopback ? '' : '; Secure',
+  };
+}
+
+export function appendSsoCookies(c: Context, token?: string, refreshToken?: string): void {
+  const { domain, secure } = cookieAttributes(c);
+  if (token && typeof token === 'string') {
+    c.res.headers.append(
+      'Set-Cookie',
+      `nasven_access_token=${token}; Path=/; Max-Age=${ACCESS_COOKIE_MAX_AGE}; SameSite=Lax; HttpOnly${secure}${domain}`
+    );
+  }
+  if (refreshToken && typeof refreshToken === 'string') {
+    c.res.headers.append(
+      'Set-Cookie',
+      `nasven_refresh_token=${refreshToken}; Path=/; Max-Age=2592000; SameSite=Lax; HttpOnly${secure}${domain}`
+    );
+  }
+}
+
+export function clearSsoCookies(c: Context): void {
+  const { domain, secure } = cookieAttributes(c);
+  c.res.headers.append(
+    'Set-Cookie',
+    `nasven_access_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; HttpOnly${secure}${domain}`
+  );
+  c.res.headers.append(
+    'Set-Cookie',
+    `nasven_refresh_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; HttpOnly${secure}${domain}`
+  );
+}
 
 export async function ssoAttachCookieMiddleware(c: Context, next: Next): Promise<void> {
   await next();
@@ -30,24 +67,7 @@ export async function ssoAttachCookieMiddleware(c: Context, next: Next): Promise
         body?.data?.tokens?.refreshToken ||
         body?.data?.refreshToken ||
         body?.tokens?.refreshToken;
-
-      const host = c.req.header('host') || '';
-      let domain = '';
-      if (host.includes('nasven.com')) domain = '; Domain=.nasven.com';
-      else if (host.includes('navasanganakah.com')) domain = '; Domain=.navasanganakah.com';
-
-      if (token && typeof token === 'string') {
-        c.res.headers.append(
-          'Set-Cookie',
-          `nasven_access_token=${token}; Path=/; Max-Age=${ACCESS_COOKIE_MAX_AGE}; SameSite=Lax; Secure${domain}`
-        );
-      }
-      if (refreshToken && typeof refreshToken === 'string') {
-        c.res.headers.append(
-          'Set-Cookie',
-          `nasven_refresh_token=${refreshToken}; Path=/; Max-Age=2592000; SameSite=Lax; Secure${domain}`
-        );
-      }
+      appendSsoCookies(c, token, refreshToken);
     } catch {
       // Non-JSON responses safely ignored
     }
@@ -56,17 +76,5 @@ export async function ssoAttachCookieMiddleware(c: Context, next: Next): Promise
 
 export async function ssoClearCookieMiddleware(c: Context, next: Next): Promise<void> {
   await next();
-  const host = c.req.header('host') || '';
-  let domain = '';
-  if (host.includes('nasven.com')) domain = '; Domain=.nasven.com';
-  else if (host.includes('navasanganakah.com')) domain = '; Domain=.navasanganakah.com';
-
-  c.res.headers.append(
-    'Set-Cookie',
-    `nasven_access_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; Secure${domain}`
-  );
-  c.res.headers.append(
-    'Set-Cookie',
-    `nasven_refresh_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; Secure${domain}`
-  );
+  clearSsoCookies(c);
 }

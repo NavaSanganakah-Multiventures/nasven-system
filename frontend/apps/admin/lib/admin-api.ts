@@ -26,15 +26,18 @@ export async function refreshAdminToken(): Promise<string | null> {
         setAdminSession(null, null);
         return null;
       }
-      const res = await fetch(`${AUTH_BASE_URL}/refresh`, {
+      const res = await fetch(`${BASE_URL}/oauth/token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ refreshToken }),
+        body: JSON.stringify({
+          grant_type: 'refresh_token',
+          client_id: 'nasven_admin_web',
+          refresh_token: refreshToken,
+        }),
       });
       const data = await res.json().catch(() => null);
-      const newAccess = data?.data?.accessToken || data?.data?.tokens?.accessToken;
-      const newRefresh = data?.data?.refreshToken || refreshToken;
+      const newAccess = data?.access_token;
+      const newRefresh = data?.refresh_token || refreshToken;
       if (res.ok && newAccess) {
         localStorage.setItem('nasven_admin_token', newAccess);
         if (newRefresh) localStorage.setItem('nasven_admin_refresh_token', newRefresh);

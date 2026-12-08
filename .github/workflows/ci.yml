@@ -268,6 +268,12 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-worker-deploy-secrets.ts
 
+      # OpenID Connect (OIDC) Provider: Discovery, JWKS, PKCE, id_token & UserInfo.
+      - name: Execute OIDC Provider Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-oidc-provider.ts
+
       - name: Execute Mobile Offline Sync Suite
         env:
           USE_REAL_DB: 'true'
