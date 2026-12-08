@@ -137,3 +137,8 @@ curl https://api.nasven.com/health   (must be 200/UP)
 1. Merged PRs must describe what changed and what to verify in production.
 2. Breaking/risky changes are announced before merge; rollback path is stated
    in the PR description.
+3. **Mobile releases (Google Play):** every upload — closed testing included —
+   carries user-facing notes with emoji bullets in `whatsnew-hi-IN` and
+   `whatsnew-en-US` under `flutter/astrology-offline/distribution/whatsnew/`.
+   See rule 21. No upload without them; the deploy workflow rejects missing,
+   stale-length (>500 chars) or emoji-free notes.
