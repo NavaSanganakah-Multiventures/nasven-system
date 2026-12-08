@@ -16,6 +16,7 @@
     "build:node": "tsc --noEmit",
     "build:worker": "npx wrangler deploy -c infrastructure/cloudflare/wrangler.jsonc --dry-run",
     "ci:verify-db": "tsx backend/scripts/ci/verify-database-schema.ts",
+    "ci:verify-ashtakavarga": "tsx backend/scripts/ci/verify-ashtakavarga-tables.ts",
     "ci:run-migrations": "tsx backend/scripts/ci/run-migrations.ts",
     "test:vedic": "tsx backend/scripts/verify-vedic-os.ts",
     "test:observability": "tsx backend/tests/test-observability-and-webhook-retry.ts",

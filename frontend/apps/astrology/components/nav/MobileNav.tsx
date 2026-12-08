@@ -10,7 +10,7 @@ import { NAV_GROUPS, PRIMARY_LINKS, toolsByCategory } from './nav-config';
 
 export default function MobileNav({ open, onClose }: { open: boolean; onClose: () => void }) {
   const pathname = usePathname();
-  const { user, isLoggedIn, isAuthReady, isAuthChecking, logout } = useAuth();
+  const { user, isLoggedIn, logout } = useAuth();
 
   if (!open) return null;
 
@@ -50,6 +50,46 @@ export default function MobileNav({ open, onClose }: { open: boolean; onClose: (
           <Sparkles className="h-4 w-4" aria-hidden="true" /> आचार्य परामर्श बुक करें
         </Link>
         <ThemeToggle />
+      </div>
+
+      {/* Account row sits at the top of the drawer. It used to live at the
+          very bottom, under every tool group, so on a phone the login link
+          was off-screen until the whole menu was scrolled. */}
+      <div className="mb-4 flex items-center justify-between rounded-xl border border-line bg-surface/60 px-3 py-2.5 text-xs">
+        {isLoggedIn ? (
+          <>
+            <Link
+              href="/dashboard"
+              onClick={onClose}
+              className="inline-flex items-center gap-1.5 font-medium text-accent"
+            >
+              <User className="h-3.5 w-3.5" aria-hidden="true" /> {user?.name || 'डैशबोर्ड'}
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                logout();
+                onClose();
+              }}
+              className="inline-flex items-center gap-1.5 text-red-600 hover:underline dark:text-red-400"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" /> लॉगआउट
+            </button>
+          </>
+        ) : (
+          <>
+            <Link
+              href={loginHref}
+              onClick={onClose}
+              className="inline-flex items-center gap-1.5 text-slate-300 hover:text-foreground"
+            >
+              <User className="h-3.5 w-3.5 text-accent" aria-hidden="true" /> लॉगिन करें
+            </Link>
+            <Link href={registerHref} onClick={onClose} className="font-semibold text-accent">
+              निःशुल्क खाता बनाएं →
+            </Link>
+          </>
+        )}
       </div>
 
       <nav aria-label="मोबाइल नेविगेशन" className="space-y-3">
@@ -97,41 +137,6 @@ export default function MobileNav({ open, onClose }: { open: boolean; onClose: (
           </div>
         ))}
       </nav>
-
-      <div className="mt-5 flex items-center justify-between border-t border-line pt-4 text-xs">
-        {!isAuthReady || isAuthChecking ? (
-          <span aria-hidden="true" />
-        ) : isLoggedIn ? (
-          <>
-            <Link
-              href="/dashboard"
-              onClick={onClose}
-              className="inline-flex items-center gap-1.5 font-medium text-accent"
-            >
-              <User className="h-3.5 w-3.5" aria-hidden="true" /> {user?.name || 'डैशबोर्ड'}
-            </Link>
-            <button
-              type="button"
-              onClick={() => {
-                logout();
-                onClose();
-              }}
-              className="inline-flex items-center gap-1.5 text-red-600 hover:underline dark:text-red-400"
-            >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" /> लॉगआउट
-            </button>
-          </>
-        ) : (
-          <>
-            <Link href={loginHref} onClick={onClose} className="text-slate-300 hover:text-foreground">
-              लॉगिन करें
-            </Link>
-            <Link href={registerHref} onClick={onClose} className="font-semibold text-accent">
-              निःशुल्क खाता बनाएं →
-            </Link>
-          </>
-        )}
-      </div>
       </div>
     </>
   );

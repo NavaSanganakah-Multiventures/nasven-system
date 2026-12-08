@@ -41,6 +41,9 @@ jobs:
       - name: Strict TypeScript Compilation Check
         run: npx tsc --noEmit
 
+      - name: Ashtakavarga Table Invariant (BPHS 337, API = app)
+        run: npx tsx backend/scripts/ci/verify-ashtakavarga-tables.ts
+
       - name: Enforce Rule 12 Modularity (Sub-250 Lines Limit)
         run: npx tsx backend/scripts/ci/check-file-limits.ts
 
