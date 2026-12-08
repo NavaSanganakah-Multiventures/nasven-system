@@ -136,6 +136,15 @@ $fontFaceCss
   td.num { text-align: right; }
   .foot { margin-top: 6mm; border-top: 1pt solid #9A6B12; padding-top: 2.5mm; display: flex; justify-content: space-between; font-size: 8pt; color: #5E5B75; align-items: flex-end; }
   .sign-box { text-align: center; min-width: 45mm; border-top: 0.8pt dashed #9A6B12; padding-top: 1.5mm; margin-top: 6mm; }
+  @media print {
+    /* Whole tables and blocks stay on one page where possible, and a table
+       header repeats on every page — the previous printout broke sections
+       across pages with the heading stranded at the bottom of the sheet. */
+    thead { display: table-header-group; }
+    tr, .info-row, .head, .info-box, .foot { break-inside: avoid; page-break-inside: avoid; }
+    .sec-title { break-after: avoid; page-break-after: avoid; }
+    table { break-inside: auto; page-break-inside: auto; }
+  }
 </style>
 </head>
 <body>
