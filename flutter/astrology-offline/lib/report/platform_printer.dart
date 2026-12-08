@@ -13,8 +13,9 @@ class PlatformPrinter {
 
   /// Removes @font-face blocks before the HTML crosses the platform
   /// channel (embedded base64 fonts would risk the ~1MB Binder limit).
-  /// The Kotlin side re-injects the same faces from APK assets, so the
-  /// printed PDF keeps the app's typography.
+  /// The Kotlin side re-injects the same faces from APK assets as
+  /// `file:///android_asset/` URLs, so the printed PDF keeps the app's
+  /// typography without inlining megabytes of base64 into the document.
   static String _stripEmbeddedFonts(String html) =>
       html.replaceAll(RegExp(r'@font-face\{[^}]*\}'), '');
 
