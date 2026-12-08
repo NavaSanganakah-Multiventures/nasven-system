@@ -11,7 +11,7 @@ interface MockQueryResult {
 }
 
 import { seedMockDatabase } from './mock-seeds';
-import { applyLoginAttemptUpsert, applyOAuthCodeClaim, applyOtpAttemptClaim } from './mock-auth';
+import { applyLoginAttemptUpsert, applyOtpAttemptClaim, claimRowByDigest } from './mock-auth';
 
 export class MockDatabaseStore {
   private static instance: MockDatabaseStore;
@@ -166,7 +166,7 @@ export class MockDatabaseStore {
       return target ? applyOtpAttemptClaim(target, params) : { rows: [], rowCount: 0, command: 'UPDATE' };
     }
     if (tableName === 'oauth_authorization_codes' && upper.includes('CONSUMED_AT IS NULL')) {
-      return applyOAuthCodeClaim(rows, params[0]);
+      return claimRowByDigest(rows, String(params[0] ?? ''));
     }
 
     const target = rows.find((r) => params.some((p) => p !== null && p !== undefined && Object.values(r).some((v) => v === p || String(v) === String(p))));
