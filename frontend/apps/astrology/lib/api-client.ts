@@ -147,24 +147,22 @@ export const setIdToken = (token: string | null): void => {
   else lsRemove(ASTRO_ID_TOKEN_KEY);
 };
 
+// Plaintext API keys are never persisted in localStorage/cookies (CodeQL / migration 0064).
+let inMemoryApiKey: string | null = null;
+
 export const getApiKey = (): string | null => {
   if (typeof window === 'undefined') return null;
-  const stored = lsGet(API_KEY_KEY);
-  if (stored) return stored;
-  const legacy = getCookie(API_KEY_KEY);
-  if (legacy) {
-    lsSet(API_KEY_KEY, legacy);
-    clearLegacyCookie(API_KEY_KEY);
-    return legacy;
-  }
+  if (inMemoryApiKey) return inMemoryApiKey;
+  lsRemove(API_KEY_KEY);
+  clearLegacyCookie(API_KEY_KEY);
   return null;
 };
 
 export const setApiKey = (key: string | null) => {
+  inMemoryApiKey = key;
   if (typeof window === 'undefined') return;
+  lsRemove(API_KEY_KEY);
   clearLegacyCookie(API_KEY_KEY);
-  if (key) lsSet(API_KEY_KEY, key);
-  else lsRemove(API_KEY_KEY);
 };
 
 export const getStoredUser = <T>(): T | null => {

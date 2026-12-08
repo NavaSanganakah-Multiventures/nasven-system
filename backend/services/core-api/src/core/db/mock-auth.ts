@@ -53,8 +53,8 @@ export function applyOtpAttemptClaim(target: Record<string, any>, params: any[])
   };
 }
 
-export function applyOAuthCodeClaim(rows: Array<Record<string, any>>, codeHash: unknown): MockResult {
-  const target = rows.find((r) => String(r.code_hash) === String(codeHash) && !r.consumed_at);
+export function applyOAuthCodeClaim(rows: Array<Record<string, any>>, codeDigest: string): MockResult {
+  const target = rows.find((r) => String(r.code_hash) === String(codeDigest) && !r.consumed_at);
   if (!target) return { rows: [], rowCount: 0, command: 'UPDATE' };
   target.consumed_at = new Date().toISOString();
   target.updated_at = target.consumed_at;
