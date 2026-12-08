@@ -154,7 +154,7 @@ export async function completeOidcCallback(
   }
 
   try {
-    const res = await fetch('/api/v1/oauth/token', {
+    const res = await fetch(`${getOidcApiOrigin()}/api/v1/oauth/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -179,7 +179,8 @@ export async function completeOidcCallback(
       !claims ||
       claims.aud !== OIDC_CLIENT_ID ||
       claims.nonce !== tx.nonce ||
-      (typeof claims.exp === 'number' && claims.exp <= now)
+      typeof claims.exp !== 'number' ||
+      claims.exp <= now
     ) {
       clearAuthState();
       return { ok: false, message: 'OpenID id_token सत्यापन विफल रहा।' };

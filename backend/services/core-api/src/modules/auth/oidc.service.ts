@@ -31,12 +31,7 @@ export function resolveOidcIssuer(c?: Context): string {
   if (env.OIDC_ISSUER) return env.OIDC_ISSUER.replace(/\/+$/, '');
   if (!c) return 'http://127.0.0.1:3000';
   try {
-    const reqUrl = new URL(c.req.url);
-    const host = c.req.header('x-forwarded-host') || c.req.header('host') || reqUrl.host;
-    const proto =
-      c.req.header('x-forwarded-proto') ||
-      (host.startsWith('localhost') || host.startsWith('127.0.0.1') ? 'http' : reqUrl.protocol.replace(':', ''));
-    return `${proto}://${host}`.replace(/\/+$/, '');
+    return new URL(c.req.url).origin.replace(/\/+$/, '');
   } catch {
     return 'http://127.0.0.1:3000';
   }

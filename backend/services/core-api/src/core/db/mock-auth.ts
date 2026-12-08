@@ -58,5 +58,15 @@ export function applyOAuthCodeClaim(rows: Array<Record<string, any>>, codeDigest
   if (!target) return { rows: [], rowCount: 0, command: 'UPDATE' };
   target.consumed_at = new Date().toISOString();
   target.updated_at = target.consumed_at;
-  return { rows: [target], rowCount: 1, command: 'UPDATE' };
+  return {
+    rows: [
+      {
+        user_id: String(target.user_id || ''),
+        scope: String(target.scope || 'openid profile email'),
+        nonce: target.nonce ? String(target.nonce) : null,
+      },
+    ],
+    rowCount: 1,
+    command: 'UPDATE',
+  };
 }

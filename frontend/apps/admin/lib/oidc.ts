@@ -100,7 +100,7 @@ export async function completeAdminOidcCallback(
     return { ok: false, message: 'OIDC सुरक्षा state मेल नहीं खाया।' };
   }
 
-  const res = await fetch('/api/v1/oauth/token', {
+  const res = await fetch(`${getAdminOidcApiOrigin()}/api/v1/oauth/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -117,7 +117,14 @@ export async function completeAdminOidcCallback(
   }
 
   const claims = decodeClaims(String(body.id_token));
-  if (!claims || claims.aud !== ADMIN_OIDC_CLIENT_ID || claims.nonce !== tx.nonce) {
+  const now = Math.floor(Date.now() / 1000);
+  if (
+    !claims ||
+    claims.aud !== ADMIN_OIDC_CLIENT_ID ||
+    claims.nonce !== tx.nonce ||
+    typeof claims.exp !== 'number' ||
+    claims.exp <= now
+  ) {
     return { ok: false, message: 'id_token सत्यापन विफल रहा।' };
   }
 

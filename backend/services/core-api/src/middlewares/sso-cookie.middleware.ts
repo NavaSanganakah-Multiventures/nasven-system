@@ -12,14 +12,17 @@ import { Context, Next } from 'hono';
 
 const ACCESS_COOKIE_MAX_AGE = 7200;
 
+const ALLOWED_NASVEN_API_HOSTS = new Set(['api.nasven.com', 'nasven.com']);
+const ALLOWED_NAVA_API_HOSTS = new Set(['api.navasanganakah.com', 'navasanganakah.com']);
+
 function cookieAttributes(c: Context): { domain: string; secure: string } {
   const host = (c.req.header('host') || '').toLowerCase();
   const hostname = host.split(':')[0];
   const isLoopback = hostname === 'localhost' || hostname === '127.0.0.1';
   let domain = '';
-  if (hostname === 'nasven.com' || hostname.endsWith('.nasven.com')) {
+  if (ALLOWED_NASVEN_API_HOSTS.has(hostname)) {
     domain = '; Domain=.nasven.com';
-  } else if (hostname === 'navasanganakah.com' || hostname.endsWith('.navasanganakah.com')) {
+  } else if (ALLOWED_NAVA_API_HOSTS.has(hostname)) {
     domain = '; Domain=.navasanganakah.com';
   }
   return {

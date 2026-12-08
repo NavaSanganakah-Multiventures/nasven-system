@@ -146,7 +146,14 @@ export async function completeOidcCallback(
   }
 
   const claims = decodeClaims(String(body.id_token));
-  if (!claims || claims.aud !== OIDC_CLIENT_ID || claims.nonce !== tx.nonce) {
+  const now = Math.floor(Date.now() / 1000);
+  if (
+    !claims ||
+    claims.aud !== OIDC_CLIENT_ID ||
+    claims.nonce !== tx.nonce ||
+    typeof claims.exp !== 'number' ||
+    claims.exp <= now
+  ) {
     return { ok: false, message: 'id_token सत्यापन विफल रहा।' };
   }
 

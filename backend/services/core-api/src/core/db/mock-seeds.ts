@@ -129,7 +129,22 @@ export function seedMockDatabase(getTable: (tableName: string) => Map<string, an
     {
       client_id: 'nasven_site_web',
       name: 'NASVEN Public Hub',
-      redirect_uris: ['https://www.nasven.com/auth/callback', 'http://localhost:3000/auth/callback'],
+      redirect_uris: ['https://www.nasven.com/auth/callback', 'https://nasven.com/auth/callback', 'http://localhost:3000/auth/callback'],
+    },
+    {
+      client_id: 'nasven_corp_web',
+      name: 'NavaSanganakah Corporate Portal',
+      redirect_uris: ['https://www.navasanganakah.com/auth/callback', 'https://navasanganakah.com/auth/callback'],
+    },
+    {
+      client_id: 'nasven_acharya_web',
+      name: 'Acharya PDT Official Portal',
+      redirect_uris: ['https://www.acharypdt.com/auth/callback', 'https://acharypdt.com/auth/callback'],
+    },
+    {
+      client_id: 'nasven_astrology_offline',
+      name: 'NASVEN Astrology Offline Mobile',
+      redirect_uris: ['http://127.0.0.1:43821/auth/callback', 'http://localhost:43821/auth/callback'],
     },
   ];
   for (const c of seedClients) {
