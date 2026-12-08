@@ -15,13 +15,13 @@ const List<int> _varnaByRashi = <int>[
 
 // 0 चतुष्पद, 1 मनुष्य, 2 जलचर, 3 वनचर, 4 कीट.
 //
-// Vashya is taken from the janma **nakshatra pada**, exactly as the
-// avakahada chakra prints it — not from the Moon's rashi/degree. Boundary
-// nakshatras carry a pada split in the book (मृगशिरा "चतु.२ / मान.२",
-// पूर्वाषाढा "मान.१ / चतु.३", श्रवण "चतु.१ / जलच.३", धनिष्ठा
-// "जलचर / मान.२", …), and the printed split is the one used here so the
-// result always matches the book, even where a degree split would round
-// differently (e.g. श्रवण पाद 2 is चतुष्पद here, जलचर from पाद 3).
+// Vashya is keyed to the janma **nakshatra pada**, the frame the avakahada
+// chakra uses, so most entries are simply the rashi class read at pada
+// granularity (a pada never straddles a rashi boundary). The classical
+// half-sign rule for धनु / मकर splits at exactly 15° of the sign, which falls
+// *inside* पूर्वाषाढा पाद 1 and श्रवण पाद 2; those two padas are decided by
+// degree in `_vashyaClass` (the book rounds them to whole padas), and their
+// rows below only record the book's rounded value.
 const List<List<int>> _vashyaOfNakshatraPada = <List<int>>[
   <int>[0, 0, 0, 0], // अश्विनी
   <int>[0, 0, 0, 0], // भरणी

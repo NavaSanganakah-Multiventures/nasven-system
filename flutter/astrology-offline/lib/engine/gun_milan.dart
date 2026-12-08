@@ -83,7 +83,7 @@ class GunMilanEngine {
       detail: 'वर: ${_varnaName[boyVarna]} · वधू: ${_varnaName[girlVarna]}',
     ));
 
-    // 2. वश्य (2) — half-sign refined for Dhanu/Makara by Moon degree.
+    // 2. वश्य (2) — nakshatra pada, with the 15° half-sign rule for Dhanu/Makara.
     final int boyVashya = _vashyaClass(boyMoon);
     final int girlVashya = _vashyaClass(girlMoon);
     kootas.add(KootaScore(
@@ -256,15 +256,21 @@ class GunMilanEngine {
     );
   }
 
-  /// Vashya class from the Moon's **nakshatra pada**, the way the avakahada
-  /// chakra prints it. The book splits the धनु/मकर boundary nakshatras by
-  /// pada (see `_vashyaOfNakshatraPada`), so a degree split is deliberately
-  /// not used here.
+  /// वश्य class for a Moon position.
+  ///
+  /// The key is the janma **nakshatra pada** (see `_vashyaOfNakshatraPada`),
+  /// so the whole koota stays in the same nakshatra-first frame the avakahada
+  /// chakra uses. The classical half-sign rule for धनु / मकर is kept at
+  /// exactly 15° of the sign — the book rounds those two boundaries to whole
+  /// padas, but 15° actually falls *inside* पूर्वाषाढा पाद 1 and श्रवण पाद 2,
+  /// so the Moon's degree decides those two padas and the table decides every
+  /// other one.
   static int _vashyaClass(PlanetPosition moon) {
-    final int nk = moon.nakshatra;
-    if (nk < 1 || nk > 27) return 1;
+    if (moon.nakshatra < 1 || moon.nakshatra > 27) return 1;
+    if (moon.rashi == 9) return moon.degreeInRashi < 15 ? 1 : 0; // धनु
+    if (moon.rashi == 10) return moon.degreeInRashi < 15 ? 0 : 2; // मकर
     final int pada = moon.pada.clamp(1, 4);
-    return _vashyaOfNakshatraPada[nk - 1][pada - 1];
+    return _vashyaOfNakshatraPada[moon.nakshatra - 1][pada - 1];
   }
 
   /// Fractional vashya matrix [groom class][bride class], as printed in the
@@ -385,12 +391,10 @@ class GunMilanEngine {
     return _varnaName[_varnaByRashi[rashi - 1]];
   }
 
-  /// Vashya of a nakshatra pada (1..27, 1..4). Public for tests and UI.
-  static String vashyaNameForNakshatraPada(int nakshatra, int pada) {
-    if (nakshatra < 1 || nakshatra > 27) return '—';
-    final int p = pada.clamp(1, 4);
-    return _vashyaName[_vashyaOfNakshatraPada[nakshatra - 1][p - 1]];
-  }
+  /// वश्य name for a Moon position — nakshatra pada plus the 15° half-sign
+  /// rule for धनु/मकर. Public for tests and UI.
+  static String vashyaName(PlanetPosition moon) =>
+      _vashyaName[_vashyaClass(moon)];
 
   /// Gana of a nakshatra, 1..27. Public for tests.
   static String ganaNameForNakshatra(int nakshatra) {
