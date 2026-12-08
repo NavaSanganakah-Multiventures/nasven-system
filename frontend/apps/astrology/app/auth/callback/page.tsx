@@ -1,12 +1,18 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { completeOidcCallback } from '@/lib/oidc';
 import { useAuth } from '@/components/AuthProvider';
 
+function safeLocalPath(raw: string): string {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/dashboard';
+  return raw;
+}
+
 function CallbackInner() {
+  const router = useRouter();
   const params = useSearchParams();
   const { refreshUser } = useAuth();
   const [error, setError] = useState<string | null>(null);
@@ -17,7 +23,7 @@ function CallbackInner() {
       if (!active) return;
       if (result.ok) {
         await refreshUser();
-        window.location.replace(result.next);
+        router.replace(safeLocalPath(result.next));
       } else {
         setError(result.message);
       }
@@ -25,7 +31,7 @@ function CallbackInner() {
     return () => {
       active = false;
     };
-  }, [params, refreshUser]);
+  }, [params, refreshUser, router]);
 
   if (error) {
     return (

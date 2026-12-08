@@ -14,10 +14,14 @@ const ACCESS_COOKIE_MAX_AGE = 7200;
 
 function cookieAttributes(c: Context): { domain: string; secure: string } {
   const host = (c.req.header('host') || '').toLowerCase();
-  const isLoopback = host.startsWith('localhost') || host.startsWith('127.0.0.1');
+  const hostname = host.split(':')[0];
+  const isLoopback = hostname === 'localhost' || hostname === '127.0.0.1';
   let domain = '';
-  if (host.includes('nasven.com')) domain = '; Domain=.nasven.com';
-  else if (host.includes('navasanganakah.com')) domain = '; Domain=.navasanganakah.com';
+  if (hostname === 'nasven.com' || hostname.endsWith('.nasven.com')) {
+    domain = '; Domain=.nasven.com';
+  } else if (hostname === 'navasanganakah.com' || hostname.endsWith('.navasanganakah.com')) {
+    domain = '; Domain=.navasanganakah.com';
+  }
   return {
     domain,
     secure: isLoopback ? '' : '; Secure',

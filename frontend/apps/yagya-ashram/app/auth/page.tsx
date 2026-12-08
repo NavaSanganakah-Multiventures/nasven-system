@@ -5,18 +5,35 @@
  * Yagya Ashram Sovereign Portal — OpenID Connect (OIDC) Entry & Session Status
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { Flame, ShieldCheck, ArrowRight, LogOut, UserCheck } from 'lucide-react';
 import { getStoredOidcUser, logoutOidc, startOidcLogin, type OidcUser } from '@/lib/oidc';
 
-export default function AuthPage() {
-  const [user, setUser] = useState<OidcUser | null>(null);
-  const [busy, setBusy] = useState(false);
+const emptySubscribe = () => () => {};
+let cachedRawUser: string | null | undefined;
+let cachedParsedUser: OidcUser | null = null;
 
-  useEffect(() => {
-    setUser(getStoredOidcUser());
-  }, []);
+function subscribeStorage(cb: () => void) {
+  if (typeof window === 'undefined') return () => {};
+  window.addEventListener('storage', cb);
+  return () => window.removeEventListener('storage', cb);
+}
+
+function getClientUserSnapshot(): OidcUser | null {
+  if (typeof window === 'undefined') return null;
+  const user = getStoredOidcUser();
+  const raw = user ? JSON.stringify(user) : null;
+  if (raw === cachedRawUser) return cachedParsedUser;
+  cachedRawUser = raw;
+  cachedParsedUser = user;
+  return cachedParsedUser;
+}
+
+export default function AuthPage() {
+  const isMounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const user = useSyncExternalStore(subscribeStorage, getClientUserSnapshot, () => null);
+  const [busy, setBusy] = useState(false);
 
   const handleLogin = async (mode: 'login' | 'register') => {
     setBusy(true);
@@ -50,7 +67,7 @@ export default function AuthPage() {
             </p>
           </div>
 
-          {user ? (
+          {isMounted && user ? (
             <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5 space-y-3 text-center">
               <UserCheck className="w-8 h-8 text-emerald-400 mx-auto" />
               <p className="text-sm font-semibold text-white">स्वागत है, {user.name} जी</p>
