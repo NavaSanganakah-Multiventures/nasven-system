@@ -33,8 +33,9 @@ class MainActivity : FlutterActivity() {
                     "printHtml" -> {
                         val html = call.argument<String>("html") ?: ""
                         val title = call.argument<String>("title") ?: "NASVEN_Kundali"
-                        bridge.print(html, title)
-                        result.success(true)
+                        // The bridge answers true only once the print
+                        // service accepted the job, false when it could not.
+                        bridge.print(html, title, result)
                     }
                     "sharePdf" -> {
                         val html = call.argument<String>("html") ?: ""

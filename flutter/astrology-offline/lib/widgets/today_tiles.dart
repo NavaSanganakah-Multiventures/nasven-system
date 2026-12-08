@@ -126,7 +126,8 @@ Widget _avatarTile(UpcomingBirthday b, ColorScheme colors, String? heroTag) {
       color: colors.primary.withValues(alpha: 0.10),
       shape: BoxShape.circle,
     ),
-    child: Text(b.clientName.characters.first,
+    child: Text(
+        b.clientName.isEmpty ? 'ज' : b.clientName.characters.first,
         style: AppType.text.titleMedium?.copyWith(color: colors.primary)),
   );
   if (heroTag == null) return box;

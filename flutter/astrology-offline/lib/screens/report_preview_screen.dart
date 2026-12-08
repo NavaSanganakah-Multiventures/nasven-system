@@ -28,6 +28,7 @@ class ReportPreviewScreen extends StatefulWidget {
 
 class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
   bool _loading = true;
+  bool _busy = false;
   String? _error;
   String? _html;
   AstrologerProfile? _profile;
@@ -95,6 +96,10 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
           _html = html;
         });
       }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'रिपोर्ट नहीं बन सकी: $error');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -132,53 +137,79 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
     return sb.toString();
   }
 
-  Future<void> _handlePrint() async {
-    final html = _html;
-    if (html == null) return;
+  /// Runs one output action at a time and always clears the busy flag, so a
+  /// failed render cannot leave the buttons dead.
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
-    final printed = await PlatformPrinter.printHtml(html, title: _fileBase);
+  Future<void> _handlePrint() => _run(() async {
+        final html = _html;
+        if (html == null) return;
+        final printed = await PlatformPrinter.printHtml(html, title: _fileBase);
+        if (!printed && mounted) {
+          await _saveHtmlFallback(html);
+        }
+      });
 
-    if (!printed && mounted) {
+  Future<void> _saveHtmlFallback(String html) async {
+    try {
       final path = await PlatformPrinter.saveHtmlToFile(
         html: html,
         filename: _fileBase,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text('प्रिंटर उपलब्ध नहीं है। HTML सहेजा गया: $path')),
+        SnackBar(content: Text('प्रिंटर उपलब्ध नहीं है। HTML सहेजा गया: $path')),
       );
-    }
-  }
-
-  Future<void> _handleSharePdf() async {
-    final html = _html;
-    if (html == null) return;
-
-    final shared =
-        await PlatformPrinter.sharePdf(html: html, filename: _fileBase);
-    if (!mounted) return;
-    if (!shared) {
+    } catch (error) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('PDF शेयर नहीं हो सका')),
+        SnackBar(content: Text('प्रिंट नहीं हो सका: $error')),
       );
     }
   }
 
-  Future<void> _handleSaveHtml() async {
-    final html = _html;
-    if (html == null) return;
+  Future<void> _handleSharePdf() => _run(() async {
+        final html = _html;
+        if (html == null) return;
+        final shared =
+            await PlatformPrinter.sharePdf(html: html, filename: _fileBase);
+        if (!mounted) return;
+        if (!shared) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('PDF नहीं बन सका — दोबारा प्रयास करें')),
+          );
+        }
+      });
 
-    final path = await PlatformPrinter.saveHtmlToFile(
-      html: html,
-      filename: _fileBase,
-    );
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('HTML रिपोर्ट सहेजी गई:\n$path')),
-      );
-    }
-  }
+  Future<void> _handleSaveHtml() => _run(() async {
+        final html = _html;
+        if (html == null) return;
+        try {
+          final path = await PlatformPrinter.saveHtmlToFile(
+            html: html,
+            filename: _fileBase,
+          );
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('HTML रिपोर्ट सहेजी गई:\n$path')),
+            );
+          }
+        } catch (error) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('HTML सहेजी नहीं जा सकी: $error')),
+            );
+          }
+        }
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -247,6 +278,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
         onPrint: _handlePrint,
         onSharePdf: _handleSharePdf,
         onSaveHtml: _handleSaveHtml,
+        enabled: !_busy,
       );
 
   /// The actual report HTML in a WebView — what the PDF will look like,

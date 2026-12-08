@@ -14,9 +14,15 @@ class ReportFileName {
         .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}\s-]', unicode: true), '')
         .replaceAll(RegExp(r'\s+'), '_');
     final base = cleaned.isEmpty ? 'Jataka' : cleaned;
+    // Keep the whole path under file-system limits even for a very long name
+    // (Devanagari is up to 3 bytes per code point, NAME_MAX is bytes).
+    const int maxBase = 60;
+    final String safeBase = base.runes.length <= maxBase
+        ? base
+        : String.fromCharCodes(base.runes.take(maxBase));
     final stamp = '${on.year}'
         '${on.month.toString().padLeft(2, '0')}'
         '${on.day.toString().padLeft(2, '0')}';
-    return 'NASVEN_Kundali_${base}_$stamp';
+    return 'NASVEN_Kundali_${safeBase}_$stamp';
   }
 }

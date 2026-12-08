@@ -47,19 +47,16 @@ object PdfPrintHelper {
                         object : PrintDocumentAdapter.WriteResultCallback() {
                             override fun onWriteFinished(completed: Array<out PageRange>) {
                                 Log.d(TAG, "Wrote ${completed.size} page range(s), ${file.length()} bytes")
-                                adapter.onFinish()
                                 onSuccess()
                             }
 
                             override fun onWriteFailed(error: CharSequence?) {
                                 Log.w(TAG, "Write failed: $error")
-                                adapter.onFinish()
                                 onError()
                             }
 
                             override fun onWriteCancelled() {
                                 Log.w(TAG, "Write cancelled")
-                                adapter.onFinish()
                                 onError()
                             }
                         },
@@ -68,12 +65,10 @@ object PdfPrintHelper {
 
                 override fun onLayoutFailed(error: CharSequence?) {
                     Log.w(TAG, "Layout failed: $error")
-                    adapter.onFinish()
                     onError()
                 }
 
                 override fun onLayoutCancelled() {
-                    adapter.onFinish()
                     onError()
                 }
             },

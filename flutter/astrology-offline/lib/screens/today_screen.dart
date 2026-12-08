@@ -38,7 +38,8 @@ class TodayScreen extends StatefulWidget {
   State<TodayScreen> createState() => _TodayScreenState();
 }
 
-class _TodayScreenState extends State<TodayScreen> {
+class _TodayScreenState extends State<TodayScreen>
+    with WidgetsBindingObserver {
   final ClientRepository _clients = ClientRepository();
 
   TodaySummary? _summary;
@@ -64,7 +65,28 @@ class _TodayScreenState extends State<TodayScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// A long background (overnight) leaves the "आज / अभी" card stale; reload
+  /// without a spinner as soon as the app comes back on a new day.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final TodaySummary? s = _summary;
+    final DateTime now = DateTime.now();
+    final bool stale = s == null ||
+        s.date.year != now.year ||
+        s.date.month != now.month ||
+        s.date.day != now.day;
+    if (stale) _load(showSpinner: false);
   }
 
   @override
