@@ -52,3 +52,21 @@ export function applyOtpAttemptClaim(target: Record<string, any>, params: any[])
     command: 'UPDATE',
   };
 }
+
+export function claimRowByDigest(rows: Array<Record<string, any>>, digest: string): MockResult {
+  const target = rows.find((r) => String(r.code_hash) === String(digest) && !r.consumed_at);
+  if (!target) return { rows: [], rowCount: 0, command: 'UPDATE' };
+  target.consumed_at = new Date().toISOString();
+  target.updated_at = target.consumed_at;
+  return {
+    rows: [
+      {
+        user_id: String(target.user_id || ''),
+        scope: String(target.scope || 'openid profile email'),
+        nonce: target.nonce ? String(target.nonce) : null,
+      },
+    ],
+    rowCount: 1,
+    command: 'UPDATE',
+  };
+}

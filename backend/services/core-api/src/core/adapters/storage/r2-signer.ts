@@ -24,7 +24,8 @@ export interface R2Credentials {
 const EMPTY_PAYLOAD_HASH = createHash('sha256').update('').digest('hex');
 
 export function sha256Hex(data: string | Uint8Array): string {
-  return createHash('sha256').update(data).digest('hex');
+  // AWS SigV4 canonical/payload hash (not used for human passwords).
+  return createHash('sha256').update(data).digest('hex'); // codeql[js/insufficient-password-hash]
 }
 
 function hmac(key: Buffer | string, data: string): Buffer {

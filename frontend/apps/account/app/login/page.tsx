@@ -36,6 +36,7 @@ function LoginForm() {
 
   const clientId = params.get('client_id');
   const redirectUri = safeRedirectUri(params.get('redirect_uri'));
+  const forceLogin = params.get('prompt') === 'login';
 
   // The query value is known on the server too, so it seeds state and the first
   // render matches the prerendered HTML. A value remembered while moving
@@ -76,6 +77,7 @@ function LoginForm() {
   // straight to the app that handed off here, or show the signed-in screen.
   // A failed probe just falls through to the form below.
   useEffect(() => {
+    if (forceLogin) return;
     let active = true;
     getJson('/api/v1/auth/me')
       .then(() => {
@@ -93,7 +95,7 @@ function LoginForm() {
     return () => {
       active = false;
     };
-  }, [returnTo]);
+  }, [returnTo, forceLogin]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();

@@ -1,44 +1,67 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * OAuth 2.0 authorize & token endpoints.
- *
- * The unauthenticated browser is sent to the account console with `return_to`
- * pointing back at the full authorize URL, so state, PKCE and scope survive the
- * login round-trip. An invalid client or unregistered redirect URI never
- * redirects: it is refused as JSON, which is what stops this endpoint from
- * becoming an open redirect.
+ * OAuth 2.0 & OpenID Connect (OIDC) authorize & token endpoints.
  */
 
 import { Context } from 'hono';
 import { CryptoEngine } from '../../core/security/crypto';
 import { checkUserSession } from '../../middlewares/session-guard';
 import { readAccessToken } from '../../middlewares/auth.middleware';
+import { appendSsoCookies } from '../../middlewares/sso-cookie.middleware';
 import { extractClientContext } from '../../core/security/client-context';
 import { env } from '../../core/config/env';
 import { logger, sanitizeLogError } from '../../core/observability/logger';
+import { AuthService } from './auth.service';
 import { OAuthError, oauthErrorBody } from './oauth.errors';
 import { OAuthAuthorizeService } from './oauth-authorize.service';
 import { OAuthTokenService } from './oauth-token.service';
+import { resolveOidcIssuer } from './oidc.service';
 import { withQuery } from './oauth.shared';
+
+function readCookie(c: Context, name: string): string | null {
+  const cookie = c.req.header('cookie') || '';
+  const match = cookie.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1].trim());
+  } catch {
+    return match[1].trim();
+  }
+}
 
 async function verifiedUserId(c: Context): Promise<string | null> {
   const token = readAccessToken(c);
-  if (!token) return null;
+  if (token) {
+    try {
+      const payload = CryptoEngine.verifyAccessToken(token);
+      const session = await checkUserSession(payload);
+      if (session.ok) return payload.userId;
+    } catch {
+      // Access token expired/invalid — fall through to refresh cookie check.
+    }
+  }
+
+  const refreshToken = readCookie(c, 'nasven_refresh_token');
+  if (!refreshToken) return null;
   try {
-    const payload = CryptoEngine.verifyAccessToken(token);
-    const session = await checkUserSession(payload);
-    return session.ok ? payload.userId : null;
+    const refreshed = await AuthService.refreshAccessToken(refreshToken);
+    const payload = CryptoEngine.verifyAccessToken(refreshed.accessToken);
+    appendSsoCookies(c, refreshed.accessToken, refreshed.refreshToken);
+    return payload.userId;
   } catch {
-    // Missing, expired, forged or revoked: all mean "log in again".
     return null;
   }
 }
 
-function loginUrl(c: Context): string {
+function loginUrl(c: Context, forceLogin = false): string {
   const login = new URL(env.ACCOUNT_LOGIN_URL);
   login.searchParams.set('client_id', c.req.query('client_id') || '');
   login.searchParams.set('redirect_uri', c.req.query('redirect_uri') || '');
-  login.searchParams.set('return_to', new URL(c.req.url).toString());
+  if (forceLogin) login.searchParams.set('prompt', 'login');
+  const returnUrl = new URL(c.req.url);
+  // Drop prompt=login on return_to so completing login doesn't re-prompt endlessly.
+  returnUrl.searchParams.delete('prompt');
+  login.searchParams.set('return_to', returnUrl.toString());
   return login.toString();
 }
 
@@ -85,6 +108,8 @@ export class OAuthController {
         redirectUri: c.req.query('redirect_uri'),
         state: c.req.query('state'),
         scope: c.req.query('scope'),
+        nonce: c.req.query('nonce'),
+        prompt: c.req.query('prompt'),
         codeChallenge: c.req.query('code_challenge'),
         codeChallengeMethod: c.req.query('code_challenge_method'),
       });
@@ -92,8 +117,20 @@ export class OAuthController {
       return failure(c, err);
     }
 
+    if (request.prompt === 'login') {
+      return c.redirect(loginUrl(c, true), 302);
+    }
+
     const userId = await verifiedUserId(c);
-    if (!userId) return c.redirect(loginUrl(c), 302);
+    if (!userId) {
+      if (request.prompt === 'none') {
+        return c.redirect(
+          withQuery(request.redirectUri, { error: 'login_required', state: request.state }),
+          302
+        );
+      }
+      return c.redirect(loginUrl(c), 302);
+    }
 
     try {
       return c.redirect(await OAuthAuthorizeService.issueCode(userId, request), 302);
@@ -112,10 +149,13 @@ export class OAuthController {
         {
           grantType: body.grant_type ?? body.grantType,
           code: body.code,
+          refreshToken: body.refresh_token ?? body.refreshToken,
           clientId: body.client_id ?? body.clientId,
           clientSecret: body.client_secret ?? body.clientSecret,
           redirectUri: body.redirect_uri ?? body.redirectUri,
           codeVerifier: body.code_verifier ?? body.codeVerifier,
+          scope: body.scope,
+          issuer: resolveOidcIssuer(c),
         },
         extractClientContext(c)
       );

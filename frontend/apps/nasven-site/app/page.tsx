@@ -12,25 +12,10 @@ import { VisionModal } from '@/components/VisionModal';
 import { ProjectDetailModal } from '@/components/ProjectDetailModal';
 import { LegalModal } from '@/components/LegalModal';
 import { EcosystemProject } from '@/components/types';
-
-/**
- * Sign-in on the marketing site is a hand-off, not a second identity system.
- *
- * This site used to run its own email-OTP flow against `/api/v1/public/auth/otp`
- * and label the result "universal SSO". That endpoint only proves the email
- * address and writes a token nothing else reads, so the visitor was never
- * signed in anywhere. The one place that can create a real NASVEN session is
- * the account app, so the button now goes there with a return path.
- */
-const ACCOUNT_URL =
-  process.env.NEXT_PUBLIC_ACCOUNT_URL || 'https://account.nasven.com';
+import { startSiteOidcLogin } from '@/lib/oidc';
 
 function goToLogin() {
-  if (typeof window === 'undefined') return;
-  const returnTo = `${window.location.origin}${window.location.pathname}`;
-  window.location.assign(
-    `${ACCOUNT_URL}/login?return_to=${encodeURIComponent(returnTo)}`,
-  );
+  void startSiteOidcLogin();
 }
 
 export default function NasvenHomePage() {

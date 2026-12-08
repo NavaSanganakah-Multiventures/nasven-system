@@ -13,7 +13,6 @@ import {
 } from 'react';
 import {
   AUTH_EVENT,
-  buildLoginUrl,
   getAccessToken,
   getRefreshToken,
   getStoredUser,
@@ -21,6 +20,7 @@ import {
   setApiKey,
   refreshAuthSession,
 } from '@/lib/api-client';
+import { buildOidcLogoutUrl } from '@/lib/oidc';
 import { logout as doLogout, fetchMe } from '@/lib/auth';
 import type { AuthUser } from '@/lib/types';
 
@@ -154,15 +154,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     setUser(null);
     setIsLoggedIn(false);
-    // Clear storage before navigating: the revoke request is best-effort and
-    // must never keep the person on a protected page (that was the logout bug
-    // on /dashboard — the page stayed until a manual reload).
     void doLogout();
     if (typeof window !== 'undefined') {
-      // The login screen itself lives on the account app now; return to the
-      // astrology home after any subsequent login instead of stranding the
-      // person on the account app's signed-in screen.
-      window.location.replace(buildLoginUrl('/', 'logged_out'));
+      window.location.replace(buildOidcLogoutUrl('/'));
     }
   }, []);
 

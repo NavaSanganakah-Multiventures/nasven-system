@@ -12,6 +12,7 @@ import { metricsHandler } from './core/observability/metrics.handler';
 import { authRouter } from './modules/auth/auth.routes';
 import { adminAuthRouter } from './modules/auth/admin-auth.routes';
 import { oauthRouter } from './modules/auth/oauth.routes';
+import { OidcController } from './modules/auth/oidc.controller';
 import { storageRouter } from './modules/storage/storage.routes';
 import { jobsRouter } from './modules/jobs/jobs.routes';
 import { aiRouter } from './modules/ai/ai.routes';
@@ -38,6 +39,10 @@ app.use('*', observabilityMiddleware);
 
 // Prometheus scrape endpoint (loopback / METRICS_TOKEN only — see metrics.handler.ts)
 app.get('/metrics', metricsHandler);
+
+// OpenID Connect Discovery & JWKS (RFC 8414 / OIDC Discovery 1.0)
+app.get('/.well-known/openid-configuration', OidcController.discovery);
+app.get('/.well-known/jwks.json', OidcController.jwks);
 
 // Corporate & System Root Health Endpoint
 app.get('/', (c) => {

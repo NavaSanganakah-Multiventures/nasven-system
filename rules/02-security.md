@@ -49,7 +49,7 @@
    - Token Refresh: `POST /api/v1/auth/refresh`
    - Session Revocation: `POST /api/v1/auth/logout`
    App-specific auth routes (`/astrology/auth/login`, `/lms/register`) are prohibited.
-4. **Zero-Click Cross-Subdomain SSO:** Every portal under `*.nasven.com` must support automatic session detection via root shared cookie `Domain=.nasven.com` and unified storage key `nasven_access_token`. A user logged into any portal is automatically recognized across all portals.
+4. **OpenID Connect (OIDC) Unified SSO:** Every portal (`astrology`, `yagya-ashram`, `admin`, `nasven-site`, and mobile sync clients) authenticates exclusively via **OpenID Connect 1.0 (Authorization Code + PKCE S256)** against `/api/v1/oauth/authorize`, `/api/v1/oauth/token`, and `/api/v1/oauth/userinfo`, with `account.nasven.com` as the sole login/2FA/registration UI and `HttpOnly` IdP session cookies scoped to the central auth gateway. Direct password collection or JS-readable cross-subdomain token cookies in client apps are prohibited.
 5. Master admin password is random per VPS and rotated by system script 0006; demo/corporate seed accounts are locked in production.
 6. JWTs: short-lived access (15m) + refresh tokens in DB; secrets >= 32 bytes.
 7. Superadmin-only routes (hosting panel, migrations, tenants) require OWNER role; unauthenticated access must 401, forbidden 403.

@@ -134,6 +134,16 @@ export function clearAdminSession(): void {
     ...(refreshToken ? { body: JSON.stringify({ refreshToken }) } : {}),
   }).catch(() => {});
   setAdminSession(null, null);
+  const host = window.location.hostname;
+  const apiOrigin =
+    host === 'localhost'
+      ? 'http://localhost:3000'
+      : host === '127.0.0.1'
+        ? 'http://127.0.0.1:3000'
+        : 'https://api.nasven.com';
+  window.location.assign(
+    `${apiOrigin}/api/v1/oauth/logout?post_logout_redirect_uri=${encodeURIComponent(window.location.origin + '/')}`
+  );
 }
 
 export function useAdminSession() {

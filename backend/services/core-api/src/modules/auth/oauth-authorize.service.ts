@@ -25,6 +25,8 @@ export interface AuthorizeInput {
   redirectUri?: string;
   state?: string;
   scope?: string;
+  nonce?: string;
+  prompt?: string;
   codeChallenge?: string;
   codeChallengeMethod?: string;
 }
@@ -34,6 +36,8 @@ export interface AuthorizeRequest {
   redirectUri: string;
   scope: string;
   state?: string;
+  nonce?: string;
+  prompt?: 'login' | 'none';
   codeChallenge?: string;
   codeChallengeMethod?: string;
 }
@@ -48,6 +52,10 @@ export class OAuthAuthorizeService {
     const client = await OAuthClientService.requireActive(clientId);
     const redirectUri = OAuthClientService.resolveRedirectUri(client, input.redirectUri);
     const state = typeof input.state === 'string' ? input.state.slice(0, MAX_STATE_LENGTH) : undefined;
+    const rawNonce = typeof input.nonce === 'string' ? input.nonce.trim() : '';
+    const nonce = rawNonce ? rawNonce.slice(0, 256) : undefined;
+    const rawPrompt = typeof input.prompt === 'string' ? input.prompt.trim() : '';
+    const prompt = rawPrompt === 'login' || rawPrompt === 'none' ? rawPrompt : undefined;
 
     if (input.responseType !== 'code') {
       throw new OAuthError(
@@ -89,6 +97,8 @@ export class OAuthAuthorizeService {
       redirectUri,
       scope,
       state,
+      nonce,
+      prompt,
       codeChallenge: codeChallenge || undefined,
       codeChallengeMethod: codeChallenge ? 'S256' : undefined,
     };
@@ -111,14 +121,15 @@ export class OAuthAuthorizeService {
     const rawCode = CryptoEngine.generateSecureToken(32);
     await db.query(
       `INSERT INTO oauth_authorization_codes
-       (code_hash, client_id, user_id, redirect_uri, scope, code_challenge, code_challenge_method, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+       (code_hash, client_id, user_id, redirect_uri, scope, nonce, code_challenge, code_challenge_method, expires_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [
         CryptoEngine.sha256(rawCode),
         request.client.client_id,
         userId,
         request.redirectUri,
         request.scope,
+        request.nonce || null,
         request.codeChallenge || null,
         request.codeChallengeMethod || null,
         new Date(Date.now() + AUTHORIZATION_CODE_TTL_MS),

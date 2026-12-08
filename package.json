@@ -30,6 +30,7 @@
     "test:ai-providers": "tsx backend/tests/test-ai-providers.ts",
     "test:email-verification": "tsx backend/tests/test-email-verification.ts",
     "test:oauth-authorization-code": "tsx backend/tests/test-oauth-authorization-code.ts",
+    "test:oidc": "tsx backend/tests/test-oidc-provider.ts",
     "test:astrology-consultations": "tsx backend/tests/test-astrology-consultations.ts",
     "test:astrology-kundli-varga": "tsx backend/tests/test-astrology-kundli-and-varga.ts",
     "lint": "eslint .",

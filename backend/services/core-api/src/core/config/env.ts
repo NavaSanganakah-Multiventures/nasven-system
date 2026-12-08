@@ -203,12 +203,15 @@ export const env = {
   SMTP_FROM_EMAIL: process.env.SMTP_FROM_EMAIL || 'info@navasanganakah.com',
   SMTP_FROM_NAME: 'NAVASANGANAKAH MULTIVENTURES (NASVEN)',
 
-  // Login console used when /oauth/authorize has no session yet.
+  // Login console & OpenID Connect (OIDC) provider settings
   ACCOUNT_LOGIN_URL:
     (process.env.ACCOUNT_LOGIN_URL || '').trim() ||
     (process.env.NODE_ENV === 'production'
       ? 'https://account.nasven.com/login'
       : 'http://localhost:3108/login'),
+  OIDC_ISSUER: (process.env.OIDC_ISSUER || (process.env.NODE_ENV === 'production' ? 'https://api.nasven.com' : '')).trim(),
+  OIDC_PRIVATE_KEY: (process.env.OIDC_PRIVATE_KEY || '').replace(/\\n/g, '\n').trim(),
+  OIDC_KEY_ID: (process.env.OIDC_KEY_ID || 'nasven-oidc-1').trim(),
 
   // CORS Origins
   ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS
@@ -227,21 +230,13 @@ export const env = {
     : [],
   ADMIN_EMERGENCY_KEY: process.env.ADMIN_EMERGENCY_KEY || '',
 
-  // Legacy Client Portal credential key — retained only for env compatibility (portal retired in D3)
-  // Master key for AES-256-GCM at rest. Generate with 'openssl rand -hex 32'
-  // and keep it ONLY in the root-owned VPS .env (chmod 600).
+  // Legacy Portal key compatibility (portal retired in D3)
   get PORTAL_ENCRYPTION_KEY(): string {
-    return resolveSecret(
-      'PORTAL_ENCRYPTION_KEY',
-      'dev-only-portal-encryption-key-change-me',
-      32
-    );
+    return resolveSecret('PORTAL_ENCRYPTION_KEY', 'dev-only-portal-encryption-key-change-me', 32);
   },
-  // Previous generation, read-only, used only while a rotation is in flight.
   get PORTAL_ENCRYPTION_KEY_PREVIOUS(): string {
     return (process.env.PORTAL_ENCRYPTION_KEY_PREVIOUS || '').trim();
   },
-  // Read on every access so a rotation takes effect without a restart.
   get PORTAL_ENCRYPTION_KEY_VERSION(): number {
     const version = Number(process.env.PORTAL_ENCRYPTION_KEY_VERSION || 1);
     return Number.isInteger(version) && version > 0 ? version : 1;

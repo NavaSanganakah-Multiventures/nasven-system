@@ -247,7 +247,12 @@ async function main() {
   const verifier = crypto.randomBytes(40).toString('base64url');
   const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
   const pkceAuthorize = await req(
-    authorizeQuery(publicId, redirectUri, { code_challenge: challenge, code_challenge_method: 'S256' }),
+    authorizeQuery(publicId, redirectUri, {
+      scope: 'openid profile email',
+      nonce: 'realdb-nonce-1',
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+    }),
     { token: user.token }
   );
   const pkceCode = codeFromLocation(pkceAuthorize.location);
@@ -272,7 +277,15 @@ async function main() {
   assert(badVerifier.status === 400 && badVerifier.json?.error === 'invalid_grant', 'Wrong code_verifier is refused');
 
   const publicToken = await pkceExchange(verifier);
-  assert(publicToken.status === 200 && Boolean(publicToken.json?.access_token), 'Correct PKCE verifier returns a token');
+  assert(
+    publicToken.status === 200 && Boolean(publicToken.json?.access_token) && Boolean(publicToken.json?.id_token),
+    'Correct PKCE verifier returns access_token and OIDC id_token'
+  );
+  const userinfo = await req('/oauth/userinfo', { token: publicToken.json?.access_token });
+  assert(
+    userinfo.status === 200 && userinfo.json?.email === user.email,
+    '/oauth/userinfo returns OIDC user claims'
+  );
 
   // 5. Deactivation is immediate
   const doomed = await req('/admin/auth/oauth/clients', {

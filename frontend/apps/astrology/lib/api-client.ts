@@ -70,24 +70,15 @@ function lsRemove(key: string): void {
   }
 }
 
-// Unified storage keys across NASVEN apps
+// Storage keys scoped to @nasven/astrology's own OIDC tokens
 const NASVEN_ACCESS_TOKEN_KEY = 'nasven_access_token';
 const NASVEN_REFRESH_TOKEN_KEY = 'nasven_refresh_token';
 const ASTRO_ACCESS_TOKEN_KEY = 'astrology_nasa_access_token';
 const ASTRO_REFRESH_TOKEN_KEY = 'astrology_nasa_refresh_token';
+const ASTRO_ID_TOKEN_KEY = 'astrology_nasa_id_token';
 const USER_KEY = 'astrology_nasa_user';
 const API_KEY_KEY = 'astrology_nasa_api_key';
-
-// ---------------------------------------------------------------------------
-// Cross-Subdomain SSO Cookie Utilities (*.nasven.com, *.navasanganakah.com)
-// ---------------------------------------------------------------------------
-export function getCookieDomain(): string {
-  if (typeof window === 'undefined') return '';
-  const hostname = window.location.hostname;
-  if (hostname.endsWith('.nasven.com') || hostname === 'nasven.com') return '.nasven.com';
-  if (hostname.endsWith('.navasanganakah.com') || hostname === 'navasanganakah.com') return '.navasanganakah.com';
-  return '';
-}
+const OIDC_CLIENT_ID = process.env.NEXT_PUBLIC_OIDC_CLIENT_ID || 'nasven_astrology_web';
 
 export function getCookie(name: string): string | null {
   if (typeof window === 'undefined') return null;
@@ -99,110 +90,79 @@ export function getCookie(name: string): string | null {
   }
 }
 
-export function setCookie(name: string, value: string, days = 30): void {
+function clearLegacyCookie(name: string): void {
   if (typeof window === 'undefined') return;
-  const domain = getCookieDomain();
-  const domainStr = domain ? `; domain=${domain}` : '';
-  const expires = new Date(Date.now() + days * 864e5).toUTCString();
-  const secureStr = window.location.protocol === 'https:' ? '; Secure' : '';
   try {
-    document.cookie = `${name}=${encodeURIComponent(value)}; path=/; expires=${expires}; SameSite=Lax${domainStr}${secureStr}`;
+    document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`;
   } catch {
-    /* cookies blocked by the browser */
-  }
-}
-
-export function clearCookie(name: string): void {
-  if (typeof window === 'undefined') return;
-  const domain = getCookieDomain();
-  const domainStr = domain ? `; domain=${domain}` : '';
-  try {
-    document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax${domainStr}`;
-  } catch {
-    /* cookies blocked by the browser */
+    /* ignore */
   }
 }
 
 // ---------------------------------------------------------------------------
-// Auth state storage (Unified SSO)
+// Auth state storage (Pure OpenID Connect tokens)
 // ---------------------------------------------------------------------------
 export const getAccessToken = (): string | null => {
   if (typeof window === 'undefined') return null;
-  // The .nasven.com cookie is the cross-app source of truth. Another app may
-  // have signed in or refreshed since this app last mirrored a token into
-  // localStorage; reading localStorage first handed the API a stale token right
-  // after a handoff and the app looked logged out. Prefer the cookie, and keep
-  // the local mirror in sync for the cookie-less case (blocked storage/webview).
-  const cookie = getCookie(NASVEN_ACCESS_TOKEN_KEY);
-  if (cookie) {
-    if (lsGet(NASVEN_ACCESS_TOKEN_KEY) !== cookie) lsSet(NASVEN_ACCESS_TOKEN_KEY, cookie);
-    return cookie;
-  }
-  return lsGet(NASVEN_ACCESS_TOKEN_KEY) || lsGet(ASTRO_ACCESS_TOKEN_KEY);
+  return lsGet(ASTRO_ACCESS_TOKEN_KEY) || lsGet(NASVEN_ACCESS_TOKEN_KEY);
 };
 
 export const setAccessToken = (token: string | null): void => {
   if (typeof window === 'undefined') return;
   if (token) {
-    lsSet(NASVEN_ACCESS_TOKEN_KEY, token);
     lsSet(ASTRO_ACCESS_TOKEN_KEY, token);
-    setCookie(NASVEN_ACCESS_TOKEN_KEY, token, 2 / 24); // JWT lives 2h; refresh cookie is the long-lived one
+    lsSet(NASVEN_ACCESS_TOKEN_KEY, token);
   } else {
-    lsRemove(NASVEN_ACCESS_TOKEN_KEY);
     lsRemove(ASTRO_ACCESS_TOKEN_KEY);
-    clearCookie(NASVEN_ACCESS_TOKEN_KEY);
+    lsRemove(NASVEN_ACCESS_TOKEN_KEY);
+    clearLegacyCookie(NASVEN_ACCESS_TOKEN_KEY);
   }
 };
 
 export const getRefreshToken = (): string | null => {
   if (typeof window === 'undefined') return null;
-  // Same rule as the access token: the SSO cookie is newer than the local
-  // mirror after a login/refresh in another app, so it must win.
-  const cookie = getCookie(NASVEN_REFRESH_TOKEN_KEY);
-  if (cookie) {
-    if (lsGet(NASVEN_REFRESH_TOKEN_KEY) !== cookie) lsSet(NASVEN_REFRESH_TOKEN_KEY, cookie);
-    return cookie;
-  }
-  return lsGet(NASVEN_REFRESH_TOKEN_KEY) || lsGet(ASTRO_REFRESH_TOKEN_KEY);
+  return lsGet(ASTRO_REFRESH_TOKEN_KEY) || lsGet(NASVEN_REFRESH_TOKEN_KEY);
 };
 
 export const setRefreshToken = (token: string | null): void => {
   if (typeof window === 'undefined') return;
   if (token) {
-    lsSet(NASVEN_REFRESH_TOKEN_KEY, token);
     lsSet(ASTRO_REFRESH_TOKEN_KEY, token);
-    setCookie(NASVEN_REFRESH_TOKEN_KEY, token);
+    lsSet(NASVEN_REFRESH_TOKEN_KEY, token);
   } else {
-    lsRemove(NASVEN_REFRESH_TOKEN_KEY);
     lsRemove(ASTRO_REFRESH_TOKEN_KEY);
-    clearCookie(NASVEN_REFRESH_TOKEN_KEY);
+    lsRemove(NASVEN_REFRESH_TOKEN_KEY);
+    clearLegacyCookie(NASVEN_REFRESH_TOKEN_KEY);
   }
 };
 
-/**
- * The API key lives in the .nasven.com cookie, not localStorage: the cookie
- * helpers are the sanctioned cross-app store for this credential (the same
- * ones the SSO tokens use). A legacy localStorage copy is promoted to the
- * cookie on first read and dropped, so existing dashboard sessions survive.
- */
+export const getIdToken = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  return lsGet(ASTRO_ID_TOKEN_KEY);
+};
+
+export const setIdToken = (token: string | null): void => {
+  if (typeof window === 'undefined') return;
+  if (token) lsSet(ASTRO_ID_TOKEN_KEY, token);
+  else lsRemove(ASTRO_ID_TOKEN_KEY);
+};
+
+// Plaintext API keys are never persisted in localStorage/cookies (CodeQL / migration 0064).
+let inMemoryApiKey: string | null = null;
+
 export const getApiKey = (): string | null => {
   if (typeof window === 'undefined') return null;
-  const fromCookie = getCookie(API_KEY_KEY);
-  if (fromCookie) return fromCookie;
-  const legacy = lsGet(API_KEY_KEY);
-  if (legacy) {
-    setCookie(API_KEY_KEY, legacy);
-    lsRemove(API_KEY_KEY);
-    return legacy;
-  }
+  if (inMemoryApiKey) return inMemoryApiKey;
+  lsRemove(API_KEY_KEY);
+  clearLegacyCookie(API_KEY_KEY);
   return null;
 };
 
 export const setApiKey = (key: string | null) => {
+  inMemoryApiKey = key;
   if (typeof window === 'undefined') return;
   lsRemove(API_KEY_KEY);
-  if (key) setCookie(API_KEY_KEY, key);
-  else clearCookie(API_KEY_KEY);
+  clearLegacyCookie(API_KEY_KEY);
 };
 
 export const getStoredUser = <T>(): T | null => {
@@ -238,6 +198,7 @@ function announceAuthChange(): void {
 export const clearAuthState = () => {
   setAccessToken(null);
   setRefreshToken(null);
+  setIdToken(null);
   setApiKey(null);
   setStoredUser(null);
   announceAuthChange();
@@ -307,9 +268,14 @@ export function buildAccountAuthUrl(
   return `${getAccountOrigin()}${path}${query ? `?${query}` : ''}`;
 }
 
-/** Builds the account-app login URL with a safe same-origin return path. */
+/** Builds the local OIDC login handoff URL with a safe same-origin return path. */
 export function buildLoginUrl(returnTo?: string, reason?: string): string {
-  return buildAccountAuthUrl('/login', { next: returnTo, reason });
+  const params = new URLSearchParams();
+  const next = safeNextPath(returnTo);
+  if (next) params.set('next', next);
+  if (reason) params.set('reason', reason);
+  const query = params.toString();
+  return `/login${query ? `?${query}` : ''}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -463,24 +429,31 @@ export async function refreshAuthSession(): Promise<string | null> {
   refreshPromise = (async () => {
     refreshWasRejected = false;
     try {
-      const res = await fetchWithTimeout(`${CORE_API_BASE_URL}/auth/refresh`, {
+      const res = await fetchWithTimeout(`${CORE_API_BASE_URL}/oauth/token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
+        body: JSON.stringify({
+          grant_type: 'refresh_token',
+          client_id: OIDC_CLIENT_ID,
+          refresh_token: refreshToken,
+        }),
       });
       const json = await res.json().catch(() => null);
-      if (res.ok && json?.success && json?.data?.accessToken) {
-        const newAccessToken = json.data.accessToken;
+      if (res.ok && json?.access_token) {
+        const newAccessToken = String(json.access_token);
         setAccessToken(newAccessToken);
-        if (json.data.refreshToken) {
-          setRefreshToken(json.data.refreshToken);
-        }
+        if (json.refresh_token) setRefreshToken(String(json.refresh_token));
+        if (json.id_token) setIdToken(String(json.id_token));
         return newAccessToken;
       }
 
-      const code = json?.error?.code as string | undefined;
+      const code = json?.error as string | undefined;
       const definitive =
-        res.status === 401 || res.status === 403 || (code ? AUTH_ERROR_CODES.has(code) : false);
+        res.status === 400 ||
+        res.status === 401 ||
+        res.status === 403 ||
+        code === 'invalid_grant' ||
+        (code ? AUTH_ERROR_CODES.has(code) : false);
       if (!definitive) {
         // 5xx / HTML body / unexpected status: the gateway is unwell, not the
         // session. Keep the credential for the next attempt.
@@ -573,6 +546,7 @@ export async function astroCall<T>(
         // session-expired event as the definitive-reject path above, or a
         // protected page shows an error card instead of redirecting to login.
         if (res.status === 401 && authMode === 'bearer' && hadCredential) {
+          clearAuthState();
           notifySessionExpired();
         }
         return {
