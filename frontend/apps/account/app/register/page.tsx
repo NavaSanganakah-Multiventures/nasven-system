@@ -1,11 +1,12 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AuthShell } from '../../components/auth-shell';
 import { FormField } from '../../components/form-field';
 import { ApiError, postJson } from '../../lib/api';
 import { safeReturnTo } from '../../lib/redirect-policy';
+import { readReturnTo, withReturnTo } from '../../lib/return-to';
 import {
   compact,
   validateEmail,
@@ -45,7 +46,13 @@ interface VerificationResponse {
 
 function RegisterForm() {
   const params = useSearchParams();
-  const returnTo = safeReturnTo(params.get('return_to'));
+  // Same hydration rule as /login: query seeds state, storage is read in an
+  // effect so the server-rendered links and the first client render agree.
+  const paramReturnTo = safeReturnTo(params.get('return_to'));
+  const [returnTo, setReturnTo] = useState<string | null>(paramReturnTo);
+  useEffect(() => {
+    setReturnTo(readReturnTo(paramReturnTo));
+  }, [paramReturnTo]);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -143,9 +150,7 @@ function RegisterForm() {
   }
 
   if (step === 'done') {
-    const loginHref = returnTo
-      ? `/login?return_to=${encodeURIComponent(returnTo)}`
-      : '/login';
+    const loginHref = withReturnTo('/login', returnTo);
     return (
       <AuthShell
         eyebrow="NASVEN Account"
@@ -230,7 +235,9 @@ function RegisterForm() {
       footer={
         <>
           पहले से खाता है?{' '}
-          <a href="/login" className="text-signal-400 underline">लॉगिन कीजिए</a>
+          <a href={withReturnTo('/login', returnTo)} className="text-signal-400 underline">
+            लॉगिन कीजिए
+          </a>
         </>
       }
     >

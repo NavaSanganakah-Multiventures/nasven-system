@@ -10,6 +10,11 @@
 
 const ALLOWED_ROOTS = ['nasven.com', 'navasanganakah.com'] as const;
 
+function isLoopbackHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+}
+
 export function isAllowedHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
   return ALLOWED_ROOTS.some(
@@ -20,6 +25,12 @@ export function isAllowedHost(hostname: string): boolean {
 /**
  * Returns a safe absolute URL to send the user to, or null when the input is
  * missing, malformed, or points outside our own domains.
+ *
+ * Loopback hosts are allowed over plain http as well: local development runs the
+ * account app and every product on different ports of `localhost`, and cookies
+ * ignore ports, so the SSO handoff is real there. Without this the return path
+ * was silently dropped and a local login always stranded the user on the
+ * account screen. Nothing else gets the http exception.
  */
 export function safeReturnTo(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -31,8 +42,14 @@ export function safeReturnTo(raw: string | null | undefined): string | null {
     return null;
   }
 
-  if (url.protocol !== 'https:') return null;
-  if (!isAllowedHost(url.hostname)) return null;
+  // Embedded credentials are never a legitimate return target.
+  if (url.username || url.password) return null;
+
+  const loopback = isLoopbackHost(url.hostname);
+  if (url.protocol !== 'https:' && !(loopback && url.protocol === 'http:')) {
+    return null;
+  }
+  if (!loopback && !isAllowedHost(url.hostname)) return null;
 
   return url.toString();
 }

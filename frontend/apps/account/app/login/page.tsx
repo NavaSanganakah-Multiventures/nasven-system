@@ -6,6 +6,7 @@ import { AuthShell } from '../../components/auth-shell';
 import { FormField } from '../../components/form-field';
 import { ApiError, getJson, postJson } from '../../lib/api';
 import { safeRedirectUri, safeReturnTo } from '../../lib/redirect-policy';
+import { clearReturnTo, readReturnTo, withReturnTo } from '../../lib/return-to';
 
 /**
  * The single login screen for every NASVEN platform.
@@ -35,7 +36,16 @@ function LoginForm() {
 
   const clientId = params.get('client_id');
   const redirectUri = safeRedirectUri(params.get('redirect_uri'));
-  const returnTo = safeReturnTo(params.get('return_to'));
+
+  // The query value is known on the server too, so it seeds state and the first
+  // render matches the prerendered HTML. A value remembered while moving
+  // through register / reset-password is read in an effect instead: touching
+  // sessionStorage during render would make hydration differ from that HTML.
+  const paramReturnTo = safeReturnTo(params.get('return_to'));
+  const [returnTo, setReturnTo] = useState<string | null>(paramReturnTo);
+  useEffect(() => {
+    setReturnTo(readReturnTo(paramReturnTo));
+  }, [paramReturnTo]);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -71,6 +81,7 @@ function LoginForm() {
       .then(() => {
         if (!active) return;
         if (returnTo) {
+          clearReturnTo();
           window.location.assign(returnTo);
           return;
         }
@@ -113,7 +124,13 @@ function LoginForm() {
         return;
       }
 
-      completeSignIn();
+      const verified = await completeSignIn();
+      if (!verified) {
+        setStatus('idle');
+        setError(
+          'लॉगिन सफल हुआ, पर सत्र कुकी सेट नहीं हो पाई। ब्राउज़र में कुकी चालू करके दोबारा कोशिश कीजिए।',
+        );
+      }
     } catch (cause) {
       setStatus('idle');
       setError(
@@ -137,7 +154,12 @@ function LoginForm() {
         twoFactorToken,
         code: otp.trim(),
       });
-      completeSignIn();
+      const verified = await completeSignIn();
+      if (!verified) {
+        setOtpError(
+          'कोड सही था, पर सत्र कुकी सेट नहीं हो पाई। ब्राउज़र में कुकी चालू करके दोबारा लॉगिन कीजिए।',
+        );
+      }
     } catch (cause) {
       setOtpError(
         cause instanceof ApiError && cause.status === 429
@@ -168,13 +190,27 @@ function LoginForm() {
    * When the page was opened by /oauth/authorize, `return_to` is that exact
    * authorize URL. Returning to it lets the API mint the one-time code and send
    * the browser on to the client — with state, scope and PKCE intact.
+   *
+   * Before leaving, prove the SSO cookie actually landed: a 200 from /login
+   * means the API authenticated, but a browser with cookies blocked would still
+   * be signed out on the next app. A 401/403 probe is reported instead of
+   * bouncing the person back into a login loop; a network/5xx blip is not
+   * treated as failure — the origin app verifies the session on arrival.
    */
-  function completeSignIn() {
+  async function completeSignIn(): Promise<boolean> {
+    try {
+      await getJson('/api/v1/auth/me');
+    } catch (cause) {
+      const status = cause instanceof ApiError ? cause.status : 0;
+      if (status === 401 || status === 403) return false;
+    }
     if (returnTo) {
+      clearReturnTo();
       window.location.assign(returnTo);
-      return;
+      return true;
     }
     setStatus('signed-in');
+    return true;
   }
 
   if (status === 'two-factor') {
@@ -262,11 +298,14 @@ function LoginForm() {
       footer={
         <>
           खाता नहीं है?{' '}
-          <a href="/register" className="text-signal-400 underline">
+          <a href={withReturnTo('/register', returnTo)} className="text-signal-400 underline">
             नया खाता बनाइए
           </a>
           {' · '}
-          <a href="/forgot-password" className="text-signal-400 underline">
+          <a
+            href={withReturnTo('/forgot-password', returnTo)}
+            className="text-signal-400 underline"
+          >
             पासवर्ड भूल गए?
           </a>
         </>

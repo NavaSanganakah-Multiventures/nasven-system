@@ -128,14 +128,17 @@ export function clearCookie(name: string): void {
 // ---------------------------------------------------------------------------
 export const getAccessToken = (): string | null => {
   if (typeof window === 'undefined') return null;
-  const local = lsGet(NASVEN_ACCESS_TOKEN_KEY);
-  if (local) return local;
+  // The .nasven.com cookie is the cross-app source of truth. Another app may
+  // have signed in or refreshed since this app last mirrored a token into
+  // localStorage; reading localStorage first handed the API a stale token right
+  // after a handoff and the app looked logged out. Prefer the cookie, and keep
+  // the local mirror in sync for the cookie-less case (blocked storage/webview).
   const cookie = getCookie(NASVEN_ACCESS_TOKEN_KEY);
   if (cookie) {
-    lsSet(NASVEN_ACCESS_TOKEN_KEY, cookie);
+    if (lsGet(NASVEN_ACCESS_TOKEN_KEY) !== cookie) lsSet(NASVEN_ACCESS_TOKEN_KEY, cookie);
     return cookie;
   }
-  return lsGet(ASTRO_ACCESS_TOKEN_KEY);
+  return lsGet(NASVEN_ACCESS_TOKEN_KEY) || lsGet(ASTRO_ACCESS_TOKEN_KEY);
 };
 
 export const setAccessToken = (token: string | null): void => {
@@ -153,14 +156,14 @@ export const setAccessToken = (token: string | null): void => {
 
 export const getRefreshToken = (): string | null => {
   if (typeof window === 'undefined') return null;
-  const local = lsGet(NASVEN_REFRESH_TOKEN_KEY);
-  if (local) return local;
+  // Same rule as the access token: the SSO cookie is newer than the local
+  // mirror after a login/refresh in another app, so it must win.
   const cookie = getCookie(NASVEN_REFRESH_TOKEN_KEY);
   if (cookie) {
-    lsSet(NASVEN_REFRESH_TOKEN_KEY, cookie);
+    if (lsGet(NASVEN_REFRESH_TOKEN_KEY) !== cookie) lsSet(NASVEN_REFRESH_TOKEN_KEY, cookie);
     return cookie;
   }
-  return lsGet(ASTRO_REFRESH_TOKEN_KEY);
+  return lsGet(NASVEN_REFRESH_TOKEN_KEY) || lsGet(ASTRO_REFRESH_TOKEN_KEY);
 };
 
 export const setRefreshToken = (token: string | null): void => {

@@ -22,6 +22,15 @@ export default function Navbar() {
     setMobileOpen(false);
   }, [pathname]);
 
+  // Sign-in must come back to the page the person left, not always to the
+  // dashboard: the account app honours `return_to`, and the handoff page reads
+  // this `next` value. The home page keeps the dashboard default.
+  const next = pathname && pathname !== '/' && !pathname.startsWith('/login') && !pathname.startsWith('/register')
+    ? pathname
+    : null;
+  const loginHref = next ? `/login?next=${encodeURIComponent(next)}` : '/login';
+  const registerHref = next ? `/register?next=${encodeURIComponent(next)}` : '/register';
+
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-background/85 backdrop-blur-xl">
       <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -81,13 +90,13 @@ export default function Navbar() {
           ) : (
             <div className="hidden items-center gap-1.5 sm:flex">
               <Link
-                href="/login"
+                href={loginHref}
                 className="rounded-lg px-2.5 py-2 text-xs text-slate-300 transition hover:text-foreground"
               >
                 लॉगिन
               </Link>
               <Link
-                href="/register"
+                href={registerHref}
                 className="rounded-xl border border-accent/40 bg-accent/10 px-3 py-2 text-xs font-semibold text-accent transition hover:bg-accent/15"
               >
                 पंजीकरण
@@ -100,7 +109,7 @@ export default function Navbar() {
               after every tool group, off-screen on a phone. This gives the
               header a visible, tappable account/login target at all times. */}
           <Link
-            href={isLoggedIn ? '/dashboard' : '/login'}
+            href={isLoggedIn ? '/dashboard' : loginHref}
             aria-label={isLoggedIn ? 'मेरा खाता' : 'लॉगिन करें'}
             title={isLoggedIn ? 'मेरा खाता' : 'लॉगिन करें'}
             className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface/80 px-2.5 py-2 text-xs font-medium text-slate-300 transition hover:border-accent/40 hover:text-foreground sm:hidden"
