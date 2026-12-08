@@ -2,6 +2,7 @@
 // NASVEN Jyotish Offline. 100% offline pure Dart.
 
 import 'constants.dart';
+import 'dasha_levels.dart';
 
 const double _daysPerYear = 365.24219; // Tropical solar year in days
 const int _msPerDay = 86400000;
@@ -79,6 +80,9 @@ class DashaTreeResult {
     required this.mahadashas,
     this.currentMahadasha,
     this.currentAntardasha,
+    this.currentPratyantar,
+    this.currentSukshma,
+    this.currentPran,
   });
 
   final String startingLord;
@@ -86,12 +90,18 @@ class DashaTreeResult {
   final List<MahadashaPeriod> mahadashas;
   final MahadashaPeriod? currentMahadasha;
   final AntardashaPeriod? currentAntardasha;
+  final PratyantardashaPeriod? currentPratyantar;
+  final SukshmaPeriod? currentSukshma;
+  final PranPeriod? currentPran;
 
   Map<String, Object?> toJson() => <String, Object?>{
     'starting_lord': startingLord,
     'balance_years': double.parse(balanceYearsAtBirth.toStringAsFixed(4)),
     'current_mahadasha': currentMahadasha?.lordHindi,
     'current_antardasha': currentAntardasha?.lordHindi,
+    'current_pratyantar': currentPratyantar?.lordHindi,
+    'current_sukshma': currentSukshma?.lordHindi,
+    'current_pran': currentPran?.lordHindi,
     'mahadashas': mahadashas.map((m) => m.toJson()).toList(),
   };
 }
@@ -176,12 +186,45 @@ class DashaEngine {
       currentMdStart = currentMdEnd;
     }
 
+    // Deeper currents at the target instant: pratyantar inside the active
+    // antardasha, then sukshma and pran inside that.
+    PratyantardashaPeriod? activePd;
+    SukshmaPeriod? activeSd;
+    PranPeriod? activePran;
+    if (activeAd != null) {
+      for (final PratyantardashaPeriod pd in pratyantardashas(activeAd)) {
+        if (pd.contains(target)) {
+          activePd = pd;
+          break;
+        }
+      }
+    }
+    if (activePd != null) {
+      for (final SukshmaPeriod sd in sukshmadashas(activePd)) {
+        if (sd.contains(target)) {
+          activeSd = sd;
+          break;
+        }
+      }
+    }
+    if (activeSd != null) {
+      for (final PranPeriod pr in prandashas(activeSd)) {
+        if (pr.contains(target)) {
+          activePran = pr;
+          break;
+        }
+      }
+    }
+
     return DashaTreeResult(
       startingLord: nakshatraLordsHindi[startingLordIndex],
       balanceYearsAtBirth: balanceYearsAtBirth,
       mahadashas: mahadashas,
       currentMahadasha: activeMd,
       currentAntardasha: activeAd,
+      currentPratyantar: activePd,
+      currentSukshma: activeSd,
+      currentPran: activePran,
     );
   }
 
@@ -190,33 +233,15 @@ class DashaEngine {
   /// The order starts from the antardasha's own lord and follows the vimshottari
   /// sequence; each portion is that lord's years as a share of the antardasha.
   static List<PratyantardashaPeriod> pratyantardashas(AntardashaPeriod ad) {
-    int startIdx = 0;
-    for (int i = 0; i < nakshatraLordsHindi.length; i++) {
-      if (nakshatraLordsHindi[i] == ad.lord) {
-        startIdx = i;
-        break;
-      }
-    }
-
-    final int totalMs = ad.endDate.difference(ad.startDate).inMilliseconds;
-    final List<PratyantardashaPeriod> out = <PratyantardashaPeriod>[];
-    DateTime cursor = ad.startDate;
-
-    for (int j = 0; j < 9; j++) {
-      final int lordIdx = (startIdx + j) % 9;
-      final double share = vimshottariYears[lordIdx] / vimshottariTotalYears;
-      final int ms = (totalMs * share).round();
-      final DateTime end = j == 8
-          ? ad.endDate // the last portion absorbs the rounding remainder
-          : cursor.add(Duration(milliseconds: ms));
-      out.add(PratyantardashaPeriod(
-        lordHindi: nakshatraLordsHindi[lordIdx],
-        startDate: cursor,
-        endDate: end,
-        durationDays: end.difference(cursor).inMilliseconds / _msPerDay,
-      ));
-      cursor = end;
-    }
-    return out;
+    return nineDashaParts(ad.startDate, ad.endDate, ad.lord)
+        .map(
+          (parts) => PratyantardashaPeriod(
+            lordHindi: parts.$1,
+            startDate: parts.$2,
+            endDate: parts.$3,
+            durationDays: parts.$3.difference(parts.$2).inMilliseconds / _msPerDay,
+          ),
+        )
+        .toList();
   }
 }

@@ -254,6 +254,23 @@ $fontFaceCss
 
   static String _buildDashaRows(DashaTreeResult dasha) {
     final sb = StringBuffer();
+    // वर्तमान शृंखला — the live mahadasha→pran chain, so the printed
+    // report names the same deep level the app screen shows.
+    if (dasha.currentMahadasha != null) {
+      final List<String> chain = <String>[
+        '${_e(dasha.currentMahadasha!.lordHindi)} महादशा',
+        if (dasha.currentAntardasha != null)
+          '${_e(dasha.currentAntardasha!.lordHindi)} अंतर्दशा',
+        if (dasha.currentPratyantar != null)
+          '${_e(dasha.currentPratyantar!.lordHindi)} प्रत्यंतर',
+        if (dasha.currentSukshma != null)
+          '${_e(dasha.currentSukshma!.lordHindi)} सूक्ष्म',
+        if (dasha.currentPran != null) '${_e(dasha.currentPran!.lordHindi)} प्राण',
+      ];
+      sb.writeln(
+        '<tr><td colspan="4"><b>वर्तमान:</b> ${chain.join(' · ')}</td></tr>',
+      );
+    }
     for (final m in dasha.mahadashas) {
       final s = '${m.startDate.year}-${m.startDate.month.toString().padLeft(2, '0')}-${m.startDate.day.toString().padLeft(2, '0')}';
       final e = '${m.endDate.year}-${m.endDate.month.toString().padLeft(2, '0')}-${m.endDate.day.toString().padLeft(2, '0')}';
