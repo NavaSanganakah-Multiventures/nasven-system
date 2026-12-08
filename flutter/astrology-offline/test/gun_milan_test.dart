@@ -83,6 +83,58 @@ void main() {
     });
   });
 
+  group('Vashya from nakshatra with the 15-degree half-sign rule', () {
+    String vashya(double lon) =>
+        GunMilanEngine.vashyaName(_atLon('moon', 'चन्द्र', lon));
+
+    test('nakshatra padas keep their class away from Dhanu/Makara', () {
+      expect(vashya(1.667), 'चतुष्पद'); // अश्विनी पाद 1
+      expect(vashya(61.667), 'मनुष्य'); // मृगशिरा पाद 3
+      expect(vashya(91.667), 'जलचर'); // पुनर्वसु पाद 4
+      expect(vashya(148.333), 'वनचर'); // उत्तराफाल्गुनी पाद 1
+      expect(vashya(211.667), 'कीट'); // विशाखा पाद 4
+      expect(vashya(301.667), 'मनुष्य'); // धनिष्ठा पाद 3
+      expect(vashya(321.667), 'मनुष्य'); // पूर्वाभाद्रपद पाद 1
+      expect(vashya(358.333), 'जलचर'); // रेवती पाद 4
+    });
+
+    test('Dhanu splits manushya/chatushpada at exactly 15 degrees', () {
+      expect(vashya(240 + 14.9), 'मनुष्य');
+      expect(vashya(240 + 15.1), 'चतुष्पद');
+      expect(vashya(240 + 20), 'चतुष्पद'); // पूर्वाषाढा पाद 2
+      expect(vashya(267), 'चतुष्पद'); // उत्तराषाढा पाद 1
+    });
+
+    test('Makara splits chatushpada/jalachara at exactly 15 degrees', () {
+      expect(vashya(270 + 1), 'चतुष्पद'); // उत्तराषाढा पाद 2
+      expect(vashya(270 + 14.9), 'चतुष्पद');
+      expect(vashya(270 + 15.1), 'जलचर');
+      expect(vashya(270 + 20), 'जलचर'); // श्रवण पाद 3
+    });
+
+    test('the 15-degree point falls inside a pada, so degree decides', () {
+      // Both longitudes are श्रवण पाद 2 (283°20'–286°40').
+      final PlanetPosition early = _atLon('moon', 'चन्द्र', 284.5);
+      final PlanetPosition late = _atLon('moon', 'चन्द्र', 285.5);
+      expect(early.nakshatra, 22);
+      expect(early.pada, 2);
+      expect(late.nakshatra, 22);
+      expect(late.pada, 2);
+      expect(GunMilanEngine.vashyaName(early), 'चतुष्पद');
+      expect(GunMilanEngine.vashyaName(late), 'जलचर');
+
+      // Both longitudes are पूर्वाषाढा पाद 1 (253°20'–256°40').
+      final PlanetPosition first = _atLon('moon', 'चन्द्र', 254);
+      final PlanetPosition second = _atLon('moon', 'चन्द्र', 256);
+      expect(first.nakshatra, 20);
+      expect(first.pada, 1);
+      expect(second.nakshatra, 20);
+      expect(second.pada, 1);
+      expect(GunMilanEngine.vashyaName(first), 'मनुष्य');
+      expect(GunMilanEngine.vashyaName(second), 'चतुष्पद');
+    });
+  });
+
   group('Gana', () {
     test('standard nakshatra mapping', () {
       expect(GunMilanEngine.ganaNameForNakshatra(1), 'देव'); // Ashwini
@@ -338,24 +390,24 @@ void main() {
   });
 
   group('Vashya half-sign and parihara notes (PR-B)', () {
-    test('Sagittarius Moon splits manava/chatushpada at 15 degrees', () {
+    test('Purva Ashadha splits manava/chatushpada at 15 degrees', () {
       // Girl Moon Aries (5 deg, chatushpada) via _match defaults.
-      final GunMilanResult firstHalf = GunMilanEngine.calculate(
-        boyMoon: _atLon('moon', 'चन्द्र', 240 + 14), // Sagittarius 14 deg
+      final GunMilanResult firstPada = GunMilanEngine.calculate(
+        boyMoon: _atLon('moon', 'चन्द्र', 240 + 14), // Purva Ashadha 14 deg
         girlMoon: _inRashi('moon', 'चन्द्र', 1),
         boyMars: _inRashi('mars', 'मंगल', 1),
         girlMars: _inRashi('mars', 'मंगल', 7),
       );
-      expect(_koota(firstHalf, 'वश्य'), 1,
+      expect(_koota(firstPada, 'वश्य'), 1,
           reason: 'manava with chatushpada scores one');
 
-      final GunMilanResult secondHalf = GunMilanEngine.calculate(
-        boyMoon: _atLon('moon', 'चन्द्र', 240 + 16), // Sagittarius 16 deg
+      final GunMilanResult secondPada = GunMilanEngine.calculate(
+        boyMoon: _atLon('moon', 'चन्द्र', 240 + 18), // Purva Ashadha 18 deg
         girlMoon: _inRashi('moon', 'चन्द्र', 1),
         boyMars: _inRashi('mars', 'मंगल', 1),
         girlMars: _inRashi('mars', 'मंगल', 7),
       );
-      expect(_koota(secondHalf, 'वश्य'), 2,
+      expect(_koota(secondPada, 'वश्य'), 2,
           reason: 'chatushpada with chatushpada scores two');
     });
 
