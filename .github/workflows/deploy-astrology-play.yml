@@ -90,6 +90,36 @@ jobs:
             exit 1
           fi
 
+      - name: Check the release notes
+        working-directory: .
+        run: |
+          # Rule 21: no Play upload without user-facing, emoji-bulleted notes.
+          dir=flutter/astrology-offline/distribution/whatsnew
+          fail=0
+          for lang in hi-IN en-US; do
+            f="$dir/whatsnew-$lang"
+            if [ ! -s "$f" ]; then
+              echo "::error::Missing release notes: $f (rule 21)."
+              fail=1
+              continue
+            fi
+            chars=$(wc -m < "$f" | tr -d ' ')
+            if [ "$chars" -gt 500 ]; then
+              echo "::error::$f has $chars characters; Google Play allows 500 (rule 21)."
+              fail=1
+            fi
+            if ! grep -qP '[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]' "$f"; then
+              echo "::error::$f has no emoji; release notes use emoji bullets (rule 21)."
+              fail=1
+            fi
+          done
+          if ! grep -qP '[\x{0900}-\x{097F}]' "$dir/whatsnew-hi-IN"; then
+            echo "::error::whatsnew-hi-IN must be written in Devanagari (rule 21)."
+            fail=1
+          fi
+          if [ "$fail" -ne 0 ]; then exit 1; fi
+          echo "Release notes OK."
+
       - name: Restore the upload keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
