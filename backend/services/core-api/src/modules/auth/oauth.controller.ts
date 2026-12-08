@@ -58,7 +58,8 @@ function loginUrl(c: Context, forceLogin = false): string {
   login.searchParams.set('client_id', c.req.query('client_id') || '');
   login.searchParams.set('redirect_uri', c.req.query('redirect_uri') || '');
   if (forceLogin) login.searchParams.set('prompt', 'login');
-  const returnUrl = new URL(c.req.url);
+  const rawUrl = new URL(c.req.url);
+  const returnUrl = new URL(`${rawUrl.pathname}${rawUrl.search}`, resolveOidcIssuer(c));
   // Drop prompt=login on return_to so completing login doesn't re-prompt endlessly.
   returnUrl.searchParams.delete('prompt');
   login.searchParams.set('return_to', returnUrl.toString());

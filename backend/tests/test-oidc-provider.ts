@@ -92,15 +92,20 @@ async function run() {
     'prompt=none without session redirects with error=login_required'
   );
 
-  // 4. prompt=login with active session still redirects to login console
+  // 4. prompt=login with active session still redirects to login console with issuer-based return_to
   const promptLoginRes = await app.request(
     `/api/v1/oauth/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&prompt=login&state=s_login&code_challenge=${'a'.repeat(43)}&code_challenge_method=S256`,
     { headers: { cookie: `nasven_access_token=${idpAccessCookie}` } }
   );
   const promptLoginLoc = promptLoginRes.headers.get('location') || '';
+  const loginReturnTo = promptLoginLoc ? new URL(promptLoginLoc).searchParams.get('return_to') || '' : '';
   assert(
-    promptLoginRes.status === 302 && promptLoginLoc.includes('/login') && promptLoginLoc.includes('prompt=login'),
-    'prompt=login forces fresh authentication on account console'
+    promptLoginRes.status === 302 &&
+      promptLoginLoc.includes('/login') &&
+      promptLoginLoc.includes('prompt=login') &&
+      loginReturnTo.startsWith(disc.issuer) &&
+      !loginReturnTo.includes('prompt=login'),
+    'prompt=login forces fresh authentication with issuer-canonical return_to'
   );
 
   // 5. Full PKCE + nonce OIDC authorize -> token -> id_token -> userinfo
