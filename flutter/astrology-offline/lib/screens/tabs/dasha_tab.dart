@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import '../../engine/dasha.dart';
+import '../../engine/dasha_levels.dart';
 
 class DashaTab extends StatelessWidget {
   const DashaTab({super.key, required this.dashaResult});
@@ -176,7 +177,7 @@ class DashaTab extends StatelessWidget {
                       color: isCurrentPd ? colors.primary : colors.onSurfaceVariant,
                     ),
                   ),
-                  children: DashaEngine.sukshmadashas(pd).map((sd) {
+                  children: sukshmadashas(pd).map((sd) {
                     final bool isCurrentSd = sd.contains(DateTime.now());
                     return ExpansionTile(
                       dense: true,
@@ -197,7 +198,7 @@ class DashaTab extends StatelessWidget {
                           color: isCurrentSd ? colors.primary : colors.onSurfaceVariant,
                         ),
                       ),
-                      children: DashaEngine.prandashas(sd).map((pr) {
+                      children: prandashas(sd).map((pr) {
                         final bool isCurrentPr = pr.contains(DateTime.now());
                         return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 8),
