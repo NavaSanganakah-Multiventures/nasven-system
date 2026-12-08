@@ -132,17 +132,21 @@ class PanchangEngine {
     final int karanaIdx = (tithiDiff / degPerKarana).floor().clamp(0, 59);
     final String karanaName = _resolveKaranaName(karanaIdx);
 
-    // 5. Vaar (Weekday)
+    // 5. Vaar (Weekday) — the classical vaar runs sunrise to sunrise, so an
+    // instant between local midnight and sunrise still belongs to the
+    // previous civil weekday. (Sunday=0, Monday=1 ... Saturday=6.)
     final DateTime localTime = utcTime.add(Duration(minutes: (tzOffsetHours * 60).round()));
-    final int vaarIdx = localTime.weekday % 7; // Sunday=0, Monday=1 ... Saturday=6
-
-    // 6. Sunrise & Sunset
     final _SunTimes sunTimes = _calculateSunriseSunset(
       localTime: localTime,
       latitude: latitude,
       longitude: longitude,
       tzOffsetHours: tzOffsetHours,
     );
+    int vaarIdx = localTime.weekday % 7;
+    final DateTime? sunriseWall = _parseHHMM(localTime, sunTimes.sunrise);
+    if (sunriseWall != null && localTime.isBefore(sunriseWall)) {
+      vaarIdx = (vaarIdx + 6) % 7;
+    }
 
     final MoonTimes moonTimes = moonRiseSet(
       utcTime: utcTime,
@@ -264,6 +268,24 @@ class PanchangEngine {
     }
     final int movableIdx = (karanaIndex - 1) % 7;
     return movableKaranasHindi[movableIdx];
+  }
+
+  /// Sunrise/sunset HH:MM for a local civil date, without the full panchang.
+  /// Used for tomorrow's sunrise, which fixes the classical night-hour
+  /// length for the 12 night horas.
+  static (String, String) sunTimesForDate({
+    required DateTime localDate,
+    required double latitude,
+    required double longitude,
+    required double tzOffsetHours,
+  }) {
+    final _SunTimes times = _calculateSunriseSunset(
+      localTime: DateTime.utc(localDate.year, localDate.month, localDate.day),
+      latitude: latitude,
+      longitude: longitude,
+      tzOffsetHours: tzOffsetHours,
+    );
+    return (times.sunrise, times.sunset);
   }
 
   static _SunTimes _calculateSunriseSunset({

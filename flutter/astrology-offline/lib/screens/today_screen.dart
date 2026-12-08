@@ -81,7 +81,7 @@ class _TodayScreenState extends State<TodayScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
     final TodaySummary? s = _summary;
-    final DateTime now = DateTime.now();
+    final DateTime now = _cityNow();
     final bool stale = s == null ||
         s.date.year != now.year ||
         s.date.month != now.month ||
@@ -98,7 +98,8 @@ class _TodayScreenState extends State<TodayScreen>
   Future<void> _load({bool showSpinner = true}) async {
     if (showSpinner && mounted) setState(() => _loading = true);
     try {
-      final DateTime now = DateTime.now();
+      final DateTime deviceNow = DateTime.now();
+      final DateTime now = _cityNow();
       final List<Client> clients = await _clients.getClients();
 
       // दिन सूर्योदय से शुरू होता है — तत्व सूर्योदय के क्षण पर मापे जाते
@@ -111,7 +112,7 @@ class _TodayScreenState extends State<TodayScreen>
       );
       final MuhurtaResult? muhurta = _muhurtaFor(now, panchang);
       final PanchangDetail nowPanchang = PanchangEngine.calculatePanchang(
-        utcTime: now.toUtc(),
+        utcTime: deviceNow.toUtc(),
         latitude: _lat,
         longitude: _lon,
         tzOffsetHours: _tz,
@@ -153,7 +154,19 @@ class _TodayScreenState extends State<TodayScreen>
     final DateTime? sunrise = _parse(day, p.sunriseTime);
     final DateTime? sunset = _parse(day, p.sunsetTime);
     if (sunrise == null || sunset == null || !sunset.isAfter(sunrise)) return null;
-    return MuhurtaEngine.calculate(date: day, sunrise: sunrise, sunset: sunset);
+    final DateTime tomorrow = day.add(const Duration(days: 1));
+    final (String, String) next = PanchangEngine.sunTimesForDate(
+      localDate: tomorrow,
+      latitude: _lat,
+      longitude: _lon,
+      tzOffsetHours: _tz,
+    );
+    return MuhurtaEngine.calculate(
+      date: day,
+      sunrise: sunrise,
+      sunset: sunset,
+      nextSunrise: _parse(tomorrow, next.$1),
+    );
   }
 
   static DateTime? _parse(DateTime day, String hhmm) {
@@ -163,6 +176,23 @@ class _TodayScreenState extends State<TodayScreen>
     final int? m = int.tryParse(parts[1].trim());
     if (h == null || m == null) return null;
     return DateTime(day.year, day.month, day.day, h, m);
+  }
+
+  /// "Now" in the selected city's wall clock, as a local-flagged DateTime so
+  /// it compares directly with the slot DateTimes built from that city's
+  /// HH:MM strings — and the weekday is the city's, not the device's.
+  DateTime _cityNow() {
+    final DateTime wall = DateTime.now().toUtc().add(
+          Duration(minutes: (_tz * 60).round()),
+        );
+    return DateTime(
+      wall.year,
+      wall.month,
+      wall.day,
+      wall.hour,
+      wall.minute,
+      wall.second,
+    );
   }
 
   Future<void> _openChart(Client? client, {String? heroTag}) async {
@@ -178,7 +208,7 @@ class _TodayScreenState extends State<TodayScreen>
   @override
   Widget build(BuildContext context) {
     final TodaySummary? s = _summary;
-    final DateTime day = s?.date ?? DateTime.now();
+    final DateTime day = s?.date ?? _cityNow();
     final String dateLine =
         '${_weekdays[day.weekday - 1]} · ${day.day} ${_months[day.month - 1]} ${day.year}';
 
@@ -313,7 +343,7 @@ class _TodayScreenState extends State<TodayScreen>
                 child: SunArc(
                   sunrise: _sunrise!,
                   sunset: _sunset!,
-                  now: DateTime.now(),
+                  now: _cityNow(),
                 ),
               ),
             ],
@@ -338,7 +368,7 @@ class _TodayScreenState extends State<TodayScreen>
     final PanchangDetail? np = _nowPanchang;
     if (np == null) return const SizedBox.shrink();
     final ColorScheme colors = Theme.of(context).colorScheme;
-    final DateTime now = DateTime.now();
+    final DateTime now = _cityNow();
     String muhuratText = '';
     final MuhurtaResult? m = _muhurta;
     if (m != null) {

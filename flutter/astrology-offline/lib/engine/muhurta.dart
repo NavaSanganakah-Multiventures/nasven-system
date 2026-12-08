@@ -70,11 +70,15 @@ class MuhurtaEngine {
 
   static const Set<String> _goodChoghadiya = <String>{'अमृत', 'शुभ', 'लाभ', 'चर'};
 
-  /// [date] is the local civil date; [sunrise]/[sunset] come from the panchang.
+  /// [date] is the local civil date; [sunrise]/[sunset] come from the
+  /// panchang. [nextSunrise] (tomorrow's sunrise) gives the classical night
+  /// length for the 12 night horas; without it the night is approximated as
+  /// long as the day.
   static MuhurtaResult calculate({
     required DateTime date,
     required DateTime sunrise,
     required DateTime sunset,
+    DateTime? nextSunrise,
   }) {
     final int weekday = date.weekday;
     final Duration dayLength = sunset.difference(sunrise);
@@ -104,16 +108,34 @@ class MuhurtaEngine {
       choghadiya.add(build(names[i], i + 1, auspicious: _goodChoghadiya.contains(names[i])));
     }
 
-    // Hora: 24 planetary hours from sunrise; the first belongs to the day lord.
+    // Hora: 24 planetary hours — the day (sunrise→sunset) and the night
+    // (sunset→next sunrise) are each split into 12 equal parts, so a short
+    // winter day or a long summer night is respected. The first hora belongs
+    // to the day lord and the sequence runs unbroken across sunset.
     final List<MuhurtaSlot> hora = <MuhurtaSlot>[];
     final int startIndex = _horaOrder.indexOf(_dayLord[weekday]!);
-    const Duration horaLength = Duration(minutes: 60);
+    final Duration nightLength =
+        (nextSunrise != null && nextSunrise.isAfter(sunset))
+            ? nextSunrise.difference(sunset)
+            : dayLength; // symmetric fallback when tomorrow is unknown
+    final Duration dayHora = Duration(milliseconds: dayLength.inMilliseconds ~/ 12);
+    final Duration nightHora =
+        Duration(milliseconds: nightLength.inMilliseconds ~/ 12);
     for (int i = 0; i < 12; i++) {
-      final DateTime from = sunrise.add(horaLength * i);
+      final DateTime from = sunrise.add(dayHora * i);
       hora.add(MuhurtaSlot(
         name: _horaOrder[(startIndex + i) % 7],
         start: from,
-        end: from.add(horaLength),
+        end: from.add(dayHora),
+        isAuspicious: true,
+      ));
+    }
+    for (int i = 0; i < 12; i++) {
+      final DateTime from = sunset.add(nightHora * i);
+      hora.add(MuhurtaSlot(
+        name: _horaOrder[(startIndex + 12 + i) % 7],
+        start: from,
+        end: from.add(nightHora),
         isAuspicious: true,
       ));
     }

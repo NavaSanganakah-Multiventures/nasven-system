@@ -115,6 +115,20 @@ void main() {
       expect(names, isNot(contains('केमद्रुम भंग')));
     });
 
+    test('Kemadruma is not cancelled by the Sun alone in the 2nd', () {
+      // Sun sits 2nd from the Moon, but Sunapha/Anapha exclude the Sun, so
+      // the Moon is still isolated. Also no kendra Jupiter rescues it.
+      final Map<String, double> lons = <String, double>{
+        'sun': _lon(2), 'moon': _lon(1), 'mars': _lon(6),
+        'mercury': _lon(7), 'jupiter': _lon(9), 'venus': _lon(11),
+        'saturn': _lon(8),
+      };
+      final ChartPayload c = _chartFromLons(lagnaLon: _lon(1), lons: lons);
+      final List<String> names = _namesOf(c);
+      expect(names, contains('केमद्रुम योग'));
+      expect(names, isNot(contains('केमद्रुम भंग')));
+    });
+
     test('Shakata: Jupiter 6th from Moon, not in lagna kendra', () {
       final Map<String, double> lons = _base()..['jupiter'] = _lon(6); // Virgo, 6th from Aries
       final ChartPayload c = _chartFromLons(lagnaLon: _lon(1), lons: lons);

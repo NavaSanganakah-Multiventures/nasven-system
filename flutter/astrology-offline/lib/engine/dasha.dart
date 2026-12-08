@@ -135,55 +135,63 @@ class DashaEngine {
     MahadashaPeriod? activeMd;
     AntardashaPeriod? activeAd;
 
-    for (int i = 0; i < 9; i++) {
-      final int lordIdx = (startingLordIndex + i) % 9;
-      final int mdYears = vimshottariYears[lordIdx];
-      final int mdDurationMs = (mdYears * _daysPerYear * _msPerDay).round();
-      final DateTime currentMdEnd = currentMdStart.add(Duration(milliseconds: mdDurationMs));
+    // Vimshottari repeats every 120 years. Build cycles until the target is
+    // covered, so a nativity older than the first cycle still gets a current
+    // mahadasha/antardasha instead of a silently empty chain.
+    int cycle = 0;
+    while (cycle == 0 || currentMdStart.isBefore(target)) {
+      for (int i = 0; i < 9; i++) {
+        final int lordIdx = (startingLordIndex + i) % 9;
+        final int mdYears = vimshottariYears[lordIdx];
+        final int mdDurationMs = (mdYears * _daysPerYear * _msPerDay).round();
+        final DateTime currentMdEnd = currentMdStart.add(Duration(milliseconds: mdDurationMs));
 
-      final List<AntardashaPeriod> antardashas = <AntardashaPeriod>[];
-      DateTime currentAdStart = currentMdStart;
+        final List<AntardashaPeriod> antardashas = <AntardashaPeriod>[];
+        DateTime currentAdStart = currentMdStart;
 
-      for (int j = 0; j < 9; j++) {
-        final int adLordIdx = (lordIdx + j) % 9;
-        final int adYears = vimshottariYears[adLordIdx];
-        final double adDurationYears = (mdYears * adYears) / vimshottariTotalYears;
-        final int adDurationMs = (adDurationYears * _daysPerYear * _msPerDay).round();
-        final DateTime currentAdEnd = currentAdStart.add(Duration(milliseconds: adDurationMs));
+        for (int j = 0; j < 9; j++) {
+          final int adLordIdx = (lordIdx + j) % 9;
+          final int adYears = vimshottariYears[adLordIdx];
+          final double adDurationYears = (mdYears * adYears) / vimshottariTotalYears;
+          final int adDurationMs = (adDurationYears * _daysPerYear * _msPerDay).round();
+          final DateTime currentAdEnd = currentAdStart.add(Duration(milliseconds: adDurationMs));
 
-        final adPeriod = AntardashaPeriod(
-          lord: nakshatraLordsHindi[adLordIdx],
-          lordHindi: nakshatraLordsHindi[adLordIdx],
-          startDate: currentAdStart,
-          endDate: currentAdEnd,
-          durationYears: adDurationYears,
-        );
-        antardashas.add(adPeriod);
+          final adPeriod = AntardashaPeriod(
+            lord: nakshatraLordsHindi[adLordIdx],
+            lordHindi: nakshatraLordsHindi[adLordIdx],
+            startDate: currentAdStart,
+            endDate: currentAdEnd,
+            durationYears: adDurationYears,
+          );
+          antardashas.add(adPeriod);
 
-        if ((target.isAfter(currentAdStart) || target.isAtSameMomentAs(currentAdStart)) &&
-            target.isBefore(currentAdEnd)) {
-          activeAd = adPeriod;
+          if ((target.isAfter(currentAdStart) || target.isAtSameMomentAs(currentAdStart)) &&
+              target.isBefore(currentAdEnd)) {
+            activeAd = adPeriod;
+          }
+
+          currentAdStart = currentAdEnd;
         }
 
-        currentAdStart = currentAdEnd;
+        final mdPeriod = MahadashaPeriod(
+          lord: nakshatraLordsHindi[lordIdx],
+          lordHindi: nakshatraLordsHindi[lordIdx],
+          startDate: currentMdStart,
+          endDate: currentMdEnd,
+          durationYears: mdYears.toDouble(),
+          antardashas: antardashas,
+        );
+        mahadashas.add(mdPeriod);
+
+        if ((target.isAfter(currentMdStart) || target.isAtSameMomentAs(currentMdStart)) &&
+            target.isBefore(currentMdEnd)) {
+          activeMd = mdPeriod;
+        }
+
+        currentMdStart = currentMdEnd;
       }
-
-      final mdPeriod = MahadashaPeriod(
-        lord: nakshatraLordsHindi[lordIdx],
-        lordHindi: nakshatraLordsHindi[lordIdx],
-        startDate: currentMdStart,
-        endDate: currentMdEnd,
-        durationYears: mdYears.toDouble(),
-        antardashas: antardashas,
-      );
-      mahadashas.add(mdPeriod);
-
-      if ((target.isAfter(currentMdStart) || target.isAtSameMomentAs(currentMdStart)) &&
-          target.isBefore(currentMdEnd)) {
-        activeMd = mdPeriod;
-      }
-
-      currentMdStart = currentMdEnd;
+      cycle++;
+      if (cycle >= 8) break; // safety: ~960 years of coverage
     }
 
     // Deeper currents at the target instant: pratyantar inside the active

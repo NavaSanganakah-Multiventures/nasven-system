@@ -77,7 +77,9 @@ class GocharTimeline {
     this.longitude = 75.7885,
     this.stepSeconds = 5,
     this.windowSeconds = 600,
-  });
+  })  : assert(stepSeconds >= 1, 'stepSeconds must be positive'),
+        assert(windowSeconds >= stepSeconds,
+            'windowSeconds must cover at least one step');
 
   final double latitude;
   final double longitude;
@@ -87,8 +89,10 @@ class GocharTimeline {
   final List<GocharFrame> _frames = <GocharFrame>[];
   bool _filling = false;
 
-  int get _stepMs => stepSeconds * 1000;
-  int get _frameCount => (windowSeconds ~/ stepSeconds) + 1;
+  // Keep the maths safe even in release builds, where asserts are stripped.
+  int get _safeStepSeconds => stepSeconds <= 0 ? 1 : stepSeconds;
+  int get _stepMs => _safeStepSeconds * 1000;
+  int get _frameCount => (windowSeconds ~/ _safeStepSeconds) + 1;
 
   bool get isFilling => _filling;
   bool get isReady => _frames.length >= 2;

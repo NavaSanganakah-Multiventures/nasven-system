@@ -47,6 +47,11 @@ class KarakaResult {
 class KarakaEngine {
   const KarakaEngine._();
 
+  /// Deterministic final tie-break (natural order; Rahu after Saturn).
+  static const List<String> _naturalOrder = <String>[
+    'sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn', 'rahu',
+  ];
+
   static KarakaResult calculate(ChartPayload chart, {bool includeRahu = true}) {
     final List<PlanetPosition> pool = <PlanetPosition>[];
     for (final String id in <String>['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn']) {
@@ -61,7 +66,15 @@ class KarakaEngine {
     double degreeFor(PlanetPosition p) =>
         p.id == 'rahu' ? (degPerRashi - p.degreeInRashi) : p.degreeInRashi;
 
-    pool.sort((PlanetPosition a, PlanetPosition b) => degreeFor(b).compareTo(degreeFor(a)));
+    pool.sort((PlanetPosition a, PlanetPosition b) {
+      final int byDegree = degreeFor(b).compareTo(degreeFor(a));
+      if (byDegree != 0) return byDegree;
+      // Equal degree-in-sign is not rare with rounded data and Dart's sort is
+      // not stable; without a tie-break AK/AmK could flip between runs.
+      final int byLongitude = b.nirayanaLon.compareTo(a.nirayanaLon);
+      if (byLongitude != 0) return byLongitude;
+      return _naturalOrder.indexOf(a.id).compareTo(_naturalOrder.indexOf(b.id));
+    });
 
     final List<Karaka> result = <Karaka>[];
     for (int i = 0; i < pool.length && i < _karakaOrder.length; i++) {

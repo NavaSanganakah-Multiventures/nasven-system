@@ -29,8 +29,6 @@ class VarshaphalEngine {
     DateTime? around,
   }) {
     final DateTime start = around ?? DateTime.now().toUtc();
-    DateTime lo = start.subtract(const Duration(days: 200));
-    DateTime hi = start.add(const Duration(days: 200));
 
     double delta(DateTime t) {
       final Map<String, PlanetPosition> planets = EphemerisEngine.calculatePlanets(t);
@@ -38,6 +36,29 @@ class VarshaphalEngine {
       if (d > 180) d -= 360;
       if (d < -180) d += 360;
       return d;
+    }
+
+    // Find the most recent solar return — the one that started the running
+    // varshaphal year. A ±200-day bracket can contain two returns and the
+    // wrapped delta is not monotone across it, so the old bisection could
+    // converge on the wrong year. Scan the last 370 days for the single sign
+    // change and bisect inside that at-most-5-day window instead.
+    DateTime lo = start.subtract(const Duration(days: 182));
+    DateTime hi = start.add(const Duration(days: 182));
+    final DateTime scanStart = start.subtract(const Duration(days: 370));
+    DateTime prevT = scanStart;
+    double prevD = delta(prevT);
+    bool found = false;
+    for (int i = 1; i <= 74 && !found; i++) {
+      final DateTime t = scanStart.add(Duration(days: 5 * i));
+      final double d = delta(t);
+      if ((prevD < 0) != (d < 0)) {
+        lo = prevT;
+        hi = t;
+        found = true;
+      }
+      prevT = t;
+      prevD = d;
     }
 
     for (int i = 0; i < 60; i++) {
