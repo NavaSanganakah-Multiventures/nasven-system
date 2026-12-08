@@ -2,6 +2,7 @@ package com.nasven.astrology.offline
 
 import android.app.Activity
 import android.content.Context
+import android.content.ClipData
 import android.content.Intent
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -26,6 +27,7 @@ import androidx.core.content.FileProvider
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Renders the report HTML through the Android print framework, for both the
@@ -53,7 +55,7 @@ class ReportPdfBridge(private val activity: Activity) {
         const val A4_WIDTH_CSS_PX = 794
         const val A4_HEIGHT_CSS_PX = 1123
         const val SETTLE_MS = 400L
-        const val TIMEOUT_MS = 20000L
+        const val TIMEOUT_MS = 45000L
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -71,24 +73,27 @@ class ReportPdfBridge(private val activity: Activity) {
             return
         }
         val token = jobToken
+        val reply = once(result)
         val view = try {
             newWebView()
         } catch (error: Exception) {
             busy = false
-            result.success(false)
+            reply(false)
             return
         }
-        startTimeout(token) { finishPrint(result, false) }
+        startTimeout(token) { finishPrint(reply, false) }
+        var started = false
         view.webViewClient = object : WebViewClient() {
             override fun onPageFinished(w: WebView, url: String) {
-                if (token != jobToken) return
+                if (token != jobToken || started) return
+                started = true
                 w.postDelayed({
                     if (token != jobToken) return@postDelayed
                     layoutForPrint(w)
                     val manager =
                         activity.getSystemService(Context.PRINT_SERVICE) as? PrintManager
                     if (manager == null) {
-                        finishPrint(result, false)
+                        finishPrint(reply, false)
                         return@postDelayed
                     }
                     try {
@@ -96,9 +101,9 @@ class ReportPdfBridge(private val activity: Activity) {
                         // Keep this WebView: the print job may still be laying it
                         // out and writing pages. The next job or dispose() frees it.
                         busy = false
-                        result.success(true)
+                        reply(true)
                     } catch (error: Exception) {
-                        finishPrint(result, false)
+                        finishPrint(reply, false)
                     }
                 }, SETTLE_MS)
             }
@@ -108,14 +113,14 @@ class ReportPdfBridge(private val activity: Activity) {
                 request: WebResourceRequest,
                 error: WebResourceError,
             ) {
-                if (request.isForMainFrame) finishPrint(result, false)
+                if (request.isForMainFrame) finishPrint(reply, false)
             }
 
             override fun onRenderProcessGone(
                 w: WebView,
                 detail: RenderProcessGoneDetail,
             ): Boolean {
-                finishPrint(result, false)
+                finishPrint(reply, false)
                 return true
             }
         }
@@ -129,20 +134,23 @@ class ReportPdfBridge(private val activity: Activity) {
             return
         }
         val token = jobToken
+        val reply = once(result)
         val view = try {
             newWebView()
         } catch (error: Exception) {
             busy = false
-            result.success(false)
+            reply(false)
             return
         }
-        startTimeout(token) { finishShare(result, view, false) }
+        startTimeout(token) { finishShare(reply, view, false) }
+        var started = false
         view.webViewClient = object : WebViewClient() {
             override fun onPageFinished(w: WebView, url: String) {
-                if (token != jobToken) return
+                if (token != jobToken || started) return
+                started = true
                 w.postDelayed({
                     if (token != jobToken) return@postDelayed
-                    writeAndShare(w, filename, result)
+                    writeAndShare(w, filename, reply)
                 }, SETTLE_MS)
             }
 
@@ -151,14 +159,14 @@ class ReportPdfBridge(private val activity: Activity) {
                 request: WebResourceRequest,
                 error: WebResourceError,
             ) {
-                if (request.isForMainFrame) finishShare(result, w, false)
+                if (request.isForMainFrame) finishShare(reply, w, false)
             }
 
             override fun onRenderProcessGone(
                 w: WebView,
                 detail: RenderProcessGoneDetail,
             ): Boolean {
-                finishShare(result, w, false)
+                finishShare(reply, w, false)
                 return true
             }
         }
@@ -177,6 +185,13 @@ class ReportPdfBridge(private val activity: Activity) {
         busy = true
         jobToken++
         return true
+    }
+
+    /// Guards the MethodChannel result: a late write callback after a timeout
+    /// must not answer the same call twice ("Reply already submitted").
+    private fun once(result: MethodChannel.Result): (Boolean) -> Unit {
+        val done = AtomicBoolean(false)
+        return { ok -> if (done.compareAndSet(false, true)) result.success(ok) }
     }
 
     private fun startTimeout(token: Int, onTimeout: () -> Unit) {
@@ -246,7 +261,7 @@ class ReportPdfBridge(private val activity: Activity) {
         .setResolution(PrintAttributes.Resolution("pdf", "pdf", 150, 150))
         .build()
 
-    private fun writeAndShare(view: WebView, filename: String, result: MethodChannel.Result) {
+    private fun writeAndShare(view: WebView, filename: String, reply: (Boolean) -> Unit) {
         try {
             val dir = File(activity.cacheDir, "reports").apply { mkdirs() }
             val file = File(dir, "$filename.pdf")
@@ -270,40 +285,41 @@ class ReportPdfBridge(private val activity: Activity) {
                     activity.runOnUiThread {
                         release(view)
                         busy = false
-                        shareFile(file, result)
+                        shareFile(file, reply)
                     }
                 },
                 onError = {
                     closeQuietly(descriptor)
-                    finishShare(result, view, false)
+                    finishShare(reply, view, false)
                 },
             )
         } catch (error: Exception) {
-            finishShare(result, view, false)
+            android.util.Log.w("NasvenPdf", "PDF export failed", error)
+            finishShare(reply, view, false)
         }
     }
 
-    private fun finishPrint(result: MethodChannel.Result, success: Boolean) {
+    private fun finishPrint(reply: (Boolean) -> Unit, success: Boolean) {
         activity.runOnUiThread {
             release(webView)
             busy = false
-            result.success(success)
+            reply(success)
         }
     }
 
     private fun finishShare(
-        result: MethodChannel.Result,
+        reply: (Boolean) -> Unit,
         view: WebView,
         success: Boolean,
     ) {
         activity.runOnUiThread {
             release(view)
             busy = false
-            result.success(success)
+            reply(success)
         }
     }
 
-    private fun shareFile(file: File, result: MethodChannel.Result) {
+    private fun shareFile(file: File, reply: (Boolean) -> Unit) {
         activity.runOnUiThread {
             try {
                 val uri = FileProvider.getUriForFile(
@@ -315,12 +331,17 @@ class ReportPdfBridge(private val activity: Activity) {
                     type = "application/pdf"
                     putExtra(Intent.EXTRA_STREAM, uri)
                     putExtra(Intent.EXTRA_SUBJECT, file.nameWithoutExtension)
+                    clipData = ClipData.newRawUri(file.name, uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                activity.startActivity(Intent.createChooser(intent, "रिपोर्ट भेजें"))
-                result.success(true)
+                val chooser = Intent.createChooser(intent, "रिपोर्ट भेजें").apply {
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                activity.startActivity(chooser)
+                reply(true)
             } catch (error: Exception) {
-                result.success(false)
+                android.util.Log.w("NasvenPdf", "Share sheet failed", error)
+                reply(false)
             }
         }
     }

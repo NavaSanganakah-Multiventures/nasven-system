@@ -108,7 +108,19 @@ class _PanchangCalendarScreenState extends State<PanchangCalendarScreen> {
     final DateTime? sunrise = _parse(day, p.sunriseTime);
     final DateTime? sunset = _parse(day, p.sunsetTime);
     if (sunrise == null || sunset == null || !sunset.isAfter(sunrise)) return null;
-    return MuhurtaEngine.calculate(date: day, sunrise: sunrise, sunset: sunset);
+    final DateTime tomorrow = day.add(const Duration(days: 1));
+    final (String, String) next = PanchangEngine.sunTimesForDate(
+      localDate: tomorrow,
+      latitude: _lat,
+      longitude: _lon,
+      tzOffsetHours: _tz,
+    );
+    return MuhurtaEngine.calculate(
+      date: day,
+      sunrise: sunrise,
+      sunset: sunset,
+      nextSunrise: _parse(tomorrow, next.$1),
+    );
   }
 
   static DateTime? _parse(DateTime day, String hhmm) {

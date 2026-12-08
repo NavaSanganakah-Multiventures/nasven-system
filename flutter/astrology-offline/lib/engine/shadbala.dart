@@ -4,8 +4,12 @@
 // दिग् (direction), काल (time), चेष्टा (motion), नैसर्गिक (natural) and दृक्
 // (aspect). Still simplified in two stated places (Dec 2026 audit): the
 // saptavargaja/kendradi blend inside स्थान, and काल's tribhaga/abda/masa/
-// vara/hora sub-components. The digbala distance, required minima, and the
-// birth-moment evaluation below follow BPHS as published (PVR/PanchangBodh).
+// vara/hora sub-components.
+//
+// The required minima are the classical BPHS values expressed on this
+// simplified scale: BPHS assumes roughly an 8-rūpa maximum, while the six
+// capped components here top out at 5.6–6.5 rūpa per graha, so the *relative*
+// demand is preserved instead of asking for 6.5 out of a 6.5 ceiling.
 
 import 'dart:math' as math;
 
@@ -16,6 +20,7 @@ import 'constants.dart';
 
 class BalaRow {
   const BalaRow({
+    required this.id,
     required this.grahaHindi,
     required this.sthana,
     required this.dig,
@@ -23,8 +28,10 @@ class BalaRow {
     required this.cheshta,
     required this.naisargika,
     required this.drik,
+    required this.required,
   });
 
+  final String id;
   final String grahaHindi;
   final double sthana;
   final double dig;
@@ -33,8 +40,12 @@ class BalaRow {
   final double naisargika;
   final double drik;
 
+  /// Minimum required strength in रूप, scaled to this implementation.
+  final double required;
+
   double get total => sthana + dig + kala + cheshta + naisargika + drik;
   double get rupas => total / 60.0;
+  bool get isStrong => rupas >= required;
 }
 
 class ShadbalaResult {
@@ -51,10 +62,26 @@ class ShadbalaEngine {
   static const double _deg = math.pi / 180.0;
   static const double _rad = 180.0 / math.pi;
 
-  /// Minimum required strength in रूप (Parashara).
-  static const Map<String, double> requiredRupas = <String, double>{
+  static const List<String> _order = <String>[
+    'sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn',
+  ];
+
+  /// Classical BPHS minima in रूप, on the classical ~8-rūpa scale.
+  static const Map<String, double> _bphsMinima = <String, double>{
     'sun': 6.5, 'moon': 6.0, 'mars': 5.0, 'mercury': 7.0,
     'jupiter': 6.5, 'venus': 5.5, 'saturn': 5.0,
+  };
+
+  /// This implementation's total ceiling: स्थान, दिग्, चेष्टा and नैसर्गिक are
+  /// capped at 60 each, काल at 120 (nathonnatha + paksha/ayana), दृक् at +30.
+  static double _maxTotal(String id) =>
+      60 * 3 + 120 + (naisargika[id] ?? 0) + 30;
+
+  /// Required minima, rescaled so the classical relative demand is reachable
+  /// (the old absolute 6.5–7.0 out of a 5.5 ceiling could never be met).
+  static final Map<String, double> requiredRupas = <String, double>{
+    for (final String id in _order)
+      id: _bphsMinima[id]! / 8.0 * (_maxTotal(id) / 60.0),
   };
 
   /// Exact exaltation longitudes (sidereal degrees).
@@ -63,9 +90,11 @@ class ShadbalaEngine {
     'jupiter': 95.0, 'venus': 357.0, 'saturn': 200.0,
   };
 
-  /// Direction of maximum strength, as a rashi (1-based).
-  static const Map<String, int> digRashi = <String, int>{
-    'sun': 10, 'mars': 10, 'jupiter': 1, 'mercury': 1, 'moon': 4, 'venus': 4, 'saturn': 7,
+  /// The bhava from the lagna where each graha gets full digbala
+  /// (Sun/Mars 10th, Moon/Venus 4th, Jupiter/Mercury 1st, Saturn 7th).
+  static const Map<String, int> digHouse = <String, int>{
+    'sun': 10, 'mars': 10, 'moon': 4, 'venus': 4,
+    'jupiter': 1, 'mercury': 1, 'saturn': 7,
   };
 
   static const Map<String, double> naisargika = <String, double>{
@@ -73,7 +102,26 @@ class ShadbalaEngine {
     'mercury': 25.71, 'mars': 17.14, 'saturn': 8.57,
   };
 
-  /// [utcTime] is the birthinstant the chart was computed for (kala and
+  /// दिग् बल in shashtiamsas: 60 when [planetRashi] occupies [strongHouse]
+  /// from [lagnaRashi], falling linearly to 0 six houses away.
+  ///
+  /// Digbala is measured from the *bhava* (house from the lagna), not from a
+  /// fixed rashi. The old fixed-rashi mapping was only right for an Aries
+  /// lagna — i.e. wrong for eleven of the twelve ascendants.
+  static double digBalaFor({
+    required int planetRashi,
+    required int lagnaRashi,
+    required int strongHouse,
+  }) {
+    int house = (planetRashi - lagnaRashi) % 12;
+    if (house < 0) house += 12;
+    house += 1;
+    int d = (house - strongHouse).abs();
+    if (d > 6) d = 12 - d;
+    return (60.0 - d * 10.0).clamp(0.0, 60.0).toDouble();
+  }
+
+  /// [utcTime] is the birth instant the chart was computed for (kala and
   /// cheshta are birth-moment strengths, not today's). [dayBirth] says
   /// whether the birth fell between local sunrise and sunset; when null it
   /// is approximated from the UTC hour (legacy fallback).
@@ -84,7 +132,7 @@ class ShadbalaEngine {
   }) {
     final List<BalaRow> rows = <BalaRow>[];
 
-    for (final String id in <String>['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn']) {
+    for (final String id in _order) {
       final PlanetPosition? p = chart.planets[id];
       if (p == null) continue;
 
@@ -103,32 +151,24 @@ class ShadbalaEngine {
       };
       final double sthana = (uccha * 0.6 + kendra * 0.4).clamp(0, 60).toDouble();
 
-      // दिग् बल — closeness to the direction of maximum strength.
-      final int target = digRashi[id]!;
-      int d = (p.rashi - target) % 12;
-      if (d < 0) d += 12;
-      // Maximum (60) AT the digbala rashi, falling 10 per sign away to 0
-      // opposite. (Was inverted: 0 at the target, 60 opposite.)
-      final double dig = 60.0 - (d <= 6 ? d : 12 - d) * 10.0; // 0..60
+      // दिग् बल — 60 in the graha's strong bhava from the lagna, 0 opposite.
+      final double dig = digBalaFor(
+        planetRashi: p.rashi,
+        lagnaRashi: chart.lagnaRashi,
+        strongHouse: digHouse[id]!,
+      );
 
-      // काल बल — day/night (nathonnatha) at the BIRTH place/time + paksha.
-      // Mercury is strong by day and night alike (60 always).
+      // काल बल — नतोन्नत (day/night) at the birth place/time + पक्ष (or, for
+      // the Sun, अयन). Mercury is strong by day and night alike (60 always).
       final bool isDay = dayBirth ?? (utcTime.hour >= 6 && utcTime.hour < 18);
       final bool nightStrong = id == 'moon' || id == 'saturn' || id == 'mars';
       final double nathonnatha = id == 'mercury'
           ? 60.0
-          : ((isDay != nightStrong) ? 60.0 : 30.0);
+          : ((isDay != nightStrong) ? 60.0 : 0.0);
 
       final PlanetPosition? moon = chart.planets['moon'];
       final PlanetPosition? sun = chart.planets['sun'];
-      double paksha = 30.0;
-      if (moon != null && sun != null) {
-        double phase = (moon.nirayanaLon - sun.nirayanaLon) % 360;
-        if (phase < 0) phase += 360;
-        paksha = (phase / 180.0).clamp(0.0, 1.0) * 60.0;
-        if (id == 'moon') paksha = 60.0 - paksha * 0.5;
-      }
-      double kala = ((nathonnatha + paksha) / 2).clamp(0, 60).toDouble();
+      double kala;
       if (id == 'sun') {
         // Sun's kala counts ayana bala (declination) instead of paksha:
         // full at summer-solstice declination, zero at winter solstice.
@@ -139,7 +179,20 @@ class ShadbalaEngine {
             ) *
             _rad;
         final double ayana = (decl / 24.0 * 60.0).clamp(0.0, 60.0).toDouble();
-        kala = ((nathonnatha + ayana) / 2).clamp(0, 60).toDouble();
+        kala = (nathonnatha + ayana).toDouble();
+      } else {
+        double paksha = 0.0;
+        if (moon != null && sun != null) {
+          double phase = (moon.nirayanaLon - sun.nirayanaLon) % 360;
+          if (phase < 0) phase += 360;
+          paksha = (phase / 180.0).clamp(0.0, 1.0) * 60.0;
+        }
+        // Benefics gain in shukla paksha; malefics in krishna. The old code
+        // used the same (benefic) direction for everyone.
+        final bool benefic =
+            id == 'moon' || id == 'mercury' || id == 'jupiter' || id == 'venus';
+        if (!benefic) paksha = 60.0 - paksha;
+        kala = (nathonnatha + paksha).toDouble();
       }
 
       // चेष्टा बल — how fast the graha moves against its mean speed.
@@ -174,6 +227,7 @@ class ShadbalaEngine {
       final double drikClamped = drik.clamp(-30.0, 30.0);
 
       rows.add(BalaRow(
+        id: id,
         grahaHindi: p.nameHindi,
         sthana: sthana,
         dig: dig,
@@ -181,6 +235,7 @@ class ShadbalaEngine {
         cheshta: cheshta,
         naisargika: naisargika[id] ?? 0,
         drik: drikClamped,
+        required: requiredRupas[id]!,
       ));
     }
 
@@ -199,7 +254,7 @@ class ShadbalaEngine {
     return 1;
   }
 
-  /// True when the graha meets its required minimum.
+  /// True when the graha meets its required minimum (scaled).
   static bool isStrong(String id, double rupas) =>
       rupas >= (requiredRupas[id] ?? 5.0);
 }

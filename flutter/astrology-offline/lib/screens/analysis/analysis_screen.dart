@@ -142,13 +142,17 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             value: '${r.rupas.toStringAsFixed(2)} रूप',
             note: 'स्थान ${r.sthana.toStringAsFixed(0)} · दिग् ${r.dig.toStringAsFixed(0)} · '
                 'काल ${r.kala.toStringAsFixed(0)} · चेष्टा ${r.cheshta.toStringAsFixed(0)} · '
-                'नैसर्गिक ${r.naisargika.toStringAsFixed(0)} · दृक् ${r.drik.toStringAsFixed(0)}',
-            tone: r.rupas >= 6 ? 1 : (r.rupas >= 5 ? 0 : 2),
+                'नैसर्गिक ${r.naisargika.toStringAsFixed(0)} · दृक् ${r.drik.toStringAsFixed(0)} · '
+                'अपेक्षित ${r.required.toStringAsFixed(2)} रूप',
+            tone: r.rupas >= r.required
+                ? 1
+                : (r.rupas >= r.required * 0.85 ? 0 : 2),
           ),
       ],
       footer: 'सरलीकृत कार्यान्वयन: स्थान-बल में सप्तवर्गज/केन्द्रादि तथा काल-बल के '
           'त्रिभाग/अब्द/मास/वार/होरा उप-भाग अभी सरल हैं — घटक अलग-अलग दिखाए गए हैं '
-          'ताकि गणना जाँची जा सके।',
+          'ताकि गणना जाँची जा सके। अपेक्षित रूप BPHS की सापेक्ष माँग को इस सरलीकृत '
+          'पैमाने पर लाकर दिए गए हैं (पूर्ण BPHS पैमाना नहीं)।',
     );
   }
 

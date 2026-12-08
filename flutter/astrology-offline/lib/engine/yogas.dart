@@ -116,7 +116,10 @@ class YogaEngine {
     // केमद्रुम — no graha in the 2nd/12th from the Moon.
     if (moon != null) {
       bool lonely = true;
-      for (final String id in <String>['sun', 'mars', 'mercury', 'jupiter', 'venus', 'saturn']) {
+      // Only the five non-luminaries can break the isolation: Sunapha,
+      // Anapha and Durudhura explicitly exclude the Sun, so the Sun must not
+      // cancel Kemadruma either (it is usually in the 2nd/12th from the Moon).
+      for (final String id in <String>['mars', 'mercury', 'jupiter', 'venus', 'saturn']) {
         final PlanetPosition? p = chart.planets[id];
         if (p == null) continue;
         int gap = (p.rashi - moon.rashi) % 12;

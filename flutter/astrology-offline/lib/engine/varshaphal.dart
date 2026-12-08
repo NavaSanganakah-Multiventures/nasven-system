@@ -29,8 +29,6 @@ class VarshaphalEngine {
     DateTime? around,
   }) {
     final DateTime start = around ?? DateTime.now().toUtc();
-    DateTime lo = start.subtract(const Duration(days: 200));
-    DateTime hi = start.add(const Duration(days: 200));
 
     double delta(DateTime t) {
       final Map<String, PlanetPosition> planets = EphemerisEngine.calculatePlanets(t);
@@ -38,6 +36,32 @@ class VarshaphalEngine {
       if (d > 180) d -= 360;
       if (d < -180) d += 360;
       return d;
+    }
+
+    // Find the most recent solar return — the one that started the running
+    // varshaphal year. The wrapped delta changes sign both at the return (0°)
+    // and at the opposition (180°), and a ±200-day bracket can contain two
+    // returns, so the old bisection could converge on the wrong year. Pick
+    // the sample with the smallest angular distance over the last 370 days
+    // (exactly one return lies in that window) and bisect inside a ±5-day
+    // bracket, where the wrapped delta is monotone.
+    final DateTime scanStart = start.subtract(const Duration(days: 370));
+    DateTime best = scanStart;
+    double bestAbs = double.infinity;
+    for (int i = 0; i <= 74; i++) {
+      final DateTime t = scanStart.add(Duration(days: 5 * i));
+      final double abs = delta(t).abs();
+      if (abs < bestAbs) {
+        bestAbs = abs;
+        best = t;
+      }
+    }
+    DateTime lo = best.subtract(const Duration(days: 5));
+    DateTime hi = best.add(const Duration(days: 5));
+    if (bestAbs > 10) {
+      // Defensive: no near-return sample. Fall back to the old window.
+      lo = start.subtract(const Duration(days: 182));
+      hi = start.add(const Duration(days: 182));
     }
 
     for (int i = 0; i < 60; i++) {

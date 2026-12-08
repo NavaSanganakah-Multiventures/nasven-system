@@ -103,16 +103,30 @@ class _MuhurtaFinderScreenState extends State<MuhurtaFinderScreen> {
     final DateTime? sunrise = _parse(p.sunriseTime);
     final DateTime? sunset = _parse(p.sunsetTime);
     if (sunrise == null || sunset == null || !sunset.isAfter(sunrise)) return null;
-    return MuhurtaEngine.calculate(date: _date, sunrise: sunrise, sunset: sunset);
+    final DateTime tomorrow = _date.add(const Duration(days: 1));
+    final (String, String) next = PanchangEngine.sunTimesForDate(
+      localDate: tomorrow,
+      latitude: _lat,
+      longitude: _lon,
+      tzOffsetHours: _tz,
+    );
+    return MuhurtaEngine.calculate(
+      date: _date,
+      sunrise: sunrise,
+      sunset: sunset,
+      nextSunrise: _parseOn(tomorrow, next.$1),
+    );
   }
 
-  DateTime? _parse(String hhmm) {
+  DateTime? _parse(String hhmm) => _parseOn(_date, hhmm);
+
+  DateTime? _parseOn(DateTime day, String hhmm) {
     final List<String> parts = hhmm.split(':');
     if (parts.length < 2) return null;
     final int? h = int.tryParse(parts[0].trim());
     final int? m = int.tryParse(parts[1].trim());
     if (h == null || m == null) return null;
-    return DateTime(_date.year, _date.month, _date.day, h, m);
+    return DateTime(day.year, day.month, day.day, h, m);
   }
 
   Future<void> _pickCity() async {

@@ -61,7 +61,13 @@ class MoonTimes {
     );
     final double sd =
         math.asin(1737.4 / (sph.dist * 149597870.7)) * (180.0 / math.pi);
-    return (alt * (180.0 / math.pi), sd);
+    // The altitude above is geocentric. The Moon's horizontal parallax
+    // (~0.95°) lowers the topocentric altitude, so without this the rise/set
+    // thresholds fire several minutes early (more at high latitude).
+    final double distanceKm = sph.dist * 149597870.7;
+    final double parallax =
+        math.asin((6378.14 / distanceKm).clamp(-1.0, 1.0)) * (180.0 / math.pi);
+    return ((alt * (180.0 / math.pi)) - parallax, sd);
   }
 
 MoonTimes moonRiseSet({
