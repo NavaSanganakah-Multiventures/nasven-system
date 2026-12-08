@@ -91,7 +91,9 @@ class ReportPdfBridge(private val activity: Activity) {
             useWideViewPort = false
         }
         view.setBackgroundColor(0xFFFFFFFF.toInt())
-        view.alpha = 0f
+        // alpha 0 skips the draw pass entirely (View.draw returns early); 0.01f
+        // keeps the WebView invisible behind Flutter while still rendering.
+        view.alpha = 0.01f
         view.isClickable = false
         view.isFocusable = false
         view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
