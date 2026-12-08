@@ -83,6 +83,35 @@ void main() {
     });
   });
 
+  group('Vashya from nakshatra pada (avakahada chakra)', () {
+    test('boundary nakshatras follow the printed pada split', () {
+      expect(GunMilanEngine.vashyaNameForNakshatraPada(5, 2), 'चतुष्पद');
+      expect(GunMilanEngine.vashyaNameForNakshatraPada(5, 3), 'मनुष्य');
+      expect(GunMilanEngine.vashyaNameForNakshatraPada(7, 4), 'जलचर');
+      expect(GunMilanEngine.vashyaNameForNakshatraPada(12, 1), 'वनचर');
+      expect(GunMilanEngine.vashyaNameForNakshatraPada(12, 2), 'मनुष्य');
+      expect(GunMilanEngine.vashyaNameForNakshatraPada(16, 4), 'कीट');
+      expect(GunMilanEngine.vashyaNameForNakshatraPada(19, 4), 'मनुष्य');
+      expect(GunMilanEngine.vashyaNameForNakshatraPada(20, 1), 'मनुष्य');
+      expect(GunMilanEngine.vashyaNameForNakshatraPada(20, 2), 'चतुष्पद');
+      expect(GunMilanEngine.vashyaNameForNakshatraPada(22, 1), 'चतुष्पद');
+      expect(GunMilanEngine.vashyaNameForNakshatraPada(22, 2), 'जलचर');
+      expect(GunMilanEngine.vashyaNameForNakshatraPada(23, 2), 'जलचर');
+      expect(GunMilanEngine.vashyaNameForNakshatraPada(23, 3), 'मनुष्य');
+      expect(GunMilanEngine.vashyaNameForNakshatraPada(25, 1), 'मनुष्य');
+      expect(GunMilanEngine.vashyaNameForNakshatraPada(25, 4), 'जलचर');
+    });
+
+    test('whole nakshatra keeps one class', () {
+      for (int pada = 1; pada <= 4; pada++) {
+        expect(GunMilanEngine.vashyaNameForNakshatraPada(1, pada), 'चतुष्पद');
+        expect(GunMilanEngine.vashyaNameForNakshatraPada(10, pada), 'वनचर');
+        expect(GunMilanEngine.vashyaNameForNakshatraPada(18, pada), 'कीट');
+        expect(GunMilanEngine.vashyaNameForNakshatraPada(27, pada), 'जलचर');
+      }
+    });
+  });
+
   group('Gana', () {
     test('standard nakshatra mapping', () {
       expect(GunMilanEngine.ganaNameForNakshatra(1), 'देव'); // Ashwini
@@ -338,24 +367,24 @@ void main() {
   });
 
   group('Vashya half-sign and parihara notes (PR-B)', () {
-    test('Sagittarius Moon splits manava/chatushpada at 15 degrees', () {
+    test('Purva Ashadha splits manava/chatushpada by pada', () {
       // Girl Moon Aries (5 deg, chatushpada) via _match defaults.
-      final GunMilanResult firstHalf = GunMilanEngine.calculate(
-        boyMoon: _atLon('moon', 'चन्द्र', 240 + 14), // Sagittarius 14 deg
+      final GunMilanResult firstPada = GunMilanEngine.calculate(
+        boyMoon: _atLon('moon', 'चन्द्र', 240 + 14), // Purva Ashadha pada 1
         girlMoon: _inRashi('moon', 'चन्द्र', 1),
         boyMars: _inRashi('mars', 'मंगल', 1),
         girlMars: _inRashi('mars', 'मंगल', 7),
       );
-      expect(_koota(firstHalf, 'वश्य'), 1,
+      expect(_koota(firstPada, 'वश्य'), 1,
           reason: 'manava with chatushpada scores one');
 
-      final GunMilanResult secondHalf = GunMilanEngine.calculate(
-        boyMoon: _atLon('moon', 'चन्द्र', 240 + 16), // Sagittarius 16 deg
+      final GunMilanResult secondPada = GunMilanEngine.calculate(
+        boyMoon: _atLon('moon', 'चन्द्र', 240 + 18), // Purva Ashadha pada 2
         girlMoon: _inRashi('moon', 'चन्द्र', 1),
         boyMars: _inRashi('mars', 'मंगल', 1),
         girlMars: _inRashi('mars', 'मंगल', 7),
       );
-      expect(_koota(secondHalf, 'वश्य'), 2,
+      expect(_koota(secondPada, 'वश्य'), 2,
           reason: 'chatushpada with chatushpada scores two');
     });
 

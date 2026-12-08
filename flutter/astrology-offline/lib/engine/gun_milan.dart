@@ -256,14 +256,15 @@ class GunMilanEngine {
     );
   }
 
-  /// Degree-refined vashya class: Sagittarius splits manava (first half) /
-  /// chatushpada (second), Capricorn chatushpada / jalachara — the classical
-  /// half-sign rule, using the Moon's degree inside its sign.
+  /// Vashya class from the Moon's **nakshatra pada**, the way the avakahada
+  /// chakra prints it. The book splits the धनु/मकर boundary nakshatras by
+  /// pada (see `_vashyaOfNakshatraPada`), so a degree split is deliberately
+  /// not used here.
   static int _vashyaClass(PlanetPosition moon) {
-    final int idx = moon.rashi - 1;
-    if (idx == 8) return moon.degreeInRashi < 15 ? 1 : 0; // Dhanu
-    if (idx == 9) return moon.degreeInRashi < 15 ? 0 : 2; // Makara
-    return _vashyaGroup[idx];
+    final int nk = moon.nakshatra;
+    if (nk < 1 || nk > 27) return 1;
+    final int pada = moon.pada.clamp(1, 4);
+    return _vashyaOfNakshatraPada[nk - 1][pada - 1];
   }
 
   /// Fractional vashya matrix [groom class][bride class], as printed in the
@@ -382,6 +383,13 @@ class GunMilanEngine {
   static String varnaName(int rashi) {
     if (rashi < 1 || rashi > 12) return '—';
     return _varnaName[_varnaByRashi[rashi - 1]];
+  }
+
+  /// Vashya of a nakshatra pada (1..27, 1..4). Public for tests and UI.
+  static String vashyaNameForNakshatraPada(int nakshatra, int pada) {
+    if (nakshatra < 1 || nakshatra > 27) return '—';
+    final int p = pada.clamp(1, 4);
+    return _vashyaName[_vashyaOfNakshatraPada[nakshatra - 1][p - 1]];
   }
 
   /// Gana of a nakshatra, 1..27. Public for tests.

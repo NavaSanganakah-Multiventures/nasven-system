@@ -14,8 +14,42 @@ const List<int> _varnaByRashi = <int>[
 ];
 
 // 0 चतुष्पद, 1 मनुष्य, 2 जलचर, 3 वनचर, 4 कीट.
-const List<int> _vashyaGroup = <int>[
-  0, 0, 1, 2, 3, 1, 1, 4, 1, 0, 1, 2,
+//
+// Vashya is taken from the janma **nakshatra pada**, exactly as the
+// avakahada chakra prints it — not from the Moon's rashi/degree. Boundary
+// nakshatras carry a pada split in the book (मृगशिरा "चतु.२ / मान.२",
+// पूर्वाषाढा "मान.१ / चतु.३", श्रवण "चतु.१ / जलच.३", धनिष्ठा
+// "जलचर / मान.२", …), and the printed split is the one used here so the
+// result always matches the book, even where a degree split would round
+// differently (e.g. श्रवण पाद 2 is चतुष्पद here, जलचर from पाद 3).
+const List<List<int>> _vashyaOfNakshatraPada = <List<int>>[
+  <int>[0, 0, 0, 0], // अश्विनी
+  <int>[0, 0, 0, 0], // भरणी
+  <int>[0, 0, 0, 0], // कृत्तिका
+  <int>[0, 0, 0, 0], // रोहिणी
+  <int>[0, 0, 1, 1], // मृगशिरा — चतु.२ / मान.२
+  <int>[1, 1, 1, 1], // आर्द्रा
+  <int>[1, 1, 1, 2], // पुनर्वसु — मान.३ / जल.१
+  <int>[2, 2, 2, 2], // पुष्य
+  <int>[2, 2, 2, 2], // अश्लेषा
+  <int>[3, 3, 3, 3], // मघा
+  <int>[3, 3, 3, 3], // पूर्वाफाल्गुनी
+  <int>[3, 1, 1, 1], // उत्तराफाल्गुनी — वन.१ / मान.३
+  <int>[1, 1, 1, 1], // हस्त
+  <int>[1, 1, 1, 1], // चित्रा
+  <int>[1, 1, 1, 1], // स्वाति
+  <int>[1, 1, 1, 4], // विशाखा — मान.३ / कीट.१
+  <int>[4, 4, 4, 4], // अनुराधा
+  <int>[4, 4, 4, 4], // ज्येष्ठा
+  <int>[1, 1, 1, 1], // मूल
+  <int>[1, 0, 0, 0], // पूर्वाषाढा — मान.१ / चतु.३
+  <int>[0, 0, 0, 0], // उत्तराषाढा
+  <int>[0, 2, 2, 2], // श्रवण — चतु.१ / जलच.३
+  <int>[2, 2, 1, 1], // धनिष्ठा — जलचर / मान.२
+  <int>[1, 1, 1, 1], // शतभिषा
+  <int>[1, 1, 1, 2], // पूर्वाभाद्रपद — मान.३ / जल.१
+  <int>[2, 2, 2, 2], // उत्तराभाद्रपद
+  <int>[2, 2, 2, 2], // रेवती
 ];
 const List<String> _vashyaName = <String>[
   'चतुष्पद', 'मनुष्य', 'जलचर', 'वनचर', 'कीट',
