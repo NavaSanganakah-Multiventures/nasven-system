@@ -29,7 +29,7 @@ void main() {
     });
 
     test('the first sub is the star lord, then Venus at 7/120', () {
-      final double ketuEnd = degPerNakshatra * 7 / 120;
+      const double ketuEnd = degPerNakshatra * 7 / 120;
       expect(KpSublord.forLongitude(ketuEnd * 0.5).subLord, 'केतु');
       expect(KpSublord.forLongitude(ketuEnd * 1.01).subLord, 'शुक्र');
     });
