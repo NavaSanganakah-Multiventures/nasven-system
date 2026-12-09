@@ -1,15 +1,22 @@
 // मिलान — अष्टकूट गुण मिलान between two saved clients.
+// Rule 12 compliant (< 250 lines).
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
+
 import '../data/client.dart';
 import '../data/client_repository.dart';
 import '../engine/chart_calculator.dart';
+import '../engine/ephemeris.dart';
 import '../engine/gun_milan.dart';
 import '../theme/app_theme.dart';
 import '../theme/design_tokens.dart';
 import '../widgets/client_picker.dart';
+import '../widgets/match_result_view.dart';
 import '../widgets/north_indian_chart.dart';
 import '../widgets/theme_toggle_button.dart';
+import 'match_report_preview_screen.dart';
 
 class MatchScreen extends StatefulWidget {
   const MatchScreen({super.key});
@@ -18,11 +25,9 @@ class MatchScreen extends StatefulWidget {
   State<MatchScreen> createState() => _MatchScreenState();
 }
 
-String _fmtScore(double v) =>
-    v == v.roundToDouble() ? '${v.toInt()}' : v.toStringAsFixed(1);
-
 class _MatchScreenState extends State<MatchScreen> {
   final ClientRepository _repo = ClientRepository();
+  final Map<int, ChartPayload> _charts = <int, ChartPayload>{};
   List<Client> _clients = <Client>[];
   Client? _boy;
   Client? _girl;
@@ -33,41 +38,52 @@ class _MatchScreenState extends State<MatchScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
     final List<Client> list =
         await _repo.getClients(search: '', showArchived: false);
-    if (mounted) {
-      setState(() {
-        _clients = list;
-        _charts.clear();
-        _loading = false;
-      });
-    }
+    if (!mounted) return;
+    setState(() {
+      _clients = list;
+      _charts.clear();
+      _loading = false;
+    });
   }
 
-  /// One chart per client, cached: the kootas need both the Moon and Mars, and
-  /// computing the whole chart twice per client was wasted work on every tap.
-  final Map<int, ChartPayload> _charts = <int, ChartPayload>{};
+  ChartPayload? _chartOf(Client c) {
+    final int? id = c.id;
+    if (id != null && _charts.containsKey(id)) return _charts[id];
+    final DateTime? utc = c.tryToUtcDateTime();
+    if (utc == null) return null;
+    final ChartPayload chart = ChartCalculator.computeChart(
+      type: ChartType.d1,
+      utcTime: utc,
+      latitude: c.lat,
+      longitude: c.lon,
+    );
+    if (id != null) _charts[id] = chart;
+    return chart;
+  }
 
-  ChartPayload _chartOf(Client c) => _charts.putIfAbsent(
-        c.id!,
-        () => ChartCalculator.computeChart(
-          type: ChartType.d1,
-          utcTime: c.toUtcDateTime(),
-          latitude: c.lat,
-          longitude: c.lon,
-        ),
-      );
+  void _showInvalidBirth(Client c) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${c.name} की जन्म तिथि या समय अमान्य है — कृपया सुधारें।'),
+      ),
+    );
+  }
 
   void _match() {
     final Client? boy = _boy;
     final Client? girl = _girl;
     if (boy == null || girl == null || boy.id == girl.id) return;
-    final ChartPayload boyChart = _chartOf(boy);
-    final ChartPayload girlChart = _chartOf(girl);
+    final ChartPayload? boyChart = _chartOf(boy);
+    if (boyChart == null) return _showInvalidBirth(boy);
+    final ChartPayload? girlChart = _chartOf(girl);
+    if (girlChart == null) return _showInvalidBirth(girl);
+
     setState(() {
       _panchadha = GunMilanEngine.panchadhaLabel(boyChart, girlChart);
       _result = GunMilanEngine.calculate(
@@ -85,8 +101,36 @@ class _MatchScreenState extends State<MatchScreen> {
     });
   }
 
+  void _openReport() {
+    final Client? boy = _boy;
+    final Client? girl = _girl;
+    final GunMilanResult? result = _result;
+    if (boy == null || girl == null || result == null) return;
+    final ChartPayload? boyChart = _chartOf(boy);
+    final ChartPayload? girlChart = _chartOf(girl);
+    if (boyChart == null || girlChart == null) return;
+    unawaited(
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => MatchReportPreviewScreen(
+            boy: boy,
+            girl: girl,
+            boyChart: boyChart,
+            girlChart: girlChart,
+            result: result,
+            panchadha: _panchadha,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final ChartPayload? boyChart = _boy == null ? null : _chartOf(_boy!);
+    final ChartPayload? girlChart = _girl == null ? null : _chartOf(_girl!);
+    final bool canMatch = _boy != null && _girl != null && _boy!.id != _girl!.id;
+
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: _load,
@@ -111,38 +155,38 @@ class _MatchScreenState extends State<MatchScreen> {
                     )
                   : Column(
                       children: <Widget>[
-                        _picker(
-                            'वर (Boy)',
-                            _boy,
-                            (Client? c) => setState(() {
-                                  _boy = c;
-                                  _result = null;
-                                })),
+                        _picker('वर (Boy)', _boy, (Client? c) => setState(() {
+                              _boy = c;
+                              _result = null;
+                            })),
                         const SizedBox(height: AppSpace.sm),
-                        _picker(
-                            'वधू (Girl)',
-                            _girl,
-                            (Client? c) => setState(() {
-                                  _girl = c;
-                                  _result = null;
-                                })),
-                        if (_boy != null &&
-                            _girl != null &&
-                            _boy!.id != _girl!.id) ...[
+                        _picker('वधू (Girl)', _girl, (Client? c) => setState(() {
+                              _girl = c;
+                              _result = null;
+                            })),
+                        if (canMatch && boyChart != null && girlChart != null) ...<Widget>[
                           const SizedBox(height: AppSpace.md),
-                          _pairCard(),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Expanded(child: _personCard('वर', _boy!, boyChart)),
+                              const SizedBox(width: AppSpace.sm),
+                              Expanded(child: _personCard('वधू', _girl!, girlChart)),
+                            ],
+                          ),
                         ],
                         const SizedBox(height: AppSpace.md),
                         FilledButton(
-                          onPressed: (_boy != null &&
-                                  _girl != null &&
-                                  _boy!.id != _girl!.id)
-                              ? _match
-                              : null,
+                          onPressed: canMatch ? _match : null,
                           child: const Text('गुण मिलान करें'),
                         ),
                         const SizedBox(height: AppSpace.lg),
-                        if (_result != null) _resultCard(_result!),
+                        if (_result != null)
+                          MatchResultView(
+                            result: _result!,
+                            panchadha: _panchadha,
+                            onPrintReport: _openReport,
+                          ),
                         const SizedBox(height: AppSpace.xxl),
                       ],
                     ),
@@ -161,14 +205,12 @@ class _MatchScreenState extends State<MatchScreen> {
           value == null ? Icons.person_search_outlined : Icons.person,
           color: colors.primary,
         ),
-        title:
-            Text(value?.name ?? 'जातक चुनें', style: AppType.text.titleSmall),
+        title: Text(value?.name ?? 'जातक चुनें', style: AppType.text.titleSmall),
         subtitle: Text(
           value == null ? label : '$label · ${value.dob} · ${value.placeName}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style:
-              AppType.text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+          style: AppType.text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
         ),
         trailing: Icon(Icons.search, color: colors.onSurfaceVariant),
         onTap: () async {
@@ -180,159 +222,22 @@ class _MatchScreenState extends State<MatchScreen> {
     );
   }
 
-  Widget _pairCard() {
-    final Client boy = _boy!;
-    final Client girl = _girl!;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Expanded(child: _personCard('वर', boy, _chartOf(boy))),
-        const SizedBox(width: AppSpace.sm),
-        Expanded(child: _personCard('वधू', girl, _chartOf(girl))),
-      ],
-    );
-  }
-
   Widget _personCard(String label, Client client, ChartPayload chart) {
     final ColorScheme colors = Theme.of(context).colorScheme;
-    final moon = chart.planets['moon']!;
+    final PlanetPosition moon = chart.planets['moon']!;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpace.xs),
         child: Column(
           children: <Widget>[
-            Text(
-              '$label: ${client.name}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppType.text.titleSmall,
-            ),
+            Text('$label: ${client.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.text.titleSmall),
             const SizedBox(height: 2),
-            Text(
-              '${moon.rashiName} · ${moon.nakshatraName} (${moon.pada})',
-              style: AppType.text.labelSmall
-                  ?.copyWith(color: colors.onSurfaceVariant),
-            ),
+            Text('${moon.rashiName} · ${moon.nakshatraName} (${moon.pada})', style: AppType.text.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
             const SizedBox(height: AppSpace.xs),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: NorthIndianChart(chart: chart, size: 150),
-            ),
+            FittedBox(fit: BoxFit.scaleDown, child: NorthIndianChart(chart: chart, size: 150)),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _resultCard(GunMilanResult r) {
-    final ColorScheme colors = Theme.of(context).colorScheme;
-    final double ratio = r.total / r.maxTotal;
-
-    return Column(
-      children: <Widget>[
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpace.lg),
-            child: Column(
-              children: <Widget>[
-                Text('${_fmtScore(r.total)} / ${_fmtScore(r.maxTotal)} गुण',
-                    style: AppType.text.displaySmall
-                        ?.copyWith(color: colors.primary)),
-                const SizedBox(height: AppSpace.xxs),
-                Text(r.verdict, style: AppType.text.titleSmall),
-                const SizedBox(height: AppSpace.sm),
-                ClipRRect(
-                  borderRadius: AppRadius.chip,
-                  child: LinearProgressIndicator(
-                    value: ratio.clamp(0.0, 1.0),
-                    minHeight: 10,
-                    backgroundColor: colors.surfaceContainerHighest,
-                  ),
-                ),
-                const SizedBox(height: AppSpace.sm),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        'वर मंगल दोष: ${r.mangalDoshaBoy ? 'हाँ' : 'नहीं'}'
-                        '${r.mangalBoyDetail.isEmpty ? '' : ' · ${r.mangalBoyDetail}'}',
-                        style: AppType.text.bodySmall?.copyWith(
-                          color: r.mangalDoshaBoy
-                              ? colors.error
-                              : colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        'वधू मंगल दोष: ${r.mangalDoshaGirl ? 'हाँ' : 'नहीं'}'
-                        '${r.mangalGirlDetail.isEmpty ? '' : ' · ${r.mangalGirlDetail}'}',
-                        textAlign: TextAlign.right,
-                        style: AppType.text.bodySmall?.copyWith(
-                          color: r.mangalDoshaGirl
-                              ? colors.error
-                              : colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpace.md),
-        Card(
-          child: Column(
-            children: <Widget>[
-              for (int i = 0; i < r.kootas.length; i++) ...<Widget>[
-                if (i > 0) const Divider(height: 1),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.md, vertical: AppSpace.sm),
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(r.kootas[i].name,
-                                style: AppType.text.titleSmall),
-                            Text(
-                                r.kootas[i].name == 'ग्रह मैत्री' &&
-                                        _panchadha.isNotEmpty
-                                    ? '${r.kootas[i].detail} · पञ्चधा: $_panchadha'
-                                    : r.kootas[i].detail,
-                                style: AppType.text.bodySmall
-                                    ?.copyWith(color: colors.onSurfaceVariant)),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        '${_fmtScore(r.kootas[i].got)}/${_fmtScore(r.kootas[i].max)}',
-                        style: AppType.text.titleSmall?.copyWith(
-                          color: r.kootas[i].got == r.kootas[i].max
-                              ? colors.tertiary
-                              : (r.kootas[i].got == 0
-                                  ? colors.error
-                                  : colors.onSurface),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpace.sm),
-        Text(
-          'गुण मिलान चन्द्र राशि/नक्षत्र और लग्न/चन्द्र/शुक्र से मंगल दोष पर आधारित है — '
-          'निर्णय से पहले पूरी कुण्डली देखें।',
-          style:
-              AppType.text.labelSmall?.copyWith(color: colors.onSurfaceVariant),
-        ),
-      ],
     );
   }
 }
