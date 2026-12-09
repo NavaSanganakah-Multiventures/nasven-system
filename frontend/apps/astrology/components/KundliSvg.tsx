@@ -13,35 +13,35 @@ const VARGA_OPTIONS = ['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 
 export default function KundliSvg({ input }: { input: BirthInput | null }) {
   const [style, setStyle] = useState<'north' | 'south'>('north');
   const [varga, setVarga] = useState('D1');
-  const [svg, setSvg] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [result, setResult] = useState<{ key: string; svg: string; error: string } | null>(null);
+
+  const requestKey = input
+    ? `${input.year}-${input.month}-${input.day}-${input.hour}-${input.minute}-${input.latitude}-${input.longitude}-${input.timezoneOffset}-${style}-${varga}`
+    : '';
+
+  const loading = Boolean(input && result?.key !== requestKey);
+  const svg = input && result?.key === requestKey ? result.svg : '';
+  const error = input && result?.key === requestKey ? result.error : '';
 
   useEffect(() => {
     if (!input) return;
     let cancelled = false;
-    setLoading(true);
-    setError('');
 
     fetchChartSvg({ ...input, style, varga }).then((res) => {
       if (cancelled) return;
-      setLoading(false);
       if (res.ok && res.svg.startsWith('<svg')) {
-        setSvg(res.svg);
+        setResult({ key: requestKey, svg: res.svg, error: '' });
+      } else if (res.status === 401) {
+        setResult({ key: requestKey, svg: '', error: 'कुंडली SVG देखने के लिए कृपया लॉगिन करें।' });
       } else {
-        setSvg('');
-        if (res.status === 401) {
-          setError('कुंडली SVG देखने के लिए कृपया लॉगिन करें।');
-        } else {
-          setError('कुंडली SVG प्राप्त नहीं हो सका — कृपया पुनः प्रयास करें।');
-        }
+        setResult({ key: requestKey, svg: '', error: 'कुंडली SVG प्राप्त नहीं हो सका — कृपया पुनः प्रयास करें।' });
       }
     });
 
     return () => {
       cancelled = true;
     };
-  }, [input, style, varga]);
+  }, [input, style, varga, requestKey]);
 
   return (
     <div className="rounded-xl border border-amber-500/20 bg-slate-900/40 p-4">

@@ -195,12 +195,16 @@ function announceAuthChange(): void {
   }
 }
 
-export const clearAuthState = () => {
+export const clearAuthStateSilent = () => {
   setAccessToken(null);
   setRefreshToken(null);
   setIdToken(null);
   setApiKey(null);
   setStoredUser(null);
+};
+
+export const clearAuthState = () => {
+  clearAuthStateSilent();
   announceAuthChange();
 };
 
@@ -252,20 +256,6 @@ export function getAccountOrigin(): string {
     if (host === 'localhost' || host === '127.0.0.1') return 'http://localhost:3108';
   }
   return 'https://account.nasven.com';
-}
-
-export function buildAccountAuthUrl(
-  path: '/login' | '/register' | '/forgot-password',
-  opts: { next?: string | null; reason?: string | null; defaultNext?: string } = {}
-): string {
-  const params = new URLSearchParams();
-  if (path !== '/forgot-password' && typeof window !== 'undefined') {
-    const next = safeNextPath(opts.next) || opts.defaultNext || null;
-    if (next) params.set('return_to', `${window.location.origin}${next}`);
-  }
-  if (opts.reason) params.set('reason', opts.reason);
-  const query = params.toString();
-  return `${getAccountOrigin()}${path}${query ? `?${query}` : ''}`;
 }
 
 /** Builds the local OIDC login handoff URL with a safe same-origin return path. */
@@ -658,6 +648,10 @@ export async function astroFetchRaw(
     const refreshed = await refreshAuthSession();
     if (refreshed) {
       res = await astroFetch(path, options, authMode);
+      if (res.status === 401 && authMode === 'bearer' && hadCredential) {
+        clearAuthState();
+        notifySessionExpired();
+      }
     } else if (authMode === 'auto') {
       res = await astroFetch(path, options, 'anonymous');
     } else if (hadCredential && getAccessToken() === credentialBefore && wasRefreshRejected()) {

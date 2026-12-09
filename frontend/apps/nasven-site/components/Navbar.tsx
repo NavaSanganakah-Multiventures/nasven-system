@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   ShieldCheck, 
@@ -11,8 +11,40 @@ import {
   Cpu, 
   Layers, 
   Lock,
+  LogOut,
+  UserCheck,
   ChevronRight
 } from 'lucide-react';
+import {
+  getStoredSiteUser,
+  logoutSiteOidc,
+  SITE_OIDC_EVENT,
+  type SiteOidcUser,
+} from '@/lib/oidc';
+
+const emptySubscribe = () => () => {};
+let cachedSiteUserRaw: string | null | undefined;
+let cachedSiteUser: SiteOidcUser | null = null;
+
+function subscribeSiteAuth(cb: () => void) {
+  if (typeof window === 'undefined') return () => {};
+  window.addEventListener('storage', cb);
+  window.addEventListener(SITE_OIDC_EVENT, cb);
+  return () => {
+    window.removeEventListener('storage', cb);
+    window.removeEventListener(SITE_OIDC_EVENT, cb);
+  };
+}
+
+function getSiteUserSnapshot(): SiteOidcUser | null {
+  if (typeof window === 'undefined') return null;
+  const user = getStoredSiteUser();
+  const raw = user ? JSON.stringify(user) : null;
+  if (raw === cachedSiteUserRaw) return cachedSiteUser;
+  cachedSiteUserRaw = raw;
+  cachedSiteUser = user;
+  return cachedSiteUser;
+}
 
 interface NavbarProps {
   onOpenSSO: () => void;
@@ -20,6 +52,8 @@ interface NavbarProps {
 }
 
 export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
+  const isMounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const signedInUser = useSyncExternalStore(subscribeSiteAuth, getSiteUserSnapshot, () => null);
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -107,20 +141,38 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
             </button>
           </nav>
 
-          {/* Right: SSO Login Button & Mobile Menu Trigger */}
+          {/* Right: SSO Login Button / Signed-in Badge & Mobile Menu Trigger */}
           <div className="flex items-center gap-3">
-            <button
-              id="nasven-sso-login-btn"
-              onClick={onOpenSSO}
-              type="button"
-              className="relative group overflow-hidden rounded-xl p-[1px] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-            >
-              <span className="absolute inset-0 bg-gradient-to-r from-cyan-500 via-blue-500 to-indigo-600 rounded-xl transition-all duration-300 group-hover:opacity-100 opacity-80" />
-              <span className="relative flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-[11px] bg-[#090e1a] text-white font-medium text-xs sm:text-sm transition-all duration-300 group-hover:bg-[#070b14] group-hover:text-cyan-200">
-                <Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-400 group-hover:scale-110 transition-transform" />
-                <span className="tracking-wide font-medium whitespace-nowrap">NASVEN Account Login</span>
-              </span>
-            </button>
+            {isMounted && signedInUser ? (
+              <div className="hidden sm:flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-[#090e1a]/90 px-3 py-1.5">
+                <UserCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span className="max-w-[140px] truncate text-xs sm:text-sm font-medium text-cyan-100">
+                  {signedInUser.name}
+                </span>
+                <button
+                  id="nasven-sso-logout-btn"
+                  type="button"
+                  onClick={logoutSiteOidc}
+                  className="ml-1 inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1 text-xs font-medium text-rose-300 hover:border-rose-500/40 hover:bg-rose-500/10 transition-colors"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Logout</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                id="nasven-sso-login-btn"
+                onClick={onOpenSSO}
+                type="button"
+                className="relative group overflow-hidden rounded-xl p-[1px] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              >
+                <span className="absolute inset-0 bg-gradient-to-r from-cyan-500 via-blue-500 to-indigo-600 rounded-xl transition-all duration-300 group-hover:opacity-100 opacity-80" />
+                <span className="relative flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-[11px] bg-[#090e1a] text-white font-medium text-xs sm:text-sm transition-all duration-300 group-hover:bg-[#070b14] group-hover:text-cyan-200">
+                  <Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-400 group-hover:scale-110 transition-transform" />
+                  <span className="tracking-wide font-medium whitespace-nowrap">NASVEN Account Login</span>
+                </span>
+              </button>
+            )}
 
             {/* Mobile Menu Button */}
             <button
@@ -176,17 +228,37 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
               </button>
               
               <div className="pt-3 border-t border-slate-800 mt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    onOpenSSO();
-                  }}
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-medium text-sm flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20"
-                >
-                  <Lock className="w-4 h-4" />
-                  <span>NASVEN Account Login</span>
-                </button>
+                {isMounted && signedInUser ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-xs text-cyan-100">
+                      <UserCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span className="truncate font-medium">{signedInUser.name}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        logoutSiteOidc();
+                      }}
+                      className="w-full py-2.5 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-200 font-medium text-sm flex items-center justify-center gap-2"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>Logout ({signedInUser.email || 'OpenID'})</span>
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onOpenSSO();
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-medium text-sm flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20"
+                  >
+                    <Lock className="w-4 h-4" />
+                    <span>NASVEN Account Login</span>
+                  </button>
+                )}
               </div>
 
               <div className="pt-3 text-center">

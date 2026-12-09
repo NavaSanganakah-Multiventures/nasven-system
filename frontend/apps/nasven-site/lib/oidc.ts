@@ -9,6 +9,14 @@ const TX_KEY = 'nasven_site_oidc_tx';
 const ACCESS_KEY = 'nasven_access_token';
 const REFRESH_KEY = 'nasven_refresh_token';
 const ID_TOKEN_KEY = 'nasven_id_token';
+const USER_KEY = 'nasven_site_user';
+export const SITE_OIDC_EVENT = 'nasven_site_auth_event';
+
+export interface SiteOidcUser {
+  sub: string;
+  name: string;
+  email: string;
+}
 
 export function getApiOrigin(): string {
   const override = process.env.NEXT_PUBLIC_API_ORIGIN?.replace(/\/+$/, '');
@@ -43,7 +51,9 @@ function decodeClaims(token: string): Record<string, unknown> | null {
     const part = token.split('.')[1];
     if (!part) return null;
     const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(atob(b64)) as Record<string, unknown>;
+    const padded = b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), '=');
+    const bytes = Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
   } catch {
     return null;
   }
@@ -124,6 +134,50 @@ export async function completeSiteOidcCallback(
   localStorage.setItem(ACCESS_KEY, String(body.access_token));
   if (body.refresh_token) localStorage.setItem(REFRESH_KEY, String(body.refresh_token));
   localStorage.setItem(ID_TOKEN_KEY, String(body.id_token));
+  localStorage.setItem(
+    USER_KEY,
+    JSON.stringify({
+      sub: String(claims.sub || ''),
+      name: String(claims.name || 'NASVEN Member'),
+      email: String(claims.email || ''),
+    } satisfies SiteOidcUser)
+  );
   sessionStorage.removeItem(TX_KEY);
+  window.dispatchEvent(new Event(SITE_OIDC_EVENT));
   return { ok: true };
+}
+
+export function getStoredSiteUser(): SiteOidcUser | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const token = localStorage.getItem(ACCESS_KEY);
+    const idToken = localStorage.getItem(ID_TOKEN_KEY);
+    if (!token || !idToken) return null;
+    const claims = decodeClaims(idToken);
+    const now = Math.floor(Date.now() / 1000);
+    if (!claims || typeof claims.exp !== 'number' || claims.exp <= now) {
+      return null;
+    }
+    const raw = localStorage.getItem(USER_KEY);
+    if (raw) return JSON.parse(raw) as SiteOidcUser;
+    return {
+      sub: String(claims.sub || ''),
+      name: String(claims.name || 'NASVEN Member'),
+      email: String(claims.email || ''),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function logoutSiteOidc(): void {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem(ACCESS_KEY);
+  localStorage.removeItem(REFRESH_KEY);
+  localStorage.removeItem(ID_TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
+  window.dispatchEvent(new Event(SITE_OIDC_EVENT));
+  const url = new URL(`${getApiOrigin()}/api/v1/oauth/logout`);
+  url.searchParams.set('post_logout_redirect_uri', `${window.location.origin}/`);
+  window.location.assign(url.toString());
 }

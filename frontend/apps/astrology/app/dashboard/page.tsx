@@ -40,8 +40,8 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (authSettled) {
-      setSlowCheck(false);
-      return;
+      const resetTimer = setTimeout(() => setSlowCheck(false), 0);
+      return () => clearTimeout(resetTimer);
     }
     const timer = setTimeout(() => setSlowCheck(true), 12000);
     return () => clearTimeout(timer);
@@ -129,7 +129,7 @@ export default function DashboardPage() {
     return (
       <main className="mx-auto max-w-5xl px-4 py-8">
         <p className="text-sm text-slate-400">सत्र जाँचा जा रहा है…</p>
-        {slowCheck ? (
+        {!authSettled && slowCheck ? (
           <div className="mt-4 space-y-3 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm text-amber-200">
             <p>सत्र सत्यापन में समय लग रहा है। नेटवर्क धीमा हो सकता है।</p>
             <div className="flex flex-wrap gap-3">

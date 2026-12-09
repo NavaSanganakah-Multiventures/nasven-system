@@ -9,16 +9,13 @@ import { NAV_GROUPS, PRIMARY_LINKS, toolsByCategory } from './nav-config';
 
 export default function DesktopNav() {
   const pathname = usePathname();
-  const [toolsOpen, setToolsOpen] = useState(false);
-
-  useEffect(() => {
-    setToolsOpen(false);
-  }, [pathname]);
+  const [toolsOpenPath, setToolsOpenPath] = useState<string | null>(null);
+  const toolsOpen = toolsOpenPath === pathname;
 
   useEffect(() => {
     if (!toolsOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setToolsOpen(false);
+      if (event.key === 'Escape') setToolsOpenPath(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -47,7 +44,7 @@ export default function DesktopNav() {
       <div className="relative">
         <button
           type="button"
-          onClick={() => setToolsOpen((open) => !open)}
+          onClick={() => setToolsOpenPath((openPath) => (openPath === pathname ? null : pathname))}
           aria-expanded={toolsOpen}
           aria-controls="tools-mega-menu"
           className={cn(

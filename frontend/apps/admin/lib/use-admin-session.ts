@@ -24,18 +24,42 @@ function subscribeAuth(callback: () => void) {
   };
 }
 
+function isAdminJwtExpired(token: string): boolean {
+  try {
+    const part = token.split('.')[1];
+    if (!part) return true;
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), '=');
+    const bytes = Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+    const claims = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
+    const now = Math.floor(Date.now() / 1000);
+    return typeof claims?.exp !== 'number' || claims.exp <= now;
+  } catch {
+    return true;
+  }
+}
+
 let cachedUserRaw: string | null = null;
+let cachedUserTokenRaw: string | null = null;
 let cachedUserSnapshot: Record<string, any> | null = null;
 
 function getAdminUserSnapshot(): Record<string, any> | null {
   if (typeof window === 'undefined') return null;
   try {
+    const adminToken = localStorage.getItem('nasven_admin_token');
     const u = localStorage.getItem('nasven_admin_user');
-    if (u === cachedUserRaw) {
+    if (adminToken && isAdminJwtExpired(adminToken)) {
+      cachedUserRaw = null;
+      cachedUserTokenRaw = null;
+      cachedUserSnapshot = null;
+      return null;
+    }
+    if (u === cachedUserRaw && adminToken === cachedUserTokenRaw) {
       return cachedUserSnapshot;
     }
     cachedUserRaw = u;
-    if (!u) {
+    cachedUserTokenRaw = adminToken;
+    if (!adminToken || !u) {
       cachedUserSnapshot = null;
       return null;
     }
@@ -57,6 +81,12 @@ function getAdminTokenSnapshot(): string | null {
   try {
     const adminToken = localStorage.getItem('nasven_admin_token');
     const u = localStorage.getItem('nasven_admin_user');
+    if (adminToken && isAdminJwtExpired(adminToken)) {
+      cachedTokenRaw = null;
+      cachedTokenUserRaw = null;
+      cachedTokenSnapshot = null;
+      return null;
+    }
     if (adminToken === cachedTokenRaw && u === cachedTokenUserRaw) {
       return cachedTokenSnapshot;
     }

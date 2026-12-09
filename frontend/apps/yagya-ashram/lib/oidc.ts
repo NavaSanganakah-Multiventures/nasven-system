@@ -176,8 +176,14 @@ export function getStoredOidcUser(): OidcUser | null {
   if (typeof window === 'undefined') return null;
   try {
     const token = localStorage.getItem(ACCESS_KEY);
+    const idToken = localStorage.getItem(ID_TOKEN_KEY);
     const raw = localStorage.getItem(USER_KEY);
-    if (!token || !raw) return null;
+    if (!token || !idToken || !raw) return null;
+    const claims = decodeClaims(idToken);
+    const now = Math.floor(Date.now() / 1000);
+    if (!claims || typeof claims.exp !== 'number' || claims.exp <= now) {
+      return null;
+    }
     return JSON.parse(raw) as OidcUser;
   } catch {
     return null;
