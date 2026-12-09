@@ -4,6 +4,7 @@
 // मीन/मेष/वृष/मिथुन on top, कर्क/सिंह on the right, कन्या…धनु on the bottom and
 // मकर/कुम्भ on the left, with the central 2×2 left open.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../engine/chart_calculator.dart';
@@ -221,12 +222,8 @@ class _SouthIndianChartPainter extends CustomPainter {
       final HouseDetail? oldH = oldDelegate.chart.houses[i];
       final HouseDetail? newH = chart.houses[i];
       if (oldH?.rashi != newH?.rashi) return true;
-      // Order-insensitive content check: comparing sets by identity with `!=`
-      // would always be true, so compare sizes and membership instead.
-      final Set<String> oldPlanets = oldH?.planets.toSet() ?? const <String>{};
-      final Set<String> newPlanets = newH?.planets.toSet() ?? const <String>{};
-      if (oldPlanets.length != newPlanets.length ||
-          !oldPlanets.containsAll(newPlanets)) {
+      // Order-insensitive content comparison; `Set.==` is identity in Dart.
+      if (!setEquals(oldH?.planets.toSet(), newH?.planets.toSet())) {
         return true;
       }
     }

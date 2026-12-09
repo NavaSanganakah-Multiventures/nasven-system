@@ -70,8 +70,8 @@ class _ChartViewTabState extends State<ChartViewTab> {
         FittedBox(
           fit: BoxFit.scaleDown,
           child: _south
-              ? SouthIndianChart(chart: chart, size: 300)
-              : NorthIndianChart(chart: chart, size: 300),
+              ? SouthIndianChart(chart: chart)
+              : NorthIndianChart(chart: chart),
         ),
         const SizedBox(height: 16),
         _buildInfoCard(context, lagnaRashiName),
