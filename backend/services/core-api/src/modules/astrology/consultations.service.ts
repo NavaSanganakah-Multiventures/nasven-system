@@ -15,6 +15,7 @@ import {
 } from './consultations.types';
 import { ConsultationServiceError } from './consultations.errors';
 import { notifyAppointmentCreated } from './consultations.notify';
+import { resolveAppointmentTarget } from './consultations.booking';
 
 const DEFAULT_MASTER_ORG_ID = '00000000-0000-0000-0000-000000000001';
 /** IST (UTC+05:30) is the default for Vedic consultations; callers may override it. */
@@ -84,81 +85,68 @@ export async function createAppointment(
   orgId: string,
   input: CreateAppointmentInput
 ): Promise<AppointmentRow> {
-  const slug = (input.serviceSlug || 'initial-callback').trim();
-  const svcRes = await db.query<ConsultationServiceRow>(
-    `SELECT id, slug, title, fee_paise, currency, product_code, supported_modes
-       FROM astrology_consultation_services
-      WHERE org_id = $1 AND slug = $2 AND is_active = TRUE
-      LIMIT 1`,
-    [orgId, slug]
-  );
-  const svc = svcRes.rows[0];
-  if (!svc) {
-    throw new ConsultationServiceError('INVALID_SERVICE', 'Selected consultation service was not found.', 400);
-  }
-
-  const modes = Array.isArray(svc.supported_modes) ? svc.supported_modes : ['call'];
-  if (!modes.includes(input.consultationMode)) {
-    throw new ConsultationServiceError(
-      'UNSUPPORTED_MODE',
-      `Mode ${input.consultationMode} is not available for ${svc.title}.`,
-      400
-    );
-  }
-
-  const conflict = await db.query<{ id: string }>(
-    `SELECT id FROM astrology_appointments
-      WHERE org_id = $1 AND preferred_date = $2 AND preferred_slot = $3 AND status = 'CONFIRMED'
-      LIMIT 1`,
-    [orgId, input.preferredDate, input.preferredSlot]
-  );
-  if (conflict.rows[0]) {
-    throw new ConsultationServiceError(
-      'SLOT_UNAVAILABLE',
-      'यह समय-स्लॉट पहले से बुक (Confirmed) हो चुका है। कृपया कोई अन्य समय चुनें।',
-      409
-    );
-  }
+  const target = await resolveAppointmentTarget(orgId, input);
+  const {
+    serviceId,
+    serviceSlug,
+    astrologerId,
+    astrologerServiceId,
+    feePaise,
+    currency,
+    productCode,
+    serviceTitle,
+  } = target;
 
   const token = generateAppointmentToken();
-  const feePaise = Number(svc.fee_paise || 0);
   const paymentStatus = feePaise === 0 ? 'FREE' : 'PENDING';
 
   // Phase D4: client contact fields live directly on astrology_appointments;
   // the retired crm_contacts table and crm_contact_id column are gone.
-  const inserted = await db.query<AppointmentRow>(
-    `INSERT INTO astrology_appointments (
-       org_id, service_id, user_id, token, client_name, phone, email,
-       birth_date, birth_time, birth_place, latitude, longitude, timezone_offset,
-       topic, consultation_mode, source_channel, preferred_date, preferred_slot, notes,
-       fee_paise, currency, payment_status, status
-     ) VALUES (
-       $1, $2, $3, $4, $5, $6, $7,
-       $8, $9, $10, $11, $12, $13,
-       $14, $15, $16, $17, $18,
-       $19, $20, $21, $22, 'PENDING'
-     )
-     RETURNING *`,
-    [
-      orgId, svc.id, input.userId || null, token,
-      input.clientName.trim(), input.phone.trim(), input.email ? input.email.trim().toLowerCase() : null,
-      input.birthDate || null, input.birthTime || null, input.birthPlace || null,
-      input.latitude ?? null, input.longitude ?? null, input.timezoneOffset ?? DEFAULT_TIMEZONE_OFFSET,
-      input.topic.trim(), input.consultationMode, input.sourceChannel || 'astrology',
-      input.preferredDate, input.preferredSlot,
-      input.notes?.trim() || null, feePaise, svc.currency || 'INR', paymentStatus,
-    ]
-  );
+  // Marketplace bookings additionally carry astrologer_id / astrologer_service_id.
+  try {
+    const inserted = await db.query<AppointmentRow>(
+      `INSERT INTO astrology_appointments (
+         org_id, service_id, astrologer_id, astrologer_service_id, user_id, token,
+         client_name, phone, email, birth_date, birth_time, birth_place, latitude,
+         longitude, timezone_offset, topic, consultation_mode, source_channel,
+         preferred_date, preferred_slot, notes, fee_paise, currency, payment_status, status
+       ) VALUES (
+         $1, $2, $3, $4, $5, $6,
+         $7, $8, $9, $10, $11, $12, $13,
+         $14, $15, $16, $17, $18,
+         $19, $20, $21, $22, $23, $24, 'PENDING'
+       )
+       RETURNING *`,
+      [
+        orgId, serviceId, astrologerId, astrologerServiceId, input.userId || null, token,
+        input.clientName.trim(), input.phone.trim(), input.email ? input.email.trim().toLowerCase() : null,
+        input.birthDate || null, input.birthTime || null, input.birthPlace || null,
+        input.latitude ?? null, input.longitude ?? null, input.timezoneOffset ?? DEFAULT_TIMEZONE_OFFSET,
+        input.topic.trim(), input.consultationMode, input.sourceChannel || 'astrology',
+        input.preferredDate, input.preferredSlot,
+        input.notes?.trim() || null, feePaise, currency, paymentStatus,
+      ]
+    );
 
-  const row = {
-    ...inserted.rows[0],
-    fee_paise: Number(inserted.rows[0].fee_paise),
-    service_slug: svc.slug,
-    service_title: svc.title,
-    product_code: svc.product_code,
-  };
-  void notifyAppointmentCreated(row, svc.title);
-  return row;
+    const row = {
+      ...inserted.rows[0],
+      fee_paise: Number(inserted.rows[0].fee_paise),
+      service_slug: serviceSlug,
+      service_title: serviceTitle,
+      product_code: productCode,
+    };
+    void notifyAppointmentCreated(row, serviceTitle);
+    return row;
+  } catch (err) {
+    if ((err as { code?: string })?.code === '23505') {
+      throw new ConsultationServiceError(
+        'SLOT_UNAVAILABLE',
+        'यह समय-स्लॉट अभी बुक हो गया है। कृपया दूसरा समय चुनें।',
+        409
+      );
+    }
+    throw err;
+  }
 }
 
 export async function trackAppointment(
@@ -168,9 +156,12 @@ export async function trackAppointment(
   userId?: string | null
 ): Promise<AppointmentRow> {
   const res = await db.query<AppointmentRow>(
-    `SELECT a.*, s.slug AS service_slug, s.title AS service_title, s.duration_minutes, s.product_code
+    `SELECT a.*, s.slug AS service_slug, s.title AS service_title, s.duration_minutes, s.product_code,
+            ag.display_name AS astrologer_name, ags.title AS astrologer_service_title
        FROM astrology_appointments a
        LEFT JOIN astrology_consultation_services s ON s.id = a.service_id
+       LEFT JOIN astrologers ag ON ag.id = a.astrologer_id
+       LEFT JOIN astrologer_services ags ON ags.id = a.astrologer_service_id
       WHERE a.org_id = $1 AND UPPER(a.token) = $2
       LIMIT 1`,
     [orgId, token.trim().toUpperCase()]
@@ -192,9 +183,12 @@ export async function trackAppointment(
 
 export async function listUserAppointments(orgId: string, userId: string): Promise<AppointmentRow[]> {
   const res = await db.query<AppointmentRow>(
-    `SELECT a.*, s.slug AS service_slug, s.title AS service_title, s.duration_minutes, s.product_code
+    `SELECT a.*, s.slug AS service_slug, s.title AS service_title, s.duration_minutes, s.product_code,
+            ag.display_name AS astrologer_name, ags.title AS astrologer_service_title
        FROM astrology_appointments a
        LEFT JOIN astrology_consultation_services s ON s.id = a.service_id
+       LEFT JOIN astrologers ag ON ag.id = a.astrologer_id
+       LEFT JOIN astrologer_services ags ON ags.id = a.astrologer_service_id
       WHERE a.org_id = $1 AND a.user_id = $2
       ORDER BY a.created_at DESC
       LIMIT 50`,

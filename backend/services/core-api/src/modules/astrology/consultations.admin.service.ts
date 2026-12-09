@@ -9,6 +9,7 @@ import { createOneTimeOrder, verifyCheckoutPayment } from '../payments/orders.se
 import type { AdminUpdateAppointmentInput, AppointmentRow } from './consultations.types';
 import { ConsultationServiceError } from './consultations.errors';
 import { notifyAppointmentConfirmed } from './consultations.notify';
+import { generateMeetingLink } from './astrologers.booking.service';
 
 export async function createAppointmentCheckout(
   orgId: string,
@@ -16,9 +17,10 @@ export async function createAppointmentCheckout(
   token: string
 ) {
   const res = await db.query<AppointmentRow>(
-    `SELECT a.*, s.product_code
+    `SELECT a.*, COALESCE(s.product_code, ags.product_code) AS product_code
        FROM astrology_appointments a
        LEFT JOIN astrology_consultation_services s ON s.id = a.service_id
+       LEFT JOIN astrologer_services ags ON ags.id = a.astrologer_service_id
       WHERE a.org_id = $1 AND a.id = $2
       LIMIT 1`,
     [orgId, appointmentId]
@@ -30,8 +32,15 @@ export async function createAppointmentCheckout(
   if (appt.payment_status === 'PAID') {
     throw new ConsultationServiceError('ALREADY_PAID', 'This consultation is already paid.', 400);
   }
-  if (Number(appt.fee_paise) <= 0 || !appt.product_code) {
+  if (Number(appt.fee_paise) <= 0) {
     throw new ConsultationServiceError('FREE_CONSULTATION', 'No payment is required for this request.', 400);
+  }
+  if (!appt.product_code) {
+    throw new ConsultationServiceError(
+      'PAYMENT_NOT_CONFIGURED',
+      'This consultation is not linked to an online payment product yet. Please contact support.',
+      503
+    );
   }
 
   const order = await createOneTimeOrder({
@@ -57,9 +66,10 @@ export async function verifyAppointmentPayment(
   payment: { razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string }
 ): Promise<AppointmentRow> {
   const res = await db.query<AppointmentRow>(
-    `SELECT a.*, s.product_code
+    `SELECT a.*, COALESCE(s.product_code, ags.product_code) AS product_code
        FROM astrology_appointments a
        LEFT JOIN astrology_consultation_services s ON s.id = a.service_id
+       LEFT JOIN astrologer_services ags ON ags.id = a.astrologer_service_id
       WHERE a.org_id = $1 AND a.id = $2
       LIMIT 1`,
     [orgId, appointmentId]
@@ -75,8 +85,15 @@ export async function verifyAppointmentPayment(
       400
     );
   }
-  if (Number(appt.fee_paise) <= 0 || !appt.product_code) {
+  if (Number(appt.fee_paise) <= 0) {
     throw new ConsultationServiceError('FREE_CONSULTATION', 'No payment is required for this consultation.', 400);
+  }
+  if (!appt.product_code) {
+    throw new ConsultationServiceError(
+      'PAYMENT_NOT_CONFIGURED',
+      'This consultation is not linked to an online payment product yet. Please contact support.',
+      503
+    );
   }
 
   const orderRes = await db.query<{
@@ -110,9 +127,9 @@ export async function verifyAppointmentPayment(
   const slotClash = await db.query<{ id: string }>(
     `SELECT id FROM astrology_appointments
       WHERE org_id = $1 AND preferred_date = $2 AND preferred_slot = $3
-        AND status = 'CONFIRMED' AND id <> $4
+        AND status = 'CONFIRMED' AND id <> $4 AND astrologer_id IS NOT DISTINCT FROM $5
       LIMIT 1`,
-    [orgId, appt.preferred_date, appt.preferred_slot, appt.id]
+    [orgId, appt.preferred_date, appt.preferred_slot, appt.id, appt.astrologer_id ?? null]
   );
   const confirmNow = appt.status === 'PENDING' && !slotClash.rows[0];
 
@@ -121,6 +138,10 @@ export async function verifyAppointmentPayment(
         SET payment_status = 'PAID',
             status = CASE WHEN $3::boolean THEN 'CONFIRMED' ELSE status END,
             confirmed_at = CASE WHEN $3::boolean THEN COALESCE(confirmed_at, CURRENT_TIMESTAMP) ELSE confirmed_at END,
+            meeting_link = CASE
+              WHEN $3::boolean AND meeting_link IS NULL THEN $4
+              ELSE meeting_link
+            END,
             admin_notes = CASE
               WHEN $3::boolean OR status <> 'PENDING' THEN admin_notes
               ELSE COALESCE(admin_notes, 'Payment captured after selected slot filled; team will assign an alternate slot.')
@@ -128,22 +149,31 @@ export async function verifyAppointmentPayment(
             updated_at = CURRENT_TIMESTAMP
       WHERE org_id = $1 AND id = $2
       RETURNING *`,
-    [orgId, appt.id, confirmNow]
-  );
+    [orgId, appt.id, confirmNow, generateMeetingLink(appt.token)]
+  ).catch((err: unknown) => {
+    if ((err as { code?: string })?.code === '23505') throw new ConsultationServiceError('SLOT_UNAVAILABLE', 'This slot was just booked by another appointment.', 409);
+    throw err;
+  });
   const row = { ...updated.rows[0], fee_paise: Number(updated.rows[0].fee_paise) };
   void notifyAppointmentConfirmed(row);
   return row;
 }
-
 export async function listAdminAppointments(
   orgId: string,
   status?: string
 ): Promise<AppointmentRow[]> {
   const hasFilter = Boolean(status && status !== 'ALL');
   const res = await db.query<AppointmentRow>(
-    `SELECT a.*, s.slug AS service_slug, s.title AS service_title, s.duration_minutes
+    `SELECT a.*,
+            COALESCE(s.slug, ags.slug) AS service_slug,
+            COALESCE(s.title, ags.title) AS service_title,
+            COALESCE(s.duration_minutes, ags.duration_minutes) AS duration_minutes,
+            COALESCE(s.product_code, ags.product_code) AS product_code,
+            ag.display_name AS astrologer_name
        FROM astrology_appointments a
        LEFT JOIN astrology_consultation_services s ON s.id = a.service_id
+       LEFT JOIN astrologers ag ON ag.id = a.astrologer_id
+       LEFT JOIN astrologer_services ags ON ags.id = a.astrologer_service_id
       WHERE a.org_id = $1 ${hasFilter ? 'AND a.status = $2' : ''}
       ORDER BY a.created_at DESC
       LIMIT 100`,
@@ -174,8 +204,9 @@ export async function updateAdminAppointment(
       `SELECT id FROM astrology_appointments
         WHERE org_id = $1 AND preferred_date = $2 AND preferred_slot = $3
           AND status = 'CONFIRMED' AND id <> $4
+          AND astrologer_id IS NOT DISTINCT FROM $5
         LIMIT 1`,
-      [orgId, nextDate, nextSlot, appointmentId]
+      [orgId, nextDate, nextSlot, appointmentId, cur.astrologer_id ?? null]
     );
     if (clash.rows[0]) {
       throw new ConsultationServiceError('SLOT_UNAVAILABLE', 'Slot is already confirmed for another appointment.', 409);
@@ -183,6 +214,10 @@ export async function updateAdminAppointment(
   }
 
   const confirmNow = nextStatus === 'CONFIRMED';
+  const nextMeetingLink =
+    patch.meetingLink !== undefined
+      ? patch.meetingLink
+      : cur.meeting_link || (confirmNow ? generateMeetingLink(cur.token) : null);
 
   const updated = await db.query<AppointmentRow>(
     `UPDATE astrology_appointments
@@ -201,7 +236,7 @@ export async function updateAdminAppointment(
       nextStatus,
       nextDate,
       nextSlot,
-      patch.meetingLink !== undefined ? patch.meetingLink : cur.meeting_link,
+      nextMeetingLink,
       patch.adminNotes !== undefined ? patch.adminNotes : cur.admin_notes,
       confirmNow,
     ]

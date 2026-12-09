@@ -56,6 +56,12 @@ const REQUIRED_TABLES = [
   // Astrology Consultancy & Appointments (Migration 0053)
   'astrology_consultation_services',
   'astrology_appointments',
+  // Astrologer Marketplace (Migration 0068)
+  'astrologers',
+  'astrologer_services',
+  'astrologer_slots',
+  'astrologer_time_off',
+  'astrology_reviews',
   // Astrology NASA core keys/plans (Migrations 0018/0020, hashes 0064)
   'astrology_plans',
   'astrology_api_keys',

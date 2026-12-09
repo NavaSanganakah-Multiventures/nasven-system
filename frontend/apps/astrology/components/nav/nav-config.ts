@@ -6,6 +6,7 @@ export const PRIMARY_LINKS = [
   { href: '/tools/matchmaking', label: 'मिलान' },
   { href: '/tools/sadesati', label: 'साढ़े साती' },
   { href: '/consult', label: 'परामर्श' },
+  { href: '/astrologers', label: 'ज्योतिषी' },
 ] as const;
 
 export const NAV_GROUPS: ReadonlyArray<{ id: ToolCategory; title: string; blurb: string }> = [

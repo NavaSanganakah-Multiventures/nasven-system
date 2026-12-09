@@ -28,6 +28,10 @@ export interface AppointmentRecord {
   id: string;
   token: string;
   service_id: string | null;
+  astrologer_id?: string | null;
+  astrologer_service_id?: string | null;
+  astrologer_name?: string | null;
+  astrologer_service_title?: string | null;
   service_slug?: string | null;
   service_title?: string | null;
   duration_minutes?: number | null;
@@ -54,7 +58,9 @@ export interface AppointmentRecord {
 }
 
 export interface CreateAppointmentPayload {
-  serviceSlug: string;
+  serviceSlug?: string;
+  astrologerId?: string;
+  astrologerServiceId?: string;
   clientName: string;
   phone: string;
   email?: string;

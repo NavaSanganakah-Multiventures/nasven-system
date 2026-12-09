@@ -53,6 +53,10 @@ export interface AppointmentRow {
   id: string;
   org_id: string;
   service_id: string | null;
+  astrologer_id?: string | null;
+  astrologer_service_id?: string | null;
+  astrologer_name?: string | null;
+  astrologer_service_title?: string | null;
   service_slug?: string | null;
   service_title?: string | null;
   duration_minutes?: number | null;
@@ -89,6 +93,9 @@ export interface AppointmentRow {
 export interface CreateAppointmentInput {
   userId?: string | null;
   serviceSlug?: string;
+  /** When set together with astrologerServiceId, the booking uses the marketplace path. */
+  astrologerId?: string;
+  astrologerServiceId?: string;
   clientName: string;
   phone: string;
   email?: string;

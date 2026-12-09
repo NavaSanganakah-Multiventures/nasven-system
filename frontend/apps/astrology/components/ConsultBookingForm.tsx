@@ -14,6 +14,7 @@ import {
   type ConsultationService,
   type SlotAvailability,
 } from '@/lib/consultations';
+import { fetchAstrologerAvailability } from '@/lib/astrologers';
 import ConsultBirthSection from './ConsultBirthSection';
 import ConsultConfirmationCard from './ConsultConfirmationCard';
 import ConsultServiceSlotPicker from './ConsultServiceSlotPicker';
@@ -40,6 +41,13 @@ export interface InitialBirthPrefill {
   tz?: number;
 }
 
+/** Marketplace mode: book one specific astrologer instead of the org-wide slot. */
+export interface AstrologerBookingPrefill {
+  id: string;
+  name: string;
+  services: ConsultationService[];
+}
+
 function resolvePlaceLabel(lat?: number, lon?: number): string {
   if (lat === undefined || lon === undefined) return 'New Delhi';
   const hit = POPULAR_CITIES.find((c) => Math.abs(c.lat - lat) < 0.03 && Math.abs(c.lon - lon) < 0.03);
@@ -49,18 +57,23 @@ function resolvePlaceLabel(lat?: number, lon?: number): string {
 export default function ConsultBookingForm({
   initialTopic,
   initialBirth,
+  astrologer,
 }: {
   initialTopic?: string;
   initialBirth?: InitialBirthPrefill;
+  astrologer?: AstrologerBookingPrefill;
 }) {
   const { user } = useAuth();
-  const [services, setServices] = useState<ConsultationService[]>([]);
+  const initialServices = astrologer?.services ?? [];
+  const [services, setServices] = useState<ConsultationService[]>(initialServices);
   const [slots, setSlots] = useState<SlotAvailability[]>([]);
   const [savedKundlis, setSavedKundlis] = useState<SavedKundli[]>([]);
-  const [selectedSlug, setSelectedSlug] = useState('initial-callback');
-  const [mode, setMode] = useState<ConsultationMode>('call');
+  const [selectedSlug, setSelectedSlug] = useState(initialServices[0]?.slug || 'initial-callback');
+  const [mode, setMode] = useState<ConsultationMode>(
+    initialServices[0]?.supported_modes[0] || 'call'
+  );
   const [preferredDate, setPreferredDate] = useState(defaultTomorrow);
-  const [preferredSlot, setPreferredSlot] = useState('11:00 AM');
+  const [preferredSlot, setPreferredSlot] = useState(astrologer ? '' : '11:00 AM');
 
   const [clientName, setClientName] = useState<string | null>(null);
   const [phone, setPhone] = useState('');
@@ -93,6 +106,7 @@ export default function ConsultBookingForm({
   }, [user]);
 
   useEffect(() => {
+    if (astrologer) return;
     fetchConsultationServices().then((res) => {
       if (res.success && res.data?.services?.length) {
         setServices(res.data.services);
@@ -100,20 +114,33 @@ export default function ConsultBookingForm({
         setMode(res.data.services[0].supported_modes[0] || 'call');
       }
     });
-  }, []);
+  }, [astrologer]);
 
   useEffect(() => {
     if (!preferredDate) return;
-    fetchSlotAvailability(preferredDate).then((res) => {
-      if (res.success && res.data?.slots) {
-        setSlots(res.data.slots);
-        const firstOpen = res.data.slots.find((s) => s.available);
-        if (firstOpen && !res.data.slots.some((s) => s.slot === preferredSlot && s.available)) {
-          setPreferredSlot(firstOpen.slot);
-        }
+    let active = true;
+    const applySlots = (nextSlots: SlotAvailability[]) => {
+      if (!active) return;
+      setSlots(nextSlots);
+      const firstOpen = nextSlots.find((s) => s.available);
+      if (firstOpen && !nextSlots.some((s) => s.slot === preferredSlot && s.available)) {
+        setPreferredSlot(firstOpen.slot);
       }
-    });
-  }, [preferredDate, preferredSlot]);
+    };
+    if (astrologer) {
+      fetchAstrologerAvailability(astrologer.id, preferredDate).then((res) => {
+        if (res.success && res.data?.slots) applySlots(res.data.slots);
+        else if (active) setSlots([]);
+      });
+    } else {
+      fetchSlotAvailability(preferredDate).then((res) => {
+        if (res.success && res.data?.slots) applySlots(res.data.slots);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [preferredDate, preferredSlot, astrologer]);
 
   const activeService = services.find((s) => s.slug === selectedSlug) || null;
   const availableModes = activeService?.supported_modes || ['call'];
@@ -127,10 +154,19 @@ export default function ConsultBookingForm({
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!preferredSlot) {
+      setError('कृपया पहले कोई उपलब्ध समय-स्लॉट चुनें।');
+      return;
+    }
     setSubmitting(true);
     setError('');
+    const astrologerService = astrologer
+      ? services.find((svc) => svc.slug === selectedSlug) || null
+      : null;
     const res = await createConsultationBooking({
-      serviceSlug: selectedSlug,
+      serviceSlug: astrologer ? undefined : selectedSlug,
+      astrologerId: astrologer?.id,
+      astrologerServiceId: astrologerService?.id,
       clientName: resolvedClientName,
       phone,
       email: resolvedEmail || undefined,
@@ -169,6 +205,11 @@ export default function ConsultBookingForm({
 
   return (
     <form onSubmit={onSubmit} className="space-y-6 rounded-2xl border border-slate-800 bg-slate-900/40 p-6">
+      {astrologer && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+          आप <strong className="text-amber-300">{astrologer.name}</strong> जी के साथ परामर्श बुक कर रहे हैं।
+        </div>
+      )}
       <ConsultServiceSlotPicker
         services={services}
         selectedSlug={selectedSlug}

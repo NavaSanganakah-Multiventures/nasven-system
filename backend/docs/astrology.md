@@ -630,6 +630,40 @@ Allows both unauthenticated visitors (guests) and signed-in portal users to book
 - **PATCH Body:** `{ "status": "CONFIRMED", "preferredDate": "2026-12-01", "preferredSlot": "11:00 AM", "meetingLink": "https://...", "adminNotes": "..." }`
 - **Response (`200 OK`):** `{ "success": true, "data": { "appointment": { ... } } }`
 
+### Marketplace booking fields on `POST /consultations`
+- Send `astrologerId` + `astrologerServiceId` **together** to book a specific astrologer instead of the org-wide Acharya slot. Both must be UUIDs; slot must use `HH:MM` (the marketplace time format).
+- When omitted, the legacy Acharya flow (`serviceSlug` + fixed `10:00 AM`-style slots) is unchanged.
+- Errors: `400 INVALID_BOOKING_TARGET | INVALID_SLOT | UNSUPPORTED_MODE`, `404 ASTROLOGER_NOT_FOUND | SERVICE_NOT_FOUND`, `409 SLOT_UNAVAILABLE`.
+
+---
+
+## 5.1 Astrologer Marketplace API (`/api/v1/astrology/astrologers`)
+
+Migration `0068` adds `astrologers`, `astrologer_services`, `astrologer_slots`, `astrologer_time_off`, `astrology_reviews` plus nullable `astrologer_id` / `astrologer_service_id` on `astrology_appointments`. The partial unique index `uq_astro_appt_astrologer_confirmed_slot` is the atomic guard against double-booking a confirmed slot (API maps PostgreSQL `23505` to `409 SLOT_UNAVAILABLE`).
+
+### Public
+- `GET /astrologers?specialty=&language=&maxFeePaise=&q=&limit=&offset=` — only `kyc_status = 'VERIFIED'` + `is_active` profiles, with average rating, review count and starting fee.
+- `GET /astrologers/:id` — profile + active services (`id`, `slug`, `title`, `fee_paise`, `supported_modes`, `product_code`) + last 10 published reviews.
+- `GET /astrologers/:id/availability?date=YYYY-MM-DD` — generates slots from the astrologer's weekly windows, subtracts `PENDING`/`CONFIRMED` appointments and date-specific `astrologer_time_off`. Response: `{ "date": "...", "weekday": 0-6, "slots": [{ "slot": "10:00", "available": true }] }`.
+- **Errors:** `400 INVALID_ID | INVALID_DATE`, `404 ASTROLOGER_NOT_FOUND`.
+
+### Astrologer portal (`Authorization: Bearer <access_token>`)
+- `GET /astrologers/me` — own profile or `{ "astrologer": null }` before onboarding.
+- `PUT /astrologers/me` — upsert `{ displayName, bio, experienceYears, languages[], specialties[] }`; a `REJECTED` profile returns to `PENDING` on edit.
+- `GET|POST /astrologers/me/services`, `PATCH|DELETE /astrologers/me/services/:id` — own service catalog (slug auto-generated and de-duplicated).
+- `GET|PUT /astrologers/me/slots` — replace the weekly availability windows `{ slots: [{ weekday, startTime, endTime, slotMinutes }] }` (`weekday` 0=Sunday; overlapping windows rejected with `400 OVERLAPPING_SLOTS`).
+- `GET|PUT /astrologers/me/time-off` — replace the date-specific holidays `{ timeOff: [{ offDate: "YYYY-MM-DD", reason }] }` (max 60, duplicates rejected). Availability for these dates returns an empty slot list.
+- `GET /astrologers/me/appointments?status=ALL|PENDING|CONFIRMED|COMPLETED|CANCELLED`, `PATCH /astrologers/me/appointments/:id` with `{ status: "CONFIRMED" | "COMPLETED" | "CANCELLED" }` — confirming auto-generates a Jitsi meeting link (`JITSI_BASE_URL`, default `https://meet.jit.si`).
+
+### Yajaman reviews (`Authorization: Bearer <access_token>`)
+- `POST /astrologers/reviews` with `{ appointmentId, rating, comment }` — the appointment must belong to the signed-in user, be `COMPLETED` and have an astrologer attached. Upserts (one review per appointment; edits re-publish). The astrologer's `avg_rating`/`review_count` on discovery/profile recalculate automatically.
+- **Errors:** `400 INVALID_ID | INVALID_RATING | REVIEW_NOT_ALLOWED`, `403 REVIEW_NOT_ALLOWED`, `404 APPOINTMENT_NOT_FOUND`.
+
+### Superadmin
+- `GET /astrologers/admin?status=ALL|PENDING|VERIFIED|REJECTED|SUSPENDED` and `PATCH /astrologers/admin/:id` with `{ kycStatus?, commissionPercent?, isActive? }`.
+- `GET /astrologers/admin/reviews?astrologerId=&published=true|false` and `PATCH /astrologers/admin/reviews/:id` with `{ isPublished: boolean }` for review moderation.
+- Admin UI: `/consult/manage/astrologers` (KYC) and `/consult/manage/reviews` (moderation).
+
 ---
 
 ## 6. Saved Kundlis (`/api/v1/astrology/kundli`) & Divisional Chart Coordinates

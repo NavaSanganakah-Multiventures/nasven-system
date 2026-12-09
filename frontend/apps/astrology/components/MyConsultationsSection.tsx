@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { CalendarClock, ArrowRight } from 'lucide-react';
+import { CalendarClock, ArrowRight, UserRound } from 'lucide-react';
 import type { AppointmentRecord } from '@/lib/consultations';
+import ReviewForm from './astrologer/ReviewForm';
 
 export default function MyConsultationsSection({
   appointments,
@@ -38,6 +39,11 @@ export default function MyConsultationsSection({
                 </span>
               </div>
               <p className="font-semibold text-white">{a.service_title || a.topic}</p>
+              {a.astrologer_name && (
+                <p className="inline-flex items-center gap-1 text-amber-300">
+                  <UserRound className="h-3 w-3" /> {a.astrologer_name}
+                </p>
+              )}
               <p className="text-slate-400">
                 {a.preferred_date} • {a.preferred_slot} IST ({a.consultation_mode})
               </p>
@@ -53,6 +59,9 @@ export default function MyConsultationsSection({
                 >
                   मीटिंग लिंक खोलें →
                 </a>
+              )}
+              {a.status === 'COMPLETED' && a.astrologer_id && (
+                <ReviewForm appointmentId={a.id} />
               )}
             </div>
           ))}

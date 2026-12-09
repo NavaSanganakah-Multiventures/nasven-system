@@ -27,6 +27,8 @@ import {
 import { resolveIpAddress } from './usage.service';
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SLOT_RE = /^\d{2}:\d{2}$/;
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
 
 /**
@@ -91,6 +93,23 @@ export class AstrologyConsultationsController {
     const mode = (
       typeof body.consultationMode === 'string' ? body.consultationMode.trim() : 'call'
     ) as ConsultationMode;
+    // Marketplace booking target (optional). Both ids must be supplied together.
+    const astrologerId = typeof body.astrologerId === 'string' ? body.astrologerId.trim() : '';
+    const astrologerServiceId =
+      typeof body.astrologerServiceId === 'string' ? body.astrologerServiceId.trim() : '';
+    const isMarketplace = Boolean(astrologerId || astrologerServiceId);
+
+    if (isMarketplace && (!astrologerId || !astrologerServiceId)) {
+      return failConsult(
+        c,
+        400,
+        'INVALID_BOOKING_TARGET',
+        'astrologerId and astrologerServiceId must be sent together.'
+      );
+    }
+    if (isMarketplace && (!UUID_RE.test(astrologerId) || !UUID_RE.test(astrologerServiceId))) {
+      return failConsult(c, 400, 'INVALID_BOOKING_TARGET', 'Invalid astrologer or service id.');
+    }
 
     if (clientName.length < 2 || clientName.length > 150) {
       return failConsult(c, 400, 'INVALID_NAME', 'कृपया अपना पूरा नाम दर्ज करें (2-150 अक्षर)।');
@@ -104,7 +123,10 @@ export class AstrologyConsultationsController {
     if (!DATE_RE.test(preferredDate)) {
       return failConsult(c, 400, 'INVALID_DATE', 'कृपया मान्य तिथि चुनें (YYYY-MM-DD)।');
     }
-    if (!CONSULTATION_SLOTS.includes(preferredSlot as (typeof CONSULTATION_SLOTS)[number])) {
+    const slotIsValid = isMarketplace
+      ? SLOT_RE.test(preferredSlot)
+      : CONSULTATION_SLOTS.includes(preferredSlot as (typeof CONSULTATION_SLOTS)[number]);
+    if (!slotIsValid) {
       return failConsult(c, 400, 'INVALID_SLOT', 'कृपया मान्य समय-स्लॉट चुनें।');
     }
     if (!VALID_CONSULTATION_MODES.includes(mode)) {
@@ -136,6 +158,8 @@ export class AstrologyConsultationsController {
       const appointment = await createAppointment(orgId, {
         userId: await optionalUserId(c),
         serviceSlug: typeof body.serviceSlug === 'string' ? body.serviceSlug : 'initial-callback',
+        astrologerId: isMarketplace ? astrologerId : undefined,
+        astrologerServiceId: isMarketplace ? astrologerServiceId : undefined,
         clientName,
         phone,
         email: email || undefined,

@@ -23,6 +23,7 @@ import { AstrologyBillingController } from './billing.controller';
 import { AstrologyZohoBillingController } from './billing-zoho.controller';
 import { AstrologyConsultationsController } from './consultations.controller';
 import { AstrologyConsultationsAdminController } from './consultations.admin.controller';
+import { astrologersRouter } from './astrologers.routes';
 import { registerCalculationRoutes } from './astrology.calculation-routes';
 
 export const astrologyRouter = new Hono();
@@ -56,6 +57,7 @@ astrologyRouter.delete('/kundli/:id', astrologyUserMiddleware, AstrologyKundliCo
 registerCalculationRoutes(astrologyRouter, astrologyAuthMiddleware);
 
 // Consultancy & Appointment Bookings (Guest + Authenticated + Superadmin)
+astrologyRouter.route('/astrologers', astrologersRouter);
 astrologyRouter.get('/consultations/services', AstrologyConsultationsController.services);
 astrologyRouter.get('/consultations/availability', AstrologyConsultationsController.availability);
 astrologyRouter.post('/consultations', AstrologyConsultationsController.create);

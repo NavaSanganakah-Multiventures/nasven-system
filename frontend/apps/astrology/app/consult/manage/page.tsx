@@ -185,13 +185,27 @@ export default function ManageConsultationsPage() {
           <h1 className="text-2xl font-bold text-white">परामर्श अपॉइंटमेंट प्रबंधन (Admin)</h1>
           <p className="text-xs text-slate-400">आने वाले सभी परामर्श अनुरोधों को स्वीकृत, पुनर्निर्धारित या पूर्ण करें।</p>
         </div>
-        <button
-          type="button"
-          onClick={() => void load(filter)}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:text-white"
-        >
-          <RefreshCw className="h-3.5 w-3.5" /> रीफ्रेश
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/consult/manage/astrologers"
+            className="rounded-lg border border-amber-500/40 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/10"
+          >
+            ज्योतिषी सत्यापन
+          </Link>
+          <Link
+            href="/consult/manage/reviews"
+            className="rounded-lg border border-amber-500/40 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/10"
+          >
+            समीक्षा प्रबंधन
+          </Link>
+          <button
+            type="button"
+            onClick={() => void load(filter)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:text-white"
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> रीफ्रेश
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2">
