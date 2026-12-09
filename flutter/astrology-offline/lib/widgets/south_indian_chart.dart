@@ -73,7 +73,7 @@ class SouthIndianChart extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           boxShadow: <BoxShadow>[
             BoxShadow(
-              color: lines.withAlpha(isDark ? 55 : 30),
+              color: lines.withValues(alpha: isDark ? 55 / 255 : 30 / 255),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -221,7 +221,7 @@ class _SouthIndianChartPainter extends CustomPainter {
       final HouseDetail? oldH = oldDelegate.chart.houses[i];
       final HouseDetail? newH = chart.houses[i];
       if (oldH?.rashi != newH?.rashi) return true;
-      if (oldH?.planets.length != newH?.planets.length) return true;
+      if (oldH?.planets.join('|') != newH?.planets.join('|')) return true;
     }
     return false;
   }

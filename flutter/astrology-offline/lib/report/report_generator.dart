@@ -156,7 +156,7 @@ class ReportGenerator {
     ].join(' · '));
 
     final svg = buildNorthIndianSvg(chart, size: 300);
-    final southSvg = buildSouthIndianSvg(chart, size: 260);
+    final southSvg = buildSouthIndianSvg(chart, size: 300);
     final planetsRows = _buildPlanetsRows(chart);
     final dashaRows = _buildDashaRows(dasha);
     final analysisSections = _buildAnalysisSections(chart);
