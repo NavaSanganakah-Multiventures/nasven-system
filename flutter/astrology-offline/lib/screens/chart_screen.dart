@@ -219,16 +219,10 @@ class _ChartScreenState extends State<ChartScreen> {
               tooltip: 'विश्लेषण',
               icon: const Icon(Icons.insights),
               onPressed: () {
-                final ChartPayload d1 = ChartCalculator.computeChart(
-                  type: ChartType.d1,
-                  utcTime: widget.client.toUtcDateTime(),
-                  latitude: widget.client.lat,
-                  longitude: widget.client.lon,
-                );
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) =>
-                        AnalysisScreen(client: widget.client, d1: d1),
+                        AnalysisScreen(client: widget.client, d1: _d1Chart),
                   ),
                 );
               },
