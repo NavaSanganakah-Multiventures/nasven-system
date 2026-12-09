@@ -39,7 +39,10 @@ export default function DashboardPage() {
   const [slowCheck, setSlowCheck] = useState(false);
 
   useEffect(() => {
-    if (authSettled) return;
+    if (authSettled) {
+      const resetTimer = setTimeout(() => setSlowCheck(false), 0);
+      return () => clearTimeout(resetTimer);
+    }
     const timer = setTimeout(() => setSlowCheck(true), 12000);
     return () => clearTimeout(timer);
   }, [authSettled]);
