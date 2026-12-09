@@ -1,7 +1,9 @@
 'use client';
 
 import { Suspense, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { AlertCircle, ArrowRight, CheckCircle2, KeyRound } from 'lucide-react';
 import { AuthShell } from '../../components/auth-shell';
 import { FormField } from '../../components/form-field';
 import { ApiError, postJson } from '../../lib/api';
@@ -13,24 +15,16 @@ import {
   type FieldErrors,
 } from '../../lib/validation';
 
-/**
- * Step two of a password reset.
- *
- * The API takes { email, otp, newPassword } and enforces 8 characters itself; the
- * same rule is checked here first so a short password never costs a round trip.
- *
- * The address is read from sessionStorage, where /forgot-password left it, not from
- * the query string: a URL carrying an email address lands in history and in the
- * referrer of every later request. It stays editable, because a code sent to one
- * address may well be redeemed on a device where another was typed.
- */
-
 const RESET_EMAIL_KEY = 'nasven.reset.email';
+
 function ResetForm() {
   const params = useSearchParams();
 
   const [email, setEmail] = useState(
-    () => sessionStorage.getItem(RESET_EMAIL_KEY) ?? params.get('email') ?? '',
+    () =>
+      (typeof window !== 'undefined' ? sessionStorage.getItem(RESET_EMAIL_KEY) : null) ??
+      params.get('email') ??
+      '',
   );
   const [otp, setOtp] = useState('');
   const [password, setPassword] = useState('');
@@ -74,15 +68,22 @@ function ResetForm() {
     return (
       <AuthShell
         eyebrow="NASVEN Account"
-        title="पासवर्ड बदल गया"
-        intro="अब नए पासवर्ड से लॉगिन कीजिए।"
+        stepBadge="पासवर्ड अपडेट पूर्ण"
+        title="नया पासवर्ड सेट हो गया"
+        intro="अब आप अपने नए पासवर्ड से NASVEN के सभी प्लेटफ़ॉर्म पर लॉगिन कर सकते हैं।"
       >
-        <a
+        <div className="mb-5 flex items-center gap-3 rounded-xl border border-signal-500/35 bg-signal-500/10 p-4 text-sm text-signal-300">
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-signal-400" aria-hidden="true" />
+          <span>आपका नया पासवर्ड सुरक्षित रूप से सहेज लिया गया है।</span>
+        </div>
+
+        <Link
           href="/login"
-          className="inline-block rounded-lg bg-signal-500 px-4 py-2.5 text-sm font-medium text-ink-950"
+          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-saffron-400 to-saffron-500 px-5 py-3 text-sm font-bold text-ink-950 shadow-lg shadow-saffron-500/20"
         >
-          लॉगिन पर जाइए
-        </a>
+          <span>लॉगिन पर जाइए</span>
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
       </AuthShell>
     );
   }
@@ -90,21 +91,27 @@ function ResetForm() {
   return (
     <AuthShell
       eyebrow="NASVEN Account"
+      stepBadge="चरण 2 / 2 · नया पासवर्ड"
       title="नया पासवर्ड बनाइए"
-      intro="मेल में आया कोड और अपना नया पासवर्ड डालिए।"
+      intro="ईमेल में प्राप्त सत्यापन कोड और अपना नया पासवर्ड नीचे दर्ज कीजिए।"
       footer={
-        <a href="/forgot-password" className="text-signal-400 underline">
+        <Link
+          href="/forgot-password"
+          className="text-xs sm:text-sm font-semibold text-signal-400 underline underline-offset-4 hover:text-signal-300"
+        >
           कोड नहीं मिला? दोबारा भेजिए
-        </a>
+        </Link>
       }
     >
       <form onSubmit={submit} noValidate>
         <FormField
-          label="ईमेल"
+          label="ईमेल पता"
           type="email"
           value={email}
           onChange={setEmail}
           autoComplete="email"
+          inputMode="email"
+          placeholder="name@example.com"
           error={errors.email}
           disabled={busy}
         />
@@ -113,8 +120,11 @@ function ResetForm() {
           value={otp}
           onChange={setOtp}
           autoComplete="one-time-code"
+          inputMode="numeric"
+          maxLength={8}
+          placeholder="मेल में आया कोड"
           error={errors.otp}
-          hint="मेल में आया कोड — 15 मिनट तक चलेगा"
+          hint="मेल में आया कोड — 15 मिनट तक मान्य"
           disabled={busy}
         />
         <FormField
@@ -123,21 +133,29 @@ function ResetForm() {
           value={password}
           onChange={setPassword}
           autoComplete="new-password"
+          placeholder="कम से कम 8 अक्षर"
           error={errors.password}
-          hint="कम से कम 8 अक्षर"
+          hint="कम से कम 8 अक्षर रखें"
           disabled={busy}
         />
 
         {formError ? (
-          <p role="alert" className="mb-4 text-sm leading-relaxed text-alert-400">{formError}</p>
+          <div
+            role="alert"
+            className="mb-4 flex items-start gap-2 rounded-xl border border-alert-400/40 bg-alert-400/10 px-3.5 py-2.5 text-xs text-alert-400"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{formError}</span>
+          </div>
         ) : null}
 
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded-lg bg-signal-500 px-4 py-2.5 text-sm font-semibold text-ink-950 disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-saffron-400 to-saffron-500 px-4 py-3 text-sm font-bold text-ink-950 shadow-lg shadow-saffron-500/20 transition hover:from-saffron-300 hover:to-saffron-400 disabled:opacity-50"
         >
-          {busy ? 'बदल रहे हैं…' : 'पासवर्ड बदलिए'}
+          <KeyRound className="h-4 w-4" aria-hidden="true" />
+          <span>{busy ? 'पासवर्ड बदला जा रहा है…' : 'पासवर्ड बदलें'}</span>
         </button>
       </form>
     </AuthShell>

@@ -1,7 +1,16 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  KeyRound,
+  LogIn,
+  ShieldCheck,
+} from 'lucide-react';
 import { AuthShell } from '../../components/auth-shell';
 import { FormField } from '../../components/form-field';
 import { ApiError, getJson, postJson } from '../../lib/api';
@@ -24,9 +33,6 @@ import { clearReturnTo, readReturnTo, withReturnTo } from '../../lib/return-to';
 
 type Status = 'idle' | 'working' | 'signed-in' | 'two-factor';
 
-/** What AuthService.login returns. When 2FA is on, it returns 200 with a
- *  challenge instead of a session — TwoFactorService.generateChallenge — so a
- *  successful POST is not the same thing as being signed in. */
 type LoginResponse = {
   data?: { requiresTwoFactor?: boolean; twoFactorToken?: string };
 };
@@ -38,10 +44,6 @@ function LoginForm() {
   const redirectUri = safeRedirectUri(params.get('redirect_uri'));
   const forceLogin = params.get('prompt') === 'login';
 
-  // The query value is known on the server too, so it seeds state and the first
-  // render matches the prerendered HTML. A value remembered while moving
-  // through register / reset-password is read in an effect instead: touching
-  // sessionStorage during render would make hydration differ from that HTML.
   const paramReturnTo = safeReturnTo(params.get('return_to'));
   const [returnTo, setReturnTo] = useState<string | null>(paramReturnTo);
   useEffect(() => {
@@ -52,15 +54,11 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
-  // The password step is only half a login when 2FA is on: the gateway answers
-  // with a five-minute challenge, so the OTP step must exist here too.
   const [twoFactorToken, setTwoFactorToken] = useState('');
   const [otp, setOtp] = useState('');
   const [otpBusy, setOtpBusy] = useState(false);
   const [otpError, setOtpError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(() => {
-    // Apps hand off to this form with ?reason=… (session expired, login
-    // required, logged out): say why the person is looking at it again.
     switch (params.get('reason')) {
       case 'session_expired':
         return 'आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।';
@@ -75,7 +73,6 @@ function LoginForm() {
 
   // Already signed in (valid SSO cookie)? Skip the form entirely: return
   // straight to the app that handed off here, or show the signed-in screen.
-  // A failed probe just falls through to the form below.
   useEffect(() => {
     if (forceLogin) return;
     let active = true;
@@ -100,8 +97,6 @@ function LoginForm() {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
 
-    // noValidate is deliberate (it stops the browser's own bubbles), so the check
-    // it would have done has to happen here instead.
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
       setError('ईमेल का रूप सही नहीं है।');
       return;
@@ -116,8 +111,6 @@ function LoginForm() {
         password,
       });
 
-      // 2FA is a 200 with a challenge, not an error. Treating it as success
-      // would tell someone they are signed in when they are not.
       if (body.data?.requiresTwoFactor) {
         setTwoFactorToken(body.data.twoFactorToken ?? '');
         setOtp('');
@@ -188,17 +181,6 @@ function LoginForm() {
     }
   }
 
-  /**
-   * When the page was opened by /oauth/authorize, `return_to` is that exact
-   * authorize URL. Returning to it lets the API mint the one-time code and send
-   * the browser on to the client — with state, scope and PKCE intact.
-   *
-   * Before leaving, prove the SSO cookie actually landed: a 200 from /login
-   * means the API authenticated, but a browser with cookies blocked would still
-   * be signed out on the next app. A 401/403 probe is reported instead of
-   * bouncing the person back into a login loop; a network/5xx blip is not
-   * treated as failure — the origin app verifies the session on arrival.
-   */
   async function completeSignIn(): Promise<boolean> {
     try {
       await getJson('/api/v1/auth/me');
@@ -219,13 +201,15 @@ function LoginForm() {
     return (
       <AuthShell
         eyebrow="NASVEN Account"
-        title="दो-चरणीय सत्यापन"
-        intro="इस खाते पर दो-चरणीय सुरक्षा चालू है। आपके ईमेल पर 6 अंकों का कोड भेजा गया है।"
+        stepBadge="दो-चरणीय सुरक्षा (2FA)"
+        title="सत्यापन कोड दर्ज करें"
+        intro="इस खाते पर दो-चरणीय सुरक्षा चालू है। आपके पंजीकृत ईमेल पर 6 अंकों का कोड भेजा गया है।"
       >
         {notice ? (
-          <p className="mb-4 rounded-lg border border-signal-500/30 bg-signal-500/10 px-3 py-2 text-xs text-signal-300">
-            {notice}
-          </p>
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-signal-500/35 bg-signal-500/10 px-3.5 py-2.5 text-xs text-signal-300">
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{notice}</span>
+          </div>
         ) : null}
 
         <form onSubmit={verifyOtp} noValidate>
@@ -234,6 +218,9 @@ function LoginForm() {
             value={otp}
             onChange={setOtp}
             autoComplete="one-time-code"
+            inputMode="numeric"
+            maxLength={6}
+            placeholder="000000"
             error={otpError ?? undefined}
             disabled={otpBusy}
           />
@@ -241,14 +228,19 @@ function LoginForm() {
           <button
             type="submit"
             disabled={otpBusy || otp.trim().length !== 6}
-            className="w-full rounded-lg bg-signal-500 px-4 py-2.5 text-sm font-semibold text-ink-950 disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-saffron-400 to-saffron-500 px-4 py-3 text-sm font-bold text-ink-950 shadow-lg shadow-saffron-500/20 transition hover:from-saffron-300 hover:to-saffron-400 disabled:opacity-50"
           >
-            {otpBusy ? 'सत्यापित हो रहा है…' : 'कोड सत्यापित करें'}
+            <KeyRound className="h-4 w-4" aria-hidden="true" />
+            <span>{otpBusy ? 'सत्यापित हो रहा है…' : 'कोड सत्यापित करें'}</span>
           </button>
         </form>
 
-        <div className="mt-4 flex items-center justify-between text-xs text-mist-400">
-          <button type="button" onClick={resendOtp} className="text-signal-400 underline">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-ink-700/70 pt-4 text-xs text-mist-400">
+          <button
+            type="button"
+            onClick={resendOtp}
+            className="font-medium text-saffron-300 underline underline-offset-4 hover:text-saffron-200"
+          >
             नया कोड भेजें
           </button>
           <button
@@ -260,7 +252,7 @@ function LoginForm() {
               setOtpError(null);
               setNotice(null);
             }}
-            className="underline"
+            className="underline underline-offset-4 hover:text-mist-100"
           >
             दूसरे खाते से लॉगिन करें
           </button>
@@ -273,21 +265,34 @@ function LoginForm() {
     return (
       <AuthShell
         eyebrow="NASVEN Account"
-        title="लॉगिन हो गया"
-        intro="आपकी पहचान बन गई है।"
+        stepBadge="सत्र सक्रिय"
+        title="आप लॉगिन हो चुके हैं"
+        intro="आपकी केंद्रीय OpenID पहचान सक्रिय है। सभी जुड़े हुए NASVEN ऐप्स पर आपका सत्र मान्य रहेगा।"
       >
-        <p className="text-sm leading-relaxed text-mist-400">
-          आपकी पहचान बन गई है। बाक़ी NASVEN ऐप्स पर आप पहले से लॉगिन मिलेंगे।
-        </p>
+        <div className="rounded-xl border border-signal-500/35 bg-signal-500/10 p-4 text-sm text-signal-300 flex items-center gap-3">
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-signal-400" aria-hidden="true" />
+          <span>आपका OpenID Connect सत्र सुरक्षित रूप से स्थापित है।</span>
+        </div>
 
-        {returnTo ? (
-          <a
-            href={returnTo}
-            className="mt-5 inline-block rounded-lg bg-signal-500 px-4 py-2.5 text-sm font-medium text-ink-950"
-          >
-            वापस जाइए
-          </a>
-        ) : null}
+        <div className="mt-5 flex flex-wrap gap-3">
+          {returnTo ? (
+            <a
+              href={returnTo}
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-saffron-400 to-saffron-500 px-5 py-2.5 text-sm font-bold text-ink-950 shadow-lg shadow-saffron-500/20"
+            >
+              <span>ऐप पर वापस जाइए</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </a>
+          ) : (
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-saffron-400 to-saffron-500 px-5 py-2.5 text-sm font-bold text-ink-950 shadow-lg shadow-saffron-500/20"
+            >
+              <span>अकाउंट डैशबोर्ड देखें</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          )}
+        </div>
       </AuthShell>
     );
   }
@@ -295,47 +300,62 @@ function LoginForm() {
   return (
     <AuthShell
       eyebrow="NASVEN Account"
+      stepBadge="OIDC साइन-इन"
       title="लॉगिन कीजिए"
-      intro="एक बार यहाँ लॉगिन कीजिए — ज्योतिष, यज्ञ आश्रम और वैदिक OS, हर जगह अपने आप लॉगिन रहिएगा।"
+      intro="एक बार यहाँ लॉगिन कीजिए — ज्योतिष, यज्ञ आश्रम और सभी NASVEN सेवाओं पर सहज प्रवेश पाइए।"
       footer={
-        <>
-          खाता नहीं है?{' '}
-          <a href={withReturnTo('/register', returnTo)} className="text-signal-400 underline">
-            नया खाता बनाइए
-          </a>
-          {' · '}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+          <span>
+            खाता नहीं है?{' '}
+            <a
+              href={withReturnTo('/register', returnTo)}
+              className="font-semibold text-saffron-300 underline underline-offset-4 hover:text-saffron-200"
+            >
+              नया खाता बनाइए
+            </a>
+          </span>
           <a
             href={withReturnTo('/forgot-password', returnTo)}
-            className="text-signal-400 underline"
+            className="text-signal-400 underline underline-offset-4 hover:text-signal-300"
           >
             पासवर्ड भूल गए?
           </a>
-        </>
+        </div>
       }
     >
       {clientId ? (
-        <p className="mb-4 rounded-lg border border-ink-700 bg-ink-950/60 px-3 py-2 text-xs text-mist-400">
-          अनुरोध <span className="font-mono">{clientId}</span> से आया है। लॉगिन के
-          बाद आपको इसी ऐप पर वापस भेजा जाएगा।
-          {redirectUri ? null : (
-            <span className="block text-alert-400">वापसी का पता मान्य नहीं था, अनदेखा किया गया।</span>
-          )}
-        </p>
+        <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-ink-700 bg-ink-950/75 px-3.5 py-2.5 text-xs text-mist-300">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-signal-400" aria-hidden="true" />
+          <div>
+            <span>
+              अनुरोध <span className="font-mono font-semibold text-saffron-300">{clientId}</span> से
+              आया है। सत्यापन के बाद आपको वहीं वापस भेजा जाएगा।
+            </span>
+            {redirectUri ? null : (
+              <span className="mt-1 block text-alert-400">
+                वापसी का पता मान्य नहीं था, सुरक्षा हेतु अनदेखा किया गया।
+              </span>
+            )}
+          </div>
+        </div>
       ) : null}
 
       {notice ? (
-        <p className="mb-4 rounded-lg border border-signal-500/30 bg-signal-500/10 px-3 py-2 text-xs text-signal-300">
-          {notice}
-        </p>
+        <div className="mb-4 flex items-center gap-2 rounded-xl border border-signal-500/35 bg-signal-500/10 px-3.5 py-2.5 text-xs text-signal-300">
+          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{notice}</span>
+        </div>
       ) : null}
 
       <form onSubmit={submit} noValidate>
         <FormField
-          label="ईमेल"
+          label="ईमेल पता"
           type="email"
           value={email}
           onChange={setEmail}
           autoComplete="username"
+          inputMode="email"
+          placeholder="name@example.com"
           disabled={status === 'working'}
         />
 
@@ -345,21 +365,27 @@ function LoginForm() {
           value={password}
           onChange={setPassword}
           autoComplete="current-password"
+          placeholder="अपना पासवर्ड डालें"
           disabled={status === 'working'}
         />
 
         {error ? (
-          <p role="alert" className="mb-4 text-sm leading-relaxed text-alert-400">
-            {error}
-          </p>
+          <div
+            role="alert"
+            className="mb-4 flex items-start gap-2 rounded-xl border border-alert-400/40 bg-alert-400/10 px-3.5 py-2.5 text-xs leading-relaxed text-alert-400"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
         ) : null}
 
         <button
           type="submit"
           disabled={status === 'working' || !email || !password}
-          className="w-full rounded-lg bg-signal-500 px-4 py-2.5 text-sm font-semibold text-ink-950 disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-saffron-400 to-saffron-500 px-4 py-3 text-sm font-bold text-ink-950 shadow-lg shadow-saffron-500/20 transition hover:from-saffron-300 hover:to-saffron-400 disabled:opacity-50"
         >
-          {status === 'working' ? 'जाँच रहे हैं…' : 'लॉगिन'}
+          <LogIn className="h-4 w-4" aria-hidden="true" />
+          <span>{status === 'working' ? 'सत्यापन हो रहा है…' : 'लॉगिन करें'}</span>
         </button>
       </form>
     </AuthShell>
@@ -367,8 +393,6 @@ function LoginForm() {
 }
 
 export default function LoginPage() {
-  // useSearchParams needs a Suspense boundary in the app router, or the whole
-  // route is forced dynamic at build time and the Worker build fails.
   return (
     <Suspense fallback={null}>
       <LoginForm />

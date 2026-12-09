@@ -1,27 +1,15 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
+import { AlertCircle, ArrowRight, KeyRound, MailCheck } from 'lucide-react';
 import { AuthShell } from '../../components/auth-shell';
 import { FormField } from '../../components/form-field';
 import { ApiError, postJson } from '../../lib/api';
 import { validateEmail } from '../../lib/validation';
 
-/**
- * Step one of a password reset: ask for the email, and send a code.
- *
- * The API deliberately answers the same thing whether or not the address exists —
- * "If an account exists with this email, a verification code has been dispatched."
- * This page must not undo that: it never says "no such account", because that one
- * sentence would turn the form into a way to discover who has an account here.
- *
- * The code arrives by email and is entered on /reset-password. The address is
- * handed over in sessionStorage rather than the query string: a URL containing
- * someone's email address ends up in browser history, in the referrer header of
- * every request the next page makes, and in any log in between. It is not a
- * secret, but it is not something to scatter either.
- */
-
 const RESET_EMAIL_KEY = 'nasven.reset.email';
+
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -58,8 +46,6 @@ export default function ForgotPasswordPage() {
     try {
       await postJson('/api/v1/auth/forgot-password', { email: email.trim() });
     } catch {
-      // The API answers the same thing whether or not the address exists, so a
-      // failure here is a network failure. Saying so is more useful than silence.
       setError('कोड दोबारा नहीं भेजा जा सका। थोड़ी देर बाद कोशिश कीजिए।');
     } finally {
       setBusy(false);
@@ -70,30 +56,40 @@ export default function ForgotPasswordPage() {
     return (
       <AuthShell
         eyebrow="NASVEN Account"
-        title="कोड भेज दिया"
-        intro="अगर इस ईमेल से कोई खाता है, तो एक सत्यापन कोड भेज दिया गया है। कोड 15 मिनट तक चलेगा।"
+        stepBadge="चरण 1 / 2 पूर्ण"
+        title="सत्यापन कोड भेज दिया गया"
+        intro="अगर इस ईमेल से कोई खाता पंजीकृत है, तो एक सत्यापन कोड भेजा गया है। यह कोड 15 मिनट तक मान्य रहेगा।"
       >
-        <a
-          href="/reset-password"
-          className="inline-block rounded-lg bg-signal-500 px-4 py-2.5 text-sm font-medium text-ink-950"
-        >
-          कोड डालिए
-        </a>
+        <div className="mb-5 flex items-center gap-3 rounded-xl border border-signal-500/35 bg-signal-500/10 p-4 text-xs leading-relaxed text-signal-300">
+          <MailCheck className="h-5 w-5 shrink-0 text-signal-400" aria-hidden="true" />
+          <span>अपना इनबॉक्स या स्पैम फ़ोल्डर जाँचें और प्राप्त कोड अगले पृष्ठ पर डालें।</span>
+        </div>
 
-        <div className="mt-5 border-t border-ink-700 pt-4">
+        <Link
+          href="/reset-password"
+          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-saffron-400 to-saffron-500 px-5 py-3 text-sm font-bold text-ink-950 shadow-lg shadow-saffron-500/20"
+        >
+          <span>कोड डालकर पासवर्ड बदलें</span>
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+
+        <div className="mt-5 border-t border-ink-700/80 pt-4">
           <p className="text-xs leading-relaxed text-mist-400">
-            मेल नहीं मिला? स्पैम देखिए, और ईमेल का पता जाँचिए।
+            मेल नहीं मिला? स्पैम फ़ोल्डर देखें, या ईमेल पता फिर से जाँच लें।
           </p>
           <button
             type="button"
             onClick={resend}
             disabled={busy}
-            className="mt-3 text-sm text-signal-400 underline disabled:opacity-50"
+            className="mt-2.5 text-xs font-semibold text-signal-400 underline underline-offset-4 hover:text-signal-300 disabled:opacity-50"
           >
             {busy ? 'भेज रहे हैं…' : 'कोड दोबारा भेजिए'}
           </button>
           {error ? (
-            <p role="alert" className="mt-2 text-xs leading-relaxed text-alert-400">{error}</p>
+            <p role="alert" className="mt-2 flex items-center gap-1.5 text-xs text-alert-400">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{error}</span>
+            </p>
           ) : null}
         </div>
       </AuthShell>
@@ -103,19 +99,27 @@ export default function ForgotPasswordPage() {
   return (
     <AuthShell
       eyebrow="NASVEN Account"
+      stepBadge="पासवर्ड पुनर्प्राप्ति"
       title="पासवर्ड भूल गए?"
-      intro="अपना ईमेल डालिए — हम एक सत्यापन कोड भेजेंगे।"
+      intro="अपना पंजीकृत ईमेल डालिए — हम नया पासवर्ड सेट करने के लिए सत्यापन कोड भेजेंगे।"
       footer={
-        <a href="/login" className="text-signal-400 underline">लॉगिन पर वापस</a>
+        <Link
+          href="/login"
+          className="text-xs sm:text-sm font-semibold text-saffron-300 underline underline-offset-4 hover:text-saffron-200"
+        >
+          ← लॉगिन पृष्ठ पर वापस जाएँ
+        </Link>
       }
     >
       <form onSubmit={submit} noValidate>
         <FormField
-          label="ईमेल"
+          label="ईमेल पता"
           type="email"
           value={email}
           onChange={setEmail}
           autoComplete="email"
+          inputMode="email"
+          placeholder="name@example.com"
           error={error ?? undefined}
           disabled={busy}
         />
@@ -123,9 +127,10 @@ export default function ForgotPasswordPage() {
         <button
           type="submit"
           disabled={busy || !email}
-          className="w-full rounded-lg bg-signal-500 px-4 py-2.5 text-sm font-semibold text-ink-950 disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-saffron-400 to-saffron-500 px-4 py-3 text-sm font-bold text-ink-950 shadow-lg shadow-saffron-500/20 transition hover:from-saffron-300 hover:to-saffron-400 disabled:opacity-50"
         >
-          {busy ? 'भेज रहे हैं…' : 'कोड भेजिए'}
+          <KeyRound className="h-4 w-4" aria-hidden="true" />
+          <span>{busy ? 'कोड भेजा जा रहा है…' : 'सत्यापन कोड भेजें'}</span>
         </button>
       </form>
     </AuthShell>

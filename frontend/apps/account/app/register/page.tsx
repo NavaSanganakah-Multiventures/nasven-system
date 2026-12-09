@@ -2,6 +2,13 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  MailCheck,
+  UserPlus,
+} from 'lucide-react';
 import { AuthShell } from '../../components/auth-shell';
 import { FormField } from '../../components/form-field';
 import { ApiError, postJson } from '../../lib/api';
@@ -15,19 +22,6 @@ import {
   validatePassword,
   type FieldErrors,
 } from '../../lib/validation';
-
-/**
- * Registration in two steps.
- *
- * The API takes { email, password, fullName } and answers 201 with
- * `requiresEmailVerification: true` — but no session, because the address is
- * still unproven. The emailed six-digit code is confirmed here, and only then
- * does the person go to /login. Registration used to sign someone in with an
- * unverified address, which let anyone squat an address they did not own.
- *
- * It also accepts orgName, which decides whether the person becomes OWNER of a
- * new organisation or a STUDENT — so the field is optional and says so.
- */
 
 interface RegistrationResponse {
   success: boolean;
@@ -46,8 +40,6 @@ interface VerificationResponse {
 
 function RegisterForm() {
   const params = useSearchParams();
-  // Same hydration rule as /login: query seeds state, storage is read in an
-  // effect so the server-rendered links and the first client render agree.
   const paramReturnTo = safeReturnTo(params.get('return_to'));
   const [returnTo, setReturnTo] = useState<string | null>(paramReturnTo);
   useEffect(() => {
@@ -154,14 +146,21 @@ function RegisterForm() {
     return (
       <AuthShell
         eyebrow="NASVEN Account"
-        title="ईमेल सत्यापित"
-        intro="खाता तैयार है। अब लॉगिन कीजिए।"
+        stepBadge="पंजीकरण पूर्ण"
+        title="ईमेल सत्यापित हो गया"
+        intro="आपका NASVEN खाता तैयार है। अब आप सभी जुड़े प्लेटफ़ॉर्म पर लॉगिन कर सकते हैं।"
       >
+        <div className="mb-5 flex items-center gap-3 rounded-xl border border-signal-500/35 bg-signal-500/10 p-4 text-sm text-signal-300">
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-signal-400" aria-hidden="true" />
+          <span>पहचान सत्यापित — अब अपने नए खाते से लॉगिन कीजिए।</span>
+        </div>
+
         <a
           href={loginHref}
-          className="inline-block rounded-lg bg-signal-500 px-4 py-2.5 text-sm font-medium text-ink-950"
+          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-saffron-400 to-saffron-500 px-5 py-3 text-sm font-bold text-ink-950 shadow-lg shadow-saffron-500/20"
         >
-          लॉगिन कीजिए
+          <span>लॉगिन कीजिए</span>
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </a>
       </AuthShell>
     );
@@ -171,24 +170,32 @@ function RegisterForm() {
     return (
       <AuthShell
         eyebrow="NASVEN Account"
+        stepBadge="चरण 2 / 2 · ईमेल सत्यापन"
         title="ईमेल सत्यापित कीजिए"
         intro={`${email.trim()} पर भेजा गया 6 अंकों का कोड दर्ज कीजिए।`}
         footer={
-          <>
-            गलत पता?{' '}
-            <button type="button" onClick={() => setStep('form')} className="text-signal-400 underline">
-              वापस जाइए
+          <span className="text-xs sm:text-sm">
+            गलत ईमेल पता?{' '}
+            <button
+              type="button"
+              onClick={() => setStep('form')}
+              className="font-semibold text-saffron-300 underline underline-offset-4 hover:text-saffron-200"
+            >
+              वापस सुधारें
             </button>
-          </>
+          </span>
         }
       >
         {devOtp ? (
-          <p className="mb-4 rounded-lg border border-signal-500/40 bg-signal-500/10 px-3 py-2 text-xs text-signal-300">
-            डेवलपमेंट कोड: <strong>{devOtp}</strong>
+          <p className="mb-4 rounded-xl border border-signal-500/40 bg-signal-500/10 px-3.5 py-2.5 text-xs text-signal-300">
+            डेवलपमेंट कोड: <strong className="font-mono">{devOtp}</strong>
           </p>
         ) : null}
         {notice ? (
-          <p className="mb-4 text-sm leading-relaxed text-mist-300">{notice}</p>
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-signal-500/35 bg-signal-500/10 px-3.5 py-2.5 text-xs text-signal-300">
+            <MailCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{notice}</span>
+          </div>
         ) : null}
 
         <form onSubmit={confirm} noValidate>
@@ -197,21 +204,31 @@ function RegisterForm() {
             value={otp}
             onChange={setOtp}
             autoComplete="one-time-code"
+            inputMode="numeric"
+            maxLength={8}
+            placeholder="6 अंकों का कोड"
             error={errors.otp}
-            hint="6 अंकों का कोड"
+            hint="मेल में आया कोड दर्ज करें"
             disabled={busy}
           />
 
           {formError ? (
-            <p role="alert" className="mb-4 text-sm leading-relaxed text-alert-400">{formError}</p>
+            <div
+              role="alert"
+              className="mb-4 flex items-start gap-2 rounded-xl border border-alert-400/40 bg-alert-400/10 px-3.5 py-2.5 text-xs text-alert-400"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{formError}</span>
+            </div>
           ) : null}
 
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-lg bg-signal-500 px-4 py-2.5 text-sm font-semibold text-ink-950 disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-saffron-400 to-saffron-500 px-4 py-3 text-sm font-bold text-ink-950 shadow-lg shadow-saffron-500/20 transition hover:from-saffron-300 hover:to-saffron-400 disabled:opacity-50"
           >
-            {busy ? 'सत्यापित हो रहा है…' : 'सत्यापित कीजिए'}
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+            <span>{busy ? 'सत्यापित हो रहा है…' : 'ईमेल सत्यापित करें'}</span>
           </button>
         </form>
 
@@ -219,7 +236,7 @@ function RegisterForm() {
           type="button"
           onClick={resend}
           disabled={busy}
-          className="mt-4 w-full text-center text-sm text-signal-400 underline disabled:opacity-50"
+          className="mt-4 w-full text-center text-xs font-medium text-signal-400 underline underline-offset-4 hover:text-signal-300 disabled:opacity-50"
         >
           नया कोड भेजिए
         </button>
@@ -230,15 +247,19 @@ function RegisterForm() {
   return (
     <AuthShell
       eyebrow="NASVEN Account"
+      stepBadge="चरण 1 / 2 · पंजीकरण"
       title="नया खाता बनाइए"
-      intro="एक ही खाता — ज्योतिष, यज्ञ आश्रम और वैदिक OS, सबके लिए।"
+      intro="एक ही केंद्रीय पहचान — ज्योतिष, यज्ञ आश्रम और सभी NASVEN सेवाओं के लिए।"
       footer={
-        <>
+        <span className="text-xs sm:text-sm">
           पहले से खाता है?{' '}
-          <a href={withReturnTo('/login', returnTo)} className="text-signal-400 underline">
+          <a
+            href={withReturnTo('/login', returnTo)}
+            className="font-semibold text-saffron-300 underline underline-offset-4 hover:text-saffron-200"
+          >
             लॉगिन कीजिए
           </a>
-        </>
+        </span>
       }
     >
       <form onSubmit={submit} noValidate>
@@ -247,15 +268,18 @@ function RegisterForm() {
           value={fullName}
           onChange={setFullName}
           autoComplete="name"
+          placeholder="आपका शुभ नाम"
           error={errors.fullName}
           disabled={busy}
         />
         <FormField
-          label="ईमेल"
+          label="ईमेल पता"
           type="email"
           value={email}
           onChange={setEmail}
           autoComplete="email"
+          inputMode="email"
+          placeholder="name@example.com"
           error={errors.email}
           disabled={busy}
         />
@@ -265,8 +289,9 @@ function RegisterForm() {
           value={password}
           onChange={setPassword}
           autoComplete="new-password"
+          placeholder="कम से कम 8 अक्षर"
           error={errors.password}
-          hint="कम से कम 8 अक्षर"
+          hint="मज़बूत पासवर्ड रखें (कम से कम 8 अक्षर)"
           disabled={busy}
         />
         <FormField
@@ -274,21 +299,29 @@ function RegisterForm() {
           value={orgName}
           onChange={setOrgName}
           autoComplete="organization"
+          placeholder="व्यक्तिगत उपयोग हेतु खाली छोड़ें"
           required={false}
-          hint="भरने पर आप उस संगठन के OWNER बनेंगे; खाली छोड़ने पर STUDENT।"
+          hint="भरने पर आप उस संगठन के OWNER बनेंगे; खाली छोड़ने पर व्यक्तिगत सदस्य।"
           disabled={busy}
         />
 
         {formError ? (
-          <p role="alert" className="mb-4 text-sm leading-relaxed text-alert-400">{formError}</p>
+          <div
+            role="alert"
+            className="mb-4 flex items-start gap-2 rounded-xl border border-alert-400/40 bg-alert-400/10 px-3.5 py-2.5 text-xs text-alert-400"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{formError}</span>
+          </div>
         ) : null}
 
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded-lg bg-signal-500 px-4 py-2.5 text-sm font-semibold text-ink-950 disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-saffron-400 to-saffron-500 px-4 py-3 text-sm font-bold text-ink-950 shadow-lg shadow-saffron-500/20 transition hover:from-saffron-300 hover:to-saffron-400 disabled:opacity-50"
         >
-          {busy ? 'बना रहे हैं…' : 'खाता बनाइए'}
+          <UserPlus className="h-4 w-4" aria-hidden="true" />
+          <span>{busy ? 'खाता बन रहा है…' : 'आगे बढ़ें (खाता बनाएँ)'}</span>
         </button>
       </form>
     </AuthShell>
