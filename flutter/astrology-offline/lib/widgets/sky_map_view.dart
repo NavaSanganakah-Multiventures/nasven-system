@@ -44,9 +44,10 @@ class _SkyMapViewState extends State<SkyMapView>
   SkyStar? _star;
   SkyDeepSkyObject? _dso;
 
-  // Tap hit radii in logical pixels. They follow the painter's stacking
-  // order: DSOs are drawn first, stars above them, grahas on top. A tap on a
-  // body therefore wins over a star or DSO drawn beneath it.
+  // Tap hit radii in logical pixels, roughly the drawn size of each layer:
+  // grahas are the largest discs, stars the smallest dots. The nearest object
+  // within its own radius wins the tap, so a DSO stays selectable even when a
+  // graha or star sits close by.
   static const double _kBodyHitDistance = 26;
   static const double _kStarHitDistance = 18;
   static const double _kDsoHitDistance = 22;
@@ -221,46 +222,41 @@ class _SkyMapViewState extends State<SkyMapView>
       return dome!.project(altitude, azimuth);
     }
 
+    // Nearest object wins, each type inside its own tap radius. Selecting by
+    // distance (rather than by layer priority) keeps a DSO reachable when a
+    // graha or star happens to sit close to it.
+    double bestDistance = double.infinity;
     SkyBody? bestBody;
-    double bestBodyDistance = _kBodyHitDistance;
     for (final SkyBody body in widget.frame.bodies) {
       if (body.altitude < 0 && !_below) continue;
       final Offset? p = project(body.altitude, body.azimuth);
       if (p == null) continue;
       final double d = (p - local).distance;
-      if (d < bestBodyDistance) {
-        bestBodyDistance = d;
+      if (d < _kBodyHitDistance && d < bestDistance) {
+        bestDistance = d;
         bestBody = body;
       }
     }
     SkyStar? bestStar;
-    if (bestBody == null) {
-      double bestStarDistance = _kStarHitDistance;
-      for (final SkyStar star in widget.frame.stars) {
-        if (star.altitude < 0 && !_below) continue;
-        final Offset? p = project(star.altitude, star.azimuth);
-        if (p == null) continue;
-        final double d = (p - local).distance;
-        if (d < bestStarDistance) {
-          bestStarDistance = d;
-          bestStar = star;
-        }
+    for (final SkyStar star in widget.frame.stars) {
+      if (star.altitude < 0 && !_below) continue;
+      final Offset? p = project(star.altitude, star.azimuth);
+      if (p == null) continue;
+      final double d = (p - local).distance;
+      if (d < _kStarHitDistance && d < bestDistance) {
+        bestDistance = d;
+        bestStar = star;
       }
     }
-    // DSOs are the bottom layer, so only consider them when no graha or star
-    // was hit.
     SkyDeepSkyObject? bestDso;
-    if (bestBody == null && bestStar == null) {
-      double bestDsoDistance = _kDsoHitDistance;
-      for (final SkyDeepSkyObject dso in widget.frame.deepSkyObjects) {
-        if (dso.altitude < 0 && !_below) continue;
-        final Offset? p = project(dso.altitude, dso.azimuth);
-        if (p == null) continue;
-        final double d = (p - local).distance;
-        if (d < bestDsoDistance) {
-          bestDsoDistance = d;
-          bestDso = dso;
-        }
+    for (final SkyDeepSkyObject dso in widget.frame.deepSkyObjects) {
+      if (dso.altitude < 0 && !_below) continue;
+      final Offset? p = project(dso.altitude, dso.azimuth);
+      if (p == null) continue;
+      final double d = (p - local).distance;
+      if (d < _kDsoHitDistance && d < bestDistance) {
+        bestDistance = d;
+        bestDso = dso;
       }
     }
     setState(() {
