@@ -31,8 +31,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _load() async {
-    final AstrologerProfile? profile = await AppDatabase.instance.loadProfile();
-    if (mounted) setState(() => _profile = profile);
+    try {
+      final AstrologerProfile? profile = await AppDatabase.instance.loadProfile();
+      if (mounted) setState(() => _profile = profile);
+    } catch (_) {
+      // Widget tests or uninitialized DB environments keep fallback header.
+    }
   }
 
   @override
@@ -187,7 +191,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Text(
                     '${AppInfo.display}\n'
                     'शहर निर्देशिका: भारत के 7,000+ और विश्व के 29,000+ शहर।\n'
-                    'वर्ग, अष्टकवर्ग, षड्बल, योग, कारक, मिलान, वर्षफल, उपाय सहित।\n'
+                    'वर्ग, अष्टकवर्ग, षड्बल, योग, कारक, मिलान, वर्षफल, ग्रह परिचय सहित।\n'
                     'जातक का डेटा फ़ोन से बाहर नहीं जाता।',
                     style: AppType.text.bodySmall
                         ?.copyWith(color: colors.onSurfaceVariant),

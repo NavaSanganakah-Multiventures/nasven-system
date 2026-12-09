@@ -10,6 +10,7 @@ import '../../engine/karakas.dart';
 import '../../engine/panchang.dart';
 import '../../engine/shadbala.dart';
 import '../../engine/sudarshan.dart';
+import '../../engine/sun_time_utils.dart';
 import '../../engine/vimsopaka.dart';
 import '../../engine/varshaphal.dart';
 import '../../engine/yogas.dart';
@@ -117,16 +118,25 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     // Shadbala is a birth-moment strength: evaluate at the birth instant,
     // with day/night from the actual sunrise/sunset at the birth place
     // (passing "now" made kala/cheshta describe today, not the native).
-    final DateTime birthUtc = widget.client.toUtcDateTime();
+    final DateTime? birthUtc = widget.client.tryToUtcDateTime();
+    if (birthUtc == null) {
+      return const FactsScreen(
+        title: 'षड्बल',
+        subtitle: 'जन्म तिथि या समय अमान्य है — कृपया जातक का विवरण सुधारें।',
+        rows: <FactRow>[],
+      );
+    }
     final PanchangDetail birthPanchang = PanchangEngine.calculatePanchang(
       utcTime: birthUtc,
       latitude: widget.client.lat,
       longitude: widget.client.lon,
       tzOffsetHours: widget.client.tzOffset,
     );
-    final String tob = widget.client.tob;
-    final bool dayBirth = !(tob.compareTo(birthPanchang.sunriseTime) < 0 ||
-        tob.compareTo(birthPanchang.sunsetTime) >= 0);
+    final bool? dayBirth = isBirthBetweenSunTimes(
+      widget.client.tob,
+      birthPanchang.sunriseTime,
+      birthPanchang.sunsetTime,
+    );
     final ShadbalaResult result = ShadbalaEngine.calculate(
       widget.d1,
       utcTime: birthUtc,
@@ -244,10 +254,18 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   }
 
   Widget _varshaphal() {
+    final DateTime? birthUtc = widget.client.tryToUtcDateTime();
+    if (birthUtc == null) {
+      return const FactsScreen(
+        title: 'वर्षफल',
+        subtitle: 'जन्म तिथि या समय अमान्य है — कृपया जातक का विवरण सुधारें।',
+        rows: <FactRow>[],
+      );
+    }
     final PlanetPosition? sun = widget.d1.planets['sun'];
     if (sun == null) return const FactsScreen(title: 'वर्षफल', rows: <FactRow>[]);
     final VarshaphalResult result = VarshaphalEngine.calculate(
-      birthUtc: widget.client.toUtcDateTime(),
+      birthUtc: birthUtc,
       natalSunLon: sun.nirayanaLon,
       latitude: widget.client.lat,
       longitude: widget.client.lon,

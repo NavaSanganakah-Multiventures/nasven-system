@@ -18,12 +18,24 @@ class NatalGocharScreen extends StatefulWidget {
 }
 
 class _NatalGocharScreenState extends State<NatalGocharScreen> {
-  late final ChartPayload _natal = ChartCalculator.computeChart(
-    type: ChartType.d1,
-    utcTime: widget.client.toUtcDateTime(),
-    latitude: widget.client.lat,
-    longitude: widget.client.lon,
-  );
+  ChartPayload? _natal;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final DateTime? birthUtc = widget.client.tryToUtcDateTime();
+    if (birthUtc == null) {
+      _error = 'जन्म तिथि या समय अमान्य है — कृपया जातक का विवरण सुधारें।';
+    } else {
+      _natal = ChartCalculator.computeChart(
+        type: ChartType.d1,
+        utcTime: birthUtc,
+        latitude: widget.client.lat,
+        longitude: widget.client.lon,
+      );
+    }
+  }
 
   ChartPayload _transit() => ChartCalculator.computeChart(
         type: ChartType.d1,
@@ -34,9 +46,24 @@ class _NatalGocharScreenState extends State<NatalGocharScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_error != null || _natal == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('गोचर (जन्म-चन्द्र से)')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.lg),
+            child: Text(
+              _error ?? 'कुण्डली लोड नहीं हो पाई।',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      );
+    }
+
     final ColorScheme colors = Theme.of(context).colorScheme;
     final GocharPhalaResult result =
-        GocharPhalaEngine.calculate(natal: _natal, transit: _transit());
+        GocharPhalaEngine.calculate(natal: _natal!, transit: _transit());
 
     return Scaffold(
       appBar: AppBar(
