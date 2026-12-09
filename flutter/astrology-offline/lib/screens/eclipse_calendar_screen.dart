@@ -17,13 +17,13 @@ class EclipseCalendarScreen extends StatefulWidget {
 }
 
 class _EclipseCalendarScreenState extends State<EclipseCalendarScreen> {
-  // Ujjain, the classical reference meridian, until the user picks a city.
   double _lat = 23.1765;
   double _lon = 75.7885;
   double _tz = 5.5;
   String _cityName = 'उज्जैन';
   List<EclipseEvent> _events = <EclipseEvent>[];
   bool _loading = true;
+  String _emptyMessage = 'आगामी वर्षों में कोई ग्रहण नहीं मिला।';
 
   @override
   void initState() {
@@ -33,6 +33,7 @@ class _EclipseCalendarScreenState extends State<EclipseCalendarScreen> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
+    _emptyMessage = 'आगामी वर्षों में कोई ग्रहण नहीं मिला।';
     List<EclipseEvent> events = <EclipseEvent>[];
     try {
       events = await compute(computeEclipseEvents, <String, Object>{
@@ -40,8 +41,9 @@ class _EclipseCalendarScreenState extends State<EclipseCalendarScreen> {
         'lat': _lat,
         'lon': _lon,
       });
-    } catch (_) {
-      // Keep the list empty; the body then shows its "none found" line.
+    } catch (e) {
+      debugPrint('eclipse search failed: $e');
+      _emptyMessage = 'ग्रहण की गणना नहीं हो सकी।';
     }
     if (!mounted) return;
     setState(() {
@@ -101,9 +103,9 @@ class _EclipseCalendarScreenState extends State<EclipseCalendarScreen> {
               child: Center(child: CircularProgressIndicator()),
             )
           else if (_events.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(AppSpace.xl),
-              child: Center(child: Text('आगामी वर्षों में कोई ग्रहण नहीं मिला।')),
+            Padding(
+              padding: const EdgeInsets.all(AppSpace.xl),
+              child: Center(child: Text(_emptyMessage)),
             )
           else
             for (final EclipseEvent e in _events) _tile(colors, e),

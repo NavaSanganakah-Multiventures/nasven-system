@@ -39,6 +39,9 @@ void main() {
           e.peakUtc.month == 12),
       isTrue,
     );
+    for (final EclipseEvent e in events) {
+      expect(e.obscurationPercent, inInclusiveRange(0, 100));
+    }
   });
 
   test('visibility is judged from the observer', () {
@@ -54,12 +57,6 @@ void main() {
     expect(at(8, true).visibleLocally, isTrue);
     // 2027-08-17 penumbral lunar peaks at 12:43 IST: the Moon is down.
     expect(at(8, false).visibleLocally, isFalse);
-  });
-
-  test('obscuration stays a percentage', () {
-    for (final EclipseEvent e in upcoming(limit: 40)) {
-      expect(e.obscurationPercent, inInclusiveRange(0, 100));
-    }
   });
 
   test('isolate worker returns the same events', () {
