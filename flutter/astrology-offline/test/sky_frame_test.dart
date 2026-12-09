@@ -25,6 +25,16 @@ void main() {
       expect(star.altitude.isFinite, isTrue, reason: star.name);
     }
 
+    expect(frame.deepSkyObjects.length, greaterThanOrEqualTo(8));
+    for (final SkyDeepSkyObject dso in frame.deepSkyObjects) {
+      expect(dso.azimuth, inInclusiveRange(0, 360), reason: dso.id);
+      expect(dso.altitude, inInclusiveRange(-90, 90), reason: dso.id);
+    }
+    expect(
+      frame.deepSkyObjects.map((SkyDeepSkyObject d) => d.id),
+      containsAll(<String>['M45', 'M44', 'M42', 'M31']),
+    );
+
     expect(frame.ecliptic, isNotEmpty);
     expect(frame.eclipticNorth, isNotEmpty);
     expect(frame.eclipticSouth, isNotEmpty);

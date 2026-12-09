@@ -11,6 +11,7 @@ import 'package:astro_ephemeris/astronomy.dart';
 import 'ayanamsa.dart';
 import 'bright_stars.dart';
 import 'constants.dart';
+import 'deep_sky_objects.dart';
 import 'ephemeris.dart';
 import 'lagna.dart';
 import 'sky_frame_types.dart';
@@ -120,15 +121,30 @@ SkyFrame buildSkyFrame(SkyFrameArgs args) {
 
   final List<SkyStar> stars = <SkyStar>[];
   for (final BrightStar star in brightStars) {
-    final Vector eqj = vectorFromSphere(Spherical(star.dec, star.ra, 1), time);
-    final Vector eqd = rotateVector(rotationEqjEqd(time), eqj);
-    final Spherical sph = sphereFromVector(eqd);
-    final (double az, double alt) = _altAz(sph.lon, sph.lat, lstDeg, args.latitude);
+    final (double az, double alt) =
+        _j2000ToAltAz(star.ra, star.dec, time, lstDeg, args.latitude);
     stars.add(SkyStar(
       name: star.name,
       ra: star.ra,
       dec: star.dec,
       magnitude: star.magnitude,
+      azimuth: az,
+      altitude: alt,
+    ));
+  }
+
+  final List<SkyDeepSkyObject> deepSkyObjects = <SkyDeepSkyObject>[];
+  for (final DeepSkyCatalogItem item in deepSkyCatalog) {
+    final (double az, double alt) =
+        _j2000ToAltAz(item.ra, item.dec, time, lstDeg, args.latitude);
+    deepSkyObjects.add(SkyDeepSkyObject(
+      id: item.id,
+      nameHindi: item.nameHindi,
+      nameEn: item.nameEn,
+      kindHindi: item.kindHindi,
+      ra: item.ra,
+      dec: item.dec,
+      magnitude: item.magnitude,
       azimuth: az,
       altitude: alt,
     ));
@@ -179,7 +195,21 @@ SkyFrame buildSkyFrame(SkyFrameArgs args) {
     eclipticNorth: north,
     eclipticSouth: south,
     rashiMarks: marks,
+    deepSkyObjects: deepSkyObjects,
   );
+}
+
+(double, double) _j2000ToAltAz(
+  double raDeg,
+  double decDeg,
+  AstroTime time,
+  double lstDeg,
+  double latDeg,
+) {
+  final Vector eqj = vectorFromSphere(Spherical(decDeg, raDeg, 1), time);
+  final Vector eqd = rotateVector(rotationEqjEqd(time), eqj);
+  final Spherical sph = sphereFromVector(eqd);
+  return _altAz(sph.lon, sph.lat, lstDeg, latDeg);
 }
 
 Vector _eclipticToEqd(double lonDeg, double latDeg, AstroTime time) {

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import '../engine/constellations.dart';
 import '../engine/sky_frame.dart';
+import 'sky_dso_layer.dart';
 import 'sky_map_geometry.dart';
 
 class SkyMapPainter extends CustomPainter {
@@ -62,6 +63,14 @@ class SkyMapPainter extends CustomPainter {
     _drawHorizon(canvas, camera);
     _drawEcliptic(canvas, camera);
     _drawConstellations(canvas, camera);
+    drawDeepSkyObjectsDome(
+      canvas,
+      camera,
+      frame.deepSkyObjects,
+      showLabels: showLabels,
+      showBelowHorizon: showBelowHorizon,
+      zoom: zoom,
+    );
     _drawStars(canvas, camera);
     _drawBodies(canvas, camera);
     _drawLagna(canvas, camera);
