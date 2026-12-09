@@ -17,6 +17,15 @@ import '../engine/yogini_dasha.dart';
 class ReportSections {
   const ReportSections._();
 
+  /// A graha at or above [BalaRow.required] is बलवान; down to this fraction of
+  /// the minimum it still reads as सामान्य, and below that as निर्बल. The 0.85
+  /// cut is a product choice (a graha within ~1 rūpa of the classical minimum
+  /// should not be flagged as weak in a printed report), not a BPHS number.
+  static const double _normalFraction = 0.85;
+
+  static const String _noteStyle =
+      'font-size:8pt;color:#5E5B75;margin-bottom:1mm;';
+
   static String _e(Object? value) =>
       const HtmlEscape(HtmlEscapeMode.element).convert('${value ?? ''}');
 
@@ -47,7 +56,13 @@ class ReportSections {
     PanchangDetail panchang,
   ) {
     final DateTime? utc = client.tryToUtcDateTime();
-    if (utc == null) return;
+    if (utc == null) {
+      out.writeln('<div class="sec-title">षड्बल (Shadbala)</div>');
+      out.writeln(
+        '<div style="$_noteStyle">जन्म तिथि/समय अमान्य — षड्बल उपलब्ध नहीं।</div>',
+      );
+      return;
+    }
     final bool? dayBirth = isBirthBetweenSunTimes(
       client.tob,
       panchang.sunriseTime,
@@ -61,9 +76,12 @@ class ReportSections {
 
     out.writeln('<div class="sec-title">षड्बल (Shadbala)</div>');
     out.writeln(
-      '<div style="font-size:8pt;color:#5E5B75;margin-bottom:1mm;">'
+      '<div style="$_noteStyle">'
       'बलवान: ${_e(result.strongest)} · निर्बल: ${_e(result.weakest)} · '
-      '60 षष्ट्यंश = 1 रूप</div>',
+      '60 षष्ट्यंश = 1 रूप'
+      // Say so when the sunrise/sunset strings could not be parsed and the
+      // engine had to fall back to a UTC-hour day/night guess.
+      '${dayBirth == null ? ' · दिन/रात अनुमानित' : ''}</div>',
     );
     out.writeln(
       '<table><thead><tr><th>ग्रह</th><th>स्थान</th><th>दिग्</th><th>काल</th>'
@@ -74,7 +92,7 @@ class ReportSections {
       final bool strong = r.rupas >= r.required;
       final String status = strong
           ? 'बलवान'
-          : (r.rupas >= r.required * 0.85 ? 'सामान्य' : 'निर्बल');
+          : (r.rupas >= r.required * _normalFraction ? 'सामान्य' : 'निर्बल');
       out.writeln(
         '<tr><td>${_e(r.grahaHindi)}</td>'
         '<td class="num">${r.sthana.toStringAsFixed(0)}</td>'
@@ -93,12 +111,24 @@ class ReportSections {
   static void _writeYogini(StringBuffer out, DashaTreeResult dasha) {
     final DateTime? birth = dasha.birthDateUtc;
     final double? moon = dasha.moonNirayanaLon;
-    if (birth == null || moon == null || !moon.isFinite) return;
+    if (birth == null || moon == null || !moon.isFinite) {
+      out.writeln('<div class="sec-title">योगिनी महादशा चक्र (36 वर्ष)</div>');
+      out.writeln(
+        '<div style="$_noteStyle">जन्म-काल या चन्द्र स्थिति अनुपलब्ध — '
+        'योगिनी दशा उपलब्ध नहीं।</div>',
+      );
+      return;
+    }
 
+    // Anchor "current" periods to the same target instant as the Vimshottari
+    // section so a regenerated PDF reports the same dasha. When the caller did
+    // not fix a target, the engine defaults to now; we then leave the current
+    // markers out, keeping the printed table reproducible.
+    final DateTime? target = dasha.targetDateUtc;
     final YoginiDashaResult yogini = YoginiDashaEngine.calculate(
       birthDateUtc: birth,
       moonNirayanaLon: moon,
-      targetDateUtc: dasha.targetDateUtc ?? DateTime.now().toUtc(),
+      targetDateUtc: target,
     );
 
     out.writeln('<div class="sec-title">योगिनी महादशा चक्र (36 वर्ष)</div>');
@@ -108,14 +138,12 @@ class ReportSections {
     final List<String> chain = <String>[
       'प्रारंभ: ${_e(yogini.startingYogini)} (${_e(yogini.startingLord)})',
       'जन्म-शेष: ${yogini.balanceYearsAtBirth.toStringAsFixed(2)} वर्ष',
-      if (md != null) 'वर्तमान: ${_e(md.yoginiName)} महादशा',
-      if (ad != null) '${_e(ad.yoginiName)} अंतर्दशा',
-      if (pd != null) '${_e(pd.yoginiName)} प्रत्यंतर',
+      if (target != null && md != null)
+        'वर्तमान: ${_e(md.yoginiName)} महादशा',
+      if (target != null && ad != null) '${_e(ad.yoginiName)} अंतर्दशा',
+      if (target != null && pd != null) '${_e(pd.yoginiName)} प्रत्यंतर',
     ];
-    out.writeln(
-      '<div style="font-size:8pt;color:#5E5B75;margin-bottom:1mm;">'
-      '${chain.join(' · ')}</div>',
-    );
+    out.writeln('<div style="$_noteStyle">${chain.join(' · ')}</div>');
     out.writeln(
       '<table><thead><tr><th>योगिनी</th><th>स्वामी</th><th>प्रारंभ</th>'
       '<th>समाप्ति</th><th>अवधि</th></tr></thead><tbody>',
@@ -134,7 +162,7 @@ class ReportSections {
     final BhavaChalitResult result = BhavaChalitEngine.calculate(chart);
     out.writeln('<div class="sec-title">भाव चलित</div>');
     out.writeln(
-      '<div style="font-size:8pt;color:#5E5B75;margin-bottom:1mm;">'
+      '<div style="$_noteStyle">'
       'लग्न ${result.lagnaLongitude.toStringAsFixed(2)}° से प्रत्येक 30° का भाव'
       '</div>',
     );
