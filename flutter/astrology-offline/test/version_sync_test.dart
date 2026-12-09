@@ -31,12 +31,16 @@ void _verifyWhatsNew(String path, {required bool expectDevanagari}) {
   final File file = File(path);
   expect(file.existsSync(), isTrue, reason: '$path must exist');
 
-  final String text = file.readAsStringSync().trim();
+  final String raw = file.readAsStringSync();
+  final String text = raw.trim();
   expect(text, isNotEmpty, reason: '$path must not be empty');
+  // Google Play caps release notes at 500 UTF-16 code units and counts the
+  // file's trailing newline. `text.runes.length` undercounted emoji (each is
+  // a surrogate pair) and let a 501-unit note through to a failed upload.
   expect(
-    text.runes.length,
+    raw.length,
     lessThanOrEqualTo(500),
-    reason: '$path must stay <= 500 Unicode characters for Google Play',
+    reason: '$path must stay <= 500 UTF-16 code units for Google Play',
   );
   expect(
     _emojiPattern.hasMatch(text),
