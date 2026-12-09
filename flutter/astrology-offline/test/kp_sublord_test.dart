@@ -77,10 +77,14 @@ void main() {
       double previousEnd = 0;
       for (int i = 0; i < 27; i++) {
         final double starStart = i * degPerNakshatra;
-        final KpSublord kp = KpSublord.forLongitude(starStart + 1e-6);
-        expect(kp.subLordStart, closeTo(previousEnd, 1e-9));
-        expect(kp.subLordStart, greaterThanOrEqualTo(starStart - 1e-9));
-        previousEnd = kp.subLordEnd;
+        double cursor = starStart;
+        for (int k = 0; k < 9; k++) {
+          final KpSublord kp = KpSublord.forLongitude(cursor + 1e-6);
+          expect(kp.subLordStart, closeTo(previousEnd, 1e-9));
+          expect(kp.subLordStart, greaterThanOrEqualTo(starStart - 1e-9));
+          previousEnd = kp.subLordEnd;
+          cursor = kp.subLordEnd;
+        }
       }
       expect(previousEnd, closeTo(360, 1e-9));
     });
