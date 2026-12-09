@@ -11,6 +11,7 @@ import '../../engine/panchang.dart';
 import '../../engine/shadbala.dart';
 import '../../engine/sudarshan.dart';
 import '../../engine/sun_time_utils.dart';
+import '../../engine/tarabal_chandrabal.dart';
 import '../../engine/vimsopaka.dart';
 import '../../engine/varshaphal.dart';
 import '../../engine/yogas.dart';
@@ -313,6 +314,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     );
     final GocharPhalaResult result =
         GocharPhalaEngine.calculate(natal: widget.d1, transit: transit);
+    final TarabalChandrabalResult moonBala =
+        TarabalChandrabalEngine.calculate(natal: widget.d1, transit: transit);
+    final tarabal = moonBala.tarabal;
+    final chandrabal = moonBala.chandrabal;
 
     return FactsScreen(
       title: 'गोचर फल',
@@ -325,6 +330,22 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             note: s.detail,
             tone: s.severity >= 3 ? 3 : (s.severity >= 1 ? 2 : 1),
           ),
+        if (tarabal != null)
+          FactRow(
+            label: 'ताराबल',
+            value: '${tarabal.taraName} (${tarabal.quality})',
+            note: tarabal.detail,
+            tone: tarabal.auspicious == true ? 1 : 2,
+          ),
+        if (chandrabal != null)
+          FactRow(
+            label: 'चन्द्रबल',
+            value: chandrabal.category,
+            note: chandrabal.detail,
+            tone: chandrabal.category == 'निर्बल'
+                ? 3
+                : (chandrabal.category == 'मध्यम' ? 2 : 1),
+          ),
         for (final TransitRow r in result.rows)
           FactRow(
             label: r.grahaHindi,
@@ -332,7 +353,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             note: '${r.rashiName}${r.retrograde ? ' · वक्री' : ''}',
           ),
       ],
-      footer: 'साढ़े साती = शनि जन्म-चन्द्र से 12, 1 या 2 भाव में; ढैया = 4 या 8 भाव में।',
+      footer: 'साढ़े साती = शनि जन्म-चन्द्र से 12, 1 या 2 भाव में; ढैया = 4 या 8 भाव में। '
+          'ताराबल = जन्म नक्षत्र से गोचर चन्द्र का तारा; चन्द्रबल = जन्म-चन्द्र से चन्द्र का भाव।',
     );
   }
 }
