@@ -61,12 +61,16 @@ export function calculatePanchang(input: PanchangInput): PanchangResult {
     year,
     month,
     day,
-    hour = 12,
-    minute = 0,
     timezoneOffset = 0,
     latitude = 0,
     longitude = 0,
   } = input;
+  // जब तक एक स्पष्ट समय न दिया जाए, दिवस-स्तरीय पंचांग उदय (सूर्योदय) पर एंकर
+  // होता है — शास्त्रीय उदय-तिथि/उदय-नक्षत्र नियम के अनुसार। स्पष्ट समय दिए
+    // जाने पर अतीत के व्यवहार के लिए उस समय पर ही गणना होती है।
+  const hasExplicitTime = input.hour !== undefined || input.minute !== undefined;
+  const hour = input.hour ?? 12;
+  const minute = input.minute ?? 0;
 
   const tzHours = Math.floor(timezoneOffset);
   const tzMinutes = Math.round((timezoneOffset - tzHours) * 60);
@@ -83,89 +87,21 @@ export function calculatePanchang(input: PanchangInput): PanchangResult {
     return normalizeAngle(Ecliptic(eq.vec).elon - getAyanamsaFromTime(t));
   };
 
-  const sunNirayana = getSun(time);
-  const moonNirayana = getMoon(time);
-
-  // 1. Tithi
-  let diff = moonNirayana - sunNirayana;
-  if (diff < 0) diff += 360;
-  const tithiIndex = Math.floor(diff / 12) + 1;
-  const paksha = tithiIndex <= 15 ? 'शुक्ल पक्ष' : 'कृष्ण पक्ष';
-
-  let tithiEndTime: string | null = null;
-  try {
-    const targetTithiDiff = tithiIndex * 12;
-    const found = Search((t) => {
-      let d = getMoon(t) - getSun(t);
-      if (d < 0) d += 360;
-      return angleDiff(d, targetTithiDiff);
-    }, time, time.AddDays(1.5));
-    if (found) tithiEndTime = found.date.toISOString();
-  } catch {
-    // End time outside search window — leave null
-  }
-
-  // 2. Nakshatra
-  const nakshatraDecimal = moonNirayana / (360 / 27);
-  const nakshatraIndex = Math.floor(nakshatraDecimal);
-
-  let nakshatraEndTime: string | null = null;
-  try {
-    const targetNakshatraLon = (nakshatraIndex + 1) * (360 / 27);
-    const found = Search((t) => angleDiff(getMoon(t), targetNakshatraLon), time, time.AddDays(1.5));
-    if (found) nakshatraEndTime = found.date.toISOString();
-  } catch {
-    // leave null
-  }
-
-  // 3. Yoga
-  const yogaSum = normalizeAngle(sunNirayana + moonNirayana);
-  const yogaIndex = Math.floor(yogaSum / (360 / 27));
-
-  let yogaEndTime: string | null = null;
-  try {
-    const targetYogaSum = (yogaIndex + 1) * (360 / 27);
-    const found = Search(
-      (t) => angleDiff(normalizeAngle(getSun(t) + getMoon(t)), targetYogaSum),
-      time,
-      time.AddDays(1.5)
-    );
-    if (found) yogaEndTime = found.date.toISOString();
-  } catch {
-    // leave null
-  }
-
-  // 4. Karana
-  const karanaIndex = Math.floor(diff / 6);
-  const kIndexCalc = karanaIndex === 0 ? 10 : karanaIndex >= 57 ? karanaIndex - 50 : (karanaIndex - 1) % 7;
-
-  let karanaEndTime: string | null = null;
-  try {
-    const targetKaranaDiff = (karanaIndex + 1) * 6;
-    const found = Search((t) => {
-      let d = getMoon(t) - getSun(t);
-      if (d < 0) d += 360;
-      return angleDiff(d, targetKaranaDiff);
-    }, time, time.AddDays(1.0));
-    if (found) karanaEndTime = found.date.toISOString();
-  } catch {
-    // leave null
-  }
-
-  // 5. Vaar
-  const vaarIndex = dateObj.getUTCDay();
-
-  // 6. Rise / Set times for the local day
+  // Rise / Set times for the local day (sunrise is also the panchang anchor)
   const localMidnightDate = new Date(Date.UTC(year, month - 1, day, -tzHours, -tzMinutes, 0));
   const localTime = new AstroTime(localMidnightDate);
 
+  let sunriseTime: AstroTime | null = null;
   let sunrise: string | null = null;
   let sunset: string | null = null;
   let moonrise: string | null = null;
   let moonset: string | null = null;
   try {
     const s = SearchRiseSet(Body.Sun, obs, +1, localTime, 1);
-    if (s) sunrise = s.date.toISOString();
+    if (s) {
+      sunriseTime = s;
+      sunrise = s.date.toISOString();
+    }
   } catch {
     // polar regions etc.
   }
@@ -187,6 +123,79 @@ export function calculatePanchang(input: PanchangInput): PanchangResult {
   } catch {
     // leave null
   }
+
+  const anchorTime = hasExplicitTime ? time : (sunriseTime ?? time);
+  const sunNirayana = getSun(anchorTime);
+  const moonNirayana = getMoon(anchorTime);
+
+  // 1. Tithi
+  let diff = moonNirayana - sunNirayana;
+  if (diff < 0) diff += 360;
+  const tithiIndex = Math.floor(diff / 12) + 1;
+  const paksha = tithiIndex <= 15 ? 'शुक्ल पक्ष' : 'कृष्ण पक्ष';
+
+  let tithiEndTime: string | null = null;
+  try {
+    const targetTithiDiff = tithiIndex * 12;
+    const found = Search((t) => {
+      let d = getMoon(t) - getSun(t);
+      if (d < 0) d += 360;
+      return angleDiff(d, targetTithiDiff);
+    }, anchorTime, anchorTime.AddDays(1.5));
+    if (found) tithiEndTime = found.date.toISOString();
+  } catch {
+    // End time outside search window — leave null
+  }
+
+  // 2. Nakshatra
+  const nakshatraDecimal = moonNirayana / (360 / 27);
+  const nakshatraIndex = Math.floor(nakshatraDecimal);
+
+  let nakshatraEndTime: string | null = null;
+  try {
+    const targetNakshatraLon = (nakshatraIndex + 1) * (360 / 27);
+    const found = Search((t) => angleDiff(getMoon(t), targetNakshatraLon), anchorTime, anchorTime.AddDays(1.5));
+    if (found) nakshatraEndTime = found.date.toISOString();
+  } catch {
+    // leave null
+  }
+
+  // 3. Yoga
+  const yogaSum = normalizeAngle(sunNirayana + moonNirayana);
+  const yogaIndex = Math.floor(yogaSum / (360 / 27));
+
+  let yogaEndTime: string | null = null;
+  try {
+    const targetYogaSum = (yogaIndex + 1) * (360 / 27);
+    const found = Search(
+      (t) => angleDiff(normalizeAngle(getSun(t) + getMoon(t)), targetYogaSum),
+      anchorTime,
+      anchorTime.AddDays(1.5)
+    );
+    if (found) yogaEndTime = found.date.toISOString();
+  } catch {
+    // leave null
+  }
+
+  // 4. Karana
+  const karanaIndex = Math.floor(diff / 6);
+  const kIndexCalc = karanaIndex === 0 ? 10 : karanaIndex >= 57 ? karanaIndex - 50 : (karanaIndex - 1) % 7;
+
+  let karanaEndTime: string | null = null;
+  try {
+    const targetKaranaDiff = (karanaIndex + 1) * 6;
+    const found = Search((t) => {
+      let d = getMoon(t) - getSun(t);
+      if (d < 0) d += 360;
+      return angleDiff(d, targetKaranaDiff);
+    }, anchorTime, anchorTime.AddDays(1.0));
+    if (found) karanaEndTime = found.date.toISOString();
+  } catch {
+    // leave null
+  }
+
+  // 5. Vaar — उसी कैलेंडर दिन का वार जिसका पंचांग माँगा गया; स्पष्ट समय से स्वतंत्र।
+  const vaarIndex = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
 
   return {
     tithi: { index: tithiIndex, name: TITHI_NAMES[tithiIndex - 1], paksha, endTime: tithiEndTime },
