@@ -5,8 +5,9 @@ import 'package:flutter/material.dart';
 import '../../engine/chart_calculator.dart';
 import '../../engine/constants.dart';
 import '../../widgets/north_indian_chart.dart';
+import '../../widgets/south_indian_chart.dart';
 
-class ChartViewTab extends StatelessWidget {
+class ChartViewTab extends StatefulWidget {
   const ChartViewTab({
     super.key,
     required this.chart,
@@ -19,7 +20,15 @@ class ChartViewTab extends StatelessWidget {
   final String subtitle;
 
   @override
+  State<ChartViewTab> createState() => _ChartViewTabState();
+}
+
+class _ChartViewTabState extends State<ChartViewTab> {
+  bool _south = false;
+
+  @override
   Widget build(BuildContext context) {
+    final ChartPayload chart = widget.chart;
     final lagnaHouse = chart.houses[1];
     final lagnaRashiName = lagnaHouse?.rashiName ?? 'मेष';
 
@@ -32,8 +41,8 @@ class ChartViewTab extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                Text(subtitle, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                Text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text(widget.subtitle, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ],
             ),
             Chip(
@@ -43,10 +52,26 @@ class ChartViewTab extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SegmentedButton<bool>(
+            segments: const <ButtonSegment<bool>>[
+              ButtonSegment<bool>(value: false, label: Text('उत्तर')),
+              ButtonSegment<bool>(value: true, label: Text('दक्षिण')),
+            ],
+            selected: <bool>{_south},
+            showSelectedIcon: false,
+            onSelectionChanged: (Set<bool> selection) =>
+                setState(() => _south = selection.first),
+          ),
+        ),
         const SizedBox(height: 12),
         FittedBox(
           fit: BoxFit.scaleDown,
-          child: NorthIndianChart(chart: chart, size: 300),
+          child: _south
+              ? SouthIndianChart(chart: chart)
+              : NorthIndianChart(chart: chart),
         ),
         const SizedBox(height: 16),
         _buildInfoCard(context, lagnaRashiName),
@@ -59,10 +84,10 @@ class ChartViewTab extends StatelessWidget {
     int trikonaCount = 0;
 
     for (final h in [1, 4, 7, 10]) {
-      kendraCount += chart.houses[h]?.planets.length ?? 0;
+      kendraCount += widget.chart.houses[h]?.planets.length ?? 0;
     }
     for (final h in [1, 5, 9]) {
-      trikonaCount += chart.houses[h]?.planets.length ?? 0;
+      trikonaCount += widget.chart.houses[h]?.planets.length ?? 0;
     }
 
     return Card(
@@ -79,7 +104,7 @@ class ChartViewTab extends StatelessWidget {
             const Divider(height: 12),
             _buildRow(context, 'गणना इंजन (Engine)', engineVersion),
             const Divider(height: 12),
-            _buildRow(context, 'प्रथम भाव (लग्न)', '$lagnaRashiName (राशि ${chart.lagnaRashi})'),
+            _buildRow(context, 'प्रथम भाव (लग्न)', '$lagnaRashiName (राशि ${widget.chart.lagnaRashi})'),
             const Divider(height: 12),
             _buildRow(context, 'केन्द्र भाव (1, 4, 7, 10)', '$kendraCount ग्रह'),
             const Divider(height: 12),

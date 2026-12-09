@@ -18,6 +18,7 @@ import '../engine/varga.dart';
 import '../engine/yogas.dart';
 import '../engine/panchang.dart';
 import '../widgets/north_indian_chart.dart';
+import '../widgets/south_indian_chart.dart';
 import '../theme/graha_colors.dart';
 import 'report_sections.dart';
 
@@ -82,6 +83,59 @@ class ReportGenerator {
     return sb.toString();
   }
 
+  /// Generates the fixed-rashi South Indian Kundli as vector SVG.
+  static String buildSouthIndianSvg(ChartPayload chart, {int size = 300}) {
+    final sb = StringBuffer();
+    sb.writeln('<svg viewBox="0 0 400 400" width="$size" height="$size" '
+        'xmlns="http://www.w3.org/2000/svg" class="kundli-svg" '
+        'style="background:#fffdf9; border:1.5px solid #9A6B12; border-radius:4px;">');
+
+    // Ring separators; the central 2×2 stays open.
+    sb.writeln('  <line x1="0" y1="100" x2="400" y2="100" stroke="#9A6B12" stroke-width="1"/>');
+    sb.writeln('  <line x1="0" y1="300" x2="400" y2="300" stroke="#9A6B12" stroke-width="1"/>');
+    sb.writeln('  <line x1="0" y1="200" x2="100" y2="200" stroke="#9A6B12" stroke-width="1"/>');
+    sb.writeln('  <line x1="300" y1="200" x2="400" y2="200" stroke="#9A6B12" stroke-width="1"/>');
+    for (int i = 1; i < 4; i++) {
+      final int x = i * 100;
+      sb.writeln('  <line x1="$x" y1="0" x2="$x" y2="100" stroke="#9A6B12" stroke-width="1"/>');
+      sb.writeln('  <line x1="$x" y1="300" x2="$x" y2="400" stroke="#9A6B12" stroke-width="1"/>');
+    }
+
+    for (final MapEntry<int, List<int>> cell in southIndianSignCells.entries) {
+      final int rashi = cell.key;
+      final int col = cell.value[0];
+      final int row = cell.value[1];
+      final int left = col * 100;
+      final int top = row * 100;
+      final int cx = left + 50;
+      final int cy = top + 50;
+      final HouseDetail? detail = southIndianHouseForRashi(chart, rashi);
+
+      sb.writeln('  <text x="${left + 14}" y="${top + 18}" fill="#9A6B12" '
+          'font-size="11" font-weight="bold" text-anchor="middle" font-family="sans-serif">$rashi</text>');
+
+      if (detail != null && detail.planets.isNotEmpty) {
+        final spans = detail.planets.map((p) {
+          final String ink = _hex(GrahaColors.forGraha(
+            p,
+            dark: false,
+            fallback: const Color(0xFF1B1A2B),
+          ));
+          return '<tspan fill="$ink">${_e(planetHindiAbbr[p] ?? p)} </tspan>';
+        }).join();
+        sb.writeln('  <text x="$cx" y="${cy + 8}" fill="#1B1A2B" '
+            'font-size="14" font-weight="600" text-anchor="middle" font-family="sans-serif">$spans</text>');
+      }
+
+      if (rashi == chart.lagnaRashi) {
+        sb.writeln('  <line x1="${left + 3}" y1="${top + 30}" '
+            'x2="${left + 30}" y2="${top + 3}" stroke="#9A6B12" stroke-width="2"/>');
+      }
+    }
+    sb.writeln('</svg>');
+    return sb.toString();
+  }
+
   /// [fontFaceCss] optionally carries embedded @font-face rules (base64
   /// bundled fonts) so preview/PDF render in the app's own typefaces
   /// instead of the WebView's system fonts. Empty = system fallback.
@@ -102,6 +156,7 @@ class ReportGenerator {
     ].join(' · '));
 
     final svg = buildNorthIndianSvg(chart, size: 300);
+    final southSvg = buildSouthIndianSvg(chart, size: 300);
     final planetsRows = _buildPlanetsRows(chart);
     final dashaRows = _buildDashaRows(dasha);
     final analysisSections = _buildAnalysisSections(chart);
@@ -200,6 +255,11 @@ $fontFaceCss
         <div class="info-row"><span class="info-label">अयन:</span><span class="info-val">लाहिरी चित्रापक्ष अयनांश</span></div>
       </div>
     </div>
+  </div>
+
+  <div class="sec-title">दक्षिण भारतीय कुण्डली (South Indian)</div>
+  <div class="kundli-wrap">
+    $southSvg
   </div>
 
   <div class="sec-title">ग्रह स्पष्ट, गति एवं शर स्थिति (Planetary Motion & Latitude)</div>

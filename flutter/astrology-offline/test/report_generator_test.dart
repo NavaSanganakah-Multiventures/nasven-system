@@ -1,6 +1,7 @@
 // Unit tests for SvgChart and ReportGenerator.
 // NASVEN Jyotish Offline. Pure Dart.
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nasven_astrology_offline/data/app_database.dart';
 import 'package:nasven_astrology_offline/data/client.dart';
@@ -8,6 +9,8 @@ import 'package:nasven_astrology_offline/engine/chart_calculator.dart';
 import 'package:nasven_astrology_offline/engine/dasha.dart';
 import 'package:nasven_astrology_offline/engine/panchang.dart';
 import 'package:nasven_astrology_offline/report/report_generator.dart';
+import 'package:nasven_astrology_offline/widgets/north_indian_chart.dart';
+import 'package:nasven_astrology_offline/widgets/south_indian_chart.dart';
 
 void main() {
   group('SvgChart tests', () {
@@ -31,6 +34,46 @@ void main() {
       for (int r = 1; r <= 12; r++) {
         expect(svg.contains('font-size="13" font-weight="bold" text-anchor="middle" font-family="sans-serif">$r</text>'), isTrue);
       }
+    });
+  });
+
+  group('South Indian chart', () {
+    ChartPayload chart() => ChartCalculator.computeChart(
+          type: ChartType.d1,
+          utcTime: DateTime.utc(2026, 10, 16, 9, 47, 35),
+          latitude: 23.85,
+          longitude: 77.03,
+        );
+
+    test('SVG keeps the twelve signs fixed and marks the lagna', () {
+      final ChartPayload d1 = chart();
+      final String svg = ReportGenerator.buildSouthIndianSvg(d1, size: 300);
+
+      expect(svg.contains('<svg viewBox="0 0 400 400"'), isTrue);
+      expect(svg.contains('width="300" height="300"'), isTrue);
+      for (int rashi = 1; rashi <= 12; rashi++) {
+        expect(svg.contains('>$rashi</text>'), isTrue,
+            reason: 'sign $rashi must have a fixed cell');
+      }
+      // The lagna slash is the only two-pixel gold stroke in the SVG.
+      expect(svg.contains('stroke-width="2"'), isTrue);
+      // Each graha prints its own coloured abbreviation inside its sign cell;
+      // deriving expectations from the chart keeps this independent of date.
+      for (final String planet in d1.planets.keys) {
+        final String abbr = planetHindiAbbr[planet] ?? planet;
+        expect(svg.contains('>$abbr'), isTrue,
+            reason: '$planet must print as $abbr');
+      }
+      expect(svg.contains('</svg>'), isTrue);
+    });
+
+    testWidgets('SouthIndianChart paints without exceptions',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: SouthIndianChart(chart: chart(), size: 300)),
+      ));
+      expect(find.byType(SouthIndianChart), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 
@@ -100,6 +143,10 @@ void main() {
       // Panchang and SVG chart
       expect(html.contains('class="kundli-svg"'), isTrue);
       expect(html.contains('पंचांग शुद्धि विवरण'), isTrue);
+
+      // The printed report carries both chart traditions.
+      expect(html.contains('दक्षिण भारतीय कुण्डली'), isTrue);
+      expect(html.contains('class="kundli-svg"'), isTrue);
       expect(html.contains(panchang.tithiName), isTrue);
       expect(html.contains(panchang.nakshatraName), isTrue);
 
