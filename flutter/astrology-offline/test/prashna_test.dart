@@ -55,7 +55,12 @@ void main() {
 
       expect(find.text('प्रश्न कुण्डली (तात्कालिक)'), findsOneWidget);
       expect(find.text('तात्कालिक प्रश्न लग्न चक्र'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('प्रश्न विचार संकेत'), 200);
       expect(find.text('प्रश्न विचार संकेत'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('पूर्ण 7-टैब कुण्डली एवं PDF खोलें'),
+        200,
+      );
       expect(find.text('पूर्ण 7-टैब कुण्डली एवं PDF खोलें'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
