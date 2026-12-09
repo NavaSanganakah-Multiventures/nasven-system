@@ -25,6 +25,12 @@ export type MailApp =
 export interface MailSender {
   name: string;
   email: string;
+  /**
+   * Per-application Reply-To. Defaults to the From address so replies always
+   * land somewhere predictable; override here per app (Rule: change it here
+   * and nowhere else).
+   */
+  replyTo?: string;
 }
 
 /**

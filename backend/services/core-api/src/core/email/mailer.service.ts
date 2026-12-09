@@ -28,6 +28,8 @@ export class MailerService {
   ): Promise<MailResult> {
     // One login credential, a different From identity per application.
     // An explicit fromEmail always wins; otherwise the app decides.
+    // Reply-To precedence: the message itself, then the per-app default,
+    // then the From address — replies never get lost.
     const sender = opts.fromEmail
       ? { name: opts.fromName || senderFor(opts.app).name, email: opts.fromEmail }
       : senderFor(opts.app);
@@ -36,6 +38,7 @@ export class MailerService {
       ...opts,
       fromName: sender.name,
       fromEmail: sender.email,
+      replyTo: opts.replyTo || senderFor(opts.app).replyTo || sender.email,
     });
   }
 
