@@ -8,6 +8,8 @@
  */
 
 import crypto from 'crypto';
+import { env } from '../../core/config/env';
+import { assertSafeExternalUrl } from '../../core/security/url-guard';
 import type { WebhookEnvelope, WebhookRecord } from './integrations.types';
 
 export interface AttemptOutcome {
@@ -68,6 +70,9 @@ export class WebhookSender {
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
+      if (env.NODE_ENV !== 'test') {
+        assertSafeExternalUrl(webhook.url);
+      }
       const response = await fetch(webhook.url, {
         method: 'POST',
         headers: this.headers(envelope, signature, attempt, maxAttempts),

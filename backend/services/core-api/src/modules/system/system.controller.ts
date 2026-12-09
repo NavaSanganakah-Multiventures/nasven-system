@@ -8,6 +8,7 @@ import { Context } from 'hono';
 import { migrator } from '../../core/db/migrator';
 import { env } from '../../core/config/env';
 import { db } from '../../core/db/pool';
+import { CryptoEngine } from '../../core/security/crypto';
 import { TenantService } from './tenant.service';
 
 export class SystemController {
@@ -45,8 +46,17 @@ export class SystemController {
     const providedSecret = c.req.header('X-Migration-Secret');
     const user = c.get('user');
 
+    let isSuperAdminNow = false;
+    if (user?.userId && user?.isSuperAdmin) {
+      const check = await db.query<{ is_superadmin: boolean }>(
+        'SELECT is_superadmin FROM users WHERE id = $1',
+        [user.userId]
+      ).catch(() => ({ rows: [] as Array<{ is_superadmin: boolean }> }));
+      isSuperAdminNow = Boolean(check.rows[0]?.is_superadmin);
+    }
+
     const isAuthorized =
-      providedSecret === env.MIGRATION_ADMIN_SECRET || user?.isSuperAdmin;
+      CryptoEngine.safeSecretEqual(providedSecret, env.MIGRATION_ADMIN_SECRET) || isSuperAdminNow;
 
     if (!isAuthorized) {
       return c.json(
@@ -157,8 +167,8 @@ export class SystemController {
     }
 
     try {
-      const body = await c.req.json();
-      if (!body.name || !body.ownerEmail || !body.ownerName || !body.ownerPassword) {
+      const body = await c.req.json().catch(() => null);
+      if (!body || !body.name || !body.ownerEmail || !body.ownerName || !body.ownerPassword) {
         return c.json(
           {
             success: false,

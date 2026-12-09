@@ -13,6 +13,7 @@
 
 import { Context } from 'hono';
 import { db } from '../db/pool';
+import { CryptoEngine } from '../security/crypto';
 import { metrics } from './metrics.registry';
 
 const LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1', '::ffff:7f00:1']);
@@ -27,7 +28,7 @@ export const isMetricsScrapeAllowed = (c: Context): boolean => {
   const expectedToken = process.env.METRICS_TOKEN;
   if (expectedToken) {
     const presented = c.req.header('authorization') || '';
-    if (presented === `Bearer ${expectedToken}`) return true;
+    if (CryptoEngine.safeSecretEqual(presented, `Bearer ${expectedToken}`)) return true;
   }
 
   // A proxied request (public traffic through Caddy) is never trusted here.

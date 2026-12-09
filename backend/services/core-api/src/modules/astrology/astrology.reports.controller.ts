@@ -16,8 +16,8 @@ import { calculateDasha } from './dasha.service';
 export class AstrologyReportsController {
   public static async generateDeepReport(c: Context) {
     try {
-      const body = await c.req.json();
-      if (!body.year || !body.month || !body.day) {
+      const body = await c.req.json().catch(() => null);
+      if (!body || !body.year || !body.month || !body.day) {
         return fail(c, 'INVALID_INPUT', 'Missing required date parameters (year, month, day).', 400);
       }
 
@@ -77,13 +77,20 @@ export class AstrologyReportsController {
       // 4. If PDF export requested, dispatch asynchronously to Heavy Worker
       if (body.exportPdf === true) {
         const user = c.get('user');
+        const astroAuth = c.get('astrologyAuth') as { userId?: string } | undefined;
+        const ownerUserId = astroAuth?.userId || user?.userId || null;
         const orgId = c.get('orgId') || user?.orgId || '00000000-0000-0000-0000-000000000001';
+        const jobPayload = {
+          ...reportData,
+          ownerUserId,
+          isPublicReport: !ownerUserId,
+        };
 
         const insertRes = await db.query(
           `INSERT INTO system_jobs (org_id, job_type, payload, status)
            VALUES ($1, 'ASTROLOGY_DEEP_REPORT', $2, 'PENDING')
            RETURNING *`,
-          [orgId, JSON.stringify(reportData)]
+          [orgId, JSON.stringify(jobPayload)]
         );
 
         const job = insertRes.rows[0];
@@ -140,7 +147,7 @@ export class AstrologyReportsController {
       }
 
       const res = await db.query(
-        `SELECT id, org_id, job_type, status, result, output_file_id, error_message, created_at, updated_at
+        `SELECT id, org_id, job_type, payload, status, result, output_file_id, error_message, created_at, updated_at
          FROM system_jobs
          WHERE id = $1 AND job_type IN ('ASTROLOGY_REPORT', 'ASTROLOGY_DEEP_REPORT')`,
         [jobId]
@@ -151,6 +158,20 @@ export class AstrologyReportsController {
       }
 
       const job = res.rows[0];
+      const user = c.get('user');
+      const astroAuth = c.get('astrologyAuth') as { userId?: string } | undefined;
+      const callerUserId = astroAuth?.userId || user?.userId || null;
+      const jobPayload = typeof job.payload === 'string' ? JSON.parse(job.payload) : job.payload || {};
+      const ownerUserId = jobPayload?.ownerUserId || null;
+
+      if (!user?.isSuperAdmin) {
+        if (!callerUserId && ownerUserId) {
+          return fail(c, 'FORBIDDEN', 'Report status requires authentication.', 403);
+        }
+        if (callerUserId && ownerUserId && ownerUserId !== callerUserId) {
+          return fail(c, 'FORBIDDEN', 'Access denied to another user report job.', 403);
+        }
+      }
       const resultObj = typeof job.result === 'string' ? JSON.parse(job.result) : job.result || {};
       const downloadUrl = resultObj.download_url || (job.output_file_id ? `/api/v1/storage/public/${job.output_file_id}` : null);
 

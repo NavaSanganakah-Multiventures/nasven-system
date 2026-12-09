@@ -55,8 +55,8 @@ export class SessionService {
        FROM user_sessions
        WHERE user_id = $1
          AND expires_at > CURRENT_TIMESTAMP
-         AND last_active_at >= CURRENT_TIMESTAMP - INTERVAL '2 hours'
-       ORDER BY last_active_at DESC LIMIT 50`,
+         AND COALESCE(last_active_at, created_at) >= CURRENT_TIMESTAMP - INTERVAL '2 hours'
+       ORDER BY COALESCE(last_active_at, created_at) DESC LIMIT 50`,
       [userId]
     );
 

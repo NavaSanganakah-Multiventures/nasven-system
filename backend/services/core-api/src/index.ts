@@ -35,6 +35,15 @@ export const app = new Hono();
 
 // Global Middlewares
 app.use('*', corsMiddleware);
+app.use('*', async (c, next) => {
+  await next();
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('X-Frame-Options', 'DENY');
+  c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (env.NODE_ENV === 'production') {
+    c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+});
 app.use('*', observabilityMiddleware);
 
 // Prometheus scrape endpoint (loopback / METRICS_TOKEN only — see metrics.handler.ts)
@@ -145,12 +154,16 @@ app.notFound((c) => {
 // Standard Error Handler
 app.onError((err, c) => {
   console.error('[NASVEN-ERROR]', err);
+  const safeMessage =
+    env.NODE_ENV === 'production'
+      ? 'An unexpected internal error occurred'
+      : err.message || 'An unexpected error occurred';
   return c.json(
     {
       success: false,
       error: {
         code: 'INTERNAL_SERVER_ERROR',
-        message: err.message || 'An unexpected error occurred',
+        message: safeMessage,
         // Correlation id lets support trace this failure in the JSON logs.
         requestId: (c.get as unknown as (key: string) => string | undefined)('requestId') || null,
       },

@@ -42,7 +42,7 @@ export default function AdminPage() {
         adminApi.listPlans(authToken),
         adminApi.listTenants(authToken),
         adminApi.getSmtpSettings(authToken),
-        adminApi.getMigrations(),
+        adminApi.getMigrations(authToken),
         adminApi.listHostingDomains(authToken),
         adminApi.getHostingStatus(authToken),
       ]);
@@ -66,7 +66,7 @@ export default function AdminPage() {
       adminApi.listPlans(token),
       adminApi.listTenants(token),
       adminApi.getSmtpSettings(token),
-      adminApi.getMigrations(),
+      adminApi.getMigrations(token),
       adminApi.listHostingDomains(token),
       adminApi.getHostingStatus(token),
     ]).then(([plansRes, tenantsRes, smtpRes, migRes, hostingRes, hostingStatusRes]) => {

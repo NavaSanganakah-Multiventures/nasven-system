@@ -154,15 +154,6 @@ export function clearAdminSession(): void {
   if (typeof window === 'undefined') return;
   const token = localStorage.getItem('nasven_admin_token');
   const refreshToken = localStorage.getItem('nasven_admin_refresh_token');
-  void fetch('/api/v1/admin/auth/logout', {
-    method: 'POST',
-    credentials: 'include',
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(refreshToken ? { 'Content-Type': 'application/json' } : {}),
-    },
-    ...(refreshToken ? { body: JSON.stringify({ refreshToken }) } : {}),
-  }).catch(() => {});
   setAdminSession(null, null);
   const host = window.location.hostname;
   const apiOrigin =
@@ -171,9 +162,26 @@ export function clearAdminSession(): void {
       : host === '127.0.0.1'
         ? 'http://127.0.0.1:3000'
         : 'https://api.nasven.com';
-  window.location.assign(
-    `${apiOrigin}/api/v1/oauth/logout?post_logout_redirect_uri=${encodeURIComponent(window.location.origin + '/')}`
-  );
+  const logoutTarget = `${apiOrigin}/api/v1/oauth/logout?post_logout_redirect_uri=${encodeURIComponent(window.location.origin + '/')}`;
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 1500);
+  void fetch('/api/v1/admin/auth/logout', {
+    method: 'POST',
+    credentials: 'include',
+    keepalive: true,
+    signal: controller.signal,
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(refreshToken ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(refreshToken ? { body: JSON.stringify({ refreshToken }) } : {}),
+  })
+    .catch(() => {})
+    .finally(() => {
+      window.clearTimeout(timer);
+      window.location.assign(logoutTarget);
+    });
 }
 
 export function useAdminSession() {

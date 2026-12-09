@@ -6,9 +6,21 @@
 import { Context, Next } from 'hono';
 import { AuthenticatedUser } from './auth.middleware';
 import { env } from '../core/config/env';
-import { extractClientIp, isIpAllowed, verifyEmergencyRescueKey } from '../core/security/ip-guard';
+import { isRequestIpAllowed, verifyEmergencyRescueKey } from '../core/security/ip-guard';
 import { db } from '../core/db/pool';
 import { SecurityAuditService } from '../modules/auth/security-audit.service';
+
+async function verifySuperAdminDb(userId: string): Promise<boolean> {
+  try {
+    const res = await db.query<{ is_superadmin: boolean }>(
+      'SELECT is_superadmin FROM users WHERE id = $1',
+      [userId]
+    );
+    return Boolean(res.rows[0]?.is_superadmin);
+  } catch {
+    return false;
+  }
+}
 
 function recordPerimeterRejection(c: Context, clientIp: string, user?: AuthenticatedUser) {
   SecurityAuditService.recordEvent({
@@ -36,7 +48,8 @@ export function rbacMiddleware(allowedRoles: string[]) {
       );
     }
 
-    if (user.isSuperAdmin) {
+    if (user.isSuperAdmin && (await verifySuperAdminDb(user.userId))) {
+      if (user.orgId) c.set('orgId', user.orgId);
       return next();
     }
 
@@ -76,10 +89,9 @@ export function rbacMiddleware(allowedRoles: string[]) {
  */
 export function adminIpGuardMiddleware() {
   return async (c: Context, next: Next) => {
-    const clientIp = extractClientIp(c);
-    const isAllowed = isIpAllowed(clientIp, env.ADMIN_ALLOWED_IPS);
+    const { allowed, clientIp } = isRequestIpAllowed(c, env.ADMIN_ALLOWED_IPS);
 
-    if (!isAllowed && !verifyEmergencyRescueKey(c)) {
+    if (!allowed && !verifyEmergencyRescueKey(c)) {
       recordPerimeterRejection(c, clientIp);
       return c.json(
         {
@@ -128,20 +140,8 @@ export function superAdminOnlyMiddleware() {
       );
     }
 
-    // The claim is only as fresh as the token (up to 2h). The database is the
-    // authority: a demoted superadmin must lose access now, not at token
-    // expiry — the same recheck the OAuth client registry applies. Fail closed.
-    let isSuperAdminNow = false;
-    try {
-      const res = await db.query<{ is_superadmin: boolean }>(
-        'SELECT is_superadmin FROM users WHERE id = $1',
-        [user.userId]
-      );
-      isSuperAdminNow = Boolean(res.rows[0]?.is_superadmin);
-    } catch {
-      isSuperAdminNow = false;
-    }
-    if (!isSuperAdminNow) {
+    // The claim is only as fresh as the token (up to 2h). Fail closed via DB.
+    if (!(await verifySuperAdminDb(user.userId))) {
       return c.json(
         {
           success: false,
@@ -155,9 +155,8 @@ export function superAdminOnlyMiddleware() {
     }
 
     // IP Whitelist Check for Superadmin
-    const clientIp = extractClientIp(c);
-    const isAllowed = isIpAllowed(clientIp, env.ADMIN_ALLOWED_IPS);
-    if (!isAllowed && !verifyEmergencyRescueKey(c)) {
+    const { allowed, clientIp } = isRequestIpAllowed(c, env.ADMIN_ALLOWED_IPS);
+    if (!allowed && !verifyEmergencyRescueKey(c)) {
       recordPerimeterRejection(c, clientIp);
       return c.json(
         {
@@ -191,7 +190,8 @@ export function requirePermission(...requiredPermissions: string[]) {
       );
     }
 
-    if (user.isSuperAdmin) {
+    if (user.isSuperAdmin && (await verifySuperAdminDb(user.userId))) {
+      if (user.orgId) c.set('orgId', user.orgId);
       return next();
     }
 

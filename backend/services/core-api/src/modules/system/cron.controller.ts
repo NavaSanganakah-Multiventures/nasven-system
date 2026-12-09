@@ -12,13 +12,14 @@
 
 import { Context } from 'hono';
 import { env } from '../../core/config/env';
+import { CryptoEngine } from '../../core/security/crypto';
 import { EventDispatcher } from '../../core/events/event.dispatcher';
 
 /** Shared-secret guard for scheduler calls. */
 function isInternalCaller(c: Context): boolean {
   const provided = (c.req.header('X-Internal-Secret') || '').trim();
   const expected = env.INTERNAL_WORKER_SECRET.trim();
-  return expected.length > 0 && provided === expected;
+  return expected.length > 0 && CryptoEngine.safeSecretEqual(provided, expected);
 }
 
 export class CronController {

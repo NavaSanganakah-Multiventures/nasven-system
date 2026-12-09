@@ -7,6 +7,7 @@
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
+import { CryptoEngine } from '../../core/security/crypto';
 import { dispatchJobToWorker } from './jobs.dispatcher';
 
 export class JobsController {
@@ -143,12 +144,12 @@ export class JobsController {
    */
   public static async workerCallback(c: Context) {
     const secret = c.req.header('X-Internal-Secret');
-    if (secret !== env.INTERNAL_WORKER_SECRET) {
+    if (!CryptoEngine.safeSecretEqual(secret, env.INTERNAL_WORKER_SECRET)) {
       return c.json({ success: false, error: 'Unauthorized internal call' }, 403);
     }
 
     try {
-      const body = await c.req.json();
+      const body = await c.req.json().catch(() => null);
       const jobId = body?.jobId;
       if (!jobId) {
         return c.json({ success: false, error: 'jobId is required' }, 400);
@@ -207,7 +208,9 @@ export class JobsController {
             if (mediaInsert.rows.length > 0) {
               outputFileId = mediaInsert.rows[0].id;
               result.file_id = outputFileId;
-              result.download_url = `/api/v1/storage/public/${outputFileId}`;
+              result.download_url = isPublic
+                ? `/api/v1/storage/public/${outputFileId}`
+                : `/api/v1/storage/files/${outputFileId}`;
             }
           }
         } catch (mediaErr) {

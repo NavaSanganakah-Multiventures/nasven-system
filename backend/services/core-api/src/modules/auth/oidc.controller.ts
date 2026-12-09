@@ -78,7 +78,14 @@ export class OidcController {
 
     const cookie = c.req.header('cookie') || '';
     const m = cookie.match(/(?:^|;\s*)nasven_refresh_token=([^;]+)/);
-    const refreshToken = m ? decodeURIComponent(m[1].trim()) : null;
+    let refreshToken: string | null = null;
+    if (m) {
+      try {
+        refreshToken = decodeURIComponent(m[1].trim());
+      } catch {
+        refreshToken = null;
+      }
+    }
     if (refreshToken) {
       await AuthService.logoutByRefreshToken(refreshToken).catch(() => {});
     }

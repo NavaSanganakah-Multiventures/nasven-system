@@ -12,7 +12,7 @@ import { insertUserSession, resolveActiveMembership } from './org-resolution.hel
 import { SecurityAuditService } from './security-audit.service';
 import { OidcService } from './oidc.service';
 import { AuthService } from './auth.service';
-import { TOKEN_TTL_SECONDS, safeEqual, verifyPkce } from './oauth.shared';
+import { TOKEN_TTL_SECONDS, parseScope, safeEqual, verifyPkce } from './oauth.shared';
 
 export interface TokenInput {
   grantType?: string;
@@ -172,6 +172,7 @@ export class OAuthTokenService {
   private static async refreshGrant(input: TokenInput): Promise<TokenResult> {
     if (!input.refreshToken) throw new OAuthError('invalid_request', 'refresh_token is required.');
     const client = await authenticateClient(input);
+    const scope = parseScope(input.scope, client.redirect_uris?.[0] || 'https://account.nasven.com');
     let refreshed;
     try {
       refreshed = await AuthService.refreshAccessToken(input.refreshToken);
@@ -179,7 +180,6 @@ export class OAuthTokenService {
       throw new OAuthError('invalid_grant', 'The refresh token is invalid or expired.');
     }
 
-    const scope = input.scope || DEFAULT_SCOPE;
     const decoded = CryptoEngine.verifyAccessToken(refreshed.accessToken);
     const info = await OidcService.getUserInfo(decoded.userId);
     const result: TokenResult = {

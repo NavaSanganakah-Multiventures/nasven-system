@@ -37,10 +37,10 @@ def _load_env_file():
 _load_env_file()
 
 # Secrets & Authentication
-INTERNAL_WORKER_SECRET = os.getenv(
-    "INTERNAL_WORKER_SECRET",
-    "dev-only-internal-worker-secret-change-me"
-)
+_raw_worker_secret = (os.getenv("INTERNAL_WORKER_SECRET") or "").strip()
+if os.getenv("NODE_ENV") == "production" and len(_raw_worker_secret) < 16:
+    raise RuntimeError("INTERNAL_WORKER_SECRET must be configured (>= 16 chars) in production")
+INTERNAL_WORKER_SECRET = _raw_worker_secret or "dev-only-internal-worker-secret-change-me"
 
 # Core API Endpoint for Webhook Callbacks
 CORE_API_URL = os.getenv("CORE_API_URL", "http://127.0.0.1:3000")

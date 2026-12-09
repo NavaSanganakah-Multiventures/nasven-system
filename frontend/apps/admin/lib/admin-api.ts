@@ -359,15 +359,17 @@ export const adminApi = {
     return res.json();
   },
 
-  async getMigrations(): Promise<{ success: boolean; data?: MigrationStatusData; error?: any }> {
-    const res = await adminFetch(`${BASE_URL}/system/migrations/status`);
+  async getMigrations(token?: string): Promise<{ success: boolean; data?: MigrationStatusData; error?: any }> {
+    const res = await adminFetch(`${BASE_URL}/system/migrations/status`, {
+      ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+    });
     return res.json();
   },
 
   async applyMigrations(token: string) {
     const res = await adminFetch(`${BASE_URL}/system/migrations/apply`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'X-Migration-Secret': 'nasven-migration-secure-key-2026' },
+      headers: { Authorization: `Bearer ${token}` },
     });
     return res.json();
   },

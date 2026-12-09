@@ -124,7 +124,13 @@ export class PublicSiteService {
       return { ok: false, code: 'INVALID_OTP' };
     }
 
-    await db.query('UPDATE public_otp_codes SET consumed_at = NOW() WHERE id = $1', [res.rows[0].id]);
+    const consumed = await db.query(
+      'UPDATE public_otp_codes SET consumed_at = NOW() WHERE id = $1 AND consumed_at IS NULL RETURNING id',
+      [res.rows[0].id]
+    );
+    if (consumed.rows.length === 0) {
+      return { ok: false, code: 'INVALID_OTP' };
+    }
 
     const token = CryptoEngine.generateSecureToken(32);
     const session = await db.query(

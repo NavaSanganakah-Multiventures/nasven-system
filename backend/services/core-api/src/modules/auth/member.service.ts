@@ -38,16 +38,9 @@ export class MemberService {
 
     const existing = await db.query('SELECT id FROM users WHERE email = $1', [emailNorm]);
     if (existing.rows.length > 0) {
+      // Never overwrite an existing user's universal password when adding them
+      // to an organization; that would let any org admin take over another account.
       userId = existing.rows[0].id;
-      // Optional password update lets the admin set/reset a member's password
-      // so the member can log in directly (no third-party invite emails).
-      if (password && password.trim().length >= 8) {
-        const passwordHash = await CryptoEngine.hashPassword(password);
-        await db.query('UPDATE users SET password_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [
-          passwordHash,
-          userId,
-        ]);
-      }
     } else {
       const passwordHash = await CryptoEngine.hashPassword(
         password && password.trim().length >= 8 ? password : CryptoEngine.generateSecureToken(16)

@@ -8,6 +8,28 @@ import { Context } from 'hono';
 import { storageAdapter } from '../../core/adapters/storage.adapter';
 import { db } from '../../core/db/pool';
 
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+const SAFE_INLINE_MIMES = new Set([
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'audio/mpeg',
+  'video/mp4',
+]);
+
+function contentDispositionFor(mimeType: string, fileName: string): string {
+  const mode = SAFE_INLINE_MIMES.has(String(mimeType || '').toLowerCase()) ? 'inline' : 'attachment';
+  return `${mode}; filename="${encodeURIComponent(fileName)}"`;
+}
+
+function canAccessRecord(user: any, record: any): boolean {
+  if (!user?.userId) return false;
+  if (user.isSuperAdmin === true) return true;
+  return Boolean(user.orgId && record.org_id && user.orgId === record.org_id);
+}
+
 export class StorageController {
   /**
    * Uploads file to In-Built VPS Storage Vault (Public or Private).
@@ -30,6 +52,12 @@ export class StorageController {
       }
 
       const fileObj = file as File;
+      if (fileObj.size > MAX_UPLOAD_BYTES) {
+        return c.json(
+          { success: false, error: { code: 'PAYLOAD_TOO_LARGE', message: 'File size exceeds 25 MB limit' } },
+          413
+        );
+      }
       const arrayBuffer = await fileObj.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
 
@@ -76,8 +104,8 @@ export class StorageController {
         },
         201
       );
-    } catch (err: any) {
-      return c.json({ success: false, error: { code: 'UPLOAD_FAILED', message: err.message } }, 500);
+    } catch {
+      return c.json({ success: false, error: { code: 'UPLOAD_FAILED', message: 'Upload failed' } }, 500);
     }
   }
 
@@ -103,7 +131,8 @@ export class StorageController {
             const buffer = await storageAdapter.getFile(key);
             const mimeType = fileId.endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream';
             c.header('Content-Type', mimeType);
-            c.header('Content-Disposition', `inline; filename="${encodeURIComponent(fileId)}"`);
+            c.header('X-Content-Type-Options', 'nosniff');
+            c.header('Content-Disposition', contentDispositionFor(mimeType, fileId));
             c.header('Content-Length', buffer.length.toString());
             c.header('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
             return c.body(new Uint8Array(buffer));
@@ -131,12 +160,13 @@ export class StorageController {
       const buffer = await storageAdapter.getFile(record.storage_key);
 
       c.header('Content-Type', record.mime_type);
-      c.header('Content-Disposition', `inline; filename="${encodeURIComponent(record.file_name)}"`);
+      c.header('X-Content-Type-Options', 'nosniff');
+      c.header('Content-Disposition', contentDispositionFor(record.mime_type, record.file_name));
       c.header('Content-Length', buffer.length.toString());
       c.header('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
       return c.body(new Uint8Array(buffer));
-    } catch (err: any) {
-      return c.json({ success: false, error: { code: 'STREAM_FAILED', message: err.message } }, 500);
+    } catch {
+      return c.json({ success: false, error: { code: 'STREAM_FAILED', message: 'Failed to stream file' } }, 500);
     }
   }
 
@@ -160,7 +190,7 @@ export class StorageController {
       const record = res.rows[0];
 
       // Multi-tenant isolation: Verify user belongs to file's organization
-      if (user?.orgId && record.org_id && user.orgId !== record.org_id && !user.isSuperadmin) {
+      if (!canAccessRecord(user, record)) {
         return c.json(
           { success: false, error: { code: 'UNAUTHORIZED_ACCESS', message: 'Access denied to organization vault file.' } },
           403
@@ -170,12 +200,13 @@ export class StorageController {
       const buffer = await storageAdapter.getFile(record.storage_key);
 
       c.header('Content-Type', record.mime_type);
-      c.header('Content-Disposition', `inline; filename="${encodeURIComponent(record.file_name)}"`);
+      c.header('X-Content-Type-Options', 'nosniff');
+      c.header('Content-Disposition', contentDispositionFor(record.mime_type, record.file_name));
       c.header('Content-Length', buffer.length.toString());
       c.header('Cache-Control', 'private, no-cache, no-store, must-revalidate');
       return c.body(new Uint8Array(buffer));
-    } catch (err: any) {
-      return c.json({ success: false, error: { code: 'STREAM_FAILED', message: err.message } }, 500);
+    } catch {
+      return c.json({ success: false, error: { code: 'STREAM_FAILED', message: 'Failed to stream file' } }, 500);
     }
   }
 
@@ -197,7 +228,9 @@ export class StorageController {
       }
 
       const record = res.rows[0];
-      if (user?.orgId && record.org_id && user.orgId !== record.org_id && !user.isSuperadmin) {
+      const isPrivilegedOrgRole = user?.role === 'OWNER' || user?.role === 'ADMIN';
+      const isUploader = Boolean(user?.userId && record.uploaded_by === user.userId);
+      if (!canAccessRecord(user, record) || (!user?.isSuperAdmin && !isPrivilegedOrgRole && !isUploader)) {
         return c.json({ success: false, error: { code: 'UNAUTHORIZED_ACCESS', message: 'Access denied.' } }, 403);
       }
 
@@ -205,8 +238,8 @@ export class StorageController {
       await db.query('DELETE FROM media_files WHERE id = $1', [fileId]);
 
       return c.json({ success: true, message: 'File deleted from VPS vault and registry successfully' });
-    } catch (err: any) {
-      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: err.message } }, 500);
+    } catch {
+      return c.json({ success: false, error: { code: 'DELETE_FAILED', message: 'Failed to delete file' } }, 500);
     }
   }
 }

@@ -79,8 +79,8 @@ export class AuthController {
 
   public static async forgotPassword(c: Context) {
     try {
-      const body = await c.req.json();
-      if (!body.email) {
+      const body = await c.req.json().catch(() => null);
+      if (!body?.email) {
         return c.json(
           { success: false, error: { code: 'INVALID_INPUT', message: 'email is required' } },
           400
@@ -96,8 +96,8 @@ export class AuthController {
 
   public static async resetPassword(c: Context) {
     try {
-      const body = await c.req.json();
-      if (!body.email || !body.otp || !body.newPassword) {
+      const body = await c.req.json().catch(() => null);
+      if (!body?.email || !body?.otp || !body?.newPassword) {
         return c.json(
           { success: false, error: { code: 'INVALID_INPUT', message: 'email, otp, and newPassword are required' } },
           400
@@ -116,7 +116,15 @@ export class AuthController {
       const body = await c.req.json().catch(() => ({}));
       const cookie = c.req.header('cookie') || '';
       const m = cookie.match(/nasven_refresh_token=([^;]+)/);
-      const token = body?.refreshToken || (m ? decodeURIComponent(m[1].trim()) : null);
+      let cookieToken: string | null = null;
+      if (m) {
+        try {
+          cookieToken = decodeURIComponent(m[1].trim());
+        } catch {
+          cookieToken = null;
+        }
+      }
+      const token = body?.refreshToken || cookieToken;
       if (!token) {
         return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'refreshToken is required' } }, 400);
       }
@@ -140,9 +148,17 @@ export class AuthController {
         const body = await c.req.json().catch(() => ({}));
         const cookie = c.req.header('cookie') || '';
         const match = cookie.match(/nasven_refresh_token=([^;]+)/);
+        let cookieRefresh: string | null = null;
+        if (match) {
+          try {
+            cookieRefresh = decodeURIComponent(match[1].trim());
+          } catch {
+            cookieRefresh = null;
+          }
+        }
         const refreshToken =
           (typeof body?.refreshToken === 'string' && body.refreshToken) ||
-          (match ? decodeURIComponent(match[1].trim()) : null);
+          cookieRefresh;
         if (refreshToken) {
           await AuthService.logoutByRefreshToken(refreshToken);
         }
@@ -180,8 +196,8 @@ export class AuthController {
   public static async createMember(c: Context) {
     try {
       const orgId = c.get('orgId') || c.get('user')?.orgId;
-      const body = await c.req.json();
-      if (!body.email || !body.fullName) {
+      const body = await c.req.json().catch(() => null);
+      if (!body?.email || !body?.fullName) {
         return c.json(
           { success: false, error: { code: 'INVALID_INPUT', message: 'Email and fullName are required' } },
           400

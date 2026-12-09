@@ -43,8 +43,9 @@ function decodeClaims(token: string): Record<string, unknown> | null {
     const part = token.split('.')[1];
     if (!part) return null;
     const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), '=');
     const json = decodeURIComponent(
-      atob(b64)
+      atob(padded)
         .split('')
         .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
         .join('')

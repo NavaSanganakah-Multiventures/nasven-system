@@ -21,10 +21,15 @@ const ADMIN_DENIED = {
 };
 
 function refreshTokenFrom(c: Context, body: any): string | null {
+  if (typeof body?.refreshToken === 'string' && body.refreshToken) return body.refreshToken;
   const cookie = c.req.header('cookie') || '';
   const match = cookie.match(/nasven_refresh_token=([^;]+)/);
-  if (typeof body?.refreshToken === 'string' && body.refreshToken) return body.refreshToken;
-  return match ? decodeURIComponent(match[1].trim()) : null;
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1].trim());
+  } catch {
+    return null;
+  }
 }
 
 export class AdminAuthController {
@@ -52,7 +57,7 @@ export class AdminAuthController {
 
   public static async verifyTwoFactor(c: Context) {
     try {
-      const body = await c.req.json();
+      const body = await c.req.json().catch(() => null);
       if (!body?.twoFactorToken || !body?.code) {
         return c.json(
           { success: false, error: { code: 'INVALID_INPUT', message: 'twoFactorToken and code are required' } },
@@ -82,7 +87,7 @@ export class AdminAuthController {
 
   public static async resendTwoFactor(c: Context) {
     try {
-      const body = await c.req.json();
+      const body = await c.req.json().catch(() => null);
       if (!body?.twoFactorToken) {
         return c.json(
           { success: false, error: { code: 'INVALID_INPUT', message: 'twoFactorToken is required' } },

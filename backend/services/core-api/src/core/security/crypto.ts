@@ -48,6 +48,14 @@ export class CryptoEngine {
     return crypto.createHash('sha256').update(data).digest('hex'); // codeql[js/insufficient-password-hash]
   }
 
+  /** Constant-time string/secret comparison via fixed-length SHA-256 digests. */
+  public static safeSecretEqual(provided?: string | null, expected?: string | null): boolean {
+    if (!provided || !expected) return false;
+    const a = crypto.createHash('sha256').update(provided).digest();
+    const b = crypto.createHash('sha256').update(expected).digest();
+    return crypto.timingSafeEqual(a, b);
+  }
+
   /**
    * Generates a 6-digit numeric OTP.
    */
