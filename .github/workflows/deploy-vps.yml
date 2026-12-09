@@ -101,6 +101,11 @@ jobs:
           PORTAL_ENCRYPTION_KEY: ${{ secrets.PORTAL_ENCRYPTION_KEY }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_HOST: ${{ vars.SMTP_HOST || 'smtp.zeptomail.in' }}
+          SMTP_PORT: ${{ vars.SMTP_PORT || '465' }}
+          SMTP_SECURE: ${{ vars.SMTP_SECURE || 'true' }}
+          SMTP_IS_PUBLIC_SUBMISSION: ${{ vars.SMTP_IS_PUBLIC_SUBMISSION || 'true' }}
+          SMTP_FROM_EMAIL: ${{ vars.SMTP_FROM_EMAIL || 'info@navasanganakah.com' }}
           RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_KEY_ID }}
           RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
           RAZORPAY_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_WEBHOOK_SECRET }}

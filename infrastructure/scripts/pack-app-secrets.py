@@ -30,6 +30,13 @@ KEYS = [
     "PORTAL_ENCRYPTION_KEY",
     "SMTP_USER",
     "SMTP_PASS",
+    # Non-secret SMTP transport config (ZeptoMail India by default) — the VPS
+    # .env needs these too; the Worker gets them from wrangler vars.
+    "SMTP_HOST",
+    "SMTP_PORT",
+    "SMTP_SECURE",
+    "SMTP_IS_PUBLIC_SUBMISSION",
+    "SMTP_FROM_EMAIL",
     "RAZORPAY_KEY_ID",
     "RAZORPAY_KEY_SECRET",
     "RAZORPAY_WEBHOOK_SECRET",
