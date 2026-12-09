@@ -8,10 +8,10 @@ import 'calc_tool_screen.dart';
 import 'dasha_screen.dart';
 import 'kundli_screen.dart';
 import 'matchmaking_screen.dart';
-import 'my_appointments_screen.dart';
 import 'numerology_screen.dart';
 import 'panchang_screen.dart';
 import 'plans_screen.dart';
+import 'report_screen.dart';
 
 import '../api/endpoints.dart';
 
@@ -41,6 +41,7 @@ class HomeScreen extends ConsumerWidget {
     ('संक्रांति', 'सूर्य संक्रमण', Icons.sunny, true),
     ('विवाह मुहूर्त', 'शुभ विवाह तिथियाँ', Icons.heart_broken, true),
     ('जन्म समय सुधार', 'रिवर्स इंजन', Icons.build, true),
+    ('गहरी रिपोर्ट', 'PDF विश्लेषण', Icons.picture_as_pdf, true),
     ('ज्योतिषी से परामर्श', 'बुकिंग व स्लॉट', Icons.support_agent, true),
   ];
 
@@ -67,6 +68,9 @@ class HomeScreen extends ConsumerWidget {
         break;
       case 'ज्योतिषी से परामर्श':
         screen = const AstrologersScreen();
+        break;
+      case 'गहरी रिपोर्ट':
+        screen = const ReportScreen();
         break;
       case 'अष्टकवर्ग':
         screen = AshtakvargaScreen();
@@ -134,13 +138,6 @@ class HomeScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('🕉️ NASVEN Jyotish'),
         actions: [
-          IconButton(
-            tooltip: 'मेरे अपॉइंटमेंट',
-            icon: const Icon(Icons.event_available),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const MyAppointmentsScreen()),
-            ),
-          ),
           IconButton(
             tooltip: 'लॉगआउट',
             icon: const Icon(Icons.logout),

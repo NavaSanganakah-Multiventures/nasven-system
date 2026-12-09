@@ -50,4 +50,7 @@ class Endpoints {
   static const String numerology = '$_calc/numerology';
   static const String choghadiya = '$_calc/muhurat/choghadiya';
   static const String vivahMuhurat = '$_calc/muhurat/vivah';
+  static const String deepReport = '$_calc/reports/deep';
+
+  static String reportStatus(String jobId) => '$_calc/reports/$jobId';
 }

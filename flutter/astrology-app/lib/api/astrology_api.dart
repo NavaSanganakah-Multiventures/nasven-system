@@ -177,4 +177,23 @@ class AstrologyApi {
     });
     return ApiClient.unwrap(res) as Map<String, dynamic>;
   }
+
+  /// POST /reports/deep - enqueue the deep-analysis PDF job.
+  static Future<Map<String, dynamic>> generateDeepReport(
+    BirthDetails b,
+    String nativeName,
+  ) async {
+    final res = await _dio.post(Endpoints.deepReport, data: {
+      ...b.toApiBody(),
+      'nativeName': nativeName,
+      'place': b.city.nameHindi,
+    });
+    return ApiClient.unwrap(res) as Map<String, dynamic>;
+  }
+
+  /// GET /reports/:job_id - poll job status until downloadUrl appears.
+  static Future<Map<String, dynamic>> fetchReportStatus(String jobId) async {
+    final res = await _dio.get(Endpoints.reportStatus(jobId));
+    return ApiClient.unwrap(res) as Map<String, dynamic>;
+  }
 }

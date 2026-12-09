@@ -23,6 +23,9 @@ dependencies:
   # Plan upgrades open astrology.nasven.com in the browser (Netflix model:
   # digital subscriptions bypass Google's 15% in-app cut).
   url_launcher: ^6.3.1
+  # Branded launcher icon + native splash.
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.6
 
 dev_dependencies:
   flutter_test:
@@ -31,3 +34,19 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/app_icon.png
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/app_icon.png"
+  adaptive_icon_background: "#060913"
+  adaptive_icon_foreground: "assets/app_icon.png"
+
+flutter_native_splash:
+  color: "#060913"
+  image: "assets/app_icon.png"
+  android_12:
+    color: "#060913"
+    image: "assets/app_icon.png"

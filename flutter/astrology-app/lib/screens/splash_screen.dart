@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
-import 'home_screen.dart';
 import 'login_screen.dart';
 import 'otp_screen.dart';
+import 'shell_screen.dart';
 
 /// Root gate: watches the session state and shows the matching screen.
 /// No manual navigation for the auth flow - the state drives the screen.
@@ -19,7 +19,7 @@ class AuthGate extends ConsumerWidget {
       case AuthStatus.checking:
         return const _SplashView();
       case AuthStatus.signedIn:
-        return const HomeScreen();
+        return const ShellScreen();
       case AuthStatus.needsOtp:
         return OtpScreen(
           isTwoFactor: auth.twoFactorToken != null,
