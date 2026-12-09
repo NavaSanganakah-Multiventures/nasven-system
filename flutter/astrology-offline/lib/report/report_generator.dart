@@ -19,6 +19,7 @@ import '../engine/yogas.dart';
 import '../engine/panchang.dart';
 import '../widgets/north_indian_chart.dart';
 import '../theme/graha_colors.dart';
+import 'report_sections.dart';
 
 class ReportGenerator {
   const ReportGenerator._();
@@ -104,6 +105,12 @@ class ReportGenerator {
     final planetsRows = _buildPlanetsRows(chart);
     final dashaRows = _buildDashaRows(dasha);
     final analysisSections = _buildAnalysisSections(chart);
+    final extendedSections = ReportSections.extended(
+      client: client,
+      chart: chart,
+      panchang: panchang,
+      dasha: dasha,
+    );
 
     return '''<!DOCTYPE html>
 <html lang="hi">
@@ -220,6 +227,8 @@ $fontFaceCss
   </table>
 
   $analysisSections
+
+  $extendedSections
 
   <div class="foot">
     <div>

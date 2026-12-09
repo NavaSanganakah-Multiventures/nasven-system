@@ -116,8 +116,65 @@ void main() {
       expect(html.contains('विंशोत्तरी महादशा चक्र'), isTrue);
       expect(html.contains('महादशा'), isTrue);
 
+      // Extended sections: Yogini dasha, Shadbala and Bhava Chalit
+      expect(html.contains('योगिनी महादशा चक्र (36 वर्ष)'), isTrue);
+      expect(html.contains('जन्म-शेष:'), isTrue);
+      // A full 36-year cycle contains all eight Yoginis, so this assertion is
+      // independent of the test chart's starting nakshatra.
+      expect(html.contains('संकटा'), isTrue);
+      expect(html.contains('षड्बल (Shadbala)'), isTrue);
+      expect(html.contains('बलवान:'), isTrue);
+      expect(html.contains('निर्बल:'), isTrue);
+      expect(html.contains('भाव चलित'), isTrue);
+      expect(html.contains('चलित भाव'), isTrue);
+
       // Footer
       expect(html.contains('NASVEN Jyotish Sovereign Offline Engine'), isTrue);
+    });
+
+    test('missing birth inputs render explicit notes instead of silent gaps', () {
+      const Client client = Client(
+        id: 3,
+        name: 'अपूर्ण जातक',
+        dob: 'अज्ञात',
+        tob: 'अज्ञात',
+        placeName: 'अज्ञात',
+        lat: 23.85,
+        lon: 77.03,
+        createdAt: '2026-10-16T09:47:35Z',
+        updatedAt: '2026-10-16T09:47:35Z',
+      );
+      final DateTime utc = DateTime.utc(2026, 10, 16, 9, 47, 35);
+      final ChartPayload chart = ChartCalculator.computeChart(
+        type: ChartType.d1,
+        utcTime: utc,
+        latitude: client.lat,
+        longitude: client.lon,
+      );
+      final PanchangDetail panchang = PanchangEngine.calculatePanchang(
+        utcTime: utc,
+        latitude: client.lat,
+        longitude: client.lon,
+      );
+      const DashaTreeResult dasha = DashaTreeResult(
+        startingLord: 'चन्द्र',
+        balanceYearsAtBirth: 0,
+        mahadashas: <MahadashaPeriod>[],
+      );
+
+      final String html = ReportGenerator.generateHtml(
+        client: client,
+        profile: null,
+        chart: chart,
+        panchang: panchang,
+        dasha: dasha,
+      );
+
+      // A missing timestamp or Moon longitude must not silently drop a whole
+      // section from the printed report.
+      expect(html.contains('षड्बल उपलब्ध नहीं'), isTrue);
+      expect(html.contains('योगिनी दशा उपलब्ध नहीं'), isTrue);
+      expect(html.contains('भाव चलित'), isTrue);
     });
 
     test('user-entered text is HTML-escaped', () {
