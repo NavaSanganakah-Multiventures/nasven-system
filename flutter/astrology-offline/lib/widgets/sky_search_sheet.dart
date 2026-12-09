@@ -138,7 +138,7 @@ class _SkySearchSheetState extends State<_SkySearchSheet> {
                       ),
                       trailing: const Icon(Icons.my_location, size: 18),
                       onTap: () => Navigator.of(context).pop(SkyTarget(
-                        name: '${dso.id} ${dso.nameHindi}',
+                        name: dso.nameHindi,
                         azimuth: dso.azimuth,
                         altitude: dso.altitude,
                       )),

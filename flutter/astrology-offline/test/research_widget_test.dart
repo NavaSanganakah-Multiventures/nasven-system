@@ -70,6 +70,9 @@ void main() {
 
     // The sheet lists grahas first, so scroll down to the deep-sky section
     // instead of assuming it fits above the fold on a 600px test surface.
+    // Target the ListView's own Scrollable explicitly: the TextField above it
+    // carries a separate internal Scrollable, so a bare `Scrollable` finder
+    // would be ambiguous.
     final Finder sheetList = find.descendant(
       of: find.byType(ListView),
       matching: find.byType(Scrollable),
@@ -98,12 +101,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(selected, isNotNull);
-    expect(selected!.name, 'M31 देवयानी आकाशगंगा');
+    expect(selected!.name, 'देवयानी आकाशगंगा');
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('Tapping a deep-sky object opens its inspect card',
       (WidgetTester tester) async {
+    // A 700px map keeps the 10 DSOs far enough apart from the 9 grahas and
+    // ~50 stars that a tap lands on the DSO rather than a nearer neighbour.
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
     final SkyFrame frame = buildSkyFrame(SkyFrameArgs(
       utcMs: DateTime.utc(2026, 10, 16, 9, 47, 35).millisecondsSinceEpoch,
       latitude: 23.85,
@@ -114,7 +123,7 @@ void main() {
       home: Scaffold(
         body: Center(
           child: SizedBox(
-            width: 400,
+            width: 700,
             child: SingleChildScrollView(child: SkyMapView(frame: frame)),
           ),
         ),
@@ -131,33 +140,42 @@ void main() {
       zoom: 1.0,
     );
 
+    // Pick the visible DSO with the widest clearance from every other
+    // tappable object: grahas win within 26px and stars within 18px.
     SkyDeepSkyObject? target;
     Offset? point;
+    double bestClearance = -1;
     for (final SkyDeepSkyObject dso in frame.deepSkyObjects) {
       if (dso.altitude < 0) continue;
       final SkyProjected projected = camera.project(dso.altitude, dso.azimuth);
       if (!projected.front) continue;
       final Offset p = projected.offset;
       // Keep clear of the search button, the camera badge and the edge.
-      if (p.dx < 50 || p.dy < 50) continue;
-      if (p.dx > box.size.width - 50 || p.dy > box.size.height - 50) continue;
-      // Bodies win a tap within 26px and stars within 18px; stay clear of both.
-      bool nearOther = false;
+      if (p.dx < 60 || p.dy < 60) continue;
+      if (p.dx > box.size.width - 60 || p.dy > box.size.height - 60) continue;
+      double clearance = double.infinity;
       for (final SkyBody b in frame.bodies) {
         final SkyProjected q = camera.project(b.altitude, b.azimuth);
-        if (q.front && (q.offset - p).distance < 32) nearOther = true;
+        if (!q.front) continue;
+        final double d = (q.offset - p).distance;
+        if (d < clearance) clearance = d;
       }
       for (final SkyStar s in frame.stars) {
         final SkyProjected q = camera.project(s.altitude, s.azimuth);
-        if (q.front && (q.offset - p).distance < 32) nearOther = true;
+        if (!q.front) continue;
+        final double d = (q.offset - p).distance;
+        if (d < clearance) clearance = d;
       }
-      if (nearOther) continue;
-      target = dso;
-      point = p;
-      break;
+      if (clearance > bestClearance) {
+        bestClearance = clearance;
+        target = dso;
+        point = p;
+      }
     }
 
-    expect(target, isNotNull, reason: 'expected a visible, uncrowded DSO');
+    expect(target, isNotNull, reason: 'expected a visible DSO');
+    expect(bestClearance, greaterThan(26),
+        reason: 'nearest graha would steal the tap');
     await tester.tapAt(box.localToGlobal(point!));
     await tester.pump();
 

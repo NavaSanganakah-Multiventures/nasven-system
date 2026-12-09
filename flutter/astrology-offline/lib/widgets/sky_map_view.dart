@@ -44,6 +44,13 @@ class _SkyMapViewState extends State<SkyMapView>
   SkyStar? _star;
   SkyDeepSkyObject? _dso;
 
+  // Tap hit radii in logical pixels. They follow the painter's stacking
+  // order: DSOs are drawn first, stars above them, grahas on top. A tap on a
+  // body therefore wins over a star or DSO drawn beneath it.
+  static const double _kBodyHitDistance = 26;
+  static const double _kStarHitDistance = 18;
+  static const double _kDsoHitDistance = 22;
+
   @override
   void initState() {
     super.initState();
@@ -215,7 +222,7 @@ class _SkyMapViewState extends State<SkyMapView>
     }
 
     SkyBody? bestBody;
-    double bestBodyDistance = 26;
+    double bestBodyDistance = _kBodyHitDistance;
     for (final SkyBody body in widget.frame.bodies) {
       if (body.altitude < 0 && !_below) continue;
       final Offset? p = project(body.altitude, body.azimuth);
@@ -228,7 +235,7 @@ class _SkyMapViewState extends State<SkyMapView>
     }
     SkyStar? bestStar;
     if (bestBody == null) {
-      double bestStarDistance = 18;
+      double bestStarDistance = _kStarHitDistance;
       for (final SkyStar star in widget.frame.stars) {
         if (star.altitude < 0 && !_below) continue;
         final Offset? p = project(star.altitude, star.azimuth);
@@ -240,9 +247,11 @@ class _SkyMapViewState extends State<SkyMapView>
         }
       }
     }
+    // DSOs are the bottom layer, so only consider them when no graha or star
+    // was hit.
     SkyDeepSkyObject? bestDso;
     if (bestBody == null && bestStar == null) {
-      double bestDsoDistance = 22;
+      double bestDsoDistance = _kDsoHitDistance;
       for (final SkyDeepSkyObject dso in widget.frame.deepSkyObjects) {
         if (dso.altitude < 0 && !_below) continue;
         final Offset? p = project(dso.altitude, dso.azimuth);
