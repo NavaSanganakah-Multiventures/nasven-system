@@ -85,9 +85,15 @@ const List<Constellation> extendedConstellations = <Constellation>[
   Constellation(
     name: 'मीन (Pisces)',
     lines: <List<String>>[
-      <String>['Alrescha', 'Fumalsamakah'],
-      <String>['Alrescha', 'Torcular'],
       <String>['Alrescha', 'Alpherg'],
+      <String>['Alrescha', 'Torcular'],
+      <String>['Alrescha', 'IotaPsc'],
+      <String>['Fumalsamakah', 'GammaPsc'],
+      <String>['GammaPsc', 'ThetaPsc'],
+      <String>['ThetaPsc', 'IotaPsc'],
+      <String>['IotaPsc', 'LambdaPsc'],
+      <String>['LambdaPsc', 'KappaPsc'],
+      <String>['KappaPsc', 'Fumalsamakah'],
     ],
     labelStars: <String>['Alrescha', 'Fumalsamakah'],
   ),

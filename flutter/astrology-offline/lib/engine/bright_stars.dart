@@ -151,4 +151,10 @@ const List<BrightStar> brightStars = <BrightStar>[
   // Complete the figures inherited from the first catalogue (Orion, Leo).
   BrightStar('Alnitak', 85.190, -1.943, 1.74),
   BrightStar('Algieba', 154.993, 19.841, 2.01),
+  // The Pisces Circlet, so the two fish read as a ring, not a 45-degree chord.
+  BrightStar('GammaPsc', 349.291, 3.282, 3.70),
+  BrightStar('ThetaPsc', 351.992, 6.379, 4.27),
+  BrightStar('IotaPsc', 354.988, 5.626, 4.13),
+  BrightStar('LambdaPsc', 355.512, 1.780, 4.49),
+  BrightStar('KappaPsc', 351.733, 1.256, 4.95),
 ];
