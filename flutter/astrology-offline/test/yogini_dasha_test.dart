@@ -94,7 +94,7 @@ void main() {
             lordHindi: 'चन्द्र',
             startDate: birth,
             endDate: birth.add(const Duration(days: 30)),
-            durationDays: 30,
+            durationYears: 30 / 365.24219,
           ),
         ),
         throwsArgumentError,
