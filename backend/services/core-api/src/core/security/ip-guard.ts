@@ -21,7 +21,7 @@ function ipToLong(dot: string): number | null {
   return ((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0;
 }
 
-function expandIpv6(addr: string): bigint | null {
+function expandIpv6Groups(addr: string): number[] | null {
   try {
     const clean = addr.toLowerCase().replace(/^::ffff:/, '');
     if (!clean.includes(':')) return null;
@@ -33,10 +33,10 @@ function expandIpv6(addr: string): bigint | null {
     if (missing < 0 || (halves.length === 1 && left.length !== 8)) return null;
     const groups = [...left, ...Array<string>(missing).fill('0'), ...right];
     if (groups.length !== 8) return null;
-    let out = 0n;
+    const out: number[] = [];
     for (const g of groups) {
       if (!/^[0-9a-f]{1,4}$/.test(g)) return null;
-      out = (out << 16n) | BigInt(parseInt(g, 16));
+      out.push(parseInt(g, 16));
     }
     return out;
   } catch {
@@ -101,12 +101,19 @@ function ipInCidr(ip: string, cidr: string): boolean {
 
     if (range.includes(':') || ip.includes(':')) {
       if (isNaN(bits) || bits < 0 || bits > 128) return false;
-      const ipVal = expandIpv6(ip);
-      const rangeVal = expandIpv6(range);
-      if (ipVal === null || rangeVal === null) return false;
-      if (bits === 0) return true;
-      const shift = BigInt(128 - bits);
-      return (ipVal >> shift) === (rangeVal >> shift);
+      const ipGroups = expandIpv6Groups(ip);
+      const rangeGroups = expandIpv6Groups(range);
+      if (!ipGroups || !rangeGroups) return false;
+      const fullGroups = Math.floor(bits / 16);
+      for (let i = 0; i < fullGroups; i += 1) {
+        if (ipGroups[i] !== rangeGroups[i]) return false;
+      }
+      const remBits = bits % 16;
+      if (remBits > 0) {
+        const mask = (0xffff << (16 - remBits)) & 0xffff;
+        if ((ipGroups[fullGroups] & mask) !== (rangeGroups[fullGroups] & mask)) return false;
+      }
+      return true;
     }
 
     if (isNaN(bits) || bits < 0 || bits > 32) return false;
