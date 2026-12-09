@@ -1,7 +1,6 @@
-NASVEN Jyotish update:
-🧭 Gun milan vashya now nakshatra-based, with the exact 15° split in Dhanu and Makara
-📄 Kundli PDF share now works — every page, in order
-✨ Dasha now reaches Sukshma and Pran levels — the full chain at a glance
-🌙 "Abhi" strip on the Today page — running tithi, nakshatra, choghadiya and hora
-🛠️ Corrected shadbala digbala and kala; night hora and moonrise fixed
-🕉️ Times before sunrise now count in the previous vaar
+NASVEN Jyotish update (v0.25.0):
+🕰️ Instant Prashna Kundli — cast horary charts with lagna, hora & moon strength from Today
+📊 Gun Milan PDF/Print Report — export 36-point compatibility & Mangal summary offline
+🔄 36-year Yogini Dasha — switch cleanly between Vimshottari & Yogini cycles
+🌌 3D Sky Map Deep-Sky Objects — view Krittika (M45), Pushya (M44), M42 & M31
+🛠️ Birth-time validation, chart stability & report fixes
