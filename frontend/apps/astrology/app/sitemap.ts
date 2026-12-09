@@ -14,7 +14,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${siteUrl}/`, lastModified: dailyLastMod, changeFrequency: 'daily', priority: 1.0 },
     { url: `${siteUrl}/tools`, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${siteUrl}/consult`, changeFrequency: 'weekly', priority: 0.9 },
+    { url: `${siteUrl}/astrologers`, changeFrequency: 'daily', priority: 0.9 },
     { url: `${siteUrl}/pricing`, changeFrequency: 'weekly', priority: 0.8 },
+  ];
+
+  // SEO landing routes (server-rendered content pages linking into the tools).
+  const seoLandingRoutes: MetadataRoute.Sitemap = [
+    { url: `${siteUrl}/free-kundli`, changeFrequency: 'weekly', priority: 0.85 },
+    { url: `${siteUrl}/kundli-matching`, changeFrequency: 'weekly', priority: 0.85 },
+    { url: `${siteUrl}/dasha-calculator`, changeFrequency: 'weekly', priority: 0.85 },
+    { url: `${siteUrl}/aaj-ka-panchang`, lastModified: dailyLastMod, changeFrequency: 'daily', priority: 0.9 },
   ];
 
   const toolRoutes: MetadataRoute.Sitemap = ASTROLOGY_TOOLS_CATALOG.map((tool) => {
@@ -28,5 +37,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     };
   });
 
-  return [...staticRoutes, ...toolRoutes];
+  return [...staticRoutes, ...seoLandingRoutes, ...toolRoutes];
 }

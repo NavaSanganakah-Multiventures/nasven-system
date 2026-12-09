@@ -27,6 +27,8 @@ const DAILY_LINKS = [
   { href: '/tools/muhurat', label: 'विवाह मुहूर्त' },
   { href: '/tools/transit', label: 'गोचर व संक्रांति' },
   { href: '/tools/matchmaking', label: 'कुंडली मिलान' },
+  { href: '/astrologers', label: 'ज्योतिषी खोजें' },
+  { href: '/free-kundli', label: 'फ्री कुंडली' },
   { href: '/consult', label: 'आचार्य परामर्श' },
   { href: '/pricing', label: 'योजनाएँ व शुल्क' },
 ];
