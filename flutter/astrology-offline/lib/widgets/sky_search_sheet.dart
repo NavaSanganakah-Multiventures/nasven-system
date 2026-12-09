@@ -51,6 +51,15 @@ class _SkySearchSheetState extends State<_SkySearchSheet> {
     final List<SkyStar> stars = widget.frame.stars
         .where((SkyStar s) => s.name.toLowerCase().contains(_query))
         .toList();
+    final List<SkyDeepSkyObject> dsos = widget.frame.deepSkyObjects
+        .where(
+          (SkyDeepSkyObject d) =>
+              d.id.toLowerCase().contains(_query) ||
+              d.nameHindi.toLowerCase().contains(_query) ||
+              d.nameEn.toLowerCase().contains(_query) ||
+              d.kindHindi.toLowerCase().contains(_query),
+        )
+        .toList();
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -91,7 +100,7 @@ class _SkySearchSheetState extends State<_SkySearchSheet> {
                 controller: _search,
                 autofocus: true,
                 decoration: const InputDecoration(
-                  hintText: 'ग्रह या तारे का नाम — जैसे मंगल, Sirius',
+                  hintText: 'ग्रह, तारा या पुंज — जैसे मंगल, Sirius, M45, कृत्तिका',
                   prefixIcon: Icon(Icons.search),
                 ),
                 onChanged: (String value) =>
@@ -116,6 +125,25 @@ class _SkySearchSheetState extends State<_SkySearchSheet> {
                         name: body.nameHindi,
                         azimuth: body.azimuth,
                         altitude: body.altitude,
+                      )),
+                    ),
+                  if (dsos.isNotEmpty) _section(context, 'दीप-स्काई पुंज (DSO)'),
+                  for (final SkyDeepSkyObject dso in dsos)
+                    ListTile(
+                      leading: const Icon(Icons.blur_on, color: Color(0xFF80DEEA)),
+                      // Title matches the returned SkyTarget.name; the catalogue
+                      // id stays visible in the subtitle.
+                      title: Text(dso.nameHindi),
+                      subtitle: Text(
+                        '${dso.id} · ${dso.kindHindi} · '
+                        'चमक ${dso.magnitude.toStringAsFixed(1)} · '
+                        'ऊँचाई ${dso.altitude.toStringAsFixed(1)}°',
+                      ),
+                      trailing: const Icon(Icons.my_location, size: 18),
+                      onTap: () => Navigator.of(context).pop(SkyTarget(
+                        name: dso.nameHindi,
+                        azimuth: dso.azimuth,
+                        altitude: dso.altitude,
                       )),
                     ),
                   if (stars.isNotEmpty) _section(context, 'तारे'),

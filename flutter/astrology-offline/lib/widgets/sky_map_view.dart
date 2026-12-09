@@ -42,6 +42,15 @@ class _SkyMapViewState extends State<SkyMapView>
   final GlobalKey _mapKey = GlobalKey();
   SkyBody? _body;
   SkyStar? _star;
+  SkyDeepSkyObject? _dso;
+
+  // Tap hit radii in logical pixels, roughly the drawn size of each layer:
+  // grahas are the largest discs, stars the smallest dots. The nearest object
+  // within its own radius wins the tap, so a DSO stays selectable even when a
+  // graha or star sits close by.
+  static const double _kBodyHitDistance = 26;
+  static const double _kStarHitDistance = 18;
+  static const double _kDsoHitDistance = 22;
 
   @override
   void initState() {
@@ -87,12 +96,14 @@ class _SkyMapViewState extends State<SkyMapView>
       _resetCamera();
       _body = null;
       _star = null;
+      _dso = null;
       return;
     }
     // A live tick changes the time but not the place: keep the camera and the
     // selected object, and refresh that object's alt/az.
     if (_body != null) _body = _findBody(_body!.id);
     if (_star != null) _star = _findStar(_star!.name);
+    if (_dso != null) _dso = _findDso(_dso!.id);
   }
 
   String _keyOf(SkyFrame frame) => '${frame.latitude}-${frame.longitude}';
@@ -161,6 +172,13 @@ class _SkyMapViewState extends State<SkyMapView>
     return null;
   }
 
+  SkyDeepSkyObject? _findDso(String id) {
+    for (final SkyDeepSkyObject dso in widget.frame.deepSkyObjects) {
+      if (dso.id == id) return dso;
+    }
+    return null;
+  }
+
   void _centerOnBody(SkyBody body) {
     _fling.stop();
     setState(() {
@@ -171,6 +189,7 @@ class _SkyMapViewState extends State<SkyMapView>
       if (body.altitude < 0) _below = true;
       _body = body;
       _star = null;
+      _dso = null;
     });
   }
 
@@ -200,38 +219,51 @@ class _SkyMapViewState extends State<SkyMapView>
         final SkyProjected p = globe.project(altitude, azimuth);
         return p.front ? p.offset : null;
       }
+      // SkyCamera.project already returns null for the far side of the dome.
       return dome!.project(altitude, azimuth);
     }
 
+    // Nearest object wins, each type inside its own tap radius. Selecting by
+    // distance (rather than by layer priority) keeps a DSO reachable when a
+    // graha or star happens to sit close to it.
+    double bestDistance = double.infinity;
     SkyBody? bestBody;
-    double bestBodyDistance = 26;
     for (final SkyBody body in widget.frame.bodies) {
       if (body.altitude < 0 && !_below) continue;
       final Offset? p = project(body.altitude, body.azimuth);
       if (p == null) continue;
       final double d = (p - local).distance;
-      if (d < bestBodyDistance) {
-        bestBodyDistance = d;
+      if (d < _kBodyHitDistance && d < bestDistance) {
+        bestDistance = d;
         bestBody = body;
       }
     }
     SkyStar? bestStar;
-    if (bestBody == null) {
-      double bestStarDistance = 18;
-      for (final SkyStar star in widget.frame.stars) {
-        if (star.altitude < 0 && !_below) continue;
-        final Offset? p = project(star.altitude, star.azimuth);
-        if (p == null) continue;
-        final double d = (p - local).distance;
-        if (d < bestStarDistance) {
-          bestStarDistance = d;
-          bestStar = star;
-        }
+    for (final SkyStar star in widget.frame.stars) {
+      if (star.altitude < 0 && !_below) continue;
+      final Offset? p = project(star.altitude, star.azimuth);
+      if (p == null) continue;
+      final double d = (p - local).distance;
+      if (d < _kStarHitDistance && d < bestDistance) {
+        bestDistance = d;
+        bestStar = star;
+      }
+    }
+    SkyDeepSkyObject? bestDso;
+    for (final SkyDeepSkyObject dso in widget.frame.deepSkyObjects) {
+      if (dso.altitude < 0 && !_below) continue;
+      final Offset? p = project(dso.altitude, dso.azimuth);
+      if (p == null) continue;
+      final double d = (p - local).distance;
+      if (d < _kDsoHitDistance && d < bestDistance) {
+        bestDistance = d;
+        bestDso = dso;
       }
     }
     setState(() {
       _body = bestBody;
       _star = bestStar;
+      _dso = bestDso;
     });
   }
 
@@ -400,7 +432,26 @@ class _SkyMapViewState extends State<SkyMapView>
         ),
         if (_body != null) _bodyInfo(context, _body!),
         if (_star != null) _starInfo(context, _star!),
+        if (_dso case final SkyDeepSkyObject dso) _dsoInfo(context, dso),
       ],
+    );
+  }
+
+  Widget _dsoInfo(BuildContext context, SkyDeepSkyObject dso) {
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.blur_on, color: Color(0xFF80DEEA)),
+        title: Text('${dso.id} · ${dso.nameHindi} (${dso.nameEn})'),
+        subtitle: Text(
+          '${dso.kindHindi} · चमक ${dso.magnitude.toStringAsFixed(1)} · '
+          'ऊँचाई ${dso.altitude.toStringAsFixed(1)}° · '
+          'दिगंश ${dso.azimuth.toStringAsFixed(1)}°',
+        ),
+        trailing: IconButton(
+          icon: const Icon(Icons.close, size: 18),
+          onPressed: () => setState(() => _dso = null),
+        ),
+      ),
     );
   }
 
