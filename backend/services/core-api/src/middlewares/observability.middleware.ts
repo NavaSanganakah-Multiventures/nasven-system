@@ -19,6 +19,7 @@ import {
 } from '../core/observability/metrics.registry';
 
 const EXCLUDED_PATHS = new Set(['/metrics']);
+let inFlightCount = 0;
 
 /** Route patterns keep label cardinality bounded (no raw ids in labels). */
 const resolveRouteLabel = (c: Context): string => {
@@ -51,7 +52,10 @@ export const observabilityMiddleware = async (c: Context, next: Next) => {
     ['method', 'route']
   );
 
-  if (!skipMetrics) inFlight.set(1, { state: 'active' });
+  if (!skipMetrics) {
+    inFlightCount += 1;
+    inFlight.set(inFlightCount, { state: 'active' });
+  }
   const startedAt = Date.now();
 
   try {
@@ -63,7 +67,8 @@ export const observabilityMiddleware = async (c: Context, next: Next) => {
     const method = c.req.method;
 
     if (!skipMetrics) {
-      inFlight.set(0, { state: 'active' });
+      inFlightCount = Math.max(0, inFlightCount - 1);
+      inFlight.set(inFlightCount, { state: 'active' });
       counter.inc({ method, route, status });
       durationHistogram.observe(durationMs, { method, route });
     }

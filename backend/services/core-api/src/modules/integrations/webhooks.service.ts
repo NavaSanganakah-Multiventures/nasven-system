@@ -7,6 +7,8 @@
 
 import crypto from 'crypto';
 import { db } from '../../core/db/pool';
+import { env } from '../../core/config/env';
+import { assertSafeExternalUrl } from '../../core/security/url-guard';
 import { WebhookDispatcher } from './webhook.dispatcher';
 import type {
   CreateWebhookInput,
@@ -40,6 +42,9 @@ export class WebhooksService {
     orgId: string,
     input: CreateWebhookInput
   ): Promise<WebhookRecord> {
+    if (env.NODE_ENV !== 'test') {
+      assertSafeExternalUrl(input.url);
+    }
     const secret = input.secret?.trim() || `whsec_${crypto.randomBytes(24).toString('hex')}`;
     const incomingToken = `inc_${crypto.randomBytes(16).toString('hex')}`;
     const events = input.events && input.events.length > 0
@@ -74,6 +79,9 @@ export class WebhooksService {
 
     const name = input.name?.trim() || current.name;
     const url = input.url?.trim() || current.url;
+    if (env.NODE_ENV !== 'test' && input.url) {
+      assertSafeExternalUrl(url);
+    }
     const secret = input.secret?.trim() || current.secret;
     const events = input.events ? JSON.stringify(input.events) : JSON.stringify(current.events);
     const isActive = input.isActive !== undefined ? input.isActive : current.is_active;

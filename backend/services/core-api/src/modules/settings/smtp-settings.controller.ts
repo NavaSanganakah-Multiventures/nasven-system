@@ -8,7 +8,9 @@
 import { Context } from 'hono';
 import nodemailer from 'nodemailer';
 import { db } from '../../core/db/pool';
+import { env } from '../../core/config/env';
 import { CryptoEngine } from '../../core/security/crypto';
+import { isBlockedInternalHost } from '../../core/security/url-guard';
 
 export class SmtpSettingsController {
   public static async getSmtpSettings(c: Context) {
@@ -49,9 +51,15 @@ export class SmtpSettingsController {
   public static async saveSmtpSettings(c: Context) {
     const user = c.get('user');
     const orgId = c.get('orgId') || user?.orgId;
-    const b = await c.req.json();
+    const b = await c.req.json().catch(() => null);
+    if (!b) {
+      return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'Invalid JSON payload' } }, 400);
+    }
 
     const host = (b.host || b.smtpHost || '').trim();
+    if (env.NODE_ENV !== 'test' && host && isBlockedInternalHost(host)) {
+      return c.json({ success: false, error: { code: 'INVALID_SMTP_HOST', message: 'Internal or loopback SMTP hosts are not permitted' } }, 400);
+    }
     let authUser = (b.authUser || b.smtpUser || '').trim();
     if (host.includes('zeptomail') && authUser !== 'emailapikey') authUser = 'emailapikey';
     const fromEmail = (b.fromEmail || '').trim();
@@ -160,6 +168,13 @@ export class SmtpSettingsController {
           [orgId]
         );
         return c.json({ success: true, message: `[DEV] SMTP connection verified and test email sent to ${targetEmail}` });
+      }
+
+      if (env.NODE_ENV !== 'test' && isBlockedInternalHost(String(host || ''))) {
+        return c.json(
+          { success: false, error: { code: 'INVALID_SMTP_HOST', message: 'Internal or loopback SMTP hosts are not permitted' } },
+          400
+        );
       }
 
       const transporter = nodemailer.createTransport({ host, port, secure, auth: { user: authUser, pass } });

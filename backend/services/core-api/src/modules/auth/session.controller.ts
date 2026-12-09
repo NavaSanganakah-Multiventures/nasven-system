@@ -16,7 +16,7 @@ export class SessionController {
     }
 
     try {
-      const sessions = await SessionService.listActiveSessions(user.userId);
+      const sessions = await SessionService.listActiveSessions(user.userId, user.sessionId);
       return c.json({
         success: true,
         data: {
@@ -64,7 +64,7 @@ export class SessionController {
     }
 
     try {
-      const revokedCount = await SessionService.revokeAllOtherSessions(user.userId);
+      const revokedCount = await SessionService.revokeAllOtherSessions(user.userId, user.sessionId);
       SecurityAuditService.recordEvent({
         userId: user.userId,
         email: user.email,

@@ -7,11 +7,12 @@
 import { serve } from '@hono/node-server';
 import { app } from './index';
 import { env } from './core/config/env';
+import { db } from './core/db/pool';
 import { EventDispatcher } from './core/events/event.dispatcher';
 
 const listenPort = env.PORT;
 
-serve(
+const server = serve(
   {
     fetch: app.fetch,
     port: listenPort,
@@ -32,12 +33,18 @@ serve(
   }
 );
 
-// Graceful shutdown: stop the event loop before the process exits so a restart
-// never leaves an event in RUNNING state.
+// Graceful shutdown: stop the event loop, close HTTP server, and drain DB pool.
+let shuttingDown = false;
 const shutdown = (signal: string) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
   console.log(`[NASVEN-SUITE] ${signal} received — stopping event dispatcher`);
   EventDispatcher.stop();
-  process.exit(0);
+  const forceExit = setTimeout(() => process.exit(1), 5000);
+  forceExit.unref?.();
+  server.close(() => {
+    void db.close().finally(() => process.exit(0));
+  });
 };
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));

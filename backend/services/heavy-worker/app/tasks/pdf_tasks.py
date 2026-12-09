@@ -6,6 +6,7 @@ Renders sovereign GST Invoices, Scholar Certificates, and Vedic Reports.
 
 import logging
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any, Dict
@@ -14,13 +15,20 @@ from ..services.r2_storage import public_url, upload_file
 
 logger = logging.getLogger("heavy-worker.pdf")
 
+def _safe_token(raw: Any, fallback: str = "unknown") -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9_-]", "_", str(raw or "").strip())
+    return (cleaned or fallback)[:64]
+
 def generate_invoice_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
     """
     Renders official tax invoice PDF and saves to private storage vault.
     """
-    invoice_id = payload.get("invoiceId", "unknown")
-    customer_name = payload.get("customerName", "Valued Patron")
-    total_amount = payload.get("totalAmount", 0)
+    invoice_id = _safe_token(payload.get("invoiceId"), "unknown")
+    customer_name = str(payload.get("customerName") or "Valued Patron")
+    try:
+        total_amount = float(payload.get("totalAmount") or 0)
+    except (TypeError, ValueError):
+        total_amount = 0.0
 
     # Ensure storage target directory exists
     vault_dir = Path(STORAGE_VAULT_PATH) / "private" / "invoices"
@@ -112,10 +120,11 @@ def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[
     Uses WeasyPrint + Pango for authentic Devanagari text shaping, the North
     Indian Kundli (D1) grid, planetary positions, yogas, doshas & pariharas.
     """
+    safe_job_id = _safe_token(job_id, "job")
     native_name = payload.get("nativeName", "Seeker")
     vault_dir = Path(STORAGE_VAULT_PATH) / "public" / "astrology_reports"
     vault_dir.mkdir(parents=True, exist_ok=True)
-    file_name = f"horoscope_{job_id}_{int(time.time())}.pdf"
+    file_name = f"horoscope_{safe_job_id}_{int(time.time())}.pdf"
     file_path = vault_dir / file_name
 
     try:

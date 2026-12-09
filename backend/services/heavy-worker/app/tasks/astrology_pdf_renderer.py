@@ -4,8 +4,12 @@ Vedic Astrology HTML & SVG Typography Renderer for WeasyPrint & Devanagari.
 Renders authentic North Indian Kundli Chart and comprehensive Horoscope Report.
 """
 
+import html
 import time
 from typing import Any, Dict
+
+def _esc(val: Any) -> str:
+    return html.escape(str(val if val is not None else ""), quote=True)
 
 PLANET_ABBR_HI = {
     "lagna": "लग्न",
@@ -41,41 +45,28 @@ def build_kundli_overlay(lagna_rashi: int, planet_dict: Dict[str, Any]) -> str:
         k_lower = key.lower()
         if k_lower == "lagna":
             continue
-        abbr = PLANET_ABBR_HI.get(k_lower, str(p.get("name", k_lower[:2])))
+        abbr = _esc(PLANET_ABBR_HI.get(k_lower, str(p.get("name", k_lower[:2]))))
         if p.get("isRetrograde"):
             abbr += "(व)"
-        bhav = int(p.get("bhav", 1))
+        try:
+            bhav = int(p.get("bhav", 1))
+        except (TypeError, ValueError):
+            bhav = 1
         if 1 <= bhav <= 12:
             house_planets[bhav].append(abbr)
 
     hp = {
-        1:  {"top": 40,  "left": 95,  "w": 70, "align": "center"},
-        2:  {"top": 20,  "left": 25,  "w": 55, "align": "center"},
-        3:  {"top": 75,  "left": 10,  "w": 55, "align": "center"},
-        4:  {"top": 110, "left": 25,  "w": 65, "align": "center"},
-        5:  {"top": 170, "left": 10,  "w": 55, "align": "center"},
-        6:  {"top": 210, "left": 25,  "w": 55, "align": "center"},
-        7:  {"top": 190, "left": 95,  "w": 70, "align": "center"},
-        8:  {"top": 210, "left": 180, "w": 55, "align": "center"},
-        9:  {"top": 170, "left": 195, "w": 55, "align": "center"},
-        10: {"top": 110, "left": 170, "w": 65, "align": "center"},
-        11: {"top": 75,  "left": 195, "w": 55, "align": "center"},
-        12: {"top": 20,  "left": 180, "w": 55, "align": "center"},
+        1: {"top": 40, "left": 95, "w": 70, "align": "center"}, 2: {"top": 20, "left": 25, "w": 55, "align": "center"},
+        3: {"top": 75, "left": 10, "w": 55, "align": "center"}, 4: {"top": 110, "left": 25, "w": 65, "align": "center"},
+        5: {"top": 170, "left": 10, "w": 55, "align": "center"}, 6: {"top": 210, "left": 25, "w": 55, "align": "center"},
+        7: {"top": 190, "left": 95, "w": 70, "align": "center"}, 8: {"top": 210, "left": 180, "w": 55, "align": "center"},
+        9: {"top": 170, "left": 195, "w": 55, "align": "center"}, 10: {"top": 110, "left": 170, "w": 65, "align": "center"},
+        11: {"top": 75, "left": 195, "w": 55, "align": "center"}, 12: {"top": 20, "left": 180, "w": 55, "align": "center"},
     }
-
     rp = {
-        1:  {"top": 16,  "left": 128},
-        2:  {"top": 55,  "left": 75},
-        3:  {"top": 95,  "left": 40},
-        4:  {"top": 130, "left": 95},
-        5:  {"top": 160, "left": 40},
-        6:  {"top": 195, "left": 75},
-        7:  {"top": 226, "left": 128},
-        8:  {"top": 195, "left": 180},
-        9:  {"top": 160, "left": 215},
-        10: {"top": 130, "left": 160},
-        11: {"top": 95,  "left": 215},
-        12: {"top": 55,  "left": 180},
+        1: {"top": 16, "left": 128}, 2: {"top": 55, "left": 75}, 3: {"top": 95, "left": 40}, 4: {"top": 130, "left": 95},
+        5: {"top": 160, "left": 40}, 6: {"top": 195, "left": 75}, 7: {"top": 226, "left": 128}, 8: {"top": 195, "left": 180},
+        9: {"top": 160, "left": 215}, 10: {"top": 130, "left": 160}, 11: {"top": 95, "left": 215}, 12: {"top": 55, "left": 180},
     }
 
     svg_bg = """<svg width="260" height="260" viewBox="0 0 260 260" style="position: absolute; top: 0; left: 0;">
@@ -100,20 +91,20 @@ def build_kundli_overlay(lagna_rashi: int, planet_dict: Dict[str, Any]) -> str:
     return f'<div style="position: relative; width: 260px; height: 260px; margin: 0 auto;">{"".join(blocks)}</div>'
 
 def render_horoscope_html(payload: Dict[str, Any]) -> str:
-    native_name = payload.get("nativeName", "Seeker")
-    dob = payload.get("dob", "1990-01-01")
-    tob = payload.get("tob", "12:00")
-    place = payload.get("place", "India")
+    native_name = _esc(payload.get("nativeName", "Seeker"))
+    dob = _esc(payload.get("dob", "1990-01-01"))
+    tob = _esc(payload.get("tob", "12:00"))
+    place = _esc(payload.get("place", "India"))
     lat = float(payload.get("latitude", 23.2599))
     lon = float(payload.get("longitude", 77.4126))
     lagna_rashi = int(payload.get("lagnaRashi", 1))
 
     ayanamsa_info = payload.get("ayanamsa", {})
     if isinstance(ayanamsa_info, dict):
-        ay_name = ayanamsa_info.get("name", "लाहिड़ी (चित्रपक्ष)")
+        ay_name = _esc(ayanamsa_info.get("name", "लाहिड़ी (चित्रपक्ष)"))
         ay_val = f"{float(ayanamsa_info.get('value', 24.0)):.2f}°"
     else:
-        ay_name = str(ayanamsa_info or "लाहिड़ी (चित्रपक्ष)")
+        ay_name = _esc(ayanamsa_info or "लाहिड़ी (चित्रपक्ष)")
         ay_val = ""
 
     calc_mode = str(payload.get("calculationMode", "geocentric")).lower()
@@ -123,9 +114,9 @@ def render_horoscope_html(payload: Dict[str, Any]) -> str:
     planet_dict = planets if isinstance(planets, dict) else {p.get("name", f"p_{i}"): p for i, p in enumerate(planets)}
 
     lagna_info = planet_dict.get("lagna", {})
-    lagna_rashi_name = lagna_info.get("rashiName", f"राशि {lagna_rashi}")
-    lagna_deg = format_dms(float(lagna_info.get("nirayana", 0)))
-    lagna_nak = lagna_info.get("nakshatraName", "-")
+    lagna_rashi_name = _esc(lagna_info.get("rashiName", f"राशि {lagna_rashi}"))
+    lagna_deg = _esc(format_dms(float(lagna_info.get("nirayana", 0))))
+    lagna_nak = _esc(lagna_info.get("nakshatraName", "-"))
 
     kundli_html = build_kundli_overlay(lagna_rashi, planet_dict)
 
@@ -135,47 +126,41 @@ def render_horoscope_html(payload: Dict[str, Any]) -> str:
         p = planet_dict.get(k)
         if not p:
             continue
-        p_name = p.get("name", k)
-        r_name = p.get("rashiName", "-")
-        deg_str = format_dms(float(p.get("nirayana", 0)))
-        nak = p.get("nakshatraName", "-")
-        bh = p.get("bhav", "-")
-        retro = "वक्री" if p.get("isRetrograde") else "मार्गी"
-        if k == "lagna":
-            retro = "उदित"
-        table_rows.append(f"""<tr>
-          <td><strong>{p_name}</strong></td>
-          <td>{r_name}</td>
-          <td>{deg_str}</td>
-          <td>{nak}</td>
-          <td style="text-align: center;">{bh}</td>
-          <td>{retro}</td>
-        </tr>""")
+        p_name = _esc(p.get("name", k))
+        r_name = _esc(p.get("rashiName", "-"))
+        deg_str = _esc(format_dms(float(p.get("nirayana", 0))))
+        nak = _esc(p.get("nakshatraName", "-"))
+        bh = _esc(p.get("bhav", "-"))
+        retro = "उदित" if k == "lagna" else ("वक्री" if p.get("isRetrograde") else "मार्गी")
+        table_rows.append(
+            f"<tr><td><strong>{p_name}</strong></td><td>{r_name}</td><td>{deg_str}</td>"
+            f"<td>{nak}</td><td style=\"text-align: center;\">{bh}</td><td>{retro}</td></tr>"
+        )
 
     yoga_rows = []
     yogas = payload.get("yogas", [])
     if isinstance(yogas, list) and yogas:
         for yg in yogas[:4]:
             if isinstance(yg, dict):
-                y_name = yg.get("name", "वैदिक योग")
-                y_cat = yg.get("category", "शुभ")
-                y_desc = yg.get("description", "")
-                y_fruits = yg.get("fruits", "")
+                y_name = _esc(yg.get("name", "वैदिक योग"))
+                y_cat = _esc(yg.get("category", "शुभ"))
+                y_desc = _esc(yg.get("description", ""))
+                y_fruits = _esc(yg.get("fruits", ""))
                 yoga_rows.append(f'<div style="margin-bottom: 4px;">• <span class="badge-yoga">{y_cat}: {y_name}</span> - {y_desc} {y_fruits}</div>')
             else:
-                yoga_rows.append(f'<div style="margin-bottom: 4px;">• {yg}</div>')
+                yoga_rows.append(f'<div style="margin-bottom: 4px;">• {_esc(yg)}</div>')
     else:
         yoga_rows.append('<div>• मानक पाराशरी शुभ ग्रह स्थितियाँ विद्यमान हैं।</div>')
 
     doshas = payload.get("doshas", {})
     manglik = doshas.get("manglik", {}) if isinstance(doshas, dict) else {}
     has_manglik = manglik.get("hasManglik", False)
-    m_pariharas = " ".join(manglik.get("pariharas", [])) if manglik.get("pariharas") else ""
+    m_pariharas = _esc(" ".join(str(x) for x in manglik.get("pariharas", []))) if manglik.get("pariharas") else ""
     m_text = f"मांगलिक लक्षण (परिहार: {m_pariharas})" if (has_manglik and m_pariharas) else "मांगलिक प्रभाव दृष्टिगोचर" if has_manglik else "मांगलिक दोष मुक्त (दोषमुक्त)"
 
     kaalsarp = doshas.get("kaalSarp", {}) if isinstance(doshas, dict) else {}
     has_ks = kaalsarp.get("hasKaalSarp", False)
-    ks_text = f"{kaalsarp.get('type', 'कालसर्प योग')} (श्रेणी: {kaalsarp.get('category', 'सामान्य')})" if has_ks else "कालसर्प दोष से पूर्णतः मुक्त"
+    ks_text = f"{_esc(kaalsarp.get('type', 'कालसर्प योग'))} (श्रेणी: {_esc(kaalsarp.get('category', 'सामान्य'))})" if has_ks else "कालसर्प दोष से पूर्णतः मुक्त"
 
     html = f"""<!DOCTYPE html>
 <html>

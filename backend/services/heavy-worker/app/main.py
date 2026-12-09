@@ -4,6 +4,8 @@ Standalone Python 3.11+ FastAPI Heavy Compute Worker on Port 8000
 CPU-Intensive Tasks: PDF Rendering, OCR Extraction, Bulk Data Imports, AI/Astrology
 """
 
+import asyncio
+import hmac
 import logging
 from typing import Any, Dict, Optional
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, status
@@ -12,7 +14,6 @@ from pydantic import BaseModel
 from .config import HOST, INTERNAL_WORKER_SECRET, PORT
 from .services.callback import notify_core_api
 from .tasks.data_tasks import (
-    process_astrology_deep_report,
     process_bulk_import,
     process_ocr_extract,
 )
@@ -41,13 +42,13 @@ async def execute_heavy_job(job_id: str, org_id: str, job_type: str, payload: Di
     logger.info(f"Starting async processing for job {job_id} (type: {job_type})")
     try:
         if job_type in ("PDF_INVOICE", "PDF_REPORT"):
-            result = generate_invoice_pdf(job_id, payload)
+            result = await asyncio.to_thread(generate_invoice_pdf, job_id, payload)
         elif job_type == "BULK_IMPORT":
-            result = process_bulk_import(job_id, payload)
+            result = await asyncio.to_thread(process_bulk_import, job_id, payload)
         elif job_type == "OCR_EXTRACT":
-            result = process_ocr_extract(job_id, payload)
+            result = await asyncio.to_thread(process_ocr_extract, job_id, payload)
         elif job_type in ("ASTROLOGY_REPORT", "ASTROLOGY_DEEP_REPORT"):
-            result = generate_astrology_report_pdf(job_id, payload)
+            result = await asyncio.to_thread(generate_astrology_report_pdf, job_id, payload)
         else:
             result = {
                 "message": f"Processed generic job type {job_type}",
@@ -89,7 +90,7 @@ async def dispatch_job(
     Accepts job from Node.js Core API, queues for background processing,
     and returns HTTP 202 Accepted immediately.
     """
-    if x_internal_secret != INTERNAL_WORKER_SECRET:
+    if not x_internal_secret or not hmac.compare_digest(x_internal_secret, INTERNAL_WORKER_SECRET):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Forbidden: Invalid internal secret",
