@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nasven_astrology_offline/engine/sky_frame.dart';
 import 'package:nasven_astrology_offline/screens/research/research_screen.dart';
 import 'package:nasven_astrology_offline/widgets/sky_map_view.dart';
+import 'package:nasven_astrology_offline/widgets/sky_search_sheet.dart';
 
 void main() {
   testWidgets('Research screen shows its three tabs and the table header',
@@ -38,6 +39,48 @@ void main() {
     await tester.pump();
 
     expect(find.byType(SkyMapView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Sky search sheet lists and filters deep-sky objects',
+      (WidgetTester tester) async {
+    final SkyFrame frame = buildSkyFrame(SkyFrameArgs(
+      utcMs: DateTime.utc(2026, 10, 16, 9, 47, 35).millisecondsSinceEpoch,
+      latitude: 23.85,
+      longitude: 77.03,
+    ));
+    SkyTarget? selected;
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (BuildContext context) => ElevatedButton(
+            onPressed: () async {
+              selected = await showSkySearch(context, frame);
+            },
+            child: const Text('खोजें'),
+          ),
+        ),
+      ),
+    ));
+
+    await tester.tap(find.text('खोजें'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('दीप-स्काई पुंज (DSO)'), findsOneWidget);
+    expect(find.text('M45 · कृत्तिका पुंज'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Andromeda');
+    await tester.pumpAndSettle();
+
+    expect(find.text('M31 · देवयानी आकाशगंगा'), findsOneWidget);
+    expect(find.text('M45 · कृत्तिका पुंज'), findsNothing);
+
+    await tester.tap(find.text('M31 · देवयानी आकाशगंगा'));
+    await tester.pumpAndSettle();
+
+    expect(selected, isNotNull);
+    expect(selected!.name, 'M31 देवयानी आकाशगंगा');
     expect(tester.takeException(), isNull);
   });
 }

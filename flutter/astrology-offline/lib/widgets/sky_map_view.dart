@@ -42,6 +42,7 @@ class _SkyMapViewState extends State<SkyMapView>
   final GlobalKey _mapKey = GlobalKey();
   SkyBody? _body;
   SkyStar? _star;
+  SkyDeepSkyObject? _dso;
 
   @override
   void initState() {
@@ -171,6 +172,7 @@ class _SkyMapViewState extends State<SkyMapView>
       if (body.altitude < 0) _below = true;
       _body = body;
       _star = null;
+      _dso = null;
     });
   }
 
@@ -229,9 +231,24 @@ class _SkyMapViewState extends State<SkyMapView>
         }
       }
     }
+    SkyDeepSkyObject? bestDso;
+    if (bestBody == null && bestStar == null) {
+      double bestDsoDistance = 22;
+      for (final SkyDeepSkyObject dso in widget.frame.deepSkyObjects) {
+        if (dso.altitude < 0 && !_below) continue;
+        final Offset? p = project(dso.altitude, dso.azimuth);
+        if (p == null) continue;
+        final double d = (p - local).distance;
+        if (d < bestDsoDistance) {
+          bestDsoDistance = d;
+          bestDso = dso;
+        }
+      }
+    }
     setState(() {
       _body = bestBody;
       _star = bestStar;
+      _dso = bestDso;
     });
   }
 
@@ -400,7 +417,26 @@ class _SkyMapViewState extends State<SkyMapView>
         ),
         if (_body != null) _bodyInfo(context, _body!),
         if (_star != null) _starInfo(context, _star!),
+        if (_dso case final SkyDeepSkyObject dso) _dsoInfo(context, dso),
       ],
+    );
+  }
+
+  Widget _dsoInfo(BuildContext context, SkyDeepSkyObject dso) {
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.blur_on, color: Color(0xFF80DEEA)),
+        title: Text('${dso.id} · ${dso.nameHindi} (${dso.nameEn})'),
+        subtitle: Text(
+          '${dso.kindHindi} · चमक ${dso.magnitude.toStringAsFixed(1)} · '
+          'ऊँचाई ${dso.altitude.toStringAsFixed(1)}° · '
+          'दिगंश ${dso.azimuth.toStringAsFixed(1)}°',
+        ),
+        trailing: IconButton(
+          icon: const Icon(Icons.close, size: 18),
+          onPressed: () => setState(() => _dso = null),
+        ),
+      ),
     );
   }
 
