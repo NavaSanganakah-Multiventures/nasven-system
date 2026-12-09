@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nasven_astrology_offline/engine/sky_frame.dart';
 import 'package:nasven_astrology_offline/screens/research/research_screen.dart';
+import 'package:nasven_astrology_offline/widgets/sky_map_geometry.dart';
 import 'package:nasven_astrology_offline/widgets/sky_map_view.dart';
 import 'package:nasven_astrology_offline/widgets/sky_search_sheet.dart';
 
@@ -98,6 +99,68 @@ void main() {
 
     expect(selected, isNotNull);
     expect(selected!.name, 'M31 देवयानी आकाशगंगा');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Tapping a deep-sky object opens its inspect card',
+      (WidgetTester tester) async {
+    final SkyFrame frame = buildSkyFrame(SkyFrameArgs(
+      utcMs: DateTime.utc(2026, 10, 16, 9, 47, 35).millisecondsSinceEpoch,
+      latitude: 23.85,
+      longitude: 77.03,
+    ));
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: SizedBox(
+            width: 400,
+            child: SingleChildScrollView(child: SkyMapView(frame: frame)),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+
+    final Finder map = find.byType(AspectRatio);
+    final RenderBox box = tester.renderObject(map);
+    final SkyGlobeCamera camera = SkyGlobeCamera.fromAltAz(
+      azimuth: frame.lagnaAzimuth,
+      altitude: frame.lagnaAltitude.clamp(-60.0, 80.0),
+      size: box.size,
+      zoom: 1.0,
+    );
+
+    SkyDeepSkyObject? target;
+    Offset? point;
+    for (final SkyDeepSkyObject dso in frame.deepSkyObjects) {
+      if (dso.altitude < 0) continue;
+      final Offset? p = camera.project(dso.altitude, dso.azimuth);
+      if (p == null) continue;
+      // Keep clear of the search button, the camera badge and the edge.
+      if (p.dx < 50 || p.dy < 50) continue;
+      if (p.dx > box.size.width - 50 || p.dy > box.size.height - 50) continue;
+      // Bodies win a tap within 26px and stars within 18px; stay clear of both.
+      bool nearOther = false;
+      for (final SkyBody b in frame.bodies) {
+        final Offset? q = camera.project(b.altitude, b.azimuth);
+        if (q != null && (q - p).distance < 32) nearOther = true;
+      }
+      for (final SkyStar s in frame.stars) {
+        final Offset? q = camera.project(s.altitude, s.azimuth);
+        if (q != null && (q - p).distance < 32) nearOther = true;
+      }
+      if (nearOther) continue;
+      target = dso;
+      point = p;
+      break;
+    }
+
+    expect(target, isNotNull, reason: 'expected a visible, uncrowded DSO');
+    await tester.tapAt(box.localToGlobal(point!));
+    await tester.pump();
+
+    expect(find.textContaining(target!.nameHindi), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
