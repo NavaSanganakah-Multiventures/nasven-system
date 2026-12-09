@@ -17,6 +17,7 @@ import '../widgets/sun_arc.dart';
 import '../widgets/today_tiles.dart';
 import 'chart_screen.dart';
 import 'client_form_screen.dart';
+import 'eclipse_calendar_screen.dart';
 import 'panchang_calendar_screen.dart';
 import 'prashna_screen.dart';
 
@@ -508,6 +509,19 @@ class _TodayScreenState extends State<TodayScreen>
             ),
             icon: const Icon(Icons.help_outline),
             label: const Text('प्रश्न कुण्डली (तात्कालिक)'),
+          ),
+        ),
+        const SizedBox(height: AppSpace.xs),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => const EclipseCalendarScreen(),
+              ),
+            ),
+            icon: const Icon(Icons.brightness_4_outlined),
+            label: const Text('ग्रहण कैलेंडर'),
           ),
         ),
       ],
