@@ -31,13 +31,74 @@ export function AuthShell({
   return (
     <div className="relative min-h-screen overflow-hidden px-4 py-8 sm:px-6 lg:py-12">
       <div className="mx-auto grid w-full max-w-5xl grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-12">
-        {/* Left Identity Column: NASVEN Brand & Connected Ecosystem */}
-        <aside className="order-2 flex flex-col justify-between space-y-6 lg:order-1 lg:col-span-5">
+        {/* Primary Vault Card (first in DOM & mobile view for immediate access; left on desktop) */}
+        <main className="mx-auto w-full max-w-md lg:col-span-7">
+          <div className="mb-4 flex items-center justify-between lg:hidden">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2.5 group rounded-lg"
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-saffron-400/40 bg-saffron-400/10 text-sm font-bold text-saffron-300">
+                ॐ
+              </span>
+              <span className="text-sm font-semibold tracking-tight text-mist-100">
+                NASVEN <span className="text-saffron-400">Account</span>
+              </span>
+            </Link>
+            <span className="rounded-full border border-signal-500/30 bg-signal-500/10 px-2.5 py-0.5 text-[10px] font-mono uppercase tracking-wider text-signal-300">
+              OIDC 1.0
+            </span>
+          </div>
+
+          <div className="relative overflow-hidden rounded-2xl border border-ink-700 bg-ink-900/85 shadow-2xl shadow-black/60 backdrop-blur-xl">
+            {/* Signature Saffron-to-Emerald Sovereign Hairline */}
+            <div
+              aria-hidden="true"
+              className="h-1 w-full bg-gradient-to-r from-saffron-500 via-saffron-300 to-signal-400"
+            />
+
+            <div className="p-6 sm:p-8">
+              <div className="mb-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-saffron-400">
+                    {eyebrow}
+                  </p>
+                  {stepBadge ? (
+                    <span className="rounded-full border border-signal-500/30 bg-signal-500/10 px-2.5 py-0.5 text-[11px] font-medium text-signal-300">
+                      {stepBadge}
+                    </span>
+                  ) : null}
+                </div>
+
+                <h1 className="mt-2.5 text-2xl font-bold leading-tight tracking-tight text-mist-100 sm:text-3xl">
+                  {title}
+                </h1>
+
+                {intro ? (
+                  <p className="mt-2.5 text-sm leading-relaxed text-mist-400">
+                    {intro}
+                  </p>
+                ) : null}
+              </div>
+
+              {children}
+
+              {footer ? (
+                <div className="mt-6 border-t border-ink-700/80 pt-5 text-sm leading-relaxed text-mist-400">
+                  {footer}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </main>
+
+        {/* Companion Identity Panel: NASVEN Brand & Connected Ecosystem */}
+        <aside className="flex flex-col justify-between space-y-6 lg:col-span-5">
           <div className="rounded-2xl border border-ink-700/80 bg-ink-900/75 p-6 backdrop-blur-xl shadow-2xl shadow-black/40">
             <div className="flex items-center justify-between gap-4">
               <Link
                 href="/"
-                className="inline-flex items-center gap-3 group focus:outline-none"
+                className="inline-flex items-center gap-3 group rounded-lg"
               >
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-saffron-400/40 bg-saffron-400/10 text-base font-bold text-saffron-300 shadow-inner shadow-saffron-500/10 transition group-hover:border-saffron-300">
                   ॐ
@@ -104,50 +165,6 @@ export function AuthShell({
             NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED · CIN: U62011MP2026OPC087708
           </p>
         </aside>
-
-        {/* Right Primary Vault Card */}
-        <main className="order-1 mx-auto w-full max-w-md lg:order-2 lg:col-span-7">
-          <div className="relative overflow-hidden rounded-2xl border border-ink-700 bg-ink-900/85 shadow-2xl shadow-black/60 backdrop-blur-xl">
-            {/* Signature Saffron-to-Emerald Sovereign Hairline */}
-            <div
-              aria-hidden="true"
-              className="h-1 w-full bg-gradient-to-r from-saffron-500 via-saffron-300 to-signal-400"
-            />
-
-            <div className="p-6 sm:p-8">
-              <div className="mb-6">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-saffron-400">
-                    {eyebrow}
-                  </p>
-                  {stepBadge ? (
-                    <span className="rounded-full border border-signal-500/30 bg-signal-500/10 px-2.5 py-0.5 text-[11px] font-medium text-signal-300">
-                      {stepBadge}
-                    </span>
-                  ) : null}
-                </div>
-
-                <h1 className="mt-2.5 text-2xl font-bold leading-tight tracking-tight text-mist-100 sm:text-3xl">
-                  {title}
-                </h1>
-
-                {intro ? (
-                  <p className="mt-2.5 text-sm leading-relaxed text-mist-400">
-                    {intro}
-                  </p>
-                ) : null}
-              </div>
-
-              {children}
-
-              {footer ? (
-                <div className="mt-6 border-t border-ink-700/80 pt-5 text-sm leading-relaxed text-mist-400">
-                  {footer}
-                </div>
-              ) : null}
-            </div>
-          </div>
-        </main>
       </div>
     </div>
   );

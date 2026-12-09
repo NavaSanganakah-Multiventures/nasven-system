@@ -85,6 +85,7 @@ export function FormField({
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             disabled={disabled}
+            aria-expanded={showPassword}
             aria-label={showPassword ? 'पासवर्ड छिपाएँ' : 'पासवर्ड दिखाएँ'}
             title={showPassword ? 'पासवर्ड छिपाएँ' : 'पासवर्ड दिखाएँ'}
             className="absolute right-2 rounded-lg p-1.5 text-mist-400 transition hover:bg-ink-800 hover:text-saffron-300 disabled:opacity-50"
