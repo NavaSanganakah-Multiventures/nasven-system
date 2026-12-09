@@ -144,8 +144,8 @@ class YoginiDashaView extends StatelessWidget {
         ),
         children: md.antardashas.map((YoginiAntardashaPeriod ad) {
           final bool isCurrentAd = ad.contains(now);
-          return Container(
-            color: isCurrentAd ? colors.primary.withAlpha(25) : null,
+          return Material(
+            color: isCurrentAd ? colors.primary.withAlpha(25) : Colors.transparent,
             child: ExpansionTile(
               dense: true,
               tilePadding: const EdgeInsets.symmetric(horizontal: 24),
