@@ -136,16 +136,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    refreshUser();
+    const id = window.setTimeout(() => {
+      void refreshUser();
+    }, 0);
 
     // `storage` fires in other tabs; AUTH_EVENT covers this tab. Without these
     // listeners a failed refresh cleared storage but left the navbar signed in.
     const onChange = () => {
-      refreshUser();
+      void refreshUser();
     };
     window.addEventListener(AUTH_EVENT, onChange);
     window.addEventListener('storage', onChange);
     return () => {
+      window.clearTimeout(id);
       window.removeEventListener(AUTH_EVENT, onChange);
       window.removeEventListener('storage', onChange);
     };
@@ -154,7 +157,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     setUser(null);
     setIsLoggedIn(false);
-    void doLogout();
+    void doLogout({ silent: true });
     if (typeof window !== 'undefined') {
       window.location.replace(buildOidcLogoutUrl('/'));
     }

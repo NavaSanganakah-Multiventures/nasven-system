@@ -21,7 +21,7 @@ nasven-system/
 │   ├── services/
 │   │   ├── core-api/              (Node.js 22 LTS + TypeScript + Hono.js on Port 3000)
 │   │   └── heavy-worker/          (Python 3.11 FastAPI Standalone Async Worker on Port 8000)
-│   ├── shared/database/           (PostgreSQL Schemas & Migrations 0001-0029; Neon is the production DB)
+│   ├── shared/database/           (PostgreSQL Schemas & Migrations 0001-0066; Neon is the production DB)
 │   ├── scripts/ci/                (Automated Modularity, Line-Limit & Schema Symmetry Verifiers)
 │   ├── tests/                     (End-to-End API Integration & Regression Test Suites)
 │   └── docs/                      (Authoritative Technical API Specifications - Zero Guesswork)

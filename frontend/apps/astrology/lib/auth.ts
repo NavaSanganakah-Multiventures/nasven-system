@@ -14,6 +14,7 @@ import {
   getRefreshToken,
   setApiKey,
   clearAuthState,
+  clearAuthStateSilent,
 } from './api-client';
 import type { MeResult, ApiEnvelope } from './types';
 
@@ -47,10 +48,14 @@ export async function regenerateApiKey(): Promise<
  * clearing so the server can still revoke the session (body + header), and
  * the revoke itself is allowed to fail: this device is already signed out.
  */
-export async function logout(): Promise<void> {
+export async function logout(opts?: { silent?: boolean }): Promise<void> {
   const token = getAccessToken();
   const refreshToken = getRefreshToken();
-  clearAuthState();
+  if (opts?.silent) {
+    clearAuthStateSilent();
+  } else {
+    clearAuthState();
+  }
   try {
     await fetchWithTimeout(`${CORE_API_BASE_URL}/auth/logout`, {
       method: 'POST',

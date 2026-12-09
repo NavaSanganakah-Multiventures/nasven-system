@@ -17,7 +17,7 @@ export default function RootPage() {
     version: '1.0.0',
     databaseEngine: 'Pure PostgreSQL (Zero Vendor Lock-In)',
     migrationEngine: 'Enterprise Programmatic DDL Pipeline Active',
-    suite: 'Nasven Suite (CRM, LMS/ERP, Books, Desk, Social, Calls, Marketing, AI, Jobs)',
+    suite: 'Nasven Suite (AI, Jobs, Subscriptions, Yagya, Astrology, Vedic OS)',
     dpiit: {
       recognition: 'DPIIT STARTUP INDIA — RECOGNIZED',
       certificate: 'DIPP291795',

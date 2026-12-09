@@ -294,7 +294,17 @@ export const calcAdvancedMuhurta = (input: { year: number; month: number; day: n
     horas: Array<{ horaNumber: number; ruler: string; rulerHindi: string; isBenefic: boolean; startTime: string; endTime: string }>;
   }>('/muhurat/advanced', { method: 'POST', body: JSON.stringify(input) });
 
-export const calcVarshphal = (input: { birthYear: number; birthMonth: number; birthDay: number; targetYear: number; latitude?: number; longitude?: number }) =>
+export const calcVarshphal = (input: {
+  birthYear: number;
+  birthMonth: number;
+  birthDay: number;
+  birthHour?: number;
+  birthMinute?: number;
+  targetYear: number;
+  latitude?: number;
+  longitude?: number;
+  timezoneOffset?: number;
+}) =>
   astroCall<{
     muntha: { munthaRashiName: string; munthaHouse: number; isFavorable: boolean; prediction: string };
     varsheshwara: { varsheshwara: string; reason: string };

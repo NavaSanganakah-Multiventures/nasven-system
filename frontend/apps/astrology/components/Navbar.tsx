@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { LogOut, Menu, Sparkles, User, X } from 'lucide-react';
 import { useAuth } from './AuthProvider';
 import ThemeToggle from './ThemeToggle';
@@ -16,11 +16,8 @@ import MobileNav from './nav/MobileNav';
 export default function Navbar() {
   const pathname = usePathname();
   const { user, isLoggedIn, logout } = useAuth();
-  const [mobileOpen, setMobileOpen] = useState(false);
-
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
+  const [mobileOpenPath, setMobileOpenPath] = useState<string | null>(null);
+  const mobileOpen = mobileOpenPath === pathname;
 
   // Sign-in must come back to the page the person left, not always to the
   // dashboard: the account app honours `return_to`, and the handoff page reads
@@ -120,7 +117,7 @@ export default function Navbar() {
 
           <button
             type="button"
-            onClick={() => setMobileOpen((open) => !open)}
+            onClick={() => setMobileOpenPath((openPath) => (openPath === pathname ? null : pathname))}
             aria-expanded={mobileOpen}
             aria-controls="mobile-nav"
             aria-label={mobileOpen ? 'नेविगेशन बंद करें' : 'नेविगेशन खोलें'}
@@ -135,7 +132,7 @@ export default function Navbar() {
         </div>
       </div>
 
-      <MobileNav open={mobileOpen} onClose={() => setMobileOpen(false)} />
+      <MobileNav open={mobileOpen} onClose={() => setMobileOpenPath(null)} />
     </header>
   );
 }

@@ -2,7 +2,7 @@
 // Talks to /api/v1/astrology/billing/* and opens Razorpay Checkout.
 // No price is computed here: the server sends the amount from the database.
 
-import { getAstroApiBaseUrl, getAccessToken, refreshAuthSession } from './api-client';
+import { fetchWithTimeout, getAstroApiBaseUrl, getAccessToken, refreshAuthSession } from './api-client';
 
 export interface PlanRow {
   name: string;
@@ -55,7 +55,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
       ...(init.headers as Record<string, string> | undefined),
     };
     if (token) headers.Authorization = `Bearer ${token}`;
-    return fetch(`${getAstroApiBaseUrl()}${path}`, { ...init, headers });
+    return fetchWithTimeout(`${getAstroApiBaseUrl()}${path}`, { ...init, headers });
   };
 
   let response = await send();
@@ -67,11 +67,11 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
       response = await send();
     }
   }
-  const body = (await response.json()) as Envelope<T>;
+  const body = (await response.json().catch(() => null)) as Envelope<T> | null;
 
-  if (!response.ok || !body.success || !body.data) {
+  if (!response.ok || !body?.success || !body?.data) {
     throw new Error(
-      `${body.error?.message || 'Request failed'} (HTTP ${response.status})`
+      `${body?.error?.message || 'Request failed'} (HTTP ${response.status})`
     );
   }
   return body.data;

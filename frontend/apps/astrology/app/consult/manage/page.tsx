@@ -27,27 +27,36 @@ export default function ManageConsultationsPage() {
   // The page is only for the master superadmin. Checking that up front means a
   // normal signed-in person never sees the admin controls (the API still
   // enforces the rule, this is the matching screen).
-  const [isSuperadmin, setIsSuperadmin] = useState(false);
-  const [checkingAdmin, setCheckingAdmin] = useState(true);
-  const [gateError, setGateError] = useState('');
   const [adminRetry, setAdminRetry] = useState(0);
+  const [adminCheck, setAdminCheck] = useState<{
+    attempt: number;
+    isSuperadmin: boolean;
+    gateError: string;
+  }>({ attempt: -1, isSuperadmin: false, gateError: '' });
+
+  const checkingAdmin = Boolean(authSettled && isLoggedIn && adminCheck.attempt !== adminRetry);
+  const isSuperadmin = Boolean(authSettled && isLoggedIn && adminCheck.attempt === adminRetry && adminCheck.isSuperadmin);
+  const gateError = authSettled && isLoggedIn && adminCheck.attempt === adminRetry ? adminCheck.gateError : '';
 
   useEffect(() => {
     if (!authSettled || !isLoggedIn) {
-      setCheckingAdmin(false);
       return;
     }
     let active = true;
-    setCheckingAdmin(true);
-    setGateError('');
     fetchMe().then((res) => {
       if (!active) return;
-      setCheckingAdmin(false);
       if (res.success && res.data) {
-        setIsSuperadmin(Boolean(res.data.user.is_superadmin));
+        setAdminCheck({
+          attempt: adminRetry,
+          isSuperadmin: Boolean(res.data.user.is_superadmin),
+          gateError: '',
+        });
       } else {
-        setIsSuperadmin(false);
-        setGateError('एडमिन अधिकार की पुष्टि नहीं हो सकी। कृपया पुनः प्रयास करें।');
+        setAdminCheck({
+          attempt: adminRetry,
+          isSuperadmin: false,
+          gateError: 'एडमिन अधिकार की पुष्टि नहीं हो सकी। कृपया पुनः प्रयास करें।',
+        });
       }
     });
     return () => {

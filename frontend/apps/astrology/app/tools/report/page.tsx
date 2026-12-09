@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import ToolShell from '@/components/ToolShell';
 import QueryBirthForm from '@/components/QueryBirthForm';
 import { generateDeepReport, getReportStatus } from '@/lib/tools';
@@ -15,8 +16,11 @@ import {
   AlertCircle,
 } from 'lucide-react';
 
-export default function DeepReportToolPage() {
-  const [nativeName, setNativeName] = useState('जिज्ञासु जातक');
+function DeepReportToolInner() {
+  const searchParams = useSearchParams();
+  const queryName = searchParams.get('name')?.trim();
+  const [customName, setCustomName] = useState<string | null>(null);
+  const nativeName = customName ?? (queryName || 'जिज्ञासु जातक');
   const [loading, setLoading] = useState(false);
   const [pdfGenerating, setPdfGenerating] = useState(false);
   const [error, setError] = useState('');
@@ -103,7 +107,15 @@ export default function DeepReportToolPage() {
                 downloadUrl: statusRes.data.downloadUrl,
               });
 
-              if (statusRes.data.status === 'COMPLETED' || statusRes.data.status === 'FAILED') {
+              if (statusRes.data.status === 'COMPLETED') {
+                stopPolling();
+                return;
+              }
+              if (statusRes.data.status === 'FAILED') {
+                setError(
+                  statusRes.data.errorMessage ||
+                    'PDF रिपोर्ट निर्माण विफल रहा। कृपया पुनः प्रयास करें।'
+                );
                 stopPolling();
                 return;
               }
@@ -113,6 +125,9 @@ export default function DeepReportToolPage() {
           }
 
           if (attempts > 80) {
+            setError(
+              'PDF निर्माण में अपेक्षा से अधिक समय लग रहा है। कृपया कुछ देर बाद पुनः प्रयास करें।'
+            );
             stopPolling();
           }
         }, 1500);
@@ -139,7 +154,7 @@ export default function DeepReportToolPage() {
           <input
             type="text"
             value={nativeName}
-            onChange={(e) => setNativeName(e.target.value)}
+            onChange={(e) => setCustomName(e.target.value)}
             className="w-full max-w-md rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-amber-500"
             placeholder="नाम दर्ज करें"
           />
@@ -261,5 +276,24 @@ export default function DeepReportToolPage() {
         </div>
       )}
     </ToolShell>
+  );
+}
+
+export default function DeepReportToolPage() {
+  return (
+    <Suspense
+      fallback={
+        <ToolShell
+          title="सम्पूर्ण वैदिक जन्मपत्रिका एवं विस्तृत कुण्डली रिपोर्ट"
+          subtitle="दृक्-गणित ग्रहीय स्पष्टता, लग्न, षड्बल, विंशोत्तरी महादशा, योग-दोष एवं शास्त्रीय अध्ययन विश्लेषण।"
+        >
+          <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-6 text-sm text-slate-400">
+            प्रपत्र लोड हो रहा है…
+          </div>
+        </ToolShell>
+      }
+    >
+      <DeepReportToolInner />
+    </Suspense>
   );
 }
