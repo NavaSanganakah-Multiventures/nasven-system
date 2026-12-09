@@ -123,7 +123,7 @@ const List<Constellation> _coreConstellations = <Constellation>[
   ),
 ];
 
-final List<Constellation> constellations = <Constellation>[
+const List<Constellation> constellations = <Constellation>[
   ..._coreConstellations,
   ...extendedConstellations,
 ];

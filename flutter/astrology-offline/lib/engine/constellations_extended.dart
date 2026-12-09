@@ -6,6 +6,8 @@
 
 import 'constellations.dart';
 
+// The import cycle with `constellations.dart` is type-only: this list is a
+// compile-time constant and never reads the union, so there is no init order.
 const List<Constellation> extendedConstellations = <Constellation>[
   Constellation(
     name: 'मेष (Aries)',
