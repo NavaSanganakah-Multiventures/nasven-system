@@ -23,4 +23,9 @@ class Endpoints {
   static const String panchang = '/api/v1/astrology/panchang';
   static const String matchmaking = '/api/v1/astrology/matchmaking/ashtakoot';
   static const String dasha = '/api/v1/astrology/dasha';
+
+  // Astrologer marketplace (Phase 4)
+  static const String astrologers = '/api/v1/astrology/astrologers';
+  static const String consultations = '/api/v1/astrology/consultations';
+  static const String myConsultations = '/api/v1/astrology/consultations/mine';
 }

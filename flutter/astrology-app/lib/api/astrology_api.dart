@@ -83,4 +83,62 @@ class AstrologyApi {
     });
     return ApiClient.unwrap(res) as Map<String, dynamic>;
   }
+
+  /// GET /astrologers - verified astrologer discovery.
+  static Future<List<dynamic>> listAstrologers() async {
+    final res = await _dio.get(Endpoints.astrologers);
+    return (ApiClient.unwrap(res) as Map<String, dynamic>)['astrologers']
+        as List<dynamic>;
+  }
+
+  /// GET /astrologers/:id - profile, services and reviews.
+  static Future<Map<String, dynamic>> fetchAstrologer(String id) async {
+    final res = await _dio.get('${Endpoints.astrologers}/$id');
+    return ApiClient.unwrap(res) as Map<String, dynamic>;
+  }
+
+  /// GET /astrologers/:id/availability?date=YYYY-MM-DD - open slots.
+  static Future<Map<String, dynamic>> fetchAstrologerAvailability(
+    String id,
+    String date,
+  ) async {
+    final res = await _dio.get(
+      '${Endpoints.astrologers}/$id/availability',
+      queryParameters: {'date': date},
+    );
+    return ApiClient.unwrap(res) as Map<String, dynamic>;
+  }
+
+  /// POST /consultations - book a marketplace session.
+  static Future<Map<String, dynamic>> bookConsultation({
+    required String astrologerId,
+    required String astrologerServiceId,
+    required String clientName,
+    required String phone,
+    String? email,
+    required String topic,
+    required String consultationMode,
+    required String preferredDate,
+    required String preferredSlot,
+  }) async {
+    final res = await _dio.post(Endpoints.consultations, data: {
+      'astrologerId': astrologerId,
+      'astrologerServiceId': astrologerServiceId,
+      'clientName': clientName,
+      'phone': phone,
+      if (email != null && email.isNotEmpty) 'email': email,
+      'topic': topic,
+      'consultationMode': consultationMode,
+      'preferredDate': preferredDate,
+      'preferredSlot': preferredSlot,
+    });
+    return ApiClient.unwrap(res) as Map<String, dynamic>;
+  }
+
+  /// GET /consultations/mine - my appointments.
+  static Future<List<dynamic>> myConsultations() async {
+    final res = await _dio.get(Endpoints.myConsultations);
+    return (ApiClient.unwrap(res) as Map<String, dynamic>)['appointments']
+        as List<dynamic>;
+  }
 }

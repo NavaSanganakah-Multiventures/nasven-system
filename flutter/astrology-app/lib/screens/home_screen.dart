@@ -3,9 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
 import '../theme/app_theme.dart';
+import 'astrologer_detail_screen.dart';
+import 'astrologers_screen.dart';
 import 'dasha_screen.dart';
 import 'kundli_screen.dart';
 import 'matchmaking_screen.dart';
+import 'my_appointments_screen.dart';
 import 'panchang_screen.dart';
 import 'plans_screen.dart';
 
@@ -21,7 +24,7 @@ class HomeScreen extends ConsumerWidget {
     ('योग व दोष', 'राजयोग, कालसर्प, मंगल', Icons.workspace_premium, false),
     ('KP ज्योतिष', 'सब-लॉर्ड व सिग्निफिकेटर', Icons.grid_goldenratio, false),
     ('गहरी रिपोर्ट', 'PDF विश्लेषण', Icons.picture_as_pdf, false),
-    ('ज्योतिषी से परामर्श', 'बुकिंग व स्लॉट', Icons.support_agent, false),
+    ('ज्योतिषी से परामर्श', 'बुकिंग व स्लॉट', Icons.support_agent, true),
   ];
 
   void _openTool(BuildContext context, String title, bool enabled) {
@@ -42,8 +45,14 @@ class HomeScreen extends ConsumerWidget {
       case 'कुंडली मिलान':
         screen = const MatchmakingScreen();
         break;
-      default:
+      case 'दशा कैलकुलेटर':
         screen = const DashaScreen();
+        break;
+      case 'ज्योतिषी से परामर्श':
+        screen = const AstrologersScreen();
+        break;
+      default:
+        screen = const KundliScreen();
     }
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
   }
@@ -57,6 +66,13 @@ class HomeScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('🕉️ NASVEN Jyotish'),
         actions: [
+          IconButton(
+            tooltip: 'मेरे अपॉइंटमेंट',
+            icon: const Icon(Icons.event_available),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const MyAppointmentsScreen()),
+            ),
+          ),
           IconButton(
             tooltip: 'लॉगआउट',
             icon: const Icon(Icons.logout),
