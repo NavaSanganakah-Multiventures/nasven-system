@@ -31,6 +31,9 @@ export const WORKER_SECRET_MIN_LENGTHS: Record<string, number> = {
   ZOHO_PAYMENTS_CLIENT_ID: 8,
   ZOHO_PAYMENTS_CLIENT_SECRET: 8,
   ZOHO_PAYMENTS_REFRESH_TOKEN: 8,
+  // An IPv4 address is ~13 chars; the list can legitimately be that short.
+  ADMIN_ALLOWED_IPS: 7,
+  ADMIN_EMERGENCY_KEY: 16,
 };
 
 export interface SecretSyncOptions {

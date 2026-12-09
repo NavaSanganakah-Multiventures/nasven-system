@@ -45,6 +45,9 @@ export const WORKER_RUNTIME_SECRET_KEYS = [
   'ZOHO_PAYMENTS_CLIENT_ID',
   'ZOHO_PAYMENTS_CLIENT_SECRET',
   'ZOHO_PAYMENTS_REFRESH_TOKEN',
+  // Superadmin hardening: IP perimeter + emergency rescue key
+  'ADMIN_ALLOWED_IPS',
+  'ADMIN_EMERGENCY_KEY',
 ] as const;
 
 /** CI/VPS-only secrets forbidden in both Worker `vars` and Worker secret bindings (docs/secrets.md). */
