@@ -168,7 +168,9 @@ export class AuthService {
     return {
       user: {
         id: user.id, email: user.email, fullName: user.full_name,
-        orgId, role, isSuperAdmin: Boolean(user.is_superadmin)
+        orgId, role, isSuperAdmin: Boolean(user.is_superadmin),
+        // The admin console shows a live 2FA badge from this flag.
+        isTwoFactorEnabled: Boolean(user.is_two_factor_enabled),
       },
       memberships, activeOrgId: orgId, tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '2h' },
     };

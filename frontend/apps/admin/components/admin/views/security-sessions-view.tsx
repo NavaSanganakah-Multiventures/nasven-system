@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, Laptop, Smartphone, Trash2, RefreshCw, AlertTriangle, KeyRound, Lock, CheckCircle2, Shield, Key, Globe } from 'lucide-react';
+import { ShieldCheck, Laptop, Smartphone, Trash2, RefreshCw, AlertTriangle, KeyRound, Lock, CheckCircle2, Shield, Key, Globe, XCircle, Loader2 } from 'lucide-react';
 import { adminApi, AdminSession } from '@/lib/admin-api';
+import { useAdminSession } from '@/lib/use-admin-session';
 import { SecurityAuditTable } from './security-audit-table';
 import { SecurityCredentialsForm } from './security-credentials-form';
 import { SecurityIpPerimeter } from './security-ip-perimeter';
@@ -13,11 +14,64 @@ interface SecuritySessionsViewProps {
 }
 
 export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsViewProps) {
+  const { adminUser } = useAdminSession();
   const [activeTab, setActiveTab] = useState<'sessions' | 'ip-perimeter' | 'audit' | 'credentials'>('sessions');
   const [sessions, setSessions] = useState<AdminSession[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [actionMessage, setActionMessage] = useState<{ text: string; isError: boolean } | null>(null);
   const [isRevokingAll, setIsRevokingAll] = useState(false);
+
+  // Live 2FA state: seeded from the login response, then flipped locally so the
+  // card reflects an enable/disable immediately without another login.
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState<boolean | null>(
+    adminUser ? Boolean((adminUser as Record<string, unknown>).isTwoFactorEnabled) : null
+  );
+  const [is2faBusy, setIs2faBusy] = useState(false);
+  const [showDisableBox, setShowDisableBox] = useState(false);
+  const [disablePassword, setDisablePassword] = useState('');
+
+  const handleEnableTwoFactor = async () => {
+    if (!token) return;
+    setIs2faBusy(true);
+    setActionMessage(null);
+    try {
+      const res = await adminApi.enableTwoFactor(token);
+      if (res.success) {
+        setTwoFactorEnabled(true);
+        setActionMessage({
+          text: 'दो-सौतिय सुरक्षा (Email OTP) सक्रिय हो गई। अगली बार लॉगिन पर ईमेल OTP अनिवार्य होगा।',
+          isError: false,
+        });
+      } else {
+        setActionMessage({ text: res.error?.message || '2FA सक्रिय नहीं हो सकी।', isError: true });
+      }
+    } catch {
+      setActionMessage({ text: 'सर्वर से संपर्क नहीं हो सका।', isError: true });
+    } finally {
+      setIs2faBusy(false);
+    }
+  };
+
+  const handleDisableTwoFactor = async () => {
+    if (!token || !disablePassword) return;
+    setIs2faBusy(true);
+    setActionMessage(null);
+    try {
+      const res = await adminApi.disableTwoFactor(token, disablePassword);
+      if (res.success) {
+        setTwoFactorEnabled(false);
+        setShowDisableBox(false);
+        setDisablePassword('');
+        setActionMessage({ text: '2FA निष्क्रिय कर दी गई।', isError: false });
+      } else {
+        setActionMessage({ text: res.error?.message || '2FA निष्क्रिय नहीं हो सकी।', isError: true });
+      }
+    } catch {
+      setActionMessage({ text: 'सर्वर त्रुटि।', isError: true });
+    } finally {
+      setIs2faBusy(false);
+    }
+  };
 
   const fetchSessions = async () => {
     if (!token) return;
@@ -113,15 +167,85 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
 
       {/* Security Status Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-amber-500/30 space-y-2">
+        <div className="p-5 rounded-2xl bg-[#080d1a] border border-amber-500/30 space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold text-amber-400">
             <KeyRound className="w-4 h-4" />
             <span>2FA प्रमाणीकरण स्थिति</span>
           </div>
           <div className="text-sm font-semibold text-slate-100 flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" /> सक्रिय (Email OTP)
+            {twoFactorEnabled === null ? (
+              <>
+                <AlertTriangle className="w-4 h-4 text-amber-400" /> स्थिति अज्ञात — पुनः लॉगिन करें
+              </>
+            ) : twoFactorEnabled ? (
+              <>
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" /> सक्रिय (Email OTP)
+              </>
+            ) : (
+              <>
+                <XCircle className="w-4 h-4 text-rose-400" /> निष्क्रिय
+              </>
+            )}
           </div>
-          <p className="text-[11px] text-slate-400">ज़ेप्टोमेल रिले द्वारा 6-अंकीय OTP सत्यापन अनिवार्य है ({adminEmail})।</p>
+          <p className="text-[11px] text-slate-400">
+            {twoFactorEnabled
+              ? `हर लॉगिन पर ${adminEmail} पर 6-अंकीय OTP अनिवार्य है।`
+              : 'सक्रिय करें तो पासवर्ड के बाद हर लॉगिन पर ईमेल OTP भी माँगा जाएगा।'}
+          </p>
+
+          {twoFactorEnabled !== null && (
+            <div className="space-y-2">
+              {twoFactorEnabled ? (
+                !showDisableBox ? (
+                  <button
+                    type="button"
+                    disabled={is2faBusy}
+                    onClick={() => setShowDisableBox(true)}
+                    className="w-full px-3 py-1.5 rounded-xl text-[11px] font-semibold border border-rose-500/40 text-rose-300 hover:bg-rose-500/10 disabled:opacity-50 cursor-pointer"
+                  >
+                    2FA निष्क्रिय करें
+                  </button>
+                ) : (
+                  <div className="space-y-2 rounded-xl border border-rose-500/30 p-2.5">
+                    <input
+                      type="password"
+                      value={disablePassword}
+                      onChange={(e) => setDisablePassword(e.target.value)}
+                      placeholder="वर्तमान पासवर्ड"
+                      className="w-full px-2.5 py-1.5 rounded-lg text-xs bg-slate-950 border border-slate-700 text-slate-100 outline-none focus:border-rose-500"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={is2faBusy || !disablePassword}
+                        onClick={() => void handleDisableTwoFactor()}
+                        className="flex-1 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-rose-500 text-white hover:bg-rose-400 disabled:opacity-50 cursor-pointer"
+                      >
+                        {is2faBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin mx-auto" /> : 'पुष्टि करें'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={is2faBusy}
+                        onClick={() => { setShowDisableBox(false); setDisablePassword(''); }}
+                        className="px-3 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-700 text-slate-300 hover:border-slate-500 disabled:opacity-50 cursor-pointer"
+                      >
+                        रद्द
+                      </button>
+                    </div>
+                  </div>
+                )
+              ) : (
+                <button
+                  type="button"
+                  disabled={is2faBusy}
+                  onClick={() => void handleEnableTwoFactor()}
+                  className="w-full px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-500 text-black hover:bg-emerald-400 disabled:opacity-50 cursor-pointer"
+                >
+                  {is2faBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin mx-auto" /> : '2FA सक्रिय करें (Email OTP)'}
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800 space-y-2">

@@ -165,6 +165,8 @@ export class TwoFactorService {
         orgId,
         role,
         isSuperAdmin,
+        // This path only runs for accounts whose 2FA is already enabled.
+        isTwoFactorEnabled: true,
       },
       tokens: {
         accessToken,
