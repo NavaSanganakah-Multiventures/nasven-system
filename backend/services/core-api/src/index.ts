@@ -30,11 +30,13 @@ import { publicRouter } from './modules/public/public.routes';
 import { mobileRouter } from './modules/mobile/mobile.routes';
 import { db } from './core/db/pool';
 import { env } from './core/config/env';
+import { apiRateLimitMiddleware } from './middlewares/api-rate-limit.middleware';
 
 export const app = new Hono();
 
 // Global Middlewares
 app.use('*', corsMiddleware);
+app.use('*', apiRateLimitMiddleware);
 app.use('*', async (c, next) => {
   await next();
   c.header('X-Content-Type-Options', 'nosniff');
