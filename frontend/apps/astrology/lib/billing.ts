@@ -1,8 +1,13 @@
-// Astrology NASA — billing client.
-// Talks to /api/v1/astrology/billing/* and opens Razorpay Checkout.
-// No price is computed here: the server sends the amount from the database.
+// Astrology NASA — dual-gateway billing client (Razorpay + Zoho Payments).
+// No price is computed here: the server sends every amount and signature from PostgreSQL.
 
 import { fetchWithTimeout, getAstroApiBaseUrl, getAccessToken, refreshAuthSession } from './api-client';
+import type { ZohoCreatedSession } from './zoho-billing';
+
+export interface GatewayAvailability {
+  razorpay: boolean;
+  zoho: boolean;
+}
 
 export interface PlanRow {
   name: string;
@@ -14,6 +19,8 @@ export interface PlanRow {
   plan_code: string | null;
   period: string | null;
   interval_count: number | null;
+  description?: string | null;
+  razorpay_synced?: boolean;
   purchasable: boolean;
 }
 
@@ -39,6 +46,45 @@ export interface CreatedSubscription {
   razorpaySubscriptionId: string;
   shortUrl: string | null;
   keyId: string;
+  amountPaise?: number;
+  currency?: string;
+  planName?: string;
+  description?: string | null;
+}
+
+export interface BillingSubscriptionItem {
+  id: string;
+  plan_code: string;
+  plan_name: string | null;
+  period: string | null;
+  amount_paise: number | string | null;
+  currency: string | null;
+  status: string;
+  gateway: string;
+  paid_count: number;
+  total_count: number | null;
+  current_start: string | null;
+  current_end: string | null;
+  cancel_at_period_end: boolean;
+  created_at: string;
+}
+
+export interface BillingPaymentItem {
+  id: string;
+  product_kind: string;
+  product_ref: string | null;
+  plan_code: string | null;
+  amount_paise: number | string;
+  currency: string;
+  status: string;
+  gateway: string;
+  created_at: string;
+}
+
+export interface UserBillingStatus {
+  gateways: GatewayAvailability;
+  subscriptions: BillingSubscriptionItem[];
+  recentPayments: BillingPaymentItem[];
 }
 
 interface Envelope<T> {
@@ -59,8 +105,6 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   };
 
   let response = await send();
-  // Billing used to bypass the shared client, so an expired access token broke
-  // checkout even though the refresh token could have renewed it.
   if (response.status === 401) {
     const renewed = await refreshAuthSession();
     if (renewed) {
@@ -70,52 +114,101 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const body = (await response.json().catch(() => null)) as Envelope<T> | null;
 
   if (!response.ok || !body?.success || !body?.data) {
-    throw new Error(
-      `${body?.error?.message || 'Request failed'} (HTTP ${response.status})`
-    );
+    throw new Error(`${body?.error?.message || 'Request failed'} (HTTP ${response.status})`);
   }
   return body.data;
 }
 
+export async function fetchBillingCatalog(): Promise<{
+  plans: PlanRow[];
+  gateways: GatewayAvailability;
+}> {
+  const data = await call<{ plans: PlanRow[]; gateways?: GatewayAvailability }>('/plans');
+  return {
+    plans: data.plans,
+    gateways: data.gateways ?? { razorpay: false, zoho: false },
+  };
+}
+
 export async function fetchBillingPlans(): Promise<PlanRow[]> {
-  const data = await call<{ plans: PlanRow[] }>('/plans');
-  return data.plans;
+  const { plans } = await fetchBillingCatalog();
+  return plans;
 }
 
-export async function fetchBillingProducts(): Promise<ProductRow[]> {
-  const data = await call<{ products: ProductRow[] }>('/billing/products');
-  return data.products;
+export async function fetchBillingProducts(): Promise<{
+  products: ProductRow[];
+  gateways: GatewayAvailability;
+}> {
+  const data = await call<{ products: ProductRow[]; gateways?: GatewayAvailability }>(
+    '/billing/products'
+  );
+  return {
+    products: data.products,
+    gateways: data.gateways ?? { razorpay: false, zoho: false },
+  };
 }
 
-export async function createReportOrder(productCode: string): Promise<CreatedOrder> {
-  return call<CreatedOrder>('/billing/checkout', {
+export const createReportOrder = (productCode: string) =>
+  call<CreatedOrder>('/billing/checkout', {
     method: 'POST',
     body: JSON.stringify({ productCode }),
   });
-}
 
-/**
- * The number of billing cycles is decided on the server from the plan's own
- * period (monthly → 12, quarterly → 4, yearly → 1), so a yearly plan is not
- * silently charged as twelve monthly cycles.
- */
-export async function startPlanSubscription(planCode: string): Promise<CreatedSubscription> {
-  return call<CreatedSubscription>('/billing/subscribe', {
+export const startPlanSubscription = (planCode: string) =>
+  call<CreatedSubscription>('/billing/subscribe', {
     method: 'POST',
     body: JSON.stringify({ planCode }),
   });
-}
 
-export async function confirmReportPayment(payload: {
+export const confirmReportPayment = (payload: {
   razorpayOrderId: string;
   razorpayPaymentId: string;
   razorpaySignature: string;
-}): Promise<{ orderRef: string; productCode: string }> {
-  return call<{ orderRef: string; productCode: string }>('/billing/verify', {
+}) =>
+  call<{ orderRef: string; productCode: string }>('/billing/verify', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
-}
+
+export const confirmSubscriptionPayment = (payload: {
+  razorpayPaymentId: string;
+  razorpaySubscriptionId: string;
+  razorpaySignature: string;
+}) =>
+  call<{ subscriptionId: string; planCode: string; status: string }>('/billing/subscribe/verify', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+
+export const startZohoPlanSubscription = (planCode: string) =>
+  call<ZohoCreatedSession>('/billing/zoho/subscribe', {
+    method: 'POST',
+    body: JSON.stringify({ planCode }),
+  });
+
+export const createZohoReportOrder = (productCode: string) =>
+  call<ZohoCreatedSession>('/billing/zoho/checkout', {
+    method: 'POST',
+    body: JSON.stringify({ productCode }),
+  });
+
+export const confirmZohoPayment = (payload: {
+  paymentId: string;
+  paymentSessionId: string;
+  signature: string;
+}) =>
+  call<{ kind: string; code: string; planActivated: boolean }>('/billing/zoho/verify', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+
+export const fetchBillingStatus = () => call<UserBillingStatus>('/billing/status');
+
+export const cancelMySubscription = (subscriptionId: string) =>
+  call<{ id: string; status: string; cancelAtPeriodEnd: boolean }>(
+    `/billing/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`,
+    { method: 'POST' }
+  );
 
 export interface RazorpayCheckout {
   open(): void;
@@ -128,7 +221,7 @@ interface RazorpayWindow extends Window {
 
 let checkoutScriptPromise: Promise<boolean> | null = null;
 
-/** Loads checkout.js once; repeated calls reuse the same promise and tag. */
+/** Loads Razorpay checkout.js once; repeated calls reuse the same promise. */
 export function loadRazorpayScript(): Promise<boolean> {
   if (typeof window === 'undefined') return Promise.resolve(false);
   const host = window as RazorpayWindow;
@@ -150,7 +243,7 @@ export function loadRazorpayScript(): Promise<boolean> {
   return checkoutScriptPromise;
 }
 
-/** Opens Razorpay Checkout for a created order and resolves with the result. */
+/** Opens Razorpay Checkout for a one-time report order. */
 export async function openRazorpayCheckout(
   order: CreatedOrder,
   customer: { name?: string; email?: string; contact?: string }
@@ -158,8 +251,7 @@ export async function openRazorpayCheckout(
   const ready = await loadRazorpayScript();
   if (!ready) throw new Error('Payment window could not be loaded');
 
-  const host = window as RazorpayWindow;
-  const Checkout = host.Razorpay;
+  const Checkout = (window as RazorpayWindow).Razorpay;
   if (!Checkout) throw new Error('Payment window could not be loaded');
 
   return new Promise((resolve, reject) => {
@@ -180,7 +272,46 @@ export async function openRazorpayCheckout(
         });
       },
       modal: {
-        ondismiss: () => reject(new Error('Payment window closed before completion')),
+        ondismiss: () => reject(new Error('भुगतान विंडो पूरी होने से पहले बंद कर दी गई')),
+      },
+    });
+    instance.open();
+  });
+}
+
+/** Opens Razorpay Checkout in-app for a recurring subscription. */
+export async function openRazorpaySubscriptionCheckout(
+  subscription: CreatedSubscription,
+  customer: { name?: string; email?: string; contact?: string }
+): Promise<{
+  razorpayPaymentId: string;
+  razorpaySubscriptionId: string;
+  razorpaySignature: string;
+}> {
+  const ready = await loadRazorpayScript();
+  if (!ready) throw new Error('Razorpay Checkout लोड नहीं हो सका');
+
+  const Checkout = (window as RazorpayWindow).Razorpay;
+  if (!Checkout) throw new Error('Razorpay Checkout उपलब्ध नहीं है');
+
+  return new Promise((resolve, reject) => {
+    const instance = new Checkout({
+      key: subscription.keyId,
+      subscription_id: subscription.razorpaySubscriptionId,
+      name: 'NASVEN Jyotish',
+      description: subscription.description || `Jyotish ${subscription.planName || subscription.planCode}`,
+      prefill: customer,
+      theme: { color: '#f59e0b' },
+      handler: (response: Record<string, string>) => {
+        resolve({
+          razorpayPaymentId: response.razorpay_payment_id,
+          razorpaySubscriptionId:
+            response.razorpay_subscription_id || subscription.razorpaySubscriptionId,
+          razorpaySignature: response.razorpay_signature,
+        });
+      },
+      modal: {
+        ondismiss: () => reject(new Error('भुगतान विंडो पूरी होने से पहले बंद कर दी गई')),
       },
     });
     instance.open();

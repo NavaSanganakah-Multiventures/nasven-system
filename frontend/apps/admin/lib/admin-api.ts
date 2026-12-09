@@ -502,4 +502,44 @@ export const adminApi = {
     });
     return res.json();
   },
+
+  async getPaymentsOverview(token: string): Promise<{ success: boolean; data?: AdminPaymentsOverview; error?: any }> {
+    const res = await adminFetch(`${BASE_URL}/payments/admin/overview`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.json();
+  },
+
+  async syncRazorpayPlans(token: string): Promise<{ success: boolean; data?: { pushed: number; pulled: number; updated: number; skipped: number; errors: string[] }; error?: any }> {
+    const res = await adminFetch(`${BASE_URL}/payments/admin/plans/sync`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.json();
+  },
 };
+
+export interface AdminPaymentsOverview {
+  gateways: { razorpay: boolean; zoho: boolean; zohoEnv: string };
+  razorpayPlans: Array<{
+    plan_code: string;
+    name: string;
+    amount_paise: number | string;
+    currency: string;
+    period: string;
+    interval_count: number;
+    razorpay_plan_id: string | null;
+    status: string;
+    synced_at: string | null;
+  }>;
+  subscriptions: Array<{
+    id: string;
+    email: string | null;
+    plan_code: string;
+    status: string;
+    gateway: string;
+    current_end: string | null;
+    cancel_at_period_end: boolean;
+    created_at: string;
+  }>;
+}

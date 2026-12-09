@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { listPlans } from '@/lib/tools';
 import type { PlanRow } from '@/lib/types';
@@ -11,14 +11,16 @@ import { SectionHeading } from '@/components/ui/SectionHeading';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/lib/cn';
 
+type HomePlanRow = PlanRow & { period?: string | null };
+
 export default function PlansSection() {
-  const [plans, setPlans] = useState<PlanRow[] | null>(null);
+  const [plans, setPlans] = useState<HomePlanRow[] | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     listPlans()
       .then((res) => {
-        if (!cancelled) setPlans(res.success && res.data ? res.data.plans : []);
+        if (!cancelled) setPlans(res.success && res.data ? (res.data.plans as HomePlanRow[]) : []);
       })
       .catch(() => {
         if (!cancelled) setPlans([]);
@@ -28,19 +30,31 @@ export default function PlansSection() {
     };
   }, []);
 
-  if (plans !== null && plans.length === 0) return null;
+  const uniquePlans = useMemo(() => {
+    if (!plans) return null;
+    const byName = new Map<string, HomePlanRow>();
+    for (const row of plans) {
+      const existing = byName.get(row.name);
+      if (!existing || row.period === 'monthly') {
+        byName.set(row.name, row);
+      }
+    }
+    return Array.from(byName.values());
+  }, [plans]);
+
+  if (uniquePlans !== null && uniquePlans.length === 0) return null;
 
   return (
     <section aria-labelledby="plans-heading" className="space-y-6">
       <SectionHeading
         eyebrow="सदस्यता"
         title={<span id="plans-heading">योजनाएँ व सदस्यता</span>}
-        description="विद्यार्थियों, जिज्ञासुओं व पेशेवर ज्योतिषाचार्यों के लिए पारदर्शी योजनाएँ।"
+        description="विद्यार्थियों, जिज्ञासुओं व पेशेवर ज्योतिषाचार्यों के लिए Razorpay व Zoho Payments समर्थित पारदर्शी योजनाएँ।"
       />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {plans === null
-          ? [0, 1, 2].map((index) => (
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {uniquePlans === null
+          ? [0, 1, 2, 3].map((index) => (
               <Card key={index} className="space-y-3">
                 <Skeleton className="h-5 w-24" />
                 <Skeleton className="h-8 w-28" />
@@ -49,8 +63,8 @@ export default function PlansSection() {
                 <Skeleton className="h-10 w-full" />
               </Card>
             ))
-          : plans.map((plan) => {
-              const featured = plan.name === 'pro';
+          : uniquePlans.map((plan) => {
+              const featured = plan.name === 'pro' || plan.name === 'acharya';
               return (
                 <Card
                   key={plan.name}
@@ -61,7 +75,9 @@ export default function PlansSection() {
                 >
                   <div className="flex items-center justify-center gap-2">
                     <h3 className="text-lg font-bold capitalize text-foreground">{plan.name}</h3>
-                    {featured ? <Badge tone="accent">लोकप्रिय</Badge> : null}
+                    {plan.name === 'acharya' ? (
+                      <Badge tone="accent">लोकप्रिय</Badge>
+                    ) : null}
                   </div>
                   <p className="text-2xl font-extrabold text-accent">
                     {Number(plan.price_inr) < 0
@@ -93,7 +109,7 @@ export default function PlansSection() {
                       buttonVariants({ variant: featured ? 'primary' : 'secondary', size: 'sm' })
                     )}
                   >
-                    {plan.name === 'free' ? 'निःशुल्क जुड़ें' : 'योजना चुनें →'}
+                    {plan.name === 'free' ? 'निःशुल्क जुड़ें' : 'सदस्यता चुनें →'}
                   </Link>
                 </Card>
               );

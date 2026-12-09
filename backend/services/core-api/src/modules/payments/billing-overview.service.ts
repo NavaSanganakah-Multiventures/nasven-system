@@ -1,0 +1,169 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Subscription verification, cancellation & dual-gateway billing status read models.
+ */
+
+import { db } from '../../core/db/pool';
+import { env } from '../../core/config/env';
+import { hmacSha256Hex, signaturesMatch } from './payment-crypto';
+import { recordBillingReceipt } from './billing-receipt';
+import { grantPlanToUser } from './entitlement.service';
+import { razorpay, razorpayConfigured } from './razorpay.client';
+import { zohoConfigured } from './zoho.client';
+
+function toTimestamp(value: unknown): string | null {
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  return new Date(seconds * 1000).toISOString();
+}
+
+export async function verifySubscriptionCheckout(input: {
+  userId: string;
+  orgId?: string | null;
+  razorpayPaymentId: string;
+  razorpaySubscriptionId: string;
+  razorpaySignature: string;
+}): Promise<{ subscriptionId: string; planCode: string; status: string }> {
+  if (!razorpayConfigured()) throw new Error('Razorpay is not configured');
+
+  const expected = await hmacSha256Hex(
+    env.RAZORPAY_KEY_SECRET,
+    `${input.razorpayPaymentId}|${input.razorpaySubscriptionId}`
+  );
+  if (!signaturesMatch(expected, input.razorpaySignature)) {
+    throw new Error('Invalid subscription payment signature');
+  }
+
+  const localRes = await db.query(
+    `SELECT s.id, s.org_id, s.plan_code, p.name AS plan_name, p.amount_paise, p.currency
+       FROM razorpay_subscriptions s
+       LEFT JOIN razorpay_plans p ON p.plan_code = s.plan_code
+      WHERE s.razorpay_subscription_id = $1 AND s.user_id = $2
+      LIMIT 1`,
+    [input.razorpaySubscriptionId, input.userId]
+  );
+  const local = localRes.rows[0];
+  if (!local) throw new Error('Subscription not found for this account');
+
+  const remote = await razorpay.fetchSubscription(input.razorpaySubscriptionId).catch(() => null);
+  const currentStart = toTimestamp(remote?.current_start) ?? new Date().toISOString();
+  const currentEnd = toTimestamp(remote?.current_end);
+
+  await db.query(
+    `UPDATE razorpay_subscriptions
+        SET status = 'ACTIVE',
+            paid_count = GREATEST(paid_count, COALESCE($2, 1)),
+            last_payment_id = $3,
+            current_start = COALESCE($4, current_start),
+            current_end = COALESCE($5, current_end),
+            updated_at = CURRENT_TIMESTAMP
+      WHERE id = $1`,
+    [local.id, remote?.paid_count ?? 1, input.razorpayPaymentId, currentStart, currentEnd]
+  );
+
+  await grantPlanToUser(input.userId, String(local.plan_code));
+  void recordBillingReceipt({
+    userId: input.userId,
+    orgId: (local.org_id as string | null) ?? input.orgId ?? null,
+    sourceModule: 'astrology_subscription',
+    sourceRefId: String(local.id),
+    itemName: `Astrology ${String(local.plan_name || local.plan_code)}`,
+    amountPaise: Number(local.amount_paise || 0),
+    currency: String(local.currency || 'INR'),
+    paymentMethod: 'RAZORPAY',
+  });
+
+  return { subscriptionId: String(local.id), planCode: String(local.plan_code), status: 'ACTIVE' };
+}
+
+export async function cancelUserSubscription(userId: string, idOrExternalId: string) {
+  const res = await db.query(
+    `SELECT id, razorpay_subscription_id, gateway, status
+       FROM razorpay_subscriptions
+      WHERE user_id = $1 AND (id::text = $2 OR razorpay_subscription_id = $2)
+      LIMIT 1`,
+    [userId, idOrExternalId]
+  );
+  const row = res.rows[0];
+  if (!row) throw new Error('Subscription not found');
+  if (row.status === 'CANCELLED') {
+    return { id: String(row.id), status: 'CANCELLED', cancelAtPeriodEnd: true };
+  }
+
+  if (row.gateway === 'RAZORPAY' && razorpayConfigured()) {
+    await razorpay.cancelSubscription(String(row.razorpay_subscription_id), true);
+  }
+
+  await db.query(
+    `UPDATE razorpay_subscriptions SET cancel_at_period_end = TRUE, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
+    [row.id]
+  );
+  return { id: String(row.id), status: String(row.status), cancelAtPeriodEnd: true };
+}
+
+export async function getUserBillingOverview(userId: string) {
+  const subsRes = await db.query(
+    `SELECT s.id, s.plan_code, s.status, s.gateway, s.paid_count, s.total_count,
+            s.current_start, s.current_end, s.cancel_at_period_end, s.created_at,
+            p.name AS plan_name, p.period, p.amount_paise, p.currency
+       FROM razorpay_subscriptions s
+       LEFT JOIN razorpay_plans p ON p.plan_code = s.plan_code
+      WHERE s.user_id = $1
+      ORDER BY s.created_at DESC
+      LIMIT 10`,
+    [userId]
+  );
+
+  const zohoRes = await db.query(
+    `SELECT id, product_kind, product_ref, plan_code, amount_paise, currency, status, zoho_payment_id, created_at
+       FROM zoho_payment_sessions
+      WHERE user_id = $1 AND status = 'PAID'
+      ORDER BY created_at DESC LIMIT 10`,
+    [userId]
+  );
+
+  const rzpOrdersRes = await db.query(
+    `SELECT id, product_kind, product_ref, plan_code, amount_paise, currency, status, razorpay_order_id, created_at
+       FROM razorpay_orders
+      WHERE user_id = $1 AND status = 'PAID'
+      ORDER BY created_at DESC LIMIT 10`,
+    [userId]
+  );
+
+  return {
+    gateways: { razorpay: razorpayConfigured(), zoho: zohoConfigured() },
+    subscriptions: subsRes.rows,
+    recentPayments: [
+      ...rzpOrdersRes.rows.map((r) => ({ ...r, gateway: 'RAZORPAY' })),
+      ...zohoRes.rows.map((z) => ({ ...z, gateway: 'ZOHO' })),
+    ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, 12),
+  };
+}
+
+export async function getAdminPaymentsOverview() {
+  const [plansRes, subsRes] = await Promise.all([
+    db.query(
+      `SELECT plan_code, name, amount_paise, currency, period, interval_count, razorpay_plan_id, status, synced_at
+         FROM razorpay_plans
+        ORDER BY amount_paise ASC`
+    ),
+    db.query(
+      `SELECT s.id, s.user_id, u.email, s.plan_code, s.status, s.gateway, s.current_end,
+              s.cancel_at_period_end, s.created_at
+         FROM razorpay_subscriptions s
+         LEFT JOIN users u ON u.id = s.user_id
+        ORDER BY s.created_at DESC
+        LIMIT 25`
+    ),
+  ]);
+
+  return {
+    gateways: {
+      razorpay: razorpayConfigured(),
+      zoho: zohoConfigured(),
+      zohoEnv: env.ZOHO_PAYMENTS_ENV,
+    },
+    razorpayPlans: plansRes.rows,
+    subscriptions: subsRes.rows,
+  };
+}

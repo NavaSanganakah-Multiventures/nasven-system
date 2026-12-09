@@ -38,6 +38,13 @@ export const WORKER_RUNTIME_SECRET_KEYS = [
   'RAZORPAY_KEY_ID',
   'RAZORPAY_KEY_SECRET',
   'RAZORPAY_WEBHOOK_SECRET',
+  'ZOHO_PAYMENTS_ACCOUNT_ID',
+  'ZOHO_PAYMENTS_API_KEY',
+  'ZOHO_PAYMENTS_SIGNING_KEY',
+  'ZOHO_PAYMENTS_WEBHOOK_SECRET',
+  'ZOHO_PAYMENTS_CLIENT_ID',
+  'ZOHO_PAYMENTS_CLIENT_SECRET',
+  'ZOHO_PAYMENTS_REFRESH_TOKEN',
 ] as const;
 
 /** CI/VPS-only secrets forbidden in both Worker `vars` and Worker secret bindings (docs/secrets.md). */

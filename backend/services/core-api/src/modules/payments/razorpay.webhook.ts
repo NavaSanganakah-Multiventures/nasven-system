@@ -15,6 +15,7 @@
 
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
+import { hmacSha256Hex, signaturesMatch } from './payment-crypto';
 import { applySubscriptionEvent } from './subscription.service';
 
 export interface WebhookOutcome {
@@ -22,30 +23,6 @@ export interface WebhookOutcome {
   duplicate: boolean;
   handled: string;
   reason?: string;
-}
-
-async function hmacSha256Hex(secret: string, message: string): Promise<string> {
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    'raw',
-    encoder.encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign']
-  );
-  const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(message));
-  return [...new Uint8Array(signature)]
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
-}
-
-function signaturesMatch(expected: string, received: string): boolean {
-  if (expected.length !== received.length) return false;
-  let diff = 0;
-  for (let i = 0; i < expected.length; i += 1) {
-    diff |= expected.charCodeAt(i) ^ received.charCodeAt(i);
-  }
-  return diff === 0;
 }
 
 interface RazorpayPaymentEntity {

@@ -334,6 +334,9 @@ CREATE TABLE IF NOT EXISTS razorpay_subscriptions (
     current_start TIMESTAMPTZ,
     current_end TIMESTAMPTZ,
     short_url TEXT,
+    gateway VARCHAR(20) NOT NULL DEFAULT 'RAZORPAY',
+    last_payment_id VARCHAR(80),
+    cancel_at_period_end BOOLEAN NOT NULL DEFAULT FALSE,
     notes JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -367,6 +370,7 @@ CREATE TABLE IF NOT EXISTS astrology_plans (
 INSERT INTO astrology_plans (name, dashboard_limit, api_limit, price_inr) VALUES
     ('free', 100, 50, 0),
     ('pro', 1000, 5000, 999),
+    ('acharya', 5000, 25000, 1999),
     ('enterprise', 100000, 1000000, -1)
 ON CONFLICT (name) DO NOTHING;
 
@@ -543,3 +547,37 @@ CREATE INDEX IF NOT EXISTS idx_oauth_codes_client
 
 CREATE INDEX IF NOT EXISTS idx_oauth_codes_expiry
     ON oauth_authorization_codes (expires_at);
+
+-- ==============================================================================
+-- Zoho Payments Sessions & Webhooks (migration 0067)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS zoho_payment_sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    product_kind VARCHAR(40) NOT NULL,
+    product_ref VARCHAR(120),
+    plan_code VARCHAR(60),
+    amount_paise BIGINT NOT NULL CHECK (amount_paise >= 100),
+    currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+    reference_number VARCHAR(80) NOT NULL UNIQUE,
+    zoho_session_id VARCHAR(120) UNIQUE,
+    zoho_payment_id VARCHAR(120) UNIQUE,
+    status VARCHAR(30) NOT NULL DEFAULT 'CREATED'
+        CHECK (status IN ('CREATED', 'PENDING', 'PAID', 'FAILED', 'EXPIRED', 'REFUNDED')),
+    notes JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS zoho_webhook_events (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    event_id VARCHAR(120) NOT NULL UNIQUE,
+    event_type VARCHAR(80) NOT NULL,
+    signature_valid BOOLEAN NOT NULL DEFAULT false,
+    processed BOOLEAN NOT NULL DEFAULT false,
+    error TEXT,
+    payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+    received_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    processed_at TIMESTAMPTZ
+);

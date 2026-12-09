@@ -640,3 +640,46 @@ Allows both unauthenticated visitors (guests) and signed-in portal users to book
   - **Response (`200 OK`):** `{ "success": true, "message": "कुंडली हटाई गई (Kundli deleted successfully)", "data": { "id": "uuid" } }`
   - **Errors:** `400 INVALID_ID`, `401 UNAUTHORIZED`, `404 NOT_FOUND`
 - **`POST /varga` coordinate normalization:** Accepts either `{ lat, lon }` or `{ latitude, longitude }` alongside `{ year, month, day, hour, minute, timezoneOffset, method }`.
+
+---
+
+## 7. Dual-Gateway Billing & Subscriptions (`Razorpay` + `Zoho Payments`)
+
+All recurring astrology subscriptions (`pro` ₹999/mo or ₹9,990/yr, `acharya` ₹1,999/mo or ₹19,990/yr) and one-time report purchases authenticate via the OIDC Bearer JWT (`astrologyUserMiddleware`), enforce DB-backed prices (`razorpay_plans` / `payment_products`), and record GST receipts in `billing_invoices`.
+
+### `GET /plans`
+- **Auth:** Public
+- **Response (`200 OK`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "plans": [
+        { "name": "free", "dashboard_limit": 100, "api_limit": 50, "amount_paise": "0", "plan_code": null, "period": null, "razorpay_synced": false, "purchasable": false },
+        { "name": "pro", "dashboard_limit": 1000, "api_limit": 5000, "amount_paise": "99900", "plan_code": "astrology_pro_monthly", "period": "monthly", "razorpay_synced": true, "purchasable": true }
+      ],
+      "gateways": { "razorpay": true, "zoho": true }
+    }
+  }
+  ```
+
+### `POST /billing/subscribe` & `POST /billing/subscribe/verify` (Razorpay In-App Subscription)
+- **Auth:** `Authorization: Bearer <access_token>`
+- **Create Body:** `{ "planCode": "astrology_pro_monthly" }` -> `201 Created`: `{ "success": true, "data": { "planCode": "...", "razorpaySubscriptionId": "sub_...", "shortUrl": "...", "keyId": "rzp_...", "amountPaise": 99900, "currency": "INR" } }`
+- **Verify Body:** `{ "razorpayPaymentId": "pay_...", "razorpaySubscriptionId": "sub_...", "razorpaySignature": "..." }` -> `200 OK`: verifies HMAC-SHA256 `${paymentId}|${subscriptionId}`, marks subscription `ACTIVE`, upgrades `astrology_api_keys.plan_type`, and logs a GST receipt.
+
+### `POST /billing/zoho/subscribe`, `POST /billing/zoho/checkout` & `POST /billing/zoho/verify` (Zoho Payments Widget)
+- **Auth:** `Authorization: Bearer <access_token>`
+- **Create Plan Session Body:** `{ "planCode": "astrology_acharya_yearly" }` -> `201 Created`: `{ "success": true, "data": { "gateway": "ZOHO", "paymentSessionId": "...", "accountId": "...", "apiKey": "...", "amountInr": "19990.00", "currency": "INR", "isTestMode": false } }`
+- **Verify Body:** `{ "paymentId": "...", "paymentSessionId": "...", "signature": "..." }` -> `200 OK`: verifies HMAC-SHA256 `${paymentId}|${paymentSessionId}`, activates subscription/order immediately, upgrades `astrology_api_keys.plan_type`, and records GST invoice.
+
+### `GET /billing/status` & `POST /billing/subscriptions/:id/cancel`
+- **Auth:** `Authorization: Bearer <access_token>`
+- **`GET /billing/status`:** Returns `{ "success": true, "data": { "gateways": { "razorpay": true, "zoho": true }, "subscriptions": [...], "recentPayments": [...] } }`.
+- **`POST /billing/subscriptions/:id/cancel`:** Schedules period-end cancellation (`cancel_at_period_end = true` + Razorpay `/subscriptions/:id/cancel`) while preserving benefits until `current_end`.
+
+### Webhooks (`/api/v1/payments/*`)
+- **`POST /api/v1/payments/webhook/razorpay`** (`x-razorpay-signature`): Handles `payment.*`, `order.paid`, and `subscription.*` events idempotently via `razorpay_webhook_events`.
+- **`POST /api/v1/payments/webhook/zoho`** (`x-zoho-webhook-signature` `t=...,v=...`): Verifies HMAC-SHA256 over `${t}.${rawBody}`, enforces idempotency via `zoho_webhook_events`, and activates paid sessions (`payment.succeeded` / `payment_session.paid`).
+- **`GET /api/v1/payments/admin/overview`** & **`POST /api/v1/payments/admin/plans/sync`** (Superadmin JWT): Inspects Razorpay/Zoho configuration & syncs local `razorpay_plans` with Razorpay Dashboard.
+

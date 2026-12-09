@@ -1,16 +1,18 @@
 'use client';
 
-// Public pricing page: plans (recurring) and reports (one-time).
-// Prices come from the database via /api/v1/astrology/plans and
-// /api/v1/astrology/billing/products — nothing is hardcoded here.
+// Public pricing page: plans (Monthly/Yearly recurring via Razorpay & Zoho Payments)
+// and one-time PDF reports. All prices come dynamically from PostgreSQL.
 
-import { useEffect, useState } from 'react';
-import { Sparkles, FileText, ShieldCheck } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { Sparkles, FileText, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { CheckoutButton } from '../../components/checkout-button';
 import ResearchOutputNotice from '../../components/ResearchOutputNotice';
+import { useAuth } from '../../components/AuthProvider';
 import {
-  fetchBillingPlans,
+  fetchBillingCatalog,
   fetchBillingProducts,
+  type GatewayAvailability,
   type PlanRow,
   type ProductRow,
 } from '../../lib/billing';
@@ -25,14 +27,17 @@ const LEGAL_LINKS = [
   { href: `${LEGAL_BASE}/contact`, label: 'संपर्क करें (Contact)' },
 ];
 
+const PLAN_TITLES: Record<string, string> = {
+  free: 'वैदिक निःशुल्क (Free)',
+  pro: 'ज्योतिष प्रो (Pro)',
+  acharya: 'ज्योतिष आचार्य (Acharya)',
+  enterprise: 'एंटरप्राइज़ (Enterprise)',
+};
+
 function rupees(paise: number): string {
   return `₹${(paise / 100).toLocaleString('en-IN')}`;
 }
 
-/**
- * `period` is null in the database for plans that have no billing cycle yet.
- * Printing "प्रति माह" for those invented a monthly price that did not exist.
- */
 function periodLabel(period: string | null): string | null {
   if (!period) return null;
   const p = period.toLowerCase();
@@ -44,30 +49,32 @@ function periodLabel(period: string | null): string | null {
   return period;
 }
 
-function planPrice(plan: PlanRow): { amount: number; custom: boolean } {
+function planPrice(plan: PlanRow): { amount: number; custom: boolean; isFree: boolean } {
   const amount = Number(plan.amount_paise);
-  // A negative amount is the backend's "contact us / custom" marker, not -₹1.
-  return { amount: Number.isFinite(amount) ? amount : 0, custom: !Number.isFinite(amount) || amount < 0 };
+  const safe = Number.isFinite(amount) ? amount : 0;
+  return { amount: safe, custom: safe < 0, isFree: safe === 0 };
 }
 
 export default function PricingPage() {
+  const { user, isLoggedIn } = useAuth();
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [products, setProducts] = useState<ProductRow[]>([]);
+  const [gateways, setGateways] = useState<GatewayAvailability>({ razorpay: false, zoho: false });
+  const [cycle, setCycle] = useState<'monthly' | 'yearly'>('monthly');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
 
-    Promise.all([fetchBillingPlans(), fetchBillingProducts()])
-      .then(([planRows, productRows]) => {
+    Promise.all([fetchBillingCatalog(), fetchBillingProducts()])
+      .then(([catalog, productData]) => {
         if (cancelled) return;
-        setPlans(planRows);
-        setProducts(productRows);
+        setPlans(catalog.plans);
+        setGateways(catalog.gateways);
+        setProducts(productData.products);
       })
       .catch((err: Error) => {
-        // The billing client throws the backend sentence + HTTP status; that
-        // English string must not become the pricing page's error banner.
         console.error('[astrology] pricing load failed', err);
         if (!cancelled) setError('योजनाएँ अभी लोड नहीं हो सकीं। कृपया पृष्ठ पुनः लोड करें।');
       })
@@ -80,6 +87,23 @@ export default function PricingPage() {
     };
   }, []);
 
+  const visiblePlans = useMemo(() => {
+    const byTier = new Map<string, PlanRow>();
+    for (const p of plans) {
+      const rowPeriod = p.period?.toLowerCase();
+      if (!rowPeriod) {
+        if (!byTier.has(p.name)) byTier.set(p.name, p);
+        continue;
+      }
+      if (rowPeriod === cycle || !byTier.has(p.name)) {
+        byTier.set(p.name, p);
+      }
+    }
+    return Array.from(byTier.values()).sort((a, b) => Number(a.amount_paise) - Number(b.amount_paise));
+  }, [plans, cycle]);
+
+  const hasYearlyOptions = plans.some((p) => p.period?.toLowerCase() === 'yearly');
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 space-y-12 text-white">
       <section className="rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-500/10 via-slate-900/80 to-slate-950 p-6 sm:p-8 space-y-3">
@@ -88,14 +112,15 @@ export default function PricingPage() {
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold text-white">योजनाएँ एवं सम्पूर्ण जन्मपत्रिका रिपोर्ट</h1>
         <p className="max-w-3xl text-xs sm:text-sm leading-relaxed text-slate-300">
-          सभी डिजिटल रिपोर्ट और सदस्यता सेवाएँ इसी पोर्टल के माध्यम से तुरंत प्रदान की जाती हैं। सभी राशियाँ भारतीय रुपये (₹) में हैं और चालान के अनुसार लागू GST शामिल है।
+          सभी डिजिटल रिपोर्ट और सदस्यता सेवाएँ इसी पोर्टल पर ऐप के अंदर सुरक्षित Razorpay और Zoho Payments के माध्यम से तुरंत सक्रिय होती हैं। सभी राशियाँ भारतीय रुपये (₹) में हैं।
         </p>
-        <div className="pt-2 flex flex-wrap gap-3 text-xs text-slate-300">
+        <div className="pt-2 flex flex-wrap items-center gap-3 text-xs text-slate-300">
           <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-1.5">
-            <ShieldCheck className="h-3.5 w-3.5 text-amber-400" /> सुरक्षित ऑनलाइन भुगतान
+            <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
+            गेटवे: Razorpay {gateways.razorpay ? '✓' : '·'} | Zoho Payments {gateways.zoho ? '✓' : '·'}
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-1.5">
-            <FileText className="h-3.5 w-3.5 text-amber-400" /> तुरंत PDF एवं API एक्सेस
+            <FileText className="h-3.5 w-3.5 text-amber-400" /> तुरंत कोटा एवं API अनलॉक
           </span>
         </div>
       </section>
@@ -107,51 +132,117 @@ export default function PricingPage() {
         </p>
       )}
 
-      {plans.length > 0 && (
+      {visiblePlans.length > 0 && (
         <section className="space-y-5">
-          <h2 className="text-xl sm:text-2xl font-bold text-white">मासिक एवं वार्षिक सदस्यता योजनाएँ</h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {plans.map((plan) => {
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h2 className="text-xl sm:text-2xl font-bold text-white">मासिक एवं वार्षिक सदस्यता योजनाएँ</h2>
+            {hasYearlyOptions && (
+              <div className="inline-flex rounded-xl border border-slate-800 bg-slate-950/80 p-1">
+                <button
+                  type="button"
+                  onClick={() => setCycle('monthly')}
+                  className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    cycle === 'monthly' ? 'bg-amber-500 text-black' : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  मासिक (Monthly)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCycle('yearly')}
+                  className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    cycle === 'yearly' ? 'bg-amber-500 text-black' : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  वार्षिक (2 माह बचत)
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {visiblePlans.map((plan) => {
               const price = planPrice(plan);
               const period = periodLabel(plan.period);
+              const isCurrent = isLoggedIn && user?.plan?.toLowerCase() === plan.name.toLowerCase();
+              const isPopular = plan.name === 'pro' || plan.name === 'acharya';
+
               return (
-              <article
-                key={plan.name}
-                className={`card-vedic p-6 flex flex-col justify-between space-y-4 ${
-                  plan.name === 'pro' ? 'border-amber-500/50 glow-amber-sm' : ''
-                }`}
-              >
-                <div className="space-y-2">
-                  <h3 className="text-lg font-bold capitalize text-white">{plan.name}</h3>
-                  <p className="text-2xl font-extrabold text-amber-400">
-                    {price.custom ? 'कस्टम' : rupees(price.amount)}
-                  </p>
-                  <p className="text-xs text-slate-400">
-                    {period ? `प्रति ${period} · ` : ''}डैशबोर्ड{' '}
-                    {plan.dashboard_limit.toLocaleString('hi-IN')} · API{' '}
-                    {plan.api_limit.toLocaleString('hi-IN')}
-                  </p>
-                </div>
-                <div>
-                  {price.custom ? (
-                    <p className="text-xs text-slate-500">
-                      कस्टम योजना —{' '}
+                <article
+                  key={`${plan.name}-${plan.plan_code ?? 'base'}`}
+                  className={`card-vedic p-6 flex flex-col justify-between space-y-5 ${
+                    plan.name === 'acharya'
+                      ? 'border-amber-400/60 glow-amber-sm'
+                      : isPopular
+                        ? 'border-amber-500/40'
+                        : ''
+                  }`}
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-base font-bold text-white">
+                        {PLAN_TITLES[plan.name] || plan.name}
+                      </h3>
+                      {isCurrent ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                          <CheckCircle2 className="h-3 w-3" /> सक्रिय
+                        </span>
+                      ) : plan.name === 'acharya' ? (
+                        <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                          श्रेष्ठ
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="text-2xl font-extrabold text-amber-400">
+                      {price.custom ? 'कस्टम' : price.isFree ? 'निःशुल्क' : rupees(price.amount)}
+                      {period && !price.custom && !price.isFree ? (
+                        <span className="text-xs font-normal text-slate-400"> / {period}</span>
+                      ) : null}
+                    </p>
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      डैशबोर्ड: <strong className="text-slate-200">{plan.dashboard_limit.toLocaleString('hi-IN')}</strong>/माह
+                      <br />
+                      API कॉल: <strong className="text-slate-200">{plan.api_limit.toLocaleString('hi-IN')}</strong>/माह
+                    </p>
+                  </div>
+
+                  <div>
+                    {isCurrent ? (
+                      <Link
+                        href="/dashboard"
+                        className="block w-full rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-center text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
+                      >
+                        डैशबोर्ड देखें →
+                      </Link>
+                    ) : price.custom ? (
                       <a
                         href={`${LEGAL_BASE}/contact`}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-amber-400 hover:underline"
+                        className="block w-full rounded-lg border border-slate-700 px-4 py-2 text-center text-xs font-semibold text-amber-300 hover:border-amber-400"
                       >
-                        हमसे संपर्क करें
+                        संपर्क करें →
                       </a>
-                    </p>
-                  ) : plan.plan_code && plan.purchasable ? (
-                    <CheckoutButton kind="plan" code={plan.plan_code} label="सदस्यता लें →" />
-                  ) : (
-                    <p className="text-xs text-slate-500">ऑनलाइन भुगतान के लिए अभी उपलब्ध नहीं।</p>
-                  )}
-                </div>
-              </article>
+                    ) : price.isFree ? (
+                      <Link
+                        href={isLoggedIn ? '/dashboard' : '/login?next=/dashboard'}
+                        className="block w-full rounded-lg border border-slate-700 px-4 py-2 text-center text-xs font-semibold text-slate-200 hover:border-amber-500"
+                      >
+                        {isLoggedIn ? 'डैशबोर्ड पर जाएँ' : 'निःशुल्क शुरू करें →'}
+                      </Link>
+                    ) : plan.plan_code ? (
+                      <CheckoutButton
+                        kind="plan"
+                        code={plan.plan_code}
+                        gateways={gateways}
+                        razorpaySynced={Boolean(plan.razorpay_synced)}
+                        label="सदस्यता लें →"
+                      />
+                    ) : (
+                      <p className="text-xs text-slate-500">ऑनलाइन भुगतान के लिए शीघ्र उपलब्ध।</p>
+                    )}
+                  </div>
+                </article>
               );
             })}
           </div>
@@ -178,6 +269,7 @@ export default function PricingPage() {
                   <CheckoutButton
                     kind="report"
                     code={product.product_code}
+                    gateways={gateways}
                     label="रिपोर्ट प्राप्त करें →"
                   />
                 </div>

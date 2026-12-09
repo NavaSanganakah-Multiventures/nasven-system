@@ -3,9 +3,11 @@
 import React, { useState } from 'react';
 import { Plus, Edit2, Trash2, CheckCircle2, XCircle, Search } from 'lucide-react';
 import { AdminPlan } from '@/lib/admin-api';
+import { PaymentsSyncPanel } from './payments-sync-panel';
 
 interface PlansManagementViewProps {
   plans: AdminPlan[];
+  token?: string | null;
   onCreatePlan: () => void;
   onEditPlan: (plan: AdminPlan) => void;
   onDeletePlan: (planId: string) => void;
@@ -13,6 +15,7 @@ interface PlansManagementViewProps {
 
 export function PlansManagementView({
   plans,
+  token = null,
   onCreatePlan,
   onEditPlan,
   onDeletePlan,
@@ -46,6 +49,8 @@ export function PlansManagementView({
           <span>नई योजना बनाएं (New Plan)</span>
         </button>
       </div>
+
+      <PaymentsSyncPanel token={token} />
 
       {/* Scope Filter Tabs and Search Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3">

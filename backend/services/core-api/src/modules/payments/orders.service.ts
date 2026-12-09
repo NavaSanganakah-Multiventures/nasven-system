@@ -9,6 +9,8 @@
 
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
+import { hmacSha256Hex, signaturesMatch } from './payment-crypto';
+import { recordBillingReceipt } from './billing-receipt';
 import { razorpay, razorpayConfigured } from './razorpay.client';
 
 export interface CreateOrderInput {
@@ -25,35 +27,6 @@ export interface CreatedOrder {
   currency: string;
   keyId: string;
   productName: string;
-}
-
-function toHex(buffer: ArrayBuffer): string {
-  return [...new Uint8Array(buffer)]
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
-}
-
-async function hmacSha256Hex(secret: string, message: string): Promise<string> {
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    'raw',
-    encoder.encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign']
-  );
-  const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(message));
-  return toHex(signature);
-}
-
-/** Length-safe comparison — never compare signatures with === . */
-function signaturesMatch(expected: string, received: string): boolean {
-  if (expected.length !== received.length) return false;
-  let diff = 0;
-  for (let i = 0; i < expected.length; i += 1) {
-    diff |= expected.charCodeAt(i) ^ received.charCodeAt(i);
-  }
-  return diff === 0;
 }
 
 function newReceipt(): string {
@@ -159,7 +132,7 @@ export async function verifyCheckoutPayment(input: VerifyInput): Promise<{ order
   }
 
   const order = await db.query(
-    `SELECT id, product_ref, amount_paise, currency
+    `SELECT id, user_id, org_id, product_ref, amount_paise, currency
        FROM razorpay_orders
       WHERE razorpay_order_id = $1
       LIMIT 1`,
@@ -198,6 +171,17 @@ export async function verifyCheckoutPayment(input: VerifyInput): Promise<{ order
       WHERE id = $1 AND status <> 'PAID'`,
     [row.id]
   );
+
+  void recordBillingReceipt({
+    userId: row.user_id ? String(row.user_id) : null,
+    orgId: row.org_id ? String(row.org_id) : null,
+    sourceModule: 'astrology_report',
+    sourceRefId: String(row.id),
+    itemName: String(row.product_ref),
+    amountPaise: Number(row.amount_paise),
+    currency: String(row.currency),
+    paymentMethod: 'RAZORPAY',
+  });
 
   return { orderRef: String(row.id), productCode: String(row.product_ref) };
 }
