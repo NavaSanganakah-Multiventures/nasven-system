@@ -141,4 +141,40 @@ class AstrologyApi {
     return (ApiClient.unwrap(res) as Map<String, dynamic>)['appointments']
         as List<dynamic>;
   }
+
+  /// Generic calculation POST for any birth-details tool (yogas, doshas,
+  /// sadesati, gochar, ashtakvarga, ...). [extra] adds tool-specific fields.
+  static Future<Map<String, dynamic>> postCalc(
+    String path,
+    BirthDetails b, [
+    Map<String, dynamic> extra = const {},
+  ]) async {
+    final res = await _dio.post(path, data: {...b.toApiBody(), ...extra});
+    return ApiClient.unwrap(res) as Map<String, dynamic>;
+  }
+
+  /// POST /numerology - needs the person's name as well.
+  static Future<Map<String, dynamic>> calculateNumerology(
+    BirthDetails b,
+    String name,
+  ) =>
+      postCalc(Endpoints.numerology, b, {'name': name});
+
+  /// POST /muhurat/choghadiya - date + place (no birth time needed).
+  static Future<Map<String, dynamic>> calculateChoghadiya(
+    int year,
+    int month,
+    int day,
+    City city,
+  ) async {
+    final res = await _dio.post(Endpoints.choghadiya, data: {
+      'year': year,
+      'month': month,
+      'day': day,
+      'timezoneOffset': city.tz,
+      'latitude': city.lat,
+      'longitude': city.lon,
+    });
+    return ApiClient.unwrap(res) as Map<String, dynamic>;
+  }
 }

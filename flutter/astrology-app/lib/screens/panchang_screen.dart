@@ -18,6 +18,7 @@ class _PanchangScreenState extends State<PanchangScreen> {
   bool _busy = false;
   String? _error;
   Map<String, dynamic>? _result;
+  Map<String, dynamic>? _choghadiya;
 
   Future<void> _calculate() async {
     setState(() {
@@ -25,10 +26,14 @@ class _PanchangScreenState extends State<PanchangScreen> {
       _error = null;
     });
     try {
-      final res = await AstrologyApi.calculatePanchang(
-        _date.year, _date.month, _date.day, _city,
-      );
-      setState(() => _result = res);
+      final results = await Future.wait([
+        AstrologyApi.calculatePanchang(_date.year, _date.month, _date.day, _city),
+        AstrologyApi.calculateChoghadiya(_date.year, _date.month, _date.day, _city),
+      ]);
+      setState(() {
+        _result = results[0];
+        _choghadiya = results[1];
+      });
     } catch (e) {
       setState(() => _error = e.toString());
     } finally {
@@ -130,6 +135,18 @@ class _PanchangScreenState extends State<PanchangScreen> {
                 child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
               ),
             if (_result != null && !_busy) ..._resultCards(_result!),
+            if (_choghadiya != null && !_busy) ...[
+              const SizedBox(height: 8),
+              const Text('चौघड़िया (दिन)',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              _ChoghadiyaChips(slots: _choghadiya!['dayChoghadiya']),
+              const SizedBox(height: 10),
+              const Text('चौघड़िया (रात्रि)',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              _ChoghadiyaChips(slots: _choghadiya!['nightChoghadiya']),
+            ],
           ],
         ),
       ),
@@ -200,6 +217,44 @@ class _PanchangScreenState extends State<PanchangScreen> {
         Text(_fmtTime(iso) ?? '—',
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
       ],
+    );
+  }
+}
+
+class _ChoghadiyaChips extends StatelessWidget {
+  const _ChoghadiyaChips({required this.slots});
+
+  final dynamic slots;
+
+  @override
+  Widget build(BuildContext context) {
+    if (slots is! List) return const SizedBox.shrink();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final raw in slots)
+              if (raw is Map<String, dynamic>)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: raw['shubh'] == true || raw['isShubh'] == true
+                        ? AppColors.success
+                        : AppColors.danger,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '${raw['name'] ?? raw['label'] ?? ''} '
+                    '${raw['startTime'] ?? ''}-${raw['endTime'] ?? ''}',
+                    style: const TextStyle(fontSize: 10.5, color: Colors.white),
+                  ),
+                ),
+          ],
+        ),
+      ),
     );
   }
 }

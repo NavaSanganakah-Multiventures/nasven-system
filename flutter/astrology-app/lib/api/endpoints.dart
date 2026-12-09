@@ -28,4 +28,26 @@ class Endpoints {
   static const String astrologers = '/api/v1/astrology/astrologers';
   static const String consultations = '/api/v1/astrology/consultations';
   static const String myConsultations = '/api/v1/astrology/consultations/mine';
+
+  // Extended calculation services (same birth-details shape)
+  static const _calc = '/api/v1/astrology';
+  static const String yogas = '$_calc/yogas';
+  static const String doshas = '$_calc/doshas';
+  static const String sadesati = '$_calc/sadesati';
+  static const String varshphal = '$_calc/varshphal';
+  static const String gochar = '$_calc/gochar';
+  static const String ashtakvarga = '$_calc/ashtakvarga';
+  static const String shadbala = '$_calc/shadbala';
+  static const String bhavachalit = '$_calc/bhavachalit';
+  static const String varga = '$_calc/varga';
+  static const String jaimini = '$_calc/jaimini';
+  static const String kp = '$_calc/kp';
+  static const String lalkitab = '$_calc/lalkitab';
+  static const String prashna = '$_calc/prashna';
+  static const String sankranti = '$_calc/sankranti';
+  static const String mandochch = '$_calc/mandochch';
+  static const String reverse = '$_calc/reverse';
+  static const String numerology = '$_calc/numerology';
+  static const String choghadiya = '$_calc/muhurat/choghadiya';
+  static const String vivahMuhurat = '$_calc/muhurat/vivah';
 }

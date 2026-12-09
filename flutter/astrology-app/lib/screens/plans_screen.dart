@@ -1,22 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api/astrology_api.dart';
-import '../providers/auth_provider.dart';
 import '../theme/app_theme.dart';
 
 /// Plans catalog with the current plan highlighted. Upgrades open
 /// astrology.nasven.com/pricing in the browser (SSO session already active
 /// there), keeping digital-subscription billing outside Google's 15% cut.
-class PlansScreen extends ConsumerStatefulWidget {
+class PlansScreen extends StatefulWidget {
   const PlansScreen({super.key});
 
   @override
-  ConsumerState<PlansScreen> createState() => _PlansScreenState();
+  State<PlansScreen> createState() => _PlansScreenState();
 }
 
-class _PlansScreenState extends ConsumerState<PlansScreen> {
+class _PlansScreenState extends State<PlansScreen> {
   bool _busy = false;
   String? _error;
   List<dynamic>? _plans;

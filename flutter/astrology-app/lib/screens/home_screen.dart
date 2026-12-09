@@ -3,14 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
 import '../theme/app_theme.dart';
-import 'astrologer_detail_screen.dart';
 import 'astrologers_screen.dart';
+import 'calc_tool_screen.dart';
 import 'dasha_screen.dart';
 import 'kundli_screen.dart';
 import 'matchmaking_screen.dart';
 import 'my_appointments_screen.dart';
+import 'numerology_screen.dart';
 import 'panchang_screen.dart';
 import 'plans_screen.dart';
+
+import '../api/endpoints.dart';
 
 /// Dashboard: greeting, plan badge, quota meter and the tool catalog grid.
 class HomeScreen extends ConsumerWidget {
@@ -18,12 +21,26 @@ class HomeScreen extends ConsumerWidget {
 
   static const _tools = [
     ('कुंडली', 'जन्मपत्रिका व लग्न', Icons.auto_awesome, true),
-    ('पंचांग', 'दैनिक पंचांग व चौघड़िया', Icons.calendar_month, true),
+    ('पंचांग', 'पंचांग व चौघड़िया', Icons.calendar_month, true),
     ('कुंडली मिलान', '36 गुण व मंगल दोष', Icons.favorite, true),
     ('दशा कैलकुलेटर', 'विम्शोत्तरी महादशा', Icons.timelapse, true),
-    ('योग व दोष', 'राजयोग, कालसर्प, मंगल', Icons.workspace_premium, false),
-    ('KP ज्योतिष', 'सब-लॉर्ड व सिग्निफिकेटर', Icons.grid_goldenratio, false),
-    ('गहरी रिपोर्ट', 'PDF विश्लेषण', Icons.picture_as_pdf, false),
+    ('योग', 'राजयोग व महापुरुष योग', Icons.workspace_premium, true),
+    ('दोष', 'कालसर्प, मंगल, पितृ', Icons.warning_amber, true),
+    ('अष्टकवर्ग', '337 बिंदु व BAV', Icons.bar_chart, true),
+    ('साढ़े साती', 'शनि दशा व ढैया', Icons.dark_mode, true),
+    ('गोचर', 'वर्तमान ग्रह स्थिति', Icons.public, true),
+    ('वर्ग कुंडली', 'नवमांश व षोडशवर्ग', Icons.grid_view, true),
+    ('अंक ज्योतिष', 'मूलांक व भाग्यांक', Icons.pin, true),
+    ('वर्षफल', 'वार्षिक फलित', Icons.cake, true),
+    ('षड्बल', 'षोडश बल विश्लेषण', Icons.fitness_center, true),
+    ('भाव चलित', 'चलित चक्र', Icons.flip_camera_android, true),
+    ('जैमिनी', 'चर कारक व आरूढ़', Icons.psychology, true),
+    ('KP ज्योतिष', 'सब-लॉर्ड वग़ैरह', Icons.grid_goldenratio, true),
+    ('लाल किताब', 'लाल किताब फल', Icons.menu_book, true),
+    ('प्रश्न कुंडली', 'प्रश्न आधारित उत्तर', Icons.help, true),
+    ('संक्रांति', 'सूर्य संक्रमण', Icons.sunny, true),
+    ('विवाह मुहूर्त', 'शुभ विवाह तिथियाँ', Icons.heart_broken, true),
+    ('जन्म समय सुधार', 'रिवर्स इंजन', Icons.build, true),
     ('ज्योतिषी से परामर्श', 'बुकिंग व स्लॉट', Icons.support_agent, true),
   ];
 
@@ -50,6 +67,57 @@ class HomeScreen extends ConsumerWidget {
         break;
       case 'ज्योतिषी से परामर्श':
         screen = const AstrologersScreen();
+        break;
+      case 'अष्टकवर्ग':
+        screen = AshtakvargaScreen();
+        break;
+      case 'अंक ज्योतिष':
+        screen = const NumerologyScreen();
+        break;
+      case 'योग':
+        screen = const CalcToolScreen(title: 'योग', path: Endpoints.yogas);
+        break;
+      case 'दोष':
+        screen = const CalcToolScreen(title: 'दोष', path: Endpoints.doshas);
+        break;
+      case 'साढ़े साती':
+        screen = const CalcToolScreen(title: 'साढ़े साती', path: Endpoints.sadesati);
+        break;
+      case 'गोचर':
+        screen = const CalcToolScreen(title: 'गोचर', path: Endpoints.gochar);
+        break;
+      case 'वर्ग कुंडली':
+        screen = const CalcToolScreen(title: 'वर्ग कुंडली', path: Endpoints.varga);
+        break;
+      case 'वर्षफल':
+        screen = const CalcToolScreen(title: 'वर्षफल', path: Endpoints.varshphal);
+        break;
+      case 'षड्बल':
+        screen = const CalcToolScreen(title: 'षड्बल', path: Endpoints.shadbala);
+        break;
+      case 'भाव चलित':
+        screen = const CalcToolScreen(title: 'भाव चलित', path: Endpoints.bhavachalit);
+        break;
+      case 'जैमिनी':
+        screen = const CalcToolScreen(title: 'जैमिनी', path: Endpoints.jaimini);
+        break;
+      case 'KP ज्योतिष':
+        screen = const CalcToolScreen(title: 'KP ज्योतिष', path: Endpoints.kp);
+        break;
+      case 'लाल किताब':
+        screen = const CalcToolScreen(title: 'लाल किताब', path: Endpoints.lalkitab);
+        break;
+      case 'प्रश्न कुंडली':
+        screen = const CalcToolScreen(title: 'प्रश्न कुंडली', path: Endpoints.prashna);
+        break;
+      case 'संक्रांति':
+        screen = const CalcToolScreen(title: 'संक्रांति', path: Endpoints.sankranti);
+        break;
+      case 'विवाह मुहूर्त':
+        screen = const CalcToolScreen(title: 'विवाह मुहूर्त', path: Endpoints.vivahMuhurat);
+        break;
+      case 'जन्म समय सुधार':
+        screen = const CalcToolScreen(title: 'जन्म समय सुधार', path: Endpoints.reverse);
         break;
       default:
         screen = const KundliScreen();
