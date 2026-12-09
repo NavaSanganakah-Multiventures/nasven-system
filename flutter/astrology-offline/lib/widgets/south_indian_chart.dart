@@ -221,7 +221,14 @@ class _SouthIndianChartPainter extends CustomPainter {
       final HouseDetail? oldH = oldDelegate.chart.houses[i];
       final HouseDetail? newH = chart.houses[i];
       if (oldH?.rashi != newH?.rashi) return true;
-      if (oldH?.planets.join('|') != newH?.planets.join('|')) return true;
+      // Order-insensitive content check: comparing sets by identity with `!=`
+      // would always be true, so compare sizes and membership instead.
+      final Set<String> oldPlanets = oldH?.planets.toSet() ?? const <String>{};
+      final Set<String> newPlanets = newH?.planets.toSet() ?? const <String>{};
+      if (oldPlanets.length != newPlanets.length ||
+          !oldPlanets.containsAll(newPlanets)) {
+        return true;
+      }
     }
     return false;
   }

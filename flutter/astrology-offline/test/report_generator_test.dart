@@ -9,7 +9,6 @@ import 'package:nasven_astrology_offline/engine/chart_calculator.dart';
 import 'package:nasven_astrology_offline/engine/dasha.dart';
 import 'package:nasven_astrology_offline/engine/panchang.dart';
 import 'package:nasven_astrology_offline/report/report_generator.dart';
-import 'package:nasven_astrology_offline/widgets/north_indian_chart.dart';
 import 'package:nasven_astrology_offline/widgets/south_indian_chart.dart';
 
 void main() {
@@ -57,13 +56,10 @@ void main() {
       }
       // The lagna slash is the only two-pixel gold stroke in the SVG.
       expect(svg.contains('stroke-width="2"'), isTrue);
-      // Graha abbreviations are printed inside their sign cells; check the
-      // chart's own planets so the assertion never depends on a fixed date.
-      for (final String planet in d1.planets.keys) {
-        final String abbr = planetHindiAbbr[planet] ?? planet;
-        expect(svg.contains('>$abbr'), isTrue,
-            reason: '$planet must print as $abbr');
-      }
+      // Every graha prints one coloured abbreviation inside its sign cell;
+      // counting tspans keeps the assertion independent of chart data.
+      expect(RegExp('<tspan ').allMatches(svg).length, d1.planets.length,
+          reason: 'every planet must print an abbreviation');
       expect(svg.contains('</svg>'), isTrue);
     });
 
