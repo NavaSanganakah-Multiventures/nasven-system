@@ -158,6 +158,12 @@ export const env = {
   },
   PYTHON_WORKER_URL: process.env.PYTHON_WORKER_URL || 'http://127.0.0.1:8000',
 
+  // Self-hostable video-call base for consultation meeting links
+  // (Rule 18: process.env access lives here, never in module code).
+  get JITSI_BASE_URL(): string {
+    return (process.env.JITSI_BASE_URL || 'https://meet.jit.si').trim().replace(/\/+$/, '');
+  },
+
   // 100% In-Built VPS Disk Storage Path (No env config required)
   STORAGE_VAULT_PATH:
     process.env.STORAGE_VAULT_PATH ||

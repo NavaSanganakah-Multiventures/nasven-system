@@ -8,6 +8,7 @@
  */
 
 import { db } from '../../core/db/pool';
+import { env } from '../../core/config/env';
 import { assertAstrologerSlotAvailable } from './astrologer-availability.service';
 import { AstrologerServiceError } from './astrologers.errors';
 import type { AstrologerRow, AstrologerServiceRow, ConsultationMode } from './astrologers.types';
@@ -68,9 +69,8 @@ export async function resolveAstrologerBooking(
 
 /** Stable Jitsi room per appointment token. Self-hosted base can replace it. */
 export function generateMeetingLink(token: string): string {
-  const base = (process.env.JITSI_BASE_URL || 'https://meet.jit.si').replace(/\/+$/, '');
   const room = `NASVEN-${token.replace(/[^A-Za-z0-9-]/g, '')}`;
-  return `${base}/${room}`;
+  return `${env.JITSI_BASE_URL}/${room}`;
 }
 
 const APPOINTMENT_SELECT = `a.*,
