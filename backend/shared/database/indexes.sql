@@ -47,3 +47,8 @@ CREATE INDEX IF NOT EXISTS idx_billing_invoices_source ON billing_invoices (org_
 CREATE INDEX IF NOT EXISTS idx_mobile_sync_org_updated ON mobile_sync_records (org_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_mobile_sync_org_created ON mobile_sync_records (org_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_sync_audit_org_created ON sync_audit_logs (org_id, created_at DESC);
+
+-- Zoho Payments Sessions & Webhooks (migration 0067)
+CREATE INDEX IF NOT EXISTS idx_zoho_sessions_org_status ON zoho_payment_sessions (org_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_zoho_sessions_user ON zoho_payment_sessions (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_zoho_webhook_events_type ON zoho_webhook_events (event_type, received_at DESC);

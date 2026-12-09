@@ -11,10 +11,17 @@ import type { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { createOneTimeOrder, verifyCheckoutPayment } from '../payments/orders.service';
 import { createSubscription } from '../payments/subscription.service';
+import {
+  cancelUserSubscription,
+  getUserBillingOverview,
+  verifySubscriptionCheckout,
+} from '../payments/billing-overview.service';
 import { razorpayConfigured } from '../payments/razorpay.client';
+import { zohoConfigured } from '../payments/zoho.client';
 
 interface AstrologyAuthContextLike {
   userId?: string;
+  orgId?: string | null;
 }
 
 const CYCLES_PER_YEAR: Record<string, number> = {
@@ -35,7 +42,7 @@ async function cyclesForPlan(planCode: string): Promise<number> {
   return CYCLES_PER_YEAR[period] ?? 12;
 }
 
-function fail(c: Context, code: string, message: string, status: 400 | 500 | 503) {
+function fail(c: Context, code: string, message: string, status: 400 | 401 | 500 | 503) {
   return c.json({ success: false, error: { code, message } }, status);
 }
 
@@ -51,7 +58,11 @@ export class AstrologyBillingController {
       );
       return c.json({
         success: true,
-        data: { products: res.rows, gatewayConfigured: razorpayConfigured() },
+        data: {
+          products: res.rows,
+          gatewayConfigured: razorpayConfigured() || zohoConfigured(),
+          gateways: { razorpay: razorpayConfigured(), zoho: zohoConfigured() },
+        },
       });
     } catch (error) {
       return fail(c, 'PRODUCTS_UNAVAILABLE', (error as Error).message, 500);
@@ -62,7 +73,7 @@ export class AstrologyBillingController {
   public static async checkout(c: Context) {
     const auth = c.get('astrologyAuth') as AstrologyAuthContextLike | undefined;
     if (!auth?.userId) {
-      return fail(c, 'UNAUTHORIZED', 'Sign in to purchase a report', 400);
+      return fail(c, 'UNAUTHORIZED', 'Sign in to purchase a report', 401);
     }
 
     const body = await c.req.json().catch(() => null);
@@ -73,6 +84,7 @@ export class AstrologyBillingController {
     try {
       const order = await createOneTimeOrder({
         userId: auth.userId,
+        orgId: auth.orgId ?? undefined,
         productCode: body.productCode,
         notes: { source: 'astrology' },
       });
@@ -111,7 +123,7 @@ export class AstrologyBillingController {
   public static async subscribe(c: Context) {
     const auth = c.get('astrologyAuth') as AstrologyAuthContextLike | undefined;
     if (!auth?.userId) {
-      return fail(c, 'UNAUTHORIZED', 'Sign in to subscribe', 400);
+      return fail(c, 'UNAUTHORIZED', 'Sign in to subscribe', 401);
     }
 
     const body = await c.req.json().catch(() => null);
@@ -122,6 +134,7 @@ export class AstrologyBillingController {
     try {
       const subscription = await createSubscription({
         userId: auth.userId,
+        orgId: auth.orgId ?? undefined,
         planCode: body.planCode,
         totalCount: Number(body.totalCount ?? (await cyclesForPlan(body.planCode))),
       });
@@ -130,6 +143,65 @@ export class AstrologyBillingController {
       const message = (error as Error).message;
       const status = message === 'Razorpay is not configured' ? 503 : 400;
       return fail(c, 'SUBSCRIPTION_FAILED', message, status);
+    }
+  }
+
+  /** Authenticated: verify in-app Razorpay subscription signature and grant plan immediately. */
+  public static async verifySubscription(c: Context) {
+    const auth = c.get('astrologyAuth') as AstrologyAuthContextLike | undefined;
+    if (!auth?.userId) {
+      return fail(c, 'UNAUTHORIZED', 'Sign in to verify subscription', 401);
+    }
+    const body = await c.req.json().catch(() => null);
+    const required = ['razorpayPaymentId', 'razorpaySubscriptionId', 'razorpaySignature'];
+    if (!body || required.some((f) => typeof body[f] !== 'string')) {
+      return fail(c, 'INVALID_BODY', 'Subscription checkout signature fields are required', 400);
+    }
+
+    try {
+      const result = await verifySubscriptionCheckout({
+        userId: auth.userId,
+        orgId: auth.orgId ?? null,
+        razorpayPaymentId: body.razorpayPaymentId,
+        razorpaySubscriptionId: body.razorpaySubscriptionId,
+        razorpaySignature: body.razorpaySignature,
+      });
+      return c.json({ success: true, data: result });
+    } catch (error) {
+      const message = (error as Error).message;
+      const status = message === 'Razorpay is not configured' ? 503 : 400;
+      return fail(c, 'VERIFY_FAILED', message, status);
+    }
+  }
+
+  /** Authenticated: list current user's subscriptions, recent payments and active gateways. */
+  public static async status(c: Context) {
+    const auth = c.get('astrologyAuth') as AstrologyAuthContextLike | undefined;
+    if (!auth?.userId) {
+      return fail(c, 'UNAUTHORIZED', 'Sign in to view billing status', 401);
+    }
+    try {
+      const overview = await getUserBillingOverview(auth.userId);
+      return c.json({ success: true, data: overview });
+    } catch (error) {
+      return fail(c, 'STATUS_FAILED', (error as Error).message, 500);
+    }
+  }
+
+  /** Authenticated: schedule cancellation at end of current billing period. */
+  public static async cancelSubscription(c: Context) {
+    const auth = c.get('astrologyAuth') as AstrologyAuthContextLike | undefined;
+    if (!auth?.userId) {
+      return fail(c, 'UNAUTHORIZED', 'Sign in to cancel subscription', 401);
+    }
+    const id = (c.req.param('id') || '').trim();
+    if (!id) return fail(c, 'INVALID_ID', 'Subscription id is required', 400);
+
+    try {
+      const result = await cancelUserSubscription(auth.userId, id);
+      return c.json({ success: true, data: result });
+    } catch (error) {
+      return fail(c, 'CANCEL_FAILED', (error as Error).message, 400);
     }
   }
 }

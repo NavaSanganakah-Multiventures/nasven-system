@@ -379,3 +379,10 @@ On limit the API returns HTTP **402 Payment Required**:
 }
 ```
 
+---
+
+## 6. Astrology Dual-Gateway Payment Integration (`Razorpay` + `Zoho Payments`)
+* For individual & practitioner Astrology tiers (`free`, `pro`, `acharya`, `enterprise` stored in `astrology_plans` + monthly/yearly SKUs in `razorpay_plans` via Migration `0067`), both **Razorpay** (`POST /api/v1/astrology/billing/subscribe` + `/subscribe/verify` + `/api/v1/payments/webhook/razorpay`) and **Zoho Payments India** (`POST /api/v1/astrology/billing/zoho/subscribe` + `/zoho/verify` + `/api/v1/payments/webhook/zoho`) are integrated in-app.
+* Paid checkouts write best-effort GST receipts (`18%` inclusive tax breakdown) to `billing_invoices` and update `astrology_api_keys.plan_type` in PostgreSQL. See [astrology.md](astrology.md#7-dual-gateway-billing--subscriptions-razorpay--zoho-payments) for full request/response contracts.
+
+

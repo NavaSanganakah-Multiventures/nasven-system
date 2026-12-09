@@ -9,10 +9,15 @@
 
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { razorpayConfigured } from '../payments/razorpay.client';
+import { zohoConfigured } from '../payments/zoho.client';
 
 export class AstrologyPlansController {
   public static async list(c: Context) {
     try {
+      const razorpayReady = razorpayConfigured();
+      const zohoReady = zohoConfigured();
+
       const res = await db.query(
         `SELECT a.name,
                 a.dashboard_limit,
@@ -23,11 +28,14 @@ export class AstrologyPlansController {
                 r.plan_code,
                 r.period,
                 r.interval_count,
-                (r.razorpay_plan_id IS NOT NULL) AS purchasable
+                r.description,
+                (r.razorpay_plan_id IS NOT NULL) AS razorpay_synced,
+                (r.razorpay_plan_id IS NOT NULL OR ($1::boolean AND r.plan_code IS NOT NULL)) AS purchasable
            FROM astrology_plans a
            LEFT JOIN razorpay_plans r
                   ON r.name = a.name AND r.status = 'ACTIVE'
-          ORDER BY amount_paise ASC`
+          ORDER BY amount_paise ASC, COALESCE(r.period, '') ASC`,
+        [zohoReady]
       );
 
       if (res.rows.length === 0) {
@@ -37,7 +45,13 @@ export class AstrologyPlansController {
         );
       }
 
-      return c.json({ success: true, data: { plans: res.rows } });
+      return c.json({
+        success: true,
+        data: {
+          plans: res.rows,
+          gateways: { razorpay: razorpayReady, zoho: zohoReady },
+        },
+      });
     } catch (err: any) {
       return c.json(
         { success: false, error: { code: 'PLANS_FAILED', message: err.message } },

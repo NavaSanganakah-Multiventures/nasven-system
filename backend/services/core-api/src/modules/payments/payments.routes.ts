@@ -17,8 +17,19 @@ import { razorpayConfigured, RazorpayError } from './razorpay.client';
 import { createOneTimeOrder, verifyCheckoutPayment } from './orders.service';
 import { handleRazorpayWebhook } from './razorpay.webhook';
 import { createSubscription } from './subscription.service';
+import { getAdminPaymentsOverview } from './billing-overview.service';
+import { zohoConfigured } from './zoho.client';
+import { handleZohoWebhook } from './zoho.webhook';
 
 export const paymentsRouter = new Hono();
+
+/** Public gateway availability indicator (never leaks keys). */
+paymentsRouter.get('/gateways', (c: Context) => {
+  return c.json({
+    success: true,
+    data: { razorpay: razorpayConfigured(), zoho: zohoConfigured() },
+  });
+});
 
 /** Public pricing — reads the database only. */
 paymentsRouter.get('/plans', async (c: Context) => {
@@ -81,6 +92,48 @@ paymentsRouter.post('/webhook/razorpay', async (c: Context) => {
     );
   }
 });
+
+/** Zoho Payments server-to-server webhook. Public: X-Zoho-Webhook-Signature is the auth. */
+paymentsRouter.post('/webhook/zoho', async (c: Context) => {
+  const raw = await c.req.text();
+  try {
+    const outcome = await handleZohoWebhook(
+      raw,
+      c.req.header('x-zoho-webhook-signature'),
+      c.req.header('x-zoho-event-id')
+    );
+    if (!outcome.accepted) {
+      return c.json(
+        { success: false, error: { code: 'WEBHOOK_REJECTED', message: outcome.reason ?? 'rejected' } },
+        400
+      );
+    }
+    return c.json({ success: true, data: outcome });
+  } catch (error) {
+    return c.json(
+      { success: false, error: { code: 'WEBHOOK_FAILED', message: (error as Error).message } },
+      400
+    );
+  }
+});
+
+/** Superadmin only: overview of Razorpay plans, Zoho readiness, and subscriptions. */
+paymentsRouter.get(
+  '/admin/overview',
+  authMiddleware,
+  superAdminOnlyMiddleware(),
+  async (c: Context) => {
+    try {
+      const overview = await getAdminPaymentsOverview();
+      return c.json({ success: true, data: overview });
+    } catch (error) {
+      return c.json(
+        { success: false, error: { code: 'OVERVIEW_FAILED', message: (error as Error).message } },
+        500
+      );
+    }
+  }
+);
 
 /** Superadmin only: push unsynced plans, then import dashboard plans. */
 paymentsRouter.post(

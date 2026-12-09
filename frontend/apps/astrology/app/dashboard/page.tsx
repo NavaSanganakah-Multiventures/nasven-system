@@ -8,11 +8,13 @@ import { fetchMe } from '@/lib/auth';
 import { buildLoginUrl, getAccessToken, getRefreshToken } from '@/lib/api-client';
 import { deleteKundli, listKundlis, saveKundli } from '@/lib/tools';
 import { listMyConsultations, type AppointmentRecord } from '@/lib/consultations';
+import { fetchBillingStatus, type UserBillingStatus } from '@/lib/billing';
 import { useAuth } from '@/components/AuthProvider';
 import ApiKeyCard from '@/components/ApiKeyCard';
 import CitySearchInput from '@/components/CitySearchInput';
 import MyConsultationsSection from '@/components/MyConsultationsSection';
 import SavedKundlisSection from '@/components/SavedKundlisSection';
+import SubscriptionStatusCard from '@/components/SubscriptionStatusCard';
 import type { MeResult, SavedKundli } from '@/lib/types';
 
 export default function DashboardPage() {
@@ -20,6 +22,7 @@ export default function DashboardPage() {
   // A session check that is still running is not a logged-out state.
   const authSettled = isAuthReady && !isAuthChecking;
   const [me, setMe] = useState<MeResult | null>(null);
+  const [billingStatus, setBillingStatus] = useState<UserBillingStatus | null>(null);
   const [kundlis, setKundlis] = useState<SavedKundli[]>([]);
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -73,6 +76,11 @@ export default function DashboardPage() {
     listMyConsultations().then((res) => {
       if (active && res.success && res.data?.appointments) setAppointments(res.data.appointments);
     });
+    fetchBillingStatus()
+      .then((status) => {
+        if (active) setBillingStatus(status);
+      })
+      .catch(() => undefined);
     return () => {
       active = false;
     };
@@ -120,8 +128,12 @@ export default function DashboardPage() {
   const retryProfile = async () => {
     setLoading(true);
     await refreshUser();
-    const res = await fetchMe();
+    const [res, bStatus] = await Promise.all([
+      fetchMe(),
+      fetchBillingStatus().catch(() => null),
+    ]);
     if (res.success && res.data) setMe(res.data);
+    if (bStatus) setBillingStatus(bStatus);
     setLoading(false);
   };
 
@@ -287,6 +299,12 @@ export default function DashboardPage() {
             </div>
           </div>
           </div>
+          <SubscriptionStatusCard
+            currentPlan={me?.user.plan || 'free'}
+            subscriptions={billingStatus?.subscriptions || []}
+            recentPayments={billingStatus?.recentPayments || []}
+            onRefresh={() => void retryProfile()}
+          />
         </>
       )}
 

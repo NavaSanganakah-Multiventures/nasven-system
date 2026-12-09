@@ -1,0 +1,100 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Zoho Payments server-to-server webhook receiver.
+ * Verifies X-Zoho-Webhook-Signature over raw body (`t=<ts>,v=<hmac>`) and enforces idempotency.
+ */
+
+import { db } from '../../core/db/pool';
+import { env } from '../../core/config/env';
+import { verifyZohoWebhookHeader } from './zoho.client';
+import { activatePaidZohoSession } from './zoho.service';
+
+export interface ZohoWebhookOutcome {
+  accepted: boolean;
+  duplicate: boolean;
+  handled: string;
+  reason?: string;
+}
+
+export async function handleZohoWebhook(
+  rawBody: string,
+  signatureHeader: string | undefined,
+  eventIdHeader: string | undefined
+): Promise<ZohoWebhookOutcome> {
+  if (!env.ZOHO_PAYMENTS_WEBHOOK_SECRET) {
+    return { accepted: false, duplicate: false, handled: 'none', reason: 'zoho webhook secret not configured' };
+  }
+  const valid = await verifyZohoWebhookHeader(rawBody, signatureHeader);
+  if (!valid) {
+    return { accepted: false, duplicate: false, handled: 'none', reason: 'invalid zoho signature' };
+  }
+
+  const body = JSON.parse(rawBody) as {
+    event_id?: string;
+    event_type?: string;
+    event_data?: { payment?: { payment_id?: string; payments_session_id?: string; payment_session_id?: string } };
+  };
+  const eventType = String(body.event_type || 'unknown');
+  const key = eventIdHeader || body.event_id || `zsig:${signatureHeader?.slice(-40)}`;
+
+  const logged = await db.query(
+    `INSERT INTO zoho_webhook_events (event_id, event_type, signature_valid, payload)
+     VALUES ($1, $2, true, $3::jsonb)
+     ON CONFLICT (event_id) DO NOTHING
+     RETURNING id`,
+    [key, eventType, rawBody]
+  );
+
+  if (logged.rows.length === 0) {
+    const prior = await db.query(
+      'SELECT processed, error FROM zoho_webhook_events WHERE event_id = $1 LIMIT 1',
+      [key]
+    );
+    const prev = prior.rows[0];
+    if (!prev || prev.processed || !prev.error) {
+      return { accepted: true, duplicate: true, handled: eventType };
+    }
+  }
+
+  try {
+    const payment = body.event_data?.payment;
+    const sessionId = payment?.payments_session_id || payment?.payment_session_id;
+    const paymentId = payment?.payment_id || '';
+
+    if (
+      (eventType === 'payment.succeeded' || eventType === 'payment_session.paid') &&
+      sessionId
+    ) {
+      const local = await db.query<{ id: string }>(
+        'SELECT id FROM zoho_payment_sessions WHERE zoho_session_id = $1 LIMIT 1',
+        [sessionId]
+      );
+      if (local.rows[0]) {
+        await activatePaidZohoSession({
+          sessionRowId: local.rows[0].id,
+          paymentId: paymentId || `zpay_${sessionId}`,
+        });
+      }
+    } else if (eventType === 'payment.failed' && sessionId) {
+      await db.query(
+        `UPDATE zoho_payment_sessions SET status = 'FAILED', updated_at = CURRENT_TIMESTAMP
+          WHERE zoho_session_id = $1 AND status <> 'PAID'`,
+        [sessionId]
+      );
+    }
+
+    await db.query(
+      `UPDATE zoho_webhook_events
+          SET processed = true, processed_at = CURRENT_TIMESTAMP
+        WHERE event_id = $1`,
+      [key]
+    );
+    return { accepted: true, duplicate: false, handled: eventType };
+  } catch (error) {
+    await db.query(
+      'UPDATE zoho_webhook_events SET error = $2 WHERE event_id = $1',
+      [key, (error as Error).message]
+    );
+    throw error;
+  }
+}

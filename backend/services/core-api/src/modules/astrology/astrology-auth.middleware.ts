@@ -17,6 +17,7 @@ export const GUEST_USER_ID = '00000000-0000-0000-0000-000000000000';
 
 export interface AstrologyAuthContext {
   userId: string;
+  orgId?: string | null;
   planType: string;
   apiKeyId: string | null;
   source: 'api' | 'dashboard';
@@ -148,6 +149,7 @@ export async function astrologyAuthMiddleware(c: Context, next: Next) {
       }
       authCtx = {
         userId: payload.userId,
+        orgId: payload.orgId || null,
         planType: planInfo.planType,
         apiKeyId: planInfo.apiKeyId,
         source: 'dashboard',
@@ -230,6 +232,7 @@ export async function astrologyUserMiddleware(c: Context, next: Next) {
     }
     c.set('astrologyAuth', {
       userId: payload.userId,
+      orgId: payload.orgId || null,
       planType: planInfo.planType,
       apiKeyId: planInfo.apiKeyId,
       source: 'dashboard',

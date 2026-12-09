@@ -100,6 +100,7 @@ export function AdminViewsRouter({
       return (
         <PlansManagementView
           plans={plans}
+          token={token}
           onCreatePlan={onCreatePlan}
           onEditPlan={onEditPlan}
           onDeletePlan={onDeletePlan}

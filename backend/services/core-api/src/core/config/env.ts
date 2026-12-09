@@ -124,19 +124,19 @@ export const env = {
     );
   },
 
-  // ---------------------------------------------------------------------
-  // Razorpay payments. Empty by default: the payments module reports
-  // "gateway not configured" instead of crashing the API when keys are absent.
-  // Values come from .env / the secrets adapter — never from source code.
-  // ---------------------------------------------------------------------
-  get RAZORPAY_KEY_ID(): string {
-    return (process.env.RAZORPAY_KEY_ID || '').trim();
-  },
-  get RAZORPAY_KEY_SECRET(): string {
-    return (process.env.RAZORPAY_KEY_SECRET || '').trim();
-  },
-  get RAZORPAY_WEBHOOK_SECRET(): string {
-    return (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim();
+  // Razorpay & Zoho Payments (India) — empty by default until credentials are supplied.
+  get RAZORPAY_KEY_ID() { return (process.env.RAZORPAY_KEY_ID || '').trim(); },
+  get RAZORPAY_KEY_SECRET() { return (process.env.RAZORPAY_KEY_SECRET || '').trim(); },
+  get RAZORPAY_WEBHOOK_SECRET() { return (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim(); },
+  get ZOHO_PAYMENTS_ACCOUNT_ID() { return (process.env.ZOHO_PAYMENTS_ACCOUNT_ID || '').trim(); },
+  get ZOHO_PAYMENTS_API_KEY() { return (process.env.ZOHO_PAYMENTS_API_KEY || '').trim(); },
+  get ZOHO_PAYMENTS_SIGNING_KEY() { return (process.env.ZOHO_PAYMENTS_SIGNING_KEY || '').trim(); },
+  get ZOHO_PAYMENTS_WEBHOOK_SECRET() { return (process.env.ZOHO_PAYMENTS_WEBHOOK_SECRET || '').trim(); },
+  get ZOHO_PAYMENTS_CLIENT_ID() { return (process.env.ZOHO_PAYMENTS_CLIENT_ID || '').trim(); },
+  get ZOHO_PAYMENTS_CLIENT_SECRET() { return (process.env.ZOHO_PAYMENTS_CLIENT_SECRET || '').trim(); },
+  get ZOHO_PAYMENTS_REFRESH_TOKEN() { return (process.env.ZOHO_PAYMENTS_REFRESH_TOKEN || '').trim(); },
+  get ZOHO_PAYMENTS_ENV(): 'production' | 'sandbox' {
+    return (process.env.ZOHO_PAYMENTS_ENV || '').trim().toLowerCase() === 'sandbox' ? 'sandbox' : 'production';
   },
 
   // In-House Authentication (100% In-House, Zero Third-Party Auth)

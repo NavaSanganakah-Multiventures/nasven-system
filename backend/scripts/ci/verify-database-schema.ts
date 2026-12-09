@@ -62,6 +62,11 @@ const REQUIRED_TABLES = [
   // Sovereign Offline Mobile Delta Sync (Migration 0054)
   'mobile_sync_records',
   'sync_audit_logs',
+  // Dual-Gateway Billing (Razorpay + Zoho Payments, Migrations 0051 & 0067)
+  'razorpay_plans',
+  'razorpay_subscriptions',
+  'zoho_payment_sessions',
+  'zoho_webhook_events',
 ];
 
 // Phase D4 (migration 0060): retired non-Vedic tables MUST be absent.
@@ -118,6 +123,8 @@ const MULTI_TENANT_TABLES = [
   'astrology_appointments',
   'mobile_sync_records',
   'sync_audit_logs',
+  'razorpay_subscriptions',
+  'zoho_payment_sessions',
 ];
 
 // High-Performance Composite B-Tree Indexes required by NASVEN
@@ -145,6 +152,8 @@ const EXPECTED_INDEXES = [
   'idx_mobile_sync_org_updated',
   'idx_mobile_sync_org_created',
   'idx_sync_audit_org_created',
+  'idx_zoho_sessions_org_status',
+  'idx_zoho_sessions_user',
 ];
 
 async function verifyDatabaseSchema() {

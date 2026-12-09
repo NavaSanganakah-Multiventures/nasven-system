@@ -23,6 +23,10 @@ export interface CreatedSubscription {
   razorpaySubscriptionId: string;
   shortUrl: string | null;
   keyId: string;
+  amountPaise: number;
+  currency: string;
+  planName: string;
+  description: string | null;
 }
 
 const STATUS_MAP: Record<string, string> = {
@@ -49,7 +53,7 @@ export async function createSubscription(
   }
 
   const plan = await db.query(
-    `SELECT plan_code, razorpay_plan_id, status
+    `SELECT plan_code, razorpay_plan_id, name, description, amount_paise, currency, status
        FROM razorpay_plans
       WHERE plan_code = $1 AND status = 'ACTIVE'
       LIMIT 1`,
@@ -95,6 +99,10 @@ export async function createSubscription(
     razorpaySubscriptionId: remote.id,
     shortUrl: remote.short_url ?? null,
     keyId: env.RAZORPAY_KEY_ID,
+    amountPaise: Number(row.amount_paise),
+    currency: String(row.currency || 'INR'),
+    planName: String(row.name),
+    description: row.description ? String(row.description) : null,
   };
 }
 
@@ -154,7 +162,7 @@ export async function applySubscriptionEvent(
 /** Local view of one subscription, used by the entitlement layer. */
 export async function getSubscription(subscriptionId: string) {
   const res = await db.query(
-    `SELECT org_id, user_id, plan_code, status, current_start, current_end, paid_count
+    `SELECT id, org_id, user_id, plan_code, status, current_start, current_end, paid_count, gateway
        FROM razorpay_subscriptions
       WHERE razorpay_subscription_id = $1
       LIMIT 1`,

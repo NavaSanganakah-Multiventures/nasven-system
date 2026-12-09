@@ -171,6 +171,26 @@ export const razorpay = {
     return request(`/payments/${paymentId}`);
   },
 
+  fetchSubscription(subscriptionId: string): Promise<{
+    id: string;
+    status: string;
+    current_start?: number;
+    current_end?: number;
+    paid_count?: number;
+  }> {
+    return request(`/subscriptions/${subscriptionId}`);
+  },
+
+  cancelSubscription(
+    subscriptionId: string,
+    cancelAtCycleEnd = true
+  ): Promise<{ id: string; status: string }> {
+    return request(`/subscriptions/${subscriptionId}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ cancel_at_cycle_end: cancelAtCycleEnd ? 1 : 0 }),
+    });
+  },
+
   /** Manual-capture accounts leave the payment in `authorized` until captured. */
   capturePayment(
     paymentId: string,
