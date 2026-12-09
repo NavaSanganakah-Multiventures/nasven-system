@@ -1,0 +1,187 @@
+name: Deploy — NASVEN Jyotish Online (Google Play)
+
+# Builds the Flutter app in flutter/astrology-app and uploads a signed AAB
+# to Google Play. Reuses the SAME repository secrets as the offline app
+# (Play App Signing lets one upload key sign several apps; the service
+# account is console-wide).
+#
+# Required repository secrets (already present for the offline app):
+#   KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD
+#   PLAY_SERVICE_ACCOUNT_JSON
+#
+# NOTE: the very first upload must go to the 'internal' track AFTER the app
+# (com.nasven.nasven_astrology) has been created in Play Console.
+
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: Play track
+        type: choice
+        options: [internal, alpha, beta, production]
+        default: internal
+      status:
+        description: Release status
+        type: choice
+        options: [completed, inProgress, draft, halted]
+        default: completed
+
+permissions:
+  contents: read
+
+concurrency:
+  group: astrology-app-play
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: flutter/astrology-app
+
+jobs:
+  deploy:
+    name: Signed AAB to Google Play
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-app-${{ hashFiles('flutter/astrology-app/android/**/*.gradle*', 'flutter/astrology-app/android/gradle/wrapper/gradle-wrapper.properties', 'flutter/astrology-app/pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-app-
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Check the release secrets
+        working-directory: .
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          missing=0
+          check() {
+            if [ -z "${!1}" ]; then
+              echo "::error::$1 is missing."
+              missing=1
+            else
+              echo "OK  $1 is set"
+            fi
+          }
+          check KEYSTORE_BASE64
+          check KEYSTORE_PASSWORD
+          check KEY_ALIAS
+          check KEY_PASSWORD
+          check PLAY_JSON
+          if [ "$missing" -ne 0 ]; then
+            echo "Add the missing secrets under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Check the release notes
+        working-directory: .
+        run: |
+          # Rule 21: no Play upload without user-facing, emoji-bulleted notes.
+          dir=flutter/astrology-app/distribution/whatsnew
+          fail=0
+          for lang in hi-IN en-US; do
+            f="$dir/whatsnew-$lang"
+            if [ ! -s "$f" ]; then
+              echo "::error::Missing release notes: $f (rule 21)."
+              fail=1
+              continue
+            fi
+            chars=$(wc -m < "$f" | tr -d ' ')
+            if [ "$chars" -gt 500 ]; then
+              echo "::error::$f has $chars characters; Google Play allows 500 (rule 21)."
+              fail=1
+            fi
+            if ! grep -qP '[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]' "$f"; then
+              echo "::error::$f has no emoji; release notes use emoji bullets (rule 21)."
+              fail=1
+            fi
+          done
+          if ! grep -qP '[\x{0900}-\x{097F}]' "$dir/whatsnew-hi-IN"; then
+            echo "::error::whatsnew-hi-IN must be written in Devanagari (rule 21)."
+            fail=1
+          fi
+          if [ "$fail" -ne 0 ]; then exit 1; fi
+          echo "Release notes OK."
+
+      - name: Restore the upload keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > android/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Analyse and test
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Build the release bundle
+        run: |
+          VERSION_CODE=$((100000 + GITHUB_RUN_NUMBER))
+          echo "Building versionCode=$VERSION_CODE"
+          for attempt in 1 2; do
+            if flutter build appbundle --release --build-number="$VERSION_CODE"; then
+              break
+            fi
+            if [ "$attempt" -eq 2 ]; then
+              exit 1
+            fi
+            echo "::warning::Gradle bundleRelease failed (attempt $attempt); retrying in 25s..."
+            sleep 25
+          done
+
+      - name: Upload the AAB as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nasven-jyotish-online-aab
+          path: flutter/astrology-app/build/app/outputs/bundle/release/*.aab
+          if-no-files-found: error
+
+      - name: Upload to Google Play
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.nasven.nasven_astrology
+          releaseFiles: flutter/astrology-app/build/app/outputs/bundle/release/app-release.aab
+          tracks: ${{ github.event.inputs.track || 'internal' }}
+          status: ${{ github.event.inputs.status || 'completed' }}
+          whatsNewDirectory: flutter/astrology-app/distribution/whatsnew
+
+      - name: Remove the keystore
+        if: always()
+        working-directory: .
+        run: rm -f flutter/astrology-app/android/upload-keystore.jks flutter/astrology-app/android/key.properties
