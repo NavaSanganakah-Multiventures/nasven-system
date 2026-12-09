@@ -18,6 +18,7 @@ import '../widgets/today_tiles.dart';
 import 'chart_screen.dart';
 import 'client_form_screen.dart';
 import 'panchang_calendar_screen.dart';
+import 'prashna_screen.dart';
 
 const List<String> _weekdays = <String>[
   'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार', 'रविवार',
@@ -458,33 +459,55 @@ class _TodayScreenState extends State<TodayScreen>
   }
 
   Widget _quickActions() {
-    return Row(
+    return Column(
       children: <Widget>[
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                    builder: (_) => const PanchangCalendarScreen()),
-              );
-              await _load(showSpinner: false);
-            },
-            icon: const Icon(Icons.calendar_month_outlined),
-            label: const Text('पंचांग कैलेंडर'),
-          ),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                        builder: (_) => const PanchangCalendarScreen()),
+                  );
+                  await _load(showSpinner: false);
+                },
+                icon: const Icon(Icons.calendar_month_outlined),
+                label: const Text('पंचांग कैलेंडर'),
+              ),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () async {
+                  final Client? saved = await Navigator.of(context).push<Client>(
+                    MaterialPageRoute<Client>(
+                        builder: (_) => const ClientFormScreen()),
+                  );
+                  if (saved != null) await _openChart(saved);
+                },
+                icon: const Icon(Icons.person_add_alt_1),
+                label: const Text('नया जातक'),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: AppSpace.sm),
-        Expanded(
-          child: FilledButton.icon(
-            onPressed: () async {
-              final Client? saved = await Navigator.of(context).push<Client>(
-                MaterialPageRoute<Client>(
-                    builder: (_) => const ClientFormScreen()),
-              );
-              if (saved != null) await _openChart(saved);
-            },
-            icon: const Icon(Icons.person_add_alt_1),
-            label: const Text('नया जातक'),
+        const SizedBox(height: AppSpace.xs),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => PrashnaScreen(
+                  initialLatitude: _lat,
+                  initialLongitude: _lon,
+                  initialTzOffset: _tz,
+                  initialPlaceName: _cityName,
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.help_outline),
+            label: const Text('प्रश्न कुण्डली (तात्कालिक)'),
           ),
         ),
       ],
