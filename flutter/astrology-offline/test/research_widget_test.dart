@@ -85,19 +85,19 @@ void main() {
     expect(find.text('दीप-स्काई पुंज (DSO)'), findsOneWidget);
 
     await tester.scrollUntilVisible(
-      find.text('M45 · कृत्तिका पुंज'),
+      find.text('कृत्तिका पुंज'),
       100,
       scrollable: sheetList,
     );
-    expect(find.text('M45 · कृत्तिका पुंज'), findsOneWidget);
+    expect(find.text('कृत्तिका पुंज'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'Andromeda');
     await tester.pumpAndSettle();
 
-    expect(find.text('M31 · देवयानी आकाशगंगा'), findsOneWidget);
-    expect(find.text('M45 · कृत्तिका पुंज'), findsNothing);
+    expect(find.text('देवयानी आकाशगंगा'), findsOneWidget);
+    expect(find.text('कृत्तिका पुंज'), findsNothing);
 
-    await tester.tap(find.text('M31 · देवयानी आकाशगंगा'));
+    await tester.tap(find.text('देवयानी आकाशगंगा'));
     await tester.pumpAndSettle();
 
     expect(selected, isNotNull);
@@ -157,7 +157,27 @@ void main() {
     }
 
     expect(target, isNotNull, reason: 'expected a visible DSO');
-    await tester.tapAt(box.localToGlobal(point!));
+    final Offset tapPoint = point!;
+
+    // The tap lands exactly on the DSO centre, so under the app's
+    // nearest-object rule it must win over any graha or star nearby.
+    double nearestOther = double.infinity;
+    for (final SkyBody body in frame.bodies) {
+      final SkyProjected q = camera.project(body.altitude, body.azimuth);
+      if (!q.front) continue;
+      final double d = (q.offset - tapPoint).distance;
+      if (d < nearestOther) nearestOther = d;
+    }
+    for (final SkyStar star in frame.stars) {
+      final SkyProjected q = camera.project(star.altitude, star.azimuth);
+      if (!q.front) continue;
+      final double d = (q.offset - tapPoint).distance;
+      if (d < nearestOther) nearestOther = d;
+    }
+    expect(nearestOther, greaterThan(0.5),
+        reason: 'a graha or star sits on the DSO point');
+
+    await tester.tapAt(box.localToGlobal(tapPoint));
     await tester.pump();
 
     expect(find.textContaining(target!.nameHindi), findsOneWidget);

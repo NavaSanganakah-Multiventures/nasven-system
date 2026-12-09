@@ -131,9 +131,12 @@ class _SkySearchSheetState extends State<_SkySearchSheet> {
                   for (final SkyDeepSkyObject dso in dsos)
                     ListTile(
                       leading: const Icon(Icons.blur_on, color: Color(0xFF80DEEA)),
-                      title: Text('${dso.id} · ${dso.nameHindi}'),
+                      // Title matches the returned SkyTarget.name; the catalogue
+                      // id stays visible in the subtitle.
+                      title: Text(dso.nameHindi),
                       subtitle: Text(
-                        '${dso.kindHindi} · चमक ${dso.magnitude.toStringAsFixed(1)} · '
+                        '${dso.id} · ${dso.kindHindi} · '
+                        'चमक ${dso.magnitude.toStringAsFixed(1)} · '
                         'ऊँचाई ${dso.altitude.toStringAsFixed(1)}°',
                       ),
                       trailing: const Icon(Icons.my_location, size: 18),

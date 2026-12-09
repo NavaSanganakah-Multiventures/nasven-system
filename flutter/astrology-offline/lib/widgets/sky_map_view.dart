@@ -219,6 +219,7 @@ class _SkyMapViewState extends State<SkyMapView>
         final SkyProjected p = globe.project(altitude, azimuth);
         return p.front ? p.offset : null;
       }
+      // SkyCamera.project already returns null for the far side of the dome.
       return dome!.project(altitude, azimuth);
     }
 
