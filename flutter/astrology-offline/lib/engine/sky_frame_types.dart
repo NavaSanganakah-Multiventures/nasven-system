@@ -74,6 +74,30 @@ class SkyStar {
   final double altitude;
 }
 
+class SkyDeepSkyObject {
+  const SkyDeepSkyObject({
+    required this.id,
+    required this.nameHindi,
+    required this.nameEn,
+    required this.kindHindi,
+    required this.ra,
+    required this.dec,
+    required this.magnitude,
+    required this.azimuth,
+    required this.altitude,
+  });
+
+  final String id;
+  final String nameHindi;
+  final String nameEn;
+  final String kindHindi;
+  final double ra;
+  final double dec;
+  final double magnitude;
+  final double azimuth;
+  final double altitude;
+}
+
 class SkyFrame {
   const SkyFrame({
     required this.utc,
@@ -90,6 +114,7 @@ class SkyFrame {
     required this.eclipticNorth,
     required this.eclipticSouth,
     required this.rashiMarks,
+    this.deepSkyObjects = const <SkyDeepSkyObject>[],
   });
 
   final DateTime utc;
@@ -106,4 +131,5 @@ class SkyFrame {
   final List<SkyPoint> eclipticNorth;
   final List<SkyPoint> eclipticSouth;
   final List<SkyMarker> rashiMarks;
+  final List<SkyDeepSkyObject> deepSkyObjects;
 }
