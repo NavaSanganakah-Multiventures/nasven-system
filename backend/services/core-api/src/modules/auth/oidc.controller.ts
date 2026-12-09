@@ -65,6 +65,7 @@ export class OidcController {
   }
 
   public static async logout(c: Context) {
+    c.header('Cache-Control', 'no-store');
     const accessToken = readAccessToken(c);
     if (accessToken) {
       try {
@@ -73,13 +74,13 @@ export class OidcController {
       } catch {
         // ignore invalid/expired token on logout
       }
-    } else {
-      const cookie = c.req.header('cookie') || '';
-      const m = cookie.match(/(?:^|;\s*)nasven_refresh_token=([^;]+)/);
-      const refreshToken = m ? decodeURIComponent(m[1].trim()) : null;
-      if (refreshToken) {
-        await AuthService.logoutByRefreshToken(refreshToken).catch(() => {});
-      }
+    }
+
+    const cookie = c.req.header('cookie') || '';
+    const m = cookie.match(/(?:^|;\s*)nasven_refresh_token=([^;]+)/);
+    const refreshToken = m ? decodeURIComponent(m[1].trim()) : null;
+    if (refreshToken) {
+      await AuthService.logoutByRefreshToken(refreshToken).catch(() => {});
     }
 
     clearSsoCookies(c);

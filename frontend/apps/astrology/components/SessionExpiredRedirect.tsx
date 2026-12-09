@@ -18,12 +18,16 @@ import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { SESSION_EXPIRED_EVENT, buildLoginUrl } from '@/lib/api-client';
 import { isProtectedPath } from '@/lib/auth-routes';
+import { useAuth } from './AuthProvider';
 
 export default function SessionExpiredRedirect() {
   const pathname = usePathname();
+  const { isLoggingOut } = useAuth();
 
   useEffect(() => {
     const onExpired = (event: Event) => {
+      // Never redirect to /login while an explicit logout is tearing down SSO.
+      if (isLoggingOut) return;
       // Public pages never redirect. Login and registration are where we are
       // sending people; never loop.
       if (!isProtectedPath(pathname)) return;
@@ -37,7 +41,7 @@ export default function SessionExpiredRedirect() {
 
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
-  }, [pathname]);
+  }, [pathname, isLoggingOut]);
 
   return null;
 }

@@ -16,7 +16,7 @@ import SavedKundlisSection from '@/components/SavedKundlisSection';
 import type { MeResult, SavedKundli } from '@/lib/types';
 
 export default function DashboardPage() {
-  const { isLoggedIn, isAuthReady, isAuthChecking, refreshUser } = useAuth();
+  const { isLoggedIn, isAuthReady, isAuthChecking, isLoggingOut, refreshUser } = useAuth();
   // A session check that is still running is not a logged-out state.
   const authSettled = isAuthReady && !isAuthChecking;
   const [me, setMe] = useState<MeResult | null>(null);
@@ -51,7 +51,7 @@ export default function DashboardPage() {
     // Wait until the session check settles. Redirecting on the initial or
     // in-flight `isLoggedIn: false` sent freshly registered users back to
     // /login while their own session was still being verified.
-    if (!authSettled) return;
+    if (!authSettled || isLoggingOut) return;
     if (!isLoggedIn) {
       // A token that exists but could not be verified is a network problem,
       // not a logout. Bouncing here is what produced the "login -> dashboard
@@ -76,7 +76,7 @@ export default function DashboardPage() {
     return () => {
       active = false;
     };
-  }, [authSettled, isLoggedIn]);
+  }, [authSettled, isLoggedIn, isLoggingOut]);
 
   const saveK = async (e: FormEvent) => {
     e.preventDefault();
@@ -125,6 +125,13 @@ export default function DashboardPage() {
     setLoading(false);
   };
 
+  if (isLoggingOut) {
+    return (
+      <main className="mx-auto max-w-5xl px-4 py-12 text-center">
+        <p className="text-sm text-slate-300">लॉगआउट हो रहा है…</p>
+      </main>
+    );
+  }
   if (!authSettled) {
     return (
       <main className="mx-auto max-w-5xl px-4 py-8">

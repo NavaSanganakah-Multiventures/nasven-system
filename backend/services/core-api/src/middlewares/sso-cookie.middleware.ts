@@ -47,16 +47,19 @@ export function appendSsoCookies(c: Context, token?: string, refreshToken?: stri
   }
 }
 
+function expireCookie(c: Context, name: string, secure: string, domain: string): void {
+  c.res.headers.append(
+    'Set-Cookie',
+    `${name}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; HttpOnly${secure}${domain}`
+  );
+}
+
 export function clearSsoCookies(c: Context): void {
   const { domain, secure } = cookieAttributes(c);
-  c.res.headers.append(
-    'Set-Cookie',
-    `nasven_access_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; HttpOnly${secure}${domain}`
-  );
-  c.res.headers.append(
-    'Set-Cookie',
-    `nasven_refresh_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; HttpOnly${secure}${domain}`
-  );
+  for (const name of ['nasven_access_token', 'nasven_refresh_token']) {
+    if (domain) expireCookie(c, name, secure, domain);
+    expireCookie(c, name, secure, '');
+  }
 }
 
 export async function ssoAttachCookieMiddleware(c: Context, next: Next): Promise<void> {

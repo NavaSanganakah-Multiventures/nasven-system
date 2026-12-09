@@ -15,7 +15,7 @@ import {
 const FILTERS: Array<'ALL' | AppointmentStatus> = ['ALL', 'PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'];
 
 export default function ManageConsultationsPage() {
-  const { isLoggedIn, isAuthReady, isAuthChecking } = useAuth();
+  const { isLoggedIn, isAuthReady, isAuthChecking, isLoggingOut } = useAuth();
   const authSettled = isAuthReady && !isAuthChecking;
   const [filter, setFilter] = useState<'ALL' | AppointmentStatus>('ALL');
   const [items, setItems] = useState<AppointmentRecord[]>([]);
@@ -108,6 +108,14 @@ export default function ManageConsultationsPage() {
       setError(res.error?.message || 'अपडेट विफल रहा।');
     }
   };
+
+  if (isLoggingOut) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-14 text-center">
+        <p className="text-sm text-slate-300">लॉगआउट हो रहा है…</p>
+      </main>
+    );
+  }
 
   if (!authSettled || (isLoggedIn && checkingAdmin)) {
     return (
