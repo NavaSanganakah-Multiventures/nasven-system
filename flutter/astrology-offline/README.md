@@ -1,11 +1,13 @@
 # NASVEN Jyotish — Offline Android App
 
-Standalone repository for the **NASVEN Jyotish** offline Android app, extracted
-from [`nasven-system`](https://github.com/NavaSanganakah-Multiventures/nasven-system).
+Offline Flutter Android app (**NASVEN Jyotish**) consolidated inside the
+[`nasven-system`](https://github.com/NavaSanganakah-Multiventures/nasven-system)
+monorepo under `flutter/astrology-offline/`.
 
 A fully offline chart app for practising astrologers: clients, kundli (D1 /
-Moon / D9), Vimshottari dasha, panchang, gochar and local PDF reports. **No login, no server, no network permission** — the
-astrologer's client data never leaves the phone.
+Moon / D9), Vimshottari & 36-year Yogini dasha, panchang, instant Prashna
+kundli, gochar, Gun Milan and local PDF reports. **No login, no server, no
+network permission** — the astrologer's client data never leaves the phone.
 
 The **Research** section adds graha spashta (true / mean / mandoch / sheeghroch)
 for every graha and a location-aware **3D sky map** oriented to the lagna.
@@ -52,7 +54,7 @@ tables, bhakoot, nadi, and Mangal dosha from Lagna, Moon and Venus.
 | | |
 |---|---|
 | Package | `com.nasven.astrology.offline` |
-| Version | `0.12.0+14` |
+| Version | `0.25.0+36` |
 | Stack | Flutter 3.50.1 / Dart 3.5+, sqflite |
 | Min Android | see `android/app/build.gradle.kts` |
 | Gates | `flutter analyze` clean · `flutter test` passing |
@@ -74,9 +76,9 @@ flutter build apk --release --split-per-abi
 flutter build appbundle --release
 ```
 
-Release builds are produced by `.github/workflows/release-android.yml` on a tag
-(`v*`) or manual dispatch, and published as a GitHub Release with AAB, APKs and
-`SHA256SUMS.txt`.
+Checks run automatically via `.github/workflows/flutter-offline-check.yml`, and
+Play Store releases are built by `.github/workflows/deploy-astrology-play.yml` on
+pushes to `main`.
 
 ### Release secrets
 
@@ -93,7 +95,7 @@ says so in the run summary.
 
 ### Google Play deployment (main → production)
 
-`.github/workflows/deploy-play.yml` runs when app code lands on `main`
+`.github/workflows/deploy-astrology-play.yml` runs when app code lands on `main`
 (`lib/`, `assets/`, `android/`, `pubspec.*`). It builds a **signed AAB** and
 uploads it to the Play **production** track. Docs/workflow-only merges do not
 deploy.
@@ -124,6 +126,6 @@ In that case run **Actions → Deploy to Google Play → Run workflow** with
 
 - `MODULE_GUIDE.md` — implemented features, file-by-file map and current gaps.
 - `PLAN.md` — product scope and the original milestone plan.
-- Backend sync contract (separate repo):
+- Backend sync contract (in this monorepo):
   `backend/docs/mobile-sync.md` — the app is offline-first; sync is optional
   and not enabled yet.

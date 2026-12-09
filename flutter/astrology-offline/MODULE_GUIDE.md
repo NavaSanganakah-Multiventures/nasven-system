@@ -5,9 +5,9 @@ tests. Rule 17 Sovereign Cloud Sync is **BUILT BUT HIDDEN**: the envelope, the
 conflict law, the sync run, the SQLite outbox and the HTTPS transport all exist
 and are tested, but `lib/sync/sync_feature.dart` keeps the UI off and the
 Android manifest carries no INTERNET permission, so the shipping build stays
-air-gapped. The report pipeline is **PARTIAL**: A4 HTML generation, the native
-print adapter and PDF-via-share-sheet are implemented; the ring on a physical
-device is still unverified (spike PR #213).
+air-gapped. Both **Kundli PDF/print reports** and **Gun Milan 36-guna
+PDF/print reports** are implemented offline with embedded Devanagari fonts and
+share/print preview.
 
 Product: a fully offline, NASVEN-branded Android chart app sold to astrologers
 as a one-time purchase. No login, no server, no network call. The astrologer's
@@ -207,19 +207,11 @@ aphelion/perihelion, not a claim of the classical epicycle value. The sky frame
 is built in an isolate; the map is a `CustomPainter`, so it stays offline and
 light on low-end phones.
 
-## Platform folders are generated, not committed
+## Android platform folder
 
-`android/` and `ios/` are produced once by:
-
-```bash
-cd mobile/apps/astrology_offline
-flutter create --platforms=android --org com.nasven --project-name nasven_astrology_offline .
-```
-
-They are generated rather than committed because they are almost entirely
-Gradle and Xcode boilerplate, and committing them pushes a single change past
-the 8-file PR limit. They will be committed once, in their own PR, before the
-first APK is built.
+The Android project lives at `flutter/astrology-offline/android/` inside
+`nasven-system` (applicationId `com.nasven.astrology.offline`) so GitHub Actions
+can build signed release AABs cleanly without extra scaffolding steps.
 
 ## Two things found by actually running the analyzer
 
@@ -262,7 +254,10 @@ first APK is built.
 
 ## Milestones
 
-- All 9 v1 milestones IMPLEMENTED. The 127-test figure below is from 05-12-2026; the suite has grown since (144 `test()` calls at the 07-12-2026 review), so count it before quoting a number.
+- All 9 v1 milestones IMPLEMENTED plus v0.25.0 additions (Gun Milan PDF/print
+  report, 36-year Yogini Dasha, Instant Prashna Kundli, and 3D Sky Map Deep-Sky
+  Objects catalog). All analyzer and test gates run continuously in CI via
+  `.github/workflows/flutter-offline-check.yml`.
 - CRM removed in v0.11: consultations, fees ledger and reminder alarms are gone
   (schema v3 migration drops both tables); business tracking lives in the
   separate CRM app. The "आज" tab now shows the day's panchang and upcoming
@@ -283,7 +278,7 @@ in-memory SQLite database.
 
 ## Rules that apply
 
-- `mobile/apps/<name>/` mirrors `frontend/apps/<name>/`; one app per folder.
+- `flutter/astrology-offline/` inside `nasven-system` houses this sovereign mobile app.
 - File cap 250 lines, PR cap 400 lines and 8 files (Rule 12, Rule 14 §9.3).
 - No network calls in this app, ever.
 

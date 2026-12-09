@@ -7,7 +7,9 @@ time slider, city picker), **live 15-second mode**, **time-lapse**, **full-scree
 tap-to-inspect and planet-centre chips are in the app. The globe is an
 orthographic whole-sphere view (front bright, back dimmed) with **free 360°
 trackball rotation and inertia**; the dome is the gnomonic limited-field view.
-Phase 4 (AR, deep-sky objects, constellation figures) remains.
+Deep-sky objects (curated Vedic/naked-eye catalog including M45 कृत्तिका,
+M44 पुष्य, M42, M31, M7, M8, M13, NGC 5139, M6, NGC 869) are rendered on both
+dome and 3D globe projections; live camera AR & full constellation figures remain in Phase 4.
 
 ---
 
