@@ -116,6 +116,16 @@ void main() {
       expect(html.contains('विंशोत्तरी महादशा चक्र'), isTrue);
       expect(html.contains('महादशा'), isTrue);
 
+      // Extended sections: Yogini dasha, Shadbala and Bhava Chalit
+      expect(html.contains('योगिनी महादशा चक्र (36 वर्ष)'), isTrue);
+      expect(html.contains('जन्म-शेष:'), isTrue);
+      expect(html.contains('संकटा'), isTrue);
+      expect(html.contains('षड्बल (Shadbala)'), isTrue);
+      expect(html.contains('बलवान:'), isTrue);
+      expect(html.contains('निर्बल:'), isTrue);
+      expect(html.contains('भाव चलित'), isTrue);
+      expect(html.contains('चलित भाव'), isTrue);
+
       // Footer
       expect(html.contains('NASVEN Jyotish Sovereign Offline Engine'), isTrue);
     });
