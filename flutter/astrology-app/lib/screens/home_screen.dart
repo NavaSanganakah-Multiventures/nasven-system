@@ -1,0 +1,191 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../providers/auth_provider.dart';
+import '../theme/app_theme.dart';
+
+/// Dashboard: greeting, plan badge, quota meter and the tool catalog grid.
+/// Tools unlock in Phase 2 - the grid is the product's front door.
+class HomeScreen extends ConsumerWidget {
+  const HomeScreen({super.key});
+
+  static const _tools = [
+    ('कुंडली', 'जन्मपत्रिका व लग्न', Icons.auto_awesome),
+    ('पंचांग', 'दैनिक पंचांग व चौघड़िया', Icons.calendar_month),
+    ('कुंडली मिलान', '36 गुण व मंगल दोष', Icons.favorite),
+    ('दशा कैलकुलेटर', 'विम्शोत्तरी महादशा', Icons.timelapse),
+    ('योग व दोष', 'राजयोग, कालसर्प, मंगल', Icons.workspace_premium),
+    ('KP ज्योतिष', 'सब-लॉर्ड व सिग्निफिकेटर', Icons.grid_goldenratio),
+    ('गहरी रिपोर्ट', 'PDF विश्लेषण', Icons.picture_as_pdf),
+    ('ज्योतिषी से परामर्श', 'बुकिंग व स्लॉट', Icons.support_agent),
+  ];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(profileProvider);
+    final auth = ref.watch(authProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('🕉️ NASVEN Jyotish'),
+        actions: [
+          IconButton(
+            tooltip: 'लॉगआउट',
+            icon: const Icon(Icons.logout),
+            onPressed: () => ref.read(authProvider.notifier).logout(),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              'नमस्ते${auth.email != null ? ', ${auth.email}' : ''} 🙏',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 14),
+            profile.when(
+              loading: () => const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                ),
+              ),
+              error: (e, _) => Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text('प्रोफ़ाइल लोड नहीं हुई: $e',
+                      style: const TextStyle(color: AppColors.danger)),
+                ),
+              ),
+              data: (data) => _ProfileCard(data: data),
+            ),
+            const SizedBox(height: 18),
+            Text('सभी उपकरण', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 10),
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: 1.5,
+              children: [
+                for (final tool in _tools) _ToolCard(title: tool.$1, subtitle: tool.$2, icon: tool.$3),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Center(
+              child: Text(
+                'उपकरण Phase 2 में सक्रिय होंगे — कुंडली से शुरुआत 🚀',
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({required this.data});
+
+  final Map<String, dynamic> data;
+
+  @override
+  Widget build(BuildContext context) {
+    final user = (data['user'] as Map<String, dynamic>?) ?? const {};
+    final limits = (data['limits'] as Map<String, dynamic>?) ?? const {};
+    final usage = (data['usage'] as Map<String, dynamic>?) ?? const {};
+
+    final plan = (user['plan'] as String?) ?? 'free';
+    final planLimit = (limits['dashboard'] as num?) ?? 100;
+    final used = (usage['dashboard_calls'] as num?) ?? 0;
+    final remaining = (planLimit - used).clamp(0, planLimit).toInt();
+    final progress = planLimit == 0 ? 0.0 : used / planLimit;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(user['name'] as String? ?? '',
+                          style: Theme.of(context).textTheme.titleMedium),
+                      Text(user['email'] as String? ?? '',
+                          style: const TextStyle(
+                              fontSize: 12, color: AppColors.textSecondary)),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.amber,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    plan.toUpperCase(),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 12, color: Colors.black),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text('इस माह की शेष गणनाएँ: $remaining / ${planLimit.toInt()}',
+                style: const TextStyle(fontSize: 13)),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: progress.clamp(0.0, 1.0).toDouble(),
+                minHeight: 8,
+                backgroundColor: AppColors.surfaceRaised,
+                color: progress > 0.9 ? AppColors.danger : AppColors.amber,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ToolCard extends StatelessWidget {
+  const _ToolCard({required this.title, required this.subtitle, required this.icon});
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: AppColors.amber, size: 28),
+            const Spacer(),
+            Text(title,
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            const SizedBox(height: 4),
+            Text(subtitle,
+                style: const TextStyle(
+                    fontSize: 11, color: AppColors.textSecondary)),
+          ],
+        ),
+      ),
+    );
+  }
+}
