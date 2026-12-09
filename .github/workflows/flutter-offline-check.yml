@@ -42,6 +42,53 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Enforce versionName & versionCode bump on app changes
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [[ ! "$BASE_REF" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+            echo "::error::Invalid base_ref: $BASE_REF"
+            exit 1
+          fi
+          git fetch --no-tags origin "$BASE_REF"
+          changed=$(git diff --name-only "origin/$BASE_REF...HEAD" -- \
+            flutter/astrology-offline/lib/ \
+            flutter/astrology-offline/assets/ \
+            flutter/astrology-offline/android/)
+          if [ -z "$changed" ]; then
+            echo "No app code, asset, or Android build changes; version bump optional."
+            exit 0
+          fi
+          base_ver=$(git show "origin/$BASE_REF:flutter/astrology-offline/pubspec.yaml" | grep -m1 -E '^version:' | awk '{print $2}')
+          head_ver=$(grep -m1 -E '^version:' flutter/astrology-offline/pubspec.yaml | awk '{print $2}')
+          base_name="${base_ver%%+*}"
+          base_code="${base_ver#*+}"
+          head_name="${head_ver%%+*}"
+          head_code="${head_ver#*+}"
+          echo "Base version: $base_ver | Head version: $head_ver"
+          if [[ ! "$base_code" =~ ^[0-9]+$ ]] || [[ ! "$head_code" =~ ^[0-9]+$ ]]; then
+            echo "::error::Invalid version format (expected X.Y.Z+N): base=$base_ver head=$head_ver"
+            exit 1
+          fi
+          if [ -z "$head_name" ] || [ "$head_name" = "$base_name" ]; then
+            echo "::error::App files changed: versionName must be bumped in pubspec.yaml (was $base_name, still $head_name)."
+            exit 1
+          fi
+          if [ "$head_code" -le "$base_code" ]; then
+            echo "::error::App files changed: versionCode must increase in pubspec.yaml (was $base_code, got $head_code)."
+            exit 1
+          fi
+          if ! grep -Fq "version = '$head_name'" flutter/astrology-offline/lib/app_info.dart || \
+             ! grep -Fq "build = $head_code;" flutter/astrology-offline/lib/app_info.dart; then
+            echo "::error::lib/app_info.dart must stay in sync with pubspec.yaml ($head_name / $head_code)."
+            exit 1
+          fi
+          echo "Version bump verified: $base_ver -> $head_ver"
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2

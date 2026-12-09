@@ -149,7 +149,7 @@ $fontFaceCss
         ? '—'
         : '${moon.rashiName} · ${moon.nakshatraName} (${moon.pada})';
     return '''<div class="chart-card">
-  <div style="font-weight:700;color:#4B3F9E;margin-bottom:1.5mm;">$label: ${_e(client.name)}</div>
+  <div style="font-weight:700;color:#4B3F9E;margin-bottom:1.5mm;">${_e(label)}: ${_e(client.name)}</div>
   <div style="font-size:8pt;color:#5E5B75;margin-bottom:2mm;">${_e(client.dob)} · ${_e(client.tob)} · ${_e(client.placeName)}</div>
   <div style="font-size:8pt;font-weight:600;margin-bottom:2mm;">चन्द्र: ${_e(moonInfo)}</div>
   $svg
@@ -159,11 +159,11 @@ $fontFaceCss
   static String _buildKootaRows(GunMilanResult result, String panchadha) {
     final StringBuffer sb = StringBuffer();
     for (final KootaScore k in result.kootas) {
-      final String detail = k.name == 'ग्रह मैत्री' && panchadha.isNotEmpty
-          ? '${k.detail} · पञ्चधा: $panchadha'
-          : k.detail;
+      final String detailHtml = k.name == 'ग्रह मैत्री' && panchadha.isNotEmpty
+          ? '${_e(k.detail)} · पञ्चधा: ${_e(panchadha)}'
+          : _e(k.detail);
       sb.writeln(
-        '<tr><td><b>${_e(k.name)}</b></td><td>${_e(detail)}</td>'
+        '<tr><td><b>${_e(k.name)}</b></td><td>$detailHtml</td>'
         '<td class="num">${_fmtScore(k.got)} / ${_fmtScore(k.max)}</td></tr>',
       );
     }

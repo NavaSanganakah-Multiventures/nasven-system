@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 Future<String> loadBundledReportFontCss() async {
@@ -23,7 +24,10 @@ Future<String> loadBundledReportFontCss() async {
         "font-weight:$weight;font-style:normal;}",
       );
     }
-  } catch (_) {
+  } on Object catch (e) {
+    if (kDebugMode) {
+      debugPrint('Failed to load bundled report fonts: $e');
+    }
     return '';
   }
   return sb.toString();

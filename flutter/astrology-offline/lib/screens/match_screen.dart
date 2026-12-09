@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../data/client.dart';
@@ -12,9 +13,8 @@ import '../engine/ephemeris.dart';
 import '../engine/gun_milan.dart';
 import '../theme/app_theme.dart';
 import '../theme/design_tokens.dart';
-import '../widgets/client_picker.dart';
+import '../widgets/match_partner_card.dart';
 import '../widgets/match_result_view.dart';
-import '../widgets/north_indian_chart.dart';
 import '../widgets/theme_toggle_button.dart';
 import 'match_report_preview_screen.dart';
 
@@ -31,6 +31,8 @@ class _MatchScreenState extends State<MatchScreen> {
   List<Client> _clients = <Client>[];
   Client? _boy;
   Client? _girl;
+  ChartPayload? _boyChart;
+  ChartPayload? _girlChart;
   GunMilanResult? _result;
   String _panchadha = '';
   bool _loading = true;
@@ -42,14 +44,24 @@ class _MatchScreenState extends State<MatchScreen> {
   }
 
   Future<void> _load() async {
-    final List<Client> list =
-        await _repo.getClients(search: '', showArchived: false);
-    if (!mounted) return;
-    setState(() {
-      _clients = list;
-      _charts.clear();
-      _loading = false;
-    });
+    try {
+      final List<Client> list =
+          await _repo.getClients(search: '', showArchived: false);
+      if (!mounted) return;
+      final Client? boy = _boy;
+      final Client? girl = _girl;
+      setState(() {
+        _clients = list;
+        _charts.clear();
+        _boyChart = boy == null ? null : _chartOf(boy);
+        _girlChart = girl == null ? null : _chartOf(girl);
+        _loading = false;
+      });
+    } on Object catch (e) {
+      if (kDebugMode) debugPrint('Failed to load match clients: $e');
+      if (!mounted) return;
+      setState(() => _loading = false);
+    }
   }
 
   ChartPayload? _chartOf(Client c) {
@@ -75,22 +87,46 @@ class _MatchScreenState extends State<MatchScreen> {
     );
   }
 
+  void _selectPartner(Client? c, {required bool isBoy}) {
+    final ChartPayload? chart = c == null ? null : _chartOf(c);
+    setState(() {
+      if (isBoy) {
+        _boy = c;
+        _boyChart = chart;
+      } else {
+        _girl = c;
+        _girlChart = chart;
+      }
+      _result = null;
+      _panchadha = '';
+    });
+    if (c != null && chart == null) _showInvalidBirth(c);
+  }
+
   void _match() {
     final Client? boy = _boy;
     final Client? girl = _girl;
     if (boy == null || girl == null || boy.id == girl.id) return;
-    final ChartPayload? boyChart = _chartOf(boy);
+    final ChartPayload? boyChart = _boyChart ?? _chartOf(boy);
     if (boyChart == null) return _showInvalidBirth(boy);
-    final ChartPayload? girlChart = _chartOf(girl);
+    final ChartPayload? girlChart = _girlChart ?? _chartOf(girl);
     if (girlChart == null) return _showInvalidBirth(girl);
+    final PlanetPosition? boyMoon = boyChart.planets['moon'];
+    final PlanetPosition? girlMoon = girlChart.planets['moon'];
+    final PlanetPosition? boyMars = boyChart.planets['mars'];
+    final PlanetPosition? girlMars = girlChart.planets['mars'];
+    if (boyMoon == null || boyMars == null) return _showInvalidBirth(boy);
+    if (girlMoon == null || girlMars == null) return _showInvalidBirth(girl);
 
     setState(() {
+      _boyChart = boyChart;
+      _girlChart = girlChart;
       _panchadha = GunMilanEngine.panchadhaLabel(boyChart, girlChart);
       _result = GunMilanEngine.calculate(
-        boyMoon: boyChart.planets['moon']!,
-        girlMoon: girlChart.planets['moon']!,
-        boyMars: boyChart.planets['mars']!,
-        girlMars: girlChart.planets['mars']!,
+        boyMoon: boyMoon,
+        girlMoon: girlMoon,
+        boyMars: boyMars,
+        girlMars: girlMars,
         boyLagna: boyChart.planets['lagna'],
         girlLagna: girlChart.planets['lagna'],
         boyVenus: boyChart.planets['venus'],
@@ -127,9 +163,12 @@ class _MatchScreenState extends State<MatchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ChartPayload? boyChart = _boy == null ? null : _chartOf(_boy!);
-    final ChartPayload? girlChart = _girl == null ? null : _chartOf(_girl!);
-    final bool canMatch = _boy != null && _girl != null && _boy!.id != _girl!.id;
+    final Client? boy = _boy;
+    final Client? girl = _girl;
+    final ChartPayload? boyChart = _boyChart;
+    final ChartPayload? girlChart = _girlChart;
+    final GunMilanResult? result = _result;
+    final bool canMatch = boy != null && girl != null && boy.id != girl.id;
 
     return Scaffold(
       body: RefreshIndicator(
@@ -155,23 +194,27 @@ class _MatchScreenState extends State<MatchScreen> {
                     )
                   : Column(
                       children: <Widget>[
-                        _picker('वर (Boy)', _boy, (Client? c) => setState(() {
-                              _boy = c;
-                              _result = null;
-                            })),
+                        MatchPartnerPicker(
+                          label: 'वर (Boy)',
+                          value: boy,
+                          clients: _clients,
+                          onChanged: (Client? c) => _selectPartner(c, isBoy: true),
+                        ),
                         const SizedBox(height: AppSpace.sm),
-                        _picker('वधू (Girl)', _girl, (Client? c) => setState(() {
-                              _girl = c;
-                              _result = null;
-                            })),
+                        MatchPartnerPicker(
+                          label: 'वधू (Girl)',
+                          value: girl,
+                          clients: _clients,
+                          onChanged: (Client? c) => _selectPartner(c, isBoy: false),
+                        ),
                         if (canMatch && boyChart != null && girlChart != null) ...<Widget>[
                           const SizedBox(height: AppSpace.md),
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              Expanded(child: _personCard('वर', _boy!, boyChart)),
+                              Expanded(child: MatchPartnerCard(label: 'वर', client: boy, chart: boyChart)),
                               const SizedBox(width: AppSpace.sm),
-                              Expanded(child: _personCard('वधू', _girl!, girlChart)),
+                              Expanded(child: MatchPartnerCard(label: 'वधू', client: girl, chart: girlChart)),
                             ],
                           ),
                         ],
@@ -181,9 +224,9 @@ class _MatchScreenState extends State<MatchScreen> {
                           child: const Text('गुण मिलान करें'),
                         ),
                         const SizedBox(height: AppSpace.lg),
-                        if (_result != null)
+                        if (result != null)
                           MatchResultView(
-                            result: _result!,
+                            result: result,
                             panchadha: _panchadha,
                             onPrintReport: _openReport,
                           ),
@@ -191,50 +234,6 @@ class _MatchScreenState extends State<MatchScreen> {
                       ],
                     ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _picker(String label, Client? value, ValueChanged<Client?> onChanged) {
-    final ColorScheme colors = Theme.of(context).colorScheme;
-    return Card(
-      child: ListTile(
-        leading: Icon(
-          value == null ? Icons.person_search_outlined : Icons.person,
-          color: colors.primary,
-        ),
-        title: Text(value?.name ?? 'जातक चुनें', style: AppType.text.titleSmall),
-        subtitle: Text(
-          value == null ? label : '$label · ${value.dob} · ${value.placeName}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppType.text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-        ),
-        trailing: Icon(Icons.search, color: colors.onSurfaceVariant),
-        onTap: () async {
-          final Client? picked =
-              await showClientPicker(context, _clients, title: label);
-          if (picked != null) onChanged(picked);
-        },
-      ),
-    );
-  }
-
-  Widget _personCard(String label, Client client, ChartPayload chart) {
-    final ColorScheme colors = Theme.of(context).colorScheme;
-    final PlanetPosition moon = chart.planets['moon']!;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpace.xs),
-        child: Column(
-          children: <Widget>[
-            Text('$label: ${client.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.text.titleSmall),
-            const SizedBox(height: 2),
-            Text('${moon.rashiName} · ${moon.nakshatraName} (${moon.pada})', style: AppType.text.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
-            const SizedBox(height: AppSpace.xs),
-            FittedBox(fit: BoxFit.scaleDown, child: NorthIndianChart(chart: chart, size: 150)),
           ],
         ),
       ),
