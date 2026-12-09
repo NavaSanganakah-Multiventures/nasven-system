@@ -23,7 +23,13 @@ class _DashaTabState extends State<DashaTab> {
   _DashaSystem _system = _DashaSystem.vimshottari;
   YoginiDashaResult? _yogini;
 
-  YoginiDashaResult? _resolveYogini() {
+  @override
+  void didUpdateWidget(covariant DashaTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.dashaResult != widget.dashaResult) _yogini = null;
+  }
+
+  YoginiDashaResult? _resolveYogini(DateTime referenceUtc) {
     if (_yogini != null) return _yogini;
     final DateTime? birth = widget.dashaResult.birthDateUtc;
     final double? moonLon = widget.dashaResult.moonNirayanaLon;
@@ -31,16 +37,18 @@ class _DashaTabState extends State<DashaTab> {
     return _yogini = YoginiDashaEngine.calculate(
       birthDateUtc: birth,
       moonNirayanaLon: moonLon,
-      targetDateUtc: DateTime.now().toUtc(),
+      targetDateUtc: referenceUtc,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final DateTime referenceUtc =
+        widget.dashaResult.targetDateUtc ?? DateTime.now().toUtc();
     final bool hasYogini = widget.dashaResult.birthDateUtc != null &&
         widget.dashaResult.moonNirayanaLon != null;
     final YoginiDashaResult? yoginiResult =
-        _system == _DashaSystem.yogini ? _resolveYogini() : null;
+        _system == _DashaSystem.yogini ? _resolveYogini(referenceUtc) : null;
 
     return ListView(
       padding: const EdgeInsets.all(12),
@@ -48,30 +56,23 @@ class _DashaTabState extends State<DashaTab> {
         if (hasYogini) ...<Widget>[
           SegmentedButton<_DashaSystem>(
             segments: const <ButtonSegment<_DashaSystem>>[
-              ButtonSegment<_DashaSystem>(
-                value: _DashaSystem.vimshottari,
-                label: Text('विंशोत्तरी (120 वर्ष)'),
-              ),
-              ButtonSegment<_DashaSystem>(
-                value: _DashaSystem.yogini,
-                label: Text('योगिनी (36 वर्ष)'),
-              ),
+              ButtonSegment<_DashaSystem>(value: _DashaSystem.vimshottari, label: Text('विंशोत्तरी (120 वर्ष)')),
+              ButtonSegment<_DashaSystem>(value: _DashaSystem.yogini, label: Text('योगिनी (36 वर्ष)')),
             ],
             selected: <_DashaSystem>{_system},
-            onSelectionChanged: (Set<_DashaSystem> next) =>
-                setState(() => _system = next.first),
+            onSelectionChanged: (Set<_DashaSystem> next) => setState(() => _system = next.first),
           ),
           const SizedBox(height: 12),
         ],
         if (yoginiResult != null)
           YoginiDashaView(result: yoginiResult)
         else
-          ..._buildVimshottari(context),
+          ..._buildVimshottari(context, referenceUtc),
       ],
     );
   }
 
-  List<Widget> _buildVimshottari(BuildContext context) {
+  List<Widget> _buildVimshottari(BuildContext context, DateTime referenceUtc) {
     final MahadashaPeriod? currentMd = widget.dashaResult.currentMahadasha;
     final AntardashaPeriod? currentAd = widget.dashaResult.currentAntardasha;
     final PratyantardashaPeriod? currentPd =
@@ -99,8 +100,10 @@ class _DashaTabState extends State<DashaTab> {
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
         ),
       ),
-      ...widget.dashaResult.mahadashas
-          .map((MahadashaPeriod md) => _buildMahadashaTile(context, md, currentMd)),
+      ...widget.dashaResult.mahadashas.map(
+        (MahadashaPeriod md) =>
+            _buildMahadashaTile(context, md, currentMd, currentAd, referenceUtc),
+      ),
     ];
   }
 
@@ -157,10 +160,17 @@ class _DashaTabState extends State<DashaTab> {
     );
   }
 
-  Widget _buildMahadashaTile(BuildContext context, MahadashaPeriod md, MahadashaPeriod? currentMd) {
+  Widget _buildMahadashaTile(
+    BuildContext context,
+    MahadashaPeriod md,
+    MahadashaPeriod? currentMd,
+    AntardashaPeriod? currentAd,
+    DateTime referenceUtc,
+  ) {
     final ColorScheme colors = Theme.of(context).colorScheme;
-    final bool isCurrentMd = currentMd?.lord == md.lord;
-    final DateTime now = DateTime.now();
+    final bool isCurrentMd = currentMd != null &&
+        currentMd.lord == md.lord &&
+        currentMd.startDate == md.startDate;
 
     return Card(
       elevation: 0,
@@ -180,7 +190,9 @@ class _DashaTabState extends State<DashaTab> {
         title: Text('${md.lordHindi} महादशा (${md.durationYears.toStringAsFixed(1)} वर्ष)', style: TextStyle(fontWeight: isCurrentMd ? FontWeight.bold : FontWeight.w600)),
         subtitle: Text('${_formatDate(md.startDate)} से ${_formatDate(md.endDate)}', style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
         children: md.antardashas.map((AntardashaPeriod ad) {
-          final bool isCurrentAd = now.isAfter(ad.startDate) && now.isBefore(ad.endDate);
+          final bool isCurrentAd = currentAd != null
+              ? (currentAd.lord == ad.lord && currentAd.startDate == ad.startDate)
+              : (referenceUtc.isAfter(ad.startDate) && referenceUtc.isBefore(ad.endDate));
           return Material(
             color: isCurrentAd ? colors.primary.withAlpha(25) : Colors.transparent,
             child: ExpansionTile(
@@ -190,7 +202,7 @@ class _DashaTabState extends State<DashaTab> {
               title: Text('${md.lordHindi} - ${ad.lordHindi}', style: TextStyle(fontWeight: isCurrentAd ? FontWeight.bold : FontWeight.normal)),
               subtitle: Text('${_formatDate(ad.startDate)} → ${_formatDate(ad.endDate)}', style: TextStyle(fontSize: 11, color: isCurrentAd ? colors.primary : colors.onSurfaceVariant, fontWeight: isCurrentAd ? FontWeight.bold : FontWeight.normal)),
               children: DashaEngine.pratyantardashas(ad).map((PratyantardashaPeriod pd) {
-                final bool isCurrentPd = pd.contains(now);
+                final bool isCurrentPd = pd.contains(referenceUtc);
                 return ExpansionTile(
                   dense: true,
                   tilePadding: const EdgeInsets.only(left: 12, right: 8),
@@ -198,7 +210,7 @@ class _DashaTabState extends State<DashaTab> {
                   title: Text(pd.lordHindi, style: TextStyle(fontSize: 12, fontWeight: isCurrentPd ? FontWeight.bold : FontWeight.normal, color: isCurrentPd ? colors.primary : colors.onSurface)),
                   subtitle: Text('${_formatDate(pd.startDate)} → ${_formatDate(pd.endDate)}', style: TextStyle(fontSize: 11, color: isCurrentPd ? colors.primary : colors.onSurfaceVariant)),
                   children: sukshmadashas(pd).map((SukshmaPeriod sd) {
-                    final bool isCurrentSd = sd.contains(now);
+                    final bool isCurrentSd = sd.contains(referenceUtc);
                     return ExpansionTile(
                       dense: true,
                       tilePadding: const EdgeInsets.only(left: 4, right: 8),
@@ -206,7 +218,7 @@ class _DashaTabState extends State<DashaTab> {
                       title: Text(sd.lordHindi, style: TextStyle(fontSize: 11.5, fontWeight: isCurrentSd ? FontWeight.bold : FontWeight.normal, color: isCurrentSd ? colors.primary : colors.onSurface)),
                       subtitle: Text('${_formatDateTime(sd.startDate)} → ${_formatDateTime(sd.endDate)}', style: TextStyle(fontSize: 10.5, color: isCurrentSd ? colors.primary : colors.onSurfaceVariant)),
                       children: prandashas(sd).map((PranPeriod pr) {
-                        final bool isCurrentPr = pr.contains(now);
+                        final bool isCurrentPr = pr.contains(referenceUtc);
                         return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 8),
                           child: Row(

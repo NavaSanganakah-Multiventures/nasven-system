@@ -11,6 +11,17 @@ const List<String> yoginiNamesHindi = <String>[
   'भद्रिका', 'उल्का', 'सिद्धा', 'संकटा',
 ];
 
+const Map<String, int> _yoginiIndexByName = <String, int>{
+  'मंगला': 0,
+  'पिंगला': 1,
+  'धान्या': 2,
+  'भ्रामरी': 3,
+  'भद्रिका': 4,
+  'उल्का': 5,
+  'सिद्धा': 6,
+  'संकटा': 7,
+};
+
 const List<String> yoginiLordsHindi = <String>[
   'चन्द्र', 'सूर्य', 'गुरु', 'मंगल',
   'बुध', 'शनि', 'शुक्र', 'राहु',
@@ -117,6 +128,9 @@ class YoginiDashaEngine {
     required double moonNirayanaLon,
     DateTime? targetDateUtc,
   }) {
+    if (!moonNirayanaLon.isFinite) {
+      throw ArgumentError.value(moonNirayanaLon, 'moonNirayanaLon', 'must be finite');
+    }
     final double normMoon = ((moonNirayanaLon % 360.0) + 360.0) % 360.0;
     final double nakExact = normMoon / degPerNakshatra;
     final int nakIndex = nakExact.floor().clamp(0, 26);
@@ -135,8 +149,11 @@ class YoginiDashaEngine {
     YoginiMahadashaPeriod? activeMd;
     YoginiAntardashaPeriod? activeAd;
 
+    final int spanYears = target.year - birthDateUtc.year;
+    final int maxCycles =
+        spanYears <= 0 ? 1 : (spanYears ~/ yoginiTotalYears) + 2;
     int cycle = 0;
-    while (cycle == 0 || mdStart.isBefore(target)) {
+    while (cycle == 0 || (mdStart.isBefore(target) && cycle < maxCycles)) {
       for (int i = 0; i < 8; i++) {
         final int idx = (startIdx + i) % 8;
         final int mdYears = yoginiYears[idx];
@@ -176,7 +193,6 @@ class YoginiDashaEngine {
         mdStart = mdEnd;
       }
       cycle++;
-      if (cycle >= 6) break;
     }
 
     YoginiPratyantarPeriod? activePd;
@@ -203,14 +219,16 @@ class YoginiDashaEngine {
   static List<YoginiPratyantarPeriod> pratyantardashas(
     YoginiAntardashaPeriod ad,
   ) {
-    final int startIdx = yoginiNamesHindi.indexOf(ad.yoginiName);
-    final int safeStart = startIdx < 0 ? 0 : startIdx;
+    final int? startIdx = _yoginiIndexByName[ad.yoginiName];
+    if (startIdx == null) {
+      throw ArgumentError.value(ad.yoginiName, 'ad.yoginiName', 'Unknown Yogini');
+    }
     final int totalMs = ad.endDate.difference(ad.startDate).inMilliseconds;
     final List<YoginiPratyantarPeriod> out = <YoginiPratyantarPeriod>[];
     DateTime cursor = ad.startDate;
 
     for (int j = 0; j < 8; j++) {
-      final int idx = (safeStart + j) % 8;
+      final int idx = (startIdx + j) % 8;
       final double share = yoginiYears[idx] / yoginiTotalYears;
       final int ms = (totalMs * share).round();
       final DateTime end =

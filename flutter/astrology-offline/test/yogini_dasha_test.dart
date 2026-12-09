@@ -63,16 +63,82 @@ void main() {
       expect(pds.last.endDate, ad.endDate);
       expect(pds.first.yoginiName, ad.yoginiName);
     });
+
+    test('rejects non-finite moon longitude and unknown yogini names', () {
+      final DateTime birth = DateTime.utc(1995, 1, 1, 6, 0);
+      expect(
+        () => YoginiDashaEngine.calculate(
+          birthDateUtc: birth,
+          moonNirayanaLon: double.nan,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => YoginiDashaEngine.calculate(
+          birthDateUtc: birth,
+          moonNirayanaLon: double.infinity,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => DashaEngine.calculateVimshottari(
+          birthDateUtc: birth,
+          moonNirayanaLon: double.nan,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => YoginiDashaEngine.pratyantardashas(
+          YoginiAntardashaPeriod(
+            yoginiName: 'अज्ञात',
+            lordHindi: 'चन्द्र',
+            startDate: birth,
+            endDate: birth.add(const Duration(days: 30)),
+            durationDays: 30,
+          ),
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('supports target dates past 6 cycles (>216 years) and serializes dasha metadata', () {
+      final DateTime birth = DateTime.utc(1800, 1, 1, 0, 0);
+      final DateTime target = DateTime.utc(2030, 6, 1, 0, 0); // 230 years -> 7th cycle
+      final YoginiDashaResult yRes = YoginiDashaEngine.calculate(
+        birthDateUtc: birth,
+        moonNirayanaLon: 42.0,
+        targetDateUtc: target,
+      );
+      expect(yRes.mahadashas.length, greaterThanOrEqualTo(56)); // >= 7 cycles * 8
+      expect(yRes.currentMahadasha, isNotNull);
+      expect(yRes.currentMahadasha!.contains(target), isTrue);
+
+      final DashaTreeResult dRes = DashaEngine.calculateVimshottari(
+        birthDateUtc: birth,
+        moonNirayanaLon: 42.0,
+        targetDateUtc: target,
+      );
+      final Map<String, Object?> json = dRes.toJson();
+      expect(json['birth_date_utc'], birth.toIso8601String());
+      expect(json['moon_nirayana_lon'], 42.0);
+      expect(json['target_date_utc'], target.toIso8601String());
+    });
   });
 
   group('DashaTab switcher', () {
-    testWidgets('switches between Vimshottari and Yogini dasha views',
+    testWidgets('switches between Vimshottari and Yogini dasha views and resets on widget update',
         (WidgetTester tester) async {
       final DateTime birth = DateTime.utc(1995, 10, 24, 5, 0);
+      final DateTime target = DateTime.utc(2026, 12, 9, 6, 0);
       final DashaTreeResult tree = DashaEngine.calculateVimshottari(
         birthDateUtc: birth,
         moonNirayanaLon: 195.0,
-        targetDateUtc: DateTime.utc(2026, 12, 9, 6, 0),
+        targetDateUtc: target,
+      );
+      final DashaTreeResult otherTree = DashaEngine.calculateVimshottari(
+        birthDateUtc: DateTime.utc(1988, 3, 15, 4, 0),
+        moonNirayanaLon: 42.0, // Rohini -> सिद्धा
+        targetDateUtc: target,
       );
 
       await tester.pumpWidget(
@@ -88,6 +154,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('वर्तमान सक्रिय योगिनी दशा'), findsOneWidget);
+
+      // Updating DashaTab with another chart recomputes Yogini Dasha for new birth/moon.
+      await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: DashaTab(dashaResult: otherTree))),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('(सिद्धा · शुक्र)'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
