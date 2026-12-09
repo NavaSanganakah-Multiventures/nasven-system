@@ -20,6 +20,9 @@ dependencies:
   # Backend serves the kundli chart as SVG - same artwork as the website.
   flutter_svg: ^2.0.0
   intl: ^0.19.0
+  # Plan upgrades open astrology.nasven.com in the browser (Netflix model:
+  # digital subscriptions bypass Google's 15% in-app cut).
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:

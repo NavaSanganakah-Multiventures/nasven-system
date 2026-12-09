@@ -7,6 +7,7 @@ import 'dasha_screen.dart';
 import 'kundli_screen.dart';
 import 'matchmaking_screen.dart';
 import 'panchang_screen.dart';
+import 'plans_screen.dart';
 
 /// Dashboard: greeting, plan badge, quota meter and the tool catalog grid.
 class HomeScreen extends ConsumerWidget {
@@ -89,6 +90,16 @@ class HomeScreen extends ConsumerWidget {
               data: (data) => _ProfileCard(data: data),
             ),
             const SizedBox(height: 18),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                icon: const Icon(Icons.workspace_premium, size: 16),
+                label: const Text('योजनाएँ देखें'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const PlansScreen()),
+                ),
+              ),
+            ),
             Text('सभी उपकरण', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 10),
             GridView.count(
