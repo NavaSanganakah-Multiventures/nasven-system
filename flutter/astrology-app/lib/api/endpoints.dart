@@ -21,4 +21,6 @@ class Endpoints {
   static const String astro = '/api/v1/astrology/astro';
   static const String chartSvg = '/api/v1/astrology/chart/svg';
   static const String panchang = '/api/v1/astrology/panchang';
+  static const String matchmaking = '/api/v1/astrology/matchmaking/ashtakoot';
+  static const String dasha = '/api/v1/astrology/dasha';
 }

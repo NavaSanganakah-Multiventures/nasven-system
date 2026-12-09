@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
 import '../theme/app_theme.dart';
+import 'dasha_screen.dart';
 import 'kundli_screen.dart';
+import 'matchmaking_screen.dart';
 import 'panchang_screen.dart';
 
 /// Dashboard: greeting, plan badge, quota meter and the tool catalog grid.
@@ -13,8 +15,8 @@ class HomeScreen extends ConsumerWidget {
   static const _tools = [
     ('कुंडली', 'जन्मपत्रिका व लग्न', Icons.auto_awesome, true),
     ('पंचांग', 'दैनिक पंचांग व चौघड़िया', Icons.calendar_month, true),
-    ('कुंडली मिलान', '36 गुण व मंगल दोष', Icons.favorite, false),
-    ('दशा कैलकुलेटर', 'विम्शोत्तरी महादशा', Icons.timelapse, false),
+    ('कुंडली मिलान', '36 गुण व मंगल दोष', Icons.favorite, true),
+    ('दशा कैलकुलेटर', 'विम्शोत्तरी महादशा', Icons.timelapse, true),
     ('योग व दोष', 'राजयोग, कालसर्प, मंगल', Icons.workspace_premium, false),
     ('KP ज्योतिष', 'सब-लॉर्ड व सिग्निफिकेटर', Icons.grid_goldenratio, false),
     ('गहरी रिपोर्ट', 'PDF विश्लेषण', Icons.picture_as_pdf, false),
@@ -28,9 +30,20 @@ class HomeScreen extends ConsumerWidget {
       );
       return;
     }
-    final Widget screen = title == 'कुंडली'
-        ? const KundliScreen()
-        : const PanchangScreen();
+    final Widget screen;
+    switch (title) {
+      case 'कुंडली':
+        screen = const KundliScreen();
+        break;
+      case 'पंचांग':
+        screen = const PanchangScreen();
+        break;
+      case 'कुंडली मिलान':
+        screen = const MatchmakingScreen();
+        break;
+      default:
+        screen = const DashaScreen();
+    }
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
   }
 
@@ -99,7 +112,7 @@ class HomeScreen extends ConsumerWidget {
             const SizedBox(height: 12),
             const Center(
               child: Text(
-                'मिलान, दशा व बाक़ी उपकरण अगले चरणों में 🚀',
+                'योग, KP, रिपोर्ट व परामर्श — अगले चरणों में 🚀',
                 style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
               ),
             ),

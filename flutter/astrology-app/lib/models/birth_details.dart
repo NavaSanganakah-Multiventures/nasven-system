@@ -57,6 +57,15 @@ class BirthDetails {
   int get hour => int.parse(time.split(':')[0]);
   int get minute => int.parse(time.split(':')[1]);
 
+  /// The reference matchmaking API takes IST strings like
+  /// "15/06/1995, 10:30:00 AM" (engine/matchmaking-logic parseProfileDateIST).
+  String get dateIST {
+    final h12 = hour % 12 == 0 ? 12 : hour % 12;
+    final ampm = hour >= 12 ? 'PM' : 'AM';
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(day)}/${two(month)}/$year, ${two(h12)}:${two(minute)}:00 $ampm';
+  }
+
   Map<String, dynamic> toApiBody() => {
         'year': year,
         'month': month,

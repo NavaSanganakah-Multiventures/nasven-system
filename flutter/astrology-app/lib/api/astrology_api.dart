@@ -59,4 +59,28 @@ class AstrologyApi {
     });
     return ApiClient.unwrap(res) as Map<String, dynamic>;
   }
+
+  /// POST /astrology/matchmaking/ashtakoot - 36-guna milan.
+  static Future<Map<String, dynamic>> matchAshtakoot(
+    BirthDetails boy,
+    BirthDetails girl,
+  ) async {
+    final res = await _dio.post(Endpoints.matchmaking, data: {
+      'boyProfile': {'dateIST': boy.dateIST, 'lat': boy.city.lat, 'lon': boy.city.lon},
+      'girlProfile': {'dateIST': girl.dateIST, 'lat': girl.city.lat, 'lon': girl.city.lon},
+    });
+    return ApiClient.unwrap(res) as Map<String, dynamic>;
+  }
+
+  /// POST /astrology/dasha - Vimshottari mahadasha tree (antardashas nested).
+  static Future<Map<String, dynamic>> calculateDasha(
+    BirthDetails b, {
+    String? targetDate,
+  }) async {
+    final res = await _dio.post(Endpoints.dasha, data: {
+      ...b.toApiBody(),
+      if (targetDate != null) 'targetDate': targetDate,
+    });
+    return ApiClient.unwrap(res) as Map<String, dynamic>;
+  }
 }
