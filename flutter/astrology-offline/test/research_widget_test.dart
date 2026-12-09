@@ -135,20 +135,21 @@ void main() {
     Offset? point;
     for (final SkyDeepSkyObject dso in frame.deepSkyObjects) {
       if (dso.altitude < 0) continue;
-      final Offset? p = camera.project(dso.altitude, dso.azimuth);
-      if (p == null) continue;
+      final SkyProjected projected = camera.project(dso.altitude, dso.azimuth);
+      if (!projected.front) continue;
+      final Offset p = projected.offset;
       // Keep clear of the search button, the camera badge and the edge.
       if (p.dx < 50 || p.dy < 50) continue;
       if (p.dx > box.size.width - 50 || p.dy > box.size.height - 50) continue;
       // Bodies win a tap within 26px and stars within 18px; stay clear of both.
       bool nearOther = false;
       for (final SkyBody b in frame.bodies) {
-        final Offset? q = camera.project(b.altitude, b.azimuth);
-        if (q != null && (q - p).distance < 32) nearOther = true;
+        final SkyProjected q = camera.project(b.altitude, b.azimuth);
+        if (q.front && (q.offset - p).distance < 32) nearOther = true;
       }
       for (final SkyStar s in frame.stars) {
-        final Offset? q = camera.project(s.altitude, s.azimuth);
-        if (q != null && (q - p).distance < 32) nearOther = true;
+        final SkyProjected q = camera.project(s.altitude, s.azimuth);
+        if (q.front && (q.offset - p).distance < 32) nearOther = true;
       }
       if (nearOther) continue;
       target = dso;
