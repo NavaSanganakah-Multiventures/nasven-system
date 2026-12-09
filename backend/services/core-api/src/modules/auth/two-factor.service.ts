@@ -231,18 +231,17 @@ export class TwoFactorService {
 
   public static async enableTwoFactor(userId: string, method: string = 'EMAIL_OTP') {
     const normalized = String(method || 'EMAIL_OTP').trim().toUpperCase();
-    if (normalized !== 'EMAIL_OTP') {
-      throw new Error('Only EMAIL_OTP two-factor method is supported.');
-    }
+    if (normalized !== 'EMAIL_OTP') throw new Error('Only EMAIL_OTP two-factor method is supported.');
     await db.query(`UPDATE users SET is_two_factor_enabled = TRUE, two_factor_method = 'EMAIL_OTP', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [userId]);
     return { success: true, message: 'Two-Factor Authentication (EMAIL_OTP) enabled successfully.' };
   }
 
   public static async disableTwoFactor(userId: string, currentPass: string) {
-    const userRes = await db.query('SELECT password_hash FROM users WHERE id = $1', [userId]);
+    const userRes = await db.query('SELECT password_hash, is_superadmin FROM users WHERE id = $1', [userId]);
     if (userRes.rows.length === 0 || !(await CryptoEngine.comparePassword(currentPass, userRes.rows[0].password_hash))) {
       throw new Error('Incorrect current password');
     }
+    if (userRes.rows[0]?.is_superadmin === true) throw new Error('मास्टर एडमिन के लिए 2FA अनिवार्य है; इसे निष्क्रिय नहीं किया जा सकता।');
     await db.query(`UPDATE users SET is_two_factor_enabled = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [userId]);
     return { success: true, message: 'Two-Factor Authentication disabled.' };
   }

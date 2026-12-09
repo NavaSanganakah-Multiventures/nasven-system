@@ -135,7 +135,8 @@ export class AuthService {
       throw new Error('EMAIL_NOT_VERIFIED');
     }
 
-    if (user.is_two_factor_enabled) {
+    // 2FA is mandatory for superadmins: a password alone must never be enough.
+    if (user.is_two_factor_enabled || user.is_superadmin) {
       return TwoFactorService.generateChallenge(user, clientContext);
     }
 
@@ -169,8 +170,8 @@ export class AuthService {
       user: {
         id: user.id, email: user.email, fullName: user.full_name,
         orgId, role, isSuperAdmin: Boolean(user.is_superadmin),
-        // The admin console shows a live 2FA badge from this flag.
-        isTwoFactorEnabled: Boolean(user.is_two_factor_enabled),
+        // Superadmins are always OTP-challenged; the console badge follows.
+        isTwoFactorEnabled: Boolean(user.is_two_factor_enabled || user.is_superadmin),
       },
       memberships, activeOrgId: orgId, tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '2h' },
     };

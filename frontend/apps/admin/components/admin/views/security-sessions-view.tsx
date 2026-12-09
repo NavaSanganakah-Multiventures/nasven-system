@@ -23,9 +23,15 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
 
   // Live 2FA state: seeded from the login response, then flipped locally so the
   // card reflects an enable/disable immediately without another login.
+  // Master admins are ALWAYS OTP-challenged by the backend login guard, so the
+  // card is permanently "active (mandatory)" for them - no toggle at all.
+  const isSuperAdmin = Boolean((adminUser as Record<string, unknown> | null)?.isSuperAdmin);
   const [twoFactorEnabled, setTwoFactorEnabled] = useState<boolean | null>(
-    adminUser ? Boolean((adminUser as Record<string, unknown>).isTwoFactorEnabled) : null
+    adminUser
+      ? Boolean((adminUser as Record<string, unknown>).isTwoFactorEnabled) || isSuperAdmin
+      : null
   );
+  const effectiveTwoFactorEnabled = isSuperAdmin ? true : twoFactorEnabled;
   const [is2faBusy, setIs2faBusy] = useState(false);
   const [showDisableBox, setShowDisableBox] = useState(false);
   const [disablePassword, setDisablePassword] = useState('');
@@ -173,13 +179,14 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
             <span>2FA प्रमाणीकरण स्थिति</span>
           </div>
           <div className="text-sm font-semibold text-slate-100 flex items-center gap-1.5">
-            {twoFactorEnabled === null ? (
+            {effectiveTwoFactorEnabled === null ? (
               <>
                 <AlertTriangle className="w-4 h-4 text-amber-400" /> स्थिति अज्ञात — पुनः लॉगिन करें
               </>
-            ) : twoFactorEnabled ? (
+            ) : effectiveTwoFactorEnabled ? (
               <>
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" /> सक्रिय (Email OTP)
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                सक्रिय (Email OTP){isSuperAdmin ? ' — अनिवार्य' : ''}
               </>
             ) : (
               <>
@@ -188,14 +195,16 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
             )}
           </div>
           <p className="text-[11px] text-slate-400">
-            {twoFactorEnabled
-              ? `हर लॉगिन पर ${adminEmail} पर 6-अंकीय OTP अनिवार्य है।`
-              : 'सक्रिय करें तो पासवर्ड के बाद हर लॉगिन पर ईमेल OTP भी माँगा जाएगा।'}
+            {isSuperAdmin
+              ? `मास्टर एडमिन के लिए 2FA सदैव लागू रहता है — हर लॉगिन पर ${adminEmail} पर OTP अनिवार्य है और इसे निष्क्रिय किया नहीं जा सकता।`
+              : effectiveTwoFactorEnabled
+                ? `हर लॉगिन पर ${adminEmail} पर 6-अंकीय OTP अनिवार्य है।`
+                : 'सक्रिय करें तो पासवर्ड के बाद हर लॉगिन पर ईमेल OTP भी माँगा जाएगा।'}
           </p>
 
-          {twoFactorEnabled !== null && (
+          {!isSuperAdmin && effectiveTwoFactorEnabled !== null && (
             <div className="space-y-2">
-              {twoFactorEnabled ? (
+              {effectiveTwoFactorEnabled ? (
                 !showDisableBox ? (
                   <button
                     type="button"
