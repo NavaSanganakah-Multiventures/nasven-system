@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/client.dart';
 import '../engine/chart_calculator.dart';
 import '../engine/gochar_phala.dart';
+import '../engine/tarabal_chandrabal.dart';
 import '../theme/design_tokens.dart';
 import 'gochar_calendar_screen.dart';
 
@@ -62,8 +63,13 @@ class _NatalGocharScreenState extends State<NatalGocharScreen> {
     }
 
     final ColorScheme colors = Theme.of(context).colorScheme;
+    final ChartPayload transit = _transit();
     final GocharPhalaResult result =
-        GocharPhalaEngine.calculate(natal: _natal!, transit: _transit());
+        GocharPhalaEngine.calculate(natal: _natal!, transit: transit);
+    final TarabalChandrabalResult moonBala =
+        TarabalChandrabalEngine.calculate(natal: _natal!, transit: transit);
+    final tarabal = moonBala.tarabal;
+    final chandrabal = moonBala.chandrabal;
 
     return Scaffold(
       appBar: AppBar(
@@ -112,6 +118,54 @@ class _NatalGocharScreenState extends State<NatalGocharScreen> {
                       ),
                     ),
                   ],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpace.xs),
+          ],
+          if (tarabal != null) ...<Widget>[
+            Card(
+              child: ListTile(
+                leading: Icon(
+                  tarabal.auspicious == false
+                      ? Icons.warning_amber_rounded
+                      : Icons.nightlight_round,
+                  color: tarabal.auspicious == false
+                      ? colors.error
+                      : colors.tertiary,
+                ),
+                title: Text(
+                  'ताराबल — ${tarabal.taraName} (${tarabal.quality})',
+                  style: AppType.text.titleSmall,
+                ),
+                subtitle: Text(
+                  tarabal.detail,
+                  style: AppType.text.bodySmall
+                      ?.copyWith(color: colors.onSurfaceVariant),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpace.xs),
+          ],
+          if (chandrabal != null) ...<Widget>[
+            Card(
+              child: ListTile(
+                leading: Icon(
+                  Icons.dark_mode_outlined,
+                  color: chandrabal.category == 'निर्बल'
+                      ? colors.error
+                      : (chandrabal.category == 'मध्यम'
+                          ? colors.secondary
+                          : colors.tertiary),
+                ),
+                title: Text(
+                  'चन्द्रबल — ${chandrabal.category}',
+                  style: AppType.text.titleSmall,
+                ),
+                subtitle: Text(
+                  chandrabal.detail,
+                  style: AppType.text.bodySmall
+                      ?.copyWith(color: colors.onSurfaceVariant),
                 ),
               ),
             ),
@@ -167,7 +221,9 @@ class _NatalGocharScreenState extends State<NatalGocharScreen> {
           const SizedBox(height: AppSpace.sm),
           Text(
             'भाव जन्म-चन्द्र से गिने गए हैं। साढ़े साती = शनि 12, 1 या 2 भाव में; '
-            'ढैया = 4 या 8 भाव में; अष्टम शनि = 8वें भाव में।',
+            'ढैया = 4 या 8 भाव में; अष्टम शनि = 8वें भाव में। '
+            'ताराबल = जन्म नक्षत्र से गोचर चन्द्र का तारा; '
+            'चन्द्रबल = जन्म-चन्द्र से गोचर चन्द्र का भाव।',
             style: AppType.text.labelSmall?.copyWith(color: colors.onSurfaceVariant),
           ),
         ],
