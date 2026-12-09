@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+# ==============================================================================
+# NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+# Pack GitHub-provided application secrets into one base64 JSON payload.
+#
+# Reads the same secret names as WORKER_RUNTIME_SECRET_KEYS in
+# backend/scripts/ci/prepare-worker-deploy.ts — the VPS Docker stack reads the
+# identical env vars, so one list serves both runtimes.
+#
+# CI (deploy-vps.yml, vps-secrets-sync.yml) passes the GitHub secrets as env
+# vars, then ships this script's stdout to the VPS as NASVEN_APP_SECRETS_B64.
+#
+# - Secrets not set in GitHub are SKIPPED so the VPS keeps its existing value.
+# - Only key NAMES are ever logged; values are never echoed.
+# - stdout: the base64 payload. stderr: GitHub Actions annotations.
+# ==============================================================================
+
+import base64
+import json
+import os
+import sys
+
+KEYS = [
+    "MIGRATION_ADMIN_SECRET",
+    "JWT_ACCESS_SECRET",
+    "JWT_REFRESH_SECRET",
+    "INTERNAL_WORKER_SECRET",
+    "LIVEKIT_API_KEY",
+    "LIVEKIT_API_SECRET",
+    "PORTAL_ENCRYPTION_KEY",
+    "SMTP_USER",
+    "SMTP_PASS",
+    "RAZORPAY_KEY_ID",
+    "RAZORPAY_KEY_SECRET",
+    "RAZORPAY_WEBHOOK_SECRET",
+    "ZOHO_PAYMENTS_ACCOUNT_ID",
+    "ZOHO_PAYMENTS_API_KEY",
+    "ZOHO_PAYMENTS_SIGNING_KEY",
+    "ZOHO_PAYMENTS_WEBHOOK_SECRET",
+    "ZOHO_PAYMENTS_CLIENT_ID",
+    "ZOHO_PAYMENTS_CLIENT_SECRET",
+    "ZOHO_PAYMENTS_REFRESH_TOKEN",
+]
+
+
+def main() -> int:
+    payload = {k: os.environ[k].strip() for k in KEYS if os.environ.get(k, "").strip()}
+    missing = [k for k in KEYS if not os.environ.get(k, "").strip()]
+
+    if not payload:
+        print(
+            "::error::No application secrets are set in GitHub; nothing to sync. "
+            "Add them under Settings > Secrets and variables > Actions.",
+            file=sys.stderr,
+        )
+        return 1
+
+    sys.stdout.write(base64.b64encode(json.dumps(payload).encode()).decode())
+
+    if missing:
+        print(
+            f"::warning::{len(missing)} application secret(s) not set in GitHub; "
+            f"the VPS keeps its existing values for: {', '.join(missing)}",
+            file=sys.stderr,
+        )
+    print(
+        f"::notice::Packed {len(payload)} secret(s) for the VPS .env: "
+        f"{', '.join(sorted(payload))}",
+        file=sys.stderr,
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

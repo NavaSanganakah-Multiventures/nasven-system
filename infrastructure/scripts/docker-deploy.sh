@@ -11,6 +11,9 @@
 # Environment (injected by CI, optional when running by hand):
 #   NASVEN_DATABASE_URL   value for DATABASE_URL in .env
 #   NASVEN_TUNNEL_TOKEN   Cloudflare Tunnel token for the cloudflared container
+#   NASVEN_APP_SECRETS_B64 base64 JSON of application secrets merged into .env
+#                          (packed by infrastructure/scripts/pack-app-secrets.py;
+#                          merge logic lives in sync-vps-env.sh)
 # ==============================================================================
 
 set -euo pipefail
@@ -57,6 +60,10 @@ fi
 if [ -n "${NASVEN_TUNNEL_TOKEN:-}" ]; then
     upsert_env TUNNEL_TOKEN "$NASVEN_TUNNEL_TOKEN"
     log "TUNNEL_TOKEN updated from CI secret."
+fi
+if [ -n "${NASVEN_APP_SECRETS_B64:-}" ]; then
+    bash "$APP_DIR/infrastructure/scripts/sync-vps-env.sh"
+    log "Application secrets merged into .env from CI."
 fi
 
 if ! grep -q '^DATABASE_URL=' .env; then
