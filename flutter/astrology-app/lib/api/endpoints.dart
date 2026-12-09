@@ -16,4 +16,9 @@ class Endpoints {
   // Astrology account
   static const String profile = '/api/v1/astrology/profile';
   static const String plans = '/api/v1/astrology/plans';
+
+  // Calculations (Phase 2 tools)
+  static const String astro = '/api/v1/astrology/astro';
+  static const String chartSvg = '/api/v1/astrology/chart/svg';
+  static const String panchang = '/api/v1/astrology/panchang';
 }

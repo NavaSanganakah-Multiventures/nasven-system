@@ -3,22 +3,36 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
 import '../theme/app_theme.dart';
+import 'kundli_screen.dart';
+import 'panchang_screen.dart';
 
 /// Dashboard: greeting, plan badge, quota meter and the tool catalog grid.
-/// Tools unlock in Phase 2 - the grid is the product's front door.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   static const _tools = [
-    ('कुंडली', 'जन्मपत्रिका व लग्न', Icons.auto_awesome),
-    ('पंचांग', 'दैनिक पंचांग व चौघड़िया', Icons.calendar_month),
-    ('कुंडली मिलान', '36 गुण व मंगल दोष', Icons.favorite),
-    ('दशा कैलकुलेटर', 'विम्शोत्तरी महादशा', Icons.timelapse),
-    ('योग व दोष', 'राजयोग, कालसर्प, मंगल', Icons.workspace_premium),
-    ('KP ज्योतिष', 'सब-लॉर्ड व सिग्निफिकेटर', Icons.grid_goldenratio),
-    ('गहरी रिपोर्ट', 'PDF विश्लेषण', Icons.picture_as_pdf),
-    ('ज्योतिषी से परामर्श', 'बुकिंग व स्लॉट', Icons.support_agent),
+    ('कुंडली', 'जन्मपत्रिका व लग्न', Icons.auto_awesome, true),
+    ('पंचांग', 'दैनिक पंचांग व चौघड़िया', Icons.calendar_month, true),
+    ('कुंडली मिलान', '36 गुण व मंगल दोष', Icons.favorite, false),
+    ('दशा कैलकुलेटर', 'विम्शोत्तरी महादशा', Icons.timelapse, false),
+    ('योग व दोष', 'राजयोग, कालसर्प, मंगल', Icons.workspace_premium, false),
+    ('KP ज्योतिष', 'सब-लॉर्ड व सिग्निफिकेटर', Icons.grid_goldenratio, false),
+    ('गहरी रिपोर्ट', 'PDF विश्लेषण', Icons.picture_as_pdf, false),
+    ('ज्योतिषी से परामर्श', 'बुकिंग व स्लॉट', Icons.support_agent, false),
   ];
+
+  void _openTool(BuildContext context, String title, bool enabled) {
+    if (!enabled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$title — अगले चरण में सक्रिय होगा 🚀')),
+      );
+      return;
+    }
+    final Widget screen = title == 'कुंडली'
+        ? const KundliScreen()
+        : const PanchangScreen();
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -72,13 +86,20 @@ class HomeScreen extends ConsumerWidget {
               crossAxisSpacing: 12,
               childAspectRatio: 1.5,
               children: [
-                for (final tool in _tools) _ToolCard(title: tool.$1, subtitle: tool.$2, icon: tool.$3),
+                for (final tool in _tools)
+                  _ToolCard(
+                    title: tool.$1,
+                    subtitle: tool.$2,
+                    icon: tool.$3,
+                    enabled: tool.$4,
+                    onTap: () => _openTool(context, tool.$1, tool.$4),
+                  ),
               ],
             ),
             const SizedBox(height: 12),
             const Center(
               child: Text(
-                'उपकरण Phase 2 में सक्रिय होंगे — कुंडली से शुरुआत 🚀',
+                'मिलान, दशा व बाक़ी उपकरण अगले चरणों में 🚀',
                 style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
               ),
             ),
@@ -161,29 +182,45 @@ class _ProfileCard extends StatelessWidget {
 }
 
 class _ToolCard extends StatelessWidget {
-  const _ToolCard({required this.title, required this.subtitle, required this.icon});
+  const _ToolCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    this.enabled = true,
+    this.onTap,
+  });
 
   final String title;
   final String subtitle;
   final IconData icon;
+  final bool enabled;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: AppColors.amber, size: 28),
-            const Spacer(),
-            Text(title,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-            const SizedBox(height: 4),
-            Text(subtitle,
-                style: const TextStyle(
-                    fontSize: 11, color: AppColors.textSecondary)),
-          ],
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Opacity(
+          opacity: enabled ? 1.0 : 0.5,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, color: AppColors.amber, size: 28),
+                const Spacer(),
+                Text(title,
+                    style:
+                        const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                const SizedBox(height: 4),
+                Text(subtitle,
+                    style: const TextStyle(
+                        fontSize: 11, color: AppColors.textSecondary)),
+              ],
+            ),
+          ),
         ),
       ),
     );
