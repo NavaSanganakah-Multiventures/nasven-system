@@ -14,28 +14,70 @@ function readSocketIp(c: Context): string {
   return (cEnv?.incoming?.socket?.remoteAddress || '').replace(/^::ffff:/, '').trim();
 }
 
+function ipToLong(dot: string): number | null {
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(dot)) return null;
+  const parts = dot.split('.').map(Number);
+  if (parts.some((p) => Number.isNaN(p) || p < 0 || p > 255)) return null;
+  return ((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0;
+}
+
+function expandIpv6(addr: string): bigint | null {
+  try {
+    const clean = addr.toLowerCase().replace(/^::ffff:/, '');
+    if (!clean.includes(':')) return null;
+    const halves = clean.split('::');
+    if (halves.length > 2) return null;
+    const left = halves[0] ? halves[0].split(':').filter(Boolean) : [];
+    const right = halves[1] ? halves[1].split(':').filter(Boolean) : [];
+    const missing = halves.length === 2 ? 8 - (left.length + right.length) : 0;
+    if (missing < 0 || (halves.length === 1 && left.length !== 8)) return null;
+    const groups = [...left, ...Array<string>(missing).fill('0'), ...right];
+    if (groups.length !== 8) return null;
+    let out = 0n;
+    for (const g of groups) {
+      if (!/^[0-9a-f]{1,4}$/.test(g)) return null;
+      out = (out << 16n) | BigInt(parseInt(g, 16));
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+function isTrustedProxyPeer(remote: string): boolean {
+  if (remote === '' || LOOPBACK_IPS.has(remote)) return true;
+  return (
+    ipInCidr(remote, '10.0.0.0/8') ||
+    ipInCidr(remote, '172.16.0.0/12') ||
+    ipInCidr(remote, '192.168.0.0/16')
+  );
+}
+
 /**
- * Extracts the real public client IP from HTTP headers or socket.
- * Prioritizes Cloudflare proxy header (cf-connecting-ip) and standard reverse proxies.
+ * Extracts the real public client IP from forwarding headers (only when the TCP
+ * peer is local/internal proxy infrastructure) or falls back to the socket IP.
  */
 export function extractClientIp(c: Context): string {
-  const cfConnectingIp = c.req.header('cf-connecting-ip');
-  if (cfConnectingIp && cfConnectingIp.trim().length > 0) {
-    return cfConnectingIp.trim();
+  const remote = readSocketIp(c);
+  if (isTrustedProxyPeer(remote)) {
+    const cfConnectingIp = c.req.header('cf-connecting-ip');
+    if (cfConnectingIp && cfConnectingIp.trim().length > 0) {
+      return cfConnectingIp.trim();
+    }
+
+    const xRealIp = c.req.header('x-real-ip');
+    if (xRealIp && xRealIp.trim().length > 0) {
+      return xRealIp.trim();
+    }
+
+    const xForwardedFor = c.req.header('x-forwarded-for');
+    if (xForwardedFor && xForwardedFor.trim().length > 0) {
+      const firstHop = xForwardedFor.split(',')[0].trim();
+      if (firstHop.length > 0) return firstHop;
+    }
   }
 
-  const xRealIp = c.req.header('x-real-ip');
-  if (xRealIp && xRealIp.trim().length > 0) {
-    return xRealIp.trim();
-  }
-
-  const xForwardedFor = c.req.header('x-forwarded-for');
-  if (xForwardedFor && xForwardedFor.trim().length > 0) {
-    const firstHop = xForwardedFor.split(',')[0].trim();
-    if (firstHop.length > 0) return firstHop;
-  }
-
-  return readSocketIp(c) || '127.0.0.1';
+  return remote || '127.0.0.1';
 }
 
 function isDirectLoopback(c: Context): boolean {
@@ -50,23 +92,24 @@ function isDirectLoopback(c: Context): boolean {
   return remote === '' || LOOPBACK_IPS.has(remote);
 }
 
-/**
- * Checks if a given client IP is contained within a CIDR subnet (IPv4).
- */
+/** Checks if an IPv4 or IPv6 address belongs to a CIDR subnet. */
 function ipInCidr(ip: string, cidr: string): boolean {
   try {
     const [range, bitsStr] = cidr.split('/');
     if (!range || !bitsStr) return false;
     const bits = parseInt(bitsStr, 10);
+
+    if (range.includes(':') || ip.includes(':')) {
+      if (isNaN(bits) || bits < 0 || bits > 128) return false;
+      const ipVal = expandIpv6(ip);
+      const rangeVal = expandIpv6(range);
+      if (ipVal === null || rangeVal === null) return false;
+      if (bits === 0) return true;
+      const shift = BigInt(128 - bits);
+      return (ipVal >> shift) === (rangeVal >> shift);
+    }
+
     if (isNaN(bits) || bits < 0 || bits > 32) return false;
-
-    const ipToLong = (dot: string): number | null => {
-      if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(dot)) return null;
-      const parts = dot.split('.').map(Number);
-      if (parts.some((p) => Number.isNaN(p) || p < 0 || p > 255)) return null;
-      return ((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0;
-    };
-
     const ipLong = ipToLong(ip);
     const rangeLong = ipToLong(range);
     if (ipLong === null || rangeLong === null) return false;

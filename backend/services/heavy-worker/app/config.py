@@ -37,8 +37,12 @@ def _load_env_file():
 _load_env_file()
 
 # Secrets & Authentication
+_IS_PRODUCTION = any(
+    (os.getenv(k) or "").strip().lower() == "production"
+    for k in ("APP_ENV", "ENV", "NODE_ENV")
+)
 _raw_worker_secret = (os.getenv("INTERNAL_WORKER_SECRET") or "").strip()
-if os.getenv("NODE_ENV") == "production" and len(_raw_worker_secret) < 16:
+if _IS_PRODUCTION and len(_raw_worker_secret) < 16:
     raise RuntimeError("INTERNAL_WORKER_SECRET must be configured (>= 16 chars) in production")
 INTERNAL_WORKER_SECRET = _raw_worker_secret or "dev-only-internal-worker-secret-change-me"
 
@@ -46,7 +50,7 @@ INTERNAL_WORKER_SECRET = _raw_worker_secret or "dev-only-internal-worker-secret-
 CORE_API_URL = os.getenv("CORE_API_URL", "http://127.0.0.1:3000")
 
 # Storage Path (VPS Dual-Zone Vault)
-DEFAULT_STORAGE = "/var/nasven/storage" if os.getenv("NODE_ENV") == "production" else str(BASE_DIR.parent.parent / "storage_vault")
+DEFAULT_STORAGE = "/var/nasven/storage" if _IS_PRODUCTION else str(BASE_DIR.parent.parent / "storage_vault")
 STORAGE_VAULT_PATH = os.getenv("STORAGE_VAULT_PATH", DEFAULT_STORAGE)
 
 # Media storage driver: "local" = disk vault, "r2" = Cloudflare R2 (S3 API)

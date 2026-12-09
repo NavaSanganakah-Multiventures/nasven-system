@@ -4,8 +4,11 @@
  */
 
 function isPrivateOrReservedIpv4(host: string): boolean {
-  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return false;
-  const parts = host.split('.').map(Number);
+  if (!/^\d{1,4}(\.\d{1,4}){3}$/.test(host)) return false;
+  const segments = host.split('.');
+  // Reject leading-zero octal notation (e.g. 0177.0.0.1 or 012.0.0.1) — OS resolvers treat it as octal.
+  if (segments.some((s) => s.length > 1 && s.startsWith('0'))) return true;
+  const parts = segments.map(Number);
   if (parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
   const [a, b] = parts;
   return (
@@ -19,24 +22,36 @@ function isPrivateOrReservedIpv4(host: string): boolean {
   );
 }
 
+function isBlockedIpv6Literal(host: string): boolean {
+  if (!host.includes(':')) return false;
+  if (
+    host === '::1' ||
+    host === '::' ||
+    host.startsWith('::ffff:') ||
+    /^0{1,4}(:0{1,4}){6}:0{0,3}[01]$/.test(host) ||
+    /^f[cd][0-9a-f]{2}(:|$)/i.test(host) ||
+    /^fe[89ab][0-9a-f](:|$)/i.test(host)
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function isBlockedInternalHost(rawHost: string): boolean {
   const host = rawHost.trim().toLowerCase().replace(/^\[|\]$/g, '');
   if (!host) return true;
+  // Block single-integer / hex / octal IPv4 obfuscation (e.g. 2130706433, 0x7f000001).
+  if (/^\d+$/.test(host) || /^0x[0-9a-f]+$/i.test(host)) return true;
   if (
     host === 'localhost' ||
-    host === '::1' ||
-    host === '::' ||
     host.endsWith('.localhost') ||
     host.endsWith('.local') ||
     host.endsWith('.internal') ||
-    host.startsWith('fc') ||
-    host.startsWith('fd') ||
-    host.startsWith('fe80:') ||
-    host.startsWith('::ffff:') ||
     host === 'heavy-worker' ||
     host === 'postgres' ||
     host === 'caddy' ||
-    host === 'metadata.google.internal'
+    host === 'metadata.google.internal' ||
+    isBlockedIpv6Literal(host)
   ) {
     return true;
   }

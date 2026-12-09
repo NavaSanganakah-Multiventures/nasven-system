@@ -228,9 +228,12 @@ export class TwoFactorService {
   }
 
   public static async enableTwoFactor(userId: string, method: string = 'EMAIL_OTP') {
-    const safeMethod = method === 'EMAIL_OTP' ? 'EMAIL_OTP' : 'EMAIL_OTP';
-    await db.query(`UPDATE users SET is_two_factor_enabled = TRUE, two_factor_method = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [userId, safeMethod]);
-    return { success: true, message: `Two-Factor Authentication (${safeMethod}) enabled successfully.` };
+    const normalized = String(method || 'EMAIL_OTP').trim().toUpperCase();
+    if (normalized !== 'EMAIL_OTP') {
+      throw new Error('Only EMAIL_OTP two-factor method is supported.');
+    }
+    await db.query(`UPDATE users SET is_two_factor_enabled = TRUE, two_factor_method = 'EMAIL_OTP', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [userId]);
+    return { success: true, message: 'Two-Factor Authentication (EMAIL_OTP) enabled successfully.' };
   }
 
   public static async disableTwoFactor(userId: string, currentPass: string) {

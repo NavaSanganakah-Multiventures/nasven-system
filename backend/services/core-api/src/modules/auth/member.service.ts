@@ -36,21 +36,25 @@ export class MemberService {
     const emailNorm = email.toLowerCase().trim();
     let userId: string;
 
-    const existing = await db.query('SELECT id FROM users WHERE email = $1', [emailNorm]);
-    if (existing.rows.length > 0) {
-      // Never overwrite an existing user's universal password when adding them
-      // to an organization; that would let any org admin take over another account.
-      userId = existing.rows[0].id;
+    const passwordHash = await CryptoEngine.hashPassword(
+      password && password.trim().length >= 8 ? password : CryptoEngine.generateSecureToken(16)
+    );
+    // Atomic upsert-skip avoids duplicate email races and never overwrites an existing password.
+    const inserted = await db.query(
+      `INSERT INTO users (email, password_hash, full_name, is_verified)
+       VALUES ($1, $2, $3, TRUE)
+       ON CONFLICT (email) DO NOTHING
+       RETURNING id`,
+      [emailNorm, passwordHash, fullName]
+    );
+    if (inserted.rows.length > 0) {
+      userId = inserted.rows[0].id;
     } else {
-      const passwordHash = await CryptoEngine.hashPassword(
-        password && password.trim().length >= 8 ? password : CryptoEngine.generateSecureToken(16)
-      );
-      const newUser = await db.query(
-        `INSERT INTO users (email, password_hash, full_name, is_verified)
-         VALUES ($1, $2, $3, TRUE) RETURNING id`,
-        [emailNorm, passwordHash, fullName]
-      );
-      userId = newUser.rows[0].id;
+      const existing = await db.query('SELECT id FROM users WHERE email = $1', [emailNorm]);
+      if (existing.rows.length === 0) {
+        throw new Error(`Unable to resolve user record for ${emailNorm}`);
+      }
+      userId = existing.rows[0].id;
     }
 
     if (role === 'STUDENT') {
