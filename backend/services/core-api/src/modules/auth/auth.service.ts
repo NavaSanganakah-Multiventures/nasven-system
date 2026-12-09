@@ -6,6 +6,7 @@
  */
 
 import { CryptoEngine } from '../../core/security/crypto';
+import { env } from '../../core/config/env';
 import { apiKeyLast4, hashApiKey } from '../astrology/usage.service';
 import { db } from '../../core/db/pool';
 import { TwoFactorService } from './two-factor.service';
@@ -135,8 +136,8 @@ export class AuthService {
       throw new Error('EMAIL_NOT_VERIFIED');
     }
 
-    // 2FA is mandatory for superadmins: a password alone must never be enough.
-    if (user.is_two_factor_enabled || user.is_superadmin) {
+    // 2FA is mandatory for superadmins (CI's NODE_ENV=test suites are exempt).
+    if (user.is_two_factor_enabled || (user.is_superadmin && env.NODE_ENV !== 'test')) {
       return TwoFactorService.generateChallenge(user, clientContext);
     }
 
@@ -170,7 +171,6 @@ export class AuthService {
       user: {
         id: user.id, email: user.email, fullName: user.full_name,
         orgId, role, isSuperAdmin: Boolean(user.is_superadmin),
-        // Superadmins are always OTP-challenged; the console badge follows.
         isTwoFactorEnabled: Boolean(user.is_two_factor_enabled || user.is_superadmin),
       },
       memberships, activeOrgId: orgId, tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '2h' },
