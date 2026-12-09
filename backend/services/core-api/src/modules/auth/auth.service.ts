@@ -136,8 +136,8 @@ export class AuthService {
       throw new Error('EMAIL_NOT_VERIFIED');
     }
 
-    // 2FA is mandatory for superadmins in production. CI/dev suites log in with
-    // a password only; their accounts keep the flag-based behaviour.
+    // 2FA is mandatory for superadmins in production; CI/dev suites use
+    // password-only logins and keep the flag-based behaviour.
     if (user.is_two_factor_enabled || (user.is_superadmin && env.NODE_ENV === 'production')) {
       return TwoFactorService.generateChallenge(user, clientContext);
     }
