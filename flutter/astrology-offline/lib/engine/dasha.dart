@@ -63,6 +63,7 @@ class DashaTreeResult {
     this.currentPran,
     this.birthDateUtc,
     this.moonNirayanaLon,
+    this.targetDateUtc,
   });
 
   final String startingLord;
@@ -75,6 +76,7 @@ class DashaTreeResult {
   final PranPeriod? currentPran;
   final DateTime? birthDateUtc;
   final double? moonNirayanaLon;
+  final DateTime? targetDateUtc;
 
   Map<String, Object?> toJson() => <String, Object?>{
     'starting_lord': startingLord,
@@ -84,6 +86,9 @@ class DashaTreeResult {
     'current_pratyantar': currentPratyantar?.lordHindi,
     'current_sukshma': currentSukshma?.lordHindi,
     'current_pran': currentPran?.lordHindi,
+    if (birthDateUtc case final DateTime birth) 'birth_date_utc': birth.toIso8601String(),
+    if (moonNirayanaLon case final double moonLon) 'moon_nirayana_lon': moonLon,
+    if (targetDateUtc case final DateTime target) 'target_date_utc': target.toIso8601String(),
     'mahadashas': mahadashas.map((m) => m.toJson()).toList(),
   };
 }
@@ -97,6 +102,9 @@ class DashaEngine {
     required double moonNirayanaLon,
     DateTime? targetDateUtc,
   }) {
+    if (!moonNirayanaLon.isFinite) {
+      throw ArgumentError.value(moonNirayanaLon, 'moonNirayanaLon', 'must be finite');
+    }
     final double normMoon = moonNirayanaLon % 360.0;
     final double nakExact = normMoon / degPerNakshatra;
     final int nakIndex = nakExact.floor().clamp(0, 26);
@@ -217,6 +225,7 @@ class DashaEngine {
       currentPran: activePran,
       birthDateUtc: birthDateUtc,
       moonNirayanaLon: moonNirayanaLon,
+      targetDateUtc: target,
     );
   }
 
