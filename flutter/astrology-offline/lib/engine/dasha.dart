@@ -23,24 +23,15 @@ class AntardashaPeriod {
   final double durationYears;
 
   Map<String, Object?> toJson() => <String, Object?>{
-    'lord': lordHindi,
-    'start': startDate.toIso8601String(),
-    'end': endDate.toIso8601String(),
+    'lord': lordHindi, 'start': startDate.toIso8601String(), 'end': endDate.toIso8601String(),
     'years': double.parse(durationYears.toStringAsFixed(4)),
   };
 }
 
 class PratyantardashaPeriod {
-  const PratyantardashaPeriod({
-    required this.lordHindi,
-    required this.startDate,
-    required this.endDate,
-    required this.durationDays,
-  });
-
+  const PratyantardashaPeriod({required this.lordHindi, required this.startDate, required this.endDate, required this.durationDays});
   final String lordHindi;
-  final DateTime startDate;
-  final DateTime endDate;
+  final DateTime startDate, endDate;
   final double durationDays;
 
   bool contains(DateTime t) =>
@@ -48,28 +39,15 @@ class PratyantardashaPeriod {
 }
 
 class MahadashaPeriod {
-  const MahadashaPeriod({
-    required this.lord,
-    required this.lordHindi,
-    required this.startDate,
-    required this.endDate,
-    required this.durationYears,
-    required this.antardashas,
-  });
-
-  final String lord;
-  final String lordHindi;
-  final DateTime startDate;
-  final DateTime endDate;
+  const MahadashaPeriod({required this.lord, required this.lordHindi, required this.startDate, required this.endDate, required this.durationYears, required this.antardashas});
+  final String lord, lordHindi;
+  final DateTime startDate, endDate;
   final double durationYears;
   final List<AntardashaPeriod> antardashas;
 
   Map<String, Object?> toJson() => <String, Object?>{
-    'lord': lordHindi,
-    'start': startDate.toIso8601String(),
-    'end': endDate.toIso8601String(),
-    'years': durationYears,
-    'antardashas': antardashas.map((a) => a.toJson()).toList(),
+    'lord': lordHindi, 'start': startDate.toIso8601String(), 'end': endDate.toIso8601String(),
+    'years': durationYears, 'antardashas': antardashas.map((a) => a.toJson()).toList(),
   };
 }
 
@@ -83,6 +61,8 @@ class DashaTreeResult {
     this.currentPratyantar,
     this.currentSukshma,
     this.currentPran,
+    this.birthDateUtc,
+    this.moonNirayanaLon,
   });
 
   final String startingLord;
@@ -93,6 +73,8 @@ class DashaTreeResult {
   final PratyantardashaPeriod? currentPratyantar;
   final SukshmaPeriod? currentSukshma;
   final PranPeriod? currentPran;
+  final DateTime? birthDateUtc;
+  final double? moonNirayanaLon;
 
   Map<String, Object?> toJson() => <String, Object?>{
     'starting_lord': startingLord,
@@ -233,6 +215,8 @@ class DashaEngine {
       currentPratyantar: activePd,
       currentSukshma: activeSd,
       currentPran: activePran,
+      birthDateUtc: birthDateUtc,
+      moonNirayanaLon: moonNirayanaLon,
     );
   }
 
