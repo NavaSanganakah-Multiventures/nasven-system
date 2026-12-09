@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import '../../engine/chart_calculator.dart';
 import '../../engine/ephemeris.dart';
+import '../../engine/kp_sublord.dart';
 import '../analysis/graha_reference_screen.dart';
 
 const Map<String, String> planetHindiNames = {
@@ -78,7 +79,75 @@ class GrahasTab extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(height: 12),
+        _buildKpCard(context, planetsList),
       ],
+    );
+  }
+
+  Widget _buildKpCard(BuildContext context, List<String> planetsList) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: colors.outline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+            child: Text(
+              'KP उप-स्वामी (Krishnamurti Sub-lord)',
+              style: TextStyle(fontWeight: FontWeight.bold, color: colors.primary),
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              columnSpacing: 16,
+              headingRowHeight: 34,
+              dataRowMinHeight: 30,
+              dataRowMaxHeight: 40,
+              headingRowColor:
+                  WidgetStateProperty.all(colors.primary.withValues(alpha: 0.08)),
+              columns: const [
+                DataColumn(label: Text('ग्रह', style: TextStyle(fontWeight: FontWeight.bold))),
+                DataColumn(label: Text('नक्षत्र (पाद)', style: TextStyle(fontWeight: FontWeight.bold))),
+                DataColumn(label: Text('नक्षत्र स्वामी', style: TextStyle(fontWeight: FontWeight.bold))),
+                DataColumn(label: Text('उप स्वामी', style: TextStyle(fontWeight: FontWeight.bold))),
+                DataColumn(label: Text('प्रति स्वामी', style: TextStyle(fontWeight: FontWeight.bold))),
+                DataColumn(label: Text('उप सीमा', style: TextStyle(fontWeight: FontWeight.bold))),
+              ],
+              rows: planetsList.map((key) {
+                final pos = chart.planets[key];
+                if (pos == null) return const DataRow(cells: []);
+                final kp = KpSublord.forLongitude(pos.nirayanaLon);
+                return DataRow(cells: [
+                  DataCell(Text(planetHindiNames[key] ?? key,
+                      style: const TextStyle(fontWeight: FontWeight.w600))),
+                  DataCell(Text('${kp.nakshatraName} (${kp.pada})')),
+                  DataCell(Text(kp.nakshatraLord)),
+                  DataCell(Text(kp.subLord,
+                      style: TextStyle(
+                          fontWeight: FontWeight.bold, color: colors.primary))),
+                  DataCell(Text(kp.pratiLord)),
+                  DataCell(Text(kp.subLordSpan)),
+                ]);
+              }).where((row) => row.cells.isNotEmpty).toList(),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+            child: Text(
+              'नक्षत्र के 13°20\' को विंशोत्तरी अनुपात (7/120 … 17/120) में नौ '
+              'उप-भागों में बाँटा गया है; प्रति स्वामी उसी विधि से उप के भीतर।',
+              style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
