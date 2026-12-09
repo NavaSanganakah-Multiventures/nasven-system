@@ -19,7 +19,7 @@ plugins {
 }
 
 android {
-    namespace = "com.nasven.nasven_astrology"
+    namespace = "com.nasven.astrology"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -29,7 +29,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.nasven.nasven_astrology"
+        applicationId = "com.nasven.astrology"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

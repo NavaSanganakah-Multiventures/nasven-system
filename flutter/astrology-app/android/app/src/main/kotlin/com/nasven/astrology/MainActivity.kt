@@ -1,4 +1,4 @@
-package com.nasven.nasven_astrology
+package com.nasven.astrology
 
 import io.flutter.embedding.android.FlutterActivity
 

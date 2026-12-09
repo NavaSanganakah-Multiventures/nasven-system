@@ -27,7 +27,7 @@ on:
         default: completed
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: astrology-app-play
@@ -150,6 +150,7 @@ jobs:
           flutter test
 
       - name: Build the release bundle
+        id: bundle
         run: |
           VERSION_CODE=$((100000 + GITHUB_RUN_NUMBER))
           echo "Building versionCode=$VERSION_CODE"
@@ -163,6 +164,7 @@ jobs:
             echo "::warning::Gradle bundleRelease failed (attempt $attempt); retrying in 25s..."
             sleep 25
           done
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
 
       - name: Upload the AAB as an artifact
         uses: actions/upload-artifact@v4
@@ -171,11 +173,26 @@ jobs:
           path: flutter/astrology-app/build/app/outputs/bundle/release/*.aab
           if-no-files-found: error
 
+      - name: Archive the AAB on a GitHub release (permanent storage)
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_CODE: ${{ steps.bundle.outputs.version_code }}
+        run: |
+          TAG="online-v0.1.0+$VERSION_CODE"
+          AAB="flutter/astrology-app/build/app/outputs/bundle/release/app-release.aab"
+          gh release create "$TAG" \
+            --title "NASVEN Jyotish Online v0.1.0 (build $VERSION_CODE)" \
+            --notes-file flutter/astrology-app/distribution/whatsnew/whatsnew-hi-IN \
+            "$AAB#NASVEN-Jyotish-Online-v0.1.0-$VERSION_CODE.aab" \
+            --target main || true
+          echo "Release tag: $TAG"
+
       - name: Upload to Google Play
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: com.nasven.nasven_astrology
+          packageName: com.nasven.astrology
           releaseFiles: flutter/astrology-app/build/app/outputs/bundle/release/app-release.aab
           tracks: ${{ github.event.inputs.track || 'internal' }}
           status: ${{ github.event.inputs.status || 'completed' }}
