@@ -67,7 +67,24 @@ void main() {
     await tester.tap(find.text('खोजें'));
     await tester.pumpAndSettle();
 
+    // The sheet lists grahas first, so scroll down to the deep-sky section
+    // instead of assuming it fits above the fold on a 600px test surface.
+    final Finder sheetList = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('दीप-स्काई पुंज (DSO)'),
+      200,
+      scrollable: sheetList,
+    );
     expect(find.text('दीप-स्काई पुंज (DSO)'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('M45 · कृत्तिका पुंज'),
+      100,
+      scrollable: sheetList,
+    );
     expect(find.text('M45 · कृत्तिका पुंज'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'Andromeda');

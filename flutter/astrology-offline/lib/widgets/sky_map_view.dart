@@ -88,12 +88,14 @@ class _SkyMapViewState extends State<SkyMapView>
       _resetCamera();
       _body = null;
       _star = null;
+      _dso = null;
       return;
     }
     // A live tick changes the time but not the place: keep the camera and the
     // selected object, and refresh that object's alt/az.
     if (_body != null) _body = _findBody(_body!.id);
     if (_star != null) _star = _findStar(_star!.name);
+    if (_dso != null) _dso = _findDso(_dso!.id);
   }
 
   String _keyOf(SkyFrame frame) => '${frame.latitude}-${frame.longitude}';
@@ -158,6 +160,13 @@ class _SkyMapViewState extends State<SkyMapView>
   SkyStar? _findStar(String name) {
     for (final SkyStar star in widget.frame.stars) {
       if (star.name == name) return star;
+    }
+    return null;
+  }
+
+  SkyDeepSkyObject? _findDso(String id) {
+    for (final SkyDeepSkyObject dso in widget.frame.deepSkyObjects) {
+      if (dso.id == id) return dso;
     }
     return null;
   }
