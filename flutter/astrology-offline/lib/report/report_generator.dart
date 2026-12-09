@@ -18,6 +18,7 @@ import '../engine/varga.dart';
 import '../engine/yogas.dart';
 import '../engine/panchang.dart';
 import '../widgets/north_indian_chart.dart';
+import '../widgets/south_indian_chart.dart';
 import '../theme/graha_colors.dart';
 import 'report_sections.dart';
 
@@ -43,14 +44,6 @@ class ReportGenerator {
     [48, 312], [100, 360], [200, 312], [300, 360],
     [352, 312], [312, 200], [352, 88], [300, 40],
   ];
-
-  /// Fixed sign cells for the South Indian ring: rashi → [column, row].
-  static const Map<int, List<int>> _southCells = <int, List<int>>{
-    12: <int>[0, 0], 1: <int>[1, 0], 2: <int>[2, 0], 3: <int>[3, 0],
-    11: <int>[0, 1], 4: <int>[3, 1],
-    10: <int>[0, 2], 5: <int>[3, 2],
-    9: <int>[0, 3], 8: <int>[1, 3], 7: <int>[2, 3], 6: <int>[3, 3],
-  };
 
   /// Generates clean vector SVG for the North Indian Diamond Kundli.
   static String buildNorthIndianSvg(ChartPayload chart, {int size = 300}) {
@@ -108,7 +101,7 @@ class ReportGenerator {
       sb.writeln('  <line x1="$x" y1="300" x2="$x" y2="400" stroke="#9A6B12" stroke-width="1"/>');
     }
 
-    for (final MapEntry<int, List<int>> cell in _southCells.entries) {
+    for (final MapEntry<int, List<int>> cell in southIndianSignCells.entries) {
       final int rashi = cell.key;
       final int col = cell.value[0];
       final int row = cell.value[1];
@@ -116,7 +109,7 @@ class ReportGenerator {
       final int top = row * 100;
       final int cx = left + 50;
       final int cy = top + 50;
-      final HouseDetail? detail = _houseForRashi(chart, rashi);
+      final HouseDetail? detail = southIndianHouseForRashi(chart, rashi);
 
       sb.writeln('  <text x="${left + 14}" y="${top + 18}" fill="#9A6B12" '
           'font-size="11" font-weight="bold" text-anchor="middle" font-family="sans-serif">$rashi</text>');
@@ -141,13 +134,6 @@ class ReportGenerator {
     }
     sb.writeln('</svg>');
     return sb.toString();
-  }
-
-  static HouseDetail? _houseForRashi(ChartPayload chart, int rashi) {
-    for (final HouseDetail house in chart.houses.values) {
-      if (house.rashi == rashi) return house;
-    }
-    return null;
   }
 
   /// [fontFaceCss] optionally carries embedded @font-face rules (base64

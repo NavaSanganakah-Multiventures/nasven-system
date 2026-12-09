@@ -11,6 +11,25 @@ import '../theme/design_tokens.dart';
 import '../theme/graha_colors.dart';
 import 'north_indian_chart.dart';
 
+/// Fixed sign cells for the South Indian ring: rashi → [column, row].
+///
+/// Signs never move in this tradition, so both the on-screen painter and the
+/// printed SVG read their layout from this single table.
+const Map<int, List<int>> southIndianSignCells = <int, List<int>>{
+  12: <int>[0, 0], 1: <int>[1, 0], 2: <int>[2, 0], 3: <int>[3, 0],
+  11: <int>[0, 1], 4: <int>[3, 1],
+  10: <int>[0, 2], 5: <int>[3, 2],
+  9: <int>[0, 3], 8: <int>[1, 3], 7: <int>[2, 3], 6: <int>[3, 3],
+};
+
+/// Returns the house occupying [rashi], or null when the chart omits it.
+HouseDetail? southIndianHouseForRashi(ChartPayload chart, int rashi) {
+  for (final HouseDetail house in chart.houses.values) {
+    if (house.rashi == rashi) return house;
+  }
+  return null;
+}
+
 class SouthIndianChart extends StatelessWidget {
   const SouthIndianChart({
     super.key,
@@ -93,14 +112,6 @@ class _SouthIndianChartPainter extends CustomPainter {
   final Color accentColor;
   final bool dark;
 
-  /// [rashi] → [column, row] in the fixed 4×4 ring.
-  static const Map<int, List<int>> _cells = <int, List<int>>{
-    12: <int>[0, 0], 1: <int>[1, 0], 2: <int>[2, 0], 3: <int>[3, 0],
-    11: <int>[0, 1], 4: <int>[3, 1],
-    10: <int>[0, 2], 5: <int>[3, 2],
-    9: <int>[0, 3], 8: <int>[1, 3], 7: <int>[2, 3], 6: <int>[3, 3],
-  };
-
   @override
   void paint(Canvas canvas, Size size) {
     final double w = size.width;
@@ -123,14 +134,14 @@ class _SouthIndianChartPainter extends CustomPainter {
       canvas.drawLine(Offset(i * cw, 3 * ch), Offset(i * cw, h), line);
     }
 
-    for (final MapEntry<int, List<int>> cell in _cells.entries) {
+    for (final MapEntry<int, List<int>> cell in southIndianSignCells.entries) {
       final int rashi = cell.key;
       final int col = cell.value[0];
       final int row = cell.value[1];
       final double left = col * cw;
       final double top = row * ch;
       final Offset center = Offset(left + cw / 2, top + ch / 2);
-      final HouseDetail? detail = _houseForRashi(rashi);
+      final HouseDetail? detail = southIndianHouseForRashi(chart, rashi);
 
       _drawText(
         canvas: canvas,
@@ -166,13 +177,6 @@ class _SouthIndianChartPainter extends CustomPainter {
         );
       }
     }
-  }
-
-  HouseDetail? _houseForRashi(int rashi) {
-    for (final HouseDetail house in chart.houses.values) {
-      if (house.rashi == rashi) return house;
-    }
-    return null;
   }
 
   void _drawText({
