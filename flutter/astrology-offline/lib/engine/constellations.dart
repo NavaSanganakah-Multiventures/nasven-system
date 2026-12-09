@@ -1,7 +1,12 @@
-// A small constellation layer for the sky map.
+// The constellation layer for the sky map.
 //
 // Each entry is a set of star-name pairs (lines) plus the stars whose centroid
 // anchors the label. The names must exist in `bright_stars.dart`.
+//
+// The figures are split across two files to stay under the module line cap;
+// `constellations` is the union the painters consume.
+
+import 'constellations_extended.dart';
 
 class Constellation {
   const Constellation({
@@ -15,7 +20,7 @@ class Constellation {
   final List<String> labelStars;
 }
 
-const List<Constellation> constellations = <Constellation>[
+const List<Constellation> _coreConstellations = <Constellation>[
   Constellation(
     name: 'मृग (Orion)',
     lines: <List<String>>[
@@ -116,4 +121,9 @@ const List<Constellation> constellations = <Constellation>[
     ],
     labelStars: <String>['Aldebaran'],
   ),
+];
+
+const List<Constellation> constellations = <Constellation>[
+  ..._coreConstellations,
+  ...extendedConstellations,
 ];
