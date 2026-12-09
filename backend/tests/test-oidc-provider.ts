@@ -181,13 +181,34 @@ async function run() {
 
   const goodLogoutRes = await app.request(
     `/api/v1/oauth/logout?post_logout_redirect_uri=${encodeURIComponent('https://astrology.nasven.com/')}`,
-    { headers: { cookie: `nasven_access_token=${idpAccessCookie}` } }
+    {
+      headers: {
+        cookie: `nasven_access_token=${idpAccessCookie}; nasven_refresh_token=${tokenJson.refresh_token}`,
+      },
+    }
   );
   assert(
     goodLogoutRes.status === 302 &&
       goodLogoutRes.headers.get('location') === 'https://astrology.nasven.com/' &&
-      (goodLogoutRes.headers.get('set-cookie') || '').includes('nasven_access_token=;'),
-    'Logout clears IdP cookies and redirects to registered post_logout_redirect_uri'
+      goodLogoutRes.headers.get('cache-control') === 'no-store' &&
+      (goodLogoutRes.headers.get('set-cookie') || '').includes('nasven_access_token=;') &&
+      (goodLogoutRes.headers.get('set-cookie') || '').includes('nasven_refresh_token=;'),
+    'Logout clears IdP cookies, sets no-store, and redirects to registered post_logout_redirect_uri'
+  );
+
+  // Refresh token from cookie must also be revoked even when access cookie was present
+  const postLogoutRefreshRes = await app.request('/api/v1/oauth/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      grant_type: 'refresh_token',
+      client_id: clientId,
+      refresh_token: tokenJson.refresh_token,
+    }),
+  });
+  assert(
+    postLogoutRefreshRes.status === 400,
+    'Refresh token from cookie is revoked when OIDC logout runs alongside access cookie'
   );
 
   console.log(`\n=== OIDC PROVIDER SUITE: ${passed} passed, ${failed} failed ===\n`);

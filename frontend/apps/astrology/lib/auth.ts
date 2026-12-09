@@ -57,18 +57,22 @@ export async function logout(opts?: { silent?: boolean }): Promise<void> {
     clearAuthState();
   }
   try {
-    await fetchWithTimeout(`${CORE_API_BASE_URL}/auth/logout`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    await fetchWithTimeout(
+      `${CORE_API_BASE_URL}/auth/logout`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+        credentials: 'include',
+        // The caller navigates away immediately after logout; keepalive lets the
+        // revoke reach the gateway instead of being cancelled by the unload.
+        keepalive: true,
       },
-      body: JSON.stringify(refreshToken ? { refreshToken } : {}),
-      credentials: 'include',
-      // The caller navigates away immediately after logout; keepalive lets the
-      // revoke reach the gateway instead of being cancelled by the unload.
-      keepalive: true,
-    });
+      2000
+    );
   } catch {
     // Offline logout still clears this device; the session will expire server-side.
   }

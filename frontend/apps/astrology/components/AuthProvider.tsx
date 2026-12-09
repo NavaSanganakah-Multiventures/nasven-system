@@ -42,6 +42,8 @@ interface AuthContextValue {
    * treating that as a logout bounced fresh accounts straight back to /login.
    */
   isAuthChecking: boolean;
+  /** True once logout has started so protected routes never redirect back to /login mid-logout. */
+  isLoggingOut: boolean;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
@@ -55,6 +57,7 @@ const AuthContext = createContext<AuthContextValue>({
   isLoggedIn: false,
   isAuthReady: false,
   isAuthChecking: true,
+  isLoggingOut: false,
   logout: () => undefined,
   refreshUser: async () => undefined,
 });
@@ -64,11 +67,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [isAuthChecking, setIsAuthChecking] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const loggingOutRef = useRef(false);
   // Several checks can overlap (mount + AUTH_EVENT + a login finishing); the
   // flag must only clear when the last one settles.
   const checksInFlight = useRef(0);
 
   const refreshUser = useCallback(async () => {
+    if (loggingOutRef.current) return;
     checksInFlight.current += 1;
     setIsAuthChecking(true);
     try {
@@ -81,6 +87,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         token = await refreshAuthSession();
       }
 
+      if (loggingOutRef.current) return;
+
       if (!token) {
         setUser(null);
         setIsLoggedIn(false);
@@ -91,6 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // localStorage, so an expired access token looked like a live login until
       // the next API call failed.
       const res = await fetchMe();
+      if (loggingOutRef.current) return;
       if (res.success && res.data?.user) {
         const fetchedUser = res.data.user;
         setStoredUser<AuthUser>(fetchedUser);
@@ -143,7 +152,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // `storage` fires in other tabs; AUTH_EVENT covers this tab. Without these
     // listeners a failed refresh cleared storage but left the navbar signed in.
     const onChange = () => {
-      void refreshUser();
+      if (!loggingOutRef.current) {
+        void refreshUser();
+      }
     };
     window.addEventListener(AUTH_EVENT, onChange);
     window.addEventListener('storage', onChange);
@@ -155,17 +166,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refreshUser]);
 
   const logout = useCallback(() => {
+    if (loggingOutRef.current) return;
+    loggingOutRef.current = true;
+    setIsLoggingOut(true);
     setUser(null);
     setIsLoggedIn(false);
-    void doLogout({ silent: true });
-    if (typeof window !== 'undefined') {
-      window.location.replace(buildOidcLogoutUrl('/'));
-    }
+    void doLogout({ silent: true }).finally(() => {
+      if (typeof window !== 'undefined') {
+        window.location.replace(buildOidcLogoutUrl('/'));
+      }
+    });
   }, []);
 
   return (
     <AuthContext.Provider
-      value={{ user, isLoggedIn, isAuthReady, isAuthChecking, logout, refreshUser }}
+      value={{ user, isLoggedIn, isAuthReady, isAuthChecking, isLoggingOut, logout, refreshUser }}
     >
       {children}
     </AuthContext.Provider>

@@ -93,7 +93,14 @@ export function getCookie(name: string): string | null {
 function clearLegacyCookie(name: string): void {
   if (typeof window === 'undefined') return;
   try {
-    document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`;
+    const base = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`;
+    document.cookie = base;
+    const host = window.location.hostname.toLowerCase();
+    if (host === 'nasven.com' || host.endsWith('.nasven.com')) {
+      document.cookie = `${base}; Domain=.nasven.com; Secure`;
+    } else if (host === 'navasanganakah.com' || host.endsWith('.navasanganakah.com')) {
+      document.cookie = `${base}; Domain=.navasanganakah.com; Secure`;
+    }
   } catch {
     /* ignore */
   }
@@ -199,6 +206,7 @@ export const clearAuthStateSilent = () => {
   setAccessToken(null);
   setRefreshToken(null);
   setIdToken(null);
+  if (typeof window !== 'undefined') lsRemove('nasven_id_token');
   setApiKey(null);
   setStoredUser(null);
 };
@@ -430,6 +438,8 @@ export async function refreshAuthSession(): Promise<string | null> {
       });
       const json = await res.json().catch(() => null);
       if (res.ok && json?.access_token) {
+        // Logout ran while this refresh was in flight: never write tokens back.
+        if (getRefreshToken() !== refreshToken) return null;
         const newAccessToken = String(json.access_token);
         setAccessToken(newAccessToken);
         if (json.refresh_token) setRefreshToken(String(json.refresh_token));
