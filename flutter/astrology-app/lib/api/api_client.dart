@@ -48,17 +48,16 @@ class ApiClient {
             error.requestOptions.path != Endpoints.refresh &&
             await getRefreshToken() != null) {
           try {
-            final refreshed = await dio.post(
+            final refreshed = await dio.post<dynamic>(
               Endpoints.refresh,
               data: {'refreshToken': await getRefreshToken()},
             );
             if (refreshed.data['success'] == true) {
-              final newAccess = refreshed.data['data']['accessToken'] as String;
-              await saveTokens(
-                newAccess,
-                (refreshed.data['data']['refreshToken'] as String?) ??
-                    (await getRefreshToken())!,
-              );
+              final tokens = refreshed.data['data'] as Map<String, dynamic>;
+              final newAccess = tokens['accessToken'] as String;
+              final newRefresh = (tokens['refreshToken'] as String?) ??
+                  (await getRefreshToken())!;
+              await saveTokens(newAccess, newRefresh);
               final retry = await dio.fetch(error.requestOptions);
               return handler.resolve(retry);
             }
@@ -75,7 +74,7 @@ class ApiClient {
 
   /// Unwraps the `{ success, data }` envelope and raises [ApiException] on
   /// `{ success: false, error: { code, message } }`.
-  static Future<dynamic> unwrap(Response response) {
+  static dynamic unwrap(Response<dynamic> response) {
     final body = response.data;
     if (body is Map && body['success'] == true) return body['data'];
     if (body is Map &&

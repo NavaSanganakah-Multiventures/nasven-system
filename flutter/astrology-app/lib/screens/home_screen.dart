@@ -73,7 +73,7 @@ class HomeScreen extends ConsumerWidget {
         screen = const ReportScreen();
         break;
       case 'अष्टकवर्ग':
-        screen = AshtakvargaScreen();
+        screen = const AshtakvargaScreen();
         break;
       case 'अंक ज्योतिष':
         screen = const NumerologyScreen();

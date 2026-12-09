@@ -90,8 +90,10 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
   List<Widget> _resultWidgets(Map<String, dynamic> r) {
     final total = (r['totalScore'] as num?) ?? 0;
     final conclusion = r['finalConclusion'] as String? ?? '';
-    final boy = (r['boyDetails'] as Map?) ?? const {};
-    final girl = (r['girlDetails'] as Map?) ?? const {};
+    final boy =
+        (r['boyDetails'] as Map<String, dynamic>?) ?? const {};
+    final girl =
+        (r['girlDetails'] as Map<String, dynamic>?) ?? const {};
     final kootas = (r['ashtakootScore'] as Map<String, dynamic>?) ?? {};
 
     return [
@@ -124,7 +126,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
     ];
   }
 
-  String _moonLine(Map details) =>
+  String _moonLine(Map<String, dynamic> details) =>
       '${details['moonSign'] ?? '-'} / ${details['nakshatra'] ?? '-'} पद ${details['pada'] ?? '-'}';
 
   Widget _kootaRow(String name, Map<String, dynamic> koota) {

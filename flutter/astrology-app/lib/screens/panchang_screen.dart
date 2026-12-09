@@ -140,12 +140,14 @@ class _PanchangScreenState extends State<PanchangScreen> {
               const Text('चौघड़िया (दिन)',
                   style: TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
-              _ChoghadiyaChips(slots: _choghadiya!['dayChoghadiya']),
+              _ChoghadiyaChips(
+                  slots: (_choghadiya!['dayChoghadiya'] as List?) ?? const []),
               const SizedBox(height: 10),
               const Text('चौघड़िया (रात्रि)',
                   style: TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
-              _ChoghadiyaChips(slots: _choghadiya!['nightChoghadiya']),
+              _ChoghadiyaChips(
+                  slots: (_choghadiya!['nightChoghadiya'] as List?) ?? const []),
             ],
           ],
         ),
@@ -222,13 +224,12 @@ class _PanchangScreenState extends State<PanchangScreen> {
 }
 
 class _ChoghadiyaChips extends StatelessWidget {
-  const _ChoghadiyaChips({required this.slots});
+  const _ChoghadiyaChips({required List<dynamic> slots}) : _slots = slots;
 
-  final dynamic slots;
+  final List<dynamic> _slots;
 
   @override
   Widget build(BuildContext context) {
-    if (slots is! List) return const SizedBox.shrink();
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(10),
@@ -236,7 +237,7 @@ class _ChoghadiyaChips extends StatelessWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            for (final raw in slots)
+            for (final raw in _slots)
               if (raw is Map<String, dynamic>)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),

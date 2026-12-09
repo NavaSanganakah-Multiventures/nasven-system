@@ -152,7 +152,7 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
                               children: [
                                 const Icon(Icons.star,
                                     color: AppColors.amber, size: 15),
-                                Text('${((astrologer['avg_rating'] as num)).toStringAsFixed(1)}',
+                                Text(((astrologer['avg_rating'] as num)).toStringAsFixed(1),
                                     style: const TextStyle(
                                         fontWeight: FontWeight.w800)),
                               ],

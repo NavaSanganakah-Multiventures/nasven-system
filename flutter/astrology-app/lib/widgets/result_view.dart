@@ -57,7 +57,7 @@ class ResultView extends StatelessWidget {
     );
   }
 
-  Widget _listSection(String title, List list) {
+  Widget _listSection(String title, List<dynamic> list) {
     // String list -> chips
     if (list.isNotEmpty && list.every((e) => e is String || e is num)) {
       return Padding(

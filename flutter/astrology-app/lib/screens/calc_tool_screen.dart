@@ -89,7 +89,7 @@ class _CalcToolScreenState extends State<CalcToolScreen> {
 
 /// Ashtakavarga gets a real bar row per sign - the SAV totals are the point.
 class AshtakvargaScreen extends CalcToolScreen {
-  AshtakvargaScreen()
+  const AshtakvargaScreen({super.key})
       : super(title: 'अष्टकवर्ग', path: Endpoints.ashtakvarga, topKeys: const [
           'sarvashtakavarga',
           'bhinnashtakavarga',
@@ -103,7 +103,7 @@ class AshtakvargaScreen extends CalcToolScreen {
 class _AshtakvargaScreenState extends _CalcToolScreenState {
   @override
   Widget build(BuildContext context) {
-    final sav = (_result?['sarvashtakavarga'] as Map?) ?? const {};
+    final sav = (_result?['sarvashtakavarga'] as Map<String, dynamic>?) ?? const {};
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: SafeArea(
@@ -145,18 +145,26 @@ class _AshtakvargaScreenState extends _CalcToolScreenState {
 class _SavBars extends StatelessWidget {
   const _SavBars({required this.sav});
 
-  final Map sav;
+  final Map<String, dynamic> sav;
 
   static const _signs = [
     'मेष', 'वृषभ', 'मिथुन', 'कर्क', 'सिंह', 'कन्या',
     'तुला', 'वृश्चिक', 'धनु', 'मकर', 'कुंभ', 'मीन',
   ];
 
+  /// Backend keys are RASHI_NAMES_EN_HINDI from engine/constants.ts.
+  static const _rashiKeys = [
+    'Mesha (मेष)', 'Vrishabha (वृषभ)', 'Mithuna (मिथुन)', 'Karka (कर्क)',
+    'Simha (सिंह)', 'Kanya (कन्या)', 'Tula (तुला)', 'Vrishchika (वृश्चिक)',
+    'Dhanu (धनु)', 'Makara (मकर)', 'Kumbha (कुंभ)', 'Meena (मीन)',
+  ];
+
   @override
   Widget build(BuildContext context) {
     final rows = <Widget>[];
     for (var i = 0; i < 12; i++) {
-      final value = (sav['$i'] as num?) ?? (sav[i] as num?) ?? 0;
+      final entry = (sav[_rashiKeys[i]] as Map<String, dynamic>?);
+      final value = (entry?['points'] as num?) ?? 0;
       rows.add(Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(

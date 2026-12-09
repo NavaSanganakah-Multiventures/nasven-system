@@ -158,13 +158,13 @@ class _PlanetRow extends StatelessWidget {
           ),
           Expanded(
             flex: 2,
-            child: Text(row['rashiName'] ?? '',
+            child: Text('${row['rashiName'] ?? ''}',
                 style: const TextStyle(fontSize: 13)),
           ),
           Expanded(
             flex: 3,
             child: Text(
-              row['nakshatraName'] ?? '',
+              '${row['nakshatraName'] ?? ''}',
               style: const TextStyle(fontSize: 13, color: AppColors.amberSoft),
             ),
           ),

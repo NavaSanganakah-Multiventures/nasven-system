@@ -111,7 +111,7 @@ class _DashaTile extends StatelessWidget {
         color: active ? AppColors.amber : null,
         child: subs.isEmpty
             ? ListTile(
-                title: Text(node['lord'] ?? '',
+                title: Text('${node['lord'] ?? ''}',
                     style: TextStyle(
                         fontWeight: FontWeight.w800,
                         color: active ? Colors.black : AppColors.textPrimary)),
@@ -125,7 +125,7 @@ class _DashaTile extends StatelessWidget {
               )
             : ExpansionTile(
                 tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                title: Text(node['lord'] ?? '',
+                title: Text('${node['lord'] ?? ''}',
                     style: TextStyle(
                         fontWeight: FontWeight.w800,
                         color: active ? Colors.black : AppColors.textPrimary)),
