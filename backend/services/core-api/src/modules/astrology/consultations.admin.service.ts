@@ -67,6 +67,7 @@ export async function createAppointmentCheckout(
     userId: appt.user_id ?? undefined,
     productCode: appt.product_code,
     notes: { source: 'astrology_consultation', appointmentId: appt.id, token: appt.token },
+    account: 'astrology',
   });
 
   await db.query(
@@ -137,7 +138,7 @@ export async function verifyAppointmentPayment(
     throw new ConsultationServiceError('ORDER_MISMATCH', 'Payment order does not match appointment.', 400);
   }
 
-  const verified = await verifyCheckoutPayment(payment);
+  const verified = await verifyCheckoutPayment({ ...payment, account: 'astrology' });
   if (verified.orderRef !== appt.order_id || verified.productCode !== appt.product_code) {
     throw new ConsultationServiceError('ORDER_MISMATCH', 'Verified payment does not match appointment.', 400);
   }

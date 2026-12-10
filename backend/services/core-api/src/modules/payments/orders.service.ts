@@ -11,13 +11,14 @@ import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { hmacSha256Hex, signaturesMatch } from './payment-crypto';
 import { recordBillingReceipt } from './billing-receipt';
-import { razorpay, razorpayConfigured } from './razorpay.client';
+import { razorpay, razorpayConfigured, razorpayKeySecret, type RazorpayAccount } from './razorpay.client';
 
 export interface CreateOrderInput {
   userId?: string;
   orgId?: string;
   productCode: string;
   notes?: Record<string, string>;
+  account?: RazorpayAccount;
 }
 
 export interface CreatedOrder {
@@ -35,7 +36,7 @@ function newReceipt(): string {
 }
 
 export async function createOneTimeOrder(input: CreateOrderInput): Promise<CreatedOrder> {
-  if (!razorpayConfigured()) {
+  if (!razorpayConfigured(input.account)) {
     throw new Error('Razorpay is not configured');
   }
 
@@ -79,7 +80,7 @@ export async function createOneTimeOrder(input: CreateOrderInput): Promise<Creat
       currency,
       receipt,
       notes: { ...(input.notes ?? {}), order_ref: orderRef, product: input.productCode },
-    });
+    }, input.account);
   } catch (error) {
     // Do not leave a CREATED row behind when Razorpay refused the order.
     await db
@@ -105,7 +106,7 @@ export async function createOneTimeOrder(input: CreateOrderInput): Promise<Creat
     razorpayOrderId: remote.id,
     amountPaise,
     currency,
-    keyId: env.RAZORPAY_KEY_ID,
+    keyId: input.account === 'astrology' ? env.ASTROLOGY_RAZORPAY_KEY_ID : env.RAZORPAY_KEY_ID,
     productName: String(row.name),
   };
 }
@@ -114,16 +115,17 @@ export interface VerifyInput {
   razorpayOrderId: string;
   razorpayPaymentId: string;
   razorpaySignature: string;
+  account?: RazorpayAccount;
 }
 
 /** Verifies the checkout signature and marks the order paid. */
 export async function verifyCheckoutPayment(input: VerifyInput): Promise<{ orderRef: string; productCode: string }> {
-  if (!razorpayConfigured()) {
+  if (!razorpayConfigured(input.account)) {
     throw new Error('Razorpay is not configured');
   }
 
   const expected = await hmacSha256Hex(
-    env.RAZORPAY_KEY_SECRET,
+    razorpayKeySecret(input.account),
     `${input.razorpayOrderId}|${input.razorpayPaymentId}`
   );
 
@@ -146,12 +148,13 @@ export async function verifyCheckoutPayment(input: VerifyInput): Promise<{ order
   // A signature only proves the payment exists. With manual capture the payment
   // is still `authorized` at this point, so confirm (or capture) before saying
   // anything is paid.
-  const payment = await razorpay.fetchPayment(input.razorpayPaymentId);
+  const payment = await razorpay.fetchPayment(input.razorpayPaymentId, input.account);
   if (payment.status === 'authorized') {
     await razorpay.capturePayment(
       input.razorpayPaymentId,
       Number(row.amount_paise),
-      String(row.currency)
+      String(row.currency),
+      input.account
     );
   } else if (payment.status !== 'captured') {
     throw new Error(`Payment is ${payment.status}, not captured`);

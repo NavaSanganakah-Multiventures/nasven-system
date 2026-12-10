@@ -57,25 +57,48 @@ export class RazorpayError extends Error {
   }
 }
 
-export function razorpayConfigured(): boolean {
-  return Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
+/** Two separate Razorpay accounts: the platform and the astrology business. */
+export type RazorpayAccount = 'platform' | 'astrology';
+
+function credentials(account: RazorpayAccount = 'platform'): { keyId: string; keySecret: string } {
+  if (account === 'astrology') {
+    return { keyId: env.ASTROLOGY_RAZORPAY_KEY_ID, keySecret: env.ASTROLOGY_RAZORPAY_KEY_SECRET };
+  }
+  return { keyId: env.RAZORPAY_KEY_ID, keySecret: env.RAZORPAY_KEY_SECRET };
 }
 
-function authHeader(): string {
-  const pair = `${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`;
-  return `Basic ${btoa(pair)}`;
+/** Key secret for the account — used to verify checkout signatures. */
+export function razorpayKeySecret(account: RazorpayAccount = 'platform'): string {
+  return credentials(account).keySecret;
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  if (!razorpayConfigured()) {
-    throw new RazorpayError(503, { message: 'Razorpay keys are not configured' });
+/** Webhook signing secret for the account. */
+export function razorpayWebhookSecret(account: RazorpayAccount = 'platform'): string {
+  return account === 'astrology'
+    ? env.ASTROLOGY_RAZORPAY_WEBHOOK_SECRET
+    : env.RAZORPAY_WEBHOOK_SECRET;
+}
+
+export function razorpayConfigured(account: RazorpayAccount = 'platform'): boolean {
+  const { keyId, keySecret } = credentials(account);
+  return Boolean(keyId && keySecret);
+}
+
+function authHeader(account: RazorpayAccount = 'platform'): string {
+  const { keyId, keySecret } = credentials(account);
+  return `Basic ${btoa(`${keyId}:${keySecret}`)}`;
+}
+
+async function request<T>(path: string, init: RequestInit = {}, account: RazorpayAccount = 'platform'): Promise<T> {
+  if (!razorpayConfigured(account)) {
+    throw new RazorpayError(503, { message: `Razorpay keys are not configured (${account})` });
   }
 
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: {
-      Authorization: authHeader(),
+      Authorization: authHeader(account),
       'Content-Type': 'application/json',
       ...(init.headers ?? {}),
     },
@@ -100,7 +123,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const razorpay = {
-  createPlan(input: RazorpayPlanInput): Promise<RazorpayPlanEntity> {
+  createPlan(input: RazorpayPlanInput, account: RazorpayAccount = 'platform'): Promise<RazorpayPlanEntity> {
     return request<RazorpayPlanEntity>('/plans', {
       method: 'POST',
       body: JSON.stringify({
@@ -114,15 +137,17 @@ export const razorpay = {
         },
         notes: input.notes ?? {},
       }),
-    });
+    }, account);
   },
 
   /** Every plan on the account, walking Razorpay's 100-per-page window. */
-  async listPlans(maxPages = 20): Promise<RazorpayPlanEntity[]> {
+  async listPlans(maxPages = 20, account: RazorpayAccount = 'platform'): Promise<RazorpayPlanEntity[]> {
     const collected: RazorpayPlanEntity[] = [];
     for (let page = 0; page < maxPages; page += 1) {
       const data = await request<{ items?: RazorpayPlanEntity[] }>(
-        `/plans?count=100&skip=${page * 100}`
+        `/plans?count=100&skip=${page * 100}`,
+        {},
+        account
       );
       const items = data.items ?? [];
       collected.push(...items);
@@ -131,7 +156,10 @@ export const razorpay = {
     return collected;
   },
 
-  createOrder(input: RazorpayOrderInput): Promise<{ id: string; status: string; amount: number }> {
+  createOrder(
+    input: RazorpayOrderInput,
+    account: RazorpayAccount = 'platform'
+  ): Promise<{ id: string; status: string; amount: number }> {
     if (input.receipt.length > RECEIPT_MAX_LENGTH) {
       // Caller error, not a gateway failure — do not disguise it as one.
       throw new Error(`receipt must be ${RECEIPT_MAX_LENGTH} characters or fewer`);
@@ -145,10 +173,10 @@ export const razorpay = {
         receipt: input.receipt,
         notes: input.notes ?? {},
       }),
-    });
+    }, account);
   },
 
-  createSubscription(input: RazorpaySubscriptionInput): Promise<{
+  createSubscription(input: RazorpaySubscriptionInput, account: RazorpayAccount = 'platform'): Promise<{
     id: string;
     status: string;
     short_url?: string;
@@ -164,42 +192,47 @@ export const razorpay = {
         customer_notify: true,
         notes: input.notes ?? {},
       }),
-    });
+    }, account);
   },
 
-  fetchPayment(paymentId: string): Promise<{ id: string; status: string; amount?: number; currency?: string }> {
-    return request(`/payments/${paymentId}`);
+  fetchPayment(
+    paymentId: string,
+    account: RazorpayAccount = 'platform'
+  ): Promise<{ id: string; status: string; amount?: number; currency?: string }> {
+    return request(`/payments/${paymentId}`, {}, account);
   },
 
-  fetchSubscription(subscriptionId: string): Promise<{
+  fetchSubscription(subscriptionId: string, account: RazorpayAccount = 'platform'): Promise<{
     id: string;
     status: string;
     current_start?: number;
     current_end?: number;
     paid_count?: number;
   }> {
-    return request(`/subscriptions/${subscriptionId}`);
+    return request(`/subscriptions/${subscriptionId}`, {}, account);
   },
 
   cancelSubscription(
     subscriptionId: string,
-    cancelAtCycleEnd = true
+    cancelAtCycleEnd = true,
+    account: RazorpayAccount = 'platform'
   ): Promise<{ id: string; status: string }> {
     return request(`/subscriptions/${subscriptionId}/cancel`, {
       method: 'POST',
       body: JSON.stringify({ cancel_at_cycle_end: cancelAtCycleEnd ? 1 : 0 }),
-    });
+    }, account);
   },
 
   /** Manual-capture accounts leave the payment in `authorized` until captured. */
   capturePayment(
     paymentId: string,
     amountPaise: number,
-    currency = 'INR'
+    currency = 'INR',
+    account: RazorpayAccount = 'platform'
   ): Promise<{ id: string; status: string }> {
     return request(`/payments/${paymentId}/capture`, {
       method: 'POST',
       body: JSON.stringify({ amount: amountPaise, currency }),
-    });
+    }, account);
   },
 };

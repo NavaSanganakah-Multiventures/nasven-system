@@ -16,6 +16,7 @@
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { hmacSha256Hex, signaturesMatch } from './payment-crypto';
+import { razorpayWebhookSecret, type RazorpayAccount } from './razorpay.client';
 import { applySubscriptionEvent } from './subscription.service';
 
 export interface WebhookOutcome {
@@ -103,16 +104,18 @@ async function recordPayment(entity: RazorpayPaymentEntity): Promise<void> {
 export async function handleRazorpayWebhook(
   rawBody: string,
   signature: string | undefined,
-  eventId: string | undefined
+  eventId: string | undefined,
+  account: RazorpayAccount = 'platform'
 ): Promise<WebhookOutcome> {
-  if (!env.RAZORPAY_WEBHOOK_SECRET) {
+  const secret = razorpayWebhookSecret(account);
+  if (!secret) {
     return { accepted: false, duplicate: false, handled: 'none', reason: 'webhook secret not configured' };
   }
   if (!signature) {
     return { accepted: false, duplicate: false, handled: 'none', reason: 'missing signature' };
   }
 
-  const expected = await hmacSha256Hex(env.RAZORPAY_WEBHOOK_SECRET, rawBody);
+  const expected = await hmacSha256Hex(secret, rawBody);
   if (!signaturesMatch(expected, signature)) {
     return { accepted: false, duplicate: false, handled: 'none', reason: 'invalid signature' };
   }

@@ -7,7 +7,7 @@
 
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
-import { razorpay, razorpayConfigured } from './razorpay.client';
+import { razorpay, razorpayConfigured, type RazorpayAccount } from './razorpay.client';
 import { grantPlanToUser, revokePlanForUser } from './entitlement.service';
 
 export interface CreateSubscriptionInput {
@@ -16,6 +16,7 @@ export interface CreateSubscriptionInput {
   planCode: string;
   /** How many billing cycles to charge; the caller decides (e.g. 12 for a year of monthly). */
   totalCount: number;
+  account?: RazorpayAccount;
 }
 
 export interface CreatedSubscription {
@@ -45,7 +46,7 @@ const STATUS_MAP: Record<string, string> = {
 export async function createSubscription(
   input: CreateSubscriptionInput
 ): Promise<CreatedSubscription> {
-  if (!razorpayConfigured()) {
+  if (!razorpayConfigured(input.account)) {
     throw new Error('Razorpay is not configured');
   }
   if (!Number.isInteger(input.totalCount) || input.totalCount < 1) {
@@ -75,7 +76,7 @@ export async function createSubscription(
       org_id: input.orgId ?? '',
       user_id: input.userId ?? '',
     },
-  });
+  }, input.account);
 
   await db.query(
     `INSERT INTO razorpay_subscriptions

@@ -87,6 +87,7 @@ export class AstrologyBillingController {
         orgId: auth.orgId ?? undefined,
         productCode: body.productCode,
         notes: { source: 'astrology' },
+        account: 'astrology',
       });
       return c.json({ success: true, data: order }, 201);
     } catch (error) {
@@ -110,6 +111,7 @@ export class AstrologyBillingController {
         razorpayOrderId: body.razorpayOrderId,
         razorpayPaymentId: body.razorpayPaymentId,
         razorpaySignature: body.razorpaySignature,
+        account: 'astrology',
       });
       return c.json({ success: true, data: result });
     } catch (error) {
@@ -137,6 +139,7 @@ export class AstrologyBillingController {
         orgId: auth.orgId ?? undefined,
         planCode: body.planCode,
         totalCount: Number(body.totalCount ?? (await cyclesForPlan(body.planCode))),
+        account: 'astrology',
       });
       return c.json({ success: true, data: subscription }, 201);
     } catch (error) {
@@ -165,6 +168,7 @@ export class AstrologyBillingController {
         razorpayPaymentId: body.razorpayPaymentId,
         razorpaySubscriptionId: body.razorpaySubscriptionId,
         razorpaySignature: body.razorpaySignature,
+        account: 'astrology',
       });
       return c.json({ success: true, data: result });
     } catch (error) {
@@ -198,7 +202,7 @@ export class AstrologyBillingController {
     if (!id) return fail(c, 'INVALID_ID', 'Subscription id is required', 400);
 
     try {
-      const result = await cancelUserSubscription(auth.userId, id);
+      const result = await cancelUserSubscription(auth.userId, id, 'astrology');
       return c.json({ success: true, data: result });
     } catch (error) {
       return fail(c, 'CANCEL_FAILED', (error as Error).message, 400);

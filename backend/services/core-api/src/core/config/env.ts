@@ -123,6 +123,10 @@ export const env = {
   get RAZORPAY_KEY_ID() { return (process.env.RAZORPAY_KEY_ID || '').trim(); },
   get RAZORPAY_KEY_SECRET() { return (process.env.RAZORPAY_KEY_SECRET || '').trim(); },
   get RAZORPAY_WEBHOOK_SECRET() { return (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim(); },
+  // Astrology has its own Razorpay account (separate keys + webhook secret).
+  get ASTROLOGY_RAZORPAY_KEY_ID() { return (process.env.ASTROLOGY_RAZORPAY_KEY_ID || '').trim(); },
+  get ASTROLOGY_RAZORPAY_KEY_SECRET() { return (process.env.ASTROLOGY_RAZORPAY_KEY_SECRET || '').trim(); },
+  get ASTROLOGY_RAZORPAY_WEBHOOK_SECRET() { return (process.env.ASTROLOGY_RAZORPAY_WEBHOOK_SECRET || '').trim(); },
   get ZOHO_PAYMENTS_ACCOUNT_ID() { return (process.env.ZOHO_PAYMENTS_ACCOUNT_ID || '').trim(); },
   get ZOHO_PAYMENTS_API_KEY() { return (process.env.ZOHO_PAYMENTS_API_KEY || '').trim(); },
   get ZOHO_PAYMENTS_SIGNING_KEY() { return (process.env.ZOHO_PAYMENTS_SIGNING_KEY || '').trim(); },

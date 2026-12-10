@@ -11,7 +11,7 @@
  */
 
 import { db } from '../../core/db/pool';
-import { razorpay, razorpayConfigured, type RazorpayPlanEntity } from './razorpay.client';
+import { razorpay, razorpayConfigured, type RazorpayAccount, type RazorpayPlanEntity } from './razorpay.client';
 
 const PERIODS = ['daily', 'weekly', 'monthly', 'quarterly', 'yearly'] as const;
 type Period = (typeof PERIODS)[number];
@@ -55,7 +55,7 @@ function asPositiveInt(value: unknown): number | null {
 }
 
 /** Creates the Razorpay plan for every row that does not have an id yet. */
-export async function pushUnsyncedPlans(result: SyncResult): Promise<void> {
+export async function pushUnsyncedPlans(result: SyncResult, account: RazorpayAccount = 'platform'): Promise<void> {
   const pending = await db.query(
     `SELECT plan_code, razorpay_plan_id, name, description, amount_paise, currency,
             period, interval_count
@@ -87,7 +87,7 @@ export async function pushUnsyncedPlans(result: SyncResult): Promise<void> {
         period,
         interval,
         notes: { plan_code: row.plan_code },
-      });
+      }, account);
 
       await db.query(
         `UPDATE razorpay_plans
@@ -104,7 +104,7 @@ export async function pushUnsyncedPlans(result: SyncResult): Promise<void> {
 }
 
 /** Imports plans that exist only in Razorpay, and refreshes dashboard-owned rows. */
-export async function pullPlans(result: SyncResult): Promise<void> {
+export async function pullPlans(result: SyncResult, account: RazorpayAccount = 'platform'): Promise<void> {
   const remote = await razorpay.listPlans();
 
   for (const plan of remote) {
@@ -170,10 +170,10 @@ export async function pullPlans(result: SyncResult): Promise<void> {
  * Runs both directions and reports what happened. A Postgres advisory lock
  * stops two overlapping sync requests from creating the same plan twice.
  */
-export async function syncPlans(): Promise<SyncResult> {
+export async function syncPlans(account: RazorpayAccount = 'platform'): Promise<SyncResult> {
   const result: SyncResult = { pushed: 0, pulled: 0, updated: 0, skipped: 0, errors: [] };
 
-  if (!razorpayConfigured()) {
+  if (!razorpayConfigured(account)) {
     result.errors.push('Razorpay keys are not configured');
     return result;
   }
@@ -185,8 +185,8 @@ export async function syncPlans(): Promise<SyncResult> {
   }
 
   try {
-    await pushUnsyncedPlans(result);
-    await pullPlans(result);
+    await pushUnsyncedPlans(result, account);
+    await pullPlans(result, account);
   } finally {
     await db.query('SELECT pg_advisory_unlock($1)', [LOCK_KEY]);
   }

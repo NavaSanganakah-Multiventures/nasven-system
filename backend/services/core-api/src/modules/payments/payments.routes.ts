@@ -15,11 +15,10 @@ import { superAdminOnlyMiddleware } from '../../middlewares/rbac.middleware';
 import { listActivePlans, syncPlans } from './plans.sync.service';
 import { razorpayConfigured, RazorpayError } from './razorpay.client';
 import { createOneTimeOrder, verifyCheckoutPayment } from './orders.service';
-import { handleRazorpayWebhook } from './razorpay.webhook';
 import { createSubscription } from './subscription.service';
 import { getAdminPaymentsOverview } from './billing-overview.service';
 import { zohoConfigured } from './zoho.client';
-import { handleZohoWebhook } from './zoho.webhook';
+import { webhooksRouter } from './webhooks.routes';
 
 export const paymentsRouter = new Hono();
 
@@ -67,55 +66,8 @@ paymentsRouter.get('/products', async (c: Context) => {
   }
 });
 
-/** Razorpay server-to-server webhook. Public: the HMAC signature is the auth. */
-paymentsRouter.post('/webhook/razorpay', async (c: Context) => {
-  const raw = await c.req.text();
-
-  try {
-    const outcome = await handleRazorpayWebhook(
-      raw,
-      c.req.header('x-razorpay-signature'),
-      c.req.header('x-razorpay-event-id')
-    );
-
-    if (!outcome.accepted) {
-      return c.json(
-        { success: false, error: { code: 'WEBHOOK_REJECTED', message: outcome.reason ?? 'rejected' } },
-        400
-      );
-    }
-    return c.json({ success: true, data: outcome });
-  } catch (error) {
-    return c.json(
-      { success: false, error: { code: 'WEBHOOK_FAILED', message: (error as Error).message } },
-      400
-    );
-  }
-});
-
-/** Zoho Payments server-to-server webhook. Public: X-Zoho-Webhook-Signature is the auth. */
-paymentsRouter.post('/webhook/zoho', async (c: Context) => {
-  const raw = await c.req.text();
-  try {
-    const outcome = await handleZohoWebhook(
-      raw,
-      c.req.header('x-zoho-webhook-signature'),
-      c.req.header('x-zoho-event-id')
-    );
-    if (!outcome.accepted) {
-      return c.json(
-        { success: false, error: { code: 'WEBHOOK_REJECTED', message: outcome.reason ?? 'rejected' } },
-        400
-      );
-    }
-    return c.json({ success: true, data: outcome });
-  } catch (error) {
-    return c.json(
-      { success: false, error: { code: 'WEBHOOK_FAILED', message: (error as Error).message } },
-      400
-    );
-  }
-});
+// Public webhooks (own router: each Razorpay account has its own secret).
+paymentsRouter.route('/webhook', webhooksRouter);
 
 /** Superadmin only: overview of Razorpay plans, Zoho readiness, and subscriptions. */
 paymentsRouter.get(
@@ -142,7 +94,9 @@ paymentsRouter.post(
   superAdminOnlyMiddleware(),
   async (c: Context) => {
     try {
-      const result = await syncPlans();
+      // ?account=astrology syncs the astrology Razorpay account's plan catalog.
+      const account = c.req.query('account') === 'astrology' ? 'astrology' : 'platform';
+      const result = await syncPlans(account);
       if (result.errors.length === 0) {
         return c.json({ success: true, data: result });
       }

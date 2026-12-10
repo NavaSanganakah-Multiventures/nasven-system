@@ -8,7 +8,7 @@ import { env } from '../../core/config/env';
 import { hmacSha256Hex, signaturesMatch } from './payment-crypto';
 import { recordBillingReceipt } from './billing-receipt';
 import { grantPlanToUser } from './entitlement.service';
-import { razorpay, razorpayConfigured } from './razorpay.client';
+import { razorpay, razorpayConfigured, razorpayKeySecret, type RazorpayAccount } from './razorpay.client';
 import { zohoConfigured } from './zoho.client';
 
 function toTimestamp(value: unknown): string | null {
@@ -23,11 +23,12 @@ export async function verifySubscriptionCheckout(input: {
   razorpayPaymentId: string;
   razorpaySubscriptionId: string;
   razorpaySignature: string;
+  account?: RazorpayAccount;
 }): Promise<{ subscriptionId: string; planCode: string; status: string }> {
-  if (!razorpayConfigured()) throw new Error('Razorpay is not configured');
+  if (!razorpayConfigured(input.account)) throw new Error('Razorpay is not configured');
 
   const expected = await hmacSha256Hex(
-    env.RAZORPAY_KEY_SECRET,
+    razorpayKeySecret(input.account),
     `${input.razorpayPaymentId}|${input.razorpaySubscriptionId}`
   );
   if (!signaturesMatch(expected, input.razorpaySignature)) {
@@ -45,7 +46,7 @@ export async function verifySubscriptionCheckout(input: {
   const local = localRes.rows[0];
   if (!local) throw new Error('Subscription not found for this account');
 
-  const remote = await razorpay.fetchSubscription(input.razorpaySubscriptionId).catch(() => null);
+  const remote = await razorpay.fetchSubscription(input.razorpaySubscriptionId, input.account).catch(() => null);
   const currentStart = toTimestamp(remote?.current_start) ?? new Date().toISOString();
   const currentEnd = toTimestamp(remote?.current_end);
 
@@ -76,7 +77,11 @@ export async function verifySubscriptionCheckout(input: {
   return { subscriptionId: String(local.id), planCode: String(local.plan_code), status: 'ACTIVE' };
 }
 
-export async function cancelUserSubscription(userId: string, idOrExternalId: string) {
+export async function cancelUserSubscription(
+  userId: string,
+  idOrExternalId: string,
+  account: RazorpayAccount = 'platform'
+) {
   const res = await db.query(
     `SELECT id, razorpay_subscription_id, gateway, status
        FROM razorpay_subscriptions
@@ -90,8 +95,8 @@ export async function cancelUserSubscription(userId: string, idOrExternalId: str
     return { id: String(row.id), status: 'CANCELLED', cancelAtPeriodEnd: true };
   }
 
-  if (row.gateway === 'RAZORPAY' && razorpayConfigured()) {
-    await razorpay.cancelSubscription(String(row.razorpay_subscription_id), true);
+  if (row.gateway === 'RAZORPAY' && razorpayConfigured(account)) {
+    await razorpay.cancelSubscription(String(row.razorpay_subscription_id), true, account);
   }
 
   await db.query(
