@@ -9,7 +9,7 @@ export class ConsultationServiceError extends Error {
   constructor(
     public readonly code: string,
     message: string,
-    public readonly status: 400 | 403 | 404 | 409 | 503
+    public readonly status: 400 | 402 | 403 | 404 | 409 | 502 | 503
   ) {
     super(message);
   }
@@ -17,7 +17,7 @@ export class ConsultationServiceError extends Error {
 
 export function failConsult(
   c: Context,
-  status: 400 | 401 | 403 | 404 | 409 | 429 | 500 | 503,
+  status: 400 | 401 | 402 | 403 | 404 | 409 | 429 | 500 | 502 | 503,
   code: string,
   message: string
 ) {

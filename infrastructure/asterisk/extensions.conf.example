@@ -30,3 +30,13 @@ exten => 601,1,Answer()
 exten => _X.,1,Answer()
  same => n,Playback(ss-noservice)
  same => n,Hangup()
+
+; ------------------------------------------------------------------------------
+; Backend-originated call bridge: दोनों legs यहाँ आते हैं और ConfBridge
+; room (appointment token) में मिलते हैं। ROOM variable backend भेजता है।
+; ------------------------------------------------------------------------------
+[nasven-call]
+exten => s,1,Answer()
+ same => n,Wait(1)
+ same => n,ConfBridge(${ROOM},nasven_bridge,nasven_user)
+ same => n,Hangup()

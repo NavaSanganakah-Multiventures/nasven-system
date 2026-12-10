@@ -61,4 +61,6 @@ export interface Appointment {
   fee_paise: number;
   meeting_link: string | null;
   astrologer_id?: string | null;
+  call_status?: string | null;
+  call_started_at?: string | null;
 }

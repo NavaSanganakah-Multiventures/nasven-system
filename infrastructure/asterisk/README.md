@@ -122,19 +122,49 @@ core show channels
 
 ## 5. NASVEN integration (roadmap)
 
-**Phase 1 — Softphone (अभी):**
-ज्योतिषी को extension (1001, 1002…) + Linphone/Zoiper। यजमान को भी extension
-(2001, 2002…) या booking token के साथ एक temporary extension।
+**Phase 1 — Click-to-call (अब code तैयार है):**
+- Backend module: `backend/services/core-api/src/modules/telephony/`
+  (`ari.client.ts`, `call.service.ts`, `call.controller.ts`)
+- Routes (Bearer): `POST /api/v1/astrology/consultations/:id/call` और
+  `POST /api/v1/astrology/consultations/:id/call/end`
+- Flow: backend ARI से दोनों legs originate करता है → `[nasven-call]`
+  dialplan → `ConfBridge(ROOM)` जहाँ दोनों मिलते हैं। Audio backend से नहीं
+  गुज़रता।
+- Client leg: `ASTERISK_TRUNK_ENDPOINT` (जैसे `PJSIP/exotel`) + booking phone
+  number। Trunk के बिना endpoint साफ़ error (`TELEPHONY_NOT_CONFIGURED`)
+  देता है और UI मीटिंग लिंक दिखाता रहता है।
 
-**Phase 2 — Click-to-call (backend):**
-- Consultation `mode=call` और slot start होने पर backend **ARI/AMI** से
-  originate करे: पहले ज्योतिषी का endpoint, फिर client का — दोनों bridge हों।
-- Call recording (`MixMonitor`) + CDR → `astrology_appointments` में
-  `call_started_at`, `call_duration`, `recording_url`।
-- Backend से Asterisk तक सुरक्षित channel: ARI over HTTPS (Caddy) +
-  IP allowlist, या SSH tunnel।
+### Backend env (VPS पर `.env`)
+```
+ASTERISK_ARI_URL=https://ari.astro.nasven.com
+ASTERISK_ARI_USERNAME=nasven
+ASTERISK_ARI_PASSWORD=<setup script का ARI password>
+ASTERISK_CALL_CONTEXT=nasven-call
+# PSTN trunk मिलने पर:
+# ASTERISK_TRUNK_ENDPOINT=PJSIP/exotel
+```
 
-**Phase 3 — WebRTC (browser/Flutter):**
+### ARI को सुरक्षित expose करना (Caddy, backend VPS के IP तक सीमित)
+```
+ari.astro.nasven.com {
+  @allowed remote_ip <backend-vps-ip>
+  handle @allowed {
+    reverse_proxy 127.0.0.1:8088
+  }
+  respond 403
+}
+```
+> ARI कभी `0.0.0.0` पर न खोलें — `http.conf` में `bindaddr = 127.0.0.1` ही
+> रखें (setup script यही लिखता है)।
+
+### ज्योतिषी को PBX पर जोड़ना
+- `pjsip.conf` में उनका extension block जोड़ें (1001/1002 जैसा)
+- DB में extension दर्ज करें:
+```sql
+UPDATE astrologers SET sip_extension = '1001' WHERE id = '<astrologer-id>';
+```
+
+**Phase 2 — WebRTC (browser/Flutter):**
 - Asterisk 20 + `chan_pjsip` WebSocket (wss://) + SRTP
 - Caddy से TLS terminate (8089 → wss)
 - Flutter में `flutter_webrtc`/SIP client; consult web में JsSIP

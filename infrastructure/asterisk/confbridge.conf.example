@@ -1,0 +1,19 @@
+; ==============================================================================
+; NASVEN Asterisk — ConfBridge profiles
+; दोनों legs इसी bridge में मिलते हैं; room = appointment token
+; ==============================================================================
+
+[general]
+
+; Bridge profile (कॉल का असली mixing यहीं होता है)
+[nasven_bridge]
+type = bridge
+; recording चालू करनी हो तो:
+; record_conference = yes
+; record_file = /var/spool/asterisk/monitor/nasven-${ROOM}.wav
+
+; User profile (हर participant के लिए)
+[nasven_user]
+type = user
+music_on_hold_when_empty = yes
+quiet = yes

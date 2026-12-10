@@ -24,6 +24,7 @@ import { AstrologyBillingController } from './billing.controller';
 import { AstrologyZohoBillingController } from './billing-zoho.controller';
 import { AstrologyConsultationsController } from './consultations.controller';
 import { AstrologyConsultationsAdminController } from './consultations.admin.controller';
+import { TelephonyCallController } from '../telephony/call.controller';
 import { astrologersRouter } from './astrologers.routes';
 import { registerCalculationRoutes } from './astrology.calculation-routes';
 
@@ -70,6 +71,8 @@ astrologyRouter.get('/consultations/availability', AstrologyConsultationsControl
 astrologyRouter.post('/consultations', AstrologyConsultationsController.create);
 astrologyRouter.get('/consultations/track/:token', AstrologyConsultationsController.track);
 astrologyRouter.get('/consultations/mine', astrologyUserMiddleware, AstrologyConsultationsController.mine);
+astrologyRouter.post('/consultations/:id/call', astrologyUserMiddleware, TelephonyCallController.start);
+astrologyRouter.post('/consultations/:id/call/end', astrologyUserMiddleware, TelephonyCallController.end);
 astrologyRouter.post('/consultations/:id/checkout', AstrologyConsultationsAdminController.checkout);
 astrologyRouter.post('/consultations/:id/verify-payment', AstrologyConsultationsAdminController.verifyPayment);
 astrologyRouter.get(

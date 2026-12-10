@@ -16,6 +16,7 @@ set -euo pipefail
 PUBLIC_IP="${PUBLIC_IP:-}"
 SIP_PASS_1001="${SIP_PASS_1001:-}"
 SIP_PASS_1002="${SIP_PASS_1002:-}"
+ARI_PASS="${ARI_PASS:-}"
 
 if [[ $EUID -ne 0 ]]; then
   echo "Run with sudo." >&2
@@ -24,6 +25,9 @@ fi
 if [[ -z "$PUBLIC_IP" || -z "$SIP_PASS_1001" || -z "$SIP_PASS_1002" ]]; then
   echo "PUBLIC_IP, SIP_PASS_1001 and SIP_PASS_1002 must be set." >&2
   exit 1
+fi
+if [[ -z "$ARI_PASS" ]]; then
+  ARI_PASS="$(openssl rand -base64 21)"
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -76,6 +80,25 @@ fi
 # Remove the anonymous endpoint from the distro sample if present.
 sed -i '/^\[anonymous\]/,/^$/d' "$AST_ETC/pjsip.conf" 2>/dev/null || true
 
+# ARI (backend call control) — bound to loopback by http.conf.
+sed -e "s|__ARI_PASS__|$ARI_PASS|g" "$SCRIPT_DIR/ari.conf.example" > /tmp/nasven-ari.conf
+install -m 640 -g asterisk /tmp/nasven-ari.conf "$AST_ETC/ari.conf"
+install -m 640 -g asterisk "$SCRIPT_DIR/http.conf.example" "$AST_ETC/http.conf"
+install -m 640 -g asterisk "$SCRIPT_DIR/confbridge.conf.example" "$AST_ETC/confbridge.conf"
+
+# Dialplan context for backend-originated calls (idempotent append).
+if ! grep -q '^\[nasven-call\]' "$AST_ETC/extensions.conf" 2>/dev/null; then
+  cat >> "$AST_ETC/extensions.conf" <<'EOF'
+
+; NASVEN backend call bridge (originated via ARI)
+[nasven-call]
+exten => s,1,Answer()
+ same => n,Wait(1)
+ same => n,ConfBridge(${ROOM},nasven_bridge,nasven_user)
+ same => n,Hangup()
+EOF
+fi
+
 echo "==> 4/6 ufw"
 ufw allow 22/tcp   >/dev/null
 ufw allow 5060/udp >/dev/null
@@ -111,7 +134,9 @@ echo
 echo "=================================================================="
 echo " Asterisk ready on $PUBLIC_IP:5060 (UDP)"
 echo " Extensions: 1001 / 1002   Test: dial 600 (playback), 601 (echo)"
+echo " ARI: http://127.0.0.1:8088/ari  (user: nasven)"
 echo " Save these passwords somewhere safe:"
 echo "   1001 -> $SIP_PASS_1001"
 echo "   1002 -> $SIP_PASS_1002"
+echo "   ARI  -> $ARI_PASS"
 echo "=================================================================="

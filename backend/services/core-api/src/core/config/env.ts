@@ -10,6 +10,8 @@
  *  - Non-production environments use clearly-labelled dev-only placeholders.
  */
 
+import { integrations } from './env.integrations';
+
 // Zero-dependency .env loader (Node 20.12+ process.loadEnvFile).
 // Existing values NEVER overwritten. Rule 18: on Workers there is no
 // filesystem — config arrives via Worker bindings and secrets.
@@ -152,13 +154,13 @@ export const env = {
   PYTHON_WORKER_URL: process.env.PYTHON_WORKER_URL || 'http://127.0.0.1:8000',
 
   get JITSI_BASE_URL(): string {
-    return (process.env.JITSI_BASE_URL || 'https://meet.jit.si').trim().replace(/\/+$/, '');
+    return integrations.jitsiBaseUrl();
   },
-  // Firebase service account for FCM push. Null = in-app notifications only.
-  get FIREBASE_SERVICE_ACCOUNT_JSON(): { project_id: string; client_email: string; private_key: string } | null {
-    const raw = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
-    try { return raw ? JSON.parse(raw) : null; } catch { return null; }
-  },
+  // Optional integrations (telephony + push) live in env.integrations.ts.
+  get ASTERISK_ARI() { return integrations.asteriskAri(); },
+  get ASTERISK_TRUNK_ENDPOINT() { return integrations.asteriskTrunkEndpoint(); },
+  get ASTERISK_CALL_CONTEXT() { return integrations.asteriskCallContext(); },
+  get FIREBASE_SERVICE_ACCOUNT_JSON() { return integrations.firebaseServiceAccount(); },
 
   // 100% In-Built VPS Disk Storage Path (No env config required)
   STORAGE_VAULT_PATH:

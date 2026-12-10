@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Calendar, RefreshCw, Star, Video, Phone, User } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { CallControls } from '@/components/CallControls';
 import { listMyAppointments, submitReview, trackAppointment } from '@/lib/astrologers';
 import type { Appointment } from '@/lib/types';
 
@@ -110,6 +111,8 @@ export default function AppointmentsPage() {
           <Video className="h-3.5 w-3.5" /> मीटिंग लिंक खोलें
         </a>
       )}
+
+      <CallControls appointment={a} />
 
       {canReview(a) && (
         <div className="mt-4 border-t border-[var(--border)] pt-3">
