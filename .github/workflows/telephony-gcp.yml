@@ -172,14 +172,15 @@ jobs:
               ;;
 
             stats)
-              echo "== channelstats"
-              sudo asterisk -rx "pjsip show channelstats" || true
+              for i in 1 2 3 4 5 6; do
+                echo "== sample $i $(date +%H:%M:%S)"
+                sudo asterisk -rx "pjsip show channelstats" || true
+                sleep 10
+              done
               echo "== channels"
               sudo asterisk -rx "core show channels verbose" || true
               echo "== cpu"
-              top -bn1 | head -8
-              echo "== codecs"
-              sudo asterisk -rx "core show codecs audio" 2>/dev/null | head -12 || true
+              top -bn1 | head -6
               ;;
 
             *)
