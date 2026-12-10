@@ -30,6 +30,8 @@ export default function DiscoveryPage() {
   const [query, setQuery] = useState('');
   const [appliedQuery, setAppliedQuery] = useState('');
 
+  const hasActiveFilters = Boolean(specialty || language || maxFeePaise > 0 || appliedQuery);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -141,19 +143,42 @@ export default function DiscoveryPage() {
 
       {/* Empty */}
       {!loading && items.length === 0 && !error && (
-        <div className="mt-8 rounded-2xl border border-[var(--border)] bg-white p-10 text-center">
-          <Search className="mx-auto h-10 w-10 text-[var(--text-muted)]" />
-          <p className="mt-3 text-sm text-[var(--text-muted)]">
-            इस फ़िल्टर से कोई ज्योतिषी नहीं मिला। फ़िल्टर हटाकर दोबारा देखें।
-          </p>
-          <button
-            type="button"
-            onClick={() => { setSpecialty(''); setLanguage(''); setMaxFeePaise(0); setAppliedQuery(''); }}
-            className="btn-outline mt-4"
-          >
-            फ़िल्टर हटाएँ
-          </button>
-        </div>
+        hasActiveFilters ? (
+          <div className="mt-8 rounded-2xl border border-[var(--border)] bg-white p-10 text-center">
+            <Search className="mx-auto h-10 w-10 text-[var(--text-muted)]" />
+            <p className="mt-3 text-sm text-[var(--text-muted)]">
+              इस फ़िल्टर से कोई ज्योतिषी नहीं मिला। फ़िल्टर हटाकर दोबारा देखें।
+            </p>
+            <button
+              type="button"
+              onClick={() => { setSpecialty(''); setLanguage(''); setMaxFeePaise(0); setAppliedQuery(''); setQuery(''); }}
+              className="btn-outline mt-4"
+            >
+              फ़िल्टर हटाएँ
+            </button>
+          </div>
+        ) : (
+          <div className="mt-8 overflow-hidden rounded-2xl border border-[var(--border)] bg-white text-center">
+            <div className="bg-gradient-to-br from-orange-50 to-amber-50 px-6 py-10">
+              <span className="text-5xl">🕉️</span>
+              <h2 className="mt-4 text-xl font-extrabold text-[var(--text)]">नए ज्योतिषी जुड़ रहे हैं</h2>
+              <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[var(--text-muted)]">
+                हमारे पहले सत्यापित ज्योतिषियों की KYC जाँच चल रही है। जल्द ही यहाँ अनुभवी
+                ज्योतिषी आपके प्रश्नों के उत्तर देंगे।
+              </p>
+            </div>
+            <div className="border-t border-[var(--border)] px-6 py-5">
+              <p className="text-sm font-semibold text-[var(--text)]">क्या आप ज्योतिषी हैं?</p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                अपनी प्रोफ़ाइल बनाएँ, सेवाएँ जोड़ें और यजमानों से जुड़ें — पहले 100 ज्योतिषियों के लिए
+                शून्य कमीशन।
+              </p>
+              <a href="/portal" className="btn-primary mt-4 inline-block">
+                ज्योतिषी के रूप में जुड़ें →
+              </a>
+            </div>
+          </div>
+        )
       )}
 
       {/* Cards */}

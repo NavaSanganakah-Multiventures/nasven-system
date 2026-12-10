@@ -27,6 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </a>
             <div className="flex items-center gap-3 text-xs">
               <a href="/appointments" className="text-[var(--text-muted)] hover:text-[var(--accent)]">मेरे अपॉइंटमेंट</a>
+              <a href="/portal" className="hidden text-[var(--text-muted)] hover:text-[var(--accent)] sm:inline">ज्योतिषी पोर्टल</a>
               <a href="https://astrology.nasven.com" className="text-[var(--text-muted)] hover:text-[var(--accent)]">कुंडली व गणना</a>
             </div>
           </div>
