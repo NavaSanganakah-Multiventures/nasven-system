@@ -15,9 +15,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'hub | add-peer | status | capture | asterisk-setup | stats | resources | remove-asterisk | livekit-setup'
+        description: 'hub | add-peer | status | capture | stats | resources | remove-asterisk | livekit-setup | livekit-test'
         type: choice
-        options: [hub, add-peer, status, capture, asterisk-setup, stats, resources, remove-asterisk, livekit-setup]
+        options: [hub, add-peer, status, capture, stats, resources, remove-asterisk, livekit-setup, livekit-test]
         default: hub
       gcp_pubkey:
         description: 'GCP wg public key (add-peer)'
@@ -127,30 +127,41 @@ jobs:
             exit 0
           fi
 
-          if [ "$ACTION" = "asterisk-setup" ]; then
-            ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
-              "SIP_PASS_1001='$SIP_PASS_1001' SIP_PASS_1002='$SIP_PASS_1002' ARI_PASS='$ARI_PASS' bash -s" <<'EOF'
+          if [ "$ACTION" = "livekit-test" ]; then
+            ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "bash -s" <<'EOF'
             set -euo pipefail
-            if [ -z "${SIP_PASS_1001:-}" ] || [ -z "${SIP_PASS_1002:-}" ] || [ -z "${ARI_PASS:-}" ]; then
-              echo "::error::SIP_PASS_1001 / SIP_PASS_1002 / ASTERISK_ARI_PASSWORD secrets must be set."
-              exit 1
-            fi
-            PUBLIC_IP="$(curl -4 -s ifconfig.me)"
-            if [ ! -d "$HOME/nasven" ]; then
-              sudo apt-get update -y
-              sudo DEBIAN_FRONTEND=noninteractive apt-get install -y git
-              git clone --depth 1 https://github.com/NavaSanganakah-Multiventures/nasven-system.git "$HOME/nasven"
-            else
-              git -C "$HOME/nasven" pull --ff-only || true
-            fi
-            cd "$HOME/nasven/infrastructure/asterisk"
-            sudo PUBLIC_IP="$PUBLIC_IP" SIP_PASS_1001="$SIP_PASS_1001" \
-                 SIP_PASS_1002="$SIP_PASS_1002" ARI_PASS="$ARI_PASS" SKIP_UFW=1 \
-                 bash setup-asterisk.sh
-            echo "== endpoints"
-            sudo asterisk -rx "pjsip show endpoints" || true
-            echo "== ARI local"
-            curl -s -o /dev/null -w 'HTTP %{http_code}\n' http://127.0.0.1:8088/ari/asterisk/info || true
+            ENVF=""
+            for d in /home/*/nasven-system /home/*/nasven-backend /home/*/nasven; do
+              if [ -f "$d/.env" ]; then ENVF="$d/.env"; break; fi
+            done
+            if [ -z "$ENVF" ]; then echo "::error::.env not found"; exit 1; fi
+            KEY="$(sudo grep -m1 '^LIVEKIT_API_KEY=' "$ENVF" | cut -d= -f2- | tr -d ' "')"
+            SEC="$(sudo grep -m1 '^LIVEKIT_API_SECRET=' "$ENVF" | cut -d= -f2- | tr -d ' "')"
+            if [ -z "$KEY" ] || [ -z "$SEC" ]; then echo "::error::LIVEKIT keys missing in .env"; exit 1; fi
+            KEY="$KEY" SEC="$SEC" python3 - <<'PY'
+            import base64, hashlib, hmac, json, os, time, urllib.request
+            def b64(d):
+                return base64.urlsafe_b64encode(json.dumps(d, separators=(',', ':')).encode()).rstrip(b'=').decode()
+            now = int(time.time())
+            payload = {
+                "iss": os.environ["KEY"], "sub": "nasven-test", "iat": now, "exp": now + 120,
+                "video": {"room": "nasven-test", "roomJoin": True, "canPublish": True, "canSubscribe": True},
+            }
+            unsigned = b64({"alg": "HS256", "typ": "JWT"}) + "." + b64(payload)
+            sig = base64.urlsafe_b64encode(
+                hmac.new(os.environ["SEC"].encode(), unsigned.encode(), hashlib.sha256).digest()
+            ).rstrip(b"=").decode()
+            token = unsigned + "." + sig
+            for url in ("http://127.0.0.1:7880/twirp/livekit.RoomService/ListRooms",
+                        "https://livekit.nasven.com/twirp/livekit.RoomService/ListRooms"):
+                req = urllib.request.Request(url, data=b"{}", method="POST",
+                    headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+                try:
+                    with urllib.request.urlopen(req, timeout=15) as r:
+                        print(url.split('/')[2], "->", r.status)
+                except Exception as e:
+                    print(url.split('/')[2], "-> ERROR", e)
+            PY
           EOF
             exit 0
           fi
