@@ -64,6 +64,27 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Enforce version bump (Rule 22)
+        working-directory: .
+        run: |
+          # Extract current pubspec version
+          VERSION=$(grep '^version:' flutter/astrology-app/pubspec.yaml | sed 's/version: //' | tr -d ' ')
+          echo "Current version: $VERSION"
+          # Compare with the last tagged release
+          LAST_TAG=$(git tag -l 'online-v*' --sort=-v:refname | head -1 || true)
+          if [ -n "$LAST_TAG" ]; then
+            LAST_VERSION=$(echo "$LAST_TAG" | sed 's/online-v//;s/+.*//')
+            echo "Last released version: $LAST_VERSION (tag: $LAST_TAG)"
+            if [ "$VERSION" = "$LAST_VERSION" ]; then
+              echo "::error::Version '$VERSION' was already released (tag $LAST_TAG). Bump flutter/astrology-app/pubspec.yaml before pushing to Play (Rule 22)."
+              exit 1
+            fi
+          else
+            echo "No previous online-v* tag found; first release proceeds."
+          fi
 
       - name: Set up JDK 21
         uses: actions/setup-java@v6
@@ -200,12 +221,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION_CODE: ${{ steps.bundle.outputs.version_code }}
         run: |
-          TAG="online-v0.1.0+$VERSION_CODE"
+          PUB_VERSION=$(grep '^version:' flutter/astrology-app/pubspec.yaml | sed 's/version: //' | tr -d ' ')
+          VERSION_NAME="${PUB_VERSION%%+*}"
+          TAG="online-v${PUB_VERSION}"
           AAB="flutter/astrology-app/build/app/outputs/bundle/release/app-release.aab"
           gh release create "$TAG" \
-            --title "NASVEN Jyotish Online v0.1.0 (build $VERSION_CODE)" \
+            --title "NASVEN Jyotish Online v${VERSION_NAME} (build $VERSION_CODE)" \
             --notes-file flutter/astrology-app/distribution/whatsnew/whatsnew-hi-IN \
-            "$AAB#NASVEN-Jyotish-Online-v0.1.0-$VERSION_CODE.aab" \
+            "$AAB#NASVEN-Jyotish-Online-v${VERSION_NAME}-$VERSION_CODE.aab" \
             --target main || true
           echo "Release tag: $TAG"
 
