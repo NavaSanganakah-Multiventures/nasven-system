@@ -48,6 +48,12 @@ export const WORKER_RUNTIME_SECRET_KEYS = [
   // Superadmin hardening: IP perimeter + emergency rescue key
   'ADMIN_ALLOWED_IPS',
   'ADMIN_EMERGENCY_KEY',
+  // Asterisk telephony (ARI call control; fetch-based, Workers-compatible)
+  'ASTERISK_ARI_URL',
+  'ASTERISK_ARI_USERNAME',
+  'ASTERISK_ARI_PASSWORD',
+  'ASTERISK_TRUNK_ENDPOINT',
+  'ASTERISK_CALL_CONTEXT',
 ] as const;
 
 /** CI/VPS-only secrets forbidden in both Worker `vars` and Worker secret bindings (docs/secrets.md). */

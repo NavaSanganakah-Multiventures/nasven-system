@@ -118,6 +118,11 @@ jobs:
           ZOHO_PAYMENTS_REFRESH_TOKEN: ${{ secrets.ZOHO_PAYMENTS_REFRESH_TOKEN }}
           ADMIN_ALLOWED_IPS: ${{ secrets.ADMIN_ALLOWED_IPS }}
           ADMIN_EMERGENCY_KEY: ${{ secrets.ADMIN_EMERGENCY_KEY }}
+          ASTERISK_ARI_URL: ${{ secrets.ASTERISK_ARI_URL }}
+          ASTERISK_ARI_USERNAME: ${{ secrets.ASTERISK_ARI_USERNAME }}
+          ASTERISK_ARI_PASSWORD: ${{ secrets.ASTERISK_ARI_PASSWORD }}
+          ASTERISK_TRUNK_ENDPOINT: ${{ secrets.ASTERISK_TRUNK_ENDPOINT }}
+          ASTERISK_CALL_CONTEXT: ${{ secrets.ASTERISK_CALL_CONTEXT }}
         run: |
           if [ -z "$VPS_HOST" ] || [ -z "$VPS_KEY" ]; then
             echo "Notice: VPS_HOST or VPS_SSH_KEY not set in GitHub Secrets. Skipping automated SSH deploy step."
@@ -188,7 +193,7 @@ jobs:
             # Fresh machine: keep the host bootstrap (swap, Caddy config, certs,
             # storage vault). Docker then takes over the application processes.
             if [ ! -f /etc/nasven_installed.lock ]; then
-              echo "First boot detected — running one-time host bootstrap (15-30 min)..."
+              echo "First boot detected â€” running one-time host bootstrap (15-30 min)..."
               bash infrastructure/scripts/setup-vps.sh
               echo "One-time host bootstrap finished."
             fi
