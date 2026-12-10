@@ -43,10 +43,8 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
         run: |
-          missing=0
-          [ -z "$VPS_HOST" ] && echo "::error::VPS_HOST not set." && missing=1
-          [ -z "$VPS_KEY" ] && echo "::error::VPS_SSH_KEY not set." && missing=1
-          [ "$missing" -eq 1 ] && exit 1
+          if [ -z "$VPS_HOST" ]; then echo "::error::VPS_HOST not set."; exit 1; fi
+          if [ -z "$VPS_KEY" ]; then echo "::error::VPS_SSH_KEY not set."; exit 1; fi
 
       - name: SSH → install + join Tailscale, verify tailnet
         env:

@@ -65,10 +65,8 @@ jobs:
           GCP_HOST: ${{ secrets.GCP_HOST }}
           GCP_KEY: ${{ secrets.GCP_SSH_KEY }}
         run: |
-          missing=0
-          [ -z "$GCP_HOST" ] && echo "::error::GCP_HOST not set." && missing=1
-          [ -z "$GCP_KEY" ] && echo "::error::GCP_SSH_KEY not set." && missing=1
-          [ "$missing" -eq 1 ] && exit 1
+          if [ -z "$GCP_HOST" ]; then echo "::error::GCP_HOST not set."; exit 1; fi
+          if [ -z "$GCP_KEY" ]; then echo "::error::GCP_SSH_KEY not set."; exit 1; fi
 
       - name: SSH → run action on the PBX
         env:
