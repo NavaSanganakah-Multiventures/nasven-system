@@ -36,6 +36,9 @@ services:
       <<: *app-env
     ports:
       - "127.0.0.1:3000:3000"
+    # Reach host services (Asterisk ARI on :8088) from inside the container.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - "${STORAGE_HOST_PATH:-/var/nasven/storage}:/var/nasven/storage"
     healthcheck:

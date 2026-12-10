@@ -15,9 +15,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'hub (first run) or add-peer or status or capture'
+        description: 'hub | add-peer | status | capture | asterisk-setup'
         type: choice
-        options: [hub, add-peer, status, capture]
+        options: [hub, add-peer, status, capture, asterisk-setup]
         default: hub
       gcp_pubkey:
         description: 'GCP wg public key (add-peer)'
@@ -53,6 +53,9 @@ jobs:
           VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
           ACTION: ${{ inputs.action }}
           GCP_PUBKEY: ${{ inputs.gcp_pubkey }}
+          SIP_PASS_1001: ${{ secrets.SIP_PASS_1001 }}
+          SIP_PASS_1002: ${{ secrets.SIP_PASS_1002 }}
+          ARI_PASS: ${{ secrets.ASTERISK_ARI_PASSWORD }}
         run: |
           set -euo pipefail
           mkdir -p ~/.ssh
@@ -73,6 +76,34 @@ jobs:
               "sudo timeout 35 tcpdump -ni any udp port 51820 -c 6 -e || true" <<'EOF'
             true
           EOF
+            exit 0
+          fi
+
+          if [ "$ACTION" = "asterisk-setup" ]; then
+            ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
+              "SIP_PASS_1001='$SIP_PASS_1001' SIP_PASS_1002='$SIP_PASS_1002' ARI_PASS='$ARI_PASS' bash -s" <<'EOF'
+            set -euo pipefail
+            if [ -z "${SIP_PASS_1001:-}" ] || [ -z "${SIP_PASS_1002:-}" ] || [ -z "${ARI_PASS:-}" ]; then
+              echo "::error::SIP_PASS_1001 / SIP_PASS_1002 / ASTERISK_ARI_PASSWORD secrets must be set."
+              exit 1
+            fi
+            PUBLIC_IP="$(curl -4 -s ifconfig.me)"
+            if [ ! -d "$HOME/nasven" ]; then
+              sudo apt-get update -y
+              sudo DEBIAN_FRONTEND=noninteractive apt-get install -y git
+              git clone --depth 1 https://github.com/NavaSanganakah-Multiventures/nasven-system.git "$HOME/nasven"
+            else
+              git -C "$HOME/nasven" pull --ff-only || true
+            fi
+            cd "$HOME/nasven/infrastructure/asterisk"
+            sudo PUBLIC_IP="$PUBLIC_IP" SIP_PASS_1001="$SIP_PASS_1001" \
+                 SIP_PASS_1002="$SIP_PASS_1002" ARI_PASS="$ARI_PASS" SKIP_UFW=1 \
+                 bash setup-asterisk.sh
+            echo "== endpoints"
+            sudo asterisk -rx "pjsip show endpoints" || true
+            echo "== ARI local"
+            curl -s -o /dev/null -w 'HTTP %{http_code}\n' http://127.0.0.1:8088/ari/asterisk/info || true
+            EOF
             exit 0
           fi
 

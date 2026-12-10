@@ -100,16 +100,20 @@ EOF
 fi
 
 echo "==> 4/6 ufw"
-ufw allow 22/tcp   >/dev/null
-ufw allow 5060/udp >/dev/null
-ufw allow 5060/tcp >/dev/null
-ufw allow 10000:20000/udp >/dev/null
-# ARI (8088) is reachable ONLY over the private mesh (WireGuard wg0 or
-# Tailscale tailscale0, whichever is in use).
-for iface in wg0 tailscale0; do
-  ufw allow in on "$iface" to any port 8088 proto tcp >/dev/null 2>&1 || true
-done
-ufw --force enable >/dev/null
+if [[ "${SKIP_UFW:-0}" == "1" ]]; then
+  echo "   ufw skipped (SKIP_UFW=1) — the cloud firewall is the perimeter"
+else
+  ufw allow 22/tcp   >/dev/null
+  ufw allow 5060/udp >/dev/null
+  ufw allow 5060/tcp >/dev/null
+  ufw allow 10000:20000/udp >/dev/null
+  # ARI (8088) is reachable ONLY over the private mesh (WireGuard wg0 or
+  # Tailscale tailscale0, whichever is in use).
+  for iface in wg0 tailscale0; do
+    ufw allow in on "$iface" to any port 8088 proto tcp >/dev/null 2>&1 || true
+  done
+  ufw --force enable >/dev/null
+fi
 
 echo "==> 5/6 fail2ban (SIP brute force)"
 cat > /etc/fail2ban/jail.d/asterisk.local <<'EOF'
