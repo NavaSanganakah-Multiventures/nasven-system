@@ -92,7 +92,7 @@ class _EclipseCalendarScreenState extends State<EclipseCalendarScreen> {
             child: ListTile(
               leading: const Icon(Icons.place_outlined),
               title: Text(_cityName),
-              subtitle: const Text('दृश्यता व समय स्थानीय · पराकाष्ठा वैश्विक'),
+              subtitle: const Text('दृश्यता, महत्तम ग्रहण व बिम्ब — आपके शहर के अनुसार'),
               trailing:
                   TextButton(onPressed: _pickCity, child: const Text('बदलें')),
             ),
@@ -115,9 +115,7 @@ class _EclipseCalendarScreenState extends State<EclipseCalendarScreen> {
   }
 
   Widget _tile(ColorScheme colors, EclipseEvent e) {
-    final int obscuration = e.obscurationPercent;
-    final String magnitude =
-        obscuration > 0 ? ' · बिम्ब $obscuration%' : '';
+    final String magnitude = _magnitudeLine(e);
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: AppSpace.xs),
@@ -132,7 +130,7 @@ class _EclipseCalendarScreenState extends State<EclipseCalendarScreen> {
         ),
         title: Text(e.label,
             style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text('${_timeLabel(e.peakUtc)}\n'
+        subtitle: Text('${_timeLabel(e.localPeakUtc)}\n'
             '${e.visibleLocally ? 'इस स्थान से दृश्य' : 'इस स्थान से दृश्य नहीं'}'
             '$magnitude'),
         isThreeLine: true,
@@ -144,5 +142,16 @@ class _EclipseCalendarScreenState extends State<EclipseCalendarScreen> {
         ),
       ),
     );
+  }
+
+  /// Magnitude is the covered fraction of the diameter, obscuration that of
+  /// the area. Solar values are local, so a hidden Sun has nothing to show.
+  String _magnitudeLine(EclipseEvent e) {
+    if (e.isSolar && !e.visibleLocally) return '';
+    final String mag = e.magnitude.toStringAsFixed(2);
+    if (e.phenomenon == EclipsePhenomenon.lunarPenumbral) {
+      return ' · उपछाया परिमाण $mag';
+    }
+    return ' · बिम्ब परिमाण $mag · आवरण ${e.obscurationPercent}%';
   }
 }

@@ -1,11 +1,14 @@
-// Upcoming solar and lunar eclipses with local horizon visibility.
-// Global search/classification: `astro_ephemeris` (Astronomy Engine, MIT);
-// visibility is our own horizon check. Pure Dart, offline.
+// Upcoming solar and lunar eclipses with local visibility, magnitude and
+// obscuration. Global search/classification: `astro_ephemeris` (Astronomy
+// Engine, MIT); local disc geometry: `eclipse_geometry.dart`. Pure Dart,
+// offline.
 
 import 'dart:math' as math;
 
 import 'package:astro_ephemeris/astro_ephemeris.dart' as astro;
 import 'package:astro_ephemeris/astronomy.dart' as ae;
+
+import 'eclipse_geometry.dart';
 
 enum EclipsePhenomenon {
   solarTotal('पूर्ण सूर्य ग्रहण', true),
@@ -27,30 +30,49 @@ class EclipseEvent {
   const EclipseEvent({
     required this.phenomenon,
     required this.peakUtc,
+    required this.localPeakUtc,
     required this.visibleLocally,
+    required this.magnitude,
     required this.obscurationPercent,
   });
 
+  /// What an observer sees: partial when the total/annular path misses them.
   final EclipsePhenomenon phenomenon;
 
-  /// Greatest eclipse (global peak), UTC.
+  /// Greatest eclipse on the Earth (global search), UTC.
   final DateTime peakUtc;
 
-  /// The Sun/Moon is above the local horizon somewhere in the eclipse.
+  /// Greatest eclipse at the observer, UTC; equals [peakUtc] for the Moon.
+  final DateTime localPeakUtc;
+
+  /// The discs overlap while the Sun/Moon is above the local horizon.
   final bool visibleLocally;
 
-  /// Disc fraction inside the umbra at the peak, 0..100.
+  /// Fraction of the eclipsed body's diameter covered; >= 1 at totality.
+  /// For a penumbral lunar eclipse this is the penumbral magnitude.
+  final double magnitude;
+
+  /// Fraction of the eclipsed body's disc area covered, 0..100.
   final int obscurationPercent;
 
-  String get label => phenomenon.label;
+  /// The label shown to the user. A solar eclipse that the Sun never rises
+  /// for is labelled with the *global* kind, so mark it as such instead of
+  /// implying the user would see it.
+  String get label => isSolar && !visibleLocally
+      ? '${phenomenon.label} (वैश्विक)'
+      : phenomenon.label;
   bool get isSolar => phenomenon.isSolar;
 }
 
 class EclipseCalendarEngine {
   const EclipseCalendarEngine._();
 
-  /// Eclipses peaking at or after [fromUtc], merged by time, for the next
-  /// five years and capped at [limit].
+  static const int _solarWindow = 180;
+  static const int _solarStep = 3;
+  static const double _deg = math.pi / 180.0;
+
+  /// Eclipses peaking at or after [fromUtc], merged by global peak time, for
+  /// the next five years and capped at [limit].
   static List<EclipseEvent> upcoming({
     required DateTime fromUtc,
     required double latitude,
@@ -70,40 +92,89 @@ class EclipseCalendarEngine {
     return events.take(limit).toList();
   }
 
+  /// Sample the eclipse window for the strongest local disc, so the kind and
+  /// magnitude describe what this place actually sees, not the global peak.
   static EclipseEvent _solar(
       astro.SolarEclipse e, double lat, double lon) {
-    final EclipsePhenomenon p = switch (e.kind) {
-      astro.EclipseCategory.total => EclipsePhenomenon.solarTotal,
-      astro.EclipseCategory.annular => EclipsePhenomenon.solarAnnular,
-      astro.EclipseCategory.hybrid => EclipsePhenomenon.solarHybrid,
-      astro.EclipseCategory.partial => EclipsePhenomenon.solarPartial,
-      astro.EclipseCategory.penumbral => EclipsePhenomenon.solarPartial,
-    };
+    SolarDisc best = SolarDisc.none;
+    DateTime bestUtc = e.peakUtc;
+    for (int m = -_solarWindow; m <= _solarWindow; m += _solarStep) {
+      final DateTime utc = e.peakUtc.add(Duration(minutes: m));
+      if (_altitude(ae.Body.sun, utc, lat, lon) <= -0.5) continue;
+      final SolarDisc disc = solarDiscAt(utc, lat, lon);
+      if (disc.magnitude > best.magnitude) {
+        best = disc;
+        bestUtc = utc;
+      }
+    }
+    // Refine around the best coarse sample (30 s steps) so the reported local
+    // maximum is not limited by the 3-minute grid.
+    if (best.magnitude > 0) {
+      final DateTime center = bestUtc;
+      for (int s = -_solarStep * 4; s <= _solarStep * 4; s++) {
+        final DateTime utc = center.add(Duration(seconds: s * 30));
+        if (_altitude(ae.Body.sun, utc, lat, lon) <= -0.5) continue;
+        final SolarDisc disc = solarDiscAt(utc, lat, lon);
+        if (disc.magnitude > best.magnitude) {
+          best = disc;
+          bestUtc = utc;
+        }
+      }
+    }
+    final bool seen = best.kind != SolarDiscKind.none;
     return EclipseEvent(
-      phenomenon: p,
+      phenomenon: seen ? _localSolar(best.kind) : _globalSolar(e.kind),
       peakUtc: e.peakUtc,
-      visibleLocally: _visible(ae.Body.sun, e.peakUtc, 150, lat, lon),
-      obscurationPercent: _percent(e.info.obscuration),
+      localPeakUtc: seen ? bestUtc : e.peakUtc,
+      visibleLocally: seen,
+      magnitude: best.magnitude,
+      obscurationPercent: seen ? _percent(best.obscuration) : 0,
     );
   }
 
   static EclipseEvent _lunar(
       astro.LunarEclipse e, double lat, double lon) {
-    final EclipsePhenomenon p = switch (e.kind) {
-      astro.EclipseCategory.total => EclipsePhenomenon.lunarTotal,
-      astro.EclipseCategory.partial => EclipsePhenomenon.lunarPartial,
-      astro.EclipseCategory.penumbral => EclipsePhenomenon.lunarPenumbral,
-      astro.EclipseCategory.annular => EclipsePhenomenon.lunarPenumbral,
-      astro.EclipseCategory.hybrid => EclipsePhenomenon.lunarPenumbral,
-    };
+    final EclipsePhenomenon p = _lunarKind(e.kind);
+    // A lunar eclipse is simultaneous for everyone, so the global peak is
+    // also the local maximum (only visibility differs by place).
+    final LunarShadow shadow = lunarShadowAt(e.peakUtc);
+    final bool penumbral = p == EclipsePhenomenon.lunarPenumbral;
     final int window = e.info.sdPenum.ceil().clamp(10, 300);
     return EclipseEvent(
       phenomenon: p,
       peakUtc: e.peakUtc,
+      localPeakUtc: e.peakUtc,
       visibleLocally: _visible(ae.Body.moon, e.peakUtc, window, lat, lon),
-      obscurationPercent: _percent(e.info.obscuration),
+      magnitude:
+          penumbral ? shadow.penumbralMagnitude : shadow.umbralMagnitude,
+      obscurationPercent: penumbral ? 0 : _percent(shadow.obscuration),
     );
   }
+
+  static EclipsePhenomenon _localSolar(SolarDiscKind kind) => switch (kind) {
+        SolarDiscKind.total => EclipsePhenomenon.solarTotal,
+        SolarDiscKind.annular => EclipsePhenomenon.solarAnnular,
+        SolarDiscKind.partial => EclipsePhenomenon.solarPartial,
+        SolarDiscKind.none => EclipsePhenomenon.solarPartial,
+      };
+
+  static EclipsePhenomenon _globalSolar(astro.EclipseCategory kind) =>
+      switch (kind) {
+        astro.EclipseCategory.total => EclipsePhenomenon.solarTotal,
+        astro.EclipseCategory.annular => EclipsePhenomenon.solarAnnular,
+        astro.EclipseCategory.hybrid => EclipsePhenomenon.solarHybrid,
+        astro.EclipseCategory.partial => EclipsePhenomenon.solarPartial,
+        astro.EclipseCategory.penumbral => EclipsePhenomenon.solarPartial,
+      };
+
+  static EclipsePhenomenon _lunarKind(astro.EclipseCategory kind) =>
+      switch (kind) {
+        astro.EclipseCategory.total => EclipsePhenomenon.lunarTotal,
+        astro.EclipseCategory.partial => EclipsePhenomenon.lunarPartial,
+        astro.EclipseCategory.penumbral => EclipsePhenomenon.lunarPenumbral,
+        astro.EclipseCategory.annular => EclipsePhenomenon.lunarPenumbral,
+        astro.EclipseCategory.hybrid => EclipsePhenomenon.lunarPenumbral,
+      };
 
   /// True when the body clears -0.5° at the peak or within ±[window] minutes.
   static bool _visible(ae.Body body, DateTime peak, int window,
@@ -135,18 +206,27 @@ class EclipseCalendarEngine {
     return math.asin(sinAlt.clamp(-1.0, 1.0)) / _deg;
   }
 
-  static int _percent(double? fraction) =>
-      ((fraction ?? 0) * 100).round().clamp(0, 100).toInt();
-  static const double _deg = math.pi / 180.0;
+  static int _percent(double fraction) =>
+      (fraction * 100).round().clamp(0, 100).toInt();
 }
 
 /// Isolate worker for [EclipseCalendarEngine.upcoming]. The search classifies
-/// solar eclipses along their centre line, so it stays off the UI thread.
-List<EclipseEvent> computeEclipseEvents(Map<String, Object> args) =>
-    EclipseCalendarEngine.upcoming(
-      fromUtc: DateTime.fromMillisecondsSinceEpoch(args['fromMs'] as int,
-          isUtc: true),
-      latitude: (args['lat'] as num).toDouble(),
-      longitude: (args['lon'] as num).toDouble(),
-      limit: args['limit'] as int? ?? 12,
-    );
+/// solar eclipses along their centre line and samples local discs, so it stays
+/// off the UI thread. Throws [ArgumentError] when a required argument is
+/// missing or mistyped instead of failing with a bare cast error.
+List<EclipseEvent> computeEclipseEvents(Map<String, Object> args) {
+  final Object? fromMs = args['fromMs'];
+  final Object? lat = args['lat'];
+  final Object? lon = args['lon'];
+  if (fromMs is! int || lat is! num || lon is! num) {
+    throw ArgumentError(
+        'computeEclipseEvents needs fromMs (int), lat (num) and lon (num).');
+  }
+  final Object? limit = args['limit'];
+  return EclipseCalendarEngine.upcoming(
+    fromUtc: DateTime.fromMillisecondsSinceEpoch(fromMs, isUtc: true),
+    latitude: lat.toDouble(),
+    longitude: lon.toDouble(),
+    limit: limit is int && limit > 0 ? limit : 12,
+  );
+}
