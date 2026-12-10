@@ -10,6 +10,7 @@
 
 import 'chart_calculator.dart';
 import 'constants.dart';
+import 'ephemeris.dart';
 
 const double _daysPerYear = 365.24219, _msPerDay = 86400000;
 
