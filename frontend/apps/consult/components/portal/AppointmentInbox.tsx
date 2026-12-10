@@ -8,6 +8,7 @@ import {
   type AppointmentStatus,
   type PortalAppointment,
 } from '@/lib/portal';
+import { CallJoin } from '@/components/CallJoin';
 
 const FILTERS: Array<'ALL' | AppointmentStatus> = ['ALL', 'PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'];
 
@@ -132,6 +133,8 @@ export default function AppointmentInbox() {
                 </button>
               ))}
             </div>
+
+            <CallJoin appointment={appointment} />
           </div>
         ))}
       </div>

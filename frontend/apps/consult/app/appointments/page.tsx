@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Calendar, RefreshCw, Star, Video, Phone, User } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
-import { CallControls } from '@/components/CallControls';
+import { CallJoin } from '@/components/CallJoin';
 import { listMyAppointments, submitReview, trackAppointment } from '@/lib/astrologers';
 import type { Appointment } from '@/lib/types';
 
@@ -112,7 +112,7 @@ export default function AppointmentsPage() {
         </a>
       )}
 
-      <CallControls appointment={a} />
+      <CallJoin appointment={a} />
 
       {canReview(a) && (
         <div className="mt-4 border-t border-[var(--border)] pt-3">

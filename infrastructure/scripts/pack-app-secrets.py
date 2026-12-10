@@ -50,12 +50,8 @@ KEYS = [
     # Superadmin hardening: IP perimeter + emergency rescue key
     "ADMIN_ALLOWED_IPS",
     "ADMIN_EMERGENCY_KEY",
-    # Asterisk telephony (ARI call control)
-    "ASTERISK_ARI_URL",
-    "ASTERISK_ARI_USERNAME",
-    "ASTERISK_ARI_PASSWORD",
-    "ASTERISK_TRUNK_ENDPOINT",
-    "ASTERISK_CALL_CONTEXT",
+    # LiveKit WebRTC signaling URL (media never touches the backend)
+    "LIVEKIT_URL",
 ]
 
 

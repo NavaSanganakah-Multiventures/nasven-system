@@ -156,10 +156,7 @@ export const env = {
   get JITSI_BASE_URL(): string {
     return integrations.jitsiBaseUrl();
   },
-  // Optional integrations (telephony + push) live in env.integrations.ts.
-  get ASTERISK_ARI() { return integrations.asteriskAri(); },
-  get ASTERISK_TRUNK_ENDPOINT() { return integrations.asteriskTrunkEndpoint(); },
-  get ASTERISK_CALL_CONTEXT() { return integrations.asteriskCallContext(); },
+  // Optional integrations (push) live in env.integrations.ts.
   get FIREBASE_SERVICE_ACCOUNT_JSON() { return integrations.firebaseServiceAccount(); },
 
   // 100% In-Built VPS Disk Storage Path (No env config required)
@@ -190,7 +187,7 @@ export const env = {
   // LiveKit WebRTC Configuration (In-House Dedicated VPS WebRTC Gateway)
   LIVEKIT_URL:
     process.env.LIVEKIT_URL ||
-    (process.env.NODE_ENV === 'production' ? 'wss://api.nasven.com/livekit' : 'ws://127.0.0.1:7880'),
+    (process.env.NODE_ENV === 'production' ? 'wss://livekit.nasven.com' : 'ws://127.0.0.1:7880'),
   get LIVEKIT_API_KEY(): string {
     return resolveSecret('LIVEKIT_API_KEY', 'dev-only-livekit-key', 12);
   },
