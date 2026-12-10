@@ -666,6 +666,22 @@ Migration `0068` adds `astrologers`, `astrologer_services`, `astrologer_slots`, 
 
 ---
 
+## 5.2 Push Notifications & In-App Feed (`/api/v1/astrology/notifications`)
+
+Migration `0069` adds `astrology_push_tokens` (FCM device registry, unique per `(org_id, fcm_token)`, auto-deactivated when FCM reports the token dead) and `astrology_notifications` (persistent in-app feed). Events write a feed row first, then best-effort FCM push — so the system fully works without Firebase config and upgrades automatically when `FIREBASE_SERVICE_ACCOUNT_JSON` is set.
+
+### User routes (`Authorization: Bearer <access_token>`)
+- `POST /notifications/token` with `{ fcmToken, platform: 'android'|'ios'|'web', appVersion? }` — registers or refreshes the device's FCM token (upsert; a token re-seen after logout re-activates and re-binds).
+- `GET /notifications?limit=` — latest feed rows (`id, type, title, body, data, read_at, created_at`) plus `unread` count. Types: `BOOKING_CONFIRMED`, `BOOKING_CANCELLED`, `BOOKING_REMINDER`, `PAYMENT_SUCCESS`, `PLAN_ACTIVATED`, `REVIEW_RECEIVED`, `ASTROLOGER_VERIFIED`, `GENERAL`.
+- `PATCH /notifications/:id/read` — marks one row read (idempotent).
+- `POST /notifications/read-all` — marks everything read, returns `{ marked: n }`.
+- **Errors:** `400 INVALID_TOKEN | INVALID_ID`, `5xx TOKEN_REGISTER_FAILED | NOTIFICATIONS_FAILED`.
+
+### Server-side triggers
+- Payment capture and manual admin confirm both fire `BOOKING_CONFIRMED` to the appointment's user (in-app row + FCM push to up to 5 active devices).
+
+---
+
 ## 6. Saved Kundlis (`/api/v1/astrology/kundli`) & Divisional Chart Coordinates
 
 - **`POST /kundli`** (`Bearer JWT`): Saves a birth profile (`name`, `dateOfBirth`, `timeOfBirth`, `latitude`, `longitude`, `timezone`, `chartData`) to `astrology_kundlis` -> `201 Created`.

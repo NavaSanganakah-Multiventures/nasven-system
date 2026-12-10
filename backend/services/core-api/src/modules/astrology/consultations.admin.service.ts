@@ -9,7 +9,26 @@ import { createOneTimeOrder, verifyCheckoutPayment } from '../payments/orders.se
 import type { AdminUpdateAppointmentInput, AppointmentRow } from './consultations.types';
 import { ConsultationServiceError } from './consultations.errors';
 import { notifyAppointmentConfirmed } from './consultations.notify';
+import { notifyBookingConfirmed } from './notifications.service';
 import { generateMeetingLink } from './astrologers.booking.service';
+
+/** True when the date+slot (+astrologer) is already CONFIRMED by another appointment. */
+async function findSlotClash(
+  orgId: string,
+  date: string,
+  slot: string,
+  excludeId: string,
+  astrologerId: string | null
+): Promise<boolean> {
+  const res = await db.query<{ id: string }>(
+    `SELECT id FROM astrology_appointments
+      WHERE org_id = $1 AND preferred_date = $2 AND preferred_slot = $3
+        AND status = 'CONFIRMED' AND id <> $4 AND astrologer_id IS NOT DISTINCT FROM $5
+      LIMIT 1`,
+    [orgId, date, slot, excludeId, astrologerId]
+  );
+  return Boolean(res.rows[0]);
+}
 
 export async function createAppointmentCheckout(
   orgId: string,
@@ -110,8 +129,7 @@ export async function verifyAppointmentPayment(
   );
   const ord = orderRes.rows[0];
   if (
-    !ord ||
-    !ord.razorpay_order_id ||
+    !ord?.razorpay_order_id ||
     ord.razorpay_order_id !== payment.razorpayOrderId ||
     ord.product_ref !== appt.product_code ||
     Number(ord.amount_paise) < Number(appt.fee_paise)
@@ -124,14 +142,8 @@ export async function verifyAppointmentPayment(
     throw new ConsultationServiceError('ORDER_MISMATCH', 'Verified payment does not match appointment.', 400);
   }
 
-  const slotClash = await db.query<{ id: string }>(
-    `SELECT id FROM astrology_appointments
-      WHERE org_id = $1 AND preferred_date = $2 AND preferred_slot = $3
-        AND status = 'CONFIRMED' AND id <> $4 AND astrologer_id IS NOT DISTINCT FROM $5
-      LIMIT 1`,
-    [orgId, appt.preferred_date, appt.preferred_slot, appt.id, appt.astrologer_id ?? null]
-  );
-  const confirmNow = appt.status === 'PENDING' && !slotClash.rows[0];
+  const clash = await findSlotClash(orgId, appt.preferred_date, appt.preferred_slot, appt.id, appt.astrologer_id ?? null);
+  const confirmNow = appt.status === 'PENDING' && !clash;
 
   const updated = await db.query<AppointmentRow>(
     `UPDATE astrology_appointments
@@ -156,6 +168,7 @@ export async function verifyAppointmentPayment(
   });
   const row = { ...updated.rows[0], fee_paise: Number(updated.rows[0].fee_paise) };
   void notifyAppointmentConfirmed(row);
+  if (row.user_id) void notifyBookingConfirmed(row);
   return row;
 }
 export async function listAdminAppointments(
@@ -200,15 +213,8 @@ export async function updateAdminAppointment(
   const nextSlot = patch.preferredSlot ?? cur.preferred_slot;
 
   if (nextStatus === 'CONFIRMED') {
-    const clash = await db.query<{ id: string }>(
-      `SELECT id FROM astrology_appointments
-        WHERE org_id = $1 AND preferred_date = $2 AND preferred_slot = $3
-          AND status = 'CONFIRMED' AND id <> $4
-          AND astrologer_id IS NOT DISTINCT FROM $5
-        LIMIT 1`,
-      [orgId, nextDate, nextSlot, appointmentId, cur.astrologer_id ?? null]
-    );
-    if (clash.rows[0]) {
+    const clash = await findSlotClash(orgId, nextDate, nextSlot, appointmentId, cur.astrologer_id ?? null);
+    if (clash) {
       throw new ConsultationServiceError('SLOT_UNAVAILABLE', 'Slot is already confirmed for another appointment.', 409);
     }
   }
@@ -230,20 +236,13 @@ export async function updateAdminAppointment(
             updated_at = CURRENT_TIMESTAMP
       WHERE org_id = $1 AND id = $2
       RETURNING *`,
-    [
-      orgId,
-      appointmentId,
-      nextStatus,
-      nextDate,
-      nextSlot,
-      nextMeetingLink,
-      patch.adminNotes !== undefined ? patch.adminNotes : cur.admin_notes,
-      confirmNow,
-    ]
+    [orgId, appointmentId, nextStatus, nextDate, nextSlot, nextMeetingLink,
+     patch.adminNotes !== undefined ? patch.adminNotes : cur.admin_notes, confirmNow]
   );
   const row = { ...updated.rows[0], fee_paise: Number(updated.rows[0].fee_paise) };
   if (patch.status || patch.meetingLink || patch.preferredDate || patch.preferredSlot) {
     void notifyAppointmentConfirmed(row);
+    if (row.user_id && patch.status === 'CONFIRMED') void notifyBookingConfirmed(row);
   }
   return row;
 }

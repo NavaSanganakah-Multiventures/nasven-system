@@ -19,6 +19,7 @@ import { AstrologyProfileController } from './profile.controller';
 import { AstrologyPlansController } from './plans.controller';
 import { AstrologyKundliController } from './kundli.controller';
 import { AstrologyReportErrorController } from './report-error.controller';
+import { NotificationsController } from './notifications.controller';
 import { AstrologyBillingController } from './billing.controller';
 import { AstrologyZohoBillingController } from './billing-zoho.controller';
 import { AstrologyConsultationsController } from './consultations.controller';
@@ -51,6 +52,12 @@ astrologyRouter.post('/profile/api-key/regenerate', astrologyUserMiddleware, Ast
 astrologyRouter.post('/kundli', astrologyUserMiddleware, AstrologyKundliController.save);
 astrologyRouter.get('/kundli', astrologyUserMiddleware, AstrologyKundliController.list);
 astrologyRouter.delete('/kundli/:id', astrologyUserMiddleware, AstrologyKundliController.remove);
+
+// Push notifications & in-app feed (Bearer JWT)
+astrologyRouter.post('/notifications/token', astrologyUserMiddleware, NotificationsController.registerToken);
+astrologyRouter.get('/notifications', astrologyUserMiddleware, NotificationsController.list);
+astrologyRouter.patch('/notifications/:id/read', astrologyUserMiddleware, NotificationsController.markRead);
+astrologyRouter.post('/notifications/read-all', astrologyUserMiddleware, NotificationsController.markAllRead);
 
 // Calculation routes — strict: x-api-key OR Bearer JWT + monthly quota.
 // No credential → 401 MISSING_CREDENTIALS (anonymous tools use /api/v1/public).
