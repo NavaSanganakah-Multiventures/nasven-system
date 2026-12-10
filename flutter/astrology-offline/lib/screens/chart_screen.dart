@@ -16,6 +16,7 @@ import 'client_form_screen.dart';
 import 'report_preview_screen.dart';
 import 'research/research_screen.dart';
 import 'tabs/chart_view_tab.dart';
+import 'tabs/chara_dasha_tab.dart';
 import 'tabs/dasha_tab.dart';
 import 'tabs/grahas_tab.dart';
 import 'tabs/panchang_tab.dart';
@@ -143,7 +144,7 @@ class _ChartScreenState extends State<ChartScreen> {
     }
 
     return DefaultTabController(
-      length: 10,
+      length: 11,
       child: Scaffold(
         appBar: AppBar(
           leadingWidth: 104,
@@ -247,6 +248,7 @@ class _ChartScreenState extends State<ChartScreen> {
               Tab(text: 'त्रिंशांश (D30)'),
               Tab(text: 'ग्रह स्थिति'),
               Tab(text: 'विंशोत्तरी दशा'),
+              Tab(text: 'चर दशा'),
               Tab(text: 'पंचांग'),
               Tab(text: 'गोचर (Transit)'),
             ],
@@ -286,6 +288,10 @@ class _ChartScreenState extends State<ChartScreen> {
             ),
             GrahasTab(chart: _d1Chart),
             DashaTab(dashaResult: _dashaResult),
+            CharaDashaTab(
+              chart: _d1Chart,
+              tzOffsetHours: widget.client.tzOffset,
+            ),
             PanchangTab(panchang: _panchang),
             ChartViewTab(
               chart: _gocharChart,
