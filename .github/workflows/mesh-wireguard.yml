@@ -15,9 +15,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'hub | add-peer | status | capture | stats | resources | remove-asterisk | livekit-setup | livekit-test | speed | restart-tunnel'
+        description: 'hub | add-peer | status | capture | stats | resources | remove-asterisk | livekit-setup | livekit-test | speed | restart-tunnel | db-admin'
         type: choice
-        options: [hub, add-peer, status, capture, stats, resources, remove-asterisk, livekit-setup, livekit-test, speed, restart-tunnel]
+        options: [hub, add-peer, status, capture, stats, resources, remove-asterisk, livekit-setup, livekit-test, speed, restart-tunnel, db-admin]
         default: hub
       gcp_pubkey:
         description: 'GCP wg public key (add-peer)'
