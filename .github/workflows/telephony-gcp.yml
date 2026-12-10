@@ -18,9 +18,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'inspect | wireguard-keygen | wireguard-config | asterisk-setup | status'
+        description: 'inspect | wireguard-keygen | wireguard-config | asterisk-setup | status | capture'
         type: choice
-        options: [inspect, wireguard-keygen, wireguard-config, asterisk-setup, status]
+        options: [inspect, wireguard-keygen, wireguard-config, asterisk-setup, status, capture]
         default: inspect
       hub_pubkey:
         description: 'AWS hub WireGuard public key (wireguard-config)'
@@ -165,6 +165,10 @@ jobs:
               echo "== tags"; curl -s -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/tags; echo
               echo "== ufw"; sudo ufw status 2>/dev/null | head -15 || true
               echo "== ARI (local)"; curl -s -o /dev/null -w 'HTTP %{http_code}\n' http://127.0.0.1:8088/ari/asterisk/info || true
+              ;;
+
+            capture)
+              sudo timeout 40 tcpdump -ni any udp port 5060 -c 6 -e || true
               ;;
 
             *)
