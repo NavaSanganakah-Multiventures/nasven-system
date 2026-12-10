@@ -15,9 +15,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'hub (first run) or add-peer'
+        description: 'hub (first run) or add-peer or status'
         type: choice
-        options: [hub, add-peer]
+        options: [hub, add-peer, status]
         default: hub
       gcp_pubkey:
         description: 'GCP wg public key (add-peer)'
@@ -59,6 +59,14 @@ jobs:
           echo "$VPS_KEY" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+          if [ "$ACTION" = "status" ]; then
+            ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
+              "sudo wg show; echo '== listener'; sudo ss -ulpn | grep 51820 || true; echo '== ipv4'; ip -4 -o addr show scope global" <<'EOF'
+            true
+          EOF
+            exit 0
+          fi
 
           ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
             "ACTION='$ACTION' GCP_PUBKEY='$GCP_PUBKEY' bash -s" <<'EOF'
