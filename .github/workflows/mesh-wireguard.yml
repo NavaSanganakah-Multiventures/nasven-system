@@ -113,7 +113,10 @@ jobs:
             sudo systemctl restart wg-quick@wg0
           fi
 
-          echo "==> Hub public IP: $(curl -s ifconfig.me)"
+          echo "==> Hub public IPv4: $(curl -4 -s ifconfig.me || true)"
+          echo "==> Hub public IPv6: $(curl -6 -s ifconfig.me || true)"
+          echo "==> Hub interfaces:"
+          ip -4 -o addr show scope global | awk '{print $2, $4}'
           echo "==> Hub wg status:"
           sudo wg show || true
           EOF
