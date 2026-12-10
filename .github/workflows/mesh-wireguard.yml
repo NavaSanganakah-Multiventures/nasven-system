@@ -65,7 +65,7 @@ jobs:
 
           if [ "$ACTION" = "status" ]; then
             ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
-              "echo '== livekit'; systemctl is-active livekit || true; sudo ss -ulpn | grep -E '7880|7881|50000' || true; curl -s -o /dev/null -w 'livekit HTTP %{http_code}\n' --max-time 5 http://127.0.0.1:7880 || true; echo '== wg'; sudo wg show 2>/dev/null | head -8 || true; echo '== ipv4'; ip -4 -o addr show scope global; echo '== ari (asterisk removed)'; systemctl is-active asterisk 2>/dev/null || true" <<'EOF'
+              "echo '== livekit'; systemctl is-active livekit || true; curl -s -o /dev/null -w 'livekit HTTP %{http_code}\n' --max-time 5 http://127.0.0.1:7880 || true; echo '== certs'; sudo ls /etc/ssl/nasven/ 2>/dev/null | head -20; echo '== livekit cert'; sudo ls /etc/ssl/nasven/livekit.nasven.com/ 2>/dev/null || echo 'no cert dir'; echo '== caddy'; systemctl is-active caddy 2>/dev/null || true" <<'EOF'
             true
           EOF
             exit 0
