@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-import 'astrologers_screen.dart';
 import 'home_screen.dart';
-import 'my_appointments_screen.dart';
-import 'plans_screen.dart';
+import 'consult_redirect_screen.dart';
 
-/// The signed-in app shell: four tabs with an IndexedStack so every tab
-/// keeps its own scroll position and state while switching.
+/// The signed-in app shell. The ज्योतिषी tab opens NASVEN Consult
+/// (the separate marketplace platform) — this app stays focused on
+/// calculations and reports.
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
 
@@ -17,6 +17,13 @@ class ShellScreen extends StatefulWidget {
 class _ShellScreenState extends State<ShellScreen> {
   int _index = 0;
 
+  Future<void> _openConsult() async {
+    final uri = Uri.parse('https://consult.astro.nasven.com');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -24,14 +31,18 @@ class _ShellScreenState extends State<ShellScreen> {
         index: _index,
         children: const [
           HomeScreen(),
-          AstrologersScreen(),
-          MyAppointmentsScreen(),
-          PlansScreen(),
+          ConsultRedirectScreen(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
+        onDestinationSelected: (i) {
+          if (i == 1) {
+            _openConsult();
+            return;
+          }
+          setState(() => _index = i);
+        },
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.dashboard_outlined),
@@ -42,16 +53,6 @@ class _ShellScreenState extends State<ShellScreen> {
             icon: Icon(Icons.support_agent_outlined),
             selectedIcon: Icon(Icons.support_agent),
             label: 'ज्योतिषी',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.event_available_outlined),
-            selectedIcon: Icon(Icons.event_available),
-            label: 'अपॉइंटमेंट',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.workspace_premium_outlined),
-            selectedIcon: Icon(Icons.workspace_premium),
-            label: 'प्लान्स',
           ),
         ],
       ),

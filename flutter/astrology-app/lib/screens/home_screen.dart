@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_provider.dart';
 import '../theme/app_theme.dart';
-import 'astrologers_screen.dart';
 import 'calc_tool_screen.dart';
+import 'consult_redirect_screen.dart';
 import 'dasha_screen.dart';
 import 'kundli_screen.dart';
 import 'matchmaking_screen.dart';
@@ -67,7 +67,7 @@ class HomeScreen extends ConsumerWidget {
         screen = const DashaScreen();
         break;
       case 'ज्योतिषी से परामर्श':
-        screen = const AstrologersScreen();
+        screen = const ConsultRedirectScreen();
         break;
       case 'गहरी रिपोर्ट':
         screen = const ReportScreen();
