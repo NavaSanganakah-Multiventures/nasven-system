@@ -7,7 +7,7 @@
 class AppInfo {
   const AppInfo._();
 
-  static const String version = '0.25.12';
-  static const int build = 48;
+  static const String version = '0.26.0';
+  static const int build = 49;
   static const String display = 'संस्करण $version (बिल्ड $build)';
 }
