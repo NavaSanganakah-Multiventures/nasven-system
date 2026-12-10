@@ -1,0 +1,102 @@
+name: Telephony Mesh — Tailscale (AWS backend + GCP PBX)
+
+# Joins the AWS backend VPS to the tailnet so the backend can reach the
+# Asterisk ARI on the GCP free-vps over a private WireGuard link — no
+# static IP, no public ARI exposure.
+#
+# Secrets required:
+#   VPS_HOST, VPS_USERNAME, VPS_SSH_KEY, VPS_PORT   (existing deploy secrets)
+#   TAILSCALE_AUTHKEY                                (Tailscale admin > Keys)
+#
+# Inputs:
+#   action  setup = install/join + status, status = status only
+#   pbx_ip  (optional) GCP tailnet IP — when set, the job also probes ARI
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'setup or status'
+        type: choice
+        options: [setup, status]
+        default: setup
+      pbx_ip:
+        description: 'GCP tailnet IP (100.x.y.z) — optional ARI probe'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telephony-mesh
+  cancel-in-progress: false
+
+jobs:
+  aws:
+    name: Join the AWS backend to the tailnet
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check secrets
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          missing=0
+          [ -z "$VPS_HOST" ] && echo "::error::VPS_HOST not set." && missing=1
+          [ -z "$VPS_KEY" ] && echo "::error::VPS_SSH_KEY not set." && missing=1
+          [ "$missing" -eq 1 ] && exit 1
+
+      - name: SSH → install + join Tailscale, verify tailnet
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USERNAME || 'ubuntu' }}
+          VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
+          ACTION: ${{ inputs.action }}
+          PBX_IP: ${{ inputs.pbx_ip }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          echo "$VPS_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+          ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
+            "ACTION='$ACTION' TAILSCALE_AUTHKEY='$TAILSCALE_AUTHKEY' PBX_IP='$PBX_IP' bash -s" <<'EOF'
+          set -euo pipefail
+
+          if ! command -v tailscale >/dev/null 2>&1; then
+            echo "==> Installing Tailscale"
+            curl -fsSL https://tailscale.com/install.sh | sh
+          fi
+          sudo systemctl enable --now tailscaled
+
+          if [ "$ACTION" = "setup" ]; then
+            if [ -z "${TAILSCALE_AUTHKEY:-}" ]; then
+              echo "::error::TAILSCALE_AUTHKEY is not set in GitHub secrets."
+              exit 1
+            fi
+            echo "==> Joining the tailnet as nasven-backend"
+            sudo tailscale up \
+              --authkey="$TAILSCALE_AUTHKEY" \
+              --hostname="nasven-backend" \
+              --accept-routes=false
+          fi
+
+          echo "==> Tailnet status"
+          sudo tailscale status || true
+          echo "==> This host tailnet IP: $(sudo tailscale ip -4 | head -1)"
+
+          if [ -n "${PBX_IP:-}" ]; then
+            echo "==> Probing the PBX at $PBX_IP"
+            ping -c 2 -W 3 "$PBX_IP" || true
+            # ARI answers 401 without credentials — reachability is what we test.
+            curl -s -o /dev/null -w 'ARI HTTP %{http_code}\n' "http://$PBX_IP:8088/ari/asterisk/info" || true
+          fi
+
+          echo "==> Containers on this host (for tailnet reachability checks)"
+          docker ps --format '{{.Names}}' 2>/dev/null | head -5 || true
+          EOF

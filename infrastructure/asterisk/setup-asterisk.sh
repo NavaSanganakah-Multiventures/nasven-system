@@ -45,7 +45,7 @@ fi
 echo "==> 2/6 packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
-apt-get install -y asterisk fail2ban ufw curl
+apt-get install -y asterisk fail2ban ufw curl jq
 
 echo "==> 3/6 configs"
 AST_ETC=/etc/asterisk
@@ -104,6 +104,8 @@ ufw allow 22/tcp   >/dev/null
 ufw allow 5060/udp >/dev/null
 ufw allow 5060/tcp >/dev/null
 ufw allow 10000:20000/udp >/dev/null
+# ARI (8088) is reachable ONLY over the Tailscale interface.
+ufw allow in on tailscale0 to any port 8088 proto tcp >/dev/null 2>&1 || true
 ufw --force enable >/dev/null
 
 echo "==> 5/6 fail2ban (SIP brute force)"
@@ -128,6 +130,34 @@ systemctl enable asterisk --now
 sleep 2
 systemctl restart asterisk
 sleep 2
+
+# Dynamic DNS timer (no static IP): only runs when /etc/nasven-ddns.conf exists.
+if [[ -f "$SCRIPT_DIR/dynamic-dns.sh" ]]; then
+  install -m 750 "$SCRIPT_DIR/dynamic-dns.sh" /usr/local/bin/nasven-ddns
+  cat > /etc/systemd/system/nasven-ddns.service <<'EOF'
+[Unit]
+Description=NASVEN dynamic DNS for the SIP hostname
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nasven-ddns
+EOF
+  cat > /etc/systemd/system/nasven-ddns.timer <<'EOF'
+[Unit]
+Description=NASVEN dynamic DNS (every 5 minutes)
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target
+EOF
+  systemctl daemon-reload
+  systemctl enable --now nasven-ddns.timer
+  echo "   dynamic DNS timer enabled (configure /etc/nasven-ddns.conf)"
+fi
 
 asterisk -rx "pjsip show endpoints" || true
 echo

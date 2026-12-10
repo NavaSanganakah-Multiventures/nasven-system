@@ -1,9 +1,10 @@
 ; ==============================================================================
 ; NASVEN Asterisk — built-in HTTP server (ARI के लिए ज़रूरी)
-; सिर्फ़ loopback पर — बाहर से Caddy/IP-allowlist के ज़रिए।
+; ARI सिर्फ़ tailnet (Tailscale) से खुलता है — ufw `tailscale0` पर allow करता है,
+; GCP firewall 8088 को publicly allow नहीं करता।
 ; ==============================================================================
 
 [general]
 enabled = yes
-bindaddr = 127.0.0.1
+bindaddr = 0.0.0.0
 bindport = 8088

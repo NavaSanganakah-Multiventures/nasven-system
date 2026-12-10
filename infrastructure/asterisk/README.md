@@ -8,6 +8,32 @@ PSTN trunk के लिए।
 gcloud compute ssh --zone "us-central1-a" "free-vps" --project "navasanganakah"
 ```
 
+## Architecture — Tailscale mesh (no static IP)
+
+```
+AWS backend VPS ──(Tailscale WireGuard, 100.x)── GCP free-vps
+   ARI calls (private, no TLS/cert needed)         Asterisk :8088 (tailnet only)
+
+Softphone/phone ──(public internet, SIP/RTP)────── GCP ephemeral IP
+                                                    └─ sip.astro.nasven.com
+                                                       (Cloudflare dynamic DNS)
+```
+
+- **Control path (ARI):** private over Tailscale — static IP की ज़रूरत नहीं,
+  ARI public नहीं खुलता।
+- **Media path (SIP/RTP):** public चाहिए — ephemeral IP `sip.astro.nasven.com`
+  hostname से mask होता है; `dynamic-dns.sh` timer IP बदलने पर A record और
+  pjsip external addresses अपने आप update करता है।
+
+### Tailscale join (दोनों servers, एक ही auth key)
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up --authkey="<TS_AUTHKEY>" --hostname="nasven-pbx"   # GCP पर
+# AWS backend: GitHub Actions workflow "Telephony Mesh — Tailscale" से
+```
+Tailscale admin → **Settings → Keys** से reusable auth key बनाएँ; उसे
+GitHub secret `TAILSCALE_AUTHKEY` में डालें (AWS workflow उसी से join करता है)।
+
 ## 0. Instance की जानकारी पहले जमा करें
 
 SSH के अंदर:
