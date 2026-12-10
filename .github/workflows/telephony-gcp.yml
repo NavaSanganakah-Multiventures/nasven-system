@@ -120,6 +120,8 @@ jobs:
                 echo "::error::hub_pubkey and hub_ip are required."
                 exit 1
               fi
+              sudo apt-get update -y >/dev/null
+              sudo DEBIAN_FRONTEND=noninteractive apt-get install -y iputils-ping >/dev/null
               sudo sh -c "cat > /etc/wireguard/wg0.conf" <<WG
           [Interface]
           Address = 10.100.0.2/24
@@ -134,7 +136,8 @@ jobs:
               sudo chmod 600 /etc/wireguard/wg0.conf
               sudo systemctl enable wg-quick@wg0
               sudo systemctl restart wg-quick@wg0
-              sleep 2
+              sleep 5
+              echo "== wg show (handshake wait)"
               sudo wg show || true
               ping -c 3 -W 2 10.100.0.1 || echo "::warning::hub not reachable yet"
               ;;
