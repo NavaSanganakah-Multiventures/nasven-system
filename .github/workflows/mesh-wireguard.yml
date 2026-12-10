@@ -65,7 +65,7 @@ jobs:
 
           if [ "$ACTION" = "status" ]; then
             ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
-              "echo '== livekit'; systemctl is-active livekit || true; curl -s -o /dev/null -w 'livekit HTTP %{http_code}\n' --max-time 5 http://127.0.0.1:7880 || true; echo '== certs'; sudo ls /etc/ssl/nasven/ 2>/dev/null | head -20; echo '== livekit cert'; sudo ls /etc/ssl/nasven/livekit.nasven.com/ 2>/dev/null || echo 'no cert dir'; echo '== caddy'; systemctl is-active caddy 2>/dev/null || true" <<'EOF'
+              "echo '== livekit'; systemctl is-active livekit || true; echo '== listeners'; sudo ss -ulpn | grep -E '7880|7881|50000' || true; sudo ss -tlnp | grep -E '7881|443|80' || true; echo '== cloudflared'; systemctl is-active cloudflared 2>/dev/null || true; sudo cat /etc/cloudflared/config.yml 2>/dev/null | head -40 || sudo cat /root/.cloudflared/config.yml 2>/dev/null | head -40 || echo 'no config'; echo '== certs'; sudo ls /etc/ssl/nasven/livekit.nasven.com/ 2>/dev/null || echo 'no livekit cert'" <<'EOF'
             true
           EOF
             exit 0
