@@ -15,9 +15,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'hub (first run) or add-peer or status'
+        description: 'hub (first run) or add-peer or status or capture'
         type: choice
-        options: [hub, add-peer, status]
+        options: [hub, add-peer, status, capture]
         default: hub
       gcp_pubkey:
         description: 'GCP wg public key (add-peer)'
@@ -63,6 +63,14 @@ jobs:
           if [ "$ACTION" = "status" ]; then
             ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
               "sudo wg show; echo '== listener'; sudo ss -ulpn | grep 51820 || true; echo '== ipv4'; ip -4 -o addr show scope global" <<'EOF'
+            true
+          EOF
+            exit 0
+          fi
+
+          if [ "$ACTION" = "capture" ]; then
+            ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
+              "sudo timeout 35 tcpdump -ni any udp port 51820 -c 6 -e || true" <<'EOF'
             true
           EOF
             exit 0
