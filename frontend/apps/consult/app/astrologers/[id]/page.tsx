@@ -99,6 +99,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
   }
 
   if (booked) {
+    const bookedFee = selectedService ? Math.round(selectedService.fee_paise / 100) : 0;
     return (
       <main className="mx-auto max-w-lg px-4 py-16 text-center">
         <div className="trust-card p-8">
@@ -107,10 +108,27 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
           <p className="mt-2 text-sm text-[var(--text-muted)]">
             आपकी बुकिंग token: <strong className="text-[var(--accent)]">{booked.token}</strong>
           </p>
-          <p className="mt-1 text-xs text-[var(--text-muted)]">
-            हमारी टीम जल्द confirm करेगी और आपको सूचित करेगी।
-          </p>
-          <a href="/appointments" className="btn-primary mt-6 inline-block">मेरे अपॉइंटमेंट देखें</a>
+          {bookedFee > 0 ? (
+            <>
+              <p className="mt-2 text-xs text-[var(--text-muted)]">
+                भुगतान के बाद बुकिंग confirm होगी। भुगतान सुरक्षित Razorpay से
+                astrology.nasven.com पर होगा।
+              </p>
+              <a
+                href={`https://astrology.nasven.com/pay/${encodeURIComponent(booked.token)}`}
+                className="btn-primary mt-6 inline-block"
+              >
+                ₹{bookedFee.toLocaleString('en-IN')} भुगतान करें
+              </a>
+            </>
+          ) : (
+            <p className="mt-2 text-xs text-[var(--text-muted)]">
+              हमारी टीम जल्द confirm करेगी और आपको सूचित करेगी।
+            </p>
+          )}
+          <div className="mt-4">
+            <a href="/appointments" className="btn-outline inline-block">मेरे अपॉइंटमेंट देखें</a>
+          </div>
         </div>
       </main>
     );
