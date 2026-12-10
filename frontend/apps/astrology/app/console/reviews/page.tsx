@@ -66,7 +66,7 @@ export default function ManageReviewsPage() {
         setReviews(res.data.reviews);
         setError('');
       } else {
-        setError(res.error?.message || 'à¤¸à¤®à¥€à¤•à¥à¤·à¤¾à¤à¤ à¤²à¥‹à¤¡ à¤¨à¤¹à¥€à¤‚ à¤¹à¥‹ à¤¸à¤•à¥€à¤‚à¥¤');
+        setError(res.error?.message || 'समीक्षाएँ लोड नहीं हो सकीं।');
       }
     });
     return () => {
@@ -81,14 +81,14 @@ export default function ManageReviewsPage() {
     if (res.success && res.data?.review) {
       setReviews((prev) => prev.map((row) => (row.id === review.id ? res.data!.review : row)));
     } else {
-      setError(res.error?.message || 'à¤…à¤ªà¤¡à¥‡à¤Ÿ à¤µà¤¿à¤«à¤² à¤°à¤¹à¤¾à¥¤');
+      setError(res.error?.message || 'अपडेट विफल रहा।');
     }
   };
 
   if (isLoggingOut || !authSettled || (isLoggedIn && !gateChecked)) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-14 text-center">
-        <p className="text-sm text-slate-400">à¤²à¥‹à¤¡ à¤¹à¥‹ à¤°à¤¹à¤¾ à¤¹à¥ˆâ€¦</p>
+        <p className="text-sm text-slate-400">लोड हो रहा है…</p>
       </main>
     );
   }
@@ -98,13 +98,13 @@ export default function ManageReviewsPage() {
       <main className="mx-auto max-w-3xl px-4 py-14 text-center">
         <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-amber-400" />
         <h1 className="text-xl font-bold text-white">
-          {isLoggedIn ? 'à¤¯à¤¹ à¤ªà¥ƒà¤·à¥à¤  à¤•à¥‡à¤µà¤² à¤®à¥à¤–à¥à¤¯ à¤à¤¡à¤®à¤¿à¤¨ à¤•à¥‡ à¤²à¤¿à¤ à¤¹à¥ˆ' : 'à¤¸à¥à¤ªà¤°à¤à¤¡à¤®à¤¿à¤¨ à¤²à¥‰à¤—à¤¿à¤¨ à¤†à¤µà¤¶à¥à¤¯à¤• à¤¹à¥ˆ'}
+          {isLoggedIn ? 'यह पृष्ठ केवल मुख्य एडमिन के लिए है' : 'सुपरएडमिन लॉगिन आवश्यक है'}
         </h1>
         <Link
           href={isLoggedIn ? '/console' : '/login?next=/console/reviews'}
           className="mt-5 inline-block rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-black"
         >
-          {isLoggedIn ? 'à¤…à¤ªà¥‰à¤‡à¤‚à¤Ÿà¤®à¥‡à¤‚à¤Ÿ à¤ªà¥à¤°à¤¬à¤‚à¤§à¤¨' : 'à¤²à¥‰à¤—à¤¿à¤¨ à¤•à¤°à¥‡à¤‚'}
+          {isLoggedIn ? 'अपॉइंटमेंट प्रबंधन' : 'लॉगिन करें'}
         </Link>
       </main>
     );
@@ -118,44 +118,44 @@ export default function ManageReviewsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link href="/console" className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-amber-300">
-            <ArrowLeft className="h-3.5 w-3.5" /> à¤…à¤ªà¥‰à¤‡à¤‚à¤Ÿà¤®à¥‡à¤‚à¤Ÿ à¤ªà¥à¤°à¤¬à¤‚à¤§à¤¨
+            <ArrowLeft className="h-3.5 w-3.5" /> अपॉइंटमेंट प्रबंधन
           </Link>
-          <h1 className="mt-1 text-2xl font-bold text-white">à¤¸à¤®à¥€à¤•à¥à¤·à¤¾ à¤ªà¥à¤°à¤¬à¤‚à¤§à¤¨ (Admin)</h1>
-          <p className="text-xs text-slate-400">à¤¯à¤œà¤®à¤¾à¤¨à¥‹à¤‚ à¤•à¥€ à¤¸à¤®à¥€à¤•à¥à¤·à¤¾à¤à¤ à¤ªà¥à¤°à¤•à¤¾à¤¶à¤¿à¤¤/à¤›à¤¿à¤ªà¤¾à¤à¤à¥¤</p>
+          <h1 className="mt-1 text-2xl font-bold text-white">समीक्षा प्रबंधन (Admin)</h1>
+          <p className="text-xs text-slate-400">यजमानों की समीक्षाएँ प्रकाशित/छिपाएँ।</p>
         </div>
         <button
           type="button"
           onClick={() => setReloadKey((n) => n + 1)}
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:text-white"
         >
-          <RefreshCw className="h-3.5 w-3.5" /> à¤°à¥€à¤«à¥à¤°à¥‡à¤¶
+          <RefreshCw className="h-3.5 w-3.5" /> रीफ्रेश
         </button>
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-400">à¤œà¥à¤¯à¥‹à¤¤à¤¿à¤·à¥€</span>
+          <span className="mb-1 block text-[11px] text-slate-400">ज्योतिषी</span>
           <select className={inputCls} value={astrologerId} onChange={(e) => setAstrologerId(e.target.value)}>
-            <option value="">à¤¸à¤­à¥€ à¤œà¥à¤¯à¥‹à¤¤à¤¿à¤·à¥€</option>
+            <option value="">सभी ज्योतिषी</option>
             {astrologers.map((astrologer) => (
               <option key={astrologer.id} value={astrologer.id}>{astrologer.display_name}</option>
             ))}
           </select>
         </label>
         <label className="block">
-          <span className="mb-1 block text-[11px] text-slate-400">à¤¸à¥à¤¥à¤¿à¤¤à¤¿</span>
+          <span className="mb-1 block text-[11px] text-slate-400">स्थिति</span>
           <select className={inputCls} value={published} onChange={(e) => setPublished(e.target.value as PublishedFilter)}>
-            <option value="ALL">à¤¸à¤­à¥€</option>
-            <option value="true">à¤ªà¥à¤°à¤•à¤¾à¤¶à¤¿à¤¤</option>
-            <option value="false">à¤›à¤¿à¤ªà¥€ à¤¹à¥à¤ˆ</option>
+            <option value="ALL">सभी</option>
+            <option value="true">प्रकाशित</option>
+            <option value="false">छिपी हुई</option>
           </select>
         </label>
       </div>
 
       {error && <p className="rounded-lg border border-red-500/30 bg-red-950/20 p-3 text-xs text-red-300">{error}</p>}
-      {loading && <p className="text-sm text-slate-400">à¤²à¥‹à¤¡ à¤¹à¥‹ à¤°à¤¹à¤¾ à¤¹à¥ˆâ€¦</p>}
+      {loading && <p className="text-sm text-slate-400">लोड हो रहा है…</p>}
       {!loading && reviews.length === 0 && !error && (
-        <p className="text-sm text-slate-400">à¤‡à¤¸ à¤«à¤¼à¤¿à¤²à¥à¤Ÿà¤° à¤®à¥‡à¤‚ à¤•à¥‹à¤ˆ à¤¸à¤®à¥€à¤•à¥à¤·à¤¾ à¤¨à¤¹à¥€à¤‚ à¤¹à¥ˆà¥¤</p>
+        <p className="text-sm text-slate-400">इस फ़िल्टर में कोई समीक्षा नहीं है।</p>
       )}
 
       <div className="space-y-3">
@@ -183,14 +183,14 @@ export default function ManageReviewsPage() {
                   }`}
                 >
                   {review.is_published ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                  {review.is_published ? 'à¤ªà¥à¤°à¤•à¤¾à¤¶à¤¿à¤¤' : 'à¤›à¤¿à¤ªà¥€ à¤¹à¥à¤ˆ'}
+                  {review.is_published ? 'प्रकाशित' : 'छिपी हुई'}
                 </button>
               </div>
             </div>
-            {review.comment && <p className="text-slate-300">â€œ{review.comment}â€</p>}
+            {review.comment && <p className="text-slate-300">“{review.comment}”</p>}
             <p className="text-slate-500">
-              {new Date(review.created_at).toLocaleString('en-IN')} â€¢{' '}
-              {review.is_published ? 'à¤ªà¥à¤°à¥‹à¤«à¤¼à¤¾à¤‡à¤² à¤ªà¤° à¤¦à¤¿à¤–à¤¤à¥€ à¤¹à¥ˆ' : 'à¤ªà¥à¤°à¥‹à¤«à¤¼à¤¾à¤‡à¤² à¤ªà¤° à¤¨à¤¹à¥€à¤‚ à¤¦à¤¿à¤–à¤¤à¥€'}
+              {new Date(review.created_at).toLocaleString('en-IN')} •{' '}
+              {review.is_published ? 'प्रोफ़ाइल पर दिखती है' : 'प्रोफ़ाइल पर नहीं दिखती'}
             </p>
           </div>
         ))}

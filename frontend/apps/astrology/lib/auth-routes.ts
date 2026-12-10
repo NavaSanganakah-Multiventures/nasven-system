@@ -5,7 +5,7 @@
  * every app, so a visitor can land here with an expired `nasven_access_token`
  * (or a refresh token whose server session was revoked). The API client clears
  * that credential, but it must **not** bounce the visitor to `/login` while
- * they are reading a public page â€” the homepage, pricing, panchang and every
+ * they are reading a public page — the homepage, pricing, panchang and every
  * tool all work anonymously.
  *
  * Only the pages listed here turn "session expired" into a login redirect.

@@ -1,6 +1,6 @@
 ﻿'use client';
 
-// Astrology NASA â€” Dashboard (API key, plan/usage, saved kundlis)
+// Astrology NASA — Dashboard (API key, plan/usage, saved kundlis)
 
 import { useEffect, useState, FormEvent } from 'react';
 import Link from 'next/link';
@@ -100,11 +100,11 @@ export default function DashboardPage() {
       chartData: {},
     });
     if (res.success) {
-      setKSaveMsg('à¤•à¥à¤‚à¤¡à¤²à¥€ à¤¸à¤¹à¥‡à¤œà¥€ à¤—à¤ˆ âœ…');
+      setKSaveMsg('कुंडली सहेजी गई ✅');
       setKName('');
       listKundlis().then((r) => r.success && r.data && setKundlis(r.data));
     } else {
-      setKSaveErr(res.error?.message || 'à¤•à¥à¤‚à¤¡à¤²à¥€ à¤¨à¤¹à¥€à¤‚ à¤¸à¤¹à¥‡à¤œà¥€ à¤œà¤¾ à¤¸à¤•à¥€à¥¤');
+      setKSaveErr(res.error?.message || 'कुंडली नहीं सहेजी जा सकी।');
     }
   };
 
@@ -116,10 +116,10 @@ export default function DashboardPage() {
       if (res.success) {
         setKundlis((prev) => prev.filter((item) => item.id !== id));
       } else {
-        setKSaveErr(res.error?.message || 'à¤•à¥à¤‚à¤¡à¤²à¥€ à¤¹à¤Ÿà¤¾à¤¨à¥‡ à¤®à¥‡à¤‚ à¤¸à¤®à¤¸à¥à¤¯à¤¾ à¤†à¤ˆà¥¤');
+        setKSaveErr(res.error?.message || 'कुंडली हटाने में समस्या आई।');
       }
     } catch {
-      setKSaveErr('à¤•à¥à¤‚à¤¡à¤²à¥€ à¤¹à¤Ÿà¤¾à¤¨à¥‡ à¤•à¥‡ à¤²à¤¿à¤ à¤¸à¤°à¥à¤µà¤° à¤¸à¥‡ à¤¸à¤‚à¤ªà¤°à¥à¤• à¤¨à¤¹à¥€à¤‚ à¤¹à¥‹ à¤¸à¤•à¤¾à¥¤');
+      setKSaveErr('कुंडली हटाने के लिए सर्वर से संपर्क नहीं हो सका।');
     } finally {
       setDeletingId(null);
     }
@@ -140,30 +140,30 @@ export default function DashboardPage() {
   if (isLoggingOut) {
     return (
       <main className="mx-auto max-w-5xl px-4 py-12 text-center">
-        <p className="text-sm text-slate-300">à¤²à¥‰à¤—à¤†à¤‰à¤Ÿ à¤¹à¥‹ à¤°à¤¹à¤¾ à¤¹à¥ˆâ€¦</p>
+        <p className="text-sm text-slate-300">लॉगआउट हो रहा है…</p>
       </main>
     );
   }
   if (!authSettled) {
     return (
       <main className="mx-auto max-w-5xl px-4 py-8">
-        <p className="text-sm text-slate-400">à¤¸à¤¤à¥à¤° à¤œà¤¾à¤à¤šà¤¾ à¤œà¤¾ à¤°à¤¹à¤¾ à¤¹à¥ˆâ€¦</p>
+        <p className="text-sm text-slate-400">सत्र जाँचा जा रहा है…</p>
         {!authSettled && slowCheck ? (
           <div className="mt-4 space-y-3 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm text-amber-200">
-            <p>à¤¸à¤¤à¥à¤° à¤¸à¤¤à¥à¤¯à¤¾à¤ªà¤¨ à¤®à¥‡à¤‚ à¤¸à¤®à¤¯ à¤²à¤— à¤°à¤¹à¤¾ à¤¹à¥ˆà¥¤ à¤¨à¥‡à¤Ÿà¤µà¤°à¥à¤• à¤§à¥€à¤®à¤¾ à¤¹à¥‹ à¤¸à¤•à¤¤à¤¾ à¤¹à¥ˆà¥¤</p>
+            <p>सत्र सत्यापन में समय लग रहा है। नेटवर्क धीमा हो सकता है।</p>
             <div className="flex flex-wrap gap-3">
               <a
                 href="/login?next=/dashboard"
                 className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-black hover:bg-amber-400"
               >
-                à¤²à¥‰à¤—à¤¿à¤¨ à¤•à¤°à¥‡à¤‚
+                लॉगिन करें
               </a>
               <button
                 type="button"
                 onClick={() => window.location.reload()}
                 className="rounded-lg border border-amber-500/40 px-4 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/10"
               >
-                à¤ªà¥à¤¨à¤ƒ à¤²à¥‹à¤¡ à¤•à¤°à¥‡à¤‚
+                पुनः लोड करें
               </button>
             </div>
           </div>
@@ -178,15 +178,15 @@ export default function DashboardPage() {
     if (!getAccessToken() && !getRefreshToken()) {
       return (
         <main className="mx-auto max-w-xl px-4 py-16 text-center">
-          <h1 className="mb-2 text-xl font-bold text-white">à¤²à¥‰à¤—à¤¿à¤¨ à¤†à¤µà¤¶à¥à¤¯à¤• à¤¹à¥ˆ</h1>
+          <h1 className="mb-2 text-xl font-bold text-white">लॉगिन आवश्यक है</h1>
           <p className="mb-6 text-sm text-slate-400">
-            à¤¡à¥ˆà¤¶à¤¬à¥‹à¤°à¥à¤¡ à¤¦à¥‡à¤–à¤¨à¥‡ à¤•à¥‡ à¤²à¤¿à¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤…à¤ªà¤¨à¥‡ à¤–à¤¾à¤¤à¥‡ à¤¸à¥‡ à¤²à¥‰à¤—à¤¿à¤¨ à¤•à¤°à¥‡à¤‚à¥¤
+            डैशबोर्ड देखने के लिए कृपया अपने खाते से लॉगिन करें।
           </p>
           <a
             href="/login?next=/dashboard&reason=login_required"
             className="inline-block rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-black hover:bg-amber-400"
           >
-            à¤²à¥‰à¤—à¤¿à¤¨ à¤•à¤°à¥‡à¤‚
+            लॉगिन करें
           </a>
         </main>
       );
@@ -195,9 +195,9 @@ export default function DashboardPage() {
     // session, explain the situation, offer a retry.
     return (
       <main className="mx-auto max-w-xl px-4 py-16 text-center">
-        <h1 className="mb-2 text-xl font-bold text-white">à¤¸à¤¤à¥à¤° à¤¸à¤¤à¥à¤¯à¤¾à¤ªà¤¿à¤¤ à¤¨à¤¹à¥€à¤‚ à¤¹à¥‹ à¤¸à¤•à¤¾</h1>
+        <h1 className="mb-2 text-xl font-bold text-white">सत्र सत्यापित नहीं हो सका</h1>
         <p className="mb-6 text-sm text-slate-400">
-          à¤†à¤ªà¤•à¤¾ à¤²à¥‰à¤—à¤¿à¤¨ à¤¸à¥à¤°à¤•à¥à¤·à¤¿à¤¤ à¤¹à¥ˆ, à¤ªà¤° à¤¸à¤°à¥à¤µà¤° à¤¸à¥‡ à¤ªà¥à¤·à¥à¤Ÿà¤¿ à¤¨à¤¹à¥€à¤‚ à¤¹à¥‹ à¤ªà¤¾à¤ˆà¥¤ à¤¨à¥‡à¤Ÿà¤µà¤°à¥à¤• à¤œà¤¾à¤à¤šà¤•à¤° à¤ªà¥à¤¨à¤ƒ à¤ªà¥à¤°à¤¯à¤¾à¤¸ à¤•à¤°à¥‡à¤‚à¥¤
+          आपका लॉगिन सुरक्षित है, पर सर्वर से पुष्टि नहीं हो पाई। नेटवर्क जाँचकर पुनः प्रयास करें।
         </p>
         <div className="flex flex-wrap justify-center gap-3">
           <button
@@ -207,13 +207,13 @@ export default function DashboardPage() {
             }}
             className="rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-400"
           >
-            à¤«à¤¿à¤° à¤œà¤¾à¤à¤šà¥‡à¤‚
+            फिर जाँचें
           </button>
           <a
             href="/login?next=/dashboard"
             className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-200 hover:border-amber-500"
           >
-            à¤²à¥‰à¤—à¤¿à¤¨ à¤•à¤°à¥‡à¤‚
+            लॉगिन करें
           </a>
         </div>
       </main>
@@ -226,30 +226,30 @@ export default function DashboardPage() {
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-white">à¤¡à¥ˆà¤¶à¤¬à¥‹à¤°à¥à¤¡</h1>
+        <h1 className="text-2xl font-bold text-white">डैशबोर्ड</h1>
         {me?.user.is_superadmin && (
           <Link
             href="/console"
             className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/20"
           >
-            à¤ªà¤°à¤¾à¤®à¤°à¥à¤¶ à¤ªà¥à¤°à¤¬à¤‚à¤§à¤¨ (Admin) â†’
+            परामर्श प्रबंधन (Admin) →
           </Link>
         )}
       </div>
 
       {loading ? (
-        <p className="text-sm text-slate-400">à¤²à¥‹à¤¡ à¤¹à¥‹ à¤°à¤¹à¤¾ à¤¹à¥ˆâ€¦</p>
+        <p className="text-sm text-slate-400">लोड हो रहा है…</p>
       ) : (
         <>
           {!me && (
             <div className="mb-4 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm text-amber-200">
-              <p>à¤ªà¥à¤°à¥‹à¤«à¤¼à¤¾à¤‡à¤² à¤œà¤¾à¤¨à¤•à¤¾à¤°à¥€ à¤…à¤­à¥€ à¤²à¥‹à¤¡ à¤¨à¤¹à¥€à¤‚ à¤¹à¥‹ à¤¸à¤•à¥€ â€” à¤†à¤ªà¤•à¤¾ à¤²à¥‰à¤—à¤¿à¤¨ à¤¸à¥à¤°à¤•à¥à¤·à¤¿à¤¤ à¤¹à¥ˆà¥¤</p>
+              <p>प्रोफ़ाइल जानकारी अभी लोड नहीं हो सकी — आपका लॉगिन सुरक्षित है।</p>
               <button
                 type="button"
                 onClick={() => void retryProfile()}
                 className="mt-2 rounded-lg border border-amber-500/40 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/10"
               >
-                à¤«à¤¿à¤° à¤œà¤¾à¤à¤šà¥‡à¤‚
+                फिर जाँचें
               </button>
             </div>
           )}
@@ -261,14 +261,14 @@ export default function DashboardPage() {
           />
 
           <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-            <h3 className="mb-3 text-sm font-semibold text-amber-300">à¤¯à¥‹à¤œà¤¨à¤¾ à¤µ à¤‰à¤ªà¤¯à¥‹à¤—</h3>
+            <h3 className="mb-3 text-sm font-semibold text-amber-300">योजना व उपयोग</h3>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
-                <span className="text-slate-400">à¤¯à¥‹à¤œà¤¨à¤¾</span>
+                <span className="text-slate-400">योजना</span>
                 <span className="font-semibold capitalize text-white">{me?.user.plan}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">à¤¡à¥ˆà¤¶à¤¬à¥‹à¤°à¥à¤¡ à¤—à¤£à¤¨à¤¾à¤à¤ (à¤‡à¤¸ à¤®à¤¾à¤¹)</span>
+                <span className="text-slate-400">डैशबोर्ड गणनाएँ (इस माह)</span>
                 <span className="text-white">
                   {me?.usage.dashboard_calls} / {me?.limits.dashboard}
                 </span>
@@ -283,7 +283,7 @@ export default function DashboardPage() {
               </div>
 
               <div className="flex justify-between pt-2">
-                <span className="text-slate-400">API à¤•à¥‰à¤² (à¤‡à¤¸ à¤®à¤¾à¤¹)</span>
+                <span className="text-slate-400">API कॉल (इस माह)</span>
                 <span className="text-white">
                   {me?.usage.api_calls} / {me?.limits.api}
                 </span>
@@ -310,10 +310,10 @@ export default function DashboardPage() {
 
       {/* Save kundli */}
       <section className="mt-8 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-        <h2 className="mb-4 text-lg font-semibold text-white">à¤¨à¤ˆ à¤•à¥à¤‚à¤¡à¤²à¥€ à¤¸à¤¹à¥‡à¤œà¥‡à¤‚</h2>
+        <h2 className="mb-4 text-lg font-semibold text-white">नई कुंडली सहेजें</h2>
         <form onSubmit={saveK} className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <div className="col-span-2 md:col-span-4">
-            <span className="mb-1 block text-xs text-slate-400">à¤œà¤¨à¥à¤® à¤¸à¥à¤¥à¤¾à¤¨ à¤šà¥à¤¨à¥‡à¤‚ (à¤‘à¤Ÿà¥‹ à¤…à¤•à¥à¤·à¤¾à¤‚à¤¶/à¤¦à¥‡à¤¶à¤¾à¤‚à¤¤à¤° à¤¹à¥‡à¤¤à¥)</span>
+            <span className="mb-1 block text-xs text-slate-400">जन्म स्थान चुनें (ऑटो अक्षांश/देशांतर हेतु)</span>
             <CitySearchInput
               selectedCityName={kCity}
               onSelect={(c) => {
@@ -325,24 +325,24 @@ export default function DashboardPage() {
             />
           </div>
           <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">à¤¨à¤¾à¤®</span>
+            <span className="mb-1 block text-xs text-slate-400">नाम</span>
             <input className={inputCls} value={kName} onChange={(e) => setKName(e.target.value)} required />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">à¤œà¤¨à¥à¤® à¤¤à¤¿à¤¥à¤¿</span>
+            <span className="mb-1 block text-xs text-slate-400">जन्म तिथि</span>
             <input type="date" className={inputCls} value={kDob} onChange={(e) => setKDob(e.target.value)} required />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">à¤œà¤¨à¥à¤® à¤¸à¤®à¤¯</span>
+            <span className="mb-1 block text-xs text-slate-400">जन्म समय</span>
             <input type="time" className={inputCls} value={kTob} onChange={(e) => setKTob(e.target.value)} required />
           </label>
           <div className="col-span-2 grid grid-cols-3 gap-2 md:col-span-1">
             <label className="block">
-              <span className="mb-1 block text-xs text-slate-400">à¤…à¤•à¥à¤·à¤¾à¤‚à¤¶</span>
+              <span className="mb-1 block text-xs text-slate-400">अक्षांश</span>
               <input type="number" step="any" className={inputCls} value={kLat} onChange={(e) => setKLat(Number(e.target.value))} required />
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs text-slate-400">à¤¦à¥‡à¤¶à¤¾à¤‚à¤¤à¤°</span>
+              <span className="mb-1 block text-xs text-slate-400">देशांतर</span>
               <input type="number" step="any" className={inputCls} value={kLon} onChange={(e) => setKLon(Number(e.target.value))} required />
             </label>
             <label className="block">
@@ -354,7 +354,7 @@ export default function DashboardPage() {
             type="submit"
             className="col-span-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-400 md:col-span-4"
           >
-            à¤¸à¤¹à¥‡à¤œà¥‡à¤‚
+            सहेजें
           </button>
         </form>
         {kSaveMsg && <p className="mt-3 text-sm text-emerald-400">{kSaveMsg}</p>}
