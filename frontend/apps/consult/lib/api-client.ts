@@ -1,61 +1,210 @@
-// NASVEN Consult — API client for astrologer marketplace.
-// Talks to the same api.nasven.com backend as the astrology app.
+// NASVEN Consult — API client with OIDC token storage and refresh.
+//
+// Two bases:
+//   apiCall()  -> /api/v1/astrology  (marketplace APIs)
+//   coreCall() -> /api/v1            (central auth gateway)
+// In the browser both go through the same-origin rewrite; on the server the
+// NASVEN_API_ORIGIN/INTERNAL_BACKEND_URL origin is used directly.
 
 export interface ApiEnvelope<T = unknown> {
   success: boolean;
   data?: T;
   error?: { code: string; message: string };
+}
+
+export const AUTH_EVENT = 'consult-auth-changed';
+
+function origin(): string {
+  if (typeof window !== 'undefined') return '';
+  return (process.env.NASVEN_API_ORIGIN || process.env.INTERNAL_BACKEND_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
 }
 
 export function getApiBase(): string {
   if (typeof window !== 'undefined') {
     return process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1/astrology';
   }
-  const origin = process.env.NASVEN_API_ORIGIN || process.env.INTERNAL_BACKEND_URL || 'http://127.0.0.1:3000';
-  return `${origin.replace(/\/+$/, '')}/api/v1/astrology`;
+  return `${origin()}/api/v1/astrology`;
 }
 
-function getCookie(name: string): string | null {
-  if (typeof document === 'undefined') return null;
-  const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
-  return match ? decodeURIComponent(match[1].trim()) : null;
+// ---------------------------------------------------------------------------
+// Token storage (consult-scoped keys; the backend also sets HttpOnly SSO
+// cookies on .nasven.com, but tokens here keep API calls fast and explicit)
+// ---------------------------------------------------------------------------
+
+const ACCESS_KEY = 'consult_access_token';
+const REFRESH_KEY = 'consult_refresh_token';
+const ID_KEY = 'consult_id_token';
+const USER_KEY = 'consult_user';
+
+function lsGet(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
 }
 
-export interface ApiEnvelope<T = unknown> {
-  success: boolean;
-  data?: T;
-  error?: { code: string; message: string };
+function lsSet(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    /* storage blocked */
+  }
 }
 
-export async function apiCall<T>(
+function lsRemove(key: string): void {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    /* storage blocked */
+  }
+}
+
+function emitAuthChange(): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new Event(AUTH_EVENT));
+}
+
+export const getAccessToken = (): string | null => lsGet(ACCESS_KEY);
+export const getRefreshToken = (): string | null => lsGet(REFRESH_KEY);
+export const getIdToken = (): string | null => lsGet(ID_KEY);
+
+export function setAccessToken(token: string | null): void {
+  if (token) lsSet(ACCESS_KEY, token);
+  else lsRemove(ACCESS_KEY);
+  emitAuthChange();
+}
+
+export function setRefreshToken(token: string | null): void {
+  if (token) lsSet(REFRESH_KEY, token);
+  else lsRemove(REFRESH_KEY);
+}
+
+export function setIdToken(token: string | null): void {
+  if (token) lsSet(ID_KEY, token);
+  else lsRemove(ID_KEY);
+}
+
+export function getStoredUser<T>(): T | null {
+  const raw = lsGet(USER_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredUser<T>(user: T | null): void {
+  if (user) lsSet(USER_KEY, JSON.stringify(user));
+  else lsRemove(USER_KEY);
+}
+
+export function clearAuthState(): void {
+  lsRemove(ACCESS_KEY);
+  lsRemove(REFRESH_KEY);
+  lsRemove(ID_KEY);
+  lsRemove(USER_KEY);
+  emitAuthChange();
+}
+
+// ---------------------------------------------------------------------------
+// Refresh: rotate the 15-minute access token from the 30-day refresh token.
+// Only a definitive rejection clears local state.
+// ---------------------------------------------------------------------------
+
+export async function refreshAuthSession(): Promise<string | null> {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return null;
+  try {
+    const res = await fetch(`${origin()}/api/v1/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ refreshToken }),
+    });
+    const body = await res.json().catch(() => null);
+    if (res.ok && body?.success && body.data?.accessToken) {
+      setAccessToken(String(body.data.accessToken));
+      if (body.data.refreshToken) setRefreshToken(String(body.data.refreshToken));
+      return String(body.data.accessToken);
+    }
+    if (res.status === 401 || res.status === 403) {
+      // Refresh token definitively rejected — the session is over.
+      clearAuthState();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Calls
+// ---------------------------------------------------------------------------
+
+async function request<T>(
+  base: string,
   path: string,
-  init: RequestInit = {},
-  auth: 'public' | 'bearer' | 'optional' = 'public'
+  init: RequestInit,
+  auth: 'public' | 'bearer' | 'optional'
 ): Promise<ApiEnvelope<T>> {
-  const base = getApiBase();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...((init.headers as Record<string, string>) ?? {}),
   };
-  const token = getCookie('nasven_access_token');
+  const token = getAccessToken();
   if ((auth === 'bearer' || auth === 'optional') && token) {
     headers.Authorization = `Bearer ${token}`;
   }
+
+  const doFetch = () =>
+    fetch(`${base}${path}`, { ...init, headers, credentials: 'include' });
+
   try {
-    const res = await fetch(`${base}${path}`, {
-      ...init,
-      headers,
-      credentials: 'include',
-    });
+    let res = await doFetch();
+
+    // Expired access token: rotate once and retry the same request.
+    if (res.status === 401 && auth !== 'public' && getRefreshToken()) {
+      const fresh = await refreshAuthSession();
+      if (fresh) {
+        headers.Authorization = `Bearer ${fresh}`;
+        res = await doFetch();
+      }
+    }
+
     const body = await res.json().catch(() => null);
     if (res.ok && body?.success) {
-      return { success: true, data: body.data };
+      return { success: true, data: body.data as T };
     }
     return {
       success: false,
-      error: { code: body?.error?.code ?? 'API_ERROR', message: body?.error?.message ?? 'सर्वर त्रुटि।' },
+      error: {
+        code: body?.error?.code ?? (res.status === 401 ? 'SESSION_REQUIRED' : 'API_ERROR'),
+        message: body?.error?.message ?? 'सर्वर त्रुटि।',
+      },
     };
   } catch {
     return { success: false, error: { code: 'NETWORK', message: 'नेटवर्क त्रुटि — कृपया पुनः प्रयास करें।' } };
   }
+}
+
+/** Marketplace APIs under /api/v1/astrology. */
+export function apiCall<T>(
+  path: string,
+  init: RequestInit = {},
+  auth: 'public' | 'bearer' | 'optional' = 'public'
+): Promise<ApiEnvelope<T>> {
+  return request<T>(getApiBase(), path, init, auth);
+}
+
+/** Central auth gateway under /api/v1/auth. */
+export function coreCall<T>(
+  path: string,
+  init: RequestInit = {},
+  auth: 'public' | 'bearer' | 'optional' = 'public'
+): Promise<ApiEnvelope<T>> {
+  const base = typeof window !== 'undefined' ? '/api/v1' : `${origin()}/api/v1`;
+  return request<T>(base, path, init, auth);
 }

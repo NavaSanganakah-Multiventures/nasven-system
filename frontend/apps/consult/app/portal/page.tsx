@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Sparkles, ShieldAlert, CalendarDays, ListChecks, Clock3, UserRound } from 'lucide-react';
+import { useAuth } from '@/components/AuthProvider';
 import { fetchMyAstrologerProfile } from '@/lib/portal';
 import type { Astrologer } from '@/lib/types';
 import ProfileEditor from '@/components/portal/ProfileEditor';
@@ -20,17 +21,17 @@ const TABS: Array<{ id: Tab; label: string; icon: typeof UserRound }> = [
   { id: 'appointments', label: 'अपॉइंटमेंट', icon: CalendarDays },
 ];
 
-const LOGIN_URL = 'https://astrology.nasven.com/login';
-
 export default function AstrologerPortalPage() {
+  const { isLoggedIn, isAuthReady, isAuthChecking } = useAuth();
   const [tab, setTab] = useState<Tab>('profile');
   const [profile, setProfile] = useState<Astrologer | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [authError, setAuthError] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
+    if (!isAuthReady || !isLoggedIn) return;
     let active = true;
+    setLoading(true);
     fetchMyAstrologerProfile().then((res) => {
       if (!active) return;
       setLoading(false);
@@ -38,20 +39,15 @@ export default function AstrologerPortalPage() {
         setProfile(res.data?.astrologer ?? null);
         setError('');
       } else {
-        const code = res.error?.code || '';
-        if (code === 'MISSING_CREDENTIALS' || code === 'SESSION_REQUIRED' || code === 'UNAUTHORIZED' || code === 'TOKEN_EXPIRED') {
-          setAuthError(true);
-        } else {
-          setError(res.error?.message || 'ज्योतिषी प्रोफ़ाइल लोड नहीं हो सकी।');
-        }
+        setError(res.error?.message || 'ज्योतिषी प्रोफ़ाइल लोड नहीं हो सकी।');
       }
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [isAuthReady, isLoggedIn]);
 
-  if (loading) {
+  if (!isAuthReady || isAuthChecking) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-14 text-center">
         <p className="text-sm text-[var(--text-muted)]">प्रोफ़ाइल जाँची जा रही है…</p>
@@ -59,7 +55,7 @@ export default function AstrologerPortalPage() {
     );
   }
 
-  if (authError) {
+  if (!isLoggedIn) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-14 text-center">
         <Sparkles className="mx-auto mb-3 h-10 w-10 text-[var(--accent)]" />
@@ -68,14 +64,14 @@ export default function AstrologerPortalPage() {
           अपनी ज्योतिषी प्रोफ़ाइल, सेवाएँ, उपलब्धता और अपॉइंटमेंट प्रबंधित करने के लिए लॉगिन करें।
           NASVEN का एक ही खाता सब जगह काम करता है।
         </p>
-        <a href={LOGIN_URL} className="btn-primary mt-5 inline-block">
+        <Link href="/login?next=/portal" className="btn-primary mt-5 inline-block">
           लॉगिन करें
-        </a>
+        </Link>
       </main>
     );
   }
 
-  const needsProfile = !profile;
+  const needsProfile = !loading && !profile;
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-8">

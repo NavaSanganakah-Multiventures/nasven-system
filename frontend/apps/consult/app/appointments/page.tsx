@@ -1,11 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Calendar, RefreshCw, Star, Video, Phone, User } from 'lucide-react';
+import { useAuth } from '@/components/AuthProvider';
 import { listMyAppointments, submitReview, trackAppointment } from '@/lib/astrologers';
 import type { Appointment } from '@/lib/types';
 
 export default function AppointmentsPage() {
+  const { isLoggedIn, isAuthReady } = useAuth();
   const [items, setItems] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -35,8 +38,13 @@ export default function AppointmentsPage() {
   }, []);
 
   useEffect(() => {
+    if (!isAuthReady) return;
+    if (!isLoggedIn) {
+      setLoading(false);
+      return;
+    }
     void load();
-  }, [load]);
+  }, [isAuthReady, isLoggedIn, load]);
 
   const track = async () => {
     setTrackError('');
@@ -155,9 +163,22 @@ export default function AppointmentsPage() {
         <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>
       )}
 
+      {isAuthReady && !isLoggedIn && (
+        <div className="trust-card p-8 text-center">
+          <User className="mx-auto h-10 w-10 text-[var(--text-muted)]" />
+          <p className="mt-3 text-sm font-semibold">अपनी बुकिंग देखने के लिए लॉगिन करें</p>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">
+            NASVEN का एक ही खाता सब जगह काम करता है। बिना खाते की बुकिंग नीचे टोकन से खोजें।
+          </p>
+          <Link href="/login?next=/appointments" className="btn-primary mt-4 inline-block">
+            लॉगिन करें
+          </Link>
+        </div>
+      )}
+
       {loading && <p className="text-center text-sm text-[var(--text-muted)]">लोड हो रहा है…</p>}
 
-      {!loading && items.length === 0 && !error && (
+      {isLoggedIn && !loading && items.length === 0 && !error && (
         <div className="trust-card p-8 text-center">
           <Calendar className="mx-auto h-10 w-10 text-[var(--text-muted)]" />
           <p className="mt-3 text-sm text-[var(--text-muted)]">अभी कोई अपॉइंटमेंट नहीं है।</p>

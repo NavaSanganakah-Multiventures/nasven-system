@@ -1,0 +1,110 @@
+'use client';
+
+// NASVEN Consult — auth context (session state, auto hydration, logout).
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  AUTH_EVENT,
+  getAccessToken,
+  getRefreshToken,
+  getStoredUser,
+  setStoredUser,
+} from '@/lib/api-client';
+import { fetchMe, logout as doLogout, type AuthUser } from '@/lib/auth';
+import { buildOidcLogoutUrl } from '@/lib/oidc';
+
+interface AuthContextValue {
+  user: AuthUser | null;
+  isLoggedIn: boolean;
+  /** False until the first session check settles. */
+  isAuthReady: boolean;
+  /** True while a session check is in flight. */
+  isAuthChecking: boolean;
+  logout: () => void;
+  refreshUser: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue>({
+  user: null,
+  isLoggedIn: false,
+  isAuthReady: false,
+  isAuthChecking: true,
+  logout: () => undefined,
+  refreshUser: async () => undefined,
+});
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isAuthReady, setIsAuthReady] = useState(false);
+  const [isAuthChecking, setIsAuthChecking] = useState(true);
+
+  const refreshUser = useCallback(async () => {
+    setIsAuthChecking(true);
+    try {
+      const hasCredential = Boolean(getAccessToken() || getRefreshToken());
+      const res = await fetchMe();
+      if (res.success && res.data) {
+        const fetched: AuthUser = {
+          userId: res.data.userId,
+          email: res.data.email,
+          orgId: res.data.orgId,
+          role: res.data.role,
+        };
+        setStoredUser(fetched);
+        setUser(fetched);
+        setIsLoggedIn(true);
+        return;
+      }
+      if (hasCredential && (getAccessToken() || getRefreshToken())) {
+        // Transient gateway failure — keep the stored identity rather than
+        // bouncing a signed-in person to the login gate.
+        const stored = getStoredUser<AuthUser>();
+        if (stored) {
+          setUser(stored);
+          setIsLoggedIn(true);
+          return;
+        }
+      }
+      setUser(null);
+      setIsLoggedIn(false);
+    } finally {
+      setIsAuthChecking(false);
+      setIsAuthReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshUser();
+    const onChange = () => void refreshUser();
+    window.addEventListener(AUTH_EVENT, onChange);
+    window.addEventListener('storage', onChange);
+    return () => {
+      window.removeEventListener(AUTH_EVENT, onChange);
+      window.removeEventListener('storage', onChange);
+    };
+  }, [refreshUser]);
+
+  const logout = useCallback(() => {
+    setUser(null);
+    setIsLoggedIn(false);
+    void doLogout().finally(() => {
+      window.location.replace(buildOidcLogoutUrl('/'));
+    });
+  }, []);
+
+  return (
+    <AuthContext.Provider value={{ user, isLoggedIn, isAuthReady, isAuthChecking, logout, refreshUser }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export const useAuth = () => useContext(AuthContext);
