@@ -15,9 +15,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'hub | add-peer | status | capture | asterisk-setup'
+        description: 'hub | add-peer | status | capture | asterisk-setup | stats'
         type: choice
-        options: [hub, add-peer, status, capture, asterisk-setup]
+        options: [hub, add-peer, status, capture, asterisk-setup, stats]
         default: hub
       gcp_pubkey:
         description: 'GCP wg public key (add-peer)'
@@ -74,6 +74,14 @@ jobs:
           if [ "$ACTION" = "capture" ]; then
             ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
               "sudo timeout 35 tcpdump -ni any udp port 51820 -c 6 -e || true" <<'EOF'
+            true
+          EOF
+            exit 0
+          fi
+
+          if [ "$ACTION" = "stats" ]; then
+            ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
+              "for i in 1 2 3 4 5 6; do echo \"== sample \$i\"; sudo asterisk -rx 'pjsip show channelstats' || true; sleep 10; done; echo '== region'; curl -s --max-time 3 http://169.254.169.254/latest/meta-data/placement/region || true; echo; echo '== cpu'; top -bn1 | head -4" <<'EOF'
             true
           EOF
             exit 0
