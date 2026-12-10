@@ -42,7 +42,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
     final List<_Tile> tiles = <_Tile>[
       _Tile(Icons.grid_view_rounded, 'वर्ग कुण्डली', 'D2 से D60 तक 16 वर्ग',
-          () => _push(VargaScreen(d1: widget.d1))),
+          () => _push(VargaScreen(
+              d1: widget.d1, clientName: widget.client.name))),
       _Tile(Icons.table_chart_outlined, 'अष्टकवर्ग', 'प्रत्येक ग्रह के बिन्दु और सर्व योग',
           () => _push(AshtakavargaScreen(d1: widget.d1))),
       _Tile(Icons.fitness_center, 'षड्बल', 'स्थान, दिग्, काल, चेष्टा, नैसर्गिक, दृक्',
