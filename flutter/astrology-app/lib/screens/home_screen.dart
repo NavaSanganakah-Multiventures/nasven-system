@@ -8,12 +8,14 @@ import 'consult_redirect_screen.dart';
 import 'dasha_screen.dart';
 import 'kundli_screen.dart';
 import 'matchmaking_screen.dart';
+import 'notifications_screen.dart';
 import 'numerology_screen.dart';
 import 'panchang_screen.dart';
 import 'plans_screen.dart';
 import 'report_screen.dart';
 
 import '../api/endpoints.dart';
+import '../api/notifications_api.dart';
 
 /// Dashboard: greeting, plan badge, quota meter and the tool catalog grid.
 class HomeScreen extends ConsumerWidget {
@@ -138,6 +140,24 @@ class HomeScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('🕉️ NASVEN Jyotish'),
         actions: [
+          FutureBuilder<int>(
+            future: NotificationsApi.fetchUnreadCount(),
+            builder: (context, snap) {
+              final unread = snap.data ?? 0;
+              return IconButton(
+                tooltip: 'सूचनाएँ',
+                icon: Badge(
+                  isLabelVisible: unread > 0,
+                  label: Text(unread > 9 ? '9+' : '$unread'),
+                  child: const Icon(Icons.notifications_outlined),
+                ),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                      builder: (_) => const NotificationsScreen()),
+                ),
+              );
+            },
+          ),
           IconButton(
             tooltip: 'लॉगआउट',
             icon: const Icon(Icons.logout),

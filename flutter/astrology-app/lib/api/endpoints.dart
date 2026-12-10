@@ -32,6 +32,14 @@ class Endpoints {
   static const String consultations = '/api/v1/astrology/consultations';
   static const String myConsultations = '/api/v1/astrology/consultations/mine';
 
+  // Push notifications & in-app feed
+  static const String notifications = '/api/v1/astrology/notifications';
+  static const String notificationsReadAll =
+      '/api/v1/astrology/notifications/read-all';
+  static const String pushToken = '/api/v1/astrology/notifications/token';
+  static String notificationRead(String id) =>
+      '/api/v1/astrology/notifications/$id/read';
+
   // Extended calculation services (same birth-details shape)
   static const _calc = '/api/v1/astrology';
   static const String yogas = '$_calc/yogas';
