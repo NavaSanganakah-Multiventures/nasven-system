@@ -1,4 +1,4 @@
-// Chart Screen with Seven Vedic Tabs.
+// Chart Screen with Vedic Tabs (D1, Moon, D9, D7, D10, D30 and more).
 // NASVEN Jyotish Offline.
 
 import 'package:flutter/material.dart';
@@ -10,6 +10,7 @@ import '../data/client.dart';
 import '../engine/chart_calculator.dart';
 import '../engine/dasha.dart';
 import '../engine/panchang.dart';
+import '../engine/varga.dart';
 import '../theme/design_tokens.dart';
 import 'client_form_screen.dart';
 import 'report_preview_screen.dart';
@@ -37,6 +38,9 @@ class _ChartScreenState extends State<ChartScreen> {
   late final ChartPayload _d1Chart;
   late final ChartPayload _moonChart;
   late final ChartPayload _d9Chart;
+  late final ChartPayload _d7Chart;
+  late final ChartPayload _d10Chart;
+  late final ChartPayload _d30Chart;
   late final ChartPayload _gocharChart;
   late final DashaTreeResult _dashaResult;
   late final PanchangDetail _panchang;
@@ -99,6 +103,9 @@ class _ChartScreenState extends State<ChartScreen> {
     _d1Chart = charts[0];
     _moonChart = charts[1];
     _d9Chart = charts[2];
+    _d7Chart = VargaEngine.buildChart(_d1Chart, 7);
+    _d10Chart = VargaEngine.buildChart(_d1Chart, 10);
+    _d30Chart = VargaEngine.buildChart(_d1Chart, 30);
     _gocharChart = compute(ChartType.d1, at: DateTime.now().toUtc());
 
     final moonPos = _d1Chart.planets['moon']!;
@@ -136,7 +143,7 @@ class _ChartScreenState extends State<ChartScreen> {
     }
 
     return DefaultTabController(
-      length: 7,
+      length: 10,
       child: Scaffold(
         appBar: AppBar(
           leadingWidth: 104,
@@ -235,6 +242,9 @@ class _ChartScreenState extends State<ChartScreen> {
               Tab(text: 'लग्न (D1)'),
               Tab(text: 'चन्द्र'),
               Tab(text: 'नवांश (D9)'),
+              Tab(text: 'सप्तांश (D7)'),
+              Tab(text: 'दशांश (D10)'),
+              Tab(text: 'त्रिंशांश (D30)'),
               Tab(text: 'ग्रह स्थिति'),
               Tab(text: 'विंशोत्तरी दशा'),
               Tab(text: 'पंचांग'),
@@ -258,6 +268,21 @@ class _ChartScreenState extends State<ChartScreen> {
               chart: _d9Chart,
               title: 'नवांश कुण्डली (D9)',
               subtitle: 'भाग्यफल, वैवाहिक जीवन एवं ग्रहों का सूक्ष्म बल',
+            ),
+            ChartViewTab(
+              chart: _d7Chart,
+              title: 'सप्तांश कुण्डली (D7)',
+              subtitle: 'संतान, सृजन क्षमता एवं पूर्वजों का विचार',
+            ),
+            ChartViewTab(
+              chart: _d10Chart,
+              title: 'दशांश कुण्डली (D10)',
+              subtitle: 'आजीविका, कर्मक्षेत्र एवं पद-प्रतिष्ठा',
+            ),
+            ChartViewTab(
+              chart: _d30Chart,
+              title: 'त्रिंशांश कुण्डली (D30)',
+              subtitle: 'अशुभ प्रभाव, संकट एवं रोग-प्रवृत्ति',
             ),
             GrahasTab(chart: _d1Chart),
             DashaTab(dashaResult: _dashaResult),

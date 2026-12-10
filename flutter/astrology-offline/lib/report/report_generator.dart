@@ -14,13 +14,13 @@ import '../engine/constants.dart';
 import '../engine/ashtakavarga.dart';
 import '../engine/dasha.dart';
 import '../engine/karakas.dart';
-import '../engine/varga.dart';
 import '../engine/yogas.dart';
 import '../engine/panchang.dart';
 import '../widgets/north_indian_chart.dart';
 import '../widgets/south_indian_chart.dart';
 import '../theme/graha_colors.dart';
 import 'report_sections.dart';
+import 'report_varga.dart';
 
 class ReportGenerator {
   const ReportGenerator._();
@@ -363,25 +363,13 @@ $fontFaceCss
   }
 
   /// The deeper readings the app shows on screen, so the printed report is not
-  /// thinner than the app: navamsha and dashamsha positions, the sarvashtakavarga
-  /// row, the yogas that were detected, and the Jaimini karakas.
+  /// thinner than the app: divisional positions, the sarvashtakavarga row, the
+  /// yogas that were detected, and the Jaimini karakas.
   static String _buildAnalysisSections(ChartPayload chart) {
     final StringBuffer out = StringBuffer();
 
     // --- vargas -------------------------------------------------------------
-    final ChartPayload d9 = VargaEngine.buildChart(chart, 9);
-    final ChartPayload d10 = VargaEngine.buildChart(chart, 10);
-    out.writeln('<div class="sec-title">वर्ग स्थिति — नवांश (D9) एवं दशांश (D10)</div>');
-    out.writeln('<table><thead><tr><th>ग्रह</th><th>D9 राशि</th><th>D10 राशि</th></tr></thead><tbody>');
-    for (final String id in <String>[
-      'sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn', 'rahu', 'ketu',
-    ]) {
-      final String name = chart.planets[id]?.nameHindi ?? id;
-      final String r9 = d9.planets[id]?.rashiName ?? '—';
-      final String r10 = d10.planets[id]?.rashiName ?? '—';
-      out.writeln('<tr><td>${_e(name)}</td><td>${_e(r9)}</td><td>${_e(r10)}</td></tr>');
-    }
-    out.writeln('</tbody></table>');
+    out.write(buildVargaSection(chart));
 
     // --- ashtakavarga -------------------------------------------------------
     final AshtakavargaResult av = AshtakavargaEngine.calculate(chart);
