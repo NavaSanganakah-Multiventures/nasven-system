@@ -89,6 +89,9 @@ class CharaDashaResult {
     required Map<String, int> rashis,
     required DateTime birthUtc,
   }) {
+    for (final String id in _names.keys) {
+      if (!rashis.containsKey(id)) throw ArgumentError('Missing rashi for $id');
+    }
     final bool forward = _forwardSigns.contains(((lagnaRashi - 1 + 8) % 12) + 1);
     final List<CharaDashaPeriod> periods = <CharaDashaPeriod>[];
     DateTime cursor = birthUtc.toUtc();
@@ -172,8 +175,9 @@ class CharaDashaResult {
 
   /// Inclusive count from [from] to [to] along the zodiac or against it.
   static int _count(int from, int to, bool forward) {
-    final int diff = forward ? to - from : from - to;
-    return diff % 12 + 1; // Dart's % is already non-negative here
+    int diff = forward ? to - from : from - to;
+    if (diff < 0) diff += 12;
+    return diff + 1;
   }
 }
 
