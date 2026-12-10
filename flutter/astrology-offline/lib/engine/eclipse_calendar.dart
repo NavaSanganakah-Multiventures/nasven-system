@@ -55,7 +55,12 @@ class EclipseEvent {
   /// Fraction of the eclipsed body's disc area covered, 0..100.
   final int obscurationPercent;
 
-  String get label => phenomenon.label;
+  /// The label shown to the user. A solar eclipse that the Sun never rises
+  /// for is labelled with the *global* kind, so mark it as such instead of
+  /// implying the user would see it.
+  String get label => isSolar && !visibleLocally
+      ? '${phenomenon.label} (वैश्विक)'
+      : phenomenon.label;
   bool get isSolar => phenomenon.isSolar;
 }
 
@@ -102,6 +107,20 @@ class EclipseCalendarEngine {
         bestUtc = utc;
       }
     }
+    // Refine around the best coarse sample (30 s steps) so the reported local
+    // maximum is not limited by the 3-minute grid.
+    if (best.magnitude > 0) {
+      final DateTime center = bestUtc;
+      for (int s = -_solarStep * 4; s <= _solarStep * 4; s++) {
+        final DateTime utc = center.add(Duration(seconds: s * 30));
+        if (_altitude(ae.Body.sun, utc, lat, lon) <= -0.5) continue;
+        final SolarDisc disc = solarDiscAt(utc, lat, lon);
+        if (disc.magnitude > best.magnitude) {
+          best = disc;
+          bestUtc = utc;
+        }
+      }
+    }
     final bool seen = best.kind != SolarDiscKind.none;
     return EclipseEvent(
       phenomenon: seen ? _localSolar(best.kind) : _globalSolar(e.kind),
@@ -116,6 +135,8 @@ class EclipseCalendarEngine {
   static EclipseEvent _lunar(
       astro.LunarEclipse e, double lat, double lon) {
     final EclipsePhenomenon p = _lunarKind(e.kind);
+    // A lunar eclipse is simultaneous for everyone, so the global peak is
+    // also the local maximum (only visibility differs by place).
     final LunarShadow shadow = lunarShadowAt(e.peakUtc);
     final bool penumbral = p == EclipsePhenomenon.lunarPenumbral;
     final int window = e.info.sdPenum.ceil().clamp(10, 300);
@@ -191,12 +212,21 @@ class EclipseCalendarEngine {
 
 /// Isolate worker for [EclipseCalendarEngine.upcoming]. The search classifies
 /// solar eclipses along their centre line and samples local discs, so it stays
-/// off the UI thread.
-List<EclipseEvent> computeEclipseEvents(Map<String, Object> args) =>
-    EclipseCalendarEngine.upcoming(
-      fromUtc: DateTime.fromMillisecondsSinceEpoch(args['fromMs'] as int,
-          isUtc: true),
-      latitude: (args['lat'] as num).toDouble(),
-      longitude: (args['lon'] as num).toDouble(),
-      limit: args['limit'] as int? ?? 12,
-    );
+/// off the UI thread. Throws [ArgumentError] on malformed arguments rather than
+/// failing with a bare cast error inside the isolate.
+List<EclipseEvent> computeEclipseEvents(Map<String, Object> args) {
+  final Object? fromMs = args['fromMs'];
+  final Object? lat = args['lat'];
+  final Object? lon = args['lon'];
+  if (fromMs is! int || lat is! num || lon is! num) {
+    throw ArgumentError(
+        'computeEclipseEvents needs fromMs (int), lat (num) and lon (num).');
+  }
+  final Object? limit = args['limit'];
+  return EclipseCalendarEngine.upcoming(
+    fromUtc: DateTime.fromMillisecondsSinceEpoch(fromMs, isUtc: true),
+    latitude: lat.toDouble(),
+    longitude: lon.toDouble(),
+    limit: limit is int ? limit : 12,
+  );
+}
