@@ -18,6 +18,16 @@ external_media_address=__PUBLIC_IP__
 external_signaling_address=__PUBLIC_IP__
 local_net=10.128.0.0/9
 
+; TCP transport — कुछ mobile networks UDP block करते हैं; Zoiper में
+; Transport=TCP चुनने पर यही काम करेगा।
+[transport-tcp]
+type=transport
+protocol=tcp
+bind=0.0.0.0:5060
+external_media_address=__PUBLIC_IP__
+external_signaling_address=__PUBLIC_IP__
+local_net=10.128.0.0/9
+
 ; -----------------------------------------------------------------------------
 ; Endpoint 1001 — पहला ज्योतिषी test account
 ; -----------------------------------------------------------------------------
