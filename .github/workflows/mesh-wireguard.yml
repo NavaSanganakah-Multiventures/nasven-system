@@ -15,9 +15,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'hub | add-peer | status | capture | asterisk-setup | stats | resources'
+        description: 'hub | add-peer | status | capture | asterisk-setup | stats | resources | remove-asterisk | livekit-setup'
         type: choice
-        options: [hub, add-peer, status, capture, asterisk-setup, stats, resources]
+        options: [hub, add-peer, status, capture, asterisk-setup, stats, resources, remove-asterisk, livekit-setup]
         default: hub
       gcp_pubkey:
         description: 'GCP wg public key (add-peer)'
@@ -91,6 +91,39 @@ jobs:
             ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
               "free -h; echo '== top mem'; ps aux --sort=-%mem | head -8; echo '== docker'; sudo docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}' 2>/dev/null | head -8; echo '== cpu'; nproc; top -bn1 | head -3" <<'EOF'
             true
+          EOF
+            exit 0
+          fi
+
+          if [ "$ACTION" = "remove-asterisk" ]; then
+            ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "bash -s" <<'EOF'
+            set -euo pipefail
+            sudo systemctl disable --now asterisk 2>/dev/null || true
+            sudo apt-get purge -y 'asterisk*' 2>/dev/null || true
+            sudo apt-get autoremove -y >/dev/null 2>&1 || true
+            sudo rm -rf /etc/asterisk /var/lib/asterisk /var/log/asterisk /var/spool/asterisk /usr/share/asterisk 2>/dev/null || true
+            sudo rm -f /etc/fail2ban/jail.d/asterisk.local 2>/dev/null || true
+            sudo systemctl restart fail2ban 2>/dev/null || true
+            echo "== asterisk removed"; dpkg -l | grep -c '^ii.*asterisk' || true
+            free -h | head -2
+          EOF
+            exit 0
+          fi
+
+          if [ "$ACTION" = "livekit-setup" ]; then
+            ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "bash -s" <<'EOF'
+            set -euo pipefail
+            APP=""
+            for d in /home/*/nasven-backend /home/*/nasven; do
+              if [ -f "$d/.env" ]; then APP="$d"; break; fi
+            done
+            if [ -z "$APP" ]; then echo "::error::deploy clone with .env not found"; exit 1; fi
+            echo "== using $APP"
+            git -C "$APP" pull --ff-only || true
+            cd "$APP/infrastructure/scripts/system"
+            sudo bash 0002_setup_livekit_server.sh
+            echo "== service"; systemctl is-active livekit || true
+            echo "== probe"; curl -s -o /dev/null -w 'livekit HTTP %{http_code}\n' http://127.0.0.1:7880 || true
           EOF
             exit 0
           fi
