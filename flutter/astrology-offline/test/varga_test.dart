@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nasven_astrology_offline/engine/chart_calculator.dart';
 import 'package:nasven_astrology_offline/engine/varga.dart';
 import 'package:nasven_astrology_offline/report/report_varga.dart';
+import 'package:nasven_astrology_offline/report/report_varga_all.dart';
 
 ChartPayload _d1() => ChartCalculator.computeChart(
       type: ChartType.d1,
@@ -82,5 +83,19 @@ void main() {
       expect(html, contains(d1.planets[id]!.nameHindi));
     }
     expect(html, isNot(contains('—</td><td>—</td><td>—</td><td>—')));
+  });
+
+  test('all-varga report carries all sixteen charts and escapes the name', () {
+    final ChartPayload d1 = _d1();
+    final String html =
+        buildAllVargaReportHtml(d1: d1, clientName: 'Test & <Jataka>');
+    for (final VargaInfo v in vargaList) {
+      expect(html, contains(v.nameHindi), reason: 'missing ${v.nameHindi}');
+    }
+    expect('<svg'.allMatches(html).length, vargaList.length);
+    expect(html, contains('Test &amp; &lt;Jataka&gt;'));
+    expect(html, isNot(contains('<Jataka>')));
+    expect(html, contains('लग्न'));
+    expect(html, contains(d1.planets['sun']!.nameHindi));
   });
 }
