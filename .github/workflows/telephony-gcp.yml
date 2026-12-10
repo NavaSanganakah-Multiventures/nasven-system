@@ -34,18 +34,6 @@ on:
         description: 'PBX public IP for pjsip external addresses (asterisk-setup)'
         type: string
         default: ''
-      sip_pass_1001:
-        description: 'SIP password for 1001 (asterisk-setup; blank = generate)'
-        type: string
-        default: ''
-      sip_pass_1002:
-        description: 'SIP password for 1002 (asterisk-setup; blank = generate)'
-        type: string
-        default: ''
-      ari_pass:
-        description: 'ARI password (asterisk-setup; blank = generate)'
-        type: string
-        default: ''
 
 permissions:
   contents: read
@@ -78,9 +66,9 @@ jobs:
           HUB_PUBKEY: ${{ inputs.hub_pubkey }}
           HUB_IP: ${{ inputs.hub_ip }}
           PUBLIC_IP: ${{ inputs.public_ip }}
-          SIP_PASS_1001: ${{ inputs.sip_pass_1001 }}
-          SIP_PASS_1002: ${{ inputs.sip_pass_1002 }}
-          ARI_PASS: ${{ inputs.ari_pass }}
+          SIP_PASS_1001: ${{ secrets.SIP_PASS_1001 }}
+          SIP_PASS_1002: ${{ secrets.SIP_PASS_1002 }}
+          ARI_PASS: ${{ secrets.ASTERISK_ARI_PASSWORD }}
         run: |
           set -euo pipefail
           mkdir -p ~/.ssh
@@ -146,9 +134,10 @@ jobs:
               if [ -z "${PUBLIC_IP:-}" ]; then
                 PUBLIC_IP="$(curl -s ifconfig.me)"
               fi
-              SIP_PASS_1001="${SIP_PASS_1001:-$(openssl rand -base64 15)}"
-              SIP_PASS_1002="${SIP_PASS_1002:-$(openssl rand -base64 15)}"
-              ARI_PASS="${ARI_PASS:-$(openssl rand -base64 21)}"
+              if [ -z "${SIP_PASS_1001:-}" ] || [ -z "${SIP_PASS_1002:-}" ] || [ -z "${ARI_PASS:-}" ]; then
+                echo "::error::SIP_PASS_1001 / SIP_PASS_1002 / ASTERISK_ARI_PASSWORD secrets must be set."
+                exit 1
+              fi
 
               if [ ! -d "$HOME/nasven" ]; then
                 sudo apt-get update -y
@@ -162,10 +151,6 @@ jobs:
               sudo PUBLIC_IP="$PUBLIC_IP" SIP_PASS_1001="$SIP_PASS_1001" \
                    SIP_PASS_1002="$SIP_PASS_1002" ARI_PASS="$ARI_PASS" \
                    bash setup-asterisk.sh
-
-              echo "::notice::SIP 1001 password: $SIP_PASS_1001"
-              echo "::notice::SIP 1002 password: $SIP_PASS_1002"
-              echo "::notice::ARI password: $ARI_PASS"
               ;;
 
             status)
