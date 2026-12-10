@@ -189,7 +189,9 @@ jobs:
       - name: Analyse and test
         run: |
           flutter analyze
-          flutter test
+          # The api_integration_test is tagged 'integration' (needs a live
+          # local backend); CI runs everything else - unit, theme, goldens.
+          flutter test --exclude-tags=integration
 
       - name: Build the release bundle
         id: bundle

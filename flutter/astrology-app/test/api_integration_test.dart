@@ -1,18 +1,23 @@
+@Tags(['integration'])
+library;
+
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
-/// Live API integration tests — run against a local ephemeral server
-/// (NODE_ENV=test, PORT=3000, mock DB) started by CI or the developer.
+/// Live API integration tests — opt-in, run against a local ephemeral server
+/// (NODE_ENV=test, PORT=3000, mock DB) started by the developer:
+///   NODE_ENV=test npx tsx backend/services/core-api/src/server.ts
 /// Verifies the real endpoints the app calls actually respond correctly.
 ///
-/// Skips automatically when no local server is running (CI builds).
+/// Tagged 'integration' so CI (`flutter test --exclude-tags=integration`)
+/// never needs a backend; locally `flutter test` runs the full suite.
 void main() {
   const base = 'http://localhost:3000/api/v1';
 
   setUpAll(() async {
-    // Probe the local server; if unreachable, skip every test in this file.
+    // Probe the local server; fail fast with instructions when absent.
     try {
       final probe = await http
           .get(Uri.parse('http://localhost:3000/health'))
@@ -20,7 +25,7 @@ void main() {
       if (probe.statusCode != 200) throw 'unreachable';
     } catch (_) {
       throw Exception(
-        'SKIP: No local backend on localhost:3000. '
+        'No local backend on localhost:3000. '
         'Start one with: NODE_ENV=test npx tsx backend/services/core-api/src/server.ts',
       );
     }
