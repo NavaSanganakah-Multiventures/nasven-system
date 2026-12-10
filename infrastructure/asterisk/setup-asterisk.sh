@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+# Asterisk bootstrap for the GCP free-vps (Debian/Ubuntu).
+#
+# Usage (on the server, from this directory):
+#   sudo PUBLIC_IP="1.2.3.4" \
+#        SIP_PASS_1001="$(openssl rand -base64 15)" \
+#        SIP_PASS_1002="$(openssl rand -base64 15)" \
+#        bash setup-asterisk.sh
+#
+# Idempotent: re-running keeps existing configs (backs them up first).
+# ==============================================================================
+set -euo pipefail
+
+PUBLIC_IP="${PUBLIC_IP:-}"
+SIP_PASS_1001="${SIP_PASS_1001:-}"
+SIP_PASS_1002="${SIP_PASS_1002:-}"
+
+if [[ $EUID -ne 0 ]]; then
+  echo "Run with sudo." >&2
+  exit 1
+fi
+if [[ -z "$PUBLIC_IP" || -z "$SIP_PASS_1001" || -z "$SIP_PASS_1002" ]]; then
+  echo "PUBLIC_IP, SIP_PASS_1001 and SIP_PASS_1002 must be set." >&2
+  exit 1
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+
+echo "==> 1/6 swap (2 GB) — e2-micro has 1 GB RAM"
+if ! swapon --show | grep -q '/swapfile'; then
+  fallocate -l 2G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=2048
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  grep -q '/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
+echo "==> 2/6 packages"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y asterisk fail2ban ufw curl
+
+echo "==> 3/6 configs"
+AST_ETC=/etc/asterisk
+backup() { [[ -f "$1" ]] && cp "$1" "$1.bak-$STAMP" || true; }
+backup "$AST_ETC/pjsip.conf"
+backup "$AST_ETC/extensions.conf"
+backup "$AST_ETC/rtp.conf"
+
+sed -e "s|__PUBLIC_IP__|$PUBLIC_IP|g" \
+    -e "s|__PASS_1001__|$SIP_PASS_1001|g" \
+    -e "s|__PASS_1002__|$SIP_PASS_1002|g" \
+    "$SCRIPT_DIR/pjsip.conf.example" > /tmp/nasven-pjsip.conf
+install -m 640 -g asterisk /tmp/nasven-pjsip.conf "$AST_ETC/pjsip.conf"
+
+# Debian package ships a full sample extensions.conf; replace only if ours
+# is not already installed.
+if ! grep -q 'NASVEN Asterisk' "$AST_ETC/extensions.conf" 2>/dev/null; then
+  backup "$AST_ETC/extensions.conf"
+  install -m 640 -g asterisk "$SCRIPT_DIR/extensions.conf.example" "$AST_ETC/extensions.conf"
+fi
+
+if ! grep -q '^rtpstart' "$AST_ETC/rtp.conf" 2>/dev/null; then
+  cat > "$AST_ETC/rtp.conf" <<'EOF'
+[general]
+rtpstart=10000
+rtpend=20000
+strictrtp=yes
+EOF
+  install -m 640 -g asterisk "$AST_ETC/rtp.conf"
+fi
+
+# Remove the anonymous endpoint from the distro sample if present.
+sed -i '/^\[anonymous\]/,/^$/d' "$AST_ETC/pjsip.conf" 2>/dev/null || true
+
+echo "==> 4/6 ufw"
+ufw allow 22/tcp   >/dev/null
+ufw allow 5060/udp >/dev/null
+ufw allow 5060/tcp >/dev/null
+ufw allow 10000:20000/udp >/dev/null
+ufw --force enable >/dev/null
+
+echo "==> 5/6 fail2ban (SIP brute force)"
+cat > /etc/fail2ban/jail.d/asterisk.local <<'EOF'
+[asterisk]
+enabled = true
+filter = asterisk
+logpath = /var/log/asterisk/security
+maxretry = 5
+bantime = 3600
+findtime = 600
+EOF
+# Security log is enabled in logger.conf on the distro package; make sure.
+if ! grep -q 'security' /etc/asterisk/logger.conf 2>/dev/null; then
+  echo 'security => security' >> /etc/asterisk/logger.conf
+fi
+systemctl enable fail2ban --now
+systemctl restart fail2ban
+
+echo "==> 6/6 asterisk"
+systemctl enable asterisk --now
+sleep 2
+systemctl restart asterisk
+sleep 2
+
+asterisk -rx "pjsip show endpoints" || true
+echo
+echo "=================================================================="
+echo " Asterisk ready on $PUBLIC_IP:5060 (UDP)"
+echo " Extensions: 1001 / 1002   Test: dial 600 (playback), 601 (echo)"
+echo " Save these passwords somewhere safe:"
+echo "   1001 -> $SIP_PASS_1001"
+echo "   1002 -> $SIP_PASS_1002"
+echo "=================================================================="
