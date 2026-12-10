@@ -161,6 +161,27 @@ jobs:
             exit 0
           fi
 
+          if [ "$ACTION" = "db-admin" ]; then
+            ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "bash -s" <<'EOF'
+            set -euo pipefail
+            APP=""
+            for d in /home/*/nasven-system /home/*/nasven-backend /home/*/nasven; do
+              if [ -f "$d/.env" ]; then APP="$d"; break; fi
+            done
+            if [ -z "$APP" ]; then echo "::error::.env not found"; exit 1; fi
+            sudo docker exec nasven-api-1 node -e '
+              const { Client } = require("pg");
+              const c = new Client({ connectionString: process.env.DATABASE_URL });
+              c.connect().then(async () => {
+                const r = await c.query("SELECT email, role, is_superadmin FROM users WHERE email ILIKE $1", ["acharypdt@gmail.com"]);
+                console.log(JSON.stringify(r.rows, null, 2));
+                await c.end();
+              }).catch((e) => { console.error(e.message); process.exit(1); });
+            '
+          EOF
+            exit 0
+          fi
+
           if [ "$ACTION" = "livekit-test" ]; then
             ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "bash -s" <<'EOF'
             set -euo pipefail
