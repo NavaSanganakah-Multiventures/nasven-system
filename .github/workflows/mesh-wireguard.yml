@@ -114,9 +114,8 @@ jobs:
             ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "bash -s" <<'EOF'
             set -euo pipefail
             APP=""
-            for d in /home/*/nasven-backend /home/*/nasven; do
-              if [ -f "$d/.env" ]; then APP="$d"; break; fi
-            done
+            ENV_PATH="$(sudo find /home /opt /srv /var/www -maxdepth 4 -name .env -not -path '*/node_modules/*' 2>/dev/null | head -1)"
+            if [ -n "$ENV_PATH" ]; then APP="$(dirname "$ENV_PATH")"; fi
             if [ -z "$APP" ]; then echo "::error::deploy clone with .env not found"; exit 1; fi
             echo "== using $APP"
             git -C "$APP" pull --ff-only || true
