@@ -22,6 +22,7 @@ on:
       - 'flutter/astrology-app/lib/**'
       - 'flutter/astrology-app/assets/**'
       - 'flutter/astrology-app/android/**'
+      - 'flutter/astrology-app/test/**'
       - 'flutter/astrology-app/pubspec.yaml'
       - 'flutter/astrology-app/pubspec.lock'
       - 'flutter/astrology-app/distribution/**'

@@ -30,9 +30,12 @@ void main() {
   Future<void> setup(WidgetTester tester) async {
     _StorageStub.install();
     await tester.binding.setSurfaceSize(const Size(1080, 1920));
-    // Real Devanagari glyphs: load the system Nirmala font under its own
-    // family name, then give the theme that fontFamily for the run.
-    final bytes = File(r'C:\Windows\Fonts\Nirmala.ttf').readAsBytesSync();
+    // Real Devanagari glyphs: load the same Nirmala font the shipped app
+    // bundles (assets/fonts) under the theme's family name. The bundled
+    // file travels with the repo, so goldens render identically on any
+    // machine - CI Linux runners included (never C:\Windows\Fonts).
+    final bytes =
+        File('assets/fonts/NirmalaSansDevanagari-Regular.ttf').readAsBytesSync();
     final loader = FontLoader('Nirmala')..addFont(Future.value(ByteData.view(bytes.buffer)));
     await loader.load();
     ApiClient.dio.httpClientAdapter = _MockAdapter();
