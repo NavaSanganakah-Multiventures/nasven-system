@@ -8,6 +8,7 @@ import 'consult_redirect_screen.dart';
 import 'dasha_screen.dart';
 import 'kundli_screen.dart';
 import 'matchmaking_screen.dart';
+import 'my_appointments_screen.dart';
 import 'notifications_screen.dart';
 import 'numerology_screen.dart';
 import 'panchang_screen.dart';
@@ -44,6 +45,7 @@ class HomeScreen extends ConsumerWidget {
     ('विवाह मुहूर्त', 'शुभ विवाह तिथियाँ', Icons.heart_broken, true),
     ('जन्म समय सुधार', 'रिवर्स इंजन', Icons.build, true),
     ('गहरी रिपोर्ट', 'PDF विश्लेषण', Icons.picture_as_pdf, true),
+    ('मेरे परामर्श', 'बुकिंग स्थिति व समीक्षा', Icons.event_note, true),
     ('ज्योतिषी से परामर्श', 'बुकिंग व स्लॉट', Icons.support_agent, true),
   ];
 
@@ -70,6 +72,9 @@ class HomeScreen extends ConsumerWidget {
         break;
       case 'ज्योतिषी से परामर्श':
         screen = const ConsultRedirectScreen();
+        break;
+      case 'मेरे परामर्श':
+        screen = const MyAppointmentsScreen();
         break;
       case 'गहरी रिपोर्ट':
         screen = const ReportScreen();
