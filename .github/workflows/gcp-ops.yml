@@ -1,7 +1,7 @@
 name: GCP Ops — CrewAI setup
 
 # Manages the GCP free-vps (standby box) over SSH:
-#   inspect        OS/RAM/disk/asterisk/python
+#   inspect          OS/RAM/disk/asterisk/python
 #   remove-asterisk  purge the old PBX (frees RAM + attack surface)
 #   install-crewai   python venv + crewai + starter crew + systemd unit
 #   status           service + crew files + python version
@@ -45,6 +45,7 @@ jobs:
           GCP_KEY: ${{ secrets.GCP_SSH_KEY }}
           GCP_PORT: ${{ secrets.GCP_PORT || '22' }}
           ACTION: ${{ inputs.action }}
+          CREW_PY_B64: aW1wb3J0IG9zCmZyb20gY3Jld2FpIGltcG9ydCBBZ2VudCwgQ3JldywgVGFzawoKZGVmIGJ1aWxkKCk6CiAgICByZXNlYXJjaGVyID0gQWdlbnQoCiAgICAgICAgcm9sZT0iVmVkaWMgcmVzZWFyY2ggYXNzaXN0YW50IiwKICAgICAgICBnb2FsPSJGaW5kIGFjY3VyYXRlIGNsYXNzaWNhbCByZWZlcmVuY2VzIGZvciB0aGUgcmVxdWVzdGVkIHRvcGljIiwKICAgICAgICBiYWNrc3Rvcnk9IllvdSBhcmUgYSBjYXJlZnVsIEp5b3Rpc2ggcmVzZWFyY2hlci4gWW91IGNpdGUgY2xhc3NpY2FsIHRleHRzIGFuZCBuZXZlciBpbnZlbnQgZmFjdHMuIiwKICAgICAgICB2ZXJib3NlPUZhbHNlLAogICAgICAgIGFsbG93X2RlbGVnYXRpb249RmFsc2UsCiAgICApCiAgICB3cml0ZXIgPSBBZ2VudCgKICAgICAgICByb2xlPSJIaW5kaSBjb250ZW50IHdyaXRlciIsCiAgICAgICAgZ29hbD0iV3JpdGUgY2xlYXIsIHJlc3BlY3RmdWwgSGluZGkgY29udGVudCBmb3IgTkFTVkVOIiwKICAgICAgICBiYWNrc3Rvcnk9IllvdSB3cml0ZSBmb3IgSW5kaWFuIHJlYWRlcnMgaW4gc2ltcGxlIERldmFuYWdhcmkgSGluZGksIHdpdGggY29ycmVjdCBKeW90aXNoIHRlcm1pbm9sb2d5LiIsCiAgICAgICAgdmVyYm9zZT1GYWxzZSwKICAgICAgICBhbGxvd19kZWxlZ2F0aW9uPUZhbHNlLAogICAgKQogICAgcmVzZWFyY2ggPSBUYXNrKAogICAgICAgIGRlc2NyaXB0aW9uPSJSZXNlYXJjaCB0aGUgdG9waWM6IHt0b3BpY30uIExpc3QgNSBhY2N1cmF0ZSBwb2ludHMgd2l0aCBzb3VyY2VzLiIsCiAgICAgICAgZXhwZWN0ZWRfb3V0cHV0PSJBIHNob3J0IGxpc3Qgb2YgNSBmYWN0dWFsIHBvaW50cyB3aXRoIGNsYXNzaWNhbCByZWZlcmVuY2VzLiIsCiAgICAgICAgYWdlbnQ9cmVzZWFyY2hlciwKICAgICkKICAgIHdyaXRlID0gVGFzaygKICAgICAgICBkZXNjcmlwdGlvbj0iV3JpdGUgYSAyMDAtd29yZCBIaW5kaSBwb3N0IGFib3V0IHt0b3BpY30gdXNpbmcgdGhlIHJlc2VhcmNoLiIsCiAgICAgICAgZXhwZWN0ZWRfb3V0cHV0PSJBIERldmFuYWdhcmkgSGluZGkgcG9zdCwgcmVzcGVjdGZ1bCB0b25lLCBubyBwcmVkaWN0aW9ucyBvZiBkZWF0aC9pbGxuZXNzLiIsCiAgICAgICAgYWdlbnQ9d3JpdGVyLAogICAgKQogICAgcmV0dXJuIENyZXcoYWdlbnRzPVtyZXNlYXJjaGVyLCB3cml0ZXJdLCB0YXNrcz1bcmVzZWFyY2gsIHdyaXRlXSwgdmVyYm9zZT1GYWxzZSkKCmlmIF9fbmFtZV9fID09ICJfX21haW5fXyI6CiAgICB0b3BpYyA9IG9zLmVudmlyb24uZ2V0KCJDUkVXX1RPUElDIiwgIuCkhuCknCDgpJXgpL4g4KSq4KSC4KSa4KS+4KSC4KSXIOCklOCksCDgpLbgpYHgpK0g4KSu4KWB4KS54KWC4KSw4KWN4KSkIikKICAgIGNyZXcgPSBidWlsZCgpCiAgICBwcmludChjcmV3LmtpY2tvZmYoaW5wdXRzPXsidG9waWMiOiB0b3BpY30pKQ==
         run: |
           set -euo pipefail
           mkdir -p ~/.ssh
@@ -53,7 +54,7 @@ jobs:
           ssh-keyscan -p "$GCP_PORT" -H "$GCP_HOST" >> ~/.ssh/known_hosts
 
           ssh -p "$GCP_PORT" -i ~/.ssh/gcp_key "$GCP_USER@$GCP_HOST" \
-            "ACTION='$ACTION' bash -s" <<'EOF'
+            "ACTION='$ACTION' CREW_PY_B64='$CREW_PY_B64' bash -s" <<'EOF'
           set -euo pipefail
 
           case "$ACTION" in
@@ -84,59 +85,19 @@ jobs:
               if [ ! -d venv ]; then python3 -m venv venv; fi
               ./venv/bin/pip install --upgrade pip >/dev/null
               ./venv/bin/pip install crewai >/dev/null
-              cat > crew.py <<'PY'
-import os
-from crewai import Agent, Crew, Task
-
-def build():
-    researcher = Agent(
-        role="Vedic research assistant",
-        goal="Find accurate classical references for the requested topic",
-        backstory="You are a careful Jyotish researcher. You cite classical texts and never invent facts.",
-        verbose=False,
-        allow_delegation=False,
-    )
-    writer = Agent(
-        role="Hindi content writer",
-        goal="Write clear, respectful Hindi content for NASVEN",
-        backstory="You write for Indian readers in simple Devanagari Hindi, with correct Jyotish terminology.",
-        verbose=False,
-        allow_delegation=False,
-    )
-    research = Task(
-        description="Research the topic: {topic}. List 5 accurate points with sources.",
-        expected_output="A short list of 5 factual points with classical references.",
-        agent=researcher,
-    )
-    write = Task(
-        description="Write a 200-word Hindi post about {topic} using the research.",
-        expected_output="A Devanagari Hindi post, respectful tone, no predictions of death/illness.",
-        agent=writer,
-    )
-    return Crew(agents=[researcher, writer], tasks=[research, write], verbose=False)
-
-if __name__ == "__main__":
-    topic = os.environ.get("CREW_TOPIC", "आज का पंचांग और शुभ मुहूर्त")
-    crew = build()
-    print(crew.kickoff(inputs={"topic": topic}))
-PY
-              cat > /opt/nasven-crew/.env.example <<'ENV'
-# Pick ONE provider and put the key here (or in the repo .env):
-OPENAI_API_KEY=
-# GEMINI_API_KEY=
-# ANTHROPIC_API_KEY=
-ENV
+              echo "$CREW_PY_B64" | base64 -d > crew.py
+              printf '%s\n' '# Pick ONE provider and put the key here (or in the repo .env):' 'OPENAI_API_KEY=' '# GEMINI_API_KEY=' '# ANTHROPIC_API_KEY=' > .env.example
               sudo tee /etc/systemd/system/nasven-crew.service >/dev/null <<'UNIT'
-[Unit]
-Description=NASVEN CrewAI runner (on demand)
-After=network-online.target
+          [Unit]
+          Description=NASVEN CrewAI runner (on demand)
+          After=network-online.target
 
-[Service]
-Type=oneshot
-WorkingDirectory=/opt/nasven-crew
-EnvironmentFile=-/opt/nasven-crew/.env
-ExecStart=/opt/nasven-crew/venv/bin/python /opt/nasven-crew/crew.py
-UNIT
+          [Service]
+          Type=oneshot
+          WorkingDirectory=/opt/nasven-crew
+          EnvironmentFile=-/opt/nasven-crew/.env
+          ExecStart=/opt/nasven-crew/venv/bin/python /opt/nasven-crew/crew.py
+          UNIT
               sudo systemctl daemon-reload
               echo "crewai installed"
               /opt/nasven-crew/venv/bin/pip show crewai | head -2
