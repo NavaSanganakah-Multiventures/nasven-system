@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 
+import './globals.css';
+
 export const metadata: Metadata = {
   title: 'NASVEN Consult — सत्यापित ज्योतिषी से ऑनलाइन परामर्श',
   description:
