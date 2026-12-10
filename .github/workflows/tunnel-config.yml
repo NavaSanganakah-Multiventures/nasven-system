@@ -1,0 +1,77 @@
+name: Cloudflare Tunnel — add public hostname
+
+# Adds/refreshes a public hostname on the NASVEN tunnel via the Cloudflare
+# API (no dashboard clicking). Idempotent: the hostname entry is replaced if
+# it already exists and the catch-all 404 stays last.
+#
+# Secrets: CLOUDFLARE_API_TOKEN (Account: Cloudflare Tunnel: Edit),
+#          CLOUDFLARE_ACCOUNT_ID
+
+on:
+  workflow_dispatch:
+    inputs:
+      hostname:
+        description: 'Public hostname (e.g. livekit.nasven.com)'
+        type: string
+        default: 'livekit.nasven.com'
+      service:
+        description: 'Origin service (e.g. http://localhost:7880)'
+        type: string
+        default: 'http://localhost:7880'
+      tunnel_id:
+        description: 'Tunnel ID'
+        type: string
+        default: '731196a7-5e79-4cfe-97eb-a36c9e3091c1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tunnel-config
+  cancel-in-progress: false
+
+jobs:
+  configure:
+    name: Configure the tunnel ingress
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check secrets
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CF_TOKEN" ]; then echo "::error::CLOUDFLARE_API_TOKEN not set."; exit 1; fi
+          if [ -z "$CF_ACCOUNT" ]; then echo "::error::CLOUDFLARE_ACCOUNT_ID not set."; exit 1; fi
+
+      - name: Read + update the tunnel configuration
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HOSTNAME: ${{ inputs.hostname }}
+          SERVICE: ${{ inputs.service }}
+          TUNNEL_ID: ${{ inputs.tunnel_id }}
+        run: |
+          set -euo pipefail
+          API="https://api.cloudflare.com/client/v4"
+          AUTH="Authorization: Bearer $CF_TOKEN"
+
+          echo "== Current ingress"
+          CONFIG="$(curl -fsS -H "$AUTH" "$API/accounts/$CF_ACCOUNT/cfd_tunnel/$TUNNEL_ID/configurations")"
+          echo "$CONFIG" | jq -c '.result.config.ingress // []'
+
+          echo "== Building updated ingress for $HOSTNAME -> $SERVICE"
+          BODY="$(echo "$CONFIG" | jq -c \
+            --arg host "$HOSTNAME" --arg svc "$SERVICE" '
+            (.result.config.ingress // [])
+            | map(select(.hostname != $host and .service != "http_status:404"))
+            + [{ "hostname": $host, "service": $svc }]
+            + [{ "service": "http_status:404" }]
+            | { config: { ingress: . } }')"
+          echo "$BODY" | jq -c '.config.ingress'
+
+          echo "== PUT configuration"
+          RESULT="$(curl -sS -X PUT -H "$AUTH" -H 'Content-Type: application/json' \
+            --data "$BODY" "$API/accounts/$CF_ACCOUNT/cfd_tunnel/$TUNNEL_ID/configurations")"
+          echo "$RESULT" | jq -c '{success, errors}'
+          echo "$RESULT" | jq -e '.success == true' >/dev/null
