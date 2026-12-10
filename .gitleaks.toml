@@ -63,6 +63,11 @@ paths = [
   '''docs/auth\.md$''',
   '''backend/docs/integrations\.md$''',
   '''backend/tests/test-worker-deploy-secrets\.ts$''',
+  # Historical fixture in the retired online app: a sample consultation id
+  # (`CONS-2026-XYZ789`), not a credential. The file is gone from the tree but
+  # the commit that added it stays in history, so a full-history scan needs
+  # this path allowlist.
+  '''flutter/astrology-app/test/store_screenshots_test\.dart$''',
 ]
 
 # Test fixtures and mocks that look like credentials on purpose.
