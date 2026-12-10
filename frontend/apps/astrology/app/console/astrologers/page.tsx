@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -50,7 +50,7 @@ export default function ManageAstrologersPage() {
         setItems(res.data.astrologers);
         setError('');
       } else {
-        setError(res.error?.message || 'ज्योतिषी सूची लोड नहीं हो सकी।');
+        setError(res.error?.message || 'à¤œà¥à¤¯à¥‹à¤¤à¤¿à¤·à¥€ à¤¸à¥‚à¤šà¥€ à¤²à¥‹à¤¡ à¤¨à¤¹à¥€à¤‚ à¤¹à¥‹ à¤¸à¤•à¥€à¥¤');
       }
     });
     return () => {
@@ -68,14 +68,14 @@ export default function ManageAstrologersPage() {
     if (res.success && res.data?.astrologer) {
       setItems((prev) => prev.map((row) => (row.id === id ? res.data!.astrologer : row)));
     } else {
-      setError(res.error?.message || 'अपडेट विफल रहा।');
+      setError(res.error?.message || 'à¤…à¤ªà¤¡à¥‡à¤Ÿ à¤µà¤¿à¤«à¤² à¤°à¤¹à¤¾à¥¤');
     }
   };
 
   if (isLoggingOut) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-14 text-center">
-        <p className="text-sm text-slate-300">लॉगआउट हो रहा है…</p>
+        <p className="text-sm text-slate-300">à¤²à¥‰à¤—à¤†à¤‰à¤Ÿ à¤¹à¥‹ à¤°à¤¹à¤¾ à¤¹à¥ˆâ€¦</p>
       </main>
     );
   }
@@ -83,7 +83,7 @@ export default function ManageAstrologersPage() {
   if (!authSettled || (isLoggedIn && !gateChecked)) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-14 text-center">
-        <p className="text-sm text-slate-400">लोड हो रहा है…</p>
+        <p className="text-sm text-slate-400">à¤²à¥‹à¤¡ à¤¹à¥‹ à¤°à¤¹à¤¾ à¤¹à¥ˆâ€¦</p>
       </main>
     );
   }
@@ -93,18 +93,18 @@ export default function ManageAstrologersPage() {
       <main className="mx-auto max-w-3xl px-4 py-14 text-center">
         <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-amber-400" />
         <h1 className="text-xl font-bold text-white">
-          {isLoggedIn ? 'यह पृष्ठ केवल मुख्य एडमिन के लिए है' : 'सुपरएडमिन लॉगिन आवश्यक है'}
+          {isLoggedIn ? 'à¤¯à¤¹ à¤ªà¥ƒà¤·à¥à¤  à¤•à¥‡à¤µà¤² à¤®à¥à¤–à¥à¤¯ à¤à¤¡à¤®à¤¿à¤¨ à¤•à¥‡ à¤²à¤¿à¤ à¤¹à¥ˆ' : 'à¤¸à¥à¤ªà¤°à¤à¤¡à¤®à¤¿à¤¨ à¤²à¥‰à¤—à¤¿à¤¨ à¤†à¤µà¤¶à¥à¤¯à¤• à¤¹à¥ˆ'}
         </h1>
         <p className="mt-2 text-sm text-slate-400">
           {isLoggedIn
-            ? 'ज्योतिषी सत्यापन का अधिकार केवल सुपरएडमिन के पास है।'
-            : 'कृपया पहले मास्टर एडमिन खाते से लॉगिन करें।'}
+            ? 'à¤œà¥à¤¯à¥‹à¤¤à¤¿à¤·à¥€ à¤¸à¤¤à¥à¤¯à¤¾à¤ªà¤¨ à¤•à¤¾ à¤…à¤§à¤¿à¤•à¤¾à¤° à¤•à¥‡à¤µà¤² à¤¸à¥à¤ªà¤°à¤à¤¡à¤®à¤¿à¤¨ à¤•à¥‡ à¤ªà¤¾à¤¸ à¤¹à¥ˆà¥¤'
+            : 'à¤•à¥ƒà¤ªà¤¯à¤¾ à¤ªà¤¹à¤²à¥‡ à¤®à¤¾à¤¸à¥à¤Ÿà¤° à¤à¤¡à¤®à¤¿à¤¨ à¤–à¤¾à¤¤à¥‡ à¤¸à¥‡ à¤²à¥‰à¤—à¤¿à¤¨ à¤•à¤°à¥‡à¤‚à¥¤'}
         </p>
         <Link
-          href={isLoggedIn ? '/consult/manage' : '/login?next=/consult/manage/astrologers'}
+          href={isLoggedIn ? '/console' : '/login?next=/console/astrologers'}
           className="mt-5 inline-block rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-black"
         >
-          {isLoggedIn ? 'अपॉइंटमेंट प्रबंधन' : 'लॉगिन करें'}
+          {isLoggedIn ? 'à¤…à¤ªà¥‰à¤‡à¤‚à¤Ÿà¤®à¥‡à¤‚à¤Ÿ à¤ªà¥à¤°à¤¬à¤‚à¤§à¤¨' : 'à¤²à¥‰à¤—à¤¿à¤¨ à¤•à¤°à¥‡à¤‚'}
         </Link>
       </main>
     );
@@ -114,18 +114,18 @@ export default function ManageAstrologersPage() {
     <main className="mx-auto max-w-6xl px-4 py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link href="/consult/manage" className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-amber-300">
-            <ArrowLeft className="h-3.5 w-3.5" /> अपॉइंटमेंट प्रबंधन
+          <Link href="/console" className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-amber-300">
+            <ArrowLeft className="h-3.5 w-3.5" /> à¤…à¤ªà¥‰à¤‡à¤‚à¤Ÿà¤®à¥‡à¤‚à¤Ÿ à¤ªà¥à¤°à¤¬à¤‚à¤§à¤¨
           </Link>
-          <h1 className="mt-1 text-2xl font-bold text-white">ज्योतिषी सत्यापन (Admin)</h1>
-          <p className="text-xs text-slate-400">KYC सत्यापन, कमीशन और सक्रियता प्रबंधित करें।</p>
+          <h1 className="mt-1 text-2xl font-bold text-white">à¤œà¥à¤¯à¥‹à¤¤à¤¿à¤·à¥€ à¤¸à¤¤à¥à¤¯à¤¾à¤ªà¤¨ (Admin)</h1>
+          <p className="text-xs text-slate-400">KYC à¤¸à¤¤à¥à¤¯à¤¾à¤ªà¤¨, à¤•à¤®à¥€à¤¶à¤¨ à¤”à¤° à¤¸à¤•à¥à¤°à¤¿à¤¯à¤¤à¤¾ à¤ªà¥à¤°à¤¬à¤‚à¤§à¤¿à¤¤ à¤•à¤°à¥‡à¤‚à¥¤</p>
         </div>
         <button
           type="button"
           onClick={() => setReloadKey((n) => n + 1)}
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:text-white"
         >
-          <RefreshCw className="h-3.5 w-3.5" /> रीफ्रेश
+          <RefreshCw className="h-3.5 w-3.5" /> à¤°à¥€à¤«à¥à¤°à¥‡à¤¶
         </button>
       </div>
 
@@ -145,9 +145,9 @@ export default function ManageAstrologersPage() {
       </div>
 
       {error && <p className="rounded-lg border border-red-500/30 bg-red-950/20 p-3 text-xs text-red-300">{error}</p>}
-      {loading && <p className="text-sm text-slate-400">लोड हो रहा है…</p>}
+      {loading && <p className="text-sm text-slate-400">à¤²à¥‹à¤¡ à¤¹à¥‹ à¤°à¤¹à¤¾ à¤¹à¥ˆâ€¦</p>}
       {!loading && items.length === 0 && !error && (
-        <p className="text-sm text-slate-400">इस श्रेणी में कोई ज्योतिषी नहीं है।</p>
+        <p className="text-sm text-slate-400">à¤‡à¤¸ à¤¶à¥à¤°à¥‡à¤£à¥€ à¤®à¥‡à¤‚ à¤•à¥‹à¤ˆ à¤œà¥à¤¯à¥‹à¤¤à¤¿à¤·à¥€ à¤¨à¤¹à¥€à¤‚ à¤¹à¥ˆà¥¤</p>
       )}
 
       <div className="space-y-3">
@@ -157,11 +157,11 @@ export default function ManageAstrologersPage() {
               <div>
                 <span className="text-sm font-semibold text-white">{astrologer.display_name}</span>
                 <span className="ml-2 text-slate-400">
-                  {astrologer.experience_years} वर्ष • {astrologer.languages.join(', ')}
+                  {astrologer.experience_years} à¤µà¤°à¥à¤· â€¢ {astrologer.languages.join(', ')}
                 </span>
               </div>
               <span className="rounded-full bg-slate-800 px-2.5 py-0.5 font-semibold text-white">
-                {astrologer.kyc_status} • {astrologer.is_active ? 'ACTIVE' : 'INACTIVE'}
+                {astrologer.kyc_status} â€¢ {astrologer.is_active ? 'ACTIVE' : 'INACTIVE'}
               </span>
             </div>
 
@@ -169,7 +169,7 @@ export default function ManageAstrologersPage() {
 
             <div className="flex flex-wrap items-end gap-2">
               <label className="block">
-                <span className="mb-1 block text-[10px] text-slate-400">कमीशन %</span>
+                <span className="mb-1 block text-[10px] text-slate-400">à¤•à¤®à¥€à¤¶à¤¨ %</span>
                 <input
                   type="number"
                   min={0}
@@ -191,7 +191,7 @@ export default function ManageAstrologersPage() {
                 }
                 className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 font-semibold text-white hover:border-amber-500 disabled:opacity-50"
               >
-                कमीशन सहेजें
+                à¤•à¤®à¥€à¤¶à¤¨ à¤¸à¤¹à¥‡à¤œà¥‡à¤‚
               </button>
 
               <button
@@ -200,7 +200,7 @@ export default function ManageAstrologersPage() {
                 onClick={() => void apply(astrologer.id, { kycStatus: 'VERIFIED' })}
                 className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 font-semibold text-emerald-300 disabled:opacity-50"
               >
-                <CheckCircle2 className="h-3.5 w-3.5" /> सत्यापित करें
+                <CheckCircle2 className="h-3.5 w-3.5" /> à¤¸à¤¤à¥à¤¯à¤¾à¤ªà¤¿à¤¤ à¤•à¤°à¥‡à¤‚
               </button>
               <button
                 type="button"
@@ -208,7 +208,7 @@ export default function ManageAstrologersPage() {
                 onClick={() => void apply(astrologer.id, { kycStatus: 'REJECTED' })}
                 className="inline-flex items-center gap-1 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 font-semibold text-red-300 disabled:opacity-50"
               >
-                <XCircle className="h-3.5 w-3.5" /> अस्वीकार करें
+                <XCircle className="h-3.5 w-3.5" /> à¤…à¤¸à¥à¤µà¥€à¤•à¤¾à¤° à¤•à¤°à¥‡à¤‚
               </button>
               <button
                 type="button"
@@ -216,7 +216,7 @@ export default function ManageAstrologersPage() {
                 onClick={() => void apply(astrologer.id, { isActive: !astrologer.is_active })}
                 className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 font-semibold text-white hover:border-amber-500 disabled:opacity-50"
               >
-                {astrologer.is_active ? 'निष्क्रिय करें' : 'सक्रिय करें'}
+                {astrologer.is_active ? 'à¤¨à¤¿à¤·à¥à¤•à¥à¤°à¤¿à¤¯ à¤•à¤°à¥‡à¤‚' : 'à¤¸à¤•à¥à¤°à¤¿à¤¯ à¤•à¤°à¥‡à¤‚'}
               </button>
             </div>
           </div>

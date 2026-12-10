@@ -5,7 +5,7 @@
  * 100% Pure PostgreSQL, Zero Vendor Lock-in, Dynamic VPS & AppSail Port Bindings.
  */
 
-import { Hono } from 'hono';
+import { Hono, type Context, type Next } from 'hono';
 import { corsMiddleware } from './middlewares/cors.middleware';
 import { observabilityMiddleware } from './middlewares/observability.middleware';
 import { metricsHandler } from './core/observability/metrics.handler';
@@ -37,6 +37,28 @@ export const app = new Hono();
 // Global Middlewares
 app.use('*', corsMiddleware);
 app.use('*', apiRateLimitMiddleware);
+// Rule 23: every admin/console API path carries X-Robots-Tag noindex so
+// search engines never cache it, and browsers cannot frame/embed it.
+app.use(
+  '*',
+  async (c: Context, next: Next) => {
+    const path = c.req.path;
+    if (
+      path.startsWith('/api/v1/admin') ||
+      path.startsWith('/api/v1/console') ||
+      path.startsWith('/api/v1/system') ||
+      path.startsWith('/api/v1/hosting') ||
+      path.startsWith('/api/v1/settings') ||
+      path.includes('/admin/') ||
+      path.includes('/console/')
+    ) {
+      c.header('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+      c.header('X-Frame-Options', 'DENY');
+      c.header('Referrer-Policy', 'no-referrer');
+    }
+    await next();
+  }
+);
 app.use('*', async (c, next) => {
   await next();
   c.header('X-Content-Type-Options', 'nosniff');

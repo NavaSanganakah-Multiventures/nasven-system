@@ -1,10 +1,10 @@
-# Astrology Jyotish API Documentation
+﻿# Astrology Jyotish API Documentation
 
 **Base URL:** `https://api.nasven.com/api/v1/astrology`  
-**Brand:** NASVEN — Vedic Jyotish & Ephemeris Engine  
+**Brand:** NASVEN â€” Vedic Jyotish & Ephemeris Engine  
 **Origin:** Rewritten from `NavaSanganakah-Multiventures/astrology-api` per NASVEN rules.  
 **SSO Integration:** Unified Single Sign-On across the retained `*.nasven.com` applications (`astrology.nasven.com`, `admin.nasven.com`, `account.nasven.com`, `www.nasven.com`).  
-**Constitutional Rule 02.5:** Universal Identity & Single User Table Law — All accounts reside strictly in `users`. Obsolete `astrology_users` dropped via Migration `0020`.
+**Constitutional Rule 02.5:** Universal Identity & Single User Table Law â€” All accounts reside strictly in `users`. Obsolete `astrology_users` dropped via Migration `0020`.
 
 All calculation endpoints support:
 - **Dashboard & Cross-App Portal:** `Authorization: Bearer <access_token>` header (or cross-domain SSO cookie). Attributed as `source: 'dashboard'` and consumes the user's monthly `dashboard_limit` (100 calculations/month on Free tier). Also supports optional explicit header `x-nasven-source: dashboard`.
@@ -32,10 +32,10 @@ Astrology accounts are 100% harmonized with the central `users` table:
 2. **Instant Cross-Portal Zero-Click SSO:**
    - Any user registered via Central Auth (`account.nasven.com`, `/api/v1/auth/*`) is automatically provisioned with an active `astrology_api_keys` row and default `'free'` plan tier.
    - Cross-subdomain cookie `nasven_access_token` (`Domain=.nasven.com`) enables seamless login across `account.nasven.com` and `astrology.nasven.com` without re-entering credentials.
-3. **One Central Auth Gateway (Rule 02 §5.3):**
+3. **One Central Auth Gateway (Rule 02 Â§5.3):**
    - Registration, login, refresh, logout and session verification exist **only** at `POST/GET /api/v1/auth/*` (`register`, `login`, `refresh`, `logout`, `me`).
    - The astrology module has **no** `/astrology/auth/*` routes. It never grows a second auth system; `GET /api/v1/astrology/profile` only reads the module's extension data (plan, API key, usage) after the shared session guard has verified the identity.
-   - Central registration automatically provisions an `astrology_api_keys` row (SHA-256 digest + last4 only, migration `0064` — plaintext keys are never stored or returned at registration). The owner reveals a usable key exactly once via `POST /api/v1/astrology/profile/api-key/regenerate`, which also rotates: the previous key stops working immediately. `GET /profile` returns `api_key: null` plus `api_key_last4` for masked display.
+   - Central registration automatically provisions an `astrology_api_keys` row (SHA-256 digest + last4 only, migration `0064` â€” plaintext keys are never stored or returned at registration). The owner reveals a usable key exactly once via `POST /api/v1/astrology/profile/api-key/regenerate`, which also rotates: the previous key stops working immediately. `GET /profile` returns `api_key: null` plus `api_key_last4` for masked display.
 
 ### `POST /api/v1/auth/register`
 - **Headers:** `Content-Type: application/json`
@@ -77,13 +77,13 @@ Astrology accounts are 100% harmonized with the central `users` table:
   ```
   The website must ask for the emailed code and call
   `POST /api/v1/auth/2fa/verify` with `{ twoFactorToken, code }`; only that
-  response contains `tokens`. A challenge is **not** a login — treating it as
+  response contains `tokens`. A challenge is **not** a login â€” treating it as
   one leaves the visitor on a protected page without a session.
 
 ### `GET /api/v1/astrology/profile`
 - **Headers:** `Authorization: Bearer <access_token>`
 - **Status:** `200 OK`
-- **Note:** Not an auth route — it returns the astrology extension profile for the identity verified by the central session guard.
+- **Note:** Not an auth route â€” it returns the astrology extension profile for the identity verified by the central session guard.
 - **Response:**
   ```json
   {
@@ -175,17 +175,17 @@ The NASVEN astrology engine supports classical Vedic astronomical frameworks wit
 ### 1. Supported Ayanamsha Systems (`ayanamsa`)
 | Key | System Name | Classical Standard / Baseline | Approx Value (2026) |
 |---|---|---|---|
-| `LAHIRI` (default) | Chitra Paksha (N.C. Lahiri) | Indian Astronomical Ephemeris Standard (Spica at 180° / Libra 0°) | 24° 13' 15" (~24.221°) |
-| `RAMAN` | B.V. Raman | Sri B.V. Raman classical ephemeris | 22° 46' 08" (~22.769°) |
-| `KP` | Krishnamurti Padhdhati (KP) | K.S. Krishnamurti stellar system | 24° 08' 35" (~24.143°) |
-| `YUKTESHWAR` | Sri Yukteshwar | Holy Science (Kaivalya Darsanam) equinoctial model | 21° 27' 07" (~21.452°) |
-| `TRUE_CHITRA` | True Chitra Paksha | Real-time observation of Spica (Alpha Virginis) | ~24.234° |
-| `SURYA_SIDDHANTA` | Surya Siddhanta | Traditional canonical Surya Siddhanta rate | ~23.865° |
-| `SAYANA` | Sayana / Tropical | Western Tropical zodiac (Ayanamsha = 0.0°) | 0° 00' 00" (0.000°) |
+| `LAHIRI` (default) | Chitra Paksha (N.C. Lahiri) | Indian Astronomical Ephemeris Standard (Spica at 180Â° / Libra 0Â°) | 24Â° 13' 15" (~24.221Â°) |
+| `RAMAN` | B.V. Raman | Sri B.V. Raman classical ephemeris | 22Â° 46' 08" (~22.769Â°) |
+| `KP` | Krishnamurti Padhdhati (KP) | K.S. Krishnamurti stellar system | 24Â° 08' 35" (~24.143Â°) |
+| `YUKTESHWAR` | Sri Yukteshwar | Holy Science (Kaivalya Darsanam) equinoctial model | 21Â° 27' 07" (~21.452Â°) |
+| `TRUE_CHITRA` | True Chitra Paksha | Real-time observation of Spica (Alpha Virginis) | ~24.234Â° |
+| `SURYA_SIDDHANTA` | Surya Siddhanta | Traditional canonical Surya Siddhanta rate | ~23.865Â° |
+| `SAYANA` | Sayana / Tropical | Western Tropical zodiac (Ayanamsha = 0.0Â°) | 0Â° 00' 00" (0.000Â°) |
 
 ### 2. Observer Coordinate Frames (`observerType` / `calculationMode`)
 - **`geocentric` (Recommended Default):** Calculations originate from the center of Earth. This is the classical Brihat Parashara Hora Shastra (BPHS) standard across traditional Vedic astrology.
-- **`topocentric`:** Calculations incorporate local observer coordinates, altitude, and diurnal parallax. Moon positions shift by up to ~1.0° relative to geocentric coordinates due to the Moon's proximity to Earth.
+- **`topocentric`:** Calculations incorporate local observer coordinates, altitude, and diurnal parallax. Moon positions shift by up to ~1.0Â° relative to geocentric coordinates due to the Moon's proximity to Earth.
 
 ---
 
@@ -219,7 +219,7 @@ The NASVEN astrology engine supports classical Vedic astronomical frameworks wit
         "name": "Lahiri (Chitra Paksha)",
         "key": "LAHIRI",
         "value": 23.7314,
-        "formatted": "23° 43' 53\""
+        "formatted": "23Â° 43' 53\""
       },
       "calculationMode": "geocentric",
       "lagna": {
@@ -262,11 +262,11 @@ The NASVEN astrology engine supports classical Vedic astronomical frameworks wit
       "totalYogasFound": 3,
       "yogas": [
         {
-          "name": "बुधादित्य योग (Budhaditya Yoga)",
+          "name": "à¤¬à¥à¤§à¤¾à¤¦à¤¿à¤¤à¥à¤¯ à¤¯à¥‹à¤— (Budhaditya Yoga)",
           "category": "Raja",
           "planets": ["Sun", "Mercury"],
-          "description": "सूर्य और बुध एक ही राशि में स्थित हैं।",
-          "fruits": "प्रखर प्रशासनिक क्षमता, बौद्धिक वर्चस्व व सम्मान।",
+          "description": "à¤¸à¥‚à¤°à¥à¤¯ à¤”à¤° à¤¬à¥à¤§ à¤à¤• à¤¹à¥€ à¤°à¤¾à¤¶à¤¿ à¤®à¥‡à¤‚ à¤¸à¥à¤¥à¤¿à¤¤ à¤¹à¥ˆà¤‚à¥¤",
+          "fruits": "à¤ªà¥à¤°à¤–à¤° à¤ªà¥à¤°à¤¶à¤¾à¤¸à¤¨à¤¿à¤• à¤•à¥à¤·à¤®à¤¤à¤¾, à¤¬à¥Œà¤¦à¥à¤§à¤¿à¤• à¤µà¤°à¥à¤šà¤¸à¥à¤µ à¤µ à¤¸à¤®à¥à¤®à¤¾à¤¨à¥¤",
           "strength": "High"
         }
       ]
@@ -286,18 +286,18 @@ The NASVEN astrology engine supports classical Vedic astronomical frameworks wit
       "manglik": {
         "hasManglik": false,
         "severity": "None",
-        "pariharas": ["मेष राशि में लग्नस्थ मंगल होने से दोष निरस्त होता है।"],
-        "effectiveConclusion": "यद्यपि मंगल भाव स्थिति से मांगलिक लक्षण हैं, परंतु परिहार लागू होने से प्रभाव क्षीण है।"
+        "pariharas": ["à¤®à¥‡à¤· à¤°à¤¾à¤¶à¤¿ à¤®à¥‡à¤‚ à¤²à¤—à¥à¤¨à¤¸à¥à¤¥ à¤®à¤‚à¤—à¤² à¤¹à¥‹à¤¨à¥‡ à¤¸à¥‡ à¤¦à¥‹à¤· à¤¨à¤¿à¤°à¤¸à¥à¤¤ à¤¹à¥‹à¤¤à¤¾ à¤¹à¥ˆà¥¤"],
+        "effectiveConclusion": "à¤¯à¤¦à¥à¤¯à¤ªà¤¿ à¤®à¤‚à¤—à¤² à¤­à¤¾à¤µ à¤¸à¥à¤¥à¤¿à¤¤à¤¿ à¤¸à¥‡ à¤®à¤¾à¤‚à¤—à¤²à¤¿à¤• à¤²à¤•à¥à¤·à¤£ à¤¹à¥ˆà¤‚, à¤ªà¤°à¤‚à¤¤à¥ à¤ªà¤°à¤¿à¤¹à¤¾à¤° à¤²à¤¾à¤—à¥‚ à¤¹à¥‹à¤¨à¥‡ à¤¸à¥‡ à¤ªà¥à¤°à¤­à¤¾à¤µ à¤•à¥à¤·à¥€à¤£ à¤¹à¥ˆà¥¤"
       },
       "kaalSarp": {
         "hasKaalSarp": false,
         "type": "None",
         "category": "None",
-        "description": "ग्रह संतुलित रूप से वितरित हैं।",
-        "remedy": "शुभ।"
+        "description": "à¤—à¥à¤°à¤¹ à¤¸à¤‚à¤¤à¥à¤²à¤¿à¤¤ à¤°à¥‚à¤ª à¤¸à¥‡ à¤µà¤¿à¤¤à¤°à¤¿à¤¤ à¤¹à¥ˆà¤‚à¥¤",
+        "remedy": "à¤¶à¥à¤­à¥¤"
       },
       "generalDoshas": {
-        "kemdruma": { "hasDosha": false, "isCancelled": true, "note": "केंद्र में शुभ ग्रह होने से परिहार हो गया।" }
+        "kemdruma": { "hasDosha": false, "isCancelled": true, "note": "à¤•à¥‡à¤‚à¤¦à¥à¤° à¤®à¥‡à¤‚ à¤¶à¥à¤­ à¤—à¥à¤°à¤¹ à¤¹à¥‹à¤¨à¥‡ à¤¸à¥‡ à¤ªà¤°à¤¿à¤¹à¤¾à¤° à¤¹à¥‹ à¤—à¤¯à¤¾à¥¤" }
       }
     }
   }
@@ -316,18 +316,18 @@ The NASVEN astrology engine supports classical Vedic astronomical frameworks wit
       "karakas": [
         {
           "code": "AK",
-          "nameHindi": "आत्मकारक",
+          "nameHindi": "à¤†à¤¤à¥à¤®à¤•à¤¾à¤°à¤•",
           "nameEn": "Atmakaraka",
           "planet": "JUPITER",
           "degreeInSign": 28.45,
-          "signName": "मिथुन",
-          "significance": "आत्मा, जीवन लक्ष्य, सर्वोच्च आध्यात्मिक मार्गदर्शक"
+          "signName": "à¤®à¤¿à¤¥à¥à¤¨",
+          "significance": "à¤†à¤¤à¥à¤®à¤¾, à¤œà¥€à¤µà¤¨ à¤²à¤•à¥à¤·à¥à¤¯, à¤¸à¤°à¥à¤µà¥‹à¤šà¥à¤š à¤†à¤§à¥à¤¯à¤¾à¤¤à¥à¤®à¤¿à¤• à¤®à¤¾à¤°à¥à¤—à¤¦à¤°à¥à¤¶à¤•"
         }
       ],
-      "karakamsha": { "signIndex": 9, "signName": "धनु", "navamshaPada": 9 },
+      "karakamsha": { "signIndex": 9, "signName": "à¤§à¤¨à¥", "navamshaPada": 9 },
       "arudhaPadas": [
-        { "house": 1, "code": "AL", "name": "आरूढ़ लग्न (Arudha Lagna)", "signName": "मकर", "signLord": "शनि" },
-        { "house": 12, "code": "UL", "name": "उपपद लग्न (Upapada Lagna)", "signName": "कन्या", "signLord": "बुध" }
+        { "house": 1, "code": "AL", "name": "à¤†à¤°à¥‚à¤¢à¤¼ à¤²à¤—à¥à¤¨ (Arudha Lagna)", "signName": "à¤®à¤•à¤°", "signLord": "à¤¶à¤¨à¤¿" },
+        { "house": 12, "code": "UL", "name": "à¤‰à¤ªà¤ªà¤¦ à¤²à¤—à¥à¤¨ (Upapada Lagna)", "signName": "à¤•à¤¨à¥à¤¯à¤¾", "signLord": "à¤¬à¥à¤§" }
       ]
     }
   }
@@ -377,22 +377,22 @@ The NASVEN astrology engine supports classical Vedic astronomical frameworks wit
     "success": true,
     "data": {
       "natalMoonRashi": 11,
-      "natalMoonRashiName": "कुंभ",
+      "natalMoonRashiName": "à¤•à¥à¤‚à¤­",
       "birthYear": 1990,
       "currentStatus": {
         "isUnderSadeSati": true,
         "isUnderDhaiya": false,
-        "statusText": "जातक पर वर्तमान में शनि साढ़े साती का द्वितीय चरण (शिखर) चल रहा है।",
-        "currentPhase": "द्वितीय चरण (Peak / शिखर)",
-        "recommendations": ["प्रतिदिन हनुमान चालीसा का पाठ करें।", "शनिवार को पीपल में दीपक लगाएं।"]
+        "statusText": "à¤œà¤¾à¤¤à¤• à¤ªà¤° à¤µà¤°à¥à¤¤à¤®à¤¾à¤¨ à¤®à¥‡à¤‚ à¤¶à¤¨à¤¿ à¤¸à¤¾à¤¢à¤¼à¥‡ à¤¸à¤¾à¤¤à¥€ à¤•à¤¾ à¤¦à¥à¤µà¤¿à¤¤à¥€à¤¯ à¤šà¤°à¤£ (à¤¶à¤¿à¤–à¤°) à¤šà¤² à¤°à¤¹à¤¾ à¤¹à¥ˆà¥¤",
+        "currentPhase": "à¤¦à¥à¤µà¤¿à¤¤à¥€à¤¯ à¤šà¤°à¤£ (Peak / à¤¶à¤¿à¤–à¤°)",
+        "recommendations": ["à¤ªà¥à¤°à¤¤à¤¿à¤¦à¤¿à¤¨ à¤¹à¤¨à¥à¤®à¤¾à¤¨ à¤šà¤¾à¤²à¥€à¤¸à¤¾ à¤•à¤¾ à¤ªà¤¾à¤  à¤•à¤°à¥‡à¤‚à¥¤", "à¤¶à¤¨à¤¿à¤µà¤¾à¤° à¤•à¥‹ à¤ªà¥€à¤ªà¤² à¤®à¥‡à¤‚ à¤¦à¥€à¤ªà¤• à¤²à¤—à¤¾à¤à¤‚à¥¤"]
       },
       "lifecycleCycles": [
         {
           "cycleNumber": 1,
-          "cycleName": "प्रथम चक्र (बाल्यावस्था/युवावस्था)",
+          "cycleName": "à¤ªà¥à¤°à¤¥à¤® à¤šà¤•à¥à¤° (à¤¬à¤¾à¤²à¥à¤¯à¤¾à¤µà¤¸à¥à¤¥à¤¾/à¤¯à¥à¤µà¤¾à¤µà¤¸à¥à¤¥à¤¾)",
           "phases": [
-            { "phaseName": "प्रथम चरण (उदय / Rising Phase)", "signName": "मकर", "approxStartYear": 2020, "approxEndYear": 2023 },
-            { "phaseName": "द्वितीय चरण (शिखर / Peak Phase)", "signName": "कुंभ", "approxStartYear": 2023, "approxEndYear": 2025 }
+            { "phaseName": "à¤ªà¥à¤°à¤¥à¤® à¤šà¤°à¤£ (à¤‰à¤¦à¤¯ / Rising Phase)", "signName": "à¤®à¤•à¤°", "approxStartYear": 2020, "approxEndYear": 2023 },
+            { "phaseName": "à¤¦à¥à¤µà¤¿à¤¤à¥€à¤¯ à¤šà¤°à¤£ (à¤¶à¤¿à¤–à¤° / Peak Phase)", "signName": "à¤•à¥à¤‚à¤­", "approxStartYear": 2023, "approxEndYear": 2025 }
           ]
         }
       ]
@@ -413,8 +413,8 @@ The NASVEN astrology engine supports classical Vedic astronomical frameworks wit
       "sunrise": "2026-11-04T01:06:00.000Z",
       "sunset": "2026-11-04T12:02:00.000Z",
       "dayChoghadiya": [
-        { "name": "लाभ (लाभप्रद)", "type": "Labh", "ruler": "Mercury", "isAuspicious": true, "startTime": "...", "endTime": "..." },
-        { "name": "अमृत (सर्वोत्तम)", "type": "Amrit", "ruler": "Moon", "isAuspicious": true, "startTime": "...", "endTime": "..." }
+        { "name": "à¤²à¤¾à¤­ (à¤²à¤¾à¤­à¤ªà¥à¤°à¤¦)", "type": "Labh", "ruler": "Mercury", "isAuspicious": true, "startTime": "...", "endTime": "..." },
+        { "name": "à¤…à¤®à¥ƒà¤¤ (à¤¸à¤°à¥à¤µà¥‹à¤¤à¥à¤¤à¤®)", "type": "Amrit", "ruler": "Moon", "isAuspicious": true, "startTime": "...", "endTime": "..." }
       ]
     }
   }
@@ -452,7 +452,7 @@ The NASVEN astrology engine supports classical Vedic astronomical frameworks wit
       "tob": "14:30",
       "place": "Biaora, Rajgarh, MP",
       "lagnaRashi": 6,
-      "ayanamsa": { "name": "Lahiri (Chitra Paksha)", "key": "LAHIRI", "value": 23.7314, "formatted": "23° 43' 53\"" },
+      "ayanamsa": { "name": "Lahiri (Chitra Paksha)", "key": "LAHIRI", "value": 23.7314, "formatted": "23Â° 43' 53\"" },
       "calculationMode": "geocentric",
       "planets": { ... },
       "yogas": [ ... ],
@@ -506,7 +506,7 @@ The NASVEN astrology engine supports classical Vedic astronomical frameworks wit
 - **PDF Generation Specifications:**
   - Standard Vedic Janma Kundli layout with company branding (**NAVASANGANAKAH MULTIVENTURES / NASVEN**).
   - Prominently displays selected Ayanamsa name & degrees along with Calculation Frame (`Geocentric` vs `Topocentric`).
-  - High-precision North Indian Diamond Kundli Chart (लग्न कुण्डली चक्र) diagram with 12 houses and planetary placements.
+  - High-precision North Indian Diamond Kundli Chart (à¤²à¤—à¥à¤¨ à¤•à¥à¤£à¥à¤¡à¤²à¥€ à¤šà¤•à¥à¤°) diagram with 12 houses and planetary placements.
   - Planetary Nirayana degrees, Signs, Nakshatras, and Houses table.
   - Classical Parashari Yogas, Manglik/Kaal Sarp analytical markers, and ethical self-study lifestyle framing (zero gemstone remedies per Rule 20).
   - Automatically indexed in PostgreSQL `media_files` table, streamable via UUID (`/api/v1/storage/public/:outputFileId`) or filename (`/api/v1/storage/public/:filename`).
@@ -553,9 +553,9 @@ Astrology endpoints can be called from browser frontend single-page apps (`astro
 
 Allows both unauthenticated visitors (guests) and signed-in portal users to book Vedic astrology consultations, stores client contact and birth details directly on `astrology_appointments` (Phase D1: no `crm_contacts` read or write), supports optional Razorpay payment for paid consultation tiers, and provides Superadmin appointment management.
 
-**Status (`Rule 06 §4.5`):** IMPLEMENTED — the consultation flow is Neon PostgreSQL only (Hyperdrive on Workers, local PostgreSQL on the VPS) and has no Cloudflare D1 dependency.
+**Status (`Rule 06 Â§4.5`):** IMPLEMENTED â€” the consultation flow is Neon PostgreSQL only (Hyperdrive on Workers, local PostgreSQL on the VPS) and has no Cloudflare D1 dependency.
 
-**One shared appointment database (migration `0063`):** both `astrology.nasven.com` and the Acharya PDT site (`www.acharypdt.com`) book into `astrology_appointments`. The origin site is recorded in `source_channel` (`astrology` by default, `acharypdt` when the Acharya site sends `sourceChannel: "acharypdt"`), so the superadmin queue at `/consult/manage` shows both sites' requests with an origin badge and slot conflicts are resolved against one calendar. Unknown channels are refused (`400 INVALID_SOURCE_CHANNEL`). The Acharya site's former local SQLite server (`acharya.db`) is retired; CORS allows `acharypdt.com` origins for this API.
+**One shared appointment database (migration `0063`):** both `astrology.nasven.com` and the Acharya PDT site (`www.acharypdt.com`) book into `astrology_appointments`. The origin site is recorded in `source_channel` (`astrology` by default, `acharypdt` when the Acharya site sends `sourceChannel: "acharypdt"`), so the superadmin queue at `/console` shows both sites' requests with an origin badge and slot conflicts are resolved against one calendar. Unknown channels are refused (`400 INVALID_SOURCE_CHANNEL`). The Acharya site's former local SQLite server (`acharya.db`) is retired; CORS allows `acharypdt.com` origins for this API.
 
 ### `GET /consultations/services`
 - **Auth:** Public
@@ -568,7 +568,7 @@ Allows both unauthenticated visitors (guests) and signed-in portal users to book
         {
           "id": "uuid",
           "slug": "initial-callback",
-          "title": "प्रारंभिक परामर्श अनुरोध (निःशुल्क)",
+          "title": "à¤ªà¥à¤°à¤¾à¤°à¤‚à¤­à¤¿à¤• à¤ªà¤°à¤¾à¤®à¤°à¥à¤¶ à¤…à¤¨à¥à¤°à¥‹à¤§ (à¤¨à¤¿à¤ƒà¤¶à¥à¤²à¥à¤•)",
           "duration_minutes": 15,
           "fee_paise": 0,
           "currency": "INR",
@@ -592,7 +592,7 @@ Allows both unauthenticated visitors (guests) and signed-in portal users to book
   ```json
   {
     "serviceSlug": "initial-callback",
-    "clientName": "राघव शर्मा",
+    "clientName": "à¤°à¤¾à¤˜à¤µ à¤¶à¤°à¥à¤®à¤¾",
     "phone": "+919876543210",
     "email": "raghav@example.com",
     "birthDate": "1994-05-12",
@@ -601,11 +601,11 @@ Allows both unauthenticated visitors (guests) and signed-in portal users to book
     "latitude": 23.2599,
     "longitude": 77.4126,
     "timezoneOffset": 5.5,
-    "topic": "करियर एवं जन्मपत्रिका विश्लेषण",
+    "topic": "à¤•à¤°à¤¿à¤¯à¤° à¤à¤µà¤‚ à¤œà¤¨à¥à¤®à¤ªà¤¤à¥à¤°à¤¿à¤•à¤¾ à¤µà¤¿à¤¶à¥à¤²à¥‡à¤·à¤£",
     "consultationMode": "call",
     "preferredDate": "2026-12-01",
     "preferredSlot": "11:00 AM",
-    "notes": "प्रारंभिक परामर्श अनुरोध"
+    "notes": "à¤ªà¥à¤°à¤¾à¤°à¤‚à¤­à¤¿à¤• à¤ªà¤°à¤¾à¤®à¤°à¥à¤¶ à¤…à¤¨à¥à¤°à¥‹à¤§"
   }
   ```
 - **Response (`201 Created`):** `{ "success": true, "message": "...", "data": { "appointment": { "id": "uuid", "token": "CONS-2026-A1B2C3D4E5F6", "status": "PENDING", "payment_status": "FREE", ... } } }`
@@ -642,27 +642,27 @@ Allows both unauthenticated visitors (guests) and signed-in portal users to book
 Migration `0068` adds `astrologers`, `astrologer_services`, `astrologer_slots`, `astrologer_time_off`, `astrology_reviews` plus nullable `astrologer_id` / `astrologer_service_id` on `astrology_appointments`. The partial unique index `uq_astro_appt_astrologer_confirmed_slot` is the atomic guard against double-booking a confirmed slot (API maps PostgreSQL `23505` to `409 SLOT_UNAVAILABLE`).
 
 ### Public
-- `GET /astrologers?specialty=&language=&maxFeePaise=&q=&limit=&offset=` — only `kyc_status = 'VERIFIED'` + `is_active` profiles, with average rating, review count and starting fee.
-- `GET /astrologers/:id` — profile + active services (`id`, `slug`, `title`, `fee_paise`, `supported_modes`, `product_code`) + last 10 published reviews.
-- `GET /astrologers/:id/availability?date=YYYY-MM-DD` — generates slots from the astrologer's weekly windows, subtracts `PENDING`/`CONFIRMED` appointments and date-specific `astrologer_time_off`. Response: `{ "date": "...", "weekday": 0-6, "slots": [{ "slot": "10:00", "available": true }] }`.
+- `GET /astrologers?specialty=&language=&maxFeePaise=&q=&limit=&offset=` â€” only `kyc_status = 'VERIFIED'` + `is_active` profiles, with average rating, review count and starting fee.
+- `GET /astrologers/:id` â€” profile + active services (`id`, `slug`, `title`, `fee_paise`, `supported_modes`, `product_code`) + last 10 published reviews.
+- `GET /astrologers/:id/availability?date=YYYY-MM-DD` â€” generates slots from the astrologer's weekly windows, subtracts `PENDING`/`CONFIRMED` appointments and date-specific `astrologer_time_off`. Response: `{ "date": "...", "weekday": 0-6, "slots": [{ "slot": "10:00", "available": true }] }`.
 - **Errors:** `400 INVALID_ID | INVALID_DATE`, `404 ASTROLOGER_NOT_FOUND`.
 
 ### Astrologer portal (`Authorization: Bearer <access_token>`)
-- `GET /astrologers/me` — own profile or `{ "astrologer": null }` before onboarding.
-- `PUT /astrologers/me` — upsert `{ displayName, bio, experienceYears, languages[], specialties[] }`; a `REJECTED` profile returns to `PENDING` on edit.
-- `GET|POST /astrologers/me/services`, `PATCH|DELETE /astrologers/me/services/:id` — own service catalog (slug auto-generated and de-duplicated).
-- `GET|PUT /astrologers/me/slots` — replace the weekly availability windows `{ slots: [{ weekday, startTime, endTime, slotMinutes }] }` (`weekday` 0=Sunday; overlapping windows rejected with `400 OVERLAPPING_SLOTS`).
-- `GET|PUT /astrologers/me/time-off` — replace the date-specific holidays `{ timeOff: [{ offDate: "YYYY-MM-DD", reason }] }` (max 60, duplicates rejected). Availability for these dates returns an empty slot list.
-- `GET /astrologers/me/appointments?status=ALL|PENDING|CONFIRMED|COMPLETED|CANCELLED`, `PATCH /astrologers/me/appointments/:id` with `{ status: "CONFIRMED" | "COMPLETED" | "CANCELLED" }` — confirming auto-generates a Jitsi meeting link (`JITSI_BASE_URL`, default `https://meet.jit.si`).
+- `GET /astrologers/me` â€” own profile or `{ "astrologer": null }` before onboarding.
+- `PUT /astrologers/me` â€” upsert `{ displayName, bio, experienceYears, languages[], specialties[] }`; a `REJECTED` profile returns to `PENDING` on edit.
+- `GET|POST /astrologers/me/services`, `PATCH|DELETE /astrologers/me/services/:id` â€” own service catalog (slug auto-generated and de-duplicated).
+- `GET|PUT /astrologers/me/slots` â€” replace the weekly availability windows `{ slots: [{ weekday, startTime, endTime, slotMinutes }] }` (`weekday` 0=Sunday; overlapping windows rejected with `400 OVERLAPPING_SLOTS`).
+- `GET|PUT /astrologers/me/time-off` â€” replace the date-specific holidays `{ timeOff: [{ offDate: "YYYY-MM-DD", reason }] }` (max 60, duplicates rejected). Availability for these dates returns an empty slot list.
+- `GET /astrologers/me/appointments?status=ALL|PENDING|CONFIRMED|COMPLETED|CANCELLED`, `PATCH /astrologers/me/appointments/:id` with `{ status: "CONFIRMED" | "COMPLETED" | "CANCELLED" }` â€” confirming auto-generates a Jitsi meeting link (`JITSI_BASE_URL`, default `https://meet.jit.si`).
 
 ### Yajaman reviews (`Authorization: Bearer <access_token>`)
-- `POST /astrologers/reviews` with `{ appointmentId, rating, comment }` — the appointment must belong to the signed-in user, be `COMPLETED` and have an astrologer attached. Upserts (one review per appointment; edits re-publish). The astrologer's `avg_rating`/`review_count` on discovery/profile recalculate automatically.
+- `POST /astrologers/reviews` with `{ appointmentId, rating, comment }` â€” the appointment must belong to the signed-in user, be `COMPLETED` and have an astrologer attached. Upserts (one review per appointment; edits re-publish). The astrologer's `avg_rating`/`review_count` on discovery/profile recalculate automatically.
 - **Errors:** `400 INVALID_ID | INVALID_RATING | REVIEW_NOT_ALLOWED`, `403 REVIEW_NOT_ALLOWED`, `404 APPOINTMENT_NOT_FOUND`.
 
 ### Superadmin
 - `GET /astrologers/admin?status=ALL|PENDING|VERIFIED|REJECTED|SUSPENDED` and `PATCH /astrologers/admin/:id` with `{ kycStatus?, commissionPercent?, isActive? }`.
 - `GET /astrologers/admin/reviews?astrologerId=&published=true|false` and `PATCH /astrologers/admin/reviews/:id` with `{ isPublished: boolean }` for review moderation.
-- Admin UI: `/consult/manage/astrologers` (KYC) and `/consult/manage/reviews` (moderation).
+- Admin UI: `/console/astrologers` (KYC) and `/console/reviews` (moderation).
 
 ---
 
@@ -671,7 +671,7 @@ Migration `0068` adds `astrologers`, `astrologer_services`, `astrologer_slots`, 
 - **`POST /kundli`** (`Bearer JWT`): Saves a birth profile (`name`, `dateOfBirth`, `timeOfBirth`, `latitude`, `longitude`, `timezone`, `chartData`) to `astrology_kundlis` -> `201 Created`.
 - **`GET /kundli`** (`Bearer JWT`): Lists saved kundlis for the authenticated user ordered by `created_at DESC` -> `200 OK`.
 - **`DELETE /kundli/:id`** (`Bearer JWT`): Deletes a saved kundli owned by the authenticated user (`id` must be a valid UUID).
-  - **Response (`200 OK`):** `{ "success": true, "message": "कुंडली हटाई गई (Kundli deleted successfully)", "data": { "id": "uuid" } }`
+  - **Response (`200 OK`):** `{ "success": true, "message": "à¤•à¥à¤‚à¤¡à¤²à¥€ à¤¹à¤Ÿà¤¾à¤ˆ à¤—à¤ˆ (Kundli deleted successfully)", "data": { "id": "uuid" } }`
   - **Errors:** `400 INVALID_ID`, `401 UNAUTHORIZED`, `404 NOT_FOUND`
 - **`POST /varga` coordinate normalization:** Accepts either `{ lat, lon }` or `{ latitude, longitude }` alongside `{ year, month, day, hour, minute, timezoneOffset, method }`.
 
@@ -679,7 +679,7 @@ Migration `0068` adds `astrologers`, `astrologer_services`, `astrologer_slots`, 
 
 ## 7. Dual-Gateway Billing & Subscriptions (`Razorpay` + `Zoho Payments`)
 
-All recurring astrology subscriptions (`pro` ₹999/mo or ₹9,990/yr, `acharya` ₹1,999/mo or ₹19,990/yr) and one-time report purchases authenticate via the OIDC Bearer JWT (`astrologyUserMiddleware`), enforce DB-backed prices (`razorpay_plans` / `payment_products`), and record GST receipts in `billing_invoices`.
+All recurring astrology subscriptions (`pro` â‚¹999/mo or â‚¹9,990/yr, `acharya` â‚¹1,999/mo or â‚¹19,990/yr) and one-time report purchases authenticate via the OIDC Bearer JWT (`astrologyUserMiddleware`), enforce DB-backed prices (`razorpay_plans` / `payment_products`), and record GST receipts in `billing_invoices`.
 
 ### `GET /plans`
 - **Auth:** Public

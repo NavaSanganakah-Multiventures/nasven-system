@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -55,7 +55,7 @@ export default function ManageConsultationsPage() {
         setAdminCheck({
           attempt: adminRetry,
           isSuperadmin: false,
-          gateError: 'एडमिन अधिकार की पुष्टि नहीं हो सकी। कृपया पुनः प्रयास करें।',
+          gateError: 'à¤à¤¡à¤®à¤¿à¤¨ à¤…à¤§à¤¿à¤•à¤¾à¤° à¤•à¥€ à¤ªà¥à¤·à¥à¤Ÿà¤¿ à¤¨à¤¹à¥€à¤‚ à¤¹à¥‹ à¤¸à¤•à¥€à¥¤ à¤•à¥ƒà¤ªà¤¯à¤¾ à¤ªà¥à¤¨à¤ƒ à¤ªà¥à¤°à¤¯à¤¾à¤¸ à¤•à¤°à¥‡à¤‚à¥¤',
         });
       }
     });
@@ -72,7 +72,7 @@ export default function ManageConsultationsPage() {
     if (res.success && res.data?.appointments) {
       setItems(res.data.appointments);
     } else {
-      setError(res.error?.message || 'एडमिन अपॉइंटमेंट सूची लोड नहीं हो सकी।');
+      setError(res.error?.message || 'à¤à¤¡à¤®à¤¿à¤¨ à¤…à¤ªà¥‰à¤‡à¤‚à¤Ÿà¤®à¥‡à¤‚à¤Ÿ à¤¸à¥‚à¤šà¥€ à¤²à¥‹à¤¡ à¤¨à¤¹à¥€à¤‚ à¤¹à¥‹ à¤¸à¤•à¥€à¥¤');
     }
   };
 
@@ -86,7 +86,7 @@ export default function ManageConsultationsPage() {
         setItems(res.data.appointments);
         setError('');
       } else {
-        setError(res.error?.message || 'एडमिन अपॉइंटमेंट सूची लोड नहीं हो सकी।');
+        setError(res.error?.message || 'à¤à¤¡à¤®à¤¿à¤¨ à¤…à¤ªà¥‰à¤‡à¤‚à¤Ÿà¤®à¥‡à¤‚à¤Ÿ à¤¸à¥‚à¤šà¥€ à¤²à¥‹à¤¡ à¤¨à¤¹à¥€à¤‚ à¤¹à¥‹ à¤¸à¤•à¥€à¥¤');
       }
     });
     return () => {
@@ -105,14 +105,14 @@ export default function ManageConsultationsPage() {
     if (res.success && res.data?.appointment) {
       setItems((prev) => prev.map((row) => (row.id === id ? res.data!.appointment : row)));
     } else {
-      setError(res.error?.message || 'अपडेट विफल रहा।');
+      setError(res.error?.message || 'à¤…à¤ªà¤¡à¥‡à¤Ÿ à¤µà¤¿à¤«à¤² à¤°à¤¹à¤¾à¥¤');
     }
   };
 
   if (isLoggingOut) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-14 text-center">
-        <p className="text-sm text-slate-300">लॉगआउट हो रहा है…</p>
+        <p className="text-sm text-slate-300">à¤²à¥‰à¤—à¤†à¤‰à¤Ÿ à¤¹à¥‹ à¤°à¤¹à¤¾ à¤¹à¥ˆâ€¦</p>
       </main>
     );
   }
@@ -120,7 +120,7 @@ export default function ManageConsultationsPage() {
   if (!authSettled || (isLoggedIn && checkingAdmin)) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-14 text-center">
-        <p className="text-sm text-slate-400">लोड हो रहा है…</p>
+        <p className="text-sm text-slate-400">à¤²à¥‹à¤¡ à¤¹à¥‹ à¤°à¤¹à¤¾ à¤¹à¥ˆâ€¦</p>
       </main>
     );
   }
@@ -129,10 +129,10 @@ export default function ManageConsultationsPage() {
     return (
       <main className="mx-auto max-w-3xl px-4 py-14 text-center">
         <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-amber-400" />
-        <h1 className="text-xl font-bold text-white">सुपरएडमिन लॉगिन आवश्यक है</h1>
-        <p className="mt-2 text-sm text-slate-400">कृपया पहले मास्टर एडमिन खाते से लॉगिन करें।</p>
-        <Link href="/login?next=/consult/manage" className="mt-5 inline-block rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-black">
-          लॉगिन करें
+        <h1 className="text-xl font-bold text-white">à¤¸à¥à¤ªà¤°à¤à¤¡à¤®à¤¿à¤¨ à¤²à¥‰à¤—à¤¿à¤¨ à¤†à¤µà¤¶à¥à¤¯à¤• à¤¹à¥ˆ</h1>
+        <p className="mt-2 text-sm text-slate-400">à¤•à¥ƒà¤ªà¤¯à¤¾ à¤ªà¤¹à¤²à¥‡ à¤®à¤¾à¤¸à¥à¤Ÿà¤° à¤à¤¡à¤®à¤¿à¤¨ à¤–à¤¾à¤¤à¥‡ à¤¸à¥‡ à¤²à¥‰à¤—à¤¿à¤¨ à¤•à¤°à¥‡à¤‚à¥¤</p>
+        <Link href="/login?next=/console" className="mt-5 inline-block rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-black">
+          à¤²à¥‰à¤—à¤¿à¤¨ à¤•à¤°à¥‡à¤‚
         </Link>
       </main>
     );
@@ -142,7 +142,7 @@ export default function ManageConsultationsPage() {
     return (
       <main className="mx-auto max-w-3xl px-4 py-14 text-center">
         <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-amber-400" />
-        <h1 className="text-xl font-bold text-white">एडमिन अधिकार जाँचे नहीं जा सके</h1>
+        <h1 className="text-xl font-bold text-white">à¤à¤¡à¤®à¤¿à¤¨ à¤…à¤§à¤¿à¤•à¤¾à¤° à¤œà¤¾à¤à¤šà¥‡ à¤¨à¤¹à¥€à¤‚ à¤œà¤¾ à¤¸à¤•à¥‡</h1>
         <p className="mt-2 text-sm text-slate-400">{gateError}</p>
         <div className="mt-5 flex flex-wrap justify-center gap-3">
           <button
@@ -150,13 +150,13 @@ export default function ManageConsultationsPage() {
             onClick={() => setAdminRetry((n) => n + 1)}
             className="rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-black hover:bg-amber-400"
           >
-            फिर जाँचें
+            à¤«à¤¿à¤° à¤œà¤¾à¤à¤šà¥‡à¤‚
           </button>
           <Link
             href="/dashboard"
             className="rounded-lg border border-slate-700 px-5 py-2 text-sm font-semibold text-slate-200 hover:border-amber-500"
           >
-            डैशबोर्ड
+            à¤¡à¥ˆà¤¶à¤¬à¥‹à¤°à¥à¤¡
           </Link>
         </div>
       </main>
@@ -167,12 +167,12 @@ export default function ManageConsultationsPage() {
     return (
       <main className="mx-auto max-w-3xl px-4 py-14 text-center">
         <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-amber-400" />
-        <h1 className="text-xl font-bold text-white">यह पृष्ठ केवल मुख्य एडमिन के लिए है</h1>
+        <h1 className="text-xl font-bold text-white">à¤¯à¤¹ à¤ªà¥ƒà¤·à¥à¤  à¤•à¥‡à¤µà¤² à¤®à¥à¤–à¥à¤¯ à¤à¤¡à¤®à¤¿à¤¨ à¤•à¥‡ à¤²à¤¿à¤ à¤¹à¥ˆ</h1>
         <p className="mt-2 text-sm text-slate-400">
-          आपका खाता साइन-इन है, पर परामर्श प्रबंधन का अधिकार केवल सुपरएडमिन के पास है।
+          à¤†à¤ªà¤•à¤¾ à¤–à¤¾à¤¤à¤¾ à¤¸à¤¾à¤‡à¤¨-à¤‡à¤¨ à¤¹à¥ˆ, à¤ªà¤° à¤ªà¤°à¤¾à¤®à¤°à¥à¤¶ à¤ªà¥à¤°à¤¬à¤‚à¤§à¤¨ à¤•à¤¾ à¤…à¤§à¤¿à¤•à¤¾à¤° à¤•à¥‡à¤µà¤² à¤¸à¥à¤ªà¤°à¤à¤¡à¤®à¤¿à¤¨ à¤•à¥‡ à¤ªà¤¾à¤¸ à¤¹à¥ˆà¥¤
         </p>
         <Link href="/dashboard" className="mt-5 inline-block rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-black">
-          डैशबोर्ड पर जाएँ
+          à¤¡à¥ˆà¤¶à¤¬à¥‹à¤°à¥à¤¡ à¤ªà¤° à¤œà¤¾à¤à¤
         </Link>
       </main>
     );
@@ -182,28 +182,28 @@ export default function ManageConsultationsPage() {
     <main className="mx-auto max-w-6xl px-4 py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white">परामर्श अपॉइंटमेंट प्रबंधन (Admin)</h1>
-          <p className="text-xs text-slate-400">आने वाले सभी परामर्श अनुरोधों को स्वीकृत, पुनर्निर्धारित या पूर्ण करें।</p>
+          <h1 className="text-2xl font-bold text-white">à¤ªà¤°à¤¾à¤®à¤°à¥à¤¶ à¤…à¤ªà¥‰à¤‡à¤‚à¤Ÿà¤®à¥‡à¤‚à¤Ÿ à¤ªà¥à¤°à¤¬à¤‚à¤§à¤¨ (Admin)</h1>
+          <p className="text-xs text-slate-400">à¤†à¤¨à¥‡ à¤µà¤¾à¤²à¥‡ à¤¸à¤­à¥€ à¤ªà¤°à¤¾à¤®à¤°à¥à¤¶ à¤…à¤¨à¥à¤°à¥‹à¤§à¥‹à¤‚ à¤•à¥‹ à¤¸à¥à¤µà¥€à¤•à¥ƒà¤¤, à¤ªà¥à¤¨à¤°à¥à¤¨à¤¿à¤°à¥à¤§à¤¾à¤°à¤¿à¤¤ à¤¯à¤¾ à¤ªà¥‚à¤°à¥à¤£ à¤•à¤°à¥‡à¤‚à¥¤</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
-            href="/consult/manage/astrologers"
+            href="/console/astrologers"
             className="rounded-lg border border-amber-500/40 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/10"
           >
-            ज्योतिषी सत्यापन
+            à¤œà¥à¤¯à¥‹à¤¤à¤¿à¤·à¥€ à¤¸à¤¤à¥à¤¯à¤¾à¤ªà¤¨
           </Link>
           <Link
-            href="/consult/manage/reviews"
+            href="/console/reviews"
             className="rounded-lg border border-amber-500/40 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/10"
           >
-            समीक्षा प्रबंधन
+            à¤¸à¤®à¥€à¤•à¥à¤·à¤¾ à¤ªà¥à¤°à¤¬à¤‚à¤§à¤¨
           </Link>
           <button
             type="button"
             onClick={() => void load(filter)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:text-white"
           >
-            <RefreshCw className="h-3.5 w-3.5" /> रीफ्रेश
+            <RefreshCw className="h-3.5 w-3.5" /> à¤°à¥€à¤«à¥à¤°à¥‡à¤¶
           </button>
         </div>
       </div>
@@ -224,11 +224,11 @@ export default function ManageConsultationsPage() {
       </div>
 
       {error && <p className="rounded-lg border border-red-500/30 bg-red-950/20 p-3 text-xs text-red-300">{error}</p>}
-      {loading && <p className="text-sm text-slate-400">लोड हो रहा है…</p>}
+      {loading && <p className="text-sm text-slate-400">à¤²à¥‹à¤¡ à¤¹à¥‹ à¤°à¤¹à¤¾ à¤¹à¥ˆâ€¦</p>}
 
       <div className="space-y-4">
         {!loading && items.length === 0 && !error && (
-          <p className="text-sm text-slate-400">इस श्रेणी में कोई अपॉइंटमेंट नहीं है।</p>
+          <p className="text-sm text-slate-400">à¤‡à¤¸ à¤¶à¥à¤°à¥‡à¤£à¥€ à¤®à¥‡à¤‚ à¤•à¥‹à¤ˆ à¤…à¤ªà¥‰à¤‡à¤‚à¤Ÿà¤®à¥‡à¤‚à¤Ÿ à¤¨à¤¹à¥€à¤‚ à¤¹à¥ˆà¥¤</p>
         )}
         {items.map((a) => (
           <div key={a.id} className="rounded-xl border border-slate-800 bg-slate-900/50 p-5 space-y-3 text-xs">
@@ -236,35 +236,35 @@ export default function ManageConsultationsPage() {
               <div>
                 <span className="font-mono font-bold text-amber-300">{a.token}</span>{' '}
                 <span className="ml-2 text-sm font-semibold text-white">{a.client_name}</span>
-                <span className="ml-2 text-slate-400">({a.phone}{a.email ? ` • ${a.email}` : ''})</span>
+                <span className="ml-2 text-slate-400">({a.phone}{a.email ? ` â€¢ ${a.email}` : ''})</span>
                 {a.source_channel === 'acharypdt' && (
                   <span className="ml-2 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                    acharypdt.com से
+                    acharypdt.com à¤¸à¥‡
                   </span>
                 )}
               </div>
               <span className="rounded-full bg-slate-800 px-2.5 py-0.5 font-semibold text-white">
-                {a.status} • {a.payment_status}
+                {a.status} â€¢ {a.payment_status}
               </span>
             </div>
 
             <div className="grid grid-cols-1 gap-2 text-slate-300 md:grid-cols-3">
-              <div><strong>श्रेणी:</strong> {a.service_title || a.topic}</div>
-              <div><strong>स्लॉट:</strong> {a.preferred_date} • {a.preferred_slot} ({a.consultation_mode})</div>
-              <div><strong>जन्म:</strong> {a.birth_date || '-'} {a.birth_time || ''} ({a.birth_place || '-'})</div>
+              <div><strong>à¤¶à¥à¤°à¥‡à¤£à¥€:</strong> {a.service_title || a.topic}</div>
+              <div><strong>à¤¸à¥à¤²à¥‰à¤Ÿ:</strong> {a.preferred_date} â€¢ {a.preferred_slot} ({a.consultation_mode})</div>
+              <div><strong>à¤œà¤¨à¥à¤®:</strong> {a.birth_date || '-'} {a.birth_time || ''} ({a.birth_place || '-'})</div>
             </div>
-            {a.notes && <p className="rounded bg-slate-950/60 p-2 text-slate-400">प्रश्न: {a.notes}</p>}
+            {a.notes && <p className="rounded bg-slate-950/60 p-2 text-slate-400">à¤ªà¥à¤°à¤¶à¥à¤¨: {a.notes}</p>}
 
             <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
               <input
                 className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-slate-200"
-                placeholder="मीटिंग / कॉल लिंक (यदि हो)"
+                placeholder="à¤®à¥€à¤Ÿà¤¿à¤‚à¤— / à¤•à¥‰à¤² à¤²à¤¿à¤‚à¤• (à¤¯à¤¦à¤¿ à¤¹à¥‹)"
                 value={meetingDrafts[a.id] ?? a.meeting_link ?? ''}
                 onChange={(e) => setMeetingDrafts((p) => ({ ...p, [a.id]: e.target.value }))}
               />
               <input
                 className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-slate-200"
-                placeholder="आचार्य / टीम नोट"
+                placeholder="à¤†à¤šà¤¾à¤°à¥à¤¯ / à¤Ÿà¥€à¤® à¤¨à¥‹à¤Ÿ"
                 value={noteDrafts[a.id] ?? a.admin_notes ?? ''}
                 onChange={(e) => setNoteDrafts((p) => ({ ...p, [a.id]: e.target.value }))}
               />
