@@ -1,8 +1,11 @@
 /// NASVEN online API endpoints (api.nasven.com) - single source of truth.
+/// API_BASE override is only for local UI testing (screenshots); the
+/// shipped Android app always talks to production.
 class Endpoints {
   Endpoints._();
 
-  static const String baseUrl = 'https://api.nasven.com';
+  static const String baseUrl =
+      String.fromEnvironment('API_BASE', defaultValue: 'https://api.nasven.com');
 
   // Central SSO auth
   static const String register = '/api/v1/auth/register';
