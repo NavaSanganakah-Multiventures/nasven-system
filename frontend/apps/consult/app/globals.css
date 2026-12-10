@@ -1,0 +1,118 @@
+// Consult marketplace — warm, trust-first design (opposite of the dark
+// calculation instrument-panel on astrology.nasven.com).
+
+@import "tailwindcss";
+
+:root {
+  --bg: #fffaf0;
+  --surface: #ffffff;
+  --surface-warm: #fffbf5;
+  --border: #f0e4d0;
+  --text: #292018;
+  --text-muted: #8a7d6b;
+  --accent: #c2410c;
+  --accent-hover: #9a3412;
+  --accent-light: #fff3e6;
+  --gold: #b45309;
+  --gold-light: #fef3c7;
+  --success: #059669;
+  --danger: #dc2626;
+  --verified: #2563eb;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Nirmala UI', 'Noto Sans Devanagari', system-ui, sans-serif;
+}
+
+/* Trust-card for astrologer profiles */
+.trust-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  box-shadow: 0 2px 12px rgba(180, 83, 9, 0.06);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.trust-card:hover {
+  border-color: var(--gold);
+  box-shadow: 0 6px 24px rgba(180, 83, 9, 0.12);
+}
+
+/* CTA button — saffron */
+.btn-primary {
+  background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
+  color: #fff;
+  font-weight: 700;
+  border-radius: 0.75rem;
+  padding: 0.65rem 1.5rem;
+  transition: opacity 0.2s, transform 0.15s;
+}
+.btn-primary:hover { opacity: 0.92; }
+.btn-primary:active { transform: scale(0.98); }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-outline {
+  border: 1.5px solid var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+  border-radius: 0.75rem;
+  padding: 0.55rem 1.25rem;
+  transition: background 0.2s;
+}
+.btn-outline:hover { background: var(--accent-light); }
+
+/* Inputs */
+.input-field {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.7rem 1rem;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.2s;
+}
+.input-field:focus { border-color: var(--accent); }
+
+/* Rating stars */
+.star-filled { color: #f59e0b; fill: #f59e0b; }
+.star-empty { color: #d4c5a5; }
+
+/* Verified badge */
+.badge-verified {
+  background: var(--verified);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+/* Section heading */
+.section-title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.02em;
+}
+
+/* Specialty chip */
+.chip {
+  background: var(--surface-warm);
+  border: 1px solid var(--border);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  padding: 0.25rem 0.7rem;
+  border-radius: 9999px;
+  display: inline-block;
+}
+.chip-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}

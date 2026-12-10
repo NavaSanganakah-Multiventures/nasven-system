@@ -1,0 +1,181 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { Search, RefreshCw, Sparkles } from 'lucide-react';
+import { AstrologerCard } from '@/components/AstrologerCard';
+import { listAstrologers } from '@/lib/astrologers';
+import type { Astrologer } from '@/lib/types';
+
+const SPECIALTIES = ['विवाह एवं मिलान', 'करियर एवं व्यवसाय', 'संतान एवं शिक्षा', 'वास्तु व गृह', 'मुहूर्त', 'विदेश यात्रा'];
+const LANGUAGES = [
+  { value: '', label: 'सभी भाषाएँ' },
+  { value: 'hi', label: 'हिंदी' },
+  { value: 'en', label: 'English' },
+  { value: 'sa', label: 'संस्कृत' },
+];
+const FEES = [
+  { value: 0, label: 'सभी शुल्क' },
+  { value: 30000, label: '₹300 तक' },
+  { value: 50000, label: '₹500 तक' },
+  { value: 100000, label: '₹1,000 तक' },
+];
+
+export default function DiscoveryPage() {
+  const [items, setItems] = useState<Astrologer[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [specialty, setSpecialty] = useState('');
+  const [language, setLanguage] = useState('');
+  const [maxFeePaise, setMaxFeePaise] = useState(0);
+  const [query, setQuery] = useState('');
+  const [appliedQuery, setAppliedQuery] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    const res = await listAstrologers({
+      specialty: specialty || '' ,
+      language: language || '',
+      maxFeePaise: maxFeePaise || 0,
+      q: appliedQuery || '',
+      limit: 24,
+    });
+    setLoading(false);
+    if (res.success && res.data?.astrologers) {
+      setItems(res.data.astrologers);
+    } else {
+      setError(res.error?.message || 'ज्योतिषियों की सूची लोड नहीं हो सकी।');
+    }
+  }, [specialty, language, maxFeePaise, appliedQuery]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <main className="mx-auto max-w-6xl px-4 pb-16">
+      {/* Hero */}
+      <section className="pt-12 pb-8 text-center">
+        <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs text-orange-700">
+          <Sparkles className="h-3.5 w-3.5" /> सत्यापित वैदिक ज्योतिषी — NASVEN Consult
+        </div>
+        <h1 className="text-3xl font-extrabold tracking-tight text-[var(--text)] sm:text-4xl">
+          अपना ज्योतिषी चुनें
+        </h1>
+        <p className="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-[var(--text-muted)]">
+          अनुभव, विशेषज्ञता और भाषा देखकर विश्वास के साथ परामर्श बुक करें।
+          हर ज्योतिषी की प्रोफ़ाइल, सेवाएँ और समय-स्लॉट पूरी तरह पारदर्शी हैं।
+        </p>
+      </section>
+
+      {/* Filters */}
+      <section className="rounded-2xl border border-[var(--border)] bg-white p-4 shadow-sm">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="lg:col-span-2">
+            <input
+              className="input-field"
+              placeholder="नाम या विषय खोजें…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && setAppliedQuery(query.trim())}
+            />
+          </div>
+          <select
+            className="input-field"
+            value={language}
+            onChange={(e) => setLanguage(e.target.value)}
+          >
+            {LANGUAGES.map((l) => (
+              <option key={l.value} value={l.value}>{l.label}</option>
+            ))}
+          </select>
+          <select
+            className="input-field"
+            value={maxFeePaise}
+            onChange={(e) => setMaxFeePaise(Number(e.target.value))}
+          >
+            {FEES.map((f) => (
+              <option key={f.value} value={f.value}>{f.label}</option>
+            ))}
+          </select>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setSpecialty('')}
+            className={`chip ${!specialty ? 'chip-active' : ''}`}
+          >
+            सभी विशेषज्ञताएँ
+          </button>
+          {SPECIALTIES.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setSpecialty(s)}
+              className={`chip ${specialty === s ? 'chip-active' : ''}`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Count + refresh */}
+      <div className="mt-6 flex items-center justify-between">
+        <p className="text-sm text-[var(--text-muted)]">
+          {loading ? 'ज्योतिषी खोजे जा रहे हैं…' : `${items.length} ज्योतिषी उपलब्ध`}
+        </p>
+        <button
+          type="button"
+          onClick={() => void load()}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text-muted)] hover:border-[var(--accent)]"
+        >
+          <RefreshCw className="h-3.5 w-3.5" /> रीफ्रेश
+        </button>
+      </div>
+
+      {/* Error */}
+      {error && (
+        <p className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>
+      )}
+
+      {/* Empty */}
+      {!loading && items.length === 0 && !error && (
+        <div className="mt-8 rounded-2xl border border-[var(--border)] bg-white p-10 text-center">
+          <Search className="mx-auto h-10 w-10 text-[var(--text-muted)]" />
+          <p className="mt-3 text-sm text-[var(--text-muted)]">
+            इस फ़िल्टर से कोई ज्योतिषी नहीं मिला। फ़िल्टर हटाकर दोबारा देखें।
+          </p>
+          <button
+            type="button"
+            onClick={() => { setSpecialty(''); setLanguage(''); setMaxFeePaise(0); setAppliedQuery(''); }}
+            className="btn-outline mt-4"
+          >
+            फ़िल्टर हटाएँ
+          </button>
+        </div>
+      )}
+
+      {/* Cards */}
+      <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {items.map((a) => (
+          <AstrologerCard key={a.id} astrologer={a} />
+        ))}
+      </div>
+
+      {/* Footer SEO text */}
+      <section className="mt-14 rounded-2xl bg-orange-50 p-6 text-center">
+        <h2 className="text-lg font-bold text-[var(--text)]">ऑनलाइन ज्योतिषी से बात करें</h2>
+        <p className="mx-auto mt-2 max-w-3xl text-sm leading-relaxed text-[var(--text-muted)]">
+          NASVEN Consult पर हर ज्योतिषी KYC-verified है। कुंडली, विवाह मिलान, करियर, संतान,
+          वास्तु या मुहूर्त — किसी भी विषय पर फ़ोन, वीडियो या प्रत्यक्ष भेंट में परामर्श बुक करें।
+          अपनी कुंडली की गहरी व्याख्या के लिए{' '}
+          <a href="https://astrology.nasven.com" className="font-semibold text-[var(--accent)] underline">
+            NASVEN Jyotish
+          </a>{' '}
+          पर निःशुल्क गणनाएँ भी देखें।
+        </p>
+      </section>
+    </main>
+  );
+}
