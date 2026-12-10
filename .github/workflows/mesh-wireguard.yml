@@ -1,0 +1,121 @@
+name: Mesh — WireGuard (AWS hub + GCP PBX)
+
+# Self-hosted, fully open-source private link between the two servers.
+# No Tailscale account, no control plane: the AWS VPS (public IP) is the
+# WireGuard hub; the GCP free-vps (NAT, no static IP) connects outbound.
+#
+# Usage:
+#   action=hub        install + configure the hub, print its public key/IP
+#   action=add-peer   hub + add the GCP peer (input gcp_pubkey)
+#
+# Secrets: VPS_HOST, VPS_USERNAME, VPS_SSH_KEY, VPS_PORT (existing).
+# AWS security group must allow UDP 51820 inbound.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'hub (first run) or add-peer'
+        type: choice
+        options: [hub, add-peer]
+        default: hub
+      gcp_pubkey:
+        description: 'GCP wg public key (add-peer)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mesh-wireguard
+  cancel-in-progress: false
+
+jobs:
+  hub:
+    name: WireGuard hub on the AWS backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check secrets
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          missing=0
+          [ -z "$VPS_HOST" ] && echo "::error::VPS_HOST not set." && missing=1
+          [ -z "$VPS_KEY" ] && echo "::error::VPS_SSH_KEY not set." && missing=1
+          [ "$missing" -eq 1 ] && exit 1
+
+      - name: SSH → WireGuard hub
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USERNAME || 'ubuntu' }}
+          VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          ACTION: ${{ inputs.action }}
+          GCP_PUBKEY: ${{ inputs.gcp_pubkey }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          echo "$VPS_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+          ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
+            "ACTION='$ACTION' GCP_PUBKEY='$GCP_PUBKEY' bash -s" <<'EOF'
+          set -euo pipefail
+
+          if ! command -v wg >/dev/null 2>&1; then
+            echo "==> Installing WireGuard"
+            sudo apt-get update -y
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y wireguard
+          fi
+
+          sudo mkdir -p /etc/wireguard
+          sudo chmod 700 /etc/wireguard
+
+          if [ ! -f /etc/wireguard/hub.key ]; then
+            sudo sh -c 'umask 077; wg genkey > /etc/wireguard/hub.key'
+          fi
+          HUB_PRIV="$(sudo cat /etc/wireguard/hub.key)"
+          HUB_PUB="$(printf '%s' "$HUB_PRIV" | wg pubkey)"
+          echo "HUB_PUBKEY=$HUB_PUB"
+
+          if [ "$ACTION" = "add-peer" ]; then
+            if [ -z "${GCP_PUBKEY:-}" ]; then
+              echo "::error::gcp_pubkey input is required for add-peer."
+              exit 1
+            fi
+            sudo sh -c "cat > /etc/wireguard/wg0.conf" <<WG
+          [Interface]
+          Address = 10.100.0.1/24
+          ListenPort = 51820
+          PrivateKey = $HUB_PRIV
+
+          [Peer]
+          # GCP free-vps (Asterisk PBX)
+          PublicKey = $GCP_PUBKEY
+          AllowedIPs = 10.100.0.2/32
+          PersistentKeepalive = 25
+          WG
+            sudo chmod 600 /etc/wireguard/wg0.conf
+            sudo systemctl enable wg-quick@wg0
+            sudo systemctl restart wg-quick@wg0
+          else
+            # Hub-only (no peers yet) — interface still comes up for testing.
+            sudo sh -c "cat > /etc/wireguard/wg0.conf" <<WG
+          [Interface]
+          Address = 10.100.0.1/24
+          ListenPort = 51820
+          PrivateKey = $HUB_PRIV
+          WG
+            sudo chmod 600 /etc/wireguard/wg0.conf
+            sudo systemctl enable wg-quick@wg0
+            sudo systemctl restart wg-quick@wg0
+          fi
+
+          echo "==> Hub public IP: $(curl -s ifconfig.me)"
+          echo "==> Hub wg status:"
+          sudo wg show || true
+          EOF
