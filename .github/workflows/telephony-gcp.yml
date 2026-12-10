@@ -108,7 +108,7 @@ jobs:
               sudo apt-get update -y
               sudo DEBIAN_FRONTEND=noninteractive apt-get install -y wireguard
               sudo mkdir -p /etc/wireguard && sudo chmod 700 /etc/wireguard
-              if [ ! -f /etc/wireguard/node.key ]; then
+              if ! sudo test -f /etc/wireguard/node.key; then
                 sudo sh -c 'umask 077; wg genkey > /etc/wireguard/node.key'
               fi
               NODE_PUB="$(sudo cat /etc/wireguard/node.key | wg pubkey)"
