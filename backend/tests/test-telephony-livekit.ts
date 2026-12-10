@@ -31,21 +31,39 @@ function test(name: string, fn: () => void) {
   }
 }
 
-function decodePayload(token: string): Record<string, any> {
+/** Set env vars for one test and always restore the previous values. */
+function withEnv(vars: Record<string, string | undefined>, fn: () => void): void {
+  const saved: Record<string, string | undefined> = {};
+  for (const key of Object.keys(vars)) saved[key] = process.env[key];
+  try {
+    for (const [key, value] of Object.entries(vars)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    fn();
+  } finally {
+    for (const key of Object.keys(vars)) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  }
+}
+
+function decodePayload(token: string): Record<string, unknown> {
   const part = token.split('.')[1];
   const json = Buffer.from(part.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
-  return JSON.parse(json);
+  return JSON.parse(json) as Record<string, unknown>;
 }
 
 // --- LiveKit ---------------------------------------------------------------
 
 test('livekitEnabled is true with the dev fallback keys', () => {
-  assert.equal(livekitEnabled(), true);
+  assert.strictEqual(livekitEnabled(), true);
 });
 
 test('room name is derived from the appointment token and sanitised', () => {
-  assert.equal(roomForToken('CONS-ABC-123'), 'nasven-CONS-ABC-123');
-  assert.equal(roomForToken('A/B C!'), 'nasven-ABC');
+  assert.strictEqual(roomForToken('CONS-ABC-123'), 'nasven-CONS-ABC-123');
+  assert.strictEqual(roomForToken('A/B C!'), 'nasven-ABC');
 });
 
 test('createLiveKitToken signs a room-scoped video grant', () => {
@@ -55,49 +73,61 @@ test('createLiveKitToken signs a room-scoped video grant', () => {
     name: 'Test User',
     ttlSeconds: 600,
   });
-  const claims = decodePayload(token);
-  assert.equal(claims.iss, 'dev-only-livekit-key');
-  assert.equal(claims.sub, 'client-user-1');
-  assert.equal(claims.name, 'Test User');
-  assert.equal(claims.video.room, 'nasven-TEST-1');
-  assert.equal(claims.video.roomJoin, true);
-  assert.equal(claims.video.canPublish, true);
-  assert.equal(claims.video.canSubscribe, true);
-  assert.ok(claims.exp - claims.iat === 600, 'ttl must be honoured');
+  const claims = decodePayload(token) as Record<string, any>;
+  assert.strictEqual(claims.iss, 'dev-only-livekit-key');
+  assert.strictEqual(claims.sub, 'client-user-1');
+  assert.strictEqual(claims.name, 'Test User');
+  assert.strictEqual(claims.video.room, 'nasven-TEST-1');
+  assert.strictEqual(claims.video.roomJoin, true);
+  assert.strictEqual(claims.video.canPublish, true);
+  assert.strictEqual(claims.video.canSubscribe, true);
+  assert.strictEqual(claims.exp - claims.iat, 600);
 });
 
 test('astrologer tokens can be minted for the same room', () => {
-  const client = createLiveKitToken({ room: 'nasven-X', identity: 'client-1' });
-  const astro = createLiveKitToken({ room: 'nasven-X', identity: 'astrologer-1' });
-  assert.equal(decodePayload(client).video.room, decodePayload(astro).video.room);
-  assert.notEqual(decodePayload(client).sub, decodePayload(astro).sub);
+  const client = decodePayload(createLiveKitToken({ room: 'nasven-X', identity: 'client-1' })) as Record<string, any>;
+  const astro = decodePayload(createLiveKitToken({ room: 'nasven-X', identity: 'astrologer-1' })) as Record<string, any>;
+  assert.strictEqual(client.video.room, astro.video.room);
+  assert.notStrictEqual(client.sub, astro.sub);
 });
 
 // --- Razorpay dual accounts ------------------------------------------------
 
 test('platform account is not configured without keys', () => {
-  delete process.env.RAZORPAY_KEY_ID;
-  delete process.env.RAZORPAY_KEY_SECRET;
-  assert.equal(razorpayConfigured('platform'), false);
+  withEnv({ RAZORPAY_KEY_ID: undefined, RAZORPAY_KEY_SECRET: undefined }, () => {
+    assert.strictEqual(razorpayConfigured('platform'), false);
+  });
 });
 
 test('astrology account uses its own key secret', () => {
-  process.env.ASTROLOGY_RAZORPAY_KEY_ID = 'rzp_test_astro';
-  process.env.ASTROLOGY_RAZORPAY_KEY_SECRET = 'astro_secret';
-  process.env.RAZORPAY_KEY_ID = 'rzp_test_platform';
-  process.env.RAZORPAY_KEY_SECRET = 'platform_secret';
-  assert.equal(razorpayConfigured('astrology'), true);
-  assert.equal(razorpayConfigured('platform'), true);
-  assert.equal(razorpayKeySecret('astrology'), 'astro_secret');
-  assert.equal(razorpayKeySecret('platform'), 'platform_secret');
+  withEnv(
+    {
+      ASTROLOGY_RAZORPAY_KEY_ID: 'rzp_test_astro',
+      ASTROLOGY_RAZORPAY_KEY_SECRET: 'astro_secret',
+      RAZORPAY_KEY_ID: 'rzp_test_platform',
+      RAZORPAY_KEY_SECRET: 'platform_secret',
+    },
+    () => {
+      assert.strictEqual(razorpayConfigured('astrology'), true);
+      assert.strictEqual(razorpayConfigured('platform'), true);
+      assert.strictEqual(razorpayKeySecret('astrology'), 'astro_secret');
+      assert.strictEqual(razorpayKeySecret('platform'), 'platform_secret');
+    }
+  );
 });
 
 test('webhook secrets are separate per account', () => {
-  process.env.RAZORPAY_WEBHOOK_SECRET = 'platform_webhook';
-  process.env.ASTROLOGY_RAZORPAY_WEBHOOK_SECRET = 'astro_webhook';
-  assert.equal(razorpayWebhookSecret('platform'), 'platform_webhook');
-  assert.equal(razorpayWebhookSecret('astrology'), 'astro_webhook');
-  assert.notEqual(razorpayWebhookSecret('platform'), razorpayWebhookSecret('astrology'));
+  withEnv(
+    {
+      RAZORPAY_WEBHOOK_SECRET: 'platform_webhook',
+      ASTROLOGY_RAZORPAY_WEBHOOK_SECRET: 'astro_webhook',
+    },
+    () => {
+      assert.strictEqual(razorpayWebhookSecret('platform'), 'platform_webhook');
+      assert.strictEqual(razorpayWebhookSecret('astrology'), 'astro_webhook');
+      assert.notStrictEqual(razorpayWebhookSecret('platform'), razorpayWebhookSecret('astrology'));
+    }
+  );
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
