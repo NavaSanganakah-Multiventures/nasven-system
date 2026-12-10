@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { CalendarClock, ArrowRight, UserRound } from 'lucide-react';
 import type { AppointmentRecord } from '@/lib/consultations';
 import ReviewForm from './astrologer/ReviewForm';
@@ -16,12 +15,12 @@ export default function MyConsultationsSection({
         <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
           <CalendarClock className="h-5 w-5 text-amber-400" /> मेरे परामर्श अपॉइंटमेंट्स
         </h2>
-        <Link
-          href="/consult"
+        <a
+          href="https://consult.astro.nasven.com"
           className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-amber-400"
         >
-          नया परामर्श बुक करें <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
+          ज्योतिषी से परामर्श बुक करें <ArrowRight className="h-3.5 w-3.5" />
+        </a>
       </div>
 
       {appointments.length === 0 ? (

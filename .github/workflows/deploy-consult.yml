@@ -1,0 +1,91 @@
+name: Deploy — NASVEN Consult (Cloudflare)
+
+# Deploys frontend/apps/consult to Cloudflare Workers as
+# consult.astro.nasven.com. Runs on every push to main that touches
+# the consult app, plus manual dispatch.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/apps/consult/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: consult-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Deploy consult.astro.nasven.com
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+
+      - name: Check Cloudflare secrets
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          missing=0
+          [ -z "$CF_TOKEN" ] && echo "::error::CLOUDFLARE_API_TOKEN not set." && missing=1
+          [ -z "$CF_ACCOUNT" ] && echo "::error::CLOUDFLARE_ACCOUNT_ID not set." && missing=1
+          [ "$missing" -eq 1 ] && exit 1
+
+      - name: Install dependencies
+        working-directory: frontend/apps/consult
+        run: npm ci
+
+      - name: Type-check
+        working-directory: frontend/apps/consult
+        run: npx tsc --noEmit
+
+      - name: Build
+        working-directory: frontend/apps/consult
+        run: npm run build
+
+      - name: Deploy to Cloudflare Workers
+        working-directory: frontend/apps/consult
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # Install OpenNext + wrangler
+          npm install --no-save @opennextjs/cloudflare@latest wrangler@latest
+
+          # Generate the OpenNext + wrangler config
+          mkdir -p .open-next
+          cat > wrangler.jsonc <<'EOF'
+          {
+            "name": "nasven-consult",
+            "main": ".open-next/worker.js",
+            "compatibility_date": "2024-09-23",
+            "compatibility_flags": ["nodejs_compat"],
+            "assets": {
+              "directory": ".open-next/assets",
+              "binding": "ASSETS"
+            },
+            "routes": [
+              { "pattern": "consult.astro.nasven.com", "custom_domain": true }
+            ],
+            "vars": {
+              "NODE_ENV": "production",
+              "NEXT_PUBLIC_API_BASE_URL": "https://api.nasven.com/api/v1/astrology"
+            }
+          }
+          EOF
+
+          # Build OpenNext worker
+          npx opennextjs-cloudflare build
+
+          # Deploy
+          npx wrangler deploy -c wrangler.jsonc
