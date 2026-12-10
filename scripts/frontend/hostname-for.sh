@@ -25,6 +25,10 @@ hostname_for() {
     yagya-ashram)        echo "yagyaashram.com www.yagyaashram.com" ;;
     account)             echo "account.nasven.com" ;;
     acharypdt-site)      echo "www.acharypdt.com" ;;
+    # Dedicated astrologer-consultation marketplace; the user picked the
+    # astro subdomain so calculation (astrology.nasven.com) and consultation
+    # (consult.astro.nasven.com) read as siblings under one umbrella.
+    consult)             echo "consult.astro.nasven.com" ;;
     *)                   echo "$1.nasven.com" ;;
   esac
 }

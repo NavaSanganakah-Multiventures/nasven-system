@@ -56,8 +56,8 @@ jobs:
             for a in $changed; do
               # acharypdt-site is a Vite static site deployed as a Cloudflare
               # Workers static-assets worker (deploy-acharypdt-worker.yml),
-              # not an OpenNext app. consult has its own deploy-consult.yml.
-              if [ "$a" != "acharypdt-site" ] && [ "$a" != "consult" ] && [ -d "frontend/apps/$a" ] && [ -f "frontend/apps/$a/package.json" ] && ! grep -qE 'output:\s*["'\'']export["'\'']' "frontend/apps/$a"/next.config.* 2>/dev/null; then
+              # not an OpenNext app.
+              if [ "$a" != "acharypdt-site" ] && [ -d "frontend/apps/$a" ] && [ -f "frontend/apps/$a/package.json" ] && ! grep -qE 'output:\s*["'\'']export["'\'']' "frontend/apps/$a"/next.config.* 2>/dev/null; then
                 apps+=("$a")
               fi
             done
@@ -68,7 +68,7 @@ jobs:
             fi
             list=$(printf '%s\n' "${apps[@]}" | jq -R -s -c 'split("\n") | map(select(length > 0))')
           elif [ "$REQUESTED" = "all" ]; then
-            list=$(ls frontend/apps | grep -v '^acharypdt-site$' | grep -v '^consult$' | jq -R -s -c 'split("\n") | map(select(length > 0))')
+            list=$(ls frontend/apps | grep -v '^acharypdt-site$' | jq -R -s -c 'split("\n") | map(select(length > 0))')
           else
             if [ ! -d "frontend/apps/$REQUESTED" ]; then
               echo "::error::frontend/apps/$REQUESTED does not exist."
