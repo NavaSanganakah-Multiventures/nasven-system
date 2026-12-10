@@ -138,30 +138,7 @@ jobs:
             KEY="$(sudo grep -m1 '^LIVEKIT_API_KEY=' "$ENVF" | cut -d= -f2- | tr -d ' "')"
             SEC="$(sudo grep -m1 '^LIVEKIT_API_SECRET=' "$ENVF" | cut -d= -f2- | tr -d ' "')"
             if [ -z "$KEY" ] || [ -z "$SEC" ]; then echo "::error::LIVEKIT keys missing in .env"; exit 1; fi
-            KEY="$KEY" SEC="$SEC" python3 - <<'PY'
-            import base64, hashlib, hmac, json, os, time, urllib.request
-            def b64(d):
-                return base64.urlsafe_b64encode(json.dumps(d, separators=(',', ':')).encode()).rstrip(b'=').decode()
-            now = int(time.time())
-            payload = {
-                "iss": os.environ["KEY"], "sub": "nasven-test", "iat": now, "exp": now + 120,
-                "video": {"room": "nasven-test", "roomJoin": True, "canPublish": True, "canSubscribe": True},
-            }
-            unsigned = b64({"alg": "HS256", "typ": "JWT"}) + "." + b64(payload)
-            sig = base64.urlsafe_b64encode(
-                hmac.new(os.environ["SEC"].encode(), unsigned.encode(), hashlib.sha256).digest()
-            ).rstrip(b"=").decode()
-            token = unsigned + "." + sig
-            for url in ("http://127.0.0.1:7880/twirp/livekit.RoomService/ListRooms",
-                        "https://livekit.nasven.com/twirp/livekit.RoomService/ListRooms"):
-                req = urllib.request.Request(url, data=b"{}", method="POST",
-                    headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
-                try:
-                    with urllib.request.urlopen(req, timeout=15) as r:
-                        print(url.split('/')[2], "->", r.status)
-                except Exception as e:
-                    print(url.split('/')[2], "-> ERROR", e)
-            PY
+            KEY="$KEY" SEC="$SEC" python3 -c "import base64; exec(base64.b64decode('aW1wb3J0IGJhc2U2NCwgaGFzaGxpYiwgaG1hYywganNvbiwgb3MsIHRpbWUsIHVybGxpYi5yZXF1ZXN0CmRlZiBiNjQoZCk6CiAgICByZXR1cm4gYmFzZTY0LnVybHNhZmVfYjY0ZW5jb2RlKGpzb24uZHVtcHMoZCwgc2VwYXJhdG9ycz0oJywnLCAnOicpKS5lbmNvZGUoKSkucnN0cmlwKGInPScpLmRlY29kZSgpCm5vdyA9IGludCh0aW1lLnRpbWUoKSkKcGF5bG9hZCA9IHsiaXNzIjogb3MuZW52aXJvblsiS0VZIl0sICJzdWIiOiAibmFzdmVuLXRlc3QiLCAiaWF0Ijogbm93LCAiZXhwIjogbm93ICsgMTIwLCAidmlkZW8iOiB7InJvb20iOiAibmFzdmVuLXRlc3QiLCAicm9vbUpvaW4iOiBUcnVlLCAiY2FuUHVibGlzaCI6IFRydWUsICJjYW5TdWJzY3JpYmUiOiBUcnVlfX0KdW5zaWduZWQgPSBiNjQoeyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9KSArICIuIiArIGI2NChwYXlsb2FkKQpzaWcgPSBiYXNlNjQudXJsc2FmZV9iNjRlbmNvZGUoaG1hYy5uZXcob3MuZW52aXJvblsiU0VDIl0uZW5jb2RlKCksIHVuc2lnbmVkLmVuY29kZSgpLCBoYXNobGliLnNoYTI1NikuZGlnZXN0KCkpLnJzdHJpcChiIj0iKS5kZWNvZGUoKQp0b2tlbiA9IHVuc2lnbmVkICsgIi4iICsgc2lnCmZvciB1cmwgaW4gKCJodHRwOi8vMTI3LjAuMC4xOjc4ODAvdHdpcnAvbGl2ZWtpdC5Sb29tU2VydmljZS9MaXN0Um9vbXMiLCAiaHR0cHM6Ly9saXZla2l0Lm5hc3Zlbi5jb20vdHdpcnAvbGl2ZWtpdC5Sb29tU2VydmljZS9MaXN0Um9vbXMiKToKICAgIHJlcSA9IHVybGxpYi5yZXF1ZXN0LlJlcXVlc3QodXJsLCBkYXRhPWIie30iLCBtZXRob2Q9IlBPU1QiLCBoZWFkZXJzPXsiQXV0aG9yaXphdGlvbiI6ICJCZWFyZXIgIiArIHRva2VuLCAiQ29udGVudC1UeXBlIjogImFwcGxpY2F0aW9uL2pzb24ifSkKICAgIHRyeToKICAgICAgICB3aXRoIHVybGxpYi5yZXF1ZXN0LnVybG9wZW4ocmVxLCB0aW1lb3V0PTE1KSBhcyByOgogICAgICAgICAgICBwcmludCh1cmwuc3BsaXQoJy8nKVsyXSwgIi0+Iiwgci5zdGF0dXMpCiAgICBleGNlcHQgRXhjZXB0aW9uIGFzIGU6CiAgICAgICAgcHJpbnQodXJsLnNwbGl0KCcvJylbMl0sICItPiBFUlJPUiIsIGUp')"
           EOF
             exit 0
           fi
