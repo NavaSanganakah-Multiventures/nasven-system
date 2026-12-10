@@ -15,9 +15,9 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'hub | add-peer | status | capture | stats | resources | remove-asterisk | livekit-setup | livekit-test'
+        description: 'hub | add-peer | status | capture | stats | resources | remove-asterisk | livekit-setup | livekit-test | speed'
         type: choice
-        options: [hub, add-peer, status, capture, stats, resources, remove-asterisk, livekit-setup, livekit-test]
+        options: [hub, add-peer, status, capture, stats, resources, remove-asterisk, livekit-setup, livekit-test, speed]
         default: hub
       gcp_pubkey:
         description: 'GCP wg public key (add-peer)'
@@ -123,6 +123,23 @@ jobs:
             sudo bash 0002_setup_livekit_server.sh
             echo "== service"; systemctl is-active livekit || true
             echo "== probe"; curl -s -o /dev/null -w 'livekit HTTP %{http_code}\n' http://127.0.0.1:7880 || true
+          EOF
+            exit 0
+          fi
+
+          if [ "$ACTION" = "speed" ]; then
+            ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "bash -s" <<'EOF'
+            set -euo pipefail
+            echo "== origin API (localhost:3000)"
+            curl -s -o /dev/null -w 'code:%{http_code} ttfb:%{time_starttransfer} total:%{time_total}\n' --max-time 20 http://127.0.0.1:3000/health || true
+            echo "== Caddy local (Host header)"
+            curl -sk -o /dev/null -w 'code:%{http_code} ttfb:%{time_starttransfer} total:%{time_total}\n' --max-time 20 -H 'Host: astrology.nasven.com' https://127.0.0.1/ || true
+            echo "== public astrology (from host)"
+            curl -s -o /dev/null -w 'code:%{http_code} ttfb:%{time_starttransfer} total:%{time_total} size:%{size_download}\n' --max-time 30 https://astrology.nasven.com/ || true
+            echo "== public api (from host)"
+            curl -s -o /dev/null -w 'code:%{http_code} ttfb:%{time_starttransfer} total:%{time_total}\n' --max-time 30 https://api.nasven.com/health || true
+            echo "== tunnel connections"
+            sudo docker logs --tail 5 nasven-cloudflared-1 2>&1 | tail -5 || true
           EOF
             exit 0
           fi
