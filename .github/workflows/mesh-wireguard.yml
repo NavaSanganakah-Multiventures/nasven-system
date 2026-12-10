@@ -114,7 +114,7 @@ jobs:
             ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "bash -s" <<'EOF'
             set -euo pipefail
             APP=""
-            ENV_PATH="$(sudo find /home /opt /srv /var/www -maxdepth 4 -name .env -not -path '*/node_modules/*' 2>/dev/null | head -1)"
+            ENV_PATH="$(sudo find / -maxdepth 5 -name .env -not -path '*/node_modules/*' -not -path '/proc/*' -not -path '/sys/*' 2>/dev/null | head -1 || true)"
             if [ -n "$ENV_PATH" ]; then APP="$(dirname "$ENV_PATH")"; fi
             if [ -z "$APP" ]; then echo "::error::deploy clone with .env not found"; exit 1; fi
             echo "== using $APP"
