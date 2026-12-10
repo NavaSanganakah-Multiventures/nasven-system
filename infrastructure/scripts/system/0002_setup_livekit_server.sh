@@ -97,8 +97,8 @@ bind_addresses:
 
 rtc:
   tcp_port: 7881
-  port_range_start: 50000
-  port_range_end: 60000
+  port_range_start: 40000
+  port_range_end: 49999
   use_external_ip: true
 
 keys:
@@ -145,13 +145,13 @@ if command -v ufw &> /dev/null; then
     echo "[SYSTEM-0002] Configuring UFW Firewall for WebRTC Media..."
     sudo ufw allow 7880/tcp 2>/dev/null || true # LiveKit HTTP / WS Signaling
     sudo ufw allow 7881/tcp 2>/dev/null || true # LiveKit RTC TCP Fallback
-    sudo ufw allow 50000:60000/udp 2>/dev/null || true # WebRTC Media UDP Streams
+    sudo ufw allow 40000:49999/udp 2>/dev/null || true # WebRTC Media UDP Streams
     echo "[SYSTEM-0002] Firewall rules applied."
 fi
 
 echo "=================================================================="
 echo "[SYSTEM-0002] LIVEKIT SERVER SETUP COMPLETED SUCCESSFULLY!"
 echo "Signaling Port: 7880 (HTTP / WS, bound to 127.0.0.1 — via Caddy/Cloudflare)"
-echo "RTC Media Ports: 7881 (TCP), 50000-60000 (UDP)"
+echo "RTC Media Ports: 7881 (TCP), 40000-49999 (UDP)"
 echo "Service Status: active (managed via systemctl status livekit)"
 echo "=================================================================="
