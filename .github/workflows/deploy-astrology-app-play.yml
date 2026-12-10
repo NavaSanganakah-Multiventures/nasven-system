@@ -1,18 +1,38 @@
 name: Deploy — NASVEN Jyotish Online (Google Play)
 
-# Builds the Flutter app in flutter/astrology-app and uploads a signed AAB
-# to Google Play. Reuses the SAME repository secrets as the offline app
-# (Play App Signing lets one upload key sign several apps; the service
-# account is console-wide).
+# Release policy:
+#   - main merge   -> upload straight to the PRODUCTION track (full rollout)
+#   - pull request  -> upload to the INTERNAL track (closed testing) so the
+#                      team can verify a release candidate before merging
+#   - manual run    -> any chosen track (default: internal)
 #
-# Required repository secrets (already present for the offline app):
+# Builds the Flutter app in flutter/astrology-app, runs the full quality
+# gate, archives the signed AAB on a GitHub release and uploads it using
+# the SAME repository secrets as the offline app (Play App Signing lets
+# one upload key sign several apps; the service account is console-wide).
+#
+# Required repository secrets (already present):
 #   KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD
 #   PLAY_SERVICE_ACCOUNT_JSON
-#
-# NOTE: the very first upload must go to the 'internal' track AFTER the app
-# (com.nasven.nasven_astrology) has been created in Play Console.
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'flutter/astrology-app/lib/**'
+      - 'flutter/astrology-app/assets/**'
+      - 'flutter/astrology-app/android/**'
+      - 'flutter/astrology-app/pubspec.yaml'
+      - 'flutter/astrology-app/pubspec.lock'
+      - 'flutter/astrology-app/distribution/**'
+  pull_request:
+    paths:
+      - 'flutter/astrology-app/lib/**'
+      - 'flutter/astrology-app/assets/**'
+      - 'flutter/astrology-app/android/**'
+      - 'flutter/astrology-app/pubspec.yaml'
+      - 'flutter/astrology-app/pubspec.lock'
+      - 'flutter/astrology-app/distribution/**'
   workflow_dispatch:
     inputs:
       track:
@@ -30,7 +50,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: astrology-app-play
+  group: astrology-app-play-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 defaults:
@@ -174,6 +194,7 @@ jobs:
           if-no-files-found: error
 
       - name: Archive the AAB on a GitHub release (permanent storage)
+        if: github.event_name == 'push'
         working-directory: .
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -190,12 +211,16 @@ jobs:
 
       - name: Upload to Google Play
         uses: r0adkll/upload-google-play@v1
+        env:
+          # main merge -> production; PR -> internal (closed testing).
+          TRACK: ${{ github.event_name == 'push' && 'production' || (github.event_name == 'pull_request' && 'internal' || inputs.track) }}
+          STATUS: ${{ github.event_name == 'push' && 'completed' || (github.event_name == 'pull_request' && 'completed' || inputs.status) }}
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.nasven.astrology
           releaseFiles: flutter/astrology-app/build/app/outputs/bundle/release/app-release.aab
-          tracks: ${{ github.event.inputs.track || 'internal' }}
-          status: ${{ github.event.inputs.status || 'completed' }}
+          tracks: ${{ env.TRACK }}
+          status: ${{ env.STATUS }}
           whatsNewDirectory: flutter/astrology-app/distribution/whatsnew
 
       - name: Remove the keystore
