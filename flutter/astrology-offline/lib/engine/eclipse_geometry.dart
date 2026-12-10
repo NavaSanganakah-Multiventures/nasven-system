@@ -12,8 +12,8 @@ const double _kmPerAu = 149597870.7;
 const double _sunRadiusKm = 695700.0;
 const double _moonRadiusKm = 1737.4;
 const double _earthRadiusKm = 6378.1366; // observer position
-// Mean radius + Astronomy Engine's 88 km atmosphere: keeps every penumbral
-// eclipse's penumbral magnitude positive.
+// Mean radius + Astronomy Engine's 88 km atmosphere, its own umbra/penumbra
+// model (also keeps every penumbral magnitude positive).
 const double _earthEclipseRadiusKm = 6371.0 + 88.0;
 
 enum SolarDiscKind { none, partial, annular, total }
@@ -104,7 +104,6 @@ double _dot(ae.Vector a, ae.Vector b) => a.x * b.x + a.y * b.y + a.z * b.z;
 double _obscuration(double a, double b, double c) {
   if (c >= a + b) return 0;
   if (c <= (a - b).abs()) return a <= b ? 1 : (b * b) / (a * a);
-  if (c <= 0) return (a <= b) ? 1.0 : (b * b) / (a * a);
   final double x = (a * a - b * b + c * c) / (2.0 * c);
   final double y = math.sqrt(math.max(0, a * a - x * x));
   final double lens1 = a * a * math.acos((x / a).clamp(-1.0, 1.0)) - x * y;

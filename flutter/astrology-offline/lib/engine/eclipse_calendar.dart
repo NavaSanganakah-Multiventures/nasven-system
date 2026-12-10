@@ -212,8 +212,8 @@ class EclipseCalendarEngine {
 
 /// Isolate worker for [EclipseCalendarEngine.upcoming]. The search classifies
 /// solar eclipses along their centre line and samples local discs, so it stays
-/// off the UI thread. Throws [ArgumentError] on malformed arguments rather than
-/// failing with a bare cast error inside the isolate.
+/// off the UI thread. Throws [ArgumentError] when a required argument is
+/// missing or mistyped instead of failing with a bare cast error.
 List<EclipseEvent> computeEclipseEvents(Map<String, Object> args) {
   final Object? fromMs = args['fromMs'];
   final Object? lat = args['lat'];
@@ -227,6 +227,6 @@ List<EclipseEvent> computeEclipseEvents(Map<String, Object> args) {
     fromUtc: DateTime.fromMillisecondsSinceEpoch(fromMs, isUtc: true),
     latitude: lat.toDouble(),
     longitude: lon.toDouble(),
-    limit: limit is int ? limit : 12,
+    limit: limit is int && limit > 0 ? limit : 12,
   );
 }

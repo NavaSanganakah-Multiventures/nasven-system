@@ -64,11 +64,12 @@ void main() {
     final List<EclipseEvent> events = upcoming();
     final EclipseEvent total = pick(events, 2028, 12, solar: false);
     expect(total.phenomenon, EclipsePhenomenon.lunarTotal);
-    expect(total.magnitude, greaterThan(1.0));
+    // Published (timeanddate/espenak): 2028-12-31 umbral magnitude 1.246.
+    expect(total.magnitude, closeTo(1.246, 0.05));
     expect(total.obscurationPercent, 100);
     final EclipseEvent penumbral = pick(events, 2027, 8, solar: false);
     expect(penumbral.phenomenon, EclipsePhenomenon.lunarPenumbral);
-    expect(penumbral.magnitude, inExclusiveRange(0, 1));
+    expect(penumbral.magnitude, closeTo(0.54, 0.08));
     expect(penumbral.obscurationPercent, 0);
   });
 
