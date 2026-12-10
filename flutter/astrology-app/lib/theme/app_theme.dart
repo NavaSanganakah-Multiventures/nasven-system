@@ -44,7 +44,12 @@ class AppColors {
 
 ThemeData buildNasvenTheme() {
   final base = ThemeData.dark(useMaterial3: true);
-  final textTheme = base.textTheme.apply(fontFamily: 'Nirmala');
+  // The bundled Nirmala (Devanagari) family applies to all text; the
+  // system fallback covers Latin-only strings via the default stack.
+  final textTheme = base.textTheme.apply(
+    fontFamily: 'Nirmala',
+    fontFamilyFallback: const ['Roboto', 'sans-serif'],
+  );
 
   return base.copyWith(
     scaffoldBackgroundColor: AppColors.background,

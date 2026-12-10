@@ -37,6 +37,12 @@ flutter:
   uses-material-design: true
   assets:
     - assets/app_icon.png
+  fonts:
+    - family: Nirmala
+      fonts:
+        - asset: assets/fonts/NirmalaSansDevanagari-Regular.ttf
+        - asset: assets/fonts/NirmalaSansDevanagari-Bold.ttf
+          weight: 700
 
 flutter_launcher_icons:
   android: true

@@ -135,6 +135,20 @@ class AstrologyApi {
     return ApiClient.unwrap(res) as Map<String, dynamic>;
   }
 
+  /// POST /astrologers/reviews - submit a rating for a COMPLETED session.
+  static Future<Map<String, dynamic>> submitReview(
+    String appointmentId,
+    int rating,
+    String? comment,
+  ) async {
+    final res = await _dio.post(Endpoints.reviews, data: {
+      'appointmentId': appointmentId,
+      'rating': rating,
+      if (comment != null && comment.isNotEmpty) 'comment': comment,
+    });
+    return ApiClient.unwrap(res) as Map<String, dynamic>;
+  }
+
   /// GET /consultations/mine - my appointments.
   static Future<List<dynamic>> myConsultations() async {
     final res = await _dio.get(Endpoints.myConsultations);
