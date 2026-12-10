@@ -53,16 +53,17 @@ void main() {
     final ChartPayload d1 = _d1();
     for (final int d in <int>[7, 9, 10, 30]) {
       final ChartPayload varga = VargaEngine.buildChart(d1, d);
+      // `vargaRashi` is 0-based; `PlanetPosition.rashi` / `lagnaRashi` are 1-based.
       expect(
         varga.lagnaRashi,
-        VargaEngine.vargaRashi(d1.planets['lagna']!.nirayanaLon, d),
+        VargaEngine.vargaRashi(d1.planets['lagna']!.nirayanaLon, d) + 1,
       );
       for (final String id in <String>[
         'sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn', 'rahu', 'ketu',
       ]) {
         expect(
           varga.planets[id]!.rashi,
-          VargaEngine.vargaRashi(d1.planets[id]!.nirayanaLon, d),
+          VargaEngine.vargaRashi(d1.planets[id]!.nirayanaLon, d) + 1,
           reason: '$id in D$d',
         );
       }
