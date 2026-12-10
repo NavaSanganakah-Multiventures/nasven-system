@@ -33,6 +33,18 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 
+# Local private network for PJSIP NAT handling (RFC1918 range detection).
+if [[ -z "${LOCAL_NET:-}" ]]; then
+  LOCAL_IP="$(ip -4 -o addr show scope global | awk '{print $4}' | cut -d/ -f1 | head -1)"
+  case "$LOCAL_IP" in
+    10.*)              LOCAL_NET="10.0.0.0/8" ;;
+    172.1[6-9].*|172.2[0-9].*|172.3[01].*) LOCAL_NET="172.16.0.0/12" ;;
+    192.168.*)         LOCAL_NET="192.168.0.0/16" ;;
+    *)                 LOCAL_NET="10.0.0.0/8" ;;
+  esac
+fi
+echo "    local_net detected: $LOCAL_NET"
+
 echo "==> 1/6 swap (2 GB) — e2-micro has 1 GB RAM"
 if ! swapon --show | grep -q '/swapfile'; then
   fallocate -l 2G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=2048
@@ -55,6 +67,7 @@ backup "$AST_ETC/extensions.conf"
 backup "$AST_ETC/rtp.conf"
 
 sed -e "s|__PUBLIC_IP__|$PUBLIC_IP|g" \
+    -e "s|__LOCAL_NET__|$LOCAL_NET|g" \
     -e "s|__PASS_1001__|$SIP_PASS_1001|g" \
     -e "s|__PASS_1002__|$SIP_PASS_1002|g" \
     "$SCRIPT_DIR/pjsip.conf.example" > /tmp/nasven-pjsip.conf
