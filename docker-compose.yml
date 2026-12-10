@@ -114,7 +114,7 @@ services:
     network_mode: host
     env_file:
       - .env
-    command: ["tunnel", "--no-autoupdate", "run"]
+    command: ["tunnel", "--no-autoupdate", "--protocol", "http2", "run"]
 
   # Optional in-built PostgreSQL. Disabled by default because production uses
   # DATABASE_URL. Enable with `--profile local-db`.
