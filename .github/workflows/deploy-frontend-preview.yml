@@ -205,7 +205,7 @@ jobs:
           printf '%s\n' "$url" > "preview-urls/${{ matrix.app }}.txt"
 
       - name: Upload the Preview URL
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: preview-url-${{ matrix.app }}
           path: frontend/apps/${{ matrix.app }}/preview-urls/${{ matrix.app }}.txt
