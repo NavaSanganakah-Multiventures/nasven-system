@@ -159,6 +159,7 @@ jobs:
               echo "== endpoints"; sudo asterisk -rx "pjsip show endpoints" || true
               echo "== contacts"; sudo asterisk -rx "pjsip show contacts" || true
               echo "== channels"; sudo asterisk -rx "core show channels" || true
+              echo "== recent log"; sudo tail -25 /var/log/asterisk/messages 2>/dev/null || true
               echo "== ARI (local)"; curl -s -o /dev/null -w 'HTTP %{http_code}\n' http://127.0.0.1:8088/ari/asterisk/info || true
               ;;
 
