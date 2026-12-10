@@ -1,0 +1,156 @@
+name: GCP Ops — CrewAI setup
+
+# Manages the GCP free-vps (standby box) over SSH:
+#   inspect        OS/RAM/disk/asterisk/python
+#   remove-asterisk  purge the old PBX (frees RAM + attack surface)
+#   install-crewai   python venv + crewai + starter crew + systemd unit
+#   status           service + crew files + python version
+#
+# Secrets: GCP_HOST, GCP_USERNAME, GCP_SSH_KEY, optional GCP_PORT
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'inspect | remove-asterisk | install-crewai | status'
+        type: choice
+        options: [inspect, remove-asterisk, install-crewai, status]
+        default: inspect
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gcp-ops
+  cancel-in-progress: false
+
+jobs:
+  gcp:
+    name: GCP ops
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check secrets
+        env:
+          GCP_HOST: ${{ secrets.GCP_HOST }}
+          GCP_KEY: ${{ secrets.GCP_SSH_KEY }}
+        run: |
+          if [ -z "$GCP_HOST" ]; then echo "::error::GCP_HOST not set."; exit 1; fi
+          if [ -z "$GCP_KEY" ]; then echo "::error::GCP_SSH_KEY not set."; exit 1; fi
+
+      - name: SSH → run action
+        env:
+          GCP_HOST: ${{ secrets.GCP_HOST }}
+          GCP_USER: ${{ secrets.GCP_USERNAME || 'ubuntu' }}
+          GCP_KEY: ${{ secrets.GCP_SSH_KEY }}
+          GCP_PORT: ${{ secrets.GCP_PORT || '22' }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$GCP_KEY" > ~/.ssh/gcp_key
+          chmod 600 ~/.ssh/gcp_key
+          ssh-keyscan -p "$GCP_PORT" -H "$GCP_HOST" >> ~/.ssh/known_hosts
+
+          ssh -p "$GCP_PORT" -i ~/.ssh/gcp_key "$GCP_USER@$GCP_HOST" \
+            "ACTION='$ACTION' bash -s" <<'EOF'
+          set -euo pipefail
+
+          case "$ACTION" in
+            inspect)
+              echo "== OS"; cat /etc/os-release | head -2
+              echo "== RAM"; free -h | head -2
+              echo "== disk"; df -h / | tail -1
+              echo "== python"; python3 --version || true
+              echo "== asterisk"; systemctl is-active asterisk 2>/dev/null || echo inactive
+              echo "== crew"; ls -la /opt/nasven-crew 2>/dev/null || echo none
+              ;;
+
+            remove-asterisk)
+              sudo systemctl disable --now asterisk 2>/dev/null || true
+              sudo apt-get purge -y 'asterisk*' 2>/dev/null || true
+              sudo apt-get autoremove -y >/dev/null 2>&1 || true
+              sudo rm -rf /etc/asterisk /var/lib/asterisk /var/log/asterisk /var/spool/asterisk /usr/share/asterisk 2>/dev/null || true
+              sudo rm -f /etc/fail2ban/jail.d/asterisk.local 2>/dev/null || true
+              echo "asterisk removed"; free -h | head -2
+              ;;
+
+            install-crewai)
+              sudo apt-get update -y
+              sudo DEBIAN_FRONTEND=noninteractive apt-get install -y python3-venv python3-pip git
+              sudo mkdir -p /opt/nasven-crew
+              sudo chown "$USER":"$USER" /opt/nasven-crew
+              cd /opt/nasven-crew
+              if [ ! -d venv ]; then python3 -m venv venv; fi
+              ./venv/bin/pip install --upgrade pip >/dev/null
+              ./venv/bin/pip install crewai >/dev/null
+              cat > crew.py <<'PY'
+import os
+from crewai import Agent, Crew, Task
+
+def build():
+    researcher = Agent(
+        role="Vedic research assistant",
+        goal="Find accurate classical references for the requested topic",
+        backstory="You are a careful Jyotish researcher. You cite classical texts and never invent facts.",
+        verbose=False,
+        allow_delegation=False,
+    )
+    writer = Agent(
+        role="Hindi content writer",
+        goal="Write clear, respectful Hindi content for NASVEN",
+        backstory="You write for Indian readers in simple Devanagari Hindi, with correct Jyotish terminology.",
+        verbose=False,
+        allow_delegation=False,
+    )
+    research = Task(
+        description="Research the topic: {topic}. List 5 accurate points with sources.",
+        expected_output="A short list of 5 factual points with classical references.",
+        agent=researcher,
+    )
+    write = Task(
+        description="Write a 200-word Hindi post about {topic} using the research.",
+        expected_output="A Devanagari Hindi post, respectful tone, no predictions of death/illness.",
+        agent=writer,
+    )
+    return Crew(agents=[researcher, writer], tasks=[research, write], verbose=False)
+
+if __name__ == "__main__":
+    topic = os.environ.get("CREW_TOPIC", "आज का पंचांग और शुभ मुहूर्त")
+    crew = build()
+    print(crew.kickoff(inputs={"topic": topic}))
+PY
+              cat > /opt/nasven-crew/.env.example <<'ENV'
+# Pick ONE provider and put the key here (or in the repo .env):
+OPENAI_API_KEY=
+# GEMINI_API_KEY=
+# ANTHROPIC_API_KEY=
+ENV
+              sudo tee /etc/systemd/system/nasven-crew.service >/dev/null <<'UNIT'
+[Unit]
+Description=NASVEN CrewAI runner (on demand)
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/nasven-crew
+EnvironmentFile=-/opt/nasven-crew/.env
+ExecStart=/opt/nasven-crew/venv/bin/python /opt/nasven-crew/crew.py
+UNIT
+              sudo systemctl daemon-reload
+              echo "crewai installed"
+              /opt/nasven-crew/venv/bin/pip show crewai | head -2
+              ;;
+
+            status)
+              echo "== service"; systemctl status nasven-crew --no-pager 2>/dev/null | head -5 || true
+              echo "== files"; ls -la /opt/nasven-crew 2>/dev/null || true
+              echo "== python"; /opt/nasven-crew/venv/bin/python --version 2>/dev/null || true
+              echo "== env"; ls -la /opt/nasven-crew/.env 2>/dev/null || echo "no .env (add LLM key)"
+              ;;
+
+            *)
+              echo "::error::unknown action $ACTION"; exit 1
+              ;;
+          esac
+          EOF
