@@ -144,6 +144,31 @@ export class SubscriptionController {
 
       const cycle = (b.billingCycle || 'MONTHLY').toUpperCase();
       const amount = cycle === 'YEARLY' ? plan.price_yearly : plan.price_monthly;
+      const subtotal = Number(amount || 0);
+      const orderId = typeof b.razorpayOrderId === 'string' ? b.razorpayOrderId.trim() : '';
+
+      if (subtotal > 0 && !user?.isSuperAdmin) {
+        const orderCheck = orderId
+          ? await db.query(
+              `SELECT id FROM razorpay_orders
+               WHERE org_id = $1 AND razorpay_order_id = $2 AND status = 'PAID' LIMIT 1`,
+              [orgId, orderId]
+            )
+          : { rows: [] };
+        if (orderCheck.rows.length === 0) {
+          return c.json(
+            {
+              success: false,
+              error: {
+                code: 'PAYMENT_REQUIRED',
+                message: 'Paid subscription plans require a verified payment order or superadmin assignment.',
+              },
+            },
+            402
+          );
+        }
+      }
+
       const periodEnd = new Date(Date.now() + (cycle === 'YEARLY' ? 365 : 30) * 24 * 60 * 60 * 1000);
 
       // Upsert Subscription
@@ -161,10 +186,9 @@ export class SubscriptionController {
       );
 
       // Phase D1: subscription receipts live in the Core billing ledger, not Books.
-      // Amount semantics are unchanged: tax is 18% of the plan amount.
       const invoiceNo = `INV-SUB-${Date.now().toString().slice(-6)}`;
-      const subtotal = Number(amount || 0);
       const taxAmount = Number((subtotal * GST_RATE).toFixed(2));
+      const totalAmount = Number((subtotal + taxAmount).toFixed(2));
       const lineItems = JSON.stringify([
         { description: `NASVEN ${plan.name} Plan (${cycle})`, qty: 1, unitPrice: subtotal }
       ]);
@@ -174,16 +198,16 @@ export class SubscriptionController {
            subtotal_amount, total_amount, tax_amount, paid_amount,
            status, line_items, source_module, source_ref_id,
            paid_at, payment_method
-         ) VALUES ($1, $2, $3, $4, $5, $5, $6, $5, 'PAID', $7::jsonb, 'subscriptions', $8, CURRENT_TIMESTAMP, 'ONLINE')
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $6, 'PAID', $8::jsonb, 'subscriptions', $9, CURRENT_TIMESTAMP, 'ONLINE')
          ON CONFLICT (org_id, invoice_number) DO NOTHING`,
-        [orgId, invoiceNo, user?.fullName || 'Sovereign Tenant', user?.email || null, subtotal, taxAmount, lineItems, subRes.rows[0].id]
+        [orgId, invoiceNo, user?.fullName || 'Sovereign Tenant', user?.email || null, subtotal, totalAmount, taxAmount, lineItems, subRes.rows[0].id]
       ).catch((e: any) => {
         console.warn(`[SUB-INVOICE-WARN] Failed to insert Core billing invoice: ${e.message}`);
       });
 
       // Dispatch System Email Confirmation
       if (user?.email) {
-        await MailerService.sendSubscriptionReceiptEmail(user.email, plan.name, String(amount), invoiceNo).catch((e) => {
+        await MailerService.sendSubscriptionReceiptEmail(user.email, plan.name, String(totalAmount), invoiceNo).catch((e) => {
           console.warn(`[SUB-MAIL-WARN] Failed to send subscription receipt: ${e.message}`);
         });
       }
@@ -195,7 +219,7 @@ export class SubscriptionController {
           subscription: subRes.rows[0],
           subscriptionId: subRes.rows[0].id,
           invoiceNumber: invoiceNo,
-          amountPaid: amount,
+          amountPaid: totalAmount,
           validUntil: periodEnd,
         },
       }, 201);

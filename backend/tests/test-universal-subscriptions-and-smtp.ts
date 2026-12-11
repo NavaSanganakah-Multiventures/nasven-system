@@ -180,9 +180,9 @@ async function runSubscriptionAndSmtpTests() {
     'FeatureGate successfully blocked Free Org from custom SMTP (403 UPGRADE_REQUIRED)'
   );
 
-  // 7. Subscribe Free Org to the Vedic OS Enterprise Plan
-  console.log('\n7. Upgrading Free Org to Vedic OS Enterprise Plan...');
-  const upgradeRes = await fetch(`${BASE_URL}/subscriptions/subscribe`, {
+  // 7. Reject unpaid self-subscription, then upgrade Free Org via Superadmin assignment
+  console.log('\n7. Rejecting unpaid self-subscribe & upgrading Free Org via Superadmin...');
+  const unpaidUpgradeRes = await fetch(`${BASE_URL}/subscriptions/subscribe`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -193,10 +193,28 @@ async function runSubscriptionAndSmtpTests() {
       billingCycle: 'MONTHLY',
     }),
   });
+  const unpaidUpgradeData = await unpaidUpgradeRes.json();
+  assert(
+    unpaidUpgradeRes.status === 402 && unpaidUpgradeData.error?.code === 'PAYMENT_REQUIRED',
+    'Blocked unverified paid-plan self-subscription (402 PAYMENT_REQUIRED)'
+  );
+
+  const upgradeRes = await fetch(`${BASE_URL}/subscriptions/admin/subscriptions/assign`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${superadminToken}`,
+    },
+    body: JSON.stringify({
+      orgId: freeOrgId,
+      planId: 'plan_vedic_os_enterprise',
+      billingCycle: 'MONTHLY',
+    }),
+  });
   const upgradeData = await upgradeRes.json();
   assert(
-    upgradeRes.status === 201 && upgradeData.success && upgradeData.data?.subscriptionId,
-    'Successfully upgraded tenant to Vedic OS Enterprise tier'
+    upgradeRes.status === 200 && upgradeData.success && upgradeData.data?.id,
+    'Successfully upgraded tenant to Vedic OS Enterprise tier via Superadmin assignment'
   );
 
   // 8. Custom SMTP Configuration on Enterprise Tenant

@@ -114,6 +114,9 @@ export class StorageController {
    */
   public static async getPublicFile(c: Context) {
     const fileId = c.req.param('file_id') || '';
+    if (!fileId || /[/\\]|\.\.|\0/.test(fileId)) {
+      return c.json({ success: false, error: { code: 'INVALID_FILE_ID', message: 'Invalid file identifier' } }, 400);
+    }
 
     try {
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(fileId);
