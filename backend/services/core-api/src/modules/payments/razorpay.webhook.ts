@@ -5,8 +5,11 @@
  * Rules that matter here:
  *  1. The signature is computed over the RAW body — never over a re-serialised
  *     object, or every payload will fail.
- *  2. `x-razorpay-event-id` is the idempotency key; Razorpay retries, and the
- *     same event must never be applied twice.
+ *  2. The idempotency key is the HMAC fingerprint of the SIGNED body.
+ *     Razorpay retries, and the same event must never be applied twice —
+ *     `x-razorpay-event-id` is request metadata only, because a caller who
+ *     controls that header could otherwise replay a captured delivery under a
+ *     fresh id. Do not "fix" this back to the header.
  *  3. A webhook is a server-to-server confirmation. It is the source of truth,
  *     not the browser callback.
  *

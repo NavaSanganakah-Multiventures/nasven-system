@@ -155,12 +155,18 @@ test('gateway id format is enforced', () => {
   assert.strictEqual(isValidRazorpayId('order', 'order_ABCDEF12'), true);
   assert.strictEqual(isValidRazorpayId('payment', 'pay_ABCDEF12'), true);
   assert.strictEqual(isValidRazorpayId('subscription', 'sub_ABCDEF12'), true);
+  // Underscores are allowed — the gateway is free to use them and the repo's
+  // own fixtures do.
+  assert.strictEqual(isValidRazorpayId('payment', 'pay_IDEMP_1699999999'), true);
+  assert.strictEqual(isValidRazorpayId('subscription', 'sub_master_org_01'), true);
 
   assert.strictEqual(isValidRazorpayId('order', 'order_123/../../v1/payments/pay_x'), false);
   assert.strictEqual(isValidRazorpayId('payment', 'pay_ABCDEF; DROP TABLE users;--'), false);
   assert.strictEqual(isValidRazorpayId('payment', 'pay_'), false);
+  assert.strictEqual(isValidRazorpayId('payment', 'pay_ab'), false);
   assert.strictEqual(isValidRazorpayId('order', 'pay_ABCDEF12'), false);
   assert.strictEqual(isValidRazorpayId('subscription', 'sub_ABC/DEF'), false);
+  assert.strictEqual(isValidRazorpayId('payment', 'pay_ABC DEF'), false);
   assert.strictEqual(isValidRazorpayId('payment', undefined), false);
 });
 

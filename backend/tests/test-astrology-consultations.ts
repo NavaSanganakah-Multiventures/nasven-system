@@ -308,6 +308,8 @@ async function main() {
       method: 'POST',
       body: {
         token: paidAppt?.token,
+        // Well-formed but unknown gateway ids: the order simply does not
+        // exist, which is what this case is about.
         razorpayOrderId: 'order_fake_123',
         razorpayPaymentId: 'pay_fake_123',
         razorpaySignature: 'sig_fake_123',

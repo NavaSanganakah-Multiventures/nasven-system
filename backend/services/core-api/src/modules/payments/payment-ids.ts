@@ -11,10 +11,15 @@
 
 export type RazorpayIdKind = 'order' | 'payment' | 'subscription';
 
+/**
+ * The suffix may contain underscores (the gateway is free to use them), but
+ * never a slash, dot, whitespace or any character that could rewrite a URL
+ * path. This is the same shape the repo's own fixtures use.
+ */
 const PATTERNS: Record<RazorpayIdKind, RegExp> = {
-  order: /^order_[A-Za-z0-9]{6,}$/,
-  payment: /^pay_[A-Za-z0-9]{6,}$/,
-  subscription: /^sub_[A-Za-z0-9]{6,}$/,
+  order: /^order_[A-Za-z0-9_]{4,}$/,
+  payment: /^pay_[A-Za-z0-9_]{4,}$/,
+  subscription: /^sub_[A-Za-z0-9_]{4,}$/,
 };
 
 export function isValidRazorpayId(kind: RazorpayIdKind, value: unknown): boolean {

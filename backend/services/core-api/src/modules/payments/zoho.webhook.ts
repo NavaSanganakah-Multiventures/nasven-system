@@ -41,10 +41,16 @@ export async function handleZohoWebhook(
   // header: a captured delivery replayed under a fresh header id would
   // otherwise be applied twice. The body id is authenticated by the
   // signature we just verified; the signature fingerprint is the fallback.
+  //
+  // The key must fit `zoho_webhook_events.event_id` (VARCHAR 120) — an
+  // oversized body id would fail the INSERT outside the try block and make
+  // the gateway retry forever.
   const bodyEventId = body.event_id ? String(body.event_id) : '';
-  const key = bodyEventId
-    ? `zevt:${bodyEventId}`
-    : `zsig:${(await hmacSha256Hex(env.ZOHO_PAYMENTS_WEBHOOK_SECRET, rawBody)).slice(-40)}`;
+  const bodyFingerprint = (await hmacSha256Hex(env.ZOHO_PAYMENTS_WEBHOOK_SECRET, rawBody)).slice(-40);
+  const key =
+    bodyEventId && `zevt:${bodyEventId}`.length <= 120
+      ? `zevt:${bodyEventId}`
+      : `zsig:${bodyFingerprint}`;
 
   const logged = await db.query(
     `INSERT INTO zoho_webhook_events (event_id, event_type, signature_valid, payload)

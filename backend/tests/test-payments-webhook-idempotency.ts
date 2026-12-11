@@ -14,8 +14,8 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { db } from '../services/core-api/src/core/db/pool';
-import { hmacSha256Hex } from '../services/core-api/src/modules/payments/payment-crypto';
 import { handleRazorpayWebhook } from '../services/core-api/src/modules/payments/razorpay.webhook';
+import { handleZohoWebhook } from '../services/core-api/src/modules/payments/zoho.webhook';
 
 const SECRET = 'ci_webhook_secret_idempotency';
 const STAMP = Date.now();
@@ -94,6 +94,42 @@ async function run(): Promise<void> {
   // 6. Cleanup so repeated CI runs stay deterministic.
   await db.query('DELETE FROM razorpay_webhook_events WHERE payload::text LIKE $1', [`%pay_IDEMP%`]);
   await db.query('DELETE FROM razorpay_payments WHERE razorpay_payment_id LIKE $1', [`pay_IDEMP%`]);
+
+  // --- Zoho: same replay rule, plus the fingerprint fallback -------------
+  process.env.ZOHO_PAYMENTS_WEBHOOK_SECRET = SECRET;
+  const zohoBody = JSON.stringify({
+    event_id: `evt_zoho_IDEMP_${STAMP}`,
+    event_type: 'payment.succeeded',
+    event_data: { payment: { payment_id: `zpay_IDEMP_${STAMP}` } },
+  });
+  const zohoTs = String(Date.now());
+  const zohoSig = sign(SECRET, `${zohoTs}.${zohoBody}`);
+  const zohoHeader = `t=${zohoTs},v=${zohoSig}`;
+
+  const zohoAccepted = await handleZohoWebhook(zohoBody, zohoHeader, `hdr_${STAMP}`);
+  assert.equal(zohoAccepted.accepted, true, 'Valid Zoho webhook accepted');
+  assert.equal(zohoAccepted.duplicate, false, 'First Zoho delivery is not a duplicate');
+
+  // Same signed body, FRESH header id -> still a duplicate.
+  const zohoReplay = await handleZohoWebhook(zohoBody, zohoHeader, `hdr_other_${STAMP}`);
+  assert.equal(zohoReplay.accepted, true, 'Replayed Zoho delivery is still accepted (2xx)');
+  assert.equal(zohoReplay.duplicate, true, 'Zoho replay under a fresh header id is a duplicate');
+
+  // A body WITHOUT event_id falls back to the signature fingerprint: the same
+  // body twice is a duplicate, a different body is not.
+  const zohoNoId = JSON.stringify({
+    event_type: 'payment.succeeded',
+    event_data: { payment: { payment_id: `zpay_NOID_${STAMP}` } },
+  });
+  const zohoNoIdSig = sign(SECRET, `${zohoTs}.${zohoNoId}`);
+  const noIdHeader = `t=${zohoTs},v=${zohoNoIdSig}`;
+  const noIdFirst = await handleZohoWebhook(zohoNoId, noIdHeader, `hdr_${STAMP}_a`);
+  assert.equal(noIdFirst.accepted, true, 'Zoho delivery without event_id accepted');
+  assert.equal(noIdFirst.duplicate, false, 'First id-less Zoho delivery is not a duplicate');
+  const noIdSecond = await handleZohoWebhook(zohoNoId, noIdHeader, `hdr_${STAMP}_b`);
+  assert.equal(noIdSecond.duplicate, true, 'id-less Zoho delivery dedups on the body fingerprint');
+
+  await db.query('DELETE FROM zoho_webhook_events WHERE event_id LIKE $1', ['%IDEMP%']);
 
   console.log('\n===== PAYMENT WEBHOOK IDEMPOTENCY SUITE: PASSED =====\n');
 }

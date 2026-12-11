@@ -10,7 +10,7 @@
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { hmacSha256Hex, signaturesMatch } from './payment-crypto';
-import { isValidRazorpayId } from './payment-ids';
+import { requireRazorpayId } from './payment-ids';
 import { recordBillingReceipt } from './billing-receipt';
 import { razorpay, razorpayConfigured, razorpayKeySecret, type RazorpayAccount } from './razorpay.client';
 
@@ -119,21 +119,13 @@ export interface VerifyInput {
   account?: RazorpayAccount;
 }
 
-/** Razorpay ids are opaque `order_…` / `pay_…` tokens; anything else must
- *  never reach the gateway URL path or the signature input. */
-function validIds(input: VerifyInput): boolean {
-  return (
-    isValidRazorpayId('order', input.razorpayOrderId) && isValidRazorpayId('payment', input.razorpayPaymentId)
-  );
-}
-
 /** Verifies the checkout signature and marks the order paid. */
 export async function verifyCheckoutPayment(input: VerifyInput): Promise<{ orderRef: string; productCode: string }> {
-  // Format first: a malformed id must never reach the gateway URL path, and
-  // the client-side check must not depend on the gateway being configured.
-  if (!validIds(input)) {
-    throw new Error('Invalid payment id format');
-  }
+  // Normalise ONCE and use the normalised values everywhere (signature
+  // input, DB lookup, gateway call): a whitespace-padded id must not pass the
+  // format gate and then fail the signature check.
+  const orderId = requireRazorpayId('order', input.razorpayOrderId);
+  const paymentId = requireRazorpayId('payment', input.razorpayPaymentId);
 
   if (!razorpayConfigured(input.account)) {
     throw new Error('Razorpay is not configured');
@@ -141,7 +133,7 @@ export async function verifyCheckoutPayment(input: VerifyInput): Promise<{ order
 
   const expected = await hmacSha256Hex(
     razorpayKeySecret(input.account),
-    `${input.razorpayOrderId}|${input.razorpayPaymentId}`
+    `${orderId}|${paymentId}`
   );
 
   if (!signaturesMatch(expected, input.razorpaySignature)) {
@@ -153,7 +145,7 @@ export async function verifyCheckoutPayment(input: VerifyInput): Promise<{ order
        FROM razorpay_orders
       WHERE razorpay_order_id = $1
       LIMIT 1`,
-    [input.razorpayOrderId]
+    [orderId]
   );
   const row = order.rows[0];
   if (!row) {
@@ -163,10 +155,10 @@ export async function verifyCheckoutPayment(input: VerifyInput): Promise<{ order
   // A signature only proves the payment exists. With manual capture the payment
   // is still `authorized` at this point, so confirm (or capture) before saying
   // anything is paid.
-  const payment = await razorpay.fetchPayment(input.razorpayPaymentId, input.account);
+  const payment = await razorpay.fetchPayment(paymentId, input.account);
   if (payment.status === 'authorized') {
     await razorpay.capturePayment(
-      input.razorpayPaymentId,
+      paymentId,
       Number(row.amount_paise),
       String(row.currency),
       input.account
@@ -180,7 +172,7 @@ export async function verifyCheckoutPayment(input: VerifyInput): Promise<{ order
        (order_id, razorpay_payment_id, razorpay_order_id, amount_paise, currency, status, captured_at)
      VALUES ($1, $2, $3, $4, $5, 'CAPTURED', CURRENT_TIMESTAMP)
      ON CONFLICT (razorpay_payment_id) DO NOTHING`,
-    [row.id, input.razorpayPaymentId, input.razorpayOrderId, Number(row.amount_paise), String(row.currency)]
+    [row.id, paymentId, orderId, Number(row.amount_paise), String(row.currency)]
   );
 
   await db.query(

@@ -6,7 +6,7 @@
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { hmacSha256Hex, signaturesMatch } from './payment-crypto';
-import { isValidRazorpayId } from './payment-ids';
+import { requireRazorpayId } from './payment-ids';
 import { recordBillingReceipt } from './billing-receipt';
 import { grantPlanToUser } from './entitlement.service';
 import { razorpay, razorpayConfigured, razorpayKeySecret, type RazorpayAccount } from './razorpay.client';
@@ -27,19 +27,22 @@ export async function verifySubscriptionCheckout(input: {
   account?: RazorpayAccount;
 }): Promise<{ subscriptionId: string; planCode: string; status: string }> {
   // Caller-supplied ids must match the gateway's opaque id format before they
-  // are used in a signature or a URL path.
-  if (
-    !isValidRazorpayId('payment', input.razorpayPaymentId) ||
-    !isValidRazorpayId('subscription', input.razorpaySubscriptionId)
-  ) {
-    throw new Error('Invalid subscription id format');
+  // are used in a signature or a URL path, and they are normalised ONCE so the
+  // signature input, the DB lookup and the gateway call all see the same value.
+  let paymentId: string;
+  let subscriptionId: string;
+  try {
+    paymentId = requireRazorpayId('payment', input.razorpayPaymentId);
+    subscriptionId = requireRazorpayId('subscription', input.razorpaySubscriptionId);
+  } catch {
+    throw new Error('Invalid payment or subscription id format');
   }
 
   if (!razorpayConfigured(input.account)) throw new Error('Razorpay is not configured');
 
   const expected = await hmacSha256Hex(
     razorpayKeySecret(input.account),
-    `${input.razorpayPaymentId}|${input.razorpaySubscriptionId}`
+    `${paymentId}|${subscriptionId}`
   );
   if (!signaturesMatch(expected, input.razorpaySignature)) {
     throw new Error('Invalid subscription payment signature');
@@ -51,12 +54,12 @@ export async function verifySubscriptionCheckout(input: {
        LEFT JOIN razorpay_plans p ON p.plan_code = s.plan_code
       WHERE s.razorpay_subscription_id = $1 AND s.user_id = $2
       LIMIT 1`,
-    [input.razorpaySubscriptionId, input.userId]
+    [subscriptionId, input.userId]
   );
   const local = localRes.rows[0];
   if (!local) throw new Error('Subscription not found for this account');
 
-  const remote = await razorpay.fetchSubscription(input.razorpaySubscriptionId, input.account).catch(() => null);
+  const remote = await razorpay.fetchSubscription(subscriptionId, input.account).catch(() => null);
   const currentStart = toTimestamp(remote?.current_start) ?? new Date().toISOString();
   const currentEnd = toTimestamp(remote?.current_end);
 
@@ -69,7 +72,7 @@ export async function verifySubscriptionCheckout(input: {
             current_end = COALESCE($5, current_end),
             updated_at = CURRENT_TIMESTAMP
       WHERE id = $1`,
-    [local.id, remote?.paid_count ?? 1, input.razorpayPaymentId, currentStart, currentEnd]
+    [local.id, remote?.paid_count ?? 1, paymentId, currentStart, currentEnd]
   );
 
   await grantPlanToUser(input.userId, String(local.plan_code));
