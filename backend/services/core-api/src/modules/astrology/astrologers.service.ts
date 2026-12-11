@@ -102,7 +102,7 @@ export async function getPublicAstrologer(
       [orgId, astrologerId]
     ),
     db.query<AstrologerReviewRow>(
-      `SELECT id, org_id, appointment_id, astrologer_id, user_id, rating, comment,
+      `SELECT id, org_id, appointment_id, astrologer_id, rating, comment,
               is_published, created_at
          FROM astrology_reviews
         WHERE org_id = $1 AND astrologer_id = $2 AND is_published = TRUE

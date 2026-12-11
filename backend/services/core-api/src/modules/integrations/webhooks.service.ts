@@ -23,7 +23,8 @@ export class WebhooksService {
     const res = await db.query(
       `SELECT * FROM organization_webhooks
        WHERE org_id = $1
-       ORDER BY created_at DESC`,
+       ORDER BY created_at DESC
+       LIMIT 200`,
       [orgId]
     );
     return res.rows;

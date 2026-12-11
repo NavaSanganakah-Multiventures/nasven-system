@@ -63,7 +63,8 @@ export async function listKundlis(userId: string): Promise<SavedKundli[]> {
     `SELECT id, name, date_of_birth, time_of_birth, latitude, longitude, timezone, created_at
        FROM astrology_kundlis
       WHERE user_id = $1
-      ORDER BY created_at DESC`,
+      ORDER BY created_at DESC
+      LIMIT 200`,
     [userId]
   );
   return res.rows;

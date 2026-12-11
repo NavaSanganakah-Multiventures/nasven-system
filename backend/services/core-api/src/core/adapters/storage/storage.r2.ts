@@ -67,6 +67,7 @@ export class R2StorageAdapter implements StorageAdapterContract {
       method: 'PUT',
       headers,
       body: new Uint8Array(fileBuffer),
+      signal: AbortSignal.timeout(15_000),
     });
 
     if (!response.ok) {
@@ -89,7 +90,7 @@ export class R2StorageAdapter implements StorageAdapterContract {
     const url = r2ObjectUrl(creds, storageKey);
     const headers = signR2Request({ method: 'GET', storageKey, credentials: creds });
 
-    const response = await fetch(url, { method: 'GET', headers });
+    const response = await fetch(url, { method: 'GET', headers, signal: AbortSignal.timeout(15_000) });
     if (!response.ok) {
       throw new Error(
         `[NASVEN-STORAGE] R2 read failed (HTTP ${response.status}) for ${storageKey}`
@@ -103,7 +104,7 @@ export class R2StorageAdapter implements StorageAdapterContract {
     const url = r2ObjectUrl(creds, storageKey);
     const headers = signR2Request({ method: 'DELETE', storageKey, credentials: creds });
 
-    const response = await fetch(url, { method: 'DELETE', headers });
+    const response = await fetch(url, { method: 'DELETE', headers, signal: AbortSignal.timeout(15_000) });
     if (response.status === 404) return false;
     if (!response.ok) {
       throw new Error(

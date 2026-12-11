@@ -17,7 +17,6 @@ import { productKindFilter, productKindForAccount } from './plan-account-scope';
 const PERIODS = ['daily', 'weekly', 'monthly', 'quarterly', 'yearly'] as const;
 type Period = (typeof PERIODS)[number];
 const MIN_DAILY_INTERVAL = 7;
-const LOCK_KEY = 815001; // pg advisory lock: one sync at a time across instances
 
 export interface SyncResult {
   pushed: number;
@@ -181,9 +180,12 @@ export async function pullPlans(result: SyncResult, account: RazorpayAccount = '
   }
 }
 
+let syncInProgress = false;
+
 /**
- * Runs both directions and reports what happened. A Postgres advisory lock
- * stops two overlapping sync requests from creating the same plan twice.
+ * Runs both directions and reports what happened. An in-process mutex stops
+ * two overlapping sync requests from creating the same plan twice without
+ * leaking session-level pg_advisory_lock across pooled connections.
  */
 export async function syncPlans(account: RazorpayAccount = 'platform'): Promise<SyncResult> {
   const result: SyncResult = { pushed: 0, pulled: 0, updated: 0, skipped: 0, errors: [] };
@@ -193,17 +195,17 @@ export async function syncPlans(account: RazorpayAccount = 'platform'): Promise<
     return result;
   }
 
-  const lock = await db.query('SELECT pg_try_advisory_lock($1) AS locked', [LOCK_KEY]);
-  if (!lock.rows[0]?.locked) {
+  if (syncInProgress) {
     result.errors.push('Another plan sync is already running');
     return result;
   }
 
+  syncInProgress = true;
   try {
     await pushUnsyncedPlans(result, account);
     await pullPlans(result, account);
   } finally {
-    await db.query('SELECT pg_advisory_unlock($1)', [LOCK_KEY]);
+    syncInProgress = false;
   }
 
   return result;
