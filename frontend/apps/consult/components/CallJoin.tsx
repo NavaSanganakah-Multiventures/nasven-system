@@ -34,6 +34,8 @@ export function CallJoin({ appointment }: { appointment: CallableAppointment }) 
     );
   }
 
+  // A video appointment still joins an audio room today, so the label says
+  // "call" rather than promising a video that never starts.
   return (
     <button type="button" onClick={() => setOpen(true)} className="btn-primary mt-3 text-xs">
       <Phone className="mr-1 inline h-3.5 w-3.5" /> कॉल में शामिल हों

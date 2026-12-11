@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, PhoneOff, Users, Loader2, ShieldCheck } from 'lucide-react';
+import { Mic, MicOff, PhoneOff, Users, Loader2, ShieldCheck, WifiOff } from 'lucide-react';
 import { Room, RoomEvent, Track } from 'livekit-client';
 import { apiCall } from '@/lib/api-client';
 
@@ -12,15 +12,23 @@ interface TokenResponse {
   role: 'client' | 'astrologer';
 }
 
+type CallStatus = 'connecting' | 'live' | 'reconnecting' | 'error';
+
 /**
- * Audio-only consultation room over LiveKit.
+ * Consultation room over LiveKit.
+ *
  * The backend mints a room-scoped token; media flows through the SFU
- * (DTLS-SRTP encrypted) and never touches our servers.
+ * (DTLS-SRTP encrypted) and never touches our servers. Rule 18: the client
+ * only speaks to the LiveKit server, never to our API for media.
+ *
+ * Note: the room is audio-only for now. A `video` appointment still gets an
+ * audio room — the UI says so plainly instead of showing a video button that
+ * would do nothing.
  */
 export function CallRoom({ appointmentId, onEnded }: { appointmentId: string; onEnded?: () => void }) {
   const roomRef = useRef<Room | null>(null);
   const audioRef = useRef<HTMLDivElement | null>(null);
-  const [status, setStatus] = useState<'connecting' | 'live' | 'error'>('connecting');
+  const [status, setStatus] = useState<CallStatus>('connecting');
   const [error, setError] = useState('');
   const [micOn, setMicOn] = useState(true);
   const [participants, setParticipants] = useState(0);
@@ -76,6 +84,17 @@ export function CallRoom({ appointmentId, onEnded }: { appointmentId: string; on
       room.on(RoomEvent.ParticipantDisconnected, () => {
         setParticipants(room.remoteParticipants.size + 1);
       });
+      // A brief network drop is a reconnect, not a failed call: show the
+      // reconnecting state instead of telling the user the call ended.
+      room.on(RoomEvent.Reconnecting, () => {
+        if (active) setStatus('reconnecting');
+      });
+      room.on(RoomEvent.Reconnected, () => {
+        if (active) {
+          setStatus('live');
+          setError('');
+        }
+      });
       room.on(RoomEvent.Disconnected, () => {
         setStatus((s) => (s === 'live' ? 'error' : s));
         setError((e) => e || 'कॉल कट गई।');
@@ -114,6 +133,8 @@ export function CallRoom({ appointmentId, onEnded }: { appointmentId: string; on
     onEnded?.();
   };
 
+  const live = status === 'live' || status === 'reconnecting';
+
   return (
     <div className="trust-card p-6">
       <div className="flex items-center justify-between">
@@ -123,28 +144,46 @@ export function CallRoom({ appointmentId, onEnded }: { appointmentId: string; on
         </span>
       </div>
 
+      {/* Status changes are announced to screen readers, not only drawn. */}
+      <p className="sr-only" role="status" aria-live="polite">
+        {status === 'connecting' && 'कॉल से जुड़ रहे हैं'}
+        {status === 'reconnecting' && 'कॉल फिर से जुड़ रही है'}
+        {status === 'live' && `कॉल चालू है, ${participants} प्रतिभागी`}
+        {status === 'error' && 'कॉल नहीं जुड़ सकी'}
+      </p>
+
       {status === 'connecting' && (
         <p className="mt-4 flex items-center gap-2 text-sm text-[var(--text-muted)]">
           <Loader2 className="h-4 w-4 animate-spin" /> कॉल से जुड़ रहे हैं…
         </p>
       )}
 
-      {status === 'error' && (
-        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
+      {status === 'reconnecting' && (
+        <p className="mt-4 flex items-center gap-2 text-sm text-amber-700">
+          <WifiOff className="h-4 w-4" /> नेटवर्क डिले — कॉल फिर से जुड़ रही है…
+        </p>
       )}
 
-      {status === 'live' && (
+      {status === 'error' && (
+        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
+          {error}
+        </div>
+      )}
+
+      {live && (
         <p className="mt-4 flex items-center gap-2 text-sm text-[var(--success)]">
           <Users className="h-4 w-4" /> कॉल चालू है — {participants} {participants === 1 ? 'प्रतिभागी' : 'प्रतिभागी'}
           {role === 'astrologer' ? ' (ज्योतिषी)' : ''}
         </p>
       )}
 
+      <p className="mt-2 text-xs text-[var(--text-muted)]">यह कॉल ऑडियो-ओनली है — वीडियो अभी उपलब्ध नहीं है।</p>
+
       <div className="mt-5 flex flex-wrap gap-2">
         <button
           type="button"
           onClick={() => void toggleMic()}
-          disabled={status !== 'live'}
+          disabled={!live}
           className="btn-outline text-xs disabled:opacity-40"
         >
           {micOn ? <Mic className="mr-1 inline h-3.5 w-3.5" /> : <MicOff className="mr-1 inline h-3.5 w-3.5" />}
