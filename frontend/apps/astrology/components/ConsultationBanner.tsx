@@ -71,7 +71,7 @@ export default function ConsultationBanner() {
               परामर्श अपॉइंटमेंट बुक करें
             </Link>
             <Link
-              href="/console"
+              href="/dashboard"
               className="block w-full rounded-xl border border-slate-700 py-2.5 text-xs text-slate-300 hover:border-slate-500 hover:text-white transition"
             >
               अपने पूर्व बुक स्लॉट की स्थिति देखें →

@@ -37,6 +37,7 @@ export default function ReverseToolPage() {
   const [lon, setLon] = useState(77.209);
   const [margin, setMargin] = useState(1.0);
   const [matches, setMatches] = useState<Array<{ matchedDate: string; accuracy: string }>>([]);
+  const [searchCoords, setSearchCoords] = useState({ lat: 28.6139, lon: 77.209 });
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -61,6 +62,7 @@ export default function ReverseToolPage() {
     setLoading(false);
     if (res.success && res.data) {
       setMatches(res.data.matches || []);
+      setSearchCoords({ lat, lon });
       setTotal(res.data.totalFound || 0);
       if ((res.data.matches || []).length === 0) setError('इस अवधि में दिए गए ग्रह विन्यास का कोई मिलान नहीं मिला।');
     } else {
@@ -229,7 +231,13 @@ export default function ReverseToolPage() {
                     <p className="text-[10px] font-mono text-slate-400">UTC: {m.matchedDate}</p>
                   </div>
                   <Link
-                    href={`/tools/astro?date=${encodeURIComponent(m.matchedDate)}&lat=${lat}&lon=${lon}`}
+                    href={(() => {
+                      const istMs = dt.getTime() + 5.5 * 3600 * 1000;
+                      const ist = new Date(istMs);
+                      const dob = ist.toISOString().slice(0, 10);
+                      const tob = ist.toISOString().slice(11, 16);
+                      return `/tools/astro?dob=${encodeURIComponent(dob)}&tob=${encodeURIComponent(tob)}&lat=${searchCoords.lat}&lon=${searchCoords.lon}`;
+                    })()}
                     className="self-end mt-2 px-3 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-[11px] font-semibold transition"
                   >
                     कुंडली देखें →

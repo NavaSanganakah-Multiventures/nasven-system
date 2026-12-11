@@ -61,32 +61,31 @@ export function analyzeManglikDosha(
   const mFromVenus = MANGLIK_HOUSES.includes(hVenus);
 
   const pariharas: string[] = [];
+  let hasLagnaParihara = false;
+  let hasGlobalParihara = false;
 
   // Classical Manglik Pariharas (Exceptions per Muhurta Chintamani)
-  if (hLagna === 1 && marsRashi === 1) pariharas.push('मेष राशि में लग्नस्थ मंगल होने से दोष निरस्त होता है।');
-  if (hLagna === 4 && marsRashi === 8) pariharas.push('वृश्चिक राशि में चतुर्थस्थ मंगल होने से मांगलिक दोष शून्य होता है।');
-  if (hLagna === 7 && marsRashi === 10) pariharas.push('मकर राशि (उच्च) में सप्तमस्थ मंगल होने से दोष भंग होता है।');
-  if (hLagna === 8 && marsRashi === 9) pariharas.push('धनु राशि में अष्टमस्थ मंगल मांगलिक दोष कारक नहीं होता।');
-  if (hLagna === 12 && marsRashi === 11) pariharas.push('कुंभ राशि में व्ययस्थ मंगल दोष रहित माना गया है।');
+  if (hLagna === 1 && marsRashi === 1) { hasLagnaParihara = true; pariharas.push('मेष राशि में लग्नस्थ मंगल होने से दोष निरस्त होता है।'); }
+  if (hLagna === 4 && marsRashi === 8) { hasLagnaParihara = true; pariharas.push('वृश्चिक राशि में चतुर्थस्थ मंगल होने से मांगलिक दोष शून्य होता है।'); }
+  if (hLagna === 7 && marsRashi === 10) { hasLagnaParihara = true; pariharas.push('मकर राशि (उच्च) में सप्तमस्थ मंगल होने से दोष भंग होता है।'); }
+  if (hLagna === 8 && marsRashi === 9) { hasLagnaParihara = true; pariharas.push('धनु राशि में अष्टमस्थ मंगल मांगलिक दोष कारक नहीं होता।'); }
+  if (hLagna === 12 && marsRashi === 11) { hasLagnaParihara = true; pariharas.push('कुंभ राशि में व्ययस्थ मंगल दोष रहित माना गया है।'); }
 
   if (planets['jupiter']) {
-    const jupRashi = planets['jupiter'].rashi;
-    if (jupRashi === marsRashi || Math.abs(jupRashi - marsRashi) === 6) {
+    const jupDiff = ((marsRashi - planets['jupiter'].rashi) % 12 + 12) % 12;
+    if (jupDiff === 0 || jupDiff === 4 || jupDiff === 6 || jupDiff === 8) {
+      hasGlobalParihara = true;
       pariharas.push('गुरु की मंगल पर युति अथवा दृष्टि होने से मांगलिक दोष का पूर्ण परिहार हो जाता है।');
     }
   }
 
-  let count = (mFromLagna ? 1 : 0) + (mFromMoon ? 1 : 0) + (mFromVenus ? 1 : 0);
+  const effectiveLagna = mFromLagna && !hasLagnaParihara;
+  const count = hasGlobalParihara ? 0 : (effectiveLagna ? 1 : 0) + (mFromMoon ? 1 : 0) + (mFromVenus ? 1 : 0);
+  const hasManglik = count > 0;
   let severity: 'None' | 'Mild' | 'Moderate' | 'High' = 'None';
   if (count === 1) severity = 'Mild';
   else if (count === 2) severity = 'Moderate';
   else if (count >= 3) severity = 'High';
-
-  if (pariharas.length > 0) {
-    severity = 'Mild';
-  }
-
-  const hasManglik = (mFromLagna || mFromMoon || mFromVenus) && pariharas.length === 0;
 
   return {
     hasManglik,

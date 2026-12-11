@@ -41,8 +41,24 @@ export function findDateFromCriteria(
   lon = 0,
   customMargin: number | null = null
 ): ReverseResult {
-  const observer = new Observer(lat, lon, 0);
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180) {
+    return { error: 'Invalid geographic coordinates.' };
+  }
   const MARGIN = customMargin !== null ? customMargin : 1.0;
+  if (!Number.isFinite(MARGIN) || MARGIN < 0 || MARGIN > 180) {
+    return { error: 'Invalid degree search margin.' };
+  }
+  if (
+    !Number.isInteger(startYear) ||
+    !Number.isInteger(endYear) ||
+    startYear < 1 ||
+    endYear > 9999 ||
+    endYear < startYear ||
+    endYear - startYear > 100
+  ) {
+    return { error: 'Year range must be within 1..9999 and span at most 100 years.' };
+  }
+  const observer = new Observer(lat, lon, 0);
   const DAILY_MARGIN = Math.max(MARGIN, 2.0);
 
   const isRashiSearch = !!criteria.targetRashis;

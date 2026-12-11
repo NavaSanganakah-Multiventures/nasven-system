@@ -49,16 +49,25 @@ export default function MyConsultationsSection({
               <p className="text-slate-500">
                 शुल्क: {a.fee_paise > 0 ? `₹${Math.round(a.fee_paise / 100)} (${a.payment_status})` : 'निःशुल्क अनुरोध'}
               </p>
-              {a.meeting_link && (
-                <a
-                  href={a.meeting_link}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-block text-emerald-300 underline"
-                >
-                  मीटिंग लिंक खोलें →
-                </a>
-              )}
+              {(() => {
+                if (!a.meeting_link) return null;
+                try {
+                  const u = new URL(a.meeting_link);
+                  if (u.protocol !== 'https:' || u.username || u.password) return null;
+                  return (
+                    <a
+                      href={u.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-block text-emerald-300 underline"
+                    >
+                      मीटिंग लिंक खोलें →
+                    </a>
+                  );
+                } catch {
+                  return null;
+                }
+              })()}
               {a.status === 'COMPLETED' && a.astrologer_id && (
                 <ReviewForm appointmentId={a.id} />
               )}

@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { completeOidcCallback } from '@/lib/oidc';
@@ -16,18 +16,35 @@ function CallbackInner() {
   const params = useSearchParams();
   const { refreshUser } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  const inflightRef = useRef<{
+    key: string;
+    promise: ReturnType<typeof completeOidcCallback>;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
-    completeOidcCallback(new URLSearchParams(params.toString())).then(async (result) => {
-      if (!active) return;
-      if (result.ok) {
-        await refreshUser();
-        router.replace(safeLocalPath(result.next));
-      } else {
-        setError(result.message);
-      }
-    });
+    const queryStr = params.toString();
+    if (!inflightRef.current || inflightRef.current.key !== queryStr) {
+      inflightRef.current = {
+        key: queryStr,
+        promise: completeOidcCallback(new URLSearchParams(queryStr)),
+      };
+    }
+    inflightRef.current.promise
+      .then(async (result) => {
+        if (!active) return;
+        if (result.ok) {
+          await refreshUser();
+          if (active) router.replace(safeLocalPath(result.next));
+        } else {
+          setError(result.message);
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'OpenID लॉगिन पूर्ण नहीं हो सका');
+        }
+      });
     return () => {
       active = false;
     };

@@ -43,7 +43,7 @@ export function calculateSankranti(input: SankrantiInput): SankrantiResult {
   const targetDegree = rashiIndex * 30;
   const rashiName = RASHI_NAMES_EN[rashiIndex];
 
-  let currentDate = new Date(Date.UTC(year - 1, 11, 1, 0, 0, 0));
+  let currentDate = new Date(Date.UTC(year, 0, 1, 0, 0, 0));
   let targetCrossed = false;
   let previousLon = getSiderealLongitude(currentDate);
 

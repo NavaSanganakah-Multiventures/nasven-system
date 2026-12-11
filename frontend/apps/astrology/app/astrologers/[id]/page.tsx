@@ -7,6 +7,6 @@ export default function AstrologerDetailRedirect({
   params: Promise<{ id: string }>;
 }) {
   return params.then(({ id }) =>
-    redirect(`https://consult.astro.nasven.com/astrologers/${id}`)
+    redirect(`https://consult.astro.nasven.com/astrologers/${encodeURIComponent(id)}`)
   );
 }
