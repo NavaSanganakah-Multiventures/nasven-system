@@ -77,6 +77,7 @@ export class WebhookSender {
         method: 'POST',
         headers: this.headers(envelope, signature, attempt, maxAttempts),
         body: serialized,
+        redirect: 'error',
         signal: controller.signal,
       });
 

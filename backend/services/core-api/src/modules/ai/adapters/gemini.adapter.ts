@@ -25,8 +25,11 @@ export class GeminiAdapter implements AiProviderAdapter {
   private async callGeminiRest(model: string, contents: string, systemInstruction?: string): Promise<string> {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) throw new Error('GEMINI_API_KEY is not configured');
+    if (!/^[a-zA-Z0-9._-]{1,128}$/.test(model) || model.includes('..')) {
+      throw new Error('Invalid Gemini model identifier');
+    }
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${apiKey}`;
     const payload: any = {
       contents: [{ parts: [{ text: contents }] }],
     };
@@ -36,6 +39,7 @@ export class GeminiAdapter implements AiProviderAdapter {
 
     const res = await fetch(url, {
       method: 'POST',
+      signal: AbortSignal.timeout(30_000),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });

@@ -165,10 +165,8 @@ export class AstrologyReportsController {
       const ownerUserId = jobPayload?.ownerUserId || null;
 
       if (!user?.isSuperAdmin) {
-        if (!callerUserId && ownerUserId) {
-          return fail(c, 'FORBIDDEN', 'Report status requires authentication.', 403);
-        }
-        if (callerUserId && ownerUserId && ownerUserId !== callerUserId) {
+        const guestId = '00000000-0000-0000-0000-000000000000';
+        if (!callerUserId || (ownerUserId ? ownerUserId !== callerUserId : callerUserId === guestId)) {
           return fail(c, 'FORBIDDEN', 'Access denied to another user report job.', 403);
         }
       }

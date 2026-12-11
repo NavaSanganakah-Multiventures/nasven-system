@@ -32,6 +32,9 @@ export class CloudflareAiAdapter implements AiProviderAdapter {
     }
 
     const model = req.model || this.defaultModel;
+    if (!/^@[a-zA-Z0-9._/-]{1,128}$|^[a-zA-Z0-9._/-]{1,128}$/.test(model) || model.includes('..')) {
+      throw new Error('Invalid Cloudflare AI model identifier');
+    }
     const url = `https://api.cloudflare.com/client/v4/accounts/${this.accountId}/ai/run/${model}`;
 
     const messages = [];
@@ -42,6 +45,7 @@ export class CloudflareAiAdapter implements AiProviderAdapter {
 
     const res = await fetch(url, {
       method: 'POST',
+      signal: AbortSignal.timeout(30_000),
       headers: {
         Authorization: `Bearer ${this.apiToken}`,
         'Content-Type': 'application/json',

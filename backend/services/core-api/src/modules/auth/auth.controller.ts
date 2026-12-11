@@ -198,22 +198,17 @@ export class AuthController {
       const orgId = c.get('orgId') || c.get('user')?.orgId;
       const body = await c.req.json().catch(() => null);
       if (!body?.email || !body?.fullName) {
-        return c.json(
-          { success: false, error: { code: 'INVALID_INPUT', message: 'Email and fullName are required' } },
-          400
-        );
+        return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'Email and fullName are required' } }, 400);
       }
       if (body.role && !['OWNER', 'ADMIN', 'MANAGER', 'STAFF', 'STUDENT', 'MEMBER'].includes(body.role)) {
-        return c.json(
-          { success: false, error: { code: 'INVALID_ROLE', message: `Role must be one of OWNER, ADMIN, MANAGER, STAFF, STUDENT, MEMBER` } },
-          400
-        );
+        return c.json({ success: false, error: { code: 'INVALID_ROLE', message: 'Role must be one of OWNER, ADMIN, MANAGER, STAFF, STUDENT, MEMBER' } }, 400);
+      }
+      const caller = c.get('user');
+      if (body.role === 'OWNER' && !caller?.isSuperAdmin && caller?.role !== 'OWNER') {
+        return c.json({ success: false, error: { code: 'FORBIDDEN', message: 'Only OWNER or Superadmin can grant OWNER role.' } }, 403);
       }
       if (body.password && body.password.length < 8) {
-        return c.json(
-          { success: false, error: { code: 'WEAK_PASSWORD', message: 'Password must be at least 8 characters long' } },
-          400
-        );
+        return c.json({ success: false, error: { code: 'WEAK_PASSWORD', message: 'Password must be at least 8 characters long' } }, 400);
       }
       // Subscription quota enforcement (Phase 4) — plan max_users limit.
       const quotaBlock = await enforceQuota(c, orgId, 'users', 'सदस्यों');

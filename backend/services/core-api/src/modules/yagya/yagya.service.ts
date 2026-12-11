@@ -35,7 +35,9 @@ export class YagyaService {
 
   public static async createSankalp(input: CreateSankalpInput): Promise<YagyaSankalpRecord> {
     const year = new Date().getFullYear();
-    const rand = Math.floor(100000 + Math.random() * 900000);
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    const rand = 100000 + (buf[0] % 900000);
     const token = `YA-${year}-${rand}`;
 
     const res = await db.query<any>(
