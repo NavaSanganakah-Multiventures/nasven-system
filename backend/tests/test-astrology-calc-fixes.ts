@@ -12,6 +12,7 @@ import { analyzeManglikDosha } from '../services/core-api/src/modules/astrology/
 import { calculateSankranti } from '../services/core-api/src/modules/astrology/sankranti.service';
 import { calculateNumerology } from '../services/core-api/src/modules/astrology/numerology.service';
 import { findDateFromCriteria } from '../services/core-api/src/modules/astrology/engine/reverse-engine';
+import { calculateAdvancedMuhurtaService } from '../services/core-api/src/modules/astrology/muhurat-advanced.service';
 
 let passed = 0;
 
@@ -77,6 +78,12 @@ test('findDateFromCriteria rejects > 100-year spans, invalid coords, and NaN mar
 
   const badMargin = findDateFromCriteria({ targetDegrees: { sun: 10 } }, 2000, 2001, 28, 77, Number.NaN);
   assert.ok(badMargin.error && /margin/i.test(badMargin.error));
+});
+
+test('calculateAdvancedMuhurtaService handles polar latitudes without throwing', () => {
+  const res = calculateAdvancedMuhurtaService({ year: 2026, month: 6, day: 21, latitude: 85, longitude: 0, timezoneOffset: 0 });
+  assert.equal(res.dayChoghadiya.length, 8);
+  assert.equal(res.nightChoghadiya.length, 8);
 });
 
 console.log(`\n${passed} passed, 0 failed`);

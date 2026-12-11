@@ -31,7 +31,12 @@ export default function PanchangDateForm({
   const city = POPULAR_CITIES.find((item) => item.name === cityName) ?? POPULAR_CITIES[0];
 
   const shiftDay = (days: number) => {
-    const base = new Date(`${isoDate}T12:00:00+05:30`);
+    const anchor = days === 0 || !isoDate ? defaultIsoDate : isoDate;
+    const base = new Date(`${anchor}T12:00:00+05:30`);
+    if (Number.isNaN(base.getTime())) {
+      setIsoDate(defaultIsoDate);
+      return;
+    }
     base.setUTCDate(base.getUTCDate() + days);
     setIsoDate(
       new Intl.DateTimeFormat('en-CA', {

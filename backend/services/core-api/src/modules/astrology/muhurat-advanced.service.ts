@@ -47,10 +47,17 @@ export function calculateAdvancedMuhurtaService(input: MuhurtaAdvancedInput): Mu
   const obs = new Observer(latitude, longitude, 0);
   const weekday = dateObj.getUTCDay();
 
-  // Find exact sunrise and sunset using Astronomy-Engine
+  // Find exact sunrise and sunset using Astronomy-Engine (catch polar extremes)
   const startTime = new AstroTime(new Date(dateObj.getTime() - 6 * 3600000));
-  const rise = SearchRiseSet(Body.Sun, obs, 1, startTime, 1.0);
-  const set = SearchRiseSet(Body.Sun, obs, -1, startTime, 1.0);
+  let rise: AstroTime | null = null;
+  let set: AstroTime | null = null;
+  try {
+    rise = SearchRiseSet(Body.Sun, obs, 1, startTime, 1.0);
+    set = SearchRiseSet(Body.Sun, obs, -1, startTime, 1.0);
+  } catch {
+    rise = null;
+    set = null;
+  }
 
   const sunriseMs = rise ? rise.date.getTime() : dateObj.getTime();
   const sunsetMs = set ? set.date.getTime() : sunriseMs + 12 * 3600000;

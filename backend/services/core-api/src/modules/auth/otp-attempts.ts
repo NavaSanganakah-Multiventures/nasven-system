@@ -33,7 +33,8 @@ export async function claimOtpAttempt(
 ): Promise<OtpClaim | null> {
   const res = await db.query(
     `UPDATE user_otps
-     SET attempts = attempts + 1
+     SET attempts = attempts + 1,
+         is_used = CASE WHEN otp_hash = $2 OR attempts + 1 >= $4 THEN TRUE ELSE is_used END
      WHERE id = (
        SELECT id FROM user_otps
        WHERE identifier = $1 AND purpose = $3
@@ -42,7 +43,7 @@ export async function claimOtpAttempt(
        LIMIT 1
      )
      RETURNING id, otp_hash = $2 AS matched, attempts`,
-    [identifier.toLowerCase().trim(), CryptoEngine.sha256(otp.trim()), purpose]
+    [identifier.toLowerCase().trim(), CryptoEngine.sha256(otp.trim()), purpose, MAX_OTP_ATTEMPTS]
   );
 
   const row = res.rows[0];

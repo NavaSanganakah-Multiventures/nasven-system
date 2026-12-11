@@ -157,7 +157,7 @@ export default function TransitToolPage() {
           <div className="mt-3 space-y-3">
             <p className="text-sm text-slate-300">
               <span className="text-amber-300">{sankranti.rashiName}</span> संक्रांति:{' '}
-              <span className="text-emerald-300">{new Date(sankranti.timestampUTC).toLocaleString('en-IN')}</span>
+              <span className="text-emerald-300">{new Date(sankranti.timestampUTC).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>
             </p>
             <ResearchOutputNotice className="mt-0" />
           </div>
