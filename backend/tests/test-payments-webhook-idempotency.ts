@@ -49,9 +49,10 @@ async function run(): Promise<void> {
   assert.equal(rejected.accepted, false, 'Tampered signature must be rejected');
   assert.equal(rejected.reason, 'invalid signature', 'Tampered signature reason');
 
-  // 2. A valid delivery is accepted exactly once.
+  // 2. A valid delivery is accepted exactly once. The reason is part of the
+  //    message so a failing run says WHAT the handler complained about.
   const accepted = await handleRazorpayWebhook(rawBody, signature, `evt_ok_${STAMP}`, 'platform');
-  assert.equal(accepted.accepted, true, 'Valid signed webhook accepted');
+  assert.equal(accepted.accepted, true, `Valid signed webhook accepted (reason: ${accepted.reason ?? 'none'})`);
   assert.equal(accepted.duplicate, false, 'First delivery is not a duplicate');
 
   // 3. The SAME delivery under a FRESH event id is still a duplicate — the

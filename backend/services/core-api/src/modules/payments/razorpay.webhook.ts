@@ -71,7 +71,7 @@ async function recordPayment(entity: RazorpayPaymentEntity): Promise<void> {
        (order_id, razorpay_payment_id, razorpay_order_id, amount_paise, currency, method,
         status, error_code, error_description, captured_at, raw)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
-             CASE WHEN $7 IN ('captured', 'authorized') THEN CURRENT_TIMESTAMP ELSE NULL END,
+             CASE WHEN $11 IN ('captured', 'authorized') THEN CURRENT_TIMESTAMP ELSE NULL END,
              $10::jsonb)
      ON CONFLICT (razorpay_payment_id) DO NOTHING`,
     [
@@ -85,6 +85,11 @@ async function recordPayment(entity: RazorpayPaymentEntity): Promise<void> {
       entity.error_code ?? null,
       entity.error_description ?? null,
       JSON.stringify(entity),
+      // $11 repeats the status for the CASE. It must be a SEPARATE parameter:
+      // one placeholder used both as a varchar column value and inside an
+      // IN-list makes PostgreSQL fail with "inconsistent types deduced for
+      // parameter $7" (42P08), which broke every captured-payment webhook.
+      entity.status ?? 'created',
     ]
   );
 
