@@ -503,6 +503,8 @@ export async function astroCall<T>(
       const code = data?.error?.code as string | undefined;
       const refreshed = await refreshAuthSession();
 
+      const currentToken = getAccessToken();
+      const sameOrCleared = currentToken === null || currentToken === credentialBefore;
       if (refreshed) {
         res = await astroFetch(path, options, authMode);
         data = await res.json().catch(() => null);
@@ -513,13 +515,13 @@ export async function astroCall<T>(
         if (code === 'INVALID_API_KEY' || code === 'API_KEY_REVOKED') setApiKey(null);
         res = await astroFetch(path, options, 'anonymous');
         data = await res.json().catch(() => null);
-      } else if (authMode === 'optional' && hadCredential && !refreshed) {
+      } else if (authMode === 'optional' && hadCredential && sameOrCleared) {
         // A dead or unverifiable credential must not dead-end the booking; the
         // handler treats the retried request as a guest booking.
         if (wasRefreshRejected()) clearAuthState();
         res = await astroFetch(path, options, 'optional', true);
         data = await res.json().catch(() => null);
-      } else if (hadCredential && !refreshed) {
+      } else if (hadCredential && sameOrCleared) {
         if (wasRefreshRejected()) {
           // The refresh endpoint explicitly rejected the refresh token.
           clearAuthState();
@@ -667,7 +669,11 @@ export async function astroFetchRaw(
       }
     } else if (authMode === 'auto') {
       res = await astroFetch(path, options, 'anonymous');
-    } else if (hadCredential && wasRefreshRejected()) {
+    } else if (
+      hadCredential &&
+      (getAccessToken() === null || getAccessToken() === credentialBefore) &&
+      wasRefreshRejected()
+    ) {
       // Only a definitive refresh rejection ends the session (see
       // refreshAuthSession); a gateway blip must not sign anyone out.
       clearAuthState();

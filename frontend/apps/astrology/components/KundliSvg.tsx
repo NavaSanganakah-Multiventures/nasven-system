@@ -10,6 +10,14 @@ import type { BirthInput } from '@/lib/types';
 
 const VARGA_OPTIONS = ['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60'];
 
+function sanitizeSvgMarkup(raw: string): string {
+  return raw
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+    .replace(/<foreignObject[\s\S]*?>[\s\S]*?<\/foreignObject>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/javascript:/gi, '');
+}
+
 export default function KundliSvg({ input, varga: controlledVarga }: { input: BirthInput | null; varga?: string }) {
   const [style, setStyle] = useState<'north' | 'south'>('north');
   const [varga, setVarga] = useState('D1');
@@ -25,13 +33,13 @@ export default function KundliSvg({ input, varga: controlledVarga }: { input: Bi
   const error = input && result?.key === requestKey ? result.error : '';
 
   useEffect(() => {
-    if (!input) return;
+    if (!input || result?.key === requestKey) return;
     let cancelled = false;
 
     fetchChartSvg({ ...input, style, varga: activeVarga }).then((res) => {
       if (cancelled) return;
       if (res.ok && res.svg.trimStart().startsWith('<svg')) {
-        setResult({ key: requestKey, svg: res.svg, error: '' });
+        setResult({ key: requestKey, svg: sanitizeSvgMarkup(res.svg), error: '' });
       } else if (res.status === 401) {
         setResult({ key: requestKey, svg: '', error: 'कुंडली SVG देखने के लिए कृपया लॉगिन करें।' });
       } else {
@@ -42,7 +50,7 @@ export default function KundliSvg({ input, varga: controlledVarga }: { input: Bi
     return () => {
       cancelled = true;
     };
-  }, [input, style, activeVarga, requestKey]);
+  }, [input, style, activeVarga, requestKey, result?.key]);
 
   return (
     <div className="rounded-xl border border-amber-500/20 bg-slate-900/40 p-4">
@@ -57,15 +65,17 @@ export default function KundliSvg({ input, varga: controlledVarga }: { input: Bi
             <option value="north">उत्तर भारतीय शैली</option>
             <option value="south">दक्षिण भारतीय शैली</option>
           </select>
-          <select
-            value={varga}
-            onChange={(e) => setVarga(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-slate-200"
-          >
-            {VARGA_OPTIONS.map((v) => (
-              <option key={v} value={v}>{v}</option>
-            ))}
-          </select>
+          {!controlledVarga && (
+            <select
+              value={varga}
+              onChange={(e) => setVarga(e.target.value)}
+              className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-slate-200"
+            >
+              {VARGA_OPTIONS.map((v) => (
+                <option key={v} value={v}>{v}</option>
+              ))}
+            </select>
+          )}
         </div>
       </div>
 

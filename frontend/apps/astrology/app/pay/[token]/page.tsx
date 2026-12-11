@@ -29,64 +29,77 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
   const [phoneLast4, setPhoneLast4] = useState('');
   const [paid, setPaid] = useState(false);
 
-  const load = useCallback(async (last4?: string) => {
-    setLoading(true);
-    setError('');
-    // A malformed percent-escape makes decodeURIComponent throw; that must be
-    // a friendly message, not a blank page.
-    let decoded = '';
-    try {
-      decoded = decodeURIComponent(token);
-    } catch {
-      setLoading(false);
-      setError('बुकिंग लिंक सही नहीं है — कृपया ज्योतिषी से दोबारा लिंक लें।');
-      return;
-    }
-    const res = await trackConsultationBooking(decoded, last4?.trim() || undefined);
-    setLoading(false);
-    if (res.success && res.data?.appointment) {
-      setAppointment(res.data.appointment);
-      setPaid(res.data.appointment.payment_status === 'PAID');
-      setNeedsPhoneVerify(false);
-    } else if (res.error?.code === 'VERIFICATION_REQUIRED') {
-      setNeedsPhoneVerify(true);
-      setError(res.error.message || 'पंजीकृत फ़ोन के अंतिम 4 अंक दर्ज करें।');
-    } else {
-      setError(res.error?.message || 'बुकिंग नहीं मिली — token जाँचें।');
-    }
-  }, [token]);
-
-  useEffect(() => {
-    let active = true;
-    const run = async () => {
+  const fetchBooking = useCallback(
+    async (last4?: string) => {
       let decoded = '';
       try {
         decoded = decodeURIComponent(token);
       } catch {
-        if (active) {
-          setLoading(false);
-          setError('बुकिंग लिंक सही नहीं है — कृपया ज्योतिषी से दोबारा लिंक लें।');
-        }
+        return { kind: 'error' as const, message: 'बुकिंग लिंक सही नहीं है — कृपया ज्योतिषी से दोबारा लिंक लें।' };
+      }
+      const res = await trackConsultationBooking(decoded, last4?.trim() || undefined);
+      if (res.success && res.data?.appointment) {
+        return { kind: 'ok' as const, appointment: res.data.appointment };
+      }
+      if (res.error?.code === 'VERIFICATION_REQUIRED') {
+        return { kind: 'verify' as const, message: res.error.message || 'पंजीकृत फ़ोन के अंतिम 4 अंक दर्ज करें।' };
+      }
+      return { kind: 'error' as const, message: res.error?.message || 'बुकिंग नहीं मिली — token जाँचें।' };
+    },
+    [token]
+  );
+
+  const load = useCallback(
+    async (last4?: string) => {
+      if (last4 !== undefined && last4.trim().length !== 4) {
+        setError('कृपया फ़ोन नंबर के पूरे 4 अंक दर्ज करें।');
         return;
       }
-      const res = await trackConsultationBooking(decoded);
+      setLoading(true);
+      setError('');
+      const outcome = await fetchBooking(last4);
+      setLoading(false);
+      if (outcome.kind === 'ok') {
+        setAppointment(outcome.appointment);
+        setPaid(outcome.appointment.payment_status === 'PAID');
+        setNeedsPhoneVerify(false);
+      } else if (outcome.kind === 'verify') {
+        setAppointment(null);
+        setNeedsPhoneVerify(true);
+        setError(outcome.message);
+      } else {
+        setAppointment(null);
+        setNeedsPhoneVerify(false);
+        setError(outcome.message);
+      }
+    },
+    [fetchBooking]
+  );
+
+  useEffect(() => {
+    let active = true;
+    void fetchBooking().then((outcome) => {
       if (!active) return;
       setLoading(false);
-      if (res.success && res.data?.appointment) {
-        setAppointment(res.data.appointment);
-        setPaid(res.data.appointment.payment_status === 'PAID');
-      } else if (res.error?.code === 'VERIFICATION_REQUIRED') {
+      if (outcome.kind === 'ok') {
+        setAppointment(outcome.appointment);
+        setPaid(outcome.appointment.payment_status === 'PAID');
+        setNeedsPhoneVerify(false);
+        setError('');
+      } else if (outcome.kind === 'verify') {
+        setAppointment(null);
         setNeedsPhoneVerify(true);
-        setError(res.error.message || 'पंजीकृत फ़ोन के अंतिम 4 अंक दर्ज करें।');
+        setError(outcome.message);
       } else {
-        setError(res.error?.message || 'बुकिंग नहीं मिली — token जाँचें।');
+        setAppointment(null);
+        setNeedsPhoneVerify(false);
+        setError(outcome.message);
       }
-    };
-    void run();
+    });
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [fetchBooking]);
 
   const pay = async () => {
     if (!appointment) return;
@@ -155,7 +168,9 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
                 <input
                   type="text"
                   inputMode="numeric"
+                  minLength={4}
                   maxLength={4}
+                  pattern="[0-9]{4}"
                   required
                   value={phoneLast4}
                   onChange={(e) => setPhoneLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}

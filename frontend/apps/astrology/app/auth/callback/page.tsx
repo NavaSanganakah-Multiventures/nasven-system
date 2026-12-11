@@ -16,20 +16,38 @@ function CallbackInner() {
   const params = useSearchParams();
   const { refreshUser } = useAuth();
   const [error, setError] = useState<string | null>(null);
-  const exchangedRef = useRef<string | null>(null);
+  const inflightRef = useRef<{
+    key: string;
+    promise: ReturnType<typeof completeOidcCallback>;
+  } | null>(null);
 
   useEffect(() => {
+    let active = true;
     const queryStr = params.toString();
-    if (exchangedRef.current === queryStr) return;
-    exchangedRef.current = queryStr;
-    completeOidcCallback(new URLSearchParams(queryStr)).then(async (result) => {
-      if (result.ok) {
-        await refreshUser();
-        router.replace(safeLocalPath(result.next));
-      } else {
-        setError(result.message);
-      }
-    });
+    if (!inflightRef.current || inflightRef.current.key !== queryStr) {
+      inflightRef.current = {
+        key: queryStr,
+        promise: completeOidcCallback(new URLSearchParams(queryStr)),
+      };
+    }
+    inflightRef.current.promise
+      .then(async (result) => {
+        if (!active) return;
+        if (result.ok) {
+          await refreshUser();
+          if (active) router.replace(safeLocalPath(result.next));
+        } else {
+          setError(result.message);
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'OpenID लॉगिन पूर्ण नहीं हो सका');
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, [params, refreshUser, router]);
 
   if (error) {

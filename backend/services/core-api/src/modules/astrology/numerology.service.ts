@@ -29,8 +29,14 @@ const CHALDEAN_MAP: Record<string, number> = {
   f: 8, p: 8,
 };
 
+function safeDigitString(value: number): string {
+  const n = Number(value);
+  if (!Number.isFinite(n) || Math.abs(n) > 1e15) return '0';
+  return Math.trunc(Math.abs(n)).toString().replace(/\D/g, '') || '0';
+}
+
 function reduceToSingleDigit(num: number): number {
-  let sum = Math.abs(Math.trunc(Number(num) || 0));
+  let sum = Number(safeDigitString(num));
   while (sum > 9) {
     sum = sum
       .toString()
@@ -41,8 +47,7 @@ function reduceToSingleDigit(num: number): number {
 }
 
 function digitSum(value: number): number {
-  return Math.abs(Math.trunc(Number(value) || 0))
-    .toString()
+  return safeDigitString(value)
     .split('')
     .reduce((acc, d) => acc + parseInt(d, 10), 0);
 }
