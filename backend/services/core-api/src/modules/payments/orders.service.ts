@@ -11,6 +11,7 @@ import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { hmacSha256Hex, signaturesMatch } from './payment-crypto';
 import { requireRazorpayId } from './payment-ids';
+import { paymentCoversOrder } from './payment-amount';
 import { recordBillingReceipt } from './billing-receipt';
 import { razorpay, razorpayConfigured, razorpayKeySecret, type RazorpayAccount } from './razorpay.client';
 
@@ -165,6 +166,21 @@ export async function verifyCheckoutPayment(input: VerifyInput): Promise<{ order
     );
   } else if (payment.status !== 'captured') {
     throw new Error(`Payment is ${payment.status}, not captured`);
+  }
+
+  // The signature proves the payment id belongs to the order, but NOT that the
+  // customer paid the full amount. Without this check a partially paid (or
+  // zero-value) payment would mark the whole order as PAID.
+  const amountCheck = paymentCoversOrder(
+    {
+      paidAmount: typeof payment.amount === 'number' ? Number(payment.amount) : null,
+      paidCurrency: payment.currency ?? null,
+    },
+    Number(row.amount_paise),
+    String(row.currency)
+  );
+  if (!amountCheck.ok) {
+    throw new Error(amountCheck.reason ?? 'Payment does not cover the order');
   }
 
   await db.query(
