@@ -57,7 +57,7 @@ export async function createAppointmentCheckout(
   if (!appt.product_code) {
     throw new ConsultationServiceError(
       'PAYMENT_NOT_CONFIGURED',
-      'This consultation is not linked to an online payment product yet. Please contact support.',
+      'इस परामर्श के लिए ऑनलाइन भुगतान उत्पाद configure नहीं है। कृपया support टीम से संपर्क करें या निःशुल्क परामर्श चुनें।',
       503
     );
   }

@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { ShieldCheck, CheckCircle2, Loader2, ArrowRight } from 'lucide-react';
 import {
@@ -26,6 +26,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState('');
   const [paid, setPaid] = useState(false);
+  const loadRef = useRef(token);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -40,8 +41,12 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
   }, [token]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    // Only call load if token changed (ref tracking)
+    if (loadRef.current !== token) {
+      loadRef.current = token;
+      void load();
+    }
+  }, [token, load]);
 
   const pay = async () => {
     if (!appointment) return;
