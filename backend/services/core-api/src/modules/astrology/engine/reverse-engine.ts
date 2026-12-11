@@ -74,6 +74,10 @@ export function findDateFromCriteria(
     currentlyInMatchPeriod: false,
   };
 
+  if (!Number.isInteger(startYear) || !Number.isInteger(endYear) || endYear < startYear || endYear - startYear > 200) {
+    return { error: 'Year range must be a valid span of at most 200 years.' };
+  }
+
   const endDate = new Date(Date.UTC(endYear + 1, 0, 1, 0, 0, 0));
   let currentDate = new Date(Date.UTC(startYear, 0, 1, 0, 0, 0));
 

@@ -26,8 +26,8 @@ export {
 };
 
 export function normalizeAngle(angle: number): number {
-  let result = angle % 360;
-  if (result < 0) result += 360;
+  let result = ((angle % 360) + 360) % 360;
+  if (result >= 360) result = 0;
   return result;
 }
 

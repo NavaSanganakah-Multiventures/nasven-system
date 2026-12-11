@@ -43,7 +43,7 @@ export class VedicOsController {
   // 2. Samkhya Tri-Guna Endpoints
   public static async getTrigunaProfile(c: Context) {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
-    const userId = c.req.param('userId') || c.get('user')?.id;
+    const userId = c.req.param('userId') || c.get('user')?.userId;
     const profile = await TrigunaService.getProfile(orgId, userId);
     return c.json({ success: true, data: { profile } });
   }

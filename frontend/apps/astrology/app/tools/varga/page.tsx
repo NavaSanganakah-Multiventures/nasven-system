@@ -77,7 +77,7 @@ export default function VargaToolPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <KundliSvg input={input} />
+            <KundliSvg input={input} varga={selectedVarga} />
 
             {active && (
               <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/40 p-4">

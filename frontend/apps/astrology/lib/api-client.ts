@@ -513,13 +513,13 @@ export async function astroCall<T>(
         if (code === 'INVALID_API_KEY' || code === 'API_KEY_REVOKED') setApiKey(null);
         res = await astroFetch(path, options, 'anonymous');
         data = await res.json().catch(() => null);
-      } else if (authMode === 'optional' && hadCredential && getAccessToken() === credentialBefore) {
+      } else if (authMode === 'optional' && hadCredential && !refreshed) {
         // A dead or unverifiable credential must not dead-end the booking; the
         // handler treats the retried request as a guest booking.
         if (wasRefreshRejected()) clearAuthState();
         res = await astroFetch(path, options, 'optional', true);
         data = await res.json().catch(() => null);
-      } else if (hadCredential && getAccessToken() === credentialBefore) {
+      } else if (hadCredential && !refreshed) {
         if (wasRefreshRejected()) {
           // The refresh endpoint explicitly rejected the refresh token.
           clearAuthState();
@@ -563,7 +563,10 @@ export async function astroCall<T>(
           success: false,
           error: {
             code: code || 'FORBIDDEN',
-            message: 'इस कार्य के लिए आपके खाते को अनुमति नहीं है।',
+            message:
+              code === 'VERIFICATION_REQUIRED' && data?.error?.message
+                ? data.error.message
+                : 'इस कार्य के लिए आपके खाते को अनुमति नहीं है।',
           },
         };
       }
@@ -664,7 +667,7 @@ export async function astroFetchRaw(
       }
     } else if (authMode === 'auto') {
       res = await astroFetch(path, options, 'anonymous');
-    } else if (hadCredential && getAccessToken() === credentialBefore && wasRefreshRejected()) {
+    } else if (hadCredential && wasRefreshRejected()) {
       // Only a definitive refresh rejection ends the session (see
       // refreshAuthSession); a gateway blip must not sign anyone out.
       clearAuthState();

@@ -25,9 +25,11 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState('');
+  const [needsPhoneVerify, setNeedsPhoneVerify] = useState(false);
+  const [phoneLast4, setPhoneLast4] = useState('');
   const [paid, setPaid] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (last4?: string) => {
     setLoading(true);
     setError('');
     // A malformed percent-escape makes decodeURIComponent throw; that must be
@@ -40,19 +42,51 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
       setError('बुकिंग लिंक सही नहीं है — कृपया ज्योतिषी से दोबारा लिंक लें।');
       return;
     }
-    const res = await trackConsultationBooking(decoded);
+    const res = await trackConsultationBooking(decoded, last4?.trim() || undefined);
     setLoading(false);
     if (res.success && res.data?.appointment) {
       setAppointment(res.data.appointment);
       setPaid(res.data.appointment.payment_status === 'PAID');
+      setNeedsPhoneVerify(false);
+    } else if (res.error?.code === 'VERIFICATION_REQUIRED') {
+      setNeedsPhoneVerify(true);
+      setError(res.error.message || 'पंजीकृत फ़ोन के अंतिम 4 अंक दर्ज करें।');
     } else {
       setError(res.error?.message || 'बुकिंग नहीं मिली — token जाँचें।');
     }
   }, [token]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    const run = async () => {
+      let decoded = '';
+      try {
+        decoded = decodeURIComponent(token);
+      } catch {
+        if (active) {
+          setLoading(false);
+          setError('बुकिंग लिंक सही नहीं है — कृपया ज्योतिषी से दोबारा लिंक लें।');
+        }
+        return;
+      }
+      const res = await trackConsultationBooking(decoded);
+      if (!active) return;
+      setLoading(false);
+      if (res.success && res.data?.appointment) {
+        setAppointment(res.data.appointment);
+        setPaid(res.data.appointment.payment_status === 'PAID');
+      } else if (res.error?.code === 'VERIFICATION_REQUIRED') {
+        setNeedsPhoneVerify(true);
+        setError(res.error.message || 'पंजीकृत फ़ोन के अंतिम 4 अंक दर्ज करें।');
+      } else {
+        setError(res.error?.message || 'बुकिंग नहीं मिली — token जाँचें।');
+      }
+    };
+    void run();
+    return () => {
+      active = false;
+    };
+  }, [token]);
 
   const pay = async () => {
     if (!appointment) return;
@@ -103,12 +137,40 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
         )}
 
         {!loading && error && !appointment && (
-          <p
-            className="mt-5 rounded-lg border border-red-500/30 bg-red-950/20 p-3 text-sm text-red-300"
-            role="alert"
-          >
-            {error}
-          </p>
+          <div className="mt-5 space-y-3">
+            <p
+              className="rounded-lg border border-red-500/30 bg-red-950/20 p-3 text-sm text-red-300"
+              role="alert"
+            >
+              {error}
+            </p>
+            {needsPhoneVerify && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void load(phoneLast4);
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  required
+                  value={phoneLast4}
+                  onChange={(e) => setPhoneLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="फ़ोन के अंतिम 4 अंक"
+                  className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500"
+                />
+                <button
+                  type="submit"
+                  className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-black hover:bg-amber-400"
+                >
+                  सत्यापित करें
+                </button>
+              </form>
+            )}
+          </div>
         )}
 
         {appointment && (

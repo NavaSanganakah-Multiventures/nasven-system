@@ -49,7 +49,7 @@ export default function MyConsultationsSection({
               <p className="text-slate-500">
                 शुल्क: {a.fee_paise > 0 ? `₹${Math.round(a.fee_paise / 100)} (${a.payment_status})` : 'निःशुल्क अनुरोध'}
               </p>
-              {a.meeting_link && (
+              {a.meeting_link && /^https?:\/\//i.test(a.meeting_link) && (
                 <a
                   href={a.meeting_link}
                   target="_blank"

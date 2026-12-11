@@ -341,7 +341,7 @@ export const getReportStatus = (jobId: string) =>
     errorMessage?: string | null;
     createdAt: string;
     updatedAt: string;
-  }>(`/reports/${jobId}`, { method: 'GET' });
+  }>(`/reports/${encodeURIComponent(jobId)}`, { method: 'GET' });
 
 // ---------------------------------------------------------------------------
 // SVG Kundli (raw response — image/svg+xml)

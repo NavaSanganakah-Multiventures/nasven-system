@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { completeOidcCallback } from '@/lib/oidc';
@@ -16,11 +16,13 @@ function CallbackInner() {
   const params = useSearchParams();
   const { refreshUser } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  const exchangedRef = useRef<string | null>(null);
 
   useEffect(() => {
-    let active = true;
-    completeOidcCallback(new URLSearchParams(params.toString())).then(async (result) => {
-      if (!active) return;
+    const queryStr = params.toString();
+    if (exchangedRef.current === queryStr) return;
+    exchangedRef.current = queryStr;
+    completeOidcCallback(new URLSearchParams(queryStr)).then(async (result) => {
       if (result.ok) {
         await refreshUser();
         router.replace(safeLocalPath(result.next));
@@ -28,9 +30,6 @@ function CallbackInner() {
         setError(result.message);
       }
     });
-    return () => {
-      active = false;
-    };
   }, [params, refreshUser, router]);
 
   if (error) {

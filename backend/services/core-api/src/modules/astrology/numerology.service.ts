@@ -30,7 +30,7 @@ const CHALDEAN_MAP: Record<string, number> = {
 };
 
 function reduceToSingleDigit(num: number): number {
-  let sum = num;
+  let sum = Math.abs(Math.trunc(Number(num) || 0));
   while (sum > 9) {
     sum = sum
       .toString()
@@ -41,7 +41,7 @@ function reduceToSingleDigit(num: number): number {
 }
 
 function digitSum(value: number): number {
-  return value
+  return Math.abs(Math.trunc(Number(value) || 0))
     .toString()
     .split('')
     .reduce((acc, d) => acc + parseInt(d, 10), 0);

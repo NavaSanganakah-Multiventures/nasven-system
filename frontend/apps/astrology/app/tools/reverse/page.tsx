@@ -229,7 +229,13 @@ export default function ReverseToolPage() {
                     <p className="text-[10px] font-mono text-slate-400">UTC: {m.matchedDate}</p>
                   </div>
                   <Link
-                    href={`/tools/astro?date=${encodeURIComponent(m.matchedDate)}&lat=${lat}&lon=${lon}`}
+                    href={(() => {
+                      const istMs = dt.getTime() + 5.5 * 3600 * 1000;
+                      const ist = new Date(istMs);
+                      const dob = ist.toISOString().slice(0, 10);
+                      const tob = ist.toISOString().slice(11, 16);
+                      return `/tools/astro?dob=${encodeURIComponent(dob)}&tob=${encodeURIComponent(tob)}&lat=${lat}&lon=${lon}`;
+                    })()}
                     className="self-end mt-2 px-3 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-[11px] font-semibold transition"
                   >
                     कुंडली देखें →

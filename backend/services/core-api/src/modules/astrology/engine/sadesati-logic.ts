@@ -45,7 +45,7 @@ export function calculateSadeSatiLifecycle(
 
   // Base Saturn approximate sign at 1900.0 was Sagittarius (9)
   // Or relative to birth year:
-  const birthSaturnRashi = ((Math.floor((birthYear - 1900) / yearsPerSign) + 9 - 1) % 12) + 1;
+  const birthSaturnRashi = ((((Math.floor((birthYear - 1900) / yearsPerSign) + 9 - 1) % 12) + 12) % 12) + 1;
 
   for (let cycle = 1; cycle <= 3; cycle++) {
     // 12th from natal Moon

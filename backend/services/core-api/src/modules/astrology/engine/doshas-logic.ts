@@ -76,17 +76,17 @@ export function analyzeManglikDosha(
     }
   }
 
+  const hasManglik = (mFromLagna || mFromMoon || mFromVenus) && pariharas.length === 0;
+
   let count = (mFromLagna ? 1 : 0) + (mFromMoon ? 1 : 0) + (mFromVenus ? 1 : 0);
   let severity: 'None' | 'Mild' | 'Moderate' | 'High' = 'None';
   if (count === 1) severity = 'Mild';
   else if (count === 2) severity = 'Moderate';
   else if (count >= 3) severity = 'High';
 
-  if (pariharas.length > 0) {
+  if (count > 0 && pariharas.length > 0) {
     severity = 'Mild';
   }
-
-  const hasManglik = (mFromLagna || mFromMoon || mFromVenus) && pariharas.length === 0;
 
   return {
     hasManglik,

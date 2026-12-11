@@ -10,13 +10,14 @@ import type { BirthInput } from '@/lib/types';
 
 const VARGA_OPTIONS = ['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60'];
 
-export default function KundliSvg({ input }: { input: BirthInput | null }) {
+export default function KundliSvg({ input, varga: controlledVarga }: { input: BirthInput | null; varga?: string }) {
   const [style, setStyle] = useState<'north' | 'south'>('north');
   const [varga, setVarga] = useState('D1');
   const [result, setResult] = useState<{ key: string; svg: string; error: string } | null>(null);
+  const activeVarga = controlledVarga || varga;
 
   const requestKey = input
-    ? `${input.year}-${input.month}-${input.day}-${input.hour}-${input.minute}-${input.latitude}-${input.longitude}-${input.timezoneOffset}-${style}-${varga}`
+    ? `${input.year}-${input.month}-${input.day}-${input.hour}-${input.minute}-${input.latitude}-${input.longitude}-${input.timezoneOffset}-${input.ayanamsa ?? ''}-${input.observerType ?? ''}-${input.calculationMode ?? ''}-${style}-${activeVarga}`
     : '';
 
   const loading = Boolean(input && result?.key !== requestKey);
@@ -27,9 +28,9 @@ export default function KundliSvg({ input }: { input: BirthInput | null }) {
     if (!input) return;
     let cancelled = false;
 
-    fetchChartSvg({ ...input, style, varga }).then((res) => {
+    fetchChartSvg({ ...input, style, varga: activeVarga }).then((res) => {
       if (cancelled) return;
-      if (res.ok && res.svg.startsWith('<svg')) {
+      if (res.ok && res.svg.trimStart().startsWith('<svg')) {
         setResult({ key: requestKey, svg: res.svg, error: '' });
       } else if (res.status === 401) {
         setResult({ key: requestKey, svg: '', error: 'कुंडली SVG देखने के लिए कृपया लॉगिन करें।' });
@@ -41,7 +42,7 @@ export default function KundliSvg({ input }: { input: BirthInput | null }) {
     return () => {
       cancelled = true;
     };
-  }, [input, style, varga, requestKey]);
+  }, [input, style, activeVarga, requestKey]);
 
   return (
     <div className="rounded-xl border border-amber-500/20 bg-slate-900/40 p-4">
