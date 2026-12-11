@@ -146,50 +146,45 @@ export class SubscriptionController {
       const amount = cycle === 'YEARLY' ? plan.price_yearly : plan.price_monthly;
       const subtotal = Number(amount || 0);
       const orderId = typeof b.razorpayOrderId === 'string' ? b.razorpayOrderId.trim() : '';
-
-      if (subtotal > 0 && !user?.isSuperAdmin) {
-        const duePaise = Math.round(subtotal * 100);
-        const orderCheck = orderId
-          ? await db.query(
-              `UPDATE razorpay_orders
-                  SET notes = COALESCE(notes, '{}'::jsonb) || jsonb_build_object('consumed_for_plan', $3::text),
-                      updated_at = CURRENT_TIMESTAMP
-                WHERE org_id = $1 AND razorpay_order_id = $2 AND status = 'PAID'
-                  AND amount_paise >= $4 AND NOT (COALESCE(notes, '{}'::jsonb) ? 'consumed_for_plan')
-                  AND (plan_code IS NULL OR plan_code = $3) AND (product_ref IS NULL OR product_ref = $3)
-                RETURNING id`,
-              [orgId, orderId, plan.plan_id, duePaise]
-            )
-          : { rows: [] };
-        if (orderCheck.rows.length === 0) {
-          return c.json(
-            {
-              success: false,
-              error: {
-                code: 'PAYMENT_REQUIRED',
-                message: 'Paid subscription plans require an unconsumed verified payment order covering the plan amount.',
-              },
-            },
-            402
-          );
-        }
-      }
+      const needsPaidOrder = subtotal > 0 && !user?.isSuperAdmin;
+      const payErr = () =>
+        c.json({ success: false, error: { code: 'PAYMENT_REQUIRED', message: 'Paid subscription plans require an unconsumed verified payment order covering the plan amount.' } }, 402);
+      if (needsPaidOrder && !orderId) return payErr();
 
       const periodEnd = new Date(Date.now() + (cycle === 'YEARLY' ? 365 : 30) * 24 * 60 * 60 * 1000);
+      const runAtomic = <T>(fn: (q: typeof db.query) => Promise<T>) =>
+        db.isMock ? fn(db.query.bind(db)) : db.transaction(fn);
 
-      // Upsert Subscription
-      const subRes = await db.query(
-        `INSERT INTO organization_subscriptions (
-           org_id, plan_id, status, billing_cycle, current_period_end
-         ) VALUES ($1, $2, 'ACTIVE', $3, $4)
-         ON CONFLICT (org_id, plan_id) DO UPDATE SET
-           status = 'ACTIVE',
-           billing_cycle = EXCLUDED.billing_cycle,
-           current_period_end = EXCLUDED.current_period_end,
-           updated_at = CURRENT_TIMESTAMP
-         RETURNING *`,
-        [orgId, plan.plan_id, cycle, periodEnd]
-      );
+      const subRes = await runAtomic(async (q) => {
+        if (needsPaidOrder) {
+          const duePaise = Math.round(subtotal * 100);
+          const orderCheck = await q(
+            `UPDATE razorpay_orders
+                SET notes = COALESCE(notes, '{}'::jsonb) || jsonb_build_object('consumed_for_plan', $3::text),
+                    updated_at = CURRENT_TIMESTAMP
+              WHERE org_id = $1 AND razorpay_order_id = $2 AND status = 'PAID'
+                AND amount_paise >= $4 AND NOT (COALESCE(notes, '{}'::jsonb) ? 'consumed_for_plan')
+                AND (plan_code IS NULL OR plan_code = $3)
+              RETURNING id`,
+            [orgId, orderId, plan.plan_id, duePaise]
+          );
+          if (orderCheck.rows.length === 0) return null;
+        }
+        return q(
+          `INSERT INTO organization_subscriptions (
+             org_id, plan_id, status, billing_cycle, current_period_end
+           ) VALUES ($1, $2, 'ACTIVE', $3, $4)
+           ON CONFLICT (org_id, plan_id) DO UPDATE SET
+             status = 'ACTIVE',
+             billing_cycle = EXCLUDED.billing_cycle,
+             current_period_end = EXCLUDED.current_period_end,
+             updated_at = CURRENT_TIMESTAMP
+           RETURNING *`,
+          [orgId, plan.plan_id, cycle, periodEnd]
+        );
+      });
+
+      if (!subRes) return payErr();
 
       // Phase D1: subscription receipts live in the Core billing ledger, not Books.
       const invoiceNo = `INV-SUB-${Date.now().toString().slice(-6)}`;
