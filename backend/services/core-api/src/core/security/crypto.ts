@@ -86,6 +86,9 @@ export class CryptoEngine {
   public static verifyAccessToken(token: string): TokenPayload {
     return jwt.verify(token, env.JWT_ACCESS_SECRET, {
       issuer: 'nasven-core-api',
+      // Pinned so a token can never be accepted under a different algorithm
+      // family than the one we sign with (HS256 is jsonwebtoken's default).
+      algorithms: ['HS256'],
     }) as TokenPayload;
   }
 
@@ -97,6 +100,7 @@ export class CryptoEngine {
     return jwt.verify(token, env.JWT_ACCESS_SECRET, {
       issuer: 'nasven-core-api',
       ignoreExpiration: true,
+      algorithms: ['HS256'],
     }) as TokenPayload;
   }
 

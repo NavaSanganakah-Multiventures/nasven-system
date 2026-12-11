@@ -11,6 +11,7 @@
 
 import { Hono } from 'hono';
 import type { Context } from 'hono';
+import { logger, sanitizeLogError } from '../../core/observability/logger';
 import { handleRazorpayWebhook } from './razorpay.webhook';
 import { handleZohoWebhook } from './zoho.webhook';
 
@@ -36,8 +37,9 @@ webhooksRouter.post('/razorpay', async (c: Context) => {
     }
     return c.json({ success: true, data: outcome });
   } catch (error) {
+    logger.error('payments.webhook_failed', { gateway: 'razorpay', error: sanitizeLogError(error) });
     return c.json(
-      { success: false, error: { code: 'WEBHOOK_FAILED', message: (error as Error).message } },
+      { success: false, error: { code: 'WEBHOOK_FAILED', message: 'Webhook processing failed.' } },
       400
     );
   }
@@ -61,8 +63,9 @@ webhooksRouter.post('/razorpay/astrology', async (c: Context) => {
     }
     return c.json({ success: true, data: outcome });
   } catch (error) {
+    logger.error('payments.webhook_failed', { gateway: 'razorpay_astrology', error: sanitizeLogError(error) });
     return c.json(
-      { success: false, error: { code: 'WEBHOOK_FAILED', message: (error as Error).message } },
+      { success: false, error: { code: 'WEBHOOK_FAILED', message: 'Webhook processing failed.' } },
       400
     );
   }
@@ -85,8 +88,9 @@ webhooksRouter.post('/zoho', async (c: Context) => {
     }
     return c.json({ success: true, data: outcome });
   } catch (error) {
+    logger.error('payments.webhook_failed', { gateway: 'zoho', error: sanitizeLogError(error) });
     return c.json(
-      { success: false, error: { code: 'WEBHOOK_FAILED', message: (error as Error).message } },
+      { success: false, error: { code: 'WEBHOOK_FAILED', message: 'Webhook processing failed.' } },
       400
     );
   }

@@ -5,6 +5,7 @@
  */
 
 import { Context } from 'hono';
+import { clampLimit } from '../../core/http/pagination';
 import { KalMuhurtaService } from './kal-muhurta.service';
 import { TrigunaService } from './triguna.service';
 import { VastuService } from './vastu.service';
@@ -32,7 +33,9 @@ export class VedicOsController {
 
   public static async listMuhurtaLogs(c: Context) {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
-    const limit = Number(c.req.query('limit') || 50);
+    // Bounded pagination: unclamped, `?limit=-1` reached PostgreSQL as a
+    // negative LIMIT and failed the request with a 500.
+    const limit = clampLimit(c.req.query('limit'));
     const logs = await KalMuhurtaService.listMuhurtaLogs(orgId, limit);
     return c.json({ success: true, data: { total: logs.length, logs } });
   }

@@ -29,7 +29,18 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
 
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await trackConsultationBooking(decodeURIComponent(token));
+    setError('');
+    // A malformed percent-escape makes decodeURIComponent throw; that must be
+    // a friendly message, not a blank page.
+    let decoded = '';
+    try {
+      decoded = decodeURIComponent(token);
+    } catch {
+      setLoading(false);
+      setError('बुकिंग लिंक सही नहीं है — कृपया ज्योतिषी से दोबारा लिंक लें।');
+      return;
+    }
+    const res = await trackConsultationBooking(decoded);
     setLoading(false);
     if (res.success && res.data?.appointment) {
       setAppointment(res.data.appointment);
@@ -73,23 +84,31 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
     }
   };
 
-  const fee = appointment ? Math.round(appointment.fee_paise / 100) : 0;
+  // Paise → rupees: truncate instead of round, so a ₹99.50 fee is never
+  // shown as ₹100 (the charged amount comes from the server anyway).
+  const fee = appointment ? Math.trunc(appointment.fee_paise / 100) : 0;
 
   return (
     <main className="mx-auto max-w-lg px-4 py-14">
+      <h1 className="sr-only">परामर्श भुगतान</h1>
       <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-7">
         <div className="flex items-center gap-2 text-xs text-emerald-300">
           <ShieldCheck className="h-4 w-4" /> सुरक्षित Razorpay भुगतान — astrology.nasven.com
         </div>
 
         {loading && (
-          <p className="mt-5 flex items-center gap-2 text-sm text-slate-300">
+          <p className="mt-5 flex items-center gap-2 text-sm text-slate-300" role="status" aria-live="polite">
             <Loader2 className="h-4 w-4 animate-spin" /> बुकिंग जाँची जा रही है…
           </p>
         )}
 
         {!loading && error && !appointment && (
-          <p className="mt-5 rounded-lg border border-red-500/30 bg-red-950/20 p-3 text-sm text-red-300">{error}</p>
+          <p
+            className="mt-5 rounded-lg border border-red-500/30 bg-red-950/20 p-3 text-sm text-red-300"
+            role="alert"
+          >
+            {error}
+          </p>
         )}
 
         {appointment && (
@@ -136,7 +155,11 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
                 >
                   {paying ? 'भुगतान खुल रहा है…' : `Razorpay से ₹${fee.toLocaleString('en-IN')} भुगतान करें`}
                 </button>
-                {error && <p className="mt-3 text-xs text-red-400">{error}</p>}
+                {error && (
+                  <p className="mt-3 text-xs text-red-400" role="alert" aria-live="assertive">
+                    {error}
+                  </p>
+                )}
               </>
             )}
           </>

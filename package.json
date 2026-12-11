@@ -35,6 +35,7 @@
     "test:telephony-livekit": "tsx backend/tests/test-telephony-livekit.ts",
     "test:payments-amount-guard": "tsx backend/tests/test-payments-amount-guard.ts",
     "test:payments-webhook-idempotency": "tsx backend/tests/test-payments-webhook-idempotency.ts",
+    "test:security-hardening": "tsx backend/tests/test-security-hardening.ts",
     "test:astrology-astrologers": "tsx backend/tests/test-astrology-astrologers.ts",
     "test:razorpay": "tsx backend/scripts/razorpay-test-check.ts",
     "test:astrology-kundli-varga": "tsx backend/tests/test-astrology-kundli-and-varga.ts",

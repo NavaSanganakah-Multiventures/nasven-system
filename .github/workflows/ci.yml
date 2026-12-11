@@ -255,6 +255,12 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-otp-log-redaction.ts
 
+      # JWT algorithm pinning, bounded pagination and two-factor method rules.
+      - name: Execute Security Hardening Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-security-hardening.ts
+
       # AI providers: capability states (COMING_SOON for an unprovisioned node),
       # installable=false everywhere, and the deterministic fallback.
       - name: Execute AI Providers Suite
