@@ -45,6 +45,7 @@ export class CloudflareAiAdapter implements AiProviderAdapter {
 
     const res = await fetch(url, {
       method: 'POST',
+      redirect: 'error',
       signal: AbortSignal.timeout(30_000),
       headers: {
         Authorization: `Bearer ${this.apiToken}`,

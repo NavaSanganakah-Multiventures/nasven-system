@@ -39,6 +39,7 @@ export class GeminiAdapter implements AiProviderAdapter {
 
     const res = await fetch(url, {
       method: 'POST',
+      redirect: 'error',
       signal: AbortSignal.timeout(30_000),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
