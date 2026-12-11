@@ -10,14 +10,6 @@ import type { BirthInput } from '@/lib/types';
 
 const VARGA_OPTIONS = ['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60'];
 
-function sanitizeSvgMarkup(raw: string): string {
-  return raw
-    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
-    .replace(/<foreignObject[\s\S]*?>[\s\S]*?<\/foreignObject>/gi, '')
-    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/javascript:/gi, '');
-}
-
 export default function KundliSvg({ input, varga: controlledVarga }: { input: BirthInput | null; varga?: string }) {
   const [style, setStyle] = useState<'north' | 'south'>('north');
   const [varga, setVarga] = useState('D1');
@@ -39,7 +31,7 @@ export default function KundliSvg({ input, varga: controlledVarga }: { input: Bi
     fetchChartSvg({ ...input, style, varga: activeVarga }).then((res) => {
       if (cancelled) return;
       if (res.ok && res.svg.trimStart().startsWith('<svg')) {
-        setResult({ key: requestKey, svg: sanitizeSvgMarkup(res.svg), error: '' });
+        setResult({ key: requestKey, svg: res.svg, error: '' });
       } else if (res.status === 401) {
         setResult({ key: requestKey, svg: '', error: 'कुंडली SVG देखने के लिए कृपया लॉगिन करें।' });
       } else {
@@ -85,11 +77,14 @@ export default function KundliSvg({ input, varga: controlledVarga }: { input: Bi
         </div>
       ) : svg ? (
         <div className="flex justify-center">
-          <div
-            className="kundli-svg-box"
-            // SVG hamare apne API se aata hai (image/svg+xml) — trusted source
-            dangerouslySetInnerHTML={{ __html: svg }}
-          />
+          <div className="kundli-svg-box">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}
+              alt="कुंडली चक्र"
+              className="block max-w-full h-auto"
+            />
+          </div>
         </div>
       ) : (
         <div className="flex h-40 items-center justify-center text-sm text-slate-500">{error || 'गणना करने पर कुंडली यहाँ दिखेगी।'}</div>
