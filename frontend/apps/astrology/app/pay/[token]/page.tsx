@@ -86,7 +86,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
 
   // Paise → rupees: truncate instead of round, so a ₹99.50 fee is never
   // shown as ₹100 (the charged amount comes from the server anyway).
-  const fee = appointment ? Math.floor(appointment.fee_paise / 100) : 0;
+  const fee = appointment ? Math.trunc(appointment.fee_paise / 100) : 0;
 
   return (
     <main className="mx-auto max-w-lg px-4 py-14">

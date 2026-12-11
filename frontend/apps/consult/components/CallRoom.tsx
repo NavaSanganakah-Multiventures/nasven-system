@@ -96,7 +96,7 @@ export function CallRoom({ appointmentId, onEnded }: { appointmentId: string; on
         }
       });
       room.on(RoomEvent.Disconnected, () => {
-        setStatus((s) => (s === 'live' ? 'error' : s));
+        setStatus((s) => (s === 'live' || s === 'reconnecting' ? 'error' : s));
         setError((e) => e || 'कॉल कट गई।');
       });
 
@@ -134,6 +134,9 @@ export function CallRoom({ appointmentId, onEnded }: { appointmentId: string; on
   };
 
   const live = status === 'live' || status === 'reconnecting';
+  // During a reconnection the media stream is down, so the mic toggle would
+  // silently do nothing — it stays disabled until the room is connected again.
+  const micUsable = status === 'live';
 
   return (
     <div className="trust-card p-6">
@@ -183,7 +186,7 @@ export function CallRoom({ appointmentId, onEnded }: { appointmentId: string; on
         <button
           type="button"
           onClick={() => void toggleMic()}
-          disabled={!live}
+          disabled={!micUsable}
           className="btn-outline text-xs disabled:opacity-40"
         >
           {micOn ? <Mic className="mr-1 inline h-3.5 w-3.5" /> : <MicOff className="mr-1 inline h-3.5 w-3.5" />}
