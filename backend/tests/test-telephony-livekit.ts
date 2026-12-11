@@ -18,6 +18,7 @@ import {
 } from '../services/core-api/src/modules/payments/razorpay.client';
 import { verifyCheckoutPayment } from '../services/core-api/src/modules/payments/orders.service';
 import { isValidRazorpayId, requireRazorpayId } from '../services/core-api/src/modules/payments/payment-ids';
+import { productKindForAccount } from '../services/core-api/src/modules/payments/plan-account-scope';
 
 let passed = 0;
 let failed = 0;
@@ -201,7 +202,17 @@ testAsync('checkout verification rejects malformed gateway ids before any networ
 
 async function main(): Promise<void> {
   await Promise.all(pending);
-  console.log(`\n${passed} passed, ${failed} failed`);
+  test('each Razorpay account owns its own plan catalogue', () => {
+  assert.strictEqual(productKindForAccount('astrology'), 'astrology_plan');
+  assert.strictEqual(productKindForAccount('platform'), 'platform_plan');
+  assert.notStrictEqual(
+    productKindForAccount('astrology'),
+    productKindForAccount('platform'),
+    'the two accounts must not share a catalogue'
+  );
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);
 }
 

@@ -12,6 +12,7 @@
 
 import { db } from '../../core/db/pool';
 import { razorpay, razorpayConfigured, type RazorpayAccount, type RazorpayPlanEntity } from './razorpay.client';
+import { productKindFilter, productKindForAccount } from './plan-account-scope';
 
 const PERIODS = ['daily', 'weekly', 'monthly', 'quarterly', 'yearly'] as const;
 type Period = (typeof PERIODS)[number];
@@ -56,12 +57,14 @@ function asPositiveInt(value: unknown): number | null {
 
 /** Creates the Razorpay plan for every row that does not have an id yet. */
 export async function pushUnsyncedPlans(result: SyncResult, account: RazorpayAccount = 'platform'): Promise<void> {
+  const scope = productKindFilter(account);
   const pending = await db.query(
     `SELECT plan_code, razorpay_plan_id, name, description, amount_paise, currency,
             period, interval_count
        FROM razorpay_plans
-      WHERE razorpay_plan_id IS NULL AND status = 'ACTIVE'
-      ORDER BY created_at ASC`
+      WHERE razorpay_plan_id IS NULL AND status = 'ACTIVE' AND ${scope.sql}
+      ORDER BY created_at ASC`,
+    scope.params
   );
 
   for (const row of pending.rows as PlanRow[]) {
@@ -157,9 +160,19 @@ export async function pullPlans(result: SyncResult, account: RazorpayAccount = '
         `INSERT INTO razorpay_plans
            (plan_code, razorpay_plan_id, name, description, amount_paise, currency,
             period, interval_count, product_kind, source, synced_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'astrology_plan', 'dashboard', CURRENT_TIMESTAMP)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'dashboard', CURRENT_TIMESTAMP)
          ON CONFLICT (razorpay_plan_id) DO NOTHING`,
-        [planCode, plan.id, name, item.description ?? null, amount, item.currency ?? 'INR', period, interval]
+        [
+          planCode,
+          plan.id,
+          name,
+          item.description ?? null,
+          amount,
+          item.currency ?? 'INR',
+          period,
+          interval,
+          productKindForAccount(account),
+        ]
       );
       result.pulled += 1;
     } catch (error) {
