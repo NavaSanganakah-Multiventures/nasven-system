@@ -29,7 +29,7 @@ export class VastuService {
 
   public static async listZones(orgId: string): Promise<VastuZoneRecord[]> {
     const res = await db.query(
-      `SELECT * FROM organization_vastu_zones WHERE org_id = $1 ORDER BY created_at ASC`,
+      `SELECT * FROM organization_vastu_zones WHERE org_id = $1 ORDER BY created_at ASC LIMIT 200`,
       [orgId]
     );
     return res.rows;

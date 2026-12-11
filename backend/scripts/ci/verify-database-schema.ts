@@ -160,6 +160,9 @@ const EXPECTED_INDEXES = [
   'idx_sync_audit_org_created',
   'idx_zoho_sessions_org_status',
   'idx_zoho_sessions_user',
+  'idx_astro_calc_history_ip_created',
+  'idx_astro_api_keys_user_status',
+  'idx_razorpay_subs_user_created',
 ];
 
 async function verifyDatabaseSchema() {

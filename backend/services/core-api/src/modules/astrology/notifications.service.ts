@@ -57,6 +57,7 @@ async function getFcmAccessToken(): Promise<string | null> {
 
   const res = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
+    signal: AbortSignal.timeout(15_000),
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
@@ -91,6 +92,7 @@ async function sendFcm(
       `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
       {
         method: 'POST',
+        signal: AbortSignal.timeout(15_000),
         headers: {
           Authorization: `Bearer ${accessToken}`,
           'Content-Type': 'application/json',

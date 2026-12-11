@@ -29,7 +29,8 @@ export class ApiKeysService {
       `SELECT id, org_id, name, key_prefix, scopes, is_active, last_used_at, expires_at, created_by, created_at
        FROM organization_api_keys
        WHERE org_id = $1
-       ORDER BY created_at DESC`,
+       ORDER BY created_at DESC
+       LIMIT 200`,
       [orgId]
     );
     return res.rows;
