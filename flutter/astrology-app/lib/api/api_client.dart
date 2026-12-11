@@ -22,7 +22,49 @@ class ApiClient {
   static const _accessTokenKey = 'nasven_access_token';
   static const _refreshTokenKey = 'nasven_refresh_token';
 
+  /// Called when a 401 refresh fails so UI state returns to login cleanly.
+  static void Function()? onSessionExpired;
+  static Future<String?>? _refreshInFlight;
+
   static final Dio dio = _build();
+
+  static Future<String?> _refreshAccessToken() {
+    final existing = _refreshInFlight;
+    if (existing != null) return existing;
+
+    final future = () async {
+      final refreshToken = await getRefreshToken();
+      if (refreshToken == null || refreshToken.isEmpty) return null;
+      try {
+        final refreshed = await dio.post<dynamic>(
+          Endpoints.refresh,
+          data: {'refreshToken': refreshToken},
+        );
+        final body = refreshed.data;
+        if (body is Map && body['success'] == true && body['data'] is Map) {
+          final tokens = body['data'] as Map;
+          final newAccess = tokens['accessToken'] as String?;
+          final newRefresh =
+              (tokens['refreshToken'] as String?) ?? refreshToken;
+          if (newAccess != null && newAccess.isNotEmpty) {
+            await saveTokens(newAccess, newRefresh);
+            return newAccess;
+          }
+        }
+      } catch (_) {
+        // Refresh failed; fall through to token cleanup below.
+      }
+      return null;
+    }();
+
+    _refreshInFlight = future;
+    future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) {
+        _refreshInFlight = null;
+      }
+    });
+    return future;
+  }
 
   static Dio _build() {
     final dio = Dio(
@@ -31,7 +73,9 @@ class ApiClient {
         connectTimeout: const Duration(seconds: 15),
         receiveTimeout: const Duration(seconds: 20),
         headers: {'Content-Type': 'application/json'},
-        validateStatus: (status) => status != null && status < 500,
+        // Treat 401 as an error so onError triggers silent token refresh.
+        validateStatus: (status) =>
+            status != null && status != 401 && status < 500,
       ),
     );
     dio.interceptors.add(InterceptorsWrapper(
@@ -44,27 +88,32 @@ class ApiClient {
       },
       onError: (error, handler) async {
         // A single silent refresh-and-retry on 401 keeps sessions alive.
+        final alreadyRetried = error.requestOptions.extra['_retried'] == true;
         if (error.response?.statusCode == 401 &&
-            error.requestOptions.path != Endpoints.refresh &&
-            await getRefreshToken() != null) {
-          try {
-            final refreshed = await dio.post<dynamic>(
-              Endpoints.refresh,
-              data: {'refreshToken': await getRefreshToken()},
-            );
-            if (refreshed.data['success'] == true) {
-              final tokens = refreshed.data['data'] as Map<String, dynamic>;
-              final newAccess = tokens['accessToken'] as String;
-              final newRefresh = (tokens['refreshToken'] as String?) ??
-                  (await getRefreshToken())!;
-              await saveTokens(newAccess, newRefresh);
+            !alreadyRetried &&
+            error.requestOptions.path != Endpoints.refresh) {
+          final newAccess = await _refreshAccessToken();
+          if (newAccess != null) {
+            error.requestOptions.extra['_retried'] = true;
+            error.requestOptions.headers['Authorization'] = 'Bearer $newAccess';
+            try {
               final retry = await dio.fetch(error.requestOptions);
               return handler.resolve(retry);
+            } catch (retryErr) {
+              if (retryErr is DioException) {
+                return handler.next(retryErr);
+              }
+              return handler.next(
+                DioException(
+                  requestOptions: error.requestOptions,
+                  error: retryErr,
+                  message: retryErr.toString(),
+                ),
+              );
             }
-          } catch (_) {
-            // fall through to the 401 below
           }
           await clearTokens();
+          onSessionExpired?.call();
         }
         handler.next(error);
       },

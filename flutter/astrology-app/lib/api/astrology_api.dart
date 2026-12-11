@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
 import 'api_client.dart';
@@ -39,7 +41,27 @@ class AstrologyApi {
       data: {...b.toApiBody(), 'style': style},
       options: Options(responseType: ResponseType.plain),
     );
-    return res.data.toString();
+    final raw = res.data?.toString() ?? '';
+    if ((res.statusCode ?? 200) >= 400 || !raw.trimLeft().startsWith('<')) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map &&
+            decoded['error'] is Map &&
+            decoded['error']['message'] != null) {
+          throw ApiException(
+            (decoded['error']['code'] as String?) ?? 'CHART_ERROR',
+            decoded['error']['message'] as String,
+          );
+        }
+      } catch (e) {
+        if (e is ApiException) rethrow;
+      }
+      throw ApiException(
+        'HTTP_${res.statusCode ?? 500}',
+        'कुंडली चार्ट लोड नहीं हो सका। कृपया पुनः प्रयास करें।',
+      );
+    }
+    return raw;
   }
 
   /// POST /astrology/panchang - day panchang for a city.
