@@ -9,7 +9,8 @@ import { OrgModulesService } from './org-modules.service';
 
 export class OrgModulesController {
   public static async getModules(c: Context) {
-    const orgId = c.req.query('orgId') || c.get('orgId') || c.get('user')?.orgId;
+    const caller = c.get('user');
+    const orgId = (caller?.isSuperAdmin ? c.req.query('orgId') : undefined) || c.get('orgId') || caller?.orgId;
     if (!orgId) {
       return c.json({ success: false, error: { code: 'BAD_REQUEST', message: 'orgId is required' } }, 400);
     }
@@ -23,7 +24,8 @@ export class OrgModulesController {
   }
 
   public static async updateModules(c: Context) {
-    const orgId = c.req.query('orgId') || c.get('orgId') || c.get('user')?.orgId;
+    const caller = c.get('user');
+    const orgId = (caller?.isSuperAdmin ? c.req.query('orgId') : undefined) || c.get('orgId') || caller?.orgId;
     if (!orgId) {
       return c.json({ success: false, error: { code: 'BAD_REQUEST', message: 'orgId is required' } }, 400);
     }

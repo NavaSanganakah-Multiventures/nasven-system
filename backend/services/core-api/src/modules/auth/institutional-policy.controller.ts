@@ -39,8 +39,12 @@ export class InstitutionalPolicyController {
   public static async checkEligibility(c: Context) {
     try {
       const user = c.get('user');
-      const targetOrgId = c.req.param('orgId') || c.req.query('orgId') || c.get('orgId') || user?.orgId;
-      const targetUserId = c.req.query('userId') || user?.userId;
+      const isOrgAdmin = Boolean(user?.isSuperAdmin || ['OWNER', 'ADMIN'].includes(user?.role || ''));
+      const targetOrgId =
+        (user?.isSuperAdmin ? c.req.param('orgId') || c.req.query('orgId') : undefined) ||
+        c.get('orgId') ||
+        user?.orgId;
+      const targetUserId = (isOrgAdmin ? c.req.query('userId') : undefined) || user?.userId;
 
       if (!targetOrgId || !targetUserId) {
         return c.json(

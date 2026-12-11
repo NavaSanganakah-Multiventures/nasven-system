@@ -6,6 +6,7 @@
 import type { Context } from 'hono';
 import { ok, fail } from './controller-utils';
 import type { AstrologyAuthContext } from './astrology-auth.middleware';
+import { DEFAULT_MASTER_ORG_ID } from '../auth/org-resolution.helper';
 import {
   registerPushToken,
   listNotifications,
@@ -18,7 +19,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export class NotificationsController {
   private static auth(c: Context): { orgId: string; userId: string } {
     const auth = c.get('astrologyAuth') as AstrologyAuthContext;
-    return { orgId: auth.orgId ?? '', userId: auth.userId };
+    const orgId = auth.orgId && UUID_RE.test(auth.orgId) ? auth.orgId : DEFAULT_MASTER_ORG_ID;
+    return { orgId, userId: auth.userId };
   }
 
   /** POST /notifications/token — register or refresh an FCM push token. */
