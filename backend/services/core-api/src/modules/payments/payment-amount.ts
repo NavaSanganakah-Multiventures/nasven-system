@@ -34,6 +34,12 @@ export function paymentCoversOrder(
     return { ok: false, reason: `Order amount ${orderAmountPaise} is not a valid amount` };
   }
 
+  // NaN is a number but compares false against everything — without this
+  // check a NaN amount would slip past the comparison below.
+  if (!Number.isFinite(paid.paidAmount)) {
+    return { ok: false, reason: `Payment amount ${paid.paidAmount} is not a valid amount` };
+  }
+
   if (paid.paidAmount < due) {
     return {
       ok: false,

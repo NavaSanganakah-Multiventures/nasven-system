@@ -62,5 +62,20 @@ test('a mismatched currency is rejected', () => {
   assert.match(outcome.reason ?? '', /currency/);
 });
 
+test('a non-finite amount is rejected (NaN is a number but compares false)', () => {
+  const nanOutcome = paymentCoversOrder({ paidAmount: Number.NaN, paidCurrency: 'INR' }, 99900, 'INR');
+  assert.equal(nanOutcome.ok, false);
+  assert.match(nanOutcome.reason ?? '', /not a valid amount/);
+
+  const infOutcome = paymentCoversOrder({ paidAmount: Number.POSITIVE_INFINITY, paidCurrency: 'INR' }, 99900, 'INR');
+  assert.equal(infOutcome.ok, false);
+});
+
+test('an invalid order amount is rejected', () => {
+  const outcome = paymentCoversOrder({ paidAmount: 99900, paidCurrency: 'INR' }, Number.NaN, 'INR');
+  assert.equal(outcome.ok, false);
+  assert.match(outcome.reason ?? '', /not a valid amount/);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);
