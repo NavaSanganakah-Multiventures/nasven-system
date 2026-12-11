@@ -6,6 +6,7 @@
  */
 
 import { Context } from 'hono';
+import { clampLimit } from '../../core/http/pagination';
 import { WebhooksService } from './webhooks.service';
 
 export class WebhooksController {
@@ -113,7 +114,9 @@ export class WebhooksController {
   public static async listLogs(c: Context) {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
     const webhookId = c.req.query('webhookId');
-    const limit = Number(c.req.query('limit') || 50);
+    // Bounded pagination: unclamped, `?limit=-1` reached PostgreSQL as a
+    // negative LIMIT and failed the request with a 500.
+    const limit = clampLimit(c.req.query('limit'));
 
     if (!orgId) {
       return c.json({ success: false, error: { code: 'UNAUTHORIZED', message: 'Missing orgId' } }, 401);
