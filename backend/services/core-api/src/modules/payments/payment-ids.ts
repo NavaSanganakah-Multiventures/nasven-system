@@ -14,7 +14,8 @@ export type RazorpayIdKind = 'order' | 'payment' | 'subscription';
 /**
  * The suffix may contain underscores (the gateway is free to use them), but
  * never a slash, dot, whitespace or any character that could rewrite a URL
- * path. This is the same shape the repo's own fixtures use.
+ * path. Real gateway ids carry a long suffix (typically 14+ characters); the
+ * minimum here is kept lower so the repo's own short fixtures still pass.
  */
 const PATTERNS: Record<RazorpayIdKind, RegExp> = {
   order: /^order_[A-Za-z0-9_]{4,}$/,

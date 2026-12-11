@@ -28,15 +28,10 @@ export async function verifySubscriptionCheckout(input: {
 }): Promise<{ subscriptionId: string; planCode: string; status: string }> {
   // Caller-supplied ids must match the gateway's opaque id format before they
   // are used in a signature or a URL path, and they are normalised ONCE so the
-  // signature input, the DB lookup and the gateway call all see the same value.
-  let paymentId: string;
-  let subscriptionId: string;
-  try {
-    paymentId = requireRazorpayId('payment', input.razorpayPaymentId);
-    subscriptionId = requireRazorpayId('subscription', input.razorpaySubscriptionId);
-  } catch {
-    throw new Error('Invalid payment or subscription id format');
-  }
+  // signature input, the DB lookup and the gateway call all see the same
+  // value. The per-field message tells the caller WHICH id was wrong.
+  const paymentId = requireRazorpayId('payment', input.razorpayPaymentId);
+  const subscriptionId = requireRazorpayId('subscription', input.razorpaySubscriptionId);
 
   if (!razorpayConfigured(input.account)) throw new Error('Razorpay is not configured');
 
@@ -98,8 +93,10 @@ export async function cancelUserSubscription(
   // The id arrives from the route. It is matched against our own rows first
   // (the SQL below is parameterised), but a subscription id that reaches
   // Razorpay must still look like one — the client re-validates it anyway.
+  // The character class matches the gateway ids (no hyphens), so a value that
+  // passes here also passes the gateway-side check.
   const requested = String(idOrExternalId || '').trim();
-  if (!requested || (requested.length > 80 || !/^[A-Za-z0-9_-]+$/.test(requested))) {
+  if (!requested || requested.length > 80 || !/^[A-Za-z0-9_]+$/.test(requested)) {
     throw new Error('Invalid subscription id format');
   }
 
