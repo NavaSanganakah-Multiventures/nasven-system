@@ -168,6 +168,10 @@ export async function verifyZohoWebhookHeader(
     if (k === 'v') provided = v;
   }
   if (!timestamp || !provided) return false;
+  const tsNum = Number(timestamp);
+  if (!Number.isFinite(tsNum) || tsNum <= 0) return false;
+  const tsMs = tsNum > 1e12 ? tsNum : tsNum * 1000;
+  if (Math.abs(Date.now() - tsMs) > 300_000) return false;
   const expected = await hmacSha256Hex(
     env.ZOHO_PAYMENTS_WEBHOOK_SECRET,
     `${timestamp}.${rawBody}`

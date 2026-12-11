@@ -6,8 +6,7 @@
  */
 
 import { db } from '../../core/db/pool';
-import { env } from '../../core/config/env';
-import { razorpay, razorpayConfigured, type RazorpayAccount } from './razorpay.client';
+import { razorpay, razorpayConfigured, razorpayKeyId, type RazorpayAccount } from './razorpay.client';
 import { grantPlanToUser, revokePlanForUser } from './entitlement.service';
 
 export interface CreateSubscriptionInput {
@@ -99,7 +98,7 @@ export async function createSubscription(
     planCode: input.planCode,
     razorpaySubscriptionId: remote.id,
     shortUrl: remote.short_url ?? null,
-    keyId: env.RAZORPAY_KEY_ID,
+    keyId: razorpayKeyId(input.account),
     amountPaise: Number(row.amount_paise),
     currency: String(row.currency || 'INR'),
     planName: String(row.name),

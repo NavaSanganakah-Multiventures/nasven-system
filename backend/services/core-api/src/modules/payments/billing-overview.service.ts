@@ -6,6 +6,7 @@
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { hmacSha256Hex, signaturesMatch } from './payment-crypto';
+import { paymentCoversOrder } from './payment-amount';
 import { requireRazorpayId } from './payment-ids';
 import { recordBillingReceipt } from './billing-receipt';
 import { grantPlanToUser } from './entitlement.service';
@@ -54,7 +55,27 @@ export async function verifySubscriptionCheckout(input: {
   const local = localRes.rows[0];
   if (!local) throw new Error('Subscription not found for this account');
 
-  const remote = await razorpay.fetchSubscription(subscriptionId, input.account).catch(() => null);
+  const payment = await razorpay.fetchPayment(paymentId, input.account);
+  if (payment.status !== 'captured' && payment.status !== 'authorized') {
+    throw new Error(`Subscription payment is ${payment.status}, not captured`);
+  }
+  if (local.amount_paise != null) {
+    const check = paymentCoversOrder(
+      {
+        paidAmount: typeof payment.amount === 'number' ? Number(payment.amount) : null,
+        paidCurrency: payment.currency ?? null,
+      },
+      Number(local.amount_paise),
+      String(local.currency || 'INR')
+    );
+    if (!check.ok) throw new Error(check.reason ?? 'Subscription payment does not cover plan amount');
+  }
+
+  const remote = await razorpay.fetchSubscription(subscriptionId, input.account);
+  const remoteStatus = String(remote?.status || '').toLowerCase();
+  if (!['active', 'authenticated', 'created'].includes(remoteStatus)) {
+    throw new Error(`Subscription is ${remoteStatus || 'invalid'} on Razorpay`);
+  }
   const currentStart = toTimestamp(remote?.current_start) ?? new Date().toISOString();
   const currentEnd = toTimestamp(remote?.current_end);
 
