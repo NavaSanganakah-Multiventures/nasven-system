@@ -316,6 +316,13 @@ jobs:
           PGPASSWORD: 'NasvenDB@2026Secure'
         run: npx tsx backend/tests/test-payments-webhook-idempotency.ts
 
+      # A signature proves the payment id, not the amount: a partially paid
+      # payment must not mark the order as paid.
+      - name: Execute Payment Amount Guard Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-payments-amount-guard.ts
+
       - name: Execute Astrology Kundli CRUD & Tool Engine Suite
         env:
           USE_REAL_DB: 'true'

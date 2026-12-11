@@ -1,0 +1,52 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Payment amount / currency guard.
+ *
+ * The checkout signature proves that a payment id belongs to an order — it
+ * says nothing about how much was actually paid. Without this comparison a
+ * partially paid (or zero-value) payment would mark the whole order as PAID
+ * and unlock the product.
+ */
+
+export interface PaidAmount {
+  /** Amount the gateway reported, in the smallest currency unit. Null = unknown. */
+  paidAmount: number | null;
+  paidCurrency: string | null;
+}
+
+export interface AmountCheck {
+  ok: boolean;
+  reason?: string;
+}
+
+export function paymentCoversOrder(
+  paid: PaidAmount,
+  orderAmountPaise: number,
+  orderCurrency: string
+): AmountCheck {
+  if (paid.paidAmount === null) {
+    // The gateway did not report an amount; nothing to compare against.
+    return { ok: true };
+  }
+
+  const due = Number(orderAmountPaise);
+  if (!Number.isFinite(due) || due < 0) {
+    return { ok: false, reason: `Order amount ${orderAmountPaise} is not a valid amount` };
+  }
+
+  if (paid.paidAmount < due) {
+    return {
+      ok: false,
+      reason: `Payment amount ${paid.paidAmount} is less than the order amount ${due}`,
+    };
+  }
+
+  if (paid.paidCurrency && String(paid.paidCurrency) !== String(orderCurrency)) {
+    return {
+      ok: false,
+      reason: `Payment currency ${paid.paidCurrency} does not match the order currency`,
+    };
+  }
+
+  return { ok: true };
+}
