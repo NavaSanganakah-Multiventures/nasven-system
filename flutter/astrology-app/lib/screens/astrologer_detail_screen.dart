@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api/astrology_api.dart';
@@ -383,7 +384,7 @@ class _BookedCard extends StatelessWidget {
     var launched = false;
     try {
       launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {
+    } on PlatformException {
       launched = false;
     }
     if (!launched && context.mounted) {

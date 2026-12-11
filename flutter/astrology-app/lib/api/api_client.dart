@@ -107,6 +107,7 @@ class ApiClient {
                 DioException(
                   requestOptions: error.requestOptions,
                   error: retryErr,
+                  message: retryErr.toString(),
                 ),
               );
             }
