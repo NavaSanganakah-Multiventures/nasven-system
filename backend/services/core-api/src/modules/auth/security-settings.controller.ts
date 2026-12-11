@@ -9,6 +9,7 @@ import { SecuritySettingsService } from './security-settings.service';
 import { SecurityAuditService } from './security-audit.service';
 import { extractClientContext } from '../../core/security/client-context';
 import { extractClientIp } from '../../core/security/ip-guard';
+import { clampLimit, clampOffset } from '../../core/http/pagination';
 
 export class SecuritySettingsController {
   public static async getOverview(c: Context) {
@@ -28,8 +29,11 @@ export class SecuritySettingsController {
       const user = c.get('user');
       if (!user) return c.json({ success: false, error: { message: 'Unauthorized' } }, 401);
 
-      const limit = Number(c.req.query('limit')) || 50;
-      const offset = Number(c.req.query('offset')) || 0;
+      // Bounded pagination: these values used to reach PostgreSQL unclamped,
+      // so `?limit=1000000` pulled the whole audit trail and `?limit=-1` /
+      // `?offset=-5` failed the query with a 500.
+      const limit = clampLimit(c.req.query('limit'));
+      const offset = clampOffset(c.req.query('offset'));
 
       const logs = await SecurityAuditService.listLogs({
         userId: user.isSuperAdmin ? undefined : user.userId,

@@ -5,6 +5,7 @@
 
 import type { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { logger, sanitizeLogError } from '../../core/observability/logger';
 import { fail, ok } from '../astrology/controller-utils';
 import { resolveConsultOrgId } from '../astrology/consultations.service';
 import { ConsultationServiceError } from '../astrology/consultations.errors';
@@ -47,7 +48,10 @@ function handleError(c: Context, err: unknown, fallback: string) {
   if (err instanceof ConsultationServiceError) {
     return fail(c, err.code, err.message, err.status);
   }
-  return fail(c, fallback, (err as Error).message, 500);
+  // Unexpected failures are logged server-side; the client gets a generic
+  // message so internal details (SQL, env, paths) never reach the browser.
+  logger.error('telephony.call_token_failed', { error: sanitizeLogError(err) });
+  return fail(c, fallback, 'कॉल टोकन जारी नहीं हो सका। कृपया दोबारा कोशिश करें।', 500);
 }
 
 export class LiveKitCallController {

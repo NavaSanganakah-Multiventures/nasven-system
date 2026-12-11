@@ -1,7 +1,7 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Two-Factor Authentication (2FA) Service
- * 100% In-House Engine: Supports Email OTP & TOTP Authenticator Apps
+ * 100% In-House Engine: Email OTP (TOTP is rejected until fully implemented)
  */
 
 import jwt from 'jsonwebtoken';
@@ -14,52 +14,18 @@ import { logger, maskEmail, sanitizeLogError } from '../../core/observability/lo
 import { SecurityAuditService } from './security-audit.service';
 import { insertUserSession, resolveActiveMembership } from './org-resolution.helper';
 import { AdminAccessError, assertSuperAdminUser } from './admin-access';
+import { issueTwoFactorChallenge, type TwoFactorChallengeUser } from './two-factor-challenge';
+import { resolveTwoFactorMethod } from './two-factor-method';
 
 export class TwoFactorService {
   /**
    * Generates a two-factor challenge during login.
    */
   public static async generateChallenge(
-    user: { id: string; email: string; full_name: string; two_factor_method?: string },
+    user: TwoFactorChallengeUser,
     clientContext?: { ipAddress?: string; userAgent?: string }
   ) {
-    const otp = CryptoEngine.generateOtp();
-    const otpHash = CryptoEngine.sha256(otp);
-    const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
-
-    await db.query(`UPDATE user_otps SET is_used = TRUE WHERE identifier = $1 AND purpose = 'TWO_FACTOR_AUTH' AND is_used = FALSE`, [user.email]);
-    await db.query(`INSERT INTO user_otps (identifier, otp_hash, purpose, expires_at) VALUES ($1, $2, 'TWO_FACTOR_AUTH', $3)`, [user.email, otpHash, expiresAt]);
-
-    // Sign temporary 2FA verification token (5m validity)
-    const twoFactorToken = jwt.sign(
-      { userId: user.id, email: user.email, purpose: 'two_factor_challenge' },
-      env.JWT_ACCESS_SECRET,
-      { expiresIn: '5m', issuer: 'nasven-core-api' }
-    );
-
-    logger.info('auth.2fa_otp_dispatched', { user_id: user.id, email: maskEmail(user.email) });
-
-    SecurityAuditService.recordEvent({
-      userId: user.id,
-      email: user.email,
-      eventType: '2FA_CHALLENGE',
-      severity: 'INFO',
-      ipAddress: clientContext?.ipAddress,
-      userAgent: clientContext?.userAgent,
-    }).catch(() => {});
-
-    // Send via SMTP Mailer (Non-blocking fallback)
-    await MailerService.sendOtpEmail(user.email, otp, 'Two-Factor Authentication').catch((err) => {
-      logger.warn('auth.2fa_mail_failed', { user_id: user.id, error: sanitizeLogError(err) });
-    });
-
-    return {
-      requiresTwoFactor: true,
-      twoFactorToken,
-      method: user.two_factor_method || 'EMAIL_OTP',
-      expiresIn: '5m',
-      devOtp: env.NODE_ENV !== 'production' ? otp : undefined,
-    };
+    return issueTwoFactorChallenge(user, clientContext);
   }
 
   /**
@@ -75,6 +41,7 @@ export class TwoFactorService {
     try {
       payload = jwt.verify(twoFactorToken, env.JWT_ACCESS_SECRET, {
         issuer: 'nasven-core-api',
+        algorithms: ['HS256'],
       });
     } catch {
       throw new Error('Invalid or expired 2FA token');
@@ -184,6 +151,7 @@ export class TwoFactorService {
     try {
       payload = jwt.verify(twoFactorToken, env.JWT_ACCESS_SECRET, {
         issuer: 'nasven-core-api',
+        algorithms: ['HS256'],
       });
     } catch {
       throw new Error('Invalid or expired 2FA token');
@@ -230,10 +198,9 @@ export class TwoFactorService {
   }
 
   public static async enableTwoFactor(userId: string, method: string = 'EMAIL_OTP') {
-    const normalized = String(method || 'EMAIL_OTP').trim().toUpperCase();
-    if (normalized !== 'EMAIL_OTP') throw new Error('Only EMAIL_OTP two-factor method is supported.');
-    await db.query(`UPDATE users SET is_two_factor_enabled = TRUE, two_factor_method = 'EMAIL_OTP', updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [userId]);
-    return { success: true, message: 'Two-Factor Authentication (EMAIL_OTP) enabled successfully.' };
+    const supportedMethod = resolveTwoFactorMethod(method);
+    await db.query(`UPDATE users SET is_two_factor_enabled = TRUE, two_factor_method = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [userId, supportedMethod]);
+    return { success: true, message: `Two-Factor Authentication (${supportedMethod}) enabled successfully.` };
   }
 
   public static async disableTwoFactor(userId: string, currentPass: string) {
