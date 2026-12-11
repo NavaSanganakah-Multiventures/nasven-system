@@ -41,12 +41,16 @@ async function main() {
   console.log('[PASS] NodeStorageAdapter reads legitimate public file');
   passed++;
 
-  // 2. Traversal outside vault is blocked
+  // 2. Traversal outside vault and null bytes are blocked
   await assert.rejects(
     () => adapter.getFile('public/../../etc/passwd'),
     /path traversal blocked/i
   );
-  console.log('[PASS] NodeStorageAdapter blocks traversal outside vault');
+  await assert.rejects(
+    () => adapter.getFile('public/ok.txt\0.pdf'),
+    /path traversal blocked/i
+  );
+  console.log('[PASS] NodeStorageAdapter blocks traversal and null bytes');
   passed++;
 
   // 3. StorageController.getPublicFile blocks traversal into private zone

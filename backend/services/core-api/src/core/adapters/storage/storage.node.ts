@@ -34,6 +34,9 @@ export class NodeStorageAdapter implements StorageAdapterContract {
   }
 
   private resolveKey(storageKey: string): string {
+    if (!storageKey || storageKey.includes('\0')) {
+      throw new Error('Invalid storage key: path traversal blocked');
+    }
     const sanitized = storageKey.replace(/^[/\\]+/, '');
     const resolved = path.resolve(this.vaultPath, sanitized);
     const vaultPrefix = this.vaultPath.endsWith(path.sep)

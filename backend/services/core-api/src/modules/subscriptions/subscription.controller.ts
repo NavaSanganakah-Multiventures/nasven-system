@@ -148,11 +148,17 @@ export class SubscriptionController {
       const orderId = typeof b.razorpayOrderId === 'string' ? b.razorpayOrderId.trim() : '';
 
       if (subtotal > 0 && !user?.isSuperAdmin) {
+        const duePaise = Math.round(subtotal * 100);
         const orderCheck = orderId
           ? await db.query(
-              `SELECT id FROM razorpay_orders
-               WHERE org_id = $1 AND razorpay_order_id = $2 AND status = 'PAID' LIMIT 1`,
-              [orgId, orderId]
+              `UPDATE razorpay_orders
+                  SET notes = COALESCE(notes, '{}'::jsonb) || jsonb_build_object('consumed_for_plan', $3::text),
+                      updated_at = CURRENT_TIMESTAMP
+                WHERE org_id = $1 AND razorpay_order_id = $2 AND status = 'PAID'
+                  AND amount_paise >= $4 AND NOT (COALESCE(notes, '{}'::jsonb) ? 'consumed_for_plan')
+                  AND (plan_code IS NULL OR plan_code = $3) AND (product_ref IS NULL OR product_ref = $3)
+                RETURNING id`,
+              [orgId, orderId, plan.plan_id, duePaise]
             )
           : { rows: [] };
         if (orderCheck.rows.length === 0) {
@@ -161,7 +167,7 @@ export class SubscriptionController {
               success: false,
               error: {
                 code: 'PAYMENT_REQUIRED',
-                message: 'Paid subscription plans require a verified payment order or superadmin assignment.',
+                message: 'Paid subscription plans require an unconsumed verified payment order covering the plan amount.',
               },
             },
             402
