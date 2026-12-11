@@ -102,7 +102,43 @@ async function recordPayment(entity: RazorpayPaymentEntity): Promise<void> {
         WHERE id = $1 AND status <> 'PAID'`,
       [row.id]
     );
+
+    // A consultation order owns an appointment. The webhook is the source of
+    // truth (the browser callback may never arrive — the user closes the tab
+    // right after paying), so the appointment has to be marked paid here too.
+    await markConsultationPaid(row.id);
   }
+}
+
+/**
+ * Marks the consultation appointment that belongs to a paid order.
+ *
+ * The appointment keeps the order id (`astrology_appointments.order_id`),
+ * so the link is direct. Only a PENDING appointment is confirmed: a slot
+ * that was filled meanwhile must not be confirmed by a late payment.
+ */
+async function markConsultationPaid(orderId: string): Promise<void> {
+  await db.query(
+    `UPDATE astrology_appointments a
+        SET payment_status = 'PAID',
+            status = CASE WHEN a.status = 'PENDING' THEN 'CONFIRMED' ELSE a.status END,
+            confirmed_at = CASE WHEN a.status = 'PENDING'
+                                THEN COALESCE(a.confirmed_at, CURRENT_TIMESTAMP) ELSE a.confirmed_at END,
+            updated_at = CURRENT_TIMESTAMP
+      WHERE a.order_id = $1
+        AND a.payment_status <> 'PAID'
+        AND NOT EXISTS (
+          SELECT 1 FROM astrology_appointments other
+           WHERE other.org_id = a.org_id
+             AND other.id <> a.id
+             AND other.preferred_date = a.preferred_date
+             AND other.preferred_slot = a.preferred_slot
+             AND other.astrologer_id IS NOT DISTINCT FROM a.astrologer_id
+             AND other.status = 'CONFIRMED'
+             AND a.status = 'PENDING'
+        )`,
+    [orderId]
+  );
 }
 
 /**

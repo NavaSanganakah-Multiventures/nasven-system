@@ -316,6 +316,18 @@ jobs:
           PGPASSWORD: 'NasvenDB@2026Secure'
         run: npx tsx backend/tests/test-payments-webhook-idempotency.ts
 
+      # The webhook is the source of truth: a paid consultation must be
+      # marked paid even if the browser callback never arrives.
+      - name: Execute Consultation Payment Webhook Suite
+        env:
+          USE_REAL_DB: 'true'
+          PGHOST: '127.0.0.1'
+          PGPORT: '5432'
+          PGDATABASE: 'nasven_db'
+          PGUSER: 'nasven_user'
+          PGPASSWORD: 'NasvenDB@2026Secure'
+        run: npx tsx backend/tests/test-consultation-payment-webhook.ts
+
       - name: Execute Astrology Kundli CRUD & Tool Engine Suite
         env:
           USE_REAL_DB: 'true'
