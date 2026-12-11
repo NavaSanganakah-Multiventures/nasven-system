@@ -146,26 +146,23 @@ export async function verifyAppointmentPayment(
   const clash = await findSlotClash(orgId, appt.preferred_date, appt.preferred_slot, appt.id, appt.astrologer_id ?? null);
   const confirmNow = appt.status === 'PENDING' && !clash;
 
-  const updated = await db.query<AppointmentRow>(
-    `UPDATE astrology_appointments
-        SET payment_status = 'PAID',
-            status = CASE WHEN $3::boolean THEN 'CONFIRMED' ELSE status END,
-            confirmed_at = CASE WHEN $3::boolean THEN COALESCE(confirmed_at, CURRENT_TIMESTAMP) ELSE confirmed_at END,
-            meeting_link = CASE
-              WHEN $3::boolean AND meeting_link IS NULL THEN $4
-              ELSE meeting_link
-            END,
-            admin_notes = CASE
-              WHEN $3::boolean OR status <> 'PENDING' THEN admin_notes
-              ELSE COALESCE(admin_notes, 'Payment captured after selected slot filled; team will assign an alternate slot.')
-            END,
-            updated_at = CURRENT_TIMESTAMP
-      WHERE org_id = $1 AND id = $2
-      RETURNING *`,
-    [orgId, appt.id, confirmNow, generateMeetingLink(appt.token)]
-  ).catch((err: unknown) => {
-    if ((err as { code?: string })?.code === '23505') throw new ConsultationServiceError('SLOT_UNAVAILABLE', 'This slot was just booked by another appointment.', 409);
-    throw err;
+  const updatePaid = (confirm: boolean) =>
+    db.query<AppointmentRow>(
+      `UPDATE astrology_appointments SET payment_status = 'PAID',
+          status = CASE WHEN $3::boolean THEN 'CONFIRMED' ELSE status END,
+          confirmed_at = CASE WHEN $3::boolean THEN COALESCE(confirmed_at, CURRENT_TIMESTAMP) ELSE confirmed_at END,
+          meeting_link = CASE WHEN $3::boolean AND meeting_link IS NULL THEN $4 ELSE meeting_link END,
+          admin_notes = CASE WHEN $3::boolean OR status <> 'PENDING' THEN admin_notes
+            ELSE COALESCE(admin_notes, 'Payment captured after selected slot filled; team will assign an alternate slot.') END,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE org_id = $1 AND id = $2 RETURNING *`,
+      [orgId, appt.id, confirm, generateMeetingLink(appt.token)]
+    );
+  const slotErr = () => new ConsultationServiceError('SLOT_UNAVAILABLE', 'This slot was just booked by another appointment.', 409);
+  const updated = await updatePaid(confirmNow).catch((err: unknown) => {
+    if ((err as { code?: string })?.code !== '23505') throw err;
+    if (confirmNow) return updatePaid(false).catch((e: unknown) => { throw (e as { code?: string })?.code === '23505' ? slotErr() : e; });
+    throw slotErr();
   });
   const row = { ...updated.rows[0], fee_paise: Number(updated.rows[0].fee_paise) };
   void notifyAppointmentConfirmed(row);

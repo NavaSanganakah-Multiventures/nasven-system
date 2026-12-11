@@ -15,7 +15,7 @@ import { zohoConfigured } from '../payments/zoho.client';
 export class AstrologyPlansController {
   public static async list(c: Context) {
     try {
-      const razorpayReady = razorpayConfigured();
+      const razorpayReady = razorpayConfigured('astrology');
       const zohoReady = zohoConfigured();
 
       const res = await db.query(

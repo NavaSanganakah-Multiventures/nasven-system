@@ -223,12 +223,24 @@ export async function verifyZohoCheckoutCallback(input: {
   const sigValid = await verifyZohoCallbackSignature(input.paymentId, input.paymentSessionId, input.signature);
   if (!sigValid) throw new Error('Invalid Zoho payment signature');
 
-  const res = await db.query<{ id: string }>(
-    'SELECT id FROM zoho_payment_sessions WHERE zoho_session_id = $1 AND user_id = $2 LIMIT 1',
+  const res = await db.query<{ id: string; amount_paise: string | number; currency: string }>(
+    'SELECT id, amount_paise, currency FROM zoho_payment_sessions WHERE zoho_session_id = $1 AND user_id = $2 LIMIT 1',
     [input.paymentSessionId, input.userId]
   );
   const row = res.rows[0];
   if (!row) throw new Error('Zoho payment session not found for this account');
+
+  const remoteRaw = await zohoPayments.fetchPayment(input.paymentId);
+  const paymentObj = (remoteRaw?.payment ?? remoteRaw ?? {}) as Record<string, unknown>;
+  const remoteStatus = String(paymentObj.status ?? '').toLowerCase();
+  if (!['succeeded', 'success', 'paid', 'captured'].includes(remoteStatus)) {
+    throw new Error(`Zoho payment status is ${remoteStatus || 'unverified'}`);
+  }
+  const expectedInr = Number(row.amount_paise) / 100;
+  const remoteAmt = Number(paymentObj.amount);
+  if (Number.isFinite(remoteAmt) && remoteAmt + 0.01 < expectedInr) {
+    throw new Error('Zoho payment amount is less than session amount');
+  }
 
   return activatePaidZohoSession({ sessionRowId: row.id, paymentId: input.paymentId });
 }

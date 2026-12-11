@@ -60,8 +60,8 @@ export class AstrologyBillingController {
         success: true,
         data: {
           products: res.rows,
-          gatewayConfigured: razorpayConfigured() || zohoConfigured(),
-          gateways: { razorpay: razorpayConfigured(), zoho: zohoConfigured() },
+          gatewayConfigured: razorpayConfigured('astrology') || zohoConfigured(),
+          gateways: { razorpay: razorpayConfigured('astrology'), zoho: zohoConfigured() },
         },
       });
     } catch (error) {

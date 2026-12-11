@@ -68,6 +68,11 @@ function credentials(account: RazorpayAccount = 'platform'): { keyId: string; ke
   return { keyId: env.RAZORPAY_KEY_ID, keySecret: env.RAZORPAY_KEY_SECRET };
 }
 
+/** Key id for the account — returned to checkout clients. */
+export function razorpayKeyId(account: RazorpayAccount = 'platform'): string {
+  return credentials(account).keyId;
+}
+
 /** Key secret for the account — used to verify checkout signatures. */
 export function razorpayKeySecret(account: RazorpayAccount = 'platform'): string {
   return credentials(account).keySecret;

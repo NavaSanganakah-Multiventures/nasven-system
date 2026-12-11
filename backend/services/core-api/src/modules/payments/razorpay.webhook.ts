@@ -19,6 +19,7 @@
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { hmacSha256Hex, signaturesMatch } from './payment-crypto';
+import { paymentCoversOrder } from './payment-amount';
 import { razorpayWebhookSecret, type RazorpayAccount } from './razorpay.client';
 import { applySubscriptionEvent } from './subscription.service';
 
@@ -44,19 +45,35 @@ interface RazorpayWebhookBody {
   event?: string;
   payload?: {
     payment?: { entity?: RazorpayPaymentEntity };
-    order?: { entity?: { id?: string; receipt?: string } };
+    order?: { entity?: { id?: string; receipt?: string; amount_paid?: number; currency?: string } };
     subscription?: { entity?: Record<string, unknown> };
   };
 }
 
 /** `order.paid` may arrive without a captured payment entity. */
-async function markOrderPaid(razorpayOrderId: string | undefined): Promise<void> {
-  if (!razorpayOrderId) return;
+async function markOrderPaid(
+  orderEntity: { id?: string; amount_paid?: number; currency?: string } | undefined
+): Promise<void> {
+  if (!orderEntity?.id) return;
+  const order = await db.query(
+    `SELECT id, amount_paise, currency FROM razorpay_orders WHERE razorpay_order_id = $1 LIMIT 1`,
+    [orderEntity.id]
+  );
+  const row = order.rows[0];
+  if (!row) return;
+  if (typeof orderEntity.amount_paid === 'number') {
+    const check = paymentCoversOrder(
+      { paidAmount: orderEntity.amount_paid, paidCurrency: orderEntity.currency ?? null },
+      Number(row.amount_paise),
+      String(row.currency)
+    );
+    if (!check.ok) throw new Error(check.reason ?? 'Order payment does not cover order amount');
+  }
   await db.query(
     `UPDATE razorpay_orders
         SET status = 'PAID', updated_at = CURRENT_TIMESTAMP
-      WHERE razorpay_order_id = $1 AND status <> 'PAID'`,
-    [razorpayOrderId]
+      WHERE id = $1 AND status <> 'PAID'`,
+    [row.id]
   );
 }
 
@@ -97,6 +114,15 @@ async function recordPayment(entity: RazorpayPaymentEntity): Promise<void> {
   );
 
   if (row?.id && entity.status === 'captured') {
+    const check = paymentCoversOrder(
+      {
+        paidAmount: typeof entity.amount === 'number' ? Number(entity.amount) : null,
+        paidCurrency: entity.currency ?? null,
+      },
+      Number(row.amount_paise),
+      String(row.currency)
+    );
+    if (!check.ok) throw new Error(check.reason ?? 'Webhook payment does not cover order');
     await db.query(
       `UPDATE razorpay_orders SET status = 'PAID', updated_at = CURRENT_TIMESTAMP
         WHERE id = $1 AND status <> 'PAID'`,
@@ -163,7 +189,7 @@ export async function handleRazorpayWebhook(
       await recordPayment(body.payload?.payment?.entity ?? {});
     } else if (event === 'order.paid') {
       await recordPayment(body.payload?.payment?.entity ?? {});
-      await markOrderPaid(body.payload?.order?.entity?.id);
+      await markOrderPaid(body.payload?.order?.entity);
     } else if (event.startsWith('subscription.')) {
       await applySubscriptionEvent(event, body.payload?.subscription?.entity ?? {});
     }
