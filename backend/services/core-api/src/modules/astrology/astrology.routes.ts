@@ -72,6 +72,7 @@ astrologyRouter.post('/consultations', AstrologyConsultationsController.create);
 astrologyRouter.get('/consultations/track/:token', AstrologyConsultationsController.track);
 astrologyRouter.get('/consultations/mine', astrologyUserMiddleware, AstrologyConsultationsController.mine);
 astrologyRouter.post('/consultations/:id/call/token', astrologyUserMiddleware, LiveKitCallController.token);
+astrologyRouter.post('/consultations/:id/call/end', astrologyUserMiddleware, LiveKitCallController.end);
 astrologyRouter.post('/consultations/:id/checkout', AstrologyConsultationsAdminController.checkout);
 astrologyRouter.post('/consultations/:id/verify-payment', AstrologyConsultationsAdminController.verifyPayment);
 astrologyRouter.get(

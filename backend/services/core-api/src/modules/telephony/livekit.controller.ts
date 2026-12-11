@@ -113,4 +113,49 @@ export class LiveKitCallController {
       return handleError(c, err, 'CALL_TOKEN_FAILED');
     }
   }
+
+  /**
+   * POST /consultations/:id/call/end — close a call that has finished.
+   *
+   * The token endpoint opens a call (call_status IN_PROGRESS) but nothing
+   * ever closed it, so a finished consultation stayed "in progress" forever
+   * and no duration was ever recorded. Either participant may report the end.
+   */
+  public static async end(c: Context) {
+    const auth = c.get('astrologyAuth') as { userId?: string } | undefined;
+    if (!auth?.userId) return fail(c, 'UNAUTHORIZED', 'Authentication required.', 401);
+
+    const id = (c.req.param('id') || '').trim();
+    if (!UUID_RE.test(id)) return fail(c, 'INVALID_ID', 'Invalid appointment id.', 400);
+
+    try {
+      const orgId = await resolveConsultOrgId();
+      const row = await loadCall(orgId, id);
+
+      const isClient = row.user_id === auth.userId;
+      const isAstrologer = row.astrologer_user_id === auth.userId;
+      if (!isClient && !isAstrologer) {
+        throw new ConsultationServiceError('FORBIDDEN', 'You are not a participant of this appointment.', 403);
+      }
+
+      // Idempotent: closing an already closed call keeps the first outcome.
+      await db.query(
+        `UPDATE astrology_appointments
+            SET call_status = CASE WHEN call_status = 'IN_PROGRESS' THEN 'COMPLETED' ELSE call_status END,
+                call_ended_at = COALESCE(call_ended_at, CURRENT_TIMESTAMP),
+                call_duration_seconds = CASE
+                  WHEN call_started_at IS NOT NULL
+                    THEN GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(call_ended_at, CURRENT_TIMESTAMP) - call_started_at))::int)
+                  ELSE call_duration_seconds
+                END,
+                updated_at = CURRENT_TIMESTAMP
+          WHERE org_id = $1 AND id = $2`,
+        [orgId, id]
+      );
+
+      return ok(c, { id, status: 'COMPLETED' });
+    } catch (err) {
+      return handleError(c, err, 'CALL_END_FAILED');
+    }
+  }
 }

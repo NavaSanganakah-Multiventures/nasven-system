@@ -294,6 +294,18 @@ jobs:
           PGPASSWORD: 'NasvenDB@2026Secure'
         run: npx tsx backend/tests/test-astrology-consultations.ts
 
+      # A call that is never closed stays "in progress" forever and records
+      # no duration — the end endpoint closes it.
+      - name: Execute Consultation Call Lifecycle Suite
+        env:
+          USE_REAL_DB: 'true'
+          PGHOST: '127.0.0.1'
+          PGPORT: '5432'
+          PGDATABASE: 'nasven_db'
+          PGUSER: 'nasven_user'
+          PGPASSWORD: 'NasvenDB@2026Secure'
+        run: npx tsx backend/tests/test-telephony-call-lifecycle.ts
+
       - name: Execute Astrology Dual-Gateway Billing Suite
         env:
           USE_REAL_DB: 'true'

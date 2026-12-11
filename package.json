@@ -33,6 +33,7 @@
     "test:oidc": "tsx backend/tests/test-oidc-provider.ts",
     "test:astrology-consultations": "tsx backend/tests/test-astrology-consultations.ts",
     "test:telephony-livekit": "tsx backend/tests/test-telephony-livekit.ts",
+    "test:telephony-call-lifecycle": "tsx backend/tests/test-telephony-call-lifecycle.ts",
     "test:payments-webhook-idempotency": "tsx backend/tests/test-payments-webhook-idempotency.ts",
     "test:astrology-astrologers": "tsx backend/tests/test-astrology-astrologers.ts",
     "test:razorpay": "tsx backend/scripts/razorpay-test-check.ts",

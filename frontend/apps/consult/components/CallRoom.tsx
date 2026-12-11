@@ -110,6 +110,13 @@ export function CallRoom({ appointmentId, onEnded }: { appointmentId: string; on
   };
 
   const leave = async () => {
+    // Tell the backend the call is over: without this the appointment stays
+    // "in progress" forever and no duration is recorded.
+    await apiCall(
+      `/consultations/${encodeURIComponent(appointmentId)}/call/end`,
+      { method: 'POST' },
+      'bearer'
+    ).catch(() => undefined);
     await cleanup();
     onEnded?.();
   };
