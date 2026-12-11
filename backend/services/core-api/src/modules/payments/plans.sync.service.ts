@@ -105,7 +105,9 @@ export async function pushUnsyncedPlans(result: SyncResult, account: RazorpayAcc
 
 /** Imports plans that exist only in Razorpay, and refreshes dashboard-owned rows. */
 export async function pullPlans(result: SyncResult, account: RazorpayAccount = 'platform'): Promise<void> {
-  const remote = await razorpay.listPlans();
+  // The account MUST follow through: without it every pull reads the platform
+  // account and its plans leak into the astrology catalogue (and vice versa).
+  const remote = await razorpay.listPlans(20, account);
 
   for (const plan of remote) {
     const item = plan.item ?? {};

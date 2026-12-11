@@ -6,6 +6,7 @@
 
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
+import { hmacSha256Hex } from './payment-crypto';
 import { verifyZohoWebhookHeader } from './zoho.client';
 import { activatePaidZohoSession } from './zoho.service';
 
@@ -21,6 +22,7 @@ export async function handleZohoWebhook(
   signatureHeader: string | undefined,
   eventIdHeader: string | undefined
 ): Promise<ZohoWebhookOutcome> {
+  void eventIdHeader;
   if (!env.ZOHO_PAYMENTS_WEBHOOK_SECRET) {
     return { accepted: false, duplicate: false, handled: 'none', reason: 'zoho webhook secret not configured' };
   }
@@ -35,7 +37,14 @@ export async function handleZohoWebhook(
     event_data?: { payment?: { payment_id?: string; payments_session_id?: string; payment_session_id?: string } };
   };
   const eventType = String(body.event_type || 'unknown');
-  const key = eventIdHeader || body.event_id || `zsig:${signatureHeader?.slice(-40)}`;
+  // Dedup key comes from the SIGNED body, never from the x-zoho-event-id
+  // header: a captured delivery replayed under a fresh header id would
+  // otherwise be applied twice. The body id is authenticated by the
+  // signature we just verified; the signature fingerprint is the fallback.
+  const bodyEventId = body.event_id ? String(body.event_id) : '';
+  const key = bodyEventId
+    ? `zevt:${bodyEventId}`
+    : `zsig:${(await hmacSha256Hex(env.ZOHO_PAYMENTS_WEBHOOK_SECRET, rawBody)).slice(-40)}`;
 
   const logged = await db.query(
     `INSERT INTO zoho_webhook_events (event_id, event_type, signature_valid, payload)

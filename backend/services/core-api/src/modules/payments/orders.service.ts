@@ -10,6 +10,7 @@
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { hmacSha256Hex, signaturesMatch } from './payment-crypto';
+import { isValidRazorpayId } from './payment-ids';
 import { recordBillingReceipt } from './billing-receipt';
 import { razorpay, razorpayConfigured, razorpayKeySecret, type RazorpayAccount } from './razorpay.client';
 
@@ -118,8 +119,22 @@ export interface VerifyInput {
   account?: RazorpayAccount;
 }
 
+/** Razorpay ids are opaque `order_…` / `pay_…` tokens; anything else must
+ *  never reach the gateway URL path or the signature input. */
+function validIds(input: VerifyInput): boolean {
+  return (
+    isValidRazorpayId('order', input.razorpayOrderId) && isValidRazorpayId('payment', input.razorpayPaymentId)
+  );
+}
+
 /** Verifies the checkout signature and marks the order paid. */
 export async function verifyCheckoutPayment(input: VerifyInput): Promise<{ orderRef: string; productCode: string }> {
+  // Format first: a malformed id must never reach the gateway URL path, and
+  // the client-side check must not depend on the gateway being configured.
+  if (!validIds(input)) {
+    throw new Error('Invalid payment id format');
+  }
+
   if (!razorpayConfigured(input.account)) {
     throw new Error('Razorpay is not configured');
   }

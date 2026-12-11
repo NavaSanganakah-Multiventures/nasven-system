@@ -6,6 +6,7 @@
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { hmacSha256Hex, signaturesMatch } from './payment-crypto';
+import { isValidRazorpayId } from './payment-ids';
 import { recordBillingReceipt } from './billing-receipt';
 import { grantPlanToUser } from './entitlement.service';
 import { razorpay, razorpayConfigured, razorpayKeySecret, type RazorpayAccount } from './razorpay.client';
@@ -25,6 +26,15 @@ export async function verifySubscriptionCheckout(input: {
   razorpaySignature: string;
   account?: RazorpayAccount;
 }): Promise<{ subscriptionId: string; planCode: string; status: string }> {
+  // Caller-supplied ids must match the gateway's opaque id format before they
+  // are used in a signature or a URL path.
+  if (
+    !isValidRazorpayId('payment', input.razorpayPaymentId) ||
+    !isValidRazorpayId('subscription', input.razorpaySubscriptionId)
+  ) {
+    throw new Error('Invalid subscription id format');
+  }
+
   if (!razorpayConfigured(input.account)) throw new Error('Razorpay is not configured');
 
   const expected = await hmacSha256Hex(
@@ -82,12 +92,20 @@ export async function cancelUserSubscription(
   idOrExternalId: string,
   account: RazorpayAccount = 'platform'
 ) {
+  // The id arrives from the route. It is matched against our own rows first
+  // (the SQL below is parameterised), but a subscription id that reaches
+  // Razorpay must still look like one — the client re-validates it anyway.
+  const requested = String(idOrExternalId || '').trim();
+  if (!requested || (requested.length > 80 || !/^[A-Za-z0-9_-]+$/.test(requested))) {
+    throw new Error('Invalid subscription id format');
+  }
+
   const res = await db.query(
     `SELECT id, razorpay_subscription_id, gateway, status
        FROM razorpay_subscriptions
       WHERE user_id = $1 AND (id::text = $2 OR razorpay_subscription_id = $2)
       LIMIT 1`,
-    [userId, idOrExternalId]
+    [userId, requested]
   );
   const row = res.rows[0];
   if (!row) throw new Error('Subscription not found');

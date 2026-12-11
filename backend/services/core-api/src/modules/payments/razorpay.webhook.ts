@@ -122,9 +122,12 @@ export async function handleRazorpayWebhook(
 
   const body = JSON.parse(rawBody) as RazorpayWebhookBody;
   const event = body.event ?? 'unknown';
-  // Without the header, the signature itself is a stable fingerprint of this
-  // exact payload — so a redelivery still lands on the same row.
-  const key = eventId ?? `sig:${expected.slice(0, 40)}`;
+  // Dedup key comes from the SIGNED payload fingerprint, never from an
+  // attacker-controlled header: an attacker who captures one valid delivery
+  // could otherwise replay it under a fresh x-razorpay-event-id and have the
+  // same payment applied twice. The header stays request-metadata only.
+  void eventId;
+  const key = `sig:${expected.slice(0, 40)}`;
 
   const logged = await db.query(
     `INSERT INTO razorpay_webhook_events (event_id, event_type, signature_valid, payload)

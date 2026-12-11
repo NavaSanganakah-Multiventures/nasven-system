@@ -304,6 +304,18 @@ jobs:
           PGPASSWORD: 'NasvenDB@2026Secure'
         run: npx tsx backend/tests/test-astrology-dual-gateway-billing.ts
 
+      # Webhook idempotency: a captured delivery replayed under a fresh
+      # event id must not be applied twice (dedup key = signed fingerprint).
+      - name: Execute Payment Webhook Idempotency Suite
+        env:
+          USE_REAL_DB: 'true'
+          PGHOST: '127.0.0.1'
+          PGPORT: '5432'
+          PGDATABASE: 'nasven_db'
+          PGUSER: 'nasven_user'
+          PGPASSWORD: 'NasvenDB@2026Secure'
+        run: npx tsx backend/tests/test-payments-webhook-idempotency.ts
+
       - name: Execute Astrology Kundli CRUD & Tool Engine Suite
         env:
           USE_REAL_DB: 'true'

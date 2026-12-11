@@ -16,9 +16,12 @@ import {
   razorpayKeySecret,
   razorpayWebhookSecret,
 } from '../services/core-api/src/modules/payments/razorpay.client';
+import { verifyCheckoutPayment } from '../services/core-api/src/modules/payments/orders.service';
+import { isValidRazorpayId, requireRazorpayId } from '../services/core-api/src/modules/payments/payment-ids';
 
 let passed = 0;
 let failed = 0;
+const pending: Promise<void>[] = [];
 
 function test(name: string, fn: () => void) {
   try {
@@ -29,6 +32,22 @@ function test(name: string, fn: () => void) {
     console.error(`[FAIL] ${name}:`, (err as Error).message);
     failed++;
   }
+}
+
+/** Async variant: the assertion is awaited before the suite reports. */
+function testAsync(name: string, fn: () => Promise<void>) {
+  pending.push(
+    (async () => {
+      try {
+        await fn();
+        console.log(`[PASS] ${name}`);
+        passed++;
+      } catch (err) {
+        console.error(`[FAIL] ${name}:`, (err as Error).message);
+        failed++;
+      }
+    })()
+  );
 }
 
 /** Set env vars for one test and always restore the previous values. */
@@ -130,5 +149,54 @@ test('webhook secrets are separate per account', () => {
   );
 });
 
-console.log(`\n${passed} passed, ${failed} failed`);
-process.exit(failed > 0 ? 1 : 0);
+// --- Checkout id validation ------------------------------------------------
+
+test('gateway id format is enforced', () => {
+  assert.strictEqual(isValidRazorpayId('order', 'order_ABCDEF12'), true);
+  assert.strictEqual(isValidRazorpayId('payment', 'pay_ABCDEF12'), true);
+  assert.strictEqual(isValidRazorpayId('subscription', 'sub_ABCDEF12'), true);
+
+  assert.strictEqual(isValidRazorpayId('order', 'order_123/../../v1/payments/pay_x'), false);
+  assert.strictEqual(isValidRazorpayId('payment', 'pay_ABCDEF; DROP TABLE users;--'), false);
+  assert.strictEqual(isValidRazorpayId('payment', 'pay_'), false);
+  assert.strictEqual(isValidRazorpayId('order', 'pay_ABCDEF12'), false);
+  assert.strictEqual(isValidRazorpayId('subscription', 'sub_ABC/DEF'), false);
+  assert.strictEqual(isValidRazorpayId('payment', undefined), false);
+});
+
+test('requireRazorpayId rejects anything that is not a gateway id', () => {
+  assert.strictEqual(requireRazorpayId('payment', ' pay_ABCDEF12 '), 'pay_ABCDEF12');
+  assert.throws(() => requireRazorpayId('payment', 'pay_x/../y'), /Invalid Razorpay payment id format/);
+  assert.throws(() => requireRazorpayId('order', ''), /Invalid Razorpay order id format/);
+});
+
+testAsync('checkout verification rejects malformed gateway ids before any network call', async () => {
+  await assert.rejects(
+    () =>
+      verifyCheckoutPayment({
+        razorpayOrderId: 'order_123/../../v1/payments/pay_x',
+        razorpayPaymentId: 'pay_probe',
+        razorpaySignature: '0'.repeat(64),
+        account: 'platform',
+      }),
+    /Invalid payment id format/
+  );
+  await assert.rejects(
+    () =>
+      verifyCheckoutPayment({
+        razorpayOrderId: 'order_ABCDEF',
+        razorpayPaymentId: 'pay_ABCDEF; DROP TABLE users;--',
+        razorpaySignature: '0'.repeat(64),
+        account: 'platform',
+      }),
+    /Invalid payment id format/
+  );
+});
+
+async function main(): Promise<void> {
+  await Promise.all(pending);
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(failed > 0 ? 1 : 0);
+}
+
+void main();

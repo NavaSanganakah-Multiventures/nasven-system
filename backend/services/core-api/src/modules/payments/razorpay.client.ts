@@ -8,6 +8,7 @@
  */
 
 import { env } from '../../core/config/env';
+import { requireRazorpayId } from './payment-ids';
 
 const API_BASE = 'https://api.razorpay.com/v1';
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -199,7 +200,7 @@ export const razorpay = {
     paymentId: string,
     account: RazorpayAccount = 'platform'
   ): Promise<{ id: string; status: string; amount?: number; currency?: string }> {
-    return request(`/payments/${paymentId}`, {}, account);
+    return request(`/payments/${requireRazorpayId('payment', paymentId)}`, {}, account);
   },
 
   fetchSubscription(subscriptionId: string, account: RazorpayAccount = 'platform'): Promise<{
@@ -209,7 +210,7 @@ export const razorpay = {
     current_end?: number;
     paid_count?: number;
   }> {
-    return request(`/subscriptions/${subscriptionId}`, {}, account);
+    return request(`/subscriptions/${requireRazorpayId('subscription', subscriptionId)}`, {}, account);
   },
 
   cancelSubscription(
@@ -217,7 +218,8 @@ export const razorpay = {
     cancelAtCycleEnd = true,
     account: RazorpayAccount = 'platform'
   ): Promise<{ id: string; status: string }> {
-    return request(`/subscriptions/${subscriptionId}/cancel`, {
+    const id = requireRazorpayId('subscription', subscriptionId);
+    return request(`/subscriptions/${id}/cancel`, {
       method: 'POST',
       body: JSON.stringify({ cancel_at_cycle_end: cancelAtCycleEnd ? 1 : 0 }),
     }, account);
@@ -230,7 +232,8 @@ export const razorpay = {
     currency = 'INR',
     account: RazorpayAccount = 'platform'
   ): Promise<{ id: string; status: string }> {
-    return request(`/payments/${paymentId}/capture`, {
+    const id = requireRazorpayId('payment', paymentId);
+    return request(`/payments/${id}/capture`, {
       method: 'POST',
       body: JSON.stringify({ amount: amountPaise, currency }),
     }, account);
