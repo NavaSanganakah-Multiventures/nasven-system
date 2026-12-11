@@ -227,6 +227,12 @@ class HomeScreen extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 12),
+            const Center(
+              child: Text(
+                'योग, KP, रिपोर्ट व परामर्श — अगले चरणों में 🚀',
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              ),
+            ),
           ],
         ),
       ),
