@@ -88,7 +88,7 @@ export class BusinessOrgService {
 
     const orgRes = await db.query(
       `INSERT INTO organizations (name, slug, org_type, verification_status, is_active, created_via)
-       VALUES ($1, $2, 'BUSINESS', 'VERIFIED', TRUE, $3)
+       VALUES ($1, $2, 'BUSINESS', 'PENDING', TRUE, $3)
        RETURNING id, name, slug`,
       [orgName, orgSlug, originForTestAwareness('SELF_SERVICE')]
     );

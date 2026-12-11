@@ -34,8 +34,18 @@ export class NodeStorageAdapter implements StorageAdapterContract {
   }
 
   private resolveKey(storageKey: string): string {
-    const normalized = path.normalize(storageKey).replace(/^(\.\.(\/|\\|$))+/, '');
-    return path.join(this.vaultPath, normalized);
+    if (!storageKey || storageKey.includes('\0')) {
+      throw new Error('Invalid storage key: path traversal blocked');
+    }
+    const sanitized = storageKey.replace(/^[/\\]+/, '');
+    const resolved = path.resolve(this.vaultPath, sanitized);
+    const vaultPrefix = this.vaultPath.endsWith(path.sep)
+      ? this.vaultPath
+      : this.vaultPath + path.sep;
+    if (!resolved.startsWith(vaultPrefix)) {
+      throw new Error('Invalid storage key: path traversal blocked');
+    }
+    return resolved;
   }
 
   public async saveFile(

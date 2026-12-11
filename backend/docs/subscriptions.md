@@ -186,11 +186,11 @@ Nasven features an enterprise-grade multi-tier licensing and subscription engine
   }
 }
 ```
-* **SaaS Policy (Phase 4):** Only `VERIFIED` organizations may subscribe to paid plans — `ORG_NOT_VERIFIED` (403) otherwise.
+* **SaaS Policy (Phase 4 & Payment Security):** Only `VERIFIED` organizations may subscribe to paid plans (`ORG_NOT_VERIFIED` 403). Non-superadmin callers subscribing to paid plans (`amount > 0`) must provide a verified `razorpayOrderId` whose `razorpay_orders` record for that `org_id` has `status = 'PAID'`, otherwise the endpoint returns `402 PAYMENT_REQUIRED`.
 
 #### Billing Ledger (`billing_invoices`)
 * Every successful subscription writes a `PAID` receipt to `billing_invoices` with `source_module = 'subscriptions'` and `source_ref_id = organization_subscriptions.id`.
-* Amount semantics are unchanged from the previous Books ledger: `subtotal_amount` = plan price, `tax_amount` = 18% GST, `total_amount` = plan price, `paid_amount` = plan price.
+* `subtotal_amount` = plan price, `tax_amount` = 18% GST, `total_amount` = `subtotal_amount + tax_amount`, `paid_amount` = `total_amount`.
 * The receipt insert is best-effort and never blocks subscription activation; failures are logged as `SUB-INVOICE-WARN`.
 * Migration `0058_core_billing_invoices.sql` also copies historical `books_invoices` rows whose `source_module = 'subscriptions'`, so GST receipt history survived the Phase D4 Books table retirement.
 * `billing_invoices` is additive and Neon PostgreSQL-only; no Cloudflare D1 binding is used.
