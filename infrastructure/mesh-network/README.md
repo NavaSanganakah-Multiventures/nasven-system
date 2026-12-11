@@ -9,7 +9,7 @@ AWS backend VPS  (public IP)  = HUB   10.100.0.1  UDP 51820
 GCP free-vps     (NAT, no static IP)  = NODE  10.100.0.2  (outbound + keepalive)
 ```
 
-- GCP का IP कभी नहीं बदलता (10.100.0.2) — backend ARI वहीं भेजता है।
+- GCP का IP कभी नहीं बदलता (10.100.0.2) — ops actions वहीं भेजे जाते हैं।
 - WireGuard सिर्फ़ तब काम करता है जब कोई traffic भेजा जाए — idle में zero cost।
 - AWS security group में **UDP 51820 inbound** allow होना चाहिए।
 
@@ -61,8 +61,9 @@ ping -c 3 10.100.0.1
 
 ## फिर क्या
 
-- ARI सिर्फ़ `wg0` पर खुलता है (`ufw allow in on wg0 to any port 8088`),
-  backend `ASTERISK_ARI_URL=http://10.100.0.2:8088` से बात करता है।
+- Mesh आज सिर्फ़ **ops actions** (hub/peer setup, tunnel, LiveKit setup) के
+  लिए उपयोग होता है — application traffic public path से जाता है। Asterisk
+  हट चुका है; calls अब LiveKit (WebRTC) पर चलते हैं।
 - AWS → GCP SSH भी `10.100.0.2` पर हो सकता है (GCP के
   `/root/.ssh/authorized_keys` में अपनी key डालें) — तब GitHub Actions से
   पूरा PBX manage हो सकता है।

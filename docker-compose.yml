@@ -36,7 +36,8 @@ services:
       <<: *app-env
     ports:
       - "127.0.0.1:3000:3000"
-    # Reach host services (Asterisk ARI on :8088) from inside the container.
+    # Reach host services from inside the container (e.g. a LiveKit server
+    # running on the host).
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

@@ -99,3 +99,23 @@ updates:
         update-types:
           - "patch"
           - "minor"
+
+  # The heavy worker pins fastapi/starlette/pydantic as one compatible set:
+  # bumping starlette alone breaks the image build (fastapi 0.104 needs
+  # starlette <0.28). Grouping them keeps the trio in step.
+  - package-ecosystem: "pip"
+    directory: "/backend/services/heavy-worker"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    labels:
+      - "dependencies"
+      - "backend"
+    groups:
+      python-web-stack:
+        patterns:
+          - "fastapi"
+          - "starlette"
+          - "pydantic"
+          - "uvicorn"

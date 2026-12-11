@@ -55,7 +55,6 @@ jobs:
           GCP_PUBKEY: ${{ inputs.gcp_pubkey }}
           SIP_PASS_1001: ${{ secrets.SIP_PASS_1001 }}
           SIP_PASS_1002: ${{ secrets.SIP_PASS_1002 }}
-          ARI_PASS: ${{ secrets.ASTERISK_ARI_PASSWORD }}
         run: |
           set -euo pipefail
           mkdir -p ~/.ssh
@@ -81,7 +80,7 @@ jobs:
 
           if [ "$ACTION" = "stats" ]; then
             ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
-              "for i in 1 2 3 4 5 6; do echo \"== sample \$i\"; sudo asterisk -rx 'pjsip show channelstats' || true; sleep 10; done; echo '== region'; curl -s --max-time 3 http://169.254.169.254/latest/meta-data/placement/region || true; echo; echo '== cpu'; top -bn1 | head -4" <<'EOF'
+              "for i in 1 2 3 4 5 6; do echo \"== sample \$i\"; ss -u -a -n | head -20 || true; sleep 10; done; echo '== region'; curl -s --max-time 3 http://169.254.169.254/latest/meta-data/placement/region || true; echo; echo '== cpu'; top -bn1 | head -4" <<'EOF'
             true
           EOF
             exit 0
@@ -235,7 +234,7 @@ jobs:
           PrivateKey = $HUB_PRIV
 
           [Peer]
-          # GCP free-vps (Asterisk PBX)
+          # GCP free-vps (ops host)
           PublicKey = $GCP_PUBKEY
           AllowedIPs = 10.100.0.2/32
           PersistentKeepalive = 25
