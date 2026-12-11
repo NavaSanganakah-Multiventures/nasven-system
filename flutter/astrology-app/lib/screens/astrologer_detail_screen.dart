@@ -380,8 +380,13 @@ class _BookedCard extends StatelessWidget {
     final uri = Uri.parse(
       'https://astrology.nasven.com/pay/${Uri.encodeComponent(token)}',
     );
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
-        context.mounted) {
+    var launched = false;
+    try {
+      launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      launched = false;
+    }
+    if (!launched && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('भुगतान लिंक ब्राउज़र में नहीं खुल सका।')),
       );

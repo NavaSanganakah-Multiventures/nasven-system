@@ -103,6 +103,12 @@ class ApiClient {
               if (retryErr is DioException) {
                 return handler.next(retryErr);
               }
+              return handler.next(
+                DioException(
+                  requestOptions: error.requestOptions,
+                  error: retryErr,
+                ),
+              );
             }
           }
           await clearTokens();
