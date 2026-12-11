@@ -90,13 +90,13 @@ export async function cancelUserSubscription(
   idOrExternalId: string,
   account: RazorpayAccount = 'platform'
 ) {
-  // The id arrives from the route. It is matched against our own rows first
-  // (the SQL below is parameterised), but a subscription id that reaches
-  // Razorpay must still look like one — the client re-validates it anyway.
-  // The character class matches the gateway ids (no hyphens), so a value that
-  // passes here also passes the gateway-side check.
+  // The id arrives from the route and may be EITHER our own row id (a UUID —
+  // the UI passes `activeSub.id`) or a gateway subscription id. Both are
+  // matched against our rows with a parameterised query first; the value that
+  // actually reaches Razorpay comes from the row we found, and the client
+  // re-validates that one against the gateway format.
   const requested = String(idOrExternalId || '').trim();
-  if (!requested || requested.length > 80 || !/^[A-Za-z0-9_]+$/.test(requested)) {
+  if (!requested || requested.length > 80 || !/^[A-Za-z0-9_-]+$/.test(requested)) {
     throw new Error('Invalid subscription id format');
   }
 
