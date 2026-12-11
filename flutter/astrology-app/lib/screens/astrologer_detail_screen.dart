@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api/astrology_api.dart';
 import '../theme/app_theme.dart';
@@ -77,6 +78,16 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
 
   Future<void> _book() async {
     if (_service == null || _selectedSlot == null) return;
+    final name = _name.text.trim();
+    final phone = _phone.text.trim();
+    if (name.length < 2) {
+      setState(() => _error = 'कृपया अपना पूरा नाम दर्ज करें।');
+      return;
+    }
+    if (phone.length < 8) {
+      setState(() => _error = 'कृपया सही फ़ोन / WhatsApp नंबर दर्ज करें।');
+      return;
+    }
     setState(() {
       _booking = true;
       _error = null;
@@ -86,9 +97,9 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
       final appt = await AstrologyApi.bookConsultation(
         astrologerId: widget.astrologerId,
         astrologerServiceId: _service!['id'] as String,
-        clientName: _name.text.trim(),
-        phone: _phone.text.trim(),
-        topic: 'परामर्श',
+        clientName: name,
+        phone: phone,
+        topic: (_service!['title'] as String?) ?? 'परामर्श',
         consultationMode: _mode,
         preferredDate: '${_date.year}-${two(_date.month)}-${two(_date.day)}',
         preferredSlot: _selectedSlot!,
@@ -257,7 +268,7 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
                         height: 20, width: 20,
                         child: CircularProgressIndicator(strokeWidth: 2))
                     : Text(
-                        'बुक करें${_service != null ? ' (₹${((_service!['fee_paise'] as num?) ?? 0 / 100).truncate()})' : ''}'),
+                        'बुक करें${_service != null ? ' (₹${(((_service!['fee_paise'] as num?) ?? 0) / 100).truncate()})' : ''}'),
               ),
               if (_booked != null) _BookedCard(appointment: _booked!),
 
@@ -365,9 +376,24 @@ class _BookedCard extends StatelessWidget {
 
   final Map<String, dynamic> appointment;
 
+  Future<void> _openPayment(BuildContext context, String token) async {
+    final uri = Uri.parse(
+      'https://astrology.nasven.com/pay/${Uri.encodeComponent(token)}',
+    );
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
+        context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('भुगतान लिंक ब्राउज़र में नहीं खुल सका।')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final token = appointment['token'] as String? ?? '';
+    final feePaise = (appointment['fee_paise'] as num?) ?? 0;
+    final paid = appointment['payment_status'] == 'PAID';
+
     return Padding(
       padding: const EdgeInsets.only(top: 14),
       child: Card(
@@ -383,6 +409,18 @@ class _BookedCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text('टोकन: $token',
                   style: const TextStyle(fontSize: 12, color: Colors.black87)),
+              if (token.isNotEmpty && feePaise > 0 && !paid) ...[
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.black,
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: const Icon(Icons.payment, size: 16),
+                  label: Text('ऑनलाइन भुगतान करें (₹${(feePaise / 100).truncate()})'),
+                  onPressed: () => _openPayment(context, token),
+                ),
+              ],
             ],
           ),
         ),

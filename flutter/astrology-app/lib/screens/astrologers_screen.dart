@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/astrology_api.dart';
 import '../theme/app_theme.dart';
 import 'astrologer_detail_screen.dart';
+import 'kundli_screen.dart';
 
 /// Verified-astrologer discovery: rating, experience, starting fee.
 /// tapping opens the profile, services, reviews and booking flow.
@@ -42,13 +43,48 @@ class _AstrologersScreenState extends State<AstrologersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('ज्योतिषी खोजें')),
+      appBar: AppBar(
+        title: const Text('🕉️ NASVEN परामर्श'),
+        actions: [
+          TextButton.icon(
+            icon: const Icon(Icons.auto_awesome, size: 16),
+            label: const Text('कुंडली'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const KundliScreen()),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              Card(
+                color: AppColors.surfaceRaised,
+                child: ListTile(
+                  leading: const Icon(Icons.auto_awesome, color: AppColors.amber),
+                  title: const Text(
+                    'जन्म कुंडली निकालें',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  ),
+                  subtitle: const Text(
+                    'लग्न चक्र, ग्रह स्पष्ट, दशा व PDF रिपोर्ट',
+                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const KundliScreen()),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'सत्यापित ज्योतिषी',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+              ),
+              const SizedBox(height: 10),
               if (_busy)
                 const Padding(
                   padding: EdgeInsets.all(32),

@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import 'astrologers_screen.dart';
 import 'home_screen.dart';
-import 'consult_redirect_screen.dart';
+import 'my_appointments_screen.dart';
 
-/// The signed-in app shell. The ज्योतिषी tab opens NASVEN Consult
-/// (the separate marketplace platform) — this app stays focused on
-/// calculations and reports.
+/// Consultancy-first app shell:
+/// 1. परामर्श (Astrologers discovery & slot booking)
+/// 2. कुंडली व टूल्स (All Vedic astrology APIs & reports)
+/// 3. मेरे अपॉइंटमेंट (Booked sessions, meeting links & reviews)
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
 
@@ -17,42 +18,35 @@ class ShellScreen extends StatefulWidget {
 class _ShellScreenState extends State<ShellScreen> {
   int _index = 0;
 
-  Future<void> _openConsult() async {
-    final uri = Uri.parse('https://consult.astro.nasven.com');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(
         index: _index,
         children: const [
+          AstrologersScreen(),
           HomeScreen(),
-          ConsultRedirectScreen(),
+          MyAppointmentsScreen(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) {
-          if (i == 1) {
-            _openConsult();
-            return;
-          }
-          setState(() => _index = i);
-        },
+        onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard),
-            label: 'होम',
-          ),
           NavigationDestination(
             icon: Icon(Icons.support_agent_outlined),
             selectedIcon: Icon(Icons.support_agent),
-            label: 'ज्योतिषी',
+            label: 'परामर्श',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.auto_awesome_outlined),
+            selectedIcon: Icon(Icons.auto_awesome),
+            label: 'कुंडली व टूल्स',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.event_note_outlined),
+            selectedIcon: Icon(Icons.event_note),
+            label: 'अपॉइंटमेंट',
           ),
         ],
       ),

@@ -22,9 +22,15 @@ class AuthState {
 enum AuthStatus { checking, signedOut, needsOtp, signedIn }
 
 class AuthNotifier extends StateNotifier<AuthState> {
-  AuthNotifier() : super(const AuthState()) {
+  AuthNotifier(this._ref) : super(const AuthState()) {
+    ApiClient.onSessionExpired = () {
+      state = const AuthState(status: AuthStatus.signedOut);
+      _ref.invalidate(profileProvider);
+    };
     _restore();
   }
+
+  final Ref _ref;
 
   Future<void> _restore() async {
     final token = await ApiClient.getAccessToken();
@@ -72,6 +78,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<void> logout() async {
     await ApiClient.clearTokens();
+    _ref.invalidate(profileProvider);
     state = const AuthState(status: AuthStatus.signedOut);
   }
 
@@ -82,6 +89,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       tokens['accessToken'] as String,
       tokens['refreshToken'] as String,
     );
+    _ref.invalidate(profileProvider);
     state = AuthState(
       status: AuthStatus.signedIn,
       email: (data['user'] as Map<String, dynamic>?)?['email'] as String?,
@@ -90,7 +98,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 }
 
 final authProvider =
-    StateNotifierProvider<AuthNotifier, AuthState>((ref) => AuthNotifier());
+    StateNotifierProvider<AuthNotifier, AuthState>((ref) => AuthNotifier(ref));
 
 /// Home dashboard data (profile + quota), refreshed on demand.
 final profileProvider = FutureProvider<Map<String, dynamic>>(
