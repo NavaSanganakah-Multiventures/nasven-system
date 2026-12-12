@@ -12,6 +12,7 @@ import { canViewPost } from './access';
 import {
   clampPagination,
   decideSuperAdminAccess,
+  deriveAuthorHandle,
   ensureUniqueSlug,
   isUuidLike,
   isValidPostStatus,
@@ -31,7 +32,7 @@ export interface ServiceResult<T> {
 export const POST_JOIN = `p.*, COALESCE(c.slug, 'uncategorized') AS category_slug,
   COALESCE(c.name, 'Uncategorized') AS category_name,
   COALESCE(u.full_name, 'Unknown Author') AS author_name,
-  COALESCE(pr.username, 'author') AS author_handle
+  pr.username AS author_handle
   FROM vartalekh_posts p
   LEFT JOIN vartalekh_categories c ON c.id = p.category_id
   LEFT JOIN users u ON u.id = p.author_id
@@ -39,12 +40,16 @@ export const POST_JOIN = `p.*, COALESCE(c.slug, 'uncategorized') AS category_slu
 
 export class VartalekhService {
   static mapPost(row: Record<string, unknown>): VartalekhPostRow {
+    // author_name from central users join; fallback only if truly no user row.
+    const authorName = (row.author_name as string | undefined) || (row.full_name as string | undefined) || 'Unknown Author';
+    const handle = (row.author_handle as string | null | undefined) || '';
     return {
       ...(row as VartalekhPostRow),
       category_slug: (row.category_slug as string) || 'uncategorized',
       category_name: (row.category_name as string) || 'Uncategorized',
-      author_name: (row.author_name as string) || 'Unknown Author',
-      author_handle: (row.author_handle as string) || 'author',
+      author_name: authorName,
+      // Username-less author: slugified-name handle, never generic 'author' while a name exists.
+      author_handle: handle.trim() ? handle : deriveAuthorHandle(authorName),
     };
   }
 

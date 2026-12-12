@@ -52,6 +52,17 @@ export function ensureUniqueSlug(base: string, taken: ReadonlySet<string>): stri
   return `${root}-${Date.now()}`;
 }
 
+/**
+ * Handle for an author without a chosen username: slugified central name.
+ * Cosmetic only (post URLs are looked up by slug, handle uniqueness is not
+ * required) — but never empty, and never the generic 'author' while a real
+ * name exists. 'author' remains only for a truly nameless fallback row.
+ */
+export function deriveAuthorHandle(authorName: unknown): string {
+  const derived = typeof authorName === 'string' ? slugify(authorName) : '';
+  return derived && derived !== 'post' ? derived : 'author';
+}
+
 /** Source profile shape: lowercase, whitespace removed. */
 export function normalizeUsername(raw: string): string {
   return raw.toLowerCase().trim().replace(/\s+/g, '');

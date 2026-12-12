@@ -82,6 +82,10 @@ export class VartalekhController {
     const body = await c.req.json().catch(() => null);
     if (!body?.title || !body?.content) return fail(c, 400, 'Missing required fields');
     const isAdmin = await VartalekhService.resolveSuperAdmin(user);
+    // Publisher onboarding: a first-time author may have no vartalekh
+    // profile row yet — ensure one (username NULL is fine) so identity
+    // joins are stable from the very first post.
+    await VartalekhProfileService.ensureProfile(String(user.userId));
     const result = await VartalekhService.createPost(String(user.userId), body, isAdmin);
     if (!result.ok || !result.data) return fail(c, result.status ?? 400, result.message || 'Could not create post');
     await VartalekhService.logSystem('info', 'vartalekh.posts', `post.created:${String(result.data.id)}`);
