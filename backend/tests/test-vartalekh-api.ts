@@ -1098,10 +1098,12 @@ async function run() {
   );
   const detailFull = await app.request(`${base}/posts/published-bina-username`);
   const detailFullBody = (await detailFull.json()) as Record<string, unknown>;
+  // The published row under test was seeded above with content '<p>live</p>'
+  // ('namaste' belongs to the still-pending onboarding draft, not this row).
   assert(
     detailFull.status === 200 &&
       typeof detailFullBody.content === 'string' &&
-      (detailFullBody.content as string).includes('namaste'),
+      detailFullBody.content.includes('<p>live</p>'),
     'GET /posts/:slug detail keeps full content (mock-visible contract)'
   );
   assert(
