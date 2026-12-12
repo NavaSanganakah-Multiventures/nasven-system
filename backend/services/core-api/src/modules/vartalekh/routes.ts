@@ -67,9 +67,10 @@ vartalekhRouter.get('/dashboard/stream', authMiddleware, superAdminGuard, async 
       await stream.writeSSE({ data: JSON.stringify({ type: 'ready' }), event: 'vartalekh' });
       // Keep-alive comments prevent proxy idle-timeouts from dropping the
       // connection; also re-checks abort so dead sockets clean up.
+      // (Hono's SSEMessage has no `comment` field — write the raw frame.)
       while (!stream.aborted) {
         await stream.sleep(25000);
-        await stream.writeSSE({ data: '', comment: 'ping' }).catch(() => undefined);
+        await stream.write(': ping\n\n').catch(() => undefined);
       }
     } finally {
       unsubscribe();
