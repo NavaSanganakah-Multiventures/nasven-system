@@ -56,7 +56,20 @@ export async function verifySubscriptionCheckout(input: {
   if (!local) throw new Error('Subscription not found for this account');
 
   const payment = await razorpay.fetchPayment(paymentId, input.account);
-  if (payment.status !== 'captured' && payment.status !== 'authorized') {
+  if (payment.status === 'authorized') {
+    // Manual-capture accounts return `authorized` until captured. Capture the
+    // money BEFORE granting the plan; never activate on an authorized-only
+    // payment, or a failed capture would leave a paid plan unpaid.
+    if (local.amount_paise == null) {
+      throw new Error('Cannot capture subscription payment without a plan amount');
+    }
+    await razorpay.capturePayment(
+      paymentId,
+      Number(local.amount_paise),
+      String(local.currency || 'INR'),
+      input.account
+    );
+  } else if (payment.status !== 'captured') {
     throw new Error(`Subscription payment is ${payment.status}, not captured`);
   }
   if (local.amount_paise != null) {

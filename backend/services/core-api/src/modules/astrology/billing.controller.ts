@@ -99,6 +99,10 @@ export class AstrologyBillingController {
 
   /** Authenticated: verify the checkout signature and mark the order paid. */
   public static async verify(c: Context) {
+    const auth = c.get('astrologyAuth') as AstrologyAuthContextLike | undefined;
+    if (!auth?.userId) {
+      return fail(c, 'UNAUTHORIZED', 'Sign in to verify a payment', 401);
+    }
     const body = await c.req.json().catch(() => null);
     const required = ['razorpayOrderId', 'razorpayPaymentId', 'razorpaySignature'];
 
@@ -112,6 +116,7 @@ export class AstrologyBillingController {
         razorpayPaymentId: body.razorpayPaymentId,
         razorpaySignature: body.razorpaySignature,
         account: 'astrology',
+        userId: auth.userId,
       });
       return c.json({ success: true, data: result });
     } catch (error) {

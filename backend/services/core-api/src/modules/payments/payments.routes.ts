@@ -183,10 +183,12 @@ paymentsRouter.post('/orders/verify', authMiddleware, async (c: Context) => {
   }
 
   try {
+    const user = c.get('user');
     const result = await verifyCheckoutPayment({
       razorpayOrderId: body.razorpayOrderId,
       razorpayPaymentId: body.razorpayPaymentId,
       razorpaySignature: body.razorpaySignature,
+      userId: user?.userId,
     });
     return c.json({ success: true, data: result });
   } catch (error) {

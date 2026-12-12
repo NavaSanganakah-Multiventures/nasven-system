@@ -7,7 +7,7 @@
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { hmacSha256Hex } from './payment-crypto';
-import { verifyZohoWebhookHeader } from './zoho.client';
+import { verifyZohoWebhookHeader, zohoPayments } from './zoho.client';
 import { activatePaidZohoSession } from './zoho.service';
 
 export interface ZohoWebhookOutcome {
@@ -80,13 +80,31 @@ export async function handleZohoWebhook(
       (eventType === 'payment.succeeded' || eventType === 'payment_session.paid') &&
       sessionId
     ) {
-      const local = await db.query<{ id: string }>(
-        'SELECT id FROM zoho_payment_sessions WHERE zoho_session_id = $1 LIMIT 1',
+      const local = await db.query<{
+        id: string;
+        amount_paise: string | number;
+        currency?: string | null;
+        status: string;
+      }>(
+        'SELECT id, amount_paise, currency, status FROM zoho_payment_sessions WHERE zoho_session_id = $1 LIMIT 1',
         [sessionId]
       );
-      if (local.rows[0]) {
+      const session = local.rows[0];
+      if (session) {
+        // The webhook payload alone must not activate a session: confirm the
+        // paid amount against the stored session first, exactly like the
+        // browser callback path. A missing/non-numeric amount fails closed —
+        // the event stays unprocessed and the gateway retries; it never takes
+        // effect. Re-verifying a PAID session is a no-op in activate.
+        const remoteRaw = await zohoPayments.fetchPayment(paymentId);
+        const remote = (remoteRaw?.payment ?? remoteRaw ?? {}) as Record<string, unknown>;
+        const paidInr = Number(remote.amount);
+        const expectedInr = Number(session.amount_paise) / 100;
+        if (!Number.isFinite(paidInr) || paidInr + 0.01 < expectedInr) {
+          throw new Error('Zoho webhook payment amount does not cover the session amount');
+        }
         await activatePaidZohoSession({
-          sessionRowId: local.rows[0].id,
+          sessionRowId: session.id,
           paymentId: paymentId || `zpay_${sessionId}`,
         });
       }

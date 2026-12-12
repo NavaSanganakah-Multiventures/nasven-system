@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api/astrology_api.dart';
 import '../theme/app_theme.dart';
+import '../utils/money.dart';
 
 /// Plans catalog with the current plan highlighted. Upgrades open
 /// astrology.nasven.com/pricing in the browser (SSO session already active
@@ -138,12 +139,11 @@ class _PlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = (plan['name'] as String? ?? '').toUpperCase();
-    final rupees =
-        ((plan['amount_paise'] as num?) ?? 0) / 100;
+    final feeText = formatRupeesFromPaise(asNum(plan['amount_paise']));
     final period = plan['period'] as String?;
     final description = plan['description'] as String? ?? '';
-    final dashboardLimit = plan['dashboard_limit'] as num? ?? 0;
-    final apiLimit = plan['api_limit'] as num? ?? 0;
+    final dashboardLimit = asNum(plan['dashboard_limit']);
+    final apiLimit = asNum(plan['api_limit']);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -175,7 +175,7 @@ class _PlanCard extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                '₹${rupees.truncate()}${period == null ? '' : '/$period'}',
+                '₹$feeText${period == null ? '' : '/$period'}',
                 style: const TextStyle(fontSize: 22, color: AppColors.amberSoft),
               ),
               const SizedBox(height: 8),

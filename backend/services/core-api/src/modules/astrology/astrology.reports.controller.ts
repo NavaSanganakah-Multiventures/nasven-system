@@ -12,6 +12,7 @@ import { ok, fail, logCalculation, logHistory } from './controller-utils';
 import { calculateAstro } from './astro.service';
 import { calculateComprehensiveAnalysisService } from './yogas-doshas.service';
 import { calculateDasha } from './dasha.service';
+import { requireDeepReportAccess } from '../payments/entitlement.service';
 
 export class AstrologyReportsController {
   public static async generateDeepReport(c: Context) {
@@ -79,6 +80,15 @@ export class AstrologyReportsController {
         const user = c.get('user');
         const astroAuth = c.get('astrologyAuth') as { userId?: string } | undefined;
         const ownerUserId = astroAuth?.userId || user?.userId || null;
+        // Entitlement gate for the paid PDF job (only active when an
+        // `astro_deep_report` product exists in payment_products).
+        if (!ownerUserId) {
+          return fail(c, 'UNAUTHORIZED', 'Sign in required for PDF export', 401);
+        }
+        const access = await requireDeepReportAccess(ownerUserId, Boolean(user?.isSuperAdmin));
+        if (!access.allowed) {
+          return fail(c, 'PAYMENT_REQUIRED', access.reason ?? 'Payment required', 402);
+        }
         const orgId = c.get('orgId') || user?.orgId || '00000000-0000-0000-0000-000000000001';
         const jobPayload = {
           ...reportData,
@@ -165,8 +175,10 @@ export class AstrologyReportsController {
       const ownerUserId = jobPayload?.ownerUserId || null;
 
       if (!user?.isSuperAdmin) {
-        const guestId = '00000000-0000-0000-0000-000000000000';
-        if (!callerUserId || (ownerUserId ? ownerUserId !== callerUserId : callerUserId === guestId)) {
+        // Public (guest-owned) jobs return the full result payload here —
+        // profile data and the download URL — so they must never be readable
+        // by a logged-in stranger. A job belongs to its owner, or to nobody.
+        if (!callerUserId || !ownerUserId || ownerUserId !== callerUserId) {
           return fail(c, 'FORBIDDEN', 'Access denied to another user report job.', 403);
         }
       }

@@ -81,7 +81,7 @@ export async function resolveAppointmentTarget(
 
   const conflict = await db.query<{ id: string }>(
     `SELECT id FROM astrology_appointments
-      WHERE org_id = $1 AND preferred_date = $2 AND preferred_slot = $3 AND status = 'CONFIRMED'
+      WHERE org_id = $1 AND preferred_date = $2 AND preferred_slot = $3 AND status IN ('PENDING', 'CONFIRMED')
       LIMIT 1`,
     [orgId, input.preferredDate, input.preferredSlot]
   );

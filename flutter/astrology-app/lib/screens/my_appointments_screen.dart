@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api/astrology_api.dart';
 import '../theme/app_theme.dart';
+import '../utils/money.dart';
 
 /// मेरे अपॉइंटमेंट: booked consultations with status and meeting link.
 /// Completed sessions get an inline star-rating + comment review form.
@@ -153,7 +154,7 @@ class _AppointmentCardState extends State<_AppointmentCard> {
   Widget build(BuildContext context) {
     final status = appointment['status'] as String? ?? 'PENDING';
     final meetingLink = appointment['meeting_link'] as String?;
-    final fee = (appointment['fee_paise'] as num?) ?? 0;
+    final fee = asNum(appointment['fee_paise']);
 
     return Card(
       child: Padding(
@@ -188,7 +189,7 @@ class _AppointmentCardState extends State<_AppointmentCard> {
               style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
             if (fee > 0)
-              Text('शुल्क: ₹${(fee / 100).truncate()} (${appointment['payment_status'] ?? '-'})',
+              Text('शुल्क: ₹${formatRupeesFromPaise(fee)} (${appointment['payment_status'] ?? '-'})',
                   style: const TextStyle(
                       fontSize: 12, color: AppColors.textSecondary)),
             if (meetingLink?.isNotEmpty == true)

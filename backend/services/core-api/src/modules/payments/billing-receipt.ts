@@ -45,12 +45,29 @@ export async function recordBillingReceipt(input: BillingReceiptInput): Promise<
       }
     }
 
-    if (!orgId) return;
+    if (!orgId) {
+      // Never drop a GST receipt silently — log so finance can chase it up.
+      console.warn(
+        '[PAYMENTS] Billing receipt skipped: no org resolved for user',
+        input.userId,
+        'source',
+        input.sourceModule,
+        input.sourceRefId
+      );
+      return;
+    }
 
     const totalRupees = Number((input.amountPaise / 100).toFixed(2));
     const baseRupees = Number((totalRupees / (1 + GST_RATE)).toFixed(2));
     const taxRupees = Number((totalRupees - baseRupees).toFixed(2));
-    const invoiceNumber = `INV-PAY-${Date.now().toString().slice(-8)}-${input.sourceRefId.replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase()}`;
+    // Deterministic per source row: a retried verify/webhook re-uses the same
+    // invoice number, so ON CONFLICT really dedupes. A timestamp here minted a
+    // fresh GST invoice on every replay.
+    const refKey = (input.sourceRefId || crypto.randomUUID())
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .toUpperCase();
+    const kind = input.sourceModule === 'astrology_subscription' ? 'SUB' : 'RPT';
+    const invoiceNumber = `INV-${kind}-${refKey}`.slice(0, 80);
 
     await db.query(
       `INSERT INTO billing_invoices (

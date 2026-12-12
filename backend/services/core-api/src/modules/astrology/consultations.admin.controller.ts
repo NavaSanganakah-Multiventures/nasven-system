@@ -90,7 +90,10 @@ export class AstrologyConsultationsAdminController {
     }
     if (
       body.preferredSlot &&
-      !CONSULTATION_SLOTS.includes(body.preferredSlot as (typeof CONSULTATION_SLOTS)[number])
+      !CONSULTATION_SLOTS.includes(body.preferredSlot as (typeof CONSULTATION_SLOTS)[number]) &&
+      // Marketplace appointments use 24-hour custom slots ("14:30"), not the
+      // legacy fixed list — allow both so admins can reschedule them.
+      !/^\d{2}:\d{2}$/.test(body.preferredSlot)
     ) {
       return failConsult(c, 400, 'INVALID_SLOT', 'Invalid preferredSlot.');
     }

@@ -93,7 +93,15 @@ async function recordPayment(entity: RazorpayPaymentEntity): Promise<void> {
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
              CASE WHEN $11 IN ('captured', 'authorized') THEN CURRENT_TIMESTAMP ELSE NULL END,
              $10::jsonb)
-     ON CONFLICT (razorpay_payment_id) DO NOTHING`,
+     ON CONFLICT (razorpay_payment_id) DO UPDATE SET
+       order_id = COALESCE(EXCLUDED.order_id, razorpay_payments.order_id),
+       status = EXCLUDED.status,
+       method = COALESCE(EXCLUDED.method, razorpay_payments.method),
+       error_code = EXCLUDED.error_code,
+       error_description = EXCLUDED.error_description,
+       captured_at = COALESCE(razorpay_payments.captured_at, EXCLUDED.captured_at),
+       raw = EXCLUDED.raw
+     WHERE razorpay_payments.status <> 'captured'`,
     [
       row?.id ?? null,
       entity.id,

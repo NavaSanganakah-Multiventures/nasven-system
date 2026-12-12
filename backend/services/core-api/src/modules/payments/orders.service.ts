@@ -152,13 +152,16 @@ export interface VerifyInput {
   razorpayPaymentId: string;
   razorpaySignature: string;
   account?: RazorpayAccount;
+  /** Owning user (JWT). When provided, the order must belong to them — a valid
+   * signature for someone else's order must not mark THEIR order paid. */
+  userId?: string;
 }
 
-/** Verifies the checkout signature and marks the order paid. */
+/** Verifies the checkout signature and marks the order paid. When userId is
+ * set, the order must belong to that user (checked in the lookup). */
 export async function verifyCheckoutPayment(input: VerifyInput): Promise<{ orderRef: string; productCode: string }> {
-  // Normalise ONCE and use the normalised values everywhere (signature
-  // input, DB lookup, gateway call): a whitespace-padded id must not pass the
-  // format gate and then fail the signature check.
+  // Normalise once (signature, lookup, gateway all use the same values): a
+  // whitespace-padded id must not pass the format gate then fail the HMAC.
   const orderId = requireRazorpayId('order', input.razorpayOrderId);
   const paymentId = requireRazorpayId('payment', input.razorpayPaymentId);
 
@@ -178,18 +181,17 @@ export async function verifyCheckoutPayment(input: VerifyInput): Promise<{ order
   const order = await db.query(
     `SELECT id, user_id, org_id, product_ref, amount_paise, currency
        FROM razorpay_orders
-      WHERE razorpay_order_id = $1
+      WHERE razorpay_order_id = $1 AND ($2::uuid IS NULL OR user_id = $2)
       LIMIT 1`,
-    [orderId]
+    [orderId, input.userId ?? null]
   );
   const row = order.rows[0];
   if (!row) {
     throw new Error('Order not found for this payment');
   }
 
-  // A signature only proves the payment exists. With manual capture the payment
-  // is still `authorized` at this point, so confirm (or capture) before saying
-  // anything is paid.
+  // Signature only proves the payment exists; with manual capture it is still
+  // `authorized` — capture before saying anything is paid.
   const payment = await razorpay.fetchPayment(paymentId, input.account);
   if (payment.status === 'authorized') {
     await razorpay.capturePayment(

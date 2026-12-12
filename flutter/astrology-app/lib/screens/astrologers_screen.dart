@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/astrology_api.dart';
 import '../theme/app_theme.dart';
+import '../utils/money.dart';
 import 'astrologer_detail_screen.dart';
 
 /// Verified-astrologer discovery: rating, experience, starting fee.
@@ -151,7 +152,7 @@ class _AstrologerCard extends StatelessWidget {
                       ],
                     ),
                   if (minFee != null)
-                    Text('₹${((minFee as num) / 100).truncate()} से',
+                    Text('₹${formatRupeesFromPaise(asNum(minFee))} से',
                         style: const TextStyle(
                             fontSize: 12, color: AppColors.amberSoft)),
                 ],

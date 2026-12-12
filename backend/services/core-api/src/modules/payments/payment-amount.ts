@@ -9,7 +9,9 @@
  */
 
 export interface PaidAmount {
-  /** Amount the gateway reported, in the smallest currency unit. Null = unknown. */
+  /** Amount the gateway reported, in the smallest currency unit. Null = the
+   * gateway did not report one — treated as a failure by paymentCoversOrder,
+   * never as a pass. */
   paidAmount: number | null;
   paidCurrency: string | null;
 }
@@ -25,8 +27,10 @@ export function paymentCoversOrder(
   orderCurrency: string
 ): AmountCheck {
   if (paid.paidAmount === null) {
-    // The gateway did not report an amount; nothing to compare against.
-    return { ok: true };
+    // Fail closed. Every caller of this guard has already confirmed the
+    // payment is captured, so a missing amount means the gateway response is
+    // malformed — accepting it would mark the order PAID for free.
+    return { ok: false, reason: 'Payment amount was not reported by the gateway' };
   }
 
   const due = Number(orderAmountPaise);

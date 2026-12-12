@@ -51,9 +51,10 @@ test('a zero-value payment is rejected', () => {
   assert.match(outcome.reason ?? '', /less than the order amount/);
 });
 
-test('an unknown amount is accepted (the gateway did not report one)', () => {
+test('an unknown amount is rejected (fail closed — callers only check captured payments)', () => {
   const outcome = paymentCoversOrder({ paidAmount: null, paidCurrency: null }, 99900, 'INR');
-  assert.equal(outcome.ok, true);
+  assert.equal(outcome.ok, false, 'missing payment amount must not cover the order');
+  assert.match(outcome.reason ?? '', /not reported/i);
 });
 
 test('a mismatched currency is rejected', () => {
