@@ -13,7 +13,7 @@ import type {
   VartalekhSettingsRow,
 } from './types';
 import { buildSettingsPatch } from './access';
-import { toPublicSettings } from './utils';
+import { deriveAuthorHandle, toPublicSettings } from './utils';
 
 export class VartalekhSiteService {
   static async getSettingsRow(): Promise<VartalekhSettingsRow | null> {
@@ -70,10 +70,12 @@ export class VartalekhSiteService {
     const [postsRes, catsRes, authorsRes] = await Promise.all([
       db.query(
         `SELECT p.slug, p.visibility, p.updated_at, p.published_at,
-                COALESCE(pr.username, 'author') AS author_handle,
+                pr.username AS author_handle,
+                u.full_name AS author_name,
                 COALESCE(c.slug, 'general') AS category_slug
          FROM vartalekh_posts p
          LEFT JOIN vartalekh_categories c ON c.id = p.category_id
+         LEFT JOIN users u ON u.id = p.author_id
          LEFT JOIN vartalekh_author_profiles pr ON pr.user_id = p.author_id
          WHERE p.status = 'Published' AND p.visibility = 'public'`
       ),
@@ -81,8 +83,15 @@ export class VartalekhSiteService {
       db.query('SELECT user_id, username FROM vartalekh_author_profiles'),
     ]);
     return {
-      // JS guard mirrors the SQL visibility filter (defense in depth).
-      posts: (postsRes.rows as Array<Record<string, unknown>>).filter((r) => r.visibility !== 'private'),
+      // JS guard mirrors the SQL visibility filter (defense in depth);
+      // author_handle derives from the central name when no username set.
+      posts: (postsRes.rows as Array<Record<string, unknown>>)
+        .filter((r) => r.visibility !== 'private')
+        .map((r) => ({
+          ...r,
+          author_handle:
+            ((r.author_handle as string | null) || '').trim() || deriveAuthorHandle(r.author_name),
+        })),
       categories: catsRes.rows as Array<{ slug: string }>,
       authors: authorsRes.rows as Array<{ user_id: string; username: string | null }>,
     };

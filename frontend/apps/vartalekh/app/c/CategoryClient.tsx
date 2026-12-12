@@ -6,6 +6,7 @@ import { ArrowUpRight, ArrowLeft, Circle } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { articleHref } from '@/lib/utils';
+import PublisherCta from '@/components/PublisherCta';
 
 interface CategoryClientProps {
   category: {
@@ -103,9 +104,10 @@ export default function CategoryClient({ category, posts, total, page, totalPage
             })}
             
             {posts.length === 0 && (
-              <div className="col-span-full py-32 text-center bg-gray-50/50 rounded-[3rem] border border-dashed border-gray-200">
-                <p className="text-xl font-bold text-gray-400 font-space tracking-tight">No articles found in this category.</p>
-                <Link href="/" className="inline-block mt-4 px-8 py-3 bg-gray-900 text-white rounded-xl font-bold hover:bg-purple-600 transition-all">Explore Home</Link>
+              <div className="col-span-full py-20 px-6 text-center bg-gray-50/50 rounded-[3rem] border border-dashed border-gray-200">
+                <p className="text-xl font-bold text-gray-700 font-space tracking-tight mb-3">इस category में अभी कोई लेख नहीं है</p>
+                <p className="text-sm text-gray-500 font-medium max-w-md mx-auto mb-8">इस विषय पर पहला लेख आप लिख सकते हैं — publisher बनकर जुड़ें।</p>
+                <PublisherCta size="sm" />
               </div>
             )}
           </div>

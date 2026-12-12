@@ -68,41 +68,37 @@ function LoginInner() {
             Varta<span className="text-purple-600">Lekh</span> में लॉगिन करें
           </h1>
           <p className="mt-2 text-sm text-gray-500">
-            NASVEN केंद्रीय खाते से सुरक्षित लॉगिन — लेख लिखना और डैशबोर्ड देखने के लिए।
+            नए publisher हैं? मुफ़्त NASVEN खाता बनाएँ — एक खाता, सारी NASVEN sites।
           </p>
         </div>
 
         <button
           type="button"
-          disabled={busy || entryUrl === '#'}
-          onClick={() => go(entryUrl)}
+          disabled={busy || registerUrl === '#'}
+          onClick={() => go(registerUrl)}
           className="w-full flex justify-center py-3 px-4 rounded-xl text-sm font-bold text-white bg-gray-900 hover:bg-purple-600 transition-colors disabled:opacity-50 shadow-sm"
         >
-          {busy ? 'NASVEN सेवा पर भेजा जा रहा है…' : 'लॉगिन करें'}
+          {busy ? 'NASVEN सेवा पर भेजा जा रहा है…' : 'मुफ़्त NASVEN खाता बनाएँ'}
         </button>
 
-        <div className="space-y-2 text-sm">
-          <p className="text-gray-500">
-            नया खाता?{' '}
-            <button
-              type="button"
-              disabled={busy || registerUrl === '#'}
-              onClick={() => go(registerUrl)}
-              className="font-bold text-purple-600 hover:text-purple-800 disabled:opacity-50"
-            >
-              पंजीकरण करें
-            </button>
-          </p>
-          <p className="text-gray-500">
-            पासवर्ड भूल गए?{' '}
-            <a
-              href={forgotUrl}
-              className="font-bold text-purple-600 hover:text-purple-800"
-            >
-              पासवर्ड पुनः प्राप्त करें
-            </a>
-          </p>
-        </div>
+        <button
+          type="button"
+          disabled={busy || entryUrl === '#'}
+          onClick={() => go(entryUrl)}
+          className="w-full flex justify-center py-3 px-4 rounded-xl text-sm font-bold border border-gray-300 bg-white text-gray-800 hover:border-purple-500 hover:text-purple-700 transition-colors disabled:opacity-50"
+        >
+          लॉगिन करें
+        </button>
+
+        <p className="text-sm text-gray-500">
+          पासवर्ड भूल गए?{' '}
+          <a
+            href={forgotUrl}
+            className="font-bold text-purple-600 hover:text-purple-800"
+          >
+            पासवर्ड पुनः प्राप्त करें
+          </a>
+        </p>
       </div>
     </main>
   );

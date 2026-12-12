@@ -73,7 +73,7 @@ export default function DashboardSidebar({ user }: DashboardSidebarProps) {
                 Varta<span className="text-purple-600">Lekh</span>
               </h1>
             </Link>
-            <p className="text-xs font-bold text-gray-400 mt-2 uppercase tracking-widest">Admin Terminal</p>
+            <p className="text-xs font-bold text-gray-400 mt-2 uppercase tracking-widest">Dashboard</p>
           </div>
           <button
             className="md:hidden p-2 text-gray-400 hover:bg-gray-100 rounded-lg transition-colors"

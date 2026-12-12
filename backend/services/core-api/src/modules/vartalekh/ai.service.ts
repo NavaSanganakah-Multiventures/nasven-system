@@ -12,6 +12,7 @@
 import { db } from '../../core/db/pool';
 import { aiOrchestrator } from '../ai/ai.orchestrator';
 import { VartalekhService, type ServiceResult } from './service';
+import { VartalekhProfileService } from './profile.service';
 import { integrationAuthorError, isUuidLike, isValidPostStatus, parseJsonObject, slugify } from './utils';
 
 export type AiOutcome<T> = { ok: true; data: T } | { ok: false; reason: 'unavailable' | 'invalid' };
@@ -154,6 +155,9 @@ Article Content: ${input.content.substring(0, 3000)}`;
     const authorRes = await db.query('SELECT id FROM users WHERE id = $1', [input.author_id]);
     const authorError = integrationAuthorError(input.author_id, authorRes.rows.length > 0);
     if (authorError) return { ok: false, status: 400, message: authorError };
+    // Same onboarding ensure as controller create: imported author may
+    // have no vartalekh profile row yet (username NULL is fine).
+    await VartalekhProfileService.ensureProfile(input.author_id);
     const requestedStatus = isValidPostStatus(input.status) ? input.status : 'Published';
     const created = await VartalekhService.createPost(
       input.author_id,

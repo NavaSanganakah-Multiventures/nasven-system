@@ -19,6 +19,7 @@ import { app } from '../services/core-api/src/index';
 import { db } from '../services/core-api/src/core/db/pool';
 import { CryptoEngine } from '../services/core-api/src/core/security/crypto';
 import { env } from '../services/core-api/src/core/config/env';
+import { buildPostUrl } from '../services/core-api/src/modules/vartalekh/seo';
 
 let passed = 0;
 let failed = 0;
@@ -958,6 +959,109 @@ async function run() {
   });
   const rejectBody = await rejectRes.json();
   assert(rejectRes.status === 200 && rejectBody.message === 'Application rejected', 'artist application reject → 200');
+
+  // ---- Publisher onboarding: username-less author end-to-end ----
+  // user3 never hits any profile endpoint before creating a post.
+  const user3 = await registerAndLogin('Naya Lekhak', `vl.new3.${stamp}@nasven.com`, 'VartalekhPass@2026');
+  const auth3 = { Authorization: `Bearer ${user3.token}` };
+  assert(Boolean(user3.token && user3.userId), 'setup: brand-new central user3 registered (no profile hit yet)');
+
+  const onboardingCreate = await app.request(`${base}/posts`, {
+    method: 'POST',
+    headers: { ...JSON_HEADERS, ...auth3 },
+    body: JSON.stringify({ title: 'Pehli Post Bina Username', content: '<p>namaste</p>' }),
+  });
+  const onboardingBody = await onboardingCreate.json();
+  assert(
+    onboardingCreate.status === 201 && onboardingBody.slug === 'pehli-post-bina-username' && onboardingBody.status === 'Pending Review',
+    'username-less user POST /posts → 201 Pending Review',
+    JSON.stringify(onboardingBody)
+  );
+
+  const ensuredProfile = await db.query(
+    'SELECT user_id, username, role FROM vartalekh_author_profiles WHERE user_id = $1',
+    [user3.userId]
+  );
+  assert(
+    ensuredProfile.rows.some((r: any) => r.username == null),
+    'post create ensured author profile row (username NULL allowed behind the scenes)'
+  );
+
+  const onboardingPublish = await app.request(`${base}/dashboard/posts/${onboardingBody.id}/status`, {
+    method: 'PUT',
+    headers: { ...JSON_HEADERS, ...adminAuth },
+    body: JSON.stringify({ status: 'Published' }),
+  });
+  assert(onboardingPublish.status === 200, 'admin publishes onboarding post → 200');
+
+  // The mock store does not apply the status UPDATE above to the stored
+  // row (see header), so seed a Published row for user3 directly — same
+  // direct-insert pattern as categories. The lookup under test is real:
+  // detail is resolved by slug only; the frontend
+  // /[username]/[category]/[slug] route passes just the slug segment.
+  await db.query(
+    `INSERT INTO vartalekh_posts (author_id, title, slug, content, status, visibility)
+     VALUES ($1, $2, $3, $4, 'Published', 'public')`,
+    [user3.userId, 'Published Bina Username', 'published-bina-username', '<p>live</p>']
+  );
+
+  const onboardingList = await app.request(`${base}/posts`);
+  const onboardingListBody = await onboardingList.json();
+  const onboardingFound = (onboardingListBody as any[]).find((p) => p.slug === 'published-bina-username');
+  assert(Boolean(onboardingFound), 'username-less author published post present in public list');
+  assert(
+    typeof onboardingFound?.author_handle === 'string' &&
+      onboardingFound.author_handle.length > 0 &&
+      onboardingFound.author_handle !== 'author',
+    'author_handle non-empty + not generic "author" for username-less author (PG: slugified central name, unit-proven in utils suite)',
+    JSON.stringify(onboardingFound?.author_handle)
+  );
+
+  const canonical = buildPostUrl({
+    slug: onboardingFound.slug,
+    author_handle: onboardingFound.author_handle,
+    category_slug: onboardingFound.category_slug,
+  });
+  const slugSegment = canonical.split('/').pop();
+  assert(
+    canonical.startsWith('https://vartalekh.in/@') && slugSegment === 'published-bina-username',
+    'canonical URL built from derived handle',
+    canonical
+  );
+
+  const onboardingDetail = await app.request(`${base}/posts/${slugSegment}`);
+  const onboardingDetailBody = await onboardingDetail.json();
+  assert(
+    onboardingDetail.status === 200 && onboardingDetailBody.slug === 'published-bina-username',
+    'detail via canonical slug segment → 200 (username segment ignored by backend lookup)'
+  );
+
+  const setUsername3 = await app.request(`${base}/profile`, {
+    method: 'PUT',
+    headers: { ...JSON_HEADERS, ...auth3 },
+    body: JSON.stringify({ username: 'nayalekhak' }),
+  });
+  assert(setUsername3.status === 200, 'PUT /profile username for onboarded user → 200');
+
+  // Mock UPDATE does not persist the username into the stored profile row
+  // (see header), so seed the username row directly for the author-page
+  // lookup. The join-driven handle switch ('nayalekhak' over derived) is
+  // unit-proven in the utils suite via mapPost with a PG-shaped row.
+  await db.query('INSERT INTO vartalekh_author_profiles (user_id, username, role) VALUES ($1, $2, $3)', [
+    user3.userId,
+    'nayalekhak',
+    'Author',
+  ]);
+  const authorPage3 = await app.request(`${base}/authors/nayalekhak`);
+  const authorPage3Body = await authorPage3.json();
+  assert(
+    authorPage3.status === 200 && authorPage3Body.author?.username === 'nayalekhak',
+    'author page by chosen username → 200 with username'
+  );
+  assert(
+    (authorPage3Body.posts as any[]).some((p) => p.slug === 'published-bina-username'),
+    'author page lists the onboarding published post'
+  );
 
   // ---- owner delete (last, after reads that need the post) ----
   const ownDelete = await app.request(`${base}/posts/${postId}`, { method: 'DELETE', headers: auth1 });

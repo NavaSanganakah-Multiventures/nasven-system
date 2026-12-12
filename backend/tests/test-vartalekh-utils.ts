@@ -14,6 +14,7 @@ import {
   canManagePost,
   clampPagination,
   decideSuperAdminAccess,
+  deriveAuthorHandle,
   ensureUniqueSlug,
   integrationAuthorError,
   isBasicEmail,
@@ -34,6 +35,7 @@ import {
 import { buildSettingsPatch, canViewPost } from '../services/core-api/src/modules/vartalekh/access';
 import { buildPostUrl, buildRobotsTxt, buildSitemapXml, escapeXml } from '../services/core-api/src/modules/vartalekh/seo';
 import { VartalekhSiteService } from '../services/core-api/src/modules/vartalekh/site.service';
+import { VartalekhService } from '../services/core-api/src/modules/vartalekh/service';
 import { PUBLIC_SETTINGS_FIELDS } from '../services/core-api/src/modules/vartalekh/types';
 
 let passed = 0;
@@ -103,6 +105,39 @@ function run() {
   eq(isValidPostStatus('published'), false, 'status: lowercase invalid (exact source literals)');
   eq(isValidPostStatus('Archived'), false, 'status: unknown value invalid');
   eq(isValidPostStatus(undefined), false, 'status: undefined invalid');
+
+  // ---- username-less author handle (publisher onboarding) ----
+  eq(deriveAuthorHandle('Real Person'), 'real-person', 'deriveHandle: slugified central name');
+  eq(deriveAuthorHandle('आयुर्वेद लेखक'), 'आयुर्वेद-लेखक', 'deriveHandle: Devanagari name slugified');
+  eq(deriveAuthorHandle(''), 'author', 'deriveHandle: empty name → author fallback');
+  eq(deriveAuthorHandle(null), 'author', 'deriveHandle: null → author fallback');
+  eq(deriveAuthorHandle('!!!'), 'author', 'deriveHandle: symbol-only name → author fallback');
+
+  const mappedNoUsername = VartalekhService.mapPost({
+    author_name: 'Real Person',
+    author_handle: null,
+    category_slug: 'gk',
+    slug: 'hello',
+    status: 'Published',
+    visibility: 'public',
+    author_id: 'u1',
+  });
+  eq(mappedNoUsername.author_name, 'Real Person', 'mapPost: author_name from central user (not Unknown)');
+  eq(mappedNoUsername.author_handle, 'real-person', 'mapPost: handle derived from central name when username null');
+  const mappedWithUsername = VartalekhService.mapPost({
+    author_name: 'Real Person',
+    author_handle: 'nayalekhak',
+    slug: 'hello',
+  });
+  eq(mappedWithUsername.author_handle, 'nayalekhak', 'mapPost: chosen username wins over derived handle');
+  const mappedNameless = VartalekhService.mapPost({ slug: 'hello' });
+  eq(mappedNameless.author_name, 'Unknown Author', 'mapPost: truly missing user → Unknown Author');
+  eq(mappedNameless.author_handle, 'unknown-author', 'mapPost: nameless fallback handle derived + non-empty');
+  eq(
+    buildPostUrl(mappedNoUsername),
+    'https://vartalekh.in/@real-person/gk/hello',
+    'canonical URL uses derived handle (detail lookup is by slug; username segment ignored)'
+  );
 
   // ---- profile roles (dashboard assignment, record-only) + email shape ----
   for (const role of ['Admin', 'Editor', 'Author', 'Artist', 'Subscriber']) {

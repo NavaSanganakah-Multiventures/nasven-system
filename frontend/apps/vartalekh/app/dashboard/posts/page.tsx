@@ -272,7 +272,14 @@ export default function ManagePosts() {
                   {posts.length === 0 && (
                     <tr>
                       <td colSpan={5} className="py-12 text-center text-gray-500 font-medium">
-                        No articles found.
+                        {searchQuery ? (
+                          <p>इस खोज के लिए कोई लेख नहीं मिला।</p>
+                        ) : (
+                          <div>
+                            <p className="mb-4">अभी आपका कोई लेख नहीं है</p>
+                            <Link href="/dashboard/write" className="inline-block px-5 py-2.5 bg-gray-900 text-white rounded-xl text-sm font-bold hover:bg-purple-600 transition-all">पहला लेख लिखें</Link>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   )}

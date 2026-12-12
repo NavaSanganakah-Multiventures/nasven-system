@@ -1,6 +1,6 @@
 "use client";
 import { vartalekhFetch, buildLoginUrl, storageUpload } from '@/lib/api-client';
-import { fetchMeResponse } from '@/lib/auth';
+import { fetchMe } from '@/lib/auth';
 
 import { Suspense, useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -33,6 +33,14 @@ function WriteDashboardClient() {
   const [message, setMessage] = useState('');
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+
+  // Publisher onboarding: username must be set before manual publish.
+  // null = still checking (no banner flash), false = not set yet.
+  const [usernameReady, setUsernameReady] = useState<boolean | null>(null);
+  const [publisherName, setPublisherName] = useState('');
+  const [savingPublisherName, setSavingPublisherName] = useState(false);
+  const [publisherNameMsg, setPublisherNameMsg] = useState('');
+  const [publisherNameSaved, setPublisherNameSaved] = useState(false);
   
   // AI State
   const [aiPrompt, setAiPrompt] = useState('');
@@ -66,10 +74,13 @@ function WriteDashboardClient() {
     
     const fetchData = async () => {
       try {
-        const userRes = await fetchMeResponse();
-        if (userRes.ok) {
-          const userData = await userRes.json();
+        const meRes = await fetchMe();
+        if (meRes.success && meRes.data?.user) {
+          const userData: any = meRes.data.user;
           setUser(userData);
+          const uname = typeof userData.username === 'string' ? userData.username.trim() : '';
+          setUsernameReady(Boolean(uname));
+          if (uname) setPublisherName(uname);
         } else {
           router.push(buildLoginUrl(window.location.pathname));
           return;
@@ -109,6 +120,38 @@ function WriteDashboardClient() {
     fetchData();
   }, [queryId, router]);
 
+  const handleSavePublisherName = async () => {
+    const username = publisherName.trim().toLowerCase();
+    if (username.length < 3) {
+      setPublisherNameMsg('Publisher नाम कम से कम 3 अक्षरों का होना चाहिए।');
+      return;
+    }
+    setSavingPublisherName(true);
+    setPublisherNameMsg('');
+    try {
+      const res = await vartalekhFetch('/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username })
+      });
+      if (res.ok) {
+        setPublisherName(username);
+        setUsernameReady(true);
+        setPublisherNameSaved(true);
+        setPublisherNameMsg('');
+      } else if (res.status === 409) {
+        setPublisherNameMsg('ये नाम पहले से लिया जा चुका है। कृपया दूसरा नाम चुनें।');
+      } else {
+        const err: any = await res.json().catch(() => null);
+        const errText = typeof err?.error === 'string' ? err.error : err?.error?.message;
+        setPublisherNameMsg(errText || 'नाम सहेजा नहीं जा सका। कृपया पुनः प्रयास करें।');
+      }
+    } catch {
+      setPublisherNameMsg('नाम सहेजा नहीं जा सका। कृपया पुनः प्रयास करें।');
+    } finally {
+      setSavingPublisherName(false);
+    }
+  };
 
   const autoSave = useCallback(async (currentData: any) => {
     if (!currentData.title && !currentData.content) return;
@@ -399,6 +442,36 @@ function WriteDashboardClient() {
 
         <div className="flex-1 overflow-y-auto p-8 md:p-12">
           <div className="max-w-4xl mx-auto">
+            {usernameReady === false && (
+              <div className="mb-8 bg-white border border-purple-200 rounded-2xl p-6 shadow-sm">
+                <p className="font-bold text-gray-900 mb-1">लिखने से पहले अपना publisher नाम (@username) तय करें — यही आपकी पहचान होगी</p>
+                <p className="text-sm text-gray-500 mb-4">3–30 अक्षर, केवल छोटे अक्षर, अंक, _ और -।</p>
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <input
+                    type="text"
+                    value={publisherName}
+                    onChange={(e) => setPublisherName(e.target.value.toLowerCase().replace(/[@\s]+/g, ''))}
+                    maxLength={30}
+                    placeholder="e.g. jules_architect"
+                    className="flex-1 bg-white border border-gray-300 rounded-xl px-4 py-2.5 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-medium text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSavePublisherName}
+                    disabled={savingPublisherName || !publisherName.trim()}
+                    className="inline-flex items-center justify-center gap-2 bg-gray-900 text-white px-5 py-2.5 rounded-xl font-bold text-sm hover:bg-purple-600 transition-colors disabled:opacity-50"
+                  >
+                    {savingPublisherName ? 'सहेजा जा रहा है…' : 'नाम सहेजें'}
+                  </button>
+                </div>
+                {publisherNameMsg && <p className="mt-3 text-sm text-red-600 font-medium">{publisherNameMsg}</p>}
+              </div>
+            )}
+            {usernameReady && publisherNameSaved && (
+              <div className="mb-8 p-4 rounded-xl border bg-green-50 text-green-800 border-green-200 text-sm font-medium">
+                Publisher नाम सहेजा गया — अब आप अपना लेख प्रकाशित कर सकते हैं।
+              </div>
+            )}
             <div className="flex items-center justify-between mb-8 border-b border-gray-200 pb-4">
               <div>
                 <h3 className="text-3xl font-bold tracking-tight font-space">Draft Editor</h3>
@@ -621,13 +694,17 @@ function WriteDashboardClient() {
               </div>
 
               <div className="pt-12">
-                <button 
-                  type="submit" 
-                  className="w-full flex items-center justify-center gap-2 bg-gray-900 text-white py-3 px-4 rounded-xl hover:bg-purple-600 font-bold text-sm transition-colors shadow-sm hover:shadow-md"
+                <button
+                  type="submit"
+                  disabled={!usernameReady}
+                  className="w-full flex items-center justify-center gap-2 bg-gray-900 text-white py-3 px-4 rounded-xl hover:bg-purple-600 font-bold text-sm transition-colors shadow-sm hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Send size={18} />
                   {user?.isSuperAdmin ? 'Publish Now' : 'Submit for Review'}
                 </button>
+                {!usernameReady && (
+                  <p className="mt-3 text-center text-xs text-gray-400">पहले ऊपर अपना publisher नाम तय करें, फिर लेख प्रकाशित करें।</p>
+                )}
               </div>
             </form>
             
