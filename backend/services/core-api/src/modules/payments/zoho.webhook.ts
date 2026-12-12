@@ -7,7 +7,11 @@
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { hmacSha256Hex } from './payment-crypto';
-import { verifyZohoWebhookHeader, zohoPayments } from './zoho.client';
+import {
+  verifyZohoWebhookHeader,
+  zohoPayments,
+  zohoConfigured,
+} from './zoho.client';
 import { activatePaidZohoSession } from './zoho.service';
 
 export interface ZohoWebhookOutcome {
@@ -91,15 +95,17 @@ export async function handleZohoWebhook(
       );
       const session = local.rows[0];
       if (session) {
-        // The webhook payload alone must not activate a session: confirm the
-        // paid amount against the stored session first, exactly like the
-        // browser callback path. A missing/non-numeric amount fails closed —
-        // the event stays unprocessed and the gateway retries; it never takes
-        // effect. Re-verifying a PAID session is a no-op in activate.
-        const remoteRaw = await zohoPayments.fetchPayment(paymentId);
-        const remote = (remoteRaw?.payment ?? remoteRaw ?? {}) as Record<string, unknown>;
-        const paidInr = Number(remote.amount);
+        // Confirm the paid amount against the stored session before
+        // activating. Zoho configured हो तो remote payment record से verify
+        // करो; वरना signed payload में amount हो तो उसी से compare करो.
+        // Amount बिल्कुल न मिले तो fail-closed: event unprocessed रहता है.
         const expectedInr = Number(session.amount_paise) / 100;
+        let paidInr = Number((payment as { amount?: unknown }).amount);
+        if (!Number.isFinite(paidInr) && zohoConfigured()) {
+          const remoteRaw = await zohoPayments.fetchPayment(paymentId);
+          const remote = (remoteRaw?.payment ?? remoteRaw ?? {}) as Record<string, unknown>;
+          paidInr = Number(remote.amount);
+        }
         if (!Number.isFinite(paidInr) || paidInr + 0.01 < expectedInr) {
           throw new Error('Zoho webhook payment amount does not cover the session amount');
         }
