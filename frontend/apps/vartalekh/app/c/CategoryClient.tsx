@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { ArrowUpRight, ArrowLeft, Circle } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
-import { articleHref } from '@/lib/utils';
+import { articleHref, postExcerpt } from '@/lib/utils';
 import PublisherCta from '@/components/PublisherCta';
 
 interface CategoryClientProps {
@@ -84,7 +84,7 @@ export default function CategoryClient({ category, posts, total, page, totalPage
                     </h3>
                   
                     <p className="text-gray-500 line-clamp-2 mb-8 text-sm font-medium leading-relaxed">
-                      {post.excerpt ? post.excerpt : (post.content ? post.content.replace(/<[^>]*>/g, '').substring(0, 200) : '')}
+                      {postExcerpt(post)}
                     </p>
                     
                     <div className="mt-auto flex items-center justify-between pt-6 border-t border-gray-50">
