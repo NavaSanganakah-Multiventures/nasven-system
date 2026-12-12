@@ -14,6 +14,9 @@ const ReactQuill = dynamic(() => import('react-quill'), { ssr: false });
 
 import DashboardSidebar from '@/components/DashboardSidebar';
 import { slugify } from '@/lib/utils';
+// React 19 polyfill for react-quill's findDOMNode — loaded ONLY here (the
+// sole quill route), not on every public page via the root layout.
+import ClientPolyfill from '../../client-polyfill';
 
 
 export default function WriteDashboard() {
@@ -418,6 +421,7 @@ function WriteDashboardClient() {
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-gray-50 text-gray-900 font-sans selection:bg-purple-200">
+      <ClientPolyfill />
       <DashboardSidebar user={user} />
 
       {/* Main Content */}

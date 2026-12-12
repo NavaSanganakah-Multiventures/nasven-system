@@ -6,7 +6,8 @@
 
 import { db } from '../../core/db/pool';
 import type { VartalekhAuthorProfileRow, VartalekhPostRow } from './types';
-import { POST_JOIN, VartalekhService, type ServiceResult } from './service';
+import { POST_LIST_SELECT } from './queries';
+import { VartalekhService, type ServiceResult } from './service';
 import { isUuidLike } from './utils';
 
 export type ProfileMerged = {
@@ -50,11 +51,11 @@ export class VartalekhProfileService {
       const pres = await db.query('SELECT * FROM vartalekh_author_profiles WHERE user_id = $1', [userId]);
       profile = pres.rows.length ? (pres.rows[0] as VartalekhAuthorProfileRow) : null;
     }
-    // Reuse the shared POST_JOIN so author_name/author_handle come from the
-    // real joins ('Unknown Author' only when the join truly finds nothing);
-    // visibility filter keeps private published posts off the public page.
+    // Slim list select (no content/meta blobs): the author page only renders
+    // excerpt cards. The visibility filter keeps private published posts
+    // off the public page.
     const postsRes = await db.query(
-      `SELECT ${POST_JOIN}
+      `SELECT ${POST_LIST_SELECT}
        WHERE p.author_id = $1 AND p.status = 'Published' AND p.visibility = 'public'
        ORDER BY COALESCE(p.published_at, p.updated_at) DESC`,
       [userId]

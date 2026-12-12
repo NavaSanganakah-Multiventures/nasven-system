@@ -24,6 +24,32 @@ export function articleHref(post: any): string {
   return `/@${user}/${category}/${slugPart}`;
 }
 
+/**
+ * Card preview text for a post. List endpoints return a server-derived
+ * `excerpt` (plain text, ≤200 chars) so cards never need the full HTML
+ * `content`; the content-strip fallback covers detail-shaped payloads.
+ *
+ * The fallback sanitizes with DOMPurify before stripping tags: a naive
+ * regex `<[^>]*>` can leave partial tags like `<script` behind, which
+ * CodeQL flags as incomplete multi-character sanitization (HTML injection).
+ */
+export function postExcerpt(post: { excerpt?: string | null; content?: string | null }): string {
+  if (post?.excerpt) return post.excerpt;
+  if (post?.content) {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const DOMPurify = require('isomorphic-dompurify');
+      return DOMPurify.sanitize(post.content, { ALLOWED_TAGS: [], ALLOWED_ATTR: [] }).substring(0, 200);
+    } catch {
+      // No regex tag-stripping (CodeQL incomplete-sanitization): without
+      // DOMPurify there is no safe way to derive text, so return nothing
+      // rather than a partially-stripped string.
+      return '';
+    }
+  }
+  return '';
+}
+
 // Mirrors the backend vartalekh slugify exactly: unicode-aware, combining
 // marks (\p{M}) kept so Devanagari stays readable, 180-char cap, never empty.
 export function slugify(text: string): string {

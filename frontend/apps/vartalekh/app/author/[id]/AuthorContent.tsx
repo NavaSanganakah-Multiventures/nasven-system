@@ -1,43 +1,13 @@
-"use client";
-import { vartalekhFetch } from '@/lib/api-client';
-
-import { useEffect, useState } from 'react';
+// Server-fetched author page (Phase 2): data arrives fully rendered from
+// the route's server component — no second client-side fetch of the same
+// /authors/:id payload the metadata fetch already made.
 import Link from 'next/link';
 import Image from 'next/image';
-import { useParams } from 'next/navigation';
 import Footer from '@/components/Footer';
 import { sanitizeHtml } from '@/lib/sanitizeHtml';
 import { articleHref } from '@/lib/utils';
 
-export default function AuthorContent() {
-  const params = useParams();
-  const id = params.id as string;
-  const [author, setAuthor] = useState<any>(null);
-  const [posts, setPosts] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    vartalekhFetch(`/authors/${id}`)
-      .then(res => {
-        if (!res.ok) throw new Error('Not found');
-        return res.text();
-      })
-      .then(text => {
-        try {
-          const data = JSON.parse(text);
-          setAuthor(data.author);
-          setPosts(data.posts);
-          setLoading(false);
-        } catch (e) {
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        setLoading(false);
-      });
-  }, [id]);
-
-  if (loading) return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+export default function AuthorContent({ author, posts }: { author: any; posts: any[] }) {
   if (!author) return <div className="min-h-screen flex items-center justify-center">Author not found.</div>;
 
   return (
@@ -94,7 +64,7 @@ export default function AuthorContent() {
                   </h3>
                   <div 
                     className="text-gray-600 line-clamp-3 mb-4 text-sm"
-                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.content) }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.excerpt ?? post.content ?? '') }}
                   />
                 </div>
               </article>

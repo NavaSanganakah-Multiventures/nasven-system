@@ -47,18 +47,22 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        // Pages must never be served from a stale cache (astrology pattern).
+        // Public pages are ISR'd (revalidate=300) + API sends s-maxage, so
+        // let the edge cache them briefly instead of forcing no-store on
+        // every HTML response (Phase 2). Dashboard stays no-store below.
         source:
           '/((?!api|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)',
         headers: [
-          { key: 'Cache-Control', value: 'no-store, must-revalidate' },
+          { key: 'Cache-Control', value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400' },
         ],
       },
       {
-        // Rule 23: admin/dashboard routes must never be indexed.
+        // Rule 23: admin/dashboard routes must never be indexed — and never
+        // shared-cached (authenticated, per-user content).
         source: '/dashboard/:path*',
         headers: [
           { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          { key: 'Cache-Control', value: 'no-store, must-revalidate' },
         ],
       },
       {

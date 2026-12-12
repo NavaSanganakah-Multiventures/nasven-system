@@ -46,7 +46,7 @@ export interface VartalekhPostRow {
   title: string;
   slug: string;
   content: string;
-  excerpt: string | null;
+  excerpt?: string | null;
   cover_image_url: string | null;
   author_id: string;
   category_id: string | null;

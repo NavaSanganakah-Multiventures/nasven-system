@@ -1,40 +1,54 @@
-"use client";
-import { vartalekhFetch } from '@/lib/api-client';
-
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowUpRight, Sparkles, TrendingUp, Calendar, Circle, PenLine } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import PublisherCta from '@/components/PublisherCta';
-import { articleHref } from '@/lib/utils';
+import { articleHref, postExcerpt } from '@/lib/utils';
+import { vartalekhFetch } from '@/lib/api-client';
 
-export default function Home() {
-  const [posts, setPosts] = useState<any[]>([]);
-  const [postsLoading, setPostsLoading] = useState(true);
-  const [postsError, setPostsError] = useState(false);
-  const [categories, setCategories] = useState<any[]>([]);
-  const [settings, setSettings] = useState<any>(null);
+// ISR: homepage content is public and changes rarely; the API also sends
+// s-maxage cache headers, so repeat visits are served from the edge.
+export const revalidate = 300;
 
-  useEffect(() => {
-    vartalekhFetch('/settings').then(res => res.json()).then(data => setSettings(data as any)).catch(() => {});
-    vartalekhFetch('/categories').then(res => res.json()).then(data => setCategories(data as any[])).catch(() => {});
-    vartalekhFetch('/posts?limit=6')
-      .then(async (res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
-      .then((data) => {
-        const list = Array.isArray(data) ? data : (Array.isArray(data?.posts) ? data.posts : null);
-        if (list === null) { setPostsError(true); return; }
-        setPosts(list);
-      })
-      .catch(() => setPostsError(true))
-      .finally(() => setPostsLoading(false));
-  }, []);
+async function getHomeData() {
+  const [settingsRes, categoriesRes, postsRes] = await Promise.all([
+    vartalekhFetch('/settings').catch(() => null),
+    vartalekhFetch('/categories').catch(() => null),
+    vartalekhFetch('/posts?limit=6').catch(() => null),
+  ]);
+
+  const settings = settingsRes?.ok ? await settingsRes.json().catch(() => null) : null;
+  const categories = categoriesRes?.ok
+    ? await categoriesRes.json().catch(() => [])
+    : [];
+  const cats = Array.isArray(categories)
+    ? categories
+    : Array.isArray((categories as any)?.categories)
+      ? (categories as any).categories
+      : [];
+
+  let posts: any[] = [];
+  let postsError = false;
+  if (!postsRes?.ok) {
+    postsError = true;
+  } else {
+    const data: any = await postsRes.json().catch(() => null);
+    const list = Array.isArray(data) ? data : Array.isArray(data?.posts) ? data.posts : null;
+    if (list === null) postsError = true;
+    else posts = list;
+  }
+
+  return { settings, categories: cats, posts, postsError };
+}
+
+export default async function Home() {
+  const { settings, categories, posts, postsError } = await getHomeData();
 
   return (
     <div className="min-h-screen bg-white text-gray-900 font-sans selection:bg-purple-200">
       <Navbar />
-      
+
       <main>
         {/* Abstract Hero Section */}
         <section className="relative pt-20 pb-32 overflow-hidden">
@@ -63,9 +77,9 @@ export default function Home() {
               </div>
 
               <div className="flex flex-wrap justify-center gap-3">
-                {categories.map(cat => (
-                  <Link 
-                    key={cat.id} 
+                {categories.map((cat: any) => (
+                  <Link
+                    key={cat.id}
                     href={`/c?c=${cat.slug}`}
                     className="px-6 py-2.5 bg-white/40 backdrop-blur-md border border-gray-100 rounded-full text-sm font-bold hover:bg-white hover:shadow-lg hover:border-purple-200 transition-all text-gray-700 shadow-sm"
                   >
@@ -89,7 +103,7 @@ export default function Home() {
             </div>
             <Link href="/blog" className="text-sm font-bold text-gray-400 hover:text-purple-600 transition-colors hidden sm:block">View Archive &rarr;</Link>
           </div>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
             {posts.map((post, i) => {
               const safeSlug = articleHref(post);
@@ -102,30 +116,30 @@ export default function Home() {
                       {post.category_name}
                     </div>
                     {post.cover_image_url ? (
-                      <Image src={post.cover_image_url} alt={post.title} fill className="object-cover transition-transform duration-700 group-hover:scale-110" />
+                      <Image src={post.cover_image_url} alt={post.title} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" className="object-cover transition-transform duration-700 group-hover:scale-110" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center bg-gray-50 text-purple-100">
                         <span className="font-space font-bold text-8xl opacity-10">{i + 1}</span>
                       </div>
                     )}
                   </a>
-                  
+
                   <div className="flex-1 flex flex-col p-8">
                     <div className="flex items-center gap-3 mb-4 text-[11px] font-bold text-gray-400 uppercase tracking-widest">
                       <Circle size={8} className="text-purple-600 animate-pulse" />
                       {displayDate ? new Date(displayDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recently Published'}
                     </div>
-                    
+
                     <h3 className="text-2xl font-bold mb-4 font-space leading-tight group-hover:text-purple-600 transition-colors">
                       <a href={safeSlug}>
                         {post.title}
                       </a>
                     </h3>
-                  
+
                   <p className="text-gray-500 line-clamp-2 mb-8 text-sm font-medium leading-relaxed">
-                    {post.content ? post.content.replace(/<[^>]*>/g, '').substring(0, 200) : ''}
+                    {postExcerpt(post)}
                   </p>
-                  
+
                   <div className="mt-auto flex items-center justify-between pt-6 border-t border-gray-50">
                     <div className="flex items-center gap-2">
                       <div className="w-8 h-8 rounded-full bg-purple-50 flex items-center justify-center font-bold text-[10px] text-purple-600 border border-purple-100">
@@ -141,27 +155,8 @@ export default function Home() {
               </article>
             );
           })}
-            
-            {postsLoading && (
-              <div className="col-span-full py-24 text-center bg-gray-50/50 rounded-[3rem] border border-dashed border-gray-200">
-                <p className="text-base font-bold text-gray-400">लोड हो रहा है…</p>
-              </div>
-            )}
 
-            {!postsLoading && postsError && (
-              <div className="col-span-full py-20 px-6 text-center bg-gray-50/50 rounded-[3rem] border border-dashed border-gray-200">
-                <p className="text-base font-medium text-gray-600 mb-6">लेख लोड नहीं हो सके। अपना इंटरनेट कनेक्शन जाँचकर पेज रीफ़्रेश करें।</p>
-                <button
-                  type="button"
-                  onClick={() => window.location.reload()}
-                  className="inline-block px-6 py-2.5 bg-gray-900 text-white rounded-xl text-sm font-bold hover:bg-purple-600 transition-all"
-                >
-                  फिर से प्रयास करें
-                </button>
-              </div>
-            )}
-
-            {!postsLoading && !postsError && posts.length === 0 && (
+            {!postsError && posts.length === 0 && (
               <div className="col-span-full py-20 px-6 text-center bg-gray-50/50 rounded-[3rem] border border-dashed border-gray-200">
                 <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-purple-100 text-purple-600">
                   <PenLine size={28} />
@@ -171,6 +166,18 @@ export default function Home() {
                   VartaLekh पर पहला लेख आपका हो सकता है। कोई भी व्यक्ति publisher बनकर यहाँ लिख सकता है — मुफ़्त खाता बनाएँ, अपना @username तय करें, और लिखना शुरू करें। लेख समीक्षा के बाद प्रकाशित होता है।
                 </p>
                 <PublisherCta size="lg" />
+              </div>
+            )}
+
+            {postsError && (
+              <div className="col-span-full py-20 px-6 text-center bg-gray-50/50 rounded-[3rem] border border-dashed border-gray-200">
+                <p className="text-base font-medium text-gray-600 mb-6">लेख लोड नहीं हो सके। अपना इंटरनेट कनेक्शन जाँचकर पेज रीफ़्रेश करें।</p>
+                <a
+                  href="/"
+                  className="inline-block px-6 py-2.5 bg-gray-900 text-white rounded-xl text-sm font-bold hover:bg-purple-600 transition-all"
+                >
+                  फिर से प्रयास करें
+                </a>
               </div>
             )}
           </div>
@@ -206,7 +213,7 @@ export default function Home() {
           </div>
         </section>
       </main>
-      
+
       <Footer />
     </div>
   );

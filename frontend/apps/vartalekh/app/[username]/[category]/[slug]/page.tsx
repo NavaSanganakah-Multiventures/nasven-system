@@ -52,24 +52,11 @@ async function getPostData(resolvedParams: any, searchParams: any) {
     if (post) return post;
   }
 
-  try {
-    const res = await vartalekhFetch('/posts?limit=100');
-    if (res.ok) {
-      const payload: any = await res.json().catch(() => null);
-      const posts = Array.isArray(payload) ? payload : payload?.posts || [];
-      const found = posts.find(
-        (p: any) =>
-          p.slug === slugParam ||
-          (articleId && p.slug === String(articleId)) ||
-          (expectedSlug && p.slug === expectedSlug) ||
-          (articleId && String(p.slug || '').endsWith(`?a=${articleId}`))
-      );
-      if (found) return found;
-    }
-  } catch {
-    // fall through to not-found
-  }
-
+  // Phase 1 note: the old fallback fetched /posts?limit=100 and matched by
+  // slug — but list rows are now slim (no full `content`), so a list hit
+  // could never render the article correctly anyway. All real candidates
+  // above hit the detail endpoint directly; anything else is a genuine
+  // not-found. This also removes a duplicate full-list scan per request.
   return null;
 }
 
