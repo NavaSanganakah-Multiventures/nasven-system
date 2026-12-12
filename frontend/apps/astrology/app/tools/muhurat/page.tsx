@@ -89,7 +89,7 @@ export default function MuhuratToolPage() {
           <div key={d.date} className={`rounded-xl border p-4 ${colorCls[d.color]}`}>
             <div className="mb-1 flex items-center justify-between">
               <p className="font-semibold text-white">
-                {new Date(d.date).toLocaleDateString('hi-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                {new Date(d.date).toLocaleDateString('hi-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
               </p>
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${

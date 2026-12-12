@@ -151,17 +151,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // `storage` fires in other tabs; AUTH_EVENT covers this tab. Without these
     // listeners a failed refresh cleared storage but left the navbar signed in.
-    const onChange = () => {
+    const onAuthChange = () => {
       if (!loggingOutRef.current) {
         void refreshUser();
       }
     };
-    window.addEventListener(AUTH_EVENT, onChange);
-    window.addEventListener('storage', onChange);
+    const onStorage = (e: StorageEvent) => {
+      if (!e.key || e.key.includes('token') || e.key.includes('nasven_')) {
+        if (e.key === 'nasven-theme') return;
+        onAuthChange();
+      }
+    };
+    window.addEventListener(AUTH_EVENT, onAuthChange);
+    window.addEventListener('storage', onStorage);
     return () => {
       window.clearTimeout(id);
-      window.removeEventListener(AUTH_EVENT, onChange);
-      window.removeEventListener('storage', onChange);
+      window.removeEventListener(AUTH_EVENT, onAuthChange);
+      window.removeEventListener('storage', onStorage);
     };
   }, [refreshUser]);
 

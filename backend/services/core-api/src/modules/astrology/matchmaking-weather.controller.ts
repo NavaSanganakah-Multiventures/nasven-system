@@ -68,6 +68,7 @@ export class MuhuratController {
 
       const results = calculateVivahMuhurat(boyDetails, girlDetails, startDate, endDate, latitude, longitude);
       logCalculation(c, '/api/v1/astrology/muhurat/vivah', body);
+      logHistory('/api/v1/astrology/muhurat/vivah', body, results, c);
       return successWithMessage(c, 'विवाह मुहूर्त गणना सफल (Vivah Muhurat calculation successful)', results);
     } catch (err: any) {
       return fail(c, 'MUHURAT_CALCULATION_FAILED', 'Internal Server Error', 500);
@@ -107,6 +108,7 @@ export class BnnController {
       const body = await c.req.json();
       const result = calculateBnnYogas(body);
       logCalculation(c, '/api/v1/astrology/bnn/yogas', body);
+      logHistory('/api/v1/astrology/bnn/yogas', body, result, c);
       return ok(c, result);
     } catch (err: any) {
       return fail(c, 'BNN_YOGAS_FAILED', err.message, 400);
@@ -118,6 +120,7 @@ export class BnnController {
       const body = await c.req.json();
       const result = calculateBnnTiming(body);
       logCalculation(c, '/api/v1/astrology/bnn/timing', body);
+      logHistory('/api/v1/astrology/bnn/timing', body, result, c);
       return ok(c, result);
     } catch (err: any) {
       return fail(c, 'BNN_TIMING_FAILED', err.message, 400);
@@ -129,6 +132,7 @@ export class BnnController {
       const body = await c.req.json();
       const result = calculateBnnCareerMarriage(body);
       logCalculation(c, '/api/v1/astrology/bnn/career-marriage', body);
+      logHistory('/api/v1/astrology/bnn/career-marriage', body, result, c);
       return ok(c, result);
     } catch (err: any) {
       return fail(c, 'BNN_CAREER_MARRIAGE_FAILED', err.message, 400);

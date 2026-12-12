@@ -31,6 +31,7 @@ export class ChartController {
       const body = (await c.req.json()) as ChartInput;
       const svgContent = calculateChartSvg(body);
       logCalculation(c, '/api/v1/astrology/chart/svg', body);
+      logHistory('/api/v1/astrology/chart/svg', body, { style: body.style || 'north' }, c);
       return c.body(svgContent, 200, {
         'Content-Type': 'image/svg+xml',
         'Cache-Control': 'public, max-age=86400',
