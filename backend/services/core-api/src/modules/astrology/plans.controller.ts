@@ -45,10 +45,24 @@ export class AstrologyPlansController {
         );
       }
 
+      // node-pg returns NUMERIC/BIGINT as strings. The Flutter client (and the
+      // web client) expect numbers, so normalise every numeric column here.
+      const plans = res.rows.map((row: Record<string, unknown>) => ({
+        ...row,
+        price_inr: Number(row.price_inr),
+        amount_paise: Number(row.amount_paise),
+        dashboard_limit: Number(row.dashboard_limit),
+        api_limit: Number(row.api_limit),
+        interval_count:
+          row.interval_count === null || row.interval_count === undefined
+            ? null
+            : Number(row.interval_count),
+      }));
+
       return c.json({
         success: true,
         data: {
-          plans: res.rows,
+          plans,
           gateways: { razorpay: razorpayReady, zoho: zohoReady },
         },
       });

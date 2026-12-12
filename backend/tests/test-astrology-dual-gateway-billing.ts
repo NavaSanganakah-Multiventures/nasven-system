@@ -118,7 +118,7 @@ async function run() {
   const rawBody = JSON.stringify({
     event_id: `evt_zoho_${stamp}`,
     event_type: 'payment.succeeded',
-    event_data: { payment: { payment_id: paymentId, payments_session_id: sessionId } },
+    event_data: { payment: { payment_id: paymentId, payments_session_id: sessionId, amount: 19990 } },
   });
   const ts = String(Date.now());
   const whSig = await hmacSha256Hex(dummyWebhookSecret, `${ts}.${rawBody}`);

@@ -32,13 +32,13 @@ function toAstrologer(row: AstrologerRow): AstrologerRow {
 const PROFILE_COLUMNS = `a.*,
   (SELECT ROUND(AVG(r.rating)::numeric, 1)
      FROM astrology_reviews r
-    WHERE r.astrologer_id = a.id AND r.is_published = TRUE) AS avg_rating,
+    WHERE r.astrologer_id = a.id AND r.is_published = TRUE AND r.org_id = a.org_id) AS avg_rating,
   (SELECT COUNT(*)
      FROM astrology_reviews r
-    WHERE r.astrologer_id = a.id AND r.is_published = TRUE) AS review_count,
+    WHERE r.astrologer_id = a.id AND r.is_published = TRUE AND r.org_id = a.org_id) AS review_count,
   (SELECT MIN(s.fee_paise)
      FROM astrologer_services s
-    WHERE s.astrologer_id = a.id AND s.is_active = TRUE) AS min_fee_paise`;
+    WHERE s.astrologer_id = a.id AND s.is_active = TRUE AND s.org_id = a.org_id) AS min_fee_paise`;
 
 export async function listPublicAstrologers(
   orgId: string,

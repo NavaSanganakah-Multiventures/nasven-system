@@ -238,7 +238,8 @@ export async function verifyZohoCheckoutCallback(input: {
   }
   const expectedInr = Number(row.amount_paise) / 100;
   const remoteAmt = Number(paymentObj.amount);
-  if (Number.isFinite(remoteAmt) && remoteAmt + 0.01 < expectedInr) {
+  if (!Number.isFinite(remoteAmt)) throw new Error('Zoho payment amount is missing');
+  if (remoteAmt + 0.01 < expectedInr) {
     throw new Error('Zoho payment amount is less than session amount');
   }
 

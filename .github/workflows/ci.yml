@@ -336,6 +336,33 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-consultation-payment-fallback.ts
 
+      # Webhook/verification replay hardening (account-scoped keys, header
+      # signatures). Pure unit test — no database needed.
+      - name: Execute Payment Verification Hardening Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-payment-verification-hardening.ts
+
+      - name: Execute Consultation Verify Idempotency Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-consultation-verify-idempotency.ts
+
+      - name: Execute Billing Receipt Idempotency Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-billing-receipt-idempotency.ts
+
+      - name: Execute Verify Ownership Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-verify-ownership.ts
+
+      - name: Execute Deep Report Access Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-deep-report-access.ts
+
       - name: Execute Astrology Kundli CRUD & Tool Engine Suite
         env:
           USE_REAL_DB: 'true'

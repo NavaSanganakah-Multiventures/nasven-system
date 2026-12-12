@@ -57,10 +57,9 @@ export async function createAppointmentCheckout(
     throw new ConsultationServiceError('FREE_CONSULTATION', 'No payment is required for this request.', 400);
   }
 
-  // Server-side amount: the catalogue price for linked products, otherwise the
-  // appointment's own fee (astrologer marketplace services). Either way the
-  // amount always comes from the database — never from the client. The token is
-  // deliberately NOT put in notes: it is the only authorization for the
+  // Server-side amount: the appointment's own fee (astrologer marketplace) or
+  // the catalogue price; always from the DB, never the client. The token is
+  // deliberately NOT in notes — it is the sole authorization for the
   // unauthenticated checkout/verify endpoints and must not reach Razorpay.
   const direct = isDirectPriced(appt);
   const order = await createOneTimeOrder({
@@ -103,6 +102,9 @@ export async function verifyAppointmentPayment(
   if (!appt || appt.token.toUpperCase() !== token.trim().toUpperCase()) {
     throw new ConsultationServiceError('APPOINTMENT_NOT_FOUND', 'Appointment not found.', 404);
   }
+  // Idempotent: a retried verify must not re-apply the payment, mint another
+  // invoice or send the confirmation mail/push a second time.
+  if (appt.payment_status === 'PAID') return { ...appt, fee_paise: Number(appt.fee_paise) };
   if (!appt.order_id) {
     throw new ConsultationServiceError(
       'NO_PENDING_ORDER',
@@ -114,14 +116,10 @@ export async function verifyAppointmentPayment(
     throw new ConsultationServiceError('FREE_CONSULTATION', 'No payment is required for this consultation.', 400);
   }
 
-  // The order's stored `notes.appointmentId` (written at checkout) is the
-  // authoritative link. Product ref/code must not be recomputed from mutable
-  // service columns: linking or unlinking a product between checkout and
-  // verify would otherwise reject a payment that was legitimately made.
+  /** The order's stored `notes.appointmentId` (written at checkout) is the
+   * link; pricing mode is frozen at checkout, never recomputed from mutable
+   * service columns. Amount compared exactly for direct-priced orders. */
   const ord = await loadStoredOrder(appt.order_id, orgId);
-  const sameAppointment = ord?.notes?.appointmentId === appt.id;
-  // Pricing mode is frozen at checkout; older orders fall back to the current
-  // service link. Amount is compared exactly for direct-priced orders.
   const pricing = ord?.notes?.pricing ?? (isDirectPriced(appt) ? 'direct' : 'catalogue');
   const amountOk = ord
     ? pricing === 'direct'
@@ -131,37 +129,40 @@ export async function verifyAppointmentPayment(
   if (
     !ord?.razorpay_order_id ||
     ord.razorpay_order_id !== payment.razorpayOrderId ||
-    !sameAppointment ||
+    ord.notes?.appointmentId !== appt.id ||
     String(ord.currency) !== String(appt.currency) ||
     !amountOk
   ) {
     throw new ConsultationServiceError('ORDER_MISMATCH', 'Payment order does not match appointment.', 400);
   }
 
-  const verified = await verifyCheckoutPayment({ ...payment, account: 'astrology' });
+  const verified = await verifyCheckoutPayment({
+    ...payment,
+    account: 'astrology',
+    userId: appt.user_id ?? undefined,
+  });
   if (verified.orderRef !== appt.order_id || verified.productCode !== String(ord.product_ref)) {
     throw new ConsultationServiceError('ORDER_MISMATCH', 'Verified payment does not match appointment.', 400);
   }
 
   const clash = await findSlotClash(orgId, appt.preferred_date, appt.preferred_slot, appt.id, appt.astrologer_id ?? null);
   const confirmNow = appt.status === 'PENDING' && !clash;
-
-  const updatePaid = (confirm: boolean) =>
+  const slotErr = () => new ConsultationServiceError('SLOT_UNAVAILABLE', 'This slot was just booked by another appointment.', 409);
+  const runUpdate = (confirm: boolean) =>
     db.query<AppointmentRow>(
       `UPDATE astrology_appointments SET payment_status = 'PAID',
-          status = CASE WHEN $3::boolean THEN 'CONFIRMED' ELSE status END,
-          confirmed_at = CASE WHEN $3::boolean THEN COALESCE(confirmed_at, CURRENT_TIMESTAMP) ELSE confirmed_at END,
-          meeting_link = CASE WHEN $3::boolean AND meeting_link IS NULL THEN $4 ELSE meeting_link END,
-          admin_notes = CASE WHEN $3::boolean OR status <> 'PENDING' THEN admin_notes
-            ELSE COALESCE(admin_notes, 'Payment captured after selected slot filled; team will assign an alternate slot.') END,
-          updated_at = CURRENT_TIMESTAMP
-        WHERE org_id = $1 AND id = $2 RETURNING *`,
+        status = CASE WHEN $3::boolean THEN 'CONFIRMED' ELSE status END,
+        confirmed_at = CASE WHEN $3::boolean THEN COALESCE(confirmed_at, CURRENT_TIMESTAMP) ELSE confirmed_at END,
+        meeting_link = CASE WHEN $3::boolean AND meeting_link IS NULL THEN $4 ELSE meeting_link END,
+        admin_notes = CASE WHEN $3::boolean OR status <> 'PENDING' THEN admin_notes
+          ELSE COALESCE(admin_notes, 'Payment captured after selected slot filled; team will assign an alternate slot.') END,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE org_id = $1 AND id = $2 RETURNING *`,
       [orgId, appt.id, confirm, generateMeetingLink(appt.token)]
     );
-  const slotErr = () => new ConsultationServiceError('SLOT_UNAVAILABLE', 'This slot was just booked by another appointment.', 409);
-  const updated = await updatePaid(confirmNow).catch((err: unknown) => {
+  const updated = await runUpdate(confirmNow).catch((err: unknown) => {
     if ((err as { code?: string })?.code !== '23505') throw err;
-    if (confirmNow) return updatePaid(false).catch((e: unknown) => { throw (e as { code?: string })?.code === '23505' ? slotErr() : e; });
+    if (confirmNow) return runUpdate(false).catch((e: unknown) => { throw (e as { code?: string })?.code === '23505' ? slotErr() : e; });
     throw slotErr();
   });
   const row = { ...updated.rows[0], fee_paise: Number(updated.rows[0].fee_paise) };

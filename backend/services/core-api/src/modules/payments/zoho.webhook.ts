@@ -7,7 +7,11 @@
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { hmacSha256Hex } from './payment-crypto';
-import { verifyZohoWebhookHeader } from './zoho.client';
+import {
+  verifyZohoWebhookHeader,
+  zohoPayments,
+  zohoConfigured,
+} from './zoho.client';
 import { activatePaidZohoSession } from './zoho.service';
 
 export interface ZohoWebhookOutcome {
@@ -80,13 +84,33 @@ export async function handleZohoWebhook(
       (eventType === 'payment.succeeded' || eventType === 'payment_session.paid') &&
       sessionId
     ) {
-      const local = await db.query<{ id: string }>(
-        'SELECT id FROM zoho_payment_sessions WHERE zoho_session_id = $1 LIMIT 1',
+      const local = await db.query<{
+        id: string;
+        amount_paise: string | number;
+        currency?: string | null;
+        status: string;
+      }>(
+        'SELECT id, amount_paise, currency, status FROM zoho_payment_sessions WHERE zoho_session_id = $1 LIMIT 1',
         [sessionId]
       );
-      if (local.rows[0]) {
+      const session = local.rows[0];
+      if (session) {
+        // Confirm the paid amount against the stored session before
+        // activating. Zoho configured हो तो remote payment record से verify
+        // करो; वरना signed payload में amount हो तो उसी से compare करो.
+        // Amount बिल्कुल न मिले तो fail-closed: event unprocessed रहता है.
+        const expectedInr = Number(session.amount_paise) / 100;
+        let paidInr = Number((payment as { amount?: unknown }).amount);
+        if (!Number.isFinite(paidInr) && zohoConfigured()) {
+          const remoteRaw = await zohoPayments.fetchPayment(paymentId);
+          const remote = (remoteRaw?.payment ?? remoteRaw ?? {}) as Record<string, unknown>;
+          paidInr = Number(remote.amount);
+        }
+        if (!Number.isFinite(paidInr) || paidInr + 0.01 < expectedInr) {
+          throw new Error('Zoho webhook payment amount does not cover the session amount');
+        }
         await activatePaidZohoSession({
-          sessionRowId: local.rows[0].id,
+          sessionRowId: session.id,
           paymentId: paymentId || `zpay_${sessionId}`,
         });
       }

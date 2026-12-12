@@ -59,14 +59,15 @@ export async function revokePlanForUser(
     paidPlanName = plan.rows[0]?.name ? String(plan.rows[0].name) : null;
   }
 
-  // Only the key that actually holds the paid plan is reset — a user may keep
-  // several keys (dashboard, integrations) and they must not all be downgraded.
+  // Grant applies the paid plan to EVERY key the user owns, so revoke must
+  // downgrade every key as well. The old `plan_type = $2` filter left a second
+  // key on the paid plan forever (grant/revoke asymmetry).
   const updated = await db.query(
     `UPDATE astrology_api_keys
-        SET plan_type = $3
-      WHERE user_id = $1 AND plan_type <> $3 AND ($2::text IS NULL OR plan_type = $2)
+        SET plan_type = $2
+      WHERE user_id = $1 AND plan_type <> $2
       RETURNING id`,
-    [userId, paidPlanName, freePlanName]
+    [userId, freePlanName]
   );
 
   if (updated.rows.length === 0) {
@@ -101,6 +102,22 @@ export async function hasActiveSubscription(userId: string, planCode: string): P
   return res.rows.length > 0;
 }
 
+/** True when ANY other subscription for this user is still active. */
+export async function hasOtherActiveSubscription(
+  userId: string,
+  excludeSubscriptionId: string
+): Promise<boolean> {
+  const res = await db.query(
+    `SELECT id FROM razorpay_subscriptions
+      WHERE user_id = $1
+        AND status = 'ACTIVE'
+        AND razorpay_subscription_id <> $2
+      LIMIT 1`,
+    [userId, excludeSubscriptionId]
+  );
+  return res.rows.length > 0;
+}
+
 /** Guards a paid endpoint; returns a reason when access should be refused. */
 export async function requireProductAccess(
   userId: string,
@@ -110,4 +127,37 @@ export async function requireProductAccess(
     return { allowed: true };
   }
   return { allowed: false, reason: 'This report has not been purchased on this account.' };
+}
+
+/** The product_code that gates deep-report PDF export. Configurable so the
+ * gate follows whatever `payment_products` row product management creates —
+ * but it must exist before PDF export can be required. */
+export const DEEP_REPORT_PRODUCT_CODE = 'astro_deep_report';
+
+/** True when an ACTIVE `payment_products` row exists for `productCode` (only
+ * then is the purchase gate meaningful). */
+export async function isEntitlementConfigured(productCode: string): Promise<boolean> {
+  const res = await db.query(
+    `SELECT 1 FROM payment_products
+      WHERE product_code = $1 AND status = 'ACTIVE' LIMIT 1`,
+    [productCode]
+  );
+  return res.rows.length > 0;
+}
+
+/** Access to the paid deep-report PDF: allowed when the catalogue has no such
+ * product (gate not configured — public behaviour, logged), when the user is
+ * a super admin, or when they have purchased it. */
+export async function requireDeepReportAccess(
+  userId: string,
+  isSuperAdmin: boolean
+): Promise<{ allowed: boolean; reason?: string }> {
+  if (isSuperAdmin) return { allowed: true };
+  if (!(await isEntitlementConfigured(DEEP_REPORT_PRODUCT_CODE))) {
+    console.warn(
+      `[ENTITLEMENT] Deep-report gate not configured (no active ${DEEP_REPORT_PRODUCT_CODE} product); allowing PDF export`
+    );
+    return { allowed: true };
+  }
+  return requireProductAccess(userId, DEEP_REPORT_PRODUCT_CODE);
 }
