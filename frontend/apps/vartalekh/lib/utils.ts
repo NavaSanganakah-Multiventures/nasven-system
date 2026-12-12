@@ -39,10 +39,12 @@ export function postExcerpt(post: { excerpt?: string | null; content?: string | 
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const DOMPurify = require('isomorphic-dompurify');
-      const clean = DOMPurify.sanitize(post.content, { ALLOWED_TAGS: [], ALLOWED_ATTR: [] });
-      return clean.substring(0, 200);
+      return DOMPurify.sanitize(post.content, { ALLOWED_TAGS: [], ALLOWED_ATTR: [] }).substring(0, 200);
     } catch {
-      return post.content.replace(/<[^>]*>/g, '').substring(0, 200);
+      // No regex tag-stripping (CodeQL incomplete-sanitization): without
+      // DOMPurify there is no safe way to derive text, so return nothing
+      // rather than a partially-stripped string.
+      return '';
     }
   }
   return '';
