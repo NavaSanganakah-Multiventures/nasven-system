@@ -5,6 +5,16 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api/astrology_api.dart';
 import '../theme/app_theme.dart';
 
+/// Formats a paise amount as rupees. Whole rupees show no decimals; anything
+/// with paise shows exactly two, so the displayed price never drifts from the
+/// amount the server will charge (no silent rounding).
+String _rupees(num? paise) {
+  final value = (paise ?? 0) / 100;
+  return value == value.roundToDouble()
+      ? '₹${value.toStringAsFixed(0)}'
+      : '₹${value.toStringAsFixed(2)}';
+}
+
 /// Astrologer profile: bio, services, reviews, live slot availability and
 /// the booking flow (slot -> details -> confirmation with token).
 class AstrologerDetailScreen extends StatefulWidget {
@@ -269,7 +279,7 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
                         height: 20, width: 20,
                         child: CircularProgressIndicator(strokeWidth: 2))
                     : Text(
-                        'बुक करें${_service != null ? ' (₹${(((_service!['fee_paise'] as num?) ?? 0) / 100).truncate()})' : ''}'),
+                        'बुक करें${_service != null ? ' (${_rupees(_service!['fee_paise'] as num?)})' : ''}'),
               ),
               if (_booked != null) _BookedCard(appointment: _booked!),
 
@@ -322,7 +332,7 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
                     ],
                   ),
                 ),
-                Text('₹${((svc['fee_paise'] as num? ?? 0) / 100).truncate()}',
+                Text(_rupees(svc['fee_paise'] as num?),
                     style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 15,
@@ -423,7 +433,7 @@ class _BookedCard extends StatelessWidget {
                     foregroundColor: Colors.white,
                   ),
                   icon: const Icon(Icons.payment, size: 16),
-                  label: Text('ऑनलाइन भुगतान करें (₹${(feePaise / 100).truncate()})'),
+                  label: Text('ऑनलाइन भुगतान करें (${_rupees(feePaise)})'),
                   onPressed: () => _openPayment(context, token),
                 ),
               ],
