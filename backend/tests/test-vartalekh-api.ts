@@ -113,6 +113,20 @@ async function run() {
   const missingPostBody = await missingPost.json();
   assert(missingPost.status === 404 && missingPostBody.error === 'Post not found', 'GET /posts/:slug unknown → 404 source error');
 
+  // ---- Phase 1 perf: public cache headers + slim list payload ----
+  assert(
+    (postsRes.headers.get('cache-control') || '').includes('s-maxage=300'),
+    'GET /posts carries public cache headers (Phase 1)'
+  );
+  assert(
+    (catsRes.headers.get('cache-control') || '').includes('s-maxage=3600'),
+    'GET /categories carries public cache headers (Phase 1)'
+  );
+  assert(
+    (settingsRes.headers.get('cache-control') || '').includes('s-maxage=3600'),
+    'GET /settings carries public cache headers (Phase 1)'
+  );
+
   const missingAuthor = await app.request(`${base}/authors/no-such-author`);
   assert(missingAuthor.status === 404, 'GET /authors/:id unknown → 404');
 
@@ -1061,6 +1075,28 @@ async function run() {
   assert(
     (authorPage3Body.posts as any[]).some((p) => p.slug === 'published-bina-username'),
     'author page lists the onboarding published post'
+  );
+
+  // ---- Phase 1 perf: slim list payload, full detail payload ----
+  const listAfter = await app.request(`${base}/posts?limit=100`);
+  const listBody = (await listAfter.json()) as Array<Record<string, unknown>>;
+  const pubPost = listBody.find((p) => String(p.slug) === 'published-bina-username');
+  assert(
+    Array.isArray(listBody) && !!pubPost && !('content' in pubPost) && !('author_id' in pubPost) && !!pubPost.excerpt,
+    'GET /posts list rows are slim (no content blob, has server excerpt)'
+  );
+  const detailFull = await app.request(`${base}/posts/published-bina-username`);
+  const detailFullBody = (await detailFull.json()) as Record<string, unknown>;
+  assert(
+    detailFull.status === 200 &&
+      typeof detailFullBody.content === 'string' &&
+      (detailFullBody.content as string).includes('namaste') &&
+      'author_id' in detailFullBody,
+    'GET /posts/:slug detail keeps full row (content + author_id)'
+  );
+  assert(
+    (detailFull.headers.get('cache-control') || '').includes('s-maxage=300'),
+    'GET /posts/:slug public detail carries cache headers (Phase 1)'
   );
 
   // ---- owner delete (last, after reads that need the post) ----

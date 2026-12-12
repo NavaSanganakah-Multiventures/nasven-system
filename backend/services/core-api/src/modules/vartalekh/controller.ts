@@ -18,42 +18,66 @@ import type { PostStatus } from './types';
 const fail = (c: Context, status: number, message: string) =>
   c.json({ error: message }, status as ContentfulStatusCode);
 
+/**
+ * Public read cache policy (Phase 1 perf). Published blog content changes
+ * rarely and is safe to share behind a CDN: browsers + proxies may serve
+ * it for a minute, the edge for five, stale copies keep serving briefly
+ * while revalidating. Authenticated responses (dashboard/profile) never
+ * get this — only the public GETs below.
+ */
+const PUBLIC_CACHE = 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400';
+const PUBLIC_CACHE_CATEGORIES = 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400';
+const PUBLIC_CACHE_SITEMAP = 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400';
+
 export class VartalekhController {
   static async listPosts(c: Context) {
     const rows = await VartalekhService.listPublicPosts({
       categorySlug: c.req.query('category'),
-      search: c.req.query('search'),
+      // Escape LIKE wildcards so % / _ / \ in the query are literals, not
+      // pattern syntax (service wraps the value in %...% itself).
+      search: c.req.query('search')?.replace(/[%_\\]/g, '\\$&') ?? null,
       pageRaw: c.req.query('page'),
       limitRaw: c.req.query('limit'),
     });
+    c.header('Cache-Control', PUBLIC_CACHE);
     return c.json(rows);
   }
 
   static async getPost(c: Context) {
     const user = c.get('user');
+    // Owner/admin previews are personalized: only fully public responses
+    // (anonymous viewer, published+public post) may be shared-cached.
+    const isPublicPreview = !user;
     const viewer = user
       ? { userId: String(user.userId), isSuperAdminVerified: await VartalekhService.resolveSuperAdmin(user) }
       : null;
     const post = await VartalekhService.getPostByIdOrSlug(c.req.param('idOrSlug') ?? '', viewer);
     if (!post) return fail(c, 404, 'Post not found');
+    if (isPublicPreview && post.status === 'Published' && post.visibility === 'public') {
+      c.header('Cache-Control', PUBLIC_CACHE);
+    }
     return c.json(post);
   }
 
   static async listCategories(c: Context) {
+    c.header('Cache-Control', PUBLIC_CACHE_CATEGORIES);
     return c.json(await VartalekhService.listCategories());
   }
 
   static async getAuthor(c: Context) {
     const result = await VartalekhProfileService.getAuthor(c.req.param('id') ?? '');
     if (!result) return fail(c, 404, 'Author not found');
+    c.header('Cache-Control', PUBLIC_CACHE);
     return c.json(result);
   }
 
   static async getNavigation(c: Context) {
+    c.header('Cache-Control', PUBLIC_CACHE_CATEGORIES);
     return c.json(await VartalekhSiteService.listNavigation());
   }
 
   static async getSettings(c: Context) {
+    c.header('Cache-Control', PUBLIC_CACHE_CATEGORIES);
     return c.json(await VartalekhSiteService.getPublicSettings());
   }
 
@@ -70,11 +94,11 @@ export class VartalekhController {
       categories,
       authors
     );
-    return c.body(xml, 200, { 'Content-Type': 'application/xml' });
+    return c.body(xml, 200, { 'Content-Type': 'application/xml', 'Cache-Control': PUBLIC_CACHE_SITEMAP });
   }
 
   static async getRobots(c: Context) {
-    return c.body(buildRobotsTxt(), 200, { 'Content-Type': 'text/plain' });
+    return c.body(buildRobotsTxt(), 200, { 'Content-Type': 'text/plain', 'Cache-Control': PUBLIC_CACHE_SITEMAP });
   }
 
   static async createPost(c: Context) {

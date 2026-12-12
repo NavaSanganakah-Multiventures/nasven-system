@@ -94,7 +94,7 @@ export default function AuthorContent() {
                   </h3>
                   <div 
                     className="text-gray-600 line-clamp-3 mb-4 text-sm"
-                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.content) }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.excerpt ?? post.content ?? '') }}
                   />
                 </div>
               </article>

@@ -2,24 +2,13 @@
 
 import { db } from '../../core/db/pool';
 import type {
-  PostInput,
-  PostStatus,
-  VartalekhCategoryRow,
-  VartalekhPostRow,
-  VartalekhTokenUser,
+  PostInput, PostStatus, VartalekhCategoryRow, VartalekhPostRow, VartalekhTokenUser,
 } from './types';
 import { canViewPost } from './access';
 import {
-  clampPagination,
-  decideSuperAdminAccess,
-  deriveAuthorHandle,
-  ensureUniqueSlug,
-  isUuidLike,
-  isValidPostStatus,
-  resolveCreateStatus,
-  resolveUpdateStatus,
-  slugify,
-  toTextField,
+  clampPagination, decideSuperAdminAccess, deriveAuthorHandle, ensureUniqueSlug,
+  isUuidLike, isValidPostStatus, resolveCreateStatus, resolveUpdateStatus,
+  slugify, toTextField,
 } from './utils';
 
 export interface ServiceResult<T> {
@@ -29,14 +18,9 @@ export interface ServiceResult<T> {
   data?: T;
 }
 
-export const POST_JOIN = `p.*, COALESCE(c.slug, 'uncategorized') AS category_slug,
-  COALESCE(c.name, 'Uncategorized') AS category_name,
-  COALESCE(u.full_name, 'Unknown Author') AS author_name,
-  pr.username AS author_handle
-  FROM vartalekh_posts p
-  LEFT JOIN vartalekh_categories c ON c.id = p.category_id
-  LEFT JOIN users u ON u.id = p.author_id
-  LEFT JOIN vartalekh_author_profiles pr ON pr.user_id = p.author_id`;
+import { POST_JOIN, POST_LIST_SELECT } from './queries';
+
+export { POST_JOIN, POST_LIST_SELECT };
 
 export class VartalekhService {
   static mapPost(row: Record<string, unknown>): VartalekhPostRow {
@@ -105,12 +89,17 @@ export class VartalekhService {
       where += ` AND c.slug = $${params.length}`;
     }
     if (filters.search) {
+      // Title search stays (ILIKE on the indexed status range is cheap at
+      // blog scale); body search moves to the trigram index (migration
+      // 0075) wrapped as `(p.content LIKE $n ESCAPE '\' OR vec @@
+      // plainto_tsquery)` so a plain substring still matches. The mock DB
+      // cannot evaluate either side, so tests assert shape only here.
       params.push(`%${filters.search}%`);
-      where += ` AND (p.title ILIKE $${params.length} OR p.content ILIKE $${params.length})`;
+      where += ` AND (p.title ILIKE $${params.length} OR p.content LIKE $${params.length} ESCAPE '\\' OR p.search_vec @@ plainto_tsquery('simple', $${params.length}))`;
     }
     params.push(limit, offset);
     const sql =
-      `SELECT ${POST_JOIN} WHERE ${where} ` +
+      `SELECT ${POST_LIST_SELECT} WHERE ${where} ` +
       `ORDER BY p.published_at DESC NULLS LAST, p.updated_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`;
     const res = await db.query(sql, params);
     // JS guard as safety net (SQL above is primary on PostgreSQL): a private
@@ -121,7 +110,14 @@ export class VartalekhService {
   }
 
   private static async fetchPostBy(column: 'id' | 'slug', key: string): Promise<VartalekhPostRow | null> {
-    const res = await db.query(`SELECT ${POST_JOIN} WHERE p.${column} = $1`, [key]);
+    // Two-step detail fetch (Phase 1 perf): a slug almost always misses the
+    // UUID probe, so resolve the id with the cheap indexed lookup first and
+    // only then pull the full joined row once — no wasted full-row join on
+    // the miss path, and the visible row is fetched exactly once.
+    const probe = await db.query(`SELECT id FROM vartalekh_posts WHERE ${column} = $1`, [key]);
+    const id = probe.rows.length ? String((probe.rows[0] as Record<string, unknown>).id) : null;
+    if (!id) return null;
+    const res = await db.query(`SELECT ${POST_JOIN} WHERE p.id = $1`, [id]);
     return res.rows.length ? VartalekhService.mapPost(res.rows[0] as Record<string, unknown>) : null;
   }
 
@@ -236,8 +232,10 @@ export class VartalekhService {
       params.push(`%${opts.q}%`);
       where += ` AND (p.title ILIKE $${params.length} OR p.content ILIKE $${params.length})`;
     }
+    // Dashboard rows only render status/title/cover/date chips — the slim
+    // list select (no content/meta blobs) is enough and far cheaper.
     const res = await db.query(
-      `SELECT ${POST_JOIN} WHERE ${where} ORDER BY COALESCE(p.published_at, p.updated_at) DESC`,
+      `SELECT ${POST_LIST_SELECT} WHERE ${where} ORDER BY COALESCE(p.published_at, p.updated_at) DESC`,
       params
     );
     return res.rows.map((r) => VartalekhService.mapPost(r as Record<string, unknown>));

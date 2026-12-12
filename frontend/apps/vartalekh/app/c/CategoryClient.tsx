@@ -84,7 +84,7 @@ export default function CategoryClient({ category, posts, total, page, totalPage
                     </h3>
                   
                     <p className="text-gray-500 line-clamp-2 mb-8 text-sm font-medium leading-relaxed">
-                      {post.content ? post.content.replace(/<[^>]*>/g, '').substring(0, 200) : ''}
+                      {post.excerpt ? post.excerpt : (post.content ? post.content.replace(/<[^>]*>/g, '').substring(0, 200) : '')}
                     </p>
                     
                     <div className="mt-auto flex items-center justify-between pt-6 border-t border-gray-50">

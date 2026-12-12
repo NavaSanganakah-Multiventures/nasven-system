@@ -428,6 +428,19 @@ jobs:
           PGPASSWORD: 'NasvenDB@2026Secure'
         run: npx tsx backend/tests/test-astrology-public-isolation.ts
 
+      # VartaLekh module (Phase 1 perf contracts): slim list payload, public
+      # cache headers, detail full row. Mock DB (NODE_ENV=test) — mirrors the
+      # local run command in the suite header.
+      - name: Execute Vartalekh API Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-vartalekh-api.ts
+
+      - name: Execute Vartalekh Utils Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-vartalekh-utils.ts
+
       - name: Execute Comprehensive Endpoint Verification
         run: bash backend/tests/test-all-endpoints.sh
 

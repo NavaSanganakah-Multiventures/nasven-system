@@ -24,6 +24,17 @@ export function articleHref(post: any): string {
   return `/@${user}/${category}/${slugPart}`;
 }
 
+/**
+ * Card preview text for a post. List endpoints return a server-derived
+ * `excerpt` (plain text, ≤200 chars) so cards never need the full HTML
+ * `content`; the content-strip fallback covers detail-shaped payloads.
+ */
+export function postExcerpt(post: { excerpt?: string | null; content?: string | null }): string {
+  if (post?.excerpt) return post.excerpt;
+  if (post?.content) return post.content.replace(/<[^>]*>/g, '').substring(0, 200);
+  return '';
+}
+
 // Mirrors the backend vartalekh slugify exactly: unicode-aware, combining
 // marks (\p{M}) kept so Devanagari stays readable, 180-char cap, never empty.
 export function slugify(text: string): string {
