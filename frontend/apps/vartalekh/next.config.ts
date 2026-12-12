@@ -1,0 +1,107 @@
+import type { NextConfig } from 'next';
+
+/**
+ * Where the core API lives is configuration, never code (Rule 18 §2,
+ * astrology pattern). A rewrite target is baked into the build, so
+ * NASVEN_API_ORIGIN must be present when `next build` runs; the deploy
+ * workflow exports it. Default is the production gateway so a plain local
+ * `next dev` also reaches the live API.
+ */
+function apiOrigin(): string {
+  const raw =
+    process.env.NASVEN_API_ORIGIN ||
+    process.env.INTERNAL_BACKEND_URL ||
+    'https://api.nasven.com';
+  return raw.replace(/\/+$/, '');
+}
+
+const nextConfig: NextConfig = {
+  reactStrictMode: true,
+  output: 'standalone',
+  outputFileTracingRoot: process.cwd(),
+  poweredByHeader: false,
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
+  typescript: {
+    ignoreBuildErrors: false,
+  },
+  transpilePackages: ['motion'],
+  images: {
+    unoptimized: true,
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'picsum.photos',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'api.nasven.com',
+        port: '',
+        pathname: '/**',
+      },
+    ],
+  },
+  async headers() {
+    return [
+      {
+        // Pages must never be served from a stale cache (astrology pattern).
+        source:
+          '/((?!api|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)',
+        headers: [
+          { key: 'Cache-Control', value: 'no-store, must-revalidate' },
+        ],
+      },
+      {
+        // Rule 23: admin/dashboard routes must never be indexed.
+        source: '/dashboard/:path*',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/(.*)',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
+        ],
+      },
+    ];
+  },
+  async rewrites() {
+    const origin = apiOrigin();
+    return [
+      {
+        source: '/api/v1/:path*',
+        destination: `${origin}/api/v1/:path*`,
+      },
+      {
+        // Core vartalekh module serves the XML sitemap / robots text
+        // (source Hono routes were /sitemap and /robots under the API base).
+        source: '/sitemap.xml',
+        destination: `${origin}/api/v1/vartalekh/sitemap`,
+      },
+      {
+        source: '/robots.txt',
+        destination: `${origin}/api/v1/vartalekh/robots`,
+      },
+    ];
+  },
+  webpack: (config, { dev }) => {
+    // HMR is disabled in AI Studio via DISABLE_HMR env var (astrology keeps
+    // this gated block; no other webpack hacks remain).
+    if (dev && process.env.DISABLE_HMR === 'true') {
+      config.watchOptions = {
+        ignored: /.*/,
+      };
+    }
+    return config;
+  },
+};
+
+export default nextConfig;

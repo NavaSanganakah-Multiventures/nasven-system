@@ -29,6 +29,8 @@ hostname_for() {
     # astro subdomain so calculation (astrology.nasven.com) and consultation
     # (consult.astro.nasven.com) read as siblings under one umbrella.
     consult)             echo "consult.astro.nasven.com" ;;
+    # VartaLekh editorial platform — apex AND www on the same Worker.
+    vartalekh)           echo "vartalekh.in www.vartalekh.in" ;;
     *)                   echo "$1.nasven.com" ;;
   esac
 }

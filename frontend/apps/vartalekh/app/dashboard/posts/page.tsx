@@ -1,0 +1,287 @@
+"use client";
+import { vartalekhFetch, buildLoginUrl } from '@/lib/api-client';
+import { fetchMeResponse } from '@/lib/auth';
+
+import { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+
+import DashboardSidebar from '@/components/DashboardSidebar';
+import { articleHref } from '@/lib/utils';
+import { Sparkles, Loader2 } from 'lucide-react';
+
+export default function ManagePosts() {
+  const [posts, setPosts] = useState<any[]>([]);
+  const [user, setUser] = useState<any>(null);
+  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [fixingPostId, setFixingPostId] = useState<string | null>(null);
+  const [viewFilter, setViewFilter] = useState<'all' | 'mine'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const router = useRouter();
+
+  const fetchData = useCallback(async () => {
+
+    setLoading(true);
+    try {
+      const userRes = await fetchMeResponse();
+
+      let currentUserId = '';
+      if (userRes.ok) {
+        const currentUser: any = await userRes.json();
+        currentUserId = String(currentUser.id || '');
+        setUser(currentUser);
+      } else {
+        router.push(buildLoginUrl(window.location.pathname));
+        return;
+      }
+
+      const params = new URLSearchParams();
+      if (searchQuery) params.append('q', searchQuery);
+
+      const res = await vartalekhFetch(`/dashboard/posts?${params.toString()}`, {
+        headers: {}
+      });
+
+      if (res.ok) {
+        const rows: any = await res.json();
+        // Backend scopes non-admins to their own posts; for admins the
+        // "My Posts" toggle filters by author_id client-side.
+        setPosts(
+          viewFilter === 'mine' && Array.isArray(rows) && currentUserId
+            ? rows.filter((p: any) => String(p.author_id) === currentUserId)
+            : rows
+        );
+      }
+    } catch (e) {
+      setMessage('Failed to fetch articles from node.');
+    } finally {
+      setLoading(false);
+    }
+  }, [router, viewFilter, searchQuery]);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => { void fetchData(); }, 0);
+    return () => window.clearTimeout(id);
+  }, [fetchData]);
+
+  const handleAiFixSlug = async (postId: string) => {
+    setFixingPostId(postId);
+    setMessage('');
+    
+    try {
+      const res = await vartalekhFetch(`/posts/${postId}/ai-fix-slug`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({})
+      });
+
+      if (res.ok) {
+        const data: any = await res.json().catch(() => null);
+        const baseMessage = data?.message || 'Article slug optimized and published successfully via AI!';
+        setMessage(data?.newSlug ? `${baseMessage} (${data.newSlug})` : baseMessage);
+        fetchData();
+      } else {
+        const text = await res.text().catch(() => '');
+        let errMsg = text;
+        try {
+          const parsed = JSON.parse(text);
+          if (typeof parsed?.error === 'string') errMsg = parsed.error;
+          else if (parsed?.error?.message) errMsg = parsed.error.message;
+        } catch {
+          // keep raw text
+        }
+        setMessage(`AI Fix failed: ${errMsg || 'Unknown error'}`);
+      }
+    } catch (e) {
+      setMessage('An error occurred during AI optimization.');
+    } finally {
+      setFixingPostId(null);
+    }
+  };
+
+  const handleStatusChange = async (postId: string, newStatus: string) => {
+    setMessage('');
+    try {
+      const res = await vartalekhFetch(`/dashboard/posts/${postId}/status`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ status: newStatus })
+      });
+      if (res.ok) {
+        fetchData();
+      } else {
+        const text = await res.text().catch(() => '');
+        let errMsg = text;
+        try {
+          const parsed = JSON.parse(text);
+          if (typeof parsed?.error === 'string') errMsg = parsed.error;
+          else if (parsed?.error?.message) errMsg = parsed.error.message;
+        } catch {
+          // keep raw text
+        }
+        setMessage(`Failed to update status: ${errMsg || 'Unknown error'}`);
+      }
+    } catch (e) {
+      setMessage('An error occurred while updating status.');
+    }
+  };
+
+
+  if (loading) return <div className="min-h-screen bg-gray-50 flex items-center justify-center font-semibold text-gray-500">Initializing Workspace...</div>;
+
+  return (
+    <div className="min-h-screen bg-gray-50 text-gray-900 font-sans selection:bg-purple-200 flex flex-col md:flex-row">
+      <DashboardSidebar user={user} />
+
+      {/* Main Content */}
+      <main className="flex-1 p-8 md:p-12 overflow-y-auto">
+        <div className="max-w-6xl mx-auto">
+          <div className="flex justify-between items-end mb-8 border-b border-gray-200 pb-4">
+            <div className="flex items-center gap-6">
+              <h2 className="text-3xl font-bold tracking-tight font-space">Manage Articles</h2>
+              {(user?.isSuperAdmin) && (
+                <div className="flex bg-gray-100 p-1 rounded-lg">
+                  <button
+                    onClick={() => setViewFilter('all')}
+                    className={`px-4 py-1.5 text-sm font-bold rounded-md transition-colors ${
+                      viewFilter === 'all'
+                        ? 'bg-white text-purple-600 shadow-sm'
+                        : 'text-gray-500 hover:text-gray-700'
+                    }`}
+                  >
+                    All Posts
+                  </button>
+                  <button
+                    onClick={() => setViewFilter('mine')}
+                    className={`px-4 py-1.5 text-sm font-bold rounded-md transition-colors ${
+                      viewFilter === 'mine'
+                        ? 'bg-white text-purple-600 shadow-sm'
+                        : 'text-gray-500 hover:text-gray-700'
+                    }`}
+                  >
+                    My Posts
+                  </button>
+                </div>
+              )}
+            </div>
+            <Link href="/" className="text-sm font-semibold text-purple-600 hover:text-purple-800 transition-colors">
+              View Live Site &rarr;
+            </Link>
+          </div>
+          
+          {message && (
+            <div className="mb-8 p-4 rounded-xl border border-yellow-200 bg-yellow-50 text-yellow-800 font-medium text-sm">
+              <p>{message}</p>
+            </div>
+          )}
+          
+          <div className="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-50 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-gray-100 bg-gray-50/50">
+                    <th className="py-5 px-6 font-extrabold text-gray-400 text-[10px] uppercase tracking-widest">Title</th>
+                    <th className="py-5 px-6 font-extrabold text-gray-400 text-[10px] uppercase tracking-widest">Author</th>
+                    <th className="py-5 px-6 font-extrabold text-gray-400 text-[10px] uppercase tracking-widest">Category</th>
+                    <th className="py-5 px-6 font-extrabold text-gray-400 text-[10px] uppercase tracking-widest">Status</th>
+                    <th className="py-5 px-6 font-extrabold text-gray-400 text-[10px] uppercase tracking-widest text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-50">
+                    {posts.map(post => {
+                      const safeSlug = articleHref(post);
+                      return (
+                        <tr key={post.id} className="hover:bg-purple-50/30 transition-colors group">
+                          <td className="py-4 px-6 font-bold text-gray-900 group-hover:text-purple-700 transition-colors">{post.title}</td>
+                          <td className="py-4 px-6">
+                            <div className="flex items-center gap-2">
+                              <div className="w-6 h-6 rounded-full bg-purple-100 flex items-center justify-center font-bold text-[10px] text-purple-600 border border-purple-200">
+                                {post.author_name?.charAt(0)}
+                              </div>
+                              <span className="text-sm text-gray-600 font-bold">{post.author_name}</span>
+                            </div>
+                          </td>
+                          <td className="py-4 px-6">
+                            <span className="px-3 py-1 bg-gray-100/80 text-gray-600 border border-gray-200/50 rounded-lg text-[10px] font-extrabold uppercase tracking-widest">
+                              {post.category_name}
+                            </span>
+                          </td>
+                          <td className="py-4 px-6">
+                            <span className={`px-3 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-widest border ${
+                              post.status === 'Published' ? 'bg-green-50 text-green-600 border-green-200' :
+                              post.status === 'Pending Review' ? 'bg-yellow-50 text-yellow-600 border-yellow-200' :
+                              post.status === 'Rejected' ? 'bg-red-50 text-red-600 border-red-200' :
+                              'bg-gray-50 text-gray-600 border-gray-200'
+                            }`}>
+                              {post.status}
+                            </span>
+                          </td>
+                          <td className="py-4 px-6 flex items-center justify-end gap-3">
+                            <a
+                              href={safeSlug}
+                              target="_blank"
+                              className="px-4 py-2 bg-white border border-gray-200 shadow-sm rounded-xl text-xs font-bold text-gray-600 hover:text-purple-600 hover:border-purple-200 hover:shadow-md transition-all"
+                            >
+                              View
+                            </a>
+                            <Link
+                              href={`/dashboard/write?id=${post.id}`}
+                              className="px-4 py-2 bg-purple-50 border border-purple-100 shadow-sm rounded-xl text-xs font-bold text-purple-600 hover:bg-purple-600 hover:text-white transition-all"
+                            >
+                              Edit
+                            </Link>
+
+                        {(user?.isSuperAdmin) && (
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => handleAiFixSlug(post.id)}
+                              disabled={fixingPostId === post.id}
+                              className="flex items-center gap-1 px-3 py-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl text-[10px] font-black uppercase tracking-tighter hover:bg-indigo-600 hover:text-white transition-all shadow-sm disabled:opacity-50"
+                              title="AI Optimize Slug & Publish"
+                            >
+                              {fixingPostId === post.id ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+                              AI Fix
+                            </button>
+                            {post.status !== 'Published' && (
+                              <button 
+                                onClick={() => handleStatusChange(post.id, 'Published')}
+                                className="px-4 py-2 bg-green-50 text-green-600 border border-green-100 rounded-xl text-xs font-bold hover:bg-green-600 hover:text-white transition-all shadow-sm hover:shadow-[0_4px_12px_rgba(22,163,74,0.2)]"
+                              >
+                                Approve
+                              </button>
+                            )}
+                            {post.status !== 'Rejected' && (
+                              <button 
+                                onClick={() => handleStatusChange(post.id, 'Rejected')}
+                                className="px-4 py-2 bg-red-50 text-red-600 border border-red-100 rounded-xl text-xs font-bold hover:bg-red-600 hover:text-white transition-all shadow-sm hover:shadow-[0_4px_12px_rgba(220,38,38,0.2)]"
+                              >
+                                Reject
+                              </button>
+                            )}
+                          </div>
+                          )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  {posts.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-12 text-center text-gray-500 font-medium">
+                        No articles found.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
