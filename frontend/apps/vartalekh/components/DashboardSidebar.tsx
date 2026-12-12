@@ -92,9 +92,9 @@ export default function DashboardSidebar({ user }: DashboardSidebarProps) {
             <Link
               key={item.name}
               href={item.href}
-              className={`flex items-center gap-4 px-4 py-3.5 text-sm font-bold rounded-2xl transition-all duration-300 group ${
+              className={`relative flex items-center gap-4 px-4 py-3.5 text-sm font-bold rounded-2xl transition-all duration-300 group ${
                 isActive
-                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-[0_8px_16px_rgba(124,58,237,0.2)]'
+                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-[0_8px_16px_rgba(124,58,237,0.2)] before:absolute before:left-0 before:top-1/2 before:h-6 before:w-1 before:-translate-y-1/2 before:rounded-full before:bg-white/90'
                   : 'text-gray-500 hover:text-gray-900 hover:bg-gray-50'
               }`}
               onClick={() => setMobileMenuOpen(false)}

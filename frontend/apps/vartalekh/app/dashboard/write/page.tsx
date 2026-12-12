@@ -1,6 +1,7 @@
 "use client";
 import { vartalekhFetch, buildLoginUrl, storageUpload } from '@/lib/api-client';
 import { fetchMe } from '@/lib/auth';
+import { EditorSkeleton } from '@/components/Skeleton';
 
 import { Suspense, useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -21,7 +22,7 @@ import ClientPolyfill from '../../client-polyfill';
 
 export default function WriteDashboard() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-gray-500">Loading editor...</div>}>
+    <Suspense fallback={<EditorSkeleton label="एडिटर लोड हो रहा है…" />}>
       <WriteDashboardClient />
     </Suspense>
   );
@@ -417,7 +418,7 @@ function WriteDashboardClient() {
     }
   };
 
-  if (loading) return <div className="min-h-screen bg-gray-50 flex items-center justify-center font-semibold text-gray-500">Initializing Workspace...</div>;
+  if (loading) return <EditorSkeleton label="एडिटर लोड हो रहा है…" />;
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-gray-50 text-gray-900 font-sans selection:bg-purple-200">

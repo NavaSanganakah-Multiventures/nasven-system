@@ -19,6 +19,7 @@ import {
   toPublicSettings,
   validateUsername,
 } from './utils';
+import { broadcastVartalekhRealtime } from './realtime';
 import type { SettingsInput } from './types';
 
 const fail = (c: Context, status: number, message: string) =>
@@ -126,6 +127,7 @@ export class VartalekhAdminController {
     if (!isValidPostStatus(status)) return fail(c, 400, 'Invalid status value');
     const result = await VartalekhAdminService.setPostStatus(c.req.param('id') ?? '', status);
     if (!result.ok) return fail(c, result.status ?? 400, result.message || 'Could not update status');
+    broadcastVartalekhRealtime({ type: 'post.updated', postId: c.req.param('id') ?? '', status: String(status) });
     return c.json({ message: `Post status updated to ${status}` });
   }
 
@@ -189,6 +191,7 @@ export class VartalekhAdminController {
       typeof body?.reason === 'string' ? body.reason : undefined
     );
     if (!result.ok || !result.data) return fail(c, result.status ?? 400, result.message || 'Could not process application');
+    broadcastVartalekhRealtime({ type: 'artist.decided' });
     return c.json(result.data);
   }
 }

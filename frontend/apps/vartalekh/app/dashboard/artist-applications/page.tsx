@@ -1,10 +1,12 @@
 "use client";
 import { vartalekhFetch, buildLoginUrl } from '@/lib/api-client';
 import { fetchMeResponse } from '@/lib/auth';
+import { DashboardSkeleton } from '@/components/Skeleton';
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardSidebar from '@/components/DashboardSidebar';
+import { useVartalekhStream } from '@/lib/useVartalekhStream';
 import { CheckCircle2, XCircle } from 'lucide-react';
 
 export default function ArtistApplicationsAdminPage() {
@@ -30,6 +32,11 @@ export default function ArtistApplicationsAdminPage() {
     })();
   }, [router]);
 
+  // Live: new artist applications appear instantly (SSE).
+  useVartalekhStream((event) => {
+    if (event.type === 'artist.applied') void fetchList();
+  });
+
   const decide = async (id: string, action: 'approve' | 'reject') => {
     const reason = action === 'reject' ? prompt('Reject reason:') || 'Rejected by admin' : undefined;
     await vartalekhFetch(`/dashboard/artist-applications/${id}/${action}`, {
@@ -40,7 +47,7 @@ export default function ArtistApplicationsAdminPage() {
     await fetchList();
   };
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center text-gray-500">Loading...</div>;
+  if (loading) return <DashboardSkeleton label="आवेदन लोड हो रहे हैं…" />;
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row">
