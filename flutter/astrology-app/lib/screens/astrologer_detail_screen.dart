@@ -270,7 +270,7 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
                         height: 20, width: 20,
                         child: CircularProgressIndicator(strokeWidth: 2))
                     : Text(
-                        'बुक करें${_service != null ? ' (${formatRupeesFromPaise(_service!['fee_paise'] as num?)})' : ''}'),
+                        'बुक करें${_service != null ? ' (₹${formatRupeesFromPaise(_service!['fee_paise'] as num?)})' : ''}'),
               ),
               if (_booked != null) _BookedCard(appointment: _booked!),
 
@@ -323,7 +323,7 @@ class _AstrologerDetailScreenState extends State<AstrologerDetailScreen> {
                     ],
                   ),
                 ),
-                Text(formatRupeesFromPaise(svc['fee_paise'] as num?),
+                Text('₹${formatRupeesFromPaise(svc['fee_paise'] as num?)}',
                     style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 15,
@@ -424,7 +424,7 @@ class _BookedCard extends StatelessWidget {
                     foregroundColor: Colors.white,
                   ),
                   icon: const Icon(Icons.payment, size: 16),
-                  label: Text('ऑनलाइन भुगतान करें (${formatRupeesFromPaise(feePaise)})'),
+                  label: Text('ऑनलाइन भुगतान करें (₹${formatRupeesFromPaise(feePaise)})'),
                   onPressed: () => _openPayment(context, token),
                 ),
               ],
