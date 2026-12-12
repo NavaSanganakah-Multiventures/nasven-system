@@ -4,20 +4,31 @@ import { vartalekhFetch } from '@/lib/api-client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowUpRight, Sparkles, TrendingUp, Calendar, Circle } from 'lucide-react';
+import { ArrowUpRight, Sparkles, TrendingUp, Calendar, Circle, PenLine } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import PublisherCta from '@/components/PublisherCta';
 import { articleHref } from '@/lib/utils';
 
 export default function Home() {
   const [posts, setPosts] = useState<any[]>([]);
+  const [postsLoading, setPostsLoading] = useState(true);
+  const [postsError, setPostsError] = useState(false);
   const [categories, setCategories] = useState<any[]>([]);
   const [settings, setSettings] = useState<any>(null);
 
   useEffect(() => {
     vartalekhFetch('/settings').then(res => res.json()).then(data => setSettings(data as any)).catch(() => {});
     vartalekhFetch('/categories').then(res => res.json()).then(data => setCategories(data as any[])).catch(() => {});
-    vartalekhFetch('/posts?limit=6').then(res => res.json()).then(data => setPosts(data.posts || data || [])).catch(() => {});
+    vartalekhFetch('/posts?limit=6')
+      .then(async (res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+      .then((data) => {
+        const list = Array.isArray(data) ? data : (Array.isArray(data?.posts) ? data.posts : null);
+        if (list === null) { setPostsError(true); return; }
+        setPosts(list);
+      })
+      .catch(() => setPostsError(true))
+      .finally(() => setPostsLoading(false));
   }, []);
 
   return (
@@ -46,7 +57,11 @@ export default function Home() {
               <p className="text-xl md:text-2xl text-gray-500 font-medium mb-10 leading-relaxed max-w-2xl">
                 {settings?.site_description || 'Explore curated articles on education, technology, current affairs, and modern lifestyle.'}
               </p>
-              
+
+              <div className="mb-10 flex justify-center">
+                <PublisherCta size="lg" />
+              </div>
+
               <div className="flex flex-wrap justify-center gap-3">
                 {categories.map(cat => (
                   <Link 
@@ -127,12 +142,67 @@ export default function Home() {
             );
           })}
             
-            {posts.length === 0 && (
-              <div className="col-span-full py-32 text-center bg-gray-50/50 rounded-[3rem] border border-dashed border-gray-200">
-                <p className="text-xl font-bold text-gray-400 font-space tracking-tight">System stands empty. Initializing node...</p>
-                <Link href="/dashboard" className="inline-block mt-4 px-8 py-3 bg-gray-900 text-white rounded-xl font-bold hover:bg-purple-600 transition-all">Go to Terminal</Link>
+            {postsLoading && (
+              <div className="col-span-full py-24 text-center bg-gray-50/50 rounded-[3rem] border border-dashed border-gray-200">
+                <p className="text-base font-bold text-gray-400">लोड हो रहा है…</p>
               </div>
             )}
+
+            {!postsLoading && postsError && (
+              <div className="col-span-full py-20 px-6 text-center bg-gray-50/50 rounded-[3rem] border border-dashed border-gray-200">
+                <p className="text-base font-medium text-gray-600 mb-6">लेख लोड नहीं हो सके। अपना इंटरनेट कनेक्शन जाँचकर पेज रीफ़्रेश करें।</p>
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="inline-block px-6 py-2.5 bg-gray-900 text-white rounded-xl text-sm font-bold hover:bg-purple-600 transition-all"
+                >
+                  फिर से प्रयास करें
+                </button>
+              </div>
+            )}
+
+            {!postsLoading && !postsError && posts.length === 0 && (
+              <div className="col-span-full py-20 px-6 text-center bg-gray-50/50 rounded-[3rem] border border-dashed border-gray-200">
+                <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-purple-100 text-purple-600">
+                  <PenLine size={28} />
+                </div>
+                <h3 className="text-2xl md:text-3xl font-bold font-space tracking-tight text-gray-900 mb-4">अभी कोई लेख प्रकाशित नहीं हुआ है</h3>
+                <p className="text-gray-500 font-medium leading-relaxed max-w-xl mx-auto mb-8">
+                  VartaLekh पर पहला लेख आपका हो सकता है। कोई भी व्यक्ति publisher बनकर यहाँ लिख सकता है — मुफ़्त खाता बनाएँ, अपना @username तय करें, और लिखना शुरू करें। लेख समीक्षा के बाद प्रकाशित होता है।
+                </p>
+                <PublisherCta size="lg" />
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Publisher onboarding — always visible */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl md:text-4xl font-bold tracking-tight font-space">प्रकाशक कैसे बनें?</h2>
+            <p className="text-gray-500 text-sm font-medium mt-2">तीन आसान कदमों में VartaLekh पर अपना पहला लेख प्रकाशित करें।</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
+            <div className="bg-white rounded-3xl border border-gray-100 p-8 shadow-sm">
+              <div className="w-11 h-11 rounded-full bg-purple-100 text-purple-700 flex items-center justify-center font-black text-lg mb-5">1</div>
+              <h3 className="text-xl font-bold font-space mb-2">मुफ़्त खाता बनाएँ</h3>
+              <p className="text-sm text-gray-500 font-medium leading-relaxed">एक ही NASVEN खाता हर जगह चलता है — VartaLekh समेत सभी NASVEN sites पर इसी खाते से लॉगिन करें।</p>
+            </div>
+            <div className="bg-white rounded-3xl border border-gray-100 p-8 shadow-sm">
+              <div className="w-11 h-11 rounded-full bg-purple-100 text-purple-700 flex items-center justify-center font-black text-lg mb-5">2</div>
+              <h3 className="text-xl font-bold font-space mb-2">Publisher नाम तय करें</h3>
+              <p className="text-sm text-gray-500 font-medium leading-relaxed">@username से आपकी पहचान बनेगी — लेखक पृष्ठ और लेखों पर यही नाम दिखेगा।</p>
+            </div>
+            <div className="bg-white rounded-3xl border border-gray-100 p-8 shadow-sm">
+              <div className="w-11 h-11 rounded-full bg-purple-100 text-purple-700 flex items-center justify-center font-black text-lg mb-5">3</div>
+              <h3 className="text-xl font-bold font-space mb-2">लिखें और प्रकाशित करें</h3>
+              <p className="text-sm text-gray-500 font-medium leading-relaxed">लेख समीक्षा के बाद live होगा — आपका लिखा हुआ पाठकों तक पहुँचेगा।</p>
+            </div>
+          </div>
+
+          <div className="mt-10 flex justify-center">
+            <PublisherCta size="lg" />
           </div>
         </section>
       </main>

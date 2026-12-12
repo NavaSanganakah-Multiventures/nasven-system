@@ -3,9 +3,12 @@ import { vartalekhFetch } from '@/lib/api-client';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Menu, X, ArrowUpRight } from 'lucide-react';
+import { Menu, X, PenLine } from 'lucide-react';
+import { useAuth } from './AuthProvider';
+import PublisherCta from './PublisherCta';
 
 export default function Navbar() {
+  const { isLoggedIn } = useAuth();
   const [settings, setSettings] = useState<any>(null);
   const [navItems, setNavItems] = useState<any[]>([]);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -42,12 +45,19 @@ export default function Navbar() {
                 {item.label}
               </Link>
             ))}
-            <Link 
-              href="/dashboard" 
-              className="px-5 py-2.5 bg-gray-900 text-white rounded-xl text-sm font-bold hover:bg-purple-600 transition-all shadow-lg shadow-gray-200 hover:shadow-purple-100 flex items-center gap-2"
-            >
-              Terminal <ArrowUpRight size={16} />
-            </Link>
+            {isLoggedIn ? (
+              <div className="flex items-center gap-5">
+                <Link
+                  href="/dashboard/write"
+                  className="px-5 py-2.5 bg-gray-900 text-white rounded-xl text-sm font-bold hover:bg-purple-600 transition-all shadow-lg shadow-gray-200 hover:shadow-purple-100 flex items-center gap-2"
+                >
+                  <PenLine size={16} /> लेख लिखें
+                </Link>
+                <Link href="/dashboard/overview" className="text-sm font-bold text-gray-600 hover:text-purple-600 transition-all hover:translate-y-[-1px]">Dashboard</Link>
+              </div>
+            ) : (
+              <PublisherCta size="md" showLoginLink={false} />
+            )}
           </nav>
 
           {/* Mobile Toggle */}
@@ -71,13 +81,28 @@ export default function Navbar() {
               {item.label}
             </Link>
           ))}
-          <Link 
-            href="/dashboard" 
-            className="block px-4 py-3 bg-gray-900 text-white rounded-xl text-center font-bold"
-            onClick={() => setIsMobileMenuOpen(false)}
-          >
-            Terminal Login
-          </Link>
+          {isLoggedIn ? (
+            <div className="space-y-2">
+              <Link
+                href="/dashboard/write"
+                className="flex items-center justify-center gap-2 px-4 py-3 bg-gray-900 text-white rounded-xl text-center font-bold"
+                onClick={() => setIsMobileMenuOpen(false)}
+              >
+                <PenLine size={18} /> लेख लिखें
+              </Link>
+              <Link
+                href="/dashboard/overview"
+                className="block px-4 py-2 text-center text-sm font-bold text-gray-700 hover:text-purple-600"
+                onClick={() => setIsMobileMenuOpen(false)}
+              >
+                Dashboard
+              </Link>
+            </div>
+          ) : (
+            <div>
+              <PublisherCta size="sm" showLoginLink={false} />
+            </div>
+          )}
         </div>
       )}
     </header>

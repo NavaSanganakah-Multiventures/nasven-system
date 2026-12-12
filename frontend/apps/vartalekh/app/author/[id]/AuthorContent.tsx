@@ -101,7 +101,7 @@ export default function AuthorContent() {
             ))}
             {posts.length === 0 && (
               <div className="col-span-full py-20 text-center bg-white rounded-2xl border border-gray-100 shadow-sm">
-                <p className="text-lg font-medium text-gray-500 font-space">No articles available yet.</p>
+                <p className="text-lg font-medium text-gray-500 font-space">इस लेखक के अभी कोई लेख प्रकाशित नहीं हुए हैं।</p>
               </div>
             )}
           </div>
