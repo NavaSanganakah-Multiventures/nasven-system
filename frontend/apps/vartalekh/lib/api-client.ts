@@ -1,0 +1,488 @@
+// VartaLekh — central API client (NASVEN gateway + vartalekh module).
+//
+// Adapted from frontend/apps/astrology/lib/api-client.ts: same storage keys
+// (nasven_ prefix + app-scoped mirror), same refresh/session-expired rules.
+// Browser calls use same-origin /api/v1/... paths that next.config rewrites
+// to NASVEN_API_ORIGIN, so no CORS and no baked-in origin choice in the UI.
+// Server components read the same env chain as astrology.
+
+import type { AuthUser } from './types';
+
+export function getCoreApiBaseUrl(): string {
+  if (typeof window !== 'undefined') {
+    return process.env.NEXT_PUBLIC_CORE_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1';
+  }
+  const serverOrigin =
+    process.env.NASVEN_API_ORIGIN ||
+    process.env.INTERNAL_BACKEND_URL ||
+    (process.env.NODE_ENV === 'production' ? 'https://api.nasven.com' : 'http://127.0.0.1:3000');
+  return `${serverOrigin.replace(/\/+$/, '')}/api/v1`;
+}
+
+export function getVartalekhApiBaseUrl(): string {
+  if (typeof window !== 'undefined') {
+    return process.env.NEXT_PUBLIC_VARTALEKH_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1/vartalekh';
+  }
+  const serverOrigin =
+    process.env.NASVEN_API_ORIGIN ||
+    process.env.INTERNAL_BACKEND_URL ||
+    (process.env.NODE_ENV === 'production' ? 'https://api.nasven.com' : 'http://127.0.0.1:3000');
+  return `${serverOrigin.replace(/\/+$/, '')}/api/v1/vartalekh`;
+}
+
+export const CORE_API_BASE_URL =
+  typeof window !== 'undefined' ? '/api/v1' : 'http://127.0.0.1:3000/api/v1';
+export const VARTALEKH_API_BASE_URL =
+  typeof window !== 'undefined' ? '/api/v1/vartalekh' : 'http://127.0.0.1:3000/api/v1/vartalekh';
+
+// Storage access can throw (Safari private mode, blocked site data); every
+// access goes through these guards so hydration never crashes (astrology).
+function lsGet(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function lsSet(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    /* storage blocked */
+  }
+}
+function lsRemove(key: string): void {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    /* storage blocked */
+  }
+}
+
+// Storage keys scoped to @nasven/vartalekh, mirrored to the shared nasven_*
+// keys so SSO hydration/refresh behaves exactly like the astrology app.
+const APP_ACCESS_TOKEN_KEY = 'vartalekh_access_token';
+const NASVEN_ACCESS_TOKEN_KEY = 'nasven_access_token';
+const APP_REFRESH_TOKEN_KEY = 'vartalekh_refresh_token';
+const NASVEN_REFRESH_TOKEN_KEY = 'nasven_refresh_token';
+const APP_ID_TOKEN_KEY = 'vartalekh_id_token';
+const USER_KEY = 'vartalekh_user';
+const OIDC_CLIENT_ID = process.env.NEXT_PUBLIC_OIDC_CLIENT_ID || 'nasven_vartalekh_web';
+
+export function getCookie(name: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
+    return match ? decodeURIComponent(match[2]) : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearLegacyCookie(name: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const base = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`;
+    document.cookie = base;
+    const host = window.location.hostname.toLowerCase();
+    if (host === 'nasven.com' || host.endsWith('.nasven.com')) {
+      document.cookie = `${base}; Domain=.nasven.com; Secure`;
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Auth state storage (central OIDC tokens)
+// ---------------------------------------------------------------------------
+export const getAccessToken = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  return lsGet(APP_ACCESS_TOKEN_KEY) || lsGet(NASVEN_ACCESS_TOKEN_KEY);
+};
+
+export const setAccessToken = (token: string | null): void => {
+  if (typeof window === 'undefined') return;
+  if (token) {
+    lsSet(APP_ACCESS_TOKEN_KEY, token);
+    lsSet(NASVEN_ACCESS_TOKEN_KEY, token);
+  } else {
+    lsRemove(APP_ACCESS_TOKEN_KEY);
+    lsRemove(NASVEN_ACCESS_TOKEN_KEY);
+    clearLegacyCookie(NASVEN_ACCESS_TOKEN_KEY);
+  }
+};
+
+export const getRefreshToken = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  return lsGet(APP_REFRESH_TOKEN_KEY) || lsGet(NASVEN_REFRESH_TOKEN_KEY);
+};
+
+export const setRefreshToken = (token: string | null): void => {
+  if (typeof window === 'undefined') return;
+  if (token) {
+    lsSet(APP_REFRESH_TOKEN_KEY, token);
+    lsSet(NASVEN_REFRESH_TOKEN_KEY, token);
+  } else {
+    lsRemove(APP_REFRESH_TOKEN_KEY);
+    lsRemove(NASVEN_REFRESH_TOKEN_KEY);
+    clearLegacyCookie(NASVEN_REFRESH_TOKEN_KEY);
+  }
+};
+
+export const getIdToken = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  return lsGet(APP_ID_TOKEN_KEY);
+};
+
+export const setIdToken = (token: string | null): void => {
+  if (typeof window === 'undefined') return;
+  if (token) lsSet(APP_ID_TOKEN_KEY, token);
+  else lsRemove(APP_ID_TOKEN_KEY);
+};
+
+export const getStoredUser = <T>(): T | null => {
+  if (typeof window === 'undefined') return null;
+  const raw = lsGet(USER_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+};
+
+export const setStoredUser = <T>(user: T | null) => {
+  if (typeof window === 'undefined') return;
+  if (user) lsSet(USER_KEY, JSON.stringify(user));
+  else lsRemove(USER_KEY);
+};
+
+export const AUTH_EVENT = 'nasven_auth_event';
+
+function announceAuthChange(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(AUTH_EVENT));
+  }
+}
+
+export const clearAuthStateSilent = () => {
+  setAccessToken(null);
+  setRefreshToken(null);
+  setIdToken(null);
+  if (typeof window !== 'undefined') lsRemove('nasven_id_token');
+  setStoredUser(null);
+};
+
+export const clearAuthState = () => {
+  clearAuthStateSilent();
+  announceAuthChange();
+};
+
+// ---------------------------------------------------------------------------
+// Central session-expiry signal (same contract as astrology)
+// ---------------------------------------------------------------------------
+export const SESSION_EXPIRED_EVENT = 'nasven_session_expired';
+
+export function notifySessionExpired(returnTo?: string): void {
+  if (typeof window === 'undefined') return;
+  const target = returnTo || `${window.location.pathname}${window.location.search}`;
+  window.dispatchEvent(
+    new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { returnTo: target } })
+  );
+}
+
+/**
+ * Login/register/password-recovery live on account.nasven.com; this app only
+ * consumes the SSO session. Builds the local /login handoff with a safe
+ * same-origin return path (never back to an auth screen).
+ */
+function safeNextPath(next?: string | null): string | null {
+  if (!next || !next.startsWith('/') || next.startsWith('//')) return null;
+  if (
+    next === '/login' || next.startsWith('/login?') || next.startsWith('/login/') ||
+    next === '/register' || next.startsWith('/register?') || next.startsWith('/register/') ||
+    next === '/forgot-password' || next.startsWith('/forgot-password?') || next.startsWith('/forgot-password/') ||
+    next.startsWith('/auth/callback')
+  ) {
+    return null;
+  }
+  return next;
+}
+
+export function getAccountOrigin(): string {
+  const override = process.env.NEXT_PUBLIC_ACCOUNT_ORIGIN?.replace(/\/+$/, '');
+  if (override) return override;
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') return 'http://localhost:3108';
+  }
+  return 'https://account.nasven.com';
+}
+
+export function buildLoginUrl(returnTo?: string, reason?: string): string {
+  const params = new URLSearchParams();
+  const next = safeNextPath(returnTo);
+  if (next) params.set('next', next);
+  if (reason) params.set('reason', reason);
+  const query = params.toString();
+  return `/login${query ? `?${query}` : ''}`;
+}
+
+// ---------------------------------------------------------------------------
+// Central user normalization
+// ---------------------------------------------------------------------------
+/**
+ * Central /auth/me and the vartalekh /profile may each wrap the user
+ * differently ({user}, bare object, snake/camel flags). Normalize once so
+ * dashboard pages can rely on `isSuperAdmin` and a display `role`.
+ * Admin = central superadmin only; Artist comes from the vartalekh profile
+ * role/artist_status; any other logged-in user is an author ("Editor").
+ */
+export function normalizeAuthUser(raw: unknown): AuthUser {
+  const src: Record<string, unknown> =
+    raw && typeof raw === 'object' && 'user' in (raw as Record<string, unknown>) &&
+    (raw as Record<string, unknown>).user && typeof (raw as Record<string, unknown>).user === 'object'
+      ? ((raw as Record<string, unknown>).user as Record<string, unknown>)
+      : ((raw as Record<string, unknown>) || {});
+
+  const isSuperAdmin = Boolean(
+    src.isSuperAdmin ?? src.is_superadmin ?? src.isAdminSuper ?? src.is_admin_super ?? false
+  );
+  const profileRole = typeof src.role === 'string' ? src.role : undefined;
+  const artistStatus = (src.artist_status as string | null | undefined) ?? null;
+  const role = isSuperAdmin
+    ? 'Admin'
+    : profileRole || (artistStatus ? 'Artist' : 'Editor');
+
+  return {
+    ...(src as AuthUser),
+    id: String(src.id || ''),
+    name: String(src.name || ''),
+    email: String(src.email || ''),
+    username: (src.username as string | null) ?? null,
+    phone: (src.phone as string | null) ?? null,
+    role,
+    isSuperAdmin,
+    is_superadmin: isSuperAdmin,
+    artist_status: artistStatus,
+    account_status: (src.account_status as string | null) ?? null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Request wrapper: vartalekhFetch / coreFetch
+//
+// Returns a real Response whose JSON body is the *unwrapped* payload when the
+// gateway envelope {success, data} is used, so pages keep their source
+// parsing (res.ok / res.json() / res.text()). Error envelopes are reshaped to
+// the source API's {error: "<message string>", code} form. Plain (non-
+// envelope) backend responses pass through untouched either way.
+// Both backend error shapes are handled: the vartalekh module returns raw
+// {error: "<string>"} bodies, while central authMiddleware 401s arrive in
+// the core envelope {success:false, error:{code,message}} — dispatch()
+// refreshes/retries on the 401 status, then unwrap reshapes the body.
+// ---------------------------------------------------------------------------
+export async function fetchWithTimeout(
+  input: string,
+  init: RequestInit = {},
+  timeoutMs = 20000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const callerSignal = init.signal;
+  const onCallerAbort = () => controller.abort();
+  if (callerSignal) {
+    if (callerSignal.aborted) controller.abort();
+    else callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+  }
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+    if (callerSignal) callerSignal.removeEventListener('abort', onCallerAbort);
+  }
+}
+
+function buildUrl(baseUrl: string, path: string): string {
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  return `${baseUrl}${cleanPath}`;
+}
+
+function withAuthHeader(init: RequestInit): Record<string, string> {
+  const headers = new Headers(init.headers || undefined);
+  const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData;
+  if (!isFormData && typeof init.body === 'string' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (!headers.has('Accept')) headers.set('Accept', 'application/json');
+  const token = getAccessToken();
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  const out: Record<string, string> = {};
+  headers.forEach((value, key) => {
+    out[key] = value;
+  });
+  return out;
+}
+
+async function unwrapEnvelope(res: Response): Promise<Response> {
+  const text = await res.text().catch(() => '');
+  if (!text) {
+    return res.status === 204 || res.status === 304
+      ? new Response(null, { status: res.status })
+      : new Response('', { status: res.status, headers: { 'Content-Type': 'application/json' } });
+  }
+  try {
+    const json = JSON.parse(text);
+    if (json && typeof json === 'object' && 'success' in json) {
+      if (json.success === true && 'data' in json) {
+        return new Response(JSON.stringify(json.data), {
+          status: res.status,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (json.success === false) {
+        const message =
+          (typeof json.error?.message === 'string' && json.error.message) ||
+          (typeof json.error === 'string' && json.error) ||
+          json.message ||
+          'Request failed';
+        const code = json.error?.code || json.code || 'REQUEST_FAILED';
+        return new Response(JSON.stringify({ error: message, message, code }), {
+          status: res.status,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+    }
+  } catch {
+    /* plain text/HTML body: pass through below */
+  }
+  return new Response(text, {
+    status: res.status,
+    headers: { 'Content-Type': res.headers.get('content-type') || 'application/json' },
+  });
+}
+
+let refreshPromise: Promise<string | null> | null = null;
+let refreshWasRejected = false;
+
+export function wasRefreshRejected(): boolean {
+  return refreshWasRejected;
+}
+
+export async function refreshAuthSession(): Promise<string | null> {
+  if (refreshPromise) return refreshPromise;
+
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) {
+    if (getRefreshToken()) return refreshAuthSession();
+    refreshWasRejected = true;
+    clearAuthState();
+    return null;
+  }
+
+  refreshPromise = (async () => {
+    refreshWasRejected = false;
+    try {
+      const res = await fetchWithTimeout(`${getCoreApiBaseUrl()}/oauth/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          grant_type: 'refresh_token',
+          client_id: OIDC_CLIENT_ID,
+          refresh_token: refreshToken,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.access_token) {
+        if (getRefreshToken() !== refreshToken) return null;
+        const newAccessToken = String(json.access_token);
+        setAccessToken(newAccessToken);
+        if (json.refresh_token) setRefreshToken(String(json.refresh_token));
+        if (json.id_token) setIdToken(String(json.id_token));
+        return newAccessToken;
+      }
+
+      const definitive = res.status === 400 || res.status === 401;
+      if (!definitive) {
+        // 5xx / HTML body / timeout: gateway unwell, not a dead session.
+        return null;
+      }
+      refreshWasRejected = true;
+      if (getRefreshToken() === refreshToken) clearAuthState();
+      return null;
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
+async function dispatch(
+  baseUrl: string,
+  path: string,
+  init: RequestInit,
+  retried = false
+): Promise<Response> {
+  const tokenBefore = getAccessToken();
+  const res = await fetchWithTimeout(buildUrl(baseUrl, path), {
+    ...init,
+    headers: withAuthHeader(init),
+  });
+
+  if (res.status === 401 && !retried && tokenBefore) {
+    const refreshed = await refreshAuthSession();
+    if (refreshed) {
+      return dispatch(baseUrl, path, init, true);
+    }
+    if (wasRefreshRejected() && (getAccessToken() === null || getAccessToken() === tokenBefore)) {
+      clearAuthState();
+      notifySessionExpired();
+    }
+  }
+
+  return unwrapEnvelope(res);
+}
+
+/** Calls /api/v1/vartalekh<path> on the central gateway. Bearer is attached automatically when signed in. */
+export function vartalekhFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  return dispatch(getVartalekhApiBaseUrl(), path, init);
+}
+
+/** Calls /api/v1<path> on the central gateway (auth, storage, ...). */
+export function coreFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  return dispatch(getCoreApiBaseUrl(), path, init);
+}
+
+/**
+ * Uploads a cover image via the existing central storage endpoint
+ * POST /api/v1/storage/upload (multipart field `file`, `isPublic=true`).
+ * Returns the stored image URL (data.url from the storage envelope).
+ */
+export async function storageUpload(file: File): Promise<string> {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('isPublic', 'true');
+
+  const res = await coreFetch('/storage/upload', { method: 'POST', body: formData });
+  const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!res.ok) {
+    const message =
+      (typeof data?.error === 'string' && data.error) ||
+      (typeof data?.message === 'string' && data.message) ||
+      `Upload failed (${res.status})`;
+    throw new Error(message);
+  }
+  const url =
+    (typeof data?.url === 'string' && data.url) ||
+    (typeof data?.proxyUrl === 'string' && data.proxyUrl) ||
+    (typeof data?.proxy_url === 'string' && data.proxy_url) ||
+    (data?.id ? `/api/v1/storage/public/${String(data.id)}` : null);
+  if (!url) throw new Error('Upload response did not include an image URL.');
+  return url;
+}

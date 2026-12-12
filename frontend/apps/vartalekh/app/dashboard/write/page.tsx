@@ -1,0 +1,679 @@
+"use client";
+import { vartalekhFetch, buildLoginUrl, storageUpload } from '@/lib/api-client';
+import { fetchMeResponse } from '@/lib/auth';
+
+import { Suspense, useState, useEffect, useRef, useCallback } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import Image from 'next/image';
+import Link from 'next/link';
+import dynamic from 'next/dynamic';
+import { Sparkles, Send, LayoutDashboard, LogOut, FileText, Loader2, Image as ImageIcon, Upload, Wand2, X as CloseIcon } from 'lucide-react';
+import 'react-quill/dist/quill.snow.css';
+
+const ReactQuill = dynamic(() => import('react-quill'), { ssr: false });
+
+import DashboardSidebar from '@/components/DashboardSidebar';
+import { slugify } from '@/lib/utils';
+
+
+export default function WriteDashboard() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-gray-500">Loading editor...</div>}>
+      <WriteDashboardClient />
+    </Suspense>
+  );
+}
+
+function WriteDashboardClient() {
+  const [title, setTitle] = useState('');
+  const [slug, setSlug] = useState('');
+  const [content, setContent] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [categories, setCategories] = useState<any[]>([]);
+  const [message, setMessage] = useState('');
+  const [user, setUser] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  
+  // AI State
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [showAiModal, setShowAiModal] = useState(false);
+  
+  // Image State
+  const [coverImageUrl, setCoverImageUrl] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
+  const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  
+  // SEO & FAQ State
+  const [seoScore, setSeoScore] = useState(0);
+  const [metaData, setMetaData] = useState<any>({ title: '', description: '', keywords: '' });
+  const [faqs, setFaqs] = useState<any[]>([]);
+  const [isOptimizing, setIsOptimizing] = useState(false);
+  
+  // Save State
+  const [postId, setPostId] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [lastSaved, setLastSaved] = useState<Date | null>(null);
+
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryId = searchParams.get('id');
+
+  // For debounced auto-save
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    
+    const fetchData = async () => {
+      try {
+        const userRes = await fetchMeResponse();
+        if (userRes.ok) {
+          const userData = await userRes.json();
+          setUser(userData);
+        } else {
+          router.push(buildLoginUrl(window.location.pathname));
+          return;
+        }
+
+        const catRes = await vartalekhFetch('/categories');
+        if (catRes.ok) {
+          const catData = await catRes.json();
+          setCategories(catData);
+        }
+
+        // Fetch Post Data if editing
+        if (queryId) {
+          setPostId(queryId);
+          const postRes = await vartalekhFetch(`/posts/${queryId}`, {
+            headers: {}
+          });
+          if (postRes.ok) {
+            const post = await postRes.json();
+            setTitle(post.title);
+            setSlug(post.slug);
+            setContent(post.content);
+            setCategoryId(post.category_id);
+            setCoverImageUrl(post.cover_image_url || '');
+            setSeoScore(post.seo_score || 0);
+            if (post.meta_data) { try { setMetaData(typeof post.meta_data === 'string' ? JSON.parse(post.meta_data) : post.meta_data); } catch {} }
+            if (post.faqs) { try { setFaqs(typeof post.faqs === 'string' ? JSON.parse(post.faqs) : post.faqs); } catch {} }
+          }
+        }
+      } catch (e) {
+        // Silent catch
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [queryId, router]);
+
+
+  const autoSave = useCallback(async (currentData: any) => {
+    if (!currentData.title && !currentData.content) return;
+    setIsSaving(true);
+
+    try {
+      if (postId) {
+        // Update existing post. Status is intentionally omitted: autosave
+        // must never change publication state (backend treats a missing
+        // status as unchanged). Status changes happen only through the
+        // explicit Submit/Publish button.
+        await vartalekhFetch(`/posts/${postId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(currentData)
+        });
+      } else {
+        // Create initial draft
+        const res = await vartalekhFetch('/posts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...currentData, status: 'Draft' })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          // We need the ID back from POST if we want to continue updating it
+          // Updating the POST route to return ID might be needed if it doesn't
+          const createdId = data.id || data.post?.id; if (createdId) setPostId(createdId);
+        }
+      }
+      setLastSaved(new Date());
+    } catch (e) {
+      console.error("Auto-save failed", e);
+    } finally {
+      setIsSaving(false);
+    }
+  }, [postId]);
+
+  useEffect(() => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    
+    timerRef.current = setTimeout(() => {
+      if (title || content) {
+        autoSave({ 
+          title, slug, content, 
+          category_id: categoryId, 
+          cover_image_url: coverImageUrl,
+          seo_score: seoScore,
+          meta_data: JSON.stringify(metaData),
+          faqs: JSON.stringify(faqs)
+        });
+      }
+    }, 3000); // 3 second debounce
+
+    return () => { if (timerRef.current) clearTimeout(timerRef.current); };
+  }, [title, slug, content, categoryId, coverImageUrl, seoScore, metaData, faqs, autoSave]);
+
+  const handleGenerateAI = async () => {
+    if (!aiPrompt) return;
+    setIsGenerating(true);
+    
+    try {
+      const res = await vartalekhFetch('/ai/generate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ prompt: aiPrompt })
+      });
+      
+      if (res.ok) {
+        const rawText = await res.text();
+        try {
+          const data = JSON.parse(rawText);
+          if (data.title) setTitle(data.title);
+          if (data.slug) setSlug(data.slug);
+          if (data.content) setContent(data.content);
+          
+          if (data.category) {
+            const match = categories.find(c => c.name.toLowerCase().includes(data.category.toLowerCase()));
+            if (match) {
+              setCategoryId(match.id);
+            } else if (categories.length > 0) {
+              // Fallback to first category if AI suggests something non-existent
+              setCategoryId(categories[0].id);
+            }
+          } else if (categories.length > 0 && !categoryId) {
+            setCategoryId(categories[0].id);
+          }
+          setShowAiModal(false);
+          setAiPrompt('');
+        } catch (parseError) {
+          alert("The AI returned content in an unexpected format. Please try again or refine your prompt.");
+        }
+      } else {
+        // 501 {error:'AI_NOT_AVAILABLE'} when no provider is configured:
+        // show a graceful message, never crash the editor.
+        await res.text().catch(() => '');
+        alert("AI लेख अभी उपलब्ध नहीं है। कृपया बाद में पुनः प्रयास करें या स्वयं लिखें।");
+      }
+    } catch (error) {
+      alert("AI लेख अभी उपलब्ध नहीं है। कृपया बाद में पुनः प्रयास करें या स्वयं लिखें।");
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploading(true);
+    try {
+      // Central storage: POST /api/v1/storage/upload (multipart `file`).
+      const url = await storageUpload(file);
+      setCoverImageUrl(url);
+    } catch (error) {
+      alert(error instanceof Error ? `अपलोड विफल: ${error.message}` : "इमेज अपलोड में त्रुटि हुई।");
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleGenerateImage = async () => {
+    if (!title) {
+      alert("Please enter a title first to generate a relevant image.");
+      return;
+    }
+
+    setIsGeneratingImage(true);
+
+    try {
+      const res = await vartalekhFetch('/ai/image-generate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ prompt: `Professional editorial cover image for an article titled: ${title}. High quality, realistic, journalistic style.` })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setCoverImageUrl(data.url);
+      } else {
+        // Backend returns 501 when AI image generation is unavailable:
+        // tell the author instead of crashing the editor.
+        await res.text().catch(() => '');
+        setMessage('AI इमेज अभी उपलब्ध नहीं है। कृपया मैन्युअल रूप से अपलोड करें।');
+      }
+    } catch (error) {
+      setMessage('AI इमेज अभी उपलब्ध नहीं है। कृपया मैन्युअल रूप से अपलोड करें।');
+    } finally {
+      setIsGeneratingImage(false);
+    }
+  };
+
+  const handleOptimizeSEO = async () => {
+    if (!content) return;
+    setIsOptimizing(true);
+    try {
+      const res = await vartalekhFetch('/ai/optimize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, content, type: 'seo' })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSeoScore(data.score || 85);
+        setMetaData({
+          title: data.metaTitle || title,
+          description: data.metaDescription || '',
+          keywords: data.keywords || ''
+        });
+      } else {
+        // 501 AI_NOT_AVAILABLE: graceful message, editor stays usable.
+        await res.text().catch(() => '');
+        setMessage('AI SEO विश्लेषण अभी उपलब्ध नहीं है।');
+      }
+    } catch (e) { setMessage('AI SEO विश्लेषण अभी उपलब्ध नहीं है।'); } finally { setIsOptimizing(false); }
+  };
+
+  const handleGenerateFAQs = async () => {
+    if (!content) return;
+    setIsOptimizing(true);
+    try {
+      const res = await vartalekhFetch('/ai/optimize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, content, type: 'faqs' })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setFaqs(data.faqs || []);
+      } else {
+        await res.text().catch(() => '');
+        setMessage('AI FAQ अभी उपलब्ध नहीं है।');
+      }
+    } catch (e) { setMessage('AI FAQ अभी उपलब्ध नहीं है।'); } finally { setIsOptimizing(false); }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMessage('Submitting...');
+    
+    try {
+      const url = postId ? `/posts/${postId}` : '/posts';
+      const method = postId ? 'PUT' : 'POST';
+
+      const res = await vartalekhFetch(url, {
+        method: method,
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ 
+          title, slug, content, 
+          category_id: categoryId, 
+          cover_image_url: coverImageUrl,
+          seo_score: seoScore,
+          meta_data: JSON.stringify(metaData),
+          faqs: JSON.stringify(faqs),
+          // Backend also coerces non-admin submissions to Pending Review.
+          status: user?.isSuperAdmin ? 'Published' : 'Pending Review'
+        })
+      });
+      
+      if (res.ok) {
+        const resultData: any = await res.json().catch(() => null);
+        const resultStatus = resultData?.status || resultData?.post?.status;
+        if (resultStatus === 'Pending Review') {
+          setMessage('पोस्ट समीक्षा के लिए भेजी गई है। Admin के approve करने तक यह Pending Review रहेगी। Redirecting...');
+        } else if (resultStatus === 'Published') {
+          setMessage('Post published successfully! Redirecting...');
+        } else if (user?.isSuperAdmin) {
+          setMessage('Post published successfully! Redirecting...');
+        } else {
+          setMessage('पोस्ट समीक्षा के लिए भेजी गई है। Admin के approve करने तक यह Pending Review रहेगी। Redirecting...');
+        }
+        
+        // Clear state
+        setTitle(''); setSlug(''); setContent(''); setCategoryId('');
+        setPostId(null);
+        
+        // Redirect after short delay
+        setTimeout(() => {
+          router.push('/dashboard/posts');
+        }, 1500);
+      } else {
+        const text = await res.text();
+        let errorMsg = 'Submission failed.';
+        try {
+          const errData = JSON.parse(text);
+          errorMsg = errData.error || errorMsg;
+        } catch(e) {
+          errorMsg = text;
+        }
+        setMessage(`Error: ${errorMsg}`);
+      }
+    } catch (error) {
+      setMessage('An unexpected error occurred during submission.');
+    }
+  };
+
+  if (loading) return <div className="min-h-screen bg-gray-50 flex items-center justify-center font-semibold text-gray-500">Initializing Workspace...</div>;
+
+  return (
+    <div className="min-h-screen flex flex-col md:flex-row bg-gray-50 text-gray-900 font-sans selection:bg-purple-200">
+      <DashboardSidebar user={user} />
+
+      {/* Main Content */}
+      <main className="flex-1 flex flex-col h-screen overflow-hidden">
+        <header className="h-16 border-b border-gray-200 flex items-center justify-between px-8 bg-white/80 backdrop-blur-md">
+          <div className="flex items-center gap-4">
+            <h2 className="text-sm font-bold tracking-tight text-gray-800">Editorial Workspace</h2>
+            {isSaving && (
+              <span className="flex items-center gap-1.5 text-[10px] bg-amber-50 text-amber-600 px-2 py-0.5 rounded-full font-bold animate-pulse">
+                <Loader2 size={10} className="animate-spin" />
+                Auto-saving...
+              </span>
+            )}
+            {!isSaving && lastSaved && (
+              <span className="text-[10px] text-gray-400 font-medium italic">
+                Saved at {lastSaved.toLocaleTimeString()}
+              </span>
+            )}
+          </div>
+          <Link href="/" className="text-sm font-semibold text-purple-600 hover:text-purple-800 transition-colors">View Live Site &rarr;</Link>
+        </header>
+
+        <div className="flex-1 overflow-y-auto p-8 md:p-12">
+          <div className="max-w-4xl mx-auto">
+            <div className="flex items-center justify-between mb-8 border-b border-gray-200 pb-4">
+              <div>
+                <h3 className="text-3xl font-bold tracking-tight font-space">Draft Editor</h3>
+              </div>
+              <button 
+                onClick={() => setShowAiModal(true)}
+                className="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition-colors shadow-sm hover:shadow-md"
+              >
+                <Sparkles size={16} />
+                Generate with AI
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-8 bg-white p-8 rounded-2xl border border-gray-100 shadow-sm">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-gray-700">Article Title</label>
+                  <input 
+                    required 
+                    type="text" 
+                    value={title} 
+                    onChange={e => {
+                      setTitle(e.target.value);
+                      if (!slug) setSlug(slugify(e.target.value));
+                    }} 
+                    className="w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-medium sm:text-sm"
+                    placeholder="Enter Title..."
+                  />
+                </div>
+                
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-gray-700">URL Slug</label>
+                  <input 
+                    required 
+                    type="text" 
+                    value={slug} 
+                    onChange={e => setSlug(e.target.value)} 
+                    className="w-full bg-gray-50 border border-gray-300 rounded-xl px-4 py-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-mono text-sm"
+                    placeholder="article-url-slug"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-gray-700">Category</label>
+                <select 
+                  required 
+                  value={categoryId} 
+                  onChange={e => setCategoryId(e.target.value)} 
+                  className="w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-medium text-sm"
+                >
+                  <option value="" disabled>Select Category</option>
+                  {categories.map(cat => (
+                    <option key={cat.id} value={cat.id}>{cat.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Featured Image Section */}
+              <div className="space-y-4">
+                <label className="text-sm font-semibold text-gray-700 block">Featured Cover Image</label>
+                
+                {coverImageUrl ? (
+                  <div className="relative rounded-2xl overflow-hidden border border-gray-200 group aspect-video bg-gray-100">
+                    <Image src={coverImageUrl} alt="Cover Preview" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" unoptimized />
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
+                      <button 
+                        type="button"
+                        onClick={() => setCoverImageUrl('')}
+                        className="bg-red-500 text-white p-2 rounded-full hover:bg-red-600 transition-colors"
+                      >
+                        <CloseIcon size={20} />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <label className="flex flex-col items-center justify-center gap-3 p-8 border-2 border-dashed border-gray-200 rounded-2xl hover:border-purple-400 hover:bg-purple-50/30 transition-all cursor-pointer group">
+                      <div className="p-3 bg-gray-50 rounded-xl text-gray-400 group-hover:text-purple-600 group-hover:bg-purple-50 transition-colors">
+                        {isUploading ? <Loader2 className="animate-spin" size={24} /> : <Upload size={24} />}
+                      </div>
+                      <div className="text-center">
+                        <p className="text-sm font-bold text-gray-700">Upload Manually</p>
+                        <p className="text-xs text-gray-400 mt-1">PNG, JPG up to 5MB</p>
+                      </div>
+                      <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} disabled={isUploading || isGeneratingImage} />
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={handleGenerateImage}
+                      disabled={isUploading || isGeneratingImage || !title}
+                      className="flex flex-col items-center justify-center gap-3 p-8 border-2 border-dashed border-gray-200 rounded-2xl hover:border-indigo-400 hover:bg-indigo-50/30 transition-all group disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <div className="p-3 bg-gray-50 rounded-xl text-gray-400 group-hover:text-indigo-600 group-hover:bg-indigo-50 transition-colors">
+                        {isGeneratingImage ? <Loader2 className="animate-spin" size={24} /> : <Wand2 size={24} />}
+                      </div>
+                      <div className="text-center">
+                        <p className="text-sm font-bold text-gray-700 text-left">Magic Generate</p>
+                        <p className="text-xs text-gray-400 mt-1">AI-powered illustration</p>
+                      </div>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-gray-700 flex justify-between">
+                  <span>Content Body</span>
+                </label>
+                <div className="bg-white text-gray-900 border border-gray-300 rounded-xl overflow-hidden">
+                  <ReactQuill 
+                    theme="snow" 
+                    value={content} 
+                    onChange={setContent} 
+                    className="h-96 font-medium"
+                    modules={{
+                      toolbar: [
+                        [{ 'header': [1, 2, 3, false] }],
+                        ['bold', 'italic', 'underline', 'strike', 'blockquote'],
+                        [{'list': 'ordered'}, {'list': 'bullet'}],
+                        ['link', 'image'],
+                        ['clean']
+                      ],
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* SEO & FAQ Enhanced Section */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-8 border-t border-gray-100">
+                {/* SEO Optimization */}
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-sm font-bold text-gray-800 flex items-center gap-2">
+                      <Sparkles size={16} className="text-amber-500" />
+                      SEO Analysis
+                    </h4>
+                    <button 
+                      type="button"
+                      onClick={handleOptimizeSEO}
+                      disabled={isOptimizing || !content}
+                      className="text-[10px] font-bold text-purple-600 hover:text-purple-800 uppercase tracking-widest disabled:opacity-50"
+                    >
+                      {isOptimizing ? 'Analyzing...' : 'Auto-Optimize'}
+                    </button>
+                  </div>
+
+                  <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100 space-y-4">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">SEO Score</span>
+                      <span className={`text-lg font-black ${seoScore > 80 ? 'text-green-600' : seoScore > 50 ? 'text-amber-600' : 'text-red-500'}`}>
+                        {seoScore}%
+                      </span>
+                    </div>
+                    <div className="w-full bg-gray-200 h-2 rounded-full overflow-hidden">
+                      <div className="bg-purple-600 h-full transition-all duration-1000" style={{ width: `${seoScore}%` }}></div>
+                    </div>
+
+                    <div className="space-y-3 pt-2">
+                      <div className="space-y-1">
+                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Meta Title</span>
+                        <input 
+                          type="text" 
+                          value={metaData.title}
+                          onChange={e => setMetaData({...metaData, title: e.target.value})}
+                          placeholder="Optimized meta title..."
+                          className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2 text-xs font-medium focus:ring-1 focus:ring-purple-500 outline-none"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Meta Description</span>
+                        <textarea 
+                          rows={2}
+                          value={metaData.description}
+                          onChange={e => setMetaData({...metaData, description: e.target.value})}
+                          placeholder="SEO meta description..."
+                          className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2 text-xs font-medium focus:ring-1 focus:ring-purple-500 outline-none resize-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* FAQ Generation */}
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-sm font-bold text-gray-800 flex items-center gap-2">
+                      <FileText size={16} className="text-blue-500" />
+                      Article FAQs
+                    </h4>
+                    <button 
+                      type="button"
+                      onClick={handleGenerateFAQs}
+                      disabled={isOptimizing || !content}
+                      className="text-[10px] font-bold text-purple-600 hover:text-purple-800 uppercase tracking-widest disabled:opacity-50"
+                    >
+                      {isOptimizing ? 'Generating...' : 'Auto-Generate'}
+                    </button>
+                  </div>
+
+                  <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100 space-y-4 min-h-[200px]">
+                    {faqs.length > 0 ? (
+                      <div className="space-y-4">
+                        {faqs.map((faq, idx) => (
+                          <div key={idx} className="bg-white p-3 rounded-xl border border-gray-100 shadow-sm">
+                            <p className="text-[11px] font-bold text-gray-900 mb-1">Q: {faq.question}</p>
+                            <p className="text-[10px] text-gray-500 leading-relaxed italic">{faq.answer}</p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center py-8 text-center text-gray-400">
+                        <p className="text-[10px] font-bold uppercase tracking-widest mb-2">No FAQs Yet</p>
+                        <p className="text-[9px] leading-relaxed">Click auto-generate to create structured FAQs from your content.</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-12">
+                <button 
+                  type="submit" 
+                  className="w-full flex items-center justify-center gap-2 bg-gray-900 text-white py-3 px-4 rounded-xl hover:bg-purple-600 font-bold text-sm transition-colors shadow-sm hover:shadow-md"
+                >
+                  <Send size={18} />
+                  {user?.isSuperAdmin ? 'Publish Now' : 'Submit for Review'}
+                </button>
+              </div>
+            </form>
+            
+            {message && (
+              <div className={`mt-8 p-4 rounded-xl text-sm font-medium border ${message.includes('Error') ? 'bg-red-50 text-red-800 border-red-200' : 'bg-green-50 text-green-800 border-green-200'}`}>
+                <p className="text-center">{message}</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+
+      {/* AI Modal */}
+      {showAiModal && (
+        <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden border border-gray-100">
+            <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+              <h3 className="text-xl font-bold tracking-tight font-space flex items-center gap-2 text-gray-900">
+                <Sparkles className="text-purple-600" />
+                VartaAI <span className="text-[10px] bg-purple-100 text-purple-600 px-2 py-0.5 rounded-full uppercase tracking-widest font-black">Hindi Editorial Grade</span>
+              </h3>
+              <button onClick={() => setShowAiModal(false)} className="text-gray-400 hover:text-gray-600 transition-colors">
+                ✕
+              </button>
+            </div>
+            <div className="p-8 space-y-6">
+              <p className="text-sm font-medium text-gray-500">Describe the Hindi article you want to write. Our AI will generate a professional-grade, long-form draft with automated titles and SEO slugs.</p>
+              <textarea 
+                rows={5}
+                value={aiPrompt}
+                onChange={e => setAiPrompt(e.target.value)}
+                placeholder="उदाहण: आधुनिक जीवनशैली में आयुर्वेद के लाभों पर एक विस्‍तृत लेख लिखें..."
+                className="w-full bg-gray-50 border border-gray-300 rounded-xl px-4 py-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors resize-none font-medium sm:text-sm"
+              />
+              <button 
+                onClick={handleGenerateAI}
+                disabled={isGenerating || !aiPrompt}
+                className="w-full flex items-center justify-center gap-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white py-3 px-4 rounded-xl font-bold text-sm transition-colors shadow-sm"
+              >
+                {isGenerating ? <Loader2 className="animate-spin" size={18} /> : <Sparkles size={18} />}
+                {isGenerating ? 'GENERATING DRAFT...' : 'GENERATE CONTENT'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

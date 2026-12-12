@@ -179,7 +179,6 @@ export const env = {
   R2_BUCKET: (process.env.R2_BUCKET || 'nasven-media').trim(),
   R2_ENDPOINT: (process.env.R2_ENDPOINT || '').trim(),
   R2_PUBLIC_BASE_URL: (process.env.R2_PUBLIC_BASE_URL || '').trim(),
-
   // Sovereign Hosting Panel (dynamic domains, origin certificates, Caddy sync)
   PANEL_STAGING_DIR:
     process.env.PANEL_STAGING_DIR ||
@@ -187,7 +186,6 @@ export const env = {
   PANEL_HELPER_PATH: process.env.PANEL_HELPER_PATH || '/usr/local/sbin/nasven-caddy-apply',
   PANEL_STATUS_FILE:
     process.env.PANEL_STATUS_FILE || '/var/nasven/panel/status.json',
-
   // LiveKit WebRTC Configuration (In-House Dedicated VPS WebRTC Gateway)
   LIVEKIT_URL:
     process.env.LIVEKIT_URL ||
@@ -207,7 +205,6 @@ export const env = {
   SMTP_PASS: process.env.SMTP_PASS || '',
   SMTP_FROM_EMAIL: process.env.SMTP_FROM_EMAIL || 'info@navasanganakah.com',
   SMTP_FROM_NAME: 'NAVASANGANAKAH MULTIVENTURES (NASVEN)',
-
   // Login console & OpenID Connect (OIDC) provider settings
   ACCOUNT_LOGIN_URL:
     (process.env.ACCOUNT_LOGIN_URL || '').trim() ||
@@ -234,6 +231,8 @@ export const env = {
     ? process.env.ADMIN_ALLOWED_IPS.split(',').map((ip) => ip.trim()).filter(Boolean)
     : [],
   ADMIN_EMERGENCY_KEY: process.env.ADMIN_EMERGENCY_KEY || '',
+  // VartaLekh integration key (x-integration-key); empty = publish disabled (fail-closed).
+  get VARTALEKH_INTEGRATION_KEY(): string { return (process.env.VARTALEKH_INTEGRATION_KEY || '').trim(); },
 
   // Legacy Portal key compatibility (portal retired in D3)
   get PORTAL_ENCRYPTION_KEY(): string {

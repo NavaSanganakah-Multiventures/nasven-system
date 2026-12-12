@@ -36,7 +36,7 @@ export async function corsMiddleware(c: Context, next: Next) {
   c.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   c.header(
     'Access-Control-Allow-Headers',
-    'Content-Type, Authorization, x-api-key, x-org-id, x-client-version, Accept, X-Requested-With'
+    'Content-Type, Authorization, x-api-key, x-org-id, x-client-version, Accept, X-Requested-With, x-integration-key'
   );
   c.header('Access-Control-Expose-Headers', 'Content-Length, Content-Type, x-request-id');
   if (access.allowCredentials) {
@@ -77,7 +77,9 @@ function evaluateOrigin(origin: string, c: Context): CorsAccess {
         host === 'yagyaashram.com' ||
         host.endsWith('.yagyaashram.com') ||
         host === 'acharypdt.com' ||
-        host.endsWith('.acharypdt.com'))
+        host.endsWith('.acharypdt.com') ||
+        host === 'vartalekh.in' ||
+        host.endsWith('.vartalekh.in'))
     ) {
       return { permitted: true, allowCredentials: true };
     }

@@ -1,0 +1,195 @@
+/**
+ * NASVEN VartaLekh controller — public reads + authenticated author
+ * actions. Success bodies keep the source VartaLekh shapes (raw arrays,
+ * {message, ...}); errors are {error: string} like the source API.
+ * (Auth-middleware 401s keep the core-api envelope — see handover notes.)
+ */
+
+import { Context } from 'hono';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { VartalekhService } from './service';
+import { VartalekhProfileService } from './profile.service';
+import { VartalekhSiteService } from './site.service';
+import { VartalekhArtistService } from './artist.service';
+import { buildRobotsTxt, buildSitemapXml } from './seo';
+import { canManagePost, normalizeUsername, validateUsername } from './utils';
+import type { PostStatus } from './types';
+
+const fail = (c: Context, status: number, message: string) =>
+  c.json({ error: message }, status as ContentfulStatusCode);
+
+export class VartalekhController {
+  static async listPosts(c: Context) {
+    const rows = await VartalekhService.listPublicPosts({
+      categorySlug: c.req.query('category'),
+      search: c.req.query('search'),
+      pageRaw: c.req.query('page'),
+      limitRaw: c.req.query('limit'),
+    });
+    return c.json(rows);
+  }
+
+  static async getPost(c: Context) {
+    const user = c.get('user');
+    const viewer = user
+      ? { userId: String(user.userId), isSuperAdminVerified: await VartalekhService.resolveSuperAdmin(user) }
+      : null;
+    const post = await VartalekhService.getPostByIdOrSlug(c.req.param('idOrSlug') ?? '', viewer);
+    if (!post) return fail(c, 404, 'Post not found');
+    return c.json(post);
+  }
+
+  static async listCategories(c: Context) {
+    return c.json(await VartalekhService.listCategories());
+  }
+
+  static async getAuthor(c: Context) {
+    const result = await VartalekhProfileService.getAuthor(c.req.param('id') ?? '');
+    if (!result) return fail(c, 404, 'Author not found');
+    return c.json(result);
+  }
+
+  static async getNavigation(c: Context) {
+    return c.json(await VartalekhSiteService.listNavigation());
+  }
+
+  static async getSettings(c: Context) {
+    return c.json(await VartalekhSiteService.getPublicSettings());
+  }
+
+  static async getSitemap(c: Context) {
+    const { posts, categories, authors } = await VartalekhSiteService.getSitemapData();
+    const xml = buildSitemapXml(
+      posts.map((p) => ({
+        slug: String(p.slug ?? ''),
+        author_handle: (p.author_handle as string | null) ?? null,
+        category_slug: (p.category_slug as string | null) ?? null,
+        updated_at: (p.updated_at as string | null) ?? null,
+        published_at: (p.published_at as string | null) ?? null,
+      })),
+      categories,
+      authors
+    );
+    return c.body(xml, 200, { 'Content-Type': 'application/xml' });
+  }
+
+  static async getRobots(c: Context) {
+    return c.body(buildRobotsTxt(), 200, { 'Content-Type': 'text/plain' });
+  }
+
+  static async createPost(c: Context) {
+    const user = c.get('user');
+    const body = await c.req.json().catch(() => null);
+    if (!body?.title || !body?.content) return fail(c, 400, 'Missing required fields');
+    const isAdmin = await VartalekhService.resolveSuperAdmin(user);
+    const result = await VartalekhService.createPost(String(user.userId), body, isAdmin);
+    if (!result.ok || !result.data) return fail(c, result.status ?? 400, result.message || 'Could not create post');
+    await VartalekhService.logSystem('info', 'vartalekh.posts', `post.created:${String(result.data.id)}`);
+    return c.json(
+      {
+        message: 'Post created successfully',
+        id: result.data.id,
+        slug: result.data.slug,
+        status: result.data.status,
+      },
+      201
+    );
+  }
+
+  /** Shared ownership gate for PUT/DELETE post: owner or verified superadmin. */
+  private static async authorizePostAction(
+    c: Context,
+    id: string
+  ): Promise<{ author_id: string; status: PostStatus } | Response> {
+    const user = c.get('user');
+    const current = await VartalekhService.getPostAuthorAndStatus(id);
+    if (!current) {
+      return fail(c, 404, 'Post not found') as unknown as Response;
+    }
+    const isAdmin = await VartalekhService.resolveSuperAdmin(user);
+    if (!canManagePost({ userId: String(user.userId), isSuperAdminVerified: isAdmin }, current.author_id)) {
+      return fail(c, 403, 'Forbidden') as unknown as Response;
+    }
+    return current;
+  }
+
+  static async updatePost(c: Context) {
+    const id = c.req.param('id') ?? '';
+    const current = await VartalekhController.authorizePostAction(c, id);
+    if (current instanceof Response) return current;
+    const user = c.get('user');
+    const isAdmin = await VartalekhService.resolveSuperAdmin(user);
+    const body = await c.req.json().catch(() => null);
+    if (!body) return fail(c, 400, 'Invalid JSON payload');
+    const result = await VartalekhService.updatePost(id, body, current, isAdmin);
+    if (!result.ok) return fail(c, result.status ?? 400, result.message || 'Could not update post');
+    return c.json({ message: 'Post updated successfully', post: result.data ?? current });
+  }
+
+  static async deletePost(c: Context) {
+    const id = c.req.param('id') ?? '';
+    const current = await VartalekhController.authorizePostAction(c, id);
+    if (current instanceof Response) return current;
+    await VartalekhService.deletePost(id);
+    await VartalekhService.logSystem('info', 'vartalekh.posts', `post.deleted:${id}`);
+    return c.json({ message: 'Post deleted successfully' });
+  }
+
+  static async listDashboardPosts(c: Context) {
+    const user = c.get('user');
+    try {
+      const rows = await VartalekhService.listDashboardPosts({
+        userId: String(user.userId),
+        isAdmin: await VartalekhService.resolveSuperAdmin(user),
+        status: c.req.query('status'),
+        q: c.req.query('q'),
+      });
+      return c.json(rows);
+    } catch (err: any) {
+      if (err?.message === 'INVALID_STATUS_FILTER') return fail(c, 400, 'Invalid status filter');
+      throw err;
+    }
+  }
+
+  static async getProfile(c: Context) {
+    const merged = await VartalekhProfileService.getProfileMerged(String(c.get('user').userId));
+    if (!merged) return fail(c, 404, 'User not found');
+    return c.json(merged);
+  }
+
+  static async updateProfile(c: Context) {
+    const body = await c.req.json().catch(() => null);
+    if (!body) return fail(c, 400, 'Invalid JSON payload');
+    const input: { username?: string; bio?: string } = {};
+    if (body.username !== undefined) {
+      const normalized = normalizeUsername(String(body.username));
+      const problem = validateUsername(normalized);
+      if (problem) return fail(c, 400, problem);
+      input.username = normalized;
+    }
+    if (body.bio !== undefined) input.bio = body.bio === null ? '' : String(body.bio);
+    const result = await VartalekhProfileService.updateProfile(String(c.get('user').userId), input);
+    if (!result.ok || !result.data) return fail(c, result.status ?? 400, result.message || 'Could not update profile');
+    return c.json(result.data);
+  }
+
+  static async applyArtist(c: Context) {
+    const body = await c.req.json().catch(() => ({}));
+    await VartalekhArtistService.applyArtist(String(c.get('user').userId), {
+      bio: body?.bio ? String(body.bio) : undefined,
+      portfolio_links: body?.portfolio_links,
+      categories: body?.categories,
+    });
+    return c.json({ message: 'Artist application submitted.' });
+  }
+
+  static async artistSummary(c: Context) {
+    const summary = await VartalekhArtistService.getArtistSummary(String(c.get('user').userId));
+    if (!summary) return fail(c, 404, 'User not found');
+    return c.json(summary);
+  }
+
+  static async artistPosts(c: Context) {
+    return c.json(await VartalekhArtistService.getArtistPosts(String(c.get('user').userId)));
+  }
+}

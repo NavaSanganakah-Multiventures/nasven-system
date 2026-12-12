@@ -1,0 +1,117 @@
+'use client';
+
+// Central OIDC login: there is no local password/OTP form in this app.
+// Sign-in goes through account.nasven.com (Authorization Code + PKCE) and
+// returns to /auth/callback. A user who is already signed in is sent
+// straight to the dashboard (or the safe `next` return path).
+
+import { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { buildOidcEntryUrl } from '@/lib/oidc';
+import { useAuth } from '@/components/AuthProvider';
+
+function safeNext(raw: string | null): string {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/dashboard/overview';
+  if (
+    raw.startsWith('/login') ||
+    raw.startsWith('/register') ||
+    raw.startsWith('/forgot-password') ||
+    raw.startsWith('/auth/callback')
+  ) {
+    return '/dashboard/overview';
+  }
+  return raw;
+}
+
+function LoginInner() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { isLoggedIn, isAuthReady, isAuthChecking } = useAuth();
+  const [entryUrl, setEntryUrl] = useState('#');
+  const [registerUrl, setRegisterUrl] = useState('#');
+  const [forgotUrl, setForgotUrl] = useState('#');
+  const [busy, setBusy] = useState(false);
+  const next = safeNext(searchParams.get('next'));
+
+  useEffect(() => {
+    if (isAuthReady && !isAuthChecking && isLoggedIn) {
+      router.replace(next);
+    }
+  }, [isAuthReady, isAuthChecking, isLoggedIn, next, router]);
+
+  useEffect(() => {
+    let active = true;
+    buildOidcEntryUrl({ path: '/login', next, defaultNext: '/dashboard/overview' }).then((url) => {
+      if (active) setEntryUrl(url);
+    });
+    buildOidcEntryUrl({ path: '/register', next, defaultNext: '/dashboard/overview' }).then((url) => {
+      if (active) setRegisterUrl(url);
+    });
+    buildOidcEntryUrl({ path: '/forgot-password' }).then((url) => {
+      if (active) setForgotUrl(url);
+    });
+    return () => {
+      active = false;
+    };
+  }, [next]);
+
+  const go = (url: string) => {
+    setBusy(true);
+    window.location.href = url;
+  };
+
+  return (
+    <main className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 selection:bg-purple-200">
+      <div className="max-w-md w-full space-y-8 bg-white p-6 sm:p-10 rounded-2xl shadow-xl border border-gray-100 text-center">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900 font-space tracking-tight">
+            Varta<span className="text-purple-600">Lekh</span> में लॉगिन करें
+          </h1>
+          <p className="mt-2 text-sm text-gray-500">
+            NASVEN केंद्रीय खाते से सुरक्षित लॉगिन — लेख लिखना और डैशबोर्ड देखने के लिए।
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={busy || entryUrl === '#'}
+          onClick={() => go(entryUrl)}
+          className="w-full flex justify-center py-3 px-4 rounded-xl text-sm font-bold text-white bg-gray-900 hover:bg-purple-600 transition-colors disabled:opacity-50 shadow-sm"
+        >
+          {busy ? 'NASVEN सेवा पर भेजा जा रहा है…' : 'लॉगिन करें'}
+        </button>
+
+        <div className="space-y-2 text-sm">
+          <p className="text-gray-500">
+            नया खाता?{' '}
+            <button
+              type="button"
+              disabled={busy || registerUrl === '#'}
+              onClick={() => go(registerUrl)}
+              className="font-bold text-purple-600 hover:text-purple-800 disabled:opacity-50"
+            >
+              पंजीकरण करें
+            </button>
+          </p>
+          <p className="text-gray-500">
+            पासवर्ड भूल गए?{' '}
+            <a
+              href={forgotUrl}
+              className="font-bold text-purple-600 hover:text-purple-800"
+            >
+              पासवर्ड पुनः प्राप्त करें
+            </a>
+          </p>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginInner />
+    </Suspense>
+  );
+}
