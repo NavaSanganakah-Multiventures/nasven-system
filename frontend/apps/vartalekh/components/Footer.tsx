@@ -1,29 +1,25 @@
-"use client";
-import { vartalekhFetch } from '@/lib/api-client';
-
-import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { getNavigation, getSettings } from '@/lib/site-data';
 
-export default function Footer() {
-  const [settings, setSettings] = useState<any>(null);
-  const [navItems, setNavItems] = useState<any[]>([]);
-
-  useEffect(() => {
-    vartalekhFetch('/settings').then(res => res.json()).then(setSettings).catch(() => {});
-    vartalekhFetch('/navigation').then(res => res.json()).then(data => {
-      setNavItems(Array.isArray(data) ? data.filter((i: any) => i.location === 'footer') : []);
-    }).catch(() => {});
-  }, []);
+export default async function Footer() {
+  const [settings, navItems] = await Promise.all([getSettings(), getNavigation()]);
+  const footerItems = navItems.filter((i: any) => i.location === 'footer');
 
   let socialLinks: Record<string, string> = {};
   try {
-    socialLinks = settings?.social_links ? (typeof settings.social_links === 'string' ? JSON.parse(settings.social_links) : settings.social_links) : {};
-  } catch (e) {}
+    socialLinks = settings?.social_links
+      ? typeof settings.social_links === 'string'
+        ? JSON.parse(settings.social_links)
+        : settings.social_links
+      : {};
+  } catch {
+    socialLinks = {};
+  }
 
   return (
     <footer className="border-t border-gray-100 mt-20 py-16 bg-white overflow-hidden relative">
       <div className="absolute top-0 right-0 w-64 h-64 bg-purple-50 rounded-full blur-3xl opacity-50 -translate-y-1/2 translate-x-1/2"></div>
-      
+
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
         <div className="flex flex-col md:flex-row justify-between items-center md:items-start gap-12">
 
@@ -40,7 +36,7 @@ export default function Footer() {
             <div>
               <h3 className="font-bold text-gray-900 border-b-2 border-purple-600 inline-block mb-6 pb-1">Resources</h3>
               <ul className="space-y-3 text-sm text-gray-500 font-bold">
-                {navItems.map(item => (
+                {footerItems.map((item: any) => (
                   <li key={item.id}>
                     <Link href={item.url} className="hover:text-purple-600 transition-colors uppercase tracking-tight">{item.label}</Link>
                   </li>
@@ -65,7 +61,7 @@ export default function Footer() {
           </p>
           <div className="flex gap-6 text-sm font-bold text-gray-400">
             {socialLinks.twitter && <Link href={socialLinks.twitter} className="hover:text-purple-600 transition-colors uppercase tracking-widest">Twitter</Link>}
-            {socialLinks.facebook && <Link href={socialLinks.facebook} className="hover:text-blue-600 transition-colors uppercase tracking-widest">Facebook</Link>}
+            {socialLinks.facebook && <Link href={socialLinks.facebook} className="hover:text-purple-600 transition-colors uppercase tracking-widest">Facebook</Link>}
             {socialLinks.instagram && <Link href={socialLinks.instagram} className="hover:text-pink-600 transition-colors uppercase tracking-widest">Instagram</Link>}
           </div>
         </div>
