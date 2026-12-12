@@ -1,12 +1,14 @@
 "use client";
 import { vartalekhFetch, buildLoginUrl } from '@/lib/api-client';
 import { fetchMeResponse } from '@/lib/auth';
+import { DashboardSkeleton } from '@/components/Skeleton';
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
 import DashboardSidebar from '@/components/DashboardSidebar';
+import { useVartalekhStream } from '@/lib/useVartalekhStream';
 import { articleHref } from '@/lib/utils';
 import { Sparkles, Loader2 } from 'lucide-react';
 
@@ -64,6 +66,11 @@ export default function ManagePosts() {
     const id = window.setTimeout(() => { void fetchData(); }, 0);
     return () => window.clearTimeout(id);
   }, [fetchData]);
+
+  // Live: post created/updated/deleted elsewhere refreshes instantly.
+  useVartalekhStream((event) => {
+    if (event.type.startsWith('post.')) void fetchData();
+  });
 
   const handleAiFixSlug = async (postId: string) => {
     setFixingPostId(postId);
@@ -132,7 +139,7 @@ export default function ManagePosts() {
   };
 
 
-  if (loading) return <div className="min-h-screen bg-gray-50 flex items-center justify-center font-semibold text-gray-500">Initializing Workspace...</div>;
+  if (loading) return <DashboardSkeleton label="लेख लोड हो रहे हैं…" />;
 
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900 font-sans selection:bg-purple-200 flex flex-col md:flex-row">

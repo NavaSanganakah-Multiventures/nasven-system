@@ -1,6 +1,7 @@
 "use client";
 import { vartalekhFetch, buildLoginUrl } from '@/lib/api-client';
 import { fetchMeResponse } from '@/lib/auth';
+import { DashboardSkeleton } from '@/components/Skeleton';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -91,7 +92,7 @@ export default function NavigationManagement() {
     }
   };
 
-  if (loading) return <div className="min-h-screen bg-gray-50 flex items-center justify-center font-semibold text-gray-500">Accessing Junction Points...</div>;
+  if (loading) return <DashboardSkeleton label="नेविगेशन लोड हो रहा है…" />;
 
   const headerItems = navItems.filter(i => i.location === 'header');
   const footerItems = navItems.filter(i => i.location === 'footer');

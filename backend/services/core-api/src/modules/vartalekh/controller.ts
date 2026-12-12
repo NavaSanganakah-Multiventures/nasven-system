@@ -13,6 +13,7 @@ import { VartalekhSiteService } from './site.service';
 import { VartalekhArtistService } from './artist.service';
 import { buildRobotsTxt, buildSitemapXml } from './seo';
 import { canManagePost, normalizeUsername, validateUsername } from './utils';
+import { broadcastVartalekhRealtime } from './realtime';
 import type { PostStatus } from './types';
 
 const fail = (c: Context, status: number, message: string) =>
@@ -113,6 +114,7 @@ export class VartalekhController {
     const result = await VartalekhService.createPost(String(user.userId), body, isAdmin);
     if (!result.ok || !result.data) return fail(c, result.status ?? 400, result.message || 'Could not create post');
     await VartalekhService.logSystem('info', 'vartalekh.posts', `post.created:${String(result.data.id)}`);
+    broadcastVartalekhRealtime({ type: 'post.created', postId: String(result.data.id), status: String(result.data.status) });
     return c.json(
       {
         message: 'Post created successfully',
@@ -151,6 +153,11 @@ export class VartalekhController {
     if (!body) return fail(c, 400, 'Invalid JSON payload');
     const result = await VartalekhService.updatePost(id, body, current, isAdmin);
     if (!result.ok) return fail(c, result.status ?? 400, result.message || 'Could not update post');
+    broadcastVartalekhRealtime({
+      type: 'post.updated',
+      postId: id,
+      status: result.data ? String(result.data.status) : undefined,
+    });
     return c.json({ message: 'Post updated successfully', post: result.data ?? current });
   }
 
@@ -160,6 +167,7 @@ export class VartalekhController {
     if (current instanceof Response) return current;
     await VartalekhService.deletePost(id);
     await VartalekhService.logSystem('info', 'vartalekh.posts', `post.deleted:${id}`);
+    broadcastVartalekhRealtime({ type: 'post.deleted', postId: id });
     return c.json({ message: 'Post deleted successfully' });
   }
 
@@ -208,6 +216,7 @@ export class VartalekhController {
       portfolio_links: body?.portfolio_links,
       categories: body?.categories,
     });
+    broadcastVartalekhRealtime({ type: 'artist.applied' });
     return c.json({ message: 'Artist application submitted.' });
   }
 

@@ -1,6 +1,7 @@
 "use client";
 import { vartalekhFetch, buildLoginUrl } from '@/lib/api-client';
 import { fetchMeResponse } from '@/lib/auth';
+import { DashboardSkeleton } from '@/components/Skeleton';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -53,7 +54,7 @@ export default function SystemLogs() {
     fetchData();
   }, [router]);
 
-  if (loading) return <div className="min-h-screen bg-[#fafafa] flex items-center justify-center font-black uppercase tracking-widest">Initializing Terminal...</div>;
+  if (loading) return <DashboardSkeleton label="लॉग लोड हो रहे हैं…" />;
 
   return (
     <div className="min-h-screen bg-[#fafafa] text-gray-900 font-sans selection:bg-purple-300 flex flex-col md:flex-row">

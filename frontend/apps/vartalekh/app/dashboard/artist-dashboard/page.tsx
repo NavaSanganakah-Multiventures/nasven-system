@@ -1,6 +1,7 @@
 "use client";
 import { vartalekhFetch, buildLoginUrl } from '@/lib/api-client';
 import { fetchMeResponse } from '@/lib/auth';
+import { DashboardSkeleton } from '@/components/Skeleton';
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -131,11 +132,7 @@ export default function ArtistDashboardPage() {
   const artistStatus = summary?.user?.artist_status || user?.artist_status || 'none';
   const accountStatus = summary?.user?.account_status || user?.account_status || 'active';
 
-  if (loading) return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center text-gray-500">
-      <Loader2 className="animate-spin mr-2" size={20} /> Loading artist dashboard...
-    </div>
-  );
+  if (loading) return <DashboardSkeleton label="आर्टिस्ट डैशबोर्ड लोड हो रहा है…" />;
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row">

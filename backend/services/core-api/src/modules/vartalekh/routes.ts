@@ -7,12 +7,14 @@
  */
 
 import { Hono, type Context, type Next } from 'hono';
+import { streamSSE } from 'hono/streaming';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 import { strictOptionalAuthMiddleware } from './strict-optional.middleware';
 import { VartalekhController } from './controller';
 import { VartalekhAdminController } from './admin.controller';
 import { VartalekhAiController } from './ai.controller';
 import { VartalekhService } from './service';
+import { subscribeVartalekhRealtime } from './realtime';
 
 export const vartalekhRouter = new Hono();
 
@@ -50,6 +52,31 @@ vartalekhRouter.put('/profile', authMiddleware, VartalekhController.updateProfil
 vartalekhRouter.post('/artist/apply', authMiddleware, VartalekhController.applyArtist);
 vartalekhRouter.get('/dashboard/artist/summary', authMiddleware, VartalekhController.artistSummary);
 vartalekhRouter.get('/dashboard/artist/posts', authMiddleware, VartalekhController.artistPosts);
+
+// ----------------------------------------------------------- admin stream
+// SSE live feed for admin dashboards: post/artist changes broadcast the
+// moment they happen, so overview/posts/artist screens refresh instantly
+// instead of waiting for a manual reload. Superadmin-only (same guard as
+// every other dashboard route); the client re-fetches on each event.
+vartalekhRouter.get('/dashboard/stream', authMiddleware, superAdminGuard, async (c) => {
+  return streamSSE(c, async (stream) => {
+    const unsubscribe = subscribeVartalekhRealtime((event) => {
+      void stream.writeSSE({ data: JSON.stringify(event), event: 'vartalekh' }).catch(() => undefined);
+    });
+    try {
+      await stream.writeSSE({ data: JSON.stringify({ type: 'ready' }), event: 'vartalekh' });
+      // Keep-alive comments prevent proxy idle-timeouts from dropping the
+      // connection; also re-checks abort so dead sockets clean up.
+      // (Hono's SSEMessage has no `comment` field — write the raw frame.)
+      while (!stream.aborted) {
+        await stream.sleep(25000);
+        await stream.write(': ping\n\n').catch(() => undefined);
+      }
+    } finally {
+      unsubscribe();
+    }
+  });
+});
 
 // ------------------------------------------------------------- AI + handles
 vartalekhRouter.post('/ai/generate', authMiddleware, VartalekhAiController.generate);

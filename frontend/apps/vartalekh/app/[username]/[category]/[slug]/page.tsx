@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import ArticleClient from './ArticleClient';
 import { vartalekhFetch } from '@/lib/api-client';
+import { ArticleSkeleton } from '@/components/Skeleton';
 
 type RouteParams = {
   params: Promise<{
@@ -123,7 +124,7 @@ export default async function ArticlePage({ params, searchParams }: RouteParams)
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       )}
-      <Suspense fallback={<div className="min-h-screen bg-gray-50 flex items-center justify-center font-semibold text-gray-400">Loading Article...</div>}>
+      <Suspense fallback={<ArticleSkeleton label="लेख लोड हो रहा है…" />}>
         <ArticleClient
           initialPost={post}
         />
