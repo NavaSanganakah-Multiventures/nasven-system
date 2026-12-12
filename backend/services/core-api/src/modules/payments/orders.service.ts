@@ -21,6 +21,20 @@ export interface CreateOrderInput {
   productCode: string;
   notes?: Record<string, string>;
   account?: RazorpayAccount;
+  /**
+   * Server-side amount override for entities priced outside the
+   * `payment_products` catalogue (e.g. astrologer marketplace services). The
+   * caller MUST resolve the amount from its own DB row — never from the
+   * client. When given, the catalogue is skipped, so a missing `product_code`
+   * no longer blocks checkout (PAYMENT_NOT_CONFIGURED).
+   */
+  direct?: {
+    amountPaise: number;
+    /** Human-readable order name returned to the caller. */
+    name: string;
+    /** ISO currency of the server-side amount. Defaults to INR. */
+    currency?: string;
+  };
 }
 
 export interface CreatedOrder {
@@ -37,25 +51,45 @@ function newReceipt(): string {
   return `rcpt_${Date.now()}_${random}`;
 }
 
+/** Razorpay's per-order ceiling, in paise. */
+const MAX_ORDER_PAISE = 500_000_000;
+
 export async function createOneTimeOrder(input: CreateOrderInput): Promise<CreatedOrder> {
   if (!razorpayConfigured(input.account)) {
     throw new Error('Razorpay is not configured');
   }
 
-  const product = await db.query(
-    `SELECT product_code, name, amount_paise, currency
-       FROM payment_products
-      WHERE product_code = $1 AND status = 'ACTIVE'
-      LIMIT 1`,
-    [input.productCode]
-  );
-  const row = product.rows[0];
-  if (!row) {
-    throw new Error(`Unknown product: ${input.productCode}`);
+  let amountPaise: number;
+  let currency: string;
+  let productName: string;
+
+  if (input.direct) {
+    // Server-resolved amount (caller read it from its own row). The catalogue
+    // is skipped, so marketplace services with no `payment_products` row can
+    // still take payments. Validate the integer BEFORE any rounding.
+    amountPaise = Number(input.direct.amountPaise);
+    currency = input.direct.currency || 'INR';
+    productName = input.direct.name;
+    if (!Number.isInteger(amountPaise) || amountPaise < 100 || amountPaise > MAX_ORDER_PAISE) {
+      throw new Error(`Invalid direct order amount: ${input.direct.amountPaise}`);
+    }
+  } else {
+    const product = await db.query(
+      `SELECT product_code, name, amount_paise, currency
+         FROM payment_products
+        WHERE product_code = $1 AND status = 'ACTIVE'
+        LIMIT 1`,
+      [input.productCode]
+    );
+    const row = product.rows[0];
+    if (!row) {
+      throw new Error(`Unknown product: ${input.productCode}`);
+    }
+    amountPaise = Number(row.amount_paise);
+    currency = String(row.currency);
+    productName = String(row.name);
   }
 
-  const amountPaise = Number(row.amount_paise);
-  const currency = String(row.currency);
   const receipt = newReceipt();
 
   const inserted = await db.query(
@@ -109,7 +143,7 @@ export async function createOneTimeOrder(input: CreateOrderInput): Promise<Creat
     amountPaise,
     currency,
     keyId: input.account === 'astrology' ? env.ASTROLOGY_RAZORPAY_KEY_ID : env.RAZORPAY_KEY_ID,
-    productName: String(row.name),
+    productName,
   };
 }
 

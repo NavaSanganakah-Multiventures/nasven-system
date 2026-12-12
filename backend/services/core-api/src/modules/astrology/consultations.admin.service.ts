@@ -11,6 +11,12 @@ import { ConsultationServiceError } from './consultations.errors';
 import { notifyAppointmentConfirmed } from './consultations.notify';
 import { notifyBookingConfirmed } from './notifications.service';
 import { generateMeetingLink } from './astrologers.booking.service';
+import {
+  isDirectPriced,
+  loadCheckoutAppointment,
+  loadStoredOrder,
+  orderProductRef,
+} from './consultations.checkout.store';
 
 /** True when the date+slot (+astrologer) is already CONFIRMED by another appointment. */
 async function findSlotClash(
@@ -30,21 +36,17 @@ async function findSlotClash(
   return Boolean(res.rows[0]);
 }
 
+/**
+ * Creates (or reuses) the Razorpay order for an appointment. Price is resolved
+ * server-side: catalogue price when the service has a `product_code`, the
+ * appointment's own `fee_paise` otherwise.
+ */
 export async function createAppointmentCheckout(
   orgId: string,
   appointmentId: string,
   token: string
 ) {
-  const res = await db.query<AppointmentRow>(
-    `SELECT a.*, COALESCE(s.product_code, ags.product_code) AS product_code
-       FROM astrology_appointments a
-       LEFT JOIN astrology_consultation_services s ON s.id = a.service_id
-       LEFT JOIN astrologer_services ags ON ags.id = a.astrologer_service_id
-      WHERE a.org_id = $1 AND a.id = $2
-      LIMIT 1`,
-    [orgId, appointmentId]
-  );
-  const appt = res.rows[0];
+  const appt = await loadCheckoutAppointment(orgId, appointmentId);
   if (!appt || appt.token.toUpperCase() !== token.trim().toUpperCase()) {
     throw new ConsultationServiceError('APPOINTMENT_NOT_FOUND', 'Appointment not found.', 404);
   }
@@ -54,20 +56,32 @@ export async function createAppointmentCheckout(
   if (Number(appt.fee_paise) <= 0) {
     throw new ConsultationServiceError('FREE_CONSULTATION', 'No payment is required for this request.', 400);
   }
-  if (!appt.product_code) {
-    throw new ConsultationServiceError(
-      'PAYMENT_NOT_CONFIGURED',
-      'This consultation is not linked to an online payment product yet. Please contact support.',
-      503
-    );
-  }
 
+  // Server-side amount: the catalogue price for linked products, otherwise the
+  // appointment's own fee (astrologer marketplace services). Either way the
+  // amount always comes from the database — never from the client. The token is
+  // deliberately NOT put in notes: it is the only authorization for the
+  // unauthenticated checkout/verify endpoints and must not reach Razorpay.
+  const direct = isDirectPriced(appt);
   const order = await createOneTimeOrder({
     orgId,
     userId: appt.user_id ?? undefined,
-    productCode: appt.product_code,
-    notes: { source: 'astrology_consultation', appointmentId: appt.id, token: appt.token },
+    productCode: orderProductRef(appt),
+    notes: {
+      source: 'astrology_consultation',
+      appointmentId: appt.id,
+      pricing: direct ? 'direct' : 'catalogue',
+    },
     account: 'astrology',
+    ...(direct
+      ? {
+          direct: {
+            amountPaise: Number(appt.fee_paise),
+            name: appt.service_title || 'NASVEN परामर्श',
+            currency: appt.currency,
+          },
+        }
+      : {}),
   });
 
   await db.query(
@@ -85,16 +99,7 @@ export async function verifyAppointmentPayment(
   token: string,
   payment: { razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string }
 ): Promise<AppointmentRow> {
-  const res = await db.query<AppointmentRow>(
-    `SELECT a.*, COALESCE(s.product_code, ags.product_code) AS product_code
-       FROM astrology_appointments a
-       LEFT JOIN astrology_consultation_services s ON s.id = a.service_id
-       LEFT JOIN astrologer_services ags ON ags.id = a.astrologer_service_id
-      WHERE a.org_id = $1 AND a.id = $2
-      LIMIT 1`,
-    [orgId, appointmentId]
-  );
-  const appt = res.rows[0];
+  const appt = await loadCheckoutAppointment(orgId, appointmentId);
   if (!appt || appt.token.toUpperCase() !== token.trim().toUpperCase()) {
     throw new ConsultationServiceError('APPOINTMENT_NOT_FOUND', 'Appointment not found.', 404);
   }
@@ -108,38 +113,33 @@ export async function verifyAppointmentPayment(
   if (Number(appt.fee_paise) <= 0) {
     throw new ConsultationServiceError('FREE_CONSULTATION', 'No payment is required for this consultation.', 400);
   }
-  if (!appt.product_code) {
-    throw new ConsultationServiceError(
-      'PAYMENT_NOT_CONFIGURED',
-      'This consultation is not linked to an online payment product yet. Please contact support.',
-      503
-    );
-  }
 
-  const orderRes = await db.query<{
-    id: string;
-    razorpay_order_id: string | null;
-    product_ref: string;
-    amount_paise: string | number;
-  }>(
-    `SELECT id, razorpay_order_id, product_ref, amount_paise
-       FROM razorpay_orders
-      WHERE id = $1 AND org_id = $2
-      LIMIT 1`,
-    [appt.order_id, orgId]
-  );
-  const ord = orderRes.rows[0];
+  // The order's stored `notes.appointmentId` (written at checkout) is the
+  // authoritative link. Product ref/code must not be recomputed from mutable
+  // service columns: linking or unlinking a product between checkout and
+  // verify would otherwise reject a payment that was legitimately made.
+  const ord = await loadStoredOrder(appt.order_id, orgId);
+  const sameAppointment = ord?.notes?.appointmentId === appt.id;
+  // Pricing mode is frozen at checkout; older orders fall back to the current
+  // service link. Amount is compared exactly for direct-priced orders.
+  const pricing = ord?.notes?.pricing ?? (isDirectPriced(appt) ? 'direct' : 'catalogue');
+  const amountOk = ord
+    ? pricing === 'direct'
+      ? Number(ord.amount_paise) === Number(appt.fee_paise)
+      : pricing === 'catalogue' && Number(ord.amount_paise) >= Number(appt.fee_paise)
+    : false;
   if (
     !ord?.razorpay_order_id ||
     ord.razorpay_order_id !== payment.razorpayOrderId ||
-    ord.product_ref !== appt.product_code ||
-    Number(ord.amount_paise) < Number(appt.fee_paise)
+    !sameAppointment ||
+    String(ord.currency) !== String(appt.currency) ||
+    !amountOk
   ) {
     throw new ConsultationServiceError('ORDER_MISMATCH', 'Payment order does not match appointment.', 400);
   }
 
   const verified = await verifyCheckoutPayment({ ...payment, account: 'astrology' });
-  if (verified.orderRef !== appt.order_id || verified.productCode !== appt.product_code) {
+  if (verified.orderRef !== appt.order_id || verified.productCode !== String(ord.product_ref)) {
     throw new ConsultationServiceError('ORDER_MISMATCH', 'Verified payment does not match appointment.', 400);
   }
 

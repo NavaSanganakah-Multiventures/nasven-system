@@ -329,6 +329,13 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-payments-amount-guard.ts
 
+      # Marketplace appointments have product_code = NULL; checkout must price
+      # them from the appointment's own fee instead of failing 503.
+      - name: Execute Consultation Payment Fallback Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-consultation-payment-fallback.ts
+
       - name: Execute Astrology Kundli CRUD & Tool Engine Suite
         env:
           USE_REAL_DB: 'true'
