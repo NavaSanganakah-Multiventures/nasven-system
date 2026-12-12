@@ -75,6 +75,8 @@ jobs:
     if: ${{ github.event.inputs.deploy_target != 'Test Only (Skip Deployment)' && !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout Code
@@ -122,6 +124,9 @@ jobs:
           ADMIN_ALLOWED_IPS: ${{ secrets.ADMIN_ALLOWED_IPS }}
           ADMIN_EMERGENCY_KEY: ${{ secrets.ADMIN_EMERGENCY_KEY }}
           LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
+          # Short-lived Actions token: lets the VPS git-pull the private repo
+          # without any stored credential on the VPS (see git_auth below).
+          NASVEN_GITHUB_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$VPS_HOST" ] || [ -z "$VPS_KEY" ]; then
             echo "Notice: VPS_HOST or VPS_SSH_KEY not set in GitHub Secrets. Skipping automated SSH deploy step."
@@ -155,6 +160,7 @@ jobs:
 
           DB_B64="$(printf '%s' "$NEON_DATABASE_URL" | base64 -w0)"
           TOKEN_B64="$(printf '%s' "$TUNNEL_TOKEN" | base64 -w0)"
+          GH_B64="$(printf '%s' "$NASVEN_GITHUB_TOKEN" | base64 -w0)"
 
           echo "Setting up SSH agent..."
           mkdir -p ~/.ssh
@@ -164,12 +170,26 @@ jobs:
 
           echo "Connecting to VPS ($VPS_HOST) and executing Docker deployment..."
           ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
-            "APP_DIR='$APP_DIR' NASVEN_DATABASE_URL_B64='$DB_B64' NASVEN_TUNNEL_TOKEN_B64='$TOKEN_B64' NASVEN_APP_SECRETS_B64='$SECRETS_B64' bash -s" << 'EOF'
+            "APP_DIR='$APP_DIR' NASVEN_DATABASE_URL_B64='$DB_B64' NASVEN_TUNNEL_TOKEN_B64='$TOKEN_B64' NASVEN_APP_SECRETS_B64='$SECRETS_B64' NASVEN_GITHUB_TOKEN_B64='$GH_B64' bash -s" << 'EOF'
             set -e
             APP_DIR="${APP_DIR:-/home/ubuntu/nasven-backend}"
+            # Private-repo auth: the VPS stores no GitHub credential (no
+            # credential helper, no ~/.git-credentials, no SSH key), so a
+            # plain pull dies on an interactive username prompt. The Actions
+            # run passes a short-lived token in; git_auth supplies it via a
+            # credential helper that reads the env var (never persisted).
+            NASVEN_GITHUB_TOKEN="$(printf '%s' "${NASVEN_GITHUB_TOKEN_B64:-}" | base64 -d 2>/dev/null || true)"
+            export NASVEN_GITHUB_TOKEN GIT_TERMINAL_PROMPT=0
+            git_auth() {
+              if [ -n "${NASVEN_GITHUB_TOKEN:-}" ]; then
+                git -c credential.helper='!f() { echo username=x-access-token; echo password="$NASVEN_GITHUB_TOKEN"; }; f' "$@"
+              else
+                git "$@"
+              fi
+            }
             if [ ! -d "$APP_DIR" ]; then
               echo "Cloning repository on VPS..."
-              git clone https://github.com/NavaSanganakah-Multiventures/nasven-system.git "$APP_DIR"
+              git_auth clone https://github.com/NavaSanganakah-Multiventures/nasven-system.git "$APP_DIR"
             fi
 
             cd "$APP_DIR"
@@ -187,7 +207,7 @@ jobs:
             fi
 
             echo "Pulling latest code on VPS..."
-            git pull --ff-only origin main || { echo "[ERROR] git pull failed (non-fast-forward). Manual intervention required."; exit 1; }
+            git_auth pull --ff-only origin main || { echo "[ERROR] git pull failed (non-fast-forward). Manual intervention required."; exit 1; }
 
             # Fresh machine: keep the host bootstrap (swap, Caddy config, certs,
             # storage vault). Docker then takes over the application processes.
