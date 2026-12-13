@@ -198,7 +198,7 @@ export function notifySessionExpired(returnTo?: string): void {
  * same-origin return path (never back to an auth screen).
  */
 function safeNextPath(next?: string | null): string | null {
-  if (!next || !next.startsWith('/') || next.startsWith('//')) return null;
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\') || /[\u0000-\u001F\u007F]/.test(next)) return null;
   if (
     next === '/login' || next.startsWith('/login?') || next.startsWith('/login/') ||
     next === '/register' || next.startsWith('/register?') || next.startsWith('/register/') ||

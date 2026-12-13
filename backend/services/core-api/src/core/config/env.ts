@@ -231,6 +231,7 @@ export const env = {
     ? process.env.ADMIN_ALLOWED_IPS.split(',').map((ip) => ip.trim()).filter(Boolean)
     : [],
   ADMIN_EMERGENCY_KEY: process.env.ADMIN_EMERGENCY_KEY || '',
+  get METRICS_TOKEN(): string { return (process.env.METRICS_TOKEN || '').trim(); }, // /metrics token (Rule 15); empty = disabled
   // VartaLekh integration key (x-integration-key); empty = publish disabled (fail-closed).
   get VARTALEKH_INTEGRATION_KEY(): string { return (process.env.VARTALEKH_INTEGRATION_KEY || '').trim(); },
 

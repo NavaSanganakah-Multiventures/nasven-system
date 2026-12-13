@@ -373,7 +373,7 @@ async function main() {
     // Superadmin login confirms slot and blocks double booking
     const adminLogin = await req('/api/v1/auth/login', {
       method: 'POST',
-      body: { email: 'dheetantra@nasven.com', password: 'Nasven@2026Secure' },
+      body: { email: 'dheetantra@nasven.com', password: process.env.CI_ADMIN_PASSWORD || '' },
     });
     const adminToken = adminLogin.json?.data?.tokens?.accessToken as string;
     assert(Boolean(adminToken), 'Master Admin logged in');

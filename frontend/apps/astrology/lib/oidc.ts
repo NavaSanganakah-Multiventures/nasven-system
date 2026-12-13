@@ -55,7 +55,7 @@ async function sha256Challenge(verifier: string): Promise<string> {
 }
 
 function safeNext(raw?: string | null, fallback = '/dashboard'): string {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return fallback;
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\') || /[\u0000-\u001F\u007F]/.test(raw)) return fallback;
   if (
     raw.startsWith('/login') ||
     raw.startsWith('/register') ||

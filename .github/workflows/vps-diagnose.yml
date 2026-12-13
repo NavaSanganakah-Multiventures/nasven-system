@@ -10,6 +10,9 @@ concurrency:
   group: vps-diagnose
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   diagnose:
     name: Inspect VPS state

@@ -20,6 +20,12 @@ regex = '''(?i)(INTERNAL_WORKER_SECRET|MIGRATION_ADMIN_SECRET|PORTAL_ENCRYPTION_
 tags = ["nasven", "key"]
 
 [[rules]]
+id = "nasven-critical-secret"
+description = "Critical app secret (JWT/OIDC/admin/backup/SMTP/Cloudflare)"
+regex = '''(?i)(JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|ADMIN_EMERGENCY_KEY|TUNNEL_TOKEN|BACKUP_PASSPHRASE|SMTP_PASS|INDEXNOW_KEY|CLOUDFLARE_API_TOKEN|OIDC_PRIVATE_KEY)\s*[:=]\s*['"]?[A-Za-z0-9_\-/+=]{16,}'''
+tags = ["nasven", "key"]
+
+[[rules]]
 id = "neon-database-url"
 description = "Neon / Postgres connection string with a password"
 regex = '''postgres(ql)?://[^:\s]+:[^@\s]{8,}@[^\s'"]+'''

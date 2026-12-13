@@ -20,7 +20,7 @@ import crypto from 'node:crypto';
 
 const BASE = 'http://127.0.0.1:3000/api/v1';
 const SUPERADMIN_EMAIL = 'dheetantra@nasven.com';
-const SUPERADMIN_PASSWORD = 'Nasven@2026Secure';
+const SUPERADMIN_PASSWORD = process.env.CI_ADMIN_PASSWORD || '';
 
 let passed = 0;
 let failed = 0;

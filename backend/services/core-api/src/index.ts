@@ -6,6 +6,7 @@
  */
 
 import { Hono, type Context, type Next } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { corsMiddleware } from './middlewares/cors.middleware';
 import { observabilityMiddleware } from './middlewares/observability.middleware';
 import { metricsHandler } from './core/observability/metrics.handler';
@@ -38,6 +39,14 @@ export const app = new Hono();
 // Global Middlewares
 app.use('*', corsMiddleware);
 app.use('*', apiRateLimitMiddleware);
+// Bound request memory before any handler reads the body (audit 2026-12-13:
+// webhook handlers previously read unbounded bodies before auth/HMAC, and
+// the 25 MB storage upload was size-checked only after full buffering).
+// Storage uploads get a larger cap; everything else 10 MB.
+app.use('*', (c, next) => {
+  const maxSize = c.req.path.startsWith('/api/v1/storage/') ? 30 * 1024 * 1024 : 10 * 1024 * 1024;
+  return bodyLimit({ maxSize })(c, next);
+});
 // Rule 23: every admin/console API path carries X-Robots-Tag noindex so
 // search engines never cache it, and browsers cannot frame/embed it.
 app.use(
