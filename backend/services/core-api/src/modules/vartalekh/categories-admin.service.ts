@@ -4,9 +4,9 @@
  */
 
 import { db } from '../../core/db/pool';
-import type { VartalekhCategoryRow } from './types';
+import type { PostInput, VartalekhCategoryRow } from './types';
 import { VartalekhService, type ServiceResult } from './service';
-import { slugify, toCount } from './utils';
+import { isUuidLike, slugify, toCount } from './utils';
 import { CATEGORY_SLUG_MAX, validateCategoryName } from './validation';
 
 export class VartalekhCategoriesAdminService {
@@ -93,3 +93,19 @@ export class VartalekhCategoriesAdminService {
     return { ok: true, data: { id } };
   }
 }
+
+export async function resolveCategoryId(
+    input: Pick<PostInput, 'category_id' | 'category_slug'>
+  ): Promise<{ categoryId: string | null } | { error: string }> {
+    if (input.category_id) {
+      if (!isUuidLike(input.category_id)) return { error: 'Invalid category_id' };
+      const res = await db.query('SELECT id FROM vartalekh_categories WHERE id = $1', [input.category_id]);
+      if (!res.rows.length) return { error: 'Category not found' };
+      return { categoryId: input.category_id };
+    }
+    if (input.category_slug) {
+      const res = await db.query('SELECT id FROM vartalekh_categories WHERE slug = $1', [slugify(input.category_slug)]);
+      return { categoryId: res.rows.length ? String(res.rows[0].id) : null };
+    }
+    return { categoryId: null };
+  }

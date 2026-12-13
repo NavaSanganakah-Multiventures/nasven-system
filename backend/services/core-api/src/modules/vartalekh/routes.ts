@@ -13,6 +13,11 @@ import { strictOptionalAuthMiddleware } from './strict-optional.middleware';
 import { VartalekhController } from './controller';
 import { VartalekhAdminController } from './admin.controller';
 import { VartalekhAiController } from './ai.controller';
+import { VartalekhEngagementController } from './engagement.controller';
+import { createPostComment, deletePostComment, listModerationComments, listPostComments, moderatePostComment } from './comments.controller';
+import { newsletterSignup, newsletterUnsubscribe } from './newsletter.controller';
+import { createPostPreviewToken, revokePostPreviewToken } from './preview.controller';
+import { getFeed, getRobots, getSitemap, listPublicTags } from './seo.controller';
 import { VartalekhService } from './service';
 import { subscribeVartalekhRealtime } from './realtime';
 
@@ -36,11 +41,17 @@ vartalekhRouter.get('/posts', VartalekhController.listPosts);
 // expired/revoked token → anonymous. Never rejects (public route).
 vartalekhRouter.get('/posts/:idOrSlug', strictOptionalAuthMiddleware, VartalekhController.getPost);
 vartalekhRouter.get('/categories', VartalekhController.listCategories);
-vartalekhRouter.get('/authors/:id', VartalekhController.getAuthor);
+vartalekhRouter.get('/authors/:id', strictOptionalAuthMiddleware, VartalekhController.getAuthor);
+vartalekhRouter.post('/posts/:id/view', VartalekhEngagementController.recordView);
 vartalekhRouter.get('/navigation', VartalekhController.getNavigation);
 vartalekhRouter.get('/settings', VartalekhController.getSettings);
-vartalekhRouter.get('/sitemap', VartalekhController.getSitemap);
-vartalekhRouter.get('/robots', VartalekhController.getRobots);
+vartalekhRouter.get('/sitemap', getSitemap);
+vartalekhRouter.get('/robots', getRobots);
+vartalekhRouter.get('/feed', getFeed);
+vartalekhRouter.get('/tags', listPublicTags);
+vartalekhRouter.get('/posts/:id/comments', listPostComments);
+vartalekhRouter.post('/newsletter/signup', newsletterSignup);
+vartalekhRouter.post('/newsletter/unsubscribe', newsletterUnsubscribe);
 
 // ----------------------------------------------------------------- author
 vartalekhRouter.post('/posts', authMiddleware, VartalekhController.createPost);
@@ -52,6 +63,16 @@ vartalekhRouter.put('/profile', authMiddleware, VartalekhController.updateProfil
 vartalekhRouter.post('/artist/apply', authMiddleware, VartalekhController.applyArtist);
 vartalekhRouter.get('/dashboard/artist/summary', authMiddleware, VartalekhController.artistSummary);
 vartalekhRouter.get('/dashboard/artist/posts', authMiddleware, VartalekhController.artistPosts);
+vartalekhRouter.post('/posts/:id/reactions', authMiddleware, VartalekhEngagementController.toggleReaction);
+vartalekhRouter.post('/posts/:id/bookmark', authMiddleware, VartalekhEngagementController.bookmark);
+vartalekhRouter.delete('/posts/:id/bookmark', authMiddleware, VartalekhEngagementController.unbookmark);
+vartalekhRouter.get('/bookmarks', authMiddleware, VartalekhEngagementController.listBookmarks);
+vartalekhRouter.post('/authors/:id/follow', authMiddleware, VartalekhEngagementController.follow);
+vartalekhRouter.delete('/authors/:id/follow', authMiddleware, VartalekhEngagementController.unfollow);
+vartalekhRouter.post('/posts/:id/comments', authMiddleware, createPostComment);
+vartalekhRouter.delete('/comments/:id', authMiddleware, deletePostComment);
+vartalekhRouter.post('/posts/:id/preview-token', authMiddleware, createPostPreviewToken);
+vartalekhRouter.delete('/posts/:id/preview-tokens/:tokenId', authMiddleware, revokePostPreviewToken);
 
 // ----------------------------------------------------------- admin stream
 // SSE live feed for admin dashboards: post/artist changes broadcast the
@@ -95,6 +116,7 @@ vartalekhRouter.post('/dashboard/categories', authMiddleware, superAdminGuard, V
 vartalekhRouter.put('/dashboard/categories/:id', authMiddleware, superAdminGuard, VartalekhAdminController.updateCategory);
 vartalekhRouter.delete('/dashboard/categories/:id', authMiddleware, superAdminGuard, VartalekhAdminController.deleteCategory);
 vartalekhRouter.put('/dashboard/posts/:id/status', authMiddleware, superAdminGuard, VartalekhAdminController.updatePostStatus);
+vartalekhRouter.put('/dashboard/posts/:id/review', authMiddleware, superAdminGuard, VartalekhAdminController.reviewPost);
 vartalekhRouter.get('/dashboard/settings', authMiddleware, superAdminGuard, VartalekhAdminController.getSettings);
 vartalekhRouter.put('/dashboard/settings', authMiddleware, superAdminGuard, VartalekhAdminController.updateSettings);
 vartalekhRouter.post('/navigation', authMiddleware, superAdminGuard, VartalekhAdminController.createNavigation);
@@ -102,3 +124,5 @@ vartalekhRouter.put('/navigation/:id', authMiddleware, superAdminGuard, Vartalek
 vartalekhRouter.delete('/navigation/:id', authMiddleware, superAdminGuard, VartalekhAdminController.deleteNavigation);
 vartalekhRouter.get('/dashboard/artist-applications', authMiddleware, superAdminGuard, VartalekhAdminController.listArtistApplications);
 vartalekhRouter.post('/dashboard/artist-applications/:id/:action', authMiddleware, superAdminGuard, VartalekhAdminController.decideArtistApplication);
+vartalekhRouter.get('/dashboard/comments', authMiddleware, superAdminGuard, listModerationComments);
+vartalekhRouter.put('/dashboard/comments/:id/moderate', authMiddleware, superAdminGuard, moderatePostComment);

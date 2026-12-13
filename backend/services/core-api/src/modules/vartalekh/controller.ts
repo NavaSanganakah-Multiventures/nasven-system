@@ -11,7 +11,6 @@ import { VartalekhService } from './service';
 import { VartalekhProfileService } from './profile.service';
 import { VartalekhSiteService } from './site.service';
 import { VartalekhArtistService } from './artist.service';
-import { buildRobotsTxt, buildSitemapXml } from './seo';
 import { canManagePost, clampPagination, normalizeUsername, validateUsername } from './utils';
 import { broadcastVartalekhRealtime } from './realtime';
 import type { PostStatus } from './types';
@@ -28,12 +27,12 @@ const fail = (c: Context, status: number, message: string) =>
  */
 const PUBLIC_CACHE = 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400';
 const PUBLIC_CACHE_CATEGORIES = 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400';
-const PUBLIC_CACHE_SITEMAP = 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400';
 
 export class VartalekhController {
   static async listPosts(c: Context) {
     const rows = await VartalekhService.listPublicPosts({
       categorySlug: c.req.query('category'),
+      tagSlug: c.req.query('tag') ?? null,
       // Escape LIKE wildcards so % / _ / \ in the query are literals, not
       // pattern syntax (service wraps the value in %...% itself).
       search: c.req.query('search')?.replace(/[%_\\]/g, '\\$&') ?? null,
@@ -52,9 +51,10 @@ export class VartalekhController {
     const viewer = user
       ? { userId: String(user.userId), isSuperAdminVerified: await VartalekhService.resolveSuperAdmin(user) }
       : null;
-    const post = await VartalekhService.getPostByIdOrSlug(c.req.param('idOrSlug') ?? '', viewer);
+    const previewToken = c.req.query('preview_token') ?? null;
+    const post = await VartalekhService.getPostByIdOrSlug(c.req.param('idOrSlug') ?? '', viewer, previewToken);
     if (!post) return fail(c, 404, 'Post not found');
-    if (isPublicPreview && post.status === 'Published' && post.visibility === 'public') {
+    if (isPublicPreview && !previewToken && post.status === 'Published' && post.visibility === 'public') {
       c.header('Cache-Control', PUBLIC_CACHE);
     }
     return c.json(post);
@@ -66,7 +66,8 @@ export class VartalekhController {
   }
 
   static async getAuthor(c: Context) {
-    const result = await VartalekhProfileService.getAuthor(c.req.param('id') ?? '');
+    const viewerId = c.get('user')?.userId ? String(c.get('user').userId) : null;
+    const result = await VartalekhProfileService.getAuthor(c.req.param('id') ?? '', viewerId);
     if (!result) return fail(c, 404, 'Author not found');
     c.header('Cache-Control', PUBLIC_CACHE);
     return c.json(result);
@@ -80,26 +81,6 @@ export class VartalekhController {
   static async getSettings(c: Context) {
     c.header('Cache-Control', PUBLIC_CACHE_CATEGORIES);
     return c.json(await VartalekhSiteService.getPublicSettings());
-  }
-
-  static async getSitemap(c: Context) {
-    const { posts, categories, authors } = await VartalekhSiteService.getSitemapData();
-    const xml = buildSitemapXml(
-      posts.map((p) => ({
-        slug: String(p.slug ?? ''),
-        author_handle: (p.author_handle as string | null) ?? null,
-        category_slug: (p.category_slug as string | null) ?? null,
-        updated_at: (p.updated_at as string | null) ?? null,
-        published_at: (p.published_at as string | null) ?? null,
-      })),
-      categories,
-      authors
-    );
-    return c.body(xml, 200, { 'Content-Type': 'application/xml', 'Cache-Control': PUBLIC_CACHE_SITEMAP });
-  }
-
-  static async getRobots(c: Context) {
-    return c.body(buildRobotsTxt(), 200, { 'Content-Type': 'text/plain', 'Cache-Control': PUBLIC_CACHE_SITEMAP });
   }
 
   static async createPost(c: Context) {
@@ -151,7 +132,7 @@ export class VartalekhController {
     const isAdmin = await VartalekhService.resolveSuperAdmin(user);
     const body = await c.req.json().catch(() => null);
     if (!body) return fail(c, 400, 'Invalid JSON payload');
-    const result = await VartalekhService.updatePost(id, body, current, isAdmin);
+    const result = await VartalekhService.updatePost(id, body, current, isAdmin, String(user.userId));
     if (!result.ok) return fail(c, result.status ?? 400, result.message || 'Could not update post');
     broadcastVartalekhRealtime({
       type: 'post.updated',

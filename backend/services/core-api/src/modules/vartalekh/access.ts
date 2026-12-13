@@ -15,8 +15,10 @@ import { toTextField } from './utils';
  */
 export function canViewPost(
   post: { status: string; visibility?: string | null; author_id: string },
-  viewer: { userId: string; isSuperAdminVerified: boolean } | null
+  viewer: { userId: string; isSuperAdminVerified: boolean } | null,
+  previewOk = false
 ): boolean {
+  if (previewOk) return true; // valid expiring preview token for this post
   if (post.status === 'Published' && post.visibility !== 'private') return true;
   if (viewer && (viewer.isSuperAdminVerified || viewer.userId === post.author_id)) return true;
   return false;

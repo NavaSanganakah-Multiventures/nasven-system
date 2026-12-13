@@ -38,9 +38,11 @@ export class AiOrchestrator {
 
   private config: AiGatewayConfig = {
     defaultProvider: 'auto',
-    // 'local' sits before the deterministic fallback: it is skipped while the
-    // rented GPU node is not enabled (LOCAL_AI_ENABLED), so today nothing changes.
-    priorityChain: ['catalyst', 'gemini', 'cloudflare', 'local', 'deterministic'],
+    // Direct-first (owner decision 2026-12-13): Workers AI and Gemini are
+    // called over their plain REST APIs — no AI-gateway intermediary. Zoho
+    // Catalyst is demoted to a late fallback (unconfigured today = skipped);
+    // 'local' stays before deterministic (skipped until LOCAL_AI_ENABLED).
+    priorityChain: ['cloudflare', 'gemini', 'local', 'catalyst', 'deterministic'],
     catalystDailyQuotaLimit: 500,
     catalystCurrentUsage: 0,
     lastQuotaResetDate: new Date().toISOString().split('T')[0],

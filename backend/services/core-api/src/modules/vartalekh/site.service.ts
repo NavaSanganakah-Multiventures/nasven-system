@@ -15,6 +15,7 @@ import type {
 import { buildSettingsPatch } from './access';
 import { deriveAuthorHandle, toPublicSettings } from './utils';
 import { isSafePublicUrl } from './validation';
+import { promoteDueScheduledPosts } from './scheduled';
 
 export class VartalekhSiteService {
   static async getSettingsRow(): Promise<VartalekhSettingsRow | null> {
@@ -96,6 +97,37 @@ export class VartalekhSiteService {
       categories: catsRes.rows as Array<{ slug: string }>,
       authors: authorsRes.rows as Array<{ user_id: string; username: string | null; updated_at?: string | null }>,
     };
+  }
+
+  /** Latest published+public posts for the RSS feed (optionally by category slug). */
+  static async getFeedPosts(categorySlug?: string | null): Promise<Array<Record<string, unknown>>> {
+    await promoteDueScheduledPosts();
+    const params: unknown[] = [];
+    let where = "p.status = 'Published' AND p.visibility = 'public'";
+    if (categorySlug) {
+      params.push(categorySlug.trim().toLowerCase());
+      where += ` AND c.slug = $${params.length}`;
+    }
+    const res = await db.query(
+      `SELECT p.title, p.slug, p.visibility, p.published_at, p.updated_at,
+              COALESCE(NULLIF(p.excerpt, ''), left(regexp_replace(p.content, '<[^>]*>', '', 'g'), 300)) AS excerpt,
+              pr.username AS author_handle, u.full_name AS author_name,
+              COALESCE(c.slug, 'uncategorized') AS category_slug
+       FROM vartalekh_posts p
+       LEFT JOIN vartalekh_categories c ON c.id = p.category_id
+       LEFT JOIN users u ON u.id = p.author_id
+       LEFT JOIN vartalekh_author_profiles pr ON pr.user_id = p.author_id
+       WHERE ${where}
+       ORDER BY p.published_at DESC NULLS LAST, p.updated_at DESC LIMIT 20`,
+      params
+    );
+    return (res.rows as Array<Record<string, unknown>>)
+      .filter((r) => r.visibility !== 'private')
+      .map((r) => ({
+        ...r,
+        author_handle:
+          ((r.author_handle as string | null) || '').trim() || deriveAuthorHandle(r.author_name),
+      }));
   }
 
   static mapNavigation(row: Record<string, unknown>): VartalekhNavigationRow {

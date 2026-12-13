@@ -33,11 +33,12 @@ import {
   verifyIntegrationKey,
 } from '../services/core-api/src/modules/vartalekh/utils';
 import { buildSettingsPatch, canViewPost } from '../services/core-api/src/modules/vartalekh/access';
-import { buildPostUrl, buildRobotsTxt, buildSitemapXml, escapeXml } from '../services/core-api/src/modules/vartalekh/seo';
+import { buildPostUrl, buildRobotsTxt, buildRssXml, buildSitemapXml, escapeXml } from '../services/core-api/src/modules/vartalekh/seo';
+import { sanitizePlainText, sanitizePostContent } from '../services/core-api/src/modules/vartalekh/sanitize';
 import { VartalekhSiteService } from '../services/core-api/src/modules/vartalekh/site.service';
 import { VartalekhService } from '../services/core-api/src/modules/vartalekh/service';
 import { PUBLIC_SETTINGS_FIELDS } from '../services/core-api/src/modules/vartalekh/types';
-import { isSafePublicUrl, normalizeSeoScore, validatePostInput } from '../services/core-api/src/modules/vartalekh/validation';
+import { isSafePublicUrl, normalizeSeoScore, normalizeTagNames, validatePostInput } from '../services/core-api/src/modules/vartalekh/validation';
 
 let passed = 0;
 let failed = 0;
@@ -341,6 +342,38 @@ function run() {
   eq(isSafePublicUrl('https://example.com/a.jpg'), true, 'safeUrl: https ok');
   eq(isSafePublicUrl('/storage/a.jpg'), true, 'safeUrl: root-relative ok');
   eq(isSafePublicUrl('javascript:alert(1)'), false, 'safeUrl: javascript rejected');
+
+  // ---- server-side sanitization (P0-2) ----
+  eq(sanitizePostContent('<p>ठीक <strong>है</strong></p><script>alert(1)</script>'), '<p>ठीक <strong>है</strong></p>', 'sanitize: script stripped, allowed tags kept');
+  assert(!sanitizePostContent('<a href="javascript:alert(1)">x</a>').includes('javascript:'), 'sanitize: javascript href dropped');
+  assert(sanitizePostContent('<a href="https://example.com">x</a>').includes('rel="noopener noreferrer"'), 'sanitize: links gain rel noopener');
+  eq(sanitizePlainText('<b>hi</b> <script>x</script>'), 'hi', 'sanitize: plain text strips all tags');
+  eq(sanitizePostContent(42 as never), '', 'sanitize: non-string content -> empty');
+
+  // ---- tags normalization ----
+  eq(JSON.stringify(normalizeTagNames([' Ayurveda ', 'yoga', 'AYURVEDA'])), JSON.stringify(['Ayurveda', 'yoga']), 'tags: trim + slug dedupe');
+  eq(normalizeTagNames('yoga' as never), null, 'tags: non-array rejected');
+  eq(normalizeTagNames(['x'.repeat(61)]), null, 'tags: overlong name rejected');
+  eq(normalizeTagNames(Array.from({ length: 11 }, (_, i) => `t${i}`)), null, 'tags: >10 rejected');
+  assert(validatePostInput({ title: 'ok', content: 'ok', tags: 'yoga' as never }, 'create') !== null, 'validate: bad tags rejected');
+
+  // ---- RSS builder ----
+  const rss = buildRssXml([
+    { slug: 'aayurved-ke-labh', title: 'आयुर्वेद <लाभ>', excerpt: 'पूरा लेख', author_handle: 'jai', category_slug: 'ayurveda', published_at: '2026-01-02T00:00:00.000Z' },
+  ]);
+  assert(rss.includes('<rss version="2.0">'), 'rss: rss 2.0 root');
+  assert(rss.includes('<title>आयुर्वेद &lt;लाभ&gt;</title>'), 'rss: title escaped');
+  assert(rss.includes('<link>https://vartalekh.in/@jai/ayurveda/aayurved-ke-labh</link>'), 'rss: item link canonical');
+  assert(rss.includes('<pubDate>Fri, 02 Jan 2026'), 'rss: pubDate from published_at');
+
+  // ---- scheduled status mapping + preview gate ----
+  eq(resolveCreateStatus('Scheduled', true), 'Scheduled', 'schedule: superadmin may schedule');
+  eq(resolveCreateStatus('Scheduled', false), 'Pending Review', 'schedule: author held for review');
+  eq(resolveUpdateStatus('Scheduled', 'Draft', false), 'Pending Review', 'schedule: author cannot self-schedule');
+  eq(resolveUpdateStatus('Scheduled', 'Published', false), 'Pending Review', 'schedule: author live post stays gated');
+  eq(resolveUpdateStatus('Published', 'Published', false), 'Published', 'schedule: live post status quo kept');
+  eq(canViewPost({ status: 'Draft', visibility: 'public', author_id: UUID }, null, true), true, 'preview: valid preview token admits');
+  eq(canViewPost({ status: 'Draft', visibility: 'public', author_id: UUID }, null), false, 'preview: draft hidden without token');
 
   console.log(`\n=== VARTALEKH PURE UTILS SUITE: ${passed} passed, ${failed} failed ===\n`);
   process.exit(failed > 0 ? 1 : 0);

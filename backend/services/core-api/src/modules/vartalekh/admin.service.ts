@@ -13,6 +13,7 @@ import { slugify, toCount } from './utils';
 import { CATEGORY_SLUG_MAX, validateCategoryName } from './validation';
 import { VartalekhCategoriesAdminService } from './categories-admin.service';
 import { broadcastVartalekhRealtime } from './realtime';
+import { reviewPendingPost, type ReviewDecision } from './pending-review.service';
 
 export class VartalekhAdminService {
   static async getStats(): Promise<Record<string, unknown>> {
@@ -103,6 +104,11 @@ export class VartalekhAdminService {
     if (!res.rows.length) return { ok: false, status: 404, message: 'Post not found' };
     await VartalekhService.logSystem('info', 'vartalekh.posts', `post.status:${status}:${id}`);
     return { ok: true, data: res.rows[0] as { id: string; status: string } };
+  }
+
+  /** Pending-review decision (body lives in pending-review.service.ts). */
+  static async reviewPost(id: string, decision: ReviewDecision): Promise<ServiceResult<{ id: string; decision: string }>> {
+    return reviewPendingPost(id, decision);
   }
 
   static async deleteCategory(id: string): Promise<ServiceResult<{ id: string }>> {

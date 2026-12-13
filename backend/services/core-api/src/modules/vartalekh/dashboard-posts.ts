@@ -8,6 +8,8 @@ import { db } from '../../core/db/pool';
 import { POST_LIST_SELECT } from './queries';
 import { VartalekhService } from './service';
 import { isValidPostStatus } from './utils';
+import { promoteDueScheduledPosts } from './scheduled';
+import { tagsForPosts } from './tags.service';
 import type { VartalekhPostRow } from './types';
 
 export interface DashboardPostsOpts {
@@ -20,6 +22,7 @@ export interface DashboardPostsOpts {
 }
 
 export async function listDashboardPosts(opts: DashboardPostsOpts): Promise<VartalekhPostRow[]> {
+  await promoteDueScheduledPosts();
   const params: unknown[] = [];
   let where = '1 = 1';
   if (!opts.isAdmin) {
@@ -44,5 +47,7 @@ export async function listDashboardPosts(opts: DashboardPostsOpts): Promise<Vart
     `SELECT ${POST_LIST_SELECT} WHERE ${where} ORDER BY COALESCE(p.published_at, p.updated_at) DESC LIMIT ${limit} OFFSET ${offset}`,
     params
   );
-  return res.rows.map((r) => VartalekhService.mapPost(r as Record<string, unknown>));
+  const mapped = res.rows.map((r) => VartalekhService.mapPost(r as Record<string, unknown>));
+  const tagMap = await tagsForPosts(mapped.map((p) => p.id));
+  return mapped.map((p) => ({ ...p, tags: tagMap.get(p.id) ?? [] }));
 }

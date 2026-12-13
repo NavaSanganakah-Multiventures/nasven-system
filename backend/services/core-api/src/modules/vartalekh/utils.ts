@@ -124,8 +124,11 @@ export function resolveUpdateStatus(
   if (requested === undefined) return undefined;
   if (!isValidPostStatus(requested)) return null;
   if (isSuperAdmin) return requested;
-  if (requested === 'Published') {
-    return currentStatus === 'Published' ? 'Published' : 'Pending Review';
+  if (requested === 'Published' || requested === 'Scheduled') {
+    // Authors cannot self-publish or self-schedule past review; on an
+    // already-live post the request maps back to Published (content edits
+    // are captured as pending versions by the service, not applied live).
+    return currentStatus === 'Published' && requested === 'Published' ? 'Published' : 'Pending Review';
   }
   if (requested === 'Rejected') return 'Pending Review';
   return requested;

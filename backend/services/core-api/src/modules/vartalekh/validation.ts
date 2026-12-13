@@ -8,7 +8,7 @@
  * DOMPurify remains the current XSS backstop) — see backend/docs/vartalekh.md.
  */
 
-import { toTextField } from './utils';
+import { slugify, toTextField } from './utils';
 import type { PostInput } from './types';
 
 export const POST_TITLE_MAX = 300;
@@ -62,11 +62,38 @@ export function validatePostInput(input: PostInput, mode: 'create' | 'update'): 
   if (input.cover_image_url !== undefined && input.cover_image_url !== null && input.cover_image_url !== '' && !isSafePublicUrl(input.cover_image_url)) {
     return 'Cover image URL must be an https URL or root-relative path';
   }
+  if (input.scheduled_at !== undefined && input.scheduled_at !== null) {
+    const d = new Date(String(input.scheduled_at));
+    if (Number.isNaN(d.getTime())) return 'Invalid scheduled_at datetime';
+  }
   if (normalizeSeoScore(input.seo_score) === 'invalid') return 'SEO score must be a number between 0 and 100';
   if (blobTooLarge(input.meta_data) || blobTooLarge(input.faqs)) return 'Meta data / FAQs payload is too large';
+  if (input.tags !== undefined && normalizeTagNames(input.tags) === null) {
+    return 'Tags must be an array of up to 10 names (max 60 characters each)';
+  }
   return null;
 }
 
 export function validateCategoryName(name: unknown): string | null {
   return isBoundedString(name, CATEGORY_NAME_MAX) ? String(name).trim() : null;
+}
+
+export const TAG_NAME_MAX = 60;
+export const TAGS_MAX_PER_POST = 10;
+
+/** Normalize a tags payload to deduped display names, or null when invalid. */
+export function normalizeTagNames(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length > TAGS_MAX_PER_POST) return null;
+  const names: string[] = [];
+  const seenSlugs = new Set<string>();
+  for (const raw of value) {
+    if (typeof raw !== 'string') return null;
+    const name = raw.trim();
+    if (!name || name.length > TAG_NAME_MAX) return null;
+    const slug = slugify(name);
+    if (!slug || slug.length > CATEGORY_SLUG_MAX || seenSlugs.has(slug)) continue;
+    seenSlugs.add(slug);
+    names.push(name);
+  }
+  return names;
 }
