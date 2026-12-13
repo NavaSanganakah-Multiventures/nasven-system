@@ -42,7 +42,9 @@ export class VartalekhAiService {
     let text: string;
     let provider: string;
     try {
-      const result = await aiOrchestrator.generateText({ prompt, systemInstruction: ARTICLE_SYSTEM });
+      // 2048 tokens: the orchestrator default (1024) truncates a 1500-2000
+      // char Hindi article + JSON envelope, which then fails JSON parsing.
+      const result = await aiOrchestrator.generateText({ prompt, systemInstruction: ARTICLE_SYSTEM, maxTokens: 2048 });
       text = result.text;
       provider = result.provider;
     } catch {
