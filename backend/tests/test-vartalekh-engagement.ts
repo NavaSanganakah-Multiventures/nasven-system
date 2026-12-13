@@ -242,6 +242,17 @@ async function run() {
   const schedAuthorBody = await schedAuthor.json();
   assert(schedAuthor.status === 201 && schedAuthorBody.status === 'Pending Review', 'author Scheduled request held at Pending Review', JSON.stringify(schedAuthorBody));
 
+  // AI auto-review fail-safe under no-provider (mock env): an author's
+  // explicit publish submission stays Pending Review for the human queue —
+  // the AI may only self-approve with a real provider's clean verdict.
+  const submitPublish = await app.request(`${base}/posts`, {
+    method: 'POST',
+    headers: { ...JSON_HEADERS, ...authorAuth },
+    body: JSON.stringify({ title: 'Author Publish Submit', content: '<p>please review me</p>', category_id: CAT_ID, status: 'Published' }),
+  });
+  const submitPublishBody = await submitPublish.json();
+  assert(submitPublish.status === 201 && submitPublishBody.status === 'Pending Review', 'author publish submit stays Pending Review without a real AI verdict', JSON.stringify(submitPublishBody));
+
   // ---- preview tokens ----
   const draft = await app.request(`${base}/posts`, {
     method: 'POST',

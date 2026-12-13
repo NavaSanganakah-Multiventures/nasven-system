@@ -35,6 +35,7 @@ import {
 import { buildSettingsPatch, canViewPost } from '../services/core-api/src/modules/vartalekh/access';
 import { buildPostUrl, buildRobotsTxt, buildRssXml, buildSitemapXml, escapeXml } from '../services/core-api/src/modules/vartalekh/seo';
 import { sanitizePlainText, sanitizePostContent } from '../services/core-api/src/modules/vartalekh/sanitize';
+import { reviewContentWithAi } from '../services/core-api/src/modules/vartalekh/ai-review.service';
 import { VartalekhSiteService } from '../services/core-api/src/modules/vartalekh/site.service';
 import { VartalekhService } from '../services/core-api/src/modules/vartalekh/service';
 import { PUBLIC_SETTINGS_FIELDS } from '../services/core-api/src/modules/vartalekh/types';
@@ -59,7 +60,7 @@ function eq(actual: unknown, expected: unknown, name: string) {
 
 const UUID = '11111111-2222-4333-8444-555555555555';
 
-function run() {
+async function run() {
   console.log('\n=========== VARTALEKH PURE UTILS SUITE ===========\n');
 
   // ---- slugify (source-website rules, unicode-aware) ----
@@ -374,6 +375,12 @@ function run() {
   eq(resolveUpdateStatus('Published', 'Published', false), 'Published', 'schedule: live post status quo kept');
   eq(canViewPost({ status: 'Draft', visibility: 'public', author_id: UUID }, null, true), true, 'preview: valid preview token admits');
   eq(canViewPost({ status: 'Draft', visibility: 'public', author_id: UUID }, null), false, 'preview: draft hidden without token');
+
+  // ---- AI auto-review fail-safe: no real provider in test env -> always
+  // human queue ("review"), never a silent self-approve.
+  const noProviderReview = await reviewContentWithAi({ kind: 'comment', text: 'बिल्कुल सामान्य टिप्पणी' });
+  eq(noProviderReview.verdict, 'review', 'ai-review: deterministic-only env never self-approves');
+  eq(noProviderReview.reason, 'ai_unavailable', 'ai-review: reason recorded for the audit log');
 
   console.log(`\n=== VARTALEKH PURE UTILS SUITE: ${passed} passed, ${failed} failed ===\n`);
   process.exit(failed > 0 ? 1 : 0);

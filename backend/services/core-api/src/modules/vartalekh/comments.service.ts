@@ -7,6 +7,7 @@
 import { db } from '../../core/db/pool';
 import { VartalekhService, type ServiceResult } from './service';
 import { sanitizePlainText } from './sanitize';
+import { scheduleCommentAutoReview } from './ai-review.service';
 import { isInvalidUuidError, isUuidLike } from './utils';
 
 export const COMMENT_BODY_MAX = 2000;
@@ -101,6 +102,7 @@ export async function createComment(input: {
   const row = await findCommentRow(String((res.rows[0] as Record<string, unknown>).id));
   if (!row) return { ok: false, status: 500, message: 'Could not load created comment' };
   await VartalekhService.logSystem('info', 'vartalekh.comments', `comment.created:${row.id}`);
+  if (status === 'pending') scheduleCommentAutoReview(row.id, body);
   return { ok: true, data: row };
 }
 

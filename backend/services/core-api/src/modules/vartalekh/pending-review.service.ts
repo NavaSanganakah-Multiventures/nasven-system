@@ -16,7 +16,8 @@ export type ReviewDecision = 'approve' | 'reject';
 
 export async function reviewPendingPost(
   id: string,
-  decision: ReviewDecision
+  decision: ReviewDecision,
+  expectedUpdatedAt?: unknown
 ): Promise<ServiceResult<{ id: string; decision: string }>> {
   let pendingRes;
   try {
@@ -27,6 +28,10 @@ export async function reviewPendingPost(
   }
   if (!pendingRes.rows.length) return { ok: false, status: 404, message: 'No pending review for this post' };
   const p = pendingRes.rows[0] as Record<string, unknown>;
+  // AI auto-review guard: only swap the exact version that was reviewed.
+  if (expectedUpdatedAt !== undefined && String(p.updated_at ?? '') !== String(expectedUpdatedAt)) {
+    return { ok: false, status: 409, message: 'Pending version changed during review' };
+  }
 
   if (decision === 'reject') {
     await db.query('DELETE FROM vartalekh_post_pending_versions WHERE post_id = $1', [id]);
