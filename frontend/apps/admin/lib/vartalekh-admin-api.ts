@@ -32,12 +32,29 @@ export interface VartalekhPostRow {
   status: string;
   author_name?: string;
   author_handle?: string;
+  category_id?: string | null;
   category_name?: string;
   category_slug?: string;
+  excerpt?: string | null;
+  cover_image_url?: string | null;
+  visibility?: string | null;
   published_at?: string | null;
   updated_at?: string | null;
   created_at?: string | null;
   [key: string]: unknown;
+}
+
+/** Full post row from GET /posts/:id (includes stored excerpt + content). */
+export interface VartalekhPostDetail extends VartalekhPostRow {
+  content?: string | null;
+  author_id?: string | null;
+}
+
+/** Partial PUT /posts/:id payload — omitted fields stay unchanged server-side. */
+export interface VartalekhPostUpdateInput {
+  title?: string;
+  excerpt?: string | null;
+  cover_image_url?: string | null;
 }
 
 export interface VartalekhCategory {
@@ -133,17 +150,35 @@ export const vartalekhAdminApi = {
     call(token, `/dashboard/posts/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
   fixPostSlug: (token: string, id: string) =>
     call<{ newSlug: string }>(token, `/posts/${id}/ai-fix-slug`, { method: 'POST', body: JSON.stringify({}) }),
+  // Single-post detail (strict-optional auth: a verified superadmin token
+  // previews any status). Returns the full stored row — unlike the slim
+  // dashboard list, excerpt here is the stored value, not a derived snippet.
+  getPost: (token: string, id: string) =>
+    call<VartalekhPostDetail>(token, `/posts/${encodeURIComponent(id)}`),
+  // Partial edit (title/excerpt/cover only). The author/superadmin gate and
+  // status resolution live server-side; omitting `status` leaves it unchanged.
+  updatePost: (token: string, id: string, input: VartalekhPostUpdateInput) =>
+    call<{ message: string; post?: VartalekhPostDetail }>(token, `/posts/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }),
 
   listCategories: (token: string) => call<VartalekhCategory[]>(token, '/categories'),
   createCategory: (token: string, input: { name: string; slug?: string; description?: string | null }) =>
     call(token, '/dashboard/categories', { method: 'POST', body: JSON.stringify(input) }),
+  updateCategory: (token: string, id: string, input: { name?: string; slug?: string; description?: string | null }) =>
+    call(token, `/dashboard/categories/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
   deleteCategory: (token: string, id: string) =>
     call(token, `/dashboard/categories/${id}`, { method: 'DELETE' }),
 
-  listUsers: (token: string, limit = 50, offset = 0) =>
-    call<VartalekhUser[]>(token, `/dashboard/users?limit=${limit}&offset=${offset}`),
+  // Server pagination: the backend reads page/limit via clampPagination
+  // (limit clamped to 100) — an offset param would be silently ignored.
+  listUsers: (token: string, page = 1, limit = 25) =>
+    call<VartalekhUser[]>(token, `/dashboard/users?page=${page}&limit=${limit}`),
   updateUserRole: (token: string, id: string, role: string) =>
     call(token, `/dashboard/users/${id}/role`, { method: 'PUT', body: JSON.stringify({ role }) }),
+  updateUser: (token: string, id: string, input: { name?: string; email?: string; username?: string }) =>
+    call(token, `/dashboard/users/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
 
   listArtistApplications: (token: string) => call<VartalekhArtistApplication[]>(token, '/dashboard/artist-applications'),
   decideArtistApplication: (token: string, id: string, action: 'approve' | 'reject') =>
@@ -156,6 +191,8 @@ export const vartalekhAdminApi = {
   listNavigation: (token: string) => call<VartalekhNavigationItem[]>(token, '/navigation'),
   createNavigationItem: (token: string, input: { label: string; url: string; priority?: number; location?: string }) =>
     call(token, '/navigation', { method: 'POST', body: JSON.stringify(input) }),
+  updateNavigationItem: (token: string, id: string, input: { label: string; url: string; priority?: number; location?: string }) =>
+    call(token, `/navigation/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
   deleteNavigationItem: (token: string, id: string) =>
     call(token, `/navigation/${id}`, { method: 'DELETE' }),
 
