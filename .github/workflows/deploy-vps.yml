@@ -132,6 +132,7 @@ jobs:
           LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           # Short-lived Actions token: lets the VPS git-pull the private repo
           # without any stored credential on the VPS (see git_auth below).
           NASVEN_GITHUB_TOKEN: ${{ github.token }}
