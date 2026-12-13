@@ -6,7 +6,7 @@ import { DashboardSkeleton } from '@/components/Skeleton';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardSidebar from '@/components/DashboardSidebar';
-import { Menu, Plus, Trash2, Save, Loader2, Globe, ExternalLink } from 'lucide-react';
+import { Menu, Plus, Trash2, Save, Loader2, Globe, ExternalLink, Pencil } from 'lucide-react';
 
 export default function NavigationManagement() {
   const [navItems, setNavItems] = useState<any[]>([]);
@@ -14,6 +14,10 @@ export default function NavigationManagement() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [newItem, setNewItem] = useState({ label: '', href: '', location: 'header' });
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingPosition, setEditingPosition] = useState<number | undefined>(undefined);
+  const [message, setMessage] = useState('');
+  const [messageIsError, setMessageIsError] = useState(false);
   const router = useRouter();
 
   const fetchNav = async () => {
@@ -54,41 +58,85 @@ export default function NavigationManagement() {
     fetchData();
   }, [router]);
 
+  const resetForm = () => {
+    setNewItem({ label: '', href: '', location: 'header' });
+    setEditingId(null);
+    setEditingPosition(undefined);
+  };
+
+  const handleEdit = (item: any) => {
+    setEditingId(item.id);
+    setNewItem({
+      label: item.label || '',
+      href: item.href || item.url || '',
+      location: item.location || 'header',
+    });
+    setEditingPosition(item.priority ?? item.position);
+    setMessage('');
+    setMessageIsError(false);
+  };
+
+  const readError = async (res: Response, fallback: string) => {
+    const err: any = await res.json().catch(() => null);
+    const errText = typeof err?.error === 'string' ? err.error : err?.error?.message;
+    return errText || fallback;
+  };
+
+  // Create (POST /navigation) or edit (PUT /navigation/:id) — backend
+  // accepts the source-frontend href/position keys as well as url/priority.
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setMessage('');
+    setMessageIsError(false);
 
     try {
-      const res = await vartalekhFetch('/navigation', {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ ...newItem, position: navItems.length + 1 })
-      });
+      const res = editingId
+        ? await vartalekhFetch(`/navigation/${editingId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...newItem, position: editingPosition }),
+          })
+        : await vartalekhFetch('/navigation', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...newItem, position: navItems.length + 1 }),
+          });
 
       if (res.ok) {
-        setNewItem({ label: '', href: '', location: 'header' });
+        setMessage(editingId ? 'Navigation item updated successfully!' : 'Navigation item created successfully!');
+        resetForm();
         await fetchNav();
+      } else {
+        setMessage(await readError(res, editingId ? 'Failed to update navigation item.' : 'Failed to create navigation item.'));
+        setMessageIsError(true);
       }
     } catch (e) {
-      // Silent catch in UI
+      setMessage('An error occurred.');
+      setMessageIsError(true);
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
+    setMessage('');
+    setMessageIsError(false);
     try {
       const res = await vartalekhFetch(`/navigation/${id}`, {
         method: 'DELETE',
         headers: {}
       });
       if (res.ok) {
+        if (editingId === id) resetForm();
         await fetchNav();
+      } else {
+        setMessage(await readError(res, 'Failed to delete navigation item.'));
+        setMessageIsError(true);
       }
     } catch (e) {
-      // Silent catch in UI
+      setMessage('An error occurred.');
+      setMessageIsError(true);
     }
   };
 
@@ -117,7 +165,7 @@ export default function NavigationManagement() {
               <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 sticky top-12">
                 <h3 className="font-bold text-lg mb-6 flex items-center gap-2">
                   <Plus size={20} className="text-purple-600" />
-                  New Junction
+                  {editingId ? 'Edit Junction' : 'New Junction'}
                 </h3>
                 <form onSubmit={handleAdd} className="space-y-4">
                   <div>
@@ -159,9 +207,23 @@ export default function NavigationManagement() {
                     className="w-full py-3 bg-gray-900 text-white rounded-xl font-bold hover:bg-purple-600 transition-all flex items-center justify-center gap-2 disabled:opacity-50 mt-2"
                   >
                     {saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
-                    Create Item
+                    {editingId ? 'Update Item' : 'Create Item'}
                   </button>
+                  {editingId && (
+                    <button
+                      type="button"
+                      onClick={() => { resetForm(); setMessage(''); }}
+                      className="w-full py-2.5 rounded-xl border border-gray-200 font-bold text-sm text-gray-600 hover:bg-gray-50 transition-all"
+                    >
+                      Cancel edit
+                    </button>
+                  )}
                 </form>
+                {message && (
+                  <div className={`mt-4 p-3 rounded-xl text-sm font-medium border ${messageIsError ? 'bg-red-50 text-red-800 border-red-200' : 'bg-green-50 text-green-800 border-green-200'}`}>
+                    {message}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -175,7 +237,7 @@ export default function NavigationManagement() {
                 </h3>
                 <div className="space-y-3">
                   {headerItems.map((item) => (
-                    <NavItem key={item.id} item={item} onDelete={() => handleDelete(item.id)} />
+                    <NavItem key={item.id} item={item} onDelete={() => handleDelete(item.id)} onEdit={() => handleEdit(item)} />
                   ))}
                   {headerItems.length === 0 && <p className="text-gray-400 text-sm italic">No header items configured.</p>}
                 </div>
@@ -189,7 +251,7 @@ export default function NavigationManagement() {
                 </h3>
                 <div className="space-y-3">
                   {footerItems.map((item) => (
-                    <NavItem key={item.id} item={item} onDelete={() => handleDelete(item.id)} />
+                    <NavItem key={item.id} item={item} onDelete={() => handleDelete(item.id)} onEdit={() => handleEdit(item)} />
                   ))}
                   {footerItems.length === 0 && <p className="text-gray-400 text-sm italic">No footer items configured.</p>}
                 </div>
@@ -202,7 +264,7 @@ export default function NavigationManagement() {
   );
 }
 
-function NavItem({ item, onDelete }: any) {
+function NavItem({ item, onDelete, onEdit }: any) {
   return (
     <div className="flex items-center justify-between p-4 border border-gray-100 rounded-xl hover:border-purple-200 group transition-all">
       <div className="flex items-center gap-4">
@@ -215,7 +277,10 @@ function NavItem({ item, onDelete }: any) {
         </div>
       </div>
       <div className="flex items-center gap-2">
-        <button onClick={onDelete} className="p-2 text-gray-400 hover:text-red-500 transition-colors">
+        <button onClick={onEdit} className="p-2 text-gray-400 hover:text-purple-600 transition-colors" title="Edit item" aria-label={`Edit ${item.label}`}>
+          <Pencil size={18} />
+        </button>
+        <button onClick={onDelete} className="p-2 text-gray-400 hover:text-red-500 transition-colors" title="Delete item" aria-label={`Delete ${item.label}`}>
           <Trash2 size={18} />
         </button>
       </div>

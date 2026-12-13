@@ -23,7 +23,7 @@ export default function TermsPage() {
 
           <h2>1. Terms</h2>
           <p>
-            By accessing the website at <a href="https://vartalekh.com">vartalekh.com</a>, you are agreeing to be bound by these terms of service, all applicable laws and regulations, and agree that you are responsible for compliance with any applicable local laws.
+            By accessing the website at <a href="https://vartalekh.in">vartalekh.in</a>, you are agreeing to be bound by these terms of service, all applicable laws and regulations, and agree that you are responsible for compliance with any applicable local laws.
           </p>
 
           <h2>2. Use License</h2>
@@ -48,7 +48,7 @@ export default function TermsPage() {
 
           <h2>6. Contact Us</h2>
           <p>
-            If you have any questions about these Terms, please contact us at legal@vartalekh.com.
+            If you have any questions about these Terms, please contact us at legal@vartalekh.in.
           </p>
         </div>
       </main>

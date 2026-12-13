@@ -86,10 +86,17 @@ export default function DashboardOverview() {
             </h2>
             <div className="text-right">
               <p className="text-xs font-medium text-gray-500">Node Status</p>
-              <p className="text-sm font-semibold text-green-600 flex items-center gap-2 justify-end">
-                <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
-                PostgreSQL Connected
-              </p>
+              {stats ? (
+                <p className="text-sm font-semibold text-green-600 flex items-center gap-2 justify-end">
+                  <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                  PostgreSQL Connected
+                </p>
+              ) : (
+                <p className="text-sm font-semibold text-gray-500 flex items-center gap-2 justify-end">
+                  <span className="w-2 h-2 bg-gray-400 rounded-full"></span>
+                  स्टेटस उपलब्ध नहीं
+                </p>
+              )}
             </div>
           </div>
 

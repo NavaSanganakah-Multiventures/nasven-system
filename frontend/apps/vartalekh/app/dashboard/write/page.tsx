@@ -20,6 +20,33 @@ import { slugify } from '@/lib/utils';
 import ClientPolyfill from '../../client-polyfill';
 
 
+// Honest AI failure mapping (backend contract in ai.controller.ts):
+// 501 AI_NOT_AVAILABLE / AI_IMAGE_NOT_AVAILABLE -> the "not available yet"
+// message (unchanged, never faked success); 502 AI_GENERATION_FAILED ->
+// transient failure; other statuses surface the server's own message.
+// Network failures never reach here — catch sites use AI_NETWORK_ERROR so
+// a connectivity problem is never misreported as "AI unavailable".
+function aiFailureMessage(status: number, bodyText: string, unavailable: string): string {
+  if (status === 501) return unavailable;
+  let serverMsg = '';
+  try {
+    const parsed = JSON.parse(bodyText);
+    if (typeof parsed?.error === 'string') serverMsg = parsed.error;
+    else if (parsed?.error?.message) serverMsg = parsed.error.message;
+  } catch {
+    /* non-JSON body */
+  }
+  if (serverMsg === 'AI_GENERATION_FAILED' || status === 502) {
+    return 'AI सेवा अस्थायी रूप से विफल हुई। कृपया थोड़ी देर बाद पुनः प्रयास करें या स्वयं लिखें।';
+  }
+  if (serverMsg && serverMsg !== 'AI_NOT_AVAILABLE' && serverMsg !== 'AI_IMAGE_NOT_AVAILABLE') {
+    return `AI अनुरोध विफल हुआ: ${serverMsg}`;
+  }
+  return `AI अनुरोध विफल हुआ (स्थिति ${status})। कृपया पुनः प्रयास करें या स्वयं लिखें।`;
+}
+
+const AI_NETWORK_ERROR = 'नेटवर्क त्रुटि — सर्वर से संपर्क नहीं हो सका। कृपया कनेक्शन जाँचकर पुनः प्रयास करें।';
+
 export default function WriteDashboard() {
   return (
     <Suspense fallback={<EditorSkeleton label="एडिटर लोड हो रहा है…" />}>
@@ -230,6 +257,10 @@ function WriteDashboardClient() {
         const rawText = await res.text();
         try {
           const data = JSON.parse(rawText);
+          if (!data.title && !data.content) {
+            alert("The AI returned content in an unexpected format. Please try again or refine your prompt.");
+            return;
+          }
           if (data.title) setTitle(data.title);
           if (data.slug) setSlug(data.slug);
           if (data.content) setContent(data.content);
@@ -252,12 +283,13 @@ function WriteDashboardClient() {
         }
       } else {
         // 501 {error:'AI_NOT_AVAILABLE'} when no provider is configured:
-        // show a graceful message, never crash the editor.
-        await res.text().catch(() => '');
-        alert("AI लेख अभी उपलब्ध नहीं है। कृपया बाद में पुनः प्रयास करें या स्वयं लिखें।");
+        // show a graceful message, never crash the editor. Other statuses
+        // (502 generation failed, 4xx, ...) get their own honest message.
+        const bodyText = await res.text().catch(() => '');
+        alert(aiFailureMessage(res.status, bodyText, "AI लेख अभी उपलब्ध नहीं है। कृपया बाद में पुनः प्रयास करें या स्वयं लिखें।"));
       }
     } catch (error) {
-      alert("AI लेख अभी उपलब्ध नहीं है। कृपया बाद में पुनः प्रयास करें या स्वयं लिखें।");
+      alert(AI_NETWORK_ERROR);
     } finally {
       setIsGenerating(false);
     }
@@ -298,15 +330,19 @@ function WriteDashboardClient() {
 
       if (res.ok) {
         const data = await res.json();
-        setCoverImageUrl(data.url);
+        if (data.url) {
+          setCoverImageUrl(data.url);
+        } else {
+          setMessage('AI इमेज का उत्तर अपेक्षित प्रारूप में नहीं आया। कृपया मैन्युअल रूप से अपलोड करें।');
+        }
       } else {
         // Backend returns 501 when AI image generation is unavailable:
         // tell the author instead of crashing the editor.
-        await res.text().catch(() => '');
-        setMessage('AI इमेज अभी उपलब्ध नहीं है। कृपया मैन्युअल रूप से अपलोड करें।');
+        const bodyText = await res.text().catch(() => '');
+        setMessage(aiFailureMessage(res.status, bodyText, 'AI इमेज अभी उपलब्ध नहीं है। कृपया मैन्युअल रूप से अपलोड करें।'));
       }
     } catch (error) {
-      setMessage('AI इमेज अभी उपलब्ध नहीं है। कृपया मैन्युअल रूप से अपलोड करें।');
+      setMessage(`${AI_NETWORK_ERROR} कृपया मैन्युअल रूप से अपलोड करें।`);
     } finally {
       setIsGeneratingImage(false);
     }
@@ -323,7 +359,9 @@ function WriteDashboardClient() {
       });
       if (res.ok) {
         const data = await res.json();
-        setSeoScore(data.score || 85);
+        // Never fabricate a score: a missing/0 score from the provider
+        // stays 0 instead of being masked as a passing 85.
+        setSeoScore(typeof data.score === 'number' ? data.score : 0);
         setMetaData({
           title: data.metaTitle || title,
           description: data.metaDescription || '',
@@ -331,10 +369,10 @@ function WriteDashboardClient() {
         });
       } else {
         // 501 AI_NOT_AVAILABLE: graceful message, editor stays usable.
-        await res.text().catch(() => '');
-        setMessage('AI SEO विश्लेषण अभी उपलब्ध नहीं है।');
+        const bodyText = await res.text().catch(() => '');
+        setMessage(aiFailureMessage(res.status, bodyText, 'AI SEO विश्लेषण अभी उपलब्ध नहीं है।'));
       }
-    } catch (e) { setMessage('AI SEO विश्लेषण अभी उपलब्ध नहीं है।'); } finally { setIsOptimizing(false); }
+    } catch (e) { setMessage(AI_NETWORK_ERROR); } finally { setIsOptimizing(false); }
   };
 
   const handleGenerateFAQs = async () => {
@@ -350,10 +388,10 @@ function WriteDashboardClient() {
         const data = await res.json();
         setFaqs(data.faqs || []);
       } else {
-        await res.text().catch(() => '');
-        setMessage('AI FAQ अभी उपलब्ध नहीं है।');
+        const bodyText = await res.text().catch(() => '');
+        setMessage(aiFailureMessage(res.status, bodyText, 'AI FAQ अभी उपलब्ध नहीं है।'));
       }
-    } catch (e) { setMessage('AI FAQ अभी उपलब्ध नहीं है।'); } finally { setIsOptimizing(false); }
+    } catch (e) { setMessage(AI_NETWORK_ERROR); } finally { setIsOptimizing(false); }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

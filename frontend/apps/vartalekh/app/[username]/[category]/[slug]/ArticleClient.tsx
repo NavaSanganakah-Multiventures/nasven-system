@@ -4,14 +4,12 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion, useScroll, useSpring } from 'motion/react';
-import { 
-  Share2, 
-  MessageCircle, 
-  Twitter, 
-  Facebook, 
-  Link as LinkIcon, 
-  Clock, 
-  User, 
+import {
+  Share2,
+  MessageCircle,
+  Twitter,
+  Link as LinkIcon,
+  Clock,
   Calendar,
   ArrowLeft,
   ChevronRight
@@ -19,8 +17,9 @@ import {
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { sanitizeHtml } from '@/lib/sanitizeHtml';
+import { articleHref, postExcerpt } from '@/lib/utils';
 
-export default function ArticleClient({ initialPost }: { initialPost: any }) {
+export default function ArticleClient({ initialPost, relatedPosts = [] }: { initialPost: any; relatedPosts?: any[] }) {
   const post = initialPost;
   const [copied, setCopied] = useState(false);
   
@@ -50,6 +49,14 @@ export default function ArticleClient({ initialPost }: { initialPost: any }) {
   const wordCount = post.content ? post.content.replace(/<[^>]*>/g, '').split(/\s+/).length : 0;
   const readingTime = Math.ceil(wordCount / 225);
   const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
+  // Author page accepts the central user UUID (GET /authors/:id); the
+  // detail payload carries author_id. (author_handle may be a derived
+  // display handle, not a stored username, so it is not used as a link.)
+  const authorHref = post.author_id ? `/author/${post.author_id}` : null;
+  const categoryHref =
+    post.category_slug && post.category_slug !== 'uncategorized'
+      ? `/c?c=${encodeURIComponent(post.category_slug)}`
+      : null;
 
   const copyLink = () => {
     navigator.clipboard.writeText(shareUrl);
@@ -74,7 +81,11 @@ export default function ArticleClient({ initialPost }: { initialPost: any }) {
             <nav className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gray-400 mb-8">
               <Link href="/" className="hover:text-purple-600 transition-colors">Home</Link>
               <ChevronRight size={14} />
-              <span className="text-purple-600">{post.category_name}</span>
+              {categoryHref ? (
+                <Link href={categoryHref} className="text-purple-600 hover:text-purple-800 transition-colors">{post.category_name}</Link>
+              ) : (
+                <span className="text-purple-600">{post.category_name}</span>
+              )}
             </nav>
 
             <motion.h1 
@@ -91,8 +102,14 @@ export default function ArticleClient({ initialPost }: { initialPost: any }) {
                   {post.author_name?.charAt(0)}
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-gray-900">{post.author_name}</p>
-                  <p className="text-xs font-medium text-gray-500">Editorial Team</p>
+                  {authorHref ? (
+                    <Link href={authorHref} className="text-sm font-bold text-gray-900 hover:text-purple-600 transition-colors">{post.author_name}</Link>
+                  ) : (
+                    <p className="text-sm font-bold text-gray-900">{post.author_name}</p>
+                  )}
+                  {post.author_handle && (
+                    <p className="text-xs font-medium text-gray-500">@{post.author_handle}</p>
+                  )}
                 </div>
               </div>
 
@@ -180,21 +197,47 @@ export default function ArticleClient({ initialPost }: { initialPost: any }) {
                   </div>
                   <div className="text-center md:text-left flex-1">
                     <h4 className="text-2xl font-bold font-space text-gray-900 mb-2">Written by {post.author_name}</h4>
-                    <p className="text-gray-500 font-medium leading-relaxed mb-6">
-                      Our editorial team is dedicated to bringing you the most insightful stories on education, 
-                      technology, and modern lifestyle. Every piece is curated with precision and passion.
-                    </p>
-                    <div className="flex flex-wrap justify-center md:justify-start gap-4">
-                      <button className="px-6 py-2 bg-white border border-gray-200 rounded-full text-xs font-black uppercase tracking-widest text-gray-700 hover:border-purple-600 hover:text-purple-600 transition-all">
-                        Follow Author
-                      </button>
-                      <button className="px-6 py-2 bg-white border border-gray-200 rounded-full text-xs font-black uppercase tracking-widest text-gray-700 hover:border-purple-600 hover:text-purple-600 transition-all">
-                        View Profile
-                      </button>
-                    </div>
+                    {authorHref && (
+                      <div className="flex flex-wrap justify-center md:justify-start gap-4">
+                        <Link
+                          href={authorHref}
+                          className="px-6 py-2 bg-white border border-gray-200 rounded-full text-xs font-black uppercase tracking-widest text-gray-700 hover:border-purple-600 hover:text-purple-600 transition-all"
+                        >
+                          लेखक के सभी लेख
+                        </Link>
+                      </div>
+                    )}
                   </div>
                 </div>
               </footer>
+
+              {relatedPosts.length > 0 && (
+                <section className="mt-16">
+                  <h3 className="text-2xl font-bold font-space text-gray-900 mb-6">संबंधित लेख</h3>
+                  <div className="space-y-6">
+                    {relatedPosts.map((related: any) => (
+                      <Link
+                        key={related.id}
+                        href={articleHref(related)}
+                        className="flex gap-5 items-start bg-gray-50 rounded-3xl border border-gray-100 p-5 hover:shadow-md hover:border-purple-200 transition-all group"
+                      >
+                        {related.cover_image_url && (
+                          <div className="relative w-28 h-20 shrink-0 rounded-2xl overflow-hidden bg-gray-100">
+                            <Image src={related.cover_image_url} alt={related.title} fill sizes="112px" className="object-cover" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-bold uppercase tracking-widest text-purple-600 mb-1">{related.category_name}</p>
+                          <h4 className="text-lg font-bold font-space leading-snug text-gray-900 group-hover:text-purple-600 transition-colors">{related.title}</h4>
+                          {postExcerpt(related) && (
+                            <p className="text-sm text-gray-500 mt-1 line-clamp-2">{postExcerpt(related)}</p>
+                          )}
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                </section>
+              )}
             </article>
 
           </div>

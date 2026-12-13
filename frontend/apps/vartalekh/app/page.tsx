@@ -172,12 +172,12 @@ export default async function Home() {
             {postsError && (
               <div className="col-span-full py-20 px-6 text-center bg-gray-50/50 rounded-[3rem] border border-dashed border-gray-200">
                 <p className="text-base font-medium text-gray-600 mb-6">लेख लोड नहीं हो सके। अपना इंटरनेट कनेक्शन जाँचकर पेज रीफ़्रेश करें।</p>
-                <a
+                <Link
                   href="/"
                   className="inline-block px-6 py-2.5 bg-gray-900 text-white rounded-xl text-sm font-bold hover:bg-purple-600 transition-all"
                 >
                   फिर से प्रयास करें
-                </a>
+                </Link>
               </div>
             )}
           </div>

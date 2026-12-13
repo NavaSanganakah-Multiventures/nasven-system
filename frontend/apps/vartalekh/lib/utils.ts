@@ -37,7 +37,6 @@ export function postExcerpt(post: { excerpt?: string | null; content?: string | 
   if (post?.excerpt) return post.excerpt;
   if (post?.content) {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
       const DOMPurify = require('isomorphic-dompurify');
       return DOMPurify.sanitize(post.content, { ALLOWED_TAGS: [], ALLOWED_ATTR: [] }).substring(0, 200);
     } catch {
