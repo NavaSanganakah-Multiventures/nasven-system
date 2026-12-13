@@ -87,6 +87,10 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USERNAME || 'ubuntu' }}
           VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
+        # Optional host-key pin (audit 2026-12-13): set secret VPS_HOST_KEY_FINGERPRINT
+        # to the VPS ED25519 SHA256 fingerprint to replace trust-on-first-use
+        # keyscan with strict verification. Unset = TOFU with a warning.
+        VPS_HOST_KEY_FINGERPRINT: ${{ secrets.VPS_HOST_KEY_FINGERPRINT }}
           VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
           APP_DIR: ${{ secrets.VPS_APP_DIR || '/home/ubuntu/nasven-backend' }}
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -168,8 +172,27 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
+          # Host-key verification (audit 2026-12-13): when the fingerprint
+          # secret is set, the scanned key must match it exactly and SSH runs
+          # with StrictHostKeyChecking=yes — a MITM at deploy time then fails
+          # loudly instead of capturing the packed app secrets. Without the
+          # secret we keep the previous trust-on-first-use behaviour.
+          SSH_HOSTKEY_OPTS=""
+          if [ -n "${VPS_HOST_KEY_FINGERPRINT:-}" ]; then
+            SCANNED_FINGERPRINTS="$(ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" 2>/dev/null | ssh-keygen -lf /dev/stdin 2>/dev/null | awk '{print $2}')"
+            if ! printf '%s\n' "$SCANNED_FINGERPRINTS" | grep -qx "$VPS_HOST_KEY_FINGERPRINT"; then
+              echo "::error::VPS host key fingerprint mismatch (expected $VPS_HOST_KEY_FINGERPRINT). Aborting deploy."
+              exit 1
+            fi
+            echo "VPS host key fingerprint verified."
+            SSH_HOSTKEY_OPTS="-o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
+          else
+            echo "::warning::VPS_HOST_KEY_FINGERPRINT secret not set — using trust-on-first-use host key verification."
+          fi
+
           echo "Connecting to VPS ($VPS_HOST) and executing Docker deployment..."
-          ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
+          # shellcheck disable=SC2086  # SSH_HOSTKEY_OPTS is an options list, not paths
+          ssh $SSH_HOSTKEY_OPTS -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
             "APP_DIR='$APP_DIR' NASVEN_DATABASE_URL_B64='$DB_B64' NASVEN_TUNNEL_TOKEN_B64='$TOKEN_B64' NASVEN_APP_SECRETS_B64='$SECRETS_B64' NASVEN_GITHUB_TOKEN_B64='$GH_B64' bash -s" << 'EOF'
             set -e
             APP_DIR="${APP_DIR:-/home/ubuntu/nasven-backend}"
