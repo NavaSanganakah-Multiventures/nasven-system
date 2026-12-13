@@ -10,7 +10,7 @@ echo "=================================================================="
 
 # 1. Register, verify the emailed code, then login for an Access Token
 SUITE_EMAIL="director_$(date +%s)@nasven.com"
-SUITE_PASS="DheeTantra#2026"
+SUITE_PASS="Nasven#2026"
 SIGNUP_RES=$(curl -s -X POST "$BASE_URL/api/v1/auth/signup" \
   -H "Content-Type: application/json" \
   -d "{\"email\":\"$SUITE_EMAIL\",\"password\":\"$SUITE_PASS\",\"fullName\":\"Acharya Dheerendra Tripathi\",\"orgName\":\"Nasven Global HQ\"}")
