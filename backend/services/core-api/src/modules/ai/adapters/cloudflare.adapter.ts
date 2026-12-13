@@ -77,6 +77,11 @@ export class CloudflareAiAdapter implements AiProviderAdapter {
       } catch (err) {
         lastError = err instanceof Error ? err : new Error(String(err));
         console.warn(`[CF-AI] model ${model} failed:`, lastError.message);
+        // A timeout means the model is merely slow, not dead: trying the
+        // next models would stack 30s attempts past edge/browser budgets
+        // and surface as a misleading network error. Fail fast instead —
+        // HTTP errors (410/404/5xx) still fall through to the next model.
+        if (lastError.name === 'TimeoutError' || (err as { code?: string })?.code === 'ABORT_ERR') throw lastError;
       }
     }
     throw lastError ?? new Error('Cloudflare AI: all configured models failed');
