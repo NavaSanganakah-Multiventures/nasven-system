@@ -76,15 +76,29 @@ async function logOutcome(kind: AiReviewKind, targetId: string, outcome: AiRevie
   );
 }
 
-/** Fire-and-forget: clean Pending Review submissions publish themselves. */
+/**
+ * Fire-and-forget: clean Pending Review submissions publish themselves;
+ * flagged ones move to Needs Clarification with the AI reason recorded, so
+ * the author sees exactly what to fix and resubmission re-triggers review.
+ */
 export function schedulePostAutoReview(postId: string, title: string, contentHtml: string): void {
   void (async () => {
     const outcome = await reviewContentWithAi({ kind: 'post', title, text: sanitizePlainText(contentHtml) });
     await logOutcome('post', postId, outcome);
-    if (outcome.verdict !== 'approve') return;
+    if (outcome.verdict !== 'approve') {
+      await db.query(
+        `UPDATE vartalekh_posts
+         SET status = 'Needs Clarification', ai_review_verdict = 'review',
+             ai_review_reason = $2, ai_reviewed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1 AND status = 'Pending Review'`,
+        [postId, outcome.reason || 'AI review flagged this post']
+      );
+      return;
+    }
     const res = await db.query(
       `UPDATE vartalekh_posts
        SET status = 'Published', published_at = COALESCE(published_at, CURRENT_TIMESTAMP),
+           ai_review_verdict = 'approve', ai_review_reason = NULL, ai_reviewed_at = CURRENT_TIMESTAMP,
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $1 AND status = 'Pending Review' RETURNING id`,
       [postId]
@@ -129,7 +143,15 @@ export function schedulePendingEditAutoReview(postId: string, expectedUpdatedAt?
       text: sanitizePlainText(String(pending.content ?? '')),
     });
     await logOutcome('pending_edit', postId, outcome);
-    if (outcome.verdict !== 'approve') return;
+    if (outcome.verdict !== 'approve') {
+      // Flag the pending version itself so author/admin see the reason;
+      // the live version stays untouched in the human queue.
+      await db.query(
+        'UPDATE vartalekh_post_pending_versions SET ai_review_verdict = $1, ai_review_reason = $2 WHERE post_id = $3',
+        ['review', outcome.reason || 'AI review flagged this edit', postId]
+      );
+      return;
+    }
     // Approves only if the pending version is still the one reviewed.
     await reviewPendingPost(postId, 'approve', seenAt);
   })().catch(() => undefined);

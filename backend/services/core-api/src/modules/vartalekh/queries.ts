@@ -4,7 +4,8 @@ export const POST_JOIN = `p.*, COALESCE(c.slug, 'uncategorized') AS category_slu
   COALESCE(c.name, 'Uncategorized') AS category_name,
   COALESCE(u.full_name, 'Unknown Author') AS author_name,
   pr.username AS author_handle,
-  pv.post_id IS NOT NULL AS needs_review, pv.updated_at AS pending_updated_at
+  pv.post_id IS NOT NULL AS needs_review, pv.updated_at AS pending_updated_at,
+  pv.ai_review_verdict AS pending_ai_verdict, pv.ai_review_reason AS pending_ai_reason
   FROM vartalekh_posts p
   LEFT JOIN vartalekh_categories c ON c.id = p.category_id
   LEFT JOIN users u ON u.id = p.author_id
@@ -23,6 +24,8 @@ export const POST_LIST_SELECT = `p.id, p.author_id, p.category_id, p.title, p.sl
   p.cover_image_url, p.status, p.visibility, p.published_at, p.updated_at, p.seo_score,
   p.scheduled_at, p.view_count,
   pv.post_id IS NOT NULL AS needs_review, pv.updated_at AS pending_updated_at,
+  pv.ai_review_verdict AS pending_ai_verdict, pv.ai_review_reason AS pending_ai_reason,
+  p.ai_review_verdict, p.ai_review_reason, p.ai_reviewed_at,
   COALESCE(c.slug, 'uncategorized') AS category_slug,
   COALESCE(c.name, 'Uncategorized') AS category_name,
   COALESCE(u.full_name, 'Unknown Author') AS author_name,

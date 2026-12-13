@@ -107,6 +107,7 @@ function WriteDashboardClient() {
   
   // SEO & FAQ State
   const [seoScore, setSeoScore] = useState(0);
+  const [clarificationReason, setClarificationReason] = useState('');
   const [metaData, setMetaData] = useState<any>({ title: '', description: '', keywords: '' });
   const [faqs, setFaqs] = useState<any[]>([]);
   const [isOptimizing, setIsOptimizing] = useState(false);
@@ -173,6 +174,7 @@ function WriteDashboardClient() {
             setSeoScore(post.seo_score || 0);
             setTagsInput(tagsToInputValue(post.tags));
             setTagsDirty(false);
+            if (post.status === 'Needs Clarification') setClarificationReason(post.ai_review_reason || 'समीक्षा में कमी मिली है।');
             if (post.status === 'Scheduled' && post.scheduled_at) {
               setPublishAction('scheduled');
               setScheduledAt(toLocalDateTimeValue(post.scheduled_at));
@@ -614,6 +616,12 @@ function WriteDashboardClient() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-8 bg-white p-8 rounded-2xl border border-gray-100 shadow-sm">
+              {clarificationReason && (
+                <div className="p-4 rounded-xl bg-orange-50 border border-orange-200 text-sm text-orange-800">
+                  <span className="font-bold">AI समीक्षा — सुधार आवश्यक:</span> {clarificationReason}
+                  <span className="block text-xs mt-1 text-orange-600">सुधार करके फिर Publish भेजें — AI पुनः जाँच करेगा।</span>
+                </div>
+              )}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div className="space-y-2">
                   <label className="text-sm font-semibold text-gray-700">Article Title</label>

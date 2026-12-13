@@ -40,7 +40,7 @@ import {
   VartalekhReviewDecision,
 } from '@/lib/vartalekh-admin-api';
 
-const POST_STATUSES = ['Draft', 'Pending Review', 'Published', 'Scheduled', 'Rejected'];
+const POST_STATUSES = ['Draft', 'Pending Review', 'Published', 'Scheduled', 'Needs Clarification', 'Rejected'];
 const COMMENTS_PAGE_SIZE = 20;
 const COMMENT_STATUS_OPTIONS: Array<{ id: VartalekhCommentStatusFilter; label: string }> = [
   { id: 'pending', label: 'लंबित' },
@@ -106,6 +106,11 @@ const POST_STATUS_META: Record<string, { badge: string; bar: string; hint: strin
     badge: 'bg-red-500/15 text-red-300 border-red-500/40',
     bar: 'bg-red-400',
     hint: 'सुधार कर Pending Review में पुनः भेजें',
+  },
+  'Needs Clarification': {
+    badge: 'bg-orange-500/15 text-orange-300 border-orange-500/40',
+    bar: 'bg-orange-400',
+    hint: 'AI समीक्षा: लेखक से सुधार अपेक्षित (कारण नीचे देखें)',
   },
 };
 
@@ -1276,6 +1281,12 @@ export function VartalekhManagementView({ token }: Props) {
                         {p.status === 'Scheduled' && p.scheduled_at ? ` · निर्धारित: ${fmtDateTime(p.scheduled_at)}` : ''}
                       </p>
                       {meta.hint && <p className="text-[11px] text-slate-500 mt-0.5">{meta.hint}</p>}
+                      {p.ai_review_reason && (
+                        <p className="text-[11px] text-orange-300/90 mt-0.5">AI स्पष्टीकरण: {p.ai_review_reason}</p>
+                      )}
+                      {p.pending_ai_reason && p.needs_review && (
+                        <p className="text-[11px] text-amber-300/80 mt-0.5">संपादन पर AI टिप्पणी: {p.pending_ai_reason}</p>
+                      )}
                       {p.needs_review && (
                         <p className="text-[11px] text-amber-300/90 mt-0.5">
                           लेखक का संपादन समीक्षा के लिए लंबित है
