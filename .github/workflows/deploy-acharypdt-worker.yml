@@ -38,7 +38,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: frontend/apps/acharypdt-site
-        run: npm install --legacy-peer-deps
+        run: npm ci --legacy-peer-deps
 
       - name: Build
         working-directory: frontend/apps/acharypdt-site

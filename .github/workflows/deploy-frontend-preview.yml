@@ -132,7 +132,7 @@ jobs:
 
       - name: Install app dependencies
         working-directory: frontend/apps/${{ matrix.app }}
-        run: npm install --legacy-peer-deps --no-audit --no-fund
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
 
       # Build-time only, exactly like deploy-frontend.yml. wrangler@latest is
       # required because Previews need >= 4.135.0.

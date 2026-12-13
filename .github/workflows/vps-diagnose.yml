@@ -96,6 +96,12 @@ jobs:
 
             echo "== env flags (non-secret) =="
             grep -E '^(NODE_ENV|PLATFORM|STORAGE_DRIVER|PYTHON_WORKER_URL)=' "$APP_DIR/.env" 2>&1
+            # Presence-only security flags (audit 2026-12-13 NV checks):
+            # prints SET/UNSET, never values.
+            echo "== security env presence (SET/UNSET only) =="
+            for v in OIDC_PRIVATE_KEY ADMIN_ALLOWED_IPS ADMIN_EMERGENCY_KEY ALLOW_MOCK_FALLBACK METRICS_TOKEN; do
+              if grep -qE "^${v}=.+" "$APP_DIR/.env" 2>/dev/null; then echo "$v=SET"; else echo "$v=UNSET"; fi
+            done
 
             echo "== health :3000 =="
             curl -s --max-time 5 http://127.0.0.1:3000/health; echo

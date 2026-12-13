@@ -99,3 +99,24 @@ Cloudflare deploy config.
    encrypted and uploaded to R2 (`infrastructure/backups/r2-backup.sh`).
 2. A backup is only real after a **restore test**; test monthly.
 3. Storage vault mirroring via lsyncd where replication is configured.
+
+## 7. GCP Helper VPS (external monitor only)
+
+The Google Cloud free-tier `e2-micro` VPS is a **separate trust zone** from
+production. It is not a backend host, holds no production secrets, and must
+never be mixed into the production request path (see
+`plan/free-services-usage-policy.md`).
+
+1. **Role:** external uptime monitoring only — Uptime Kuma
+   (`infrastructure/monitoring/uptime-kuma/`, deployed via the
+   `uptime-monitor.yml` workflow with the `GCP_HOST` / `GCP_USERNAME` /
+   `GCP_SSH_KEY` secrets) probing public endpoints (`/live` frequently,
+   `/health` infrequently) so a Lightsail outage still alerts.
+2. **Invariants:** monitor UI bound to loopback (`127.0.0.1:3001`) and reached
+   only via SSH tunnel or the WireGuard mesh — never a public port; SSH
+   key-only access; no production `.env`, database credentials, JWT/OIDC
+   keys, or backup passphrases on this host; the only GitHub secrets it
+   receives are the three `GCP_*` SSH secrets above.
+3. **Failure semantics:** if the helper VPS dies, production is unaffected —
+   only external alerting stops. Its loss must be noticed via the
+   `uptime-monitor.yml` `status` action, not by user reports.

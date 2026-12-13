@@ -113,3 +113,13 @@ listed as **Needs Validation (NV)** without severity.
 - **Job dispatch policy**: jobType allowlist, OWNER/ADMIN gate for `PDF_INVOICE`/`BULK_IMPORT`/`OCR_EXTRACT`, 2 MB payload cap (`modules/jobs/jobs.policy.ts`); worker-callback media registration extracted to `jobs.callback.ts` (visibility still derived from storage-key zone).
 - **Upload MIME**: stored type now comes from magic-byte sniffing (`modules/storage/mime-sniff.ts`), never the client-declared type.
 - **`err.message` targeted fixes**: public payments plans/products, admin overview/sync catches, system controller, SMTP settings (GET/SAVE/TEST/DELETE), incoming-webhook ingestion, jobs controller — generic client messages + server-side logging. Remaining controller-wide sweep (~150 sites) stays phased in the table above.
+- **Login limiter calibration** (post-CI fix): IP spray backstop threshold is 25 failures/15 min (per-account stays 5) and a proven login clears both counters — the shared 5-strike IP key locked unrelated users behind one NAT (and broke the CI suite on 127.0.0.1).
+
+## Phase 5 fixes (infra / supply chain)
+
+- **Deterministic installs**: committed lockfiles for account, astrology, nasven-site, yagya-ashram (the four apps that had none); deploy-frontend, deploy-frontend-preview, deploy-acharypdt-worker, root CI jobs and the root Dockerfile now use `npm ci`. (The `@opennextjs/cloudflare@latest` / `wrangler@latest` build-time installs stay floating per Rule 05's documented rationale.)
+- **SSH host-key pinning (deploy)**: `deploy-vps.yml` verifies the VPS host key against the optional `VPS_HOST_KEY_FINGERPRINT` secret and then connects with `StrictHostKeyChecking=yes`; unset keeps TOFU with a loud warning. Secrets-in-argv restructure for the other workflows remains documented in the table above.
+- **Backup engine hardening**: staging dir via `mktemp -d` (0700) instead of predictable `/tmp/nasven_backup_<ts>`; passphrase passed via `-pass env:` instead of argv.
+- **Firewall enablement**: system script 0001 now sets default-deny inbound and runs `ufw --force enable` (fresh installs; already-run hosts unaffected — verify with `ufw status`).
+- **Diagnostics**: `vps-diagnose.yml` now prints presence-only (SET/UNSET) status for `OIDC_PRIVATE_KEY`, `ADMIN_ALLOWED_IPS`, `ADMIN_EMERGENCY_KEY`, `ALLOW_MOCK_FALLBACK`, `METRICS_TOKEN` — resolving the Phase-1 NV checks without exposing values.
+- **Docs**: `rules/03` §7 documents the GCP helper VPS trust zone (external monitor only, loopback UI, no production secrets). `.dockerignore` now excludes `secrets/`.
