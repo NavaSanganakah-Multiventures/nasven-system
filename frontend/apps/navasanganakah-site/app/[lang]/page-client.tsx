@@ -52,14 +52,22 @@ export function PageClient({ lang, dict }: { lang: 'en' | 'hi', dict: any }) {
   const [contactError, setContactError] = useState('');
   const [codeCopied, setCodeCopied] = useState(false);
 
-  const sampleNsCode = `// Nava Sanskritam (.ns) Enterprise Example
-varna prathama = "Namaste Vishvam";
-kriya darshaya(prathama);
+  const sampleNsCode = `// Nava Sanskritam (.ns) — Deterministic Ephemeris + Claude Reasoning Pipeline
+import { EphemerisEngine, PaninianParser } from "@nasven/vedic-core";
+import { SovereignAI } from "@nasven/ai-sdk";
 
-// AI & Paninian Logic Integration
-buddhi model = AI.load("gemini-pro");
-varna prashna_uttara = model.prashna("Kim samvada?");
-darshaya(prashna_uttara);`;
+const chart = EphemerisEngine.compute({
+  ayanamsha: "LAHIRI",
+  frame: "GEOCENTRIC",
+  timestamp: "2026-12-13T14:30:00+05:30"
+});
+
+const structuredContext = PaninianParser.serialize(chart);
+const insight = await SovereignAI.synthesize({
+  provider: "anthropic",
+  model: "claude-sonnet-4-6",
+  deterministicContext: structuredContext
+});`;
 
   const handleCopyCode = () => {
     navigator.clipboard.writeText(sampleNsCode);
@@ -161,7 +169,7 @@ darshaya(prashna_uttara);`;
             </div>
             <div className="flex flex-col">
               <span className="font-serif font-bold text-lg sm:text-xl tracking-tight leading-tight">
-                {dict.hero.title}
+                NavaSanganakah
               </span>
               <span className="text-[10px] tracking-wider uppercase text-primary font-medium">
                 Multiventures (OPC) Pvt Ltd
@@ -240,7 +248,7 @@ darshaya(prashna_uttara);`;
               <Button 
                 size="lg" 
                 className="w-full sm:w-auto h-14 px-8 text-base font-semibold group bg-gradient-to-r from-amber-500 to-primary hover:from-amber-600 hover:to-primary/90 text-black shadow-xl shadow-primary/25"
-                onClick={() => scrollToSection('products')}
+                onClick={() => scrollToSection('corporate')}
               >
                 {dict.hero.cta_explore}
                 <ChevronRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
@@ -331,7 +339,7 @@ darshaya(prashna_uttara);`;
                     Valid Upto: 15 Oct 2036
                   </span>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-primary/10 text-primary border border-primary/20">
-                    Industry: IT Services
+                    Industry: Deep-Tech Product Development
                   </span>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-primary/10 text-primary border border-primary/20">
                     Sector: Product Development
@@ -462,7 +470,7 @@ darshaya(prashna_uttara);`;
                 </div>
                 <div className="flex items-center justify-between">
                   <CardTitle className="font-serif text-2xl">{dict.about.cards.software.title}</CardTitle>
-                  <Badge variant="secondary" className="text-[10px]">Enterprise</Badge>
+                  <Badge variant="secondary" className="text-[10px]">O(n) · Deterministic</Badge>
                 </div>
                 <CardDescription className="text-base mt-2">
                   {dict.about.cards.software.description}
@@ -477,7 +485,7 @@ darshaya(prashna_uttara);`;
                 </div>
                 <div className="flex items-center justify-between">
                   <CardTitle className="font-serif text-2xl">{dict.about.cards.ai.title}</CardTitle>
-                  <Badge variant="secondary" className="text-[10px]">Neural Tech</Badge>
+                  <Badge variant="secondary" className="text-[10px]">Zero-Hallucination</Badge>
                 </div>
                 <CardDescription className="text-base mt-2">
                   {dict.about.cards.ai.description}
@@ -492,7 +500,7 @@ darshaya(prashna_uttara);`;
                 </div>
                 <div className="flex items-center justify-between">
                   <CardTitle className="font-serif text-2xl">{dict.about.cards.web.title}</CardTitle>
-                  <Badge variant="secondary" className="text-[10px]">Responsive</Badge>
+                  <Badge variant="secondary" className="text-[10px]">Real-Time Kernels</Badge>
                 </div>
                 <CardDescription className="text-base mt-2">
                   {dict.about.cards.web.description}
@@ -507,7 +515,7 @@ darshaya(prashna_uttara);`;
                 </div>
                 <div className="flex items-center justify-between">
                   <CardTitle className="font-serif text-2xl">{dict.about.cards.cloud.title}</CardTitle>
-                  <Badge variant="secondary" className="text-[10px]">Cloud &amp; DevOps</Badge>
+                  <Badge variant="secondary" className="text-[10px]">Node 22 · FastAPI</Badge>
                 </div>
                 <CardDescription className="text-base mt-2">
                   {dict.about.cards.cloud.description}
@@ -522,7 +530,7 @@ darshaya(prashna_uttara);`;
                 </div>
                 <div className="flex items-center justify-between">
                   <CardTitle className="font-serif text-2xl">{dict.about.cards.product.title}</CardTitle>
-                  <Badge variant="secondary" className="text-[10px]">Startup Core</Badge>
+                  <Badge variant="secondary" className="text-[10px]">7 Ayanamsas</Badge>
                 </div>
                 <CardDescription className="text-base mt-2">
                   {dict.about.cards.product.description}
@@ -537,7 +545,7 @@ darshaya(prashna_uttara);`;
                 </div>
                 <div className="flex items-center justify-between">
                   <CardTitle className="font-serif text-2xl">{dict.about.cards.ns.title}</CardTitle>
-                  <Badge className="bg-primary/20 text-primary border border-primary/30 text-[10px]">Proprietary</Badge>
+                  <Badge className="bg-primary/20 text-primary border border-primary/30 text-[10px]">Flagship Language</Badge>
                 </div>
                 <CardDescription className="text-base mt-2">
                   {dict.about.cards.ns.description}
@@ -579,7 +587,7 @@ darshaya(prashna_uttara);`;
               ))}
             </ul>
             <div className="flex flex-wrap items-center gap-4">
-              <Button size="lg" className="bg-primary text-black font-bold" onClick={() => scrollToSection('contact')}>
+              <Button size="lg" className="bg-primary text-black font-bold" onClick={() => scrollToSection('corporate')}>
                 {dict.ns.cta}
               </Button>
               <Button variant="outline" size="lg" className="glass border-white/10" onClick={handleCopyCode}>
@@ -746,7 +754,7 @@ darshaya(prashna_uttara);`;
                       <strong>{dict.contact.valid_upto_label}:</strong> {dict.contact.valid_upto_val}
                     </span>
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-primary/15 text-primary border border-primary/20">
-                      IT Services • Product Development
+                      Deep-Tech • Product Development
                     </span>
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
                       <CheckCircle2 className="w-3 h-3" /> DPIIT Govt. of India

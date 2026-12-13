@@ -94,7 +94,7 @@ export function VisionModal({ isOpen, onClose }: VisionModalProps) {
             <ul className="space-y-2 text-xs sm:text-sm list-disc pl-5 text-slate-300">
               <li>Expansion of Paninian AST computational engines and educational frameworks following the &ldquo;45 Days Sanskrit Grammar&rdquo; pedagogy.</li>
               <li>Scaling the Nava-Astro mathematical AI SDK for high-precision astronomical coordinate calculations.</li>
-              <li>Unified enterprise communications: WebRTC calling, automated IVR, and WhatsApp CRM infrastructure.</li>
+              <li>Unified communications: WebRTC calling, automated IVR, and WhatsApp Business integration.</li>
               <li>Edge-delivered frontends with a sovereign backend on our own VPS, and privacy by design (least-data processing).</li>
               <li>Universal Nasven SSO token federation across educational institutions and enterprise partners.</li>
             </ul>

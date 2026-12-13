@@ -15,25 +15,24 @@ export async function generateMetadata(
   const baseUrl = SITE_URL;
 
   const title = params.lang === 'hi'
-    ? 'नवसंगणकः मल्टीवेंचर्स | आईटी सेवाएं और उत्पाद विकास'
-    : 'NavaSanganakah Multiventures | Product Development Company';
+    ? 'नवसंगणकः मल्टीवेंचर्स | संप्रभु गणनात्मक बुद्धिमत्ता और भारतीय ज्ञान प्रणाली'
+    : 'NavaSanganakah Multiventures | Sovereign Computational Intelligence & IKS';
 
   const description = params.lang === 'hi'
-    ? 'DPIIT मान्यता प्राप्त स्टार्टअप (स्टार्टअप इंडिया) — सॉफ्टवेयर विकास, एआई और मशीन लर्निंग, वेब-मोबाइल ऐप्स और क्लाउड इंफ्रास्ट्रक्चर सेवाएं।'
-    : 'DPIIT-recognized startup (Startup India) delivering software development, AI & machine learning, web and mobile apps, and cloud infrastructure across India.';
+    ? 'DPIIT मान्यता प्राप्त डीप-टेक स्टार्टअप — शून्य-भ्रम निर्धारणात्मक पार्सर, खगोलीय गणना इंजन और पाणिनीय भाषाविज्ञान पर आधारित संप्रभु एआई अवसंरचना।'
+    : 'DPIIT-recognized deep-tech startup (Startup India) building zero-hallucination deterministic parsers, astronomical ephemeris engines, and sovereign AI infrastructure rooted in Paninian linguistics.';
 
   return {
     title,
     description,
     keywords: [
-      'IT services',
-      'software development',
-      'product development',
-      'AI',
-      'machine learning',
-      'cloud hosting',
-      'web development',
-      'mobile apps',
+      'deterministic AI',
+      'Vedic computation',
+      'Paninian parser',
+      'Nava Sanskritam',
+      'ephemeris engine',
+      'sovereign AI infrastructure',
+      'Indian Knowledge Systems',
       'Startup India',
       'DPIIT',
       'Navasanganakah',

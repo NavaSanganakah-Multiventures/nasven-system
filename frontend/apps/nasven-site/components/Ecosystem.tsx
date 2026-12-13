@@ -26,7 +26,7 @@ interface EcosystemProps {
 }
 
 export function Ecosystem({ onSelectProject }: EcosystemProps) {
-  const [filter, setFilter] = useState<'all' | 'astrology' | 'yagya' | 'publishing' | 'engines'>('all');
+  const [filter, setFilter] = useState<'all' | 'astrology' | 'yagya' | 'publishing' | 'offline'>('all');
 
   const filteredProjects = filter === 'all' 
     ? ECOSYSTEM_PROJECTS 
@@ -40,7 +40,7 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
         return <Flame className="w-5 h-5 text-orange-400" />;
       case 'publishing':
         return <Newspaper className="w-5 h-5 text-emerald-400" />;
-      case 'ai':
+      case 'offline':
         return <Cpu className="w-5 h-5 text-purple-400" />;
       default:
         return <Layers className="w-5 h-5 text-cyan-400" />;
@@ -83,7 +83,7 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
               { id: 'astrology', label: 'Astrology' },
               { id: 'yagya', label: 'Yagya Ashram' },
               { id: 'publishing', label: 'Vartalekh' },
-              { id: 'engines', label: 'Engines & SDKs' }
+              { id: 'offline', label: 'Offline Mobile' }
             ].map((tab) => (
               <button
                 key={tab.id}

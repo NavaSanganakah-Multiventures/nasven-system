@@ -1,7 +1,7 @@
 /**
  * Engagements & pricing (startup-readiness Phase B): the Terms reference a
  * pricing page, so pricing is stated plainly here without invented figures —
- * consumer prices live on the product sites, custom work is quoted per
+ * consumer prices live on the product sites, engagements are quoted per
  * engagement. GST/invoice discipline mirrors legalContent Terms §4.
  */
 export function PricingSection() {
@@ -13,7 +13,7 @@ export function PricingSection() {
       cta: { label: 'Visit Nasven Astrology', href: 'https://astrology.nasven.com' },
     },
     {
-      name: 'Custom software engagements',
+      name: 'Software engagements',
       detail: 'Web platforms, portals and computational tools for institutions',
       price: 'Project-based pricing quoted in a written engagement letter, billed by milestone with GST invoices. Client IP transfers on payment as set out in the Terms.',
       cta: { label: 'Discuss an engagement', href: '#contact' },
@@ -21,7 +21,7 @@ export function PricingSection() {
     {
       name: 'Institutional & research collaboration',
       detail: 'IKS computing, Sanskrit linguistics and knowledge-system projects',
-      price: 'Custom quote after a discovery call — scope, timeline and deliverables recorded in writing before work begins.',
+      price: 'Quoted per engagement after a discovery call — scope, timeline and deliverables recorded in writing before work begins.',
       cta: { label: 'Start a conversation', href: '#contact' },
     },
   ];
