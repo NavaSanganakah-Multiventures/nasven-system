@@ -227,7 +227,7 @@ CORE_API_URL=http://127.0.0.1:3000
 WORKER_HOST=127.0.0.1
 WORKER_PORT=8000
 STORAGE_VAULT_PATH=/var/nasven/storage
-ALLOWED_ORIGINS=https://dheetantra.nasven.com,https://navasanganakah.com,https://*.nasven.com,https://*.navasanganakah.com
+ALLOWED_ORIGINS=https://navasanganakah.com,https://*.nasven.com,https://*.navasanganakah.com
 MIGRATION_ADMIN_SECRET=$MIG_SEC
 EOF
 

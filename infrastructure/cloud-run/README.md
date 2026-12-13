@@ -152,7 +152,7 @@ export PGUSER="neondb_owner"
 # core-api *.run.app URL so worker callbacks reach the new service, not the old
 # Worker.
 # export CORE_API_URL="https://api.nasven.com"   # only after the domain cutover
-export ALLOWED_ORIGINS="https://dheetantra.nasven.com,https://navasanganakah.com,https://api.nasven.com"
+export ALLOWED_ORIGINS="https://navasanganakah.com,https://api.nasven.com"
 
 ./infrastructure/cloud-run/deploy-track-a.sh
 ```

@@ -67,6 +67,12 @@ function evaluateOrigin(origin: string, c: Context): CorsAccess {
     const host = url.hostname.toLowerCase();
     const isHttps = url.protocol === 'https:';
 
+    // 0. Retired dheetantra.* hosts — DNS was removed (NXDOMAIN); never allow,
+    //    even via the wildcard rules below or a stale ALLOWED_ORIGINS entry.
+    if (host === 'dheetantra.nasven.com' || host === 'dheetantra.navasanganakah.com') {
+      return { permitted: false };
+    }
+
     // 2. Official Corporate & Product Domains
     if (
       isHttps &&
