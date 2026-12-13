@@ -122,6 +122,15 @@ function getEnvironmentMode(hostHeader?: string): string {
   return process.env.NODE_ENV || 'development';
 }
 
+// Liveness probe: process-only, deliberately NO database query. External
+// uptime monitors poll this frequently (e.g. every 60s from the GCP helper
+// VPS); a DB-backed probe at that cadence would keep Neon compute awake 24/7
+// and defeat scale-to-zero. Use /health (below) for DB readiness checks at a
+// much lower cadence.
+app.get('/live', (c) =>
+  c.json({ status: 'UP', uptime: process.uptime(), platform: env.PLATFORM }),
+);
+
 app.get('/health', async (c) => {
   const dbHealth = await db.checkHealth();
   const host = c.req.header('host') || c.req.header('x-forwarded-host') || '';
