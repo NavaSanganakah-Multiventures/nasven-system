@@ -3,12 +3,47 @@
  * Cloudflare Workers AI Provider Adapter
  * High-speed edge inference using Cloudflare REST API.
  *
- * Model history (root cause of the 2026-12-13 VartaLekh AI outage): the old
+ * Model history (root causes of the 2026-12-13 VartaLekh AI outage): the old
  * default `@cf/meta/llama-3.1-8b-instruct` was DEPRECATED by Cloudflare on
- * 2026-05-30 — every call fails (HTTP 410 / error 5028). The adapter now
- * walks a small chain of currently-active models (env override first) so a
- * future deprecation degrades to the next model instead of a hard outage.
+ * 2026-05-30 (HTTP 410 / error 5028). Its replacement Gemma 4 26B returned
+ * 200-but-empty text in production (probe-verified: content sits in a
+ * choices[] shape the old extraction missed) and was dropped at the owner's
+ * direction. Primary is now GPT-OSS 120B (Responses API, low reasoning),
+ * with the llama-3.3/3.1 "-fast" fallbacks that remain active — so a future
+ * deprecation degrades to the next model instead of a hard outage.
  */
+
+/** Extract assistant text across Workers AI response shapes. */
+function extractAssistantText(payload: unknown): string {
+  if (!payload || typeof payload !== 'object') return '';
+  const root = payload as Record<string, unknown>;
+  const holder = (
+    root.result && typeof root.result === 'object' ? root.result : root
+  ) as Record<string, unknown>;
+  if (typeof holder.response === 'string') return holder.response;
+  if (typeof holder.text === 'string') return holder.text;
+  if (typeof holder.output_text === 'string') return holder.output_text;
+  if (Array.isArray(holder.output)) {
+    const parts: string[] = [];
+    for (const item of holder.output as Array<Record<string, unknown>>) {
+      if (Array.isArray(item?.content)) {
+        for (const c of item.content as Array<Record<string, unknown>>) {
+          if (typeof c?.text === 'string') parts.push(c.text);
+        }
+      } else if (typeof item?.text === 'string') {
+        parts.push(item.text);
+      }
+    }
+    if (parts.length) return parts.join('');
+  }
+  if (Array.isArray(holder.choices) && holder.choices.length) {
+    const first = holder.choices[0] as Record<string, unknown>;
+    const message = first?.message as Record<string, unknown> | undefined;
+    if (typeof message?.content === 'string') return message.content;
+    if (typeof first?.text === 'string') return first.text;
+  }
+  return '';
+}
 
 import { integrations } from '../../../core/config/env.integrations';
 import {
@@ -35,16 +70,17 @@ export class CloudflareAiAdapter implements AiProviderAdapter {
   }
   // Currently-active models per Cloudflare changelogs (2026-05-08 deprecation
   // wave retired llama-3.1-8b-instruct; 2026-11-05 wave retires the non-fast
-  // fp8 variant — avoid it). Primary: Gemma 4 26B MoE (recommended multilingual
-  // replacement, efficient active params). Fallbacks stay active per the same
-  // changelogs ("-fast variants remain active").
+  // fp8 variant — avoid it). Primary: GPT-OSS 120B via the Responses API at
+  // low reasoning effort (owner-chosen 2026-12-13; Gemma dropped after
+  // prod empty-text evidence). Fallbacks are the "-fast" variants that the
+  // changelogs keep active.
   private static readonly FALLBACK_MODELS = [
     '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
     '@cf/meta/llama-3.1-8b-instruct-fast',
   ];
 
   private defaultModel(): string {
-    return integrations.cloudflareAiModel() || '@cf/google/gemma-4-26b-a4b-it';
+    return integrations.cloudflareAiModel() || '@cf/openai/gpt-oss-120b';
   }
 
   public async isAvailable(): Promise<boolean> {
@@ -91,13 +127,32 @@ export class CloudflareAiAdapter implements AiProviderAdapter {
     if (!/^@[a-zA-Z0-9._/-]{1,128}$|^[a-zA-Z0-9._/-]{1,128}$/.test(model) || model.includes('..')) {
       throw new Error('Invalid Cloudflare AI model identifier');
     }
-    const url = `https://api.cloudflare.com/client/v4/accounts/${this.accountId}/ai/run/${model}`;
-
     const messages = [];
     if (req.systemInstruction) {
       messages.push({ role: 'system', content: req.systemInstruction });
     }
     messages.push({ role: 'user', content: req.prompt });
+
+    // GPT-OSS speaks the Responses API (reasoning models): /ai/v1/responses
+    // with input messages + low reasoning effort (keeps reasoning tokens
+    // from eating the output budget and latency bounded). Everything else
+    // keeps the classic /ai/run chat shape.
+    const isGptOss = model.startsWith('@cf/openai/gpt-oss-');
+    const url = isGptOss
+      ? `https://api.cloudflare.com/client/v4/accounts/${this.accountId}/ai/v1/responses`
+      : `https://api.cloudflare.com/client/v4/accounts/${this.accountId}/ai/run/${model}`;
+    const body = isGptOss
+      ? {
+          model,
+          input: messages,
+          reasoning: { effort: 'low' },
+          max_output_tokens: req.maxTokens || 1024,
+        }
+      : {
+          messages,
+          max_tokens: req.maxTokens || 1024,
+          temperature: req.temperature || 0.7,
+        };
 
     const res = await fetch(url, {
       method: 'POST',
@@ -107,11 +162,7 @@ export class CloudflareAiAdapter implements AiProviderAdapter {
         Authorization: `Bearer ${this.apiToken}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        messages,
-        max_tokens: req.maxTokens || 1024,
-        temperature: req.temperature || 0.7,
-      }),
+      body: JSON.stringify(body),
     });
 
     if (!res.ok) {
@@ -119,10 +170,7 @@ export class CloudflareAiAdapter implements AiProviderAdapter {
       throw new Error(`Cloudflare AI API Error (${res.status}): ${errText.slice(0, 200)}`);
     }
 
-    const data = (await res.json()) as {
-      result?: { response?: string; text?: string };
-    };
-    const text = data?.result?.response || data?.result?.text || '';
+    const text = extractAssistantText(await res.json().catch(() => null));
 
     return {
       text,
