@@ -67,6 +67,9 @@ KEYS = [
     # feature (incl. VartaLekh article generation) returns honest 501.
     "CLOUDFLARE_API_TOKEN",
     "CLOUDFLARE_ACCOUNT_ID",
+    # Gemini fallback adapter (chain position 2). Skipped while the secret is
+    # unset; the day GEMINI_API_KEY is added in GitHub it packs automatically.
+    "GEMINI_API_KEY",
 ]
 
 
