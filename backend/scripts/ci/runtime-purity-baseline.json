@@ -3,7 +3,6 @@
   "index.ts::process_env": 1,
   "middlewares/cors.middleware.ts::process_env": 1,
   "modules/ai/adapters/catalyst.adapter.ts::process_env": 3,
-  "modules/ai/adapters/cloudflare.adapter.ts::process_env": 2,
   "modules/ai/adapters/gemini.adapter.ts::process_env": 2,
   "modules/ai/adapters/local.adapter.ts::process_env": 5,
   "modules/ai/ai.capabilities.ts::process_env": 3,
