@@ -58,6 +58,40 @@ export function isBlockedInternalHost(rawHost: string): boolean {
   return isPrivateOrReservedIpv4(host);
 }
 
+/**
+ * Resolved-IP check (audit 2026-12-13): the literal checks above cannot see
+ * DNS rebinding — a public hostname resolving to 127.0.0.1 / 10.x / metadata
+ * IPs. Resolves the hostname and rejects if ANY record is private/reserved.
+ * Node runtime only; where DNS is unavailable (Workers isolate) it degrades
+ * to the literal checks. Call immediately before connecting (small TOCTOU
+ * window remains — fetch still follows with redirect:'error' at callers).
+ */
+export async function assertSafeExternalHostResolved(rawHost: string): Promise<void> {
+  const host = rawHost.trim().toLowerCase().replace(/^\[|\]$/g, '').split(':')[0];
+  if (isBlockedInternalHost(host)) {
+    throw new Error('Outbound requests to loopback, private, or internal hosts are forbidden.');
+  }
+  try {
+    const dns = await import('node:dns/promises');
+    const records = await dns.lookup(host, { all: true, verbatim: true });
+    for (const record of records) {
+      if (isBlockedInternalHost(record.address)) {
+        throw new Error('Outbound requests to loopback, private, or internal hosts are forbidden.');
+      }
+    }
+  } catch (err: any) {
+    if (err?.message?.includes('forbidden')) throw err;
+    // DNS unavailable/NXDOMAIN on this runtime: literal check already applied;
+    // the subsequent connect will fail on its own if the host truly has no route.
+  }
+}
+
+export async function assertSafeExternalUrlResolved(rawUrl: string): Promise<URL> {
+  const parsed = assertSafeExternalUrl(rawUrl);
+  await assertSafeExternalHostResolved(parsed.hostname);
+  return parsed;
+}
+
 export function assertSafeExternalUrl(rawUrl: string): URL {
   let parsed: URL;
   try {
