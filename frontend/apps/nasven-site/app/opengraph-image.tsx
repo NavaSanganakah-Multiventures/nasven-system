@@ -5,7 +5,8 @@ import { ImageResponse } from 'next/og';
  * summary_large_image cards, so a real 1200x630 image is generated at the
  * edge instead of shipping a binary asset.
  */
-export const runtime = 'edge';
+// No explicit runtime: OpenNext rejects `runtime = 'edge'` on metadata
+// routes ("app/opengraph-image/route cannot use the edge runtime").
 export const alt = 'Nasven — Sovereign Vedic & Computational Systems';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
