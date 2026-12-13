@@ -6,9 +6,8 @@ import type {
 } from './types';
 import { canViewPost } from './access';
 import {
-  clampPagination, decideSuperAdminAccess, deriveAuthorHandle, ensureUniqueSlug,
-  isInvalidUuidError, isUuidLike, isValidPostStatus, resolveCreateStatus, resolveUpdateStatus,
-  slugify, toTextField,
+  clampPagination, decideSuperAdminAccess, deriveAuthorHandle, ensureUniqueSlug, isInvalidUuidError,
+  isUuidLike, isValidPostStatus, resolveCreateStatus, resolveUpdateStatus, slugify, toTextField,
 } from './utils';
 
 export interface ServiceResult<T> {
@@ -20,6 +19,7 @@ export interface ServiceResult<T> {
 import { POST_JOIN, POST_LIST_SELECT } from './queries';
 import { normalizeSeoScore, normalizeTagNames, validatePostInput } from './validation';
 import { syncPostTags } from './tags.service';
+import { schedulePendingEditAutoReview, schedulePostAutoReview } from './ai-review.service';
 import { uniqueSlug as uniqueSlugFn } from './post-slug';
 import { listDashboardPosts as fetchDashboardPosts } from './dashboard-posts';
 import { resolveCategoryId as resolveCategoryIdFn } from './categories-admin.service';
@@ -106,9 +106,7 @@ export class VartalekhService {
     if ('error' in cat) return { ok: false, status: 400, message: cat.error };
     const status = resolveCreateStatus(input.status, isSuperAdmin);
     const scheduledAt = parseScheduledAt(input.scheduled_at);
-    if (status === 'Scheduled' && (!scheduledAt || scheduledAt <= new Date())) {
-      return { ok: false, status: 400, message: 'scheduled_at must be a future datetime for Scheduled posts' };
-    }
+    if (status === 'Scheduled' && (!scheduledAt || scheduledAt <= new Date())) return { ok: false, status: 400, message: 'scheduled_at must be a future datetime for Scheduled posts' };
     let slug = await VartalekhService.uniqueSlug(input.slug || input.title || 'post');
     const params: unknown[] = [
       authorId, cat.categoryId, input.title, slug, sanitizePostContent(input.content || ''),
@@ -138,6 +136,9 @@ export class VartalekhService {
     }
     if (!created) return { ok: false, status: 500, message: 'Could not create post' };
     if (input.tags !== undefined) created.tags = await syncPostTags(String(created.id), normalizeTagNames(input.tags) ?? []);
+    if (status === 'Pending Review' && input.status === 'Published') {
+      schedulePostAutoReview(String(created.id), String(created.title ?? ''), String(created.content ?? ''));
+    }
     return { ok: true, data: created };
   }
   static async updatePost(id: string, input: PostInput, current: { status: PostStatus }, isSuperAdmin: boolean, actorId?: string | null): Promise<ServiceResult<VartalekhPostRow>> {
@@ -154,19 +155,19 @@ export class VartalekhService {
     }
     const nextStatus = resolveUpdateStatus(input.status, current.status, isSuperAdmin);
     if (nextStatus === null) return { ok: false, status: 400, message: 'Invalid status value' };
-    // Pending review (P0-1): author edits to a live Published post are
-    // captured as pending versions, never applied live (reviewPendingPost).
+    // Pending review (P0-1): live-post author edits capture, never apply live.
     const touchesContent = input.title !== undefined || input.content !== undefined || input.excerpt !== undefined || input.cover_image_url !== undefined || input.slug !== undefined || input.tags !== undefined;
     if (current.status === 'Published' && !isSuperAdmin && touchesContent && (nextStatus === undefined || nextStatus === 'Published')) {
       const liveRes = await db.query('SELECT title, content, excerpt, cover_image_url, slug FROM vartalekh_posts WHERE id = $1', [id]);
       const live = liveRes.rows[0] as Record<string, unknown>;
       const mergedSlug = input.slug !== undefined ? await VartalekhService.uniqueSlug(input.slug, id) : String(live.slug ?? '');
-      await db.query(
+      const capRes = await db.query(
         `INSERT INTO vartalekh_post_pending_versions (post_id, title, content, excerpt, cover_image_url, slug, tags, edited_by, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP)
          ON CONFLICT (post_id) DO UPDATE SET title = EXCLUDED.title, content = EXCLUDED.content,
            excerpt = EXCLUDED.excerpt, cover_image_url = EXCLUDED.cover_image_url, slug = EXCLUDED.slug,
-           tags = EXCLUDED.tags, edited_by = EXCLUDED.edited_by, updated_at = CURRENT_TIMESTAMP`,
+           tags = EXCLUDED.tags, edited_by = EXCLUDED.edited_by, updated_at = CURRENT_TIMESTAMP
+         RETURNING updated_at`,
         [
           id,
           input.title ?? live.title,
@@ -178,6 +179,7 @@ export class VartalekhService {
           actorId ?? null,
         ]
       );
+      schedulePendingEditAutoReview(id, capRes.rows[0]?.updated_at);
       return { ok: true, data: undefined };
     }
     if (input.title !== undefined) push('title', input.title);

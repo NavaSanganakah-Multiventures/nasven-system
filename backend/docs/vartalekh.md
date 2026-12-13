@@ -76,6 +76,12 @@
   overwrites it — the edit (incl. tags) is captured in `vartalekh_post_pending_versions`
   and the public version stays live until a superadmin approves (swap-in) or rejects
   (discard) via the review endpoint. Leaving `Published` discards any pending version.
+- **AI auto-review** (`ai-review.service.ts`): submissions, pending edits and reader
+  comments are rubric-checked by the AI after the write succeeds (fire-and-forget).
+  Clean verdict from a real provider → self-approve (publish / swap-in / comment
+  visible); any doubt, provider outage or unparseable verdict → stays in the human
+  queue. Every outcome is audit-logged (`vartalekh.ai_review`). Pending-edit approvals
+  only swap the exact reviewed version (updated_at guard, 60s/post throttle).
 - `published_at` is stamped only on the transition **into** `Published` (re-Publish via
   admin status does not reset it).
 - **Sanitization on write:** article HTML is sanitized server-side at create/update
