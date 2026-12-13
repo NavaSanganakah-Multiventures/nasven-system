@@ -32,16 +32,16 @@ export function ArchitectureSection() {
   }> = {
     edge: {
       title: 'Sovereign Architecture Overview',
-      subtitle: 'Private Beta — deployed stack today, own runtime on the roadmap',
-      description: 'Private Beta. What runs today: every frontend is a Cloudflare Worker (OpenNext); the API and heavy worker run as Docker containers on our own Linux VPS in India behind Caddy and a Cloudflare Tunnel. Our own scale-to-zero runtime is on the roadmap.',
+      subtitle: 'Production stack: Cloudflare Workers + Docker VPS + Neon PostgreSQL',
+      description: 'What runs in production today: every frontend is a Cloudflare Worker (OpenNext); the API and heavy worker run as Docker containers on our own Linux VPS in India behind Caddy and a Cloudflare Tunnel.',
       details: [
         'Today: frontends on Cloudflare Workers (OpenNext), API on our own VPS via Docker Compose',
         'Today: TLS termination and routing by Caddy on our own VPS; public traffic enters via Cloudflare Tunnel',
-        'Target: micro-runtimes near end-users with minimal latency (planned, unbuilt)'
+        'Edge delivery by Cloudflare; origin shielded behind the Tunnel — no public origin ports for the API'
       ],
       tag: 'Compute Layer',
-      metric: 'Target < 8ms — unbuilt',
-      status: 'ROADMAP'
+      metric: 'Workers frontend · Docker API · Neon PG',
+      status: 'LIVE'
     },
     d1: {
       title: 'Managed PostgreSQL (Neon)',
@@ -195,7 +195,6 @@ export function ArchitectureSection() {
                   <span className={`w-2 h-2 rounded-full ${current.status === 'LIVE' ? 'bg-emerald-400' : current.status === 'BETA' ? 'bg-amber-400' : 'bg-slate-400'}`} />
                   {current.status === 'LIVE' && 'Running in production today'}
                   {current.status === 'BETA' && 'Running with limited scope — not yet at production scale'}
-                  {current.status === 'ROADMAP' && 'Planned — not in production yet'}
                 </span>
                 <span className="font-mono text-slate-300">
                   Unit of: <span className="whitespace-nowrap font-medium text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>

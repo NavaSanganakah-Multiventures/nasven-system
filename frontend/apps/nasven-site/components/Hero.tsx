@@ -142,12 +142,12 @@ export function Hero({ onOpenVision }: HeroProps) {
               <div id="stat-nodes">
                 <div className="flex items-center gap-1.5 text-xs font-mono text-blue-400">
                   <Globe className="w-3.5 h-3.5 text-blue-400" />
-                  <span>APPS</span>
+                  <span>PLATFORMS</span>
                 </div>
                 <div className="mt-1 text-xl sm:text-2xl font-bold text-white tracking-tight">
-                  11
+                  4
                 </div>
-                <div className="mt-1 text-[11px] text-slate-400">in the monorepo</div>
+                <div className="mt-1 text-[11px] text-slate-400">Live platforms</div>
                 <ClaimLabel status="LIVE" className="mt-1.5" />
               </div>
 

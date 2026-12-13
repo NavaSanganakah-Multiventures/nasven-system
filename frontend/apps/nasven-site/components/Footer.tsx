@@ -34,7 +34,7 @@ export function Footer({ onOpenSSO, onOpenVision }: FooterProps) {
             </div>
 
             <p className="mt-4 text-xs sm:text-sm text-slate-400 max-w-sm leading-relaxed">
-              A visionary enterprise in modern computing. Central hub orchestrating next-generation educational platforms, real-time social networks, and serverless infrastructure.
+              Sovereign Vedic computation, deterministic AI infrastructure, and the products built on them — Nasven Astrology, Yagya Ashram and Vartalekh.
             </p>
 
             <div className="mt-5 p-3 rounded-xl bg-slate-900/60 border border-slate-800 max-w-sm space-y-2">

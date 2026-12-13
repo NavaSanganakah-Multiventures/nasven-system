@@ -23,7 +23,7 @@ export function ContactSection() {
     name: '',
     email: '',
     organization: '',
-    category: 'Educational Platforms',
+    category: 'Vedic & Sanskrit Computational APIs',
     message: ''
   });
 
@@ -77,7 +77,7 @@ export function ContactSection() {
             </h2>
 
             <p className="mt-4 text-slate-300 text-sm sm:text-base leading-relaxed font-normal">
-              Whether you are an institution seeking next-generation educational infrastructure, an enterprise requiring custom edge computing APIs, or a researcher in computational Sanskrit linguistics, we welcome your collaboration.
+              Whether you are an institution exploring Vedic &amp; Sanskrit computational APIs, a partner integrating sovereign hybrid AI, or a researcher in computational linguistics, we welcome your collaboration.
             </p>
 
             <div className="mt-8 space-y-4">
@@ -144,7 +144,7 @@ export function ContactSection() {
                     onClick={() => {
                       setStatus('idle');
                       setErrorMsg('');
-                      setFormData({ name: '', email: '', organization: '', category: 'Educational Platforms', message: '' });
+                      setFormData({ name: '', email: '', organization: '', category: 'Vedic & Sanskrit Computational APIs', message: '' });
                     }}
                     className="mt-6 px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-white transition-all cursor-pointer"
                   >
@@ -214,10 +214,9 @@ export function ContactSection() {
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                       className="w-full px-4 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-sm text-white outline-none transition-all"
                     >
-                      <option value="Educational Platforms">Educational Platforms (LMS &amp; Sanskrit Computing)</option>
+                      <option value="Vedic & Sanskrit Computational APIs">Vedic &amp; Sanskrit Computational APIs</option>
                       <option value="Cloud Infrastructure">Cloud Infrastructure &amp; Edge APIs</option>
-                      <option value="Real-time Social">Real-time Social Platforms &amp; Calling</option>
-                      <option value="AI & Automation">AI &amp; Automation Solutions</option>
+                      <option value="Sovereign Hybrid AI Solutions">Sovereign Hybrid AI Solutions</option>
                       <option value="Corporate Investment & Governance">Corporate Investment &amp; Governance</option>
                     </select>
                   </div>
