@@ -1,26 +1,41 @@
+import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import BlogSearch from '@/components/BlogSearch';
 import { vartalekhFetch } from '@/lib/api-client';
 
-// ISR: the archive list is public; the API sends s-maxage headers and this
-// page revalidates every 5 minutes, so repeat visits skip the round trip.
+// The unfiltered archive is ISR'd (revalidate=300; the API also sends
+// s-maxage headers). A ?q= search is per-request server-side text search
+// (GET /posts?search=, title+content) — using searchParams makes this
+// route dynamic only when a query is actually present at request time.
 export const revalidate = 300;
 
-async function getPosts() {
+interface Props {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}
+
+async function getPosts(query: string) {
   try {
-    const res = await vartalekhFetch('/posts?limit=100');
+    const params = new URLSearchParams({ limit: '100' });
+    // Backend public list param is `search` (title/content text search);
+    // the URL param exposed to readers is `q`.
+    if (query) params.set('search', query);
+    const res = await vartalekhFetch(`/posts?${params.toString()}`);
     if (!res.ok) return { posts: [] as any[], error: true };
     const data: any = await res.json().catch(() => null);
-    if (!Array.isArray(data)) return { posts: [] as any[], error: true };
-    return { posts: data, error: false };
+    const list = Array.isArray(data) ? data : Array.isArray(data?.posts) ? data.posts : null;
+    if (!list) return { posts: [] as any[], error: true };
+    return { posts: list, error: false };
   } catch {
     return { posts: [] as any[], error: true };
   }
 }
 
-export default async function BlogPage() {
-  const { posts, error } = await getPosts();
+export default async function BlogPage({ searchParams }: Props) {
+  const resolved = await searchParams;
+  const rawQuery = resolved.q ?? resolved.search;
+  const query = (Array.isArray(rawQuery) ? rawQuery[0] : rawQuery || '').trim();
+  const { posts, error } = await getPosts(query);
 
   return (
     <div className="min-h-screen bg-white text-gray-900">
@@ -36,16 +51,16 @@ export default async function BlogPage() {
             </div>
             <div className="py-20 px-6 text-center bg-gray-50/50 rounded-[3rem] border border-dashed border-gray-200">
               <p className="text-base font-medium text-gray-600 mb-6">लेख लोड नहीं हो सके। अपना इंटरनेट कनेक्शन जाँचकर पेज रीफ़्रेश करें।</p>
-              <a
+              <Link
                 href="/blog"
                 className="inline-block px-6 py-2.5 bg-gray-900 text-white rounded-xl text-sm font-bold hover:bg-purple-600 transition-all"
               >
                 फिर से प्रयास करें
-              </a>
+              </Link>
             </div>
           </>
         ) : (
-          <BlogSearch posts={posts} />
+          <BlogSearch posts={posts} initialQuery={query} />
         )}
       </main>
       <Footer />

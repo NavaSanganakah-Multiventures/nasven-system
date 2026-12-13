@@ -187,6 +187,13 @@ export default function SiteSettings() {
                     value={settings.social_links.facebook}
                     onChange={(e) => setSettings({ ...settings, social_links: { ...settings.social_links, facebook: e.target.value } })}
                   />
+                  <input
+                    type="text"
+                    className="w-full px-4 py-2 rounded-lg border border-gray-100 focus:ring-2 focus:ring-green-500 outline-none text-sm font-medium"
+                    placeholder="Instagram URL"
+                    value={settings.social_links.instagram || ''}
+                    onChange={(e) => setSettings({ ...settings, social_links: { ...settings.social_links, instagram: e.target.value } })}
+                  />
                 </div>
               </div>
             </div>

@@ -86,9 +86,9 @@ export default function SystemLogs() {
               {logs.map((log) => (
                 <div key={log.id} className="border-l-2 border-red-500 pl-4 py-2 bg-red-950/20">
                   <div className="flex items-center gap-4 mb-2 text-xs text-gray-400">
-                    <span className="flex items-center gap-1"><Clock size={12} /> {new Date(log.timestamp).toLocaleString()}</span>
+                    <span className="flex items-center gap-1"><Clock size={12} /> {new Date(log.timestamp || log.created_at).toLocaleString()}</span>
                     <span className="text-red-400 font-bold">{log.level || 'ERROR'}</span>
-                    <span>ID: {log.id.split('-')[0]}</span>
+                    <span>ID: {String(log.id ?? '').split('-')[0]}</span>
                   </div>
                   <p className="text-sm text-red-300 font-bold mb-2">{log.message}</p>
                   {log.context && (

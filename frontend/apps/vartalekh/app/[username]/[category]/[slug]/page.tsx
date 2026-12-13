@@ -61,6 +61,24 @@ async function getPostData(resolvedParams: any, searchParams: any) {
   return null;
 }
 
+// Related reading: same-category published posts from the public list
+// endpoint (GET /posts?category=<slug>), excluding the current post.
+// Frontend-only — the list API already returns everything a card needs;
+// any failure simply renders no related section.
+async function fetchRelatedPosts(post: any): Promise<any[]> {
+  const categorySlug = typeof post?.category_slug === 'string' ? post.category_slug.trim() : '';
+  if (!categorySlug || categorySlug === 'uncategorized' || !post?.id) return [];
+  try {
+    const res = await vartalekhFetch(`/posts?category=${encodeURIComponent(categorySlug)}&limit=4`);
+    if (!res.ok) return [];
+    const payload: any = await res.json().catch(() => null);
+    const list = Array.isArray(payload) ? payload : Array.isArray(payload?.posts) ? payload.posts : [];
+    return list.filter((p: any) => String(p?.id) !== String(post.id)).slice(0, 3);
+  } catch {
+    return [];
+  }
+}
+
 export const revalidate = 300;
 
 import { BASE_URL, generateArticleSchema } from '@/lib/seo';
@@ -115,6 +133,7 @@ export default async function ArticlePage({ params, searchParams }: RouteParams)
   }
 
   const jsonLd = post ? generateArticleSchema(post) : null;
+  const relatedPosts = post ? await fetchRelatedPosts(post) : [];
 
   return (
     <>
@@ -127,6 +146,7 @@ export default async function ArticlePage({ params, searchParams }: RouteParams)
       <Suspense fallback={<ArticleSkeleton label="लेख लोड हो रहा है…" />}>
         <ArticleClient
           initialPost={post}
+          relatedPosts={relatedPosts}
         />
       </Suspense>
     </>

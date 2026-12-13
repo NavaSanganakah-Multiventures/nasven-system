@@ -18,7 +18,14 @@ export default function ManagePosts() {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [fixingPostId, setFixingPostId] = useState<string | null>(null);
-  const [viewFilter, setViewFilter] = useState<'all' | 'mine'>('all');
+  const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
+  // Search box state: the raw input debounces into searchQuery, which is
+  // sent to the backend as ?q= on /dashboard/posts. (The old admin
+  // "My Posts" toggle was removed: dashboard list rows carry no
+  // author_id, so its client-side filter could only ever show zero
+  // posts. The backend still scopes non-admins to their own posts and
+  // admins see everything — deleting/editing is authorized server-side.)
+  const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const router = useRouter();
 
@@ -28,10 +35,8 @@ export default function ManagePosts() {
     try {
       const userRes = await fetchMeResponse();
 
-      let currentUserId = '';
       if (userRes.ok) {
         const currentUser: any = await userRes.json();
-        currentUserId = String(currentUser.id || '');
         setUser(currentUser);
       } else {
         router.push(buildLoginUrl(window.location.pathname));
@@ -47,25 +52,25 @@ export default function ManagePosts() {
 
       if (res.ok) {
         const rows: any = await res.json();
-        // Backend scopes non-admins to their own posts; for admins the
-        // "My Posts" toggle filters by author_id client-side.
-        setPosts(
-          viewFilter === 'mine' && Array.isArray(rows) && currentUserId
-            ? rows.filter((p: any) => String(p.author_id) === currentUserId)
-            : rows
-        );
+        setPosts(Array.isArray(rows) ? rows : []);
       }
     } catch (e) {
       setMessage('Failed to fetch articles from node.');
     } finally {
       setLoading(false);
     }
-  }, [router, viewFilter, searchQuery]);
+  }, [router, searchQuery]);
 
   useEffect(() => {
     const id = window.setTimeout(() => { void fetchData(); }, 0);
     return () => window.clearTimeout(id);
   }, [fetchData]);
+
+  // Debounce the search box into the ?q= query the API understands.
+  useEffect(() => {
+    const id = window.setTimeout(() => setSearchQuery(searchInput.trim()), 400);
+    return () => window.clearTimeout(id);
+  }, [searchInput]);
 
   // Live: post created/updated/deleted elsewhere refreshes instantly.
   useVartalekhStream((event) => {
@@ -138,6 +143,34 @@ export default function ManagePosts() {
     }
   };
 
+  const handleDeletePost = async (postId: string, title: string) => {
+    if (!window.confirm(`“${title}” को हटाएँ? यह लेख स्थायी रूप से मिट जाएगा।`)) return;
+    setDeletingPostId(postId);
+    setMessage('');
+    try {
+      const res = await vartalekhFetch(`/posts/${postId}`, { method: 'DELETE', headers: {} });
+      if (res.ok) {
+        setMessage('लेख हटा दिया गया।');
+        fetchData();
+      } else {
+        const text = await res.text().catch(() => '');
+        let errMsg = text;
+        try {
+          const parsed = JSON.parse(text);
+          if (typeof parsed?.error === 'string') errMsg = parsed.error;
+          else if (parsed?.error?.message) errMsg = parsed.error.message;
+        } catch {
+          // keep raw text
+        }
+        setMessage(`लेख नहीं हट सका: ${errMsg || 'Unknown error'}`);
+      }
+    } catch (e) {
+      setMessage('लेख हटाते समय त्रुटि हुई।');
+    } finally {
+      setDeletingPostId(null);
+    }
+  };
+
 
   if (loading) return <DashboardSkeleton label="लेख लोड हो रहे हैं…" />;
 
@@ -151,34 +184,21 @@ export default function ManagePosts() {
           <div className="flex justify-between items-end mb-8 border-b border-gray-200 pb-4">
             <div className="flex items-center gap-6">
               <h2 className="text-3xl font-bold tracking-tight font-space">Manage Articles</h2>
-              {(user?.isSuperAdmin) && (
-                <div className="flex bg-gray-100 p-1 rounded-lg">
-                  <button
-                    onClick={() => setViewFilter('all')}
-                    className={`px-4 py-1.5 text-sm font-bold rounded-md transition-colors ${
-                      viewFilter === 'all'
-                        ? 'bg-white text-purple-600 shadow-sm'
-                        : 'text-gray-500 hover:text-gray-700'
-                    }`}
-                  >
-                    All Posts
-                  </button>
-                  <button
-                    onClick={() => setViewFilter('mine')}
-                    className={`px-4 py-1.5 text-sm font-bold rounded-md transition-colors ${
-                      viewFilter === 'mine'
-                        ? 'bg-white text-purple-600 shadow-sm'
-                        : 'text-gray-500 hover:text-gray-700'
-                    }`}
-                  >
-                    My Posts
-                  </button>
-                </div>
-              )}
             </div>
             <Link href="/" className="text-sm font-semibold text-purple-600 hover:text-purple-800 transition-colors">
               View Live Site &rarr;
             </Link>
+          </div>
+
+          <div className="mb-6">
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="शीर्षक या सामग्री से लेख खोजें…"
+              aria-label="लेख खोजें"
+              className="w-full sm:w-96 border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+            />
           </div>
           
           {message && (
@@ -242,6 +262,13 @@ export default function ManagePosts() {
                             >
                               Edit
                             </Link>
+                            <button
+                              onClick={() => handleDeletePost(post.id, post.title)}
+                              disabled={deletingPostId === post.id}
+                              className="px-4 py-2 bg-red-50 border border-red-100 shadow-sm rounded-xl text-xs font-bold text-red-600 hover:bg-red-600 hover:text-white transition-all disabled:opacity-50"
+                            >
+                              {deletingPostId === post.id ? '…' : 'Delete'}
+                            </button>
 
                         {(user?.isSuperAdmin) && (
                           <div className="flex gap-2">

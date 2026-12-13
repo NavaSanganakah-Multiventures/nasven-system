@@ -32,7 +32,14 @@ export default function AuthorContent({ author, posts }: { author: any; posts: a
             {author.name.charAt(0).toUpperCase()}
           </div>
           <h1 className="text-4xl md:text-5xl font-bold text-gray-900 font-space tracking-tight">{author.name}</h1>
-          <p className="text-gray-500 mt-4 font-semibold">Author Profile</p>
+          {author.username && (
+            <p className="text-purple-600 mt-2 font-bold">@{author.username}</p>
+          )}
+          {author.bio ? (
+            <p className="text-gray-500 mt-4 font-medium leading-relaxed max-w-2xl mx-auto">{author.bio}</p>
+          ) : (
+            <p className="text-gray-500 mt-4 font-semibold">Author Profile</p>
+          )}
         </div>
 
         <section>

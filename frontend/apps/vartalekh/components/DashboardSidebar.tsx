@@ -31,7 +31,8 @@ export default function DashboardSidebar({ user }: DashboardSidebarProps) {
     { name: 'User Access', href: '/dashboard/users', icon: Users, adminOnly: true },
     { name: 'My Profile', href: '/dashboard/profile', icon: User, adminOnly: false },
     { name: 'Artist Dashboard', href: '/dashboard/artist-dashboard', icon: BadgeCheck, adminOnly: false },
-    { name: 'Become Artist', href: '/dashboard/artist', icon: BadgeCheck, adminOnly: false },
+    // Hidden once approved: re-applying resets artist_status to pending.
+    { name: 'Become Artist', href: '/dashboard/artist', icon: BadgeCheck, adminOnly: false, hideIfArtistApproved: true },
     { name: 'Artist Requests', href: '/dashboard/artist-applications', icon: BadgeCheck, adminOnly: true },
     { name: 'System Logs', href: '/dashboard/logs', icon: AlertCircle, adminOnly: true },
   ];
@@ -86,6 +87,7 @@ export default function DashboardSidebar({ user }: DashboardSidebarProps) {
         <nav className="flex-1 p-6 space-y-2 overflow-y-auto custom-scrollbar">
           {menuItems.map((item) => {
           if (item.adminOnly && !isAdmin) return null;
+          if ((item as any).hideIfArtistApproved && (user?.artist_status === 'approved' || user?.role === 'Artist')) return null;
           const isActive = pathname === item.href;
 
           return (
