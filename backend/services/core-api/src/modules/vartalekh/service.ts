@@ -92,10 +92,7 @@ export class VartalekhService {
     try {
       const res = await db.query('SELECT author_id, status FROM vartalekh_posts WHERE id = $1', [id]);
       return res.rows.length ? (res.rows[0] as { author_id: string; status: PostStatus }) : null;
-    } catch (err) {
-      if (isInvalidUuidError(err)) return null;
-      throw err;
-    }
+    } catch (err) { if (isInvalidUuidError(err)) return null; throw err; }
   }
   static async resolveCategoryId(
     input: Pick<PostInput, 'category_id' | 'category_slug'>
@@ -157,9 +154,8 @@ export class VartalekhService {
     }
     const nextStatus = resolveUpdateStatus(input.status, current.status, isSuperAdmin);
     if (nextStatus === null) return { ok: false, status: 400, message: 'Invalid status value' };
-    // Pending review (P0-1): a regular author editing a live Published post
-    // never overwrites the public version — the edit is captured as a
-    // pending version for superadmin approve/reject (reviewPendingPost).
+    // Pending review (P0-1): author edits to a live Published post are
+    // captured as pending versions, never applied live (reviewPendingPost).
     const touchesContent = input.title !== undefined || input.content !== undefined || input.excerpt !== undefined || input.cover_image_url !== undefined || input.slug !== undefined || input.tags !== undefined;
     if (current.status === 'Published' && !isSuperAdmin && touchesContent && (nextStatus === undefined || nextStatus === 'Published')) {
       const liveRes = await db.query('SELECT title, content, excerpt, cover_image_url, slug FROM vartalekh_posts WHERE id = $1', [id]);
@@ -222,8 +218,7 @@ export class VartalekhService {
         `UPDATE vartalekh_posts SET ${sets.join(', ')} WHERE id = $${params.length} RETURNING *`,
         params
       );
-      // Leaving Published discards any captured pending version (the edit
-      // just applied live is now the draft/pending content itself).
+      // Leaving Published discards any captured pending version.
       if (current.status === 'Published' && nextStatus !== undefined && nextStatus !== 'Published') {
         await db.query('DELETE FROM vartalekh_post_pending_versions WHERE post_id = $1', [id]);
       }
