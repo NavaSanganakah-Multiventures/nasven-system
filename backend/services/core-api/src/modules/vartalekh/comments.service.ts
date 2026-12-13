@@ -7,7 +7,7 @@
 import { db } from '../../core/db/pool';
 import { VartalekhService, type ServiceResult } from './service';
 import { sanitizePlainText } from './sanitize';
-import { isUuidLike } from './utils';
+import { isInvalidUuidError, isUuidLike } from './utils';
 
 export const COMMENT_BODY_MAX = 2000;
 export const COMMENT_STATUSES = ['pending', 'approved', 'rejected'] as const;
@@ -40,11 +40,16 @@ async function findCommentRow(id: string): Promise<CommentRow | null> {
 }
 
 async function findPublicPost(postId: string): Promise<{ author_id: string } | null> {
-  const res = await db.query(
-    "SELECT author_id FROM vartalekh_posts WHERE id = $1 AND status = 'Published' AND visibility = 'public'",
-    [postId]
-  );
-  return res.rows.length ? (res.rows[0] as { author_id: string }) : null;
+  try {
+    const res = await db.query(
+      "SELECT author_id FROM vartalekh_posts WHERE id = $1 AND status = 'Published' AND visibility = 'public'",
+      [postId]
+    );
+    return res.rows.length ? (res.rows[0] as { author_id: string }) : null;
+  } catch (err) {
+    if (isInvalidUuidError(err)) return null;
+    throw err;
+  }
 }
 
 /** Approved comments for a live public post, oldest first (threading is client-side). */
@@ -103,11 +108,17 @@ export async function deleteComment(
   commentId: string,
   requester: { userId: string; isSuperAdmin: boolean }
 ): Promise<ServiceResult<{ id: string }>> {
-  const res = await db.query(
-    `SELECT c.author_id, p.author_id AS post_author_id FROM vartalekh_comments c
-     JOIN vartalekh_posts p ON p.id = c.post_id WHERE c.id = $1`,
-    [commentId]
-  );
+  let res;
+  try {
+    res = await db.query(
+      `SELECT c.author_id, p.author_id AS post_author_id FROM vartalekh_comments c
+       JOIN vartalekh_posts p ON p.id = c.post_id WHERE c.id = $1`,
+      [commentId]
+    );
+  } catch (err) {
+    if (isInvalidUuidError(err)) return { ok: false, status: 404, message: 'Comment not found' };
+    throw err;
+  }
   if (!res.rows.length) return { ok: false, status: 404, message: 'Comment not found' };
   const row = res.rows[0] as Record<string, unknown>;
   const allowed =
@@ -145,11 +156,17 @@ export async function moderateComment(
   commentId: string,
   status: CommentStatus
 ): Promise<ServiceResult<{ id: string; status: CommentStatus }>> {
-  const res = await db.query(
-    `UPDATE vartalekh_comments SET status = $1, updated_at = CURRENT_TIMESTAMP
-     WHERE id = $2 RETURNING id, status`,
-    [status, commentId]
-  );
+  let res;
+  try {
+    res = await db.query(
+      `UPDATE vartalekh_comments SET status = $1, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2 RETURNING id, status`,
+      [status, commentId]
+    );
+  } catch (err) {
+    if (isInvalidUuidError(err)) return { ok: false, status: 404, message: 'Comment not found' };
+    throw err;
+  }
   if (!res.rows.length) return { ok: false, status: 404, message: 'Comment not found' };
   await VartalekhService.logSystem('info', 'vartalekh.comments', `comment.moderated:${status}:${commentId}`);
   return { ok: true, data: { id: commentId, status } };

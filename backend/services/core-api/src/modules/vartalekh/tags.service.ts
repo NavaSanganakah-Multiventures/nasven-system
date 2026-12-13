@@ -17,14 +17,25 @@ export async function syncPostTags(postId: string, names: string[]): Promise<Tag
   const resolved: Array<TagRef & { id: string }> = [];
   for (const name of names) {
     const slug = slugify(name);
-    const res = await db.query(
-      `INSERT INTO vartalekh_tags (name, slug) VALUES ($1, $2)
-       ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, updated_at = CURRENT_TIMESTAMP
-       RETURNING id, slug, name`,
-      [name, slug]
-    );
-    const row = res.rows[0] as Record<string, unknown>;
-    resolved.push({ id: String(row.id), slug: String(row.slug), name: String(row.name) });
+    let existing = await db.query('SELECT id, slug, name FROM vartalekh_tags WHERE slug = $1', [slug]);
+    if (!existing.rows.length) {
+      try {
+        existing = await db.query(
+          'INSERT INTO vartalekh_tags (name, slug) VALUES ($1, $2) RETURNING id, slug, name',
+          [name, slug]
+        );
+      } catch (err) {
+        // Concurrent create won the slug race: re-read the winner's row.
+        if ((err as { code?: string })?.code !== '23505') throw err;
+        existing = await db.query('SELECT id, slug, name FROM vartalekh_tags WHERE slug = $1', [slug]);
+      }
+    }
+    const row = (existing.rows[0] ?? {}) as Record<string, unknown>;
+    resolved.push({
+      id: row.id ? String(row.id) : slug,
+      slug: typeof row.slug === 'string' && row.slug ? row.slug : slug,
+      name: typeof row.name === 'string' && row.name ? row.name : name,
+    });
   }
   const ids = resolved.map((t) => t.id);
   if (ids.length) {

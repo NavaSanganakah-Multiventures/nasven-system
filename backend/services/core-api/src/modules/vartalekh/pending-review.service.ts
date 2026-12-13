@@ -10,6 +10,7 @@ import { db } from '../../core/db/pool';
 import { VartalekhService, type ServiceResult } from './service';
 import { broadcastVartalekhRealtime } from './realtime';
 import { syncPostTags } from './tags.service';
+import { isInvalidUuidError } from './utils';
 
 export type ReviewDecision = 'approve' | 'reject';
 
@@ -17,7 +18,13 @@ export async function reviewPendingPost(
   id: string,
   decision: ReviewDecision
 ): Promise<ServiceResult<{ id: string; decision: string }>> {
-  const pendingRes = await db.query('SELECT * FROM vartalekh_post_pending_versions WHERE post_id = $1', [id]);
+  let pendingRes;
+  try {
+    pendingRes = await db.query('SELECT * FROM vartalekh_post_pending_versions WHERE post_id = $1', [id]);
+  } catch (err) {
+    if (isInvalidUuidError(err)) return { ok: false, status: 404, message: 'No pending review for this post' };
+    throw err;
+  }
   if (!pendingRes.rows.length) return { ok: false, status: 404, message: 'No pending review for this post' };
   const p = pendingRes.rows[0] as Record<string, unknown>;
 

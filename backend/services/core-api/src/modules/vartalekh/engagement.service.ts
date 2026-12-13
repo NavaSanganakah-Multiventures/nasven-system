@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { db } from '../../core/db/pool';
 import { POST_LIST_SELECT } from './queries';
 import { VartalekhService, type ServiceResult } from './service';
-import { isUuidLike, toCount } from './utils';
+import { isInvalidUuidError, isUuidLike, toCount } from './utils';
 import { tagsForPosts } from './tags.service';
 
 export const REACTION_KINDS = ['like'] as const;
@@ -34,12 +34,18 @@ export async function recordPostView(
   const dedupeKey = createHash('sha256').update(`${postId}|${viewerKey}|${day}`).digest('hex');
   if (viewDedupe.get(dedupeKey) === day) return { recorded: false, view_count: null };
   if (viewDedupe.size > 10000) viewDedupe.clear();
-  const res = await db.query(
-    `UPDATE vartalekh_posts SET view_count = view_count + 1
-     WHERE id = $1 AND status = 'Published' AND visibility = 'public'
-     RETURNING view_count`,
-    [postId]
-  );
+  let res;
+  try {
+    res = await db.query(
+      `UPDATE vartalekh_posts SET view_count = view_count + 1
+       WHERE id = $1 AND status = 'Published' AND visibility = 'public'
+       RETURNING view_count`,
+      [postId]
+    );
+  } catch (err) {
+    if (isInvalidUuidError(err)) return { recorded: false, view_count: null };
+    throw err;
+  }
   if (!res.rows.length) return { recorded: false, view_count: null };
   viewDedupe.set(dedupeKey, day);
   return { recorded: true, view_count: toCount(res.rows[0].view_count) };
@@ -51,7 +57,13 @@ export async function toggleReaction(
   userId: string,
   kind: ReactionKind
 ): Promise<ServiceResult<{ liked: boolean; like_count: number }>> {
-  const post = await db.query('SELECT id FROM vartalekh_posts WHERE id = $1', [postId]);
+  let post;
+  try {
+    post = await db.query('SELECT id FROM vartalekh_posts WHERE id = $1', [postId]);
+  } catch (err) {
+    if (isInvalidUuidError(err)) return { ok: false, status: 404, message: 'Post not found' };
+    throw err;
+  }
   if (!post.rows.length) return { ok: false, status: 404, message: 'Post not found' };
   const inserted = await db.query(
     `INSERT INTO vartalekh_post_reactions (post_id, user_id, kind) VALUES ($1, $2, $3)
@@ -115,7 +127,13 @@ export async function setBookmark(
   userId: string,
   bookmarked: boolean
 ): Promise<ServiceResult<{ bookmarked: boolean }>> {
-  const post = await db.query('SELECT id FROM vartalekh_posts WHERE id = $1', [postId]);
+  let post;
+  try {
+    post = await db.query('SELECT id FROM vartalekh_posts WHERE id = $1', [postId]);
+  } catch (err) {
+    if (isInvalidUuidError(err)) return { ok: false, status: 404, message: 'Post not found' };
+    throw err;
+  }
   if (!post.rows.length) return { ok: false, status: 404, message: 'Post not found' };
   if (bookmarked) {
     await db.query(

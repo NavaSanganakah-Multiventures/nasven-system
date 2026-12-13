@@ -7,7 +7,7 @@ import type {
 import { canViewPost } from './access';
 import {
   clampPagination, decideSuperAdminAccess, deriveAuthorHandle, ensureUniqueSlug,
-  isUuidLike, isValidPostStatus, resolveCreateStatus, resolveUpdateStatus,
+  isInvalidUuidError, isUuidLike, isValidPostStatus, resolveCreateStatus, resolveUpdateStatus,
   slugify, toTextField,
 } from './utils';
 
@@ -89,8 +89,13 @@ export class VartalekhService {
     return fetchPostByIdOrSlug(key, viewer, previewToken);
   }
   static async getPostAuthorAndStatus(id: string): Promise<{ author_id: string; status: PostStatus } | null> {
-    const res = await db.query('SELECT author_id, status FROM vartalekh_posts WHERE id = $1', [id]);
-    return res.rows.length ? (res.rows[0] as { author_id: string; status: PostStatus }) : null;
+    try {
+      const res = await db.query('SELECT author_id, status FROM vartalekh_posts WHERE id = $1', [id]);
+      return res.rows.length ? (res.rows[0] as { author_id: string; status: PostStatus }) : null;
+    } catch (err) {
+      if (isInvalidUuidError(err)) return null;
+      throw err;
+    }
   }
   static async resolveCategoryId(
     input: Pick<PostInput, 'category_id' | 'category_slug'>
@@ -117,7 +122,9 @@ export class VartalekhService {
       toTextField(input.meta_data), toTextField(input.faqs), scheduledAt,
     ];
     // Slug race (P0-3): on PG 23505 retry with a suffix instead of 500.
-    for (let attempt = 0; attempt < 5; attempt++) {
+    // Tag sync runs AFTER the loop so a sync failure can never re-insert.
+    let created: VartalekhPostRow | null = null;
+    for (let attempt = 0; attempt < 5 && !created; attempt++) {
       try {
         const res = await db.query(
           `INSERT INTO vartalekh_posts (author_id, category_id, title, slug, content, excerpt,
@@ -125,16 +132,16 @@ export class VartalekhService {
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *`,
           params
         );
-        const created = res.rows[0] as VartalekhPostRow;
-        if (input.tags !== undefined) created.tags = await syncPostTags(String(created.id), normalizeTagNames(input.tags) ?? []);
-        return { ok: true, data: created };
+        created = res.rows[0] as VartalekhPostRow;
       } catch (err) {
         if ((err as { code?: string })?.code !== '23505' || attempt === 4) throw err;
         slug = `${slug}-${attempt + 2}`;
         params[3] = slug;
       }
     }
-    return { ok: false, status: 500, message: 'Could not create post' };
+    if (!created) return { ok: false, status: 500, message: 'Could not create post' };
+    if (input.tags !== undefined) created.tags = await syncPostTags(String(created.id), normalizeTagNames(input.tags) ?? []);
+    return { ok: true, data: created };
   }
   static async updatePost(id: string, input: PostInput, current: { status: PostStatus }, isSuperAdmin: boolean, actorId?: string | null): Promise<ServiceResult<VartalekhPostRow>> {
     const invalid = validatePostInput(input, 'update');

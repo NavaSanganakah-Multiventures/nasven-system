@@ -135,6 +135,11 @@ export function resolveUpdateStatus(
 }
 
 
+/** PG 22P02 (invalid uuid syntax) — callers map it to not-found instead of 500. */
+export function isInvalidUuidError(err: unknown): boolean {
+  return (err as { code?: string } | null)?.code === '22P02';
+}
+
 /** Ownership rule: owner or verified superadmin may manage a post. */
 export function canManagePost(
   actor: { userId: string; isSuperAdminVerified: boolean },
