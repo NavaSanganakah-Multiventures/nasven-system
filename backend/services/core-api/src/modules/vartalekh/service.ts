@@ -136,7 +136,7 @@ export class VartalekhService {
     if (!created) return { ok: false, status: 500, message: 'Could not create post' };
     if (input.tags !== undefined) created.tags = await syncPostTags(String(created.id), normalizeTagNames(input.tags) ?? []);
     if (status === 'Pending Review' && input.status === 'Published') {
-      schedulePostAutoReview(String(created.id), String(created.title ?? ''), String(created.content ?? ''));
+      schedulePostAutoReview(String(created.id), String(created.title ?? ''), String(created.content ?? ''), created.updated_at ? String(created.updated_at) : undefined);
     }
     return { ok: true, data: created };
   }
@@ -225,7 +225,7 @@ export class VartalekhService {
       }
       const updated = res.rows[0] as VartalekhPostRow;
       if (input.tags !== undefined) updated.tags = await syncPostTags(String(updated.id), normalizeTagNames(input.tags) ?? []);
-      if (current.status === 'Needs Clarification' && nextStatus === 'Pending Review' && input.status === 'Published') schedulePostAutoReview(id, String(updated.title ?? ''), String(updated.content ?? ''));
+      if (nextStatus === 'Pending Review' && input.status === 'Published' && ['Draft', 'Rejected', 'Needs Clarification'].includes(current.status)) schedulePostAutoReview(id, String(updated.title ?? ''), String(updated.content ?? ''), updated.updated_at ?? undefined);
       return { ok: true, data: updated };
     } catch (err) {
       // Slug race on update (P0-3): 23505 -> honest 409, not 500.

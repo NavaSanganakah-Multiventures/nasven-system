@@ -87,8 +87,11 @@
   (Needs Clarification → Pending Review), the AI re-reviews automatically — pass
   publishes, flag returns it to Needs Clarification with the new reason. Pending-edit
   flags are stored on the pending version (`pending_ai_reason`). Every outcome is
-  audit-logged (`vartalekh.ai_review`). Pending-edit approvals only swap the exact
-  reviewed version (updated_at guard, 60s/post throttle).
+  audit-logged (`vartalekh.ai_review`). The review also fires on the
+  Draft/Rejected → Publish update path (not only create), is throttled 60s/post
+  against autosave bursts, never auto-publishes a post carrying a future
+  `scheduled_at`, and only approves the exact version reviewed (updated_at guard).
+  Pending-edit approvals likewise only swap the exact reviewed version.
 - `published_at` is stamped only on the transition **into** `Published` (re-Publish via
   admin status does not reset it).
 - **Sanitization on write:** article HTML is sanitized server-side at create/update
