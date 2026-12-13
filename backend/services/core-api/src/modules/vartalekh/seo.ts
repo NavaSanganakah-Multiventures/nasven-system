@@ -77,6 +77,36 @@ export function buildSitemapXml(
   );
 }
 
+export interface RssPost extends SitemapPost {
+  title?: string | null;
+  excerpt?: string | null;
+}
+
+/** RSS 2.0 feed of the latest published+public posts (pure, unit-tested). */
+export function buildRssXml(posts: RssPost[]): string {
+  const items = posts
+    .map((p) => {
+      const link = buildPostUrl(p);
+      const d = new Date(p.published_at || p.updated_at || '');
+      const pubDate = Number.isNaN(d.getTime()) ? new Date().toUTCString() : d.toUTCString();
+      return (
+        `<item><title>${escapeXml(p.title || p.slug)}</title>` +
+        `<link>${escapeXml(link)}</link>` +
+        `<guid isPermaLink="true">${escapeXml(link)}</guid>` +
+        `<pubDate>${pubDate}</pubDate>` +
+        `<description>${escapeXml(p.excerpt || '')}</description></item>`
+      );
+    })
+    .join('');
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<rss version="2.0"><channel>` +
+    `<title>VartaLekh</title><link>${escapeXml(VARTALEKH_BASE_URL)}</link>` +
+    `<description>VartaLekh — हिंदी लेख और विचार</description><language>hi</language>` +
+    `${items}</channel></rss>`
+  );
+}
+
 export function buildRobotsTxt(baseUrl: string = VARTALEKH_BASE_URL): string {
   return [
     'User-agent: *',

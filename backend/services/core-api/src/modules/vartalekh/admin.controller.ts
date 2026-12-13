@@ -135,6 +135,16 @@ export class VartalekhAdminController {
     return c.json({ message: `Post status updated to ${status}` });
   }
 
+  /** PUT /dashboard/posts/:id/review — approve/reject a pending author edit. */
+  static async reviewPost(c: Context) {
+    const body = await c.req.json().catch(() => null);
+    const decision = body?.decision;
+    if (decision !== 'approve' && decision !== 'reject') return fail(c, 400, 'Decision must be approve or reject');
+    const result = await VartalekhAdminService.reviewPost(c.req.param('id') ?? '', decision);
+    if (!result.ok || !result.data) return fail(c, result.status ?? 400, result.message || 'Could not review post');
+    return c.json({ message: `Pending review ${result.data.decision}`, id: result.data.id, decision: result.data.decision });
+  }
+
   static async getSettings(c: Context) {
     const row = await VartalekhSiteService.getSettingsRow();
     return c.json(row ?? toPublicSettings(null));
