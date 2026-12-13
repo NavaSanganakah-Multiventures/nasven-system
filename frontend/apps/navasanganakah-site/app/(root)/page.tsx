@@ -3,8 +3,10 @@ import { SITE_URL } from '@/lib/site';
 
 /**
  * Root route. The site lives under /[lang]; anyone landing on "/" is sent to
- * the default locale. The build is a static export, so the redirect is done
- * with a meta refresh plus a script — no server-side redirect is available.
+ * their language: the preferred-lang cookie (set by the language switcher)
+ * first, then navigator.language, then English. The build is a static
+ * export, so the redirect is done with a meta refresh plus a script —
+ * no server-side redirect is available.
  */
 const DEFAULT_LOCALE = 'en';
 
@@ -22,7 +24,7 @@ export default function RootIndex() {
       <meta httpEquiv="refresh" content={`0; url=/${DEFAULT_LOCALE}`} />
       <script
         dangerouslySetInnerHTML={{
-          __html: `window.location.replace('/${DEFAULT_LOCALE}' + window.location.search + window.location.hash);`,
+          __html: `try{var m=document.cookie.match(/preferred-lang=(en|hi)/);var l=m?m[1]:((navigator.language||'en').toLowerCase().indexOf('hi')===0?'hi':'en');}catch(e){var l='${DEFAULT_LOCALE}';}window.location.replace('/'+l+window.location.search+window.location.hash);`,
         }}
       />
       <main className="min-h-screen bg-background text-foreground flex items-center justify-center p-6">

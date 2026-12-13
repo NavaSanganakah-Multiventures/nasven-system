@@ -7,10 +7,11 @@ import { Ecosystem } from '@/components/Ecosystem';
 import { IdentitySection } from '@/components/IdentitySection';
 import { ArchitectureSection } from '@/components/ArchitectureSection';
 import { ContactSection } from '@/components/ContactSection';
+import { AboutFounder } from '@/components/AboutFounder';
+import { PricingSection } from '@/components/PricingSection';
 import { Footer } from '@/components/Footer';
 import { VisionModal } from '@/components/VisionModal';
 import { ProjectDetailModal } from '@/components/ProjectDetailModal';
-import { LegalModal } from '@/components/LegalModal';
 import { EcosystemProject } from '@/components/types';
 import { startSiteOidcLogin } from '@/lib/oidc';
 
@@ -21,7 +22,6 @@ function goToLogin() {
 export default function NasvenHomePage() {
   const [isVisionOpen, setIsVisionOpen] = useState(false);
   const [selectedProject, setSelectedProject] = useState<EcosystemProject | null>(null);
-  const [legalModalType, setLegalModalType] = useState<string | null>(null);
 
   const handleScrollToEcosystem = () => {
     const el = document.getElementById('ecosystem');
@@ -51,11 +51,17 @@ export default function NasvenHomePage() {
           onSelectProject={(project) => setSelectedProject(project)}
         />
 
+        {/* About the company & founder */}
+        <AboutFounder />
+
         {/* Identity & Legal Section (Backed by Vision. Grounded in Roots.) */}
         <IdentitySection />
 
         {/* Enterprise Architecture Deep Dive */}
         <ArchitectureSection />
+
+        {/* Engagements & Pricing */}
+        <PricingSection />
 
         {/* Enterprise Inquiries & Contact */}
         <ContactSection />
@@ -65,7 +71,6 @@ export default function NasvenHomePage() {
       <Footer 
         onOpenSSO={goToLogin}
         onOpenVision={() => setIsVisionOpen(true)}
-        onOpenLegal={(type) => setLegalModalType(type)}
       />
 
       {/* Interactive Modals */}
@@ -80,10 +85,6 @@ export default function NasvenHomePage() {
         onOpenSSO={goToLogin}
       />
 
-      <LegalModal 
-        type={legalModalType}
-        onClose={() => setLegalModalType(null)}
-      />
     </div>
   );
 }

@@ -134,7 +134,7 @@ export function IdentitySection() {
                   <span className="text-xs font-mono uppercase">Digital Integrity</span>
                 </div>
                 <p className="text-xs text-slate-300 leading-normal font-normal">
-                  Rooted in the ethical governance of Dushṭ Sanhār Abhiyan—guaranteeing tamper-proof, anti-fraud digital systems and consumer trust.
+                  Rooted in the ethical governance of Dushṭ Sanhār Abhiyan—supporting tamper-evident, accountable digital systems and consumer trust.
                 </p>
               </div>
             </div>

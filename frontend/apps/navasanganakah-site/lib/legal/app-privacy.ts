@@ -10,7 +10,7 @@ import { COMPANY, type LegalDoc } from './types';
 export const APP = {
   name: 'NASVEN Jyotish (Offline)',
   packageId: 'com.nasven.astrology.offline',
-  email: 'info@nasven.com',
+  email: 'info@navasanganakah.com',
   playUrl: 'https://play.google.com/store/apps/details?id=com.nasven.astrology.offline',
 } as const;
 

@@ -35,6 +35,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ScrollToTop } from "@/components/scroll-to-top";
 import { LanguageSwitcher } from "@/components/language-switcher";
 
+/** Mandatory compliance copy — VERBATIM, do not paraphrase (canonical source:
+ *  frontend/apps/nasven-site/lib/disclaimers.ts; see Rule 20). */
+const GLOBAL_FOOTER_DISCLAIMER = 'DISCLAIMER: Nasven is a digital research and educational initiative of NavaSanganakah Multiventures (OPC) Private Limited. All tools, algorithms, courses, and content provided on this platform are intended strictly for educational, cultural, historical, and scientific research purposes. We approach Vedic literature and astrological frameworks purely as computational astronomy, data modeling, and a science of statistical probabilities. Nasven does not make deterministic predictions, guarantee specific life outcomes, or offer medical, legal, financial, or psychological advice.';
+const RESEARCH_OUTPUT_NOTICE = 'RESEARCH OUTPUT NOTICE: This computational output is generated using mathematical algorithms based on classical astronomical parameters and statistical probability models. It represents theoretical correlations for academic and self-reflective study only and should not be treated as a certainty or a substitute for professional advice.';
+
 export function PageClient({ lang, dict }: { lang: 'en' | 'hi', dict: any }) {
   const [prompt, setPrompt] = useState('');
   const [aiResult, setAiResult] = useState('');
@@ -62,38 +67,18 @@ darshaya(prashna_uttara);`;
     setTimeout(() => setCodeCopied(false), 2000);
   };
 
+  // The live AI demo needs a signed-in account (the AI gateway requires
+  // auth) — there is no public /api route for it, and the previous dead
+  // fetch to /api/ai/generate 404'd in production. Direct visitors to the
+  // real product instead of pretending to generate (audit 2026-12-13).
   const handleGenerate = async () => {
     if (!prompt.trim() || loading) return;
-
-    setLoading(true);
     setAiError('');
-    setAiResult('');
-
-    try {
-      const res = await fetch('/api/ai/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: prompt.trim() }),
-      });
-      const data = await res.json() as {
-        text?: string;
-        error?: string;
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
-
-      if (!res.ok) {
-        setAiError(data.error || 'Error generating content. Please try again.');
-        return;
-      }
-
-      const text = data.text || data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      setAiResult(text || 'No response from AI.');
-    } catch (err) {
-      console.error('Error generating content:', err);
-      setAiError('Error generating content. Please try again.');
-    } finally {
-      setLoading(false);
-    }
+    setAiResult(
+      lang === 'hi'
+        ? 'लाइव AI सुविधा आपके साइन-इन खाते में उपलब्ध है। कृपया astrology.nasven.com पर Nasven SSO से साइन-इन करके AI टूल्स आज़माएँ।'
+        : 'The live AI demo runs inside your signed-in account. Please continue at astrology.nasven.com — sign in with Nasven SSO to use the AI tools there.'
+    );
   };
 
   const handleContactSubmit = async () => {
@@ -103,25 +88,32 @@ darshaya(prashna_uttara);`;
     setContactError('');
 
     try {
-      const res = await fetch('/api/contact', {
+      // Real endpoint: the core API public inquiry (same wiring as
+      // nasven-site). The previous relative /api/contact route does not
+      // exist in this repo and 404'd in production (audit 2026-12-13).
+      const res = await fetch('https://api.nasven.com/api/v1/public/inquiry', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: contactName.trim(),
           email: contactEmail.trim(),
+          organization: '',
+          subject: 'Website contact — navasanganakah.com',
           message: contactMessage.trim(),
         }),
       });
+      const data = await res.json().catch(() => ({})) as { success?: boolean; error?: { message?: string } | string };
 
-      if (res.ok) {
+      if (res.ok && data.success !== false) {
         setContactStatus('success');
         setContactName('');
         setContactEmail('');
         setContactMessage('');
         setTimeout(() => setContactStatus('idle'), 3500);
       } else {
-        const data = await res.json().catch(() => ({})) as { error?: string };
-        setContactError(data.error || '');
+        setContactError(
+          (typeof data.error === 'object' ? data.error?.message : data.error) || dict.contact.err_msg || ''
+        );
         setContactStatus('error');
       }
     } catch (err) {
@@ -248,7 +240,7 @@ darshaya(prashna_uttara);`;
               <Button 
                 size="lg" 
                 className="w-full sm:w-auto h-14 px-8 text-base font-semibold group bg-gradient-to-r from-amber-500 to-primary hover:from-amber-600 hover:to-primary/90 text-black shadow-xl shadow-primary/25"
-                onClick={() => scrollToSection('services')}
+                onClick={() => scrollToSection('products')}
               >
                 {dict.hero.cta_explore}
                 <ChevronRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
@@ -308,6 +300,7 @@ darshaya(prashna_uttara);`;
 
       {/* Corporate Identity & Trust Section */}
       <section id="corporate" className="py-16 px-6 border-y border-white/10 bg-muted/20 relative">
+        <span id="about" className="absolute -top-24" aria-hidden="true" />
         <div className="max-w-7xl mx-auto">
           <div className="glass p-8 md:p-12 rounded-3xl border border-amber-500/20 relative overflow-hidden bg-gradient-to-br from-black/80 via-black/60 to-amber-950/20 shadow-2xl">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -640,7 +633,7 @@ darshaya(prashna_uttara);`;
       <section id="ai-demo" className="py-24 px-6 bg-muted/30">
         <div className="max-w-3xl mx-auto text-center">
           <Badge variant="outline" className="mb-4 py-1.5 px-4 border-primary/30 text-primary">
-            Live AI Playground
+            {lang === 'hi' ? 'AI डेमो — साइन-इन के साथ' : 'AI Demo — with sign-in'}
           </Badge>
           <h2 className="font-serif text-4xl font-bold mb-4">{dict.ai_demo.title}</h2>
           <p className="text-muted-foreground mb-10">
@@ -689,6 +682,9 @@ darshaya(prashna_uttara);`;
               </p>
             )}
           </div>
+          <p className="mt-4 text-center text-[11px] leading-relaxed text-muted-foreground/80">
+            {RESEARCH_OUTPUT_NOTICE}
+          </p>
         </div>
       </section>
 
@@ -897,6 +893,13 @@ darshaya(prashna_uttara);`;
                   {contactError || dict.contact.err_msg}
                 </p>
               )}
+              <p className="text-center text-[11px] text-muted-foreground/80">
+                {lang === 'hi' ? 'भेजकर आप हमारी ' : 'By submitting, you agree to our '}
+                <a href={`/${lang}/legal/privacy`} className="text-primary underline-offset-4 hover:underline">
+                  {lang === 'hi' ? 'गोपनीयता नीति' : 'Privacy Policy'}
+                </a>
+                {lang === 'hi' ? ' से सहमत होते हैं।' : '.'}
+              </p>
             </CardContent>
           </Card>
         </div>
@@ -955,6 +958,7 @@ darshaya(prashna_uttara);`;
               ['refund', dict.footer.legal_refund || 'Refund & Cancellation'],
               ['shipping', dict.footer.legal_shipping || 'Shipping & Delivery'],
               ['contact', dict.footer.legal_contact || 'Contact Us'],
+              ['app-privacy', dict.footer.legal_app_privacy || 'App Privacy Policy'],
             ].map(([slug, label]) => (
               <a
                 key={slug}
@@ -965,6 +969,17 @@ darshaya(prashna_uttara);`;
               </a>
             ))}
           </nav>
+
+          <div className="border-b border-white/10 pb-8">
+            <p className="mx-auto max-w-4xl text-center text-[11px] leading-relaxed text-muted-foreground/70">
+              {GLOBAL_FOOTER_DISCLAIMER}
+            </p>
+            <p className="mt-3 text-center text-xs">
+              <a href="mailto:info@navasanganakah.com" className="text-primary hover:underline">
+                info@navasanganakah.com
+              </a>
+            </p>
+          </div>
 
           <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-muted-foreground text-center md:text-left">
             <div>
