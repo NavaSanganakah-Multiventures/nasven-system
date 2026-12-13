@@ -15,7 +15,7 @@ export async function registerGeneratedFile(jobId: string, result: any): Promise
   const jobOrgId = jobRes.rows[0]?.org_id || '00000000-0000-0000-0000-000000000001';
   const jobPayload = jobRes.rows[0]?.payload || {};
 
-  let uploaderId = jobPayload.userId || jobPayload.uploadedBy;
+  let uploaderId = jobPayload.userId || jobPayload.ownerUserId || jobPayload.uploadedBy;
   if (!uploaderId) {
     const memberRes = await db.query(
       'SELECT user_id FROM organization_members WHERE org_id = $1 LIMIT 1',

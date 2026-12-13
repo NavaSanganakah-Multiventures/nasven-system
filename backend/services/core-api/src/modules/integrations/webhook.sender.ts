@@ -9,7 +9,7 @@
 
 import crypto from 'crypto';
 import { env } from '../../core/config/env';
-import { assertSafeExternalUrl } from '../../core/security/url-guard';
+import { assertSafeExternalUrlResolved } from '../../core/security/url-guard';
 import type { WebhookEnvelope, WebhookRecord } from './integrations.types';
 
 export interface AttemptOutcome {
@@ -71,7 +71,9 @@ export class WebhookSender {
 
     try {
       if (env.NODE_ENV !== 'test') {
-        assertSafeExternalUrl(webhook.url);
+        // Resolved-IP SSRF check (audit 2026-12-13): literal-host checks alone
+        // miss DNS-rebinding hostnames that resolve to private addresses.
+        await assertSafeExternalUrlResolved(webhook.url);
       }
       const response = await fetch(webhook.url, {
         method: 'POST',
@@ -81,7 +83,27 @@ export class WebhookSender {
         signal: controller.signal,
       });
 
-      const bodyText = (await response.text()).slice(0, 1000);
+      // Stream-cap the response body instead of buffering it whole (a hostile
+      // endpoint could otherwise stream unbounded memory into the API process).
+      let bodyText = '';
+      if (response.body) {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let received = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          received += value.byteLength;
+          if (received <= 64 * 1024) bodyText += decoder.decode(value, { stream: true });
+          if (received > 64 * 1024) {
+            await reader.cancel().catch(() => {});
+            break;
+          }
+        }
+        bodyText = bodyText.slice(0, 1000);
+      } else {
+        bodyText = (await response.text()).slice(0, 1000);
+      }
       return {
         status: response.status,
         bodyText,
@@ -91,12 +113,15 @@ export class WebhookSender {
       };
     } catch (err: any) {
       const isTimeout = err?.name === 'AbortError';
+      // Guard rejections (SSRF-blocked URL) are final config errors — retrying
+      // the same URL can never succeed and only amplifies load.
+      const blocked = /forbidden|Outbound requests|Only HTTP|Embedded credentials|Invalid webhook URL/i.test(err?.message || '');
       return {
         status: isTimeout ? 408 : 502,
         bodyText: `Delivery Error: ${err?.message || 'unknown error'}`.slice(0, 1000),
         isSuccess: false,
         durationMs: Date.now() - start,
-        retryable: true,
+        retryable: !blocked,
       };
     } finally {
       clearTimeout(timeoutId);

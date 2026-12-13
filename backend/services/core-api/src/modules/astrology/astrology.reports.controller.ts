@@ -110,7 +110,10 @@ export class AstrologyReportsController {
           jobId,
           orgId,
           jobType: 'ASTROLOGY_DEEP_REPORT',
-          payload: reportData,
+          // jobPayload carries isPublicReport + ownerUserId so the worker
+          // writes authenticated reports to the PRIVATE vault zone
+          // (audit 2026-12-13; previously every report was public).
+          payload: jobPayload,
         });
 
         if (!dispatched) {
@@ -183,7 +186,13 @@ export class AstrologyReportsController {
         }
       }
       const resultObj = typeof job.result === 'string' ? JSON.parse(job.result) : job.result || {};
-      const downloadUrl = resultObj.download_url || (job.output_file_id ? `/api/v1/storage/public/${job.output_file_id}` : null);
+      const downloadUrl =
+        resultObj.download_url ||
+        (job.output_file_id
+          ? resultObj.is_public === false
+            ? `/api/v1/storage/files/${job.output_file_id}`
+            : `/api/v1/storage/public/${job.output_file_id}`
+          : null);
 
       return ok(c, {
         jobId: job.id,
