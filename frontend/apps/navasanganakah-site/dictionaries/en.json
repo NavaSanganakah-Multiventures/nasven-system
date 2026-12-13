@@ -25,7 +25,7 @@
       },
       {
         "label": "Live products",
-        "value": "4"
+        "value": "3"
       },
       {
         "label": "Incorporated",
@@ -134,7 +134,8 @@
     "legal_privacy": "Privacy Policy",
     "legal_refund": "Refund & Cancellation",
     "legal_shipping": "Shipping & Delivery",
-    "legal_contact": "Contact Us"
+    "legal_contact": "Contact Us",
+    "legal_app_privacy": "App Privacy Policy"
   },
   "products": {
     "badge": "Our own products",
@@ -151,7 +152,13 @@
         "name": "Yagya Ashram",
         "status": "LIVE",
         "href": "https://yagyaashram.com",
-        "tagline": "Devotional platform for the Suthaliya ashram — daily panchang, homa muhurat, yajna seva and donations."
+        "tagline": "Devotional platform for the Suthaliya ashram — daily panchang, homa muhurat, yajna seva."
+      },
+      {
+        "name": "Vartalekh",
+        "status": "LIVE",
+        "href": "https://vartalekh.in",
+        "tagline": "Author publishing platform — profiles, categories and long-form articles, hosted on our own infrastructure."
       }
     ]
   }

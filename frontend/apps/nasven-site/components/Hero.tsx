@@ -135,7 +135,7 @@ export function Hero({ onOpenVision, onExploreEcosystem }: HeroProps) {
                 <div className="mt-1 text-xl sm:text-2xl font-bold text-white tracking-tight">
                   Own VPS
                 </div>
-                <div className="mt-1 text-[11px] text-slate-400">Caddy + PM2 · India</div>
+                <div className="mt-1 text-[11px] text-slate-400">Workers frontend · Docker VPS (API) · India</div>
                 <ClaimLabel status="LIVE" className="mt-1.5" />
               </div>
 

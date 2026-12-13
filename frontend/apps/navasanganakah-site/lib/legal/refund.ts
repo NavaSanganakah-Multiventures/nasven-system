@@ -44,8 +44,8 @@ export const refund: LegalDoc = {
           hi: 'रिफंड नहीं मिलेगा जहाँ उत्पाद का उपयोग या डाउनलोड हो चुका है और वह विवरण के अनुसार काम कर रहा है, जहाँ अनुरोध 48 घंटे या 7 दिन की अवधि के बाद आया है, अथवा जहाँ शिकायत उत्पाद की खराबी के बजाय रिपोर्ट के निष्कर्षों के बारे में है।',
         },
         {
-          en: 'Where a product is ever dispatched on physical media, no refund is given once it has been handed to the courier, because the media cannot be taken back and remains with you.',
-          hi: 'यदि कभी कोई उत्पाद भौतिक मीडिया पर भेजा जाए, तो कूरियर को सौंपे जाने के बाद रिफंड नहीं मिलेगा, क्योंकि मीडिया वापस नहीं लिया जा सकता और आपके पास रहता है।',
+          en: 'All products are delivered electronically. We do not dispatch physical media; if that ever changes, this policy will be updated before any physical dispatch.',
+          hi: 'सभी उत्पाद इलेक्ट्रॉनिक रूप से दिए जाते हैं। हम भौतिक मीडिया नहीं भेजते; यदि भविष्य में ऐसा कभी हो, तो किसी भी भौतिक प्रेषण से पहले यह नीति अद्यतन की जाएगी।',
         },
       ],
     },
@@ -89,8 +89,8 @@ export const refund: LegalDoc = {
       heading: { en: '9. Contact', hi: '9. संपर्क' },
       body: [
         {
-          en: `Grievance Officer: The Director, ${COMPANY.legalName}. ${COMPANY.address}. Email: ${COMPANY.email}. Phone: ${COMPANY.phone}.`,
-          hi: `शिकायत अधिकारी: निदेशक, ${COMPANY.legalName}। ${COMPANY.addressHi}। ईमेल: ${COMPANY.email}। फ़ोन: ${COMPANY.phone}।`,
+          en: `Grievance Officer: Acharya Pandit Dheerendra Tripathi (Director), ${COMPANY.legalName}. ${COMPANY.address}. Email: ${COMPANY.email}. Phone: ${COMPANY.phone}.`,
+          hi: `शिकायत अधिकारी: आचार्य पंडित धीरेंद्र त्रिपाठी (निदेशक), ${COMPANY.legalName}। ${COMPANY.addressHi}। ईमेल: ${COMPANY.email}। फ़ोन: ${COMPANY.phone}।`,
         },
       ],
     },

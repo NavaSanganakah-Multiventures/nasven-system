@@ -39,8 +39,8 @@ export const contact: LegalDoc = {
       heading: { en: '3. Grievance Officer', hi: '3. शिकायत अधिकारी' },
       body: [
         {
-          en: `Grievance Officer: The Director, ${COMPANY.legalName}. Write with the order reference and a description of the problem. We acknowledge within 48 hours and aim to resolve within 15 days.`,
-          hi: `शिकायत अधिकारी: निदेशक, ${COMPANY.legalName}। ऑर्डर संदर्भ और समस्या के विवरण के साथ लिखें। हम 48 घंटे में पावती देते हैं और 15 दिनों में समाधान का प्रयास करते हैं।`,
+          en: `Grievance Officer: Acharya Pandit Dheerendra Tripathi (Director), ${COMPANY.legalName}. Write with the order reference and a description of the problem. We acknowledge within 48 hours and aim to resolve within 15 days.`,
+          hi: `शिकायत अधिकारी: आचार्य पंडित धीरेंद्र त्रिपाठी (निदेशक), ${COMPANY.legalName}। ऑर्डर संदर्भ और समस्या के विवरण के साथ लिखें। हम 48 घंटे में पावती देते हैं और 15 दिनों में समाधान का प्रयास करते हैं।`,
         },
       ],
     },

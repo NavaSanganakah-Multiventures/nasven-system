@@ -33,33 +33,33 @@ export function ArchitectureSection() {
     edge: {
       title: 'Distributed Serverless Runtimes (planned)',
       subtitle: 'Our own zero-cold-start compute — not built yet',
-      description: 'Roadmap. Our own zero-overhead runtime does not exist yet. What runs today: this site is served by our own static server on a sovereign VPS in India behind Caddy, and the production core runs on the same VPS under PM2.',
+      description: 'Roadmap. Our own zero-overhead runtime does not exist yet. What runs today: every frontend is a Cloudflare Worker (OpenNext); the API and heavy worker run as Docker containers on our own Linux VPS in India behind Caddy and a Cloudflare Tunnel.',
       details: [
-        'Target: micro-runtimes executing near end-users with minimal latency',
-        'Today: TLS termination and routing by Caddy on our own VPS',
-        'Today: there is no edge network of ours and no third-party edge in front of the site'
+        'Today: frontends on Cloudflare Workers (OpenNext), API on our own VPS via Docker Compose',
+        'Today: TLS termination and routing by Caddy on our own VPS; public traffic enters via Cloudflare Tunnel',
+        'Target: micro-runtimes near end-users with minimal latency (planned, unbuilt)'
       ],
       tag: 'Compute Layer',
       metric: 'Target < 8ms — unbuilt',
       status: 'ROADMAP'
     },
     d1: {
-      title: 'Distributed Relational Edge Database',
-      subtitle: 'Persistent Relational Storage & Global Read Cache',
-      description: 'Edge-native transactional SQL storage engine offering ACID guarantees with automated read replication near user edge nodes.',
+      title: 'Managed PostgreSQL (Neon)',
+      subtitle: 'One PostgreSQL database — same SQL everywhere',
+      description: 'Production data lives in a single managed PostgreSQL database (Neon), reached through a portable adapter with parameterized queries. The same SQL and additive migrations run locally and in production.',
       details: [
-        'Relational queries executed directly at edge nodes with distributed read-replication',
-        'Automated database migration tracking via structured SQL definitions',
-        'High-density write serialization and global consistency protocols'
+        'All queries parameterized ($1 placeholders); no dialect lock-in',
+        'Additive numbered migrations with checksum drift verification in CI',
+        'Org-scoped B-tree indexes on operational tables for bounded lookups'
       ],
       tag: 'Database Layer',
-      metric: 'PostgreSQL (single node)',
+      metric: 'PostgreSQL (Neon, single database)',
       status: 'LIVE'
     },
     durable: {
       title: 'Stateful Real-Time Actor Fabric',
       subtitle: 'Low-Latency WebSocket Coordination & Media Signaling',
-      description: 'Globally coordinated in-memory actors ensuring single-point-of-coordination for live classroom chat, voice call signaling, and collaborative docs.',
+      description: 'Real-time features (consultation calls, live reader updates) run over WebSockets/WebRTC with durable state in PostgreSQL. A dedicated actor fabric is in beta.',
       details: [
         'Embedded relational storage state within each distributed real-time actor',
         'Direct real-time WebSocket connection multiplexing for collaborative apps',
@@ -74,12 +74,12 @@ export function ArchitectureSection() {
       subtitle: 'Centralized Cryptographic Identity Token Gate',
       description: 'Single cryptographic identity fabric securing every Nasven service, with email one-time-code two-factor verification and enterprise OAuth.',
       details: [
-        'Ed25519 cryptographic tokens verified directly at the edge without database roundtrips',
+        'OIDC single sign-on: RS256 id_tokens with published JWKS, short-lived access tokens bound to server-side sessions',
         'Hybrid authentication: Enterprise Social OAuth and email one-time-code two-factor verification',
         'Granular role-based access control (RBAC) across educational, social, and cloud platforms'
       ],
       tag: 'Security & Auth',
-      metric: 'Ed25519 tokens',
+      metric: 'OIDC RS256 id_tokens + JWKS',
       status: 'BETA'
     }
   };

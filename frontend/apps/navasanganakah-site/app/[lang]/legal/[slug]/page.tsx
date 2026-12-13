@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { SITE_URL } from '@/lib/site';
 import { LEGAL_DOCS, LEGAL_SLUGS, getLegalDoc } from '@/lib/legal/registry';
 import { COMPANY, pick, type Lang } from '@/lib/legal/types';
+import { LanguageSwitcher } from '@/components/language-switcher';
 
 const LOCALES: Lang[] = ['en', 'hi'];
 
@@ -46,7 +47,16 @@ export async function generateMetadata(props: {
         'x-default': `${SITE_URL}/en/legal/${doc.slug}`,
       },
     },
-    openGraph: { title, description, url, type: 'article', siteName: COMPANY.legalName },
+    openGraph: {
+      title,
+      description,
+      url,
+      type: 'article',
+      siteName: COMPANY.legalName,
+      locale: lang === 'hi' ? 'hi_IN' : 'en_US',
+      images: [{ url: `${SITE_URL}/og-image.png`, width: 1200, height: 630, alt: COMPANY.legalName }],
+    },
+    twitter: { card: 'summary_large_image', title, description, images: [`${SITE_URL}/og-image.png`] },
   };
 }
 
@@ -63,12 +73,15 @@ export default async function LegalPage(props: {
   return (
     <main className="min-h-screen bg-background text-foreground">
       <div className="mx-auto max-w-3xl px-6 py-16">
-        <Link
-          href={`/${lang}`}
-          className="text-sm text-white/50 transition-colors hover:text-white"
-        >
-          ← {pick(LABELS.back, lang)}
-        </Link>
+        <div className="flex items-center justify-between">
+          <Link
+            href={`/${lang}`}
+            className="text-sm text-white/50 transition-colors hover:text-white"
+          >
+            ← {pick(LABELS.back, lang)}
+          </Link>
+          <LanguageSwitcher currentLang={lang} />
+        </div>
 
         <h1 className="mt-8 font-serif text-4xl leading-tight">{pick(doc.title, lang)}</h1>
         <p className="mt-4 text-white/60">{pick(doc.summary, lang)}</p>

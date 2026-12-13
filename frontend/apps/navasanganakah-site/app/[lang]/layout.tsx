@@ -130,7 +130,6 @@ export default async function RootLayout(
               },
               contactPoint: [
                 { "@type": "ContactPoint", telephone: "+91-9669509950", contactType: "customer service", areaServed: "IN", availableLanguage: ["en", "hi"] },
-                { "@type": "ContactPoint", telephone: "+1-202-221-3132", contactType: "customer service", areaServed: "US", availableLanguage: ["en"] },
               ],
               openingHoursSpecification: {
                 "@type": "OpeningHoursSpecification",
@@ -151,13 +150,10 @@ export default async function RootLayout(
                 name: "Acharya Pandit Dheerendra Tripathi",
                 jobTitle: "Founder",
                 url: "https://www.acharypdt.com/",
-                birthDate: "2005-12-31",
                 sameAs: [
                   "https://twitter.com/acharypdt",
                   "https://instagram.com/acharypdt",
                   "https://facebook.com/acharypdt",
-                  "https://www.google.com/search?kgmid=/g/11v1b2r1d6&hl=en-IN&q=Acharya+Pandit+Dheerendra+Tripathi",
-                  "https://www.google.com/search?kgmid=/g/11qpxllj79&hl=en-IN&q=Acharya+Pandit+Dheerendra+Tripathi",
                 ],
                 knowsAbout: ["Sanskrit Programming", "Nava Engine", "Software Engineering", "Artificial Intelligence"],
               },
