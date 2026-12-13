@@ -116,7 +116,6 @@ export class VartalekhService {
       normalizeSeoScore(input.seo_score),
       toTextField(input.meta_data), toTextField(input.faqs), scheduledAt,
     ];
-    // Slug race (P0-3): on PG 23505 retry with a suffix instead of 500.
     // Tag sync runs AFTER the loop so a sync failure can never re-insert.
     let created: VartalekhPostRow | null = null;
     for (let attempt = 0; attempt < 5 && !created; attempt++) {
@@ -155,7 +154,6 @@ export class VartalekhService {
     }
     const nextStatus = resolveUpdateStatus(input.status, current.status, isSuperAdmin);
     if (nextStatus === null) return { ok: false, status: 400, message: 'Invalid status value' };
-    // Pending review (P0-1): live-post author edits capture, never apply live.
     const touchesContent = input.title !== undefined || input.content !== undefined || input.excerpt !== undefined || input.cover_image_url !== undefined || input.slug !== undefined || input.tags !== undefined;
     if (current.status === 'Published' && !isSuperAdmin && touchesContent && (nextStatus === undefined || nextStatus === 'Published')) {
       const liveRes = await db.query('SELECT title, content, excerpt, cover_image_url, slug FROM vartalekh_posts WHERE id = $1', [id]);
@@ -166,7 +164,8 @@ export class VartalekhService {
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP)
          ON CONFLICT (post_id) DO UPDATE SET title = EXCLUDED.title, content = EXCLUDED.content,
            excerpt = EXCLUDED.excerpt, cover_image_url = EXCLUDED.cover_image_url, slug = EXCLUDED.slug,
-           tags = EXCLUDED.tags, edited_by = EXCLUDED.edited_by, updated_at = CURRENT_TIMESTAMP
+           tags = EXCLUDED.tags, ai_review_verdict = NULL, ai_review_reason = NULL,
+           edited_by = EXCLUDED.edited_by, updated_at = CURRENT_TIMESTAMP
          RETURNING updated_at`,
         [
           id,
@@ -211,6 +210,7 @@ export class VartalekhService {
       if (current.status === 'Scheduled' && nextStatus !== 'Scheduled' && input.scheduled_at === undefined) {
         push('scheduled_at', null);
       }
+      if (current.status === 'Needs Clarification' && nextStatus === 'Pending Review') { push('ai_review_verdict', 'pending'); push('ai_review_reason', null); }
     }
     if (!sets.length) return { ok: true, data: undefined };
     sets.push('updated_at = CURRENT_TIMESTAMP');
@@ -220,12 +220,12 @@ export class VartalekhService {
         `UPDATE vartalekh_posts SET ${sets.join(', ')} WHERE id = $${params.length} RETURNING *`,
         params
       );
-      // Leaving Published discards any captured pending version.
       if (current.status === 'Published' && nextStatus !== undefined && nextStatus !== 'Published') {
         await db.query('DELETE FROM vartalekh_post_pending_versions WHERE post_id = $1', [id]);
       }
       const updated = res.rows[0] as VartalekhPostRow;
       if (input.tags !== undefined) updated.tags = await syncPostTags(String(updated.id), normalizeTagNames(input.tags) ?? []);
+      if (current.status === 'Needs Clarification' && nextStatus === 'Pending Review' && input.status === 'Published') schedulePostAutoReview(id, String(updated.title ?? ''), String(updated.content ?? ''));
       return { ok: true, data: updated };
     } catch (err) {
       // Slug race on update (P0-3): 23505 -> honest 409, not 500.

@@ -297,6 +297,7 @@ export default function ManagePosts() {
                                 post.status === 'Pending Review' ? 'bg-yellow-50 text-yellow-600 border-yellow-200' :
                                 post.status === 'Rejected' ? 'bg-red-50 text-red-600 border-red-200' :
                                 post.status === 'Scheduled' ? 'bg-blue-50 text-blue-600 border-blue-200' :
+                                post.status === 'Needs Clarification' ? 'bg-orange-50 text-orange-600 border-orange-200' :
                                 'bg-gray-50 text-gray-600 border-gray-200'
                               }`}>
                                 {post.status}
@@ -312,6 +313,16 @@ export default function ManagePosts() {
                               {post.status === 'Scheduled' && post.scheduled_at && (
                                 <span className="text-[11px] text-gray-400 font-medium">
                                   {new Date(post.scheduled_at).toLocaleString('en-IN')}
+                                </span>
+                              )}
+                              {post.status === 'Needs Clarification' && post.ai_review_reason && (
+                                <span className="text-[11px] text-orange-600 font-medium max-w-[240px]">
+                                  AI: {post.ai_review_reason} — सुधारकर फिर भेजें
+                                </span>
+                              )}
+                              {post.needs_review && post.pending_ai_reason && (
+                                <span className="text-[11px] text-amber-700 font-medium max-w-[240px]">
+                                  संपादन AI टिप्पणी: {post.pending_ai_reason}
                                 </span>
                               )}
                             </div>

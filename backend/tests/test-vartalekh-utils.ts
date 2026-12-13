@@ -373,6 +373,10 @@ async function run() {
   eq(resolveUpdateStatus('Scheduled', 'Draft', false), 'Pending Review', 'schedule: author cannot self-schedule');
   eq(resolveUpdateStatus('Scheduled', 'Published', false), 'Pending Review', 'schedule: author live post stays gated');
   eq(resolveUpdateStatus('Published', 'Published', false), 'Published', 'schedule: live post status quo kept');
+  eq(resolveUpdateStatus('Needs Clarification', 'Pending Review', false), undefined, 'clarification: author cannot set it (no-op)');
+  eq(resolveUpdateStatus('Needs Clarification', 'Pending Review', true), 'Needs Clarification', 'clarification: superadmin may set it');
+  eq(resolveCreateStatus('Needs Clarification', false), 'Pending Review', 'clarification: author create held at Pending Review');
+  eq(resolveUpdateStatus('Published', 'Needs Clarification', false), 'Pending Review', 'clarification: resubmit maps back to Pending Review for re-review');
   eq(canViewPost({ status: 'Draft', visibility: 'public', author_id: UUID }, null, true), true, 'preview: valid preview token admits');
   eq(canViewPost({ status: 'Draft', visibility: 'public', author_id: UUID }, null), false, 'preview: draft hidden without token');
 

@@ -124,6 +124,9 @@ export function resolveUpdateStatus(
   if (requested === undefined) return undefined;
   if (!isValidPostStatus(requested)) return null;
   if (isSuperAdmin) return requested;
+  // Authors cannot set Needs Clarification themselves (AI/admin-driven state);
+  // the request is a no-op status-wise (content edits still apply).
+  if (requested === 'Needs Clarification') return undefined;
   if (requested === 'Published' || requested === 'Scheduled') {
     // Authors cannot self-publish or self-schedule past review; on an
     // already-live post the request maps back to Published (content edits

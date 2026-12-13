@@ -42,6 +42,11 @@ export interface VartalekhPostRow {
   scheduled_at?: string | null;
   needs_review?: boolean;
   pending_updated_at?: string | null;
+  pending_ai_reason?: string | null;
+  pending_ai_verdict?: string | null;
+  ai_review_verdict?: string | null;
+  ai_review_reason?: string | null;
+  ai_reviewed_at?: string | null;
   updated_at?: string | null;
   created_at?: string | null;
   [key: string]: unknown;

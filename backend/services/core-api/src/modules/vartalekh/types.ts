@@ -6,7 +6,7 @@
 
 export const VARTALEKH_BASE_URL = 'https://vartalekh.in';
 
-export const POST_STATUSES = ['Draft', 'Pending Review', 'Published', 'Rejected', 'Scheduled'] as const;
+export const POST_STATUSES = ['Draft', 'Pending Review', 'Published', 'Rejected', 'Scheduled', 'Needs Clarification'] as const;
 export type PostStatus = (typeof POST_STATUSES)[number];
 
 /** Record-only profile roles (dashboard assignment); never an authorization source. */
@@ -64,6 +64,11 @@ export interface VartalekhPostRow {
   scheduled_at?: string | null;
   needs_review?: boolean;
   pending_updated_at?: string | null;
+  pending_ai_reason?: string | null;
+  pending_ai_verdict?: string | null;
+  ai_review_verdict?: string | null;
+  ai_review_reason?: string | null;
+  ai_reviewed_at?: string | null;
   view_count?: number;
   like_count?: number;
   viewer_liked?: boolean;

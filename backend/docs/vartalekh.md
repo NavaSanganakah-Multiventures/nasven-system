@@ -3,7 +3,7 @@
 **Module:** `backend/services/core-api/src/modules/vartalekh` · **Mount:** `/api/v1/vartalekh`
 **Tables:** migrations `0073` (core), `0074` (Rejected status), `0075` (search/perf indexes),
 `0077` (pending versions), `0078` (engagement), `0079` (comments), `0080` (newsletter),
-`0081` (preview tokens), `0082` (scheduled), `0083` (tags)
+`0081` (preview tokens), `0082` (scheduled), `0083` (tags), `0084` (clarification loop)
 **Frontends:** `frontend/apps/vartalekh` (public + author dashboard), admin console tab
 (`frontend/apps/admin` → *VartaLekh प्रबंधन*, same endpoints).
 
@@ -67,11 +67,13 @@
 
 ## Editorial rules
 
-- Statuses: `Draft`, `Pending Review`, `Published`, `Rejected`, `Scheduled`. Regular
-  authors' new posts are held at `Pending Review`; superadmin creates publish
-  immediately. Only superadmins can set `Scheduled` (authors requesting it are held at
-  `Pending Review`); due scheduled posts promote lazily on reads with
-  `published_at = scheduled_at`.
+- Statuses: `Draft`, `Pending Review`, `Published`, `Rejected`, `Scheduled`,
+  `Needs Clarification`. Regular authors' new posts are held at `Pending Review`;
+  superadmin creates publish immediately. Only superadmins can set `Scheduled`
+  (authors requesting it are held at `Pending Review`); due scheduled posts promote
+  lazily on reads with `published_at = scheduled_at`. `Needs Clarification` is set by
+  AI auto-review (or a superadmin) with the reason stored on the post; authors cannot
+  set it themselves.
 - **Published-edit re-review:** a regular author editing a live Published post never
   overwrites it — the edit (incl. tags) is captured in `vartalekh_post_pending_versions`
   and the public version stays live until a superadmin approves (swap-in) or rejects
@@ -79,9 +81,14 @@
 - **AI auto-review** (`ai-review.service.ts`): submissions, pending edits and reader
   comments are rubric-checked by the AI after the write succeeds (fire-and-forget).
   Clean verdict from a real provider → self-approve (publish / swap-in / comment
-  visible); any doubt, provider outage or unparseable verdict → stays in the human
-  queue. Every outcome is audit-logged (`vartalekh.ai_review`). Pending-edit approvals
-  only swap the exact reviewed version (updated_at guard, 60s/post throttle).
+  visible); any doubt → human queue. For posts the flagged state is
+  `Needs Clarification` with the AI reason stored on the post (author-visible in the
+  dashboard + write-page banner); after the author fixes and resubmits
+  (Needs Clarification → Pending Review), the AI re-reviews automatically — pass
+  publishes, flag returns it to Needs Clarification with the new reason. Pending-edit
+  flags are stored on the pending version (`pending_ai_reason`). Every outcome is
+  audit-logged (`vartalekh.ai_review`). Pending-edit approvals only swap the exact
+  reviewed version (updated_at guard, 60s/post throttle).
 - `published_at` is stamped only on the transition **into** `Published` (re-Publish via
   admin status does not reset it).
 - **Sanitization on write:** article HTML is sanitized server-side at create/update
