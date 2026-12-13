@@ -10,6 +10,9 @@ import type { NavigationInput, VartalekhCategoryRow, VartalekhNavigationRow } fr
 import { VartalekhService, type ServiceResult } from './service';
 import { VartalekhSiteService } from './site.service';
 import { slugify, toCount } from './utils';
+import { CATEGORY_SLUG_MAX, validateCategoryName } from './validation';
+import { VartalekhCategoriesAdminService } from './categories-admin.service';
+import { broadcastVartalekhRealtime } from './realtime';
 
 export class VartalekhAdminService {
   static async getStats(): Promise<Record<string, unknown>> {
@@ -77,51 +80,14 @@ export class VartalekhAdminService {
     slug?: string;
     description?: string | null;
   }): Promise<ServiceResult<VartalekhCategoryRow>> {
-    const name = (input.name ?? '').toString().trim();
-    if (!name) return { ok: false, status: 400, message: 'Name and Slug are required' };
-    const slug = slugify(input.slug || name);
-    const clash = await db.query('SELECT id FROM vartalekh_categories WHERE slug = $1', [slug]);
-    if (clash.rows.length) return { ok: false, status: 409, message: 'Category or Slug already exists' };
-    const res = await db.query(
-      'INSERT INTO vartalekh_categories (name, slug, description) VALUES ($1, $2, $3) RETURNING *',
-      [name, slug, input.description ?? null]
-    );
-    await VartalekhService.logSystem('info', 'vartalekh.categories', `category.created:${slug}`);
-    return { ok: true, data: res.rows[0] as VartalekhCategoryRow };
+    return VartalekhCategoriesAdminService.createCategory(input);
   }
 
   static async updateCategory(
     id: string,
     input: { name?: string; slug?: string; description?: string | null }
   ): Promise<ServiceResult<VartalekhCategoryRow>> {
-    const cur = await db.query('SELECT * FROM vartalekh_categories WHERE id = $1', [id]);
-    if (!cur.rows.length) return { ok: false, status: 404, message: 'Category not found' };
-    const slug = input.slug !== undefined ? slugify(input.slug) : undefined;
-    if (slug !== undefined) {
-      const clash = await db.query(
-        'SELECT id FROM vartalekh_categories WHERE slug = $1 AND id <> $2',
-        [slug, id]
-      );
-      if (clash.rows.length) return { ok: false, status: 409, message: 'Category or Slug already exists' };
-    }
-    const sets: string[] = [];
-    const params: unknown[] = [];
-    const push = (col: string, val: unknown) => {
-      params.push(val);
-      sets.push(`${col} = $${params.length}`);
-    };
-    if (input.name !== undefined) push('name', input.name);
-    if (slug !== undefined) push('slug', slug);
-    if (input.description !== undefined) push('description', input.description);
-    if (!sets.length) return { ok: true, data: cur.rows[0] as VartalekhCategoryRow };
-    sets.push('updated_at = CURRENT_TIMESTAMP');
-    params.push(id);
-    const res = await db.query(
-      `UPDATE vartalekh_categories SET ${sets.join(', ')} WHERE id = $${params.length} RETURNING *`,
-      params
-    );
-    await VartalekhService.logSystem('info', 'vartalekh.categories', `category.updated:${id}`);
-    return { ok: true, data: res.rows[0] as VartalekhCategoryRow };
+    return VartalekhCategoriesAdminService.updateCategory(id, input);
   }
 
   /** Admin status transition; stamps published_at only when going Published. */
@@ -129,7 +95,7 @@ export class VartalekhAdminService {
     const res = await db.query(
       `UPDATE vartalekh_posts
        SET status = $1,
-           published_at = CASE WHEN $1 = 'Published' THEN CURRENT_TIMESTAMP ELSE published_at END,
+           published_at = CASE WHEN $1 = 'Published' AND status <> 'Published' THEN CURRENT_TIMESTAMP ELSE published_at END,
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $2 RETURNING id, status`,
       [status, id]
@@ -140,18 +106,7 @@ export class VartalekhAdminService {
   }
 
   static async deleteCategory(id: string): Promise<ServiceResult<{ id: string }>> {
-    const cur = await db.query('SELECT id FROM vartalekh_categories WHERE id = $1', [id]);
-    if (!cur.rows.length) return { ok: false, status: 404, message: 'Category not found' };
-    const used = await db.query(
-      'SELECT COUNT(*)::int AS count FROM vartalekh_posts WHERE category_id = $1',
-      [id]
-    );
-    if (toCount(used.rows[0]?.count) > 0) {
-      return { ok: false, status: 400, message: 'Category is in use by existing posts and cannot be deleted' };
-    }
-    await db.query('DELETE FROM vartalekh_categories WHERE id = $1', [id]);
-    await VartalekhService.logSystem('info', 'vartalekh.categories', `category.deleted:${id}`);
-    return { ok: true, data: { id } };
+    return VartalekhCategoriesAdminService.deleteCategory(id);
   }
 
   static async replaceNavigation(items: NavigationInput[]): Promise<ServiceResult<null>> {
@@ -159,11 +114,22 @@ export class VartalekhAdminService {
     if (values.some((v) => v === null)) {
       return { ok: false, status: 400, message: 'Each navigation item requires label and url' };
     }
-    await db.query('DELETE FROM vartalekh_navigation');
-    for (const v of values as Array<NonNullable<ReturnType<typeof VartalekhSiteService.navigationValues>>>) {
+    // Atomic replace (P0-7): one statement — a mid-loop failure can no
+    // longer leave the site with an empty navigation.
+    const rows = values as Array<NonNullable<ReturnType<typeof VartalekhSiteService.navigationValues>>>;
+    if (!rows.length) {
+      await db.query('DELETE FROM vartalekh_navigation');
+    } else {
+      const params: unknown[] = [];
+      const tuples = rows.map((v, i) => {
+        params.push(v.label, v.url, v.priority, v.location);
+        const b = i * 4;
+        return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4})`;
+      });
       await db.query(
-        'INSERT INTO vartalekh_navigation (label, url, priority, location) VALUES ($1, $2, $3, $4)',
-        [v.label, v.url, v.priority, v.location]
+        `WITH deleted AS (DELETE FROM vartalekh_navigation RETURNING 1)
+         INSERT INTO vartalekh_navigation (label, url, priority, location) VALUES ${tuples.join(', ')}`,
+        params
       );
     }
     await VartalekhService.logSystem('info', 'vartalekh.navigation', 'navigation.replaced');
@@ -241,6 +207,7 @@ export class VartalekhAdminService {
         [newSlug, id]
       );
       await VartalekhService.logSystem('info', 'vartalekh.posts', `post.slug_fixed:${id}`);
+      broadcastVartalekhRealtime({ type: 'post.updated', postId: id });
     }
     return { ok: true, data: { newSlug } };
   }

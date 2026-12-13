@@ -12,7 +12,7 @@ import { VartalekhProfileService } from './profile.service';
 import { VartalekhSiteService } from './site.service';
 import { VartalekhArtistService } from './artist.service';
 import { buildRobotsTxt, buildSitemapXml } from './seo';
-import { canManagePost, normalizeUsername, validateUsername } from './utils';
+import { canManagePost, clampPagination, normalizeUsername, validateUsername } from './utils';
 import { broadcastVartalekhRealtime } from './realtime';
 import type { PostStatus } from './types';
 
@@ -174,11 +174,15 @@ export class VartalekhController {
   static async listDashboardPosts(c: Context) {
     const user = c.get('user');
     try {
+      const { limit, offset } = clampPagination(c.req.query('page'), c.req.query('limit'));
       const rows = await VartalekhService.listDashboardPosts({
         userId: String(user.userId),
         isAdmin: await VartalekhService.resolveSuperAdmin(user),
         status: c.req.query('status'),
         q: c.req.query('q'),
+        // No explicit limit param -> dashboard default page of 100 (P0-6 bound).
+        limit: c.req.query('limit') ? limit : 100,
+        offset,
       });
       return c.json(rows);
     } catch (err: any) {
@@ -211,11 +215,21 @@ export class VartalekhController {
 
   static async applyArtist(c: Context) {
     const body = await c.req.json().catch(() => ({}));
-    await VartalekhArtistService.applyArtist(String(c.get('user').userId), {
-      bio: body?.bio ? String(body.bio) : undefined,
-      portfolio_links: body?.portfolio_links,
-      categories: body?.categories,
-    });
+    try {
+      await VartalekhArtistService.applyArtist(String(c.get('user').userId), {
+        bio: body?.bio ? String(body.bio) : undefined,
+        portfolio_links: body?.portfolio_links,
+        categories: body?.categories,
+      });
+    } catch (err) {
+      if ((err as Error)?.message === 'ARTIST_APPLICATION_PENDING_EXISTS') {
+        return fail(c, 409, 'You already have a pending artist application');
+      }
+      if ((err as Error)?.message === 'ARTIST_ALREADY_APPROVED') {
+        return fail(c, 409, 'You are already an approved artist');
+      }
+      throw err;
+    }
     broadcastVartalekhRealtime({ type: 'artist.applied' });
     return c.json({ message: 'Artist application submitted.' });
   }

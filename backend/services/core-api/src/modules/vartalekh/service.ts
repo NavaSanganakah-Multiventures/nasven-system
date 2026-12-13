@@ -17,8 +17,9 @@ export interface ServiceResult<T> {
   message?: string;
   data?: T;
 }
-
 import { POST_JOIN, POST_LIST_SELECT } from './queries';
+import { normalizeSeoScore, validatePostInput } from './validation';
+import { listDashboardPosts as fetchDashboardPosts } from './dashboard-posts';
 
 export { POST_JOIN, POST_LIST_SELECT };
 
@@ -152,26 +153,41 @@ export class VartalekhService {
     return { categoryId: null };
   }
   static async createPost(authorId: string, input: PostInput, isSuperAdmin: boolean): Promise<ServiceResult<VartalekhPostRow>> {
+    const invalid = validatePostInput(input, 'create');
+    if (invalid) return { ok: false, status: 400, message: invalid };
     const cat = await VartalekhService.resolveCategoryId(input);
     if ('error' in cat) return { ok: false, status: 400, message: cat.error };
     const status = resolveCreateStatus(input.status, isSuperAdmin);
-    const slug = await VartalekhService.uniqueSlug(input.slug || input.title || 'post');
-    const res = await db.query(
-      `INSERT INTO vartalekh_posts (author_id, category_id, title, slug, content, excerpt,
-         cover_image_url, status, visibility, published_at, seo_score, meta_data, faqs)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
-      [
-        authorId, cat.categoryId, input.title, slug, input.content || '',
-        input.excerpt ?? null, input.cover_image_url || null, status,
-        input.visibility === 'private' ? 'private' : 'public',
-        status === 'Published' ? new Date() : null,
-        input.seo_score === undefined || input.seo_score === null ? null : Number(input.seo_score),
-        toTextField(input.meta_data), toTextField(input.faqs),
-      ]
-    );
-    return { ok: true, data: res.rows[0] as VartalekhPostRow };
+    let slug = await VartalekhService.uniqueSlug(input.slug || input.title || 'post');
+    const params: unknown[] = [
+      authorId, cat.categoryId, input.title, slug, input.content || '',
+      input.excerpt ?? null, input.cover_image_url || null, status,
+      input.visibility === 'private' ? 'private' : 'public',
+      status === 'Published' ? new Date() : null,
+      normalizeSeoScore(input.seo_score),
+      toTextField(input.meta_data), toTextField(input.faqs),
+    ];
+    // Slug race (P0-3): on PG 23505 retry with a suffix instead of 500.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        const res = await db.query(
+          `INSERT INTO vartalekh_posts (author_id, category_id, title, slug, content, excerpt,
+             cover_image_url, status, visibility, published_at, seo_score, meta_data, faqs)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
+          params
+        );
+        return { ok: true, data: res.rows[0] as VartalekhPostRow };
+      } catch (err) {
+        if ((err as { code?: string })?.code !== '23505' || attempt === 4) throw err;
+        slug = `${slug}-${attempt + 2}`;
+        params[3] = slug;
+      }
+    }
+    return { ok: false, status: 500, message: 'Could not create post' };
   }
   static async updatePost(id: string, input: PostInput, current: { status: PostStatus }, isSuperAdmin: boolean): Promise<ServiceResult<VartalekhPostRow>> {
+    const invalid = validatePostInput(input, 'update');
+    if (invalid) return { ok: false, status: 400, message: invalid };
     const sets: string[] = [];
     const params: unknown[] = [];
     const push = (col: string, val: unknown) => {
@@ -193,7 +209,7 @@ export class VartalekhService {
       if ('error' in cat) return { ok: false, status: 400, message: cat.error };
       push('category_id', cat.categoryId);
     }
-    if (input.seo_score !== undefined) push('seo_score', input.seo_score === null ? null : Number(input.seo_score));
+    if (input.seo_score !== undefined) push('seo_score', normalizeSeoScore(input.seo_score));
     if (input.meta_data !== undefined) push('meta_data', toTextField(input.meta_data));
     if (input.faqs !== undefined) push('faqs', toTextField(input.faqs));
     if (input.visibility !== undefined) push('visibility', input.visibility);
@@ -206,39 +222,25 @@ export class VartalekhService {
     if (!sets.length) return { ok: true, data: undefined };
     sets.push('updated_at = CURRENT_TIMESTAMP');
     params.push(id);
-    const res = await db.query(
-      `UPDATE vartalekh_posts SET ${sets.join(', ')} WHERE id = $${params.length} RETURNING *`,
-      params
-    );
-    return { ok: true, data: res.rows[0] as VartalekhPostRow };
+    try {
+      const res = await db.query(
+        `UPDATE vartalekh_posts SET ${sets.join(', ')} WHERE id = $${params.length} RETURNING *`,
+        params
+      );
+      return { ok: true, data: res.rows[0] as VartalekhPostRow };
+    } catch (err) {
+      // Slug race on update (P0-3): 23505 -> honest 409, not 500.
+      if ((err as { code?: string })?.code === '23505') return { ok: false, status: 409, message: 'Slug already in use' };
+      throw err;
+    }
   }
   static async deletePost(id: string): Promise<boolean> {
     const res = await db.query('DELETE FROM vartalekh_posts WHERE id = $1 RETURNING id', [id]);
     return res.rows.length > 0;
   }
-  static async listDashboardPosts(opts: { userId: string; isAdmin: boolean; status?: string | null; q?: string | null }): Promise<VartalekhPostRow[]> {
-    const params: unknown[] = [];
-    let where = '1 = 1';
-    if (!opts.isAdmin) {
-      params.push(opts.userId);
-      where += ` AND p.author_id = $${params.length}`;
-    }
-    if (opts.status) {
-      if (!isValidPostStatus(opts.status)) throw new Error('INVALID_STATUS_FILTER');
-      params.push(opts.status);
-      where += ` AND p.status = $${params.length}`;
-    }
-    if (opts.q) {
-      params.push(`%${opts.q}%`);
-      where += ` AND (p.title ILIKE $${params.length} OR p.content ILIKE $${params.length})`;
-    }
-    // Dashboard rows only render status/title/cover/date chips — the slim
-    // list select (no content/meta blobs) is enough and far cheaper.
-    const res = await db.query(
-      `SELECT ${POST_LIST_SELECT} WHERE ${where} ORDER BY COALESCE(p.published_at, p.updated_at) DESC`,
-      params
-    );
-    return res.rows.map((r) => VartalekhService.mapPost(r as Record<string, unknown>));
+  // Body in dashboard-posts.ts (Rule 12 split); delegate keeps the surface.
+  static async listDashboardPosts(opts: { userId: string; isAdmin: boolean; status?: string | null; q?: string | null; limit?: number; offset?: number }): Promise<VartalekhPostRow[]> {
+    return fetchDashboardPosts(opts);
   }
   static async listCategories(): Promise<VartalekhCategoryRow[]> {
     const res = await db.query('SELECT * FROM vartalekh_categories ORDER BY name ASC');

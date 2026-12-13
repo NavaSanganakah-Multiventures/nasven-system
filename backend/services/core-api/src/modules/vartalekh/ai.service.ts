@@ -14,6 +14,7 @@ import { aiOrchestrator } from '../ai/ai.orchestrator';
 import { VartalekhService, type ServiceResult } from './service';
 import { VartalekhProfileService } from './profile.service';
 import { integrationAuthorError, isUuidLike, isValidPostStatus, parseJsonObject, slugify } from './utils';
+import { broadcastVartalekhRealtime } from './realtime';
 
 export type AiOutcome<T> = { ok: true; data: T } | { ok: false; reason: 'unavailable' | 'invalid' };
 
@@ -160,12 +161,18 @@ Article Content: ${input.content.substring(0, 3000)}`;
     // Same onboarding ensure as controller create: imported author may
     // have no vartalekh profile row yet (username NULL is fine).
     await VartalekhProfileService.ensureProfile(input.author_id);
-    const requestedStatus = isValidPostStatus(input.status) ? input.status : 'Published';
+    // Explicit-but-invalid status is a caller bug -> 400 (P0-4). Silently
+    // publishing on a typo'd status was the audit finding; absent status
+    // keeps the documented immediate-Published integration contract.
+    if (input.status !== undefined && !isValidPostStatus(input.status)) {
+      return { ok: false, status: 400, message: 'Invalid status value' };
+    }
+    const requestedStatus = input.status ?? 'Published';
     const created = await VartalekhService.createPost(
       input.author_id,
       {
         title: input.title, slug: input.slug, content: input.content,
-        category_slug: input.category_slug || 'general',
+        category_slug: input.category_slug || undefined,
         cover_image_url: input.cover_image_url ?? null, status: requestedStatus,
       },
       true
@@ -173,6 +180,10 @@ Article Content: ${input.content.substring(0, 3000)}`;
     if (!created.ok || !created.data) {
       return { ok: false, status: created.status ?? 400, message: created.message || 'Could not publish post' };
     }
+    // Audit + realtime parity with the dashboard create path (P0-4/P0-12):
+    // integration publishes must be visible to admin dashboards immediately.
+    await VartalekhService.logSystem('info', 'vartalekh.posts', `post.created:${String(created.data.id)}`);
+    broadcastVartalekhRealtime({ type: 'post.created', postId: String(created.data.id), status: String(created.data.status) });
     return { ok: true, data: { id: String(created.data.id), slug: String(created.data.slug) } };
   }
 }

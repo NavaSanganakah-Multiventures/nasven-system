@@ -26,7 +26,7 @@ export function buildPostUrl(post: {
   category_slug?: string | null;
 }): string {
   const handle = encodeURIComponent((post.author_handle || 'author').trim() || 'author');
-  const category = encodeURIComponent((post.category_slug || 'general').trim() || 'general');
+  const category = encodeURIComponent((post.category_slug || 'uncategorized').trim() || 'uncategorized');
   return pageUrl(`/@${handle}/${category}/${encodeURIComponent(post.slug)}`);
 }
 
@@ -47,7 +47,7 @@ function isoOrNow(value?: string | null): string {
 export function buildSitemapXml(
   posts: SitemapPost[],
   categories: Array<{ slug: string }>,
-  authors: Array<{ user_id?: string; id?: string; username?: string | null }>
+  authors: Array<{ user_id?: string; id?: string; username?: string | null; updated_at?: string | null }>
 ): string {
   const now = new Date().toISOString();
   const url = (loc: string, lastmod: string, freq: string, prio: string) =>
@@ -55,18 +55,20 @@ export function buildSitemapXml(
     `<changefreq>${freq}</changefreq><priority>${prio}</priority></url>`;
   const postUrls = posts.map((p) => url(buildPostUrl(p), isoOrNow(p.updated_at || p.published_at), 'weekly', '0.8')).join('');
   const categoryUrls = categories.map((c) => url(pageUrl(`/c?c=${encodeURIComponent(c.slug)}`), now, 'monthly', '0.5')).join('');
+  // Author URLs always use the real /author/:id route — the old /@username
+  // single-segment form has no frontend route and 404s (audit P0-9).
   const authorUrls = authors
     .map((a) => {
-      const loc = a.username
-        ? pageUrl(`/@${encodeURIComponent(a.username)}`)
-        : pageUrl(`/author/${encodeURIComponent(a.user_id || a.id || '')}`);
-      return url(loc, now, 'monthly', '0.4');
+      const id = (a.user_id || a.id || '').trim();
+      if (!id) return '';
+      return url(pageUrl(`/author/${encodeURIComponent(id)}`), isoOrNow(a.updated_at), 'monthly', '0.4');
     })
     .join('');
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
     `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">` +
     url(pageUrl('/'), now, 'daily', '1.0') +
+    url(pageUrl('/blog'), now, 'daily', '0.9') +
     url(pageUrl('/about'), now, 'monthly', '0.3') +
     url(pageUrl('/contact'), now, 'monthly', '0.3') +
     url(pageUrl('/privacy'), now, 'monthly', '0.2') +

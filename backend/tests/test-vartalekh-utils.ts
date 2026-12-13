@@ -37,6 +37,7 @@ import { buildPostUrl, buildRobotsTxt, buildSitemapXml, escapeXml } from '../ser
 import { VartalekhSiteService } from '../services/core-api/src/modules/vartalekh/site.service';
 import { VartalekhService } from '../services/core-api/src/modules/vartalekh/service';
 import { PUBLIC_SETTINGS_FIELDS } from '../services/core-api/src/modules/vartalekh/types';
+import { isSafePublicUrl, normalizeSeoScore, validatePostInput } from '../services/core-api/src/modules/vartalekh/validation';
 
 let passed = 0;
 let failed = 0;
@@ -297,8 +298,8 @@ function run() {
   );
   eq(
     buildPostUrl({ slug: 'hello-world', author_handle: null, category_slug: null }),
-    'https://vartalekh.in/@author/general/hello-world',
-    'postUrl: fallbacks author/general'
+    'https://vartalekh.in/@author/uncategorized/hello-world',
+    'postUrl: fallbacks author/uncategorized'
   );
   const xml = buildSitemapXml(
     [{ slug: 'hello-world', author_handle: 'jai', category_slug: 'gk', updated_at: '2026-01-02T00:00:00.000Z' }],
@@ -307,7 +308,8 @@ function run() {
   );
   assert(xml.includes('<loc>https://vartalekh.in/@jai/gk/hello-world</loc>'), 'sitemap: post URL canonical');
   assert(xml.includes('<loc>https://vartalekh.in/c?c=gk</loc>'), 'sitemap: category URL source shape');
-  assert(xml.includes('<loc>https://vartalekh.in/@jai</loc>'), 'sitemap: author URL by username');
+  assert(xml.includes(`<loc>https://vartalekh.in/author/${UUID}</loc>`), 'sitemap: author URL by id (real /author route)');
+  assert(xml.includes('<loc>https://vartalekh.in/blog</loc>'), 'sitemap: blog archive included');
   assert(xml.includes('2026-01-02T00:00:00.000Z'), 'sitemap: post lastmod from updated_at');
   assert(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'), 'sitemap: xml declaration');
   const robots = buildRobotsTxt();
@@ -323,6 +325,22 @@ function run() {
   eq(VartalekhSiteService.navigationValues({ label: 'X' }), null, 'navigation: missing url rejected');
   eq(VartalekhSiteService.navigationValues({ url: '/x' }), null, 'navigation: missing label rejected');
   eq(VartalekhSiteService.navigationValues({ label: 'X', url: '/x' })?.priority, 0, 'navigation: missing priority defaults 0');
+  eq(VartalekhSiteService.navigationValues({ label: 'X', url: 'javascript:alert(1)' }), null, 'navigation: javascript: URL rejected');
+  eq(VartalekhSiteService.navigationValues({ label: 'X', url: '//evil.example/x' }), null, 'navigation: protocol-relative URL rejected');
+
+  // ---- input validation hardening (P0-5) ----
+  eq(validatePostInput({ title: 'ठीक है', content: '<p>x</p>' }, 'create'), null, 'validate: valid create passes');
+  assert(validatePostInput({ title: 42, content: 'x' } as never, 'create') !== null, 'validate: numeric title rejected');
+  assert(validatePostInput({ title: 'x', content: '   ' }, 'create') !== null, 'validate: blank content rejected');
+  assert(validatePostInput({ title: 'x'.repeat(301), content: 'y' }, 'create') !== null, 'validate: overlong title rejected');
+  assert(validatePostInput({ title: 'ok', content: 'ok', seo_score: 'abc' } as never, 'create') !== null, 'validate: NaN seo_score rejected');
+  assert(validatePostInput({ title: 'ok', content: 'ok', cover_image_url: 'data:text/html;base64,x' }, 'create') !== null, 'validate: data: cover rejected');
+  eq(validatePostInput({ title: '' }, 'update') !== null, true, 'validate: empty title update rejected');
+  eq(normalizeSeoScore(55.9), 55, 'seoScore: truncates to int');
+  eq(normalizeSeoScore(101), 'invalid', 'seoScore: >100 invalid');
+  eq(isSafePublicUrl('https://example.com/a.jpg'), true, 'safeUrl: https ok');
+  eq(isSafePublicUrl('/storage/a.jpg'), true, 'safeUrl: root-relative ok');
+  eq(isSafePublicUrl('javascript:alert(1)'), false, 'safeUrl: javascript rejected');
 
   console.log(`\n=== VARTALEKH PURE UTILS SUITE: ${passed} passed, ${failed} failed ===\n`);
   process.exit(failed > 0 ? 1 : 0);
