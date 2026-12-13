@@ -53,8 +53,24 @@ export class VartalekhAiService {
     }
     if (provider === 'deterministic' || !text) return { ok: false, reason: 'unavailable' };
     const parsed = parseJsonObject(text);
-    if (!parsed) return { ok: false, reason: 'invalid' };
-    return { ok: true, data: parsed };
+    if (parsed) return { ok: true, data: parsed };
+    // One repair attempt: models often wrap/truncate JSON (prose preambles,
+    // unescaped quotes). Ask once for a strict-JSON conversion of the
+    // previous output instead of failing the whole generation on first pass.
+    try {
+      const repair = await aiOrchestrator.generateText({
+        prompt: `Convert the following text into a single valid JSON object with the same keys. Output ONLY the JSON, no explanations.\n\n${text.slice(0, 6000)}`,
+        systemInstruction: ARTICLE_SYSTEM,
+        maxTokens: 4096,
+      });
+      if (repair.provider !== 'deterministic' && repair.text) {
+        const reparsed = parseJsonObject(repair.text);
+        if (reparsed) return { ok: true, data: reparsed };
+      }
+    } catch {
+      /* repair is best-effort; fall through to honest invalid */
+    }
+    return { ok: false, reason: 'invalid' };
   }
 
   /** POST /ai/generate — source shape {title, category, slug, content}. */

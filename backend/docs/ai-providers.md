@@ -11,7 +11,7 @@
 | :-- | :-- | :-- | :-- |
 | Zoho Catalyst AI | `catalyst-zia-v2` | Zoho cloud | `CATALYST_PROJECT_ID`, `CATALYST_AI_TOKEN` |
 | Google Gemini | `gemini-2.5-flash` | Google cloud | `GEMINI_API_KEY` |
-| Cloudflare Workers AI | `@cf/google/gemma-4-26b-a4b-it` (fallbacks: `llama-3.3-70b-instruct-fp8-fast`, `llama-3.1-8b-instruct-fast`); override via `CLOUDFLARE_AI_MODEL` | Cloudflare edge | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` |
+| Cloudflare Workers AI | `@cf/openai/gpt-oss-120b` via Responses API (low reasoning; fallbacks: `llama-3.3-70b-instruct-fp8-fast`, `llama-3.1-8b-instruct-fast`); override via `CLOUDFLARE_AI_MODEL` | Cloudflare edge | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` |
 | **Local (ours)** | `qwen2.5:7b-instruct` (configurable) | **Rented GPU node** | `LOCAL_AI_ENABLED`, `LOCAL_AI_BASE_URL` |
 | Deterministic | — | In-process | nothing — always answers |
 
