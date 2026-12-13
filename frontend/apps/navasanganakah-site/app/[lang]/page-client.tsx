@@ -329,7 +329,7 @@ const insight = await SovereignAI.synthesize({
                   NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED
                 </h2>
                 <p className="text-muted-foreground text-sm md:text-base leading-relaxed">
-                  Registered One Person Company (OPC) under the Companies Act, 2013, and a DPIIT-recognized startup under Startup India. We deliver software development, AI &amp; machine learning, web and mobile apps, and cloud infrastructure to businesses in India and worldwide.
+                  Registered One Person Company (OPC) under the Companies Act, 2013, and a DPIIT-recognized startup under Startup India. We build deterministic computation engines and AI products — Vedic ephemeris, Paninian parsing and sovereign AI infrastructure — from our registered office in Madhya Pradesh, India.
                 </p>
                 <div className="flex flex-wrap gap-2 pt-1">
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
@@ -339,10 +339,10 @@ const insight = await SovereignAI.synthesize({
                     Valid Upto: 15 Oct 2036
                   </span>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-primary/10 text-primary border border-primary/20">
-                    Industry: Deep-Tech Product Development
+                    Industry: IT Services
                   </span>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-primary/10 text-primary border border-primary/20">
-                    Sector: Product Development
+                    Sector: Product Development (Deep-Tech &amp; AI)
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 pt-2">
@@ -754,7 +754,7 @@ const insight = await SovereignAI.synthesize({
                       <strong>{dict.contact.valid_upto_label}:</strong> {dict.contact.valid_upto_val}
                     </span>
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-primary/15 text-primary border border-primary/20">
-                      Deep-Tech • Product Development
+                      IT Services • Product Development
                     </span>
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
                       <CheckCircle2 className="w-3 h-3" /> DPIIT Govt. of India

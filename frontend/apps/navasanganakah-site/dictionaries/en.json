@@ -1,7 +1,7 @@
 {
   "nav": {
     "about": "About",
-    "services": "Services",
+    "services": "Capabilities",
     "ns": "Nava Sanskritam",
     "contact": "Contact"
   },
@@ -21,7 +21,7 @@
       },
       {
         "label": "Industry",
-        "value": "Deep-Tech Product Development"
+        "value": "IT Services"
       },
       {
         "label": "Live products",
