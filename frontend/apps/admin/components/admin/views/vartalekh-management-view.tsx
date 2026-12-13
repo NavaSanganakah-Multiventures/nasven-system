@@ -103,6 +103,17 @@ function statusMeta(status: string): { badge: string; bar: string; hint: string 
   );
 }
 
+/** Preview URLs only: value is re-assigned from a parsed URL (http/https
+ * only), never the raw form text — CodeQL DOM-XSS clean (img src sink). */
+function previewUrl(value: string): string {
+  try {
+    const u = new URL(value.trim());
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : '';
+  } catch {
+    return '';
+  }
+}
+
 function fmtDate(value?: string | null): string {
   if (!value) return '—';
   const d = new Date(value);
@@ -1461,11 +1472,11 @@ export function VartalekhManagementView({ token }: Props) {
                 <div>
                   <p className={labelCls}>Site Logo URL</p>
                   <input className={`${inputCls} w-full mt-1`} value={settingsForm.site_logo} onChange={(e) => setSettingsForm({ ...settingsForm, site_logo: e.target.value })} />
-                  {settingsForm.site_logo.trim() && (
+                  {previewUrl(settingsForm.site_logo) && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      key={settingsForm.site_logo.trim()}
-                      src={settingsForm.site_logo.trim()}
+                      key={previewUrl(settingsForm.site_logo)}
+                      src={previewUrl(settingsForm.site_logo)}
                       alt="site logo preview"
                       className="mt-2 h-10 rounded-lg border border-slate-800 bg-slate-900 object-contain p-1"
                       onError={(e) => {
@@ -1740,11 +1751,11 @@ export function VartalekhManagementView({ token }: Props) {
                 onChange={(e) => setEditForm({ ...editForm, cover_image_url: e.target.value })}
                 placeholder="https://…"
               />
-              {editForm.cover_image_url.trim() && (
+              {previewUrl(editForm.cover_image_url) && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  key={editForm.cover_image_url.trim()}
-                  src={editForm.cover_image_url.trim()}
+                  key={previewUrl(editForm.cover_image_url)}
+                  src={previewUrl(editForm.cover_image_url)}
                   alt="cover preview"
                   className="mt-2 w-full aspect-video rounded-xl border border-slate-800 bg-slate-900 object-cover"
                   onError={(e) => {
