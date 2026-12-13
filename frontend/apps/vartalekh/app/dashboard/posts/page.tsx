@@ -19,6 +19,7 @@ export default function ManagePosts() {
   const [loading, setLoading] = useState(true);
   const [fixingPostId, setFixingPostId] = useState<string | null>(null);
   const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
+  const [previewingPostId, setPreviewingPostId] = useState<string | null>(null);
   // Search box state: the raw input debounces into searchQuery, which is
   // sent to the backend as ?q= on /dashboard/posts. (The old admin
   // "My Posts" toggle was removed: dashboard list rows carry no
@@ -143,6 +144,57 @@ export default function ManagePosts() {
     }
   };
 
+  // Creates a preview token and copies the full public preview URL to the
+  // clipboard. Anyone holding the link can view the (unpublished) post
+  // until the token expires; clipboard failures fall back to a prompt.
+  const handleCreatePreviewLink = async (post: any, safeSlug: string) => {
+    setPreviewingPostId(post.id);
+    setMessage('');
+    try {
+      const res = await vartalekhFetch(`/posts/${post.id}/preview-token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        let errMsg = text;
+        try {
+          const parsed = JSON.parse(text);
+          if (typeof parsed?.error === 'string') errMsg = parsed.error;
+          else if (parsed?.error?.message) errMsg = parsed.error.message;
+        } catch {
+          // keep raw text
+        }
+        setMessage(`Preview link नहीं बन सका: ${errMsg || 'Unknown error'}`);
+        return;
+      }
+      const data: any = await res.json().catch(() => null);
+      const token = data?.token;
+      if (!token) {
+        setMessage('Preview link नहीं बन सका: सर्वर ने token नहीं लौटाया।');
+        return;
+      }
+      const separator = safeSlug.includes('?') ? '&' : '?';
+      const previewUrl = `${window.location.origin}${safeSlug}${separator}preview_token=${encodeURIComponent(token)}`;
+      const expiryNote = data.expires_at
+        ? ` (समाप्ति: ${new Date(data.expires_at).toLocaleString('en-IN')})`
+        : '';
+      try {
+        await navigator.clipboard.writeText(previewUrl);
+        setMessage(`Preview link copy हो गया${expiryNote}: ${previewUrl}`);
+      } catch {
+        // Clipboard unavailable/blocked: let the author copy it manually.
+        window.prompt('Preview link copy करें:', previewUrl);
+        setMessage(`Preview link${expiryNote}: ${previewUrl}`);
+      }
+    } catch (e) {
+      setMessage('Preview link बनाते समय त्रुटि हुई।');
+    } finally {
+      setPreviewingPostId(null);
+    }
+  };
+
   const handleDeletePost = async (postId: string, title: string) => {
     if (!window.confirm(`“${title}” को हटाएँ? यह लेख स्थायी रूप से मिट जाएगा।`)) return;
     setDeletingPostId(postId);
@@ -239,14 +291,30 @@ export default function ManagePosts() {
                             </span>
                           </td>
                           <td className="py-4 px-6">
-                            <span className={`px-3 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-widest border ${
-                              post.status === 'Published' ? 'bg-green-50 text-green-600 border-green-200' :
-                              post.status === 'Pending Review' ? 'bg-yellow-50 text-yellow-600 border-yellow-200' :
-                              post.status === 'Rejected' ? 'bg-red-50 text-red-600 border-red-200' :
-                              'bg-gray-50 text-gray-600 border-gray-200'
-                            }`}>
-                              {post.status}
-                            </span>
+                            <div className="flex flex-col items-start gap-1.5">
+                              <span className={`px-3 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-widest border ${
+                                post.status === 'Published' ? 'bg-green-50 text-green-600 border-green-200' :
+                                post.status === 'Pending Review' ? 'bg-yellow-50 text-yellow-600 border-yellow-200' :
+                                post.status === 'Rejected' ? 'bg-red-50 text-red-600 border-red-200' :
+                                post.status === 'Scheduled' ? 'bg-blue-50 text-blue-600 border-blue-200' :
+                                'bg-gray-50 text-gray-600 border-gray-200'
+                              }`}>
+                                {post.status}
+                              </span>
+                              {post.needs_review && (
+                                <span
+                                  title={post.pending_updated_at ? `अपडेट: ${new Date(post.pending_updated_at).toLocaleString('en-IN')}` : undefined}
+                                  className="px-3 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-widest border bg-amber-50 text-amber-700 border-amber-200"
+                                >
+                                  समीक्षा लंबित
+                                </span>
+                              )}
+                              {post.status === 'Scheduled' && post.scheduled_at && (
+                                <span className="text-[11px] text-gray-400 font-medium">
+                                  {new Date(post.scheduled_at).toLocaleString('en-IN')}
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="py-4 px-6 flex items-center justify-end gap-3">
                             <a
@@ -256,6 +324,14 @@ export default function ManagePosts() {
                             >
                               View
                             </a>
+                            <button
+                              onClick={() => handleCreatePreviewLink(post, safeSlug)}
+                              disabled={previewingPostId === post.id}
+                              title="Preview link बनाएँ और copy करें"
+                              className="px-4 py-2 bg-white border border-gray-200 shadow-sm rounded-xl text-xs font-bold text-gray-600 hover:text-purple-600 hover:border-purple-200 hover:shadow-md transition-all disabled:opacity-50"
+                            >
+                              {previewingPostId === post.id ? '…' : 'Preview link'}
+                            </button>
                             <Link
                               href={`/dashboard/write?id=${post.id}`}
                               className="px-4 py-2 bg-purple-50 border border-purple-100 shadow-sm rounded-xl text-xs font-bold text-purple-600 hover:bg-purple-600 hover:text-white transition-all"
