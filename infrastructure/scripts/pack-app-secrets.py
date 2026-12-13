@@ -61,6 +61,12 @@ KEYS = [
     "METRICS_TOKEN",
     # LiveKit WebRTC signaling URL (media never touches the backend)
     "LIVEKIT_URL",
+    # Cloudflare Workers AI adapter (modules/ai/adapters/cloudflare.adapter):
+    # same token deploy-vps already uses to fetch the tunnel token. Without
+    # these two on the VPS the adapter reports unavailable and every AI
+    # feature (incl. VartaLekh article generation) returns honest 501.
+    "CLOUDFLARE_API_TOKEN",
+    "CLOUDFLARE_ACCOUNT_ID",
 ]
 
 

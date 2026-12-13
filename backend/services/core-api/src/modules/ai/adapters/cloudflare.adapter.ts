@@ -17,8 +17,16 @@ import {
 
 export class CloudflareAiAdapter implements AiProviderAdapter {
   public readonly name: AiProviderName = 'cloudflare';
-  private readonly accountId = process.env.CLOUDFLARE_ACCOUNT_ID || '';
-  private readonly apiToken = process.env.CLOUDFLARE_API_TOKEN || '';
+  // Lazy env reads (like gemini.adapter): the orchestrator singleton builds
+  // adapters at import time, so constructor-time reads could miss values
+  // loaded after import. Docker injects env at process start, but lazy is
+  // correct in every runtime.
+  private get accountId(): string {
+    return process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || '';
+  }
+  private get apiToken(): string {
+    return process.env.CLOUDFLARE_API_TOKEN?.trim() || '';
+  }
   private readonly defaultModel = '@cf/meta/llama-3.1-8b-instruct';
 
   public async isAvailable(): Promise<boolean> {
