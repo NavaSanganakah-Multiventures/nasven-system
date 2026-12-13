@@ -5,7 +5,8 @@
 #
 # Reads the same secret names as WORKER_RUNTIME_SECRET_KEYS in
 # backend/scripts/ci/prepare-worker-deploy.ts — the VPS Docker stack reads the
-# identical env vars, so one list serves both runtimes.
+# identical env vars, so one list serves both runtimes. OIDC_PRIVATE_KEY and
+# METRICS_TOKEN further below are VPS-only additions (retired Worker path).
 #
 # CI (deploy-vps.yml, vps-secrets-sync.yml) passes the GitHub secrets as env
 # vars, then ships this script's stdout to the VPS as NASVEN_APP_SECRETS_B64.
@@ -54,6 +55,10 @@ KEYS = [
     # Superadmin hardening: IP perimeter + emergency rescue key
     "ADMIN_ALLOWED_IPS",
     "ADMIN_EMERGENCY_KEY",
+    # OIDC signing key (RS256; audit 2026-12-13 found production running the
+    # HS256 fallback because this was never packed) + /metrics scrape token.
+    "OIDC_PRIVATE_KEY",
+    "METRICS_TOKEN",
     # LiveKit WebRTC signaling URL (media never touches the backend)
     "LIVEKIT_URL",
 ]
