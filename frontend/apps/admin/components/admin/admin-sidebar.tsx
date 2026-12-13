@@ -18,6 +18,7 @@ import {
   HardDriveDownload,
   Cpu,
   ShieldCheck,
+  Newspaper,
 } from 'lucide-react';
 
 interface AdminSidebarProps {
@@ -29,6 +30,7 @@ export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {
   const allNavItems = [
     { id: 'overview', label: 'Master Overview', icon: LayoutDashboard },
     { id: 'vedic-os', label: 'वैदिक V-OS Engine', icon: Sparkles },
+    { id: 'vartalekh', label: 'VartaLekh प्रबंधन', icon: Newspaper },
     { id: 'tenants', label: 'Tenant Organizations', icon: Building2 },
     { id: 'disaster-recovery', label: 'Disaster Recovery', icon: HardDriveDownload },
     { id: 'jobs-telemetry', label: 'Heavy-Worker Queue', icon: Cpu },
