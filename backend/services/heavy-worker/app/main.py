@@ -26,7 +26,18 @@ app = FastAPI(
     title="NASVEN Sovereign Heavy Worker Engine",
     description="Dedicated Background Compute Service for NAVASANGANAKAH MULTIVENTURES",
     version="1.0.0",
+    # Internal-only service: never expose interactive API docs/enumeration
+    # surfaces, even if the port is ever reachable beyond the Docker network
+    # (audit 2026-12-13).
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
 )
+
+# Bounded concurrency (audit 2026-12-13): BackgroundTasks otherwise run on an
+# unbounded thread pool — a burst of PDF jobs could saturate CPU/disk and
+# starve every tenant. Excess jobs wait in the event loop queue instead.
+_JOB_CONCURRENCY = asyncio.Semaphore(2)
 
 class JobDispatchRequest(BaseModel):
     jobId: str
@@ -35,6 +46,12 @@ class JobDispatchRequest(BaseModel):
     payload: Optional[Dict[str, Any]] = None
 
 async def execute_heavy_job(job_id: str, org_id: str, job_type: str, payload: Dict[str, Any]):
+    """Concurrency-bounded entry point used by the dispatch endpoint."""
+    async with _JOB_CONCURRENCY:
+        await _execute_heavy_job_inner(job_id, org_id, job_type, payload)
+
+
+async def _execute_heavy_job_inner(job_id: str, org_id: str, job_type: str, payload: Dict[str, Any]):
     """
     Executes CPU-heavy operations asynchronously in the background
     and notifies Node.js Core API upon conclusion.
@@ -50,10 +67,9 @@ async def execute_heavy_job(job_id: str, org_id: str, job_type: str, payload: Di
         elif job_type in ("ASTROLOGY_REPORT", "ASTROLOGY_DEEP_REPORT"):
             result = await asyncio.to_thread(generate_astrology_report_pdf, job_id, payload)
         else:
-            result = {
-                "message": f"Processed generic job type {job_type}",
-                "echo_payload": payload,
-            }
+            # Never echo arbitrary payloads back as a "successful" generic job
+            # (audit 2026-12-13): unknown types fail visibly.
+            raise ValueError(f"Unsupported jobType: {job_type}")
 
         await notify_core_api(
             job_id=job_id,
