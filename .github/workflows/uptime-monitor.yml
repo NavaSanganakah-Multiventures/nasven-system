@@ -58,7 +58,7 @@ jobs:
           SSH="ssh -p $GCP_PORT -i ~/.ssh/gcp_key $GCP_USER@$GCP_HOST"
 
           if [ "$ACTION" = "install" ]; then
-            $SSH "mkdir -p /opt/uptime-kuma/data"
+            $SSH "sudo mkdir -p /opt/uptime-kuma/data && sudo chown -R $GCP_USER:$GCP_USER /opt/uptime-kuma"
             scp -P "$GCP_PORT" -i ~/.ssh/gcp_key \
               infrastructure/monitoring/uptime-kuma/docker-compose.yml \
               "$GCP_USER@$GCP_HOST:/opt/uptime-kuma/docker-compose.yml"
@@ -102,9 +102,17 @@ jobs:
               cd /opt/uptime-kuma
               sudo docker compose pull
               sudo docker compose up -d
-              sleep 5
               sudo docker compose ps
-              curl -fs http://127.0.0.1:3001/ >/dev/null && echo "Uptime Kuma is up on 127.0.0.1:3001"
+              # First start on e2-micro can take a while — retry for ~60s.
+              for attempt in $(seq 1 12); do
+                if curl -fs http://127.0.0.1:3001/ >/dev/null; then
+                  echo "Uptime Kuma is up on 127.0.0.1:3001"
+                  break
+                fi
+                echo "waiting for Uptime Kuma... ($attempt/12)"
+                sleep 5
+              done
+              curl -fs http://127.0.0.1:3001/ >/dev/null && echo "HTTP check: UP" || { echo "::error::Uptime Kuma did not respond on :3001"; sudo docker compose logs --tail=30; exit 1; }
               echo "Open via SSH tunnel: ssh -L 3001:127.0.0.1:3001 <user>@<host> then http://localhost:3001"
               ;;
 
