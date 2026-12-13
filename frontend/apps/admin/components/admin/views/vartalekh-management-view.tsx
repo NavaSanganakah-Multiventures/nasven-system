@@ -21,6 +21,7 @@ import {
   Pencil,
   X,
   Check,
+  MessageSquare,
 } from 'lucide-react';
 import {
   vartalekhAdminApi,
@@ -33,20 +34,32 @@ import {
   VartalekhNavigationItem,
   VartalekhLog,
   VartalekhArtistApplication,
+  VartalekhComment,
+  VartalekhCommentStatusFilter,
+  VartalekhCommentModerationStatus,
+  VartalekhReviewDecision,
 } from '@/lib/vartalekh-admin-api';
 
-const POST_STATUSES = ['Draft', 'Pending Review', 'Published', 'Rejected'];
+const POST_STATUSES = ['Draft', 'Pending Review', 'Published', 'Scheduled', 'Rejected'];
+const COMMENTS_PAGE_SIZE = 20;
+const COMMENT_STATUS_OPTIONS: Array<{ id: VartalekhCommentStatusFilter; label: string }> = [
+  { id: 'pending', label: 'लंबित' },
+  { id: 'approved', label: 'स्वीकृत' },
+  { id: 'rejected', label: 'अस्वीकृत' },
+  { id: 'all', label: 'सभी' },
+];
 const PROFILE_ROLES = ['Admin', 'Editor', 'Author', 'Artist', 'Subscriber'];
 const VARTALEKH_SITE = 'https://vartalekh.in';
 const POSTS_PAGE_SIZES = [10, 20, 50];
 const USERS_PAGE_SIZES = [10, 25, 50];
 
-type SubTab = 'overview' | 'posts' | 'categories' | 'users' | 'artists' | 'settings' | 'navigation' | 'logs';
-type SectionKey = 'stats' | 'posts' | 'categories' | 'users' | 'artists' | 'settings' | 'navigation' | 'logs';
+type SubTab = 'overview' | 'posts' | 'comments' | 'categories' | 'users' | 'artists' | 'settings' | 'navigation' | 'logs';
+type SectionKey = 'stats' | 'posts' | 'comments' | 'categories' | 'users' | 'artists' | 'settings' | 'navigation' | 'logs';
 
 const SUB_TABS: Array<{ id: SubTab; label: string; icon: React.ElementType }> = [
   { id: 'overview', label: 'सारांश', icon: Newspaper },
   { id: 'posts', label: 'लेख (Posts)', icon: FileText },
+  { id: 'comments', label: 'टिप्पणियाँ', icon: MessageSquare },
   { id: 'categories', label: 'श्रेणियाँ', icon: FolderTree },
   { id: 'users', label: 'उपयोगकर्ता', icon: Users },
   { id: 'artists', label: 'Artist आवेदन', icon: Palette },
@@ -84,6 +97,11 @@ const POST_STATUS_META: Record<string, { badge: string; bar: string; hint: strin
     bar: 'bg-emerald-400',
     hint: 'सार्वजनिक रूप से लाइव है',
   },
+  Scheduled: {
+    badge: 'bg-sky-500/15 text-sky-300 border-sky-500/40',
+    bar: 'bg-sky-400',
+    hint: 'निर्धारित समय पर स्वतः प्रकाशित होगा',
+  },
   Rejected: {
     badge: 'bg-red-500/15 text-red-300 border-red-500/40',
     bar: 'bg-red-400',
@@ -92,6 +110,19 @@ const POST_STATUS_META: Record<string, { badge: string; bar: string; hint: strin
 };
 
 const ROLE_BAR_COLORS = ['bg-amber-400', 'bg-sky-400', 'bg-emerald-400', 'bg-purple-400', 'bg-slate-400'];
+
+function commentStatusBadge(status: string): string {
+  switch ((status || '').toLowerCase()) {
+    case 'approved':
+      return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40';
+    case 'rejected':
+      return 'bg-red-500/15 text-red-300 border-red-500/40';
+    case 'pending':
+      return 'bg-amber-500/15 text-amber-300 border-amber-500/40';
+    default:
+      return 'bg-slate-500/15 text-slate-300 border-slate-500/40';
+  }
+}
 
 function statusMeta(status: string): { badge: string; bar: string; hint: string } {
   return (
@@ -227,6 +258,15 @@ export function VartalekhManagementView({ token }: Props) {
   const [postsPage, setPostsPage] = useState(1);
   const [postsPageSize, setPostsPageSize] = useState(10);
   const [busyPostId, setBusyPostId] = useState<string | null>(null);
+  const [needsReviewOnly, setNeedsReviewOnly] = useState(false);
+  const [busyReviewPostId, setBusyReviewPostId] = useState<string | null>(null);
+
+  const [comments, setComments] = useState<VartalekhComment[]>([]);
+  const [commentStatusFilter, setCommentStatusFilter] = useState<VartalekhCommentStatusFilter>('pending');
+  const [commentsPage, setCommentsPage] = useState(1);
+  const [commentsHasNext, setCommentsHasNext] = useState(false);
+  const [busyCommentId, setBusyCommentId] = useState<string | null>(null);
+  const [busyCommentAction, setBusyCommentAction] = useState<string | null>(null);
 
   const [editingPost, setEditingPost] = useState<VartalekhPostRow | null>(null);
   const [editForm, setEditForm] = useState({ title: '', excerpt: '', cover_image_url: '' });
@@ -328,6 +368,26 @@ export function VartalekhManagementView({ token }: Props) {
     setSectionLoading('posts', false);
   }
 
+  async function fetchComments(
+    status: VartalekhCommentStatusFilter = commentStatusFilter,
+    page: number = commentsPage,
+  ) {
+    if (!token) return;
+    setSectionLoading('comments', true);
+    const res = await vartalekhAdminApi.listDashboardComments(token, status, page, COMMENTS_PAGE_SIZE);
+    if (res.success && Array.isArray(res.data)) {
+      setComments(res.data);
+      // No total-count field: a full page means a next page may exist; a
+      // short page (< limit) is the last one.
+      setCommentsHasNext(res.data.length >= COMMENTS_PAGE_SIZE);
+      setCommentsPage(page);
+      clearSectionError('comments');
+    } else {
+      failSection('comments', res.status, res.message);
+    }
+    setSectionLoading('comments', false);
+  }
+
   async function fetchCategories() {
     if (!token) return;
     setSectionLoading('categories', true);
@@ -423,6 +483,7 @@ export function VartalekhManagementView({ token }: Props) {
     await Promise.all([
       fetchStats(),
       fetchPosts(),
+      fetchComments(),
       fetchCategories(),
       fetchUsers(1, usersPageSize),
       fetchArtists(),
@@ -442,13 +503,22 @@ export function VartalekhManagementView({ token }: Props) {
   const applyPostFilter = (status: string, q: string = appliedPostQuery) => {
     setPostStatusFilter(status);
     setAppliedPostQuery(q);
+    // An explicit server-side filter/search resets the client-side
+    // "needs review" view so its result is never confusingly empty.
+    setNeedsReviewOnly(false);
     setPostsPage(1);
     void fetchPosts(status, q);
   };
 
   const clearPostFilters = () => {
     setPostQueryDraft('');
+    setNeedsReviewOnly(false);
     applyPostFilter('ALL', '');
+  };
+
+  const toggleNeedsReviewOnly = () => {
+    setNeedsReviewOnly((v) => !v);
+    setPostsPage(1);
   };
 
   const handlePostStatus = async (id: string, status: string) => {
@@ -464,6 +534,24 @@ export function VartalekhManagementView({ token }: Props) {
       failSection('posts', res.status, res.message);
     }
     setBusyPostId(null);
+  };
+
+  const handleReviewPost = async (id: string, decision: VartalekhReviewDecision) => {
+    if (!token || busyReviewPostId) return;
+    setBusyReviewPostId(id);
+    const res = await vartalekhAdminApi.reviewPost(token, id, decision);
+    if (res.success) {
+      clearSectionError('posts');
+      setNotice(
+        decision === 'approve'
+          ? 'लंबित संस्करण प्रकाशित किया गया।'
+          : 'लंबित संस्करण त्याग दिया गया — पुराना संस्करण ही लाइव है।',
+      );
+      await Promise.all([fetchPosts(), fetchStats()]);
+    } else {
+      failSection('posts', res.status, res.message);
+    }
+    setBusyReviewPostId(null);
   };
 
   const handleFixSlug = async (id: string) => {
@@ -565,6 +653,45 @@ export function VartalekhManagementView({ token }: Props) {
       );
     }
     setEditSaving(false);
+  };
+
+  const applyCommentFilter = (status: VartalekhCommentStatusFilter) => {
+    setCommentStatusFilter(status);
+    setCommentsPage(1);
+    void fetchComments(status, 1);
+  };
+
+  const handleModerateComment = async (id: string, status: VartalekhCommentModerationStatus) => {
+    if (!token || busyCommentId) return;
+    setBusyCommentId(id);
+    setBusyCommentAction(status);
+    const res = await vartalekhAdminApi.moderateComment(token, id, status);
+    if (res.success) {
+      clearSectionError('comments');
+      setNotice(status === 'approved' ? 'टिप्पणी स्वीकृत की गई।' : 'टिप्पणी अस्वीकृत की गई।');
+      await fetchComments();
+    } else {
+      failSection('comments', res.status, res.message);
+    }
+    setBusyCommentId(null);
+    setBusyCommentAction(null);
+  };
+
+  const handleDeleteComment = async (id: string) => {
+    if (!token || busyCommentId || !confirm('यह टिप्पणी स्थायी रूप से हटाएँ?')) return;
+    const wasOnlyRowOnPage = comments.length === 1 && commentsPage > 1;
+    setBusyCommentId(id);
+    setBusyCommentAction('delete');
+    const res = await vartalekhAdminApi.deleteComment(token, id);
+    if (res.success) {
+      clearSectionError('comments');
+      setNotice('टिप्पणी हटा दी गई।');
+      await fetchComments(commentStatusFilter, wasOnlyRowOnPage ? commentsPage - 1 : commentsPage);
+    } else {
+      failSection('comments', res.status, res.message);
+    }
+    setBusyCommentId(null);
+    setBusyCommentAction(null);
   };
 
   const handleCreateCategory = async () => {
@@ -802,9 +929,13 @@ export function VartalekhManagementView({ token }: Props) {
   // ------------------------------------------------------------ derived data
   const postStatusCounts: Record<string, number> = {};
   for (const p of stats?.posts ?? []) postStatusCounts[p.status] = p.count;
-  const postsTotalPages = Math.max(1, Math.ceil(posts.length / postsPageSize));
+  // Client-side only: narrows the already-loaded rows to those whose
+  // author edit of a live Published post awaits review.
+  const needsReviewCount = posts.filter((p) => p.needs_review).length;
+  const postsForDisplay = needsReviewOnly ? posts.filter((p) => p.needs_review) : posts;
+  const postsTotalPages = Math.max(1, Math.ceil(postsForDisplay.length / postsPageSize));
   const safePostsPage = Math.min(postsPage, postsTotalPages);
-  const visiblePosts = posts.slice((safePostsPage - 1) * postsPageSize, safePostsPage * postsPageSize);
+  const visiblePosts = postsForDisplay.slice((safePostsPage - 1) * postsPageSize, safePostsPage * postsPageSize);
   const postsLoading = Boolean(sectionLoading.posts);
 
   const usersTotalPages = stats?.totalUsers ? Math.max(1, Math.ceil(stats.totalUsers / usersPageSize)) : null;
@@ -891,7 +1022,7 @@ export function VartalekhManagementView({ token }: Props) {
             <h2 className="text-xl font-bold text-slate-100 font-serif">VartaLekh प्रबंधन केंद्र</h2>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            लेख, श्रेणियाँ, उपयोगकर्ता, artist आवेदन, site settings व navigation — सब यहीं से। AI लेख generation{' '}
+            लेख, टिप्पणियाँ, श्रेणियाँ, उपयोगकर्ता, artist आवेदन, site settings व navigation — सब यहीं से। AI लेख generation{' '}
             <a className="text-amber-300 underline" href="https://vartalekh.in/dashboard/write" target="_blank" rel="noreferrer">
               VartaLekh Write
             </a>{' '}
@@ -1051,6 +1182,16 @@ export function VartalekhManagementView({ token }: Props) {
                 </button>
               );
             })}
+            <button
+              onClick={toggleNeedsReviewOnly}
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition ${
+                needsReviewOnly
+                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                  : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+              }`}
+            >
+              समीक्षा लंबित <span className="opacity-80">({needsReviewCount})</span>
+            </button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -1080,7 +1221,7 @@ export function VartalekhManagementView({ token }: Props) {
             >
               खोजें
             </button>
-            {(postStatusFilter !== 'ALL' || appliedPostQuery) && (
+            {(postStatusFilter !== 'ALL' || appliedPostQuery || needsReviewOnly) && (
               <button onClick={clearPostFilters} className="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 cursor-pointer">
                 Filter हटाएँ
               </button>
@@ -1103,7 +1244,7 @@ export function VartalekhManagementView({ token }: Props) {
             <span className="text-[11px] text-slate-500">
               {postsLoading
                 ? 'लोड हो रहा है…'
-                : `${posts.length} परिणाम · पृष्ठ ${safePostsPage} / ${postsTotalPages} (superadmin को सभी दिखते हैं)`}
+                : `${postsForDisplay.length} परिणाम · पृष्ठ ${safePostsPage} / ${postsTotalPages} (superadmin को सभी दिखते हैं)`}
             </span>
           </div>
           <div className="mt-4 space-y-2">
@@ -1113,6 +1254,7 @@ export function VartalekhManagementView({ token }: Props) {
               visiblePosts.map((p) => {
                 const meta = statusMeta(p.status);
                 const busy = busyPostId === p.id;
+                const reviewBusy = busyReviewPostId === p.id;
                 const publicUrl =
                   p.author_handle && p.category_slug && p.slug
                     ? `${VARTALEKH_SITE}/@${p.author_handle}/${p.category_slug}/${p.slug}`
@@ -1123,17 +1265,48 @@ export function VartalekhManagementView({ token }: Props) {
                       <p className="text-sm font-medium text-slate-100">
                         {p.title}{' '}
                         <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold border ${meta.badge}`}>{p.status}</span>
+                        {p.needs_review && (
+                          <span className="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                            समीक्षा लंबित
+                          </span>
+                        )}
                       </p>
                       <p className="text-[11px] text-slate-400 mt-0.5">
                         {p.author_name || '—'} · {p.category_name || '—'} · /{p.slug} · {fmtDate(p.published_at || p.updated_at || p.created_at)}
+                        {p.status === 'Scheduled' && p.scheduled_at ? ` · निर्धारित: ${fmtDateTime(p.scheduled_at)}` : ''}
                       </p>
                       {meta.hint && <p className="text-[11px] text-slate-500 mt-0.5">{meta.hint}</p>}
+                      {p.needs_review && (
+                        <p className="text-[11px] text-amber-300/90 mt-0.5">
+                          लेखक का संपादन समीक्षा के लिए लंबित है
+                          {p.pending_updated_at ? ` · लंबित संस्करण: ${fmtDateTime(p.pending_updated_at)}` : ''} — प्रकाशित करने पर
+                          नया संस्करण लाइव होगा, अस्वीकार करने पर पुराना ही रहेगा।
+                        </p>
+                      )}
                       {p.excerpt ? <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{p.excerpt}</p> : null}
                     </div>
+                    {p.needs_review && (
+                      <>
+                        <button
+                          onClick={() => void handleReviewPost(p.id, 'approve')}
+                          disabled={reviewBusy}
+                          className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/25 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {reviewBusy ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} प्रकाशित करें
+                        </button>
+                        <button
+                          onClick={() => void handleReviewPost(p.id, 'reject')}
+                          disabled={reviewBusy}
+                          className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-semibold bg-red-500/15 text-red-300 border border-red-500/40 hover:bg-red-500/25 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {reviewBusy ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <X className="w-3.5 h-3.5" />} पुराना ही रहने दें
+                        </button>
+                      </>
+                    )}
                     <select
                       className={inputCls}
                       value={p.status}
-                      disabled={busy}
+                      disabled={busy || reviewBusy}
                       onChange={(e) => void handlePostStatus(p.id, e.target.value)}
                       aria-label="लेख status बदलें"
                     >
@@ -1143,12 +1316,12 @@ export function VartalekhManagementView({ token }: Props) {
                         </option>
                       ))}
                     </select>
-                    <button onClick={() => void openEditPost(p)} disabled={busy} className={actionBtnCls}>
+                    <button onClick={() => void openEditPost(p)} disabled={busy || reviewBusy} className={actionBtnCls}>
                       <Pencil className="w-3.5 h-3.5" /> संपादित करें
                     </button>
                     <button
                       onClick={() => void handleFixSlug(p.id)}
-                      disabled={busy}
+                      disabled={busy || reviewBusy}
                       title="Deterministic slug सुधार (कोई AI call नहीं)"
                       className={actionBtnCls}
                     >
@@ -1163,25 +1336,148 @@ export function VartalekhManagementView({ token }: Props) {
                 );
               })
             )}
-            {!postsLoading && posts.length === 0 && (
+            {!postsLoading && postsForDisplay.length === 0 && (
               <EmptyState
                 text={
-                  postStatusFilter !== 'ALL' || appliedPostQuery
-                    ? 'इस filter में कोई लेख नहीं मिला। Filter हटाकर सभी लेख देखें।'
-                    : 'कोई लेख नहीं मिला।'
+                  needsReviewOnly
+                    ? 'इस सूची में समीक्षा लंबित कोई लेख नहीं है।'
+                    : postStatusFilter !== 'ALL' || appliedPostQuery
+                      ? 'इस filter में कोई लेख नहीं मिला। Filter हटाकर सभी लेख देखें।'
+                      : 'कोई लेख नहीं मिला।'
                 }
-                actionLabel={postStatusFilter !== 'ALL' || appliedPostQuery ? 'Filter हटाएँ' : undefined}
+                actionLabel={postStatusFilter !== 'ALL' || appliedPostQuery || needsReviewOnly ? 'Filter हटाएँ' : undefined}
                 onAction={clearPostFilters}
               />
             )}
           </div>
           <PrevNextBar
-            label={`पृष्ठ ${safePostsPage} / ${postsTotalPages} · कुल ${posts.length} परिणाम`}
+            label={`पृष्ठ ${safePostsPage} / ${postsTotalPages} · कुल ${postsForDisplay.length} परिणाम`}
             onPrev={() => setPostsPage((v) => Math.max(1, v - 1))}
             onNext={() => setPostsPage((v) => Math.min(postsTotalPages, v + 1))}
             prevDisabled={safePostsPage <= 1}
             nextDisabled={safePostsPage >= postsTotalPages}
             loading={postsLoading}
+          />
+        </div>
+      )}
+
+      {subTab === 'comments' && (
+        <div className={panelCls}>
+          {sectionErrors.comments && <SectionError message={sectionErrors.comments} onRetry={() => void fetchComments()} />}
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            {COMMENT_STATUS_OPTIONS.map((o) => {
+              const active = commentStatusFilter === o.id;
+              return (
+                <button
+                  key={o.id}
+                  onClick={() => applyCommentFilter(o.id)}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition ${
+                    active
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                      : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                  }`}
+                >
+                  {o.label} <span className="opacity-80">({o.id})</span>
+                </button>
+              );
+            })}
+            <span className="text-[11px] text-slate-500">
+              {sectionLoading.comments
+                ? 'लोड हो रहा है…'
+                : `पृष्ठ ${commentsPage} · इस पृष्ठ पर ${comments.length} टिप्पणियाँ`}
+            </span>
+          </div>
+          <div className="space-y-2">
+            {sectionLoading.comments && comments.length === 0 ? (
+              <SkeletonRows rows={4} />
+            ) : (
+              comments.map((c) => {
+                const busy = busyCommentId === c.id;
+                const statusLower = String(c.status || '').toLowerCase();
+                return (
+                  <div key={c.id} className="flex flex-wrap items-start gap-3 p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+                    <div className="flex-1 min-w-[220px]">
+                      <p className="text-[11px] text-slate-400">
+                        <span className="text-slate-500">लेख:</span>{' '}
+                        <span className="text-slate-200 font-medium">{c.post_title || c.post_id || '—'}</span>
+                      </p>
+                      {/* Comment body is untrusted text — rendered as TEXT
+                          only (React escapes it), never as HTML. */}
+                      <p className="text-sm text-slate-200 mt-1 whitespace-pre-wrap break-words">{c.body}</p>
+                      <p className="text-[11px] text-slate-400 mt-1.5">
+                        {c.author_name || '—'}
+                        {c.author_handle ? ` · @${c.author_handle}` : ''}
+                        {c.parent_id ? ' · उत्तर (reply)' : ''} · {fmtDateTime(c.created_at)}{' '}
+                        <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold border ${commentStatusBadge(c.status)}`}>
+                          {c.status}
+                        </span>
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {statusLower !== 'approved' && (
+                        <button
+                          onClick={() => void handleModerateComment(c.id, 'approved')}
+                          disabled={busy}
+                          className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/25 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {busy && busyCommentAction === 'approved' ? (
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Check className="w-3.5 h-3.5" />
+                          )}{' '}
+                          Approve
+                        </button>
+                      )}
+                      {statusLower !== 'rejected' && (
+                        <button
+                          onClick={() => void handleModerateComment(c.id, 'rejected')}
+                          disabled={busy}
+                          className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-semibold bg-red-500/15 text-red-300 border border-red-500/40 hover:bg-red-500/25 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {busy && busyCommentAction === 'rejected' ? (
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <X className="w-3.5 h-3.5" />
+                          )}{' '}
+                          Reject
+                        </button>
+                      )}
+                      <button
+                        onClick={() => void handleDeleteComment(c.id)}
+                        disabled={busy}
+                        className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-semibold bg-red-500/15 text-red-300 border border-red-500/30 hover:bg-red-500/25 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {busy && busyCommentAction === 'delete' ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="w-3.5 h-3.5" />
+                        )}{' '}
+                        हटाएँ
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+            {!sectionLoading.comments && comments.length === 0 && (
+              <EmptyState
+                text={
+                  commentStatusFilter === 'pending'
+                    ? 'कोई लंबित टिप्पणी नहीं है — सभी टिप्पणियों पर निर्णय हो चुका है।'
+                    : 'इस स्थिति में कोई टिप्पणी नहीं मिली।'
+                }
+                actionLabel={commentsPage > 1 ? 'पिछले पृष्ठ पर जाएँ' : undefined}
+                onAction={commentsPage > 1 ? () => void fetchComments(commentStatusFilter, commentsPage - 1) : undefined}
+              />
+            )}
+          </div>
+          <PrevNextBar
+            label={`पृष्ठ ${commentsPage}${commentsHasNext ? '' : ' (अंतिम)'}`}
+            onPrev={() => void fetchComments(commentStatusFilter, Math.max(1, commentsPage - 1))}
+            onNext={() => void fetchComments(commentStatusFilter, commentsPage + 1)}
+            prevDisabled={commentsPage <= 1}
+            nextDisabled={!commentsHasNext}
+            loading={Boolean(sectionLoading.comments)}
           />
         </div>
       )}

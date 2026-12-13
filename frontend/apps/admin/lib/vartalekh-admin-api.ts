@@ -39,7 +39,29 @@ export interface VartalekhPostRow {
   cover_image_url?: string | null;
   visibility?: string | null;
   published_at?: string | null;
+  scheduled_at?: string | null;
+  needs_review?: boolean;
+  pending_updated_at?: string | null;
   updated_at?: string | null;
+  created_at?: string | null;
+  [key: string]: unknown;
+}
+
+export type VartalekhReviewDecision = 'approve' | 'reject';
+
+export type VartalekhCommentStatusFilter = 'pending' | 'approved' | 'rejected' | 'all';
+export type VartalekhCommentModerationStatus = 'approved' | 'rejected';
+
+export interface VartalekhComment {
+  id: string;
+  post_id: string;
+  post_title?: string | null;
+  author_id?: string | null;
+  author_name?: string | null;
+  author_handle?: string | null;
+  body: string;
+  parent_id?: string | null;
+  status: string;
   created_at?: string | null;
   [key: string]: unknown;
 }
@@ -148,6 +170,13 @@ export const vartalekhAdminApi = {
   },
   updatePostStatus: (token: string, id: string, status: string) =>
     call(token, `/dashboard/posts/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
+  // Pending-review queue: approve swaps the author's pending edit of a live
+  // Published post live; reject discards it (old version stays live).
+  reviewPost: (token: string, id: string, decision: VartalekhReviewDecision) =>
+    call(token, `/dashboard/posts/${encodeURIComponent(id)}/review`, {
+      method: 'PUT',
+      body: JSON.stringify({ decision }),
+    }),
   fixPostSlug: (token: string, id: string) =>
     call<{ newSlug: string }>(token, `/posts/${id}/ai-fix-slug`, { method: 'POST', body: JSON.stringify({}) }),
   // Single-post detail (strict-optional auth: a verified superadmin token
@@ -197,4 +226,23 @@ export const vartalekhAdminApi = {
     call(token, `/navigation/${id}`, { method: 'DELETE' }),
 
   listLogs: (token: string) => call<VartalekhLog[]>(token, '/dashboard/logs'),
+
+  // Comments moderation. Raw array response; page/limit are server-side
+  // (limit clamped to 100 server-side — the UI uses 20 per page).
+  listDashboardComments: (
+    token: string,
+    status: VartalekhCommentStatusFilter = 'pending',
+    page = 1,
+    limit = 20,
+  ) => {
+    const qs = new URLSearchParams({ status, page: String(page), limit: String(limit) });
+    return call<VartalekhComment[]>(token, `/dashboard/comments?${qs.toString()}`);
+  },
+  moderateComment: (token: string, id: string, status: VartalekhCommentModerationStatus) =>
+    call(token, `/dashboard/comments/${encodeURIComponent(id)}/moderate`, {
+      method: 'PUT',
+      body: JSON.stringify({ status }),
+    }),
+  deleteComment: (token: string, id: string) =>
+    call(token, `/comments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
