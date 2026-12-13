@@ -10,6 +10,7 @@
  * future deprecation degrades to the next model instead of a hard outage.
  */
 
+import { integrations } from '../../../core/config/env.integrations';
 import {
   AiGenerateRequest,
   AiGenerateResult,
@@ -23,15 +24,14 @@ import {
 
 export class CloudflareAiAdapter implements AiProviderAdapter {
   public readonly name: AiProviderName = 'cloudflare';
-  // Lazy env reads (like gemini.adapter): the orchestrator singleton builds
-  // adapters at import time, so constructor-time reads could miss values
-  // loaded after import. Docker injects env at process start, but lazy is
-  // correct in every runtime.
+  // Config via core/config/env.integrations (Rule 18: process.env lives
+  // there, not in adapters). Lazy calls: the orchestrator singleton builds
+  // adapters at import time, so constructor-time reads could go stale.
   private get accountId(): string {
-    return process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || '';
+    return integrations.cloudflareAccountId();
   }
   private get apiToken(): string {
-    return process.env.CLOUDFLARE_API_TOKEN?.trim() || '';
+    return integrations.cloudflareApiToken();
   }
   // Currently-active models per Cloudflare changelogs (2026-05-08 deprecation
   // wave retired llama-3.1-8b-instruct; 2026-11-05 wave retires the non-fast
@@ -44,7 +44,7 @@ export class CloudflareAiAdapter implements AiProviderAdapter {
   ];
 
   private defaultModel(): string {
-    return process.env.CLOUDFLARE_AI_MODEL?.trim() || '@cf/google/gemma-4-26b-a4b-it';
+    return integrations.cloudflareAiModel() || '@cf/google/gemma-4-26b-a4b-it';
   }
 
   public async isAvailable(): Promise<boolean> {
