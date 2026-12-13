@@ -486,3 +486,110 @@ export async function storageUpload(file: File): Promise<string> {
   if (!url) throw new Error('Upload response did not include an image URL.');
   return url;
 }
+
+// ---------------------------------------------------------------------------
+// Public engagement: views / likes / bookmarks / follows / comments /
+// newsletter. Additive helpers over vartalekhFetch (which unwraps the
+// gateway envelope and attaches the Bearer token when signed in). Each
+// returns the raw Response so callers can branch on status — notably 401,
+// which the UI turns into a /login redirect. Bodies are the vartalekh
+// module's plain JSON payloads.
+// ---------------------------------------------------------------------------
+
+export interface VartalekhPostTag {
+  slug: string;
+  name: string;
+  [key: string]: unknown;
+}
+
+export interface VartalekhPostComment {
+  id: string;
+  author_id?: string | null;
+  author_name?: string | null;
+  author_handle?: string | null;
+  body: string;
+  parent_id?: string | null;
+  created_at?: string | null;
+  status?: string | null;
+  [key: string]: unknown;
+}
+
+/** POST /posts/:id/view — public, fire-and-forget (dedupe is server-side). */
+export function recordPostView(postId: string | number): Promise<Response> {
+  return vartalekhFetch(`/posts/${encodeURIComponent(String(postId))}/view`, { method: 'POST' });
+}
+
+/** POST /posts/:id/reactions {kind:"like"} — auth; toggles the viewer's like. */
+export function togglePostLike(postId: string | number): Promise<Response> {
+  return vartalekhFetch(`/posts/${encodeURIComponent(String(postId))}/reactions`, {
+    method: 'POST',
+    body: JSON.stringify({ kind: 'like' }),
+  });
+}
+
+/** POST (bookmark) / DELETE (remove bookmark) /posts/:id/bookmark — auth. */
+export function setPostBookmark(postId: string | number, bookmarked: boolean): Promise<Response> {
+  return vartalekhFetch(`/posts/${encodeURIComponent(String(postId))}/bookmark`, {
+    method: bookmarked ? 'POST' : 'DELETE',
+  });
+}
+
+/** GET /authors/:id — public; gains follower_count / following_by_me when signed in. */
+export function getAuthorDetail(authorId: string | number): Promise<Response> {
+  return vartalekhFetch(`/authors/${encodeURIComponent(String(authorId))}`);
+}
+
+/** POST (follow) / DELETE (unfollow) /authors/:id/follow — auth. */
+export function setAuthorFollow(authorId: string | number, follow: boolean): Promise<Response> {
+  return vartalekhFetch(`/authors/${encodeURIComponent(String(authorId))}/follow`, {
+    method: follow ? 'POST' : 'DELETE',
+  });
+}
+
+/** GET /posts/:id/comments?page=&limit= — public flat list of approved comments. */
+export function getPostComments(
+  postId: string | number,
+  page = 1,
+  limit = 50
+): Promise<Response> {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+  return vartalekhFetch(`/posts/${encodeURIComponent(String(postId))}/comments?${params.toString()}`);
+}
+
+/** POST /posts/:id/comments {body, parent_id?} — auth; reply by passing parent_id. */
+export function createPostComment(
+  postId: string | number,
+  body: string,
+  parentId?: string | null
+): Promise<Response> {
+  const payload: Record<string, unknown> = { body };
+  if (parentId) payload.parent_id = parentId;
+  return vartalekhFetch(`/posts/${encodeURIComponent(String(postId))}/comments`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+/** DELETE /comments/:id — auth (own comment, post author, or superadmin). */
+export function deletePostComment(commentId: string | number): Promise<Response> {
+  return vartalekhFetch(`/comments/${encodeURIComponent(String(commentId))}`, {
+    method: 'DELETE',
+  });
+}
+
+/**
+ * POST /newsletter/signup — public {email, source?, website?}. `website` is
+ * a honeypot field: humans never see/fill it, bots do.
+ */
+export function newsletterSignup(email: string, source?: string, website?: string): Promise<Response> {
+  const payload: Record<string, unknown> = { email };
+  if (source) payload.source = source;
+  if (website !== undefined) payload.website = website;
+  return vartalekhFetch('/newsletter/signup', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}

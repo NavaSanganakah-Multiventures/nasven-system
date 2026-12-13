@@ -51,7 +51,7 @@ const nextConfig: NextConfig = {
         // let the edge cache them briefly instead of forcing no-store on
         // every HTML response (Phase 2). Dashboard stays no-store below.
         source:
-          '/((?!api|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)',
+          '/((?!api|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|feed.xml).*)',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400' },
         ],
@@ -94,6 +94,11 @@ const nextConfig: NextConfig = {
       {
         source: '/robots.txt',
         destination: `${origin}/api/v1/vartalekh/robots`,
+      },
+      {
+        // RSS feed served by the core module (frontend rewrite only).
+        source: '/feed.xml',
+        destination: `${origin}/api/v1/vartalekh/feed`,
       },
     ];
   },

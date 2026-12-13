@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { FileText, LayoutDashboard, LogOut, Users, Tag, AlertCircle, BarChart3, Settings, Menu, X, User, BadgeCheck, Navigation } from 'lucide-react';
+import { FileText, LayoutDashboard, LogOut, Users, Tag, AlertCircle, BarChart3, Settings, Menu, X, User, BadgeCheck, Navigation, Bookmark } from 'lucide-react';
 import { useAuth } from './AuthProvider';
 
 interface DashboardSidebarProps {
@@ -25,6 +25,7 @@ export default function DashboardSidebar({ user }: DashboardSidebarProps) {
     { name: 'Overview', href: '/dashboard/overview', icon: BarChart3, adminOnly: true },
     { name: 'Write Article', href: '/dashboard/write', icon: FileText, adminOnly: false },
     { name: 'Manage Posts', href: '/dashboard/posts', icon: LayoutDashboard, adminOnly: false },
+    { name: 'Saved / सहेजे लेख', href: '/dashboard/bookmarks', icon: Bookmark, adminOnly: false },
     { name: 'Categories', href: '/dashboard/categories', icon: Tag, adminOnly: true },
     { name: 'Navigation', href: '/dashboard/navigation', icon: Navigation, adminOnly: true },
     { name: 'Settings', href: '/dashboard/settings', icon: Settings, adminOnly: true },

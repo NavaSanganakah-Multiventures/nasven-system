@@ -14,12 +14,14 @@ interface Props {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }
 
-async function getPosts(query: string) {
+async function getPosts(query: string, tag: string) {
   try {
     const params = new URLSearchParams({ limit: '100' });
     // Backend public list param is `search` (title/content text search);
-    // the URL param exposed to readers is `q`.
+    // the URL param exposed to readers is `q`. Tag chips link here as
+    // /blog?tag=<slug>; the list API filters by the same `tag` param.
     if (query) params.set('search', query);
+    if (tag) params.set('tag', tag);
     const res = await vartalekhFetch(`/posts?${params.toString()}`);
     if (!res.ok) return { posts: [] as any[], error: true };
     const data: any = await res.json().catch(() => null);
@@ -35,7 +37,9 @@ export default async function BlogPage({ searchParams }: Props) {
   const resolved = await searchParams;
   const rawQuery = resolved.q ?? resolved.search;
   const query = (Array.isArray(rawQuery) ? rawQuery[0] : rawQuery || '').trim();
-  const { posts, error } = await getPosts(query);
+  const rawTag = resolved.tag;
+  const tag = (Array.isArray(rawTag) ? rawTag[0] : rawTag || '').trim();
+  const { posts, error } = await getPosts(query, tag);
 
   return (
     <div className="min-h-screen bg-white text-gray-900">

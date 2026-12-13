@@ -47,6 +47,28 @@ function aiFailureMessage(status: number, bodyText: string, unavailable: string)
 
 const AI_NETWORK_ERROR = 'नेटवर्क त्रुटि — सर्वर से संपर्क नहीं हो सका। कृपया कनेक्शन जाँचकर पुनः प्रयास करें।';
 
+// Comma-separated tags input -> string[] for create/update payloads.
+function parseTagsInput(input: string): string[] {
+  return input.split(',').map((t) => t.trim()).filter(Boolean);
+}
+
+// Loaded post tags may be plain strings or {name}/{slug} objects.
+function tagsToInputValue(tags: unknown): string {
+  if (!Array.isArray(tags)) return '';
+  return tags
+    .map((t: any) => (typeof t === 'string' ? t : t?.name || t?.slug || ''))
+    .filter(Boolean)
+    .join(', ');
+}
+
+// ISO datetime -> value for <input type="datetime-local"> (local time, no TZ suffix).
+function toLocalDateTimeValue(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 16);
+}
+
 export default function WriteDashboard() {
   return (
     <Suspense fallback={<EditorSkeleton label="एडिटर लोड हो रहा है…" />}>
@@ -94,6 +116,18 @@ function WriteDashboardClient() {
   const [isSaving, setIsSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
 
+  // Publish action: 'submit' keeps today's flow (superadmin publishes,
+  // everyone else goes to Pending Review); 'draft' saves a plain draft;
+  // 'scheduled' sends status "Scheduled" + scheduled_at (future only).
+  const [publishAction, setPublishAction] = useState<'submit' | 'draft' | 'scheduled'>('submit');
+  const [scheduledAt, setScheduledAt] = useState('');
+
+  // Tags: comma-separated input. Sent to create/autosave/submit ONLY after
+  // the author actually edits it (tagsDirty), so loading a post never
+  // rewrites its tags implicitly.
+  const [tagsInput, setTagsInput] = useState('');
+  const [tagsDirty, setTagsDirty] = useState(false);
+
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryId = searchParams.get('id');
@@ -137,6 +171,12 @@ function WriteDashboardClient() {
             setCategoryId(post.category_id);
             setCoverImageUrl(post.cover_image_url || '');
             setSeoScore(post.seo_score || 0);
+            setTagsInput(tagsToInputValue(post.tags));
+            setTagsDirty(false);
+            if (post.status === 'Scheduled' && post.scheduled_at) {
+              setPublishAction('scheduled');
+              setScheduledAt(toLocalDateTimeValue(post.scheduled_at));
+            }
             if (post.meta_data) { try { setMetaData(typeof post.meta_data === 'string' ? JSON.parse(post.meta_data) : post.meta_data); } catch {} }
             if (post.faqs) { try { setFaqs(typeof post.faqs === 'string' ? JSON.parse(post.faqs) : post.faqs); } catch {} }
           }
@@ -200,11 +240,12 @@ function WriteDashboardClient() {
           body: JSON.stringify(currentData)
         });
       } else {
-        // Create initial draft
+        // Create initial draft. If the author explicitly picked Scheduled
+        // (currentData carries status+scheduled_at), that wins over Draft.
         const res = await vartalekhFetch('/posts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...currentData, status: 'Draft' })
+          body: JSON.stringify({ status: 'Draft', ...currentData })
         });
         if (res.ok) {
           const data = await res.json();
@@ -226,19 +267,33 @@ function WriteDashboardClient() {
     
     timerRef.current = setTimeout(() => {
       if (title || content) {
-        autoSave({ 
-          title, slug, content, 
-          category_id: categoryId, 
+        const payload: Record<string, any> = {
+          title, slug, content,
+          category_id: categoryId,
           cover_image_url: coverImageUrl,
           seo_score: seoScore,
           meta_data: JSON.stringify(metaData),
           faqs: JSON.stringify(faqs)
-        });
+        };
+        // Tags go out only when the author edited the tags field.
+        if (tagsDirty) payload.tags = parseTagsInput(tagsInput);
+        // Scheduled publishing: autosave sends status/scheduled_at ONLY
+        // when the author actually picked Scheduled with a valid future
+        // datetime. Otherwise both fields are omitted, so autosave never
+        // changes publication state (backend treats missing as unchanged).
+        if (publishAction === 'scheduled' && scheduledAt) {
+          const when = new Date(scheduledAt);
+          if (!Number.isNaN(when.getTime()) && when.getTime() > Date.now()) {
+            payload.status = 'Scheduled';
+            payload.scheduled_at = when.toISOString();
+          }
+        }
+        autoSave(payload);
       }
     }, 3000); // 3 second debounce
 
     return () => { if (timerRef.current) clearTimeout(timerRef.current); };
-  }, [title, slug, content, categoryId, coverImageUrl, seoScore, metaData, faqs, autoSave]);
+  }, [title, slug, content, categoryId, coverImageUrl, seoScore, metaData, faqs, autoSave, tagsInput, tagsDirty, publishAction, scheduledAt]);
 
   const handleGenerateAI = async () => {
     if (!aiPrompt) return;
@@ -396,33 +451,61 @@ function WriteDashboardClient() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Scheduled publishing needs a valid future datetime before anything is sent.
+    let scheduledIso: string | null = null;
+    if (publishAction === 'scheduled') {
+      const when = scheduledAt ? new Date(scheduledAt) : null;
+      if (!when || Number.isNaN(when.getTime())) {
+        setMessage('Error: Scheduled प्रकाशन के लिए तिथि/समय चुनें।');
+        return;
+      }
+      if (when.getTime() <= Date.now()) {
+        setMessage('Error: Scheduled समय भविष्य का होना चाहिए।');
+        return;
+      }
+      scheduledIso = when.toISOString();
+    }
+
     setMessage('Submitting...');
-    
+
     try {
       const url = postId ? `/posts/${postId}` : '/posts';
       const method = postId ? 'PUT' : 'POST';
+
+      const payload: Record<string, any> = {
+        title, slug, content,
+        category_id: categoryId,
+        cover_image_url: coverImageUrl,
+        seo_score: seoScore,
+        meta_data: JSON.stringify(metaData),
+        faqs: JSON.stringify(faqs),
+        status: publishAction === 'draft'
+          ? 'Draft'
+          : publishAction === 'scheduled'
+            ? 'Scheduled'
+            // Backend also coerces non-admin submissions to Pending Review.
+            : user?.isSuperAdmin ? 'Published' : 'Pending Review'
+      };
+      if (scheduledIso) payload.scheduled_at = scheduledIso;
+      if (tagsDirty) payload.tags = parseTagsInput(tagsInput);
 
       const res = await vartalekhFetch(url, {
         method: method,
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ 
-          title, slug, content, 
-          category_id: categoryId, 
-          cover_image_url: coverImageUrl,
-          seo_score: seoScore,
-          meta_data: JSON.stringify(metaData),
-          faqs: JSON.stringify(faqs),
-          // Backend also coerces non-admin submissions to Pending Review.
-          status: user?.isSuperAdmin ? 'Published' : 'Pending Review'
-        })
+        body: JSON.stringify(payload)
       });
       
       if (res.ok) {
         const resultData: any = await res.json().catch(() => null);
         const resultStatus = resultData?.status || resultData?.post?.status;
-        if (resultStatus === 'Pending Review') {
+        if (resultStatus === 'Scheduled') {
+          setMessage('लेख निर्धारित समय पर प्रकाशित होगा। Redirecting...');
+        } else if (resultStatus === 'Draft') {
+          setMessage('ड्राफ़्ट सहेजा गया। Redirecting...');
+        } else if (resultStatus === 'Pending Review') {
           setMessage('पोस्ट समीक्षा के लिए भेजी गई है। Admin के approve करने तक यह Pending Review रहेगी। Redirecting...');
         } else if (resultStatus === 'Published') {
           setMessage('Post published successfully! Redirecting...');
@@ -435,6 +518,8 @@ function WriteDashboardClient() {
         // Clear state
         setTitle(''); setSlug(''); setContent(''); setCategoryId('');
         setPostId(null);
+        setPublishAction('submit'); setScheduledAt('');
+        setTagsInput(''); setTagsDirty(false);
         
         // Redirect after short delay
         setTimeout(() => {
@@ -571,6 +656,18 @@ function WriteDashboardClient() {
                     <option key={cat.id} value={cat.id}>{cat.name}</option>
                   ))}
                 </select>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-gray-700">Tags / टैग</label>
+                <input
+                  type="text"
+                  value={tagsInput}
+                  onChange={e => { setTagsInput(e.target.value); setTagsDirty(true); }}
+                  placeholder="technology, india, स्वास्थ्य"
+                  className="w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-medium sm:text-sm"
+                />
+                <p className="text-xs text-gray-400">अल्पविराम (comma) से अलग करके कई टैग लिख सकते हैं।</p>
               </div>
 
               {/* Featured Image Section */}
@@ -736,16 +833,49 @@ function WriteDashboardClient() {
                 </div>
               </div>
 
-              <div className="pt-12">
+              <div className="pt-8 border-t border-gray-100 space-y-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-gray-700">Publish Action / प्रकाशन विकल्प</label>
+                  <select
+                    value={publishAction}
+                    onChange={e => setPublishAction(e.target.value as 'submit' | 'draft' | 'scheduled')}
+                    className="w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-medium text-sm"
+                  >
+                    <option value="submit">{user?.isSuperAdmin ? 'Publish Now / अभी प्रकाशित करें' : 'Submit for Review / समीक्षा के लिए भेजें'}</option>
+                    <option value="draft">Save as Draft / ड्राफ़्ट सहेजें</option>
+                    <option value="scheduled">Scheduled / निर्धारित समय पर प्रकाशित करें</option>
+                  </select>
+                </div>
+
+                {publishAction === 'scheduled' && (
+                  <div className="space-y-2">
+                    <label className="text-sm font-semibold text-gray-700">Scheduled date &amp; time / प्रकाशन तिथि-समय</label>
+                    <input
+                      required
+                      type="datetime-local"
+                      value={scheduledAt}
+                      onChange={e => setScheduledAt(e.target.value)}
+                      className="w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors font-medium sm:text-sm"
+                    />
+                    <p className="text-xs text-gray-400">लेख केवल भविष्य के चुने गए समय पर प्रकाशित होगा।</p>
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-4">
                 <button
                   type="submit"
-                  disabled={!usernameReady}
+                  disabled={publishAction !== 'draft' && !usernameReady}
                   className="w-full flex items-center justify-center gap-2 bg-gray-900 text-white py-3 px-4 rounded-xl hover:bg-purple-600 font-bold text-sm transition-colors shadow-sm hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Send size={18} />
-                  {user?.isSuperAdmin ? 'Publish Now' : 'Submit for Review'}
+                  {publishAction === 'draft'
+                    ? 'Save as Draft'
+                    : publishAction === 'scheduled'
+                      ? 'Schedule Article'
+                      : user?.isSuperAdmin ? 'Publish Now' : 'Submit for Review'}
                 </button>
-                {!usernameReady && (
+                {publishAction !== 'draft' && !usernameReady && (
                   <p className="mt-3 text-center text-xs text-gray-400">पहले ऊपर अपना publisher नाम तय करें, फिर लेख प्रकाशित करें।</p>
                 )}
               </div>
