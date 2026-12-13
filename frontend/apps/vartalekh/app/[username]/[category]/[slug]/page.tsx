@@ -121,7 +121,7 @@ export default async function ArticlePage({ params, searchParams }: RouteParams)
       {jsonLd && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
         />
       )}
       <Suspense fallback={<ArticleSkeleton label="लेख लोड हो रहा है…" />}>

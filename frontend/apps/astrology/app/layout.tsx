@@ -79,7 +79,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
       <body className="flex min-h-screen flex-col bg-background text-foreground antialiased">
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{__html: JSON.stringify(jsonLd)}}
+          dangerouslySetInnerHTML={{__html: JSON.stringify(jsonLd).replace(/</g, '\\u003c')}}
         />
         <AuthProvider>
           <SessionExpiredRedirect />

@@ -22,3 +22,14 @@ e2fba38daaff32a6f72964a8925daec96606dbfd:setup-vps.sh:neon-database-url:38
 e2fba38daaff32a6f72964a8925daec96606dbfd:setup-vps.sh:nasven-worker-secret:46
 e2fba38daaff32a6f72964a8925daec96606dbfd:docker-compose.yml:nasven-worker-secret:24
 e2fba38daaff32a6f72964a8925daec96606dbfd:docker-compose.yml:neon-database-url:16
+
+# Retired legacy defaults matched by nasven-critical-secret (added 2026-12-13;
+# values are pre-sovereign dev defaults / env-generation lines, credentials
+# retired — same commits as the entries above). Audited 2026-12-13.
+36e23cd6930e6fa5e1492581fceae682d5cdf919:infrastructure/scripts/setup-vps.sh:nasven-critical-secret:229
+f1a3f8347a7d5141128d2cd39929c67f33f4a1a9:infrastructure/backups/nasven-backup-engine.sh:nasven-critical-secret:26
+f1a3f8347a7d5141128d2cd39929c67f33f4a1a9:infrastructure/scripts/vps-disaster-restore.sh:nasven-critical-secret:54
+e2fba38daaff32a6f72964a8925daec96606dbfd:setup-vps.sh:nasven-critical-secret:41
+e2fba38daaff32a6f72964a8925daec96606dbfd:setup-vps.sh:nasven-critical-secret:42
+e2fba38daaff32a6f72964a8925daec96606dbfd:docker-compose.yml:nasven-critical-secret:19
+e2fba38daaff32a6f72964a8925daec96606dbfd:docker-compose.yml:nasven-critical-secret:20

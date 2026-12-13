@@ -44,7 +44,7 @@ async function runSubscriptionAndSmtpTests() {
   const loginRes = await fetch(`${BASE_URL}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: 'dheetantra@nasven.com', password: 'Nasven@2026Secure' }),
+    body: JSON.stringify({ email: 'dheetantra@nasven.com', password: process.env.CI_ADMIN_PASSWORD || '' }),
   });
   const loginData = await loginRes.json();
   if (!loginData.success) {

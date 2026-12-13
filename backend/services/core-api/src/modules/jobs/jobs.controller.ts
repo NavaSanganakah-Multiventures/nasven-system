@@ -183,14 +183,16 @@ export class JobsController {
           }
 
           if (uploaderId) {
-            const isPublic = result.is_public ?? true;
             const storageDriver =
               result.storage_driver === 'cloudflare_r2' ? 'cloudflare_r2' : 'vps_local_disk';
+            // Never trust a worker-supplied is_public flag (audit 2026-12-13):
+            // derive visibility from the storage key zone server-side, and
+            // default to the private zone when no key is supplied.
             const storageKey =
-              result.storage_key ||
-              (isPublic
-                ? `public/astrology_reports/${result.file_name}`
-                : `private/invoices/${result.file_name}`);
+              typeof result.storage_key === 'string' && result.storage_key.trim().length > 0
+                ? result.storage_key
+                : `private/invoices/${result.file_name}`;
+            const isPublic = storageKey.startsWith('public/');
             const mediaInsert = await db.query(
               `INSERT INTO media_files (org_id, uploaded_by, file_name, file_size, mime_type, storage_driver, storage_key, is_public)
                VALUES ($1, $2, $3, $4, 'application/pdf', $5, $6, $7)

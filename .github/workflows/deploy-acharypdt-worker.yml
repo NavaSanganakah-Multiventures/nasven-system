@@ -20,6 +20,9 @@ on:
 # rollback is to recreate the www CNAME -> acharypdt.pages.dev (proxied);
 # the old Pages project and its last deployment are left untouched.
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     runs-on: ubuntu-latest

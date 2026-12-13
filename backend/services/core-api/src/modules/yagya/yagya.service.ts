@@ -35,10 +35,16 @@ export class YagyaService {
 
   public static async createSankalp(input: CreateSankalpInput): Promise<YagyaSankalpRecord> {
     const year = new Date().getFullYear();
-    const buf = new Uint32Array(1);
-    crypto.getRandomValues(buf);
-    const rand = 100000 + (buf[0] % 900000);
-    const token = `YA-${year}-${rand}`;
+    // 128-bit random suffix (32 hex chars). The previous 6-digit numeric
+    // token had only 900k possibilities and was enumerable via the public
+    // token-lookup endpoint, exposing full PII — see security audit
+    // 2026-12-13 (plan/security-audit-2026-12-13.md). Format stays
+    // YA-{year}-{suffix} and fits token VARCHAR(64); old tokens still match
+    // by exact lookup.
+    const suffixBytes = new Uint8Array(16);
+    crypto.getRandomValues(suffixBytes);
+    const suffix = Array.from(suffixBytes, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+    const token = `YA-${year}-${suffix}`;
 
     const res = await db.query<any>(
       `INSERT INTO yagya_sankalps (
@@ -86,8 +92,12 @@ export class YagyaService {
   }
 
   public static async getSankalpByToken(token: string): Promise<YagyaSankalpRecord | null> {
+    // Explicit column list: never return internal identifiers (user_id,
+    // prasad_tracking_id) to the unauthenticated token-lookup caller.
     const res = await db.query<any>(
-      `SELECT s.*, y.name as yagya_name
+      `SELECT s.id, s.token, s.full_name, s.parent_name, s.gotra, s.nakshatra,
+              s.rashi, s.yagya_id, y.name as yagya_name, s.sankalp_date,
+              s.phone, s.purpose, s.address, s.status, s.created_at
        FROM yagya_sankalps s
        LEFT JOIN yagya_services y ON s.yagya_id = y.id
        WHERE s.token = $1`,
