@@ -11,12 +11,12 @@ export const POST_JOIN = `p.*, COALESCE(c.slug, 'uncategorized') AS category_slu
 
 /**
  * List-facing SELECT (Phase 1 perf): the public list endpoints only need
- * card fields, so p.content, meta_data/faqs (editor-only blobs) and the
- * internal author_id stay in the DB (the detail endpoint already returns
- * the full row). Cards get a server-derived plain-text excerpt instead of
- * shipping full HTML to the browser and stripping it there.
+ * card fields, so p.content and meta_data/faqs (editor-only blobs) stay in
+ * the DB. author_id IS included (dashboard "My Posts" filtering needs it;
+ * the detail endpoint already exposes the full row). Cards get a
+ * server-derived plain-text excerpt instead of shipping full HTML.
  */
-export const POST_LIST_SELECT = `p.id, p.category_id, p.title, p.slug,
+export const POST_LIST_SELECT = `p.id, p.author_id, p.category_id, p.title, p.slug,
   COALESCE(NULLIF(p.excerpt, ''), left(regexp_replace(p.content, '<[^>]*>', '', 'g'), 200)) AS excerpt,
   p.cover_image_url, p.status, p.visibility, p.published_at, p.updated_at, p.seo_score,
   COALESCE(c.slug, 'uncategorized') AS category_slug,

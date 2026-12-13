@@ -14,6 +14,7 @@ import type {
 } from './types';
 import { buildSettingsPatch } from './access';
 import { deriveAuthorHandle, toPublicSettings } from './utils';
+import { isSafePublicUrl } from './validation';
 
 export class VartalekhSiteService {
   static async getSettingsRow(): Promise<VartalekhSettingsRow | null> {
@@ -65,14 +66,14 @@ export class VartalekhSiteService {
   static async getSitemapData(): Promise<{
     posts: Array<Record<string, unknown>>;
     categories: Array<{ slug: string }>;
-    authors: Array<{ user_id: string; username: string | null }>;
+    authors: Array<{ user_id: string; username: string | null; updated_at?: string | null }>;
   }> {
     const [postsRes, catsRes, authorsRes] = await Promise.all([
       db.query(
         `SELECT p.slug, p.visibility, p.updated_at, p.published_at,
                 pr.username AS author_handle,
                 u.full_name AS author_name,
-                COALESCE(c.slug, 'general') AS category_slug
+                COALESCE(c.slug, 'uncategorized') AS category_slug
          FROM vartalekh_posts p
          LEFT JOIN vartalekh_categories c ON c.id = p.category_id
          LEFT JOIN users u ON u.id = p.author_id
@@ -80,7 +81,7 @@ export class VartalekhSiteService {
          WHERE p.status = 'Published' AND p.visibility = 'public'`
       ),
       db.query('SELECT slug FROM vartalekh_categories'),
-      db.query('SELECT user_id, username FROM vartalekh_author_profiles'),
+      db.query('SELECT user_id, username, updated_at FROM vartalekh_author_profiles'),
     ]);
     return {
       // JS guard mirrors the SQL visibility filter (defense in depth);
@@ -93,7 +94,7 @@ export class VartalekhSiteService {
             ((r.author_handle as string | null) || '').trim() || deriveAuthorHandle(r.author_name),
         })),
       categories: catsRes.rows as Array<{ slug: string }>,
-      authors: authorsRes.rows as Array<{ user_id: string; username: string | null }>,
+      authors: authorsRes.rows as Array<{ user_id: string; username: string | null; updated_at?: string | null }>,
     };
   }
 
@@ -119,7 +120,9 @@ export class VartalekhSiteService {
   ): { label: string; url: string; priority: number; location: string } | null {
     const label = (input.label ?? '').toString().trim();
     const url = (input.url ?? input.href ?? '').toString().trim();
-    if (!label || !url) return null;
+    // URL allowlist (P0-2 part): http(s) or root-relative only — no
+    // javascript:/data:/protocol-relative links ever reach the navbar.
+    if (!label || !url || !isSafePublicUrl(url)) return null;
     const prioRaw = input.priority ?? input.position;
     const priority =
       prioRaw !== undefined && prioRaw !== null && String(prioRaw).trim() !== ''

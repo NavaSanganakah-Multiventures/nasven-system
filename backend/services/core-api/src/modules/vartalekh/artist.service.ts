@@ -14,6 +14,18 @@ export class VartalekhArtistService {
     userId: string,
     input: { bio?: string; portfolio_links?: unknown; categories?: unknown }
   ): Promise<void> {
+    // Approved artists must not re-apply (it would reset artist_status to
+    // pending); duplicates pending become a 409 in the controller (P0-11).
+    const prof = await db.query(
+      'SELECT artist_status FROM vartalekh_author_profiles WHERE user_id = $1',
+      [userId]
+    );
+    if (prof.rows[0]?.artist_status === 'approved') throw new Error('ARTIST_ALREADY_APPROVED');
+    const existing = await db.query(
+      "SELECT id FROM vartalekh_artist_applications WHERE user_id = $1 AND status = 'pending' LIMIT 1",
+      [userId]
+    );
+    if (existing.rows.length) throw new Error('ARTIST_APPLICATION_PENDING_EXISTS');
     await db.query(
       `INSERT INTO vartalekh_artist_applications (user_id, bio, portfolio_links, categories, status)
        VALUES ($1, $2, $3, $4, 'pending')`,
@@ -32,7 +44,7 @@ export class VartalekhArtistService {
        FROM vartalekh_artist_applications a
        LEFT JOIN users u ON u.id = a.user_id
        LEFT JOIN vartalekh_author_profiles p ON p.user_id = a.user_id
-       ORDER BY a.created_at DESC`
+       ORDER BY a.created_at DESC LIMIT 100`
     );
     return res.rows as Array<Record<string, unknown>>;
   }
@@ -43,15 +55,17 @@ export class VartalekhArtistService {
     adminUserId: string,
     reason?: string
   ): Promise<ServiceResult<{ message: string }>> {
-    const cur = await db.query('SELECT user_id FROM vartalekh_artist_applications WHERE id = $1', [id]);
+    const cur = await db.query('SELECT user_id, status FROM vartalekh_artist_applications WHERE id = $1', [id]);
     if (!cur.rows.length) return { ok: false, status: 404, message: 'Application not found' };
+    // Idempotent decide (P0-11): already-decided applications cannot flip.
+    if (String(cur.rows[0].status) !== 'pending') return { ok: false, status: 409, message: 'Application already decided' };
     const targetUserId = String(cur.rows[0].user_id);
     await VartalekhProfileService.ensureProfile(targetUserId);
     if (action === 'approve') {
       await db.query(
         `UPDATE vartalekh_artist_applications
          SET status = 'approved', reviewed_by = $1, reviewed_at = CURRENT_TIMESTAMP,
-             updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
+             updated_at = CURRENT_TIMESTAMP WHERE id = $2 AND status = 'pending'`,
         [adminUserId, id]
       );
       await db.query(
@@ -68,7 +82,7 @@ export class VartalekhArtistService {
     await db.query(
       `UPDATE vartalekh_artist_applications
        SET status = 'rejected', admin_note = $1, reviewed_by = $2,
-           reviewed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $3`,
+           reviewed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $3 AND status = 'pending'`,
       [note, adminUserId, id]
     );
     await db.query(

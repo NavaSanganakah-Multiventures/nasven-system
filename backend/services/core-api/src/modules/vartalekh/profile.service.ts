@@ -57,7 +57,7 @@ export class VartalekhProfileService {
     const postsRes = await db.query(
       `SELECT ${POST_LIST_SELECT}
        WHERE p.author_id = $1 AND p.status = 'Published' AND p.visibility = 'public'
-       ORDER BY COALESCE(p.published_at, p.updated_at) DESC`,
+       ORDER BY COALESCE(p.published_at, p.updated_at) DESC LIMIT 100`,
       [userId]
     );
     return {
