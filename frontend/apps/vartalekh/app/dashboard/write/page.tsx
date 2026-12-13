@@ -1,5 +1,5 @@
 "use client";
-import { vartalekhFetch, buildLoginUrl, storageUpload } from '@/lib/api-client';
+import { vartalekhFetch, buildLoginUrl, storageUpload, AI_REQUEST_TIMEOUT_MS } from '@/lib/api-client';
 import { fetchMe } from '@/lib/auth';
 import { EditorSkeleton } from '@/components/Skeleton';
 
@@ -306,7 +306,7 @@ function WriteDashboardClient() {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({ prompt: aiPrompt })
-      });
+      }, { timeoutMs: AI_REQUEST_TIMEOUT_MS });
       
       if (res.ok) {
         const rawText = await res.text();
@@ -381,7 +381,7 @@ function WriteDashboardClient() {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({ prompt: `Professional editorial cover image for an article titled: ${title}. High quality, realistic, journalistic style.` })
-      });
+      }, { timeoutMs: AI_REQUEST_TIMEOUT_MS });
 
       if (res.ok) {
         const data = await res.json();
@@ -411,7 +411,7 @@ function WriteDashboardClient() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title, content, type: 'seo' })
-      });
+      }, { timeoutMs: AI_REQUEST_TIMEOUT_MS });
       if (res.ok) {
         const data = await res.json();
         // Never fabricate a score: a missing/0 score from the provider
@@ -438,7 +438,7 @@ function WriteDashboardClient() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title, content, type: 'faqs' })
-      });
+      }, { timeoutMs: AI_REQUEST_TIMEOUT_MS });
       if (res.ok) {
         const data = await res.json();
         setFaqs(data.faqs || []);

@@ -283,6 +283,12 @@ export function normalizeAuthUser(raw: unknown): AuthUser {
 // the core envelope {success:false, error:{code,message}} — dispatch()
 // refreshes/retries on the 401 status, then unwrap reshapes the body.
 // ---------------------------------------------------------------------------
+/** AI generation legitimately takes far longer than ordinary API calls
+ * (real model inference, up to ~30s server-side per attempt). The default
+ * 20s fetch timeout aborted those requests in the browser, surfacing as a
+ * misleading "network error" — AI callers pass this longer budget. */
+export const AI_REQUEST_TIMEOUT_MS = 90_000;
+
 export async function fetchWithTimeout(
   input: string,
   init: RequestInit = {},
@@ -427,18 +433,19 @@ async function dispatch(
   baseUrl: string,
   path: string,
   init: RequestInit,
-  retried = false
+  retried = false,
+  timeoutMs?: number
 ): Promise<Response> {
   const tokenBefore = getAccessToken();
   const res = await fetchWithTimeout(buildUrl(baseUrl, path), {
     ...init,
     headers: withAuthHeader(init),
-  });
+  }, timeoutMs);
 
   if (res.status === 401 && !retried && tokenBefore) {
     const refreshed = await refreshAuthSession();
     if (refreshed) {
-      return dispatch(baseUrl, path, init, true);
+      return dispatch(baseUrl, path, init, true, timeoutMs);
     }
     if (wasRefreshRejected() && (getAccessToken() === null || getAccessToken() === tokenBefore)) {
       clearAuthState();
@@ -450,13 +457,21 @@ async function dispatch(
 }
 
 /** Calls /api/v1/vartalekh<path> on the central gateway. Bearer is attached automatically when signed in. */
-export function vartalekhFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  return dispatch(getVartalekhApiBaseUrl(), path, init);
+export function vartalekhFetch(
+  path: string,
+  init: RequestInit = {},
+  options?: { timeoutMs?: number }
+): Promise<Response> {
+  return dispatch(getVartalekhApiBaseUrl(), path, init, false, options?.timeoutMs);
 }
 
 /** Calls /api/v1<path> on the central gateway (auth, storage, ...). */
-export function coreFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  return dispatch(getCoreApiBaseUrl(), path, init);
+export function coreFetch(
+  path: string,
+  init: RequestInit = {},
+  options?: { timeoutMs?: number }
+): Promise<Response> {
+  return dispatch(getCoreApiBaseUrl(), path, init, false, options?.timeoutMs);
 }
 
 /**
