@@ -66,6 +66,11 @@ KEYS = [
 
 def main() -> int:
     payload = {k: os.environ[k].strip() for k in KEYS if os.environ.get(k, "").strip()}
+    # Multiline values (PEM keys) must arrive in .env as ONE line with literal
+    # \n escapes — env.ts unescapes them (OIDC_PRIVATE_KEY). A raw multiline
+    # value corrupts .env parsing on the VPS (audit 2026-12-13 incident).
+    if "OIDC_PRIVATE_KEY" in payload:
+        payload["OIDC_PRIVATE_KEY"] = payload["OIDC_PRIVATE_KEY"].replace("\n", "\\n")
     missing = [k for k in KEYS if not os.environ.get(k, "").strip()]
 
     if not payload:
