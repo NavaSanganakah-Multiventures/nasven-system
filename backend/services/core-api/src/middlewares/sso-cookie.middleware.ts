@@ -47,6 +47,39 @@ export function appendSsoCookies(c: Context, token?: string, refreshToken?: stri
   }
 }
 
+/**
+ * Admin-console refresh cookie (audit 2026-12-13, phase 2): a dedicated,
+ * HOST-ONLY (no Domain attribute) HttpOnly cookie scoped to
+ * Path=/api/v1/admin/auth. Unlike the shared SSO cookies above, it is never
+ * visible to public-portal origins — preserving the admin console's session
+ * isolation (see admin-auth.routes.ts) while keeping the long-lived refresh
+ * token out of frontend localStorage.
+ */
+export const ADMIN_REFRESH_COOKIE = 'nasven_admin_refresh_token';
+const ADMIN_REFRESH_COOKIE_PATH = '/api/v1/admin/auth';
+
+export function appendAdminRefreshCookie(c: Context, refreshToken?: string | null): void {
+  if (!refreshToken || typeof refreshToken !== 'string') return;
+  const { secure } = cookieAttributes(c);
+  c.res.headers.append(
+    'Set-Cookie',
+    `${ADMIN_REFRESH_COOKIE}=${refreshToken}; Path=${ADMIN_REFRESH_COOKIE_PATH}; Max-Age=2592000; SameSite=Lax; HttpOnly${secure}`
+  );
+}
+
+export function clearAdminRefreshCookie(c: Context): void {
+  const { secure } = cookieAttributes(c);
+  c.res.headers.append(
+    'Set-Cookie',
+    `${ADMIN_REFRESH_COOKIE}=; Path=${ADMIN_REFRESH_COOKIE_PATH}; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; HttpOnly${secure}`
+  );
+}
+
+export async function ssoClearAdminCookieMiddleware(c: Context, next: Next): Promise<void> {
+  await next();
+  clearAdminRefreshCookie(c);
+}
+
 function expireCookie(c: Context, name: string, secure: string, domain: string): void {
   c.res.headers.append(
     'Set-Cookie',

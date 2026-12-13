@@ -130,7 +130,11 @@ export function setAdminSession(token: string | null, user: any = null, refreshT
   if (token && isAllowed) {
     localStorage.setItem('nasven_admin_token', token);
     localStorage.setItem('nasven_admin_user', JSON.stringify(user));
-    if (refreshToken) localStorage.setItem('nasven_admin_refresh_token', refreshToken);
+    // Refresh token is intentionally NOT persisted (audit phase 2): it lives
+    // only in the HttpOnly host-only admin cookie set by the API
+    // (Path=/api/v1/admin/auth). Drop any legacy localStorage copy.
+    void refreshToken;
+    localStorage.removeItem('nasven_admin_refresh_token');
   } else {
     localStorage.removeItem('nasven_admin_token');
     localStorage.removeItem('nasven_admin_user');

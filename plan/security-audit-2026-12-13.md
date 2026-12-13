@@ -127,7 +127,6 @@ listed as **Needs Validation (NV)** without severity.
 - **Admin refresh token → HttpOnly cookie**: dedicated host-only, `Path=/api/v1/admin/auth`-scoped `nasven_admin_refresh_token` cookie set on admin login/2FA/refresh and cleared on logout; admin refresh accepts body → admin cookie → legacy SSO cookie (transition). Public-portal SSO cookies untouched (admin isolation preserved by design).
 - **Admin frontend**: refresh token no longer persisted in localStorage (legacy copies migrated once via body fallback, then dropped); refresh goes through `/api/v1/admin/auth/refresh` with credentials. Access token remains short-lived (2h) in localStorage — memory-only access-token migration stays phased per app.
 - **CSP Report-Only** header added to account, admin, astrology, consult, vartalekh, nasven-site, yagya-ashram (navasanganakah already had one). Non-blocking by design; enforcing follows after violation review. Permissions-Policy added where missing (admin, account, nasven-site, yagya-ashram).
-
 ## Phase 5 fixes (infra / supply chain)
 
 - **Deterministic installs**: committed lockfiles for account, astrology, nasven-site, yagya-ashram (the four apps that had none); deploy-frontend, deploy-frontend-preview, deploy-acharypdt-worker, root CI jobs and the root Dockerfile now use `npm ci`. (The `@opennextjs/cloudflare@latest` / `wrangler@latest` build-time installs stay floating per Rule 05's documented rationale.)
