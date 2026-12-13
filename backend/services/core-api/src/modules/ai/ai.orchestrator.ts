@@ -117,7 +117,21 @@ export class AiOrchestrator {
   /**
    * Universal text generation with transparent failover chain.
    */
-  public async generateText(req: AiGenerateRequest, requestedProvider?: string): Promise<AiGenerateResult> {
+  public async generateText(originalReq: AiGenerateRequest, requestedProvider?: string): Promise<AiGenerateResult> {
+    // Defense-in-depth bounds for every caller (audit 2026-12-13): no adapter
+    // may receive an unbounded prompt or token request on platform keys.
+    const req: AiGenerateRequest = {
+      ...originalReq,
+      prompt: String(originalReq.prompt || '').slice(0, 8000),
+      maxTokens:
+        typeof originalReq.maxTokens === 'number' && Number.isFinite(originalReq.maxTokens)
+          ? Math.min(Math.max(Math.floor(originalReq.maxTokens), 1), 4096)
+          : 1024,
+      temperature:
+        typeof originalReq.temperature === 'number' && Number.isFinite(originalReq.temperature)
+          ? Math.min(Math.max(originalReq.temperature, 0), 2)
+          : originalReq.temperature,
+    };
     const chain = this.getEffectiveChain(requestedProvider);
     let lastError: Error | null = null;
     let attemptedProviders: string[] = [];

@@ -101,3 +101,15 @@ listed as **Needs Validation (NV)** without severity.
 5. Backup encryption + SSH host-key pinning (infra PRs).
 6. Lockfiles + `npm ci` + action digest pinning (supply-chain PR).
 7. AI quotas/clamps, heavy-job quotas, reverse-scan async (resource PRs).
+
+## Phase 2 fixes (applied after initial report)
+
+- **Refresh-token rotation**: every refresh rotates the stored hash (previous hash kept 60s grace for concurrent tabs; replay after grace revokes the session + CRITICAL audit event); 30-day absolute session ceiling; OAuth sessions bound to `client_id` (migration `0076_session_refresh_rotation.sql`, additive). Password-login sessions remain unbound by design.
+- **Session-guard account-state revalidation**: deleted users and revoked/deactivated org memberships now fail closed instead of surviving until token expiry (superadmins exempt from membership leg).
+- **Claim-only superadmin checks** in storage vault access, jobs list/status scoping, and security-settings replaced with DB-verified checks (`core/security/superadmin.ts`).
+- **Login limiter**: failures tracked under email **and** IP keys (`e:`/`i:` prefixed rows); success clears only the email counter. Unknown-email logins run a dummy bcrypt compare (timing equalization).
+- **AI cost bounds**: prompt ≤ 8000 chars, `maxTokens` clamped 1..4096, temperature 0..2 at controller **and** orchestrator; client `model`/`systemInstruction` honored only for OWNER/ADMIN/superadmin.
+- **Reverse (Nashta Jataka) scan**: 10s wall-clock deadline in the day loop (error instead of pinning the event loop).
+- **Job dispatch policy**: jobType allowlist, OWNER/ADMIN gate for `PDF_INVOICE`/`BULK_IMPORT`/`OCR_EXTRACT`, 2 MB payload cap (`modules/jobs/jobs.policy.ts`); worker-callback media registration extracted to `jobs.callback.ts` (visibility still derived from storage-key zone).
+- **Upload MIME**: stored type now comes from magic-byte sniffing (`modules/storage/mime-sniff.ts`), never the client-declared type.
+- **`err.message` targeted fixes**: public payments plans/products, admin overview/sync catches, system controller, SMTP settings (GET/SAVE/TEST/DELETE), incoming-webhook ingestion, jobs controller — generic client messages + server-side logging. Remaining controller-wide sweep (~150 sites) stays phased in the table above.

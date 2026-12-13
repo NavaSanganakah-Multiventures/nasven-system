@@ -44,7 +44,8 @@ export class SmtpSettingsController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'GET_SMTP_FAILED', message: err.message } }, 500);
+      console.error('[SMTP] load failed:', err?.message);
+      return c.json({ success: false, error: { code: 'GET_SMTP_FAILED', message: 'Failed to load SMTP settings' } }, 500);
     }
   }
 
@@ -122,7 +123,8 @@ export class SmtpSettingsController {
         },
       }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'SAVE_SMTP_FAILED', message: err.message } }, 500);
+      console.error('[SMTP] save failed:', err?.message);
+      return c.json({ success: false, error: { code: 'SAVE_SMTP_FAILED', message: 'Failed to save SMTP settings' } }, 500);
     }
   }
 
@@ -201,7 +203,8 @@ export class SmtpSettingsController {
          WHERE org_id = $2`,
         [err.message, orgId]
       );
-      return c.json({ success: false, error: { code: 'SMTP_TEST_FAILED', message: err.message } }, 400);
+      console.error('[SMTP] test failed:', err?.message);
+      return c.json({ success: false, error: { code: 'SMTP_TEST_FAILED', message: 'SMTP test failed — verify host, port and credentials (details in server logs)' } }, 400);
     }
   }
 
@@ -213,7 +216,8 @@ export class SmtpSettingsController {
       await db.query('DELETE FROM organization_smtp_settings WHERE org_id = $1', [orgId]);
       return c.json({ success: true, message: 'Custom SMTP removed. Reverted to Platform Master Mailer.' });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'DELETE_SMTP_FAILED', message: err.message } }, 500);
+      console.error('[SMTP] delete failed:', err?.message);
+      return c.json({ success: false, error: { code: 'DELETE_SMTP_FAILED', message: 'Failed to remove SMTP settings' } }, 500);
     }
   }
 }
