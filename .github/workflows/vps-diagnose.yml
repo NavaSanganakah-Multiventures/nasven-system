@@ -1,10 +1,18 @@
 name: VPS Diagnostics (manual, read-only)
 
-# Manual, read-only inspection of the live VPS through the same SSH secrets the
-# deploy workflow uses. Prints no secret values and changes nothing.
+# Manual inspection of the live VPS through the same SSH secrets the
+# deploy workflow uses. Prints no secret values.
+# action=repair-env additionally removes orphaned formatting fragments from
+# VPS .env (see below) — the ONLY write this workflow ever performs.
 
 on:
   workflow_dispatch:
+    inputs:
+      action:
+        description: 'diagnose | repair-env'
+        type: choice
+        options: [diagnose, repair-env]
+        default: diagnose
 
 concurrency:
   group: vps-diagnose
@@ -38,8 +46,20 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
-          ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "APP_DIR='$APP_DIR' bash -s" << 'EOF'
+          ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "APP_DIR='$APP_DIR' ACTION='${{ inputs.action }}' bash -s" << 'EOF'
             set +e
+            if [ "${ACTION:-diagnose}" = "repair-env" ]; then
+              echo "== repair-env: removing orphaned PEM fragments from .env =="
+              if [ -f "$APP_DIR/.env" ]; then
+                cp "$APP_DIR/.env" "$APP_DIR/.env.bak-$(date +%s)"
+                grep -vE '^-----BEGIN PRIVATE KEY-----$|^-----END PRIVATE KEY-----$' "$APP_DIR/.env" > "$APP_DIR/.env.repair1" || true
+                grep -vE '^[A-Za-z0-9+/]{40,}={0,2}$' "$APP_DIR/.env.repair1" > "$APP_DIR/.env.repair2" || true
+                chmod 600 "$APP_DIR/.env.repair2" && mv "$APP_DIR/.env.repair2" "$APP_DIR/.env" && rm -f "$APP_DIR/.env.repair1"
+                echo "repair done (timestamped .env.bak-* backup kept alongside)"
+              else
+                echo "no .env at $APP_DIR — nothing to repair"
+              fi
+            fi
             echo "== identity =="
             whoami
             pwd
