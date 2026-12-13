@@ -457,6 +457,14 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-vartalekh-utils.ts
 
+      # Engagement/editorial batch: views, likes, bookmarks, follows,
+      # moderated comments, newsletter, tags, scheduled, preview tokens,
+      # pending-review capture, RSS (mock DB, same harness as api suite).
+      - name: Execute Vartalekh Engagement Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-vartalekh-engagement.ts
+
       - name: Execute Comprehensive Endpoint Verification
         run: bash backend/tests/test-all-endpoints.sh
 
