@@ -87,10 +87,10 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USERNAME || 'ubuntu' }}
           VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
-        # Optional host-key pin (audit 2026-12-13): set secret VPS_HOST_KEY_FINGERPRINT
-        # to the VPS ED25519 SHA256 fingerprint to replace trust-on-first-use
-        # keyscan with strict verification. Unset = TOFU with a warning.
-        VPS_HOST_KEY_FINGERPRINT: ${{ secrets.VPS_HOST_KEY_FINGERPRINT }}
+          # Optional host-key pin (audit 2026-12-13): set secret VPS_HOST_KEY_FINGERPRINT
+          # to the VPS ED25519 SHA256 fingerprint to replace trust-on-first-use
+          # keyscan with strict verification. Unset = TOFU with a warning.
+          VPS_HOST_KEY_FINGERPRINT: ${{ secrets.VPS_HOST_KEY_FINGERPRINT }}
           VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
           APP_DIR: ${{ secrets.VPS_APP_DIR || '/home/ubuntu/nasven-backend' }}
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
