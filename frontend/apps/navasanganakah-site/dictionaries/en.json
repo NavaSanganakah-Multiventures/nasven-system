@@ -7,10 +7,10 @@
   },
   "hero": {
     "badge": "DPIIT Recognized Startup",
-    "title": "NavaSanganakah",
-    "subtitle": "Multiventures",
-    "description": "A product development company. We build, run and host our own software — astrology, accounting, learning and devotional platforms — on infrastructure we manage end to end. We also take on custom engineering for clients, which is how the company is registered with the MCA.",
-    "cta_explore": "See our products",
+    "title": "Sovereign Computational Intelligence",
+    "subtitle": "& Indian Knowledge Systems (IKS)",
+    "description": "Building zero-hallucination deterministic parsers, astronomical ephemeris engines, and sovereign AI infrastructure rooted in Paninian linguistics.",
+    "cta_explore": "Explore Technical Architecture",
     "cta_contact": "Contact Us"
   },
   "stats": {
@@ -21,7 +21,7 @@
       },
       {
         "label": "Industry",
-        "value": "IT Services"
+        "value": "Deep-Tech Product Development"
       },
       {
         "label": "Live products",
@@ -34,32 +34,32 @@
     ]
   },
   "about": {
-    "title": "Pure IT. Real Engineering.",
-    "description": "We build enterprise software, AI systems, and cloud infrastructure that businesses can rely on.",
+    "title": "Deep-Tech R&D, Product-First.",
+    "description": "Four research pillars and one flagship language — the deterministic core behind everything we ship.",
     "cards": {
       "software": {
-        "title": "Software Development",
-        "description": "Enterprise-grade web, backend, and custom software engineered end-to-end for modern businesses."
+        "title": "Paninian Deterministic Grammar Parser",
+        "description": "Linear $O(n)$ context-free state-machine parser replacing regex backtracking with sub-100 microsecond execution on Sanskrit text."
       },
       "ai": {
-        "title": "AI & Machine Learning",
-        "description": "LLM integrations, intelligent automation, and custom AI solutions that drive real business value."
+        "title": "Sovereign Hybrid AI Architecture",
+        "description": "Deterministic engines compute exact values first; LLMs only render language over verified JSON — zero hallucination by construction."
       },
       "web": {
-        "title": "Web & Mobile Apps",
-        "description": "Fast, secure, and responsive websites and mobile applications built with modern technology stacks."
+        "title": "Vedic Knowledge Operating System (V-OS)",
+        "description": "In-memory real-time kernels for Kaal-Jnana (muhurta/Choghadiya), Samkhya Tri-Guna analytics and Vastu spatial mapping."
       },
       "cloud": {
-        "title": "Cloud & DevOps",
-        "description": "Cloud infrastructure setup, CI/CD pipelines, and reliable hosting on leading cloud platforms."
+        "title": "Sovereign Multi-Tenant Infrastructure",
+        "description": "Node.js 22 (Hono) + Python FastAPI compute pipeline, Neon PostgreSQL and OIDC PKCE SSO — multi-tenant by construction."
       },
       "product": {
-        "title": "Product Development",
-        "description": "End-to-end product engineering — from idea and MVP to scalable, market-ready software."
+        "title": "Deterministic Ephemeris Engines",
+        "description": "Surya Siddhantic astronomical mathematics — seven ayanamsa systems, geocentric and topocentric frames, BPHS-verified tables enforced in CI."
       },
       "ns": {
-        "title": "Nava Sanskritam (.ns)",
-        "description": "Our in-house programming language — precise syntax engineered for AI and logical computing."
+        "title": "Nava Sanskritam (.ns) Computational Layer",
+        "description": "Domain-specific algorithmic syntax bridging classical structured rules with modern LLM tool-use."
       }
     }
   },
@@ -67,17 +67,17 @@
     "badge": "Flagship Product",
     "title": "Nava Sanskritam",
     "subtitle": "The `.ns` Extension",
-    "description": "A programming language engineered for clarity and machine precision, built on LLVM and Paninian grammar rules. The compiler is real: C++ source, a WASM build target, and tests.",
+    "description": "A deterministic computational layer for Sanskrit knowledge systems — structured, grammar-driven syntax designed to feed verified context into modern AI pipelines.",
     "list": [
       "Unambiguous, grammar-driven syntax rooted in Paninian rules.",
-      "Written in C++ on LLVM — a compiler you can build, not a specification.",
-      "WASM build target, so the same code can run on Cloudflare Workers."
+      "Deterministic ephemeris output feeds verified JSON context into LLM reasoning — numbers are computed, never invented.",
+      "Designed for the same sovereign stack as our production products (Workers + VPS)."
     ],
-    "cta": "Get the SDK"
+    "cta": "Explore the Architecture"
   },
   "ai_demo": {
     "title": "AI Content Generation",
-    "description": "Experience our personalized AI engine. Generate content or learning paths instantly.",
+    "description": "AI tools run inside your signed-in Nasven account. Sign in to try them — computations stay deterministic, language is rendered around verified results.",
     "label": "What would you like to generate?",
     "placeholder": "e.g. A learning path for Python and React...",
     "btn_generate": "Generate",
@@ -86,7 +86,7 @@
   "contact": {
     "title": "Let's Build",
     "subtitle": "Something Great",
-    "description": "Whether you need custom software, an AI integration, a new product, or cloud infrastructure, our team is ready to help.",
+    "description": "Partnerships, research collaboration and product inquiries — tell us what you are building; we reply within one working day.",
     "email_label": "Email us at",
     "rep_label": "Contact Representative",
     "form_title": "Send a Message",
@@ -103,8 +103,6 @@
     "err_msg": "Failed to send message. Please try again.",
     "phone_label": "Official Mobile / WhatsApp (India)",
     "phone_val": "+91 96695 09950",
-    "phone_us_label": "US Representative Line",
-    "phone_us_val": "+1 202 221 3132",
     "whatsapp_btn": "Chat on WhatsApp",
     "call_btn": "Call Directly",
     "legal_entity_label": "Registered Corporate Entity",
@@ -140,7 +138,7 @@
   "products": {
     "badge": "Our own products",
     "title": "Software we build, run and host ourselves",
-    "description": "These are not client demos. Each one runs in production on our own infrastructure — our VPS, our PostgreSQL, our reverse proxy. We also take custom work for clients, but the products come first.",
+    "description": "These are not client demos. Each one runs in production on our own infrastructure — Cloudflare Workers frontends, our Docker VPS API and Neon PostgreSQL. We build products first; engagements follow the same sovereign stack.",
     "items": [
       {
         "name": "Nasven Astrology",

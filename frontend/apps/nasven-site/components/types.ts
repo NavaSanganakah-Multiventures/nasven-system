@@ -5,7 +5,7 @@ export interface EcosystemProject {
   id: string;
   title: string;
   subtitle: string;
-  category: 'astrology' | 'yagya' | 'publishing' | 'engines';
+  category: 'astrology' | 'yagya' | 'publishing' | 'offline';
   url?: string;
   tag: string;
   badgeColor: string;

@@ -16,7 +16,7 @@ export const ECOSYSTEM_PROJECTS: EcosystemProject[] = [
     badgeColor: 'border-amber-500/40 text-amber-400 bg-amber-500/10',
     claimStatus: 'LIVE',
     description:
-      'Sovereign Vedic astrology platform — kundli, dasha, gocahr, panchang and muhurta computed from ephemerides, with astrologer consultations and a saved-chart dashboard.',
+      'Complete 21-tool Vedic astronomy suite — seven ayanamsa systems, kundli/dasha/gocahr calculators, astrologer consultations, and async PDF Janma Patrika generation.',
     longDescription:
       'Our flagship product. Classical calculations (Lahiri and six other ayanamsas, topocentric frames) run as pure TypeScript in the core API; paid deep-report PDFs are rendered asynchronously by the Python heavy worker. Consultations include slot booking, Razorpay-backed payments and callback scheduling. Every output is research computation, not prediction — see the research notice on every result.',
     features: [
@@ -86,28 +86,29 @@ export const ECOSYSTEM_PROJECTS: EcosystemProject[] = [
     url: 'https://vartalekh.in'
   },
   {
-    id: 'engines',
-    title: 'Computational Engines & SDKs',
-    subtitle: 'Nava-Astro ephemeris, Paninian parser, Vedic OS kernels',
-    category: 'engines',
-    tag: 'Engines',
-    badgeColor: 'border-purple-500/40 text-purple-400 bg-purple-500/10',
-    claimStatus: 'BETA',
+    id: 'offline',
+    title: 'Nasven Offline Mobile Engine',
+    subtitle: '100% air-gapped Flutter/Dart Jyotish app',
+    category: 'offline',
+    tag: 'Offline Mobile',
+    badgeColor: 'border-sky-500/40 text-sky-400 bg-sky-500/10',
+    claimStatus: 'LIVE',
     description:
-      'The pure-TypeScript calculation engines powering every product above: ayanamsa-accurate ephemeris, a deterministic Paninian grammar parser, and Vedic OS muhurta/triguna kernels.',
+      'The complete Jyotish calculation engine on Android with zero network permission in release builds — local SQLite, encrypted backups, optional delta-sync with your Nasven account.',
     longDescription:
-      'One codebase, three runtimes: the same engines run in the VPS API, in Cloudflare Workers and inside the offline Android app (pure Dart port) — tested against BPHS invariants in CI. Public SDK packaging is still in beta; the engines themselves are in daily production use across all Nasven products.',
+      'Practice anywhere, even fully offline: the same deterministic ephemeris core (pure Dart port) computes kundli, panchang and dasha on-device against local SQLite. No account, no ads, no analytics. Optional encrypted backups and delta-sync with the web platform when a connection is available.',
     features: [
-      'Nava-Astro: Lahiri + 6 other ayanamsas, topocentric frames, BPHS-verified tables',
-      'Paninian parser: deterministic CFG parsing without catastrophic backtracking',
-      'Vedic OS kernels: muhurta (Choghadiya/Hora) and triguna psychometrics'
+      'Full chart suite offline — no INTERNET permission in release builds',
+      'Local SQLite client records with AES-256-GCM encrypted backup export',
+      'Optional delta-sync with Nasven account when connectivity returns'
     ],
     specs: [
-      { label: 'Algorithm base', value: 'Surya Siddhanta + Lahiri ayanamsa', status: 'LIVE' },
-      { label: 'Runtime', value: 'TypeScript (VPS + Workers) + Dart (offline app)', status: 'LIVE' },
-      { label: 'Public SDK', value: 'In packaging (BETA)', status: 'BETA' }
+      { label: 'Platform', value: 'Android (Flutter/Dart)', status: 'LIVE' },
+      { label: 'Storage', value: 'Local SQLite, encrypted backups', status: 'LIVE' },
+      { label: 'Network', value: 'None required (air-gapped)', status: 'LIVE' }
     ],
-    techStack: ['TypeScript', 'Astronomy Engine', 'Python (PDF worker)', 'Dart'],
-    metrics: 'Grounded on computed data, not guesses'
+    techStack: ['Flutter', 'Dart', 'SQLite'],
+    metrics: 'Live on Google Play (NASVEN Jyotish — Offline)',
+    url: 'https://play.google.com/store/apps/details?id=com.nasven.astrology.offline'
   }
 ];

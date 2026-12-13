@@ -31,9 +31,9 @@ export function ArchitectureSection() {
     status: ClaimStatus;
   }> = {
     edge: {
-      title: 'Distributed Serverless Runtimes (planned)',
-      subtitle: 'Our own zero-cold-start compute — not built yet',
-      description: 'Roadmap. Our own zero-overhead runtime does not exist yet. What runs today: every frontend is a Cloudflare Worker (OpenNext); the API and heavy worker run as Docker containers on our own Linux VPS in India behind Caddy and a Cloudflare Tunnel.',
+      title: 'Sovereign Architecture Overview',
+      subtitle: 'Private Beta — deployed stack today, own runtime on the roadmap',
+      description: 'Private Beta. What runs today: every frontend is a Cloudflare Worker (OpenNext); the API and heavy worker run as Docker containers on our own Linux VPS in India behind Caddy and a Cloudflare Tunnel. Our own scale-to-zero runtime is on the roadmap.',
       details: [
         'Today: frontends on Cloudflare Workers (OpenNext), API on our own VPS via Docker Compose',
         'Today: TLS termination and routing by Caddy on our own VPS; public traffic enters via Cloudflare Tunnel',

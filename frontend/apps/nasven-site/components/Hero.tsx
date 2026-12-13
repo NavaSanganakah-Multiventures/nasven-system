@@ -22,7 +22,7 @@ interface HeroProps {
   onExploreEcosystem: () => void;
 }
 
-export function Hero({ onOpenVision, onExploreEcosystem }: HeroProps) {
+export function Hero({ onOpenVision }: HeroProps) {
   // Rule 06 / Ranneeti report §4: no simulated telemetry on a public page.
   // Every entry below is a static, checkable fact and carries a LIVE/BETA/ROADMAP label.
   const edgeLocations = [
@@ -56,7 +56,7 @@ export function Hero({ onOpenVision, onExploreEcosystem }: HeroProps) {
             >
               <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
               <span className="text-xs sm:text-sm font-medium text-cyan-200">
-                A Visionary Enterprise in Modern Computing
+                AI-Native Deep-Tech & IKS Product Startup
               </span>
               <span className="text-slate-500 text-xs">•</span>
               <span className="text-xs text-slate-300 font-medium">
@@ -72,11 +72,10 @@ export function Hero({ onOpenVision, onExploreEcosystem }: HeroProps) {
               transition={{ duration: 0.6, delay: 0.1 }}
               className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-white leading-[1.12]"
             >
-              Engineering the Future of{' '}
+              Deterministic Vedic Computation Meets{' '}
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400">
-                Cloud & Edge
-              </span>{' '}
-              Computing.
+                Modern Generative AI
+              </span>
             </motion.h1>
 
             {/* Subheadline */}
@@ -87,9 +86,9 @@ export function Hero({ onOpenVision, onExploreEcosystem }: HeroProps) {
               transition={{ duration: 0.6, delay: 0.2 }}
               className="mt-6 text-base sm:text-lg md:text-xl text-slate-300 max-w-2xl mx-auto lg:mx-0 leading-relaxed font-normal"
             >
-              Building digital futures through innovation, intellect, and timeless insight. 
-              Nasven is the central computing hub orchestrating educational platforms, computational linguistics, 
-              real-time communications, and distributed cloud infrastructure.
+              Nasven builds sovereign computational infrastructure for Indian Knowledge Systems — ephemeris
+              engines, Paninian parsers and multilingual AI interfaces that never invent numbers:
+              deterministic mathematics first, language second.
             </motion.p>
 
             {/* CTA Action Buttons */}
@@ -99,15 +98,16 @@ export function Hero({ onOpenVision, onExploreEcosystem }: HeroProps) {
               transition={{ duration: 0.6, delay: 0.3 }}
               className="mt-8 sm:mt-10 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4"
             >
-              <button
+              <a
                 id="hero-primary-cta"
-                type="button"
-                onClick={onExploreEcosystem}
+                href="https://astrology.nasven.com"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 text-white font-semibold text-sm sm:text-base shadow-xl shadow-cyan-500/25 hover:shadow-cyan-400/40 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 group cursor-pointer"
               >
-                <span>Explore the Ecosystem</span>
+                <span>Launch Nasven Jyotish</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </button>
+              </a>
 
               <button
                 id="hero-secondary-cta"

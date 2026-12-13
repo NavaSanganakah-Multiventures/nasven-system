@@ -6,6 +6,7 @@ import { Hero } from '@/components/Hero';
 import { Ecosystem } from '@/components/Ecosystem';
 import { IdentitySection } from '@/components/IdentitySection';
 import { ArchitectureSection } from '@/components/ArchitectureSection';
+import { HybridArchitecture } from '@/components/HybridArchitecture';
 import { ContactSection } from '@/components/ContactSection';
 import { AboutFounder } from '@/components/AboutFounder';
 import { PricingSection } from '@/components/PricingSection';
@@ -59,6 +60,9 @@ export default function NasvenHomePage() {
 
         {/* Enterprise Architecture Deep Dive */}
         <ArchitectureSection />
+
+        {/* How our AI works — deterministic core, LLM rendering */}
+        <HybridArchitecture />
 
         {/* Engagements & Pricing */}
         <PricingSection />
