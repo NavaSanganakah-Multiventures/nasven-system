@@ -1,0 +1,37 @@
+name: Regen App Lockfiles (temporary)
+
+# TEMPORARY (security audit phase 5): regenerates per-app npm lockfiles on a
+# Linux runner FROM SCRATCH (existing lockfile deleted first — otherwise npm
+# merges with it and keeps missing other-platform optional binaries like
+# @next/swc-linux-x64-gnu / lightningcss-linux-x64-gnu). Deleted before merge.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  regen:
+    name: Regenerate ${{ matrix.app }} lockfile
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [account, astrology, nasven-site, yagya-ashram]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - name: Regenerate lockfile on Linux (from scratch)
+        working-directory: frontend/apps/${{ matrix.app }}
+        run: |
+          rm -f package-lock.json
+          npm install --package-lock-only --legacy-peer-deps --ignore-scripts --no-audit --no-fund
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lockfile-${{ matrix.app }}
+          path: frontend/apps/${{ matrix.app }}/package-lock.json
+          retention-days: 1
