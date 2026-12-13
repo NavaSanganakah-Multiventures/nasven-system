@@ -10,6 +10,7 @@ import { VpsPortsView } from '@/components/admin/views/vps-ports-view';
 import { HostingDomainsView } from '@/components/admin/views/hosting-domains-view';
 import { VerificationQueueView } from '@/components/admin/views/verification-queue-view';
 import { VedicOsView } from '@/components/admin/views/vedic-os-view';
+import { VartalekhManagementView } from '@/components/admin/views/vartalekh-management-view';
 import { IntegrationsView } from '@/components/admin/views/integrations-view';
 import { DisasterRecoveryView } from '@/components/admin/views/disaster-recovery-view';
 import { JobsTelemetryView } from '@/components/admin/views/jobs-telemetry-view';
@@ -92,6 +93,8 @@ export function AdminViewsRouter({
       );
     case 'vedic-os':
       return <VedicOsView token={token} />;
+    case 'vartalekh':
+      return <VartalekhManagementView token={token} />;
     case 'integrations':
       return <IntegrationsView token={token} />;
     case 'verification':

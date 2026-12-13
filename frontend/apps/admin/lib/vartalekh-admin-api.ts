@@ -1,0 +1,163 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * VartaLekh management client for the Superadmin Console.
+ *
+ * No new backend surface: every call reuses the existing module endpoints
+ * under /api/v1/vartalekh (routes.ts). Admin endpoints sit behind
+ * authMiddleware + the module superadmin guard (token isSuperAdmin claim
+ * AND users.is_superadmin in DB), which the admin OIDC access token
+ * satisfies exactly like the VartaLekh dashboard's own OIDC token does
+ * (same CryptoEngine.signAccessToken issuer family).
+ */
+
+import { adminFetch } from './admin-api';
+
+const BASE_URL = '/api/v1/vartalekh';
+
+export interface VartalekhStats {
+  posts: Array<{ status: string; count: number }>;
+  users: Array<{ role: string; count: number }>;
+  categories: number;
+  totalPosts: number;
+  totalUsers: number;
+  totalCategories: number;
+  pendingReviews: number;
+  pendingArtistApplications: number;
+}
+
+export interface VartalekhPostRow {
+  id: string;
+  title: string;
+  slug: string;
+  status: string;
+  author_name?: string;
+  author_handle?: string;
+  category_name?: string;
+  category_slug?: string;
+  published_at?: string | null;
+  updated_at?: string | null;
+  created_at?: string | null;
+  [key: string]: unknown;
+}
+
+export interface VartalekhCategory {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  [key: string]: unknown;
+}
+
+export interface VartalekhUser {
+  id: string;
+  name: string | null;
+  email: string;
+  username: string | null;
+  role: string;
+  is_superadmin: boolean;
+  is_verified: boolean;
+  created_at?: string | null;
+}
+
+export interface VartalekhSettings {
+  site_title: string | null;
+  site_description: string | null;
+  site_logo: string | null;
+  contact_email: string | null;
+  social_links: string | null;
+  [key: string]: unknown;
+}
+
+export interface VartalekhNavigationItem {
+  id: string;
+  label: string;
+  url: string;
+  priority: number;
+  location: string;
+  [key: string]: unknown;
+}
+
+export interface VartalekhLog {
+  id: string;
+  level: string;
+  context: string;
+  message: string;
+  created_at?: string | null;
+  [key: string]: unknown;
+}
+
+export interface VartalekhArtistApplication {
+  id: string;
+  user_id: string;
+  status: string;
+  name?: string | null;
+  email?: string | null;
+  username?: string | null;
+  created_at?: string | null;
+  [key: string]: unknown;
+}
+
+type AnyResult<T> = { success: boolean; status: number; data?: T; message?: string };
+
+async function call<T>(token: string, path: string, init: RequestInit = {}): Promise<AnyResult<T>> {
+  try {
+    const res = await adminFetch(`${BASE_URL}${path}`, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        ...(init.headers || {}),
+      },
+    });
+    const body = await res.json().catch(() => null);
+    if (!res.ok) {
+      return { success: false, status: res.status, message: body?.error || body?.message || `HTTP ${res.status}` };
+    }
+    return { success: true, status: res.status, data: body as T };
+  } catch (err) {
+    return { success: false, status: 0, message: err instanceof Error ? err.message : 'Network error' };
+  }
+}
+
+export const vartalekhAdminApi = {
+  getStats: (token: string) => call<VartalekhStats>(token, '/dashboard/stats'),
+
+  listPosts: (token: string, status?: string, q?: string) => {
+    const qs = new URLSearchParams();
+    if (status && status !== 'ALL') qs.set('status', status);
+    if (q) qs.set('q', q);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return call<VartalekhPostRow[]>(token, `/dashboard/posts${suffix}`);
+  },
+  updatePostStatus: (token: string, id: string, status: string) =>
+    call(token, `/dashboard/posts/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
+  fixPostSlug: (token: string, id: string) =>
+    call<{ newSlug: string }>(token, `/posts/${id}/ai-fix-slug`, { method: 'POST', body: JSON.stringify({}) }),
+
+  listCategories: (token: string) => call<VartalekhCategory[]>(token, '/categories'),
+  createCategory: (token: string, input: { name: string; slug?: string; description?: string | null }) =>
+    call(token, '/dashboard/categories', { method: 'POST', body: JSON.stringify(input) }),
+  deleteCategory: (token: string, id: string) =>
+    call(token, `/dashboard/categories/${id}`, { method: 'DELETE' }),
+
+  listUsers: (token: string, limit = 50, offset = 0) =>
+    call<VartalekhUser[]>(token, `/dashboard/users?limit=${limit}&offset=${offset}`),
+  updateUserRole: (token: string, id: string, role: string) =>
+    call(token, `/dashboard/users/${id}/role`, { method: 'PUT', body: JSON.stringify({ role }) }),
+
+  listArtistApplications: (token: string) => call<VartalekhArtistApplication[]>(token, '/dashboard/artist-applications'),
+  decideArtistApplication: (token: string, id: string, action: 'approve' | 'reject') =>
+    call(token, `/dashboard/artist-applications/${id}/${action}`, { method: 'POST', body: JSON.stringify({}) }),
+
+  getSettings: (token: string) => call<VartalekhSettings>(token, '/dashboard/settings'),
+  updateSettings: (token: string, input: Partial<VartalekhSettings>) =>
+    call(token, '/dashboard/settings', { method: 'PUT', body: JSON.stringify(input) }),
+
+  listNavigation: (token: string) => call<VartalekhNavigationItem[]>(token, '/navigation'),
+  createNavigationItem: (token: string, input: { label: string; url: string; priority?: number; location?: string }) =>
+    call(token, '/navigation', { method: 'POST', body: JSON.stringify(input) }),
+  deleteNavigationItem: (token: string, id: string) =>
+    call(token, `/navigation/${id}`, { method: 'DELETE' }),
+
+  listLogs: (token: string) => call<VartalekhLog[]>(token, '/dashboard/logs'),
+};
