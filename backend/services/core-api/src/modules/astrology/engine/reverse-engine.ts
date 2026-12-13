@@ -93,7 +93,16 @@ export function findDateFromCriteria(
   const endDate = new Date(Date.UTC(endYear + 1, 0, 1, 0, 0, 0));
   let currentDate = new Date(Date.UTC(startYear, 0, 1, 0, 0, 0));
 
+  // Hard wall-clock deadline (audit 2026-12-13): the scan is synchronous CPU
+  // work on the request path; without a bound one guest request could pin
+  // the event loop for minutes. Checked once per day-step (a single day's
+  // funnel scan is milliseconds), so legitimate short searches still finish.
+  const deadlineMs = Date.now() + 10_000;
+
   while (currentDate < endDate) {
+    if (Date.now() > deadlineMs) {
+      return { error: 'Search time limit exceeded. Narrow the year range and try again.' };
+    }
     const time = new AstroTime(currentDate);
     let dayMatch = true;
 

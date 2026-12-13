@@ -32,7 +32,7 @@ export class SystemController {
       });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'STATUS_FAILED', message: err.message } },
+        { success: false, error: { code: 'STATUS_FAILED', message: 'Failed to load system status' } },
         500
       );
     }
@@ -87,7 +87,7 @@ export class SystemController {
           success: false,
           error: {
             code: 'MIGRATION_EXECUTION_FAILED',
-            message: err.message,
+            message: 'Migration execution failed — see server logs',
           },
         },
         500
@@ -144,7 +144,7 @@ export class SystemController {
       });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'LIST_TENANTS_FAILED', message: err.message } },
+        { success: false, error: { code: 'LIST_TENANTS_FAILED', message: 'Failed to list tenants' } },
         500
       );
     }
@@ -200,7 +200,7 @@ export class SystemController {
       );
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'CREATE_TENANT_FAILED', message: err.message } },
+        { success: false, error: { code: 'CREATE_TENANT_FAILED', message: 'Failed to create tenant' } },
         400
       );
     }

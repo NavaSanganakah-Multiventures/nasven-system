@@ -10,6 +10,7 @@ import { SecurityAuditService } from './security-audit.service';
 import { extractClientContext } from '../../core/security/client-context';
 import { extractClientIp } from '../../core/security/ip-guard';
 import { clampLimit, clampOffset } from '../../core/http/pagination';
+import { verifySuperAdminDb } from '../../core/security/superadmin';
 
 export class SecuritySettingsController {
   public static async getOverview(c: Context) {
@@ -17,7 +18,8 @@ export class SecuritySettingsController {
       const user = c.get('user');
       if (!user) return c.json({ success: false, error: { message: 'Unauthorized' } }, 401);
 
-      const overview = await SecuritySettingsService.getSecurityOverview(user.userId, Boolean(user.isSuperAdmin));
+      const isDbSuperAdmin = user.isSuperAdmin ? await verifySuperAdminDb(user.userId) : false;
+      const overview = await SecuritySettingsService.getSecurityOverview(user.userId, isDbSuperAdmin);
       return c.json({ success: true, data: overview });
     } catch (err: any) {
       return c.json({ success: false, error: { message: err.message } }, 400);
@@ -35,10 +37,11 @@ export class SecuritySettingsController {
       const limit = clampLimit(c.req.query('limit'));
       const offset = clampOffset(c.req.query('offset'));
 
+      const isDbSuperAdmin = user.isSuperAdmin ? await verifySuperAdminDb(user.userId) : false;
       const logs = await SecurityAuditService.listLogs({
-        userId: user.isSuperAdmin ? undefined : user.userId,
-        email: user.isSuperAdmin ? undefined : user.email,
-        isSuperadmin: Boolean(user.isSuperAdmin),
+        userId: isDbSuperAdmin ? undefined : user.userId,
+        email: isDbSuperAdmin ? undefined : user.email,
+        isSuperadmin: isDbSuperAdmin,
         limit,
         offset,
       });
@@ -103,7 +106,7 @@ export class SecuritySettingsController {
     try {
       const user = c.get('user');
       if (!user) return c.json({ success: false, error: { message: 'Unauthorized' } }, 401);
-      if (!user.isSuperAdmin) {
+      if (!(user.isSuperAdmin && (await verifySuperAdminDb(user.userId)))) {
         return c.json({ success: false, error: { message: 'Superadmin privileges required' } }, 403);
       }
 
@@ -119,7 +122,7 @@ export class SecuritySettingsController {
     try {
       const user = c.get('user');
       if (!user) return c.json({ success: false, error: { message: 'Unauthorized' } }, 401);
-      if (!user.isSuperAdmin) {
+      if (!(user.isSuperAdmin && (await verifySuperAdminDb(user.userId)))) {
         return c.json({ success: false, error: { message: 'Superadmin privileges required' } }, 403);
       }
 
