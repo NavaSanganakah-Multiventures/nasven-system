@@ -14,6 +14,7 @@ import { TwoFactorService } from './two-factor.service';
 import { AdminAccessError } from './admin-access';
 import { extractClientContext } from '../../core/security/client-context';
 import { loginFailure, refreshFailure } from './auth.errors';
+import { appendAdminRefreshCookie } from '../../middlewares/sso-cookie.middleware';
 
 const ADMIN_DENIED = {
   code: 'ADMIN_ACCESS_DENIED',
@@ -23,7 +24,10 @@ const ADMIN_DENIED = {
 function refreshTokenFrom(c: Context, body: any): string | null {
   if (typeof body?.refreshToken === 'string' && body.refreshToken) return body.refreshToken;
   const cookie = c.req.header('cookie') || '';
-  const match = cookie.match(/nasven_refresh_token=([^;]+)/);
+  // Admin-console cookie first (host-only, path-scoped), legacy SSO cookie as
+  // transition fallback for browsers that still carry the old pair.
+  const match =
+    cookie.match(/nasven_admin_refresh_token=([^;]+)/) || cookie.match(/nasven_refresh_token=([^;]+)/);
   if (!match) return null;
   try {
     return decodeURIComponent(match[1].trim());
@@ -45,6 +49,7 @@ export class AdminAuthController {
         );
       }
       const result = await AuthService.login(email, password, extractClientContext(c), true);
+      appendAdminRefreshCookie(c, (result as any).tokens?.refreshToken);
       return c.json({ success: true, data: result });
     } catch (err: any) {
       if (err instanceof AdminAccessError) {
@@ -70,6 +75,7 @@ export class AdminAuthController {
         extractClientContext(c),
         true
       );
+      appendAdminRefreshCookie(c, result.tokens?.refreshToken);
       return c.json({ success: true, data: result });
     } catch (err: any) {
       if (err instanceof AdminAccessError) {
@@ -121,6 +127,7 @@ export class AdminAuthController {
         );
       }
       const result = await AuthService.refreshAccessToken(token, true);
+      appendAdminRefreshCookie(c, result.refreshToken);
       return c.json({ success: true, data: result });
     } catch (err: any) {
       if (err instanceof AdminAccessError) {

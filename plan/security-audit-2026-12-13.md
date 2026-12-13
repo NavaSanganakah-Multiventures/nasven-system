@@ -113,3 +113,17 @@ listed as **Needs Validation (NV)** without severity.
 - **Job dispatch policy**: jobType allowlist, OWNER/ADMIN gate for `PDF_INVOICE`/`BULK_IMPORT`/`OCR_EXTRACT`, 2 MB payload cap (`modules/jobs/jobs.policy.ts`); worker-callback media registration extracted to `jobs.callback.ts` (visibility still derived from storage-key zone).
 - **Upload MIME**: stored type now comes from magic-byte sniffing (`modules/storage/mime-sniff.ts`), never the client-declared type.
 - **`err.message` targeted fixes**: public payments plans/products, admin overview/sync catches, system controller, SMTP settings (GET/SAVE/TEST/DELETE), incoming-webhook ingestion, jobs controller — generic client messages + server-side logging. Remaining controller-wide sweep (~150 sites) stays phased in the table above.
+- **Login limiter calibration** (post-CI fix): IP spray backstop threshold is 25 failures/15 min (per-account stays 5) and a proven login clears both counters — the shared 5-strike IP key locked unrelated users behind one NAT (and broke the CI suite on 127.0.0.1).
+
+## Phase 3 fixes (worker / SSRF / backup)
+
+- **Authenticated report PDFs private by default**: worker writes to `private/astrology_reports/` unless the dispatch payload explicitly sets `isPublicReport: true` (guest share-link flow); reports controller now dispatches the full job payload (owner + flag) instead of bare report data; download-URL fallback respects `is_public`; callback uploader resolution honours `ownerUserId`.
+- **SSRF DNS-rebinding**: `assertSafeExternalUrlResolved` / `assertSafeExternalHostResolved` resolve the hostname and reject if any A/AAAA record is private/reserved — used by the webhook sender and tenant SMTP save/test. Webhook responses are stream-capped at 64 KB; guard-blocked deliveries are non-retryable.
+- **Worker bounds**: FastAPI interactive docs disabled; job execution bounded by a 2-slot semaphore; unknown jobTypes fail visibly instead of echoing payloads as success.
+- **r2-backup.sh**: dumps are AES-256-CBC encrypted (`BACKUP_PASSPHRASE`, fail-fast when unset) before R2 upload; plaintext upload removed.
+
+## Phase 4 fixes (admin cookie session + CSP headers)
+
+- **Admin refresh token → HttpOnly cookie**: dedicated host-only, `Path=/api/v1/admin/auth`-scoped `nasven_admin_refresh_token` cookie set on admin login/2FA/refresh and cleared on logout; admin refresh accepts body → admin cookie → legacy SSO cookie (transition). Public-portal SSO cookies untouched (admin isolation preserved by design).
+- **Admin frontend**: refresh token no longer persisted in localStorage (legacy copies migrated once via body fallback, then dropped); refresh goes through `/api/v1/admin/auth/refresh` with credentials. Access token remains short-lived (2h) in localStorage — memory-only access-token migration stays phased per app.
+- **CSP Report-Only** header added to account, admin, astrology, consult, vartalekh, nasven-site, yagya-ashram (navasanganakah already had one). Non-blocking by design; enforcing follows after violation review. Permissions-Policy added where missing (admin, account, nasven-site, yagya-ashram).

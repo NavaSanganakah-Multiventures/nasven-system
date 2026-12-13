@@ -18,29 +18,22 @@ export async function refreshAdminToken(): Promise<string | null> {
     try {
       if (typeof window === 'undefined') return null;
       const hadAccess = Boolean(localStorage.getItem('nasven_admin_token'));
-      const refreshToken = localStorage.getItem('nasven_admin_refresh_token');
-      if (!refreshToken) {
-        // Nothing can renew this session; do not leave the console looking
-        // signed in while every request is rejected.
-        if (hadAccess) markAdminSessionExpired();
-        setAdminSession(null, null);
-        return null;
-      }
-      const res = await fetch(`${BASE_URL}/oauth/token`, {
+      // Refresh token lives in the HttpOnly admin cookie (audit phase 2) —
+      // no localStorage read needed. A legacy localStorage refresh token from
+      // a pre-migration session is sent once as body fallback, then dropped
+      // (the response re-issues it as the HttpOnly cookie).
+      const legacyRefreshToken = localStorage.getItem('nasven_admin_refresh_token');
+      const res = await fetch(`${AUTH_BASE_URL}/refresh`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          grant_type: 'refresh_token',
-          client_id: 'nasven_admin_web',
-          refresh_token: refreshToken,
-        }),
+        body: JSON.stringify(legacyRefreshToken ? { refreshToken: legacyRefreshToken } : {}),
       });
       const data = await res.json().catch(() => null);
-      const newAccess = data?.access_token;
-      const newRefresh = data?.refresh_token || refreshToken;
+      const newAccess = data?.data?.accessToken;
       if (res.ok && newAccess) {
         localStorage.setItem('nasven_admin_token', newAccess);
-        if (newRefresh) localStorage.setItem('nasven_admin_refresh_token', newRefresh);
+        localStorage.removeItem('nasven_admin_refresh_token');
         window.dispatchEvent(new Event('nasven_admin_auth_event'));
         return newAccess;
       }
