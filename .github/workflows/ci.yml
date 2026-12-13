@@ -208,12 +208,17 @@ jobs:
           PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
           CI_ADMIN_PASSWORD: ${{ secrets.CI_ADMIN_PASSWORD }}
         run: |
-          psql -h 127.0.0.1 -U nasven_user -d nasven_db -v ON_ERROR_STOP=1 -v pass="$CI_ADMIN_PASSWORD" -c "
-            UPDATE users
-            SET password_hash = crypt(:'pass', gen_salt('bf', 12)),
-                is_verified = TRUE
-            WHERE email = 'dheetantra@nasven.com';
-          "
+          # Heredoc (not psql -v/-c): psql variable interpolation does not
+          # reliably apply inside -c strings. The password is generated
+          # base64url ([A-Za-z0-9_-] only), so shell expansion into the SQL
+          # literal cannot break out of the quotes.
+          cat > /tmp/ci-fixture.sql <<SQL
+          UPDATE users
+          SET password_hash = crypt('$CI_ADMIN_PASSWORD', gen_salt('bf', 12)),
+              is_verified = TRUE
+          WHERE email = 'dheetantra@nasven.com';
+          SQL
+          psql -h 127.0.0.1 -U nasven_user -d nasven_db -v ON_ERROR_STOP=1 -f /tmp/ci-fixture.sql
 
       - name: Start Ephemeral Core API Server
         env:
