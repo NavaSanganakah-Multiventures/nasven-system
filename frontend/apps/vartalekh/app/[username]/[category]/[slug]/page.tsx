@@ -31,6 +31,11 @@ async function fetchPostByIdOrSlug(idOrSlug: string) {
   }
 }
 
+/** Next hands us the raw first segment, which already carries the leading '@'. */
+function authorHandle(segment: string | undefined): string {
+  return String(segment ?? '').replace(/^@+/, '');
+}
+
 // Published article from the central vartalekh module
 // (GET /api/v1/vartalekh/posts/:idOrSlug). Canonical URL is
 // /@{author_handle}/{category_slug}/{slug} — the third route segment is the
@@ -40,7 +45,7 @@ async function getPostData(resolvedParams: any, searchParams: any) {
   const slugParam = resolvedParams.slug as string | undefined;
   const articleId = searchParams.a as string | undefined;
   const expectedSlug = articleId
-    ? `/@${resolvedParams.username}/${resolvedParams.category}/a?a=${articleId}`
+    ? `/@${authorHandle(resolvedParams.username)}/${resolvedParams.category}/a?a=${articleId}`
     : null;
 
   const candidates = [
@@ -97,7 +102,9 @@ export async function generateMetadata({ params, searchParams }: RouteParams): P
   }
 
   const description = (post.content || '').replace(/<[^>]*>/g, '').substring(0, 160) + '...';
-  const url = `${BASE_URL}/@${resolvedParams.username}/${resolvedParams.category}/${resolvedParams.slug}${resolvedSearchParams.a ? `?a=${resolvedSearchParams.a}` : ''}`;
+  // Canonical/OG URL always point at the post's own canonical path. Using the
+  // raw route segments produced a double '@' (`/@/@handle/...`).
+  const url = `${BASE_URL}${articleHref(post)}`;
 
   return {
     title: post.title,
@@ -148,7 +155,7 @@ export default async function ArticlePage({ params, searchParams }: RouteParams)
       return value;
     }
   };
-  const requested = `/@${safeDecode(resolvedParams.username)}/${safeDecode(
+  const requested = `/@${authorHandle(safeDecode(resolvedParams.username))}/${safeDecode(
     resolvedParams.category
   )}/${safeDecode(resolvedParams.slug)}`;
   // Compare paths only: a legacy `?a=` canonical keeps the very same path,
