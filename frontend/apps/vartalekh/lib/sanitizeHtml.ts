@@ -25,8 +25,10 @@ export function sanitizeHtml(html: string): string {
   if (!cachedPurifier) {
     // Lazy require so jsdom is never evaluated during SSR/bundling paths
     // that run on the server.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const mod = require('isomorphic-dompurify') as { default?: { sanitize: (h: string) => string }; sanitize?: (h: string) => string };
+    const mod = require('isomorphic-dompurify') as {
+      default?: { sanitize: (h: string) => string };
+      sanitize?: (h: string) => string;
+    };
     cachedPurifier = mod.default ?? (mod as { sanitize: (h: string) => string });
   }
   return cachedPurifier.sanitize(html);
