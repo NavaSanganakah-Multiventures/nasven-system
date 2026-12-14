@@ -57,6 +57,11 @@ jobs:
       - name: Enforce Frontend Topology (Workers only, never Pages)
         run: npx tsx backend/scripts/ci/check-frontend-topology.ts
 
+      - name: Validate scraper compose file
+        env:
+          CRAWL4AI_API_TOKEN: ci-compose-check
+        run: docker compose -f infrastructure/scraper/docker-compose.yml config -q
+
       - name: Portability Gate — node build
         run: npm run build:node
 

@@ -6,14 +6,19 @@
  * third-party/internal services live here, nowhere else in this module.
  */
 
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
+
+/** Internal scraper is "configured" only with BOTH base URL and token set. */
+export function scraperConfigured(): boolean {
+  return Boolean(env.CRAWL4AI_BASE_URL && env.CRAWL4AI_API_TOKEN);
+}
 
 /** Runs a queued scrape job against the internal Crawl4AI service when configured. */
 export async function runScrapeJob(job: Record<string, any>): Promise<void> {
   const base = env.CRAWL4AI_BASE_URL;
-  if (!base) {
+  if (!scraperConfigured()) {
     await db.query(
       `UPDATE scrape_jobs SET result_summary = $2 WHERE id = $1`,
       [job.id, JSON.stringify({ configured: false, note: 'Internal scraper not configured on server yet (job queued).' })]
@@ -34,7 +39,9 @@ export async function runScrapeJob(job: Record<string, any>): Promise<void> {
     const payload: any = await res.json().catch(() => null);
     const first = payload?.results?.[0];
     if (!res.ok || !first?.success) {
-      throw new Error(`Scraper responded ${res.status}${first?.error_message ? `: ${String(first.error_message).slice(0, 200)}` : ''}`);
+      // Sanitized: upstream error text may contain internal URLs/auth hints
+      // and must never be persisted or shown on the client portal.
+      throw new Error(`Scraper request failed (HTTP ${res.status})`);
     }
     const markdownLen =
       typeof first.markdown === 'string' ? first.markdown.length : (first.markdown?.raw?.length ?? 0);
@@ -52,37 +59,55 @@ export async function runScrapeJob(job: Record<string, any>): Promise<void> {
       [job.id, JSON.stringify(summary)]
     );
   } catch (err) {
+    const isTimeout = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+    const message = isTimeout ? 'Scraper timed out' : 'Scraper request failed';
     await db.query(
       `UPDATE scrape_jobs SET status = 'failed', error = $2, completed_at = CURRENT_TIMESTAMP WHERE id = $1`,
-      [job.id, (err instanceof Error ? err.message : String(err)).slice(0, 500)]
+      [job.id, message]
     );
   }
 }
 
-// --- GitHub OAuth state (stateless HMAC, 10-minute validity) ----------------
+// --- GitHub OAuth state (HMAC, 10-minute validity, one-time jti) ------------
+// Keyed by the GitHub OAuth client secret (a dedicated secret, not the JWT
+// secret). Each state carries a random jti consumed on first successful
+// verify; the consumed-set is in-process (single-instance VPS topology) and
+// pruned lazily. Multi-instance deployments should move this to Redis/DB.
 
-interface GithubStatePayload { orgId: string; projectId: string; userId: string; exp: number }
+interface GithubStatePayload { orgId: string; projectId: string; userId: string; exp: number; jti: string }
+
+const consumedStates = new Map<string, number>();
+
+function stateKey(): string {
+  return env.GITHUB_OAUTH_CLIENT_SECRET;
+}
 
 function signState(payload: GithubStatePayload): string {
   const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
-  const sig = createHmac('sha256', env.JWT_ACCESS_SECRET).update(body).digest('hex');
+  const sig = createHmac('sha256', stateKey()).update(body).digest('hex');
   return `${body}.${sig}`;
 }
 
 export function createGithubState(orgId: string, projectId: string, userId: string): string {
-  return signState({ orgId, projectId, userId, exp: Date.now() + 10 * 60_000 });
+  return signState({ orgId, projectId, userId, jti: randomUUID(), exp: Date.now() + 10 * 60_000 });
 }
 
 export function verifyGithubState(state: string): GithubStatePayload | null {
   const [body, sig] = state.split('.');
-  if (!body || !sig) return null;
-  const expected = createHmac('sha256', env.JWT_ACCESS_SECRET).update(body).digest('hex');
+  if (!body || !sig || !stateKey()) return null;
+  const expected = createHmac('sha256', stateKey()).update(body).digest('hex');
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   try {
     const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as GithubStatePayload;
-    return payload.exp > Date.now() ? payload : null;
+    if (payload.exp <= Date.now() || !payload.jti || consumedStates.has(payload.jti)) return null;
+    consumedStates.set(payload.jti, payload.exp);
+    if (consumedStates.size > 1000) {
+      const now = Date.now();
+      for (const [jti, exp] of consumedStates) if (exp <= now) consumedStates.delete(jti);
+    }
+    return payload;
   } catch {
     return null;
   }

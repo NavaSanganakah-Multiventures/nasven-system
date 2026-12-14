@@ -133,26 +133,20 @@ export interface GithubConnectionInput {
 }
 
 export async function upsertGithubConnection(input: GithubConnectionInput) {
-  const { rows: existing } = await db.query(
-    'SELECT id FROM client_github_connections WHERE org_id = $1 AND github_login = $2',
-    [input.orgId, input.githubLogin]
-  );
   const tokenEnc = input.accessToken ? CryptoEngine.encryptAes256Gcm(input.accessToken) : null;
-  if (existing[0]) {
-    const { rows } = await db.query(
-      `UPDATE client_github_connections
-       SET project_id = COALESCE($3, project_id), repo_full_name = COALESCE($4, repo_full_name),
-           access_token_encrypted = COALESCE($5, access_token_encrypted), scopes = COALESCE($6, scopes),
-           status = $7, last_sync_at = CURRENT_TIMESTAMP
-       WHERE id = $8 RETURNING id, org_id, project_id, github_login, repo_full_name, scopes, status, connected_at, last_sync_at`,
-      [input.orgId, input.githubLogin, input.projectId ?? null, input.repoFullName ?? null, tokenEnc, input.scopes ?? null, input.status, existing[0].id]
-    );
-    return rows[0];
-  }
+  // Single atomic upsert (no SELECT-then-write race). On conflict the
+  // connection keeps its original project_id: reconnecting the same GitHub
+  // login from a different project must not silently re-point it.
   const { rows } = await db.query(
     `INSERT INTO client_github_connections
        (org_id, project_id, github_login, repo_full_name, access_token_encrypted, scopes, status)
      VALUES ($1, $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (org_id, github_login) DO UPDATE SET
+       repo_full_name = COALESCE(EXCLUDED.repo_full_name, client_github_connections.repo_full_name),
+       access_token_encrypted = COALESCE(EXCLUDED.access_token_encrypted, client_github_connections.access_token_encrypted),
+       scopes = COALESCE(EXCLUDED.scopes, client_github_connections.scopes),
+       status = EXCLUDED.status,
+       last_sync_at = CURRENT_TIMESTAMP
      RETURNING id, org_id, project_id, github_login, repo_full_name, scopes, status, connected_at, last_sync_at`,
     [input.orgId, input.projectId ?? null, input.githubLogin, input.repoFullName ?? null, tokenEnc, input.scopes ?? null, input.status]
   );

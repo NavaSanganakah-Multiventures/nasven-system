@@ -7,7 +7,7 @@
  * connections, and run internal scrape jobs per client.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, Users, Github, Globe, Plus } from 'lucide-react';
 import {
   clientWorkAdminApi,
@@ -41,24 +41,39 @@ export function ClientsView({ token }: { token: string | null }) {
   const [ghRepo, setGhRepo] = useState('');
   const [scrapeUrl, setScrapeUrl] = useState('');
 
+  const latestDetailId = useRef<string | null>(null);
+
   const loadProjects = useCallback(async () => {
     if (!token) return;
     setLoading(true);
     setError('');
-    const res = await clientWorkAdminApi.listProjects(token);
-    if (res.success && res.data) setProjects(res.data.projects);
-    else setError(typeof res.error === 'object' ? (res.error?.message ?? 'Projects load failed') : 'Projects load failed');
-    setLoading(false);
+    try {
+      const res = await clientWorkAdminApi.listProjects(token);
+      if (res.success && res.data) setProjects(res.data.projects);
+      else setError(typeof res.error === 'object' ? (res.error?.message ?? 'Projects load failed') : 'Projects load failed');
+    } catch {
+      setError('Projects load failed (network)');
+    } finally {
+      setLoading(false);
+    }
   }, [token]);
 
   const loadDetail = useCallback(
     async (id: string) => {
       if (!token) return;
-      const res = await clientWorkAdminApi.getProject(token, id);
-      if (res.success && res.data) {
-        setDetail(res.data);
-        setScrapeUrl(res.data.project.website_url ?? '');
-        setGhRepo(res.data.project.github_repo ?? '');
+      latestDetailId.current = id;
+      try {
+        const res = await clientWorkAdminApi.getProject(token, id);
+        // Ignore stale responses: the user may have switched projects while
+        // this request was in flight — never render another project's data.
+        if (latestDetailId.current !== id) return;
+        if (res.success && res.data) {
+          setDetail(res.data);
+          setScrapeUrl(res.data.project.website_url ?? '');
+          setGhRepo(res.data.project.github_repo ?? '');
+        }
+      } catch {
+        if (latestDetailId.current === id) setError('Project details load failed (network)');
       }
     },
     [token]
@@ -90,16 +105,27 @@ export function ClientsView({ token }: { token: string | null }) {
     }
   };
 
+  const errText = (res: { error?: unknown }) =>
+    typeof res.error === 'object' && res.error !== null
+      ? ((res.error as { message?: string }).message ?? 'Request failed')
+      : 'Request failed';
+
   const changeStatus = async (status: string) => {
     if (!token || !selectedId) return;
-    await clientWorkAdminApi.patchProject(token, selectedId, { status });
+    try {
+      const res = await clientWorkAdminApi.patchProject(token, selectedId, { status });
+      if (!res.success) { setError(errText(res)); return; }
+    } catch { setError('Status update failed (network)'); return; }
     await loadProjects();
     await loadDetail(selectedId);
   };
 
   const submitEvent = async () => {
     if (!token || !selectedId || !eventTitle.trim()) return;
-    await clientWorkAdminApi.addEvent(token, selectedId, { title: eventTitle.trim(), detail: eventDetail.trim() || undefined });
+    try {
+      const res = await clientWorkAdminApi.addEvent(token, selectedId, { title: eventTitle.trim(), detail: eventDetail.trim() || undefined });
+      if (!res.success) { setError(errText(res)); return; }
+    } catch { setError('Event add failed (network)'); return; }
     setEventTitle('');
     setEventDetail('');
     await loadDetail(selectedId);
@@ -107,10 +133,13 @@ export function ClientsView({ token }: { token: string | null }) {
 
   const submitGithub = async () => {
     if (!token || !selectedId || !ghLogin.trim()) return;
-    await clientWorkAdminApi.recordGithub(token, selectedId, {
-      githubLogin: ghLogin.trim(),
-      repoFullName: ghRepo.trim() || undefined,
-    });
+    try {
+      const res = await clientWorkAdminApi.recordGithub(token, selectedId, {
+        githubLogin: ghLogin.trim(),
+        repoFullName: ghRepo.trim() || undefined,
+      });
+      if (!res.success) { setError(errText(res)); return; }
+    } catch { setError('GitHub record failed (network)'); return; }
     setGhLogin('');
     await loadDetail(selectedId);
   };
@@ -118,8 +147,15 @@ export function ClientsView({ token }: { token: string | null }) {
   const runScrape = async () => {
     if (!token || !selectedId) return;
     setLoading(true);
-    await clientWorkAdminApi.createScrapeJob(token, selectedId, scrapeUrl.trim() || undefined);
-    setLoading(false);
+    try {
+      const res = await clientWorkAdminApi.createScrapeJob(token, selectedId, scrapeUrl.trim() || undefined);
+      if (!res.success) { setError(errText(res)); return; }
+    } catch {
+      setError('Scrape job failed (network)');
+      return;
+    } finally {
+      setLoading(false);
+    }
     await loadDetail(selectedId);
   };
 

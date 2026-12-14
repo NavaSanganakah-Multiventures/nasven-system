@@ -4,6 +4,8 @@
  * Relative base: admin next.config rewrites /api/v1/* to the core API origin.
  */
 
+import { adminFetch } from '@/lib/admin-api';
+
 const BASE_URL = '/api/v1/client-work';
 
 export interface ClientProject {
@@ -58,10 +60,13 @@ interface Envelope<T> {
   error?: { code?: string; message?: string } | string;
 }
 
-async function callAdmin<T>(path: string, token: string, init?: RequestInit): Promise<Envelope<T>> {
-  const res = await fetch(`${BASE_URL}${path}`, {
+async function callAdmin<T>(path: string, _token: string, init?: RequestInit): Promise<Envelope<T>> {
+  // Go through adminFetch so the shared token-refresh path applies (the
+  // token prop is kept for call-site compatibility; adminFetch reads the
+  // stored admin token itself and refreshes on 401).
+  const res = await adminFetch(`${BASE_URL}${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(init?.headers ?? {}) },
+    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
   });
   return res.json().catch(() => ({ success: false, error: { message: `HTTP ${res.status}` } })) as Promise<Envelope<T>>;
 }

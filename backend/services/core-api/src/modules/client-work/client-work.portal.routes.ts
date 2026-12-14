@@ -22,7 +22,21 @@ import {
   githubConfigured,
   verifyGithubState,
 } from './client-work.integrations';
-import { fail, ok, requireProject, userOf } from './client-work.http';
+import { fail, ok, requireProject, toPortalProject, userOf } from './client-work.http';
+
+/** Only org owners/admins (or platform superadmins) may connect GitHub. */
+function canManageGithub(c: Context): boolean {
+  const u = userOf(c);
+  return Boolean(u.isSuperAdmin || u.role === 'OWNER' || u.role === 'ADMIN');
+}
+
+/** Portal-safe scrape jobs: raw internal error text never reaches clients. */
+function portalJobs(jobs: any[]) {
+  return jobs.map((j) => ({
+    ...j,
+    error: j.status === 'failed' ? 'Scan failed — our team has been notified' : null,
+  }));
+}
 
 export const clientWorkPortalRouter = new Hono();
 clientWorkPortalRouter.use('*', authMiddleware);
@@ -34,7 +48,8 @@ function portalOrg(c: Context): string | null {
 clientWorkPortalRouter.get('/projects', async (c) => {
   const orgId = portalOrg(c);
   if (!orgId) return ok(c, { projects: [] });
-  return ok(c, { projects: await listProjects(orgId) });
+  const projects = await listProjects(orgId);
+  return ok(c, { projects: projects.map(toPortalProject) });
 });
 
 clientWorkPortalRouter.get('/projects/:id', async (c) => {
@@ -47,12 +62,15 @@ clientWorkPortalRouter.get('/projects/:id', async (c) => {
     listGithubConnections(project.id, orgId),
     listScrapeJobs(project.id, orgId),
   ]);
-  return ok(c, { project, events, githubConnections: github, scrapeJobs });
+  return ok(c, { project: toPortalProject(project), events, githubConnections: github, scrapeJobs: portalJobs(scrapeJobs) });
 });
 
 clientWorkPortalRouter.get('/github/connect', async (c) => {
   if (!githubConfigured()) {
     return fail(c, 503, 'GITHUB_OAUTH_NOT_CONFIGURED', 'GitHub connect is not configured on the server yet');
+  }
+  if (!canManageGithub(c)) {
+    return fail(c, 403, 'FORBIDDEN_ROLE', 'Only organization owners/admins can connect GitHub');
   }
   const orgId = portalOrg(c);
   const projectId = c.req.query('projectId') ?? '';
@@ -75,9 +93,11 @@ clientWorkPortalRouter.get('/github/callback', async (c) => {
   const state = c.req.query('state') ?? '';
   const payload = verifyGithubState(state);
   const user = userOf(c);
-  if (!code || !payload || payload.userId !== user.userId || payload.orgId !== (user.orgId ?? '')) {
+  if (!code || !payload || payload.userId !== user.userId || payload.orgId !== (user.orgId ?? '') || !canManageGithub(c)) {
     return back('error');
   }
+  const project = await getProject(payload.projectId, payload.orgId);
+  if (!project) return back('error');
   try {
     const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
       method: 'POST',
@@ -91,13 +111,23 @@ clientWorkPortalRouter.get('/github/callback', async (c) => {
     });
     const tokenJson: any = await tokenRes.json().catch(() => null);
     if (!tokenJson?.access_token) return back('error');
+    // Require the granted scope to actually cover repo access.
+    const grantedScopes = String(tokenJson.scope ?? '').split(/[,\s]+/).filter(Boolean);
+    if (!grantedScopes.includes('repo')) return back('error');
     const userRes = await fetch('https://api.github.com/user', {
       headers: { Authorization: `Bearer ${tokenJson.access_token}`, Accept: 'application/vnd.github+json' },
       signal: AbortSignal.timeout(30_000),
     });
     const ghUser: any = await userRes.json().catch(() => null);
     if (!ghUser?.login) return back('error');
-    const project = await getProject(payload.projectId, payload.orgId);
+    // If the project names a repo, verify this token can actually read it.
+    if (project.github_repo) {
+      const repoRes = await fetch(`https://api.github.com/repos/${project.github_repo}`, {
+        headers: { Authorization: `Bearer ${tokenJson.access_token}`, Accept: 'application/vnd.github+json' },
+        signal: AbortSignal.timeout(30_000),
+      }).catch(() => null);
+      if (!repoRes?.ok) return back('error');
+    }
     await upsertGithubConnection({
       orgId: payload.orgId, projectId: payload.projectId, githubLogin: String(ghUser.login),
       repoFullName: project?.github_repo ?? null, accessToken: String(tokenJson.access_token),

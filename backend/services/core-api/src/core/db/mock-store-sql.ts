@@ -14,9 +14,15 @@
 export function applyGenericUpdate(target: Record<string, any>, sql: string, params: unknown[]): void {
   const setMatch = sql.match(/\bSET\b([\s\S]*?)\bWHERE\b/i);
   if (!setMatch) return;
-  for (const m of setMatch[1].matchAll(/(\w+)\s*=\s*\$(\d+)/g)) {
-    const val = params[Number(m[2]) - 1];
-    if (val !== undefined) target[m[1].toLowerCase()] = val;
+  // Plain `col = $n` assignments, plus `col = COALESCE($n, col)` which only
+  // overwrites when the parameter is non-null (EXCLUDED.* upsert shape is
+  // handled by the INSERT conflict path, not here).
+  for (const m of setMatch[1].matchAll(/(\w+)\s*=\s*(?:COALESCE\(\$(\d+)\s*,[^)]*\)|\$(\d+))/g)) {
+    const isCoalesce = m[2] !== undefined;
+    const val = params[Number(isCoalesce ? m[2] : m[3]) - 1];
+    if (val === undefined) continue;
+    if (isCoalesce && val === null) continue;
+    target[m[1].toLowerCase()] = val;
   }
 }
 

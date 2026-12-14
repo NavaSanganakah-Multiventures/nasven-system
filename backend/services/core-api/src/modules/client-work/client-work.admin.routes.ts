@@ -21,7 +21,9 @@ import {
   upsertGithubConnection,
 } from './client-work.service';
 import { runScrapeJob } from './client-work.integrations';
-import { ID_RE, fail, isHttpUrl, ok, requireProject, userOf } from './client-work.http';
+import { ID_RE, fail, normalizePublicHttpUrl, ok, requireProject, userOf } from './client-work.http';
+
+const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
 export const clientWorkAdminRouter = new Hono();
 clientWorkAdminRouter.use('*', authMiddleware, superAdminOnlyMiddleware());
@@ -38,17 +40,28 @@ clientWorkAdminRouter.post('/projects', async (c) => {
   const body = await c.req.json().catch(() => ({}));
   const { orgId, clientName, clientEmail, websiteUrl, githubRepo, notes } = body ?? {};
   if (!orgId || !ID_RE.test(String(orgId))) return fail(c, 400, 'ORG_ID_INVALID', 'A valid orgId is required');
-  if (!clientName || typeof clientName !== 'string' || !clientName.trim()) {
-    return fail(c, 400, 'CLIENT_NAME_REQUIRED', 'clientName is required');
+  if (!clientName || typeof clientName !== 'string' || !clientName.trim() || clientName.trim().length > 200) {
+    return fail(c, 400, 'CLIENT_NAME_REQUIRED', 'clientName is required (max 200 chars)');
   }
-  if (websiteUrl != null && String(websiteUrl).trim() && !isHttpUrl(String(websiteUrl))) {
-    return fail(c, 400, 'WEBSITE_URL_INVALID', 'websiteUrl must be an http(s) URL');
+  if (clientEmail != null && (typeof clientEmail !== 'string' || clientEmail.length > 255 || (clientEmail.trim() && !clientEmail.includes('@')))) {
+    return fail(c, 400, 'CLIENT_EMAIL_INVALID', 'clientEmail must be a valid email (max 255 chars)');
+  }
+  let websiteUrlNorm: string | null = null;
+  if (websiteUrl != null && String(websiteUrl).trim()) {
+    websiteUrlNorm = normalizePublicHttpUrl(String(websiteUrl));
+    if (!websiteUrlNorm) return fail(c, 400, 'WEBSITE_URL_INVALID', 'websiteUrl must be a public http(s) URL');
+  }
+  if (githubRepo != null && String(githubRepo).trim() && !REPO_RE.test(String(githubRepo).trim())) {
+    return fail(c, 400, 'GITHUB_REPO_INVALID', 'githubRepo must look like owner/repo');
+  }
+  if (notes != null && (typeof notes !== 'string' || notes.length > 5000)) {
+    return fail(c, 400, 'NOTES_TOO_LONG', 'notes max 5000 chars');
   }
   const org = await db.query('SELECT id FROM organizations WHERE id = $1', [orgId]);
   if (!org.rows[0]) return fail(c, 404, 'ORGANIZATION_NOT_FOUND', 'Organization not found');
   const project = await createProject({
     orgId, clientName: clientName.trim(), clientEmail: clientEmail ?? null,
-    websiteUrl: websiteUrl ?? null, githubRepo: githubRepo ?? null, notes: notes ?? null,
+    websiteUrl: websiteUrlNorm, githubRepo: githubRepo ?? null, notes: notes ?? null,
     createdBy: userOf(c).userId,
   });
   return ok(c, { project }, 201);
@@ -78,14 +91,28 @@ clientWorkAdminRouter.patch('/projects/:id', async (c) => {
   }
   if (body.client_name !== undefined) patch.client_name = body.client_name != null ? String(body.client_name) : null;
   if (body.website_url !== undefined) {
-    if (body.website_url != null && String(body.website_url).trim() && !isHttpUrl(String(body.website_url))) {
-      return fail(c, 400, 'WEBSITE_URL_INVALID', 'website_url must be an http(s) URL');
+    if (body.website_url != null && String(body.website_url).trim()) {
+      const norm = normalizePublicHttpUrl(String(body.website_url));
+      if (!norm) return fail(c, 400, 'WEBSITE_URL_INVALID', 'website_url must be a public http(s) URL');
+      patch.website_url = norm;
+    } else {
+      patch.website_url = null;
     }
-    patch.website_url = body.website_url != null ? String(body.website_url) : null;
   }
-  if (body.github_repo !== undefined) patch.github_repo = body.github_repo != null ? String(body.github_repo) : null;
-  if (body.notes !== undefined) patch.notes = body.notes != null ? String(body.notes) : null;
+  if (body.github_repo !== undefined) {
+    if (body.github_repo != null && String(body.github_repo).trim() && !REPO_RE.test(String(body.github_repo).trim())) {
+      return fail(c, 400, 'GITHUB_REPO_INVALID', 'github_repo must look like owner/repo');
+    }
+    patch.github_repo = body.github_repo != null ? String(body.github_repo) : null;
+  }
+  if (body.notes !== undefined) {
+    if (body.notes != null && (typeof body.notes !== 'string' || body.notes.length > 5000)) {
+      return fail(c, 400, 'NOTES_TOO_LONG', 'notes max 5000 chars');
+    }
+    patch.notes = body.notes != null ? String(body.notes) : null;
+  }
   const project = await updateProject(before.id, patch);
+  if (!project) return fail(c, 404, 'PROJECT_NOT_FOUND', 'Project not found');
   if (patch.status && patch.status !== before.status) {
     await addEvent({
       orgId: before.org_id, projectId: before.id, eventType: 'status',
@@ -99,8 +126,11 @@ clientWorkAdminRouter.post('/projects/:id/events', async (c) => {
   const project = await requireProject(c.req.param('id'));
   if (!project) return fail(c, 404, 'PROJECT_NOT_FOUND', 'Project not found');
   const body = await c.req.json().catch(() => ({}));
-  if (!body?.title || typeof body.title !== 'string' || !body.title.trim()) {
-    return fail(c, 400, 'TITLE_REQUIRED', 'title is required');
+  if (!body?.title || typeof body.title !== 'string' || !body.title.trim() || body.title.trim().length > 255) {
+    return fail(c, 400, 'TITLE_REQUIRED', 'title is required (max 255 chars)');
+  }
+  if (body.detail != null && (typeof body.detail !== 'string' || body.detail.length > 2000)) {
+    return fail(c, 400, 'DETAIL_TOO_LONG', 'detail max 2000 chars');
   }
   const event = await addEvent({
     orgId: project.org_id, projectId: project.id, eventType: body.eventType ?? 'note',
@@ -113,7 +143,12 @@ clientWorkAdminRouter.post('/projects/:id/github', async (c) => {
   const project = await requireProject(c.req.param('id'));
   if (!project) return fail(c, 404, 'PROJECT_NOT_FOUND', 'Project not found');
   const body = await c.req.json().catch(() => ({}));
-  if (!body?.githubLogin) return fail(c, 400, 'GITHUB_LOGIN_REQUIRED', 'githubLogin is required');
+  if (!body?.githubLogin || typeof body.githubLogin !== 'string' || !/^[A-Za-z0-9-]+$/.test(body.githubLogin) || body.githubLogin.length > 120) {
+    return fail(c, 400, 'GITHUB_LOGIN_REQUIRED', 'githubLogin must be a valid GitHub username');
+  }
+  if (body.repoFullName != null && String(body.repoFullName).trim() && !REPO_RE.test(String(body.repoFullName).trim())) {
+    return fail(c, 400, 'GITHUB_REPO_INVALID', 'repoFullName must look like owner/repo');
+  }
   const connection = await upsertGithubConnection({
     orgId: project.org_id, projectId: project.id, githubLogin: String(body.githubLogin),
     repoFullName: body.repoFullName ?? project.github_repo ?? null,
@@ -130,18 +165,19 @@ clientWorkAdminRouter.post('/projects/:id/scrape-jobs', async (c) => {
   const project = await requireProject(c.req.param('id'));
   if (!project) return fail(c, 404, 'PROJECT_NOT_FOUND', 'Project not found');
   const body = await c.req.json().catch(() => ({}));
-  const targetUrl = String(body?.targetUrl ?? project.website_url ?? '').trim();
-  if (!targetUrl || !isHttpUrl(targetUrl)) {
-    return fail(c, 400, 'TARGET_URL_INVALID', 'targetUrl (or project website_url) must be an http(s) URL');
+  const rawTarget = String(body?.targetUrl ?? project.website_url ?? '').trim();
+  const targetUrl = rawTarget ? normalizePublicHttpUrl(rawTarget) : null;
+  if (!targetUrl) {
+    return fail(c, 400, 'TARGET_URL_INVALID', 'targetUrl (or project website_url) must be a public http(s) URL');
   }
   const job = await createScrapeJob({ orgId: project.org_id, projectId: project.id, targetUrl, createdBy: userOf(c).userId });
-  // Run now when the internal scraper is configured; when it is not, the job
-  // stays 'queued' with an explanatory summary (never silently dropped).
-  await runScrapeJob(job);
-  const { rows } = await db.query('SELECT * FROM scrape_jobs WHERE id = $1', [job.id]);
   await addEvent({
     orgId: project.org_id, projectId: project.id, eventType: 'scrape_job',
-    title: `Scrape job ${rows[0]?.status ?? 'queued'}: ${targetUrl}`, actorUserId: userOf(c).userId,
+    title: `Scrape job queued: ${targetUrl}`, actorUserId: userOf(c).userId,
   });
-  return ok(c, { job: rows[0] ?? job }, 201);
+  // Fire-and-forget: runScrapeJob always settles the row (completed/failed).
+  // If the process dies mid-run a job can remain 'running' — visible in the
+  // admin list by its age; a stale-reaper is a Phase-3 queue concern.
+  void runScrapeJob(job).catch(() => undefined);
+  return ok(c, { job }, 201);
 });

@@ -54,8 +54,10 @@ export default function ClientPortalPage() {
   const [connectError, setConnectError] = useState('');
 
   const loadDetail = useCallback(async (id: string) => {
-    const { status, json } = await apiGet(`/api/v1/client-work/portal/projects/${id}`);
+    const { status, json } = await apiGet(`/api/v1/client-work/portal/projects/${encodeURIComponent(id)}`);
+    // Never keep showing the previous project's data after a failed load.
     if (status === 200 && json?.data) setDetail(json.data as Detail);
+    else setDetail(null);
   }, []);
 
   const load = useCallback(async () => {
@@ -80,6 +82,13 @@ export default function ClientPortalPage() {
     const gh = params.get('github');
     if (gh === 'connected') setBanner('✅ GitHub सफलतापूर्वक connect हो गया।');
     if (gh === 'error') setBanner('⚠️ GitHub connect पूरा नहीं हुआ — कृपया फिर प्रयास करें।');
+    if (gh) {
+      // Clear the spoofable result param so a refresh/share can't keep
+      // showing a state this page did not verify.
+      params.delete('github');
+      const qs = params.toString();
+      window.history.replaceState(null, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
+    }
     load();
   }, [load]);
 
