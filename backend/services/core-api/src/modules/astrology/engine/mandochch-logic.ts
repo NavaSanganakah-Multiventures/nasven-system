@@ -4,8 +4,8 @@
  * Ported from astrology-api reference: functions/utils/mandochchLogic.js
  */
 
-import { AstroTime, Equator, Ecliptic, Observer, Body } from 'astronomy-engine';
-import { parseISTtoUTC } from './astro-engine-core';
+import { AstroTime, Equator, Observer, Body } from 'astronomy-engine';
+import { getEclipticOfDate, parseISTtoUTC } from './astro-engine-core';
 
 const PLANET_BASELINES: Record<string, { avgDist: number; avgSpeed: number }> = {
   Sun: { avgDist: 1.0, avgSpeed: 0.9856 },
@@ -49,16 +49,14 @@ export function getPlanetary3DStates(istDateString: string): Record<string, Plan
   const results: Record<string, PlanetaryState> = {};
 
   for (const p of PLANETS) {
-    const eq = Equator(p.body, time, obs, true, true);
-    const ecl = Ecliptic(eq.vec);
-
-    const eqPrev = Equator(p.body, timePrev, obs, true, true);
-    const eclPrev = Ecliptic(eqPrev.vec);
+    const ecl = getEclipticOfDate(p.body, time, obs, 'topocentric');
+    const eclPrev = getEclipticOfDate(p.body, timePrev, obs, 'topocentric');
 
     let speed = ecl.elon - eclPrev.elon;
     if (speed < -180) speed += 360;
     if (speed > 180) speed -= 360;
 
+    const eq = Equator(p.body, time, obs, false, true);
     const distanceAU = Math.sqrt(eq.vec.x * eq.vec.x + eq.vec.y * eq.vec.y + eq.vec.z * eq.vec.z);
     const baseline = PLANET_BASELINES[p.id];
 

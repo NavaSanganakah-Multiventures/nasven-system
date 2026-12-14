@@ -4,8 +4,8 @@
  * Ported from astrology-api reference: functions/api/chart/svg.js
  */
 
-import { AstroTime, Observer, Equator, Ecliptic, Body } from 'astronomy-engine';
-import { localToUTC, normalizeAngle, toNirayana, getAyanamsaFromTime, getRahuSayana, getLagnaNirayanaFromTime } from './engine/astro-engine-core';
+import { AstroTime, Observer, Body } from 'astronomy-engine';
+import { localToUTC, normalizeAngle, toNirayana, getAyanamsaFromTime, getEclipticOfDate, getRahuSayana, getLagnaNirayanaFromTime } from './engine/astro-engine-core';
 import { getPlanetaryPositions } from './engine/astro-logic';
 import { calculateVarga } from './engine/varga-logic';
 import { drawNorthIndianChart, drawSouthIndianChart, BhavCell } from './engine/chart-svg';
@@ -81,8 +81,7 @@ function buildVargaBhavs(
   nirayanaLongitudes['Ascendant'] = { name: 'लग्न', lon: getLagnaNirayanaFromTime(astroTime, observer) };
 
   for (const body of V_BODIES) {
-    const eq = Equator(body.id, astroTime, observer, true, true);
-    const ecl = Ecliptic(eq.vec);
+    const ecl = getEclipticOfDate(body.id, astroTime, observer, 'topocentric');
     nirayanaLongitudes[body.key] = { name: body.name, lon: toNirayana(ecl.elon, ayanamsa) };
   }
 
