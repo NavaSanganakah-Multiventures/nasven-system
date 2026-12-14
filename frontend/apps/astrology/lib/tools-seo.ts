@@ -180,11 +180,15 @@ export function buildToolMetadata(slug: string): Metadata {
     ? `${hindiDate} (${weekdayHindi}) — ${entry.description}`
     : entry.description;
 
+  // absoluteTitle: title already contains 'NASVEN Jyotish' suffix via template
+  // for long titles; use absolute to keep rendered length <= 60 chars.
+  const renderedLen = title.length + ' | NASVEN Jyotish'.length;
   return buildPageMetadata({
     title,
     description,
     path: `/tools/${slug}`,
     keywords: entry.keywords,
+    absoluteTitle: renderedLen > 60,
   });
 }
 

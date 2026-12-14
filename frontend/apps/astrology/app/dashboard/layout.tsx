@@ -3,7 +3,7 @@ import { buildPageMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = {
   ...buildPageMetadata({
-    title: 'डैशबोर्ड — NASVEN Jyotish',
+    title: 'डैशबोर्ड',
     description: 'अपनी सहेजी गई कुंडलियाँ, योजना व उपयोग विवरण देखें।',
     path: '/dashboard',
   }),

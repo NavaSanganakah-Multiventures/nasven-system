@@ -16,7 +16,7 @@ export async function generateMetadata(
 
   const title = params.lang === 'hi'
     ? 'नवसंगणकः मल्टीवेंचर्स | संप्रभु गणनात्मक बुद्धिमत्ता'
-    : 'NavaSanganakah Multiventures | Sovereign Computational Intelligence';
+    : 'NavaSanganakah Multiventures | Sovereign Intelligence';
 
   const description = params.lang === 'hi'
     ? 'DPIIT मान्यता प्राप्त डीप-टेक स्टार्टअप — शून्य-भ्रम निर्धारणात्मक पार्सर और संप्रभु एआई अवसंरचना।'
