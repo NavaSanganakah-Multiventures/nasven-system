@@ -29,7 +29,7 @@ const ARTICLE_SYSTEM =
   'You are a professional content generation assistant. Write high-quality, engaging, and structured content based on the user prompt. Output only the requested JSON content.';
 
 export class VartalekhAiService {
-  static async hasRealProvider(): Promise<boolean> {
+  private static async hasRealProvider(): Promise<boolean> {
     try {
       const caps = await aiOrchestrator.getCapabilities();
       return caps.some((c) => c.state === 'AVAILABLE' && c.provider !== 'deterministic');
@@ -174,15 +174,16 @@ Article Content: ${input.content.substring(0, 3000)}`;
     const authorRes = await db.query('SELECT id FROM users WHERE id = $1', [input.author_id]);
     const authorError = integrationAuthorError(input.author_id, authorRes.rows.length > 0);
     if (authorError) return { ok: false, status: 400, message: authorError };
-    // Same onboarding ensure as controller create: imported author may
-    // have no vartalekh profile row yet (username NULL is fine).
-    await VartalekhProfileService.ensureProfile(input.author_id);
     // Explicit-but-invalid status is a caller bug -> 400 (P0-4). Silently
     // publishing on a typo'd status was the audit finding; absent status
     // keeps the documented immediate-Published integration contract.
+    // Validated BEFORE ensureProfile so a rejected request writes nothing.
     if (input.status !== undefined && !isValidPostStatus(input.status)) {
       return { ok: false, status: 400, message: 'Invalid status value' };
     }
+    // Same onboarding ensure as controller create: imported author may
+    // have no vartalekh profile row yet (username NULL is fine).
+    await VartalekhProfileService.ensureProfile(input.author_id);
     const requestedStatus = input.status ?? 'Published';
     const created = await VartalekhService.createPost(
       input.author_id,

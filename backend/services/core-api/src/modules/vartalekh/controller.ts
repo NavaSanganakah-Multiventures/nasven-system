@@ -6,7 +6,7 @@
  */
 
 import { Context } from 'hono';
-import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { fail } from './http-helpers';
 import { VartalekhService } from './service';
 import { VartalekhProfileService } from './profile.service';
 import { VartalekhSiteService } from './site.service';
@@ -14,9 +14,6 @@ import { VartalekhArtistService } from './artist.service';
 import { canManagePost, clampPagination, normalizeUsername, validateUsername } from './utils';
 import { broadcastVartalekhRealtime } from './realtime';
 import type { PostStatus } from './types';
-
-const fail = (c: Context, status: number, message: string) =>
-  c.json({ error: message }, status as ContentfulStatusCode);
 
 /**
  * Public read cache policy (Phase 1 perf). Published blog content changes
@@ -69,7 +66,9 @@ export class VartalekhController {
     const viewerId = c.get('user')?.userId ? String(c.get('user').userId) : null;
     const result = await VartalekhProfileService.getAuthor(c.req.param('id') ?? '', viewerId);
     if (!result) return fail(c, 404, 'Author not found');
-    c.header('Cache-Control', PUBLIC_CACHE);
+    // following_by_me is personalized when a viewer is known — only the
+    // anonymous (fully public) author payload may be shared-cached.
+    if (!viewerId) c.header('Cache-Control', PUBLIC_CACHE);
     return c.json(result);
   }
 
@@ -111,7 +110,7 @@ export class VartalekhController {
   private static async authorizePostAction(
     c: Context,
     id: string
-  ): Promise<{ author_id: string; status: PostStatus } | Response> {
+  ): Promise<{ current: { author_id: string; status: PostStatus }; isAdmin: boolean } | Response> {
     const user = c.get('user');
     const current = await VartalekhService.getPostAuthorAndStatus(id);
     if (!current) {
@@ -121,15 +120,15 @@ export class VartalekhController {
     if (!canManagePost({ userId: String(user.userId), isSuperAdminVerified: isAdmin }, current.author_id)) {
       return fail(c, 403, 'Forbidden') as unknown as Response;
     }
-    return current;
+    return { current, isAdmin };
   }
 
   static async updatePost(c: Context) {
     const id = c.req.param('id') ?? '';
-    const current = await VartalekhController.authorizePostAction(c, id);
-    if (current instanceof Response) return current;
+    const gate = await VartalekhController.authorizePostAction(c, id);
+    if (gate instanceof Response) return gate;
+    const { current, isAdmin } = gate;
     const user = c.get('user');
-    const isAdmin = await VartalekhService.resolveSuperAdmin(user);
     const body = await c.req.json().catch(() => null);
     if (!body) return fail(c, 400, 'Invalid JSON payload');
     const result = await VartalekhService.updatePost(id, body, current, isAdmin, String(user.userId));
@@ -144,8 +143,8 @@ export class VartalekhController {
 
   static async deletePost(c: Context) {
     const id = c.req.param('id') ?? '';
-    const current = await VartalekhController.authorizePostAction(c, id);
-    if (current instanceof Response) return current;
+    const gate = await VartalekhController.authorizePostAction(c, id);
+    if (gate instanceof Response) return gate;
     await VartalekhService.deletePost(id);
     await VartalekhService.logSystem('info', 'vartalekh.posts', `post.deleted:${id}`);
     broadcastVartalekhRealtime({ type: 'post.deleted', postId: id });

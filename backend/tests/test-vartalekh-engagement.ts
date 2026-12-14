@@ -218,7 +218,6 @@ async function run() {
   const detail2Body = await detail2.json();
   // Mock joins do not merge tag slug/name fields (documented caveat); the
   // sync itself is proven by the two linked rows + PG-shaped query in code.
-  const tagSlugs = Array.isArray(detail2Body.tags) ? detail2Body.tags.map((t: { slug: string }) => t.slug) : [];
   assert(detail2.status === 200 && Array.isArray(detail2Body.tags) && detail2Body.tags.length === 2, 'detail carries synced tags (mock join caveat on fields)', JSON.stringify(detail2Body.tags));
   const tagList = await app.request(`${base}/tags`);
   assert(tagList.status === 200 && Array.isArray(await tagList.json()), 'GET /tags → 200 array');

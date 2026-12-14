@@ -12,7 +12,7 @@ import { promoteDueScheduledPosts } from './scheduled';
 import { tagsForPosts } from './tags.service';
 import type { VartalekhPostRow } from './types';
 
-export interface DashboardPostsOpts {
+interface DashboardPostsOpts {
   userId: string;
   isAdmin: boolean;
   status?: string | null;

@@ -148,10 +148,3 @@ export interface NavigationInput {
   position?: number | string;
   location?: string;
 }
-
-export interface PublicPostFilters {
-  categorySlug?: string | null;
-  search?: string | null;
-  page: number;
-  limit: number;
-}

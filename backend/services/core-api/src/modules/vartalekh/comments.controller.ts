@@ -4,16 +4,13 @@
  */
 
 import { Context } from 'hono';
-import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { fail } from './http-helpers';
 import {
   COMMENT_STATUSES, createComment, deleteComment, listDashboardComments,
   listPublicComments, moderateComment, type CommentStatus,
 } from './comments.service';
 import { VartalekhService } from './service';
 import { clampPagination } from './utils';
-
-const fail = (c: Context, status: number, message: string) =>
-  c.json({ error: message }, status as ContentfulStatusCode);
 
 /** GET /posts/:id/comments — approved only, oldest first (raw array). */
 export async function listPostComments(c: Context) {

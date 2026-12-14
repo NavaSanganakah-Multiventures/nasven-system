@@ -5,12 +5,9 @@
  */
 
 import { db } from '../../core/db/pool';
-import type { VartalekhAuthorProfileRow, VartalekhPostRow } from './types';
-import { POST_LIST_SELECT } from './queries';
+import type { VartalekhAuthorProfileRow } from './types';
 import { VartalekhService, type ServiceResult } from './service';
-import { isUuidLike } from './utils';
 import { sanitizePlainText } from './sanitize';
-import { getFollowState, likeCountsForPosts } from './engagement.service';
 import { getAuthor as fetchAuthor } from './author-public.service';
 
 export type ProfileMerged = {
@@ -93,10 +90,18 @@ export class VartalekhProfileService {
     if (sets.length) {
       sets.push('updated_at = CURRENT_TIMESTAMP');
       params.push(userId);
-      await db.query(
-        `UPDATE vartalekh_author_profiles SET ${sets.join(', ')} WHERE user_id = $${params.length}`,
-        params
-      );
+      try {
+        await db.query(
+          `UPDATE vartalekh_author_profiles SET ${sets.join(', ')} WHERE user_id = $${params.length}`,
+          params
+        );
+      } catch (err) {
+        // Username race lost between clash check and UPDATE: honest 409.
+        if ((err as { code?: string })?.code === '23505') {
+          return { ok: false, status: 409, message: 'Username already taken' };
+        }
+        throw err;
+      }
     }
     const fresh = await VartalekhProfileService.getProfileMerged(userId);
     return fresh ? { ok: true, data: fresh } : { ok: false, status: 404, message: 'User not found' };
@@ -167,14 +172,29 @@ export class VartalekhProfileService {
     if (sets.length) {
       sets.push('updated_at = CURRENT_TIMESTAMP');
       params.push(userId);
-      await db.query(`UPDATE users SET ${sets.join(', ')} WHERE id = $${params.length}`, params);
+      try {
+        await db.query(`UPDATE users SET ${sets.join(', ')} WHERE id = $${params.length}`, params);
+      } catch (err) {
+        // Email race lost between clash check and UPDATE: honest 409.
+        if ((err as { code?: string })?.code === '23505') {
+          return { ok: false, status: 409, message: 'Email already in use' };
+        }
+        throw err;
+      }
     }
     if (input.username !== undefined) {
       await VartalekhProfileService.ensureProfile(userId);
-      await db.query(
-        'UPDATE vartalekh_author_profiles SET username = $1, updated_at = CURRENT_TIMESTAMP WHERE user_id = $2',
-        [input.username, userId]
-      );
+      try {
+        await db.query(
+          'UPDATE vartalekh_author_profiles SET username = $1, updated_at = CURRENT_TIMESTAMP WHERE user_id = $2',
+          [input.username, userId]
+        );
+      } catch (err) {
+        if ((err as { code?: string })?.code === '23505') {
+          return { ok: false, status: 409, message: 'Username already taken' };
+        }
+        throw err;
+      }
     }
     await VartalekhService.logSystem('info', 'vartalekh.users', `user.updated:${userId}`);
     const freshUser = (await VartalekhProfileService.getUserMinimal(userId)) ?? currentUser;

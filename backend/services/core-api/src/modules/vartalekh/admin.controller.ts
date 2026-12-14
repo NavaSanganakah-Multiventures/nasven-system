@@ -5,7 +5,7 @@
  */
 
 import { Context } from 'hono';
-import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { fail } from './http-helpers';
 import { VartalekhAdminService } from './admin.service';
 import { VartalekhArtistService } from './artist.service';
 import { VartalekhProfileService } from './profile.service';
@@ -22,9 +22,6 @@ import {
 import { broadcastVartalekhRealtime } from './realtime';
 import { isSafePublicUrl } from './validation';
 import type { SettingsInput } from './types';
-
-const fail = (c: Context, status: number, message: string) =>
-  c.json({ error: message }, status as ContentfulStatusCode);
 
 export class VartalekhAdminController {
   static async getStats(c: Context) {

@@ -5,24 +5,17 @@
  */
 
 import { Context } from 'hono';
-import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { clientIpKey, fail } from './http-helpers';
 import {
-  REACTION_KINDS, getFollowState, listBookmarks, recordPostView,
+  REACTION_KINDS, listBookmarks, recordPostView,
   resolveAuthorUserId, setBookmark, setFollow, toggleReaction,
 } from './engagement.service';
 import { clampPagination } from './utils';
 
-const fail = (c: Context, status: number, message: string) =>
-  c.json({ error: message }, status as ContentfulStatusCode);
-
 export class VartalekhEngagementController {
   /** POST /posts/:id/view — public beacon; increments only for live posts. */
   static async recordView(c: Context) {
-    const ip =
-      c.req.header('CF-Connecting-IP')?.trim() ||
-      (c.req.header('x-forwarded-for') || '').split(',')[0]?.trim() ||
-      'unknown';
-    const viewerKey = `${ip}|${c.req.header('user-agent') || ''}`;
+    const viewerKey = `${clientIpKey(c)}|${c.req.header('user-agent') || ''}`;
     const result = await recordPostView(c.req.param('id') ?? '', viewerKey);
     return c.json({ ok: true, recorded: result.recorded, view_count: result.view_count });
   }
@@ -76,10 +69,5 @@ export class VartalekhEngagementController {
     const result = await setFollow(String(user.userId), followeeId, following);
     if (!result.ok || !result.data) return fail(c, result.status ?? 400, result.message || 'Could not update follow');
     return c.json(result.data);
-  }
-
-  /** Shared follow-state reader for author payloads. */
-  static async followState(followeeId: string, viewerId: string | null) {
-    return getFollowState(followeeId, viewerId);
   }
 }
