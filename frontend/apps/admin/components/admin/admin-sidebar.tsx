@@ -18,6 +18,7 @@ import {
   Cpu,
   ShieldCheck,
   Newspaper,
+  Users,
 } from 'lucide-react';
 
 interface AdminSidebarProps {
@@ -31,6 +32,7 @@ export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {
     { id: 'vedic-os', label: 'वैदिक V-OS Engine', icon: Sparkles },
     { id: 'vartalekh', label: 'VartaLekh प्रबंधन', icon: Newspaper },
     { id: 'tenants', label: 'Tenant Organizations', icon: Building2 },
+    { id: 'clients', label: 'Client Projects', icon: Users },
     { id: 'disaster-recovery', label: 'Disaster Recovery', icon: HardDriveDownload },
     { id: 'jobs-telemetry', label: 'Heavy-Worker Queue', icon: Cpu },
     { id: 'integrations', label: 'Custom Integrations', icon: Key },
