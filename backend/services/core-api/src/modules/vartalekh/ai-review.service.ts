@@ -19,6 +19,7 @@ import { reviewPendingPost } from './pending-review.service';
 import { sanitizePlainText } from './sanitize';
 import { parseJsonObject } from './utils';
 import { broadcastVartalekhRealtime } from './realtime';
+import { planPostReview, POST_REVIEW_THROTTLE_MS } from './review-throttle';
 
 export type AiReviewKind = 'post' | 'comment' | 'pending_edit';
 export type AiReviewVerdict = 'approve' | 'review';
@@ -89,6 +90,12 @@ async function logOutcome(kind: AiReviewKind, targetId: string, outcome: AiRevie
  * the author sees exactly what to fix and resubmission re-triggers review.
  */
 const postReviewThrottle = new Map<string, number>();
+// A resubmission inside the throttle window used to be dropped outright,
+// leaving the post stuck in 'Pending Review' with no AI pass (and no cron
+// to catch it later). Coalesce instead: remember the latest version and run
+// one trailing review when the window closes.
+const deferredPostReviews = new Map<string, { title: string; contentHtml: string; expectedUpdatedAt?: string }>();
+const deferredPostReviewTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 export function schedulePostAutoReview(
   postId: string,
@@ -98,7 +105,24 @@ export function schedulePostAutoReview(
 ): void {
   // Autosave bursts must not spawn an AI call per keystroke-debounce.
   const now = Date.now();
-  if (now - (postReviewThrottle.get(postId) ?? 0) < 60_000) return;
+  const last = postReviewThrottle.get(postId) ?? 0;
+  if (planPostReview(now, last) === 'defer') {
+    const wait = Math.max(0, last + POST_REVIEW_THROTTLE_MS - now);
+    deferredPostReviews.set(postId, { title, contentHtml, expectedUpdatedAt });
+    if (!deferredPostReviewTimers.has(postId)) {
+      const timer = setTimeout(() => {
+        deferredPostReviewTimers.delete(postId);
+        const latest = deferredPostReviews.get(postId);
+        deferredPostReviews.delete(postId);
+        postReviewThrottle.delete(postId);
+        if (latest) schedulePostAutoReview(postId, latest.title, latest.contentHtml, latest.expectedUpdatedAt);
+      }, wait);
+      // Never keep the process (or a test run) alive for a throttle timer.
+      (timer as { unref?: () => void }).unref?.();
+      deferredPostReviewTimers.set(postId, timer);
+    }
+    return;
+  }
   if (postReviewThrottle.size > 10000) postReviewThrottle.clear();
   postReviewThrottle.set(postId, now);
   void (async () => {

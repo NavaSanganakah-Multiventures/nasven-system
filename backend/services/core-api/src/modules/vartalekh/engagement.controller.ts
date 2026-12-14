@@ -7,9 +7,10 @@
 import { Context } from 'hono';
 import { clientIpKey, fail } from './http-helpers';
 import {
-  REACTION_KINDS, listBookmarks, recordPostView,
-  resolveAuthorUserId, setBookmark, setFollow, toggleReaction,
+  REACTION_KINDS, recordPostView,
+  resolveAuthorUserId, setFollow, toggleReaction,
 } from './engagement.service';
+import { listBookmarks, setBookmark } from './bookmarks.service';
 import { clampPagination } from './utils';
 
 export class VartalekhEngagementController {

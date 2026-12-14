@@ -139,6 +139,48 @@ async function run() {
   const bookmarksBody = await bookmarks.json();
   assert(bookmarks.status === 200 && Array.isArray(bookmarksBody), 'GET /bookmarks → 200 array');
 
+  // ---- engagement visibility gate (draft/private posts) ----
+  // Regression: any authenticated user who learned a non-public post id could
+  // like/bookmark it and then read its title/excerpt from /bookmarks.
+  const privCreate = await app.request(`${base}/posts`, {
+    method: 'POST',
+    headers: { ...JSON_HEADERS, ...adminAuth },
+    body: JSON.stringify({
+      title: 'Private Secret Draft',
+      content: '<p>confidential draft body</p>',
+      category_id: CAT_ID,
+      visibility: 'private',
+    }),
+  });
+  const privBody = await privCreate.json();
+  assert(privCreate.status === 201 && Boolean(privBody.id), 'setup: private post created', JSON.stringify(privBody));
+  const privId = String(privBody.id);
+
+  const privBookmark = await app.request(`${base}/posts/${privId}/bookmark`, { method: 'POST', headers: readerAuth });
+  assert(privBookmark.status === 404, 'reader cannot bookmark another author\'s private post → 404', String(privBookmark.status));
+  const privLike = await app.request(`${base}/posts/${privId}/reactions`, {
+    method: 'POST',
+    headers: { ...JSON_HEADERS, ...readerAuth },
+    body: JSON.stringify({ kind: 'like' }),
+  });
+  assert(privLike.status === 404, 'reader cannot like another author\'s private post → 404', String(privLike.status));
+
+  // A bookmark made while the post was public must stop rendering once the
+  // post goes private (simulated with a direct row: the write gate is closed).
+  await db.query(
+    'INSERT INTO vartalekh_post_bookmarks (post_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+    [privId, reader.userId]
+  );
+  const bookmarksAfter = await app.request(`${base}/bookmarks`, { headers: readerAuth });
+  const bookmarksAfterBody = (await bookmarksAfter.json()) as Array<Record<string, unknown>>;
+  assert(
+    bookmarksAfter.status === 200 &&
+      Array.isArray(bookmarksAfterBody) &&
+      !bookmarksAfterBody.some((p) => String(p.id ?? '') === privId),
+    'GET /bookmarks hides a post that is no longer public',
+    JSON.stringify((bookmarksAfterBody ?? []).map((p) => p.id))
+  );
+
   // ---- follows ----
   // Mock user ids are not UUIDs, so (like the real frontend can) address the
   // author by username: set one via the profile endpoint first. A post
