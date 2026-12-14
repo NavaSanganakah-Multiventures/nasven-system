@@ -8,6 +8,7 @@
  */
 
 import type { AiProviderAdapter, AiProviderName } from './adapters/ai.interface';
+import { integrations } from '../../core/config/env.integrations';
 
 export type AiCapabilityState = 'AVAILABLE' | 'NOT_CONFIGURED' | 'COMING_SOON' | 'UNAVAILABLE';
 
@@ -20,14 +21,13 @@ export interface AiCapability {
   note: string;
 }
 
-const isLocalEnabled = (): boolean =>
-  String(process.env.LOCAL_AI_ENABLED || '').toLowerCase() === 'true';
+const isLocalEnabled = (): boolean => integrations.localAiEnabled();
 
-const localModel = (): string => process.env.LOCAL_AI_MODEL || 'qwen2.5:7b-instruct';
+const localModel = (): string => integrations.localAiModel() || 'qwen2.5:7b-instruct';
 
 const describeLocal = async (adapter?: AiProviderAdapter): Promise<AiCapability> => {
   const enabled = isLocalEnabled();
-  const baseUrl = String(process.env.LOCAL_AI_BASE_URL || '');
+  const baseUrl = integrations.localAiBaseUrl();
   const reachable = adapter ? await adapter.isAvailable().catch(() => false) : false;
 
   if (reachable) {
