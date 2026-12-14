@@ -253,6 +253,27 @@ async function run() {
   const submitPublishBody = await submitPublish.json();
   assert(submitPublish.status === 201 && submitPublishBody.status === 'Pending Review', 'author publish submit stays Pending Review without a real AI verdict', JSON.stringify(submitPublishBody));
 
+  // Draft -> explicit Publish submit also enters AI review (Pending Review
+  // in the no-provider mock env; fail-safe means it never flips further).
+  const draftSubmit = await app.request(`${base}/posts`, {
+    method: 'POST',
+    headers: { ...JSON_HEADERS, ...authorAuth },
+    body: JSON.stringify({ title: 'Draft Then Publish', content: '<p>x</p>', category_id: CAT_ID, status: 'Draft' }),
+  });
+  const draftSubmitBody = await draftSubmit.json();
+  assert(draftSubmit.status === 201 && draftSubmitBody.status === 'Draft', 'setup: draft post created');
+  const publishDraft = await app.request(`${base}/posts/${String(draftSubmitBody.id)}`, {
+    method: 'PUT',
+    headers: { ...JSON_HEADERS, ...authorAuth },
+    body: JSON.stringify({ status: 'Published' }),
+  });
+  const publishDraftBody = await publishDraft.json();
+  assert(
+    publishDraft.status === 200 && publishDraftBody.post?.status === 'Pending Review',
+    'Draft -> Publish submit lands in Pending Review (AI review queue entry)',
+    JSON.stringify(publishDraftBody)
+  );
+
   // ---- preview tokens ----
   const draft = await app.request(`${base}/posts`, {
     method: 'POST',

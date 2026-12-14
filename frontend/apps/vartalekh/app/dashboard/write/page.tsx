@@ -174,7 +174,10 @@ function WriteDashboardClient() {
             setSeoScore(post.seo_score || 0);
             setTagsInput(tagsToInputValue(post.tags));
             setTagsDirty(false);
-            if (post.status === 'Needs Clarification') setClarificationReason(post.ai_review_reason || 'समीक्षा में कमी मिली है।');
+            if (post.status === 'Needs Clarification') {
+              setClarificationReason(post.ai_review_reason || 'समीक्षा में कमी मिली है।');
+              setPublishAction('submit');
+            }
             if (post.status === 'Scheduled' && post.scheduled_at) {
               setPublishAction('scheduled');
               setScheduledAt(toLocalDateTimeValue(post.scheduled_at));
