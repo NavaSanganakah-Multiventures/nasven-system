@@ -180,14 +180,18 @@ export function buildToolMetadata(slug: string): Metadata {
     ? `${hindiDate} (${weekdayHindi}) — ${entry.description}`
     : entry.description;
 
-  // Registry titles are kept short; absoluteTitle stops the root template
-  // suffix ("| NASVEN Jyotish") from pushing the rendered <title> long.
+  // Keep the brand suffix for titles that fit with it; drop it (absolute)
+  // only when title + suffix would exceed 60 graphemes. Grapheme counting
+  // (not .length) keeps Devanagari combining marks from inflating the count.
+  const graphemeCount = (s: string) =>
+    [...new Intl.Segmenter('hi', { granularity: 'grapheme' }).segment(s)].length;
+  const absoluteTitle = graphemeCount(title) + graphemeCount(' | NASVEN Jyotish') > 60;
   return buildPageMetadata({
     title,
     description,
     path: `/tools/${slug}`,
     keywords: entry.keywords,
-    absoluteTitle: true,
+    absoluteTitle,
   });
 }
 
