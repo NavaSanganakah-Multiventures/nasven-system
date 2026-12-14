@@ -32,6 +32,11 @@ export async function recoverStuckPostReviews(): Promise<void> {
   if (now - lastSweepMs < SWEEP_INTERVAL_MS) return;
   lastSweepMs = now;
   try {
+    // A Pending Review post holds no schedule (authors cannot self-schedule).
+    // Legacy rows kept the requested future time, which blocked approval.
+    await db.query(
+      "UPDATE vartalekh_posts SET scheduled_at = NULL WHERE status = 'Pending Review' AND scheduled_at IS NOT NULL"
+    );
     const res = await db.query(
       `SELECT id, title, content FROM vartalekh_posts
        WHERE status = 'Pending Review' AND scheduled_at IS NULL
