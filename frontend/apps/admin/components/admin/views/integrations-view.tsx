@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Key, Webhook, Clock, RefreshCw } from 'lucide-react';
 import { integrationsApi, ApiKeyItem, WebhookItem, WebhookLogItem } from '@/lib/integrations-api';
 import { ApiKeysPanel } from './integrations/api-keys-panel';

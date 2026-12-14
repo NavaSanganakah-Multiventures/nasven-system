@@ -154,7 +154,7 @@ export default function AuthorContent({ author, posts }: { author: any; posts: a
               <article key={post.id} className="group flex flex-col bg-white rounded-2xl shadow-sm hover:shadow-md transition-shadow border border-gray-100 overflow-hidden">
                 <Link href={articleHref(post)} className="block relative h-56 w-full overflow-hidden bg-gray-100">
                   {post.cover_image_url ? (
-                    <Image src={post.cover_image_url} alt={post.title} fill className="object-cover transition-transform duration-500 group-hover:scale-105" />
+                    <Image src={post.cover_image_url} alt={post.title} fill sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-purple-50 text-purple-300">
                       <span className="font-space font-bold text-6xl opacity-30">{i + 1}</span>

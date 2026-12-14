@@ -131,22 +131,3 @@ export function ArticleSkeleton({ label = 'लेख लोड हो रहा 
   );
 }
 
-/** Compact centered loader for small surfaces (cards, modals). */
-export function InlineSkeleton({ label = 'लोड हो रहा है…' }: { label?: string }) {
-  return (
-    <div className="flex items-center justify-center py-16" aria-busy="true" aria-label={label} role="status">
-      <div className="flex flex-col items-center gap-4">
-        <div className="flex gap-2">
-          {[0, 1, 2].map((i) => (
-            <span
-              key={i}
-              className="h-2.5 w-2.5 animate-bounce rounded-full bg-purple-500"
-              style={{ animationDelay: `${i * 0.15}s` }}
-            />
-          ))}
-        </div>
-        <p className="text-sm font-semibold text-gray-400">{label}</p>
-      </div>
-    </div>
-  );
-}

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowUpRight, Sparkles, TrendingUp, Calendar, Circle, PenLine } from 'lucide-react';
+import { ArrowUpRight, Sparkles, TrendingUp, Circle, PenLine } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import PublisherCta from '@/components/PublisherCta';

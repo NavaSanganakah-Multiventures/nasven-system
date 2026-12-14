@@ -114,6 +114,7 @@ export default function Footer() {
                     }
                   }}
                   placeholder="आपका ईमेल"
+                  aria-label="आपका ईमेल"
                   autoComplete="email"
                   className="flex-1 min-w-0 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium text-gray-800 placeholder:text-gray-400 focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-100"
                 />

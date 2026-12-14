@@ -63,7 +63,7 @@ export default function CategoryClient({ category, posts, total, page, totalPage
                 <article key={post.id} className="group relative flex flex-col bg-white rounded-[2.5rem] border border-gray-100 overflow-hidden hover:shadow-[0_20px_50px_rgba(100,100,255,0.08)] transition-all duration-500 hover:-translate-y-2">
                   <Link href={safeSlug} className="block relative h-64 w-full overflow-hidden">
                     {post.cover_image_url ? (
-                      <Image src={post.cover_image_url} alt={post.title} fill className="object-cover transition-transform duration-700 group-hover:scale-110" />
+                      <Image src={post.cover_image_url} alt={post.title} fill sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw" className="object-cover transition-transform duration-700 group-hover:scale-110" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center bg-gray-50 text-purple-100">
                         <span className="font-space font-bold text-8xl opacity-10">{i + 1}</span>

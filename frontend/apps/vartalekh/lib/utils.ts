@@ -1,10 +1,3 @@
-import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
-
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs))
-}
-
 /**
  * Builds the public article URL for a post. Stored slugs may already be in
  * the legacy /@<author>/<category>/a?a=<part> form; plain slugs are wrapped

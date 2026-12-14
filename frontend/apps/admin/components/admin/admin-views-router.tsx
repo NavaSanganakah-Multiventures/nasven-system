@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { OverviewView } from '@/components/admin/views/overview-view';
 import { PlansManagementView } from '@/components/admin/views/plans-management-view';
 import { TenantsManagementView } from '@/components/admin/views/tenants-management-view';

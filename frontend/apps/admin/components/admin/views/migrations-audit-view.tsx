@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Database, CheckCircle2, Clock, Play, RefreshCw, AlertTriangle } from 'lucide-react';
+import { useState } from 'react';
+import { CheckCircle2, Play, RefreshCw, AlertTriangle } from 'lucide-react';
 import { MigrationStatusData } from '@/lib/admin-api';
 
 interface MigrationsAuditViewProps {
