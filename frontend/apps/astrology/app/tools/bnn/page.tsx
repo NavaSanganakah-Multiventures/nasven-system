@@ -49,15 +49,15 @@ export default function BnnToolPage() {
       <form onSubmit={onSubmit} className="mb-6 grid grid-cols-1 gap-4 rounded-xl border border-slate-800 bg-slate-900/40 p-5 md:grid-cols-4">
         <label className="block">
           <span className="mb-1 block text-xs text-slate-400">जन्म तिथि</span>
-          <input type="date" className={inputCls} value={dateString} onChange={(e) => setDateString(e.target.value)} required />
+          <input aria-label="जन्म तिथि" type="date" className={inputCls} value={dateString} onChange={(e) => setDateString(e.target.value)} required />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs text-slate-400">लक्षित आयु (वर्ष)</span>
-          <input type="number" min={1} max={120} className={inputCls} value={targetAge} onChange={(e) => setTargetAge(Number(e.target.value))} required />
+          <input aria-label="लक्षित आयु (वर्ष)" type="number" min={1} max={120} className={inputCls} value={targetAge} onChange={(e) => setTargetAge(Number(e.target.value))} required />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs text-slate-400">जातक वर्ग</span>
-          <select className={inputCls} value={gender} onChange={(e) => setGender(e.target.value as 'male' | 'female')}>
+          <select aria-label="जातक वर्ग" className={inputCls} value={gender} onChange={(e) => setGender(e.target.value as 'male' | 'female')}>
             <option value="male">पुरुष (Male — कर्म कारक शनि)</option>
             <option value="female">स्त्री (Female — विवाह कारक गुरु)</option>
           </select>

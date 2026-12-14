@@ -34,11 +34,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const doc = docForSlug(slug);
   if (!doc) return {};
   return {
-    title: `${doc.title} — Nasven`,
+    title: `${doc.title} | Nasven Systems`,
     description: doc.summary,
     alternates: { canonical: `/legal/${slug}` },
     openGraph: {
-      title: `${doc.title} — Nasven`,
+      title: `${doc.title} | Nasven Systems`,
       description: doc.summary,
       url: `https://www.nasven.com/legal/${slug}`,
       type: 'website',

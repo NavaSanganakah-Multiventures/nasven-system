@@ -58,7 +58,7 @@ export function IdentitySection() {
                   <span className="text-xs font-mono uppercase tracking-widest text-cyan-400">Sanskrit Root 01</span>
                   <span className="text-2xl font-bold font-serif text-cyan-300">&lsquo;Nas&rsquo; (नस्)</span>
                 </div>
-                <h4 className="text-lg font-bold text-white mb-2">Our &bull; Collective &bull; Shared</h4>
+                <h3 className="text-lg font-bold text-white mb-2">Our &bull; Collective &bull; Shared</h3>
                 <p className="text-sm text-slate-300 leading-relaxed font-normal">
                   Symbolizing the collective commonwealth, open connectivity, and technologies engineered for the shared advancement of society.
                 </p>
@@ -70,7 +70,7 @@ export function IdentitySection() {
                   <span className="text-xs font-mono uppercase tracking-widest text-indigo-400">Sanskrit Root 02</span>
                   <span className="text-2xl font-bold font-serif text-indigo-300">&lsquo;Ven&rsquo; (वेन्)</span>
                 </div>
-                <h4 className="text-lg font-bold text-white mb-2">Visionary &bull; Seer &bull; Perceptive</h4>
+                <h3 className="text-lg font-bold text-white mb-2">Visionary &bull; Seer &bull; Perceptive</h3>
                 <p className="text-sm text-slate-300 leading-relaxed font-normal">
                   Reflecting the visionary consciousness (&quot;Drashta&quot; / The Seer), striving to discern the technological horizon and craft computing architectures that endure.
                 </p>

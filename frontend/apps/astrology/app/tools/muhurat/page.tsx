@@ -51,27 +51,27 @@ export default function MuhuratToolPage() {
       <div className="mb-6 grid grid-cols-2 gap-3 rounded-xl border border-slate-800 bg-slate-900/40 p-5 md:grid-cols-6">
         <label className="block">
           <span className="mb-1 block text-xs text-slate-400">वर राशि (1-12)</span>
-          <input type="number" min={1} max={12} className={inputCls} value={boyRashi} onChange={(e) => setBoyRashi(Number(e.target.value))} />
+          <input aria-label="वर राशि (1-12)" type="number" min={1} max={12} className={inputCls} value={boyRashi} onChange={(e) => setBoyRashi(Number(e.target.value))} />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs text-slate-400">वधु राशि (1-12)</span>
-          <input type="number" min={1} max={12} className={inputCls} value={girlRashi} onChange={(e) => setGirlRashi(Number(e.target.value))} />
+          <input aria-label="वधु राशि (1-12)" type="number" min={1} max={12} className={inputCls} value={girlRashi} onChange={(e) => setGirlRashi(Number(e.target.value))} />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs text-slate-400">प्रारंभ</span>
-          <input type="date" className={inputCls} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          <input aria-label="प्रारंभ" type="date" className={inputCls} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs text-slate-400">समाप्ति</span>
-          <input type="date" className={inputCls} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+          <input aria-label="समाप्ति" type="date" className={inputCls} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs text-slate-400">अक्षांश</span>
-          <input type="number" step="any" className={inputCls} value={latitude} onChange={(e) => setLatitude(Number(e.target.value))} />
+          <input aria-label="अक्षांश" type="number" step="any" className={inputCls} value={latitude} onChange={(e) => setLatitude(Number(e.target.value))} />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs text-slate-400">देशांतर</span>
-          <input type="number" step="any" className={inputCls} value={longitude} onChange={(e) => setLongitude(Number(e.target.value))} />
+          <input aria-label="देशांतर" type="number" step="any" className={inputCls} value={longitude} onChange={(e) => setLongitude(Number(e.target.value))} />
         </label>
       </div>
 

@@ -80,31 +80,31 @@ export default function VarshphalToolPage() {
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <label className="block">
             <span className="mb-1 block text-xs text-slate-400">जन्म वर्ष</span>
-            <input type="number" className={inputCls} value={birthYear} onChange={(e) => setBirthYear(Number(e.target.value))} required />
+            <input aria-label="जन्म वर्ष" type="number" className={inputCls} value={birthYear} onChange={(e) => setBirthYear(Number(e.target.value))} required />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs text-slate-400">जन्म माह</span>
-            <input type="number" min={1} max={12} className={inputCls} value={birthMonth} onChange={(e) => setBirthMonth(Number(e.target.value))} required />
+            <input aria-label="जन्म माह" type="number" min={1} max={12} className={inputCls} value={birthMonth} onChange={(e) => setBirthMonth(Number(e.target.value))} required />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs text-slate-400">जन्म दिनांक</span>
-            <input type="number" min={1} max={31} className={inputCls} value={birthDay} onChange={(e) => setBirthDay(Number(e.target.value))} required />
+            <input aria-label="जन्म दिनांक" type="number" min={1} max={31} className={inputCls} value={birthDay} onChange={(e) => setBirthDay(Number(e.target.value))} required />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs text-slate-400">जन्म समय (घंटा 0–23)</span>
-            <input type="number" min={0} max={23} className={inputCls} value={birthHour} onChange={(e) => setBirthHour(Number(e.target.value))} required />
+            <input aria-label="जन्म समय (घंटा 0–23)" type="number" min={0} max={23} className={inputCls} value={birthHour} onChange={(e) => setBirthHour(Number(e.target.value))} required />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs text-slate-400">मिनट (0–59)</span>
-            <input type="number" min={0} max={59} className={inputCls} value={birthMinute} onChange={(e) => setBirthMinute(Number(e.target.value))} required />
+            <input aria-label="मिनट (0–59)" type="number" min={0} max={59} className={inputCls} value={birthMinute} onChange={(e) => setBirthMinute(Number(e.target.value))} required />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs text-slate-400">टाइमज़ोन (IST = 5.5)</span>
-            <input type="number" step="0.5" min={-12} max={14} className={inputCls} value={timezoneOffset} onChange={(e) => setTimezoneOffset(Number(e.target.value))} required />
+            <input aria-label="टाइमज़ोन (IST = 5.5)" type="number" step="0.5" min={-12} max={14} className={inputCls} value={timezoneOffset} onChange={(e) => setTimezoneOffset(Number(e.target.value))} required />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs text-amber-400 font-semibold">फलादेश वर्ष (Target Year)</span>
-            <input type="number" className={inputCls} value={targetYear} onChange={(e) => setTargetYear(Number(e.target.value))} required />
+            <input aria-label="फलादेश वर्ष (Target Year)" type="number" className={inputCls} value={targetYear} onChange={(e) => setTargetYear(Number(e.target.value))} required />
           </label>
         </div>
 

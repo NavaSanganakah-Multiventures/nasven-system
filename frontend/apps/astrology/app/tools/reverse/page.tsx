@@ -144,6 +144,7 @@ export default function ReverseToolPage() {
               <label key={b.key} className="block rounded-xl border border-slate-800 bg-slate-950/60 p-2.5">
                 <span className="block text-[11px] font-bold text-amber-400 mb-1">{b.name}</span>
                 <select
+                  aria-label={`${b.name} राशि`}
                   className={`w-full ${inputCls}`}
                   value={rashiTargets[b.key] ?? ''}
                   onChange={(e) => {
@@ -169,6 +170,7 @@ export default function ReverseToolPage() {
               <label key={b.key} className="block rounded-xl border border-slate-800 bg-slate-950/60 p-2.5">
                 <span className="block text-[11px] font-bold text-amber-400 mb-1">{b.name} (0-360°)</span>
                 <input
+                  aria-label={`${b.name} (0-360°)`}
                   type="number"
                   step="0.01"
                   placeholder="अंश..."
@@ -189,19 +191,19 @@ export default function ReverseToolPage() {
         <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 pt-3 border-t border-slate-800/80 items-end">
           <label className="block">
             <span className="block text-[10px] text-slate-400 mb-1">प्रारंभ वर्ष</span>
-            <input type="number" className={`w-full ${inputCls}`} value={startYear} onChange={(e) => setStartYear(Number(e.target.value))} />
+            <input aria-label="प्रारंभ वर्ष" type="number" className={`w-full ${inputCls}`} value={startYear} onChange={(e) => setStartYear(Number(e.target.value))} />
           </label>
           <label className="block">
             <span className="block text-[10px] text-slate-400 mb-1">समाप्ति वर्ष</span>
-            <input type="number" className={`w-full ${inputCls}`} value={endYear} onChange={(e) => setEndYear(Number(e.target.value))} />
+            <input aria-label="समाप्ति वर्ष" type="number" className={`w-full ${inputCls}`} value={endYear} onChange={(e) => setEndYear(Number(e.target.value))} />
           </label>
           <label className="block">
             <span className="block text-[10px] text-slate-400 mb-1">अक्षांश (Lat)</span>
-            <input type="number" step="0.0001" className={`w-full ${inputCls}`} value={lat} onChange={(e) => setLat(Number(e.target.value))} />
+            <input aria-label="अक्षांश (Lat)" type="number" step="0.0001" className={`w-full ${inputCls}`} value={lat} onChange={(e) => setLat(Number(e.target.value))} />
           </label>
           <label className="block">
             <span className="block text-[10px] text-slate-400 mb-1">देशांतर (Lon)</span>
-            <input type="number" step="0.0001" className={`w-full ${inputCls}`} value={lon} onChange={(e) => setLon(Number(e.target.value))} />
+            <input aria-label="देशांतर (Lon)" type="number" step="0.0001" className={`w-full ${inputCls}`} value={lon} onChange={(e) => setLon(Number(e.target.value))} />
           </label>
           <div className="col-span-2 flex items-end">
             <button

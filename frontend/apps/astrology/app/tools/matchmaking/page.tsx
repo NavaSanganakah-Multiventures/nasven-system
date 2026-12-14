@@ -76,7 +76,7 @@ export default function MatchmakingToolPage() {
           <div className="space-y-3">
             <label className="block">
               <span className="mb-1 block text-xs text-slate-400">जन्म समय (DD/MM/YYYY, HH:MM:SS AM/PM)</span>
-              <input
+              <input aria-label="जन्म समय (DD/MM/YYYY, HH:MM:SS AM/PM)"
                 className={inputCls}
                 value={boyDateIST}
                 onChange={(e) => setBoyDateIST(e.target.value)}
@@ -103,7 +103,7 @@ export default function MatchmakingToolPage() {
           <div className="space-y-3">
             <label className="block">
               <span className="mb-1 block text-xs text-slate-400">जन्म समय (DD/MM/YYYY, HH:MM:SS AM/PM)</span>
-              <input
+              <input aria-label="जन्म समय (DD/MM/YYYY, HH:MM:SS AM/PM)"
                 className={inputCls}
                 value={girlDateIST}
                 onChange={(e) => setGirlDateIST(e.target.value)}

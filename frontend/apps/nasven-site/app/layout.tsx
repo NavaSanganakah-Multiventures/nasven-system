@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://www.nasven.com'),
   title: 'Nasven — Sovereign Vedic & Computational Systems',
   description:
-    'Official portal for Nasven, building sovereign Vedic astrology, Yagya Ashram portals, and self-hosted computational infrastructure. A registered unit of NavaSanganakah Multiventures (OPC) Private Limited.',
+    'Official portal for Nasven: sovereign Vedic astrology, Yagya Ashram portals, and self-hosted computational infrastructure.',
   icons: {
     icon: '/favicon.svg',
   },

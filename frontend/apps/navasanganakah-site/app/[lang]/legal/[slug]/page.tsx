@@ -32,7 +32,7 @@ export async function generateMetadata(props: {
   const doc = getLegalDoc(slug);
   if (!doc) return {};
 
-  const title = `${pick(doc.title, lang)} | ${COMPANY.legalName}`;
+  const title = `${pick(doc.title, lang)} | Nasven`;
   const description = pick(doc.summary, lang);
   const url = `${SITE_URL}/${lang}/legal/${doc.slug}`;
 
