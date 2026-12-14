@@ -111,7 +111,9 @@ export class VartalekhService {
       input.visibility === 'private' ? 'private' : 'public',
       status === 'Published' ? new Date() : null,
       normalizeSeoScore(input.seo_score),
-      toTextField(input.meta_data), toTextField(input.faqs), scheduledAt,
+      toTextField(input.meta_data), toTextField(input.faqs),
+      // Only a Scheduled post carries a schedule (a held review must not).
+      status === 'Scheduled' ? scheduledAt : null,
     ];
     // Tag sync runs AFTER the loop so a sync failure can never re-insert.
     let created: VartalekhPostRow | null = null;
@@ -132,9 +134,7 @@ export class VartalekhService {
     }
     if (!created) return { ok: false, status: 500, message: 'Could not create post' };
     if (input.tags !== undefined) created.tags = await syncPostTags(String(created.id), normalizeTagNames(input.tags) ?? []);
-    // Any author submission that lands in review (the frontend sends
-    // 'Pending Review', the old gate only fired for 'Published') must enter
-    // the AI queue.
+    // Every author submission that lands in review enters the AI queue.
     if (shouldAutoReviewOnCreate(status, isSuperAdmin)) {
       schedulePostAutoReview(String(created.id), String(created.title ?? ''), String(created.content ?? ''));
     }
@@ -199,16 +199,14 @@ export class VartalekhService {
       const when = parseScheduledAt(input.scheduled_at);
       if (!when || when <= new Date()) return { ok: false, status: 400, message: 'scheduled_at must be a future datetime for Scheduled posts' };
       push('scheduled_at', when);
-    } else if (input.scheduled_at !== undefined) {
-      push('scheduled_at', input.scheduled_at === null ? null : parseScheduledAt(input.scheduled_at));
+    } else if (input.scheduled_at !== undefined || current.status === 'Scheduled') {
+      // Not Scheduled = no schedule: a leftover future time would block AI approval.
+      push('scheduled_at', null);
     }
     if (nextStatus !== undefined) {
       push('status', nextStatus);
       if (nextStatus === 'Published' && current.status !== 'Published') {
         sets.push('published_at = CURRENT_TIMESTAMP');
-      }
-      if (current.status === 'Scheduled' && nextStatus !== 'Scheduled' && input.scheduled_at === undefined) {
-        push('scheduled_at', null);
       }
       if (current.status === 'Needs Clarification' && nextStatus === 'Pending Review') { push('ai_review_verdict', 'pending'); push('ai_review_reason', null); }
     }
