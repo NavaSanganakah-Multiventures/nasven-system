@@ -8,6 +8,10 @@ import { LanguageSwitcher } from '@/components/language-switcher';
 
 const LOCALES: Lang[] = ['en', 'hi'];
 
+/** Mandatory global website footer disclaimer (Brand Compliance §5.1) — verbatim, matches [slug] page. */
+const FOOTER_DISCLAIMER =
+  'DISCLAIMER: Nasven is a digital research and educational initiative of NavaSanganakah Multiventures (OPC) Private Limited. All tools, algorithms, courses, and content provided on this platform are intended strictly for educational, cultural, historical, and scientific research purposes. We approach Vedic literature and astrological frameworks purely as computational astronomy, data modeling, and a science of statistical probabilities. Nasven does not make deterministic predictions, guarantee specific life outcomes, or offer medical, legal, financial, or psychological advice.';
+
 const LABELS = {
   back: { en: 'Back to home', hi: 'मुख्य पृष्ठ' },
   heading: { en: 'Legal Policies', hi: 'विधिक नीतियाँ' },
@@ -17,6 +21,8 @@ const LABELS = {
   },
 } as const;
 
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return LOCALES.map((lang) => ({ lang }));
 }
@@ -25,6 +31,7 @@ export async function generateMetadata(props: {
   params: Promise<{ lang: Lang }>;
 }): Promise<Metadata> {
   const { lang } = await props.params;
+  if (!LOCALES.includes(lang)) return {};
   const title = `${pick(LABELS.heading, lang)} | ${COMPANY.legalName}`;
   const description = pick(LABELS.intro, lang);
   const url = `${SITE_URL}/${lang}/legal`;
@@ -86,6 +93,10 @@ export default async function LegalIndexPage(props: { params: Promise<{ lang: La
             </li>
           ))}
         </ul>
+
+        <p className="mt-12 border-t border-white/10 pt-8 text-xs leading-relaxed text-white/35">
+          {FOOTER_DISCLAIMER}
+        </p>
       </div>
     </main>
   );
