@@ -5,8 +5,8 @@
  * Rule 12 compliant: Sub-250 lines modular service.
  */
 
-import { AstroTime, Observer, Equator, Ecliptic, Body } from 'astronomy-engine';
-import { localToUTC, getAyanamsaFromTime, normalizeAngle, getLagnaNirayanaFromTime } from './engine/astro-engine-core';
+import { AstroTime, Observer, Body } from 'astronomy-engine';
+import { localToUTC, getAyanamsaFromTime, getEclipticOfDate, normalizeAngle, getLagnaNirayanaFromTime } from './engine/astro-engine-core';
 import {
   calcUchchaBala,
   calcDigBala,
@@ -77,14 +77,12 @@ export function calculateShadbala(input: ShadbalaInput): Record<string, Shadbala
 
   for (const p of PLANETS) {
     const body = BODY_MAP[p];
-    const eq = Equator(body, time, observer, true, true);
-    const ecl = Ecliptic(eq.vec);
+    const ecl = getEclipticOfDate(body, time, observer, 'topocentric');
     const nirayana = normalizeAngle(ecl.elon - ayanamsa);
 
     // Calculate daily motion for cheshta bala
     const timeLater = new AstroTime(new Date(dateObj.getTime() + 3600000));
-    const eqLater = Equator(body, timeLater, observer, true, true);
-    const eclLater = Ecliptic(eqLater.vec);
+    const eclLater = getEclipticOfDate(body, timeLater, observer, 'topocentric');
     const nirayanaLater = normalizeAngle(eclLater.elon - ayanamsa);
 
     let speedPerHour = nirayanaLater - nirayana;

@@ -12,6 +12,7 @@ interface MockQueryResult {
 
 import { seedMockDatabase } from './mock-seeds';
 import { applyLoginAttemptUpsert, applyOtpAttemptClaim, claimRowByDigest } from './mock-auth';
+import { findConflictRecord, isDoNothing, parseConflictTarget, projectCountRows, rowMatchesParam } from './mock-store-sql';
 
 export class MockDatabaseStore {
   private static instance: MockDatabaseStore;
@@ -95,9 +96,15 @@ export class MockDatabaseStore {
     if (tableName === 'login_attempts') return applyLoginAttemptUpsert(table, params);
 
     if (sql.toUpperCase().includes('ON CONFLICT')) {
-      const conflict = this.findConflictRecord(tableName, record);
+      const conflict = findConflictRecord(table, tableName, record, parseConflictTarget(sql));
       if (conflict) {
-        Object.assign(conflict, record);
+        // DO NOTHING ... RETURNING yields no rows in PostgreSQL. DO UPDATE
+        // keeps the existing primary key and applies the new column values.
+        if (isDoNothing(sql)) return { rows: [], rowCount: 0, command: 'INSERT' };
+        const patch = { ...record };
+        delete patch.id;
+        delete patch.created_at;
+        Object.assign(conflict, patch);
         conflict.updated_at = new Date().toISOString();
         return { rows: [conflict], rowCount: 1, command: 'INSERT' };
       }
@@ -136,15 +143,15 @@ export class MockDatabaseStore {
         const pIdx = i + 1;
         if (sql.includes(`LIMIT $${pIdx}`) || sql.includes(`OFFSET $${pIdx}`)) continue;
         if (typeof p === 'string' || typeof p === 'number' || typeof p === 'boolean') {
-          const vals = Object.values(r);
-          const hasMatch = vals.some((v) => v === p || String(v) === String(p)) || (sql.toUpperCase().includes("OR MODULE_SCOPE = 'ALL_IN_ONE'") && r.module_scope === 'ALL_IN_ONE');
+          const hasMatch = rowMatchesParam(sql, pIdx, p, r) || (sql.toUpperCase().includes("OR MODULE_SCOPE = 'ALL_IN_ONE'") && r.module_scope === 'ALL_IN_ONE');
           if (!hasMatch) return false;
         }
       }
       return true;
     });
 
-    if (sql.toUpperCase().includes('COUNT(*)')) return { rows: [{ count: filtered.length }], rowCount: 1, command: 'SELECT' };
+    const countRows = projectCountRows(sql, filtered);
+    if (countRows) return { rows: countRows, rowCount: countRows.length, command: 'SELECT' };
     return { rows: filtered, rowCount: filtered.length, command: 'SELECT' };
   }
 
@@ -221,25 +228,12 @@ export class MockDatabaseStore {
 
     const table = this.getTable(match[1].toLowerCase());
     for (const [key, r] of table.entries()) {
-      const isMatch = params.every((p) => Object.values(r).some((v) => v === p || String(v) === String(p)));
+      const isMatch = params.every((p, i) => rowMatchesParam(sql, i + 1, p, r));
       if (isMatch) {
         table.delete(key);
         return { rows: [{ id: r.id, user_id: r.user_id || r.id }], rowCount: 1, command: 'DELETE' };
       }
     }
     return { rows: [], rowCount: 0, command: 'DELETE' };
-  }
-
-  private findConflictRecord(tableName: string, record: Record<string, any>): any | null {
-    const table = this.getTable(tableName);
-    for (const r of table.values()) {
-      if ((tableName === 'users' && r.email === record.email) ||
-          (tableName === 'organization_members' && r.org_id === record.org_id && r.user_id === record.user_id) ||
-          (tableName === 'organization_subscriptions' && r.org_id === record.org_id) ||
-          (tableName === 'organization_smtp_settings' && r.org_id === record.org_id)) {
-        return r;
-      }
-    }
-    return null;
   }
 }

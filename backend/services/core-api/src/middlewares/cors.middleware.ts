@@ -52,12 +52,22 @@ export async function corsMiddleware(c: Context, next: Next) {
 }
 
 function evaluateOrigin(origin: string, c: Context): CorsAccess {
-  // 1. Always allow localhost and loopback ports (credentials allowed in local dev)
+  // Credentialed dev allowances require an EXPLICIT non-production NODE_ENV.
+  // env.NODE_ENV defaults to 'development' when unset, so `!== 'production'`
+  // would fail open on a production deploy that forgot to set NODE_ENV;
+  // IS_DEV_LIKE_ENV (raw-env based, see core/config/env.ts) fails closed.
+  const devLikeEnv = env.IS_DEV_LIKE_ENV;
+
+  // 1. Loopback origins are for local development only. In production a
+  // localhost page must not receive credentialed CORS approval.
   if (
-    origin.startsWith('http://localhost:') ||
-    origin === 'http://localhost' ||
-    origin.startsWith('http://127.0.0.1:') ||
-    origin === 'http://127.0.0.1'
+    devLikeEnv &&
+    (
+      origin.startsWith('http://localhost:') ||
+      origin === 'http://localhost' ||
+      origin.startsWith('http://127.0.0.1:') ||
+      origin === 'http://127.0.0.1'
+    )
   ) {
     return { permitted: true, allowCredentials: true };
   }
@@ -92,7 +102,7 @@ function evaluateOrigin(origin: string, c: Context): CorsAccess {
 
     // 3. Cloud Previews (dev/staging only for credentials; production never reflects arbitrary *.run.app)
     if (
-      env.NODE_ENV !== 'production' &&
+      devLikeEnv &&
       isHttps &&
       (host.endsWith('.run.app') ||
         host.endsWith('.googleusercontent.com') ||

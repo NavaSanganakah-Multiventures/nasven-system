@@ -29,7 +29,7 @@ interface ScheduledController {
   cron: string;
 }
 
-export default {
+const worker = {
   /** HTTP traffic — the whole Hono app is mounted unchanged. */
   async fetch(request: Request, env: RuntimeBindings): Promise<Response> {
     setBindings(env);
@@ -64,3 +64,5 @@ export default {
     await EventDispatcher.tick();
   },
 };
+
+export default worker;

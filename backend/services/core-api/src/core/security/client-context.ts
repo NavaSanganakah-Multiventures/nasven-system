@@ -5,6 +5,7 @@
  */
 
 import { Context } from 'hono';
+import { extractClientIp } from './ip-guard';
 
 export interface ClientContext {
   ipAddress: string;
@@ -12,11 +13,10 @@ export interface ClientContext {
 }
 
 export function extractClientContext(c: Context): ClientContext {
-  const cfIp = c.req.header('cf-connecting-ip');
-  const xRealIp = c.req.header('x-real-ip');
-  const xForwardedFor = c.req.header('x-forwarded-for');
-
-  const ipAddress = (cfIp || xRealIp || xForwardedFor?.split(',')[0] || '127.0.0.1').trim();
+  // Forwarded headers are honoured only from a trusted local proxy peer
+  // (see ip-guard). An unknown peer yields an empty address rather than a
+  // caller-spoofable header value or a fabricated loopback address.
+  const ipAddress = extractClientIp(c);
   const userAgent = (c.req.header('user-agent') || 'Unknown Client').trim();
 
   return { ipAddress, userAgent };

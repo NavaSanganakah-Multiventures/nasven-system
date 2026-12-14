@@ -66,14 +66,14 @@ function resolveSecret(
 
 export const env = {
   NODE_ENV: process.env.NODE_ENV || 'development',
+  // Explicit non-production NODE_ENV only; unset (defaulted above) must fail
+  // closed for credentialed dev allowances such as localhost CORS.
+  IS_DEV_LIKE_ENV: (['development', 'test', 'staging'] as string[]).includes(process.env.NODE_ENV ?? ''),
   PORT: Number(process.env.PORT || 3000),
 
-  // ---------------------------------------------------------------------
-  // Runtime selector (Rule 18 §5.3). This is the ONLY switch that decides
-  // whether adapters talk to the local VPS or to Cloudflare services.
+  // Runtime selector (Rule 18 §5.3): the ONLY switch for VPS vs Cloudflare.
   //   RUNTIME=workers   -> worker.ts, Hyperdrive + R2 + Queues
   //   RUNTIME=node-vps  -> server.ts, local pool + disk + SMTP + setInterval
-  // ---------------------------------------------------------------------
   RUNTIME: (
     process.env.RUNTIME === 'workers' || isCloudflareWorkers() ? 'workers' : 'node-vps'
   ) as 'workers' | 'node-vps',
