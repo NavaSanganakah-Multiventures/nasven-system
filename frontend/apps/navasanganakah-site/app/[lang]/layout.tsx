@@ -141,7 +141,6 @@ export default async function RootLayout(
                 "https://instagram.com/navasanganakah",
                 "https://facebook.com/navasanganakah",
                 "https://github.com/NavaSanganakah-Multiventures",
-                "https://sanskritam.navasanganakah.com",
               ],
               founder: {
                 "@type": "Person",
