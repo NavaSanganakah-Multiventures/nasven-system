@@ -35,8 +35,10 @@ export function findConflictRecord(
   const keys = targetCols.length > 0 ? targetCols.map(cleanCol) : IMPLICIT_CONFLICT_KEYS[tableName];
   if (!keys || keys.length === 0) return null;
   for (const row of table.values()) {
+    // PostgreSQL unique indexes treat NULLs as distinct: a null/undefined key
+    // never conflicts (multiple rows may carry it), so require real values.
     const matches = keys.every(
-      (key) => row[key] !== undefined && record[key] !== undefined && String(row[key]) === String(record[key])
+      (key) => row[key] != null && record[key] != null && String(row[key]) === String(record[key])
     );
     if (matches) return row;
   }
@@ -68,13 +70,18 @@ function serializedValue(value: unknown): string {
 
 function likePatternToRegExp(pattern: string, ignoreCase: boolean): RegExp {
   let source = '^';
-  for (const char of pattern) {
-    if (char === '%') source += '.*';
+  // PostgreSQL LIKE: '%' matches any run, '_' one char, '\' escapes the next
+  // char literally (default ESCAPE). DotAll ('s') so % and _ cross newlines.
+  for (let i = 0; i < pattern.length; i++) {
+    const char = pattern[i];
+    if (char === '\\' && i + 1 < pattern.length) {
+      source += pattern[++i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    } else if (char === '%') source += '.*';
     else if (char === '_') source += '.';
     else source += char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
   source += '$';
-  return new RegExp(source, ignoreCase ? 'i' : '');
+  return new RegExp(source, (ignoreCase ? 'i' : '') + 's');
 }
 
 /**
@@ -90,7 +97,10 @@ export function rowMatchesParam(
   row: Record<string, any>
 ): boolean {
   const values = Object.values(row);
-  if (param === null || param === undefined) return values.some((value) => value === param);
+  // `col = NULL` is never true in PostgreSQL (use IS NULL, which carries no
+  // parameter). Matching any row that merely contains a null field would
+  // select/delete the wrong row, so a null param matches nothing.
+  if (param === null || param === undefined) return false;
   if (typeof param === 'object') {
     return values.some((value) => serializedValue(value) === serializedValue(param));
   }
@@ -119,7 +129,9 @@ export function projectCountRows(sql: string, rows: any[]): any[] | null {
 
   const groupCols = groupMatch[1]
     .split(',')
-    .map(cleanCol)
+    // Strip any table qualifier (`t.col` -> `col`) so grouping reads the
+    // mock row's own column instead of collapsing everything into one group.
+    .map((col) => cleanCol(col.split('.').pop() ?? col))
     .filter(Boolean);
 
   const groups = new Map<string, Record<string, any>>();

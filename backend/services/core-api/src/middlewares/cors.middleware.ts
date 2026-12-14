@@ -5,7 +5,6 @@
  */
 
 import { Context, Next } from 'hono';
-import { env } from '../core/config/env';
 
 type CorsAccess = { permitted: false } | { permitted: true; allowCredentials: boolean };
 
@@ -52,10 +51,17 @@ export async function corsMiddleware(c: Context, next: Next) {
 }
 
 function evaluateOrigin(origin: string, c: Context): CorsAccess {
+  // Credentialed dev allowances require an EXPLICIT non-production NODE_ENV.
+  // env.NODE_ENV defaults to 'development' when unset, so `!== 'production'`
+  // would fail open on a production deploy that forgot to set NODE_ENV.
+  const rawNodeEnv = process.env.NODE_ENV as string | undefined;
+  const devLikeEnv =
+    rawNodeEnv === 'development' || rawNodeEnv === 'test' || rawNodeEnv === 'staging';
+
   // 1. Loopback origins are for local development only. In production a
   // localhost page must not receive credentialed CORS approval.
   if (
-    env.NODE_ENV !== 'production' &&
+    devLikeEnv &&
     (
       origin.startsWith('http://localhost:') ||
       origin === 'http://localhost' ||
@@ -96,7 +102,7 @@ function evaluateOrigin(origin: string, c: Context): CorsAccess {
 
     // 3. Cloud Previews (dev/staging only for credentials; production never reflects arbitrary *.run.app)
     if (
-      env.NODE_ENV !== 'production' &&
+      devLikeEnv &&
       isHttps &&
       (host.endsWith('.run.app') ||
         host.endsWith('.googleusercontent.com') ||

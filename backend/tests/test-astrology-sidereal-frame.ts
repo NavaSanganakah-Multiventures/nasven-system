@@ -137,9 +137,29 @@ async function run() {
   /** `Equator(body, time, observer, ofdate, aberration)` — ofdate is arg #4. */
   const equatorIsOfDate = (src: string, equatorStart: number): boolean => {
     const open = src.indexOf('(', equatorStart);
-    const close = open < 0 ? -1 : src.indexOf(')', open);
-    if (open < 0 || close < 0) return false;
-    const args = src.slice(open + 1, close).split(',').map((a) => a.trim());
+    if (open < 0) return false;
+    // Depth-aware scan to the matching ')': arguments may themselves be
+    // calls with nested parentheses, which a naive indexOf(')') truncates.
+    let depth = 0;
+    let close = -1;
+    for (let i = open; i < src.length; i++) {
+      if (src[i] === '(') depth++;
+      else if (src[i] === ')' && --depth === 0) { close = i; break; }
+    }
+    if (close < 0) return false;
+    // Split on top-level commas only (nested-call commas stay inside arg #1..#3).
+    const args: string[] = [];
+    let argDepth = 0;
+    let argStart = open + 1;
+    for (let i = open + 1; i < close; i++) {
+      if (src[i] === '(') argDepth++;
+      else if (src[i] === ')') argDepth--;
+      else if (src[i] === ',' && argDepth === 0) {
+        args.push(src.slice(argStart, i).trim());
+        argStart = i + 1;
+      }
+    }
+    args.push(src.slice(argStart, close).trim());
     return args[3] === 'true';
   };
 
