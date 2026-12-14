@@ -176,7 +176,12 @@ export class MockDatabaseStore {
       return claimRowByDigest(rows, String(params[0] ?? ''));
     }
 
-    const target = rows.find((r) => params.some((p) => p !== null && p !== undefined && Object.values(r).some((v) => v === p || String(v) === String(p))));
+    // Prefer an exact id match (any param equal to the row id); the loose
+    // any-value match below is the legacy fallback for bespoke updates.
+    let target = rows.find((r) => params.some((p) => p !== null && p !== undefined && (r.id === p || String(r.id) === String(p))));
+    if (!target) {
+      target = rows.find((r) => params.some((p) => p !== null && p !== undefined && Object.values(r).some((v) => v === p || String(v) === String(p))));
+    }
     if (!target) return { rows: [], rowCount: 0, command: 'UPDATE' };
 
     if (tableName === 'subscription_plans') {
@@ -207,6 +212,16 @@ export class MockDatabaseStore {
     } else if (upper.includes('LAST_ACTIVE_AT = CURRENT_TIMESTAMP')) {
       target.last_active_at = new Date().toISOString();
       target.expires_at = new Date(Date.now() + 2 * 3600 * 1000).toISOString();
+    }
+
+    // Generic `col = $n` assignments from the SET clause (common update
+    // shape for tables without a bespoke handler above).
+    const setMatch = sql.match(/\bSET\b([\s\S]*?)\bWHERE\b/i);
+    if (setMatch) {
+      for (const m of setMatch[1].matchAll(/(\w+)\s*=\s*\$(\d+)/g)) {
+        const val = params[Number(m[2]) - 1];
+        if (val !== undefined) (target as any)[m[1].toLowerCase()] = val;
+      }
     }
 
     for (let i = 0; i < params.length; i++) {

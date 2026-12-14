@@ -33,13 +33,9 @@ function loadEnvFiles(): void {
 loadEnvFiles();
 
 /**
- * True when this code is running inside the Cloudflare Workers runtime.
- *
- * Why this exists: RUNTIME is set by wrangler.jsonc, but not every deploy path
- * carries vars — deploying the script through the API, for example, sets none.
- * Without this check the Worker would silently take the node-vps branch and
- * dial 127.0.0.1, which is exactly the bug that cost us a deploy. The runtime
- * reports itself, so trust it.
+ * True in the Cloudflare Workers runtime. RUNTIME comes from wrangler vars,
+ * but some deploy paths set none; without this check the Worker silently took
+ * the node-vps branch and dialled 127.0.0.1. The runtime reports itself.
  */
 function isCloudflareWorkers(): boolean {
   const nav = (globalThis as { navigator?: { userAgent?: string } }).navigator;
@@ -77,11 +73,8 @@ export const env = {
   RUNTIME: (
     process.env.RUNTIME === 'workers' || isCloudflareWorkers() ? 'workers' : 'node-vps'
   ) as 'workers' | 'node-vps',
-  // Deployment host for the Node runtime. The VPS and Cloud Run run the SAME
-  // `server.ts` and the same adapters; this flag exists only for host-specific
-  // gates and diagnostics. It never changes business behaviour.
-  //   PLATFORM=vps        -> dedicated Linux VPS (canonical target)
-  //   PLATFORM=cloud-run  -> Google Cloud Run (interim host)
+  // Deployment host (diagnostics/gates only): vps = canonical Linux VPS,
+  // cloud-run = interim Google Cloud Run. Never changes business behaviour.
   PLATFORM: (process.env.PLATFORM === 'cloud-run' ? 'cloud-run' : 'vps') as
     | 'vps'
     | 'cloud-run',
@@ -214,6 +207,14 @@ export const env = {
   OIDC_ISSUER: (process.env.OIDC_ISSUER || (process.env.NODE_ENV === 'production' ? 'https://api.nasven.com' : '')).trim(),
   OIDC_PRIVATE_KEY: (process.env.OIDC_PRIVATE_KEY || '').replace(/\\n/g, '\n').trim(),
   OIDC_KEY_ID: (process.env.OIDC_KEY_ID || 'nasven-oidc-1').trim(),
+
+  // Client-work integrations: GitHub connect (client portal) + internal
+  // scraper. Empty = feature off (connect -> 503, scrape jobs stay queued).
+  CLIENT_PORTAL_URL: (process.env.CLIENT_PORTAL_URL || 'https://client.nasven.com').trim(),
+  get GITHUB_OAUTH_CLIENT_ID() { return (process.env.GITHUB_OAUTH_CLIENT_ID || '').trim(); },
+  get GITHUB_OAUTH_CLIENT_SECRET() { return (process.env.GITHUB_OAUTH_CLIENT_SECRET || '').trim(); },
+  get CRAWL4AI_BASE_URL() { return (process.env.CRAWL4AI_BASE_URL || '').trim(); },
+  get CRAWL4AI_API_TOKEN() { return (process.env.CRAWL4AI_API_TOKEN || '').trim(); },
 
   // CORS Origins
   ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS
