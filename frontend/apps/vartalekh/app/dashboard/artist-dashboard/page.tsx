@@ -253,7 +253,7 @@ export default function ArtistDashboardPage() {
                   <label className="block text-sm font-bold text-gray-700 mb-1">Cover Image URL (optional)</label>
                   <input type="url" value={postCover} onChange={e => setPostCover(e.target.value)}
                     className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none text-sm"
-                    placeholder="https://example.com/image.jpg" />
+                    placeholder="https://picsum.photos/seed/article/1200/630" />
                 </div>
                 <div>
                   <label className="block text-sm font-bold text-gray-700 mb-1">Content *</label>
