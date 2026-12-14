@@ -60,10 +60,11 @@ export async function recordBillingReceipt(input: BillingReceiptInput): Promise<
     const totalRupees = Number((input.amountPaise / 100).toFixed(2));
     const baseRupees = Number((totalRupees / (1 + GST_RATE)).toFixed(2));
     const taxRupees = Number((totalRupees - baseRupees).toFixed(2));
+    const sourceRefId = input.sourceRefId || crypto.randomUUID();
     // Deterministic per source row: a retried verify/webhook re-uses the same
     // invoice number, so ON CONFLICT really dedupes. A timestamp here minted a
     // fresh GST invoice on every replay.
-    const refKey = (input.sourceRefId || crypto.randomUUID())
+    const refKey = sourceRefId
       .replace(/[^a-zA-Z0-9]/g, '')
       .toUpperCase();
     const kind = input.sourceModule === 'astrology_subscription' ? 'SUB' : 'RPT';
@@ -87,7 +88,7 @@ export async function recordBillingReceipt(input: BillingReceiptInput): Promise<
         input.currency || 'INR',
         JSON.stringify([{ description: input.itemName, quantity: 1, rate: baseRupees, tax: taxRupees, total: totalRupees }]),
         input.sourceModule,
-        input.sourceRefId.slice(0, 100),
+        sourceRefId.slice(0, 100),
         input.paymentMethod,
       ]
     );

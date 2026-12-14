@@ -186,7 +186,7 @@ testAsync('checkout verification rejects malformed gateway ids before any networ
         razorpaySignature: '0'.repeat(64),
         account: 'platform',
       }),
-    /Invalid payment id format/
+    /Invalid Razorpay order id format/
   );
   await assert.rejects(
     () =>
@@ -196,7 +196,7 @@ testAsync('checkout verification rejects malformed gateway ids before any networ
         razorpaySignature: '0'.repeat(64),
         account: 'platform',
       }),
-    /Invalid payment id format/
+    /Invalid Razorpay payment id format/
   );
 });
 
