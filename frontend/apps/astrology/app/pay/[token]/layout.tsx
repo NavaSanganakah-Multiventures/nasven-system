@@ -1,12 +1,10 @@
 import type { Metadata } from 'next';
-import { buildPageMetadata } from '@/lib/seo';
 
+// Single-use payment link: deliberately no canonical (the token URL must
+// never be indexed or shared as canonical), home page is the reference.
 export const metadata: Metadata = {
-  ...buildPageMetadata({
-    title: 'भुगतान',
-    description: 'परामर्श शुल्क का सुरक्षित ऑनलाइन भुगतान।',
-    path: '/pay',
-  }),
+  title: 'भुगतान',
+  description: 'परामर्श शुल्क का सुरक्षित ऑनलाइन भुगतान।',
   robots: { index: false, follow: false },
 };
 
