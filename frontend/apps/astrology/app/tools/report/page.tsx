@@ -152,7 +152,7 @@ function DeepReportToolInner() {
             <span className="mb-1 block text-xs font-medium text-slate-300">
               जातक का नाम (Native Name):
             </span>
-            <input
+            <input aria-label="जातक का नाम (Native Name):"
               type="text"
               value={nativeName}
               onChange={(e) => setCustomName(e.target.value)}

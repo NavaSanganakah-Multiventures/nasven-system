@@ -261,7 +261,7 @@ export default function DashboardPage() {
           />
 
           <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-            <h3 className="mb-3 text-sm font-semibold text-amber-300">योजना व उपयोग</h3>
+            <h2 className="mb-3 text-sm font-semibold text-amber-300">योजना व उपयोग</h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-slate-400">योजना</span>
@@ -326,28 +326,28 @@ export default function DashboardPage() {
           </div>
           <label className="block">
             <span className="mb-1 block text-xs text-slate-400">नाम</span>
-            <input className={inputCls} value={kName} onChange={(e) => setKName(e.target.value)} required />
+            <input aria-label="नाम" className={inputCls} value={kName} onChange={(e) => setKName(e.target.value)} required />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs text-slate-400">जन्म तिथि</span>
-            <input type="date" className={inputCls} value={kDob} onChange={(e) => setKDob(e.target.value)} required />
+            <input aria-label="जन्म तिथि" type="date" className={inputCls} value={kDob} onChange={(e) => setKDob(e.target.value)} required />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs text-slate-400">जन्म समय</span>
-            <input type="time" className={inputCls} value={kTob} onChange={(e) => setKTob(e.target.value)} required />
+            <input aria-label="जन्म समय" type="time" className={inputCls} value={kTob} onChange={(e) => setKTob(e.target.value)} required />
           </label>
           <div className="col-span-2 grid grid-cols-3 gap-2 md:col-span-1">
             <label className="block">
               <span className="mb-1 block text-xs text-slate-400">अक्षांश</span>
-              <input type="number" step="any" className={inputCls} value={kLat} onChange={(e) => setKLat(Number(e.target.value))} required />
+              <input aria-label="अक्षांश" type="number" step="any" className={inputCls} value={kLat} onChange={(e) => setKLat(Number(e.target.value))} required />
             </label>
             <label className="block">
               <span className="mb-1 block text-xs text-slate-400">देशांतर</span>
-              <input type="number" step="any" className={inputCls} value={kLon} onChange={(e) => setKLon(Number(e.target.value))} required />
+              <input aria-label="देशांतर" type="number" step="any" className={inputCls} value={kLon} onChange={(e) => setKLon(Number(e.target.value))} required />
             </label>
             <label className="block">
               <span className="mb-1 block text-xs text-slate-400">TZ</span>
-              <input type="number" step="any" className={inputCls} value={kTz} onChange={(e) => setKTz(Number(e.target.value))} required />
+              <input aria-label="समय क्षेत्र (TZ)" type="number" step="any" className={inputCls} value={kTz} onChange={(e) => setKTz(Number(e.target.value))} required />
             </label>
           </div>
           <button

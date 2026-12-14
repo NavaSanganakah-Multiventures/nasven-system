@@ -7,10 +7,11 @@
  */
 
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import ToolShell from '@/components/ToolShell';
 import QueryBirthForm from '@/components/QueryBirthForm';
-import KundliSvg from '@/components/KundliSvg';
-import ShadbalaVisualizer from '@/components/ShadbalaVisualizer';
+const KundliSvg = dynamic(() => import('@/components/KundliSvg'), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-xl bg-slate-900/40" /> });
+const ShadbalaVisualizer = dynamic(() => import('@/components/ShadbalaVisualizer'), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-xl bg-slate-900/40" /> });
 import { calcAstro, calcShadbala, calcBhavachalit } from '@/lib/tools';
 import type { AstroResult, BirthInput } from '@/lib/types';
 import { Orbit, Award, Compass, Table } from 'lucide-react';

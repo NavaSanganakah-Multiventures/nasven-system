@@ -83,7 +83,7 @@ export default function WeatherToolClient({
       <div className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-slate-800 bg-slate-900/40 p-5 md:grid-cols-3">
         <label className="block">
           <span className="mb-1 block text-xs text-slate-400">तिथि (IST)</span>
-          <input
+          <input aria-label="तिथि (IST)"
             className={inputCls}
             value={dateIST}
             onChange={(e) => setDateIST(e.target.value)}
@@ -92,11 +92,11 @@ export default function WeatherToolClient({
         </label>
         <label className="block">
           <span className="mb-1 block text-xs text-slate-400">अक्षांश</span>
-          <input type="number" step="any" className={inputCls} value={lat} onChange={(e) => setLat(Number(e.target.value))} />
+          <input aria-label="अक्षांश" type="number" step="any" className={inputCls} value={lat} onChange={(e) => setLat(Number(e.target.value))} />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs text-slate-400">देशांतर</span>
-          <input type="number" step="any" className={inputCls} value={lon} onChange={(e) => setLon(Number(e.target.value))} />
+          <input aria-label="देशांतर" type="number" step="any" className={inputCls} value={lon} onChange={(e) => setLon(Number(e.target.value))} />
         </label>
       </div>
 
