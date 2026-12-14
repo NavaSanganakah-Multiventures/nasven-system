@@ -6,6 +6,20 @@
  * emulation can be unit-tested without touching the singleton.
  */
 
+/**
+ * Applies generic `col = $n` assignments from an UPDATE's SET clause to a
+ * mock row. Bespoke handlers in mock-store run first; this covers the common
+ * update shape for tables without one (mirrors the earlier special cases).
+ */
+export function applyGenericUpdate(target: Record<string, any>, sql: string, params: unknown[]): void {
+  const setMatch = sql.match(/\bSET\b([\s\S]*?)\bWHERE\b/i);
+  if (!setMatch) return;
+  for (const m of setMatch[1].matchAll(/(\w+)\s*=\s*\$(\d+)/g)) {
+    const val = params[Number(m[2]) - 1];
+    if (val !== undefined) target[m[1].toLowerCase()] = val;
+  }
+}
+
 /** Fallback conflict keys when the SQL has `ON CONFLICT` without a target. */
 const IMPLICIT_CONFLICT_KEYS: Record<string, string[]> = {
   users: ['email'],

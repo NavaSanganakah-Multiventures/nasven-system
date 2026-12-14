@@ -12,7 +12,7 @@ interface MockQueryResult {
 
 import { seedMockDatabase } from './mock-seeds';
 import { applyLoginAttemptUpsert, applyOtpAttemptClaim, claimRowByDigest } from './mock-auth';
-import { findConflictRecord, isDoNothing, parseConflictTarget, projectCountRows, rowMatchesParam } from './mock-store-sql';
+import { applyGenericUpdate, findConflictRecord, isDoNothing, parseConflictTarget, projectCountRows, rowMatchesParam } from './mock-store-sql';
 
 export class MockDatabaseStore {
   private static instance: MockDatabaseStore;
@@ -214,15 +214,8 @@ export class MockDatabaseStore {
       target.expires_at = new Date(Date.now() + 2 * 3600 * 1000).toISOString();
     }
 
-    // Generic `col = $n` assignments from the SET clause (common update
-    // shape for tables without a bespoke handler above).
-    const setMatch = sql.match(/\bSET\b([\s\S]*?)\bWHERE\b/i);
-    if (setMatch) {
-      for (const m of setMatch[1].matchAll(/(\w+)\s*=\s*\$(\d+)/g)) {
-        const val = params[Number(m[2]) - 1];
-        if (val !== undefined) (target as any)[m[1].toLowerCase()] = val;
-      }
-    }
+    // Generic `col = $n` assignments for tables without a bespoke handler.
+    applyGenericUpdate(target, sql, params);
 
     for (let i = 0; i < params.length; i++) {
       const p = params[i];
