@@ -89,7 +89,13 @@ clientWorkAdminRouter.patch('/projects/:id', async (c) => {
     }
     patch.status = body.status;
   }
-  if (body.client_name !== undefined) patch.client_name = body.client_name != null ? String(body.client_name) : null;
+  if (body.client_name !== undefined) {
+    // client_name is NOT NULL in the schema: an empty/null patch would only
+    // surface as a 500 from the database, so reject it here with a clear 400.
+    const name = body.client_name != null ? String(body.client_name).trim() : '';
+    if (!name || name.length > 200) return fail(c, 400, 'CLIENT_NAME_INVALID', 'client_name is required (max 200 chars)');
+    patch.client_name = name;
+  }
   if (body.website_url !== undefined) {
     if (body.website_url != null && String(body.website_url).trim()) {
       const norm = normalizePublicHttpUrl(String(body.website_url));

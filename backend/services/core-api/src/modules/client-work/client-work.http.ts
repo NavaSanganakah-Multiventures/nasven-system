@@ -27,6 +27,55 @@ export const isHttpUrl = (v: string) => {
 };
 
 /**
+ * True when a host literal is loopback/private/link-local/reserved and must
+ * never be fetched server-side (SSRF). URL.hostname keeps the brackets around
+ * IPv6 literals ("[::1]") and normalizes exotic IPv4 forms (0x7f.1 -> 127.0.0.1),
+ * so strip brackets and match on the normalized value.
+ */
+export function isBlockedHost(rawHost: string): boolean {
+  // Brackets come from IPv6 literals; trailing dots are an FQDN spelling of
+  // the same host (localhost.. resolves like localhost), so normalize both.
+  const host = rawHost.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') || // RFC 6761: every *.localhost is loopback
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) return true;
+
+  const v4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const a = Number(v4[1]);
+    const b = Number(v4[2]);
+    return (
+      a === 0 || a === 10 || a === 127 ||
+      (a === 169 && b === 254) || // link-local incl. cloud metadata (169.254.169.254)
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 100 && b >= 64 && b <= 127) || // carrier-grade NAT
+      (a === 198 && (b === 18 || b === 19)) || // benchmarking
+      a >= 224 // multicast + reserved
+    );
+  }
+
+  if (host.includes(':')) {
+    if (host === '::' || host === '::1') return true;
+    // IPv4-mapped addresses arrive in hex form: ::ffff:127.0.0.1 -> ::ffff:7f00:1
+    const mapped = host.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (mapped) {
+      const hi = parseInt(mapped[1], 16);
+      const lo = parseInt(mapped[2], 16);
+      if (isBlockedHost(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)) return true;
+    }
+    const first = host.split(':')[0];
+    if (/^fe[89ab]/.test(first)) return true; // link-local fe80::/10
+    if (/^f[cd]/.test(first)) return true; // unique local fc00::/7
+    if (/^ff/.test(first)) return true; // multicast
+  }
+  return false;
+}
+
+/**
  * Normalizes a user-supplied scrape/website URL for safe server-side fetch:
  * strips embedded credentials (they would otherwise leak into stored rows
  * and portal-visible events) and rejects literal private/loopback/link-local
@@ -44,20 +93,7 @@ export function normalizePublicHttpUrl(v: string): string | null {
   if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
   u.username = '';
   u.password = '';
-  const host = u.hostname.toLowerCase();
-  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) return null;
-  const ip = host.match(/^(\d{1,3})\.(\d{1,3})\./);
-  if (ip) {
-    const a = Number(ip[1]);
-    const b = Number(ip[2]);
-    if (a === 127 || a === 10 || a === 0 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254)) {
-      return null;
-    }
-    return u.href;
-  }
-  if (host.includes(':') && (host === '::1' || host.startsWith('fe80:') || host.startsWith('fc') || host.startsWith('fd'))) {
-    return null;
-  }
+  if (isBlockedHost(u.hostname)) return null;
   return u.href;
 }
 

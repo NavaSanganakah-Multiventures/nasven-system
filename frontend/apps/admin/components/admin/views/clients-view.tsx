@@ -68,12 +68,24 @@ export function ClientsView({ token }: { token: string | null }) {
         // this request was in flight — never render another project's data.
         if (latestDetailId.current !== id) return;
         if (res.success && res.data) {
+          setError('');
           setDetail(res.data);
           setScrapeUrl(res.data.project.website_url ?? '');
           setGhRepo(res.data.project.github_repo ?? '');
+        } else {
+          // A failed load must not leave the previous project's detail on screen.
+          setDetail(null);
+          setError(
+            typeof res.error === 'object'
+              ? ((res.error as { message?: string } | undefined)?.message ?? 'Project details load failed')
+              : 'Project details load failed'
+          );
         }
       } catch {
-        if (latestDetailId.current === id) setError('Project details load failed (network)');
+        if (latestDetailId.current === id) {
+          setDetail(null);
+          setError('Project details load failed (network)');
+        }
       }
     },
     [token]
@@ -228,6 +240,7 @@ export function ClientsView({ token }: { token: string | null }) {
               key={p.id}
               type="button"
               onClick={() => setSelectedId(p.id)}
+              aria-pressed={selectedId === p.id}
               className={`w-full rounded-xl border p-3 text-left transition ${selectedId === p.id ? 'border-amber-500/50 bg-amber-500/10' : 'border-slate-800 bg-slate-950/40 hover:border-slate-600'}`}
             >
               <span className="flex items-center justify-between">
