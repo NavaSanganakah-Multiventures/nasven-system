@@ -76,6 +76,7 @@ export default function MuhuratToolPage() {
       </div>
 
       <button
+        type="button"
         onClick={run}
         disabled={loading}
         className="mb-6 w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-400 disabled:opacity-50"
@@ -102,10 +103,10 @@ export default function MuhuratToolPage() {
             <p className="text-xs text-slate-300">
               {d.tithi} • {d.nakshatra} • अंक {d.score}/100
             </p>
-            {d.reasons.length > 0 && (
+            {d.reasons?.length > 0 && (
               <p className="mt-2 text-[11px] leading-relaxed text-slate-400">{d.reasons.slice(0, 3).join(' • ')}</p>
             )}
-            {d.shubhLagnas.length > 0 && (
+            {d.shubhLagnas?.length > 0 && (
               <p className="mt-2 text-[11px] text-emerald-300">
                 शुभ लग्न: {d.shubhLagnas.map((l) => `${l.startTime}–${l.endTime}`).join(', ')}
               </p>

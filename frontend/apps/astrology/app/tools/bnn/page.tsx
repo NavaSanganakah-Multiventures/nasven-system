@@ -108,7 +108,7 @@ export default function BnnToolPage() {
               आयु {targetAge} वर्ष प्रगति — गुरु राशि: <span className="text-amber-300">{timingRes.progressedJupiterSign}</span>
             </h2>
             <p className="mt-2 text-sm text-slate-200">{timingRes.prediction}</p>
-            {timingRes.impactingPlanets.length > 0 && (
+            {timingRes.impactingPlanets?.length > 0 && (
               <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {timingRes.impactingPlanets.map((row, idx) => (
                   <div key={idx} className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs">

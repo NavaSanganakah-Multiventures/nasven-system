@@ -129,7 +129,7 @@ export default function AstroToolPage() {
                         </td>
                         <td className="px-4 py-2.5 text-slate-300">{p.bhav}</td>
                         <td className="px-4 py-2.5 font-mono text-xs text-slate-300">
-                          {p.nirayana.toFixed(2)}°
+                          {p.nirayana?.toFixed(2)}°
                         </td>
                       </tr>
                     );
@@ -137,7 +137,7 @@ export default function AstroToolPage() {
                 </tbody>
               </table>
               <p className="px-4 py-2 text-xs text-slate-500">
-                अयनांश: {result.ayanamsa.name} ({result.ayanamsa.value.toFixed(4)}°) • जूलियन दिवस: {result.julianDay.toFixed(2)}
+                अयनांश: {result.ayanamsa?.name} ({result.ayanamsa?.value?.toFixed(4)}°) • जूलियन दिवस: {result.julianDay?.toFixed(2)}
               </p>
             </div>
           )}
@@ -166,7 +166,7 @@ export default function AstroToolPage() {
                       <td className="py-2.5 px-3 font-mono text-slate-300">{b.cusp?.toFixed(2)}°</td>
                       <td className="py-2.5 px-3 text-slate-300">
                         {b.planets?.length > 0
-                          ? b.planets.map((pl: any) => `${pl.name} (${pl.degree.toFixed(1)}°)`).join(', ')
+                          ? b.planets.map((pl: any) => `${pl.name} (${pl.degree?.toFixed(1) ?? '—'}°)`).join(', ')
                           : '—'}
                       </td>
                     </tr>

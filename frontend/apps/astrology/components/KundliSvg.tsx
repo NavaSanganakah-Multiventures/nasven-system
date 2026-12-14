@@ -50,6 +50,7 @@ export default function KundliSvg({ input, varga: controlledVarga }: { input: Bi
         <h3 className="text-sm font-semibold text-amber-300">🕉️ कुंडली चक्र</h3>
         <div className="flex flex-wrap gap-2">
           <select
+            aria-label="कुंडली शैली"
             value={style}
             onChange={(e) => setStyle(e.target.value as 'north' | 'south')}
             className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-slate-200"
@@ -59,6 +60,7 @@ export default function KundliSvg({ input, varga: controlledVarga }: { input: Bi
           </select>
           {!controlledVarga && (
             <select
+              aria-label="वर्ग (Varga)"
               value={varga}
               onChange={(e) => setVarga(e.target.value)}
               className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-slate-200"

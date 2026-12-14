@@ -83,6 +83,7 @@ export default function ReverseToolPage() {
           ].map((t) => (
             <button
               key={t.id}
+              type="button"
               onClick={() => setMode(t.id as any)}
               className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition ${
                 mode === t.id ? 'bg-amber-500 text-black font-bold shadow' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
@@ -100,6 +101,7 @@ export default function ReverseToolPage() {
                 <span className="block text-[11px] font-bold text-amber-400 mb-1">{b.name}</span>
                 <div className="flex gap-1.5">
                   <select
+                    aria-label={`${b.name} नक्षत्र`}
                     className={`w-full ${inputCls}`}
                     value={nakTargets[b.key] ?? ''}
                     onChange={(e) => {
@@ -115,6 +117,7 @@ export default function ReverseToolPage() {
                     ))}
                   </select>
                   <select
+                    aria-label={`${b.name} चरण`}
                     className={`w-18 shrink-0 ${inputCls}`}
                     value={padaTargets[b.key] ?? ''}
                     onChange={(e) => {
@@ -202,6 +205,7 @@ export default function ReverseToolPage() {
           </label>
           <div className="col-span-2 flex items-end">
             <button
+              type="button"
               onClick={runSearch}
               disabled={loading}
               className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black font-bold text-xs uppercase tracking-wider transition cursor-pointer disabled:opacity-50"
