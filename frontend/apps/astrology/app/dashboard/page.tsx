@@ -261,7 +261,7 @@ export default function DashboardPage() {
           />
 
           <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-            <h3 className="mb-3 text-sm font-semibold text-amber-300">योजना व उपयोग</h3>
+            <h2 className="mb-3 text-sm font-semibold text-amber-300">योजना व उपयोग</h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-slate-400">योजना</span>

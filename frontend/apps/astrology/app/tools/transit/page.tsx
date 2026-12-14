@@ -70,7 +70,7 @@ export default function TransitToolPage() {
       showResearchNotice={false}
     >
       <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-        <h3 className="mb-3 text-sm font-semibold text-amber-300">1️⃣ गोचर (वर्तमान ग्रह बनाम जन्म लग्न/चंद्र)</h3>
+        <h2 className="mb-3 text-sm font-semibold text-amber-300">1️⃣ गोचर (वर्तमान ग्रह बनाम जन्म लग्न/चंद्र)</h2>
         <BirthDetailsForm onSubmit={runGochar} loading={loading} />
       </div>
       {error && <p className="mb-4 text-sm text-red-400">{error}</p>}
@@ -106,7 +106,7 @@ export default function TransitToolPage() {
       )}
 
       <div className="mb-8 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-        <h3 className="mb-3 text-sm font-semibold text-amber-300">2️⃣ ग्रह राशि-प्रवेश (सटीक समय खोज)</h3>
+        <h2 className="mb-3 text-sm font-semibold text-amber-300">2️⃣ ग्रह राशि-प्रवेश (सटीक समय खोज)</h2>
         <div className="flex flex-wrap gap-3">
           <select aria-label="ग्रह" className={inputCls} value={transitPlanet} onChange={(e) => setTransitPlanet(e.target.value)}>
             <option value="sun">सूर्य</option>
@@ -141,7 +141,7 @@ export default function TransitToolPage() {
       </div>
 
       <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-        <h3 className="mb-3 text-sm font-semibold text-amber-300">3️⃣ सौर संक्रांति</h3>
+        <h2 className="mb-3 text-sm font-semibold text-amber-300">3️⃣ सौर संक्रांति</h2>
         <div className="flex flex-wrap gap-3">
           <input type="number" aria-label="वर्ष" className={inputCls} value={sankYear} onChange={(e) => setSankYear(Number(e.target.value))} />
           <select aria-label="संक्रांति राशि" className={inputCls} value={sankRashi} onChange={(e) => setSankRashi(Number(e.target.value))}>
