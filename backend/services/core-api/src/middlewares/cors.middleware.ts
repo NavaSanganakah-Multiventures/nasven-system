@@ -5,6 +5,7 @@
  */
 
 import { Context, Next } from 'hono';
+import { env } from '../core/config/env';
 
 type CorsAccess = { permitted: false } | { permitted: true; allowCredentials: boolean };
 
@@ -53,10 +54,9 @@ export async function corsMiddleware(c: Context, next: Next) {
 function evaluateOrigin(origin: string, c: Context): CorsAccess {
   // Credentialed dev allowances require an EXPLICIT non-production NODE_ENV.
   // env.NODE_ENV defaults to 'development' when unset, so `!== 'production'`
-  // would fail open on a production deploy that forgot to set NODE_ENV.
-  const rawNodeEnv = process.env.NODE_ENV as string | undefined;
-  const devLikeEnv =
-    rawNodeEnv === 'development' || rawNodeEnv === 'test' || rawNodeEnv === 'staging';
+  // would fail open on a production deploy that forgot to set NODE_ENV;
+  // IS_DEV_LIKE_ENV (raw-env based, see core/config/env.ts) fails closed.
+  const devLikeEnv = env.IS_DEV_LIKE_ENV;
 
   // 1. Loopback origins are for local development only. In production a
   // localhost page must not receive credentialed CORS approval.

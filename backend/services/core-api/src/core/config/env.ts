@@ -66,6 +66,12 @@ function resolveSecret(
 
 export const env = {
   NODE_ENV: process.env.NODE_ENV || 'development',
+  // True only when NODE_ENV was EXPLICITLY set to a non-production value.
+  // NODE_ENV above defaults to 'development' when unset, which must never
+  // count as "dev mode" for credentialed CORS/dev allowances (fail closed).
+  IS_DEV_LIKE_ENV: (['development', 'test', 'staging'] as string[]).includes(
+    process.env.NODE_ENV ?? ''
+  ),
   PORT: Number(process.env.PORT || 3000),
 
   // ---------------------------------------------------------------------
