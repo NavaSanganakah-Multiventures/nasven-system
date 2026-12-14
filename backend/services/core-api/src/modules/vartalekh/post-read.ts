@@ -13,6 +13,7 @@ import { promoteDueScheduledPosts } from './scheduled';
 import { likeCountsForPosts, viewerEngagementForPosts } from './engagement.service';
 import { tagsForPosts } from './tags.service';
 import { validatePreviewToken } from './preview.service';
+import { recoverStuckPostReviews } from './review-recovery';
 import type { VartalekhPostRow } from './types';
 
 export async function listPublicPosts(filters: {
@@ -23,6 +24,8 @@ export async function listPublicPosts(filters: {
     limitRaw?: unknown;
   }): Promise<VartalekhPostRow[]> {
     await promoteDueScheduledPosts();
+    // First read after a restart re-queues stale AI reviews (throttled inside).
+    await recoverStuckPostReviews();
     const { limit, offset } = clampPagination(filters.pageRaw, filters.limitRaw);
     const params: unknown[] = [];
     let where = "p.status = 'Published' AND p.visibility = 'public'";
