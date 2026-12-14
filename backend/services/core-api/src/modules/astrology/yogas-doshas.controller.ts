@@ -5,7 +5,7 @@
  */
 
 import { Context } from 'hono';
-import { ok, fail, logCalculation, logHistory } from './controller-utils';
+import { runCalculation, STANDARD_OPTIONAL_NUMERIC_FIELDS } from './controller-utils';
 import {
   calculateYogasService,
   calculateDoshasService,
@@ -14,48 +14,45 @@ import {
 } from './yogas-doshas.service';
 
 export class YogasDoshasController {
-  public static async yogas(c: Context) {
-    try {
-      const body = (await c.req.json()) as YogasDoshasInput;
-      if (!body.year || !body.month || !body.day) {
-        return fail(c, 'INVALID_INPUT', 'Missing required date parameters (year, month, day).', 400);
-      }
-      const result = calculateYogasService(body);
-      logCalculation(c, '/api/v1/astrology/yogas', body);
-      logHistory('/api/v1/astrology/yogas', body, result, c);
-      return ok(c, result);
-    } catch (err: any) {
-      return fail(c, 'YOGAS_CALCULATION_FAILED', err.message, 500);
-    }
+  private static async handle(
+    c: Context,
+    endpoint: string,
+    errorCode: string,
+    compute: (body: YogasDoshasInput) => unknown
+  ) {
+    return runCalculation<YogasDoshasInput, any>(c, {
+      endpoint,
+      errorCode,
+      requiredFields: ['year', 'month', 'day'],
+      optionalNumericFields: STANDARD_OPTIONAL_NUMERIC_FIELDS,
+      compute,
+    });
   }
 
-  public static async doshas(c: Context) {
-    try {
-      const body = (await c.req.json()) as YogasDoshasInput;
-      if (!body.year || !body.month || !body.day) {
-        return fail(c, 'INVALID_INPUT', 'Missing required date parameters (year, month, day).', 400);
-      }
-      const result = calculateDoshasService(body);
-      logCalculation(c, '/api/v1/astrology/doshas', body);
-      logHistory('/api/v1/astrology/doshas', body, result, c);
-      return ok(c, result);
-    } catch (err: any) {
-      return fail(c, 'DOSHAS_CALCULATION_FAILED', err.message, 500);
-    }
+  public static yogas(c: Context) {
+    return YogasDoshasController.handle(
+      c,
+      '/api/v1/astrology/yogas',
+      'YOGAS_CALCULATION_FAILED',
+      (body) => calculateYogasService(body)
+    );
   }
 
-  public static async comprehensive(c: Context) {
-    try {
-      const body = (await c.req.json()) as YogasDoshasInput;
-      if (!body.year || !body.month || !body.day) {
-        return fail(c, 'INVALID_INPUT', 'Missing required date parameters (year, month, day).', 400);
-      }
-      const result = calculateComprehensiveAnalysisService(body);
-      logCalculation(c, '/api/v1/astrology/kundli/comprehensive', body);
-      logHistory('/api/v1/astrology/kundli/comprehensive', body, result, c);
-      return ok(c, result);
-    } catch (err: any) {
-      return fail(c, 'COMPREHENSIVE_CALCULATION_FAILED', err.message, 500);
-    }
+  public static doshas(c: Context) {
+    return YogasDoshasController.handle(
+      c,
+      '/api/v1/astrology/doshas',
+      'DOSHAS_CALCULATION_FAILED',
+      (body) => calculateDoshasService(body)
+    );
+  }
+
+  public static comprehensive(c: Context) {
+    return YogasDoshasController.handle(
+      c,
+      '/api/v1/astrology/kundli/comprehensive',
+      'COMPREHENSIVE_CALCULATION_FAILED',
+      (body) => calculateComprehensiveAnalysisService(body)
+    );
   }
 }
