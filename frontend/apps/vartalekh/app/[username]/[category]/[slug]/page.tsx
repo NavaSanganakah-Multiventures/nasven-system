@@ -139,9 +139,18 @@ export default async function ArticlePage({ params, searchParams }: RouteParams)
   // Send such URLs to the post's own canonical path.
   const canonical = articleHref(post);
   const canonicalPath = canonical.split('?')[0] || canonical;
-  const requested = `/@${decodeURIComponent(resolvedParams.username)}/${decodeURIComponent(
+  // Next may already hand us a decoded segment; a literal '%' in a slug must
+  // never turn this into a URIError 500.
+  const safeDecode = (value: string) => {
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value;
+    }
+  };
+  const requested = `/@${safeDecode(resolvedParams.username)}/${safeDecode(
     resolvedParams.category
-  )}/${decodeURIComponent(resolvedParams.slug)}`;
+  )}/${safeDecode(resolvedParams.slug)}`;
   // Compare paths only: a legacy `?a=` canonical keeps the very same path,
   // so this can never ping-pong between the two forms.
   if (canonicalPath.toLowerCase() !== requested.toLowerCase()) {
