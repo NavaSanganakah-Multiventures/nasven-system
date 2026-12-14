@@ -83,6 +83,17 @@ export class CloudflareAiAdapter implements AiProviderAdapter {
     return integrations.cloudflareAiModel() || '@cf/openai/gpt-oss-120b';
   }
 
+  /**
+   * A malformed model is a caller/config error, not a provider outage. It must
+   * fail before any network call and must not fall through to fallback models
+   * (which otherwise masks the bad identifier behind a 404 from the fallback).
+   */
+  private assertValidModel(model: string): void {
+    if (!/^@[a-zA-Z0-9._/-]{1,128}$|^[a-zA-Z0-9._/-]{1,128}$/.test(model) || model.includes('..')) {
+      throw new Error('Invalid Cloudflare AI model identifier');
+    }
+  }
+
   public async isAvailable(): Promise<boolean> {
     return Boolean(this.accountId && this.apiToken);
   }
@@ -97,7 +108,9 @@ export class CloudflareAiAdapter implements AiProviderAdapter {
     // active fallbacks. A deprecated/removed model fails fast (410/404) and
     // the next model is tried — never silently degrade to placeholder text.
     const requested = (req.model || '').trim();
-    const chain = [...new Set([requested || this.defaultModel(), ...CloudflareAiAdapter.FALLBACK_MODELS].filter(Boolean))];
+    const primaryModel = requested || this.defaultModel();
+    this.assertValidModel(primaryModel);
+    const chain = [...new Set([primaryModel, ...CloudflareAiAdapter.FALLBACK_MODELS].filter(Boolean))];
     let lastError: Error | null = null;
     for (const model of chain) {
       try {
@@ -118,15 +131,14 @@ export class CloudflareAiAdapter implements AiProviderAdapter {
         // and surface as a misleading network error. Fail fast instead —
         // HTTP errors (410/404/5xx) still fall through to the next model.
         if (lastError.name === 'TimeoutError' || (err as { code?: string })?.code === 'ABORT_ERR') throw lastError;
+        if (lastError.message === 'Invalid Cloudflare AI model identifier') throw lastError;
       }
     }
     throw lastError ?? new Error('Cloudflare AI: all configured models failed');
   }
 
   private async runModel(model: string, req: AiGenerateRequest, start: number): Promise<AiGenerateResult> {
-    if (!/^@[a-zA-Z0-9._/-]{1,128}$|^[a-zA-Z0-9._/-]{1,128}$/.test(model) || model.includes('..')) {
-      throw new Error('Invalid Cloudflare AI model identifier');
-    }
+    this.assertValidModel(model);
     const messages = [];
     if (req.systemInstruction) {
       messages.push({ role: 'system', content: req.systemInstruction });

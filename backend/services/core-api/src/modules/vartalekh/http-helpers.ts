@@ -6,15 +6,12 @@
 
 import { Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { extractClientIp } from '../../core/security/ip-guard';
 
 export const fail = (c: Context, status: number, message: string) =>
   c.json({ error: message }, status as ContentfulStatusCode);
 
-/** Client IP: CF-Connecting-IP, else first X-Forwarded-For hop, else 'unknown'. */
+/** Trusted-peer client IP (see ip-guard); unknown peers share one bucket. */
 export function clientIpKey(c: Context): string {
-  return (
-    c.req.header('CF-Connecting-IP')?.trim() ||
-    (c.req.header('x-forwarded-for') || '').split(',')[0]?.trim() ||
-    'unknown'
-  );
+  return extractClientIp(c) || 'unknown';
 }

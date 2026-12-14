@@ -45,7 +45,12 @@ function expandIpv6Groups(addr: string): number[] | null {
 }
 
 function isTrustedProxyPeer(remote: string): boolean {
-  if (remote === '' || LOOPBACK_IPS.has(remote)) return true;
+  // An unknown socket peer (for example a framework bridge that calls
+  // app.fetch() with no socket info) is NOT trusted. Treating '' as a proxy
+  // let any client pick its own "IP" through cf-connecting-ip / x-forwarded-for
+  // and walk past per-IP rate limits and the admin allowlist.
+  if (remote === '') return false;
+  if (LOOPBACK_IPS.has(remote)) return true;
   return (
     ipInCidr(remote, '10.0.0.0/8') ||
     ipInCidr(remote, '172.16.0.0/12') ||
@@ -75,9 +80,15 @@ export function extractClientIp(c: Context): string {
       const firstHop = xForwardedFor.split(',')[0].trim();
       if (firstHop.length > 0) return firstHop;
     }
+    return remote;
   }
 
-  return remote || '127.0.0.1';
+  // Unknown peer (no socket info at all): forwarded headers are caller-
+  // controlled, so fail closed with an explicit "unknown" identity instead of
+  // inventing 127.0.0.1 (which would also make every client share loopback).
+  if (remote === '') return '';
+
+  return remote;
 }
 
 function isDirectLoopback(c: Context): boolean {
@@ -89,7 +100,9 @@ function isDirectLoopback(c: Context): boolean {
     return false;
   }
   const remote = readSocketIp(c);
-  return remote === '' || LOOPBACK_IPS.has(remote);
+  // Only a real loopback socket qualifies. An empty remote is an unknown peer,
+  // not localhost: trusting it let header-less clients pass the admin perimeter.
+  return remote !== '' && LOOPBACK_IPS.has(remote);
 }
 
 /** Checks if an IPv4 or IPv6 address belongs to a CIDR subnet. */

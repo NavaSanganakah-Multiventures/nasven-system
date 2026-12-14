@@ -52,12 +52,16 @@ export async function corsMiddleware(c: Context, next: Next) {
 }
 
 function evaluateOrigin(origin: string, c: Context): CorsAccess {
-  // 1. Always allow localhost and loopback ports (credentials allowed in local dev)
+  // 1. Loopback origins are for local development only. In production a
+  // localhost page must not receive credentialed CORS approval.
   if (
-    origin.startsWith('http://localhost:') ||
-    origin === 'http://localhost' ||
-    origin.startsWith('http://127.0.0.1:') ||
-    origin === 'http://127.0.0.1'
+    env.NODE_ENV !== 'production' &&
+    (
+      origin.startsWith('http://localhost:') ||
+      origin === 'http://localhost' ||
+      origin.startsWith('http://127.0.0.1:') ||
+      origin === 'http://127.0.0.1'
+    )
   ) {
     return { permitted: true, allowCredentials: true };
   }
