@@ -1,0 +1,8 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // ECC role-routing instructions (short) — loaded alongside AGENTS.md.
+  // Full role table: docs/ecc/ROLES.md
+  // Skills/agents/commands are auto-discovered from .opencode/skills|agents|commands.
+  // Full ECC archive (328 skills / 72 agents, inactive): .opencode/ecc-archive/
+  "instructions": [".opencode/instructions/ecc-roles.md"]
+}
