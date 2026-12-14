@@ -12,7 +12,7 @@ interface MockQueryResult {
 
 import { seedMockDatabase } from './mock-seeds';
 import { applyLoginAttemptUpsert, applyOtpAttemptClaim, claimRowByDigest } from './mock-auth';
-import { findConflictRecord, isDoNothing, parseConflictTarget, projectCountRows, rowMatchesParam } from './mock-store-sql';
+import { applyGenericUpdate, findConflictRecord, isDoNothing, parseConflictTarget, projectCountRows, rowMatchesParam } from './mock-store-sql';
 
 export class MockDatabaseStore {
   private static instance: MockDatabaseStore;
@@ -176,7 +176,12 @@ export class MockDatabaseStore {
       return claimRowByDigest(rows, String(params[0] ?? ''));
     }
 
-    const target = rows.find((r) => params.some((p) => p !== null && p !== undefined && Object.values(r).some((v) => v === p || String(v) === String(p))));
+    // Prefer an exact id match (any param equal to the row id); the loose
+    // any-value match below is the legacy fallback for bespoke updates.
+    let target = rows.find((r) => params.some((p) => p !== null && p !== undefined && (r.id === p || String(r.id) === String(p))));
+    if (!target) {
+      target = rows.find((r) => params.some((p) => p !== null && p !== undefined && Object.values(r).some((v) => v === p || String(v) === String(p))));
+    }
     if (!target) return { rows: [], rowCount: 0, command: 'UPDATE' };
 
     if (tableName === 'subscription_plans') {
@@ -208,6 +213,9 @@ export class MockDatabaseStore {
       target.last_active_at = new Date().toISOString();
       target.expires_at = new Date(Date.now() + 2 * 3600 * 1000).toISOString();
     }
+
+    // Generic `col = $n` assignments for tables without a bespoke handler.
+    applyGenericUpdate(target, sql, params);
 
     for (let i = 0; i < params.length; i++) {
       const p = params[i];

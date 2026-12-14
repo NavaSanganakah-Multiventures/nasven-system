@@ -57,6 +57,11 @@ jobs:
       - name: Enforce Frontend Topology (Workers only, never Pages)
         run: npx tsx backend/scripts/ci/check-frontend-topology.ts
 
+      - name: Validate scraper compose file
+        env:
+          CRAWL4AI_API_TOKEN: ci-compose-check
+        run: docker compose -f infrastructure/scraper/docker-compose.yml config -q
+
       - name: Portability Gate — node build
         run: npm run build:node
 
@@ -443,6 +448,13 @@ jobs:
           PGUSER: 'nasven_user'
           PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-astrology-public-isolation.ts
+
+      # Client-work platform: central-admin projects, org-isolated client
+      # portal, GitHub connection records, scrape-job lifecycle (mock DB).
+      - name: Execute Client-Work Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-client-work.ts
 
       # VartaLekh module (Phase 1 perf contracts): slim list payload, public
       # cache headers, detail full row. Mock DB (NODE_ENV=test) — mirrors the

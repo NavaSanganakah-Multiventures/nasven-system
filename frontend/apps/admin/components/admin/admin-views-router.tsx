@@ -10,6 +10,7 @@ import { HostingDomainsView } from '@/components/admin/views/hosting-domains-vie
 import { VerificationQueueView } from '@/components/admin/views/verification-queue-view';
 import { VedicOsView } from '@/components/admin/views/vedic-os-view';
 import { VartalekhManagementView } from '@/components/admin/views/vartalekh-management-view';
+import { ClientsView } from '@/components/admin/views/clients-view';
 import { IntegrationsView } from '@/components/admin/views/integrations-view';
 import { DisasterRecoveryView } from '@/components/admin/views/disaster-recovery-view';
 import { JobsTelemetryView } from '@/components/admin/views/jobs-telemetry-view';
@@ -108,6 +109,8 @@ export function AdminViewsRouter({
           onDeletePlan={onDeletePlan}
         />
       );
+    case 'clients':
+      return <ClientsView token={token} />;
     case 'tenants':
       return (
         <TenantsManagementView

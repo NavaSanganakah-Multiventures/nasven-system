@@ -55,7 +55,7 @@ pnpm was removed in PR-29, for two concrete reasons:
 |---|---|---|
 | nasven-site | `nasven-web-nasven-site` | **LIVE** (OpenNext Worker) |
 | navasanganakah-site | `nasven-web-navasanganakah-site` | **LIVE** (OpenNext Worker, apex + www) |
-| account, astrology, admin, yagya-ashram | `nasven-web-<app>` | **LIVE** (OpenNext Workers) |
+| account, astrology, admin, yagya-ashram, client-portal | `nasven-web-<app>` | **LIVE** (OpenNext Workers; client-portal = client.nasven.com) |
 | acharypdt-site | `nasven-web-acharypdt-site` | **LIVE** (static-assets Worker) |
 
 ## Two things the sandbox cannot do

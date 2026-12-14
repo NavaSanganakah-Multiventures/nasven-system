@@ -1,0 +1,56 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+  NASVEN Client Portal — same sovereign palette as the Account app
+  (obsidian ground, saffron gold, emerald accents) so every NASVEN
+  surface feels like one product.
+*/
+@theme {
+  --color-ink-950: #03060d;
+  --color-ink-900: #060b16;
+  --color-ink-800: #0c1425;
+  --color-ink-700: #1a2744;
+  --color-mist-100: #eef3fb;
+  --color-mist-300: #b9c6dd;
+  --color-mist-400: #8394b4;
+  --color-signal-400: #34d399;
+  --color-signal-500: #10b981;
+  --color-saffron-200: #fef08a;
+  --color-saffron-300: #fcd34d;
+  --color-saffron-400: #fbbf24;
+  --color-saffron-500: #f59e0b;
+  --color-alert-400: #f87171;
+  --font-sans: "Noto Sans Devanagari", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background-color: var(--color-ink-950);
+  color: var(--color-mist-100);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.bg-celestial-grid {
+  background-image:
+    radial-gradient(circle at 16% 18%, rgba(251, 191, 36, 0.11), transparent 36%),
+    radial-gradient(circle at 84% 82%, rgba(16, 185, 129, 0.1), transparent 40%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

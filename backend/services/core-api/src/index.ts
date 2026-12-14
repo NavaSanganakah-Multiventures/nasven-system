@@ -30,6 +30,7 @@ import { paymentsRouter } from './modules/payments/payments.routes';
 import { publicRouter } from './modules/public/public.routes';
 import { mobileRouter } from './modules/mobile/mobile.routes';
 import { vartalekhRouter } from './modules/vartalekh/routes';
+import { clientWorkRouter } from './modules/client-work/client-work.routes';
 import { db } from './core/db/pool';
 import { env } from './core/config/env';
 import { apiRateLimitMiddleware } from './middlewares/api-rate-limit.middleware';
@@ -60,6 +61,7 @@ app.use(
       path.startsWith('/api/v1/hosting') ||
       path.startsWith('/api/v1/settings') ||
       path.startsWith('/api/v1/vartalekh/dashboard') ||
+      path.startsWith('/api/v1/client-work/admin') ||
       path.includes('/admin/') ||
       path.includes('/console/')
     ) {
@@ -181,6 +183,7 @@ app.route('/api/v1/vedic-os', vedicOsRouter);
 app.route('/api/v1/payments', paymentsRouter);
 app.route('/api/v1/mobile', mobileRouter);
 app.route('/api/v1/vartalekh', vartalekhRouter);
+app.route('/api/v1/client-work', clientWorkRouter);
 
 // Standard 404 Handler
 app.notFound((c) => {
