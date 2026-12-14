@@ -36,7 +36,13 @@ import { buildSettingsPatch, canViewPost } from '../services/core-api/src/module
 import { buildPostUrl, buildRobotsTxt, buildRssXml, buildSitemapXml, escapeXml } from '../services/core-api/src/modules/vartalekh/seo';
 import { sanitizePlainText, sanitizePostContent } from '../services/core-api/src/modules/vartalekh/sanitize';
 import { reviewContentWithAi } from '../services/core-api/src/modules/vartalekh/ai-review.service';
-import { planPostReview, POST_REVIEW_THROTTLE_MS } from '../services/core-api/src/modules/vartalekh/review-throttle';
+import {
+  needsAuthorFix,
+  planReview,
+  REVIEW_THROTTLE_MS,
+  shouldAutoReviewOnCreate,
+  shouldAutoReviewOnUpdate,
+} from '../services/core-api/src/modules/vartalekh/review-policy';
 import { VartalekhSiteService } from '../services/core-api/src/modules/vartalekh/site.service';
 import { VartalekhService } from '../services/core-api/src/modules/vartalekh/service';
 import { PUBLIC_SETTINGS_FIELDS } from '../services/core-api/src/modules/vartalekh/types';
@@ -389,9 +395,51 @@ async function run() {
 
   // ---- AI auto-review throttle: an in-window request must be deferred
   // (coalesced), never dropped — dropping left resubmissions unreviewed.
-  eq(planPostReview(1_000, 0), 'run', 'review-throttle: first request runs immediately');
-  eq(planPostReview(30_000, 1_000), 'defer', 'review-throttle: burst inside the window is deferred, not dropped');
-  eq(planPostReview(1_000 + POST_REVIEW_THROTTLE_MS, 1_000), 'run', 'review-throttle: window expiry runs the trailing review');
+  eq(planReview(1_000, 0), 'run', 'review-throttle: first request runs immediately');
+  eq(planReview(30_000, 1_000), 'defer', 'review-throttle: burst inside the window is deferred, not dropped');
+  eq(planReview(1_000 + REVIEW_THROTTLE_MS, 1_000), 'run', 'review-throttle: window expiry runs the trailing review');
+
+  // ---- AI review failure routing: an outage is not the author's fault.
+  eq(needsAuthorFix({ verdict: 'review', reason: 'ai_unavailable' }), false, 'ai-review: provider outage keeps the post in the human queue');
+  eq(needsAuthorFix({ verdict: 'review', reason: 'ai_error' }), false, 'ai-review: provider error keeps the post in the human queue');
+  eq(needsAuthorFix({ verdict: 'review', reason: 'ai_unparseable' }), false, 'ai-review: unparseable verdict keeps the post in the human queue');
+  eq(needsAuthorFix({ verdict: 'review', reason: 'spam links found' }), true, 'ai-review: a real content flag goes back to the author');
+  eq(needsAuthorFix({ verdict: 'approve', reason: '' }), false, 'ai-review: approved content needs no author fix');
+
+  // ---- AI queue gate: the REAL frontend payload must reach the AI.
+  // Regression: the gate required status === 'Published', but the write page
+  // submits status 'Pending Review' for every non-admin author, so posts sat
+  // in Pending Review with no AI pass at all.
+  eq(
+    shouldAutoReviewOnCreate(resolveCreateStatus('Pending Review', false), false),
+    true,
+    'ai-review gate: frontend submit (Pending Review) reaches the AI queue'
+  );
+  eq(
+    shouldAutoReviewOnCreate(resolveCreateStatus('Published', false), false),
+    true,
+    'ai-review gate: author publish request (coerced to Pending Review) reaches the AI queue'
+  );
+  eq(
+    shouldAutoReviewOnCreate(resolveCreateStatus('Pending Review', true), true),
+    false,
+    'ai-review gate: superadmin Pending Review stays with the human reviewer'
+  );
+  eq(
+    shouldAutoReviewOnUpdate(resolveUpdateStatus('Pending Review', 'Needs Clarification', false), 'Needs Clarification', false),
+    true,
+    'ai-review gate: resubmission after Needs Clarification reaches the AI queue'
+  );
+  eq(
+    shouldAutoReviewOnUpdate(resolveUpdateStatus('Pending Review', 'Pending Review', false), 'Pending Review', false),
+    true,
+    'ai-review gate: re-submitting a stuck Pending Review post reaches the AI queue'
+  );
+  eq(
+    shouldAutoReviewOnUpdate(resolveUpdateStatus('Published', 'Published', false), 'Published', false),
+    false,
+    'ai-review gate: edits to a live post are not re-queued'
+  );
 
   console.log(`\n=== VARTALEKH PURE UTILS SUITE: ${passed} passed, ${failed} failed ===\n`);
   process.exit(failed > 0 ? 1 : 0);

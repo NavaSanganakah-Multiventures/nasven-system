@@ -493,7 +493,8 @@ function WriteDashboardClient() {
           ? 'Draft'
           : publishAction === 'scheduled'
             ? 'Scheduled'
-            // Backend also coerces non-admin submissions to Pending Review.
+          // Regular authors submit for review; the backend queues the AI
+          // review for every submission that resolves to Pending Review.
             : user?.isSuperAdmin ? 'Published' : 'Pending Review'
       };
       if (scheduledIso) payload.scheduled_at = scheduledIso;
