@@ -54,7 +54,7 @@ export default function ReviewForm({ appointmentId }: { appointmentId: string })
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-2 rounded-lg border border-slate-700 bg-slate-950/60 p-3">
+    <form action="#" onSubmit={onSubmit} className="space-y-2 rounded-lg border border-slate-700 bg-slate-950/60 p-3">
       <div className="flex items-center gap-1" role="radiogroup" aria-label="रेटिंग चुनें">
         {[1, 2, 3, 4, 5].map((value) => {
           const active = value <= (hovered || rating);

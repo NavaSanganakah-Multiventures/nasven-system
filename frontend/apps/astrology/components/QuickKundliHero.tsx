@@ -46,7 +46,7 @@ export default function QuickKundliHero() {
         <Badge tone="success">तत्काल फलित</Badge>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-3.5">
+      <form action="#" onSubmit={handleSubmit} className="space-y-3.5">
         <Field label="जातक का नाम" htmlFor="quick-name" hint="वैकल्पिक — खाली छोड़ने पर ‘जातक’ उपयोग होगा।">
           <Input
             id="quick-name"
