@@ -1,8 +1,9 @@
 import { Metadata } from 'next';
 import { Suspense } from 'react';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import ArticleClient from './ArticleClient';
 import { vartalekhFetch } from '@/lib/api-client';
+import { articleHref } from '@/lib/utils';
 import { ArticleSkeleton } from '@/components/Skeleton';
 
 type RouteParams = {
@@ -130,6 +131,30 @@ export default async function ArticlePage({ params, searchParams }: RouteParams)
 
   if (!post) {
     notFound();
+  }
+
+  // Canonicalise: the detail endpoint resolves a slug under ANY author /
+  // category segment, so /@someone-else/wrong-cat/<slug> used to render the
+  // real article (duplicate content + a link that misattributes authorship).
+  // Send such URLs to the post's own canonical path.
+  const canonical = articleHref(post);
+  const canonicalPath = canonical.split('?')[0] || canonical;
+  // Next may already hand us a decoded segment; a literal '%' in a slug must
+  // never turn this into a URIError 500.
+  const safeDecode = (value: string) => {
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value;
+    }
+  };
+  const requested = `/@${safeDecode(resolvedParams.username)}/${safeDecode(
+    resolvedParams.category
+  )}/${safeDecode(resolvedParams.slug)}`;
+  // Compare paths only: a legacy `?a=` canonical keeps the very same path,
+  // so this can never ping-pong between the two forms.
+  if (canonicalPath.toLowerCase() !== requested.toLowerCase()) {
+    permanentRedirect(canonical);
   }
 
   const jsonLd = post ? generateArticleSchema(post) : null;

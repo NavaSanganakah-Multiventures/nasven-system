@@ -29,8 +29,15 @@ export function articleHref(post: any): string {
 export function postExcerpt(post: { excerpt?: string | null; content?: string | null }): string {
   if (post?.excerpt) return post.excerpt;
   if (post?.content) {
+    // Never touch isomorphic-dompurify during SSR: it pulls in jsdom, which
+    // crashes module init on Cloudflare Workers (OpenNext). List payloads
+    // always carry a server-derived excerpt, so nothing is lost there; the
+    // browser still gets the DOMPurify-derived text.
+    if (typeof window === 'undefined') return '';
     try {
-      const DOMPurify = require('isomorphic-dompurify');
+      const DOMPurify = require('isomorphic-dompurify') as {
+        sanitize: (html: string, opts: { ALLOWED_TAGS: string[]; ALLOWED_ATTR: string[] }) => string;
+      };
       return DOMPurify.sanitize(post.content, { ALLOWED_TAGS: [], ALLOWED_ATTR: [] }).substring(0, 200);
     } catch {
       // No regex tag-stripping (CodeQL incomplete-sanitization): without
