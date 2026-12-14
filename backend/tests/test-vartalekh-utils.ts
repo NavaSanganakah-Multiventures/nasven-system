@@ -36,6 +36,7 @@ import { buildSettingsPatch, canViewPost } from '../services/core-api/src/module
 import { buildPostUrl, buildRobotsTxt, buildRssXml, buildSitemapXml, escapeXml } from '../services/core-api/src/modules/vartalekh/seo';
 import { sanitizePlainText, sanitizePostContent } from '../services/core-api/src/modules/vartalekh/sanitize';
 import { reviewContentWithAi } from '../services/core-api/src/modules/vartalekh/ai-review.service';
+import { planPostReview, POST_REVIEW_THROTTLE_MS } from '../services/core-api/src/modules/vartalekh/review-throttle';
 import { VartalekhSiteService } from '../services/core-api/src/modules/vartalekh/site.service';
 import { VartalekhService } from '../services/core-api/src/modules/vartalekh/service';
 import { PUBLIC_SETTINGS_FIELDS } from '../services/core-api/src/modules/vartalekh/types';
@@ -385,6 +386,12 @@ async function run() {
   const noProviderReview = await reviewContentWithAi({ kind: 'comment', text: 'बिल्कुल सामान्य टिप्पणी' });
   eq(noProviderReview.verdict, 'review', 'ai-review: deterministic-only env never self-approves');
   eq(noProviderReview.reason, 'ai_unavailable', 'ai-review: reason recorded for the audit log');
+
+  // ---- AI auto-review throttle: an in-window request must be deferred
+  // (coalesced), never dropped — dropping left resubmissions unreviewed.
+  eq(planPostReview(1_000, 0), 'run', 'review-throttle: first request runs immediately');
+  eq(planPostReview(30_000, 1_000), 'defer', 'review-throttle: burst inside the window is deferred, not dropped');
+  eq(planPostReview(1_000 + POST_REVIEW_THROTTLE_MS, 1_000), 'run', 'review-throttle: window expiry runs the trailing review');
 
   console.log(`\n=== VARTALEKH PURE UTILS SUITE: ${passed} passed, ${failed} failed ===\n`);
   process.exit(failed > 0 ? 1 : 0);

@@ -52,15 +52,37 @@ export async function recordPostView(
 }
 
 // ----------------------------------------------------------------- reactions
-/** Post existence probe; a malformed UUID is simply "not found" (404 callers). */
-async function postExists(postId: string): Promise<boolean> {
+/**
+ * Engagement probe: the post must exist AND be visible to the caller —
+ * live public content, or the caller's own post (author previewing a draft).
+ * A malformed UUID is simply "not found". Without the visibility gate any
+ * authenticated user who learned a draft/private post id could attach a
+ * reaction/bookmark to it and then read the full content from /bookmarks.
+ */
+export async function loadEngageablePost(
+  postId: string,
+  userId: string
+): Promise<{ author_id: string; status: string; visibility: string } | null> {
+  let res;
   try {
-    const post = await db.query('SELECT id FROM vartalekh_posts WHERE id = $1', [postId]);
-    return post.rows.length > 0;
+    res = await db.query(
+      'SELECT author_id, status, visibility FROM vartalekh_posts WHERE id = $1',
+      [postId]
+    );
   } catch (err) {
-    if (isInvalidUuidError(err)) return false;
+    if (isInvalidUuidError(err)) return null;
     throw err;
   }
+  if (!res.rows.length) return null;
+  const row = res.rows[0] as Record<string, unknown>;
+  const isLive = row.status === 'Published' && row.visibility !== 'private';
+  const isOwn = String(row.author_id) === userId;
+  if (!isLive && !isOwn) return null;
+  return {
+    author_id: String(row.author_id),
+    status: String(row.status),
+    visibility: String(row.visibility ?? 'public'),
+  };
 }
 
 export async function toggleReaction(
@@ -68,7 +90,7 @@ export async function toggleReaction(
   userId: string,
   kind: ReactionKind
 ): Promise<ServiceResult<{ liked: boolean; like_count: number }>> {
-  if (!(await postExists(postId))) return { ok: false, status: 404, message: 'Post not found' };
+  if (!(await loadEngageablePost(postId, userId))) return { ok: false, status: 404, message: 'Post not found' };
   const inserted = await db.query(
     `INSERT INTO vartalekh_post_reactions (post_id, user_id, kind) VALUES ($1, $2, $3)
      ON CONFLICT (post_id, user_id, kind) DO NOTHING RETURNING user_id`,
@@ -126,47 +148,8 @@ export async function viewerEngagementForPosts(
 }
 
 // ----------------------------------------------------------------- bookmarks
-export async function setBookmark(
-  postId: string,
-  userId: string,
-  bookmarked: boolean
-): Promise<ServiceResult<{ bookmarked: boolean }>> {
-  if (!(await postExists(postId))) return { ok: false, status: 404, message: 'Post not found' };
-  if (bookmarked) {
-    await db.query(
-      'INSERT INTO vartalekh_post_bookmarks (post_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
-      [postId, userId]
-    );
-  } else {
-    await db.query('DELETE FROM vartalekh_post_bookmarks WHERE post_id = $1 AND user_id = $2', [postId, userId]);
-  }
-  return { ok: true, data: { bookmarked } };
-}
-
-export async function listBookmarks(userId: string, limit: number, offset: number) {
-  const idsRes = await db.query(
-    `SELECT post_id, created_at AS bookmarked_at FROM vartalekh_post_bookmarks
-     WHERE user_id = $1 ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`,
-    [userId]
-  );
-  const ids = (idsRes.rows as Array<Record<string, unknown>>).map((r) => String(r.post_id));
-  if (!ids.length) return [];
-  const res = await db.query(`SELECT ${POST_LIST_SELECT} WHERE p.id = ANY($1)`, [ids]);
-  const byId = new Map(res.rows.map((r) => [String((r as Record<string, unknown>).id), r]));
-  const bookmarkedAt = new Map(
-    (idsRes.rows as Array<Record<string, unknown>>).map((r) => [String(r.post_id), r.bookmarked_at])
-  );
-  const [likeCounts, tagMap] = await Promise.all([likeCountsForPosts(ids), tagsForPosts(ids)]);
-  return ids
-    .filter((id) => byId.has(id))
-    .map((id) => ({
-      ...VartalekhService.mapPost(byId.get(id) as Record<string, unknown>),
-      like_count: likeCounts.get(id) ?? 0,
-      tags: tagMap.get(id) ?? [],
-      bookmarked_by_me: true,
-      bookmarked_at: bookmarkedAt.get(id) ?? null,
-    }));
-}
+// setBookmark / listBookmarks live in bookmarks.service.ts (Rule 12 split);
+// both use loadEngageablePost below so a non-public post is never engageable.
 
 // ------------------------------------------------------------------- follows
 export async function resolveAuthorUserId(idOrUsername: string): Promise<string | null> {
