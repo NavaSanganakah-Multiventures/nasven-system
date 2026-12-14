@@ -101,6 +101,7 @@ export default function WeatherToolClient({
       </div>
 
       <button
+        type="button"
         onClick={run}
         disabled={loading}
         className="mb-6 w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-400 disabled:opacity-50"
@@ -121,7 +122,7 @@ export default function WeatherToolClient({
               style={{ width: `${Math.min(100, rain.rainProbabilityPercentage)}%` }}
             />
           </div>
-          {rain.contributingFactors.length > 0 && (
+          {rain.contributingFactors?.length > 0 && (
             <ul className="space-y-1">
               {rain.contributingFactors.map((f) => (
                 <li key={f} className="text-sm text-slate-300">☂ {f}</li>

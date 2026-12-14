@@ -34,6 +34,7 @@ export default function CitySearchInput({ onSelect, selectedCityName }: CitySear
         <MapPin className="absolute left-2.5 top-2.5 h-4 w-4 text-amber-400" />
         <input
           type="text"
+          aria-label="नगर खोजें"
           placeholder="नगर खोजें (उदा. उज्जैन, भोपाल, दिल्ली, ब्यावरा)..."
           value={query}
           onFocus={() => setIsOpen(true)}

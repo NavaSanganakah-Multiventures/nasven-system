@@ -66,7 +66,7 @@ export default function VarshphalToolPage() {
     >
       <form onSubmit={run} className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5 space-y-4">
         <div>
-          <label className="mb-1 block text-xs text-slate-400">जन्म स्थान नगर:</label>
+          <span className="mb-1 block text-xs text-slate-400">जन्म स्थान नगर:</span>
           <CitySearchInput
             selectedCityName={city}
             onSelect={(c) => {

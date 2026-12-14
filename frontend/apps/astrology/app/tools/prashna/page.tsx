@@ -58,7 +58,7 @@ export default function PrashnaToolPage() {
     >
       <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5 space-y-4">
         <div>
-          <label className="mb-1 block text-xs text-slate-400">प्रश्न कर्ता का वर्तमान स्थान:</label>
+          <span className="mb-1 block text-xs text-slate-400">प्रश्न कर्ता का वर्तमान स्थान:</span>
           <CitySearchInput
             selectedCityName={city}
             onSelect={(c) => {
@@ -70,7 +70,7 @@ export default function PrashnaToolPage() {
         </div>
 
         <div>
-          <label className="mb-2 block text-xs font-semibold text-slate-300">प्रश्न का विषय चुनें:</label>
+          <span className="mb-2 block text-xs font-semibold text-slate-300">प्रश्न का विषय चुनें:</span>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {CATEGORIES.map((c) => (
               <button

@@ -126,6 +126,7 @@ export default function MatchmakingToolPage() {
       </div>
 
       <button
+        type="button"
         onClick={run}
         disabled={loading}
         className="mb-6 w-full rounded-lg bg-amber-500 py-2.5 text-sm font-semibold text-black hover:bg-amber-400 disabled:opacity-50"
