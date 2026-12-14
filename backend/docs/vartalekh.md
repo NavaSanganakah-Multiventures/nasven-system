@@ -81,17 +81,23 @@
 - **AI auto-review** (`ai-review.service.ts`): submissions, pending edits and reader
   comments are rubric-checked by the AI after the write succeeds (fire-and-forget).
   Clean verdict from a real provider → self-approve (publish / swap-in / comment
-  visible); any doubt → human queue. For posts the flagged state is
-  `Needs Clarification` with the AI reason stored on the post (author-visible in the
-  dashboard + write-page banner); after the author fixes and resubmits
-  (Needs Clarification → Pending Review), the AI re-reviews automatically — pass
-  publishes, flag returns it to Needs Clarification with the new reason. Pending-edit
-  flags are stored on the pending version (`pending_ai_reason`). Every outcome is
-  audit-logged (`vartalekh.ai_review`). The review also fires on the
-  Draft/Rejected → Publish update path (not only create), is throttled 60s/post
-  against autosave bursts, never auto-publishes a post carrying a future
-  `scheduled_at`, and only approves the exact version reviewed (updated_at guard).
-  Pending-edit approvals likewise only swap the exact reviewed version.
+  visible). A real provider that flags the content → `Needs Clarification` with the AI
+  reason stored on the post (author-visible in the dashboard + write-page banner);
+  after the author fixes and resubmits (Needs Clarification → Pending Review), the AI
+  re-reviews automatically — pass publishes, flag returns it to Needs Clarification
+  with the new reason. A provider outage or an unparseable answer is **not** the
+  author's fault: the post stays in `Pending Review` (human queue, reason recorded)
+  instead of being bounced back. Every outcome is audit-logged (`vartalekh.ai_review`).
+  Any author submission that resolves to `Pending Review` enters the queue — the write
+  page sends that literal status, so the gate is on the *resolved* status, not on a
+  requested `Published` (a superadmin choosing Pending Review keeps it for themselves).
+  Reviews are coalesced on a 60s/post throttle (an in-window resubmission runs one
+  trailing review, never a silent drop), a lazily-triggered recovery pass re-queues
+  stale `Pending Review` posts after a restart without auto-publishing a post carrying
+  a future `scheduled_at`, and approvals only apply to the exact title+content version
+  reviewed (content guard — `updated_at` equality cannot work because PostgreSQL keeps
+  microseconds while a JS Date keeps milliseconds). Pending-edit approvals likewise
+  only swap the exact reviewed version.
 - `published_at` is stamped only on the transition **into** `Published` (re-Publish via
   admin status does not reset it).
 - **Sanitization on write:** article HTML is sanitized server-side at create/update

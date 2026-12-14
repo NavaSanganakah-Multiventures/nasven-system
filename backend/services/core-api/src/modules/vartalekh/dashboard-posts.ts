@@ -9,6 +9,7 @@ import { POST_LIST_SELECT } from './queries';
 import { VartalekhService } from './service';
 import { isValidPostStatus } from './utils';
 import { promoteDueScheduledPosts } from './scheduled';
+import { recoverStuckPostReviews } from './review-recovery';
 import { tagsForPosts } from './tags.service';
 import type { VartalekhPostRow } from './types';
 
@@ -23,6 +24,7 @@ interface DashboardPostsOpts {
 
 export async function listDashboardPosts(opts: DashboardPostsOpts): Promise<VartalekhPostRow[]> {
   await promoteDueScheduledPosts();
+  await recoverStuckPostReviews();
   const params: unknown[] = [];
   let where = '1 = 1';
   if (!opts.isAdmin) {

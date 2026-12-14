@@ -6,10 +6,12 @@
  *
  * Fail-safe by construction: no real provider, provider error, or
  * unparseable verdict ALL map to "review" (human queue) — the AI can only
- * approve with a real provider's explicit clean verdict. Every outcome is
- * audit-logged to vartalekh_system_logs (vartalekh.ai_review context).
- * Reviews run fire-and-forget after the write already succeeded, so an
- * AI outage can never block or fail the author's own request.
+ * approve with a real provider's explicit clean verdict. Only a real
+ * provider that flagged the content sends it back to the author as
+ * 'Needs Clarification'. Every outcome is audit-logged to
+ * vartalekh_system_logs (vartalekh.ai_review context). Reviews run
+ * fire-and-forget after the write already succeeded, so an AI outage can
+ * never block or fail the author's own request.
  */
 
 import { db } from '../../core/db/pool';
@@ -19,7 +21,7 @@ import { reviewPendingPost } from './pending-review.service';
 import { sanitizePlainText } from './sanitize';
 import { parseJsonObject } from './utils';
 import { broadcastVartalekhRealtime } from './realtime';
-import { planPostReview, POST_REVIEW_THROTTLE_MS } from './review-throttle';
+import { needsAuthorFix, planReview, REVIEW_THROTTLE_MS } from './review-policy';
 
 export type AiReviewKind = 'post' | 'comment' | 'pending_edit';
 export type AiReviewVerdict = 'approve' | 'review';
@@ -86,36 +88,34 @@ async function logOutcome(kind: AiReviewKind, targetId: string, outcome: AiRevie
 
 /**
  * Fire-and-forget: clean Pending Review submissions publish themselves;
- * flagged ones move to Needs Clarification with the AI reason recorded, so
- * the author sees exactly what to fix and resubmission re-triggers review.
+ * content flagged by a real provider moves to Needs Clarification with the
+ * reason recorded. Provider failures leave the post in the human queue.
+ *
+ * The approve/flag UPDATE is guarded by the exact title+content that was
+ * reviewed. A timestamp guard (`updated_at = $2`) was silently failing:
+ * PostgreSQL stores microseconds while a JS Date only carries milliseconds,
+ * so the equality never matched and clean posts stayed unpublished forever.
  */
 const postReviewThrottle = new Map<string, number>();
-// A resubmission inside the throttle window used to be dropped outright,
-// leaving the post stuck in 'Pending Review' with no AI pass (and no cron
-// to catch it later). Coalesce instead: remember the latest version and run
-// one trailing review when the window closes.
-const deferredPostReviews = new Map<string, { title: string; contentHtml: string; expectedUpdatedAt?: string }>();
+// A resubmission (or the recovery sweep) inside the throttle window must not
+// be dropped: remember the latest version and run one trailing review.
+const deferredPostReviews = new Map<string, { title: string; contentHtml: string }>();
 const deferredPostReviewTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-export function schedulePostAutoReview(
-  postId: string,
-  title: string,
-  contentHtml: string,
-  expectedUpdatedAt?: string
-): void {
+export function schedulePostAutoReview(postId: string, title: string, contentHtml: string): void {
   // Autosave bursts must not spawn an AI call per keystroke-debounce.
   const now = Date.now();
   const last = postReviewThrottle.get(postId) ?? 0;
-  if (planPostReview(now, last) === 'defer') {
-    const wait = Math.max(0, last + POST_REVIEW_THROTTLE_MS - now);
-    deferredPostReviews.set(postId, { title, contentHtml, expectedUpdatedAt });
+  if (planReview(now, last) === 'defer') {
+    const wait = Math.max(0, last + REVIEW_THROTTLE_MS - now);
+    deferredPostReviews.set(postId, { title, contentHtml });
     if (!deferredPostReviewTimers.has(postId)) {
       const timer = setTimeout(() => {
         deferredPostReviewTimers.delete(postId);
         const latest = deferredPostReviews.get(postId);
         deferredPostReviews.delete(postId);
         postReviewThrottle.delete(postId);
-        if (latest) schedulePostAutoReview(postId, latest.title, latest.contentHtml, latest.expectedUpdatedAt);
+        if (latest) schedulePostAutoReview(postId, latest.title, latest.contentHtml);
       }, wait);
       // Never keep the process (or a test run) alive for a throttle timer.
       (timer as { unref?: () => void }).unref?.();
@@ -130,25 +130,40 @@ export function schedulePostAutoReview(
     await logOutcome('post', postId, outcome);
     if (outcome.verdict !== 'approve') {
       const friendlyReason = friendlyReviewReason(outcome, 'AI review flagged this post');
+      if (!needsAuthorFix(outcome)) {
+        // AI unavailable / unparseable: not the author's fault. Keep the post
+        // in 'Pending Review' so it stays in the human queue; only the reason
+        // is recorded for the admin looking at it.
+        await db.query(
+          `UPDATE vartalekh_posts
+           SET ai_review_verdict = 'review', ai_review_reason = $2, ai_reviewed_at = CURRENT_TIMESTAMP
+           WHERE id = $1 AND status = 'Pending Review' AND title = $3 AND content = $4`,
+          [postId, friendlyReason, title, contentHtml]
+        );
+        return;
+      }
       await db.query(
         `UPDATE vartalekh_posts
          SET status = 'Needs Clarification', ai_review_verdict = 'review',
              ai_review_reason = $2, ai_reviewed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-         WHERE id = $1 AND status = 'Pending Review'`,
-        [postId, friendlyReason]
+         WHERE id = $1 AND status = 'Pending Review' AND title = $3 AND content = $4`,
+        [postId, friendlyReason, title, contentHtml]
       );
+      broadcastVartalekhRealtime({ type: 'post.updated', postId, status: 'Needs Clarification' });
       return;
     }
-    // Approve only the exact version reviewed (updated_at guard) and never
-    // a scheduled post (its time belongs to the scheduled promotion path).
-    const approveSql = `UPDATE vartalekh_posts
-         SET status = 'Published', published_at = COALESCE(published_at, CURRENT_TIMESTAMP),
-             ai_review_verdict = 'approve', ai_review_reason = NULL, ai_reviewed_at = CURRENT_TIMESTAMP,
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = $1 AND status = 'Pending Review' AND scheduled_at IS NULL${
-           expectedUpdatedAt ? ' AND updated_at = $2' : ''
-         } RETURNING id`;
-    const res = await db.query(approveSql, expectedUpdatedAt ? [postId, expectedUpdatedAt] : [postId]);
+    // Approve only the exact version reviewed and never a scheduled post
+    // (its time belongs to the scheduled promotion path).
+    const res = await db.query(
+      `UPDATE vartalekh_posts
+       SET status = 'Published', published_at = COALESCE(published_at, CURRENT_TIMESTAMP),
+           ai_review_verdict = 'approve', ai_review_reason = NULL, ai_reviewed_at = CURRENT_TIMESTAMP,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1 AND status = 'Pending Review' AND scheduled_at IS NULL
+         AND title = $2 AND content = $3
+       RETURNING id`,
+      [postId, title, contentHtml]
+    );
     if (res.rows.length) {
       broadcastVartalekhRealtime({ type: 'post.updated', postId, status: 'Published' });
     }
@@ -169,11 +184,29 @@ export function scheduleCommentAutoReview(commentId: string, body: string): void
 }
 
 const editReviewThrottle = new Map<string, number>();
+const deferredEditReviews = new Map<string, unknown>();
+const deferredEditTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-/** Fire-and-forget (throttled 60s/post): clean pending edits swap themselves live. */
+/** Fire-and-forget (throttled 60s/post, trailing run kept): clean pending edits swap themselves live. */
 export function schedulePendingEditAutoReview(postId: string, expectedUpdatedAt?: unknown): void {
   const now = Date.now();
-  if (now - (editReviewThrottle.get(postId) ?? 0) < 60_000) return;
+  const last = editReviewThrottle.get(postId) ?? 0;
+  if (planReview(now, last) === 'defer') {
+    // An edit inside the window must still be reviewed once the burst ends.
+    deferredEditReviews.set(postId, expectedUpdatedAt);
+    if (!deferredEditTimers.has(postId)) {
+      const timer = setTimeout(() => {
+        deferredEditTimers.delete(postId);
+        const seenAt = deferredEditReviews.get(postId);
+        deferredEditReviews.delete(postId);
+        editReviewThrottle.delete(postId);
+        schedulePendingEditAutoReview(postId, seenAt);
+      }, Math.max(0, last + REVIEW_THROTTLE_MS - now));
+      (timer as { unref?: () => void }).unref?.();
+      deferredEditTimers.set(postId, timer);
+    }
+    return;
+  }
   if (editReviewThrottle.size > 10000) editReviewThrottle.clear();
   editReviewThrottle.set(postId, now);
   void (async () => {

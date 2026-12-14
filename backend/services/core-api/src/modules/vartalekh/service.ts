@@ -18,6 +18,7 @@ export interface ServiceResult<T> {
 import { normalizeSeoScore, normalizeTagNames, validatePostInput } from './validation';
 import { syncPostTags } from './tags.service';
 import { schedulePendingEditAutoReview, schedulePostAutoReview } from './ai-review.service';
+import { shouldAutoReviewOnCreate, shouldAutoReviewOnUpdate } from './review-policy';
 import { uniqueSlug as uniqueSlugFn } from './post-slug';
 import { listDashboardPosts as fetchDashboardPosts } from './dashboard-posts';
 import { resolveCategoryId as resolveCategoryIdFn } from './categories-admin.service';
@@ -131,8 +132,11 @@ export class VartalekhService {
     }
     if (!created) return { ok: false, status: 500, message: 'Could not create post' };
     if (input.tags !== undefined) created.tags = await syncPostTags(String(created.id), normalizeTagNames(input.tags) ?? []);
-    if (status === 'Pending Review' && input.status === 'Published') {
-      schedulePostAutoReview(String(created.id), String(created.title ?? ''), String(created.content ?? ''), created.updated_at ? String(created.updated_at) : undefined);
+    // Any author submission that lands in review (the frontend sends
+    // 'Pending Review', the old gate only fired for 'Published') must enter
+    // the AI queue.
+    if (shouldAutoReviewOnCreate(status, isSuperAdmin)) {
+      schedulePostAutoReview(String(created.id), String(created.title ?? ''), String(created.content ?? ''));
     }
     return { ok: true, data: created };
   }
@@ -221,7 +225,7 @@ export class VartalekhService {
       }
       const updated = res.rows[0] as VartalekhPostRow;
       if (input.tags !== undefined) updated.tags = await syncPostTags(String(updated.id), normalizeTagNames(input.tags) ?? []);
-      if (nextStatus === 'Pending Review' && input.status === 'Published' && ['Draft', 'Rejected', 'Needs Clarification'].includes(current.status)) schedulePostAutoReview(id, String(updated.title ?? ''), String(updated.content ?? ''), updated.updated_at ?? undefined);
+      if (shouldAutoReviewOnUpdate(nextStatus, current.status, isSuperAdmin)) schedulePostAutoReview(id, String(updated.title ?? ''), String(updated.content ?? ''));
       return { ok: true, data: updated };
     } catch (err) {
       // Slug race on update (P0-3): 23505 -> honest 409, not 500.
