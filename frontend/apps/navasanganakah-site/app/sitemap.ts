@@ -25,7 +25,22 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }))
   )
 
+  const legalHubs: MetadataRoute.Sitemap = LOCALES.map((lang) => ({
+    url: `${baseUrl}/${lang}/legal`,
+    lastModified: new Date('2026-12-13'),
+    changeFrequency: 'yearly' as const,
+    priority: 0.5,
+    alternates: {
+      languages: {
+        en: `${baseUrl}/en/legal`,
+        hi: `${baseUrl}/hi/legal`,
+        'x-default': `${baseUrl}/en/legal`,
+      },
+    },
+  }));
+
   return [
+    ...legalHubs,
     {
       url: `${baseUrl}/en`,
       lastModified: new Date('2026-12-13'),
