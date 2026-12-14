@@ -184,10 +184,14 @@ function WriteDashboardClient() {
             }
             if (post.meta_data) { try { setMetaData(typeof post.meta_data === 'string' ? JSON.parse(post.meta_data) : post.meta_data); } catch {} }
             if (post.faqs) { try { setFaqs(typeof post.faqs === 'string' ? JSON.parse(post.faqs) : post.faqs); } catch {} }
+          } else {
+            // Never leave a blank editor behind a failed load: saving from it
+            // would overwrite the stored post with empty fields.
+            setMessage('यह लेख लोड नहीं हो सका (अनुमति या नेटवर्क समस्या)। खाली संपादक से सहेजने पर मौजूदा लेख बदल सकता है — पेज रीफ़्रेश करें।');
           }
         }
       } catch (e) {
-        // Silent catch
+        setMessage('लेख लोड करते समय नेटवर्क त्रुटि हुई। पेज रीफ़्रेश करके फिर कोशिश करें।');
       } finally {
         setLoading(false);
       }
