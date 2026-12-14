@@ -4,13 +4,10 @@
  */
 
 import { Context } from 'hono';
-import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { fail } from './http-helpers';
 import { VartalekhService } from './service';
 import { createPreviewToken, revokePreviewToken } from './preview.service';
 import { canManagePost } from './utils';
-
-const fail = (c: Context, status: number, message: string) =>
-  c.json({ error: message }, status as ContentfulStatusCode);
 
 /** POST /posts/:id/preview-token {expires_hours?} — raw token returned once. */
 export async function createPostPreviewToken(c: Context) {

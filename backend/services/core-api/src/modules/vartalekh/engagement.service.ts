@@ -52,19 +52,23 @@ export async function recordPostView(
 }
 
 // ----------------------------------------------------------------- reactions
+/** Post existence probe; a malformed UUID is simply "not found" (404 callers). */
+async function postExists(postId: string): Promise<boolean> {
+  try {
+    const post = await db.query('SELECT id FROM vartalekh_posts WHERE id = $1', [postId]);
+    return post.rows.length > 0;
+  } catch (err) {
+    if (isInvalidUuidError(err)) return false;
+    throw err;
+  }
+}
+
 export async function toggleReaction(
   postId: string,
   userId: string,
   kind: ReactionKind
 ): Promise<ServiceResult<{ liked: boolean; like_count: number }>> {
-  let post;
-  try {
-    post = await db.query('SELECT id FROM vartalekh_posts WHERE id = $1', [postId]);
-  } catch (err) {
-    if (isInvalidUuidError(err)) return { ok: false, status: 404, message: 'Post not found' };
-    throw err;
-  }
-  if (!post.rows.length) return { ok: false, status: 404, message: 'Post not found' };
+  if (!(await postExists(postId))) return { ok: false, status: 404, message: 'Post not found' };
   const inserted = await db.query(
     `INSERT INTO vartalekh_post_reactions (post_id, user_id, kind) VALUES ($1, $2, $3)
      ON CONFLICT (post_id, user_id, kind) DO NOTHING RETURNING user_id`,
@@ -127,14 +131,7 @@ export async function setBookmark(
   userId: string,
   bookmarked: boolean
 ): Promise<ServiceResult<{ bookmarked: boolean }>> {
-  let post;
-  try {
-    post = await db.query('SELECT id FROM vartalekh_posts WHERE id = $1', [postId]);
-  } catch (err) {
-    if (isInvalidUuidError(err)) return { ok: false, status: 404, message: 'Post not found' };
-    throw err;
-  }
-  if (!post.rows.length) return { ok: false, status: 404, message: 'Post not found' };
+  if (!(await postExists(postId))) return { ok: false, status: 404, message: 'Post not found' };
   if (bookmarked) {
     await db.query(
       'INSERT INTO vartalekh_post_bookmarks (post_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
@@ -210,17 +207,19 @@ export async function getFollowState(
   followeeId: string,
   viewerId: string | null
 ): Promise<{ follower_count: number; following_by_me: boolean }> {
-  const countRes = await db.query(
-    'SELECT COUNT(*)::int AS count FROM vartalekh_author_follows WHERE followee_id = $1',
-    [followeeId]
-  );
-  let followingByMe = false;
-  if (viewerId) {
-    const rel = await db.query(
-      'SELECT follower_id FROM vartalekh_author_follows WHERE follower_id = $1 AND followee_id = $2',
-      [viewerId, followeeId]
-    );
-    followingByMe = rel.rows.length > 0;
-  }
-  return { follower_count: toCount(countRes.rows[0]?.count), following_by_me: followingByMe };
+  const [countRes, relRes] = await Promise.all([
+    db.query('SELECT COUNT(*)::int AS count FROM vartalekh_author_follows WHERE followee_id = $1', [
+      followeeId,
+    ]),
+    viewerId
+      ? db.query(
+          'SELECT follower_id FROM vartalekh_author_follows WHERE follower_id = $1 AND followee_id = $2',
+          [viewerId, followeeId]
+        )
+      : Promise.resolve(null),
+  ]);
+  return {
+    follower_count: toCount(countRes.rows[0]?.count),
+    following_by_me: relRes ? relRes.rows.length > 0 : false,
+  };
 }

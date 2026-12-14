@@ -4,19 +4,8 @@
  */
 
 import { Context } from 'hono';
-import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { clientIpKey, fail } from './http-helpers';
 import { signupNewsletter, unsubscribeNewsletter } from './newsletter.service';
-
-const fail = (c: Context, status: number, message: string) =>
-  c.json({ error: message }, status as ContentfulStatusCode);
-
-function clientIpKey(c: Context): string {
-  return (
-    c.req.header('CF-Connecting-IP')?.trim() ||
-    (c.req.header('x-forwarded-for') || '').split(',')[0]?.trim() ||
-    'unknown'
-  );
-}
 
 /** POST /newsletter/signup {email, source?, website?} — public. */
 export async function newsletterSignup(c: Context) {

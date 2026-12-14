@@ -17,6 +17,17 @@ import { deriveAuthorHandle, toPublicSettings } from './utils';
 import { isSafePublicUrl } from './validation';
 import { promoteDueScheduledPosts } from './scheduled';
 
+/** Drop private rows (JS guard behind the SQL filter) + derive author_handle. */
+function withDerivedAuthorHandle(rows: Array<Record<string, unknown>>): Array<Record<string, unknown>> {
+  return rows
+    .filter((r) => r.visibility !== 'private')
+    .map((r) => ({
+      ...r,
+      author_handle:
+        ((r.author_handle as string | null) || '').trim() || deriveAuthorHandle(r.author_name),
+    }));
+}
+
 export class VartalekhSiteService {
   static async getSettingsRow(): Promise<VartalekhSettingsRow | null> {
     const res = await db.query('SELECT * FROM vartalekh_settings LIMIT 1');
@@ -69,6 +80,7 @@ export class VartalekhSiteService {
     categories: Array<{ slug: string }>;
     authors: Array<{ user_id: string; username: string | null; updated_at?: string | null }>;
   }> {
+    await promoteDueScheduledPosts();
     const [postsRes, catsRes, authorsRes] = await Promise.all([
       db.query(
         `SELECT p.slug, p.visibility, p.updated_at, p.published_at,
@@ -87,13 +99,7 @@ export class VartalekhSiteService {
     return {
       // JS guard mirrors the SQL visibility filter (defense in depth);
       // author_handle derives from the central name when no username set.
-      posts: (postsRes.rows as Array<Record<string, unknown>>)
-        .filter((r) => r.visibility !== 'private')
-        .map((r) => ({
-          ...r,
-          author_handle:
-            ((r.author_handle as string | null) || '').trim() || deriveAuthorHandle(r.author_name),
-        })),
+      posts: withDerivedAuthorHandle(postsRes.rows as Array<Record<string, unknown>>),
       categories: catsRes.rows as Array<{ slug: string }>,
       authors: authorsRes.rows as Array<{ user_id: string; username: string | null; updated_at?: string | null }>,
     };
@@ -121,13 +127,7 @@ export class VartalekhSiteService {
        ORDER BY p.published_at DESC NULLS LAST, p.updated_at DESC LIMIT 20`,
       params
     );
-    return (res.rows as Array<Record<string, unknown>>)
-      .filter((r) => r.visibility !== 'private')
-      .map((r) => ({
-        ...r,
-        author_handle:
-          ((r.author_handle as string | null) || '').trim() || deriveAuthorHandle(r.author_name),
-      }));
+    return withDerivedAuthorHandle(res.rows as Array<Record<string, unknown>>);
   }
 
   static mapNavigation(row: Record<string, unknown>): VartalekhNavigationRow {

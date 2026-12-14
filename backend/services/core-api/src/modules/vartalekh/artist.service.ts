@@ -16,15 +16,14 @@ export class VartalekhArtistService {
   ): Promise<void> {
     // Approved artists must not re-apply (it would reset artist_status to
     // pending); duplicates pending become a 409 in the controller (P0-11).
-    const prof = await db.query(
-      'SELECT artist_status FROM vartalekh_author_profiles WHERE user_id = $1',
-      [userId]
-    );
+    const [prof, existing] = await Promise.all([
+      db.query('SELECT artist_status FROM vartalekh_author_profiles WHERE user_id = $1', [userId]),
+      db.query(
+        "SELECT id FROM vartalekh_artist_applications WHERE user_id = $1 AND status = 'pending' LIMIT 1",
+        [userId]
+      ),
+    ]);
     if (prof.rows[0]?.artist_status === 'approved') throw new Error('ARTIST_ALREADY_APPROVED');
-    const existing = await db.query(
-      "SELECT id FROM vartalekh_artist_applications WHERE user_id = $1 AND status = 'pending' LIMIT 1",
-      [userId]
-    );
     if (existing.rows.length) throw new Error('ARTIST_APPLICATION_PENDING_EXISTS');
     await db.query(
       `INSERT INTO vartalekh_artist_applications (user_id, bio, portfolio_links, categories, status)
@@ -103,17 +102,19 @@ export class VartalekhArtistService {
     );
     if (!userRes.rows.length) return null;
     const row = userRes.rows[0] as Record<string, unknown>;
-    const postsRes = await db.query(
-      'SELECT status, COUNT(*)::int AS count FROM vartalekh_posts WHERE author_id = $1 GROUP BY status',
-      [userId]
-    );
-    const earnRes = await db.query(
-      `SELECT COALESCE(SUM(CASE WHEN status = 'approved' THEN amount ELSE 0 END), 0)::float8 AS total_paid,
+    const [postsRes, earnRes] = await Promise.all([
+      db.query(
+        'SELECT status, COUNT(*)::int AS count FROM vartalekh_posts WHERE author_id = $1 GROUP BY status',
+        [userId]
+      ),
+      db.query(
+        `SELECT COALESCE(SUM(CASE WHEN status = 'approved' THEN amount ELSE 0 END), 0)::float8 AS total_paid,
               COALESCE(SUM(CASE WHEN status = 'pending' THEN amount ELSE 0 END), 0)::float8 AS pending_balance,
               COALESCE(SUM(amount), 0)::float8 AS total_earned
        FROM vartalekh_writer_earnings_ledger WHERE writer_id = $1`,
-      [userId]
-    );
+        [userId]
+      ),
+    ]);
     const earn = (earnRes.rows[0] ?? {}) as Record<string, unknown>;
     return {
       user: {

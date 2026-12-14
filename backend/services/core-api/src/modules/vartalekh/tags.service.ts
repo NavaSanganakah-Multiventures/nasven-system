@@ -74,12 +74,6 @@ export async function tagsForPosts(postIds: string[]): Promise<Map<string, TagRe
   return out;
 }
 
-/** Attach `tags` arrays to post rows (detail/list/dashboard/profile). */
-export async function withTags<T extends { id: string }>(rows: T[]): Promise<Array<T & { tags: TagRef[] }>> {
-  const tagMap = await tagsForPosts(rows.map((r) => r.id));
-  return rows.map((r) => ({ ...r, tags: tagMap.get(r.id) ?? [] }));
-}
-
 /** Public tag index with published+public post counts. */
 export async function listTags(): Promise<Array<TagRef & { post_count: number }>> {
   const res = await db.query(

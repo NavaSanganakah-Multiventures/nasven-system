@@ -4,10 +4,9 @@ import { db } from '../../core/db/pool';
 import type {
   PostInput, PostStatus, VartalekhCategoryRow, VartalekhPostRow, VartalekhTokenUser,
 } from './types';
-import { canViewPost } from './access';
 import {
-  clampPagination, decideSuperAdminAccess, deriveAuthorHandle, ensureUniqueSlug, isInvalidUuidError,
-  isUuidLike, isValidPostStatus, resolveCreateStatus, resolveUpdateStatus, slugify, toTextField,
+  decideSuperAdminAccess, deriveAuthorHandle, isInvalidUuidError,
+  resolveCreateStatus, resolveUpdateStatus, toTextField,
 } from './utils';
 
 export interface ServiceResult<T> {
@@ -16,7 +15,6 @@ export interface ServiceResult<T> {
   message?: string;
   data?: T;
 }
-import { POST_JOIN, POST_LIST_SELECT } from './queries';
 import { normalizeSeoScore, normalizeTagNames, validatePostInput } from './validation';
 import { syncPostTags } from './tags.service';
 import { schedulePendingEditAutoReview, schedulePostAutoReview } from './ai-review.service';
@@ -26,8 +24,6 @@ import { resolveCategoryId as resolveCategoryIdFn } from './categories-admin.ser
 import { getPostByIdOrSlug as fetchPostByIdOrSlug, listPublicPosts as fetchListPublicPosts } from './post-read';
 import { sanitizePlainText, sanitizePostContent } from './sanitize';
 import { parseScheduledAt } from './scheduled';
-
-export { POST_JOIN, POST_LIST_SELECT };
 
 export class VartalekhService {
   static mapPost(row: Record<string, unknown>): VartalekhPostRow {

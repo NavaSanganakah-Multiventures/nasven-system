@@ -68,6 +68,13 @@ export async function reviewContentWithAi(input: {
   }
 }
 
+/** Author-facing reason for a non-approve verdict (same wording everywhere). */
+function friendlyReviewReason(outcome: AiReviewOutcome, fallback: string): string {
+  return outcome.reason === 'ai_unavailable' || outcome.reason === 'ai_error'
+    ? 'AI समीक्षा इस समय उपलब्ध नहीं है — कृपया बाद में पुनः भेजें'
+    : outcome.reason || fallback;
+}
+
 async function logOutcome(kind: AiReviewKind, targetId: string, outcome: AiReviewOutcome): Promise<void> {
   await VartalekhService.logSystem(
     outcome.verdict === 'approve' ? 'info' : 'warn',
@@ -92,15 +99,13 @@ export function schedulePostAutoReview(
   // Autosave bursts must not spawn an AI call per keystroke-debounce.
   const now = Date.now();
   if (now - (postReviewThrottle.get(postId) ?? 0) < 60_000) return;
+  if (postReviewThrottle.size > 10000) postReviewThrottle.clear();
   postReviewThrottle.set(postId, now);
   void (async () => {
     const outcome = await reviewContentWithAi({ kind: 'post', title, text: sanitizePlainText(contentHtml) });
     await logOutcome('post', postId, outcome);
     if (outcome.verdict !== 'approve') {
-      const friendlyReason =
-        outcome.reason === 'ai_unavailable' || outcome.reason === 'ai_error'
-          ? 'AI समीक्षा इस समय उपलब्ध नहीं है — कृपया बाद में पुनः भेजें'
-          : outcome.reason || 'AI review flagged this post';
+      const friendlyReason = friendlyReviewReason(outcome, 'AI review flagged this post');
       await db.query(
         `UPDATE vartalekh_posts
          SET status = 'Needs Clarification', ai_review_verdict = 'review',
@@ -112,17 +117,13 @@ export function schedulePostAutoReview(
     }
     // Approve only the exact version reviewed (updated_at guard) and never
     // a scheduled post (its time belongs to the scheduled promotion path).
-    const approveSql = expectedUpdatedAt
-      ? `UPDATE vartalekh_posts
+    const approveSql = `UPDATE vartalekh_posts
          SET status = 'Published', published_at = COALESCE(published_at, CURRENT_TIMESTAMP),
              ai_review_verdict = 'approve', ai_review_reason = NULL, ai_reviewed_at = CURRENT_TIMESTAMP,
              updated_at = CURRENT_TIMESTAMP
-         WHERE id = $1 AND status = 'Pending Review' AND scheduled_at IS NULL AND updated_at = $2 RETURNING id`
-      : `UPDATE vartalekh_posts
-         SET status = 'Published', published_at = COALESCE(published_at, CURRENT_TIMESTAMP),
-             ai_review_verdict = 'approve', ai_review_reason = NULL, ai_reviewed_at = CURRENT_TIMESTAMP,
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = $1 AND status = 'Pending Review' AND scheduled_at IS NULL RETURNING id`;
+         WHERE id = $1 AND status = 'Pending Review' AND scheduled_at IS NULL${
+           expectedUpdatedAt ? ' AND updated_at = $2' : ''
+         } RETURNING id`;
     const res = await db.query(approveSql, expectedUpdatedAt ? [postId, expectedUpdatedAt] : [postId]);
     if (res.rows.length) {
       broadcastVartalekhRealtime({ type: 'post.updated', postId, status: 'Published' });
@@ -149,6 +150,7 @@ const editReviewThrottle = new Map<string, number>();
 export function schedulePendingEditAutoReview(postId: string, expectedUpdatedAt?: unknown): void {
   const now = Date.now();
   if (now - (editReviewThrottle.get(postId) ?? 0) < 60_000) return;
+  if (editReviewThrottle.size > 10000) editReviewThrottle.clear();
   editReviewThrottle.set(postId, now);
   void (async () => {
     const res = await db.query(
@@ -167,10 +169,7 @@ export function schedulePendingEditAutoReview(postId: string, expectedUpdatedAt?
     if (outcome.verdict !== 'approve') {
       // Flag the pending version itself so author/admin see the reason;
       // the live version stays untouched in the human queue.
-      const friendlyReason =
-        outcome.reason === 'ai_unavailable' || outcome.reason === 'ai_error'
-          ? 'AI समीक्षा इस समय उपलब्ध नहीं है — कृपया बाद में पुनः भेजें'
-          : outcome.reason || 'AI review flagged this edit';
+      const friendlyReason = friendlyReviewReason(outcome, 'AI review flagged this edit');
       await db.query(
         'UPDATE vartalekh_post_pending_versions SET ai_review_verdict = $1, ai_review_reason = $2 WHERE post_id = $3',
         ['review', friendlyReason, postId]
