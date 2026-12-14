@@ -15,16 +15,6 @@ export const KYC_STATUSES: readonly KycStatus[] = [
 
 export const VALID_MODES: readonly ConsultationMode[] = ['video', 'call', 'in_person'];
 
-export const WEEKDAY_LABELS = [
-  'रविवार',
-  'सोमवार',
-  'मंगलवार',
-  'बुधवार',
-  'गुरुवार',
-  'शुक्रवार',
-  'शनिवार',
-] as const;
-
 export interface AstrologerRow {
   id: string;
   org_id: string;

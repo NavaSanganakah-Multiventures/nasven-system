@@ -5,21 +5,16 @@
 
 import { Context } from 'hono';
 import { calculateAstro, AstroInput } from './astro.service';
-import { ok, fail, logCalculation, logHistory } from './controller-utils';
+import { runCalculation, STANDARD_OPTIONAL_NUMERIC_FIELDS } from './controller-utils';
 
 export class AstroController {
   public static async positions(c: Context) {
-    try {
-      const body = (await c.req.json()) as AstroInput;
-      if (!body.year || !body.month || !body.day) {
-        return fail(c, 'INVALID_INPUT', 'Missing required date parameters (year, month, day).', 400);
-      }
-      const result = calculateAstro(body);
-      logCalculation(c, '/api/v1/astrology/astro', body);
-      logHistory('/api/v1/astrology/astro', body, result, c);
-      return ok(c, result);
-    } catch (err: any) {
-      return fail(c, 'ASTRO_CALCULATION_FAILED', err.message, 500);
-    }
+    return runCalculation<AstroInput, ReturnType<typeof calculateAstro>>(c, {
+      endpoint: '/api/v1/astrology/astro',
+      errorCode: 'ASTRO_CALCULATION_FAILED',
+      requiredFields: ['year', 'month', 'day'],
+      optionalNumericFields: STANDARD_OPTIONAL_NUMERIC_FIELDS,
+      compute: (body) => calculateAstro(body),
+    });
   }
 }
