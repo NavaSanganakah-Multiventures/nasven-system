@@ -16,10 +16,11 @@ let cachedPurifier: { sanitize: (html: string) => string } | null = null;
 export function sanitizeHtml(html: string): string {
   if (!html) return '';
   if (typeof window === 'undefined') {
-    return html
-      .replace(/<script[\s\S]*?<\/script>/gi, '')
-      .replace(/<style[\s\S]*?<\/style>/gi, '')
-      .replace(/<[^>]*>/g, '');
+    // Entity-escape (never regex tag-stripping, which nested-tag tricks can
+    // bypass): SSR HTML can only ever render this as inert text; the
+    // browser replaces it with real DOMPurify output on hydration. Stored
+    // content is already sanitized at write time by the backend.
+    return html.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
   if (!cachedPurifier) {
     // Lazy require so jsdom is never evaluated during SSR/bundling paths
