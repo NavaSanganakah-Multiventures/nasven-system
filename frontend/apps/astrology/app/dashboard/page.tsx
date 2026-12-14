@@ -311,7 +311,7 @@ export default function DashboardPage() {
       {/* Save kundli */}
       <section className="mt-8 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
         <h2 className="mb-4 text-lg font-semibold text-white">नई कुंडली सहेजें</h2>
-        <form onSubmit={saveK} className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <form action="#" onSubmit={saveK} className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <div className="col-span-2 md:col-span-4">
             <span className="mb-1 block text-xs text-slate-400">जन्म स्थान चुनें (ऑटो अक्षांश/देशांतर हेतु)</span>
             <CitySearchInput

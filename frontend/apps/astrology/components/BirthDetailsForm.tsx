@@ -68,6 +68,7 @@ export default function BirthDetailsForm({
 
   return (
     <form
+      action="#"
       onSubmit={(e) => {
         e.preventDefault();
         onSubmit(getFormInput());

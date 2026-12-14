@@ -64,7 +64,7 @@ export default function VarshphalToolPage() {
       title="ताजिक वर्षफल (Annual Solar Return)"
       subtitle="ताजिक नीलकण्ठी के अनुसार वार्षिक मुन्था, वर्षेश (Lord of the Year), ताजिक योग एवं महत्वपूर्ण सहम।"
     >
-      <form onSubmit={run} className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5 space-y-4">
+      <form action="#" onSubmit={run} className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5 space-y-4">
         <div>
           <span className="mb-1 block text-xs text-slate-400">जन्म स्थान नगर:</span>
           <CitySearchInput

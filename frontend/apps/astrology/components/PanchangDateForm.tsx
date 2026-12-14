@@ -53,6 +53,7 @@ export default function PanchangDateForm({
 
   return (
     <form
+      action="#"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit({ isoDate, city });
