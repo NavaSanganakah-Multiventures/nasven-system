@@ -15,12 +15,12 @@ export async function generateMetadata(
   const baseUrl = SITE_URL;
 
   const title = params.lang === 'hi'
-    ? 'नवसंगणकः मल्टीवेंचर्स | संप्रभु गणनात्मक बुद्धिमत्ता और भारतीय ज्ञान प्रणाली'
-    : 'NavaSanganakah Multiventures | Sovereign Computational Intelligence & IKS';
+    ? 'नवसंगणकः मल्टीवेंचर्स | संप्रभु गणनात्मक बुद्धिमत्ता'
+    : 'NavaSanganakah Multiventures | Sovereign Computational Intelligence';
 
   const description = params.lang === 'hi'
-    ? 'DPIIT मान्यता प्राप्त डीप-टेक स्टार्टअप — शून्य-भ्रम निर्धारणात्मक पार्सर, खगोलीय गणना इंजन और पाणिनीय भाषाविज्ञान पर आधारित संप्रभु एआई अवसंरचना।'
-    : 'DPIIT-recognized deep-tech startup (Startup India) building zero-hallucination deterministic parsers, astronomical ephemeris engines, and sovereign AI infrastructure rooted in Paninian linguistics.';
+    ? 'DPIIT मान्यता प्राप्त डीप-टेक स्टार्टअप — शून्य-भ्रम निर्धारणात्मक पार्सर और संप्रभु एआई अवसंरचना।'
+    : 'DPIIT-recognized deep-tech startup building zero-hallucination deterministic parsers and sovereign AI infrastructure.';
 
   return {
     title,

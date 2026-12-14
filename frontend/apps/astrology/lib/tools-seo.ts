@@ -173,7 +173,9 @@ export function buildToolMetadata(slug: string): Metadata {
     });
   }
   const { hindiDate, weekdayHindi } = getIstDateInfo();
-  const title = entry.isDaily ? `${entry.title} (${hindiDate}, ${weekdayHindi})` : entry.title;
+  // Keep the date in the description (useful for daily queries) but not in the
+  // title, so titles stay within the recommended 30-60 character range.
+  const title = entry.title;
   const description = entry.isDaily
     ? `${hindiDate} (${weekdayHindi}) — ${entry.description}`
     : entry.description;
