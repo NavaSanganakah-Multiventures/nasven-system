@@ -8,32 +8,27 @@
 
 import type { AuthUser } from './types';
 
-export function getCoreApiBaseUrl(): string {
-  if (typeof window !== 'undefined') {
-    return process.env.NEXT_PUBLIC_CORE_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1';
-  }
+function getServerApiOrigin(): string {
   const serverOrigin =
     process.env.NASVEN_API_ORIGIN ||
     process.env.INTERNAL_BACKEND_URL ||
     (process.env.NODE_ENV === 'production' ? 'https://api.nasven.com' : 'http://127.0.0.1:3000');
-  return `${serverOrigin.replace(/\/+$/, '')}/api/v1`;
+  return serverOrigin.replace(/\/+$/, '');
+}
+
+export function getCoreApiBaseUrl(): string {
+  if (typeof window !== 'undefined') {
+    return process.env.NEXT_PUBLIC_CORE_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1';
+  }
+  return `${getServerApiOrigin()}/api/v1`;
 }
 
 export function getVartalekhApiBaseUrl(): string {
   if (typeof window !== 'undefined') {
     return process.env.NEXT_PUBLIC_VARTALEKH_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1/vartalekh';
   }
-  const serverOrigin =
-    process.env.NASVEN_API_ORIGIN ||
-    process.env.INTERNAL_BACKEND_URL ||
-    (process.env.NODE_ENV === 'production' ? 'https://api.nasven.com' : 'http://127.0.0.1:3000');
-  return `${serverOrigin.replace(/\/+$/, '')}/api/v1/vartalekh`;
+  return `${getServerApiOrigin()}/api/v1/vartalekh`;
 }
-
-export const CORE_API_BASE_URL =
-  typeof window !== 'undefined' ? '/api/v1' : 'http://127.0.0.1:3000/api/v1';
-export const VARTALEKH_API_BASE_URL =
-  typeof window !== 'undefined' ? '/api/v1/vartalekh' : 'http://127.0.0.1:3000/api/v1/vartalekh';
 
 // Storage access can throw (Safari private mode, blocked site data); every
 // access goes through these guards so hydration never crashes (astrology).
@@ -68,16 +63,6 @@ const NASVEN_REFRESH_TOKEN_KEY = 'nasven_refresh_token';
 const APP_ID_TOKEN_KEY = 'vartalekh_id_token';
 const USER_KEY = 'vartalekh_user';
 const OIDC_CLIENT_ID = process.env.NEXT_PUBLIC_OIDC_CLIENT_ID || 'nasven_vartalekh_web';
-
-export function getCookie(name: string): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
-    return match ? decodeURIComponent(match[2]) : null;
-  } catch {
-    return null;
-  }
-}
 
 function clearLegacyCookie(name: string): void {
   if (typeof window === 'undefined') return;
@@ -128,11 +113,6 @@ export const setRefreshToken = (token: string | null): void => {
     lsRemove(NASVEN_REFRESH_TOKEN_KEY);
     clearLegacyCookie(NASVEN_REFRESH_TOKEN_KEY);
   }
-};
-
-export const getIdToken = (): string | null => {
-  if (typeof window === 'undefined') return null;
-  return lsGet(APP_ID_TOKEN_KEY);
 };
 
 export const setIdToken = (token: string | null): void => {
@@ -510,12 +490,6 @@ export async function storageUpload(file: File): Promise<string> {
 // which the UI turns into a /login redirect. Bodies are the vartalekh
 // module's plain JSON payloads.
 // ---------------------------------------------------------------------------
-
-export interface VartalekhPostTag {
-  slug: string;
-  name: string;
-  [key: string]: unknown;
-}
 
 export interface VartalekhPostComment {
   id: string;

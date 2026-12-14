@@ -8,7 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { Sparkles, Send, LayoutDashboard, LogOut, FileText, Loader2, Image as ImageIcon, Upload, Wand2, X as CloseIcon } from 'lucide-react';
+import { Sparkles, Send, FileText, Loader2, Upload, Wand2, X as CloseIcon } from 'lucide-react';
 import 'react-quill/dist/quill.snow.css';
 
 const ReactQuill = dynamic(() => import('react-quill'), { ssr: false });

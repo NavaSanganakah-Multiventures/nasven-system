@@ -1785,6 +1785,7 @@ export function VartalekhManagementView({ token }: Props) {
                       key={previewUrl(settingsForm.site_logo)}
                       src={previewUrl(settingsForm.site_logo)}
                       alt="site logo preview"
+                      loading="lazy"
                       className="mt-2 h-10 rounded-lg border border-slate-800 bg-slate-900 object-contain p-1"
                       onError={(e) => {
                         e.currentTarget.style.display = 'none';
@@ -2064,6 +2065,7 @@ export function VartalekhManagementView({ token }: Props) {
                   key={previewUrl(editForm.cover_image_url)}
                   src={previewUrl(editForm.cover_image_url)}
                   alt="cover preview"
+                  loading="lazy"
                   className="mt-2 w-full aspect-video rounded-xl border border-slate-800 bg-slate-900 object-cover"
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';

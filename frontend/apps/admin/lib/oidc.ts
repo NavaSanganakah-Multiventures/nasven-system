@@ -135,17 +135,22 @@ export async function completeAdminOidcCallback(
     return { ok: false, message: 'OIDC सुरक्षा state मेल नहीं खाया। कृपया पुनः लॉगिन करें।' };
   }
 
-  const res = await fetch(`${getAdminOidcApiOrigin()}/api/v1/oauth/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      grant_type: 'authorization_code',
-      code,
-      client_id: ADMIN_OIDC_CLIENT_ID,
-      redirect_uri: tx.redirectUri,
-      code_verifier: tx.verifier,
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${getAdminOidcApiOrigin()}/api/v1/oauth/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        grant_type: 'authorization_code',
+        code,
+        client_id: ADMIN_OIDC_CLIENT_ID,
+        redirect_uri: tx.redirectUri,
+        code_verifier: tx.verifier,
+      }),
+    });
+  } catch {
+    return { ok: false, message: 'OpenID सत्यापन के दौरान नेटवर्क त्रुटि हुई।' };
+  }
   const body = await res.json().catch(() => null);
   if (!res.ok || !body?.access_token || !body?.id_token) {
     return { ok: false, message: body?.error_description || 'OpenID टोकन एक्सचेंज विफल रहा।' };

@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { Sun, Activity, CheckCircle2 } from 'lucide-react';
 import { VedicMuhurta } from '@/lib/vedic-api';
 

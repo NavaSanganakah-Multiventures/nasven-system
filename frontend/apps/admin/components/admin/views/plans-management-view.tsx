@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Plus, Edit2, Trash2, CheckCircle2, XCircle, Search } from 'lucide-react';
 import { AdminPlan } from '@/lib/admin-api';
 import { PaymentsSyncPanel } from './payments-sync-panel';

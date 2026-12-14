@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Upload, Trash2, KeyRound, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { HostingDomain, HostingStatusData } from '@/lib/admin-api';
 import { HostingCertModal, CaddyPreviewModal } from './hosting-panel-modals';

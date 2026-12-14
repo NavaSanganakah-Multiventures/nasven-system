@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { ShieldCheck, LogOut, Cpu, Database, KeyRound } from 'lucide-react';
 import { VedicMuhurtaBar } from './vedic-muhurta-bar';
 

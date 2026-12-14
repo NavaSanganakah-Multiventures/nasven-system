@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Sparkles, Sun, RefreshCw } from 'lucide-react';
 import { vedicApi, VedicMuhurta } from '@/lib/vedic-api';
 
