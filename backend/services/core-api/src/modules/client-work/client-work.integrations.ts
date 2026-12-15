@@ -70,9 +70,11 @@ export async function runScrapeJob(job: Record<string, any>): Promise<void> {
 
 // --- GitHub OAuth state (HMAC, 10-minute validity, one-time jti) ------------
 // Keyed by the GitHub OAuth client secret (a dedicated secret, not the JWT
-// secret). Each state carries a random jti consumed on first successful
-// verify; the consumed-set is in-process (single-instance VPS topology) and
-// pruned lazily. Multi-instance deployments should move this to Redis/DB.
+// secret). Each state carries a random jti that the callback consumes only
+// after the state is bound to the authenticated user/org, so a different
+// signed-in user opening the same connect link cannot burn it. The
+// consumed-set is in-process (single-instance VPS topology) and pruned
+// lazily. Multi-instance deployments should move this to Redis/DB.
 
 interface GithubStatePayload { orgId: string; projectId: string; userId: string; exp: number; jti: string }
 
@@ -92,6 +94,7 @@ export function createGithubState(orgId: string, projectId: string, userId: stri
   return signState({ orgId, projectId, userId, jti: randomUUID(), exp: Date.now() + 10 * 60_000 });
 }
 
+/** Verifies signature + expiry; does NOT consume the jti (see consumeGithubState). */
 export function verifyGithubState(state: string): GithubStatePayload | null {
   const [body, sig] = state.split('.');
   if (!body || !sig || !stateKey()) return null;
@@ -101,16 +104,29 @@ export function verifyGithubState(state: string): GithubStatePayload | null {
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   try {
     const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as GithubStatePayload;
-    if (payload.exp <= Date.now() || !payload.jti || consumedStates.has(payload.jti)) return null;
-    consumedStates.set(payload.jti, payload.exp);
-    if (consumedStates.size > 1000) {
-      const now = Date.now();
-      for (const [jti, exp] of consumedStates) if (exp <= now) consumedStates.delete(jti);
-    }
+    if (
+      typeof payload?.exp !== 'number' ||
+      typeof payload?.orgId !== 'string' ||
+      typeof payload?.projectId !== 'string' ||
+      typeof payload?.userId !== 'string' ||
+      typeof payload?.jti !== 'string'
+    ) return null;
+    if (payload.exp <= Date.now() || consumedStates.has(payload.jti)) return null;
     return payload;
   } catch {
     return null;
   }
+}
+
+/** Marks a verified state used. False when it was already consumed (replay). */
+export function consumeGithubState(payload: GithubStatePayload): boolean {
+  if (consumedStates.has(payload.jti)) return false;
+  consumedStates.set(payload.jti, payload.exp);
+  if (consumedStates.size > 1000) {
+    const now = Date.now();
+    for (const [jti, exp] of consumedStates) if (exp <= now) consumedStates.delete(jti);
+  }
+  return true;
 }
 
 export function githubConfigured(): boolean {

@@ -10,8 +10,38 @@ This is an internal team tool — **never expose it publicly**.
 - Called only from the core API (`modules/client-work`), never directly
   by browsers/clients. Results surface in the client portal
   (client.nasven.com) as scan reports.
+
+## Security: egress must stay restricted
+
+The core API validates the submitted URL (`normalizePublicHttpUrl` in
+`client-work.http.ts`: no private/loopback/link-local/metadata literals), but
+Crawl4AI resolves DNS and follows redirects itself. A public hostname that
+resolves (or redirects) to a private address is therefore only stopped at the
+network layer. On the VPS:
+
+- Keep this container on its own Docker network and block its egress to
+  private, loopback, link-local and metadata ranges (169.254.0.0/16,
+  10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, fd00::/8,
+  fe80::/10) with the host firewall; allow only public internet.
+- Never run it on a network where the core API, PostgreSQL or the Docker
+  socket is reachable from it.
+- The API token is mandatory (server is secure-by-default since 0.9.0:
+  without it the server binds container-loopback and is unreachable).
 - Link audits of our own sites run separately in GitHub Actions
   (`.github/workflows/link-check.yml`, lychee).
+
+## SSRF / egress boundary
+
+The core API validates the submitted URL's literal host (`normalizePublicHttpUrl`
+in `client-work.http.ts`: loopback/private/link-local/reserved IPs, `*.localhost`,
+internal suffixes, embedded credentials) and the scrape never runs without an
+admin/superadmin. Crawl4AI itself still resolves DNS and follows redirects, so a
+public hostname can resolve to an internal address (DNS rebinding) or redirect to
+`169.254.169.254`. That is enforced at the fetch layer, not in the API:
+
+- Keep this service on a network whose outbound traffic to private ranges is
+  rejected (see the `DOCKER-USER` note in `docker-compose.yml`).
+- The port stays bound to `127.0.0.1`; never publish it.
 
 ## Deploy (VPS)
 

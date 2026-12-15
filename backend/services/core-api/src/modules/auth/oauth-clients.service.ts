@@ -139,9 +139,12 @@ export class OAuthClientService {
   }
 
   public static async list(): Promise<Array<Omit<OAuthClient, 'client_secret_hash'>>> {
+    // Rule 10 §1.3: every listing is bounded. Registered OAuth clients are an
+    // operator-curated set, so a hard cap is safe and keeps the endpoint from
+    // ever returning an open-ended result set.
     const res = await db.query(
       `SELECT client_id, name, redirect_uris, is_public, is_active, created_at
-       FROM oauth_clients ORDER BY created_at DESC`
+       FROM oauth_clients ORDER BY created_at DESC LIMIT 200`
     );
     return res.rows;
   }

@@ -21,7 +21,7 @@ import {
   upsertGithubConnection,
 } from './client-work.service';
 import { runScrapeJob } from './client-work.integrations';
-import { ID_RE, fail, normalizePublicHttpUrl, ok, requireProject, userOf } from './client-work.http';
+import { ID_RE, fail, normalizePublicHttpUrl, ok, requireProject, resolvesToPublicAddress, userOf } from './client-work.http';
 
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
@@ -89,7 +89,14 @@ clientWorkAdminRouter.patch('/projects/:id', async (c) => {
     }
     patch.status = body.status;
   }
-  if (body.client_name !== undefined) patch.client_name = body.client_name != null ? String(body.client_name) : null;
+  if (body.client_name !== undefined) {
+    // client_name is NOT NULL in the schema: reject non-strings and empty/null
+    // values here with a clear 400 instead of a DB error or "[object Object]".
+    if (typeof body.client_name !== 'string') return fail(c, 400, 'CLIENT_NAME_INVALID', 'client_name must be a string');
+    const name = body.client_name.trim();
+    if (!name || name.length > 200) return fail(c, 400, 'CLIENT_NAME_INVALID', 'client_name is required (max 200 chars)');
+    patch.client_name = name;
+  }
   if (body.website_url !== undefined) {
     if (body.website_url != null && String(body.website_url).trim()) {
       const norm = normalizePublicHttpUrl(String(body.website_url));
@@ -169,6 +176,9 @@ clientWorkAdminRouter.post('/projects/:id/scrape-jobs', async (c) => {
   const targetUrl = rawTarget ? normalizePublicHttpUrl(rawTarget) : null;
   if (!targetUrl) {
     return fail(c, 400, 'TARGET_URL_INVALID', 'targetUrl (or project website_url) must be a public http(s) URL');
+  }
+  if (!(await resolvesToPublicAddress(targetUrl))) {
+    return fail(c, 400, 'TARGET_URL_NOT_PUBLIC', 'targetUrl resolves to a non-public address');
   }
   const job = await createScrapeJob({ orgId: project.org_id, projectId: project.id, targetUrl, createdBy: userOf(c).userId });
   await addEvent({

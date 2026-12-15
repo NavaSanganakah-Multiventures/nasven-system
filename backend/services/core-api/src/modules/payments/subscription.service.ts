@@ -8,6 +8,7 @@
 import { db } from '../../core/db/pool';
 import { razorpay, razorpayConfigured, razorpayKeyId, type RazorpayAccount } from './razorpay.client';
 import { grantPlanToUser, hasOtherActiveSubscription, revokePlanForUser } from './entitlement.service';
+import { logger, sanitizeLogError } from '../../core/observability/logger';
 
 export interface CreateSubscriptionInput {
   userId?: string;
@@ -149,20 +150,20 @@ export async function applySubscriptionEvent(
   if (userId) {
     if (status === 'ACTIVE' && planCode) {
       await grantPlanToUser(userId, planCode).catch((error: unknown) => {
-        console.error('[PAYMENTS] Could not grant plan entitlement:', error);
+        logger.error('payments.entitlement_grant_failed', { error: sanitizeLogError(error) });
       });
     } else if (status === 'CANCELLED' || status === 'COMPLETED' || status === 'HALTED') {
       // One ended subscription must not downgrade a user who still pays for
       // another plan. Only revoke when no other subscription is ACTIVE.
       const stillActive = await hasOtherActiveSubscription(userId, subscriptionId).catch(
         (error: unknown) => {
-          console.error('[PAYMENTS] Could not check remaining subscriptions:', error);
+          logger.error('payments.entitlement_check_failed', { error: sanitizeLogError(error) });
           return true; // fail safe: keep the paid plan rather than over-revoke
         }
       );
       if (!stillActive) {
         await revokePlanForUser(userId, planCode).catch((error: unknown) => {
-          console.error('[PAYMENTS] Could not revoke plan entitlement:', error);
+          logger.error('payments.entitlement_revoke_failed', { error: sanitizeLogError(error) });
         });
       }
     }
