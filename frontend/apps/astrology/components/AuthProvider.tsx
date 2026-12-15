@@ -98,6 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // rejected flag distinguishes the two — same fallback as below.
         const stillStored = getStoredUser<AuthUser>();
         if (!wasRefreshRejected() && stillStored) {
+          console.warn('[astrology] cookie refresh failed transiently; keeping stored identity');
           setUser(stillStored);
           setIsLoggedIn(true);
           return;

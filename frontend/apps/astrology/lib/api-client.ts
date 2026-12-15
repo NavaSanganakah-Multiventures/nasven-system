@@ -134,6 +134,10 @@ function clearLegacyCookie(name: string): void {
 // `noCookieLatched` remembers "the server told us there is no refresh
 // cookie and no legacy token" so guest re-checks do not hammer /auth/refresh
 // (and never loop through AUTH_EVENT clears).
+// NOTE: module state is per-tab (each tab has its own JS context). Cross-tab
+// coordination relies on shared localStorage writes (storage events) plus the
+// backend's 60s previous-hash grace during rotation; SSR never reaches these
+// paths (all callers are window-guarded client code).
 let authGeneration = 0;
 let noCookieLatched = false;
 
@@ -258,8 +262,7 @@ export const clearAuthState = () => {
   // (refresh -> 401 -> clear -> event -> refreshUser -> refresh -> ...).
   const hadState =
     getAccessToken() !== null ||
-    lsGet(ASTRO_REFRESH_TOKEN_KEY) !== null ||
-    lsGet(NASVEN_REFRESH_TOKEN_KEY) !== null ||
+    getLegacyRefreshToken() !== null ||
     lsGet(ASTRO_ID_TOKEN_KEY) !== null ||
     (typeof window !== 'undefined' ? lsGet('nasven_id_token') : null) !== null ||
     getStoredUser() !== null ||
@@ -508,10 +511,13 @@ async function exchangeLegacyRefreshToken(
         : typeof json?.error?.code === 'string'
           ? json.error.code
           : undefined;
+    // OAuth error codes only: a bare 400 without an auth code (gateway
+    // validation blip) must not sign the user out — the legacy token stays
+    // for the next attempt.
     const definitive =
-      res.status === 400 ||
       res.status === 401 ||
       res.status === 403 ||
+      code === 'invalid_grant' ||
       (code ? AUTH_ERROR_CODES.has(code) : false);
     if (!definitive) return null;
     refreshWasRejected = true;
@@ -559,7 +565,9 @@ export async function refreshAuthSession(): Promise<string | null> {
             : undefined;
       if (res.ok && json?.success && json.data?.accessToken) {
         // A sign-out or fresh sign-in happened mid-flight: this result
-        // belongs to the previous identity — never write it back.
+        // belongs to the previous identity — never write it back. Returning
+        // the current token (null right after a sign-out clear, the fresh
+        // login's token after a sign-in) lets callers proceed correctly.
         if (generationAtStart !== authGeneration) return getAccessToken();
         const newAccessToken = String(json.data.accessToken);
         setAccessToken(newAccessToken);
@@ -588,6 +596,7 @@ export async function refreshAuthSession(): Promise<string | null> {
       }
 
       const definitive =
+        res.status === 400 ||
         res.status === 401 ||
         res.status === 403 ||
         (code ? AUTH_ERROR_CODES.has(code) : false);
