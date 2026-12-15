@@ -42,6 +42,6 @@
       "react": "$react",
       "react-dom": "$react-dom"
     },
-    "postcss": "$postcss"
+    "postcss": "^8.5.35"
   }
 }
