@@ -196,21 +196,15 @@ async function run() {
 
   const challenged = await login(email, newPassword);
   assert(challenged.json?.data?.requiresTwoFactor === true, 'Login challenges for 2FA');
-  const twoFactorToken = challenged.json?.data?.twoFactorToken;
-
-  const resend = await app.request('/api/v1/auth/2fa/resend', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ twoFactorToken }),
-  });
-  const resendJson = await resend.json().catch(() => null);
-  const otpCode = resendJson.data?.devOtp;
-  assert(Boolean(otpCode), '2FA resend returns a dev OTP for the test');
+  // The initial challenge response carries devOtp in non-production; resend
+  // deliberately never returns the code and enforces a 45s cooldown.
+  const loginOtp = challenged.json?.data?.devOtp;
+  assert(Boolean(loginOtp), 'Login challenge returns a dev OTP for the test');
 
   const otpReauth = await app.request('/api/v1/auth/security/reauthenticate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${otpLogin.accessToken}` },
-    body: JSON.stringify({ otp: otpCode }),
+    body: JSON.stringify({ otp: loginOtp }),
   });
   const otpReauthJson = await otpReauth.json().catch(() => null);
   assert(otpReauth.status === 200, 'Live OTP re-authenticates the session', `status ${otpReauth.status}: ${JSON.stringify(otpReauthJson)}`);
@@ -218,7 +212,7 @@ async function run() {
   const replay = await app.request('/api/v1/auth/security/reauthenticate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${otpLogin.accessToken}` },
-    body: JSON.stringify({ otp: otpCode }),
+    body: JSON.stringify({ otp: loginOtp }),
   });
   assert(replay.status === 401, 'Consumed OTP cannot be replayed');
 
