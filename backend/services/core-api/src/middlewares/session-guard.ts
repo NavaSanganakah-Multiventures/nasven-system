@@ -70,6 +70,19 @@ export async function checkUserSession(payload: TokenPayload): Promise<SessionCh
   const now = Date.now();
   const lastActiveTime = new Date(last_active_at || expires_at).getTime();
   const createdAt = new Date(created_at || lastActiveTime).getTime();
+  const expiresAtTime = new Date(expires_at).getTime();
+
+  // Fail closed on a corrupt row: NaN makes every comparison below false, which
+  // would accept the session with no policy applied at all.
+  if (!Number.isFinite(createdAt) || !Number.isFinite(lastActiveTime) || !Number.isFinite(expiresAtTime)) {
+    await db.query(`DELETE FROM user_sessions WHERE id = $1`, [payload.sessionId]).catch(() => {});
+    return {
+      ok: false,
+      status: 401,
+      code: 'SESSION_REVOKED',
+      message: 'Session record is invalid. Please log in again.',
+    };
+  }
 
   // Absolute ceiling first: an attacker (or a very old tab) must not be able to
   // keep a session alive forever just by generating traffic.
@@ -83,7 +96,7 @@ export async function checkUserSession(payload: TokenPayload): Promise<SessionCh
     };
   }
 
-  if (now - lastActiveTime > sessionPolicy.idleMs || new Date(expires_at).getTime() < now) {
+  if (now - lastActiveTime > sessionPolicy.idleMs || expiresAtTime < now) {
     // Awaited: a fire-and-forget delete let the next query still see the dead
     // session (the inactivity suite asserts the row is gone when the 401 is
     // returned). The delete is never fatal — the token is rejected regardless.
@@ -131,7 +144,7 @@ export async function checkUserSession(payload: TokenPayload): Promise<SessionCh
   if (now - lastActiveTime > ACTIVITY_THROTTLE_MS) {
     // Awaited so the slide is durable before the request continues (a dropped
     // promise would leave the old timestamp in place), but never fatal.
-    await touchUserSession(payload.sessionId).catch(() => {});
+    await touchUserSession(payload.sessionId, createdAt + sessionPolicy.absoluteMs).catch(() => {});
   }
 
   return { ok: true };

@@ -15,6 +15,7 @@
 import { env } from '../config/env';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const MIN_REFRESH_MS = 60_000;
 
 const UNIT_MS: Record<string, number> = {
   ms: 1,
@@ -27,15 +28,16 @@ const UNIT_MS: Record<string, number> = {
 
 /**
  * Parses a compact duration ("90d", "15m", "12h", "30s") into milliseconds.
- * Returns the fallback for empty/invalid/zero values so a typo can never
- * produce a zero-length session (instant logout for every user).
+ * The unit is mandatory: a bare number ("90") is ambiguous and a unitless
+ * `JWT_REFRESH_EXPIRES_IN=90` would otherwise mean 90 milliseconds and log
+ * every user out instantly. Invalid, unitless or zero values use the fallback.
  */
 export function parseDurationMs(value: string | undefined | null, fallbackMs: number): number {
   if (!value) return fallbackMs;
-  const match = /^(\d+(?:\.\d+)?)\s*(ms|s|m|h|d|w)?$/i.exec(String(value).trim());
+  const match = /^(\d+(?:\.\d+)?)\s*(ms|s|m|h|d|w)$/i.exec(String(value).trim());
   if (!match) return fallbackMs;
   const amount = Number(match[1]);
-  const unit = (match[2] || 'ms').toLowerCase();
+  const unit = match[2].toLowerCase();
   const ms = amount * (UNIT_MS[unit] ?? 1);
   return Number.isFinite(ms) && ms > 0 ? ms : fallbackMs;
 }
@@ -43,7 +45,9 @@ export function parseDurationMs(value: string | undefined | null, fallbackMs: nu
 export const sessionPolicy = {
   /** Sliding refresh-token lifetime; every activity pushes it forward. */
   get refreshMs(): number {
-    return parseDurationMs(env.JWT_REFRESH_EXPIRES_IN, 90 * DAY_MS);
+    // Floor: an explicit but absurd value (e.g. "1ms") must not mean instant
+    // logout for everyone; parseDurationMs already rejects unitless input.
+    return Math.max(MIN_REFRESH_MS, parseDurationMs(env.JWT_REFRESH_EXPIRES_IN, 90 * DAY_MS));
   },
   /** Inactivity window after which the session is revoked. */
   get idleMs(): number {
@@ -57,10 +61,17 @@ export const sessionPolicy = {
     return Math.max(1, env.SESSION_IDLE_DAYS);
   },
   get absoluteDays(): number {
-    return Math.max(1, env.SESSION_ABSOLUTE_DAYS);
+    // Invariant: the ceiling must cover both the inactivity window and the
+    // sliding refresh window, otherwise one policy silently shadows the other
+    // (e.g. idle 60d with absolute 30d makes the inactivity branch unreachable).
+    return Math.max(1, env.SESSION_ABSOLUTE_DAYS, this.idleDays, Math.ceil(this.refreshMs / DAY_MS));
   },
   /** Access-token TTL as advertised to clients (JWT signing uses the same env). */
   get accessTtl(): string {
     return env.JWT_ACCESS_EXPIRES_IN;
+  },
+  /** The same access TTL in whole seconds (OAuth `expires_in`). */
+  get accessTtlSeconds(): number {
+    return Math.max(60, Math.floor(parseDurationMs(env.JWT_ACCESS_EXPIRES_IN, 15 * 60_000) / 1000));
   },
 };

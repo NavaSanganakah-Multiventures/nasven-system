@@ -8,6 +8,7 @@
 
 import { app } from '../services/core-api/src/index';
 import { db } from '../services/core-api/src/core/db/pool';
+import { parseDurationMs, sessionPolicy } from '../services/core-api/src/core/security/session-policy';
 
 let passed = 0;
 let failed = 0;
@@ -24,6 +25,13 @@ function assert(condition: boolean, testName: string, detail?: string) {
 
 async function run() {
   console.log('\n===== RUNNING CONFIGURABLE SESSION EXPIRY SUITE =====\n');
+
+  // Policy guards (review follow-up): a unitless or absurd TTL must never mean
+  // near-instant logout, and the ceiling must cover idle and refresh windows.
+  assert(parseDurationMs('90', 1234) === 1234, 'unitless duration falls back instead of parsing as milliseconds');
+  assert(parseDurationMs('15m', 0) === 15 * 60_000, 'explicit duration unit parses');
+  assert(sessionPolicy.absoluteMs >= sessionPolicy.idleMs, 'absolute ceiling covers the inactivity window');
+  assert(sessionPolicy.absoluteMs >= sessionPolicy.refreshMs, 'absolute ceiling covers the refresh window');
   const stamp = Date.now();
   const email = `inactivity.user.${stamp}@nasven.com`;
   const password = 'SecurePassword@2026';
@@ -132,13 +140,13 @@ async function run() {
   assert(touchedAgeMs < 5 * 60 * 1000, 'Astrology request slid last_active_at forward');
 
   // 6. Test Inactivity Expiration on HTTP Request (beyond the configured window)
-  // Simulate 31 days of inactivity (default SESSION_IDLE_DAYS is 30).
+  const idleCutoff = new Date(Date.now() - (sessionPolicy.idleDays + 1) * 24 * 60 * 60 * 1000);
   await db.query(
     `UPDATE user_sessions
-     SET last_active_at = CURRENT_TIMESTAMP - INTERVAL '31 days',
+     SET last_active_at = $2,
          expires_at = CURRENT_TIMESTAMP - INTERVAL '5 minutes'
      WHERE id = $1`,
-    [session.id]
+    [session.id, idleCutoff]
   );
 
   const inactiveReq = await app.request('/api/v1/auth/me', {
@@ -170,10 +178,10 @@ async function run() {
   // Age the second session beyond the inactivity window
   await db.query(
     `UPDATE user_sessions
-     SET last_active_at = CURRENT_TIMESTAMP - INTERVAL '31 days',
+     SET last_active_at = $2,
          expires_at = CURRENT_TIMESTAMP - INTERVAL '10 minutes'
      WHERE user_id = $1`,
-    [regJson.data?.user?.id]
+    [regJson.data?.user?.id, idleCutoff]
   );
 
   const staleRefRes = await app.request('/api/v1/auth/refresh', {
@@ -197,7 +205,7 @@ async function run() {
   });
   const absJson = await absLogin.json();
   const absToken = absJson.data?.tokens?.accessToken;
-  const absoluteDays = Number(process.env.SESSION_ABSOLUTE_DAYS) || 180;
+  const absoluteDays = sessionPolicy.absoluteDays;
   const absoluteCreatedAt = new Date(Date.now() - (absoluteDays + 1) * 24 * 60 * 60 * 1000);
   await db.query(
     `UPDATE user_sessions

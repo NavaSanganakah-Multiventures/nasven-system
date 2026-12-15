@@ -198,6 +198,17 @@ export function refreshFailure(err: any): Failure {
       error: { code: 'SESSION_INACTIVE_EXPIRED', message: msg },
     };
   }
+  // Checked before the generic /expired/ branch so the ceiling keeps its own
+  // code: the guard and the refresh path must classify the same event alike.
+  if (/maximum lifetime|अधिकतम आयु/i.test(msg)) {
+    return {
+      status: 401,
+      error: {
+        code: 'SESSION_ABSOLUTE_EXPIRED',
+        message: 'सत्र की अधिकतम आयु पूरी हो गई। कृपया पुनः लॉगिन करें। (Session reached its maximum lifetime. Please log in again.)',
+      },
+    };
+  }
   if (/expired/i.test(msg)) {
     return {
       status: 401,

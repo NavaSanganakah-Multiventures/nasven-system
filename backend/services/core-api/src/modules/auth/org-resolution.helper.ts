@@ -186,11 +186,19 @@ export async function rotateSessionRefreshToken(
 
 /**
  * Updates session activity timestamp with defensive fallback.
+ * `absoluteDeadlineMs` (created_at + absolute ceiling) caps the new expiry so a
+ * touch can never advertise life beyond the session's hard ceiling.
  */
-export async function touchUserSession(sessionId: string): Promise<void> {
+export async function touchUserSession(sessionId: string, absoluteDeadlineMs?: number): Promise<void> {
   // Computed in JS (not SQL INTERVAL) so the policy lives in one place and the
   // mock SQL store used by tests keeps working unchanged.
-  const nextExpiry = new Date(Date.now() + sessionPolicy.refreshMs);
+  const now = Date.now();
+  const slidingExpiry = now + sessionPolicy.refreshMs;
+  const nextExpiry = new Date(
+    typeof absoluteDeadlineMs === 'number' && Number.isFinite(absoluteDeadlineMs)
+      ? Math.min(slidingExpiry, absoluteDeadlineMs)
+      : slidingExpiry
+  );
   try {
     await db.query(
       `UPDATE user_sessions

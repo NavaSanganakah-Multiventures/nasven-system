@@ -93,7 +93,7 @@ export async function refreshSessionTokens(
   }
   const effectiveRefreshToken = rotation.action === 'unavailable' ? rawRefreshToken : rotation.newRawToken;
 
-  await touchUserSession(session.id);
+  await touchUserSession(session.id, createdAt + sessionPolicy.absoluteMs);
 
   const active = await resolveActiveMembership(session.user_id, session.last_active_org_id || null);
   const { orgId, role, permissions } = active;

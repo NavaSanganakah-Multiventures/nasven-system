@@ -13,7 +13,7 @@ import { insertUserSession, resolveActiveMembership } from './org-resolution.hel
 import { SecurityAuditService } from './security-audit.service';
 import { OidcService } from './oidc.service';
 import { AuthService } from './auth.service';
-import { TOKEN_TTL_SECONDS, parseScope, safeEqual, verifyPkce } from './oauth.shared';
+import { parseScope, safeEqual, verifyPkce } from './oauth.shared';
 
 export interface TokenInput {
   grantType?: string;
@@ -115,7 +115,7 @@ export class OAuthTokenService {
       user.id,
       CryptoEngine.sha256(rawRefreshToken),
       // The session (and its refresh grant) follows the shared session policy;
-      // TOKEN_TTL_SECONDS still governs the short-lived OAuth access token.
+      // the access token keeps the configured short TTL advertised below.
       new Date(Date.now() + sessionPolicy.refreshMs),
       clientContext,
       client.client_id
@@ -135,7 +135,7 @@ export class OAuthTokenService {
     const result: TokenResult = {
       access_token: accessToken,
       token_type: 'Bearer',
-      expires_in: TOKEN_TTL_SECONDS,
+      expires_in: sessionPolicy.accessTtlSeconds,
       refresh_token: rawRefreshToken,
       scope,
     };
@@ -189,7 +189,7 @@ export class OAuthTokenService {
     const result: TokenResult = {
       access_token: refreshed.accessToken,
       token_type: 'Bearer',
-      expires_in: TOKEN_TTL_SECONDS,
+      expires_in: sessionPolicy.accessTtlSeconds,
       refresh_token: refreshed.refreshToken || input.refreshToken,
       scope,
     };
