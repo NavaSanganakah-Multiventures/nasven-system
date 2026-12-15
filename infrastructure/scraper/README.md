@@ -57,6 +57,23 @@ curl http://127.0.0.1:11235/health   # -> {"status":"ok"} (no auth)
 For a full client-site crawl, set `CRAWL4AI_ALLOW_DEEP_CRAWL=true` in `.env`
 and recreate the container. Turn it back off afterwards.
 
+## Egress firewall (enforce before first crawl)
+
+The API validates scrape targets (literal + DNS-resolved addresses), but the
+scraper's Chromium re-resolves DNS and follows redirects itself — a rebinding
+domain or a public URL redirecting to a private address would otherwise reach
+the fetcher unchecked. Apply the host firewall from this repo after starting
+the container:
+
+```bash
+sudo bash egress-firewall.sh --dry-run   # review, then:
+sudo bash egress-firewall.sh             # blocks scraper -> private/metadata ranges
+```
+
+It inserts DOCKER-USER rules for the container IP only (public egress stays
+allowed). Remove anytime with `--remove`. Verify with the commands printed by
+the script (metadata IP blocked, example.com still 200).
+
 ## Access (team only)
 
 The port is bound to `127.0.0.1` on the VPS. From your machine:

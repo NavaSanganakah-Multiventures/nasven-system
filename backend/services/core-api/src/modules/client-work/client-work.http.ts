@@ -48,6 +48,7 @@ export function isBlockedHost(rawHost: string): boolean {
   if (v4) {
     const a = Number(v4[1]);
     const b = Number(v4[2]);
+    const c = Number(v4[3]);
     return (
       a === 0 || a === 10 || a === 127 ||
       (a === 169 && b === 254) || // link-local incl. cloud metadata (169.254.169.254)
@@ -55,6 +56,9 @@ export function isBlockedHost(rawHost: string): boolean {
       (a === 192 && b === 168) ||
       (a === 100 && b >= 64 && b <= 127) || // carrier-grade NAT
       (a === 198 && (b === 18 || b === 19)) || // benchmarking
+      (a === 192 && b === 0 && c === 2) || // TEST-NET-1 (documentation)
+      (a === 198 && b === 51 && c === 100) || // TEST-NET-2
+      (a === 203 && b === 0 && c === 113) || // TEST-NET-3
       a >= 224 // multicast + reserved
     );
   }
@@ -75,6 +79,13 @@ export function isBlockedHost(rawHost: string): boolean {
       const lo = parseInt(compatible[2], 16);
       if (isBlockedHost(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)) return true;
     }
+    // Dotted-decimal tails (resolver-rendered mapped/compatible forms, e.g.
+    // ::ffff:127.0.0.1 from glibc inet_ntop6) never reach URL normalization
+    // on the DNS path, so decode them here instead of the hex regexes above.
+    const mappedDotted = host.match(/^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
+    if (mappedDotted && isBlockedHost(mappedDotted[1])) return true;
+    const compatDotted = host.match(/^::(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
+    if (compatDotted && isBlockedHost(compatDotted[1])) return true;
     // NAT64 64:ff9b::/96 embeds an IPv4 tail in the last two hextets.
     const nat64 = host.match(/^64:ff9b::([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
     if (nat64) {
@@ -97,12 +108,30 @@ export function isBlockedHost(rawHost: string): boolean {
       const lo = parseInt(hextets[2] ?? '', 16);
       if (!Number.isNaN(hi) && !Number.isNaN(lo) && isBlockedHost(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)) return true;
     }
-    // Reserved/documentation ranges, matched exactly (not by loose prefix):
-    // 2001:db8::/32, 3fff::/20, 5f00::/16, 100::/64.
-    if (hextets[0] === '2001' && hextets[1] === 'db8') return true;
-    if (hextets[0] === '3fff' && (parseInt(hextets[1], 16) & 0xf000) === 0) return true;
+    // NAT64 local-use 64:ff9b:1::/48 embeds IPv4 in the last two hextets.
+    if (hextets[0] === '64' && hextets[1] === 'ff9b' && hextets[2] === '1') {
+      const hi = parseInt(hextets[6] ?? '', 16);
+      const lo = parseInt(hextets[7] ?? '', 16);
+      if (!Number.isNaN(hi) && !Number.isNaN(lo) && isBlockedHost(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)) return true;
+    }
+    // ::ffff:0:0/96 mapped form (expanded spellings the anchored regex misses).
+    if (hextets.slice(0, 5).every((h) => parseInt(h || '0', 16) === 0) && parseInt(hextets[5] ?? '', 16) === 0xffff) {
+      const hi = parseInt(hextets[6] ?? '', 16);
+      const lo = parseInt(hextets[7] ?? '', 16);
+      if (!Number.isNaN(hi) && !Number.isNaN(lo) && isBlockedHost(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)) return true;
+    }
+    // Reserved/documentation/transition ranges (numeric compares so expanded
+    // spellings like 2001:0db8:: also match): 2001:db8::/32, 3fff::/20,
+    // 5f00::/16, 100::/64, Teredo 2001::/32, benchmarking 2001:2::/48,
+    // ORCHID 2001:20::/28.
+    const n1 = parseInt(hextets[1] ?? '', 16);
+    if (hextets[0] === '2001' && n1 === 0x0db8) return true;
+    if (hextets[0] === '3fff' && (n1 & 0xf000) === 0) return true;
     if (hextets[0] === '5f00') return true;
     if (hextets[0] === '100' && hextets[1] === '0' && hextets[2] === '0' && hextets[3] === '0') return true;
+    if (hextets[0] === '2001' && n1 === 0) return true;
+    if (hextets[0] === '2001' && n1 === 2) return true;
+    if (hextets[0] === '2001' && (n1 & 0xfff0) === 0x20) return true;
   }
   return false;
 }
@@ -148,7 +177,18 @@ export async function resolvesToPublicAddress(normalizedUrl: string): Promise<bo
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':')) return true; // literal, vetted above
   try {
     const addrs = await lookup(host, { all: true, verbatim: true });
-    return addrs.length > 0 && addrs.every((a) => !isBlockedHost(a.address));
+    return addrs.length > 0 && addrs.every((a) => {
+      // Canonicalize resolver output through the URL parser first: resolvers
+      // may render IPv4-mapped IPv6 in dotted form (::ffff:127.0.0.1), which
+      // WHATWG normalization would rewrite to the hex form our checks parse.
+      let bare = a.address;
+      try {
+        bare = new URL(`http://[${bare}]`).hostname.replace(/^\[|\]$/g, '');
+      } catch {
+        /* keep raw address; isBlockedHost still applies */
+      }
+      return !isBlockedHost(bare);
+    });
   } catch {
     return false;
   }
@@ -165,6 +205,13 @@ export function toPortalProject(row: any) {
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
+}
+
+/** GitHub `owner/repo` shape with dot-segment rejection (`.`/`..` are not repos). */
+export function isValidRepoFullName(v: string): boolean {
+  const parts = v.trim().split('/');
+  if (parts.length !== 2) return false;
+  return parts.every((p) => /^[A-Za-z0-9_.-]+$/.test(p) && p !== '.' && p !== '..');
 }
 
 export async function requireProject(id: string, orgId?: string) {

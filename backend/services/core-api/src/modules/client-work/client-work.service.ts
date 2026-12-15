@@ -142,6 +142,7 @@ export async function upsertGithubConnection(input: GithubConnectionInput) {
        (org_id, project_id, github_login, repo_full_name, access_token_encrypted, scopes, status)
      VALUES ($1, $2, $3, $4, $5, $6, $7)
      ON CONFLICT (org_id, github_login) DO UPDATE SET
+       project_id = COALESCE(EXCLUDED.project_id, client_github_connections.project_id),
        repo_full_name = COALESCE(EXCLUDED.repo_full_name, client_github_connections.repo_full_name),
        access_token_encrypted = COALESCE(EXCLUDED.access_token_encrypted, client_github_connections.access_token_encrypted),
        scopes = COALESCE(EXCLUDED.scopes, client_github_connections.scopes),

@@ -13,7 +13,7 @@
 
 import { app } from '../services/core-api/src/index';
 import { db } from '../services/core-api/src/core/db/pool';
-import { normalizePublicHttpUrl } from '../services/core-api/src/modules/client-work/client-work.http';
+import { isBlockedHost, normalizePublicHttpUrl } from '../services/core-api/src/modules/client-work/client-work.http';
 import {
   consumeGithubState,
   createGithubState,
@@ -212,6 +212,25 @@ async function main() {
     normalizePublicHttpUrl('http://[2002:801:101::1]/') === 'http://[2002:801:101::1]/',
     'SSRF guard allows 6to4 with public embedded IPv4 (8.1.1.1)'
   );
+  // Resolver-rendered forms never pass URL normalization: dotted IPv4 tails in
+  // mapped/compatible IPv6, expanded spellings, local NAT64, Teredo, TEST-NETs.
+  const blockedHosts = [
+    '::ffff:127.0.0.1',
+    '::ffff:169.254.169.254',
+    '::127.0.0.1',
+    '0:0:0:0:0:ffff:7f00:1',
+    '64:ff9b:1::7f00:1',
+    '2001:0::1',
+    '2001:2::1',
+    '192.0.2.1',
+    '198.51.100.9',
+    '203.0.113.9',
+  ];
+  for (const h of blockedHosts) {
+    assert(isBlockedHost(h) === true, `isBlockedHost blocks raw/resolver form ${h}`);
+  }
+  assert(isBlockedHost('::ffff:8.8.8.8') === false, 'isBlockedHost allows mapped public IPv4');
+  assert(isBlockedHost('2001:4860:4860::8888') === false, 'isBlockedHost allows public IPv6');
   assert(
     normalizePublicHttpUrl('https://user:secret@acme.example/') === 'https://acme.example/',
     'URL normalization strips embedded credentials'

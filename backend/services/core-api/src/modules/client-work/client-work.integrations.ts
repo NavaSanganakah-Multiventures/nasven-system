@@ -35,8 +35,13 @@ export async function runScrapeJob(job: Record<string, any>): Promise<void> {
       },
       body: JSON.stringify({ urls: [job.target_url] }),
       signal: AbortSignal.timeout(180_000),
+      // Trusted internal peer, but never follow redirects into the void and
+      // never buffer an unbounded body (defense in depth).
+      redirect: 'error',
     });
-    const payload: any = await res.json().catch(() => null);
+    const text = await res.text();
+    if (text.length > 2_000_000) throw new Error('Scraper response too large');
+    const payload: any = (() => { try { return JSON.parse(text); } catch { return null; } })();
     const first = payload?.results?.[0];
     if (!res.ok || !first?.success) {
       // Sanitized: upstream error text may contain internal URLs/auth hints
@@ -122,7 +127,7 @@ export function verifyGithubState(state: string): GithubStatePayload | null {
 export function consumeGithubState(payload: GithubStatePayload): boolean {
   if (consumedStates.has(payload.jti)) return false;
   consumedStates.set(payload.jti, payload.exp);
-  if (consumedStates.size > 1000) {
+  if (consumedStates.size > 100) {
     const now = Date.now();
     for (const [jti, exp] of consumedStates) if (exp <= now) consumedStates.delete(jti);
   }
