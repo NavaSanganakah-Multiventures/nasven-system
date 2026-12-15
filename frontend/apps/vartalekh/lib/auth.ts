@@ -11,7 +11,9 @@ import {
   fetchWithTimeout,
   getCoreApiBaseUrl,
   getAccessToken,
+  getLegacyRefreshToken,
   normalizeAuthUser,
+  refreshAuthSession,
   vartalekhFetch,
   clearAuthState,
   clearAuthStateSilent,
@@ -24,6 +26,13 @@ import type { AuthUser, MeResult, ApiEnvelope } from './types';
  * the profile only adds extended fields when the backend provides them.
  */
 export async function fetchMe(): Promise<ApiEnvelope<MeResult>> {
+  // Cookie-only bootstrap (SSO session, nothing stored yet): mint an access
+  // token from the HttpOnly refresh cookie first. Direct fetchMe callers
+  // (dashboard pages) do not wait for AuthProvider, so this choke point must
+  // refresh itself instead of relying on dispatch's tokenBefore retry gate.
+  if (!getAccessToken()) {
+    await refreshAuthSession();
+  }
   let centralUser: AuthUser | null = null;
   try {
     const res = await coreFetch('/auth/me');
@@ -113,6 +122,10 @@ export async function fetchMeResponse(): Promise<Response> {
  */
 export async function logout(opts?: { silent?: boolean }): Promise<void> {
   const token = getAccessToken();
+  // Pre-migration sessions may hold only a stored refresh token (no cookie
+  // yet): send it so the server session is actually revoked, not just the
+  // local copy deleted.
+  const legacyRefreshToken = getLegacyRefreshToken();
   if (opts?.silent) {
     clearAuthStateSilent();
   } else {
@@ -127,7 +140,7 @@ export async function logout(opts?: { silent?: boolean }): Promise<void> {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({}),
+        body: JSON.stringify(legacyRefreshToken ? { refreshToken: legacyRefreshToken } : {}),
         credentials: 'include',
         keepalive: true,
       },

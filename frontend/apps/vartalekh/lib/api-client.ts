@@ -118,11 +118,20 @@ export const setAccessToken = (token: string | null): void => {
 // Legacy only: refresh tokens are no longer persisted (HttpOnly cookie, P2).
 // The keys are still removed on sign-out and after a successful cookie
 // refresh / OIDC exchange so pre-migration copies do not linger.
+// NOTE: no document.cookie expiry here — the server-set HttpOnly cookie has
+// the same name/domain/path, and a JS expiry write would delete the live
+// rotated credential. The server overwrites the cookie on login/refresh and
+// expires it itself on logout.
 export const clearLegacyRefreshToken = (): void => {
   if (typeof window === 'undefined') return;
   lsRemove(APP_REFRESH_TOKEN_KEY);
   lsRemove(NASVEN_REFRESH_TOKEN_KEY);
-  clearLegacyCookie(NASVEN_REFRESH_TOKEN_KEY);
+};
+
+/** Reads a pre-migration stored refresh token, for logout revocation only. */
+export const getLegacyRefreshToken = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  return lsGet(APP_REFRESH_TOKEN_KEY) || lsGet(NASVEN_REFRESH_TOKEN_KEY);
 };
 
 export const setIdToken = (token: string | null): void => {
@@ -150,6 +159,16 @@ export const setStoredUser = <T>(user: T | null) => {
 
 export const AUTH_EVENT = 'nasven_auth_event';
 
+// Bumped whenever the signed-in identity changes underneath an in-flight
+// refresh (sign-out clear, fresh OIDC sign-in). refreshAuthSession captures
+// the generation at start and refuses to apply its result (store or clear)
+// if the generation moved — the old stored-token equality guard's job.
+let authGeneration = 0;
+
+export function bumpAuthGeneration(): void {
+  authGeneration += 1;
+}
+
 function announceAuthChange(): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event(AUTH_EVENT));
@@ -157,6 +176,9 @@ function announceAuthChange(): void {
 }
 
 export const clearAuthStateSilent = () => {
+  // Invalidate any in-flight cookie refresh: its result belongs to the
+  // session that is ending now (sign-out / definitive rejection elsewhere).
+  authGeneration += 1;
   setAccessToken(null);
   clearLegacyRefreshToken();
   setIdToken(null);
@@ -173,6 +195,8 @@ export const clearAuthState = () => {
     getAccessToken() !== null ||
     lsGet(APP_REFRESH_TOKEN_KEY) !== null ||
     lsGet(NASVEN_REFRESH_TOKEN_KEY) !== null ||
+    lsGet(APP_ID_TOKEN_KEY) !== null ||
+    (typeof window !== 'undefined' ? lsGet('nasven_id_token') : null) !== null ||
     (typeof window !== 'undefined' ? lsGet(USER_KEY) : null) !== null;
   clearAuthStateSilent();
   if (hadState) announceAuthChange();
@@ -385,6 +409,7 @@ export async function refreshAuthSession(): Promise<string | null> {
 
   refreshPromise = (async () => {
     refreshWasRejected = false;
+    const generationAtStart = authGeneration;
     try {
       const deviceId = getDeviceId();
       // Cookie-based refresh: the HttpOnly refresh cookie rides along
@@ -401,6 +426,9 @@ export async function refreshAuthSession(): Promise<string | null> {
       });
       const json = await res.json().catch(() => null);
       if (res.ok && json?.success && json.data?.accessToken) {
+        // A sign-out or fresh sign-in happened mid-flight: this result
+        // belongs to the previous identity — do not resurrect it.
+        if (generationAtStart !== authGeneration) return null;
         const newAccessToken = String(json.data.accessToken);
         setAccessToken(newAccessToken);
         // Cookie refresh succeeded: drop any legacy stored refresh token.
@@ -414,7 +442,7 @@ export async function refreshAuthSession(): Promise<string | null> {
         return null;
       }
       refreshWasRejected = true;
-      clearAuthState();
+      if (generationAtStart === authGeneration) clearAuthState();
       return null;
     } catch {
       return null;

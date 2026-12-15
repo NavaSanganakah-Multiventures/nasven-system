@@ -19,6 +19,7 @@ import {
   getStoredUser,
   setStoredUser,
   refreshAuthSession,
+  wasRefreshRejected,
 } from '@/lib/api-client';
 import { buildOidcLogoutUrl } from '@/lib/oidc';
 import { logout as doLogout, fetchMe } from '@/lib/auth';
@@ -75,6 +76,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (loggingOutRef.current) return;
 
       if (!token) {
+        // Transient refresh failure (5xx/timeout) must not sign the person
+        // out when a stored profile remains: definitive rejection clears
+        // storage inside refreshAuthSession, so a fresh read distinguishes
+        // the two. Mirrors the fetchMe-failure fallback below.
+        const stillStored = getStoredUser<AuthUser>();
+        if (!wasRefreshRejected() && stillStored) {
+          setUser(stillStored);
+          setIsLoggedIn(true);
+          return;
+        }
         setUser(null);
         setIsLoggedIn(false);
         return;
@@ -123,9 +134,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const id = window.setTimeout(() => {
-      void refreshUser();
-    }, 0);
+    // Skip the bootstrap refresh on the OIDC callback page: it races the code
+    // exchange there (both rotate/replace the same device session, and the
+    // browser cookie jar is last-writer-wins). The callback page itself calls
+    // refreshUser() after the exchange completes.
+    const isOidcCallback =
+      typeof window !== 'undefined' && window.location.pathname.startsWith('/auth/callback');
+    const id = isOidcCallback
+      ? undefined
+      : window.setTimeout(() => {
+          void refreshUser();
+        }, 0);
 
     const onAuthChange = () => {
       if (!loggingOutRef.current) {

@@ -8,6 +8,7 @@
 import {
   clearAuthState,
   clearLegacyRefreshToken,
+  bumpAuthGeneration,
   getAccountOrigin,
   getDeviceId,
   setAccessToken,
@@ -186,6 +187,9 @@ export async function completeOidcCallback(
     const deviceId = getDeviceId();
     const res = await fetch(`${getOidcApiOrigin()}/api/v1/oauth/token`, {
       method: 'POST',
+      // Required cross-origin: without it the browser drops the HttpOnly SSO
+      // cookies this response now sets, and cookie refresh would never work.
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
         // Tag the session created by this exchange with this browser's device.
@@ -221,6 +225,7 @@ export async function completeOidcCallback(
     }
 
     setAccessToken(String(body.access_token));
+    bumpAuthGeneration();
     clearLegacyRefreshToken();
     setIdToken(String(body.id_token));
 
