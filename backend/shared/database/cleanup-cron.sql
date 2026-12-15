@@ -12,10 +12,12 @@ BEGIN
     WHERE expires_at < CURRENT_TIMESTAMP - INTERVAL '24 hours'
        OR is_used = TRUE;
 
-    -- 2. Delete expired user refresh sessions (or inactive for > 2 hours)
+    -- 2. Delete expired user refresh sessions. Inactivity is enforced by the
+    --    application (sessionPolicy.idleMs) and by the sliding expires_at
+    --    value; a fixed-hour interval here would override the configured
+    --    policy and log users out early.
     DELETE FROM user_sessions
-    WHERE expires_at < CURRENT_TIMESTAMP
-       OR last_active_at < CURRENT_TIMESTAMP - INTERVAL '2 hours';
+    WHERE expires_at < CURRENT_TIMESTAMP;
 
     -- 3. Delete completed background jobs older than 30 days to save quota
     DELETE FROM system_jobs

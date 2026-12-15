@@ -189,9 +189,10 @@ export function resetPasswordFailure(err: any): Failure {
 
 export function refreshFailure(err: any): Failure {
   const msg = err?.message || '';
-  // The 2-hour inactivity sentence is written for the person and explains why
-  // they must sign in again; keep it (and its documented code) intact.
-  if (/अक्रियता|2 घंटे/i.test(msg)) {
+  // The inactivity sentence is written for the person and explains why they
+  // must sign in again; keep it (and its documented code) intact. The window is
+  // configurable (SESSION_IDLE_DAYS), so match the word, never a fixed number.
+  if (/अक्रियता|inactivity/i.test(msg)) {
     return {
       status: 401,
       error: { code: 'SESSION_INACTIVE_EXPIRED', message: msg },

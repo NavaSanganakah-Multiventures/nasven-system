@@ -7,6 +7,7 @@
 
 import { CryptoEngine } from '../../core/security/crypto';
 import { env } from '../../core/config/env';
+import { sessionPolicy } from '../../core/security/session-policy';
 import { apiKeyLast4, hashApiKey } from '../astrology/usage.service';
 import { db } from '../../core/db/pool';
 import { TwoFactorService } from './two-factor.service';
@@ -154,7 +155,7 @@ export class AuthService {
 
     const rawRefreshToken = CryptoEngine.generateSecureToken(32);
     const refreshHash = CryptoEngine.sha256(rawRefreshToken);
-    const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + sessionPolicy.refreshMs);
 
     const sessionId = await insertUserSession(user.id, refreshHash, expiresAt, clientContext);
 
@@ -181,7 +182,7 @@ export class AuthService {
         orgId, role, isSuperAdmin: Boolean(user.is_superadmin),
         isTwoFactorEnabled: Boolean(user.is_two_factor_enabled || user.is_superadmin),
       },
-      memberships, activeOrgId: orgId, tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: '2h' },
+      memberships, activeOrgId: orgId, tokens: { accessToken, refreshToken: rawRefreshToken, expiresIn: sessionPolicy.accessTtl },
     };
   }
 

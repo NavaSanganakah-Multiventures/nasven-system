@@ -6,6 +6,7 @@
  */
 
 import { db } from '../../core/db/pool';
+import { sessionPolicy } from '../../core/security/session-policy';
 
 export interface UserSessionRecord {
   id: string;
@@ -55,12 +56,18 @@ export class SessionService {
        FROM user_sessions
        WHERE user_id = $1
          AND expires_at > CURRENT_TIMESTAMP
-         AND COALESCE(last_active_at, created_at) >= CURRENT_TIMESTAMP - INTERVAL '2 hours'
        ORDER BY COALESCE(last_active_at, created_at) DESC LIMIT 50`,
       [userId]
     );
 
-    return res.rows.map((row: any, idx: number) => ({
+    // Inactivity is applied in JS so the policy has one definition
+    // (sessionPolicy) and the mock SQL store keeps working unchanged.
+    const activeSince = Date.now() - sessionPolicy.idleMs;
+    const rows = res.rows.filter(
+      (row: any) => new Date(row.last_active_at || row.created_at).getTime() >= activeSince
+    );
+
+    return rows.map((row: any, idx: number) => ({
       id: row.id,
       userId: row.user_id,
       ipAddress: row.ip_address || '127.0.0.1',

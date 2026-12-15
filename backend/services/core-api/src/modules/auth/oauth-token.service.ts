@@ -5,6 +5,7 @@
 
 import { db } from '../../core/db/pool';
 import { CryptoEngine } from '../../core/security/crypto';
+import { sessionPolicy } from '../../core/security/session-policy';
 import { logger, maskEmail, sanitizeLogError } from '../../core/observability/logger';
 import { OAuthError } from './oauth.errors';
 import { DEFAULT_SCOPE, OAuthClient, OAuthClientService } from './oauth-clients.service';
@@ -113,7 +114,9 @@ export class OAuthTokenService {
     const sessionId = await insertUserSession(
       user.id,
       CryptoEngine.sha256(rawRefreshToken),
-      new Date(Date.now() + TOKEN_TTL_SECONDS * 1000),
+      // The session (and its refresh grant) follows the shared session policy;
+      // TOKEN_TTL_SECONDS still governs the short-lived OAuth access token.
+      new Date(Date.now() + sessionPolicy.refreshMs),
       clientContext,
       client.client_id
     );

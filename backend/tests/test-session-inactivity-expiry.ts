@@ -1,6 +1,9 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Integration Test: 2-Hour Inactivity Session Expiry & Sliding Window
+ * Integration Test: Configurable Session Expiry & Sliding Window
+ *
+ * Uses the production defaults (30-day inactivity, 180-day absolute ceiling)
+ * with simulated timestamps, so the suite is fast and tests the real policy.
  */
 
 import { app } from '../services/core-api/src/index';
@@ -20,7 +23,7 @@ function assert(condition: boolean, testName: string, detail?: string) {
 }
 
 async function run() {
-  console.log('\n===== RUNNING 2-HOUR INACTIVITY SESSION EXPIRY SUITE =====\n');
+  console.log('\n===== RUNNING CONFIGURABLE SESSION EXPIRY SUITE =====\n');
   const stamp = Date.now();
   const email = `inactivity.user.${stamp}@nasven.com`;
   const password = 'SecurePassword@2026';
@@ -63,7 +66,8 @@ async function run() {
 
   assert(Boolean(token), 'Access token received');
   assert(Boolean(refreshToken), 'Refresh token received');
-  assert(expiresIn === '2h', 'Access token reports 2h expiry');
+  const accessTtl = process.env.JWT_ACCESS_EXPIRES_IN || '15m';
+  assert(expiresIn === accessTtl, `Access token reports configured expiry (${accessTtl})`);
 
   // 2. Immediate Authenticated Request
   const profRes = await app.request('/api/v1/auth/me', {
@@ -94,21 +98,21 @@ async function run() {
   const currentSession = listJson.data?.sessions?.[0];
   assert(Boolean(currentSession?.lastActiveAt), 'Session record returns lastActiveAt field');
 
-  // 5. Active Refresh within 2-hour window slides expiration
+  // 5. Active Refresh within the inactivity window slides expiration
   const refRes = await app.request('/api/v1/auth/refresh', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refreshToken }),
   });
-  assert(refRes.status === 200, 'Refresh token succeeds within 2h window (200)');
+  assert(refRes.status === 200, 'Refresh token succeeds within the inactivity window (200)');
   const refJson = await refRes.json();
   const newAccessToken = refJson.data?.accessToken;
   assert(Boolean(newAccessToken), 'New access token issued on refresh');
-  assert(refJson.data?.expiresIn === '2h', 'New access token reports 2h expiry');
+  assert(refJson.data?.expiresIn === accessTtl, 'New access token reports configured expiry');
 
   // 5b. Astrology requests are authenticated activity too. Before the shared
   // session guard, this middleware verified the JWT but never slid the session,
-  // so someone actively calculating charts was logged out after 2 hours.
+  // so someone actively calculating charts could still fall out of the window.
   await db.query(
     `UPDATE user_sessions
      SET last_active_at = CURRENT_TIMESTAMP - INTERVAL '1 hour 55 minutes'
@@ -119,7 +123,7 @@ async function run() {
     method: 'GET',
     headers: { Authorization: `Bearer ${newAccessToken}` },
   });
-  assert(astrologyMe.status === 200, 'Astrology authenticated request succeeds inside the 2h window');
+  assert(astrologyMe.status === 200, 'Astrology authenticated request succeeds inside the inactivity window');
   const touched = await db.query(
     `SELECT last_active_at FROM user_sessions WHERE id = $1`,
     [session.id]
@@ -127,11 +131,11 @@ async function run() {
   const touchedAgeMs = Date.now() - new Date(touched.rows[0].last_active_at).getTime();
   assert(touchedAgeMs < 5 * 60 * 1000, 'Astrology request slid last_active_at forward');
 
-  // 6. Test Inactivity Expiration on HTTP Request (> 2 hours inactivity)
-  // Simulate 2 hours and 5 minutes of inactivity by artificially updating last_active_at
+  // 6. Test Inactivity Expiration on HTTP Request (beyond the configured window)
+  // Simulate 31 days of inactivity (default SESSION_IDLE_DAYS is 30).
   await db.query(
     `UPDATE user_sessions
-     SET last_active_at = CURRENT_TIMESTAMP - INTERVAL '2 hours 5 minutes',
+     SET last_active_at = CURRENT_TIMESTAMP - INTERVAL '31 days',
          expires_at = CURRENT_TIMESTAMP - INTERVAL '5 minutes'
      WHERE id = $1`,
     [session.id]
@@ -141,7 +145,7 @@ async function run() {
     method: 'GET',
     headers: { Authorization: `Bearer ${newAccessToken}` },
   });
-  assert(inactiveReq.status === 401, 'Request after 2h inactivity returns 401');
+  assert(inactiveReq.status === 401, 'Request after the inactivity window returns 401');
   const inactiveJson = await inactiveReq.json();
   assert(
     inactiveJson.error?.code === 'SESSION_INACTIVE_EXPIRED',
@@ -152,7 +156,7 @@ async function run() {
   const purgedCheck = await db.query(`SELECT id FROM user_sessions WHERE id = $1`, [session.id]);
   assert(purgedCheck.rows.length === 0, 'Inactive session was removed from user_sessions');
 
-  // 7. Test Inactivity Expiration on Refresh Attempt (> 2 hours inactivity)
+  // 7. Test Inactivity Expiration on Refresh Attempt (beyond the window)
   // Create another session with expired inactivity
   const reloginRes = await app.request('/api/v1/auth/login', {
     method: 'POST',
@@ -163,10 +167,10 @@ async function run() {
   const reloginJson = await reloginRes.json();
   const secondRefresh = reloginJson.data?.tokens?.refreshToken;
 
-  // Age the second session by 2 hours and 10 minutes
+  // Age the second session beyond the inactivity window
   await db.query(
     `UPDATE user_sessions
-     SET last_active_at = CURRENT_TIMESTAMP - INTERVAL '2 hours 10 minutes',
+     SET last_active_at = CURRENT_TIMESTAMP - INTERVAL '31 days',
          expires_at = CURRENT_TIMESTAMP - INTERVAL '10 minutes'
      WHERE user_id = $1`,
     [regJson.data?.user?.id]
@@ -177,11 +181,41 @@ async function run() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refreshToken: secondRefresh }),
   });
-  assert(staleRefRes.status === 401, 'Refresh attempt after 2h inactivity returns 401');
+  assert(staleRefRes.status === 401, 'Refresh attempt after the inactivity window returns 401');
   const staleRefJson = await staleRefRes.json();
   assert(
-    staleRefJson.error?.message?.includes('2 घंटे') || staleRefJson.error?.code === 'REFRESH_FAILED',
-    'Refresh fails indicating 2h inactivity expiration'
+    staleRefJson.error?.code === 'SESSION_INACTIVE_EXPIRED' ||
+      staleRefJson.error?.code === 'REFRESH_FAILED',
+    'Refresh fails indicating inactivity expiration'
+  );
+
+  // 8. Absolute ceiling: activity cannot keep a session alive forever.
+  const absLogin = await app.request('/api/v1/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  const absJson = await absLogin.json();
+  const absToken = absJson.data?.tokens?.accessToken;
+  const absoluteDays = Number(process.env.SESSION_ABSOLUTE_DAYS) || 180;
+  const absoluteCreatedAt = new Date(Date.now() - (absoluteDays + 1) * 24 * 60 * 60 * 1000);
+  await db.query(
+    `UPDATE user_sessions
+     SET created_at = $2,
+         last_active_at = CURRENT_TIMESTAMP,
+         expires_at = CURRENT_TIMESTAMP + INTERVAL '1 day'
+     WHERE user_id = $1`,
+    [regJson.data?.user?.id, absoluteCreatedAt]
+  );
+  const absoluteReq = await app.request('/api/v1/auth/me', {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${absToken}` },
+  });
+  assert(absoluteReq.status === 401, 'Session past the absolute ceiling returns 401');
+  const absoluteJson = await absoluteReq.json();
+  assert(
+    absoluteJson.error?.code === 'SESSION_ABSOLUTE_EXPIRED',
+    'Error code is SESSION_ABSOLUTE_EXPIRED'
   );
 
   console.log('\n================================================================');

@@ -138,9 +138,10 @@ export const env = {
   get JWT_REFRESH_SECRET(): string {
     return resolveSecret('JWT_REFRESH_SECRET', 'dev-only-jwt-refresh-secret-change-me');
   },
-  JWT_ACCESS_EXPIRES_IN: process.env.JWT_ACCESS_EXPIRES_IN || '2h',
-  JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || '2h',
-
+  JWT_ACCESS_EXPIRES_IN: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
+  JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || '90d',
+  SESSION_IDLE_DAYS: Number(process.env.SESSION_IDLE_DAYS) || 30,
+  SESSION_ABSOLUTE_DAYS: Number(process.env.SESSION_ABSOLUTE_DAYS) || 180,
   // Python Heavy Worker Internal Integration
   get INTERNAL_WORKER_SECRET(): string {
     return resolveSecret(
@@ -149,7 +150,6 @@ export const env = {
     );
   },
   PYTHON_WORKER_URL: process.env.PYTHON_WORKER_URL || 'http://127.0.0.1:8000',
-
   get JITSI_BASE_URL(): string {
     return integrations.jitsiBaseUrl();
   },

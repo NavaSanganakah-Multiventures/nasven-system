@@ -8,6 +8,7 @@ import jwt from 'jsonwebtoken';
 import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
+import { sessionPolicy } from '../../core/security/session-policy';
 import { MailerService } from '../../core/email/mailer.service';
 import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
 import { logger, maskEmail, sanitizeLogError } from '../../core/observability/logger';
@@ -98,10 +99,11 @@ export class TwoFactorService {
     const active = await resolveActiveMembership(user.id, user.last_active_org_id || null);
     const { orgId, role, permissions } = active;
 
-    // Issue Full Access Token (15m) & Long-Lived Refresh Token (30d) with Superadmin Claim
+    // Issue a short access token plus the long-lived sliding refresh token
+    // (JWT_REFRESH_EXPIRES_IN) with the superadmin claim.
     const rawRefreshToken = CryptoEngine.generateSecureToken(32);
     const refreshHash = CryptoEngine.sha256(rawRefreshToken);
-    const refreshExpiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
+    const refreshExpiresAt = new Date(Date.now() + sessionPolicy.refreshMs);
     const sessionId = await insertUserSession(user.id, refreshHash, refreshExpiresAt, clientContext);
 
     const accessToken = CryptoEngine.signAccessToken({
@@ -138,7 +140,7 @@ export class TwoFactorService {
       tokens: {
         accessToken,
         refreshToken: rawRefreshToken,
-        expiresIn: '2h',
+        expiresIn: sessionPolicy.accessTtl,
       },
     };
   }

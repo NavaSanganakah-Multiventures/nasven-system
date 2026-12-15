@@ -7,6 +7,7 @@
 
 import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
+import { env } from '../../core/config/env';
 import { originForTestAwareness } from '../system/org-hygiene';
 import { EmailVerificationService } from './email-verification.service';
 
@@ -172,7 +173,7 @@ export class MultiOrgService {
         verificationStatus: 'PENDING',
         message: 'Organization created. Verification is pending — public marketplace listing unlocks after superadmin verification.',
       },
-      tokens: { accessToken, expiresIn: '15m' },
+      tokens: { accessToken, expiresIn: env.JWT_ACCESS_EXPIRES_IN },
     };
   }
 
