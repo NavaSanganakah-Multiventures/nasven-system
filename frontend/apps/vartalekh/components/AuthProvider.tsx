@@ -16,10 +16,10 @@ import {
 import {
   AUTH_EVENT,
   getAccessToken,
-  getRefreshToken,
   getStoredUser,
   setStoredUser,
   refreshAuthSession,
+  wasRefreshRejected,
 } from '@/lib/api-client';
 import { buildOidcLogoutUrl } from '@/lib/oidc';
 import { logout as doLogout, fetchMe } from '@/lib/auth';
@@ -68,14 +68,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const stored = getStoredUser<AuthUser>();
 
       // An expired access token with a valid DB session: renew from the
-      // refresh token before deciding the person is signed out.
-      if (!token && getRefreshToken()) {
+      // HttpOnly refresh cookie before deciding the person is signed out.
+      if (!token) {
         token = await refreshAuthSession();
       }
 
       if (loggingOutRef.current) return;
 
       if (!token) {
+        // Transient refresh failure (5xx/timeout) must not sign the person
+        // out when a stored profile remains: definitive rejection clears
+        // storage inside refreshAuthSession, so a fresh read distinguishes
+        // the two. Mirrors the fetchMe-failure fallback below.
+        const stillStored = getStoredUser<AuthUser>();
+        if (!wasRefreshRejected() && stillStored) {
+          setUser(stillStored);
+          setIsLoggedIn(true);
+          return;
+        }
         setUser(null);
         setIsLoggedIn(false);
         return;
@@ -91,10 +101,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // Only a credential that is actually gone means "logged out". A stored
-      // credential here means the gateway was unreachable or timed out, which
-      // must not bounce a signed-in person to /login.
-      const stillHasCredential = Boolean(getAccessToken() || getRefreshToken());
+      // Only a credential that is actually gone means "logged out". What
+      // remains after a failed check is the access token or the stored
+      // profile; a definitive rejection clears both (see clearAuthState),
+      // so reaching this branch with either present means the gateway was
+      // unreachable or timed out, which must not bounce a signed-in person
+      // to /login.
+      const stillHasCredential = Boolean(getAccessToken() || getStoredUser<AuthUser>());
       if (stillHasCredential) {
         console.warn(
           '[vartalekh] session check failed but credential is intact:',
@@ -121,9 +134,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const id = window.setTimeout(() => {
-      void refreshUser();
-    }, 0);
+    // Skip the bootstrap refresh on the OIDC callback page: it races the code
+    // exchange there (both rotate/replace the same device session, and the
+    // browser cookie jar is last-writer-wins). The callback page itself calls
+    // refreshUser() after the exchange completes.
+    const isOidcCallback =
+      typeof window !== 'undefined' && window.location.pathname.startsWith('/auth/callback');
+    const id = isOidcCallback
+      ? undefined
+      : window.setTimeout(() => {
+          void refreshUser();
+        }, 0);
 
     const onAuthChange = () => {
       if (!loggingOutRef.current) {

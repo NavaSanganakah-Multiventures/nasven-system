@@ -63,7 +63,6 @@ const NASVEN_REFRESH_TOKEN_KEY = 'nasven_refresh_token';
 const APP_ID_TOKEN_KEY = 'vartalekh_id_token';
 const USER_KEY = 'vartalekh_user';
 const DEVICE_ID_KEY = 'nasven_device_id';
-const OIDC_CLIENT_ID = process.env.NEXT_PUBLIC_OIDC_CLIENT_ID || 'nasven_vartalekh_web';
 
 /**
  * Stable per-browser device id for the "logged-in devices" screen. Not a
@@ -116,21 +115,23 @@ export const setAccessToken = (token: string | null): void => {
   }
 };
 
-export const getRefreshToken = (): string | null => {
-  if (typeof window === 'undefined') return null;
-  return lsGet(APP_REFRESH_TOKEN_KEY) || lsGet(NASVEN_REFRESH_TOKEN_KEY);
+// Legacy only: refresh tokens are no longer persisted (HttpOnly cookie, P2).
+// The keys are still removed on sign-out and after a successful cookie
+// refresh / OIDC exchange so pre-migration copies do not linger.
+// NOTE: no document.cookie expiry here — the server-set HttpOnly cookie has
+// the same name/domain/path, and a JS expiry write would delete the live
+// rotated credential. The server overwrites the cookie on login/refresh and
+// expires it itself on logout.
+export const clearLegacyRefreshToken = (): void => {
+  if (typeof window === 'undefined') return;
+  lsRemove(APP_REFRESH_TOKEN_KEY);
+  lsRemove(NASVEN_REFRESH_TOKEN_KEY);
 };
 
-export const setRefreshToken = (token: string | null): void => {
-  if (typeof window === 'undefined') return;
-  if (token) {
-    lsSet(APP_REFRESH_TOKEN_KEY, token);
-    lsSet(NASVEN_REFRESH_TOKEN_KEY, token);
-  } else {
-    lsRemove(APP_REFRESH_TOKEN_KEY);
-    lsRemove(NASVEN_REFRESH_TOKEN_KEY);
-    clearLegacyCookie(NASVEN_REFRESH_TOKEN_KEY);
-  }
+/** Reads a pre-migration stored refresh token, for logout revocation only. */
+export const getLegacyRefreshToken = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  return lsGet(APP_REFRESH_TOKEN_KEY) || lsGet(NASVEN_REFRESH_TOKEN_KEY);
 };
 
 export const setIdToken = (token: string | null): void => {
@@ -158,6 +159,16 @@ export const setStoredUser = <T>(user: T | null) => {
 
 export const AUTH_EVENT = 'nasven_auth_event';
 
+// Bumped whenever the signed-in identity changes underneath an in-flight
+// refresh (sign-out clear, fresh OIDC sign-in). refreshAuthSession captures
+// the generation at start and refuses to apply its result (store or clear)
+// if the generation moved — the old stored-token equality guard's job.
+let authGeneration = 0;
+
+export function bumpAuthGeneration(): void {
+  authGeneration += 1;
+}
+
 function announceAuthChange(): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event(AUTH_EVENT));
@@ -165,16 +176,30 @@ function announceAuthChange(): void {
 }
 
 export const clearAuthStateSilent = () => {
+  // Invalidate any in-flight cookie refresh: its result belongs to the
+  // session that is ending now (sign-out / definitive rejection elsewhere).
+  authGeneration += 1;
   setAccessToken(null);
-  setRefreshToken(null);
+  clearLegacyRefreshToken();
   setIdToken(null);
   if (typeof window !== 'undefined') lsRemove('nasven_id_token');
   setStoredUser(null);
 };
 
 export const clearAuthState = () => {
+  // Only announce when something was actually present: refreshAuthSession()
+  // clears state on definitive rejection and AuthProvider re-checks on every
+  // AUTH_EVENT — emitting unconditionally there would loop forever
+  // (refresh -> 401 -> clear -> event -> refreshUser -> refresh -> ...).
+  const hadState =
+    getAccessToken() !== null ||
+    lsGet(APP_REFRESH_TOKEN_KEY) !== null ||
+    lsGet(NASVEN_REFRESH_TOKEN_KEY) !== null ||
+    lsGet(APP_ID_TOKEN_KEY) !== null ||
+    (typeof window !== 'undefined' ? lsGet('nasven_id_token') : null) !== null ||
+    (typeof window !== 'undefined' ? lsGet(USER_KEY) : null) !== null;
   clearAuthStateSilent();
-  announceAuthChange();
+  if (hadState) announceAuthChange();
 };
 
 // ---------------------------------------------------------------------------
@@ -382,49 +407,42 @@ export function wasRefreshRejected(): boolean {
 export async function refreshAuthSession(): Promise<string | null> {
   if (refreshPromise) return refreshPromise;
 
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) {
-    if (getRefreshToken()) return refreshAuthSession();
-    refreshWasRejected = true;
-    clearAuthState();
-    return null;
-  }
-
   refreshPromise = (async () => {
     refreshWasRejected = false;
+    const generationAtStart = authGeneration;
     try {
       const deviceId = getDeviceId();
-      const res = await fetchWithTimeout(`${getCoreApiBaseUrl()}/oauth/token`, {
+      // Cookie-based refresh: the HttpOnly refresh cookie rides along
+      // (credentials: 'include') and the server rotates it. No refresh token
+      // is read from or written to web storage any more (P2).
+      const res = await fetchWithTimeout(`${getCoreApiBaseUrl()}/auth/refresh`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          // Refresh also carries device identity so the rotated session keeps
-          // its device row (this call bypasses withAuthHeader by design).
           ...(deviceId ? { 'X-Device-Id': deviceId, 'X-Client-Platform': 'web' } : {}),
         },
-        body: JSON.stringify({
-          grant_type: 'refresh_token',
-          client_id: OIDC_CLIENT_ID,
-          refresh_token: refreshToken,
-        }),
+        body: JSON.stringify({}),
       });
       const json = await res.json().catch(() => null);
-      if (res.ok && json?.access_token) {
-        if (getRefreshToken() !== refreshToken) return null;
-        const newAccessToken = String(json.access_token);
+      if (res.ok && json?.success && json.data?.accessToken) {
+        // A sign-out or fresh sign-in happened mid-flight: this result
+        // belongs to the previous identity — do not resurrect it.
+        if (generationAtStart !== authGeneration) return null;
+        const newAccessToken = String(json.data.accessToken);
         setAccessToken(newAccessToken);
-        if (json.refresh_token) setRefreshToken(String(json.refresh_token));
-        if (json.id_token) setIdToken(String(json.id_token));
+        // Cookie refresh succeeded: drop any legacy stored refresh token.
+        clearLegacyRefreshToken();
         return newAccessToken;
       }
 
-      const definitive = res.status === 400 || res.status === 401;
+      const definitive = res.status === 400 || res.status === 401 || res.status === 403;
       if (!definitive) {
         // 5xx / HTML body / timeout: gateway unwell, not a dead session.
         return null;
       }
       refreshWasRejected = true;
-      if (getRefreshToken() === refreshToken) clearAuthState();
+      if (generationAtStart === authGeneration) clearAuthState();
       return null;
     } catch {
       return null;
