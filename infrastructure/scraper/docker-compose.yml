@@ -14,6 +14,15 @@
 # publicly — reach it over an SSH tunnel or an authenticated Caddy route.
 # The API token is mandatory (server is secure-by-default since 0.9.0:
 # without it the server binds container-loopback and is unreachable).
+#
+# SSRF egress control (second line behind the API's normalizePublicHttpUrl
+# literal-host guard): Crawl4AI resolves DNS and follows redirects, so a
+# public hostname can still land on loopback/internal ranges (DNS rebinding,
+# redirect to 169.254.169.254). Enforce an outbound firewall here, e.g. a
+# DOCKER-USER iptables chain that REJECTs this container's traffic to
+# 127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16
+# and 100.64.0.0/10. A resolved-IP check with DNS pinning would be better
+# than a firewall but must live in the fetch layer (Crawl4AI), not the API.
 
 services:
   crawl4ai:

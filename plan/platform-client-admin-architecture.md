@@ -108,5 +108,7 @@ output दिखेगा, tool नहीं।
    permission) या साधारण **OAuth**? (Recommendation: GitHub App)
 2. Client Portal अलग subdomain (`client.nasven.com` / `portal.navasanganakah.com`)
    या central account app के अंदर एक portal section?
+   **तय हो गया (2026-12-14):** अलग subdomain `client.nasven.com`
+   (`frontend/apps/client-portal`); `portal.navasanganakah.com` नहीं अपनाया गया।
 3. पहले **Central Admin "Clients" + GitHub connect** बनाऊँ, फिर portal?
    (Recommendation: यही क्रम — data/pehle, UI baad में)

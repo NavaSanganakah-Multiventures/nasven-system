@@ -1,5 +1,6 @@
 > **STATUS: DEPRECATED / REMOVED IN PHASE D3** — The `/api/v1/portal` Client Portal backend module (`modules/portal/*`) was decommissioned under Constitutional Rule 20 (`Vedic / IKS + Core Platform` focus). Retained strictly as historical API/schema reference after Phase D4 table retirement.
 > **Phase D4:** all non-Vedic tables referenced here were dropped by migration `0060_retire_non_vedic_tables.sql`; this document is historical reference only.
+> **Successor (live):** the current client portal is `frontend/apps/client-portal` (`client.nasven.com`), backed by `modules/client-work` (`/api/v1/client-work/portal/*`); central admin UI is `ClientsView` in `frontend/apps/admin`. Everything below describes the retired `/api/v1/portal` module only.
 
 # Client Portal — Module Guide & API
 

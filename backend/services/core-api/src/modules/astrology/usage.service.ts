@@ -7,6 +7,7 @@
 import crypto from 'node:crypto';
 import type { Context } from 'hono';
 import { db } from '../../core/db/pool';
+import { logger, sanitizeLogError } from '../../core/observability/logger';
 import { CryptoEngine } from '../../core/security/crypto';
 import { extractClientIp } from '../../core/security/ip-guard';
 import type { AstrologyAuthContext } from './astrology-auth.middleware';
@@ -26,7 +27,7 @@ export function logApiUsage(
      VALUES ($1, $2, $3, $4, $5, $6, $7)`,
     [authCtx.userId, authCtx.apiKeyId, endpoint, authCtx.source, currentMonthKey(), requestParams, ipAddress]
   ).catch((err: unknown) => {
-    console.error('[ASTROLOGY-NASA] Failed to log API usage:', err);
+    logger.error('astrology.api_usage_log_failed', { error: sanitizeLogError(err) });
   });
 }
 
@@ -41,7 +42,7 @@ export function logCalculationHistory(
      VALUES ($1, $2, $3, $4)`,
     [endpoint, JSON.stringify(requestParams), JSON.stringify(responseData), ipAddress]
   ).catch((err: unknown) => {
-    console.error('[ASTROLOGY-NASA] Failed to log calculation history:', err);
+    logger.error('astrology.calculation_history_log_failed', { error: sanitizeLogError(err) });
   });
 }
 
