@@ -83,6 +83,9 @@ export function safeHttpUrl(url?: string | null): string | null {
 export function githubRepoUrl(repo?: string | null): string | null {
   if (!repo) return null;
   const parts = repo.split('/');
-  if (parts.length !== 2 || !parts.every((p) => p)) return null;
+  // Reject dot segments: encodeURIComponent leaves "." untouched, so owner/..
+  // would normalize to https://github.com/ and diverge from the shown text.
+  if (parts.length !== 2) return null;
+  if (!parts.every((p) => /^[A-Za-z0-9._-]+$/.test(p) && p !== '.' && p !== '..')) return null;
   return `https://github.com/${encodeURIComponent(parts[0])}/${encodeURIComponent(parts[1])}`;
 }

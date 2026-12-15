@@ -74,12 +74,21 @@ export function isBlockedHost(rawHost: string): boolean {
       const lo = parseInt(compatible[2], 16);
       if (isBlockedHost(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)) return true;
     }
-    const first = host.split(':')[0];
-    if (/^fe[89ab]/.test(first)) return true; // link-local fe80::/10
-    if (/^f[cd]/.test(first)) return true; // unique local fc00::/7
-    if (/^ff/.test(first)) return true; // multicast
-    // documentational/reserved: 2001:db8::/32, 3fff::/20, 5f00::/16, 100::/64
-    if (/^2001:db8/.test(host) || /^3fff/.test(first) || /^5f00/.test(first) || /^100$/.test(first)) return true;
+    // Expand "::" so range checks see real hextet positions.
+    const [head, tail] = host.split('::');
+    const h = head ? head.split(':') : [];
+    const t = tail !== undefined && tail ? tail.split(':') : [];
+    const hextets = [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t];
+    const n0 = parseInt(hextets[0], 16);
+    if ((n0 & 0xffc0) === 0xfe80) return true; // link-local fe80::/10
+    if ((n0 & 0xfe00) === 0xfc00) return true; // unique local fc00::/7
+    if ((n0 & 0xff00) === 0xff00) return true; // multicast ff00::/8
+    // Reserved/documentation ranges, matched exactly (not by loose prefix):
+    // 2001:db8::/32, 3fff::/20, 5f00::/16, 100::/64.
+    if (hextets[0] === '2001' && hextets[1] === 'db8') return true;
+    if (hextets[0] === '3fff' && (parseInt(hextets[1], 16) & 0xf000) === 0) return true;
+    if (hextets[0] === '5f00') return true;
+    if (hextets[0] === '100' && hextets[1] === '0' && hextets[2] === '0' && hextets[3] === '0') return true;
   }
   return false;
 }
