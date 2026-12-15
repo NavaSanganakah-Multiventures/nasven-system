@@ -122,6 +122,34 @@ export async function getJson<T = Json>(path: string): Promise<T> {
   return parsed as T;
 }
 
+/** Same contract as postJson, for DELETEs (revoke one logged-in device). */
+export async function deleteJson<T = Json>(path: string): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', ...deviceHeaders() },
+      credentials: 'include',
+    });
+  } catch {
+    throw new ApiError('सर्वर तक नहीं पहुँच पाए।', 0, 'NETWORK');
+  }
+  const text = await response.text();
+  const parsed: unknown = text ? safeParse(text) : null;
+  if (!response.ok) {
+    const detail = extractError(parsed);
+    throw new ApiError(detail.message || 'कुछ गड़बड़ हो गई।', response.status, detail.code);
+  }
+  if (parsed === null || typeof parsed !== 'object') {
+    throw new ApiError(
+      'सर्वर से अधूरा जवाब आया। दोबारा कोशिश कीजिए।',
+      response.status,
+      'BAD_BODY',
+    );
+  }
+  return parsed as T;
+}
+
 function safeParse(text: string): unknown {
   try { return JSON.parse(text); } catch { return null; }
 }

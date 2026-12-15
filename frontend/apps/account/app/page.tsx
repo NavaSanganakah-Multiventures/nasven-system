@@ -15,6 +15,7 @@ import {
   LogIn,
   LogOut,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   UserPlus,
 } from 'lucide-react';
@@ -203,6 +204,13 @@ export default function HomePage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2.5">
+                        <Link
+                          href="/devices"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-ink-600 bg-ink-950/80 px-3.5 py-2 text-xs font-semibold text-mist-100 transition hover:border-saffron-400/50"
+                        >
+                          <Smartphone className="h-3.5 w-3.5 text-saffron-400" aria-hidden="true" />
+                          लॉगिन किए डिवाइस
+                        </Link>
                         <Link
                           href="/login?prompt=login"
                           className="rounded-xl border border-ink-600 bg-ink-950/80 px-3.5 py-2 text-xs font-semibold text-mist-100 transition hover:border-saffron-400/50"
