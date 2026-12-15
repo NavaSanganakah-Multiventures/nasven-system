@@ -9,8 +9,19 @@
  */
 
 import { Context, Next } from 'hono';
+import { sessionPolicy } from '../core/security/session-policy';
 
-const ACCESS_COOKIE_MAX_AGE = 7200;
+// Cookie lifetimes follow the session policy (#584): the access cookie carries
+// the short-lived JWT, the refresh cookie spans the sliding refresh window.
+// (Previously hard-coded 2h / 30d, which silently logged cookie-reliant
+// clients out at 30 days while the server session lived for 90.)
+function accessCookieMaxAge(): number {
+  return sessionPolicy.accessTtlSeconds;
+}
+
+function refreshCookieMaxAge(): number {
+  return Math.round(sessionPolicy.refreshMs / 1000);
+}
 
 const ALLOWED_NASVEN_API_HOSTS = new Set(['api.nasven.com', 'nasven.com']);
 const ALLOWED_NAVA_API_HOSTS = new Set(['api.navasanganakah.com', 'navasanganakah.com']);
@@ -36,13 +47,13 @@ export function appendSsoCookies(c: Context, token?: string, refreshToken?: stri
   if (token && typeof token === 'string') {
     c.res.headers.append(
       'Set-Cookie',
-      `nasven_access_token=${token}; Path=/; Max-Age=${ACCESS_COOKIE_MAX_AGE}; SameSite=Lax; HttpOnly${secure}${domain}`
+      `nasven_access_token=${token}; Path=/; Max-Age=${accessCookieMaxAge()}; SameSite=Lax; HttpOnly${secure}${domain}`
     );
   }
   if (refreshToken && typeof refreshToken === 'string') {
     c.res.headers.append(
       'Set-Cookie',
-      `nasven_refresh_token=${refreshToken}; Path=/; Max-Age=2592000; SameSite=Lax; HttpOnly${secure}${domain}`
+      `nasven_refresh_token=${refreshToken}; Path=/; Max-Age=${refreshCookieMaxAge()}; SameSite=Lax; HttpOnly${secure}${domain}`
     );
   }
 }
@@ -63,7 +74,7 @@ export function appendAdminRefreshCookie(c: Context, refreshToken?: string | nul
   const { secure } = cookieAttributes(c);
   c.res.headers.append(
     'Set-Cookie',
-    `${ADMIN_REFRESH_COOKIE}=${refreshToken}; Path=${ADMIN_REFRESH_COOKIE_PATH}; Max-Age=2592000; SameSite=Lax; HttpOnly${secure}`
+    `${ADMIN_REFRESH_COOKIE}=${refreshToken}; Path=${ADMIN_REFRESH_COOKIE_PATH}; Max-Age=${refreshCookieMaxAge()}; SameSite=Lax; HttpOnly${secure}`
   );
 }
 

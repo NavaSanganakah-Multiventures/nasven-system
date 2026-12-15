@@ -10,6 +10,7 @@
  */
 
 import { app } from '../services/core-api/src/index';
+import { sessionPolicy } from '../services/core-api/src/core/security/session-policy';
 
 let passed = 0;
 let failed = 0;
@@ -69,6 +70,18 @@ async function run() {
   const loginCookies = loginRes.headers.get('set-cookie') || '';
   assert(loginCookies.includes('nasven_access_token'), 'Login set-cookie includes nasven_access_token');
   assert(loginCookies.includes('nasven_refresh_token'), 'Login set-cookie includes nasven_refresh_token');
+  // Cookie lifetimes follow the session policy, not legacy hard-coded values:
+  // access cookie = JWT TTL, refresh cookie = sliding refresh window.
+  assert(
+    loginCookies.includes(`Max-Age=${sessionPolicy.accessTtlSeconds}`),
+    'Access cookie Max-Age matches the configured JWT TTL',
+    loginCookies
+  );
+  assert(
+    loginCookies.includes(`Max-Age=${Math.round(sessionPolicy.refreshMs / 1000)}`),
+    'Refresh cookie Max-Age matches the sliding refresh window',
+    loginCookies
+  );
 
   // 2. Refresh via JSON Body
   const refBodyRes = await app.request('/api/v1/auth/refresh', {
