@@ -8,6 +8,8 @@
  * other fault is mapped to a stable code and a generic message here.
  */
 
+import { logger, sanitizeLogError } from '../../core/observability/logger';
+
 export class ValidationError extends Error {
   constructor(
     public readonly code: string,
@@ -72,7 +74,7 @@ export function registrationFailure(err: any): Failure {
       },
     };
   }
-  console.error('[auth] registration failed', err);
+  logger.error('auth.registration_failed', { error: sanitizeLogError(err) });
   return {
     status: 500,
     error: { code: 'REGISTRATION_FAILED', message: 'Registration failed. Please try again.' },
@@ -136,7 +138,7 @@ export function emailVerificationFailure(err: any): Failure {
       error: { code: 'INVALID_OTP', message: 'कोड गलत या समय-समाप्त है।' },
     };
   }
-  console.error('[auth] email verification failed', err);
+  logger.error('auth.email_verification_failed', { error: sanitizeLogError(err) });
   return {
     status: 400,
     error: { code: 'VERIFICATION_FAILED', message: 'सत्यापन पूरा नहीं हो सका। दोबारा कोशिश कीजिए।' },
@@ -145,7 +147,7 @@ export function emailVerificationFailure(err: any): Failure {
 
 export function forgotPasswordFailure(err: any): Failure {
   // Never reveal whether the address exists, and never leak internals.
-  console.error('[auth] forgot-password failed', err);
+  logger.error('auth.forgot_password_failed', { error: sanitizeLogError(err) });
   return {
     status: 400,
     error: { code: 'FORGOT_FAILED', message: 'Could not send a reset code. Please try again.' },
@@ -178,7 +180,7 @@ export function resetPasswordFailure(err: any): Failure {
       error: { code: 'INVALID_OTP', message: 'Invalid or expired verification code' },
     };
   }
-  console.error('[auth] reset-password failed', err);
+  logger.error('auth.reset_password_failed', { error: sanitizeLogError(err) });
   return {
     status: 400,
     error: { code: 'RESET_FAILED', message: 'Password could not be reset. Please try again.' },
