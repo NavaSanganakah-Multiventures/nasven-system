@@ -23,9 +23,9 @@ e2fba38daaff32a6f72964a8925daec96606dbfd:setup-vps.sh:nasven-worker-secret:46
 e2fba38daaff32a6f72964a8925daec96606dbfd:docker-compose.yml:nasven-worker-secret:24
 e2fba38daaff32a6f72964a8925daec96606dbfd:docker-compose.yml:neon-database-url:16
 
-# ECC skill-doc example connection strings (postgres://postgres:postgres@db… dev
-# examples in docker/django skill docs + opensource-forker agent doc). Audited
-# 2026-12-15 — placeholder dev credentials only, no real secrets.
+# ECC skill-doc example database URLs (dev placeholders in docker/django
+# skill docs + opensource-forker agent doc). Audited 2026-12-15 —
+# placeholder dev credentials only, no real secrets.
 1fa0ed86c114eceb93207b394fa4e9e94e334003:.opencode/agents/opensource-forker.md:neon-database-url:145
 1fa0ed86c114eceb93207b394fa4e9e94e334003:.opencode/ecc-archive/agents/opensource-forker.md:neon-database-url:135
 1fa0ed86c114eceb93207b394fa4e9e94e334003:.opencode/skills/docker-patterns/SKILL.md:neon-database-url:27
