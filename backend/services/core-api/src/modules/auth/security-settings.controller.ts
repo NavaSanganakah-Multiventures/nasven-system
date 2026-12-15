@@ -62,6 +62,12 @@ export class SecuritySettingsController {
       // be used to replace the password. The user re-authenticates first.
       const fresh = await requireFreshSession(user.sessionId);
       if (!fresh.ok) {
+        if (fresh.reason === 'REAUTH_NOT_SUPPORTED') {
+          return c.json(
+            { success: false, error: { code: 'REAUTH_NOT_SUPPORTED', message: 'Re-authentication is not available yet.' } },
+            503
+          );
+        }
         return c.json(
           { success: false, error: { code: 'REAUTH_REQUIRED', message: 'Please re-authenticate to change your password.' } },
           401
@@ -100,8 +106,12 @@ export class SecuritySettingsController {
         user.sessionId,
         { password: typeof body?.password === 'string' ? body.password : undefined, otp: typeof body?.otp === 'string' ? body.otp : undefined },
         user.userId,
-        user.email
+        user.email,
+        extractClientIp(c)
       );
+      if (result === 'LOCKED') {
+        return c.json({ success: false, error: { code: 'RATE_LIMITED', message: 'Too many attempts. Please try again later.' } }, 429);
+      }
       if (result === 'INVALID_PROOF') {
         return c.json({ success: false, error: { code: 'INVALID_CREDENTIALS', message: 'Incorrect password or code.' } }, 401);
       }

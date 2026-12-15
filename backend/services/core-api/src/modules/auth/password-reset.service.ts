@@ -11,7 +11,7 @@ import { MailerService } from '../../core/email/mailer.service';
 import { logger, maskEmail, sanitizeLogError } from '../../core/observability/logger';
 import { burnOtp, claimOtpAttempt, MAX_OTP_ATTEMPTS } from './otp-attempts';
 import { SecurityAuditService } from './security-audit.service';
-import { SessionService } from './session.service';
+import { claimPasswordResetAlert } from '../../core/security/fresh-session';
 
 export class PasswordResetService {
   /**
@@ -135,19 +135,11 @@ export class PasswordResetService {
     }).catch(() => {});
 
     if (revokedCount > 0 && ownerEmail) {
-      const alerted = await db.query(
-        'SELECT password_reset_alert_sent_for FROM users WHERE id = $1',
-        [userId]
-      ).catch(() => ({ rows: [] } as any));
-      const markedAt = alerted.rows[0]?.password_reset_alert_sent_for;
-      if (!markedAt) {
+      // Atomic claim: only the reset that wins the 15-minute window emails.
+      if (await claimPasswordResetAlert(userId)) {
         await MailerService.sendSecurityAlertEmail(ownerEmail, 'Password was reset — all devices signed out', {
           time: new Date().toLocaleString('hi-IN'),
         }).catch(() => {});
-        await db.query(
-          'UPDATE users SET password_reset_alert_sent_for = CURRENT_TIMESTAMP WHERE id = $1',
-          [userId]
-        ).catch(() => {});
       }
     }
 

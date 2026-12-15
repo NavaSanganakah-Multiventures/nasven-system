@@ -131,7 +131,8 @@ async function run() {
     'SELECT password_reset_alert_sent_for FROM users WHERE email = $1',
     [email]
   );
-  assert(Boolean(alertRow.rows[0]?.password_reset_alert_sent_for), 'Reset alert marker recorded exactly once');
+  const markerAfterFirst = alertRow.rows[0]?.password_reset_alert_sent_for;
+  assert(Boolean(markerAfterFirst), 'Reset alert marker recorded after the first reset');
 
   const auditRow = await db.query(
     `SELECT COUNT(*)::int AS count FROM security_audit_logs
@@ -143,6 +144,37 @@ async function run() {
   // 6. The old password is gone after the reset.
   const oldLogin = await login(email, newPassword);
   assert(oldLogin.res.status !== 200, 'Pre-reset password no longer works');
+
+  // 7. A second reset inside the alert window does not claim a second slot.
+  const relogin = await login(email, password);
+  assert(relogin.res.status === 200, 'Login after reset succeeds for the dedupe check');
+  const forgot2 = await app.request('/api/v1/auth/forgot-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  const forgot2Json = await forgot2.json();
+  const reset2 = await app.request('/api/v1/auth/reset-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, otp: forgot2Json.data?.devOtp, newPassword }),
+  });
+  assert(reset2.status === 200, 'Second reset inside the window succeeds');
+  assert((await refresh(relogin.refreshToken!)).status === 401, 'Second reset revokes the new session too');
+  const auditAfter = await db.query(
+    `SELECT COUNT(*)::int AS count FROM security_audit_logs
+     WHERE email = $1 AND event_type = 'PASSWORD_RESET_ALL_DEVICES'`,
+    [email]
+  );
+  assert(auditAfter.rows[0]?.count === 2, 'Each reset records its own audit event');
+  const markerAfterSecond = (await db.query(
+    'SELECT password_reset_alert_sent_for FROM users WHERE email = $1',
+    [email]
+  )).rows[0]?.password_reset_alert_sent_for;
+  assert(
+    String(markerAfterSecond) === String(markerAfterFirst),
+    'Second reset inside the window does not claim a new alert slot'
+  );
 
   console.log('\n================================================================');
   console.log(`TOTAL TESTS: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
