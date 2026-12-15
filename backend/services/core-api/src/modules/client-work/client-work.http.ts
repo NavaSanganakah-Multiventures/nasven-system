@@ -114,13 +114,14 @@ export function isBlockedHost(rawHost: string): boolean {
     if ((n0 & 0xfe00) === 0xfc00) return true; // unique local fc00::/7
     if ((n0 & 0xff00) === 0xff00) return true; // multicast ff00::/8
     // 6to4 2002::/16 embeds the IPv4 in hextets 2–3 (2002:7f00:0001:: = 127.0.0.1).
-    if (hextets[0] === '2002') {
+    if (parseInt(hextets[0] ?? '', 16) === 0x2002) {
       const hi = parseInt(hextets[1] ?? '', 16);
       const lo = parseInt(hextets[2] ?? '', 16);
       if (!Number.isNaN(hi) && !Number.isNaN(lo) && isBlockedHost(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)) return true;
     }
     // NAT64 local-use 64:ff9b:1::/48 embeds IPv4 in the last two hextets.
-    if (hextets[0] === '64' && hextets[1] === 'ff9b' && parseInt(hextets[2] ?? '', 16) === 1) {
+    // Numeric compares: expanded spellings zero-pad hextets (0064:ff9b:0001).
+    if (parseInt(hextets[0] ?? '', 16) === 0x64 && parseInt(hextets[1] ?? '', 16) === 0xff9b && parseInt(hextets[2] ?? '', 16) === 1) {
       const hi = parseInt(hextets[6] ?? '', 16);
       const lo = parseInt(hextets[7] ?? '', 16);
       if (!Number.isNaN(hi) && !Number.isNaN(lo) && isBlockedHost(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)) return true;

@@ -25,14 +25,14 @@ case "$MODE" in
     ;;
 esac
 
-# First IPv4 address only: multi-network containers would otherwise
-# concatenate addresses into a corrupt value.
-container_ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$CONTAINER" 2>/dev/null | awk '{print $1}' || true)"
-if [ -z "$container_ip" ]; then
+# ALL attached IPv4 addresses (a container on multiple networks must be
+# filtered on every one of them; first-IP-only would leave bypass paths).
+mapfile -t container_ips4 < <(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$CONTAINER" 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' || true)
+if [ "${#container_ips4[@]}" -eq 0 ]; then
   echo "ERROR: container '$CONTAINER' not running or has no IPv4. Start it first: docker compose up -d" >&2
   exit 1
 fi
-echo "Container $CONTAINER IPv4: $container_ip (mode: $MODE)"
+echo "Container $CONTAINER IPv4s: ${container_ips4[*]} (mode: $MODE)"
 
 # Private / non-routable destinations the scraper must never reach.
 BLOCKED4=(
@@ -43,10 +43,10 @@ BLOCKED4=(
   "169.254.0.0/16"     # link-local + cloud metadata 169.254.169.254
   "100.64.0.0/10"      # carrier-grade NAT
   "0.0.0.0/8"          # "this host"
-  "192.0.0.0/29"       # IETF special registry (192.0.0.0/29)
+  "192.0.0.0/29"       # IETF special registry
   "198.18.0.0/15"      # benchmarking
   "224.0.0.0/4"        # multicast
-  "240.0.0.0/4"        # reserved (incl. TEST-NETs via docs ranges below)
+  "240.0.0.0/4"        # reserved
   "192.0.2.0/24"       # TEST-NET-1
   "198.51.100.0/24"    # TEST-NET-2
   "203.0.113.0/24"     # TEST-NET-3
@@ -56,45 +56,52 @@ BLOCKED6=(
   "fc00::/7"           # unique local
   "fe80::/10"          # link-local
   "ff00::/8"           # multicast
+  "64:ff9b::/96"       # well-known NAT64 (embeds IPv4)
   "64:ff9b:1::/48"     # local-use NAT64
   "2001::/32"          # Teredo
+  "2001:2::/48"        # benchmarking
+  "2001:20::/28"       # ORCHID
   "2001:db8::/32"      # documentation
+  "100::/64"           # discard-only
 )
 
-run4() {
-  local cidr="$1"
+apply4() {
+  local src="$1" cidr="$2"
   if [ "$MODE" = "--dry-run" ]; then
-    echo "DRY-RUN: block $container_ip -> $cidr"
+    echo "DRY-RUN: block $src -> $cidr"
   elif [ "$MODE" = "--remove" ]; then
-    iptables -D DOCKER-USER -s "$container_ip" -d "$cidr" -j DROP 2>/dev/null \
-      || echo "  (not present: $cidr)"
+    iptables -D DOCKER-USER -s "$src" -d "$cidr" -j DROP 2>/dev/null \
+      || echo "  (not present: $src -> $cidr)"
   else
-    iptables -C DOCKER-USER -s "$container_ip" -d "$cidr" -j DROP 2>/dev/null \
-      || iptables -I DOCKER-USER 1 -s "$container_ip" -d "$cidr" -j DROP
+    iptables -C DOCKER-USER -s "$src" -d "$cidr" -j DROP 2>/dev/null \
+      || iptables -I DOCKER-USER 1 -s "$src" -d "$cidr" -j DROP
   fi
 }
 
-for cidr in "${BLOCKED4[@]}"; do
-  run4 "$cidr"
+for src in "${container_ips4[@]}"; do
+  for cidr in "${BLOCKED4[@]}"; do
+    apply4 "$src" "$cidr"
+  done
 done
 
 if command -v ip6tables >/dev/null 2>&1; then
-  # Container IPv6 (if any) — first IPv6 address; rules are source-scoped
-  # only when the container actually has one, otherwise destination-only
-  # rules would also hit host traffic, so skip when no IPv6 is assigned.
-  container_ip6="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.GlobalIPv6Address}} {{end}}' "$CONTAINER" 2>/dev/null | awk '{print $1}' || true)"
-  if [ -n "$container_ip6" ]; then
-    echo "Container $CONTAINER IPv6: $container_ip6"
-    for cidr in "${BLOCKED6[@]}"; do
-      if [ "$MODE" = "--dry-run" ]; then
-        echo "DRY-RUN: block $container_ip6 -> $cidr"
-      elif [ "$MODE" = "--remove" ]; then
-        ip6tables -D DOCKER-USER -s "$container_ip6" -d "$cidr" -j DROP 2>/dev/null \
-          || echo "  (not present: $cidr)"
-      else
-        ip6tables -C DOCKER-USER -s "$container_ip6" -d "$cidr" -j DROP 2>/dev/null \
-          || ip6tables -I DOCKER-USER 1 -s "$container_ip6" -d "$cidr" -j DROP
-      fi
+  # Every attached IPv6 too; destination-only rules without a source would
+  # also hit host traffic, so skip entirely when the container has no IPv6.
+  mapfile -t container_ips6 < <(docker inspect -f '{{range .NetworkSettings.Networks}}{{.GlobalIPv6Address}} {{end}}' "$CONTAINER" 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9a-fA-F:]+$' || true)
+  if [ "${#container_ips6[@]}" -gt 0 ]; then
+    echo "Container $CONTAINER IPv6s: ${container_ips6[*]}"
+    for src in "${container_ips6[@]}"; do
+      for cidr in "${BLOCKED6[@]}"; do
+        if [ "$MODE" = "--dry-run" ]; then
+          echo "DRY-RUN: block $src -> $cidr"
+        elif [ "$MODE" = "--remove" ]; then
+          ip6tables -D DOCKER-USER -s "$src" -d "$cidr" -j DROP 2>/dev/null \
+            || echo "  (not present: $src -> $cidr)"
+        else
+          ip6tables -C DOCKER-USER -s "$src" -d "$cidr" -j DROP 2>/dev/null \
+            || ip6tables -I DOCKER-USER 1 -s "$src" -d "$cidr" -j DROP
+        fi
+      done
     done
   else
     echo "No IPv6 on container — skipping ip6tables rules."

@@ -86,7 +86,8 @@ Requires=docker.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/sbin/egress-firewall.sh
+# Wait for the compose-managed container before applying rules.
+ExecStart=/bin/sh -c 'for i in $$(seq 1 30); do docker inspect nasven-crawl4ai >/dev/null 2>&1 && exec /usr/local/sbin/egress-firewall.sh; sleep 2; done; echo "crawl4ai container not found after 60s" >&2; exit 1'
 RemainAfterExit=yes
 
 [Install]
