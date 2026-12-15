@@ -25,7 +25,7 @@ export class AstrologyZohoBillingController {
     const auth = c.get('astrologyAuth') as AstrologyAuthContextLike | undefined;
     if (!auth?.userId) return fail(c, 'UNAUTHORIZED', 'Sign in to subscribe', 401);
 
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     if (!body || typeof body.planCode !== 'string') {
       return fail(c, 'INVALID_BODY', 'planCode is required', 400);
     }
@@ -47,7 +47,7 @@ export class AstrologyZohoBillingController {
     const auth = c.get('astrologyAuth') as AstrologyAuthContextLike | undefined;
     if (!auth?.userId) return fail(c, 'UNAUTHORIZED', 'Sign in to purchase a report', 401);
 
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     if (!body || typeof body.productCode !== 'string') {
       return fail(c, 'INVALID_BODY', 'productCode is required', 400);
     }
@@ -69,7 +69,7 @@ export class AstrologyZohoBillingController {
     const auth = c.get('astrologyAuth') as AstrologyAuthContextLike | undefined;
     if (!auth?.userId) return fail(c, 'UNAUTHORIZED', 'Sign in to verify payment', 401);
 
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     const required = ['paymentId', 'paymentSessionId', 'signature'];
     if (!body || required.some((f) => typeof body[f] !== 'string')) {
       return fail(c, 'INVALID_BODY', 'paymentId, paymentSessionId and signature are required', 400);

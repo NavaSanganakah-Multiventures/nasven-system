@@ -23,7 +23,7 @@ export class VartalekhEngagementController {
 
   /** POST /posts/:id/reactions {kind} — auth; toggles the viewer's reaction. */
   static async toggleReaction(c: Context) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     const kind = body?.kind ?? 'like';
     if (!(REACTION_KINDS as readonly string[]).includes(String(kind))) {
       return fail(c, 400, 'Unsupported reaction kind');

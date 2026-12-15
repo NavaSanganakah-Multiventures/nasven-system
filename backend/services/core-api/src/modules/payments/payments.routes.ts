@@ -123,7 +123,7 @@ paymentsRouter.post(
 /** Creates a Razorpay order for a one-time product. Amount is never trusted from the client. */
 paymentsRouter.post('/orders', authMiddleware, async (c: Context) => {
   const user = c.get('user');
-  const body = await c.req.json().catch(() => null);
+  const body = await c.req.json<Record<string, any>>().catch(() => null);
 
   if (!body || typeof body.productCode !== 'string') {
     return c.json(
@@ -150,7 +150,7 @@ paymentsRouter.post('/orders', authMiddleware, async (c: Context) => {
 /** Creates a Razorpay subscription for a plan that is already synced. */
 paymentsRouter.post('/subscriptions', authMiddleware, async (c: Context) => {
   const user = c.get('user');
-  const body = await c.req.json().catch(() => null);
+  const body = await c.req.json<Record<string, any>>().catch(() => null);
 
   if (!body || typeof body.planCode !== 'string') {
     return c.json(
@@ -176,7 +176,7 @@ paymentsRouter.post('/subscriptions', authMiddleware, async (c: Context) => {
 
 /** Verifies the checkout signature and marks the order paid. */
 paymentsRouter.post('/orders/verify', authMiddleware, async (c: Context) => {
-  const body = await c.req.json().catch(() => null);
+  const body = await c.req.json<Record<string, any>>().catch(() => null);
   const required = ['razorpayOrderId', 'razorpayPaymentId', 'razorpaySignature'];
 
   if (!body || required.some((field) => typeof body[field] !== 'string')) {

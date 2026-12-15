@@ -17,7 +17,7 @@ import { requireDeepReportAccess } from '../payments/entitlement.service';
 export class AstrologyReportsController {
   public static async generateDeepReport(c: Context) {
     try {
-      const body = await c.req.json().catch(() => null);
+      const body = await c.req.json<Record<string, any>>().catch(() => null);
       if (!body || !body.year || !body.month || !body.day) {
         return fail(c, 'INVALID_INPUT', 'Missing required date parameters (year, month, day).', 400);
       }

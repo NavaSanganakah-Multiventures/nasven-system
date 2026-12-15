@@ -39,7 +39,7 @@ function refreshTokenFrom(c: Context, body: any): string | null {
 export class AdminAuthController {
   public static async login(c: Context) {
     try {
-      const body = await c.req.json().catch(() => null);
+      const body = await c.req.json<Record<string, any>>().catch(() => null);
       const email = typeof body?.email === 'string' ? body.email : '';
       const password = typeof body?.password === 'string' ? body.password : '';
       if (!email || !password) {
@@ -62,7 +62,7 @@ export class AdminAuthController {
 
   public static async verifyTwoFactor(c: Context) {
     try {
-      const body = await c.req.json().catch(() => null);
+      const body = await c.req.json<Record<string, any>>().catch(() => null);
       if (!body?.twoFactorToken || !body?.code) {
         return c.json(
           { success: false, error: { code: 'INVALID_INPUT', message: 'twoFactorToken and code are required' } },
@@ -93,7 +93,7 @@ export class AdminAuthController {
 
   public static async resendTwoFactor(c: Context) {
     try {
-      const body = await c.req.json().catch(() => null);
+      const body = await c.req.json<Record<string, any>>().catch(() => null);
       if (!body?.twoFactorToken) {
         return c.json(
           { success: false, error: { code: 'INVALID_INPUT', message: 'twoFactorToken is required' } },
@@ -118,7 +118,7 @@ export class AdminAuthController {
 
   public static async refresh(c: Context) {
     try {
-      const body = await c.req.json().catch(() => ({}));
+      const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
       const token = refreshTokenFrom(c, body);
       if (!token) {
         return c.json(

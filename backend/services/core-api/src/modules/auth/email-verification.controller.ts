@@ -9,7 +9,7 @@ import { emailVerificationFailure } from './auth.errors';
 
 export class EmailVerificationController {
   public static async verify(c: Context) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     const email = typeof body?.email === 'string' ? body.email.trim() : '';
     const otp = typeof body?.otp === 'string' ? body.otp.trim() : '';
     if (!email || !otp) {
@@ -28,7 +28,7 @@ export class EmailVerificationController {
   }
 
   public static async resend(c: Context) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     const email = typeof body?.email === 'string' ? body.email.trim() : '';
     if (!email) {
       return c.json(

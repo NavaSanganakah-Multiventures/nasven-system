@@ -31,7 +31,7 @@ export class OrgModulesController {
     }
 
     try {
-      const body = await c.req.json();
+      const body = await c.req.json<Record<string, any>>();
       if (!Array.isArray(body?.enabledModules)) {
         return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'enabledModules array is required' } }, 400);
       }

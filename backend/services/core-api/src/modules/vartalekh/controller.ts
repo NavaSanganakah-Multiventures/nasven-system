@@ -84,7 +84,7 @@ export class VartalekhController {
 
   static async createPost(c: Context) {
     const user = c.get('user');
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     if (!body?.title || !body?.content) return fail(c, 400, 'Missing required fields');
     const isAdmin = await VartalekhService.resolveSuperAdmin(user);
     // Publisher onboarding: a first-time author may have no vartalekh
@@ -129,7 +129,7 @@ export class VartalekhController {
     if (gate instanceof Response) return gate;
     const { current, isAdmin } = gate;
     const user = c.get('user');
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     if (!body) return fail(c, 400, 'Invalid JSON payload');
     const result = await VartalekhService.updatePost(id, body, current, isAdmin, String(user.userId));
     if (!result.ok) return fail(c, result.status ?? 400, result.message || 'Could not update post');
@@ -178,7 +178,7 @@ export class VartalekhController {
   }
 
   static async updateProfile(c: Context) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     if (!body) return fail(c, 400, 'Invalid JSON payload');
     const input: { username?: string; bio?: string } = {};
     if (body.username !== undefined) {
@@ -194,7 +194,7 @@ export class VartalekhController {
   }
 
   static async applyArtist(c: Context) {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
     try {
       await VartalekhArtistService.applyArtist(String(c.get('user').userId), {
         bio: body?.bio ? String(body.bio) : undefined,

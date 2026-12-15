@@ -42,7 +42,7 @@ export class AstrologerPortalController {
   public static async upsertProfile(c: Context) {
     const userId = userIdOf(c);
     if (!userId) return failAstrologer(c, 401, 'UNAUTHORIZED', 'Authentication required.');
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     const parsed = parseProfileInput(body);
     if (!parsed.ok) return failAstrologer(c, 400, parsed.code, parsed.message);
     try {
@@ -75,7 +75,7 @@ export class AstrologerPortalController {
     const userId = userIdOf(c);
     if (!userId) return failAstrologer(c, 401, 'UNAUTHORIZED', 'Authentication required.');
     const id = (c.req.param('id') || '').trim();
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     const status = typeof body?.status === 'string' ? body.status.trim().toUpperCase() : '';
     if (!isUuid(id) || !PORTAL_STATUSES.has(status)) {
       return failAstrologer(c, 400, 'INVALID_STATUS', 'status must be CONFIRMED, COMPLETED or CANCELLED.');

@@ -24,7 +24,7 @@ export async function listPostComments(c: Context) {
 /** POST /posts/:id/comments — auth; pending unless post author/superadmin. */
 export async function createPostComment(c: Context) {
   const user = c.get('user');
-  const body = await c.req.json().catch(() => null);
+  const body = await c.req.json<Record<string, any>>().catch(() => null);
   if (!body) return fail(c, 400, 'Invalid JSON payload');
   const result = await createComment({
     postId: c.req.param('id') ?? '',
@@ -60,7 +60,7 @@ export async function listModerationComments(c: Context) {
 
 /** PUT /dashboard/comments/:id/moderate {status} — superadmin. */
 export async function moderatePostComment(c: Context) {
-  const body = await c.req.json().catch(() => null);
+  const body = await c.req.json<Record<string, any>>().catch(() => null);
   const status = body?.status as CommentStatus | undefined;
   if (status !== 'approved' && status !== 'rejected') {
     return fail(c, 400, 'Status must be approved or rejected');

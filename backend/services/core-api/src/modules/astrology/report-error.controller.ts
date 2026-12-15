@@ -50,7 +50,7 @@ function cleanCount(value: unknown): string {
 
 export class AstrologyReportErrorController {
   public static async report(c: Context) {
-    const body = (await c.req.json().catch(() => null)) as ErrorReportInput | null;
+    const body = (await c.req.json<Record<string, any>>().catch(() => null)) as ErrorReportInput | null;
     if (!body || typeof body !== 'object') {
       return fail(c, 'INVALID_JSON', 'Request body must be valid JSON.', 400);
     }

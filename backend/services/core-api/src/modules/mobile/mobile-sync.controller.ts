@@ -49,7 +49,7 @@ export class MobileSyncController {
   public static async push(c: Context) {
     try {
       const user = c.get('user') as AuthenticatedUser;
-      const body = await c.req.json().catch(() => null);
+      const body = await c.req.json<Record<string, any>>().catch(() => null);
       if (!body || typeof body !== 'object' || !Array.isArray(body.changes)) {
         return fail(c, 'INVALID_BODY', 'changes array is required.', 400);
       }

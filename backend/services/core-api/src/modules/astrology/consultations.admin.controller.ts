@@ -23,7 +23,7 @@ import {
 export class AstrologyConsultationsAdminController {
   public static async checkout(c: Context) {
     const id = (c.req.param('id') || '').trim();
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     const token = typeof body?.token === 'string' ? body.token.trim() : '';
     if (!id || !token) return failConsult(c, 400, 'INVALID_BODY', 'Appointment id and token are required.');
 
@@ -38,7 +38,7 @@ export class AstrologyConsultationsAdminController {
 
   public static async verifyPayment(c: Context) {
     const id = (c.req.param('id') || '').trim();
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     const required = ['token', 'razorpayOrderId', 'razorpayPaymentId', 'razorpaySignature'];
     if (!id || !body || required.some((k) => typeof body[k] !== 'string' || !body[k].trim())) {
       return failConsult(
@@ -78,7 +78,7 @@ export class AstrologyConsultationsAdminController {
 
   public static async adminUpdate(c: Context) {
     const id = (c.req.param('id') || '').trim();
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     if (!id || !body || typeof body !== 'object') {
       return failConsult(c, 400, 'INVALID_JSON', 'Valid JSON body is required.');
     }

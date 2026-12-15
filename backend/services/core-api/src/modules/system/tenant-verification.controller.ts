@@ -83,7 +83,7 @@ export class TenantVerificationController {
       );
     }
     const orgId = c.req.param('id');
-    const body = await c.req.json().catch(() => ({}));
+    const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
     if (!body.reason) {
       return c.json(
         { success: false, error: { code: 'INVALID_INPUT', message: 'reason is required' } },

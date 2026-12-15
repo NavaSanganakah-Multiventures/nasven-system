@@ -32,7 +32,7 @@ export class AstrologersAdminController {
 
   public static async update(c: Context) {
     const id = (c.req.param('id') || '').trim();
-    const parsed = parseAdminPatch(await c.req.json().catch(() => null));
+    const parsed = parseAdminPatch(await c.req.json<Record<string, any>>().catch(() => null));
     if (!isUuid(id)) return failAstrologer(c, 400, 'INVALID_ID', 'कृपया मान्य ज्योतिषी आईडी भेजें।');
     if (!parsed.ok) return failAstrologer(c, 400, parsed.code, parsed.message);
     try {
@@ -66,7 +66,7 @@ export class AstrologersAdminController {
 
   public static async updateReview(c: Context) {
     const id = (c.req.param('id') || '').trim();
-    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    const body = (await c.req.json<Record<string, any>>().catch(() => null)) as Record<string, unknown> | null;
     if (!isUuid(id)) {
       return failAstrologer(c, 400, 'INVALID_ID', 'कृपया मान्य समीक्षा आईडी भेजें।');
     }

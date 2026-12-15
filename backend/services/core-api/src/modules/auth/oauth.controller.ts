@@ -93,7 +93,7 @@ async function readTokenBody(c: Context): Promise<Record<string, any>> {
     if (contentType.includes('application/x-www-form-urlencoded')) {
       return Object.fromEntries(new URLSearchParams(await c.req.text()));
     }
-    return ((await c.req.json()) as Record<string, any>) || {};
+    return ((await c.req.json<Record<string, any>>()) as Record<string, any>) || {};
   } catch {
     return {};
   }

@@ -9,7 +9,7 @@ import { aiOrchestrator } from './ai.orchestrator';
 
 export class AiController {
   public static async generateText(c: Context) {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
     const prompt = body.prompt;
 
     if (!prompt || typeof prompt !== 'string' || prompt.trim() === '') {
@@ -63,7 +63,7 @@ export class AiController {
   }
 
   public static async suggestSupportReply(c: Context) {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
     const ticketSubject = body.ticketSubject || 'General Inquiry';
     const customerMessage = body.customerMessage || '';
 
@@ -85,7 +85,7 @@ export class AiController {
   }
 
   public static async analyzeLead(c: Context) {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
     const requestedProvider =
       c.req.header('X-AI-Provider') || body.provider || body.preferredProvider;
 
@@ -122,7 +122,7 @@ export class AiController {
   }
 
   public static async updateConfig(c: Context) {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
     const updated = aiOrchestrator.updateConfig(body);
     return c.json({
       success: true,

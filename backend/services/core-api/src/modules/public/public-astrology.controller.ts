@@ -146,7 +146,7 @@ function cachedJson(c: Context, data: unknown, isoDate: string) {
 export class PublicAstrologyController {
   /** GET /api/v1/public/astrology/panchang?date=&lat=&lon=&tz= */
   public static panchang(c: Context) {
-    const resolved = resolveQuery(c.req.query());
+    const resolved = resolveQuery(c.req.query() as Record<string, string>);
     if ('error' in resolved) {
       return fail(c, 400, 'INVALID_QUERY', resolved.error);
     }
@@ -184,7 +184,7 @@ export class PublicAstrologyController {
 
   /** GET /api/v1/public/astrology/muhurat/today?date=&lat=&lon=&tz= */
   public static muhuratToday(c: Context) {
-    const resolved = resolveQuery(c.req.query());
+    const resolved = resolveQuery(c.req.query() as Record<string, string>);
     if ('error' in resolved) {
       return fail(c, 400, 'INVALID_QUERY', resolved.error);
     }

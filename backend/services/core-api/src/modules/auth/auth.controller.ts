@@ -23,7 +23,7 @@ import {
 export class AuthController {
   public static async register(c: Context) {
     try {
-      const body = await c.req.json().catch(() => null);
+      const body = await c.req.json<Record<string, any>>().catch(() => null);
       const input = parseRegistration(body);
       const result = await AuthService.register({ ...(body as object), ...input });
       return c.json({ success: true, message: 'User registered successfully', data: result }, 201);
@@ -43,7 +43,7 @@ export class AuthController {
 
   public static async login(c: Context) {
     try {
-      const body = await c.req.json().catch(() => null);
+      const body = await c.req.json<Record<string, any>>().catch(() => null);
       const email = typeof body?.email === 'string' ? body.email : '';
       const password = typeof body?.password === 'string' ? body.password : '';
       if (!email || !password) {
@@ -79,7 +79,7 @@ export class AuthController {
 
   public static async forgotPassword(c: Context) {
     try {
-      const body = await c.req.json().catch(() => null);
+      const body = await c.req.json<Record<string, any>>().catch(() => null);
       if (!body?.email) {
         return c.json(
           { success: false, error: { code: 'INVALID_INPUT', message: 'email is required' } },
@@ -96,7 +96,7 @@ export class AuthController {
 
   public static async resetPassword(c: Context) {
     try {
-      const body = await c.req.json().catch(() => null);
+      const body = await c.req.json<Record<string, any>>().catch(() => null);
       if (!body?.email || !body?.otp || !body?.newPassword) {
         return c.json(
           { success: false, error: { code: 'INVALID_INPUT', message: 'email, otp, and newPassword are required' } },
@@ -113,7 +113,7 @@ export class AuthController {
 
   public static async refresh(c: Context) {
     try {
-      const body = await c.req.json().catch(() => ({}));
+      const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
       const cookie = c.req.header('cookie') || '';
       const m = cookie.match(/nasven_refresh_token=([^;]+)/);
       let cookieToken: string | null = null;
@@ -145,7 +145,7 @@ export class AuthController {
       } else {
         // Access token already expired or absent: the refresh token still
         // identifies this session, so logout can revoke it from body or cookie.
-        const body = await c.req.json().catch(() => ({}));
+        const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
         const cookie = c.req.header('cookie') || '';
         const match = cookie.match(/nasven_refresh_token=([^;]+)/);
         let cookieRefresh: string | null = null;
@@ -196,7 +196,7 @@ export class AuthController {
   public static async createMember(c: Context) {
     try {
       const orgId = c.get('orgId') || c.get('user')?.orgId;
-      const body = await c.req.json().catch(() => null);
+      const body = await c.req.json<Record<string, any>>().catch(() => null);
       if (!body?.email || !body?.fullName) {
         return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'Email and fullName are required' } }, 400);
       }

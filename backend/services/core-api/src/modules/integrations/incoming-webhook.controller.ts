@@ -29,7 +29,7 @@ export class IncomingWebhookController {
 
       const webhook = whRes.rows[0];
       const orgId = webhook.org_id;
-      const body = await c.req.json().catch(() => ({}));
+      const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
 
       // Phase D1: inbound webhooks are a generic ingestion + audit surface.
       // They no longer write into the retiring `crm_contacts` / `desk_tickets`

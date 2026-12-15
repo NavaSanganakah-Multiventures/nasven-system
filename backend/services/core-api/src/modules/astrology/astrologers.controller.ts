@@ -62,7 +62,7 @@ export class AstrologersController {
     if (!userId) {
       return failAstrologer(c, 401, 'UNAUTHORIZED', 'Authentication required.');
     }
-    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    const body = (await c.req.json<Record<string, any>>().catch(() => null)) as Record<string, unknown> | null;
     const parsed = parseReviewInput(body);
     if (!parsed.ok) return failAstrologer(c, 400, parsed.code, parsed.message);
     const appointmentId =
