@@ -174,7 +174,7 @@ export async function completeOidcCallback(
     }
 
     setAccessToken(String(body.access_token));
-    if (body.refresh_token) clearLegacyRefreshToken();
+    clearLegacyRefreshToken();
     setIdToken(String(body.id_token));
 
     try {

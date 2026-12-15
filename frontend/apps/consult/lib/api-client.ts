@@ -127,11 +127,20 @@ export function setStoredUser<T>(user: T | null): void {
 }
 
 export function clearAuthState(): void {
+  // Only notify when something was actually present: refreshAuthSession()
+  // clears state on definitive rejection, and AuthProvider re-runs fetchMe on
+  // every AUTH_EVENT — emitting unconditionally there would loop forever
+  // (refresh -> 401 -> clear -> event -> refresh -> ...).
+  const hadState =
+    lsGet(ACCESS_KEY) !== null ||
+    lsGet(REFRESH_KEY) !== null ||
+    lsGet(ID_KEY) !== null ||
+    lsGet(USER_KEY) !== null;
   lsRemove(ACCESS_KEY);
   lsRemove(REFRESH_KEY);
   lsRemove(ID_KEY);
   lsRemove(USER_KEY);
-  emitAuthChange();
+  if (hadState) emitAuthChange();
 }
 
 // ---------------------------------------------------------------------------
