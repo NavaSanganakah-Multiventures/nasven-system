@@ -36,6 +36,7 @@ e2fba38daaff32a6f72964a8925daec96606dbfd:docker-compose.yml:neon-database-url:16
 1fa0ed86c114eceb93207b394fa4e9e94e334003:.opencode/ecc-archive/skills/django-security/SKILL.md:neon-database-url:587
 1fa0ed86c114eceb93207b394fa4e9e94e334003:.opencode/skills/django-verification/SKILL.md:neon-database-url:446
 1fa0ed86c114eceb93207b394fa4e9e94e334003:.opencode/ecc-archive/skills/django-verification/SKILL.md:neon-database-url:446
+d295702495c2179c4c526b91f45b856ac82ff0e3:.gitleaksignore:neon-database-url:26
 
 # Retired legacy defaults matched by nasven-critical-secret (added 2026-12-13;
 # values are pre-sovereign dev defaults / env-generation lines, credentials
