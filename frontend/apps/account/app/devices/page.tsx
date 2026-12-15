@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertCircle,
@@ -83,7 +83,7 @@ export default function DevicesPage() {
   const [confirm, setConfirm] = useState<ConfirmTarget>(null);
   const [busy, setBusy] = useState(false);
 
-  async function loadSessions(): Promise<boolean> {
+  const loadSessions = useCallback(async (): Promise<boolean> => {
     try {
       const res = await getJson<SessionsResponse>('/api/v1/auth/sessions');
       setSessions(res.data?.sessions ?? []);
@@ -104,7 +104,7 @@ export default function DevicesPage() {
       setState('failed');
       return false;
     }
-  }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -113,11 +113,17 @@ export default function DevicesPage() {
         await getJson('/api/v1/auth/me');
       } catch (cause) {
         const status = cause instanceof ApiError ? cause.status : 0;
-        if (active && (status === 401 || status === 403)) {
+        if (!active) return;
+        if (status === 401 || status === 403) {
           setState('login-required');
           return;
         }
-        if (active) setState('failed');
+        setError(
+          cause instanceof ApiError
+            ? cause.message
+            : 'सत्र जाँचा नहीं जा सका। इंटरनेट जाँचकर दोबारा कोशिश कीजिए।',
+        );
+        setState('failed');
         return;
       }
       if (!active) return;
@@ -127,9 +133,7 @@ export default function DevicesPage() {
     return () => {
       active = false;
     };
-    // loadSessions is stable enough for this one-shot probe.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loadSessions]);
 
   async function revokeOne(session: DeviceSession) {
     setBusy(true);
@@ -187,6 +191,7 @@ export default function DevicesPage() {
           ? cause.message
           : 'सभी डिवाइस से लॉगआउट नहीं हो सका। दोबारा कोशिश कीजिए।',
       );
+    } finally {
       setBusy(false);
     }
   }
@@ -279,7 +284,11 @@ export default function DevicesPage() {
           {state === 'ready' ? (
             <>
               {notice ? (
-                <p className="mt-6 flex items-center gap-2 rounded-xl border border-signal-500/35 bg-signal-500/10 px-3.5 py-2.5 text-xs text-signal-300">
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="mt-6 flex items-center gap-2 rounded-xl border border-signal-500/35 bg-signal-500/10 px-3.5 py-2.5 text-xs text-signal-300"
+                >
                   <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {notice}
                 </p>
@@ -326,7 +335,8 @@ export default function DevicesPage() {
                             </p>
                             <p className="mt-0.5 text-xs text-mist-400">
                               अंतिम सक्रिय: {formatTime(session.lastActiveAt)} · लॉगिन:{' '}
-                              {formatTime(session.createdAt)}
+                              {formatTime(session.createdAt)} · समाप्ति:{' '}
+                              {formatTime(session.expiresAt)}
                             </p>
                           </div>
                         </div>

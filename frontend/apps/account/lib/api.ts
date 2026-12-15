@@ -132,21 +132,13 @@ export async function deleteJson<T = Json>(path: string): Promise<T> {
       credentials: 'include',
     });
   } catch {
-    throw new ApiError(
-      'सर्वर तक नहीं पहुँच पाए। कृपया इंटरनेट जाँचकर दोबारा कोशिश कीजिए।',
-      0,
-      'NETWORK',
-    );
+    throw new ApiError('सर्वर तक नहीं पहुँच पाए।', 0, 'NETWORK');
   }
   const text = await response.text();
   const parsed: unknown = text ? safeParse(text) : null;
   if (!response.ok) {
     const detail = extractError(parsed);
-    throw new ApiError(
-      detail.message || 'कुछ गड़बड़ हो गई। दोबारा कोशिश कीजिए।',
-      response.status,
-      detail.code,
-    );
+    throw new ApiError(detail.message || 'कुछ गड़बड़ हो गई।', response.status, detail.code);
   }
   if (parsed === null || typeof parsed !== 'object') {
     throw new ApiError(
