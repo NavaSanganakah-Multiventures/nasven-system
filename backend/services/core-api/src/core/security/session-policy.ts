@@ -18,6 +18,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // A session TTL beyond ten years is certainly a typo; reject it instead of
 // handing `new Date()` an out-of-range value.
 const MAX_DURATION_MS = 10 * 365 * DAY_MS;
+// Below a minute is almost certainly a typo ("1ms") that would expire every
+// session instantly. Fall back to the default and let server.ts warn loudly.
+const MIN_REFRESH_MS = 60_000;
+const DEFAULT_REFRESH_MS = 90 * DAY_MS;
 
 const UNIT_MS: Record<string, number> = {
   ms: 1,
@@ -47,7 +51,11 @@ export function parseDurationMs(value: string | undefined | null, fallbackMs: nu
 export const sessionPolicy = {
   /** Sliding refresh-token lifetime; every activity pushes it forward. */
   get refreshMs(): number {
-    return parseDurationMs(env.JWT_REFRESH_EXPIRES_IN, 90 * DAY_MS);
+    const configured = parseDurationMs(env.JWT_REFRESH_EXPIRES_IN, DEFAULT_REFRESH_MS);
+    // A sub-minute value is a typo that would expire every session instantly.
+    // Fall back to the default; server.ts logs a startup warning so this is
+    // never a silent override.
+    return configured < MIN_REFRESH_MS ? DEFAULT_REFRESH_MS : configured;
   },
   /** Inactivity window after which the session is revoked. */
   get idleMs(): number {
