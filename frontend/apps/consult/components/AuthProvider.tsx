@@ -12,8 +12,6 @@ import {
 } from 'react';
 import {
   AUTH_EVENT,
-  getAccessToken,
-  getRefreshToken,
   getStoredUser,
   setStoredUser,
 } from '@/lib/api-client';
@@ -49,7 +47,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshUser = useCallback(async () => {
     setIsAuthChecking(true);
     try {
-      const hasCredential = Boolean(getAccessToken() || getRefreshToken());
       const res = await fetchMe();
       if (res.success && res.data) {
         const fetched: AuthUser = {
@@ -63,15 +60,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setIsLoggedIn(true);
         return;
       }
-      if (hasCredential && (getAccessToken() || getRefreshToken())) {
-        // Transient gateway failure — keep the stored identity rather than
-        // bouncing a signed-in person to the login gate.
-        const stored = getStoredUser<AuthUser>();
-        if (stored) {
-          setUser(stored);
-          setIsLoggedIn(true);
-          return;
-        }
+      // Transient gateway failure — keep the stored identity rather than
+      // bouncing a signed-in person to the login gate. A definitive auth
+      // rejection clears the stored identity inside refreshAuthSession(), so
+      // reaching this branch with a stored user means the failure was not
+      // a session rejection.
+      const stored = getStoredUser<AuthUser>();
+      if (stored) {
+        setUser(stored);
+        setIsLoggedIn(true);
+        return;
       }
       setUser(null);
       setIsLoggedIn(false);
