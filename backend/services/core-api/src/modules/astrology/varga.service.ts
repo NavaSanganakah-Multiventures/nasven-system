@@ -4,8 +4,8 @@
  * Ported from astrology-api reference: functions/api/varga.js
  */
 
-import { AstroTime, Observer, Equator, Ecliptic, Body } from 'astronomy-engine';
-import { normalizeAngle, toNirayana, getAyanamsaFromTime, getRahuSayana, getLagnaNirayanaFromTime } from './engine/astro-engine-core';
+import { AstroTime, Observer, Body } from 'astronomy-engine';
+import { normalizeAngle, toNirayana, getAyanamsaFromTime, getEclipticOfDate, getRahuSayana, getLagnaNirayanaFromTime } from './engine/astro-engine-core';
 import { calculateVarga, VARGA_DIVISIONS, VARGA_NAMES_HINDI, VargaResult } from './engine/varga-logic';
 
 export interface VargaInput {
@@ -70,8 +70,7 @@ export function calculateVargas(input: VargaInput): Record<string, VargaChart> {
   };
 
   for (const body of BODIES) {
-    const eq = Equator(body.id, astroTime, observer, true, true);
-    const ecl = Ecliptic(eq.vec);
+    const ecl = getEclipticOfDate(body.id, astroTime, observer, 'topocentric');
     nirayanaLongitudes[body.key] = { name: body.name, lon: toNirayana(ecl.elon, ayanamsa) };
   }
 

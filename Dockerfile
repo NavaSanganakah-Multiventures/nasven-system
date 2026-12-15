@@ -7,7 +7,7 @@ WORKDIR /app
 
 # Step 1: Install Dependencies
 COPY package.json package-lock.json* ./
-RUN npm install --legacy-peer-deps
+RUN npm ci --legacy-peer-deps
 
 # Step 2: Copy Source Code
 COPY . .

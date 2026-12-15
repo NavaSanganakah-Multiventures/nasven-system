@@ -83,7 +83,7 @@ async function runAuthSuite() {
   // 6. Admin login + member management
   const adminLogin = await req('/auth/login', {
     method: 'POST',
-    body: { email: 'dheetantra@nasven.com', password: 'Nasven@2026Secure' },
+    body: { email: 'dheetantra@nasven.com', password: process.env.CI_ADMIN_PASSWORD || '' },
   });
   const aToken = adminLogin.json?.data?.tokens?.accessToken;
   assert(Boolean(aToken), 'Admin login (suite bootstrap)');
@@ -101,7 +101,7 @@ async function runAuthSuite() {
 
   const adminGateway = await req('/admin/auth/login', {
     method: 'POST',
-    body: { email: 'dheetantra@nasven.com', password: 'Nasven@2026Secure' },
+    body: { email: 'dheetantra@nasven.com', password: process.env.CI_ADMIN_PASSWORD || '' },
   });
   const gatewayRefresh = adminGateway.json?.data?.tokens?.refreshToken;
   assert(

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Clock3, CheckCircle2, XCircle, Loader2, Building2 } from 'lucide-react';
 import { adminApi } from '@/lib/admin-api';
 

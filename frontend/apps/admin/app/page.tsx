@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { AdminTopbar } from '@/components/admin/admin-topbar';
 import { AdminSidebar } from '@/components/admin/admin-sidebar';
 import { AdminLoginModal } from '@/components/admin/admin-login-modal';

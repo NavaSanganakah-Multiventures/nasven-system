@@ -100,7 +100,7 @@ jobs:
 
       - name: Install app dependencies
         working-directory: frontend/apps/${{ matrix.app }}
-        run: npm install --legacy-peer-deps --no-audit --no-fund
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
 
       # Build-time only. Nothing is added to package.json or the lockfile.
       - name: Install the Cloudflare adapter

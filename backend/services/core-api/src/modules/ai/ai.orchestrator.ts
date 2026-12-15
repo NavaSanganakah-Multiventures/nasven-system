@@ -38,9 +38,11 @@ export class AiOrchestrator {
 
   private config: AiGatewayConfig = {
     defaultProvider: 'auto',
-    // 'local' sits before the deterministic fallback: it is skipped while the
-    // rented GPU node is not enabled (LOCAL_AI_ENABLED), so today nothing changes.
-    priorityChain: ['catalyst', 'gemini', 'cloudflare', 'local', 'deterministic'],
+    // Direct-first (owner decision 2026-12-13): Workers AI and Gemini are
+    // called over their plain REST APIs — no AI-gateway intermediary. Zoho
+    // Catalyst is demoted to a late fallback (unconfigured today = skipped);
+    // 'local' stays before deterministic (skipped until LOCAL_AI_ENABLED).
+    priorityChain: ['cloudflare', 'gemini', 'local', 'catalyst', 'deterministic'],
     catalystDailyQuotaLimit: 500,
     catalystCurrentUsage: 0,
     lastQuotaResetDate: new Date().toISOString().split('T')[0],
@@ -117,7 +119,21 @@ export class AiOrchestrator {
   /**
    * Universal text generation with transparent failover chain.
    */
-  public async generateText(req: AiGenerateRequest, requestedProvider?: string): Promise<AiGenerateResult> {
+  public async generateText(originalReq: AiGenerateRequest, requestedProvider?: string): Promise<AiGenerateResult> {
+    // Defense-in-depth bounds for every caller (audit 2026-12-13): no adapter
+    // may receive an unbounded prompt or token request on platform keys.
+    const req: AiGenerateRequest = {
+      ...originalReq,
+      prompt: String(originalReq.prompt || '').slice(0, 8000),
+      maxTokens:
+        typeof originalReq.maxTokens === 'number' && Number.isFinite(originalReq.maxTokens)
+          ? Math.min(Math.max(Math.floor(originalReq.maxTokens), 1), 4096)
+          : 1024,
+      temperature:
+        typeof originalReq.temperature === 'number' && Number.isFinite(originalReq.temperature)
+          ? Math.min(Math.max(originalReq.temperature, 0), 2)
+          : originalReq.temperature,
+    };
     const chain = this.getEffectiveChain(requestedProvider);
     let lastError: Error | null = null;
     let attemptedProviders: string[] = [];

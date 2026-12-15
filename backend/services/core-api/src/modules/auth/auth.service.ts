@@ -20,8 +20,13 @@ import {
   ensureMasterOrgId,
   resolveActiveMembership,
   insertUserSession,
-  touchUserSession,
 } from './org-resolution.helper';
+import { refreshSessionTokens } from './refresh-session.service';
+
+// Bcrypt hash of a random, never-used preimage. Compared against on unknown
+// emails so login timing does not reveal whether an account exists
+// (audit 2026-12-13). Not a credential for any account.
+const DUMMY_PASSWORD_HASH = '$2b$12$2hfkcKVdXwElZd1iannbR.BMpTTl0Itc160dogoFtie2sIYrT3oBS';
 
 export class AuthService {
   public static async register(params: {
@@ -99,7 +104,7 @@ export class AuthService {
     requireSuperAdmin = false
   ) {
     const emailNorm = email.toLowerCase().trim();
-    const lockout = await LoginRateLimiter.checkLockout(emailNorm);
+    const lockout = await LoginRateLimiter.checkLockout(emailNorm, clientContext?.ipAddress);
     if (lockout.locked) {
       SecurityAuditService.recordEvent({
         email: emailNorm, eventType: 'RATE_LIMIT_LOCKOUT', severity: 'CRITICAL',
@@ -111,8 +116,11 @@ export class AuthService {
     const userRes = await db.query('SELECT * FROM users WHERE email = $1', [emailNorm]);
     const user = userRes.rows[0];
 
-    if (!user || !(await CryptoEngine.comparePassword(pass, user.password_hash))) {
-      await LoginRateLimiter.recordFailure(emailNorm);
+    // Always run one bcrypt compare (dummy hash for unknown emails) so the
+    // response path does not leak account existence via timing.
+    const passwordOk = await CryptoEngine.comparePassword(pass, user?.password_hash || DUMMY_PASSWORD_HASH);
+    if (!user || !passwordOk) {
+      await LoginRateLimiter.recordFailure(emailNorm, clientContext?.ipAddress);
       SecurityAuditService.recordEvent({
         email: emailNorm, eventType: 'LOGIN_FAILED', severity: 'WARNING',
         ipAddress: clientContext?.ipAddress, userAgent: clientContext?.userAgent
@@ -120,7 +128,7 @@ export class AuthService {
       throw new Error('Invalid email or password');
     }
 
-    await LoginRateLimiter.recordSuccess(emailNorm);
+    await LoginRateLimiter.recordSuccess(emailNorm, clientContext?.ipAddress);
 
     // The admin console must refuse a normal account before a 2FA challenge or
     // a session exists; the client-side `isSuperAdmin` check is not a boundary.
@@ -177,48 +185,8 @@ export class AuthService {
     };
   }
 
-  public static async refreshAccessToken(rawRefreshToken: string, requireSuperAdmin = false) {
-    const refreshHash = CryptoEngine.sha256(rawRefreshToken);
-    const sessionRes = await db.query(
-      `SELECT s.*, u.email, u.is_superadmin, u.last_active_org_id FROM user_sessions s
-       JOIN users u ON s.user_id = u.id
-       WHERE s.refresh_token_hash = $1`,
-      [refreshHash]
-    );
-
-    if (sessionRes.rows.length === 0) {
-      throw new Error('Invalid or expired refresh token');
-    }
-
-    const session = sessionRes.rows[0];
-    if (requireSuperAdmin && !session.is_superadmin) throw new AdminAccessError();
-    const now = Date.now();
-    const lastActive = new Date(session.last_active_at || session.created_at || now).getTime();
-    if (now - lastActive > 2 * 60 * 60 * 1000 || new Date(session.expires_at).getTime() < now) {
-      await db.query('DELETE FROM user_sessions WHERE id = $1', [session.id]);
-      throw new Error('सत्र अक्रियता (2 घंटे) के कारण समाप्त हो चुका है। (Session expired due to 2 hours of inactivity)');
-    }
-
-    await touchUserSession(session.id);
-
-    const active = await resolveActiveMembership(session.user_id, session.last_active_org_id || null);
-    const { orgId, role, permissions } = active;
-
-    const newAccessToken = CryptoEngine.signAccessToken({
-      userId: session.user_id,
-      email: session.email,
-      sessionId: session.id,
-      orgId,
-      role,
-      permissions,
-      isSuperAdmin: Boolean(session.is_superadmin),
-    });
-
-    return {
-      accessToken: newAccessToken,
-      refreshToken: rawRefreshToken,
-      expiresIn: '2h',
-    };
+  public static async refreshAccessToken(rawRefreshToken: string, requireSuperAdmin = false, expectedClientId?: string | null) {
+    return refreshSessionTokens(rawRefreshToken, requireSuperAdmin, expectedClientId);
   }
 
   /**

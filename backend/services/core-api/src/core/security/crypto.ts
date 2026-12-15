@@ -60,7 +60,9 @@ export class CryptoEngine {
    * Generates a 6-digit numeric OTP.
    */
   public static generateOtp(): string {
-    return crypto.randomInt(100000, 999999).toString();
+    // 000000–999999 inclusive. randomInt's upper bound is exclusive, so the
+    // old `randomInt(100000, 999999)` could never emit 999999.
+    return crypto.randomInt(0, 1_000_000).toString().padStart(6, '0');
   }
 
   /**

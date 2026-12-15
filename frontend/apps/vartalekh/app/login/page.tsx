@@ -11,7 +11,7 @@ import { buildOidcEntryUrl } from '@/lib/oidc';
 import { useAuth } from '@/components/AuthProvider';
 
 function safeNext(raw: string | null): string {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/dashboard/overview';
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\') || /[\u0000-\u001F\u007F]/.test(raw)) return '/dashboard/overview';
   if (
     raw.startsWith('/login') ||
     raw.startsWith('/register') ||

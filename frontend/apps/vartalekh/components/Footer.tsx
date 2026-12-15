@@ -1,8 +1,48 @@
-import Link from 'next/link';
-import { getNavigation, getSettings } from '@/lib/site-data';
+"use client";
 
-export default async function Footer() {
-  const [settings, navItems] = await Promise.all([getSettings(), getNavigation()]);
+// Site footer + newsletter signup. The signup needs client interactivity
+// (POSTs to /newsletter/signup and shows the real result inline), so this
+// component fetches settings/navigation client-side instead of receiving
+// them from a server parent. Initial render uses the same fallbacks the
+// server version used when the API had no data.
+import { useState, useEffect, type FormEvent } from 'react';
+import Link from 'next/link';
+import { vartalekhFetch, newsletterSignup } from '@/lib/api-client';
+
+export default function Footer() {
+  const [settings, setSettings] = useState<any>(null);
+  const [navItems, setNavItems] = useState<any[]>([]);
+  const [email, setEmail] = useState('');
+  const [website, setWebsite] = useState(''); // honeypot: humans never fill this
+  const [formStatus, setFormStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
+  const [formMessage, setFormMessage] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [settingsRes, navRes] = await Promise.all([
+          vartalekhFetch('/settings'),
+          vartalekhFetch('/navigation'),
+        ]);
+        if (cancelled) return;
+        if (settingsRes.ok) {
+          const data = await settingsRes.json().catch(() => null);
+          if (!cancelled && data) setSettings(data);
+        }
+        if (navRes.ok) {
+          const data: any = await navRes.json().catch(() => []);
+          if (!cancelled) setNavItems(Array.isArray(data) ? data : []);
+        }
+      } catch {
+        /* keep fallbacks */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const footerItems = navItems.filter((i: any) => i.location === 'footer');
 
   let socialLinks: Record<string, string> = {};
@@ -15,6 +55,34 @@ export default async function Footer() {
   } catch {
     socialLinks = {};
   }
+
+  const handleNewsletterSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const value = email.trim();
+    if (!value || formStatus === 'submitting') return;
+    setFormStatus('submitting');
+    setFormMessage('');
+    try {
+      const res = await newsletterSignup(value, 'footer', website);
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok) {
+        setFormStatus('error');
+        setFormMessage('सदस्यता नहीं हो सकी। कृपया सही ईमेल डालकर फिर से प्रयास करें।');
+        return;
+      }
+      setFormStatus('success');
+      setFormMessage(
+        typeof data?.message === 'string' && data.message
+          ? data.message
+          : 'धन्यवाद! आपकी सदस्यता दर्ज हो गई है।'
+      );
+      setEmail('');
+      setWebsite('');
+    } catch {
+      setFormStatus('error');
+      setFormMessage('सदस्यता नहीं हो सकी। कृपया अपना इंटरनेट कनेक्शन जाँचकर फिर से प्रयास करें।');
+    }
+  };
 
   return (
     <footer className="border-t border-gray-100 mt-20 py-16 bg-white overflow-hidden relative">
@@ -30,6 +98,57 @@ export default async function Footer() {
             <p className="text-sm font-medium text-gray-500 leading-relaxed">
               {settings?.site_description || 'The modern publishing platform for curated articles on education, technology, current affairs, and modern lifestyle.'}
             </p>
+
+            <div className="mt-8 text-left">
+              <h3 className="font-bold text-gray-900 mb-3">न्यूज़लेटर से जुड़ें</h3>
+              <form onSubmit={handleNewsletterSubmit} className="flex gap-2">
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (formStatus === 'error' || formStatus === 'success') {
+                      setFormStatus('idle');
+                      setFormMessage('');
+                    }
+                  }}
+                  placeholder="आपका ईमेल"
+                  aria-label="आपका ईमेल"
+                  autoComplete="email"
+                  className="flex-1 min-w-0 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium text-gray-800 placeholder:text-gray-400 focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-100"
+                />
+                <button
+                  type="submit"
+                  disabled={formStatus === 'submitting' || !email.trim()}
+                  className="shrink-0 px-5 py-3 bg-purple-600 text-white rounded-xl text-sm font-bold hover:bg-gray-900 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {formStatus === 'submitting' ? 'भेजा जा रहा है…' : 'जुड़ें'}
+                </button>
+              </form>
+              {/* Honeypot: off-screen, never shown to humans — bots fill it. */}
+              <div aria-hidden="true" className="absolute -left-[9999px] top-auto h-px w-px overflow-hidden">
+                <label>
+                  Website
+                  <input
+                    type="text"
+                    name="website"
+                    value={website}
+                    onChange={(e) => setWebsite(e.target.value)}
+                    autoComplete="off"
+                    tabIndex={-1}
+                  />
+                </label>
+              </div>
+              {formMessage && (
+                <p
+                  role="status"
+                  className={`text-sm font-medium mt-3 ${formStatus === 'success' ? 'text-purple-700' : 'text-red-600'}`}
+                >
+                  {formMessage}
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-12 md:gap-24 text-center md:text-left">

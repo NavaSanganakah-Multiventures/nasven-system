@@ -23,6 +23,7 @@ import {
   AiReplyRequest,
   AiReplyResult,
 } from './ai.interface';
+import { integrations } from '../../../core/config/env.integrations';
 
 const DEFAULT_MODEL = 'qwen2.5:7b-instruct';
 const HEALTH_TIMEOUT_MS = 1500;
@@ -89,19 +90,19 @@ export class LocalAdapter implements AiProviderAdapter {
   public readonly name = 'local' as const;
 
   private get enabled(): boolean {
-    return String(process.env.LOCAL_AI_ENABLED || '').toLowerCase() === 'true';
+    return integrations.localAiEnabled();
   }
 
   private get baseUrl(): string {
-    return String(process.env.LOCAL_AI_BASE_URL || '').replace(/\/+$/, '');
+    return integrations.localAiBaseUrl().replace(/\/+$/, '');
   }
 
   private get model(): string {
-    return process.env.LOCAL_AI_MODEL || DEFAULT_MODEL;
+    return integrations.localAiModel() || DEFAULT_MODEL;
   }
 
   private get timeoutMs(): number {
-    const configured = Number(process.env.LOCAL_AI_TIMEOUT_MS || '');
+    const configured = Number(integrations.localAiTimeoutMs() || '');
     return Number.isFinite(configured) && configured > 0 ? configured : 20000;
   }
 
@@ -139,7 +140,7 @@ export class LocalAdapter implements AiProviderAdapter {
         headers: {
           'Content-Type': 'application/json',
           // Required by vLLM; harmless for Ollama's OpenAI-compatible endpoint.
-          Authorization: `Bearer ${process.env.LOCAL_AI_TOKEN || 'local'}`,
+          Authorization: `Bearer ${integrations.localAiToken() || 'local'}`,
         },
         signal: controller.signal,
         body: JSON.stringify({

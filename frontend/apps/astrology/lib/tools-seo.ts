@@ -13,14 +13,14 @@ export const TOOL_SEO_REGISTRY: Record<string, ToolSeoEntry> = {
   panchang: {
     slug: 'panchang',
     isDaily: true,
-    title: 'आज का पंचांग — तिथि, नक्षत्र, योग, करण, सूर्योदय व सूर्यास्त',
+    title: 'आज का पंचांग — तिथि, नक्षत्र, योग, सूर्योदय',
     description: 'तिथि, नक्षत्र, योग, करण, वार, सूर्योदय, सूर्यास्त, चंद्रोदय और चंद्रास्त की शुद्ध दृक्-गणित दैनिक पंचांग गणना।',
     keywords: ['Aaj ka Panchang', 'आज का पंचांग', 'Daily Panchang', 'Tithi Nakshatra Today', 'Vedic Panchang'],
   },
   choghadiya: {
     slug: 'choghadiya',
     isDaily: true,
-    title: 'आज का चौघड़िया, 24 होरा, राहुकाल व अभिजीत मुहूर्त',
+    title: 'आज का चौघड़िया, होरा व राहुकाल',
     description: 'दिन व रात्रि के अमृत, शुभ, लाभ, चर चौघड़िया, 24 होरा, अभिजीत मुहूर्त, राहुकाल एवं ब्रह्म मुहूर्त का सटीक समय।',
     keywords: ['Aaj ka Choghadiya', 'आज का चौघड़िया', 'Rahukaal Today', 'Abhijit Muhurat', 'Hora Timings'],
   },
@@ -34,7 +34,7 @@ export const TOOL_SEO_REGISTRY: Record<string, ToolSeoEntry> = {
   ephemeris: {
     slug: 'ephemeris',
     isDaily: true,
-    title: 'आज का खगोलीय एफेमेरिस — दैनिक ग्रह स्पष्ट व वक्री गति',
+    title: 'आज का एफेमेरिस — दैनिक ग्रह स्पष्ट व वक्री गति',
     description: 'नवग्रहों के दैनिक स्पष्ट अंश, विषुव वृत्त देशांतर, पृथ्वी से दूरी (AU) एवं वक्री/मार्गी गति का खगोलीय डेटा।',
     keywords: ['Daily Ephemeris', 'Aaj ke Grah', 'Planetary Positions Today', 'Vedic Ephemeris'],
   },
@@ -55,7 +55,7 @@ export const TOOL_SEO_REGISTRY: Record<string, ToolSeoEntry> = {
   report: {
     slug: 'report',
     isDaily: false,
-    title: 'सम्पूर्ण जन्मपत्रिका PDF — विस्तृत वैदिक कुंडली रिपोर्ट',
+    title: 'सम्पूर्ण जन्मपत्रिका PDF रिपोर्ट',
     description: 'लग्न चक्र, नवमांश, महादशा, शुभ योग, अष्टकवर्ग एवं पारंपरिक जन्मपत्रिका की पूर्ण PDF रिपोर्ट।',
     keywords: ['Kundli PDF', 'Janampatri PDF', 'सम्पूर्ण जन्मपत्रिका'],
   },
@@ -69,7 +69,7 @@ export const TOOL_SEO_REGISTRY: Record<string, ToolSeoEntry> = {
   varga: {
     slug: 'varga',
     isDaily: false,
-    title: 'षोडशवर्ग चार्ट (D1 से D60) — नवमांश व दशमांश कुंडली',
+    title: 'षोडशवर्ग चार्ट (D1–D60) — नवमांश कुंडली',
     description: 'होरा (D2), द्रेष्काण (D3), नवमांश (D9), दशमांश (D10) सहित सभी 16 विभागीय वर्ग कुंडलियों का विश्लेषण।',
     keywords: ['Shodashvarga', 'Navamsha D9', 'Dashamsha D10', 'षोडशवर्ग'],
   },
@@ -83,7 +83,7 @@ export const TOOL_SEO_REGISTRY: Record<string, ToolSeoEntry> = {
   yogas: {
     slug: 'yogas',
     isDaily: false,
-    title: 'वैदिक राजयोग, धनयोग, मांगलिक व कालसर्प दोष विश्लेषण',
+    title: 'राजयोग, धनयोग, मांगलिक व कालसर्प विश्लेषण',
     description: 'पंचमहापुरुष योग, गजकेसरी, राजयोग, मांगलिक दोष, कालसर्प व पितृदोष की शास्त्रीय कुंडली जाँच।',
     keywords: ['Rajyoga Calculator', 'Manglik Dosha', 'Kaal Sarp Dosh', 'वैदिक योग'],
   },
@@ -153,7 +153,7 @@ export const TOOL_SEO_REGISTRY: Record<string, ToolSeoEntry> = {
   reverse: {
     slug: 'reverse',
     isDaily: false,
-    title: 'नष्ट जातक / विपरीत गणना — ग्रह स्थिति से जन्म काल खोज',
+    title: 'नष्ट जातक — ग्रहों से जन्म काल खोज',
     description: 'ज्ञात ग्रह राशियों के आधार पर संभावित जन्म तिथि एवं काल खोजने की शास्त्रीय विपरीत खगोलीय प्रणाली।',
     keywords: ['Nashta Jatak', 'Reverse Birth Time', 'विपरीत गणना'],
   },
@@ -173,16 +173,25 @@ export function buildToolMetadata(slug: string): Metadata {
     });
   }
   const { hindiDate, weekdayHindi } = getIstDateInfo();
-  const title = entry.isDaily ? `${entry.title} (${hindiDate}, ${weekdayHindi})` : entry.title;
+  // Keep the date in the description (useful for daily queries) but not in the
+  // title, so titles stay within the recommended 30-60 character range.
+  const title = entry.title;
   const description = entry.isDaily
     ? `${hindiDate} (${weekdayHindi}) — ${entry.description}`
     : entry.description;
 
+  // Keep the brand suffix for titles that fit with it; drop it (absolute)
+  // only when title + suffix would exceed 60 graphemes. Grapheme counting
+  // (not .length) keeps Devanagari combining marks from inflating the count.
+  const graphemeCount = (s: string) =>
+    [...new Intl.Segmenter('hi', { granularity: 'grapheme' }).segment(s)].length;
+  const absoluteTitle = graphemeCount(title) + graphemeCount(' | NASVEN Jyotish') > 60;
   return buildPageMetadata({
     title,
     description,
     path: `/tools/${slug}`,
     keywords: entry.keywords,
+    absoluteTitle,
   });
 }
 

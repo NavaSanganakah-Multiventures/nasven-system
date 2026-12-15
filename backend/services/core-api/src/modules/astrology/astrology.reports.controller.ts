@@ -8,7 +8,7 @@
 import { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { dispatchJobToWorker } from '../jobs/jobs.dispatcher';
-import { ok, fail, logCalculation, logHistory } from './controller-utils';
+import { ok, fail, logCalculation, logHistory, hasFiniteOptionalNumericFields } from './controller-utils';
 import { calculateAstro } from './astro.service';
 import { calculateComprehensiveAnalysisService } from './yogas-doshas.service';
 import { calculateDasha } from './dasha.service';
@@ -20,6 +20,16 @@ export class AstrologyReportsController {
       const body = await c.req.json().catch(() => null);
       if (!body || !body.year || !body.month || !body.day) {
         return fail(c, 'INVALID_INPUT', 'Missing required date parameters (year, month, day).', 400);
+      }
+      // Non-numeric date/time/coordinate values previously produced NaN
+      // dates deep in the engines (500); numeric strings still pass and are
+      // converted with Number() below exactly as before.
+      if (
+        !hasFiniteOptionalNumericFields(body, [
+          'year', 'month', 'day', 'hour', 'minute', 'timezoneOffset', 'latitude', 'longitude',
+        ])
+      ) {
+        return fail(c, 'INVALID_INPUT', 'Invalid numeric parameters: numeric fields must be numbers.', 400);
       }
 
       const input = {
@@ -110,7 +120,10 @@ export class AstrologyReportsController {
           jobId,
           orgId,
           jobType: 'ASTROLOGY_DEEP_REPORT',
-          payload: reportData,
+          // jobPayload carries isPublicReport + ownerUserId so the worker
+          // writes authenticated reports to the PRIVATE vault zone
+          // (audit 2026-12-13; previously every report was public).
+          payload: jobPayload,
         });
 
         if (!dispatched) {
@@ -183,7 +196,13 @@ export class AstrologyReportsController {
         }
       }
       const resultObj = typeof job.result === 'string' ? JSON.parse(job.result) : job.result || {};
-      const downloadUrl = resultObj.download_url || (job.output_file_id ? `/api/v1/storage/public/${job.output_file_id}` : null);
+      const downloadUrl =
+        resultObj.download_url ||
+        (job.output_file_id
+          ? resultObj.is_public === false
+            ? `/api/v1/storage/files/${job.output_file_id}`
+            : `/api/v1/storage/public/${job.output_file_id}`
+          : null);
 
       return ok(c, {
         jobId: job.id,

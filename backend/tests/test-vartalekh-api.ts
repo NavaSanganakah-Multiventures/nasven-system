@@ -633,9 +633,12 @@ async function run() {
     headers: adminAuth,
   });
   const fixSameBody = await fixSame.json();
+  // The owner's earlier PUT renamed the title to "My First Post (Updated)";
+  // with faithful UPDATE emulation the slug now derives from that title.
+  // (Previously the mock ignored generic UPDATEs, so the old title stuck.)
   assert(
-    fixSame.status === 200 && fixSameBody.newSlug === 'my-first-post',
-    'POST ai-fix-slug when slug already correct → 200 unchanged slug',
+    fixSame.status === 200 && fixSameBody.newSlug === 'my-first-post-updated',
+    'POST ai-fix-slug regenerates slug from updated title → 200',
     JSON.stringify(fixSameBody)
   );
 

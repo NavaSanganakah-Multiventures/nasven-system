@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { motion } from 'motion/react';
 import { X, Sparkles, BookOpen, Compass, ShieldCheck, ArrowRight, Heart } from 'lucide-react';
 
@@ -10,10 +10,17 @@ interface VisionModalProps {
 }
 
 export function VisionModal({ isOpen, onClose }: VisionModalProps) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-md">
+    <div role="dialog" aria-modal="true" aria-label="Vision Statement" className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-md">
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 15 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -87,8 +94,8 @@ export function VisionModal({ isOpen, onClose }: VisionModalProps) {
             <ul className="space-y-2 text-xs sm:text-sm list-disc pl-5 text-slate-300">
               <li>Expansion of Paninian AST computational engines and educational frameworks following the &ldquo;45 Days Sanskrit Grammar&rdquo; pedagogy.</li>
               <li>Scaling the Nava-Astro mathematical AI SDK for high-precision astronomical coordinate calculations.</li>
-              <li>Unified enterprise communications: WebRTC calling, automated IVR, and WhatsApp CRM infrastructure.</li>
-              <li>Decentralized edge runtimes with distributed relational state and zero-knowledge privacy guarantees.</li>
+              <li>Unified communications: WebRTC calling, automated IVR, and WhatsApp Business integration.</li>
+              <li>Edge-delivered frontends with a sovereign backend on our own VPS, and privacy by design (least-data processing).</li>
               <li>Universal Nasven SSO token federation across educational institutions and enterprise partners.</li>
             </ul>
           </div>

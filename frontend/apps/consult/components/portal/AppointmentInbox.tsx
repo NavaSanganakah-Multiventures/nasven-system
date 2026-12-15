@@ -10,6 +10,19 @@ import {
 } from '@/lib/portal';
 import { CallJoin } from '@/components/CallJoin';
 
+// Only render https meeting links (URL set by the astrologer). Prevents
+// javascript:/data: scheme execution in this origin (audit 2026-12-13).
+function safeMeetingLink(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'https:' || u.username || u.password) return null;
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
 const FILTERS: Array<'ALL' | AppointmentStatus> = ['ALL', 'PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'];
 
 const ACTIONS: Array<{ status: 'CONFIRMED' | 'COMPLETED' | 'CANCELLED'; label: string; icon: typeof CheckCircle2 }> = [
@@ -111,10 +124,10 @@ export default function AppointmentInbox() {
             {appointment.notes && (
               <p className="rounded-lg bg-[var(--surface-warm)] p-2 text-[var(--text-muted)]">प्रश्न: {appointment.notes}</p>
             )}
-            {appointment.meeting_link && (
+            {safeMeetingLink(appointment.meeting_link) && (
               <p className="text-[var(--text-muted)]">
                 लिंक:{' '}
-                <a href={appointment.meeting_link} target="_blank" rel="noreferrer" className="font-semibold text-[var(--accent)] underline">
+                <a href={safeMeetingLink(appointment.meeting_link) ?? undefined} target="_blank" rel="noreferrer" className="font-semibold text-[var(--accent)] underline">
                   मीटिंग खोलें
                 </a>
               </p>

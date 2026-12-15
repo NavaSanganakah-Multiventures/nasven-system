@@ -28,6 +28,8 @@ modules/astrology/
   astrology.calculation-routes.ts shared calculation table (metered + public)
   astrology.public.routes.ts     anonymous tools namespace (/api/v1/public/astrology)
   astrology-auth.middleware.ts   x-api-key + Bearer + monthly quota (402)
+  astrology-auth.plan.ts         plan resolution + quota enforcement (delegate)
+  consultations.admin.appointments.ts admin appointment list/update (delegate)
   astrology-public.middleware.ts public quota only (50/day/IP → 429)
   usage.service.ts               usage + calculation-history audit logging
   controller-utils.ts            standard { success, data } responses + logging

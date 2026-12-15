@@ -30,10 +30,11 @@ export default function CitySearchInput({ onSelect, selectedCityName }: CitySear
 
   return (
     <div className="relative w-full">
-      <div className="relative">
+      <label className="relative block">
         <MapPin className="absolute left-2.5 top-2.5 h-4 w-4 text-amber-400" />
         <input
           type="text"
+          aria-label="नगर खोजें"
           placeholder="नगर खोजें (उदा. उज्जैन, भोपाल, दिल्ली, ब्यावरा)..."
           value={query}
           onFocus={() => setIsOpen(true)}
@@ -43,7 +44,7 @@ export default function CitySearchInput({ onSelect, selectedCityName }: CitySear
           }}
           className="w-full rounded-lg border border-slate-700 bg-slate-900/80 py-2 pl-9 pr-3 text-xs text-slate-100 placeholder-slate-500 outline-none focus:border-amber-500"
         />
-      </div>
+      </label>
 
       {isOpen && (
         <div className="absolute z-50 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-700 bg-slate-900/95 p-1 shadow-2xl backdrop-blur">

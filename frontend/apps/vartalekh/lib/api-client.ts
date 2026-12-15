@@ -8,32 +8,27 @@
 
 import type { AuthUser } from './types';
 
-export function getCoreApiBaseUrl(): string {
-  if (typeof window !== 'undefined') {
-    return process.env.NEXT_PUBLIC_CORE_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1';
-  }
+function getServerApiOrigin(): string {
   const serverOrigin =
     process.env.NASVEN_API_ORIGIN ||
     process.env.INTERNAL_BACKEND_URL ||
     (process.env.NODE_ENV === 'production' ? 'https://api.nasven.com' : 'http://127.0.0.1:3000');
-  return `${serverOrigin.replace(/\/+$/, '')}/api/v1`;
+  return serverOrigin.replace(/\/+$/, '');
+}
+
+export function getCoreApiBaseUrl(): string {
+  if (typeof window !== 'undefined') {
+    return process.env.NEXT_PUBLIC_CORE_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1';
+  }
+  return `${getServerApiOrigin()}/api/v1`;
 }
 
 export function getVartalekhApiBaseUrl(): string {
   if (typeof window !== 'undefined') {
     return process.env.NEXT_PUBLIC_VARTALEKH_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1/vartalekh';
   }
-  const serverOrigin =
-    process.env.NASVEN_API_ORIGIN ||
-    process.env.INTERNAL_BACKEND_URL ||
-    (process.env.NODE_ENV === 'production' ? 'https://api.nasven.com' : 'http://127.0.0.1:3000');
-  return `${serverOrigin.replace(/\/+$/, '')}/api/v1/vartalekh`;
+  return `${getServerApiOrigin()}/api/v1/vartalekh`;
 }
-
-export const CORE_API_BASE_URL =
-  typeof window !== 'undefined' ? '/api/v1' : 'http://127.0.0.1:3000/api/v1';
-export const VARTALEKH_API_BASE_URL =
-  typeof window !== 'undefined' ? '/api/v1/vartalekh' : 'http://127.0.0.1:3000/api/v1/vartalekh';
 
 // Storage access can throw (Safari private mode, blocked site data); every
 // access goes through these guards so hydration never crashes (astrology).
@@ -68,16 +63,6 @@ const NASVEN_REFRESH_TOKEN_KEY = 'nasven_refresh_token';
 const APP_ID_TOKEN_KEY = 'vartalekh_id_token';
 const USER_KEY = 'vartalekh_user';
 const OIDC_CLIENT_ID = process.env.NEXT_PUBLIC_OIDC_CLIENT_ID || 'nasven_vartalekh_web';
-
-export function getCookie(name: string): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
-    return match ? decodeURIComponent(match[2]) : null;
-  } catch {
-    return null;
-  }
-}
 
 function clearLegacyCookie(name: string): void {
   if (typeof window === 'undefined') return;
@@ -128,11 +113,6 @@ export const setRefreshToken = (token: string | null): void => {
     lsRemove(NASVEN_REFRESH_TOKEN_KEY);
     clearLegacyCookie(NASVEN_REFRESH_TOKEN_KEY);
   }
-};
-
-export const getIdToken = (): string | null => {
-  if (typeof window === 'undefined') return null;
-  return lsGet(APP_ID_TOKEN_KEY);
 };
 
 export const setIdToken = (token: string | null): void => {
@@ -198,7 +178,7 @@ export function notifySessionExpired(returnTo?: string): void {
  * same-origin return path (never back to an auth screen).
  */
 function safeNextPath(next?: string | null): string | null {
-  if (!next || !next.startsWith('/') || next.startsWith('//')) return null;
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\') || /[\u0000-\u001F\u007F]/.test(next)) return null;
   if (
     next === '/login' || next.startsWith('/login?') || next.startsWith('/login/') ||
     next === '/register' || next.startsWith('/register?') || next.startsWith('/register/') ||
@@ -283,6 +263,12 @@ export function normalizeAuthUser(raw: unknown): AuthUser {
 // the core envelope {success:false, error:{code,message}} — dispatch()
 // refreshes/retries on the 401 status, then unwrap reshapes the body.
 // ---------------------------------------------------------------------------
+/** AI generation legitimately takes far longer than ordinary API calls
+ * (real model inference, up to ~30s server-side per attempt). The default
+ * 20s fetch timeout aborted those requests in the browser, surfacing as a
+ * misleading "network error" — AI callers pass this longer budget. */
+export const AI_REQUEST_TIMEOUT_MS = 90_000;
+
 export async function fetchWithTimeout(
   input: string,
   init: RequestInit = {},
@@ -427,18 +413,19 @@ async function dispatch(
   baseUrl: string,
   path: string,
   init: RequestInit,
-  retried = false
+  retried = false,
+  timeoutMs?: number
 ): Promise<Response> {
   const tokenBefore = getAccessToken();
   const res = await fetchWithTimeout(buildUrl(baseUrl, path), {
     ...init,
     headers: withAuthHeader(init),
-  });
+  }, timeoutMs);
 
   if (res.status === 401 && !retried && tokenBefore) {
     const refreshed = await refreshAuthSession();
     if (refreshed) {
-      return dispatch(baseUrl, path, init, true);
+      return dispatch(baseUrl, path, init, true, timeoutMs);
     }
     if (wasRefreshRejected() && (getAccessToken() === null || getAccessToken() === tokenBefore)) {
       clearAuthState();
@@ -450,13 +437,21 @@ async function dispatch(
 }
 
 /** Calls /api/v1/vartalekh<path> on the central gateway. Bearer is attached automatically when signed in. */
-export function vartalekhFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  return dispatch(getVartalekhApiBaseUrl(), path, init);
+export function vartalekhFetch(
+  path: string,
+  init: RequestInit = {},
+  options?: { timeoutMs?: number }
+): Promise<Response> {
+  return dispatch(getVartalekhApiBaseUrl(), path, init, false, options?.timeoutMs);
 }
 
 /** Calls /api/v1<path> on the central gateway (auth, storage, ...). */
-export function coreFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  return dispatch(getCoreApiBaseUrl(), path, init);
+export function coreFetch(
+  path: string,
+  init: RequestInit = {},
+  options?: { timeoutMs?: number }
+): Promise<Response> {
+  return dispatch(getCoreApiBaseUrl(), path, init, false, options?.timeoutMs);
 }
 
 /**
@@ -485,4 +480,105 @@ export async function storageUpload(file: File): Promise<string> {
     (data?.id ? `/api/v1/storage/public/${String(data.id)}` : null);
   if (!url) throw new Error('Upload response did not include an image URL.');
   return url;
+}
+
+// ---------------------------------------------------------------------------
+// Public engagement: views / likes / bookmarks / follows / comments /
+// newsletter. Additive helpers over vartalekhFetch (which unwraps the
+// gateway envelope and attaches the Bearer token when signed in). Each
+// returns the raw Response so callers can branch on status — notably 401,
+// which the UI turns into a /login redirect. Bodies are the vartalekh
+// module's plain JSON payloads.
+// ---------------------------------------------------------------------------
+
+export interface VartalekhPostComment {
+  id: string;
+  author_id?: string | null;
+  author_name?: string | null;
+  author_handle?: string | null;
+  body: string;
+  parent_id?: string | null;
+  created_at?: string | null;
+  status?: string | null;
+  [key: string]: unknown;
+}
+
+/** POST /posts/:id/view — public, fire-and-forget (dedupe is server-side). */
+export function recordPostView(postId: string | number): Promise<Response> {
+  return vartalekhFetch(`/posts/${encodeURIComponent(String(postId))}/view`, { method: 'POST' });
+}
+
+/** POST /posts/:id/reactions {kind:"like"} — auth; toggles the viewer's like. */
+export function togglePostLike(postId: string | number): Promise<Response> {
+  return vartalekhFetch(`/posts/${encodeURIComponent(String(postId))}/reactions`, {
+    method: 'POST',
+    body: JSON.stringify({ kind: 'like' }),
+  });
+}
+
+/** POST (bookmark) / DELETE (remove bookmark) /posts/:id/bookmark — auth. */
+export function setPostBookmark(postId: string | number, bookmarked: boolean): Promise<Response> {
+  return vartalekhFetch(`/posts/${encodeURIComponent(String(postId))}/bookmark`, {
+    method: bookmarked ? 'POST' : 'DELETE',
+  });
+}
+
+/** GET /authors/:id — public; gains follower_count / following_by_me when signed in. */
+export function getAuthorDetail(authorId: string | number): Promise<Response> {
+  return vartalekhFetch(`/authors/${encodeURIComponent(String(authorId))}`);
+}
+
+/** POST (follow) / DELETE (unfollow) /authors/:id/follow — auth. */
+export function setAuthorFollow(authorId: string | number, follow: boolean): Promise<Response> {
+  return vartalekhFetch(`/authors/${encodeURIComponent(String(authorId))}/follow`, {
+    method: follow ? 'POST' : 'DELETE',
+  });
+}
+
+/** GET /posts/:id/comments?page=&limit= — public flat list of approved comments. */
+export function getPostComments(
+  postId: string | number,
+  page = 1,
+  limit = 50
+): Promise<Response> {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+  return vartalekhFetch(`/posts/${encodeURIComponent(String(postId))}/comments?${params.toString()}`);
+}
+
+/** POST /posts/:id/comments {body, parent_id?} — auth; reply by passing parent_id. */
+export function createPostComment(
+  postId: string | number,
+  body: string,
+  parentId?: string | null
+): Promise<Response> {
+  const payload: Record<string, unknown> = { body };
+  if (parentId) payload.parent_id = parentId;
+  return vartalekhFetch(`/posts/${encodeURIComponent(String(postId))}/comments`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+/** DELETE /comments/:id — auth (own comment, post author, or superadmin). */
+export function deletePostComment(commentId: string | number): Promise<Response> {
+  return vartalekhFetch(`/comments/${encodeURIComponent(String(commentId))}`, {
+    method: 'DELETE',
+  });
+}
+
+/**
+ * POST /newsletter/signup — public {email, source?, website?}. `website` is
+ * a honeypot field: humans never see/fill it, bots do.
+ */
+export function newsletterSignup(email: string, source?: string, website?: string): Promise<Response> {
+  const payload: Record<string, unknown> = { email };
+  if (source) payload.source = source;
+  if (website !== undefined) payload.website = website;
+  return vartalekhFetch('/newsletter/signup', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 }

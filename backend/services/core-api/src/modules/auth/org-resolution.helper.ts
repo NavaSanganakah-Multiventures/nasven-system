@@ -90,16 +90,33 @@ export async function insertUserSession(
   userId: string,
   refreshHash: string,
   expiresAt: Date,
-  clientContext?: { ipAddress?: string | null; userAgent?: string | null }
+  clientContext?: { ipAddress?: string | null; userAgent?: string | null },
+  clientId?: string | null
 ): Promise<string> {
+  // OAuth-issued sessions bind the issuing client_id (migration 0076) so a
+  // refresh token minted for one client cannot be exchanged by another.
+  // Password-login sessions pass no clientId (column stays NULL).
   try {
     const res = await db.query(
-      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, ip_address, user_agent, last_active_at)
-       VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP) RETURNING id`,
-      [userId, refreshHash, expiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null]
+      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, ip_address, user_agent, last_active_at, client_id)
+       VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, $6) RETURNING id`,
+      [userId, refreshHash, expiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null, clientId || null]
     );
     return res.rows[0].id;
   } catch (err: any) {
+    if (err?.message?.includes('client_id')) {
+      // Pre-0076 database: retry without the client binding columns.
+      try {
+        const res = await db.query(
+          `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, ip_address, user_agent, last_active_at)
+           VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP) RETURNING id`,
+          [userId, refreshHash, expiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null]
+        );
+        return res.rows[0].id;
+      } catch (err2: any) {
+        if (!err2?.message?.includes('last_active_at')) throw err2;
+      }
+    }
     if (err?.message?.includes('last_active_at')) {
       const fallback = await db.query(
         `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, ip_address, user_agent)
@@ -107,6 +124,60 @@ export async function insertUserSession(
         [userId, refreshHash, expiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null]
       );
       return fallback.rows[0].id;
+    }
+    throw err;
+  }
+}
+
+export type RefreshRotation =
+  | { action: 'rotated'; newRawToken: string }
+  | { action: 'grace'; newRawToken: string }
+  | { action: 'reuse' }
+  | { action: 'unavailable' };
+
+const ROTATION_GRACE_MS = 60 * 1000;
+
+/**
+ * Rotates a session refresh token (audit 2026-12-13, migration 0076).
+ * - presented == current hash: rotate (previous := current), return new raw.
+ * - presented == previous hash within the grace window (concurrent tabs
+ *   racing the same refresh): rotate again and return the fresh token so
+ *   both tabs converge instead of logging the user out.
+ * - presented == previous hash after the grace window: REUSE — the caller
+ *   must revoke the whole session (a rotated-out token being replayed is
+ *   the theft signal).
+ * - Columns missing (pre-0076 DB / mock): degrade to 'unavailable' and the
+ *   caller keeps presenting the same token (previous behaviour).
+ */
+export async function rotateSessionRefreshToken(
+  session: { id: string; refresh_token_hash: string; previous_refresh_token_hash?: string | null; refresh_rotated_at?: string | Date | null },
+  presentedHash: string,
+  generateRawToken: () => string,
+  hashToken: (raw: string) => string
+): Promise<RefreshRotation> {
+  const isCurrent = presentedHash === session.refresh_token_hash;
+  const isPrevious = Boolean(session.previous_refresh_token_hash) && presentedHash === session.previous_refresh_token_hash;
+  if (!isCurrent && !isPrevious) return { action: 'reuse' };
+  if (isPrevious) {
+    const rotatedAt = session.refresh_rotated_at ? new Date(session.refresh_rotated_at).getTime() : 0;
+    if (!rotatedAt || Date.now() - rotatedAt > ROTATION_GRACE_MS) return { action: 'reuse' };
+  }
+  const newRawToken = generateRawToken();
+  const newHash = hashToken(newRawToken);
+  try {
+    const res = await db.query(
+      `UPDATE user_sessions
+       SET previous_refresh_token_hash = refresh_token_hash,
+           refresh_token_hash = $2,
+           refresh_rotated_at = CURRENT_TIMESTAMP
+       WHERE id = $1 AND refresh_token_hash = $3`,
+      [session.id, newHash, session.refresh_token_hash]
+    );
+    if (res.rowCount === 0) return { action: 'reuse' };
+    return { action: isCurrent ? 'rotated' : 'grace', newRawToken };
+  } catch (err: any) {
+    if (err?.message?.includes('previous_refresh_token_hash') || err?.message?.includes('refresh_rotated_at')) {
+      return { action: 'unavailable' };
     }
     throw err;
   }

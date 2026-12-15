@@ -1,0 +1,130 @@
+name: Uptime Monitor (GCP helper VPS)
+
+# Installs/inspects Uptime Kuma on the Google Cloud free VPS over SSH.
+# The monitor watches production from OUTSIDE the Lightsail VPS, so a
+# Lightsail outage still raises an alert. See
+# infrastructure/monitoring/uptime-kuma/README.md.
+#
+# Secrets: GCP_HOST, GCP_USERNAME, GCP_SSH_KEY, optional GCP_PORT
+# (same secrets as gcp-ops.yml).
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'inspect | install | status'
+        type: choice
+        options: [inspect, install, status]
+        default: inspect
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime-monitor
+  cancel-in-progress: false
+
+jobs:
+  gcp:
+    name: Uptime Kuma on GCP VPS
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout (for the compose file)
+        uses: actions/checkout@v7
+
+      - name: Check secrets
+        env:
+          GCP_HOST: ${{ secrets.GCP_HOST }}
+          GCP_KEY: ${{ secrets.GCP_SSH_KEY }}
+        run: |
+          if [ -z "$GCP_HOST" ]; then echo "::error::GCP_HOST not set."; exit 1; fi
+          if [ -z "$GCP_KEY" ]; then echo "::error::GCP_SSH_KEY not set."; exit 1; fi
+
+      - name: SSH + run action
+        env:
+          GCP_HOST: ${{ secrets.GCP_HOST }}
+          GCP_USER: ${{ secrets.GCP_USERNAME || 'ubuntu' }}
+          GCP_KEY: ${{ secrets.GCP_SSH_KEY }}
+          GCP_PORT: ${{ secrets.GCP_PORT || '22' }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$GCP_KEY" > ~/.ssh/gcp_key
+          chmod 600 ~/.ssh/gcp_key
+          ssh-keyscan -p "$GCP_PORT" -H "$GCP_HOST" >> ~/.ssh/known_hosts
+          SSH="ssh -p $GCP_PORT -i ~/.ssh/gcp_key $GCP_USER@$GCP_HOST"
+
+          if [ "$ACTION" = "install" ]; then
+            $SSH "sudo mkdir -p /opt/uptime-kuma/data && sudo chown -R $GCP_USER:$GCP_USER /opt/uptime-kuma"
+            scp -P "$GCP_PORT" -i ~/.ssh/gcp_key \
+              infrastructure/monitoring/uptime-kuma/docker-compose.yml \
+              "$GCP_USER@$GCP_HOST:/opt/uptime-kuma/docker-compose.yml"
+          fi
+
+          $SSH "ACTION='$ACTION' bash -s" <<'EOF'
+          set -euo pipefail
+          case "$ACTION" in
+            inspect)
+              echo "== identity"; whoami; hostname
+              echo "== OS"; head -2 /etc/os-release
+              echo "== RAM/swap"; free -h
+              echo "== disk"; df -h / | tail -1
+              echo "== docker"; docker --version 2>/dev/null || echo "docker: not installed"
+              docker compose version 2>/dev/null || echo "compose: not available as plugin"
+              echo "== uptime-kuma dir"; ls -la /opt/uptime-kuma 2>/dev/null || echo "none (not installed yet)"
+              echo "== port 3001"; ss -ltnp 2>/dev/null | grep ':3001' || echo "not listening"
+              ;;
+
+            install)
+              # 4 GB swap if the box has none (e2-micro has ~1 GB RAM).
+              if ! sudo swapon --show | grep -q .; then
+                if [ ! -f /swapfile ]; then sudo fallocate -l 4G /swapfile; fi
+                sudo chmod 600 /swapfile
+                sudo mkswap /swapfile
+                sudo swapon /swapfile || true
+                grep -q '/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
+              fi
+              free -h
+
+              if ! command -v docker >/dev/null; then
+                sudo apt-get update -y
+                sudo DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io
+              fi
+              if ! docker compose version >/dev/null 2>&1; then
+                sudo DEBIAN_FRONTEND=noninteractive apt-get install -y docker-compose-v2 \
+                  || sudo DEBIAN_FRONTEND=noninteractive apt-get install -y docker-compose-plugin
+              fi
+              sudo systemctl enable --now docker
+
+              cd /opt/uptime-kuma
+              sudo docker compose pull
+              sudo docker compose up -d
+              sudo docker compose ps
+              # First start on e2-micro can take a while — retry for ~60s.
+              for attempt in $(seq 1 12); do
+                if curl -fs http://127.0.0.1:3001/ >/dev/null; then
+                  echo "Uptime Kuma is up on 127.0.0.1:3001"
+                  break
+                fi
+                echo "waiting for Uptime Kuma... ($attempt/12)"
+                sleep 5
+              done
+              curl -fs http://127.0.0.1:3001/ >/dev/null && echo "HTTP check: UP" || { echo "::error::Uptime Kuma did not respond on :3001"; sudo docker compose logs --tail=30; exit 1; }
+              echo "Open via SSH tunnel: ssh -L 3001:127.0.0.1:3001 <user>@<host> then http://localhost:3001"
+              ;;
+
+            status)
+              cd /opt/uptime-kuma 2>/dev/null || { echo "not installed yet"; exit 0; }
+              sudo docker compose ps
+              sudo docker compose logs --tail=20 uptime-kuma 2>/dev/null || true
+              curl -fs http://127.0.0.1:3001/ >/dev/null && echo "HTTP check: UP" || echo "HTTP check: DOWN"
+              ;;
+
+            *)
+              echo "::error::unknown action $ACTION"; exit 1
+              ;;
+          esac
+          EOF

@@ -10,7 +10,7 @@ import nodemailer from 'nodemailer';
 import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { CryptoEngine } from '../../core/security/crypto';
-import { isBlockedInternalHost } from '../../core/security/url-guard';
+import { assertSafeExternalHostResolved } from '../../core/security/url-guard';
 
 export class SmtpSettingsController {
   public static async getSmtpSettings(c: Context) {
@@ -44,7 +44,8 @@ export class SmtpSettingsController {
         },
       });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'GET_SMTP_FAILED', message: err.message } }, 500);
+      console.error('[SMTP] load failed:', err?.message);
+      return c.json({ success: false, error: { code: 'GET_SMTP_FAILED', message: 'Failed to load SMTP settings' } }, 500);
     }
   }
 
@@ -57,8 +58,12 @@ export class SmtpSettingsController {
     }
 
     const host = (b.host || b.smtpHost || '').trim();
-    if (env.NODE_ENV !== 'test' && host && isBlockedInternalHost(host)) {
-      return c.json({ success: false, error: { code: 'INVALID_SMTP_HOST', message: 'Internal or loopback SMTP hosts are not permitted' } }, 400);
+    if (env.NODE_ENV !== 'test' && host) {
+      try {
+        await assertSafeExternalHostResolved(host);
+      } catch {
+        return c.json({ success: false, error: { code: 'INVALID_SMTP_HOST', message: 'Internal or loopback SMTP hosts are not permitted' } }, 400);
+      }
     }
     let authUser = (b.authUser || b.smtpUser || '').trim();
     if (host.includes('zeptomail') && authUser !== 'emailapikey') authUser = 'emailapikey';
@@ -122,7 +127,8 @@ export class SmtpSettingsController {
         },
       }, 201);
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'SAVE_SMTP_FAILED', message: err.message } }, 500);
+      console.error('[SMTP] save failed:', err?.message);
+      return c.json({ success: false, error: { code: 'SAVE_SMTP_FAILED', message: 'Failed to save SMTP settings' } }, 500);
     }
   }
 
@@ -170,11 +176,15 @@ export class SmtpSettingsController {
         return c.json({ success: true, message: `[DEV] SMTP connection verified and test email sent to ${targetEmail}` });
       }
 
-      if (env.NODE_ENV !== 'test' && isBlockedInternalHost(String(host || ''))) {
-        return c.json(
-          { success: false, error: { code: 'INVALID_SMTP_HOST', message: 'Internal or loopback SMTP hosts are not permitted' } },
-          400
-        );
+      if (env.NODE_ENV !== 'test' && host) {
+        try {
+          await assertSafeExternalHostResolved(String(host));
+        } catch {
+          return c.json(
+            { success: false, error: { code: 'INVALID_SMTP_HOST', message: 'Internal or loopback SMTP hosts are not permitted' } },
+            400
+          );
+        }
       }
 
       const transporter = nodemailer.createTransport({ host, port, secure, auth: { user: authUser, pass } });
@@ -201,7 +211,8 @@ export class SmtpSettingsController {
          WHERE org_id = $2`,
         [err.message, orgId]
       );
-      return c.json({ success: false, error: { code: 'SMTP_TEST_FAILED', message: err.message } }, 400);
+      console.error('[SMTP] test failed:', err?.message);
+      return c.json({ success: false, error: { code: 'SMTP_TEST_FAILED', message: 'SMTP test failed — verify host, port and credentials (details in server logs)' } }, 400);
     }
   }
 
@@ -213,7 +224,8 @@ export class SmtpSettingsController {
       await db.query('DELETE FROM organization_smtp_settings WHERE org_id = $1', [orgId]);
       return c.json({ success: true, message: 'Custom SMTP removed. Reverted to Platform Master Mailer.' });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'DELETE_SMTP_FAILED', message: err.message } }, 500);
+      console.error('[SMTP] delete failed:', err?.message);
+      return c.json({ success: false, error: { code: 'DELETE_SMTP_FAILED', message: 'Failed to remove SMTP settings' } }, 500);
     }
   }
 }

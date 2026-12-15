@@ -21,17 +21,37 @@ export class AiController {
         400
       );
     }
+    // Cost-amplification bounds (audit 2026-12-13): cap prompt size server-side.
+    if (prompt.trim().length > 8000) {
+      return c.json(
+        { success: false, error: { code: 'INVALID_INPUT', message: 'prompt exceeds the maximum length' } },
+        400
+      );
+    }
 
     const requestedProvider =
       c.req.header('X-AI-Provider') || body.provider || body.preferredProvider;
 
+    // Client-chosen model/systemInstruction only for privileged callers;
+    // everyone else gets platform defaults (prevents paid-quota steering).
+    const user = c.get('user');
+    const privileged = Boolean(user?.isSuperAdmin || user?.role === 'OWNER' || user?.role === 'ADMIN');
+    const boundedMaxTokens =
+      typeof body.maxTokens === 'number' && Number.isFinite(body.maxTokens)
+        ? Math.min(Math.max(Math.floor(body.maxTokens), 1), 4096)
+        : undefined;
+    const boundedTemperature =
+      typeof body.temperature === 'number' && Number.isFinite(body.temperature)
+        ? Math.min(Math.max(body.temperature, 0), 2)
+        : undefined;
+
     const result = await aiOrchestrator.generateText(
       {
         prompt: prompt.trim(),
-        model: body.model,
-        systemInstruction: body.systemInstruction,
-        temperature: body.temperature,
-        maxTokens: body.maxTokens,
+        model: privileged ? body.model : undefined,
+        systemInstruction: privileged ? body.systemInstruction : undefined,
+        temperature: boundedTemperature,
+        maxTokens: boundedMaxTokens,
       },
       requestedProvider
     );

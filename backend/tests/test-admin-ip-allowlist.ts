@@ -3,10 +3,10 @@
  * Integration Test: Superadmin IP Allowlist & Access Hardening Suite
  * Verifies that:
  * 1. IP extraction and CIDR subnet matching operate accurately.
- * 2. Loopback connections (127.0.0.1, ::1) are always permitted for local automation.
+ * 2. Direct loopback sockets are permitted; forwarded headers are honoured only from a trusted proxy peer.
  * 3. Unauthorized public IPs receive HTTP 403 (FORBIDDEN_IP_RESTRICTED) on administrative routes.
  * 4. Allowed IPs (exact match, CIDR subnets, and prefix wildcards) succeed (HTTP 200).
- * 5. Emergency rescue key (ADMIN_EMERGENCY_KEY) bypasses IP lockouts via header and query parameter.
+ * 5. Emergency rescue key (ADMIN_EMERGENCY_KEY) bypasses IP lockouts via the header only (never the query string or a spoofable header).
  * 6. Non-superadmin users are blocked with HTTP 403 (FORBIDDEN_SUPERADMIN_ONLY) even from allowed IPs.
  */
 
@@ -32,11 +32,18 @@ async function run() {
   console.log('\n===== RUNNING SUPERADMIN IP ALLOWLIST & ACCESS HARDENING TEST SUITE =====\n');
   const stamp = Date.now();
 
+  // Simulated TCP peer for in-process requests: the local Caddy/Cloudflare
+  // sidecar. Only such a trusted peer may supply cf-connecting-ip / x-real-ip.
+  const TRUSTED_PEER = { incoming: { socket: { remoteAddress: '127.0.0.1' } } };
+
   // Part 1: Core IP Matching Unit Tests
   console.log('--- 1. Testing IP Guard Engine & CIDR Logic ---');
-  assert(isIpAllowed('127.0.0.1', ['103.21.54.10']), 'Loopback IPv4 127.0.0.1 always allowed');
-  assert(isIpAllowed('::1', ['103.21.54.10']), 'Loopback IPv6 ::1 always allowed');
-  assert(isIpAllowed('::ffff:127.0.0.1', ['103.21.54.10']), 'Loopback IPv4-mapped IPv6 allowed');
+  // isIpAllowed() is a pure allowlist check: loopback gets no implicit pass
+  // there (a spoofed header must not become localhost). Direct loopback
+  // sockets are handled separately by isRequestIpAllowed().
+  assert(!isIpAllowed('127.0.0.1', ['103.21.54.10']), 'Bare allowlist does not special-case loopback IPv4');
+  assert(!isIpAllowed('::1', ['103.21.54.10']), 'Bare allowlist does not special-case loopback IPv6');
+  assert(!isIpAllowed('::ffff:127.0.0.1', ['103.21.54.10']), 'Bare allowlist does not special-case mapped loopback');
   assert(isIpAllowed('103.21.54.10', ['103.21.54.10']), 'Exact IP match allowed');
   assert(!isIpAllowed('103.21.54.11', ['103.21.54.10']), 'Non-listed IP rejected');
   assert(isIpAllowed('198.51.100.42', ['198.51.100.0/24']), 'CIDR /24 subnet match allowed');
@@ -119,7 +126,7 @@ async function run() {
     const resLoopback = await app.request('/api/v1/system/tenants', {
       method: 'GET',
       headers: { Authorization: `Bearer ${adminToken}` },
-    });
+    }, TRUSTED_PEER);
     assert(resLoopback.status === 200, 'Superadmin on loopback IP permitted (HTTP 200)');
 
     // Test 3.2: Superadmin with exact allowed IP -> Allowed (200)
@@ -129,7 +136,7 @@ async function run() {
         Authorization: `Bearer ${adminToken}`,
         'cf-connecting-ip': '103.21.54.10',
       },
-    });
+    }, TRUSTED_PEER);
     assert(resAllowedIp.status === 200, 'Superadmin on whitelisted exact IP permitted (HTTP 200)');
 
     // Test 3.3: Superadmin with CIDR allowed IP -> Allowed (200)
@@ -139,7 +146,7 @@ async function run() {
         Authorization: `Bearer ${adminToken}`,
         'x-real-ip': '198.51.100.55',
       },
-    });
+    }, TRUSTED_PEER);
     assert(resCidrIp.status === 200, 'Superadmin on CIDR subnet IP permitted (HTTP 200)');
 
     // Test 3.4: Superadmin with unauthorized IP -> Blocked (403 FORBIDDEN_IP_RESTRICTED)
@@ -149,7 +156,7 @@ async function run() {
         Authorization: `Bearer ${adminToken}`,
         'cf-connecting-ip': '203.0.113.199',
       },
-    });
+    }, TRUSTED_PEER);
     const blockedJson = await resBlockedIp.json();
     assert(
       resBlockedIp.status === 403 && blockedJson.error?.code === 'FORBIDDEN_IP_RESTRICTED',
@@ -164,13 +171,14 @@ async function run() {
         'cf-connecting-ip': '203.0.113.199',
         'x-admin-rescue-key': env.ADMIN_EMERGENCY_KEY,
       },
-    });
+    }, TRUSTED_PEER);
     assert(
       resRescuedHeader.status === 200,
       'Unauthorized IP bypassed via x-admin-rescue-key header (HTTP 200)'
     );
 
-    // Test 3.6: Emergency rescue key via query parameter -> Permitted (200)
+    // Test 3.6: Rescue key in the query string is rejected (secrets leak into
+    // access logs / Referer); the header is the only accepted channel.
     const resRescuedQuery = await app.request(
       `/api/v1/system/tenants?admin_rescue_key=${env.ADMIN_EMERGENCY_KEY}`,
       {
@@ -179,12 +187,34 @@ async function run() {
           Authorization: `Bearer ${adminToken}`,
           'cf-connecting-ip': '203.0.113.199',
         },
-      }
+      },
+      TRUSTED_PEER
     );
     assert(
-      resRescuedQuery.status === 200,
-      'Unauthorized IP bypassed via admin_rescue_key query parameter (HTTP 200)'
+      resRescuedQuery.status === 403,
+      'admin_rescue_key query parameter is rejected (HTTP 403)'
     );
+
+    // Test 3.6b: Unknown socket peer + spoofed allowlisted header -> denied.
+    // This is the fail-open regression: no trusted peer = no header trust.
+    const resSpoofedUnknownPeer = await app.request('/api/v1/system/tenants', {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        'cf-connecting-ip': '103.21.54.10',
+      },
+    });
+    assert(
+      resSpoofedUnknownPeer.status === 403,
+      'Spoofed allowlisted header from an unknown peer is rejected (HTTP 403)'
+    );
+
+    // Test 3.6c: Unknown socket peer without headers -> denied (no fake 127.0.0.1).
+    const resUnknownPeer = await app.request('/api/v1/system/tenants', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert(resUnknownPeer.status === 403, 'Unknown peer without forwarding headers is rejected (HTTP 403)');
 
     // Test 3.7: Non-superadmin user from whitelisted IP -> Blocked (403 FORBIDDEN_SUPERADMIN_ONLY)
     const resTenantBlocked = await app.request('/api/v1/system/tenants', {
@@ -193,7 +223,7 @@ async function run() {
         Authorization: `Bearer ${tenantToken}`,
         'cf-connecting-ip': '103.21.54.10',
       },
-    });
+    }, TRUSTED_PEER);
     const tenantBlockedJson = await resTenantBlocked.json();
     assert(
       resTenantBlocked.status === 403 &&
@@ -208,7 +238,7 @@ async function run() {
         Authorization: `Bearer ${adminToken}`,
         'cf-connecting-ip': '203.0.113.199',
       },
-    });
+    }, TRUSTED_PEER);
     assert(
       resHostingBlocked.status === 403,
       'Hosting panel route blocks unauthorized IP (HTTP 403)'
@@ -221,7 +251,7 @@ async function run() {
         Authorization: `Bearer ${adminToken}`,
         'cf-connecting-ip': '103.21.54.10',
       },
-    });
+    }, TRUSTED_PEER);
     assert(
       resHostingAllowed.status === 200,
       'Hosting panel route permits whitelisted IP (HTTP 200)'
@@ -234,7 +264,7 @@ async function run() {
         'cf-connecting-ip': '203.0.113.199',
         'x-migration-secret': env.MIGRATION_ADMIN_SECRET,
       },
-    });
+    }, TRUSTED_PEER);
     assert(
       resMigrationBlocked.status === 403,
       'Migration apply endpoint blocks unauthorized IP (HTTP 403)'
@@ -247,7 +277,7 @@ async function run() {
         Authorization: `Bearer ${adminToken}`,
         'cf-connecting-ip': '103.21.54.10',
       },
-    });
+    }, TRUSTED_PEER);
     assert(resPerimeter.status === 200, 'IP perimeter status endpoint returns HTTP 200');
     const perimeterData = (await resPerimeter.json()).data;
     assert(perimeterData?.isEnforced === true, 'IP perimeter reports enforced mode');
@@ -262,7 +292,7 @@ async function run() {
         'cf-connecting-ip': '103.21.54.10',
       },
       body: JSON.stringify({ ip: '198.51.100.77' }),
-    });
+    }, TRUSTED_PEER);
     assert(resTestAllowed.status === 200, 'Test IP endpoint returns HTTP 200');
     const testAllowedJson = await resTestAllowed.json();
     assert(testAllowedJson.data?.isAllowed === true, 'Simulator confirms IP in CIDR subnet is allowed');
@@ -275,7 +305,7 @@ async function run() {
         'cf-connecting-ip': '103.21.54.10',
       },
       body: JSON.stringify({ ip: '203.0.113.250' }),
-    });
+    }, TRUSTED_PEER);
     const testBlockedJson = await resTestBlocked.json();
     assert(testBlockedJson.data?.isAllowed === false, 'Simulator confirms untrusted IP is blocked');
 

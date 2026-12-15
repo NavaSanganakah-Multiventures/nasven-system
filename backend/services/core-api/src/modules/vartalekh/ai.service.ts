@@ -14,6 +14,7 @@ import { aiOrchestrator } from '../ai/ai.orchestrator';
 import { VartalekhService, type ServiceResult } from './service';
 import { VartalekhProfileService } from './profile.service';
 import { integrationAuthorError, isUuidLike, isValidPostStatus, parseJsonObject, slugify } from './utils';
+import { broadcastVartalekhRealtime } from './realtime';
 
 export type AiOutcome<T> = { ok: true; data: T } | { ok: false; reason: 'unavailable' | 'invalid' };
 
@@ -28,7 +29,7 @@ const ARTICLE_SYSTEM =
   'You are a professional content generation assistant. Write high-quality, engaging, and structured content based on the user prompt. Output only the requested JSON content.';
 
 export class VartalekhAiService {
-  static async hasRealProvider(): Promise<boolean> {
+  private static async hasRealProvider(): Promise<boolean> {
     try {
       const caps = await aiOrchestrator.getCapabilities();
       return caps.some((c) => c.state === 'AVAILABLE' && c.provider !== 'deterministic');
@@ -42,7 +43,9 @@ export class VartalekhAiService {
     let text: string;
     let provider: string;
     try {
-      const result = await aiOrchestrator.generateText({ prompt, systemInstruction: ARTICLE_SYSTEM });
+      // 2048 tokens: the orchestrator default (1024) truncates a 1500-2000
+      // char Hindi article + JSON envelope, which then fails JSON parsing.
+      const result = await aiOrchestrator.generateText({ prompt, systemInstruction: ARTICLE_SYSTEM, maxTokens: 2048 });
       text = result.text;
       provider = result.provider;
     } catch {
@@ -50,8 +53,24 @@ export class VartalekhAiService {
     }
     if (provider === 'deterministic' || !text) return { ok: false, reason: 'unavailable' };
     const parsed = parseJsonObject(text);
-    if (!parsed) return { ok: false, reason: 'invalid' };
-    return { ok: true, data: parsed };
+    if (parsed) return { ok: true, data: parsed };
+    // One repair attempt: models often wrap/truncate JSON (prose preambles,
+    // unescaped quotes). Ask once for a strict-JSON conversion of the
+    // previous output instead of failing the whole generation on first pass.
+    try {
+      const repair = await aiOrchestrator.generateText({
+        prompt: `Convert the following text into a single valid JSON object with the same keys. Output ONLY the JSON, no explanations.\n\n${text.slice(0, 6000)}`,
+        systemInstruction: ARTICLE_SYSTEM,
+        maxTokens: 4096,
+      });
+      if (repair.provider !== 'deterministic' && repair.text) {
+        const reparsed = parseJsonObject(repair.text);
+        if (reparsed) return { ok: true, data: reparsed };
+      }
+    } catch {
+      /* repair is best-effort; fall through to honest invalid */
+    }
+    return { ok: false, reason: 'invalid' };
   }
 
   /** POST /ai/generate — source shape {title, category, slug, content}. */
@@ -155,15 +174,22 @@ Article Content: ${input.content.substring(0, 3000)}`;
     const authorRes = await db.query('SELECT id FROM users WHERE id = $1', [input.author_id]);
     const authorError = integrationAuthorError(input.author_id, authorRes.rows.length > 0);
     if (authorError) return { ok: false, status: 400, message: authorError };
+    // Explicit-but-invalid status is a caller bug -> 400 (P0-4). Silently
+    // publishing on a typo'd status was the audit finding; absent status
+    // keeps the documented immediate-Published integration contract.
+    // Validated BEFORE ensureProfile so a rejected request writes nothing.
+    if (input.status !== undefined && !isValidPostStatus(input.status)) {
+      return { ok: false, status: 400, message: 'Invalid status value' };
+    }
     // Same onboarding ensure as controller create: imported author may
     // have no vartalekh profile row yet (username NULL is fine).
     await VartalekhProfileService.ensureProfile(input.author_id);
-    const requestedStatus = isValidPostStatus(input.status) ? input.status : 'Published';
+    const requestedStatus = input.status ?? 'Published';
     const created = await VartalekhService.createPost(
       input.author_id,
       {
         title: input.title, slug: input.slug, content: input.content,
-        category_slug: input.category_slug || 'general',
+        category_slug: input.category_slug || undefined,
         cover_image_url: input.cover_image_url ?? null, status: requestedStatus,
       },
       true
@@ -171,6 +197,10 @@ Article Content: ${input.content.substring(0, 3000)}`;
     if (!created.ok || !created.data) {
       return { ok: false, status: created.status ?? 400, message: created.message || 'Could not publish post' };
     }
+    // Audit + realtime parity with the dashboard create path (P0-4/P0-12):
+    // integration publishes must be visible to admin dashboards immediately.
+    await VartalekhService.logSystem('info', 'vartalekh.posts', `post.created:${String(created.data.id)}`);
+    broadcastVartalekhRealtime({ type: 'post.created', postId: String(created.data.id), status: String(created.data.status) });
     return { ok: true, data: { id: String(created.data.id), slug: String(created.data.slug) } };
   }
 }

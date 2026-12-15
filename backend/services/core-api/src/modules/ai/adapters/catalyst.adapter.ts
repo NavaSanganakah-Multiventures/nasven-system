@@ -14,17 +14,18 @@ import {
   AiReplyRequest,
   AiReplyResult,
 } from './ai.interface';
+import { integrations } from '../../../core/config/env.integrations';
 
 export class CatalystAiAdapter implements AiProviderAdapter {
   public readonly name: AiProviderName = 'catalyst';
-  private readonly projectId = process.env.CATALYST_PROJECT_ID || '';
-  private readonly apiToken = process.env.CATALYST_AI_TOKEN || '';
+  private get projectId(): string { return integrations.catalystProjectId(); }
+  private get apiToken(): string { return integrations.catalystApiToken(); }
 
   public async isAvailable(): Promise<boolean> {
     // Available if explicitly configured or running inside Catalyst AppSail
     return Boolean(
       (this.projectId && this.apiToken) ||
-      process.env.X_ZOHO_CATALYST_LISTEN_PORT
+      integrations.catalystListenPort()
     );
   }
 

@@ -9,13 +9,16 @@ import { db } from '../../core/db/pool';
 import { env } from '../../core/config/env';
 import { CryptoEngine } from '../../core/security/crypto';
 import { dispatchJobToWorker } from './jobs.dispatcher';
+import { dbSuperAdmin, validateJobDispatch, MAX_JOB_PAYLOAD_BYTES } from './jobs.policy';
+import { registerGeneratedFile } from './jobs.callback';
 
 export class JobsController {
   public static async listJobs(c: Context) {
     const user = c.get('user');
     const orgId = c.get('orgId') || user?.orgId;
+    const isDbSuperAdmin = await dbSuperAdmin(user);
 
-    if (!orgId && !user?.isSuperAdmin) {
+    if (!orgId && !isDbSuperAdmin) {
       return c.json(
         { success: false, error: { code: 'ORG_REQUIRED', message: 'Organization context required' } },
         400
@@ -23,15 +26,16 @@ export class JobsController {
     }
 
     try {
-      const sql = user?.isSuperAdmin
+      const sql = isDbSuperAdmin
         ? 'SELECT * FROM system_jobs ORDER BY created_at DESC LIMIT 100'
         : 'SELECT * FROM system_jobs WHERE org_id = $1 ORDER BY created_at DESC LIMIT 50';
-      const params = user?.isSuperAdmin ? [] : [orgId];
+      const params = isDbSuperAdmin ? [] : [orgId];
 
       const res = await db.query(sql, params);
       return c.json({ success: true, total: res.rows.length, data: res.rows });
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: err.message } }, 500);
+      console.error('[JOBS] listJobs failed:', err?.message);
+      return c.json({ success: false, error: { code: 'QUERY_FAILED', message: 'Failed to list jobs' } }, 500);
     }
   }
 
@@ -55,12 +59,29 @@ export class JobsController {
         );
       }
 
+      // Allowlist + privilege gate (audit 2026-12-13, jobs.policy.ts).
+      const jobType = body.jobType.trim();
+      const policyError = await validateJobDispatch(jobType, user);
+      if (policyError) {
+        return c.json(
+          { success: false, error: { code: policyError.code, message: policyError.message } },
+          policyError.status as any
+        );
+      }
+      const payloadJson = JSON.stringify(body.payload || {});
+      if (payloadJson.length > MAX_JOB_PAYLOAD_BYTES) {
+        return c.json(
+          { success: false, error: { code: 'PAYLOAD_TOO_LARGE', message: 'Job payload exceeds the size limit' } },
+          413
+        );
+      }
+
       // 1. Insert initial job record in PostgreSQL
       const insertRes = await db.query(
         `INSERT INTO system_jobs (org_id, job_type, payload, status)
          VALUES ($1, $2, $3, 'PENDING')
          RETURNING *`,
-        [orgId, body.jobType.trim(), JSON.stringify(body.payload || {})]
+        [orgId, jobType, payloadJson]
       );
 
       const job = insertRes.rows[0];
@@ -72,7 +93,7 @@ export class JobsController {
       const dispatched = await dispatchJobToWorker({
         jobId,
         orgId,
-        jobType: body.jobType.trim(),
+        jobType,
         payload: body.payload || {},
       });
 
@@ -104,8 +125,9 @@ export class JobsController {
         202
       );
     } catch (err: any) {
+      console.error('[JOBS] dispatchJob failed:', err?.message);
       return c.json(
-        { success: false, error: { code: 'DISPATCH_ERROR', message: err.message } },
+        { success: false, error: { code: 'DISPATCH_ERROR', message: 'Failed to dispatch job' } },
         500
       );
     }
@@ -117,10 +139,11 @@ export class JobsController {
     const jobId = c.req.param('job_id') || '';
 
     try {
-      const sql = user?.isSuperAdmin
+      const isDbSuperAdmin = await dbSuperAdmin(user);
+      const sql = isDbSuperAdmin
         ? 'SELECT * FROM system_jobs WHERE id = $1'
         : 'SELECT * FROM system_jobs WHERE id = $1 AND org_id = $2';
-      const params = user?.isSuperAdmin ? [jobId] : [jobId, orgId];
+      const params = isDbSuperAdmin ? [jobId] : [jobId, orgId];
 
       const res = await db.query(sql, params);
       if (res.rows.length === 0) {
@@ -132,8 +155,9 @@ export class JobsController {
 
       return c.json({ success: true, data: res.rows[0] });
     } catch (err: any) {
+      console.error('[JOBS] getJobStatus failed:', err?.message);
       return c.json(
-        { success: false, error: { code: 'QUERY_FAILED', message: err.message } },
+        { success: false, error: { code: 'QUERY_FAILED', message: 'Failed to load job status' } },
         500
       );
     }
@@ -162,57 +186,9 @@ export class JobsController {
       let outputFileId = isUuid ? body.outputFileId : null;
       const errorMessage = body?.errorMessage || null;
 
-      // Automatically register generated file in media_files vault
       if (!outputFileId && status === 'COMPLETED' && result?.file_name) {
         try {
-          const jobRes = await db.query('SELECT org_id, job_type, payload FROM system_jobs WHERE id = $1', [jobId]);
-          const jobOrgId = jobRes.rows[0]?.org_id || '00000000-0000-0000-0000-000000000001';
-          const jobPayload = jobRes.rows[0]?.payload || {};
-
-          let uploaderId = jobPayload.userId || jobPayload.uploadedBy;
-          if (!uploaderId) {
-            const memberRes = await db.query(
-              'SELECT user_id FROM organization_members WHERE org_id = $1 LIMIT 1',
-              [jobOrgId]
-            );
-            uploaderId = memberRes.rows[0]?.user_id;
-          }
-          if (!uploaderId) {
-            const userRes = await db.query('SELECT id FROM users LIMIT 1');
-            uploaderId = userRes.rows[0]?.id;
-          }
-
-          if (uploaderId) {
-            const isPublic = result.is_public ?? true;
-            const storageDriver =
-              result.storage_driver === 'cloudflare_r2' ? 'cloudflare_r2' : 'vps_local_disk';
-            const storageKey =
-              result.storage_key ||
-              (isPublic
-                ? `public/astrology_reports/${result.file_name}`
-                : `private/invoices/${result.file_name}`);
-            const mediaInsert = await db.query(
-              `INSERT INTO media_files (org_id, uploaded_by, file_name, file_size, mime_type, storage_driver, storage_key, is_public)
-               VALUES ($1, $2, $3, $4, 'application/pdf', $5, $6, $7)
-               RETURNING id`,
-              [
-                jobOrgId,
-                uploaderId,
-                result.file_name,
-                Number(result.file_size) || 0,
-                storageDriver,
-                storageKey,
-                isPublic,
-              ]
-            );
-            if (mediaInsert.rows.length > 0) {
-              outputFileId = mediaInsert.rows[0].id;
-              result.file_id = outputFileId;
-              result.download_url = isPublic
-                ? `/api/v1/storage/public/${outputFileId}`
-                : `/api/v1/storage/files/${outputFileId}`;
-            }
-          }
+          outputFileId = await registerGeneratedFile(jobId, result);
         } catch (mediaErr) {
           console.warn('[JOBS_CALLBACK] media_files indexing notice:', mediaErr);
         }
@@ -237,7 +213,7 @@ export class JobsController {
       return c.json({ success: true, message: 'Job status updated', data: res.rows[0] });
     } catch (err: any) {
       return c.json(
-        { success: false, error: { code: 'UPDATE_FAILED', message: err.message } },
+        { success: false, error: { code: 'UPDATE_FAILED', message: 'Failed to update job status' } },
         500
       );
     }

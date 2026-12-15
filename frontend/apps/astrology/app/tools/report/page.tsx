@@ -148,16 +148,18 @@ function DeepReportToolInner() {
     >
       <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
         <div className="mb-4">
-          <label className="mb-1 block text-xs font-medium text-slate-300">
-            जातक का नाम (Native Name):
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-slate-300">
+              जातक का नाम (Native Name):
+            </span>
+            <input aria-label="जातक का नाम (Native Name):"
+              type="text"
+              value={nativeName}
+              onChange={(e) => setCustomName(e.target.value)}
+              className="w-full max-w-md rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-amber-500"
+              placeholder="नाम दर्ज करें"
+            />
           </label>
-          <input
-            type="text"
-            value={nativeName}
-            onChange={(e) => setCustomName(e.target.value)}
-            className="w-full max-w-md rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-amber-500"
-            placeholder="नाम दर्ज करें"
-          />
         </div>
 
         <QueryBirthForm

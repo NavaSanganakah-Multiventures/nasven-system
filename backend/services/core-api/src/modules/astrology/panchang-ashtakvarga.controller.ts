@@ -8,72 +8,55 @@ import { calculatePanchang, PanchangInput } from './panchang.service';
 import { calculateAshtakvarga, AshtakvargaInput } from './ashtakvarga.service';
 import { calculateShadbala, ShadbalaInput } from './shadbala.service';
 import { calculateBhavachalit, BhavachalitInput } from './bhavachalit.service';
-import { ok, fail, logCalculation, logHistory } from './controller-utils';
+import { runCalculation, STANDARD_OPTIONAL_NUMERIC_FIELDS } from './controller-utils';
 
 export class PanchangController {
   public static async calculate(c: Context) {
-    try {
-      const body = (await c.req.json()) as PanchangInput;
-      if (!body.year || !body.month || !body.day) {
-        return fail(c, 'INVALID_INPUT', 'Missing required date parameters (year, month, day).', 400);
-      }
-      const result = calculatePanchang(body);
-      logCalculation(c, '/api/v1/astrology/panchang', body);
-      logHistory('/api/v1/astrology/panchang', body, result, c);
-      return ok(c, result);
-    } catch (err: any) {
-      return fail(c, 'PANCHANG_CALCULATION_FAILED', err.message, 500);
-    }
+    return runCalculation<PanchangInput, ReturnType<typeof calculatePanchang>>(c, {
+      endpoint: '/api/v1/astrology/panchang',
+      errorCode: 'PANCHANG_CALCULATION_FAILED',
+      requiredFields: ['year', 'month', 'day'],
+      optionalNumericFields: STANDARD_OPTIONAL_NUMERIC_FIELDS,
+      compute: (body) => calculatePanchang(body),
+    });
   }
 }
 
 export class AshtakvargaController {
   public static async calculate(c: Context) {
-    try {
-      const body = (await c.req.json()) as AshtakvargaInput;
-      if (!body.year || !body.month || !body.day) {
-        return fail(c, 'INVALID_INPUT', 'Missing date parameters', 400);
-      }
-      const result = calculateAshtakvarga(body);
-      logCalculation(c, '/api/v1/astrology/ashtakvarga', body);
-      logHistory('/api/v1/astrology/ashtakvarga', body, result, c);
-      return ok(c, result);
-    } catch (err: any) {
-      return fail(c, 'ASHTAKVARGA_CALCULATION_FAILED', err.message, 500);
-    }
+    return runCalculation<AshtakvargaInput, ReturnType<typeof calculateAshtakvarga>>(c, {
+      endpoint: '/api/v1/astrology/ashtakvarga',
+      errorCode: 'ASHTAKVARGA_CALCULATION_FAILED',
+      requiredFields: ['year', 'month', 'day'],
+      missingMessage: 'Missing date parameters',
+      optionalNumericFields: STANDARD_OPTIONAL_NUMERIC_FIELDS,
+      compute: (body) => calculateAshtakvarga(body),
+    });
   }
 }
 
 export class ShadbalaController {
   public static async calculate(c: Context) {
-    try {
-      const body = (await c.req.json()) as ShadbalaInput;
-      if (!body.year || !body.month || !body.day) {
-        return fail(c, 'INVALID_INPUT', 'Missing date parameters', 400);
-      }
-      const result = calculateShadbala(body);
-      logCalculation(c, '/api/v1/astrology/shadbala', body);
-      logHistory('/api/v1/astrology/shadbala', body, result, c);
-      return ok(c, result);
-    } catch (err: any) {
-      return fail(c, 'SHADBALA_CALCULATION_FAILED', err.message, 500);
-    }
+    return runCalculation<ShadbalaInput, ReturnType<typeof calculateShadbala>>(c, {
+      endpoint: '/api/v1/astrology/shadbala',
+      errorCode: 'SHADBALA_CALCULATION_FAILED',
+      requiredFields: ['year', 'month', 'day'],
+      missingMessage: 'Missing date parameters',
+      optionalNumericFields: STANDARD_OPTIONAL_NUMERIC_FIELDS,
+      compute: (body) => calculateShadbala(body),
+    });
   }
 }
 
 export class BhavachalitController {
   public static async calculate(c: Context) {
-    try {
-      const body = (await c.req.json()) as BhavachalitInput;
-      if (!body.year || !body.month || !body.day) {
-        return fail(c, 'INVALID_INPUT', 'Missing date parameters', 400);
-      }
-      const result = calculateBhavachalit(body);
-      logCalculation(c, '/api/v1/astrology/bhavachalit', body);
-      logHistory('/api/v1/astrology/bhavachalit', body, result, c);
-      return ok(c, result);
-    } catch (err: any) {
-      return fail(c, 'BHAVACHALIT_CALCULATION_FAILED', err.message, 500);
-    }
+    return runCalculation<BhavachalitInput, ReturnType<typeof calculateBhavachalit>>(c, {
+      endpoint: '/api/v1/astrology/bhavachalit',
+      errorCode: 'BHAVACHALIT_CALCULATION_FAILED',
+      requiredFields: ['year', 'month', 'day'],
+      missingMessage: 'Missing date parameters',
+      optionalNumericFields: STANDARD_OPTIONAL_NUMERIC_FIELDS,
+      compute: (body) => calculateBhavachalit(body),
+    });
   }
 }

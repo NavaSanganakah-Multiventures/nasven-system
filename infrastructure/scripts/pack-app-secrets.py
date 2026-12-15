@@ -5,7 +5,8 @@
 #
 # Reads the same secret names as WORKER_RUNTIME_SECRET_KEYS in
 # backend/scripts/ci/prepare-worker-deploy.ts — the VPS Docker stack reads the
-# identical env vars, so one list serves both runtimes.
+# identical env vars, so one list serves both runtimes. OIDC_PRIVATE_KEY and
+# METRICS_TOKEN further below are VPS-only additions (retired Worker path).
 #
 # CI (deploy-vps.yml, vps-secrets-sync.yml) passes the GitHub secrets as env
 # vars, then ships this script's stdout to the VPS as NASVEN_APP_SECRETS_B64.
@@ -54,13 +55,31 @@ KEYS = [
     # Superadmin hardening: IP perimeter + emergency rescue key
     "ADMIN_ALLOWED_IPS",
     "ADMIN_EMERGENCY_KEY",
+    # OIDC signing key (RS256; audit 2026-12-13 found production running the
+    # HS256 fallback because this was never packed) + /metrics scrape token.
+    "OIDC_PRIVATE_KEY",
+    "METRICS_TOKEN",
     # LiveKit WebRTC signaling URL (media never touches the backend)
     "LIVEKIT_URL",
+    # Cloudflare Workers AI adapter (modules/ai/adapters/cloudflare.adapter):
+    # same token deploy-vps already uses to fetch the tunnel token. Without
+    # these two on the VPS the adapter reports unavailable and every AI
+    # feature (incl. VartaLekh article generation) returns honest 501.
+    "CLOUDFLARE_API_TOKEN",
+    "CLOUDFLARE_ACCOUNT_ID",
+    # Gemini fallback adapter (chain position 2). Skipped while the secret is
+    # unset; the day GEMINI_API_KEY is added in GitHub it packs automatically.
+    "GEMINI_API_KEY",
 ]
 
 
 def main() -> int:
     payload = {k: os.environ[k].strip() for k in KEYS if os.environ.get(k, "").strip()}
+    # Multiline values (PEM keys) must arrive in .env as ONE line with literal
+    # \n escapes — env.ts unescapes them (OIDC_PRIVATE_KEY). A raw multiline
+    # value corrupts .env parsing on the VPS (audit 2026-12-13 incident).
+    if "OIDC_PRIVATE_KEY" in payload:
+        payload["OIDC_PRIVATE_KEY"] = payload["OIDC_PRIVATE_KEY"].replace("\n", "\\n")
     missing = [k for k in KEYS if not os.environ.get(k, "").strip()]
 
     if not payload:

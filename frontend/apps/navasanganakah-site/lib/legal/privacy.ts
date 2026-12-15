@@ -13,8 +13,8 @@ export const privacy: LegalDoc = {
       heading: { en: '1. Who controls your data', hi: '1. आपके डेटा का नियंत्रक' },
       body: [
         {
-          en: `${COMPANY.legalName}, CIN ${COMPANY.cin}, registered office ${COMPANY.address}, is the data fiduciary for the personal data described in this policy.`,
-          hi: `${COMPANY.legalName}, CIN ${COMPANY.cin}, पंजीकृत कार्यालय ${COMPANY.addressHi}, इस नीति में वर्णित व्यक्तिगत डेटा का डेटा नियंत्रक है।`,
+          en: `${COMPANY.legalName}, CIN ${COMPANY.cin}, registered office ${COMPANY.address}, is the data fiduciary for the personal data described in this policy. We process personal data in accordance with the Digital Personal Data Protection Act, 2023.`,
+          hi: `${COMPANY.legalName}, CIN ${COMPANY.cin}, पंजीकृत कार्यालय ${COMPANY.addressHi}, इस नीति में वर्णित व्यक्तिगत डेटा का नियंत्रक है। हम व्यक्तिगत डेटा का प्रसंस्करण डिजिटल व्यक्तिगत डेटा संरक्षण अधिनियम, 2023 के अनुसार करते हैं।`,
         },
       ],
     },
@@ -70,8 +70,8 @@ export const privacy: LegalDoc = {
       heading: { en: '6. Cookies', hi: '6. कुकीज़' },
       body: [
         {
-          en: 'We set the minimum cookies needed to keep you signed in and to remember your language choice. We do not set advertising cookies. You can block cookies in your browser, but signing in will then stop working.',
-          hi: 'हम केवल वे आवश्यक कुकीज़ रखते हैं जो आपको साइन-इन बनाए रखने और आपकी भाषा याद रखने के लिए चाहिए। विज्ञापन कुकीज़ हम नहीं रखते। आप ब्राउज़र में कुकीज़ बंद कर सकते हैं, पर तब साइन-इन काम नहीं करेगा।',
+          en: 'This website sets one functional cookie (preferred-lang, one year) to remember your language choice, and stores the same preference in your browser\'s local storage. We do not set advertising cookies. You can block cookies in your browser; only the language preference will stop being remembered.',
+          hi: 'यह वेबसाइट आपकी भाषा पसंद याद रखने के लिए एक कार्यात्मक कुकी (preferred-lang, एक वर्ष) रखती है और वही पसंद आपके ब्राउज़र के लोकल स्टोरेज में सहेजती है। हम विज्ञापन कुकीज़ नहीं रखते। आप ब्राउज़र में कुकीज़ बंद कर सकते हैं; तब केवल भाषा पसंद याद नहीं रहेगी।',
         },
       ],
     },
@@ -119,8 +119,8 @@ export const privacy: LegalDoc = {
       heading: { en: '11. Changes and contact', hi: '11. परिवर्तन और संपर्क' },
       body: [
         {
-          en: 'When this policy changes, the revised version appears on this page with a new date. Questions and complaints go to the Grievance Officer, The Director, at the address, email and phone number below; we acknowledge within 48 hours and aim to resolve within 15 days.',
-          hi: 'जब यह नीति बदले, संशोधित संस्करण नई तिथि के साथ इसी पृष्ठ पर आएगा। प्रश्न और शिकायतें शिकायत अधिकारी, निदेशक, को नीचे दिए पते, ईमेल और फ़ोन पर भेजें; हम 48 घंटे में पावती देते हैं और 15 दिनों में समाधान का प्रयास करते हैं।',
+          en: 'When this policy changes, the revised version appears on this page with a new date. Questions and complaints go to the Grievance Officer, Acharya Pandit Dheerendra Tripathi (Director), at the address, email and phone number below; we acknowledge within 48 hours and aim to resolve within 15 days.',
+          hi: 'जब यह नीति बदले, संशोधित संस्करण नई तिथि के साथ इसी पृष्ठ पर आएगा। प्रश्न और शिकायतें शिकायत अधिकारी, आचार्य पंडित धीरेंद्र त्रिपाठी (निदेशक), को नीचे दिए पते, ईमेल और फ़ोन पर भेजें; हम 48 घंटे में पावती देते हैं और 15 दिनों में समाधान का प्रयास करते हैं।',
         },
         {
           en: `Postal: ${COMPANY.address}. Email: ${COMPANY.email}. Phone: ${COMPANY.phone}.`,

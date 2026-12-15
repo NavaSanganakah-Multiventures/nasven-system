@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Search, Building2, CheckCircle, ShieldAlert, Award, Plus, Layers, Power, Loader2 } from 'lucide-react';
 import { AdminTenant, AdminPlan } from '@/lib/admin-api';
 import { systemTelemetryApi } from '@/lib/system-telemetry-api';

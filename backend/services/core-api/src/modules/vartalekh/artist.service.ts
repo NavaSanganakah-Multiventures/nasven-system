@@ -14,6 +14,17 @@ export class VartalekhArtistService {
     userId: string,
     input: { bio?: string; portfolio_links?: unknown; categories?: unknown }
   ): Promise<void> {
+    // Approved artists must not re-apply (it would reset artist_status to
+    // pending); duplicates pending become a 409 in the controller (P0-11).
+    const [prof, existing] = await Promise.all([
+      db.query('SELECT artist_status FROM vartalekh_author_profiles WHERE user_id = $1', [userId]),
+      db.query(
+        "SELECT id FROM vartalekh_artist_applications WHERE user_id = $1 AND status = 'pending' LIMIT 1",
+        [userId]
+      ),
+    ]);
+    if (prof.rows[0]?.artist_status === 'approved') throw new Error('ARTIST_ALREADY_APPROVED');
+    if (existing.rows.length) throw new Error('ARTIST_APPLICATION_PENDING_EXISTS');
     await db.query(
       `INSERT INTO vartalekh_artist_applications (user_id, bio, portfolio_links, categories, status)
        VALUES ($1, $2, $3, $4, 'pending')`,
@@ -32,7 +43,7 @@ export class VartalekhArtistService {
        FROM vartalekh_artist_applications a
        LEFT JOIN users u ON u.id = a.user_id
        LEFT JOIN vartalekh_author_profiles p ON p.user_id = a.user_id
-       ORDER BY a.created_at DESC`
+       ORDER BY a.created_at DESC LIMIT 100`
     );
     return res.rows as Array<Record<string, unknown>>;
   }
@@ -43,15 +54,17 @@ export class VartalekhArtistService {
     adminUserId: string,
     reason?: string
   ): Promise<ServiceResult<{ message: string }>> {
-    const cur = await db.query('SELECT user_id FROM vartalekh_artist_applications WHERE id = $1', [id]);
+    const cur = await db.query('SELECT user_id, status FROM vartalekh_artist_applications WHERE id = $1', [id]);
     if (!cur.rows.length) return { ok: false, status: 404, message: 'Application not found' };
+    // Idempotent decide (P0-11): already-decided applications cannot flip.
+    if (String(cur.rows[0].status) !== 'pending') return { ok: false, status: 409, message: 'Application already decided' };
     const targetUserId = String(cur.rows[0].user_id);
     await VartalekhProfileService.ensureProfile(targetUserId);
     if (action === 'approve') {
       await db.query(
         `UPDATE vartalekh_artist_applications
          SET status = 'approved', reviewed_by = $1, reviewed_at = CURRENT_TIMESTAMP,
-             updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
+             updated_at = CURRENT_TIMESTAMP WHERE id = $2 AND status = 'pending'`,
         [adminUserId, id]
       );
       await db.query(
@@ -68,7 +81,7 @@ export class VartalekhArtistService {
     await db.query(
       `UPDATE vartalekh_artist_applications
        SET status = 'rejected', admin_note = $1, reviewed_by = $2,
-           reviewed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $3`,
+           reviewed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $3 AND status = 'pending'`,
       [note, adminUserId, id]
     );
     await db.query(
@@ -89,17 +102,19 @@ export class VartalekhArtistService {
     );
     if (!userRes.rows.length) return null;
     const row = userRes.rows[0] as Record<string, unknown>;
-    const postsRes = await db.query(
-      'SELECT status, COUNT(*)::int AS count FROM vartalekh_posts WHERE author_id = $1 GROUP BY status',
-      [userId]
-    );
-    const earnRes = await db.query(
-      `SELECT COALESCE(SUM(CASE WHEN status = 'approved' THEN amount ELSE 0 END), 0)::float8 AS total_paid,
+    const [postsRes, earnRes] = await Promise.all([
+      db.query(
+        'SELECT status, COUNT(*)::int AS count FROM vartalekh_posts WHERE author_id = $1 GROUP BY status',
+        [userId]
+      ),
+      db.query(
+        `SELECT COALESCE(SUM(CASE WHEN status = 'approved' THEN amount ELSE 0 END), 0)::float8 AS total_paid,
               COALESCE(SUM(CASE WHEN status = 'pending' THEN amount ELSE 0 END), 0)::float8 AS pending_balance,
               COALESCE(SUM(amount), 0)::float8 AS total_earned
        FROM vartalekh_writer_earnings_ledger WHERE writer_id = $1`,
-      [userId]
-    );
+        [userId]
+      ),
+    ]);
     const earn = (earnRes.rows[0] ?? {}) as Record<string, unknown>;
     return {
       user: {

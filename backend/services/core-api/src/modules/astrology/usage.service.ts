@@ -5,8 +5,10 @@
  */
 
 import crypto from 'node:crypto';
+import type { Context } from 'hono';
 import { db } from '../../core/db/pool';
 import { CryptoEngine } from '../../core/security/crypto';
+import { extractClientIp } from '../../core/security/ip-guard';
 import type { AstrologyAuthContext } from './astrology-auth.middleware';
 
 export function currentMonthKey(): string {
@@ -62,17 +64,11 @@ export function apiKeyLast4(apiKey: string): string {
 }
 
 /**
- * Client IP resolution behind Cloudflare + Caddy.
- * Order matches core/security/ip-guard extractClientIp: cf-connecting-ip
- * (set by Cloudflare itself, not client-spoofable) first, then x-real-ip,
- * then the first X-Forwarded-For hop. Trusting XFF first let any guest
- * rotate a fake header value and evade the anonymous daily limit entirely.
+ * Client IP behind Cloudflare + Caddy.
+ * Delegates to ip-guard: forwarded headers are trusted only when the TCP
+ * peer is a local/internal proxy. Direct or unknown peers cannot rotate a
+ * fake cf-connecting-ip/x-forwarded-for value to evade guest quotas.
  */
-export function resolveIpAddress(c: { req: { header(name: string): string | undefined } }): string {
-  return (
-    c.req.header('cf-connecting-ip')?.trim() ||
-    c.req.header('x-real-ip')?.trim() ||
-    c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
-    'unknown'
-  );
+export function resolveIpAddress(c: Context): string {
+  return extractClientIp(c) || 'unknown';
 }

@@ -4,8 +4,8 @@
  * Shared low-level astronomy helpers + hour/minute funnel scans.
  */
 
-import { AstroTime, Observer, Equator, Ecliptic, SiderealTime, Body } from 'astronomy-engine';
-import { normalizeAngle, getAyanamsaFromTime, getRahuSayana, getObliquityDegrees } from './astro-engine-core';
+import { AstroTime, Observer, SiderealTime, Body } from 'astronomy-engine';
+import { normalizeAngle, getAyanamsaFromTime, getEclipticOfDate, getRahuSayana, getObliquityDegrees } from './astro-engine-core';
 import { ReverseMatch } from './reverse-engine';
 
 export const BODY_MAP: Record<string, Body> = {
@@ -40,8 +40,7 @@ export function getNakshatraPada(longitude: number): { nakshatra: number; pada: 
 }
 
 export function getNirayanaLongitude(body: Body, time: AstroTime, observer: Observer): number {
-  const eq = Equator(body, time, observer, true, true);
-  const ecl = Ecliptic(eq.vec);
+  const ecl = getEclipticOfDate(body, time, observer, 'topocentric');
   return normalizeAngle(ecl.elon - getAyanamsaFromTime(time));
 }
 

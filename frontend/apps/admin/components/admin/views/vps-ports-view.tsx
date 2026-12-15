@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   Server,
   Network,
@@ -10,9 +10,8 @@ import {
   Cpu,
   Layers,
   Terminal,
-  ExternalLink,
 } from 'lucide-react';
-import { SOVEREIGN_VPS_PORT_TOPOLOGY, VpsServiceConfig } from '@/lib/vps-topology';
+import { SOVEREIGN_VPS_PORT_TOPOLOGY } from '@/lib/vps-topology';
 
 export function VpsPortsView() {
   const [filter, setFilter] = useState<string>('all');

@@ -1,12 +1,10 @@
 /**
- * Legal documents for the public Nasven site.
- *
- * DRAFT v0 — every item marked [CONFIRM: ...] must be settled by the Company
- * Secretary / counsel before this is treated as an enforceable policy.
- * Written as a framework so counsel edits text, not structure.
+ * Legal documents for the public Nasven site (published policies).
  *
  * Basis: DPDP Act 2023 (notice, consent, data-principal rights, grievance
  * redressal), Companies Act 2013 (OPC disclosures), GST invoice discipline.
+ * Wording settled for publication in December 2026; the Company Secretary /
+ * counsel remains the owner of any future amendment.
  */
 
 export interface LegalSection {
@@ -21,8 +19,6 @@ export interface LegalDocument {
   sections: LegalSection[];
 }
 
-export const LEGAL_DRAFT_NOTICE =
-  'Draft v0 — structure approved, legal wording pending review by the Company Secretary / counsel.';
 
 export const ENTITY = {
   name: 'NavaSanganakah Multiventures (OPC) Private Limited',
@@ -39,7 +35,7 @@ export const ENTITY = {
 /** The DPDP Act requires a named grievance officer with contact details. */
 export const GRIEVANCE = {
   role: 'Grievance Officer',
-  name: 'Grievance Officer, NASVEN',
+  name: 'Acharya Pandit Dheerendra Tripathi (Director)',
   email: 'info@nasven.com',
   address: ENTITY.registeredOffice,
   responseWindow: '15 days from receipt'
@@ -48,7 +44,7 @@ export const GRIEVANCE = {
 const PRIVACY: LegalDocument = {
   title: 'Privacy Policy',
   summary: 'What personal data we hold, why, for how long, and how to exercise your rights.',
-  effective: '[CONFIRM: effective date]',
+  effective: '13 December 2026',
   sections: [
     {
       heading: '1. Who is responsible',
@@ -86,7 +82,7 @@ const PRIVACY: LegalDocument = {
       heading: '5. How long we keep it',
       body: [
         'Account and service data: while the account is active, then for the period needed to close out contracts and disputes.',
-        'Invoice and tax records: for the statutory retention period applicable to us [CONFIRM: exact period with the CA]. Logs: a short operational window, then deleted or aggregated.'
+        'Invoice and tax records: retained for eight years (books of account under the Companies Act, 2013) and for seventy-two months under GST law where applicable, whichever is longer. Logs: a short operational window, then deleted or aggregated.'
       ]
     },
     {
@@ -101,7 +97,7 @@ const PRIVACY: LegalDocument = {
       heading: '7. Children',
       body: [
         'Our services are meant for organisations and adults. We do not knowingly collect a child’s personal data without verifiable parental consent, and we do not run targeted advertising at children.',
-        '[CONFIRM: whether any educational product is offered to under-18 users, and the parental-consent flow if so.]'
+        'Educational content, if ever offered directly to a person under 18, is provided only through a parent, guardian or institution, with verifiable consent recorded before access.'
       ]
     },
     {
@@ -114,7 +110,7 @@ const PRIVACY: LegalDocument = {
     {
       heading: '9. Third parties we use',
       body: [
-        'Cloudflare for edge delivery and DDoS protection; our own servers in India for application and database; a payment provider for collections; AI model providers for specific features. [CONFIRM: current list and the data-processing terms with each.]',
+        'Cloudflare for edge delivery and DDoS protection; Neon for PostgreSQL hosting; our own servers in India for application runtime; payment providers (Razorpay and Zoho) for collections; Google Gemini and Cloudflare Workers AI for AI features you choose to use; and email/SMTP delivery providers for transactional mail.',
         'Each processor is bound to use the data only for the purpose we specify.'
       ]
     },
@@ -122,7 +118,7 @@ const PRIVACY: LegalDocument = {
       heading: '10. Grievance Officer',
       body: [
         `${GRIEVANCE.role}: ${GRIEVANCE.name}. Email: ${GRIEVANCE.email}. Address: ${GRIEVANCE.address}.`,
-        `We acknowledge grievances within the window stated in our published policy. [CONFIRM: ${GRIEVANCE.responseWindow}]`
+        `We acknowledge grievances within 48 hours and aim to resolve them within ${GRIEVANCE.responseWindow}.`
       ]
     },
     {
@@ -135,7 +131,7 @@ const PRIVACY: LegalDocument = {
 const TERMS: LegalDocument = {
   title: 'Terms of Service',
   summary: 'The contract between you and the company when you use a Nasven service.',
-  effective: '[CONFIRM: effective date]',
+  effective: '13 December 2026',
   sections: [
     {
       heading: '1. Acceptance and accounts',
@@ -175,8 +171,8 @@ const TERMS: LegalDocument = {
     {
       heading: '6. Disclaimers, liability and law',
       body: [
-        'The service is provided as-is to the extent permitted by law. We are not liable for indirect or consequential loss. [CONFIRM: liability cap and exclusions with counsel.]',
-        'These terms are governed by Indian law. Courts at [CONFIRM: jurisdiction] have exclusive jurisdiction.'
+        'The service is provided as-is to the extent permitted by law. We are not liable for indirect or consequential loss. Our aggregate liability arising from a service is limited to the amounts you paid for that service in the twelve months before the claim. Nothing in these terms limits liability that cannot be limited under Indian law.',
+        'These terms are governed by Indian law. Courts at Biaora, District Rajgarh, Madhya Pradesh have exclusive jurisdiction.'
       ]
     }
   ]
@@ -198,8 +194,8 @@ const DISCLOSURES: LegalDocument = {
     {
       heading: 'Nature of business and contact',
       body: [
-        'Software development and product engineering (NIC 62011). Platform, portal and hosting services are a planned expansion, to be added to the charter at the 2027 conversion to a private limited company [CONFIRM with the Company Secretary].',
-        'Legal notices: [CONFIRM: official email and telephone].'
+        'Software development and product engineering (NIC 62011). Platform, portal and hosting services are a planned expansion, to be added to the charter at the planned 2027 conversion to a private limited company.',
+        `Legal notices: ${GRIEVANCE.email} (Nasven) and info@navasanganakah.com (parent company). Telephone: +91-9669509950.`
       ]
     }
   ]
@@ -219,7 +215,7 @@ const GOVERNANCE: LegalDocument = {
     {
       heading: 'Financial year and audit',
       body: [
-        'Financial year ends 31 March. Statutory audit and annual filings (AOC-4, MGT-7A) are completed within the statutory timelines. [CONFIRM: auditor appointment and the first filing calendar with the Company Secretary.]'
+        'Financial year ends 31 March. Statutory audit and annual filings (AOC-4, MGT-7A) are completed within the statutory timelines through the company\'s appointed statutory auditor.'
       ]
     },
     {
@@ -230,7 +226,7 @@ const GOVERNANCE: LegalDocument = {
     },
     {
       heading: 'Conversion',
-      body: ['Conversion from OPC to Private Limited (Form INC-6) is planned for 2027. Investment cannot be taken before conversion.']
+      body: ['Conversion from OPC to Private Limited (Form INC-6) is planned for 2027. Any equity investment that would require additional members will be undertaken only after conversion.']
     }
   ]
 };
@@ -238,18 +234,18 @@ const GOVERNANCE: LegalDocument = {
 const REFUND: LegalDocument = {
   title: 'Refund & Cancellation',
   summary: 'When money is returned and when it is not.',
-  effective: '[CONFIRM: effective date]',
+  effective: '13 December 2026',
   sections: [
     {
       heading: '1. Subscriptions',
       body: [
-        'A subscription may be cancelled at any time from the account and stays active until the end of the paid period. Cancellation does not by itself create a refund. [CONFIRM: whether a pro-rata refund is offered, and for which plans.]'
+        'A subscription may be cancelled at any time from the account and stays active until the end of the paid period. Cancellation does not by itself create a refund; a pro-rata refund is offered only where a paid feature was materially unavailable due to our fault, or where the law requires it.'
       ]
     },
     {
       heading: '2. Custom development and services',
       body: [
-        'Milestones already delivered and accepted are not refundable. Work not yet started is refundable in full within the cancellation window stated in the engagement letter. [CONFIRM: cancellation window and notice period.]'
+        'Milestones already delivered and accepted are not refundable. Work not yet started is refundable in full if cancelled within seven days of payment or of the engagement start, whichever is later, or within the window stated in the engagement letter.'
       ]
     },
     {
@@ -258,7 +254,7 @@ const REFUND: LegalDocument = {
     },
     {
       heading: '4. How to ask',
-      body: [`Write to ${GRIEVANCE.email} with the invoice number. [CONFIRM: processing window and the accounting treatment with the CA.]`]
+      body: [`Write to ${GRIEVANCE.email} with the invoice number. Verified refunds are processed to the original payment method within seven to ten business days and recorded against the invoice in our books.`]
     }
   ]
 };
@@ -273,7 +269,7 @@ export const OFFLINE_APP_PRIVACY: LegalDocument = {
   title: 'App Privacy Policy — NASVEN Jyotish (Offline)',
   summary:
     'The Android app stores everything on your own phone. We do not receive, see or process any of it.',
-  effective: '[CONFIRM: effective date]',
+  effective: '13 December 2026',
   sections: [
     {
       heading: '1. Which app this covers',
@@ -358,13 +354,70 @@ export const OFFLINE_APP_PRIVACY: LegalDocument = {
   ]
 };
 
+const COOKIE_POLICY: LegalDocument = {
+  title: 'Cookie & Storage Policy',
+  summary: 'What this website stores in your browser, and why.',
+  effective: '13 December 2026',
+  sections: [
+    {
+      heading: '1. Sign-in storage (this website)',
+      body: [
+        'When you sign in, this website keeps your access token, refresh token, ID token and basic profile in your browser\'s local storage under the keys nasven_access_token, nasven_refresh_token, nasven_id_token and nasven_site_user, so the session survives page reloads. Signing out removes them.',
+        'These are credentials: treat a shared or borrowed device as signed-in until you sign out.'
+      ]
+    },
+    {
+      heading: '2. Sign-in in progress (session storage)',
+      body: [
+        'During sign-in only, we keep the PKCE verifier, state and nonce in session storage (key nasven_site_oidc_tx). They are deleted as soon as sign-in completes and never leave your browser except to our identity endpoints.'
+      ]
+    },
+    {
+      heading: '3. Essential network cookies',
+      body: [
+        'Our delivery network (Cloudflare) may set strictly-necessary cookies for security and load balancing. We do not set advertising cookies and we do not run third-party trackers on this website.'
+      ]
+    },
+    {
+      heading: '4. Your choices',
+      body: [
+        'Clearing site data in your browser signs you out everywhere on this domain. Blocking storage may break sign-in. Questions: see the Grievance Officer on the Contact page.'
+      ]
+    }
+  ]
+};
+
+const GRIEVANCE_DOC: LegalDocument = {
+  title: 'Grievance Officer & Contact',
+  summary: 'Who to write to, and how quickly we respond.',
+  effective: '13 December 2026',
+  sections: [
+    {
+      heading: 'Grievance Officer',
+      body: [
+        `${GRIEVANCE.role}: ${GRIEVANCE.name}, ${ENTITY.name}.`,
+        `Email: ${GRIEVANCE.email} (Nasven) · info@navasanganakah.com (parent company). Telephone: +91-9669509950. Address: ${ENTITY.registeredOffice}.`
+      ]
+    },
+    {
+      heading: 'What happens next',
+      body: [
+        'We acknowledge grievances within 48 hours and aim to resolve them within 15 days of receipt. Please include the account email, invoice or order reference, and a description of the problem.',
+        'If you are not satisfied with our response to a privacy grievance, you may complain to the Data Protection Board of India.'
+      ]
+    }
+  ]
+};
+
 export const LEGAL_DOCUMENTS: Record<string, LegalDocument> = {
   'Privacy Policy': PRIVACY,
   'App Privacy Policy': OFFLINE_APP_PRIVACY,
   'Terms of Service': TERMS,
   'Legal Disclosures': DISCLOSURES,
   'Corporate Governance': GOVERNANCE,
-  'Refund & Cancellation': REFUND
+  'Refund & Cancellation': REFUND,
+  'Cookie Policy': COOKIE_POLICY,
+  'Grievance Officer': GRIEVANCE_DOC
 };
 
 export function getLegalDocument(type: string | null): LegalDocument | null {

@@ -4,8 +4,8 @@
  * Ported from astrology-api reference: functions/api/bhavachalit.js
  */
 
-import { AstroTime, Observer, Equator, Ecliptic, SiderealTime, Body } from 'astronomy-engine';
-import { localToUTC, getAyanamsaFromTime, getRahuSayana, normalizeAngle, getObliquityDegrees } from './engine/astro-engine-core';
+import { AstroTime, Observer, SiderealTime, Body } from 'astronomy-engine';
+import { localToUTC, getAyanamsaFromTime, getEclipticOfDate, getRahuSayana, normalizeAngle, getObliquityDegrees } from './engine/astro-engine-core';
 
 export interface BhavachalitInput {
   year: number;
@@ -135,8 +135,7 @@ export function calculateBhavachalit(input: BhavachalitInput): BhavaBoundary[] {
   ];
 
   for (const p of PLANETS) {
-    const eq = Equator(BODY_MAP[p], time, obs, true, true);
-    const ecl = Ecliptic(eq.vec);
+    const ecl = getEclipticOfDate(BODY_MAP[p], time, obs, 'topocentric');
     const nirayana = normalizeAngle(ecl.elon - ayanamsa);
     planetPositions.push({ name: P_NAMES[p], lon: nirayana });
   }
