@@ -227,7 +227,7 @@ export const env = {
         'https://api.nasven.com',
       ],
 
-  // Superadmin IP Whitelisting & Access Hardening
+  // Superadmin IP perimeter (empty = no IP restriction; set in production).
   ADMIN_ALLOWED_IPS: process.env.ADMIN_ALLOWED_IPS
     ? process.env.ADMIN_ALLOWED_IPS.split(',').map((ip) => ip.trim()).filter(Boolean)
     : [],

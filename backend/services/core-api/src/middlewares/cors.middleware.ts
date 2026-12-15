@@ -33,6 +33,11 @@ export async function corsMiddleware(c: Context, next: Next) {
   }
 
   c.header('Access-Control-Allow-Origin', origin);
+  const mergeVaryOrigin = () => {
+    const existingVary = c.res.headers.get('Vary');
+    c.header('Vary', existingVary ? (existingVary.includes('Origin') ? existingVary : `${existingVary}, Origin`) : 'Origin');
+  };
+  mergeVaryOrigin();
   c.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   c.header(
     'Access-Control-Allow-Headers',
@@ -48,7 +53,10 @@ export async function corsMiddleware(c: Context, next: Next) {
     return c.body(null, 204);
   }
 
-  return next();
+  await next();
+  // Re-merge after downstream handlers ran: a handler-set Vary must not
+  // silently drop the Origin token this reflection depends on.
+  mergeVaryOrigin();
 }
 
 function evaluateOrigin(origin: string, c: Context): CorsAccess {

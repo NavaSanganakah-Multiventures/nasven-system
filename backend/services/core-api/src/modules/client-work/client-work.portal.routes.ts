@@ -23,12 +23,30 @@ import {
   githubConfigured,
   verifyGithubState,
 } from './client-work.integrations';
+import { db } from '../../core/db/pool';
+import { verifySuperAdminDb } from '../../middlewares/rbac.middleware';
 import { fail, ok, requireProject, toPortalProject, userOf } from './client-work.http';
 
-/** Only org owners/admins (or platform superadmins) may connect GitHub. */
-function canManageGithub(c: Context): boolean {
+/**
+ * Only org owners/admins (or platform superadmins) may connect GitHub.
+ * Role is revalidated against the DB, not trusted from the JWT alone: a
+ * demoted OWNER/superadmin must lose the privilege immediately, not at
+ * token expiry (same pattern as superAdminOnlyMiddleware).
+ */
+async function canManageGithub(c: Context): Promise<boolean> {
   const u = userOf(c);
-  return Boolean(u.isSuperAdmin || u.role === 'OWNER' || u.role === 'ADMIN');
+  try {
+    if (u.isSuperAdmin && (await verifySuperAdminDb(u.userId))) return true;
+    if (!u.orgId) return false;
+    const { rows } = await db.query(
+      'SELECT role FROM organization_members WHERE user_id = $1 AND org_id = $2 AND is_active = TRUE LIMIT 1',
+      [u.userId, u.orgId]
+    );
+    const role = rows[0]?.role;
+    return role === 'OWNER' || role === 'ADMIN';
+  } catch {
+    return false; // DB failure must fail closed, never 500 into the OAuth flow
+  }
 }
 
 /** Portal-safe scrape jobs: raw internal error text never reaches clients. */
@@ -124,7 +142,7 @@ clientWorkPortalRouter.get('/github/connect', async (c) => {
   if (!githubConfigured()) {
     return fail(c, 503, 'GITHUB_OAUTH_NOT_CONFIGURED', 'GitHub connect is not configured on the server yet');
   }
-  if (!canManageGithub(c)) {
+  if (!(await canManageGithub(c))) {
     return fail(c, 403, 'FORBIDDEN_ROLE', 'Only organization owners/admins can connect GitHub');
   }
   const orgId = portalOrg(c);
@@ -148,7 +166,7 @@ clientWorkPortalRouter.get('/github/callback', async (c) => {
   const state = c.req.query('state') ?? '';
   const payload = verifyGithubState(state);
   const user = userOf(c);
-  if (!code || !payload || payload.userId !== user.userId || payload.orgId !== (user.orgId ?? '') || !canManageGithub(c)) {
+  if (!code || !payload || payload.userId !== user.userId || payload.orgId !== (user.orgId ?? '') || !(await canManageGithub(c))) {
     return back('error');
   }
   // Consume only after the state is bound to this user/org: opening someone

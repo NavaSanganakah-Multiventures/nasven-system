@@ -57,6 +57,46 @@ curl http://127.0.0.1:11235/health   # -> {"status":"ok"} (no auth)
 For a full client-site crawl, set `CRAWL4AI_ALLOW_DEEP_CRAWL=true` in `.env`
 and recreate the container. Turn it back off afterwards.
 
+## Egress firewall (enforce before first crawl)
+
+The API validates scrape targets (literal + DNS-resolved addresses), but the
+scraper's Chromium re-resolves DNS and follows redirects itself — a rebinding
+domain or a public URL redirecting to a private address would otherwise reach
+the fetcher unchecked. Apply the host firewall from this repo after starting
+the container:
+
+```bash
+sudo bash egress-firewall.sh --dry-run   # review, then:
+sudo bash egress-firewall.sh             # blocks scraper -> private/metadata ranges
+```
+
+It inserts DOCKER-USER rules for the container IP only (public egress stays
+allowed). Remove anytime with `--remove`. Verify with the commands printed by
+the script (metadata IP blocked, example.com still 200).
+
+**Persistence:** iptables rules are memory-only. Re-run the script after a
+reboot or container recreate (the container IP can change), or install it as a
+systemd oneshot that runs after docker.service, e.g.
+`/etc/systemd/system/nasven-scraper-egress.service`:
+
+```ini
+[Unit]
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# Wait for the compose-managed container before applying rules.
+ExecStart=/bin/sh -c 'for i in $$(seq 1 30); do docker inspect nasven-crawl4ai >/dev/null 2>&1 && exec /usr/local/sbin/egress-firewall.sh; sleep 2; done; echo "crawl4ai container not found after 60s" >&2; exit 1'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then `systemctl enable --now nasven-scraper-egress` (copy the script to
+`/usr/local/sbin/` first). Re-running is idempotent.
+
 ## Access (team only)
 
 The port is bound to `127.0.0.1` on the VPS. From your machine:

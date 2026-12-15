@@ -43,7 +43,10 @@ const resolveRouteLabel = (c: Context): string => {
 
 export const observabilityMiddleware = async (c: Context, next: Next) => {
   const incomingId = c.req.header('x-request-id');
-  const requestId = incomingId && incomingId.length <= 128 ? incomingId : crypto.randomUUID();
+  // Dots are legitimate in correlation ids (e.g. traceparent-style chains);
+  // JSON logging escapes them safely, so keep them instead of discarding.
+  const requestId =
+    incomingId && /^[A-Za-z0-9\-_.]{1,128}$/.test(incomingId) ? incomingId : crypto.randomUUID();
 
   c.set('requestId', requestId);
   c.header('X-Request-Id', requestId);

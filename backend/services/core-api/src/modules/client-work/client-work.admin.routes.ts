@@ -21,9 +21,10 @@ import {
   upsertGithubConnection,
 } from './client-work.service';
 import { runScrapeJob } from './client-work.integrations';
-import { ID_RE, fail, normalizePublicHttpUrl, ok, requireProject, resolvesToPublicAddress, userOf } from './client-work.http';
+import { ID_RE, fail, isValidRepoFullName, normalizePublicHttpUrl, ok, requireProject, resolvesToPublicAddress, userOf } from './client-work.http';
 
-const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+// GitHub repo values are validated with isValidRepoFullName (client-work.http),
+// which also rejects dot-segments that would normalize away in fetch URLs.
 
 export const clientWorkAdminRouter = new Hono();
 clientWorkAdminRouter.use('*', authMiddleware, superAdminOnlyMiddleware());
@@ -51,7 +52,7 @@ clientWorkAdminRouter.post('/projects', async (c) => {
     websiteUrlNorm = normalizePublicHttpUrl(String(websiteUrl));
     if (!websiteUrlNorm) return fail(c, 400, 'WEBSITE_URL_INVALID', 'websiteUrl must be a public http(s) URL');
   }
-  if (githubRepo != null && String(githubRepo).trim() && !REPO_RE.test(String(githubRepo).trim())) {
+  if (githubRepo != null && String(githubRepo).trim() && !isValidRepoFullName(String(githubRepo))) {
     return fail(c, 400, 'GITHUB_REPO_INVALID', 'githubRepo must look like owner/repo');
   }
   if (notes != null && (typeof notes !== 'string' || notes.length > 5000)) {
@@ -61,7 +62,7 @@ clientWorkAdminRouter.post('/projects', async (c) => {
   if (!org.rows[0]) return fail(c, 404, 'ORGANIZATION_NOT_FOUND', 'Organization not found');
   const project = await createProject({
     orgId, clientName: clientName.trim(), clientEmail: clientEmail ?? null,
-    websiteUrl: websiteUrlNorm, githubRepo: githubRepo ?? null, notes: notes ?? null,
+    websiteUrl: websiteUrlNorm, githubRepo: githubRepo != null && String(githubRepo).trim() ? String(githubRepo).trim() : null, notes: notes ?? null,
     createdBy: userOf(c).userId,
   });
   return ok(c, { project }, 201);
@@ -107,10 +108,10 @@ clientWorkAdminRouter.patch('/projects/:id', async (c) => {
     }
   }
   if (body.github_repo !== undefined) {
-    if (body.github_repo != null && String(body.github_repo).trim() && !REPO_RE.test(String(body.github_repo).trim())) {
+    if (body.github_repo != null && String(body.github_repo).trim() && !isValidRepoFullName(String(body.github_repo))) {
       return fail(c, 400, 'GITHUB_REPO_INVALID', 'github_repo must look like owner/repo');
     }
-    patch.github_repo = body.github_repo != null ? String(body.github_repo) : null;
+    patch.github_repo = body.github_repo != null && String(body.github_repo).trim() ? String(body.github_repo).trim() : null;
   }
   if (body.notes !== undefined) {
     if (body.notes != null && (typeof body.notes !== 'string' || body.notes.length > 5000)) {
@@ -153,12 +154,12 @@ clientWorkAdminRouter.post('/projects/:id/github', async (c) => {
   if (!body?.githubLogin || typeof body.githubLogin !== 'string' || !/^[A-Za-z0-9-]+$/.test(body.githubLogin) || body.githubLogin.length > 120) {
     return fail(c, 400, 'GITHUB_LOGIN_REQUIRED', 'githubLogin must be a valid GitHub username');
   }
-  if (body.repoFullName != null && String(body.repoFullName).trim() && !REPO_RE.test(String(body.repoFullName).trim())) {
+  if (body.repoFullName != null && String(body.repoFullName).trim() && !isValidRepoFullName(String(body.repoFullName))) {
     return fail(c, 400, 'GITHUB_REPO_INVALID', 'repoFullName must look like owner/repo');
   }
   const connection = await upsertGithubConnection({
     orgId: project.org_id, projectId: project.id, githubLogin: String(body.githubLogin),
-    repoFullName: body.repoFullName ?? project.github_repo ?? null,
+    repoFullName: body.repoFullName != null && String(body.repoFullName).trim() ? String(body.repoFullName).trim() : (project.github_repo ?? null),
     scopes: body.scopes ?? null, status: 'manual',
   });
   await addEvent({

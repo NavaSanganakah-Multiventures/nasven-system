@@ -27,6 +27,11 @@ const server = serve(
     console.log(
       `[NASVEN-SUITE] In-Built VPS Storage Vault configured: ${env.STORAGE_VAULT_PATH}`
     );
+    if (env.NODE_ENV === 'production' && env.ADMIN_ALLOWED_IPS.length === 0) {
+      console.warn(
+        '[NASVEN-SECURITY] ADMIN_ALLOWED_IPS is unset in production: superadmin routes have no IP perimeter (JWT + DB checks still apply). Set ADMIN_ALLOWED_IPS for defense in depth.'
+      );
+    }
     // AI Staff: internal event loop (outbox -> policy runs). Safe to start
     // before any policy exists; it simply finds nothing to do.
     EventDispatcher.start();

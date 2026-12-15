@@ -15,6 +15,25 @@ export function scraperConfigured(): boolean {
   return Boolean(env.CRAWL4AI_BASE_URL && env.CRAWL4AI_API_TOKEN);
 }
 
+/** Reads a response body with a hard byte cap (aborts mid-stream past the cap). */
+async function readCappedText(res: Response, maxBytes: number): Promise<string> {
+  if (!res.body) return '';
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error('Scraper response too large');
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks.map((c) => Buffer.from(c))));
+}
+
 /** Runs a queued scrape job against the internal Crawl4AI service when configured. */
 export async function runScrapeJob(job: Record<string, any>): Promise<void> {
   const base = env.CRAWL4AI_BASE_URL;
@@ -25,7 +44,7 @@ export async function runScrapeJob(job: Record<string, any>): Promise<void> {
     );
     return;
   }
-  await db.query(`UPDATE scrape_jobs SET status = 'running' WHERE id = $1`, [job.id]);
+  await db.query(`UPDATE scrape_jobs SET status = $2 WHERE id = $1`, [job.id, 'running']);
   try {
     const res = await fetch(`${base.replace(/\/+$/, '')}/crawl`, {
       method: 'POST',
@@ -35,8 +54,12 @@ export async function runScrapeJob(job: Record<string, any>): Promise<void> {
       },
       body: JSON.stringify({ urls: [job.target_url] }),
       signal: AbortSignal.timeout(180_000),
+      // Trusted internal peer, but never follow redirects into the void and
+      // never buffer an unbounded body (defense in depth).
+      redirect: 'error',
     });
-    const payload: any = await res.json().catch(() => null);
+    const text = await readCappedText(res, 2_000_000);
+    const payload: any = (() => { try { return JSON.parse(text); } catch { return null; } })();
     const first = payload?.results?.[0];
     if (!res.ok || !first?.success) {
       // Sanitized: upstream error text may contain internal URLs/auth hints
@@ -55,15 +78,15 @@ export async function runScrapeJob(job: Record<string, any>): Promise<void> {
       images: Array.isArray(first.media?.images) ? first.media.images.length : 0,
     };
     await db.query(
-      `UPDATE scrape_jobs SET status = 'completed', result_summary = $2, completed_at = CURRENT_TIMESTAMP WHERE id = $1`,
-      [job.id, JSON.stringify(summary)]
+      `UPDATE scrape_jobs SET status = $2, result_summary = $3, completed_at = CURRENT_TIMESTAMP WHERE id = $1`,
+      [job.id, 'completed', JSON.stringify(summary)]
     );
   } catch (err) {
     const isTimeout = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
     const message = isTimeout ? 'Scraper timed out' : 'Scraper request failed';
     await db.query(
-      `UPDATE scrape_jobs SET status = 'failed', error = $2, completed_at = CURRENT_TIMESTAMP WHERE id = $1`,
-      [job.id, message]
+      `UPDATE scrape_jobs SET status = $2, error = $3, completed_at = CURRENT_TIMESTAMP WHERE id = $1`,
+      [job.id, 'failed', message]
     );
   }
 }
@@ -118,14 +141,22 @@ export function verifyGithubState(state: string): GithubStatePayload | null {
   }
 }
 
-/** Marks a verified state used. False when it was already consumed (replay). */
+/** Upper bound for the in-memory one-time state store (10-minute TTL entries). */
+export const MAX_CONSUMED_GITHUB_STATES = 1000;
+
+/**
+ * Marks a verified state used. False when it was already consumed (replay) or
+ * when the store is full: unexpired jtis are never evicted, because dropping
+ * one would silently re-open the replay window this check exists to close.
+ */
 export function consumeGithubState(payload: GithubStatePayload): boolean {
   if (consumedStates.has(payload.jti)) return false;
+  const now = Date.now();
+  for (const [jti, exp] of consumedStates) if (exp <= now) consumedStates.delete(jti);
+  // Fail closed at the cap: a rejected connect can be retried, a replayed
+  // state cannot be un-consumed.
+  if (consumedStates.size >= MAX_CONSUMED_GITHUB_STATES) return false;
   consumedStates.set(payload.jti, payload.exp);
-  if (consumedStates.size > 1000) {
-    const now = Date.now();
-    for (const [jti, exp] of consumedStates) if (exp <= now) consumedStates.delete(jti);
-  }
   return true;
 }
 
