@@ -62,9 +62,9 @@ async function req(path: string, options: ReqOptions = {}) {
     } catch {
       json = null;
     }
-    return { status: res.status, json, location: res.headers.get('location') || '' };
+    return { status: res.status, json, location: res.headers.get('location') || '', setCookie: res.headers.get('set-cookie') || '' };
   } catch {
-    return { status: 0, json: null, location: '' };
+    return { status: 0, json: null, location: '', setCookie: '' };
   }
 }
 
@@ -226,6 +226,25 @@ async function main() {
 
   const me = await req('/auth/me', { token: accessToken });
   assert(me.status === 200 && me.json?.data?.email === user.email, 'OAuth access token works on /auth/me');
+
+  // The token endpoint also attaches the HttpOnly SSO cookies so browser OIDC
+  // clients can refresh by cookie instead of persisting refresh tokens.
+  const tokenSetCookie = tokenRes.setCookie ?? '';
+  assert(tokenSetCookie.includes('nasven_access_token='), 'Token exchange sets the access SSO cookie', tokenSetCookie);
+  assert(tokenSetCookie.includes('nasven_refresh_token='), 'Token exchange sets the refresh SSO cookie', tokenSetCookie);
+  // Per-cookie HttpOnly: split the combined header at cookie boundaries and
+  // require the flag on every segment, not just once overall.
+  const cookieSegments = tokenSetCookie.split(/,\s*(?=nasven_)/).filter((s) => s.includes('nasven_'));
+  assert(
+    cookieSegments.length >= 2 && cookieSegments.every((s) => s.includes('HttpOnly')),
+    'Every SSO cookie from token exchange is HttpOnly',
+    tokenSetCookie
+  );
+  assert(
+    tokenSetCookie.includes(`Max-Age=${Math.round(sessionPolicy.refreshMs / 1000)}`),
+    'Refresh SSO cookie Max-Age follows the sliding window',
+    tokenSetCookie
+  );
 
   const replay = await exchange(clientSecret);
   assert(replay.status === 400 && replay.json?.error === 'invalid_grant', 'Used authorization code cannot be replayed');
