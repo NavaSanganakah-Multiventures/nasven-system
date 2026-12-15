@@ -19,7 +19,7 @@ export class YagyaController {
 
   public static async createSankalp(c: Context) {
     try {
-      const body = (await c.req.json()) as CreateSankalpInput;
+      const body = (await c.req.json<Record<string, any>>()) as CreateSankalpInput;
       if (!body.fullName || !body.parentName || !body.gotra || !body.yagyaId || !body.sankalpDate || !body.phone) {
         return c.json(
           {

@@ -16,7 +16,7 @@ export class BusinessOrgController {
         return c.json({ success: false, error: { code: 'UNAUTHORIZED', message: 'User context required' } }, 401);
       }
 
-      const body = await c.req.json().catch(() => ({}));
+      const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
       const result = await BusinessOrgService.ensureBusinessOrg(user.userId, body?.orgName, user.sessionId);
 
       const statusCode = result.isNew ? 201 : 200;

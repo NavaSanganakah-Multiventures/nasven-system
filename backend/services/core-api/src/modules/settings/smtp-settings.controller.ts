@@ -52,7 +52,7 @@ export class SmtpSettingsController {
   public static async saveSmtpSettings(c: Context) {
     const user = c.get('user');
     const orgId = c.get('orgId') || user?.orgId;
-    const b = await c.req.json().catch(() => null);
+    const b = await c.req.json<Record<string, any>>().catch(() => null);
     if (!b) {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'Invalid JSON payload' } }, 400);
     }
@@ -135,7 +135,7 @@ export class SmtpSettingsController {
   public static async testSmtpConnection(c: Context) {
     const user = c.get('user');
     const orgId = c.get('orgId') || user?.orgId;
-    const b = await c.req.json().catch(() => ({}));
+    const b = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
 
     try {
       let host = b.host || b.smtpHost;

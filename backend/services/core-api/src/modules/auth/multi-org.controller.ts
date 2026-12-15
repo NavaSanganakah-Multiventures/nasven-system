@@ -11,7 +11,7 @@ import { OrgSwitchService } from './org-switch.service';
 export class MultiOrgController {
   public static async registerOrganization(c: Context) {
     try {
-      const body = await c.req.json();
+      const body = await c.req.json<Record<string, any>>();
       if (!body.name || !body.ownerEmail || !body.ownerName || !body.ownerPassword) {
         return c.json(
           {
@@ -33,7 +33,7 @@ export class MultiOrgController {
           400
         );
       }
-      const result = await MultiOrgService.registerOrganization(body);
+      const result = await MultiOrgService.registerOrganization(body as Parameters<typeof MultiOrgService.registerOrganization>[0]);
       return c.json(
         {
           success: true,
@@ -74,14 +74,14 @@ export class MultiOrgController {
   public static async createOrganization(c: Context) {
     try {
       const user = c.get('user');
-      const body = await c.req.json();
+      const body = await c.req.json<Record<string, any>>();
       if (!body.name) {
         return c.json(
           { success: false, error: { code: 'INVALID_INPUT', message: 'name is required' } },
           400
         );
       }
-      const result = await MultiOrgService.createOrgForUser(user.userId, body, user.sessionId);
+      const result = await MultiOrgService.createOrgForUser(user.userId, body as Parameters<typeof MultiOrgService.createOrgForUser>[1], user.sessionId);
       return c.json(
         {
           success: true,
@@ -101,7 +101,7 @@ export class MultiOrgController {
   public static async switchOrganization(c: Context) {
     try {
       const user = c.get('user');
-      const body = await c.req.json();
+      const body = await c.req.json<Record<string, any>>();
       if (!body.orgId) {
         return c.json(
           { success: false, error: { code: 'INVALID_INPUT', message: 'orgId is required' } },

@@ -31,7 +31,7 @@ export class WebhooksController {
     }
 
     try {
-      const body = await c.req.json();
+      const body = await c.req.json<Record<string, any>>();
       if (!body.name || !body.url) {
         return c.json(
           { success: false, error: { code: 'INVALID_INPUT', message: 'name and url are required' } },
@@ -61,7 +61,7 @@ export class WebhooksController {
     }
 
     try {
-      const body = await c.req.json();
+      const body = await c.req.json<Record<string, any>>();
       const webhook = await WebhooksService.updateWebhook(orgId, webhookId, body);
       if (!webhook) {
         return c.json({ success: false, error: { code: 'NOT_FOUND', message: 'Webhook not found' } }, 404);

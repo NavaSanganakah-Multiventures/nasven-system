@@ -19,7 +19,7 @@ export class HostingCertificatesController {
    */
   public static async uploadCertificate(c: Context) {
     const id = c.req.param('id');
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     const certPem = typeof body?.certPem === 'string' ? body.certPem.trim() : '';
     const keyPem = typeof body?.keyPem === 'string' ? body.keyPem.trim() : '';
 

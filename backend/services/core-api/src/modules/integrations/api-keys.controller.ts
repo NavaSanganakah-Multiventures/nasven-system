@@ -39,7 +39,7 @@ export class ApiKeysController {
     }
 
     try {
-      const body = await c.req.json();
+      const body = await c.req.json<Record<string, any>>();
       if (!body.name || typeof body.name !== 'string' || body.name.trim() === '') {
         return c.json(
           { success: false, error: { code: 'INVALID_INPUT', message: 'Key name is required' } },

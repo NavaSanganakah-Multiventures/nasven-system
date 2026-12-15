@@ -57,7 +57,7 @@ export class SecuritySettingsController {
       const user = c.get('user');
       if (!user) return c.json({ success: false, error: { message: 'Unauthorized' } }, 401);
 
-      const body = await c.req.json();
+      const body = await c.req.json<Record<string, any>>();
       const { currentPassword, newPassword } = body;
       if (!currentPassword || !newPassword) {
         return c.json({ success: false, error: { message: 'वर्तमान और नया पासवर्ड दोनों अनिवार्य हैं।' } }, 400);
@@ -82,7 +82,7 @@ export class SecuritySettingsController {
       const user = c.get('user');
       if (!user) return c.json({ success: false, error: { message: 'Unauthorized' } }, 401);
 
-      const body = await c.req.json();
+      const body = await c.req.json<Record<string, any>>();
       const { enable, currentPassword } = body;
       if (typeof enable !== 'boolean' || !currentPassword) {
         return c.json({ success: false, error: { message: 'सत्यापन के लिए वर्तमान पासवर्ड आवश्यक है।' } }, 400);
@@ -126,7 +126,7 @@ export class SecuritySettingsController {
         return c.json({ success: false, error: { message: 'Superadmin privileges required' } }, 403);
       }
 
-      const body = await c.req.json();
+      const body = await c.req.json<Record<string, any>>();
       const ip = body?.ip?.trim();
       if (!ip) {
         return c.json({ success: false, error: { message: 'जाँच हेतु IP पता अनिवार्य है।' } }, 400);

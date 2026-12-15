@@ -50,7 +50,7 @@ export class SadesatiVarshphalController {
     // crash with a 500 and must stay an honest 400 (primitives keep their
     // historical property-access defaults, normalized to {} here).
     try {
-      const parsed: unknown = await c.req.json().catch(() => null);
+      const parsed: unknown = await c.req.json<Record<string, any>>().catch(() => null);
       if (parsed === null) {
         return fail(c, 'INVALID_INPUT', 'Invalid JSON body.', 400);
       }

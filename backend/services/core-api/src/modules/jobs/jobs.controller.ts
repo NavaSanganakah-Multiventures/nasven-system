@@ -43,7 +43,7 @@ export class JobsController {
     try {
       const user = c.get('user');
       const orgId = c.get('orgId') || user?.orgId;
-      const body = await c.req.json();
+      const body = await c.req.json<Record<string, any>>();
 
       if (!orgId) {
         return c.json(
@@ -173,7 +173,7 @@ export class JobsController {
     }
 
     try {
-      const body = await c.req.json().catch(() => null);
+      const body = await c.req.json<Record<string, any>>().catch(() => null);
       const jobId = body?.jobId;
       if (!jobId) {
         return c.json({ success: false, error: 'jobId is required' }, 400);

@@ -75,7 +75,7 @@ export class AstrologyConsultationsController {
   }
 
   public static async create(c: Context) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     if (!body || typeof body !== 'object') {
       return failConsult(c, 400, 'INVALID_JSON', 'Request body must be valid JSON.');
     }

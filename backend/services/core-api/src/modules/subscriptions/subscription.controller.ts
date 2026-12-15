@@ -111,7 +111,7 @@ export class SubscriptionController {
   public static async subscribe(c: Context) {
     const user = c.get('user');
     const orgId = c.get('orgId') || user?.orgId;
-    const b = await c.req.json();
+    const b = await c.req.json<Record<string, any>>();
 
     if (!b.planId && !b.planSlug) {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'planId or planSlug required' } }, 400);

@@ -76,7 +76,7 @@ export class AstrologyBillingController {
       return fail(c, 'UNAUTHORIZED', 'Sign in to purchase a report', 401);
     }
 
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     if (!body || typeof body.productCode !== 'string') {
       return fail(c, 'INVALID_BODY', 'productCode is required', 400);
     }
@@ -103,7 +103,7 @@ export class AstrologyBillingController {
     if (!auth?.userId) {
       return fail(c, 'UNAUTHORIZED', 'Sign in to verify a payment', 401);
     }
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     const required = ['razorpayOrderId', 'razorpayPaymentId', 'razorpaySignature'];
 
     if (!body || required.some((field) => typeof body[field] !== 'string')) {
@@ -133,7 +133,7 @@ export class AstrologyBillingController {
       return fail(c, 'UNAUTHORIZED', 'Sign in to subscribe', 401);
     }
 
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     if (!body || typeof body.planCode !== 'string') {
       return fail(c, 'INVALID_BODY', 'planCode is required', 400);
     }
@@ -160,7 +160,7 @@ export class AstrologyBillingController {
     if (!auth?.userId) {
       return fail(c, 'UNAUTHORIZED', 'Sign in to verify subscription', 401);
     }
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     const required = ['razorpayPaymentId', 'razorpaySubscriptionId', 'razorpaySignature'];
     if (!body || required.some((f) => typeof body[f] !== 'string')) {
       return fail(c, 'INVALID_BODY', 'Subscription checkout signature fields are required', 400);

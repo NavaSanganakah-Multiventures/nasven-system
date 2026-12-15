@@ -49,7 +49,7 @@ export class PublicSiteController {
     }
     let body: any;
     try {
-      body = await c.req.json();
+      body = await c.req.json<Record<string, any>>();
     } catch {
       return fail(c, 400, 'INVALID_JSON', 'Request body must be JSON.');
     }
@@ -91,7 +91,7 @@ export class PublicSiteController {
   public static async sendOtp(c: Context) {
     let body: any;
     try {
-      body = await c.req.json();
+      body = await c.req.json<Record<string, any>>();
     } catch {
       return fail(c, 400, 'INVALID_JSON', 'Request body must be JSON.');
     }
@@ -117,7 +117,7 @@ export class PublicSiteController {
   public static async verifyOtp(c: Context) {
     let body: any;
     try {
-      body = await c.req.json();
+      body = await c.req.json<Record<string, any>>();
     } catch {
       return fail(c, 400, 'INVALID_JSON', 'Request body must be JSON.');
     }

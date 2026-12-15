@@ -37,7 +37,7 @@ clientWorkAdminRouter.get('/projects', async (c) => {
 });
 
 clientWorkAdminRouter.post('/projects', async (c) => {
-  const body = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
   const { orgId, clientName, clientEmail, websiteUrl, githubRepo, notes } = body ?? {};
   if (!orgId || !ID_RE.test(String(orgId))) return fail(c, 400, 'ORG_ID_INVALID', 'A valid orgId is required');
   if (!clientName || typeof clientName !== 'string' || !clientName.trim() || clientName.trim().length > 200) {
@@ -81,7 +81,7 @@ clientWorkAdminRouter.get('/projects/:id', async (c) => {
 clientWorkAdminRouter.patch('/projects/:id', async (c) => {
   const before = await requireProject(c.req.param('id'));
   if (!before) return fail(c, 404, 'PROJECT_NOT_FOUND', 'Project not found');
-  const body = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
   const patch: Record<string, string | null> = {};
   if (body.status !== undefined) {
     if (!(PROJECT_STATUSES as readonly string[]).includes(body.status)) {
@@ -132,7 +132,7 @@ clientWorkAdminRouter.patch('/projects/:id', async (c) => {
 clientWorkAdminRouter.post('/projects/:id/events', async (c) => {
   const project = await requireProject(c.req.param('id'));
   if (!project) return fail(c, 404, 'PROJECT_NOT_FOUND', 'Project not found');
-  const body = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
   if (!body?.title || typeof body.title !== 'string' || !body.title.trim() || body.title.trim().length > 255) {
     return fail(c, 400, 'TITLE_REQUIRED', 'title is required (max 255 chars)');
   }
@@ -149,7 +149,7 @@ clientWorkAdminRouter.post('/projects/:id/events', async (c) => {
 clientWorkAdminRouter.post('/projects/:id/github', async (c) => {
   const project = await requireProject(c.req.param('id'));
   if (!project) return fail(c, 404, 'PROJECT_NOT_FOUND', 'Project not found');
-  const body = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
   if (!body?.githubLogin || typeof body.githubLogin !== 'string' || !/^[A-Za-z0-9-]+$/.test(body.githubLogin) || body.githubLogin.length > 120) {
     return fail(c, 400, 'GITHUB_LOGIN_REQUIRED', 'githubLogin must be a valid GitHub username');
   }
@@ -171,7 +171,7 @@ clientWorkAdminRouter.post('/projects/:id/github', async (c) => {
 clientWorkAdminRouter.post('/projects/:id/scrape-jobs', async (c) => {
   const project = await requireProject(c.req.param('id'));
   if (!project) return fail(c, 404, 'PROJECT_NOT_FOUND', 'Project not found');
-  const body = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
   const rawTarget = String(body?.targetUrl ?? project.website_url ?? '').trim();
   const targetUrl = rawTarget ? normalizePublicHttpUrl(rawTarget) : null;
   if (!targetUrl) {

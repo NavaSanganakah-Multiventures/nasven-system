@@ -38,7 +38,7 @@ export class PlansAdminController {
   }
 
   public static async createPlan(c: Context) {
-    const b = await c.req.json();
+    const b = await c.req.json<Record<string, any>>();
     const name = b.name || b.planName;
     const slug = (b.slug || b.planCode || '').toLowerCase().trim();
 
@@ -95,7 +95,7 @@ export class PlansAdminController {
 
   public static async updatePlan(c: Context) {
     const planId = c.req.param('plan_id');
-    const b = await c.req.json();
+    const b = await c.req.json<Record<string, any>>();
     const priceMonthly = b.priceMonthly !== undefined ? Number(b.priceMonthly) : (b.price !== undefined ? Number(b.price) : null);
     const priceYearly = b.priceYearly !== undefined ? Number(b.priceYearly) : null;
     const maxStudents = b.maxStudents !== undefined ? Number(b.maxStudents) : (b.quotas?.max_students !== undefined ? Number(b.quotas.max_students) : null);
@@ -155,7 +155,7 @@ export class PlansAdminController {
   }
 
   public static async assignPlanToOrg(c: Context) {
-    const b = await c.req.json();
+    const b = await c.req.json<Record<string, any>>();
     if (!b.orgId || !b.planId) {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'orgId and planId required' } }, 400);
     }

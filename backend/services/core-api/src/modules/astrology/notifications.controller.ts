@@ -26,7 +26,7 @@ export class NotificationsController {
   /** POST /notifications/token — register or refresh an FCM push token. */
   public static async registerToken(c: Context) {
     const { orgId, userId } = this.auth(c);
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     const token = typeof body?.fcmToken === 'string' ? body.fcmToken.trim() : '';
     const platform = typeof body?.platform === 'string' ? body.platform : 'android';
     const appVersion = typeof body?.appVersion === 'string' ? body.appVersion : undefined;

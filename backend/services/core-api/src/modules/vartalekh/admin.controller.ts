@@ -38,7 +38,7 @@ export class VartalekhAdminController {
 
   /** PUT /dashboard/users/:id/role — profile.role is record-only (see profile.service). */
   static async updateUserRole(c: Context) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     const role = body?.role;
     if (!isValidProfileRole(role)) {
       return fail(c, 400, 'Unsupported role. Supported roles are: Admin, Editor, Author, Artist, Subscriber');
@@ -50,7 +50,7 @@ export class VartalekhAdminController {
 
   /** PATCH /dashboard/users/:id — {name?, email?, username?} on central users + profile. */
   static async updateUser(c: Context) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     if (!body) return fail(c, 400, 'Invalid JSON payload');
     const hasName = body.name !== undefined;
     const hasEmail = body.email !== undefined;
@@ -92,7 +92,7 @@ export class VartalekhAdminController {
   }
 
   static async createCategory(c: Context) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     if (!body) return fail(c, 400, 'Invalid JSON payload');
     const result = await VartalekhAdminService.createCategory({
       name: body.name,
@@ -104,7 +104,7 @@ export class VartalekhAdminController {
   }
 
   static async updateCategory(c: Context) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     if (!body) return fail(c, 400, 'Invalid JSON payload');
     const result = await VartalekhAdminService.updateCategory(c.req.param('id') ?? '', {
       name: body.name,
@@ -122,7 +122,7 @@ export class VartalekhAdminController {
   }
 
   static async updatePostStatus(c: Context) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     const status = body?.status;
     if (!status) return fail(c, 400, 'Status is required');
     if (!isValidPostStatus(status)) return fail(c, 400, 'Invalid status value');
@@ -134,7 +134,7 @@ export class VartalekhAdminController {
 
   /** PUT /dashboard/posts/:id/review — approve/reject a pending author edit. */
   static async reviewPost(c: Context) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     const decision = body?.decision;
     if (decision !== 'approve' && decision !== 'reject') return fail(c, 400, 'Decision must be approve or reject');
     const result = await VartalekhAdminService.reviewPost(c.req.param('id') ?? '', decision);
@@ -148,7 +148,7 @@ export class VartalekhAdminController {
   }
 
   static async updateSettings(c: Context) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     if (!body) return fail(c, 400, 'Invalid JSON payload');
     // Settings hardening (P0-5): reject malformed contact email / unsafe logo URL.
     if (body.contact_email && !isBasicEmail(String(body.contact_email))) {
@@ -167,7 +167,7 @@ export class VartalekhAdminController {
 
   /** POST /navigation — bulk {items:[...]} replace (source backend) or single item (source dashboard). */
   static async createNavigation(c: Context) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     if (!body) return fail(c, 400, 'Invalid JSON payload');
     if (Array.isArray(body.items)) {
       const result = await VartalekhAdminService.replaceNavigation(body.items);
@@ -180,7 +180,7 @@ export class VartalekhAdminController {
   }
 
   static async updateNavigation(c: Context) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     if (!body) return fail(c, 400, 'Invalid JSON payload');
     const result = await VartalekhAdminService.updateNavigation(c.req.param('id') ?? '', body);
     if (!result.ok || !result.data) return fail(c, result.status ?? 400, result.message || 'Could not update navigation item');
@@ -201,7 +201,7 @@ export class VartalekhAdminController {
   static async decideArtistApplication(c: Context) {
     const action = c.req.param('action');
     if (action !== 'approve' && action !== 'reject') return fail(c, 400, 'Invalid action');
-    const body = await c.req.json().catch(() => ({}));
+    const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
     const result = await VartalekhArtistService.decideArtistApplication(
       c.req.param('id') ?? '',
       action,
