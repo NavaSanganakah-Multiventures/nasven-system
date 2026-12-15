@@ -116,11 +116,13 @@ export async function ssoAttachCookieMiddleware(c: Context, next: Next): Promise
         body?.data?.tokens?.accessToken ||
         body?.data?.accessToken ||
         body?.data?.token ||
-        body?.tokens?.accessToken;
+        body?.tokens?.accessToken ||
+        body?.access_token;
       const refreshToken =
         body?.data?.tokens?.refreshToken ||
         body?.data?.refreshToken ||
-        body?.tokens?.refreshToken;
+        body?.tokens?.refreshToken ||
+        body?.refresh_token;
       appendSsoCookies(c, token, refreshToken);
     } catch {
       // Non-JSON responses safely ignored
