@@ -83,6 +83,9 @@ regexes = [
   '''example\.com''',
   '''REPLACE_WITH_[A-Z_]+''',
   '''your-[a-z-]*-(key|token|secret)''',
+  # Documentation examples that ship inside ECC agent/skill files:
+  # postgres://postgres:postgres@db:5432/app_dev is a local demo credential.
+  '''postgres://postgres:postgres@''',
 ]
 
 # Commits that only ever touched documentation cannot leak a credential.
