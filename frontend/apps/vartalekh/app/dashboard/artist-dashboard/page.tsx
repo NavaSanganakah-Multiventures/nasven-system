@@ -253,7 +253,7 @@ export default function ArtistDashboardPage() {
                   <label className="block text-sm font-bold text-gray-700 mb-1">Cover Image URL (optional)</label>
                   <input type="url" value={postCover} onChange={e => setPostCover(e.target.value)}
                     className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none text-sm"
-                    placeholder="https://example.com/image.jpg" />
+                    placeholder="https://picsum.photos/seed/article/1200/630" />
                 </div>
                 <div>
                   <label className="block text-sm font-bold text-gray-700 mb-1">Content *</label>
@@ -329,11 +329,17 @@ export default function ArtistDashboardPage() {
           </div>
 
           {/* Verification Notice */}
-          {artistStatus !== 'approved' && artistStatus !== 'none' && (
+          {artistStatus !== 'approved' && (
             <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-amber-900 text-sm">
               <p className="font-semibold flex items-center gap-2"><Clock3 size={16} /> Verification {artistStatus === 'pending' ? 'Pending' : 'Required'}</p>
-              <p className="mt-1">Aapki artist verification abhi {artistStatus === 'pending' ? 'review mein hai' : 'nahi hui hai'}.</p>
-              {artistStatus === 'none' && (
+              <p className="mt-1">
+                {artistStatus === 'pending'
+                  ? 'Aapki artist verification abhi review mein hai — admin ke approve karne tak intezaar karein.'
+                  : artistStatus === 'rejected'
+                    ? 'Aapka artist application reject ho gaya hai. Naye application ke liye neeche link se phir apply karein.'
+                    : 'Aapne abhi artist verification ke liye apply nahi kiya hai.'}
+              </p>
+              {(artistStatus === 'none' || artistStatus === 'rejected') && (
                 <Link href="/dashboard/artist" className="inline-flex mt-3 text-amber-900 font-semibold underline">Apply for Verification</Link>
               )}
             </div>

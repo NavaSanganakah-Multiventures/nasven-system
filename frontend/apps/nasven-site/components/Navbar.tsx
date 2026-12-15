@@ -67,9 +67,10 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
 
   const navLinks = [
     { name: 'Ecosystem', href: '#ecosystem' },
+    { name: 'About', href: '#about' },
     { name: 'Our Roots', href: '#identity' },
     { name: 'Architecture', href: '#infrastructure' },
-    { name: 'Governance', href: '#governance' },
+    { name: 'Governance', href: '/legal/governance' },
     { name: 'Contact', href: '#contact' },
   ];
 
@@ -88,7 +89,7 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
           {/* Left: Brand Logo & Identifier */}
           <a 
             id="brand-logo-link"
-            href="#" 
+            href="/" 
             className="flex items-center gap-3 group focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-lg p-1"
           >
             {/* Geometric Visionary Emblem */}

@@ -70,7 +70,7 @@ export default function TransitToolPage() {
       showResearchNotice={false}
     >
       <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-        <h3 className="mb-3 text-sm font-semibold text-amber-300">1️⃣ गोचर (वर्तमान ग्रह बनाम जन्म लग्न/चंद्र)</h3>
+        <h2 className="mb-3 text-sm font-semibold text-amber-300">1️⃣ गोचर (वर्तमान ग्रह बनाम जन्म लग्न/चंद्र)</h2>
         <BirthDetailsForm onSubmit={runGochar} loading={loading} />
       </div>
       {error && <p className="mb-4 text-sm text-red-400">{error}</p>}
@@ -106,9 +106,9 @@ export default function TransitToolPage() {
       )}
 
       <div className="mb-8 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-        <h3 className="mb-3 text-sm font-semibold text-amber-300">2️⃣ ग्रह राशि-प्रवेश (सटीक समय खोज)</h3>
+        <h2 className="mb-3 text-sm font-semibold text-amber-300">2️⃣ ग्रह राशि-प्रवेश (सटीक समय खोज)</h2>
         <div className="flex flex-wrap gap-3">
-          <select className={inputCls} value={transitPlanet} onChange={(e) => setTransitPlanet(e.target.value)}>
+          <select aria-label="ग्रह" className={inputCls} value={transitPlanet} onChange={(e) => setTransitPlanet(e.target.value)}>
             <option value="sun">सूर्य</option>
             <option value="moon">चंद्र</option>
             <option value="mars">मंगल</option>
@@ -117,13 +117,13 @@ export default function TransitToolPage() {
             <option value="venus">शुक्र</option>
             <option value="saturn">शनि</option>
           </select>
-          <select className={inputCls} value={transitRashi} onChange={(e) => setTransitRashi(Number(e.target.value))}>
+          <select aria-label="राशि" className={inputCls} value={transitRashi} onChange={(e) => setTransitRashi(Number(e.target.value))}>
             {RASHI_NAMES.map((r, i) => (
               <option key={i} value={i}>{r} ({i + 1})</option>
             ))}
           </select>
-          <input type="number" className={inputCls} value={transitYear} onChange={(e) => setTransitYear(Number(e.target.value))} />
-          <button onClick={runTransit} disabled={loading} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-black hover:bg-amber-400">
+          <input type="number" aria-label="वर्ष" className={inputCls} value={transitYear} onChange={(e) => setTransitYear(Number(e.target.value))} />
+          <button type="button" onClick={runTransit} disabled={loading} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-black hover:bg-amber-400">
             प्रवेश काल खोजें
           </button>
         </div>
@@ -141,15 +141,15 @@ export default function TransitToolPage() {
       </div>
 
       <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-        <h3 className="mb-3 text-sm font-semibold text-amber-300">3️⃣ सौर संक्रांति</h3>
+        <h2 className="mb-3 text-sm font-semibold text-amber-300">3️⃣ सौर संक्रांति</h2>
         <div className="flex flex-wrap gap-3">
-          <input type="number" className={inputCls} value={sankYear} onChange={(e) => setSankYear(Number(e.target.value))} />
-          <select className={inputCls} value={sankRashi} onChange={(e) => setSankRashi(Number(e.target.value))}>
+          <input type="number" aria-label="वर्ष" className={inputCls} value={sankYear} onChange={(e) => setSankYear(Number(e.target.value))} />
+          <select aria-label="संक्रांति राशि" className={inputCls} value={sankRashi} onChange={(e) => setSankRashi(Number(e.target.value))}>
             {RASHI_NAMES.map((r, i) => (
               <option key={i} value={i}>{r} संक्रांति</option>
             ))}
           </select>
-          <button onClick={runSankranti} disabled={loading} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-black hover:bg-amber-400">
+          <button type="button" onClick={runSankranti} disabled={loading} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-black hover:bg-amber-400">
             संक्रांति काल खोजें
           </button>
         </div>

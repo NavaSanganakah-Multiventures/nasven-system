@@ -124,13 +124,24 @@ export function resolveUpdateStatus(
   if (requested === undefined) return undefined;
   if (!isValidPostStatus(requested)) return null;
   if (isSuperAdmin) return requested;
-  if (requested === 'Published') {
-    return currentStatus === 'Published' ? 'Published' : 'Pending Review';
+  // Authors cannot set Needs Clarification themselves (AI/admin-driven state);
+  // the request is a no-op status-wise (content edits still apply).
+  if (requested === 'Needs Clarification') return undefined;
+  if (requested === 'Published' || requested === 'Scheduled') {
+    // Authors cannot self-publish or self-schedule past review; on an
+    // already-live post the request maps back to Published (content edits
+    // are captured as pending versions by the service, not applied live).
+    return currentStatus === 'Published' && requested === 'Published' ? 'Published' : 'Pending Review';
   }
   if (requested === 'Rejected') return 'Pending Review';
   return requested;
 }
 
+
+/** PG 22P02 (invalid uuid syntax) — callers map it to not-found instead of 500. */
+export function isInvalidUuidError(err: unknown): boolean {
+  return (err as { code?: string } | null)?.code === '22P02';
+}
 
 /** Ownership rule: owner or verified superadmin may manage a post. */
 export function canManagePost(

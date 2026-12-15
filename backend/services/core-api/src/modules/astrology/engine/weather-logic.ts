@@ -6,7 +6,7 @@
 
 import * as Astronomy from 'astronomy-engine';
 import { Body, Observer } from 'astronomy-engine';
-import { parseISTtoUTC, getLahiriAyanamsa, normalizeAngle } from './astro-engine-core';
+import { parseISTtoUTC, getEclipticOfDate, getLahiriAyanamsa, normalizeAngle } from './astro-engine-core';
 
 export interface RainPrediction {
   location: { lat: number; lon: number };
@@ -32,8 +32,7 @@ function getAstroData(body: Body, dateUTC: Date): {
   nadiIndex: number;
 } {
   const time = new Astronomy.AstroTime(dateUTC);
-  const equ = Astronomy.Equator(body, time, new Observer(0, 0, 0), true, true);
-  const ecl = Astronomy.Ecliptic(equ.vec);
+  const ecl = getEclipticOfDate(body, time, new Observer(0, 0, 0), 'topocentric');
 
   const ayanamsa = getLahiriAyanamsa(dateUTC);
   const siderealLon = normalizeAngle(ecl.elon - ayanamsa);

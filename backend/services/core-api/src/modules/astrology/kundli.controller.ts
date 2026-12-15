@@ -6,13 +6,14 @@
 import { Context } from 'hono';
 import { saveKundli, listKundlis, deleteKundli, validateKundliInput } from './kundli.service';
 import { AstrologyAuthContext } from './astrology-auth.middleware';
+import { parseJsonBody } from './controller-utils';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export class AstrologyKundliController {
   public static async save(c: Context) {
     try {
-      const body = await c.req.json();
+      const body = await parseJsonBody(c);
       if (!validateKundliInput(body)) {
         return c.json(
           { success: false, error: { code: 'INVALID_INPUT', message: 'Missing required fields' } },

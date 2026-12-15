@@ -1,10 +1,18 @@
 name: VPS Diagnostics (manual, read-only)
 
-# Manual, read-only inspection of the live VPS through the same SSH secrets the
-# deploy workflow uses. Prints no secret values and changes nothing.
+# Manual inspection of the live VPS through the same SSH secrets the
+# deploy workflow uses. Prints no secret values.
+# action=repair-env additionally removes orphaned formatting fragments from
+# VPS .env (see below) — the ONLY write this workflow ever performs.
 
 on:
   workflow_dispatch:
+    inputs:
+      action:
+        description: 'diagnose | repair-env'
+        type: choice
+        options: [diagnose, repair-env]
+        default: diagnose
 
 concurrency:
   group: vps-diagnose
@@ -38,8 +46,20 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
-          ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "APP_DIR='$APP_DIR' bash -s" << 'EOF'
+          ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "APP_DIR='$APP_DIR' ACTION='${{ inputs.action }}' bash -s" << 'EOF'
             set +e
+            if [ "${ACTION:-diagnose}" = "repair-env" ]; then
+              echo "== repair-env: removing orphaned PEM fragments from .env =="
+              if [ -f "$APP_DIR/.env" ]; then
+                cp "$APP_DIR/.env" "$APP_DIR/.env.bak-$(date +%s)"
+                grep -vE '^-----BEGIN PRIVATE KEY-----$|^-----END PRIVATE KEY-----$' "$APP_DIR/.env" > "$APP_DIR/.env.repair1" || true
+                grep -vE '^[A-Za-z0-9+/]{40,}={0,2}$' "$APP_DIR/.env.repair1" > "$APP_DIR/.env.repair2" || true
+                chmod 600 "$APP_DIR/.env.repair2" && mv "$APP_DIR/.env.repair2" "$APP_DIR/.env" && rm -f "$APP_DIR/.env.repair1"
+                echo "repair done (timestamped .env.bak-* backup kept alongside)"
+              else
+                echo "no .env at $APP_DIR — nothing to repair"
+              fi
+            fi
             echo "== identity =="
             whoami
             pwd
@@ -99,9 +119,31 @@ jobs:
             # Presence-only security flags (audit 2026-12-13 NV checks):
             # prints SET/UNSET, never values.
             echo "== security env presence (SET/UNSET only) =="
-            for v in OIDC_PRIVATE_KEY ADMIN_ALLOWED_IPS ADMIN_EMERGENCY_KEY ALLOW_MOCK_FALLBACK METRICS_TOKEN; do
+            for v in OIDC_PRIVATE_KEY ADMIN_ALLOWED_IPS ADMIN_EMERGENCY_KEY ALLOW_MOCK_FALLBACK METRICS_TOKEN CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID GEMINI_API_KEY; do
               if grep -qE "^${v}=.+" "$APP_DIR/.env" 2>/dev/null; then echo "$v=SET"; else echo "$v=UNSET"; fi
             done
+
+            echo "== compose/env file presence in APP_DIR (probe) =="
+            if [ -f "$APP_DIR/docker-compose.yml" ]; then echo "APP_DIR_COMPOSE=FOUND"; else echo "APP_DIR_COMPOSE=MISSING"; fi
+            if [ -f "$APP_DIR/.env" ]; then echo "APP_DIR_ENV=FOUND"; else echo "APP_DIR_ENV=MISSING"; fi
+            sudo docker ps --format 'container={{.Names}} status={{.Status}}' 2>&1 | head -12
+
+            echo "== AI provider: container env presence (SET/UNSET only, no values) =="
+            API_CONTAINER="$(sudo docker ps --format '{{.Names}}' 2>/dev/null | grep -E 'api-[0-9]+$' | head -n 1)"
+            echo "api_container=${API_CONTAINER:-NOT_FOUND}"
+            if [ -n "$API_CONTAINER" ]; then
+              sudo docker exec "$API_CONTAINER" sh -c 'for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID GEMINI_API_KEY CATALYST_PROJECT_ID CATALYST_AI_TOKEN; do if printenv "$v" >/dev/null 2>&1; then echo "$v=SET"; else echo "$v=UNSET"; fi; done' 2>&1
+            fi
+
+            echo "== AI orchestrator recent failures (error lines only) =="
+            if [ -n "$API_CONTAINER" ]; then
+              sudo docker logs "$API_CONTAINER" --tail=500 2>&1 | grep -iE "AI-ORCHESTRATOR|Provider .+ failed|AI_NOT_AVAILABLE|CF-AI" | tail -25
+            fi
+
+            echo "== AI provider shape probe (status/textLen/resultKeys only; no content, no secrets) =="
+            if [ -n "$API_CONTAINER" ]; then
+              sudo docker exec "$API_CONTAINER" node -e '(async()=>{const acct=process.env.CLOUDFLARE_ACCOUNT_ID;const tok=process.env.CLOUDFLARE_API_TOKEN;if(!acct||!tok){console.log("AI_PROBE=no-creds");return;}const models=["@cf/openai/gpt-oss-120b","@cf/meta/llama-3.3-70b-instruct-fp8-fast","@cf/meta/llama-3.1-8b-instruct-fast"];for(const model of models){for(const withSys of [true,false]){const msgs=withSys?[{role:"system",content:"You are a professional content generation assistant. Output only JSON."},{role:"user",content:"Write a short Hindi paragraph about Ayurveda."}]:[{role:"user",content:"Write a short Hindi paragraph about Ayurveda."}];try{const r=await fetch("https://api.cloudflare.com/client/v4/accounts/"+acct+"/ai/run/"+model,{method:"POST",headers:{Authorization:"Bearer "+tok,"Content-Type":"application/json"},body:JSON.stringify({messages:msgs,max_tokens:256,temperature:0.7}),signal:AbortSignal.timeout(30000)});let code="";let textLen=0;let keys="";try{const j=await r.json();code=(j.errors&&j.errors[0]&&j.errors[0].code)||"";const res=j.result||{};keys=Object.keys(res).join(",");let t="";if(typeof res.response==="string")t=res.response;else if(typeof res.text==="string")t=res.text;else if(typeof res.output_text==="string")t=res.output_text;else if(Array.isArray(res.output)){for(const it of res.output){if(Array.isArray(it.content))for(const c of it.content)if(typeof c.text==="string")t+=c.text;}}else if(Array.isArray(res.choices)&&res.choices[0]){const m=res.choices[0].message;t=(m&&typeof m.content==="string")?m.content:(res.choices[0].text||"");}textLen=t.length;}catch(e){}console.log("AI_PROBE2 model="+model+" sys="+(withSys?"1":"0")+" status="+r.status+" errcode="+code+" textLen="+textLen+" keys="+keys);}catch(e){console.log("AI_PROBE2 model="+model+" sys="+(withSys?"1":"0")+" fetch-failed "+String(e&&e.message||e).slice(0,120));}}}})();' 2>&1
+            fi
 
             echo "== health :3000 =="
             curl -s --max-time 5 http://127.0.0.1:3000/health; echo

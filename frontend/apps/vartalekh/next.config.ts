@@ -51,7 +51,7 @@ const nextConfig: NextConfig = {
         // let the edge cache them briefly instead of forcing no-store on
         // every HTML response (Phase 2). Dashboard stays no-store below.
         source:
-          '/((?!api|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)',
+          '/((?!api|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|feed.xml).*)',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400' },
         ],
@@ -82,6 +82,17 @@ const nextConfig: NextConfig = {
     const origin = apiOrigin();
     return [
       {
+        // Single-segment public author profile: /@<username> renders the
+        // existing /author/[id] page, whose server fetch already resolves a
+        // username via GET /api/v1/vartalekh/authors/:id. Exactly one
+        // segment (a non-empty run after `@`, anchored to the end), so it
+        // cannot shadow the 3-segment article route
+        // /@<username>/<category>/<slug> (app/[username]/[category]/[slug]),
+        // and bare `/@` does not match (falls through to 404).
+        source: '/@:username',
+        destination: '/author/:username',
+      },
+      {
         source: '/api/v1/:path*',
         destination: `${origin}/api/v1/:path*`,
       },
@@ -94,6 +105,11 @@ const nextConfig: NextConfig = {
       {
         source: '/robots.txt',
         destination: `${origin}/api/v1/vartalekh/robots`,
+      },
+      {
+        // RSS feed served by the core module (frontend rewrite only).
+        source: '/feed.xml',
+        destination: `${origin}/api/v1/vartalekh/feed`,
       },
     ];
   },

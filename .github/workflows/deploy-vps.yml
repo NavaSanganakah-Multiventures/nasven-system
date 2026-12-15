@@ -87,10 +87,10 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USERNAME || 'ubuntu' }}
           VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
-        # Optional host-key pin (audit 2026-12-13): set secret VPS_HOST_KEY_FINGERPRINT
-        # to the VPS ED25519 SHA256 fingerprint to replace trust-on-first-use
-        # keyscan with strict verification. Unset = TOFU with a warning.
-        VPS_HOST_KEY_FINGERPRINT: ${{ secrets.VPS_HOST_KEY_FINGERPRINT }}
+          # Optional host-key pin (audit 2026-12-13): set secret VPS_HOST_KEY_FINGERPRINT
+          # to the VPS ED25519 SHA256 fingerprint to replace trust-on-first-use
+          # keyscan with strict verification. Unset = TOFU with a warning.
+          VPS_HOST_KEY_FINGERPRINT: ${{ secrets.VPS_HOST_KEY_FINGERPRINT }}
           VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
           APP_DIR: ${{ secrets.VPS_APP_DIR || '/home/ubuntu/nasven-backend' }}
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -127,7 +127,12 @@ jobs:
           ZOHO_PAYMENTS_REFRESH_TOKEN: ${{ secrets.ZOHO_PAYMENTS_REFRESH_TOKEN }}
           ADMIN_ALLOWED_IPS: ${{ secrets.ADMIN_ALLOWED_IPS }}
           ADMIN_EMERGENCY_KEY: ${{ secrets.ADMIN_EMERGENCY_KEY }}
+          OIDC_PRIVATE_KEY: ${{ secrets.OIDC_PRIVATE_KEY }}
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
           LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           # Short-lived Actions token: lets the VPS git-pull the private repo
           # without any stored credential on the VPS (see git_auth below).
           NASVEN_GITHUB_TOKEN: ${{ github.token }}

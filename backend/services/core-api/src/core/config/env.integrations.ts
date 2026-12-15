@@ -12,6 +12,22 @@ export const integrations = {
     return (process.env.JITSI_BASE_URL || 'https://meet.jit.si').trim().replace(/\/+$/, '');
   },
 
+  /** Cloudflare Workers AI (modules/ai adapter reads via these, Rule 18). */
+  cloudflareAccountId(): string { return (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim(); },
+  cloudflareApiToken(): string { return (process.env.CLOUDFLARE_API_TOKEN || '').trim(); },
+  cloudflareAiModel(): string { return (process.env.CLOUDFLARE_AI_MODEL || '').trim(); },
+
+  /** AI provider credentials/config (adapters + capabilities read via here, Rule 18). */
+  geminiApiKey(): string { return (process.env.GEMINI_API_KEY || '').trim(); },
+  catalystProjectId(): string { return (process.env.CATALYST_PROJECT_ID || '').trim(); },
+  catalystApiToken(): string { return (process.env.CATALYST_AI_TOKEN || '').trim(); },
+  catalystListenPort(): string { return (process.env.X_ZOHO_CATALYST_LISTEN_PORT || '').trim(); },
+  localAiEnabled(): boolean { return String(process.env.LOCAL_AI_ENABLED || '').trim().toLowerCase() === 'true'; },
+  localAiBaseUrl(): string { return String(process.env.LOCAL_AI_BASE_URL || '').trim(); },
+  localAiModel(): string { return String(process.env.LOCAL_AI_MODEL || '').trim(); },
+  localAiTimeoutMs(): string { return String(process.env.LOCAL_AI_TIMEOUT_MS || '').trim(); },
+  localAiToken(): string { return String(process.env.LOCAL_AI_TOKEN || ''); },
+
   /** Firebase service account for FCM push. Null = in-app notifications only. */
   firebaseServiceAccount(): { project_id: string; client_email: string; private_key: string } | null {
     const raw = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();

@@ -1,112 +1,114 @@
 import { EcosystemProject } from './types';
 
+/**
+ * The four public pillars, aligned to what actually runs in production
+ * (startup-readiness audit 2026-12-13): three live consumer products plus
+ * the computational engines behind them. Legacy generic pillars
+ * (LMS/Cloud/Social) were retired under Rule 20 (Vedic + Core focus).
+ */
 export const ECOSYSTEM_PROJECTS: EcosystemProject[] = [
   {
-    id: 'education',
-    title: 'Educational Platforms & Computational Linguistics',
-    subtitle: 'LMS, Live Classes, Paninian Sanskrit & Computer Science',
-    category: 'education',
-    tag: 'Education',
+    id: 'astrology',
+    title: 'Nasven Astrology',
+    subtitle: 'Vedic astrology, consultations & saved charts',
+    category: 'astrology',
+    tag: 'Astrology',
+    badgeColor: 'border-amber-500/40 text-amber-400 bg-amber-500/10',
+    claimStatus: 'LIVE',
+    description:
+      'Complete 21-tool Vedic astronomy suite — seven ayanamsa systems, kundli/dasha/gocahr calculators, astrologer consultations, and async PDF Janma Patrika generation.',
+    longDescription:
+      'Our flagship product. Classical calculations (Lahiri and six other ayanamsas, topocentric frames) run as pure TypeScript in the core API; paid deep-report PDFs are rendered asynchronously by the Python heavy worker. Consultations include slot booking, Razorpay-backed payments and callback scheduling. Every output is research computation, not prediction — see the research notice on every result.',
+    features: [
+      'Kundli, dasha, gocahr, panchang and muhurta calculators (21+ tools)',
+      'Consultations with verified astrologers — booking, payment and tracking',
+      'Saved kundli dashboard with private, per-account storage'
+    ],
+    specs: [
+      { label: 'Deployment', value: 'Cloudflare Workers + own VPS API', status: 'LIVE' },
+      { label: 'Database', value: 'PostgreSQL (Neon)', status: 'LIVE' },
+      { label: 'Auth', value: 'Nasven SSO (OIDC)', status: 'LIVE' }
+    ],
+    techStack: ['Next.js', 'Hono', 'PostgreSQL', 'Cloudflare Workers'],
+    metrics: 'Live at astrology.nasven.com',
+    url: 'https://astrology.nasven.com'
+  },
+  {
+    id: 'yagya',
+    title: 'Yagya Ashram',
+    subtitle: 'Panchang, muhurta & sankalp for the Suthaliya ashram',
+    category: 'yagya',
+    tag: 'Yagya Ashram',
+    badgeColor: 'border-orange-500/40 text-orange-400 bg-orange-500/10',
+    claimStatus: 'LIVE',
+    description:
+      'The digital home of Yagya Ashram, Suthaliya — daily panchang, homa muhurta and sankalp registration with token-based tracking for devotees.',
+    longDescription:
+      'A public-interest portal for the ashram: daily panchang, auspicious-time (muhurta) guidance for homa and ceremonies, and sankalp registration whose status devotees can look up with their token and phone number. Run by the same company, on the same sovereign stack as every other Nasven product.',
+    features: [
+      'Daily panchang and homa muhurta published for the ashram calendar',
+      'Sankalp registration with token + phone status lookup',
+      'Bilingual Hindi/English pages for devotees'
+    ],
+    specs: [
+      { label: 'Deployment', value: 'Cloudflare Workers + own VPS API', status: 'LIVE' },
+      { label: 'Database', value: 'PostgreSQL (Neon)', status: 'LIVE' },
+      { label: 'Languages', value: 'Hindi + English', status: 'LIVE' }
+    ],
+    techStack: ['Next.js', 'Hono', 'PostgreSQL'],
+    metrics: 'Live at www.yagyaashram.com',
+    url: 'https://www.yagyaashram.com'
+  },
+  {
+    id: 'publishing',
+    title: 'Vartalekh',
+    subtitle: 'Author publishing platform for editorial voices',
+    category: 'publishing',
+    tag: 'Publishing',
     badgeColor: 'border-emerald-500/40 text-emerald-400 bg-emerald-500/10',
-    claimStatus: 'BETA',
+    claimStatus: 'LIVE',
     description:
-      'Next-generation learning ecosystem integrating Paninian algorithmic Sanskrit computational grammar with modern system architecture, LMS, and live interactive classrooms.',
+      'A publishing platform where authors maintain profiles and publish articles by category — with live updates for readers.',
     longDescription:
-      'Nasven Education bridges ancient computational linguistics with 21st-century software engineering. Inspired by NavaSanganakah\'s foundational educational works including the structured "45 Days Sanskrit Grammar" framework and Yagya Ashram initiatives, the platform delivers low-latency interactive video streaming, automated AST parsing, and collaborative code sandboxes. Status: BETA — running with a limited cohort; throughput and reliability are not yet measured.',
+      'Vartalekh gives independent authors a home: public author pages, categorised articles with rich text, and publisher onboarding. Reader-facing pages are server-rendered for search; authoring is invitation-based and authenticated through Nasven SSO.',
     features: [
-      'Interactive live classroom streaming (target sub-500ms — not yet measured at scale)',
-      'Computational Sanskrit Grammar, AST compilation & Paninian logic engines',
-      'Multi-tenant institution LMS with progress tracking and verifiable credentials',
-      'Integrated real-time coding playgrounds for C++, Rust, Python, and Web development'
+      'Author profiles, categories and long-form articles',
+      'Publisher onboarding with verified accounts',
+      'Live reader updates without page reloads'
     ],
     specs: [
-      { label: 'Latency', value: 'Not measured', status: 'ROADMAP' },
-      { label: 'Active Learners', value: 'Limited cohort', status: 'BETA' },
-      { label: 'Architecture', value: 'Next.js + WebRTC (in repo)', status: 'BETA' },
-      { label: 'Linguistic Engine', value: 'Paninian AST (in development)', status: 'ROADMAP' }
+      { label: 'Deployment', value: 'Cloudflare Workers + own VPS API', status: 'LIVE' },
+      { label: 'Database', value: 'PostgreSQL (Neon)', status: 'LIVE' },
+      { label: 'Auth', value: 'Nasven SSO (OIDC)', status: 'LIVE' }
     ],
-    techStack: ['Next.js', 'WebRTC', 'Edge Workers', 'Tailwind CSS', 'Sanskrit Lexicon AST'],
-    metrics: 'Stream reliability: not yet measured'
+    techStack: ['Next.js', 'Hono', 'PostgreSQL'],
+    metrics: 'Live at vartalekh.in',
+    url: 'https://vartalekh.in'
   },
   {
-    id: 'cloud',
-    title: 'Cloud Infrastructure & Serverless APIs',
-    subtitle: 'Scalable Edge Solutions, Sovereign Runtimes & Distributed State',
-    category: 'cloud',
-    tag: 'Cloud',
-    badgeColor: 'border-cyan-500/40 text-cyan-400 bg-cyan-500/10',
-    claimStatus: 'ROADMAP',
+    id: 'offline',
+    title: 'Nasven Offline Mobile Engine',
+    subtitle: '100% air-gapped Flutter/Dart Jyotish app',
+    category: 'offline',
+    tag: 'Offline Mobile',
+    badgeColor: 'border-sky-500/40 text-sky-400 bg-sky-500/10',
+    claimStatus: 'LIVE',
     description:
-      'Planned distributed serverless runtime. Today the public site and the production core both run on our own sovereign VPS in India (Caddy + PM2) — our own runtime is not built yet.',
+      'The complete Jyotish calculation engine on Android with zero network permission in release builds — local SQLite, encrypted backups, optional delta-sync with your Nasven account.',
     longDescription:
-      'Nasven Cloud is a roadmap, not a running platform. What exists today: one sovereign production VPS in India (Caddy + PM2 + PostgreSQL) serving every public site. There is no edge fleet of ours. Our own scale-to-zero runtime, distributed relational layer and geo-replication are planned.',
+      'Practice anywhere, even fully offline: the same deterministic ephemeris core (pure Dart port) computes kundli, panchang and dasha on-device against local SQLite. No account, no ads, no analytics. Optional encrypted backups and delta-sync with the web platform when a connection is available.',
     features: [
-      'Target sub-8ms cold starts — our own runtime is not built yet (ROADMAP)',
-      'Single PostgreSQL node today; automatic geo-replication is planned (ROADMAP)',
-      'Zero-configuration CI/CD deployments and dynamic routing',
-      'Comprehensive telemetry, security firewalls, and enterprise access policies'
+      'Full chart suite offline — no INTERNET permission in release builds',
+      'Local SQLite client records with AES-256-GCM encrypted backup export',
+      'Optional delta-sync with Nasven account when connectivity returns'
     ],
     specs: [
-      { label: 'Cold Start', value: 'Target < 8ms — not built', status: 'ROADMAP' },
-      { label: 'Hosting', value: 'Our own VPS, India', status: 'LIVE' },
-      { label: 'Throughput', value: 'Not measured', status: 'ROADMAP' },
-      { label: 'Availability', value: 'No SLA measured yet', status: 'ROADMAP' }
+      { label: 'Platform', value: 'Android (Flutter/Dart)', status: 'LIVE' },
+      { label: 'Storage', value: 'Local SQLite, encrypted backups', status: 'LIVE' },
+      { label: 'Network', value: 'None required (air-gapped)', status: 'LIVE' }
     ],
-    techStack: ['Serverless Runtime', 'Distributed SQL', 'Global Object Store', 'TypeScript', 'Edge Gateway'],
-    metrics: 'Availability: no measured SLA yet'
-  },
-  {
-    id: 'social',
-    title: 'Real-Time Communications & Media Automation',
-    subtitle: 'Encrypted Networks, WhatsApp CRM, IVR Calling & Collaboration',
-    category: 'social',
-    tag: 'Communications',
-    badgeColor: 'border-indigo-500/40 text-indigo-400 bg-indigo-500/10',
-    claimStatus: 'BETA',
-    description:
-      'Stateful real-time communication networks featuring distributed state actors, automated CRM pipelines, low-latency audio/video calling, and community collaboration.',
-    longDescription:
-      'Nasven Communications combines high-throughput messaging, automated SIM/IVR calling solutions, and enterprise WhatsApp integration with stateful real-time WebSockets. Built for organizations that require tamper-proof privacy, zero-leak communication channels, and automated customer interaction workflows.',
-    features: [
-      'Persistent WebSocket sync using stateful edge coordination',
-      'Enterprise WhatsApp Business CRM integration and automated event webhooks',
-      'Ultra-fast audio/video calling with WebRTC and intelligent ringing state',
-      'Privacy model designed for zero-leak; end-to-end verification is not implemented yet (ROADMAP)'
-    ],
-    specs: [
-      { label: 'Sync Latency', value: 'Not measured', status: 'ROADMAP' },
-      { label: 'Encryption', value: 'TLS in transit; E2EE not yet built', status: 'BETA' },
-      { label: 'Automation', value: 'CRM webhooks (WhatsApp simulated)', status: 'BETA' },
-      { label: 'Concurrent Conns', value: 'Not measured', status: 'ROADMAP' }
-    ],
-    techStack: ['Stateful Actors', 'WebSockets', 'WebRTC Calls', 'CRM Gateway', 'React 19'],
-    metrics: 'Synchronized state: not yet measured'
-  },
-  {
-    id: 'ai',
-    title: 'AI, Surya Siddhantic SDKs & Autonomous Systems',
-    subtitle: 'Algorithmic Mathematical Engines, Astronomical SDKs & Multi-Agents',
-    category: 'ai',
-    tag: 'AI & SDKs',
-    badgeColor: 'border-purple-500/40 text-purple-400 bg-purple-500/10',
-    claimStatus: 'BETA',
-    description:
-      'Autonomous agentic workflows, contextual reasoning engines, and indigenous mathematical AI SDKs grounded in ancient computational principles.',
-    longDescription:
-      'Pioneering true technological self-reliance, Nasven AI develops specialized algorithmic engines including the Nava-Astro mathematical SDK—calculating complex celestial coordinates using precise Surya Siddhantic mathematical models. Combined with autonomous multi-agent reasoning, it eliminates reliance on restrictive black-box APIs.',
-    features: [
-      'Indigenous mathematical calculation engines and astronomical algorithms',
-      'Multi-agent orchestration runtimes for complex operational workflows',
-      'Secure server-side API proxies with grounded contextual validation',
-      'Digital integrity auditing inspired by ethical anti-fraud governance'
-    ],
-    specs: [
-      { label: 'Algorithm Base', value: 'Lahiri ayanamsa + astronomy engine', status: 'LIVE' },
-      { label: 'Reasoning Runtimes', value: 'Provider models + agent workflows', status: 'BETA' },
-      { label: 'Context Window', value: "Provider limit (Gemini), not ours", status: 'BETA' },
-      { label: 'Compliance', value: 'Zero-retention: not verified', status: 'ROADMAP' }
-    ],
-    techStack: ['Nava-Astro SDK', 'Gemini Models', 'Agent Workflows', 'Vector Embeddings', 'Next.js'],
-    metrics: 'Grounded on computed data, not guesses'
+    techStack: ['Flutter', 'Dart', 'SQLite'],
+    metrics: 'Live on Google Play (NASVEN Jyotish — Offline)',
+    url: 'https://play.google.com/store/apps/details?id=com.nasven.astrology.offline'
   }
 ];

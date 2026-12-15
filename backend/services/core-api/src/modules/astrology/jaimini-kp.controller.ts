@@ -5,38 +5,28 @@
  */
 
 import { Context } from 'hono';
-import { ok, fail, logCalculation, logHistory } from './controller-utils';
+import { runCalculation, STANDARD_OPTIONAL_NUMERIC_FIELDS } from './controller-utils';
 import { calculateJaiminiService, JaiminiInput } from './jaimini.service';
 import { calculateKpService, KpInput } from './kp.service';
 
 export class JaiminiKpController {
   public static async jaimini(c: Context) {
-    try {
-      const body = (await c.req.json()) as JaiminiInput;
-      if (!body.year || !body.month || !body.day) {
-        return fail(c, 'INVALID_INPUT', 'Missing required date parameters (year, month, day).', 400);
-      }
-      const result = calculateJaiminiService(body);
-      logCalculation(c, '/api/v1/astrology/jaimini', body);
-      logHistory('/api/v1/astrology/jaimini', body, result, c);
-      return ok(c, result);
-    } catch (err: any) {
-      return fail(c, 'JAIMINI_CALCULATION_FAILED', err.message, 500);
-    }
+    return runCalculation<JaiminiInput, ReturnType<typeof calculateJaiminiService>>(c, {
+      endpoint: '/api/v1/astrology/jaimini',
+      errorCode: 'JAIMINI_CALCULATION_FAILED',
+      requiredFields: ['year', 'month', 'day'],
+      optionalNumericFields: STANDARD_OPTIONAL_NUMERIC_FIELDS,
+      compute: (body) => calculateJaiminiService(body),
+    });
   }
 
   public static async kp(c: Context) {
-    try {
-      const body = (await c.req.json()) as KpInput;
-      if (!body.year || !body.month || !body.day) {
-        return fail(c, 'INVALID_INPUT', 'Missing required date parameters (year, month, day).', 400);
-      }
-      const result = calculateKpService(body);
-      logCalculation(c, '/api/v1/astrology/kp', body);
-      logHistory('/api/v1/astrology/kp', body, result, c);
-      return ok(c, result);
-    } catch (err: any) {
-      return fail(c, 'KP_CALCULATION_FAILED', err.message, 500);
-    }
+    return runCalculation<KpInput, ReturnType<typeof calculateKpService>>(c, {
+      endpoint: '/api/v1/astrology/kp',
+      errorCode: 'KP_CALCULATION_FAILED',
+      requiredFields: ['year', 'month', 'day'],
+      optionalNumericFields: STANDARD_OPTIONAL_NUMERIC_FIELDS,
+      compute: (body) => calculateKpService(body),
+    });
   }
 }

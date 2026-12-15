@@ -27,6 +27,11 @@ export const metadata: Metadata = {
   },
   description: 'आधुनिक पाठकों के लिए संपादकीय मंच — शिक्षा, तकनीक, समसामयिक विषय और जीवनशैली पर लेख।',
   keywords: ['editorial', 'publishing', 'blog', 'news', 'vartalekh', 'modern reading'],
+  alternates: {
+    types: {
+      'application/rss+xml': '/feed.xml',
+    },
+  },
   other: {
     "google-adsense-account": "ca-pub-8655811378612696"
   }

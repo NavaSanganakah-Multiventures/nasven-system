@@ -11,12 +11,16 @@
 | :-- | :-- | :-- | :-- |
 | Zoho Catalyst AI | `catalyst-zia-v2` | Zoho cloud | `CATALYST_PROJECT_ID`, `CATALYST_AI_TOKEN` |
 | Google Gemini | `gemini-2.5-flash` | Google cloud | `GEMINI_API_KEY` |
-| Cloudflare Workers AI | `@cf/meta/llama-3.1-8b-instruct` | Cloudflare edge | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` |
+| Cloudflare Workers AI | `@cf/openai/gpt-oss-120b` via Responses API (low reasoning; fallbacks: `llama-3.3-70b-instruct-fp8-fast`, `llama-3.1-8b-instruct-fast`); override via `CLOUDFLARE_AI_MODEL` | Cloudflare edge | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` |
 | **Local (ours)** | `qwen2.5:7b-instruct` (configurable) | **Rented GPU node** | `LOCAL_AI_ENABLED`, `LOCAL_AI_BASE_URL` |
 | Deterministic | — | In-process | nothing — always answers |
 
-Chain: `catalyst → gemini → cloudflare → local → deterministic`. A provider that is not
-configured (or not reachable) is **skipped**, so the chain degrades instead of failing.
+Chain: `cloudflare → gemini → local → catalyst → deterministic` (direct-first since
+2026-12-13: Workers AI and Gemini are called over their plain REST APIs —
+`api.cloudflare.com/.../ai/run/...` and `generativelanguage.googleapis.com/...` —
+with no AI-gateway intermediary; Zoho Catalyst is a late fallback only). A provider
+that is not configured (or not reachable) is **skipped**, so the chain degrades
+instead of failing.
 
 The AI Staff policy compiler is cheaper than this table suggests: it tries its own
 deterministic parser first and only calls the orchestrator for sentences it cannot parse.

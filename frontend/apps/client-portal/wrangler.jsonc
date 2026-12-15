@@ -1,0 +1,43 @@
+// Snapshot of what deploy renders: frontend/cloudflare/wrangler.template.jsonc
+// with __APP__ = client-portal and __ROUTES__ from scripts/frontend/hostname-for.sh.
+// CI regenerates this file during deploy, so keep it in sync with the template.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nasven-web-client-portal",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-21",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // workers.dev Preview URL only; production answers on the custom domain.
+  "preview_urls": true,
+
+  // Custom domain, not a route pattern.
+  "routes": [
+    { "pattern": "client.nasven.com", "custom_domain": true }
+  ],
+
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+
+  "observability": {
+    "enabled": true
+  },
+
+  // No secrets here: this app is a frontend and talks to api.nasven.com over
+  // HTTPS. NASVEN_API_ORIGIN also reaches the build (next.config rewrites are
+  // baked in at build time) via .github/workflows/deploy-frontend.yml.
+  "vars": {
+    "NODE_ENV": "production",
+    "NASVEN_API_ORIGIN": "https://api.nasven.com"
+  },
+
+  // Cloudflare Worker Previews never inherit top-level vars.
+  "previews": {
+    "vars": {
+      "NODE_ENV": "production",
+      "NASVEN_API_ORIGIN": "https://api.nasven.com"
+    }
+  }
+}

@@ -41,11 +41,11 @@ export const shipping: LegalDoc = {
       ],
     },
     {
-      heading: { en: '4. Physical media, if ever used', hi: '4. भौतिक मीडिया, यदि कभी उपयोग हो' },
+      heading: { en: '4. Digital delivery only', hi: '4. केवल डिजिटल डिलीवरी' },
       body: [
         {
-          en: 'If a product is ever supplied on physical media, it is sent by registered courier to the address you give us and usually arrives within 7 working days, with a tracking number by email. In that case the media is non-returnable and no refund is given once it has been handed to the courier.',
-          hi: 'यदि कभी कोई उत्पाद भौतिक मीडिया पर दिया जाए, तो वह आपके दिए पते पर पंजीकृत कूरियर से भेजा जाता है और सामान्यतः 7 कार्यदिवसों में पहुँचता है; ट्रैकिंग नंबर ईमेल पर मिलता है। उस स्थिति में मीडिया वापस नहीं लिया जाता और कूरियर को सौंपे जाने के बाद रिफंड नहीं मिलता।',
+          en: 'Every product and service is delivered electronically on this platform. We do not supply goods on physical media, so there is no courier dispatch or shipping charge. If that ever changes, this policy will be updated before any physical media is offered.',
+          hi: 'इस मंच पर प्रत्येक उत्पाद और सेवा इलेक्ट्रॉनिक रूप से दी जाती है। हम भौतिक मीडिया पर सामान आपूर्ति नहीं करते, इसलिए कोई कूरियर प्रेषण या शिपिंग शुल्क नहीं है। यदि भविष्य में ऐसा कभी हो, तो किसी भी भौतिक मीडिया की पेशकश से पहले यह नीति अद्यतन की जाएगी।',
         },
       ],
     },

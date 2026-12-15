@@ -166,6 +166,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
                 className="flex gap-2"
               >
                 <input
+                  aria-label="फ़ोन के अंतिम 4 अंक"
                   type="text"
                   inputMode="numeric"
                   minLength={4}

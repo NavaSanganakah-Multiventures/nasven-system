@@ -4,8 +4,8 @@ import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { 
   BookOpen, 
-  Cloud, 
-  MessageSquare, 
+  Flame, 
+  Newspaper, 
   Cpu, 
   Sparkles, 
   ArrowUpRight, 
@@ -26,7 +26,7 @@ interface EcosystemProps {
 }
 
 export function Ecosystem({ onSelectProject }: EcosystemProps) {
-  const [filter, setFilter] = useState<'all' | 'education' | 'cloud' | 'social' | 'ai'>('all');
+  const [filter, setFilter] = useState<'all' | 'astrology' | 'yagya' | 'publishing' | 'offline'>('all');
 
   const filteredProjects = filter === 'all' 
     ? ECOSYSTEM_PROJECTS 
@@ -34,13 +34,13 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
 
   const getCategoryIcon = (category: string) => {
     switch (category) {
-      case 'education':
-        return <BookOpen className="w-5 h-5 text-emerald-400" />;
-      case 'cloud':
-        return <Cloud className="w-5 h-5 text-cyan-400" />;
-      case 'social':
-        return <MessageSquare className="w-5 h-5 text-indigo-400" />;
-      case 'ai':
+      case 'astrology':
+        return <Sparkles className="w-5 h-5 text-amber-400" />;
+      case 'yagya':
+        return <Flame className="w-5 h-5 text-orange-400" />;
+      case 'publishing':
+        return <Newspaper className="w-5 h-5 text-emerald-400" />;
+      case 'offline':
         return <Cpu className="w-5 h-5 text-purple-400" />;
       default:
         return <Layers className="w-5 h-5 text-cyan-400" />;
@@ -73,18 +73,17 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
           </h2>
 
           <p className="mt-4 text-base sm:text-lg text-slate-300 leading-relaxed font-normal">
-            Four specialized, interconnected pillars powering our next-generation software landscape.
-            From linguistic computing to real-time distributed edge runtimes.
+            Four live products and the computational engines behind them — running on our own infrastructure.
           </p>
 
           {/* Interactive Category Filter Pills */}
           <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
             {[
-              { id: 'all', label: 'All Pillars' },
-              { id: 'education', label: 'Education & Sanskrit' },
-              { id: 'cloud', label: 'Cloud & Serverless' },
-              { id: 'social', label: 'Real-time Social' },
-              { id: 'ai', label: 'AI & Automation' }
+              { id: 'all', label: 'All Products' },
+              { id: 'astrology', label: 'Astrology' },
+              { id: 'yagya', label: 'Yagya Ashram' },
+              { id: 'publishing', label: 'Vartalekh' },
+              { id: 'offline', label: 'Offline Mobile' }
             ].map((tab) => (
               <button
                 key={tab.id}

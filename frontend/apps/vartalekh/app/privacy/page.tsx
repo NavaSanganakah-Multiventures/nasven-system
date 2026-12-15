@@ -43,7 +43,7 @@ export default function PrivacyPage() {
 
           <h2>5. Contact Us</h2>
           <p>
-            If you have any questions about this Privacy Policy, please contact us at privacy@vartalekh.com.
+            If you have any questions about this Privacy Policy, please contact us at privacy@vartalekh.in.
           </p>
         </div>
       </main>

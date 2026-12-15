@@ -68,6 +68,7 @@ export default function BirthDetailsForm({
 
   return (
     <form
+      action="#"
       onSubmit={(e) => {
         e.preventDefault();
         onSubmit(getFormInput());
@@ -76,9 +77,9 @@ export default function BirthDetailsForm({
     >
       {/* City search quick selector */}
       <div>
-        <label className="mb-1 block text-xs text-slate-400">
+        <span className="mb-1 block text-xs text-slate-400">
           जन्म स्थान (नगर चुनें या नीचे अक्षांश/देशांतर सीधे भरें):
-        </label>
+        </span>
         <CitySearchInput onSelect={handleCitySelect} selectedCityName={selectedCity} />
       </div>
 
@@ -88,6 +89,7 @@ export default function BirthDetailsForm({
           <input
             type="number"
             className={inputCls}
+            aria-label="जन्म वर्ष"
             value={year}
             onChange={(e) => setYear(Number(e.target.value))}
             required
@@ -100,6 +102,7 @@ export default function BirthDetailsForm({
             min={1}
             max={12}
             className={inputCls}
+            aria-label="माह (1-12)"
             value={month}
             onChange={(e) => setMonth(Number(e.target.value))}
             required
@@ -112,6 +115,7 @@ export default function BirthDetailsForm({
             min={1}
             max={31}
             className={inputCls}
+            aria-label="दिनांक"
             value={day}
             onChange={(e) => setDay(Number(e.target.value))}
             required
@@ -123,6 +127,7 @@ export default function BirthDetailsForm({
             type="number"
             step={0.5}
             className={inputCls}
+            aria-label="समय क्षेत्र (IST=5.5)"
             value={timezoneOffset}
             onChange={(e) => setTimezoneOffset(Number(e.target.value))}
           />
@@ -134,6 +139,7 @@ export default function BirthDetailsForm({
             min={0}
             max={23}
             className={inputCls}
+            aria-label="घंटा (24h)"
             value={hour}
             onChange={(e) => setHour(Number(e.target.value))}
           />
@@ -145,6 +151,7 @@ export default function BirthDetailsForm({
             min={0}
             max={59}
             className={inputCls}
+            aria-label="मिनट"
             value={minute}
             onChange={(e) => setMinute(Number(e.target.value))}
           />
@@ -155,6 +162,7 @@ export default function BirthDetailsForm({
             type="number"
             step="any"
             className={inputCls}
+            aria-label="अक्षांश (Latitude)"
             value={latitude}
             onChange={(e) => setLatitude(Number(e.target.value))}
             required
@@ -166,6 +174,7 @@ export default function BirthDetailsForm({
             type="number"
             step="any"
             className={inputCls}
+            aria-label="देशांतर (Longitude)"
             value={longitude}
             onChange={(e) => setLongitude(Number(e.target.value))}
             required
@@ -177,6 +186,7 @@ export default function BirthDetailsForm({
       <div className="rounded-lg border border-slate-800 bg-slate-900/40 p-3">
         <button
           type="button"
+          aria-expanded={showAdvancedSettings}
           onClick={() => setShowAdvancedSettings(!showAdvancedSettings)}
           className="flex w-full items-center justify-between text-xs font-medium text-amber-400 hover:text-amber-300"
         >
@@ -187,8 +197,10 @@ export default function BirthDetailsForm({
         {showAdvancedSettings && (
           <div className="mt-3 grid grid-cols-1 gap-3 pt-2 border-t border-slate-800 md:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs text-slate-300 font-medium">अयनांश प्रणाली (Ayanamsha System):</label>
+              <label className="block">
+                <span className="mb-1 block text-xs text-slate-300 font-medium">अयनांश प्रणाली (Ayanamsha System):</span>
               <select
+                aria-label="अयनांश प्रणाली"
                 value={ayanamsa}
                 onChange={(e) => setAyanamsa(e.target.value)}
                 className={inputCls}
@@ -201,11 +213,14 @@ export default function BirthDetailsForm({
                 <option value="SURYA_SIDDHANTA">सूर्य सिद्धांत (Surya Siddhanta)</option>
                 <option value="SAYANA">सायान / वेस्टर्न (Tropical / Zero Ayanamsa)</option>
               </select>
+              </label>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs text-slate-300 font-medium">गणना आधार / दृष्टि बिंदु (Observer Frame):</label>
+              <label className="block">
+                <span className="mb-1 block text-xs text-slate-300 font-medium">गणना आधार / दृष्टि बिंदु (Observer Frame):</span>
               <select
+                aria-label="गणना आधार / दृष्टि बिंदु"
                 value={observerType}
                 onChange={(e) => setObserverType(e.target.value as 'geocentric' | 'topocentric')}
                 className={inputCls}
@@ -213,6 +228,7 @@ export default function BirthDetailsForm({
                 <option value="geocentric">जियोसेंट्रिक (Geocentric - पृथ्वी केंद्र / वैदिक मानक)</option>
                 <option value="topocentric">टोपोसेंट्रिक (Topocentric - जन्म स्थान की सतह / लंबन सहित)</option>
               </select>
+              </label>
             </div>
           </div>
         )}

@@ -66,9 +66,11 @@ export default function ApiKeyCard({
               {visibleKey}
             </code>
             <button
+              type="button"
               onClick={copy}
               className="rounded-lg border border-slate-700 p-2 text-slate-300 hover:border-amber-500 hover:text-amber-300"
               title="कॉपी करें"
+              aria-label="कॉपी करें"
             >
               {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
             </button>

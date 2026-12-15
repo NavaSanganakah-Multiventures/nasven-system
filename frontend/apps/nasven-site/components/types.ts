@@ -5,7 +5,8 @@ export interface EcosystemProject {
   id: string;
   title: string;
   subtitle: string;
-  category: 'education' | 'cloud' | 'social' | 'ai';
+  category: 'astrology' | 'yagya' | 'publishing' | 'offline';
+  url?: string;
   tag: string;
   badgeColor: string;
   claimStatus: ClaimStatus;
@@ -21,7 +22,3 @@ export interface EcosystemProject {
   metrics: string;
 }
 
-export interface NavLink {
-  name: string;
-  href: string;
-}

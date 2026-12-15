@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Shield, ArrowRight, Loader2 } from 'lucide-react';
 import { ADMIN_AUTH_NOTICE_KEY } from '@/lib/use-admin-session';
 import { startAdminOidcLogin } from '@/lib/oidc';

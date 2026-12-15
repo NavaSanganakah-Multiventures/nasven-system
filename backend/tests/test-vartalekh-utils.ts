@@ -33,10 +33,20 @@ import {
   verifyIntegrationKey,
 } from '../services/core-api/src/modules/vartalekh/utils';
 import { buildSettingsPatch, canViewPost } from '../services/core-api/src/modules/vartalekh/access';
-import { buildPostUrl, buildRobotsTxt, buildSitemapXml, escapeXml } from '../services/core-api/src/modules/vartalekh/seo';
+import { buildPostUrl, buildRobotsTxt, buildRssXml, buildSitemapXml, escapeXml } from '../services/core-api/src/modules/vartalekh/seo';
+import { sanitizePlainText, sanitizePostContent } from '../services/core-api/src/modules/vartalekh/sanitize';
+import { reviewContentWithAi } from '../services/core-api/src/modules/vartalekh/ai-review.service';
+import {
+  needsAuthorFix,
+  planReview,
+  REVIEW_THROTTLE_MS,
+  shouldAutoReviewOnCreate,
+  shouldAutoReviewOnUpdate,
+} from '../services/core-api/src/modules/vartalekh/review-policy';
 import { VartalekhSiteService } from '../services/core-api/src/modules/vartalekh/site.service';
 import { VartalekhService } from '../services/core-api/src/modules/vartalekh/service';
 import { PUBLIC_SETTINGS_FIELDS } from '../services/core-api/src/modules/vartalekh/types';
+import { isSafePublicUrl, normalizeSeoScore, normalizeTagNames, validatePostInput } from '../services/core-api/src/modules/vartalekh/validation';
 
 let passed = 0;
 let failed = 0;
@@ -57,7 +67,7 @@ function eq(actual: unknown, expected: unknown, name: string) {
 
 const UUID = '11111111-2222-4333-8444-555555555555';
 
-function run() {
+async function run() {
   console.log('\n=========== VARTALEKH PURE UTILS SUITE ===========\n');
 
   // ---- slugify (source-website rules, unicode-aware) ----
@@ -297,8 +307,8 @@ function run() {
   );
   eq(
     buildPostUrl({ slug: 'hello-world', author_handle: null, category_slug: null }),
-    'https://vartalekh.in/@author/general/hello-world',
-    'postUrl: fallbacks author/general'
+    'https://vartalekh.in/@author/uncategorized/hello-world',
+    'postUrl: fallbacks author/uncategorized'
   );
   const xml = buildSitemapXml(
     [{ slug: 'hello-world', author_handle: 'jai', category_slug: 'gk', updated_at: '2026-01-02T00:00:00.000Z' }],
@@ -307,7 +317,8 @@ function run() {
   );
   assert(xml.includes('<loc>https://vartalekh.in/@jai/gk/hello-world</loc>'), 'sitemap: post URL canonical');
   assert(xml.includes('<loc>https://vartalekh.in/c?c=gk</loc>'), 'sitemap: category URL source shape');
-  assert(xml.includes('<loc>https://vartalekh.in/@jai</loc>'), 'sitemap: author URL by username');
+  assert(xml.includes(`<loc>https://vartalekh.in/author/${UUID}</loc>`), 'sitemap: author URL by id (real /author route)');
+  assert(xml.includes('<loc>https://vartalekh.in/blog</loc>'), 'sitemap: blog archive included');
   assert(xml.includes('2026-01-02T00:00:00.000Z'), 'sitemap: post lastmod from updated_at');
   assert(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'), 'sitemap: xml declaration');
   const robots = buildRobotsTxt();
@@ -323,6 +334,112 @@ function run() {
   eq(VartalekhSiteService.navigationValues({ label: 'X' }), null, 'navigation: missing url rejected');
   eq(VartalekhSiteService.navigationValues({ url: '/x' }), null, 'navigation: missing label rejected');
   eq(VartalekhSiteService.navigationValues({ label: 'X', url: '/x' })?.priority, 0, 'navigation: missing priority defaults 0');
+  eq(VartalekhSiteService.navigationValues({ label: 'X', url: 'javascript:alert(1)' }), null, 'navigation: javascript: URL rejected');
+  eq(VartalekhSiteService.navigationValues({ label: 'X', url: '//evil.example/x' }), null, 'navigation: protocol-relative URL rejected');
+
+  // ---- input validation hardening (P0-5) ----
+  eq(validatePostInput({ title: 'ठीक है', content: '<p>x</p>' }, 'create'), null, 'validate: valid create passes');
+  assert(validatePostInput({ title: 42, content: 'x' } as never, 'create') !== null, 'validate: numeric title rejected');
+  assert(validatePostInput({ title: 'x', content: '   ' }, 'create') !== null, 'validate: blank content rejected');
+  assert(validatePostInput({ title: 'x'.repeat(301), content: 'y' }, 'create') !== null, 'validate: overlong title rejected');
+  assert(validatePostInput({ title: 'ok', content: 'ok', seo_score: 'abc' } as never, 'create') !== null, 'validate: NaN seo_score rejected');
+  assert(validatePostInput({ title: 'ok', content: 'ok', cover_image_url: 'data:text/html;base64,x' }, 'create') !== null, 'validate: data: cover rejected');
+  eq(validatePostInput({ title: '' }, 'update') !== null, true, 'validate: empty title update rejected');
+  eq(normalizeSeoScore(55.9), 55, 'seoScore: truncates to int');
+  eq(normalizeSeoScore(101), 'invalid', 'seoScore: >100 invalid');
+  eq(isSafePublicUrl('https://example.com/a.jpg'), true, 'safeUrl: https ok');
+  eq(isSafePublicUrl('/storage/a.jpg'), true, 'safeUrl: root-relative ok');
+  eq(isSafePublicUrl('javascript:alert(1)'), false, 'safeUrl: javascript rejected');
+
+  // ---- server-side sanitization (P0-2) ----
+  eq(sanitizePostContent('<p>ठीक <strong>है</strong></p><script>alert(1)</script>'), '<p>ठीक <strong>है</strong></p>', 'sanitize: script stripped, allowed tags kept');
+  assert(!sanitizePostContent('<a href="javascript:alert(1)">x</a>').includes('javascript:'), 'sanitize: javascript href dropped');
+  assert(sanitizePostContent('<a href="https://example.com">x</a>').includes('rel="noopener noreferrer"'), 'sanitize: links gain rel noopener');
+  eq(sanitizePlainText('<b>hi</b> <script>x</script>'), 'hi', 'sanitize: plain text strips all tags');
+  eq(sanitizePostContent(42 as never), '', 'sanitize: non-string content -> empty');
+
+  // ---- tags normalization ----
+  eq(JSON.stringify(normalizeTagNames([' Ayurveda ', 'yoga', 'AYURVEDA'])), JSON.stringify(['Ayurveda', 'yoga']), 'tags: trim + slug dedupe');
+  eq(normalizeTagNames('yoga' as never), null, 'tags: non-array rejected');
+  eq(normalizeTagNames(['x'.repeat(61)]), null, 'tags: overlong name rejected');
+  eq(normalizeTagNames(Array.from({ length: 11 }, (_, i) => `t${i}`)), null, 'tags: >10 rejected');
+  assert(validatePostInput({ title: 'ok', content: 'ok', tags: 'yoga' as never }, 'create') !== null, 'validate: bad tags rejected');
+
+  // ---- RSS builder ----
+  const rss = buildRssXml([
+    { slug: 'aayurved-ke-labh', title: 'आयुर्वेद <लाभ>', excerpt: 'पूरा लेख', author_handle: 'jai', category_slug: 'ayurveda', published_at: '2026-01-02T00:00:00.000Z' },
+  ]);
+  assert(rss.includes('<rss version="2.0">'), 'rss: rss 2.0 root');
+  assert(rss.includes('<title>आयुर्वेद &lt;लाभ&gt;</title>'), 'rss: title escaped');
+  assert(rss.includes('<link>https://vartalekh.in/@jai/ayurveda/aayurved-ke-labh</link>'), 'rss: item link canonical');
+  assert(rss.includes('<pubDate>Fri, 02 Jan 2026'), 'rss: pubDate from published_at');
+
+  // ---- scheduled status mapping + preview gate ----
+  eq(resolveCreateStatus('Scheduled', true), 'Scheduled', 'schedule: superadmin may schedule');
+  eq(resolveCreateStatus('Scheduled', false), 'Pending Review', 'schedule: author held for review');
+  eq(resolveUpdateStatus('Scheduled', 'Draft', false), 'Pending Review', 'schedule: author cannot self-schedule');
+  eq(resolveUpdateStatus('Scheduled', 'Published', false), 'Pending Review', 'schedule: author live post stays gated');
+  eq(resolveUpdateStatus('Published', 'Published', false), 'Published', 'schedule: live post status quo kept');
+  eq(resolveUpdateStatus('Needs Clarification', 'Pending Review', false), undefined, 'clarification: author cannot set it (no-op)');
+  eq(resolveUpdateStatus('Needs Clarification', 'Pending Review', true), 'Needs Clarification', 'clarification: superadmin may set it');
+  eq(resolveCreateStatus('Needs Clarification', false), 'Pending Review', 'clarification: author create held at Pending Review');
+  eq(resolveUpdateStatus('Published', 'Needs Clarification', false), 'Pending Review', 'clarification: resubmit maps back to Pending Review for re-review');
+  eq(canViewPost({ status: 'Draft', visibility: 'public', author_id: UUID }, null, true), true, 'preview: valid preview token admits');
+  eq(canViewPost({ status: 'Draft', visibility: 'public', author_id: UUID }, null), false, 'preview: draft hidden without token');
+
+  // ---- AI auto-review fail-safe: no real provider in test env -> always
+  // human queue ("review"), never a silent self-approve.
+  const noProviderReview = await reviewContentWithAi({ kind: 'comment', text: 'बिल्कुल सामान्य टिप्पणी' });
+  eq(noProviderReview.verdict, 'review', 'ai-review: deterministic-only env never self-approves');
+  eq(noProviderReview.reason, 'ai_unavailable', 'ai-review: reason recorded for the audit log');
+
+  // ---- AI auto-review throttle: an in-window request must be deferred
+  // (coalesced), never dropped — dropping left resubmissions unreviewed.
+  eq(planReview(1_000, 0), 'run', 'review-throttle: first request runs immediately');
+  eq(planReview(30_000, 1_000), 'defer', 'review-throttle: burst inside the window is deferred, not dropped');
+  eq(planReview(1_000 + REVIEW_THROTTLE_MS, 1_000), 'run', 'review-throttle: window expiry runs the trailing review');
+
+  // ---- AI review failure routing: an outage is not the author's fault.
+  eq(needsAuthorFix({ verdict: 'review', reason: 'ai_unavailable' }), false, 'ai-review: provider outage keeps the post in the human queue');
+  eq(needsAuthorFix({ verdict: 'review', reason: 'ai_error' }), false, 'ai-review: provider error keeps the post in the human queue');
+  eq(needsAuthorFix({ verdict: 'review', reason: 'ai_unparseable' }), false, 'ai-review: unparseable verdict keeps the post in the human queue');
+  eq(needsAuthorFix({ verdict: 'review', reason: 'spam links found' }), true, 'ai-review: a real content flag goes back to the author');
+  eq(needsAuthorFix({ verdict: 'approve', reason: '' }), false, 'ai-review: approved content needs no author fix');
+
+  // ---- AI queue gate: the REAL frontend payload must reach the AI.
+  // Regression: the gate required status === 'Published', but the write page
+  // submits status 'Pending Review' for every non-admin author, so posts sat
+  // in Pending Review with no AI pass at all.
+  eq(
+    shouldAutoReviewOnCreate(resolveCreateStatus('Pending Review', false), false),
+    true,
+    'ai-review gate: frontend submit (Pending Review) reaches the AI queue'
+  );
+  eq(
+    shouldAutoReviewOnCreate(resolveCreateStatus('Published', false), false),
+    true,
+    'ai-review gate: author publish request (coerced to Pending Review) reaches the AI queue'
+  );
+  eq(
+    shouldAutoReviewOnCreate(resolveCreateStatus('Pending Review', true), true),
+    false,
+    'ai-review gate: superadmin Pending Review stays with the human reviewer'
+  );
+  eq(
+    shouldAutoReviewOnUpdate(resolveUpdateStatus('Pending Review', 'Needs Clarification', false), 'Needs Clarification', false),
+    true,
+    'ai-review gate: resubmission after Needs Clarification reaches the AI queue'
+  );
+  eq(
+    shouldAutoReviewOnUpdate(resolveUpdateStatus('Pending Review', 'Pending Review', false), 'Pending Review', false),
+    true,
+    'ai-review gate: re-submitting a stuck Pending Review post reaches the AI queue'
+  );
+  eq(
+    shouldAutoReviewOnUpdate(resolveUpdateStatus('Published', 'Published', false), 'Published', false),
+    false,
+    'ai-review gate: edits to a live post are not re-queued'
+  );
 
   console.log(`\n=== VARTALEKH PURE UTILS SUITE: ${passed} passed, ${failed} failed ===\n`);
   process.exit(failed > 0 ? 1 : 0);

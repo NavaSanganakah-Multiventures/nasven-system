@@ -170,7 +170,7 @@ export default function ManageAstrologersPage() {
             <div className="flex flex-wrap items-end gap-2">
               <label className="block">
                 <span className="mb-1 block text-[10px] text-slate-400">कमीशन %</span>
-                <input
+                <input aria-label="कमीशन %"
                   type="number"
                   min={0}
                   max={100}

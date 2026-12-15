@@ -1,14 +1,101 @@
+"use client";
+
 // Server-fetched author page (Phase 2): data arrives fully rendered from
 // the route's server component — no second client-side fetch of the same
-// /authors/:id payload the metadata fetch already made.
+// /authors/:id payload the metadata fetch already made. The Follow button
+// needs client interactivity (auth token lives in localStorage), so this
+// presentational component is a client island; the initial follower state
+// comes from props and is refreshed for signed-in viewers on mount.
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import Footer from '@/components/Footer';
+import { useAuth } from '@/components/AuthProvider';
+import { buildLoginUrl, getAuthorDetail, setAuthorFollow } from '@/lib/api-client';
 import { sanitizeHtml } from '@/lib/sanitizeHtml';
 import { articleHref } from '@/lib/utils';
 
+function initialFollowerCount(author: any): number {
+  if (typeof author?.follower_count === 'number') return author.follower_count;
+  if (typeof author?.followers_count === 'number') return author.followers_count;
+  return 0;
+}
+
 export default function AuthorContent({ author, posts }: { author: any; posts: any[] }) {
+  const { user, isLoggedIn, isAuthReady } = useAuth();
+  const authorId = author?.id != null && author.id !== '' ? String(author.id) : author?.username ? String(author.username) : '';
+
+  const [following, setFollowing] = useState(Boolean(author?.following_by_me));
+  const [followerCount, setFollowerCount] = useState<number>(() => initialFollowerCount(author));
+  const [followBusy, setFollowBusy] = useState(false);
+
+  // Sync when navigating between authors with this component instance reused
+  // (React's adjust-state-during-render pattern; the page cannot pass a key).
+  const [prevAuthorId, setPrevAuthorId] = useState(authorId);
+  if (authorId !== prevAuthorId) {
+    setPrevAuthorId(authorId);
+    setFollowing(Boolean(author?.following_by_me));
+    setFollowerCount(initialFollowerCount(author));
+  }
+
+  // The server payload is fetched unauthenticated, so following_by_me is
+  // only meaningful after a signed-in client refetch.
+  useEffect(() => {
+    if (!isAuthReady || !isLoggedIn || !authorId) return;
+    let cancelled = false;
+    getAuthorDetail(authorId)
+      .then(async (res) => {
+        if (cancelled || !res.ok) return;
+        const data: any = await res.json().catch(() => null);
+        const fresh = data?.author || data;
+        if (!fresh || cancelled) return;
+        if (typeof fresh.follower_count === 'number') setFollowerCount(fresh.follower_count);
+        else if (typeof fresh.followers_count === 'number') setFollowerCount(fresh.followers_count);
+        setFollowing(Boolean(fresh.following_by_me));
+      })
+      .catch(() => {
+        /* keep prop-derived state */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthReady, isLoggedIn, authorId]);
+
+  const redirectToLogin = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      window.location.href = buildLoginUrl(`${window.location.pathname}${window.location.search}`);
+    }
+  }, []);
+
+  const handleFollow = async () => {
+    if (!authorId || followBusy) return;
+    if (!isLoggedIn) {
+      redirectToLogin();
+      return;
+    }
+    setFollowBusy(true);
+    try {
+      const res = await setAuthorFollow(authorId, !following);
+      if (res.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      if (!res.ok) return;
+      const data: any = await res.json().catch(() => null);
+      if (typeof data?.following === 'boolean') setFollowing(data.following);
+      else setFollowing((v) => !v);
+      if (typeof data?.follower_count === 'number') setFollowerCount(data.follower_count);
+      else if (typeof data?.followers_count === 'number') setFollowerCount(data.followers_count);
+    } catch {
+      /* keep current state */
+    } finally {
+      setFollowBusy(false);
+    }
+  };
+
   if (!author) return <div className="min-h-screen flex items-center justify-center">Author not found.</div>;
+
+  const isOwnProfile = Boolean(user?.id && authorId && String(user.id) === authorId);
 
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900 font-sans selection:bg-purple-200">
@@ -29,10 +116,33 @@ export default function AuthorContent({ author, posts }: { author: any; posts: a
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="bg-white p-12 border border-gray-100 shadow-sm rounded-3xl mb-16 text-center">
           <div className="w-32 h-32 bg-purple-50 text-purple-700 rounded-full flex items-center justify-center text-6xl font-bold mx-auto mb-6">
-            {author.name.charAt(0).toUpperCase()}
+            {(author.name?.charAt(0) || '?').toUpperCase()}
           </div>
           <h1 className="text-4xl md:text-5xl font-bold text-gray-900 font-space tracking-tight">{author.name}</h1>
-          <p className="text-gray-500 mt-4 font-semibold">Author Profile</p>
+          {author.username && (
+            <p className="text-purple-600 mt-2 font-bold">@{author.username}</p>
+          )}
+          {author.bio ? (
+            <p className="text-gray-500 mt-4 font-medium leading-relaxed max-w-2xl mx-auto">{author.bio}</p>
+          ) : (
+            <p className="text-gray-500 mt-4 font-semibold">Author Profile</p>
+          )}
+          {authorId && !isOwnProfile && (
+            <div className="mt-6 flex flex-col items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleFollow()}
+                disabled={followBusy}
+                aria-pressed={following}
+                className={`px-8 py-3 rounded-full text-sm font-black uppercase tracking-widest transition-all disabled:opacity-60 disabled:cursor-not-allowed ${following ? 'bg-purple-600 text-white hover:bg-purple-700' : 'bg-gray-900 text-white hover:bg-purple-600'}`}
+              >
+                {following ? 'फ़ॉलो कर रहे हैं' : 'फ़ॉलो करें'}
+              </button>
+              <p className="text-sm font-bold text-gray-400">
+                {new Intl.NumberFormat('hi-IN').format(followerCount)} फ़ॉलोअर्स
+              </p>
+            </div>
+          )}
         </div>
 
         <section>
@@ -44,7 +154,7 @@ export default function AuthorContent({ author, posts }: { author: any; posts: a
               <article key={post.id} className="group flex flex-col bg-white rounded-2xl shadow-sm hover:shadow-md transition-shadow border border-gray-100 overflow-hidden">
                 <Link href={articleHref(post)} className="block relative h-56 w-full overflow-hidden bg-gray-100">
                   {post.cover_image_url ? (
-                    <Image src={post.cover_image_url} alt={post.title} fill className="object-cover transition-transform duration-500 group-hover:scale-105" />
+                    <Image src={post.cover_image_url} alt={post.title} fill sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-purple-50 text-purple-300">
                       <span className="font-space font-bold text-6xl opacity-30">{i + 1}</span>

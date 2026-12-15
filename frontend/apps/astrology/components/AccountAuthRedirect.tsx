@@ -33,9 +33,17 @@ export default function AccountAuthRedirect({
     };
   }, [path, withReturnTo]);
 
+  const heading =
+    path === '/login'
+      ? 'लॉगिन कीजिए'
+      : path === '/register'
+        ? 'नया खाता बनाइए'
+        : 'पासवर्ड भूल गए?';
+
   return (
     <main className="mx-auto max-w-md px-4 py-16">
       <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-8 text-center">
+        <h1 className="mb-2 text-base font-semibold text-white">{heading}</h1>
         <p className="text-sm text-slate-300">NASVEN OpenID सेवा पर भेजा जा रहा है…</p>
         <a
           href={href}

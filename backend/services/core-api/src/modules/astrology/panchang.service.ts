@@ -4,8 +4,8 @@
  * Ported from astrology-api reference: functions/api/panchang.js
  */
 
-import { AstroTime, Observer, Equator, Ecliptic, Search, SearchRiseSet, Body } from 'astronomy-engine';
-import { localToUTC, getAyanamsaFromTime, normalizeAngle } from './engine/astro-engine-core';
+import { AstroTime, Observer, Search, SearchRiseSet, Body } from 'astronomy-engine';
+import { localToUTC, getAyanamsaFromTime, getEclipticOfDate, normalizeAngle } from './engine/astro-engine-core';
 
 export interface PanchangInput {
   year: number;
@@ -79,12 +79,12 @@ export function calculatePanchang(input: PanchangInput): PanchangResult {
   const obs = new Observer(latitude, longitude, 0);
 
   const getMoon = (t: AstroTime) => {
-    const eq = Equator(Body.Moon, t, obs, true, true);
-    return normalizeAngle(Ecliptic(eq.vec).elon - getAyanamsaFromTime(t));
+    const ecl = getEclipticOfDate(Body.Moon, t, obs, 'topocentric');
+    return normalizeAngle(ecl.elon - getAyanamsaFromTime(t));
   };
   const getSun = (t: AstroTime) => {
-    const eq = Equator(Body.Sun, t, obs, true, true);
-    return normalizeAngle(Ecliptic(eq.vec).elon - getAyanamsaFromTime(t));
+    const ecl = getEclipticOfDate(Body.Sun, t, obs, 'topocentric');
+    return normalizeAngle(ecl.elon - getAyanamsaFromTime(t));
   };
 
   // Rise / Set times for the local day (sunrise is also the panchang anchor)

@@ -6,7 +6,7 @@ import { DashboardSkeleton } from '@/components/Skeleton';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardSidebar from '@/components/DashboardSidebar';
-import { User, Save, Loader2, Info, Mail, Phone, Shield } from 'lucide-react';
+import { User, Save, Loader2, Info, Mail, Shield } from 'lucide-react';
 
 export default function ProfileSettings() {
   // name/email come from the central account (/api/v1/auth/me, read-only);

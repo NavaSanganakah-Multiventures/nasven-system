@@ -135,7 +135,7 @@ export default function ManageReviewsPage() {
       <div className="flex flex-wrap items-end gap-3">
         <label className="block">
           <span className="mb-1 block text-[11px] text-slate-400">ज्योतिषी</span>
-          <select className={inputCls} value={astrologerId} onChange={(e) => setAstrologerId(e.target.value)}>
+          <select aria-label="ज्योतिषी" className={inputCls} value={astrologerId} onChange={(e) => setAstrologerId(e.target.value)}>
             <option value="">सभी ज्योतिषी</option>
             {astrologers.map((astrologer) => (
               <option key={astrologer.id} value={astrologer.id}>{astrologer.display_name}</option>
@@ -144,7 +144,7 @@ export default function ManageReviewsPage() {
         </label>
         <label className="block">
           <span className="mb-1 block text-[11px] text-slate-400">स्थिति</span>
-          <select className={inputCls} value={published} onChange={(e) => setPublished(e.target.value as PublishedFilter)}>
+          <select aria-label="स्थिति" className={inputCls} value={published} onChange={(e) => setPublished(e.target.value as PublishedFilter)}>
             <option value="ALL">सभी</option>
             <option value="true">प्रकाशित</option>
             <option value="false">छिपी हुई</option>

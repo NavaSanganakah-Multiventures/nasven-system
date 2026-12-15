@@ -50,7 +50,7 @@ REPO="${REPO:-nasven}"
 CORE_SERVICE="${CORE_SERVICE:-nasven-core-api}"
 WORKER_SERVICE="${WORKER_SERVICE:-nasven-heavy-worker}"
 CORE_API_URL="${CORE_API_URL:-}"
-ALLOWED_ORIGINS="${ALLOWED_ORIGINS:-https://dheetantra.nasven.com,https://navasanganakah.com,https://api.nasven.com}"
+ALLOWED_ORIGINS="${ALLOWED_ORIGINS:-https://navasanganakah.com,https://api.nasven.com}"
 
 IMAGE_BASE="${REGION}-docker.pkg.dev/${PROJECT}/${REPO}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

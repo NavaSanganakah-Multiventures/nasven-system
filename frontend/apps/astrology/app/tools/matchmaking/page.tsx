@@ -72,11 +72,11 @@ export default function MatchmakingToolPage() {
       <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
         {/* Boy Profile */}
         <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-          <h3 className="mb-3 text-sm font-semibold text-amber-300">वर (लड़का) का विवरण</h3>
+          <h2 className="mb-3 text-sm font-semibold text-amber-300">वर (लड़का) का विवरण</h2>
           <div className="space-y-3">
             <label className="block">
               <span className="mb-1 block text-xs text-slate-400">जन्म समय (DD/MM/YYYY, HH:MM:SS AM/PM)</span>
-              <input
+              <input aria-label="जन्म समय (DD/MM/YYYY, HH:MM:SS AM/PM)"
                 className={inputCls}
                 value={boyDateIST}
                 onChange={(e) => setBoyDateIST(e.target.value)}
@@ -99,11 +99,11 @@ export default function MatchmakingToolPage() {
 
         {/* Girl Profile */}
         <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-          <h3 className="mb-3 text-sm font-semibold text-amber-300">वधु (लड़की) का विवरण</h3>
+          <h2 className="mb-3 text-sm font-semibold text-amber-300">वधु (लड़की) का विवरण</h2>
           <div className="space-y-3">
             <label className="block">
               <span className="mb-1 block text-xs text-slate-400">जन्म समय (DD/MM/YYYY, HH:MM:SS AM/PM)</span>
-              <input
+              <input aria-label="जन्म समय (DD/MM/YYYY, HH:MM:SS AM/PM)"
                 className={inputCls}
                 value={girlDateIST}
                 onChange={(e) => setGirlDateIST(e.target.value)}
@@ -126,6 +126,7 @@ export default function MatchmakingToolPage() {
       </div>
 
       <button
+        type="button"
         onClick={run}
         disabled={loading}
         className="mb-6 w-full rounded-lg bg-amber-500 py-2.5 text-sm font-semibold text-black hover:bg-amber-400 disabled:opacity-50"
@@ -139,7 +140,7 @@ export default function MatchmakingToolPage() {
         <div className="mb-6 rounded-xl border border-amber-500/30 bg-slate-900/50 p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
             <div>
-              <h3 className="text-lg font-bold text-white">अष्टकूट गुण मिलान</h3>
+              <h2 className="text-lg font-bold text-white">अष्टकूट गुण मिलान</h2>
               <p className="text-xs text-slate-400">
                 वर: {ashtakoot.boyDetails.moonSign} ({ashtakoot.boyDetails.nakshatra} पाद {ashtakoot.boyDetails.pada}) • 
                 वधु: {ashtakoot.girlDetails.moonSign} ({ashtakoot.girlDetails.nakshatra} पाद {ashtakoot.girlDetails.pada})
@@ -196,7 +197,7 @@ export default function MatchmakingToolPage() {
       {synastry && (
         <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
           <div className="mb-3 flex items-center justify-between border-b border-slate-800 pb-2">
-            <h3 className="text-base font-semibold text-white">ग्रह दृष्टि साम्य (Synastry)</h3>
+            <h2 className="text-base font-semibold text-white">ग्रह दृष्टि साम्य (Synastry)</h2>
             <span className="text-xl font-bold text-emerald-400 font-mono">{synastry.percentageScore}% सामंजस्य</span>
           </div>
           {synastry.specialYogas?.length > 0 && (

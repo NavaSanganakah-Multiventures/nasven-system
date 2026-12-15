@@ -47,9 +47,9 @@ Authorization: Bearer <ACCESS_TOKEN>
         "id": "b71a8a80-1a2c-473d-8e4a-9ef5d72f1021",
         "org_id": "00000000-0000-0000-0000-000000000001",
         "invoice_number": "INV-2026-0042",
-        "customer_name": "Dheetantra Enterprise Solutions",
+        "customer_name": "Example Enterprise Solutions",
         "customer_gstin": "23AAMCN2157L1Z5",
-        "customer_email": "billing@dheetantra.com",
+        "customer_email": "billing@example.com",
         "customer_phone": "+919876543210",
         "billing_address": "Indore, Madhya Pradesh, India",
         "due_date": "2026-11-20",
@@ -88,7 +88,7 @@ Authorization: Bearer <ACCESS_TOKEN>
   "data": {
     "id": "b71a8a80-1a2c-473d-8e4a-9ef5d72f1021",
     "invoice_number": "INV-2026-0042",
-    "customer_name": "Dheetantra Enterprise Solutions",
+    "customer_name": "Example Enterprise Solutions",
     "status": "ISSUED"
   }
 }
@@ -102,10 +102,10 @@ Authorization: Bearer <ACCESS_TOKEN>
 **Request Body:**
 ```json
 {
-  "customerName": "Dheetantra Enterprise Solutions",
+  "customerName": "Example Enterprise Solutions",
   "invoiceNumber": "INV-2026-0042",
   "customerGstin": "23AAMCN2157L1Z5",
-  "customerEmail": "billing@dheetantra.com",
+  "customerEmail": "billing@example.com",
   "customerPhone": "+919876543210",
   "billingAddress": "Indore, MP",
   "dueDate": "2026-11-20",
@@ -127,7 +127,7 @@ Authorization: Bearer <ACCESS_TOKEN>
   "data": {
     "id": "b71a8a80-1a2c-473d-8e4a-9ef5d72f1021",
     "invoice_number": "INV-2026-0042",
-    "customer_name": "Dheetantra Enterprise Solutions",
+    "customer_name": "Example Enterprise Solutions",
     "subtotal_amount": 75000.00,
     "tax_amount": 13500.00,
     "status": "ISSUED"
@@ -248,7 +248,7 @@ Authorization: Bearer <ACCESS_TOKEN>
       {
         "id": "e98e4c70-1a2c-473d-8e4a-9ef5d72f2044",
         "invoice_number": "INV-2026-0042",
-        "customer_name": "Dheetantra Enterprise Solutions",
+        "customer_name": "Example Enterprise Solutions",
         "amount": 25000.00,
         "payment_method": "UPI",
         "transaction_reference": "UPI-IND-88492019",

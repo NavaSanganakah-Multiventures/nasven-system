@@ -4,11 +4,9 @@ import { db } from '../../core/db/pool';
 import type {
   PostInput, PostStatus, VartalekhCategoryRow, VartalekhPostRow, VartalekhTokenUser,
 } from './types';
-import { canViewPost } from './access';
 import {
-  clampPagination, decideSuperAdminAccess, deriveAuthorHandle, ensureUniqueSlug,
-  isUuidLike, isValidPostStatus, resolveCreateStatus, resolveUpdateStatus,
-  slugify, toTextField,
+  decideSuperAdminAccess, deriveAuthorHandle, isInvalidUuidError,
+  resolveCreateStatus, resolveUpdateStatus, toTextField,
 } from './utils';
 
 export interface ServiceResult<T> {
@@ -17,10 +15,16 @@ export interface ServiceResult<T> {
   message?: string;
   data?: T;
 }
-
-import { POST_JOIN, POST_LIST_SELECT } from './queries';
-
-export { POST_JOIN, POST_LIST_SELECT };
+import { normalizeSeoScore, normalizeTagNames, validatePostInput } from './validation';
+import { syncPostTags } from './tags.service';
+import { schedulePendingEditAutoReview, schedulePostAutoReview } from './ai-review.service';
+import { shouldAutoReviewOnCreate, shouldAutoReviewOnUpdate } from './review-policy';
+import { uniqueSlug as uniqueSlugFn } from './post-slug';
+import { listDashboardPosts as fetchDashboardPosts } from './dashboard-posts';
+import { resolveCategoryId as resolveCategoryIdFn } from './categories-admin.service';
+import { getPostByIdOrSlug as fetchPostByIdOrSlug, listPublicPosts as fetchListPublicPosts } from './post-read';
+import { sanitizePlainText, sanitizePostContent } from './sanitize';
+import { parseScheduledAt } from './scheduled';
 
 export class VartalekhService {
   static mapPost(row: Record<string, unknown>): VartalekhPostRow {
@@ -63,115 +67,82 @@ export class VartalekhService {
     }
   }
   static async uniqueSlug(base: string, excludeId?: string): Promise<string> {
-    const root = slugify(base);
-    const taken = new Set<string>();
-    let candidate = root;
-    for (let i = 0; i < 60; i++) {
-      const res = await db.query('SELECT id FROM vartalekh_posts WHERE slug = $1', [candidate]);
-      const clash = res.rows.some((r: Record<string, unknown>) => !excludeId || String(r.id) !== excludeId);
-      if (!clash) return candidate;
-      taken.add(candidate);
-      candidate = ensureUniqueSlug(root, taken);
-    }
-    return candidate;
+    return uniqueSlugFn(base, excludeId);
   }
   static async listPublicPosts(filters: {
     categorySlug?: string | null;
+    tagSlug?: string | null;
     search?: string | null;
     pageRaw?: unknown;
     limitRaw?: unknown;
   }): Promise<VartalekhPostRow[]> {
-    const { limit, offset } = clampPagination(filters.pageRaw, filters.limitRaw);
-    const params: unknown[] = [];
-    let where = "p.status = 'Published' AND p.visibility = 'public'";
-    if (filters.categorySlug) {
-      params.push(filters.categorySlug);
-      where += ` AND c.slug = $${params.length}`;
-    }
-    if (filters.search) {
-      // Title search stays (ILIKE on the indexed status range is cheap at
-      // blog scale); body search moves to the trigram index (migration
-      // 0075) wrapped as `(p.content LIKE $n ESCAPE '\' OR vec @@
-      // plainto_tsquery)` so a plain substring still matches. The mock DB
-      // cannot evaluate either side, so tests assert shape only here.
-      params.push(`%${filters.search}%`);
-      where += ` AND (p.title ILIKE $${params.length} OR p.content LIKE $${params.length} ESCAPE '\\' OR p.search_vec @@ plainto_tsquery('simple', $${params.length}))`;
-    }
-    params.push(limit, offset);
-    const sql =
-      `SELECT ${POST_LIST_SELECT} WHERE ${where} ` +
-      `ORDER BY p.published_at DESC NULLS LAST, p.updated_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`;
-    const res = await db.query(sql, params);
-    // JS guard as safety net (SQL above is primary on PostgreSQL): a private
-    // post must never reach the public list even if a query changes later.
-    return res.rows
-      .filter((r) => (r as Record<string, unknown>).visibility !== 'private')
-      .map((r) => VartalekhService.mapPost(r as Record<string, unknown>));
+    return fetchListPublicPosts(filters);
   }
-
-  private static async fetchPostBy(column: 'id' | 'slug', key: string): Promise<VartalekhPostRow | null> {
-    // Two-step detail fetch (Phase 1 perf): a slug almost always misses the
-    // UUID probe, so resolve the id with the cheap indexed lookup first and
-    // only then pull the full joined row once — no wasted full-row join on
-    // the miss path, and the visible row is fetched exactly once.
-    const probe = await db.query(`SELECT id FROM vartalekh_posts WHERE ${column} = $1`, [key]);
-    const id = probe.rows.length ? String((probe.rows[0] as Record<string, unknown>).id) : null;
-    if (!id) return null;
-    const res = await db.query(`SELECT ${POST_JOIN} WHERE p.id = $1`, [id]);
-    return res.rows.length ? VartalekhService.mapPost(res.rows[0] as Record<string, unknown>) : null;
-  }
-
-  /** Public detail: Published+public for everyone; anything else only owner/superadmin preview (canViewPost). */
   static async getPostByIdOrSlug(
     key: string,
-    viewer: { userId: string; isSuperAdminVerified: boolean } | null
+    viewer: { userId: string; isSuperAdminVerified: boolean } | null,
+    previewToken?: string | null
   ): Promise<VartalekhPostRow | null> {
-    let row: VartalekhPostRow | null = null;
-    if (isUuidLike(key)) row = await VartalekhService.fetchPostBy('id', key);
-    if (!row) row = await VartalekhService.fetchPostBy('slug', key);
-    if (!row) return null;
-    return canViewPost(row, viewer) ? row : null;
+    return fetchPostByIdOrSlug(key, viewer, previewToken);
   }
   static async getPostAuthorAndStatus(id: string): Promise<{ author_id: string; status: PostStatus } | null> {
-    const res = await db.query('SELECT author_id, status FROM vartalekh_posts WHERE id = $1', [id]);
-    return res.rows.length ? (res.rows[0] as { author_id: string; status: PostStatus }) : null;
+    try {
+      const res = await db.query('SELECT author_id, status FROM vartalekh_posts WHERE id = $1', [id]);
+      return res.rows.length ? (res.rows[0] as { author_id: string; status: PostStatus }) : null;
+    } catch (err) { if (isInvalidUuidError(err)) return null; throw err; }
   }
   static async resolveCategoryId(
     input: Pick<PostInput, 'category_id' | 'category_slug'>
   ): Promise<{ categoryId: string | null } | { error: string }> {
-    if (input.category_id) {
-      if (!isUuidLike(input.category_id)) return { error: 'Invalid category_id' };
-      const res = await db.query('SELECT id FROM vartalekh_categories WHERE id = $1', [input.category_id]);
-      if (!res.rows.length) return { error: 'Category not found' };
-      return { categoryId: input.category_id };
-    }
-    if (input.category_slug) {
-      const res = await db.query('SELECT id FROM vartalekh_categories WHERE slug = $1', [slugify(input.category_slug)]);
-      return { categoryId: res.rows.length ? String(res.rows[0].id) : null };
-    }
-    return { categoryId: null };
+    return resolveCategoryIdFn(input);
   }
   static async createPost(authorId: string, input: PostInput, isSuperAdmin: boolean): Promise<ServiceResult<VartalekhPostRow>> {
+    const invalid = validatePostInput(input, 'create');
+    if (invalid) return { ok: false, status: 400, message: invalid };
     const cat = await VartalekhService.resolveCategoryId(input);
     if ('error' in cat) return { ok: false, status: 400, message: cat.error };
     const status = resolveCreateStatus(input.status, isSuperAdmin);
-    const slug = await VartalekhService.uniqueSlug(input.slug || input.title || 'post');
-    const res = await db.query(
-      `INSERT INTO vartalekh_posts (author_id, category_id, title, slug, content, excerpt,
-         cover_image_url, status, visibility, published_at, seo_score, meta_data, faqs)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
-      [
-        authorId, cat.categoryId, input.title, slug, input.content || '',
-        input.excerpt ?? null, input.cover_image_url || null, status,
-        input.visibility === 'private' ? 'private' : 'public',
-        status === 'Published' ? new Date() : null,
-        input.seo_score === undefined || input.seo_score === null ? null : Number(input.seo_score),
-        toTextField(input.meta_data), toTextField(input.faqs),
-      ]
-    );
-    return { ok: true, data: res.rows[0] as VartalekhPostRow };
+    const scheduledAt = parseScheduledAt(input.scheduled_at);
+    if (status === 'Scheduled' && (!scheduledAt || scheduledAt <= new Date())) return { ok: false, status: 400, message: 'scheduled_at must be a future datetime for Scheduled posts' };
+    let slug = await VartalekhService.uniqueSlug(input.slug || input.title || 'post');
+    const params: unknown[] = [
+      authorId, cat.categoryId, input.title, slug, sanitizePostContent(input.content || ''),
+      input.excerpt == null ? null : sanitizePlainText(input.excerpt), input.cover_image_url || null, status,
+      input.visibility === 'private' ? 'private' : 'public',
+      status === 'Published' ? new Date() : null,
+      normalizeSeoScore(input.seo_score),
+      toTextField(input.meta_data), toTextField(input.faqs),
+      // Only a Scheduled post carries a schedule (a held review must not).
+      status === 'Scheduled' ? scheduledAt : null,
+    ];
+    // Tag sync runs AFTER the loop so a sync failure can never re-insert.
+    let created: VartalekhPostRow | null = null;
+    for (let attempt = 0; attempt < 5 && !created; attempt++) {
+      try {
+        const res = await db.query(
+          `INSERT INTO vartalekh_posts (author_id, category_id, title, slug, content, excerpt,
+             cover_image_url, status, visibility, published_at, seo_score, meta_data, faqs, scheduled_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *`,
+          params
+        );
+        created = res.rows[0] as VartalekhPostRow;
+      } catch (err) {
+        if ((err as { code?: string })?.code !== '23505' || attempt === 4) throw err;
+        slug = `${slug}-${attempt + 2}`;
+        params[3] = slug;
+      }
+    }
+    if (!created) return { ok: false, status: 500, message: 'Could not create post' };
+    if (input.tags !== undefined) created.tags = await syncPostTags(String(created.id), normalizeTagNames(input.tags) ?? []);
+    // Every author submission that lands in review enters the AI queue.
+    if (shouldAutoReviewOnCreate(status, isSuperAdmin)) {
+      schedulePostAutoReview(String(created.id), String(created.title ?? ''), String(created.content ?? ''));
+    }
+    return { ok: true, data: created };
   }
-  static async updatePost(id: string, input: PostInput, current: { status: PostStatus }, isSuperAdmin: boolean): Promise<ServiceResult<VartalekhPostRow>> {
+  static async updatePost(id: string, input: PostInput, current: { status: PostStatus }, isSuperAdmin: boolean, actorId?: string | null): Promise<ServiceResult<VartalekhPostRow>> {
+    const invalid = validatePostInput(input, 'update');
+    if (invalid) return { ok: false, status: 400, message: invalid };
     const sets: string[] = [];
     const params: unknown[] = [];
     const push = (col: string, val: unknown) => {
@@ -183,62 +154,90 @@ export class VartalekhService {
     }
     const nextStatus = resolveUpdateStatus(input.status, current.status, isSuperAdmin);
     if (nextStatus === null) return { ok: false, status: 400, message: 'Invalid status value' };
+    const touchesContent = input.title !== undefined || input.content !== undefined || input.excerpt !== undefined || input.cover_image_url !== undefined || input.slug !== undefined || input.tags !== undefined;
+    if (current.status === 'Published' && !isSuperAdmin && touchesContent && (nextStatus === undefined || nextStatus === 'Published')) {
+      const liveRes = await db.query('SELECT title, content, excerpt, cover_image_url, slug FROM vartalekh_posts WHERE id = $1', [id]);
+      const live = liveRes.rows[0] as Record<string, unknown>;
+      const mergedSlug = input.slug !== undefined ? await VartalekhService.uniqueSlug(input.slug, id) : String(live.slug ?? '');
+      const capRes = await db.query(
+        `INSERT INTO vartalekh_post_pending_versions (post_id, title, content, excerpt, cover_image_url, slug, tags, edited_by, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP)
+         ON CONFLICT (post_id) DO UPDATE SET title = EXCLUDED.title, content = EXCLUDED.content,
+           excerpt = EXCLUDED.excerpt, cover_image_url = EXCLUDED.cover_image_url, slug = EXCLUDED.slug,
+           tags = EXCLUDED.tags, ai_review_verdict = NULL, ai_review_reason = NULL,
+           edited_by = EXCLUDED.edited_by, updated_at = CURRENT_TIMESTAMP
+         RETURNING updated_at`,
+        [
+          id,
+          input.title ?? live.title,
+          sanitizePostContent(input.content ?? String(live.content ?? '')),
+          input.excerpt !== undefined ? (input.excerpt === null ? null : sanitizePlainText(input.excerpt)) : (live.excerpt ?? null),
+          input.cover_image_url !== undefined ? input.cover_image_url : (live.cover_image_url ?? null),
+          mergedSlug,
+          input.tags !== undefined ? JSON.stringify(normalizeTagNames(input.tags) ?? []) : null,
+          actorId ?? null,
+        ]
+      );
+      schedulePendingEditAutoReview(id, capRes.rows[0]?.updated_at);
+      return { ok: true, data: undefined };
+    }
     if (input.title !== undefined) push('title', input.title);
     if (input.slug !== undefined) push('slug', await VartalekhService.uniqueSlug(input.slug, id));
-    if (input.content !== undefined) push('content', input.content);
-    if (input.excerpt !== undefined) push('excerpt', input.excerpt);
+    if (input.content !== undefined) push('content', sanitizePostContent(input.content));
+    if (input.excerpt !== undefined) push('excerpt', input.excerpt === null ? null : sanitizePlainText(input.excerpt));
     if (input.cover_image_url !== undefined) push('cover_image_url', input.cover_image_url);
     if (input.category_id !== undefined || input.category_slug !== undefined) {
       const cat = await VartalekhService.resolveCategoryId(input);
       if ('error' in cat) return { ok: false, status: 400, message: cat.error };
       push('category_id', cat.categoryId);
     }
-    if (input.seo_score !== undefined) push('seo_score', input.seo_score === null ? null : Number(input.seo_score));
+    if (input.seo_score !== undefined) push('seo_score', normalizeSeoScore(input.seo_score));
     if (input.meta_data !== undefined) push('meta_data', toTextField(input.meta_data));
     if (input.faqs !== undefined) push('faqs', toTextField(input.faqs));
     if (input.visibility !== undefined) push('visibility', input.visibility);
+    if (nextStatus === 'Scheduled') {
+      const when = parseScheduledAt(input.scheduled_at);
+      if (!when || when <= new Date()) return { ok: false, status: 400, message: 'scheduled_at must be a future datetime for Scheduled posts' };
+      push('scheduled_at', when);
+    } else if (input.scheduled_at !== undefined || current.status === 'Scheduled') {
+      // Not Scheduled = no schedule: a leftover future time would block AI approval.
+      push('scheduled_at', null);
+    }
     if (nextStatus !== undefined) {
       push('status', nextStatus);
       if (nextStatus === 'Published' && current.status !== 'Published') {
         sets.push('published_at = CURRENT_TIMESTAMP');
       }
+      if (current.status === 'Needs Clarification' && nextStatus === 'Pending Review') { push('ai_review_verdict', 'pending'); push('ai_review_reason', null); }
     }
     if (!sets.length) return { ok: true, data: undefined };
     sets.push('updated_at = CURRENT_TIMESTAMP');
     params.push(id);
-    const res = await db.query(
-      `UPDATE vartalekh_posts SET ${sets.join(', ')} WHERE id = $${params.length} RETURNING *`,
-      params
-    );
-    return { ok: true, data: res.rows[0] as VartalekhPostRow };
+    try {
+      const res = await db.query(
+        `UPDATE vartalekh_posts SET ${sets.join(', ')} WHERE id = $${params.length} RETURNING *`,
+        params
+      );
+      if (current.status === 'Published' && nextStatus !== undefined && nextStatus !== 'Published') {
+        await db.query('DELETE FROM vartalekh_post_pending_versions WHERE post_id = $1', [id]);
+      }
+      const updated = res.rows[0] as VartalekhPostRow;
+      if (input.tags !== undefined) updated.tags = await syncPostTags(String(updated.id), normalizeTagNames(input.tags) ?? []);
+      if (shouldAutoReviewOnUpdate(nextStatus, current.status, isSuperAdmin)) schedulePostAutoReview(id, String(updated.title ?? ''), String(updated.content ?? ''));
+      return { ok: true, data: updated };
+    } catch (err) {
+      // Slug race on update (P0-3): 23505 -> honest 409, not 500.
+      if ((err as { code?: string })?.code === '23505') return { ok: false, status: 409, message: 'Slug already in use' };
+      throw err;
+    }
   }
   static async deletePost(id: string): Promise<boolean> {
     const res = await db.query('DELETE FROM vartalekh_posts WHERE id = $1 RETURNING id', [id]);
     return res.rows.length > 0;
   }
-  static async listDashboardPosts(opts: { userId: string; isAdmin: boolean; status?: string | null; q?: string | null }): Promise<VartalekhPostRow[]> {
-    const params: unknown[] = [];
-    let where = '1 = 1';
-    if (!opts.isAdmin) {
-      params.push(opts.userId);
-      where += ` AND p.author_id = $${params.length}`;
-    }
-    if (opts.status) {
-      if (!isValidPostStatus(opts.status)) throw new Error('INVALID_STATUS_FILTER');
-      params.push(opts.status);
-      where += ` AND p.status = $${params.length}`;
-    }
-    if (opts.q) {
-      params.push(`%${opts.q}%`);
-      where += ` AND (p.title ILIKE $${params.length} OR p.content ILIKE $${params.length})`;
-    }
-    // Dashboard rows only render status/title/cover/date chips — the slim
-    // list select (no content/meta blobs) is enough and far cheaper.
-    const res = await db.query(
-      `SELECT ${POST_LIST_SELECT} WHERE ${where} ORDER BY COALESCE(p.published_at, p.updated_at) DESC`,
-      params
-    );
-    return res.rows.map((r) => VartalekhService.mapPost(r as Record<string, unknown>));
+  // Body in dashboard-posts.ts (Rule 12 split); delegate keeps the surface.
+  static async listDashboardPosts(opts: { userId: string; isAdmin: boolean; status?: string | null; q?: string | null; limit?: number; offset?: number }): Promise<VartalekhPostRow[]> {
+    return fetchDashboardPosts(opts);
   }
   static async listCategories(): Promise<VartalekhCategoryRow[]> {
     const res = await db.query('SELECT * FROM vartalekh_categories ORDER BY name ASC');

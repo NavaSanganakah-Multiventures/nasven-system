@@ -16,8 +16,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata({
     title: 'NASVEN Jyotish — वैदिक ज्योतिष एवं काल-विधान गणना मंच',
     description: tithi
-      ? `${hindiDate} (${weekdayHindi}): आज ${tithi} तिथि और ${nakshatra} नक्षत्र। आज का पंचांग, चौघड़िया, राहुकाल, जन्म कुंडली, षोडशवर्ग, विम्शोत्तरी दशा व गुण मिलान की शुद्ध वैदिक गणना।`
-      : `${hindiDate} (${weekdayHindi}) आज का पंचांग, चौघड़िया, जन्म कुंडली, षोडशवर्ग, अष्टकवर्ग, विम्शोत्तरी दशा व गुण मिलान का स्वदेशी वैदिक गणना मंच।`,
+      ? `${hindiDate} (${weekdayHindi}): आज ${tithi} तिथि, ${nakshatra} नक्षत्र। पंचांग, चौघड़िया, जन्म कुंडली व दशा की शुद्ध वैदिक गणना।`
+      : `${hindiDate} (${weekdayHindi}) आज का पंचांग, जन्म कुंडली व दशा गणना का स्वदेशी वैदिक मंच।`,
     path: '/',
     absoluteTitle: true,
   });

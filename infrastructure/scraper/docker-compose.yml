@@ -1,0 +1,57 @@
+# Client-website scraper (Crawl4AI) — general-purpose, not limited to our sites.
+#
+# Purpose: for client website design/development work, scrape ANY website
+# (client site, reference site) into markdown + links + media + screenshots
+# through the built-in web playground/API. See README.md in this folder.
+#
+# Sizing for the shared 6GB RAM / 2 CPU VPS (production API + PostgreSQL +
+# Caddy already resident, ~1.5GB): official Crawl4AI docs require >= 4GB RAM
+# available for the container. We cap this service at 3G RAM / 1.5 CPU so a
+# crawl spike can never starve or OOM-kill the production stack. On a
+# dedicated 6GB box (no production stack) raise mem_limit to 4g.
+#
+# Security: bound to VPS loopback ONLY (127.0.0.1). Never publish this port
+# publicly — reach it over an SSH tunnel or an authenticated Caddy route.
+# The API token is mandatory (server is secure-by-default since 0.9.0:
+# without it the server binds container-loopback and is unreachable).
+#
+# SSRF egress control (second line behind the API's normalizePublicHttpUrl
+# literal-host guard): Crawl4AI resolves DNS and follows redirects, so a
+# public hostname can still land on loopback/internal ranges (DNS rebinding,
+# redirect to 169.254.169.254). Enforce an outbound firewall here, e.g. a
+# DOCKER-USER iptables chain that REJECTs this container's traffic to
+# 127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16
+# and 100.64.0.0/10. A resolved-IP check with DNS pinning would be better
+# than a firewall but must live in the fetch layer (Crawl4AI), not the API.
+
+services:
+  crawl4ai:
+    image: unclecode/crawl4ai:0.9.6
+    container_name: nasven-crawl4ai
+    restart: unless-stopped
+    shm_size: 1gb
+    mem_limit: 3g
+    memswap_limit: 3g
+    cpus: "1.5"
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:11235:11235"
+    environment:
+      # Fail fast at `docker compose up` when the token is missing.
+      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:?set CRAWL4AI_API_TOKEN in .env (openssl rand -hex 32)}
+      # Deep crawling (follow links across a whole client site) is opt-in
+      # server-side; enable only while doing a full-site client crawl.
+      CRAWL4AI_ALLOW_DEEP_CRAWL: ${CRAWL4AI_ALLOW_DEEP_CRAWL:-false}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11235/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s

@@ -36,12 +36,14 @@ const DOB = {
   longitude: 77.209,
 };
 
-async function post(path: string, headers: Record<string, string> = {}) {
+const TRUSTED_PEER = { incoming: { socket: { remoteAddress: '127.0.0.1' } } };
+
+async function post(path: string, headers: Record<string, string> = {}, peer?: typeof TRUSTED_PEER) {
   const res = await app.request(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(DOB),
-  });
+  }, peer);
   const json = await res.json().catch(() => null);
   return { res, json };
 }
@@ -86,7 +88,7 @@ async function main() {
         ['/api/v1/public/astrology/astro', '{}', '{}', ip]
       );
     }
-    const limited = await post('/api/v1/public/astrology/astro', { 'x-forwarded-for': ip });
+    const limited = await post('/api/v1/public/astrology/astro', { 'x-forwarded-for': ip }, TRUSTED_PEER);
     assert(limited.res.status === 429, 'public limit returns 429 after 50 requests', String(limited.res.status));
     assert(
       limited.json?.error?.code === 'GUEST_LIMIT_REACHED',

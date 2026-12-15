@@ -13,6 +13,7 @@ import {
   getAyanamsaFromTime,
   getAyanamsaInfo,
   getBodyEcliptic,
+  getEclipticOfDate,
   normalizeAyanamsaKey,
   normalizeCalculationFrame,
 } from './ayanamsa-logic';
@@ -21,6 +22,7 @@ export {
   getAyanamsaFromTime,
   getAyanamsaInfo,
   getBodyEcliptic,
+  getEclipticOfDate,
   normalizeAyanamsaKey,
   normalizeCalculationFrame,
 };
@@ -105,8 +107,7 @@ export function getTopocentricSiderealLongitude(
   observer: Astronomy.Observer
 ): number {
   const time = new Astronomy.AstroTime(date);
-  const equ = Astronomy.Equator(body, time, observer, true, true);
-  const ecl = Astronomy.Ecliptic(equ.vec);
+  const ecl = getEclipticOfDate(body, time, observer, 'topocentric');
   const ayanamsa = getLahiriAyanamsa(date);
   return normalizeAngle(ecl.elon - ayanamsa);
 }
@@ -184,7 +185,7 @@ export function funnelSearch(
   let targetCrossed = false;
 
   let daysSearched = 0;
-  while (!targetCrossed && daysSearched <= maxDaysToSearch) {
+  while (!targetCrossed && daysSearched < maxDaysToSearch) {
     previousDate = new Date(currentDate.getTime());
     currentDate.setUTCDate(currentDate.getUTCDate() + 1);
     if (checkConditionFn(currentDate, previousDate)) {
@@ -197,7 +198,9 @@ export function funnelSearch(
 
   currentDate = new Date(previousDate.getTime());
   targetCrossed = false;
-  for (let i = 0; i <= 24; i++) {
+  // Exactly 24 one-hour steps stay inside the day bracket found above. A
+  // 25th step would search outside it and can return a time in the next day.
+  for (let i = 0; i < 24; i++) {
     previousDate = new Date(currentDate.getTime());
     currentDate.setUTCHours(currentDate.getUTCHours() + 1);
     if (checkConditionFn(currentDate, previousDate)) {
@@ -208,7 +211,8 @@ export function funnelSearch(
 
   currentDate = new Date(previousDate.getTime());
   targetCrossed = false;
-  for (let i = 0; i <= 60; i++) {
+  // Exactly 60 one-minute steps stay inside the hour bracket.
+  for (let i = 0; i < 60; i++) {
     previousDate = new Date(currentDate.getTime());
     currentDate.setUTCMinutes(currentDate.getUTCMinutes() + 1);
     if (checkConditionFn(currentDate, previousDate)) {
@@ -219,7 +223,8 @@ export function funnelSearch(
 
   currentDate = new Date(previousDate.getTime());
   targetCrossed = false;
-  for (let i = 0; i <= 60; i++) {
+  // Exactly 60 one-second steps stay inside the minute bracket.
+  for (let i = 0; i < 60; i++) {
     previousDate = new Date(currentDate.getTime());
     currentDate.setUTCSeconds(currentDate.getUTCSeconds() + 1);
     if (checkConditionFn(currentDate, previousDate)) {

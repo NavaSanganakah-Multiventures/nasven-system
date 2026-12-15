@@ -15,25 +15,24 @@ export async function generateMetadata(
   const baseUrl = SITE_URL;
 
   const title = params.lang === 'hi'
-    ? 'नवसंगणकः मल्टीवेंचर्स | आईटी सेवाएं और उत्पाद विकास'
-    : 'NavaSanganakah Multiventures | Product Development Company';
+    ? 'नवसंगणकः मल्टीवेंचर्स | संप्रभु गणनात्मक बुद्धिमत्ता'
+    : 'NavaSanganakah Multiventures | Sovereign Intelligence';
 
   const description = params.lang === 'hi'
-    ? 'DPIIT मान्यता प्राप्त स्टार्टअप (स्टार्टअप इंडिया) — सॉफ्टवेयर विकास, एआई और मशीन लर्निंग, वेब-मोबाइल ऐप्स और क्लाउड इंफ्रास्ट्रक्चर सेवाएं।'
-    : 'DPIIT-recognized startup (Startup India) delivering software development, AI & machine learning, web and mobile apps, and cloud infrastructure across India.';
+    ? 'DPIIT मान्यता प्राप्त डीप-टेक स्टार्टअप — शून्य-भ्रम निर्धारणात्मक पार्सर और संप्रभु एआई अवसंरचना।'
+    : 'DPIIT-recognized deep-tech startup building zero-hallucination deterministic parsers and sovereign AI infrastructure.';
 
   return {
     title,
     description,
     keywords: [
-      'IT services',
-      'software development',
-      'product development',
-      'AI',
-      'machine learning',
-      'cloud hosting',
-      'web development',
-      'mobile apps',
+      'deterministic AI',
+      'Vedic computation',
+      'Paninian parser',
+      'Nava Sanskritam',
+      'ephemeris engine',
+      'sovereign AI infrastructure',
+      'Indian Knowledge Systems',
       'Startup India',
       'DPIIT',
       'Navasanganakah',
@@ -64,7 +63,7 @@ export async function generateMetadata(
           url: OG_IMAGE,
           width: 1200,
           height: 630,
-          alt: 'NavaSanganakah Multiventures — Product Development Company',
+          alt: 'NavaSanganakah Multiventures — Sovereign Computational Intelligence & IKS',
         },
       ],
     },
@@ -118,7 +117,7 @@ export default async function RootLayout(
               url: SITE_URL,
               email: "info@navasanganakah.com",
               telephone: "+91-9669509950",
-              description: "DPIIT-recognized product development company. We build, run and host our own software products — Nasven Astrology, Yagya Ashram and the Vedic OS platform — and also take on custom engineering for clients.",
+              description: "DPIIT-recognized deep-tech startup building sovereign computational intelligence — deterministic Vedic computation, Paninian parsers and production products (Nasven Astrology, Yagya Ashram, Vartalekh) on our own infrastructure.",
               award: "DPIIT Startup India Recognition — Certificate No. DIPP291795 (issued 03-11-2026, valid up to 15-10-2036)",
               address: {
                 "@type": "PostalAddress",
@@ -130,7 +129,6 @@ export default async function RootLayout(
               },
               contactPoint: [
                 { "@type": "ContactPoint", telephone: "+91-9669509950", contactType: "customer service", areaServed: "IN", availableLanguage: ["en", "hi"] },
-                { "@type": "ContactPoint", telephone: "+1-202-221-3132", contactType: "customer service", areaServed: "US", availableLanguage: ["en"] },
               ],
               openingHoursSpecification: {
                 "@type": "OpeningHoursSpecification",
@@ -143,7 +141,6 @@ export default async function RootLayout(
                 "https://instagram.com/navasanganakah",
                 "https://facebook.com/navasanganakah",
                 "https://github.com/NavaSanganakah-Multiventures",
-                "https://sanskritam.navasanganakah.com",
               ],
               founder: {
                 "@type": "Person",
@@ -151,13 +148,10 @@ export default async function RootLayout(
                 name: "Acharya Pandit Dheerendra Tripathi",
                 jobTitle: "Founder",
                 url: "https://www.acharypdt.com/",
-                birthDate: "2005-12-31",
                 sameAs: [
                   "https://twitter.com/acharypdt",
                   "https://instagram.com/acharypdt",
                   "https://facebook.com/acharypdt",
-                  "https://www.google.com/search?kgmid=/g/11v1b2r1d6&hl=en-IN&q=Acharya+Pandit+Dheerendra+Tripathi",
-                  "https://www.google.com/search?kgmid=/g/11qpxllj79&hl=en-IN&q=Acharya+Pandit+Dheerendra+Tripathi",
                 ],
                 knowsAbout: ["Sanskrit Programming", "Nava Engine", "Software Engineering", "Artificial Intelligence"],
               },

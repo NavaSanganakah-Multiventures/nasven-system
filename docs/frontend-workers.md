@@ -55,7 +55,7 @@ pnpm was removed in PR-29, for two concrete reasons:
 |---|---|---|
 | nasven-site | `nasven-web-nasven-site` | **LIVE** (OpenNext Worker) |
 | navasanganakah-site | `nasven-web-navasanganakah-site` | **LIVE** (OpenNext Worker, apex + www) |
-| account, astrology, admin, yagya-ashram | `nasven-web-<app>` | **LIVE** (OpenNext Workers) |
+| account, astrology, admin, yagya-ashram, client-portal | `nasven-web-<app>` | **LIVE** (OpenNext Workers; client-portal = client.nasven.com) |
 | acharypdt-site | `nasven-web-acharypdt-site` | **LIVE** (static-assets Worker) |
 
 ## Two things the sandbox cannot do
@@ -85,10 +85,17 @@ array):
 
 | App | Hostname(s) |
 |---|---|
-| `nasven-site` | `nasven.com` |
-| `navasanganakah-site` | `navasanganakah.com` |
+| `nasven-site` | `www.nasven.com` |
+| `navasanganakah-site` | `www.navasanganakah.com` + `navasanganakah.com` |
 | `yagya-ashram` | `yagyaashram.com` + `www.yagyaashram.com` |
+| `vartalekh` | `vartalekh.in` + `www.vartalekh.in` |
+| `account` | `account.nasven.com` |
+| `acharypdt-site` | `www.acharypdt.com` |
+| `consult` | `consult.astro.nasven.com` |
+| `client-portal` | `client.nasven.com` |
 | everything else | `<app>.nasven.com` |
+
+This table mirrors `scripts/frontend/hostname-for.sh`, which is the single source of truth both deploy paths source; update the script first and this table with it.
 
 `yagya-ashram` needs both: the app's `metadataBase`, its OG url and its
 `sitemap.ts` all point at `https://www.yagyaashram.com`, so www is the canonical

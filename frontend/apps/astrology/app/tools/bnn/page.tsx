@@ -46,18 +46,18 @@ export default function BnnToolPage() {
       title="भृगु नंदी नाड़ी (BNN) विश्लेषण"
       subtitle="बिना लग्न समय के केवल जन्म-तिथि से ग्रह-योग, गुरु वर्ष-प्रगति (Jupiter Progression) एवं करियर-विवाह कारक अध्ययन।"
     >
-      <form onSubmit={onSubmit} className="mb-6 grid grid-cols-1 gap-4 rounded-xl border border-slate-800 bg-slate-900/40 p-5 md:grid-cols-4">
+      <form action="#" onSubmit={onSubmit} className="mb-6 grid grid-cols-1 gap-4 rounded-xl border border-slate-800 bg-slate-900/40 p-5 md:grid-cols-4">
         <label className="block">
           <span className="mb-1 block text-xs text-slate-400">जन्म तिथि</span>
-          <input type="date" className={inputCls} value={dateString} onChange={(e) => setDateString(e.target.value)} required />
+          <input aria-label="जन्म तिथि" type="date" className={inputCls} value={dateString} onChange={(e) => setDateString(e.target.value)} required />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs text-slate-400">लक्षित आयु (वर्ष)</span>
-          <input type="number" min={1} max={120} className={inputCls} value={targetAge} onChange={(e) => setTargetAge(Number(e.target.value))} required />
+          <input aria-label="लक्षित आयु (वर्ष)" type="number" min={1} max={120} className={inputCls} value={targetAge} onChange={(e) => setTargetAge(Number(e.target.value))} required />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs text-slate-400">जातक वर्ग</span>
-          <select className={inputCls} value={gender} onChange={(e) => setGender(e.target.value as 'male' | 'female')}>
+          <select aria-label="जातक वर्ग" className={inputCls} value={gender} onChange={(e) => setGender(e.target.value as 'male' | 'female')}>
             <option value="male">पुरुष (Male — कर्म कारक शनि)</option>
             <option value="female">स्त्री (Female — विवाह कारक गुरु)</option>
           </select>
@@ -108,7 +108,7 @@ export default function BnnToolPage() {
               आयु {targetAge} वर्ष प्रगति — गुरु राशि: <span className="text-amber-300">{timingRes.progressedJupiterSign}</span>
             </h2>
             <p className="mt-2 text-sm text-slate-200">{timingRes.prediction}</p>
-            {timingRes.impactingPlanets.length > 0 && (
+            {timingRes.impactingPlanets?.length > 0 && (
               <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {timingRes.impactingPlanets.map((row, idx) => (
                   <div key={idx} className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs">

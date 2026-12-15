@@ -63,7 +63,7 @@ export default function CategoryClient({ category, posts, total, page, totalPage
                 <article key={post.id} className="group relative flex flex-col bg-white rounded-[2.5rem] border border-gray-100 overflow-hidden hover:shadow-[0_20px_50px_rgba(100,100,255,0.08)] transition-all duration-500 hover:-translate-y-2">
                   <Link href={safeSlug} className="block relative h-64 w-full overflow-hidden">
                     {post.cover_image_url ? (
-                      <Image src={post.cover_image_url} alt={post.title} fill className="object-cover transition-transform duration-700 group-hover:scale-110" />
+                      <Image src={post.cover_image_url} alt={post.title} fill sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw" className="object-cover transition-transform duration-700 group-hover:scale-110" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center bg-gray-50 text-purple-100">
                         <span className="font-space font-bold text-8xl opacity-10">{i + 1}</span>
@@ -152,45 +152,6 @@ export default function CategoryClient({ category, posts, total, page, totalPage
           </div>
         )}
 
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="mt-16 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p className="text-sm text-gray-500 font-medium">
-              Showing {Math.min((page - 1) * 12 + 1, total)} - {Math.min(page * 12, total)} of {total} posts
-            </p>
-            <div className="flex items-center gap-3">
-              {page > 1 ? (
-                <Link
-                  href={"/c?c=" + category.slug + (page > 2 ? "&page=" + (page - 1) : "")}
-                  className="px-5 py-2.5 rounded-xl border border-gray-200 text-sm font-bold text-gray-700 hover:bg-gray-50 hover:border-purple-200 hover:text-purple-600 transition-all"
-                >
-                  Previous
-                </Link>
-              ) : (
-                <span className="px-5 py-2.5 rounded-xl border border-gray-100 text-sm font-bold text-gray-300 cursor-not-allowed">
-                  Previous
-                </span>
-              )}
-              
-              <span className="text-sm font-bold text-gray-700 min-w-[80px] text-center">
-                Page {page} of {totalPages}
-              </span>
-              
-              {page < totalPages ? (
-                <Link
-                  href={"/c?c=" + category.slug + "&page=" + (page + 1)}
-                  className="px-5 py-2.5 rounded-xl bg-purple-600 text-sm font-bold text-white hover:bg-purple-700 transition-all shadow-[0_8px_16px_rgba(124,58,237,0.2)]"
-                >
-                  Next
-                </Link>
-              ) : (
-                <span className="px-5 py-2.5 rounded-xl bg-gray-100 text-sm font-bold text-gray-300 cursor-not-allowed">
-                  Next
-                </span>
-              )}
-            </div>
-          </div>
-        )}
         </section>
       </main>
       

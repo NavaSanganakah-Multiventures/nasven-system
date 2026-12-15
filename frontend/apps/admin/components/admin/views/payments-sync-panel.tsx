@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, CheckCircle2, AlertCircle, CreditCard } from 'lucide-react';
 import { adminApi, type AdminPaymentsOverview } from '@/lib/admin-api';
 

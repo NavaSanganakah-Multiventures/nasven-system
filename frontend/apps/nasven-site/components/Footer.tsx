@@ -3,14 +3,14 @@
 import React from 'react';
 import { ShieldCheck, Sparkles, ExternalLink, Globe, Heart, ArrowUp } from 'lucide-react';
 import { GlobalDisclaimer } from '@/components/GlobalDisclaimer';
+import { ENTITY } from '@/components/legalContent';
 
 interface FooterProps {
   onOpenSSO: () => void;
   onOpenVision: () => void;
-  onOpenLegal: (type: string) => void;
 }
 
-export function Footer({ onOpenSSO, onOpenVision, onOpenLegal }: FooterProps) {
+export function Footer({ onOpenSSO, onOpenVision }: FooterProps) {
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -34,7 +34,7 @@ export function Footer({ onOpenSSO, onOpenVision, onOpenLegal }: FooterProps) {
             </div>
 
             <p className="mt-4 text-xs sm:text-sm text-slate-400 max-w-sm leading-relaxed">
-              A visionary enterprise in modern computing. Central hub orchestrating next-generation educational platforms, real-time social networks, and serverless infrastructure.
+              Sovereign Vedic computation, deterministic AI infrastructure, and the products built on them — Nasven Astrology, Yagya Ashram and Vartalekh.
             </p>
 
             <div className="mt-5 p-3 rounded-xl bg-slate-900/60 border border-slate-800 max-w-sm space-y-2">
@@ -45,6 +45,12 @@ export function Footer({ onOpenSSO, onOpenVision, onOpenLegal }: FooterProps) {
                 </div>
                 <div className="text-[11px] font-mono text-slate-400 mt-0.5">
                   CIN: U62011MP2026OPC087708
+                </div>
+                <div className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+                  {ENTITY.registeredOffice}
+                </div>
+                <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+                  <a href="tel:+919669509950" className="hover:text-cyan-300">+91-9669509950</a>
                 </div>
               </div>
               <div className="pt-2 border-t border-slate-800/80 text-[11px] font-mono space-y-1">
@@ -62,26 +68,31 @@ export function Footer({ onOpenSSO, onOpenVision, onOpenLegal }: FooterProps) {
 
           {/* Column 2: Ecosystem */}
           <div>
-            <h4 className="text-xs font-mono uppercase tracking-widest text-slate-300 mb-4">Ecosystem</h4>
+            <h3 className="text-xs font-mono uppercase tracking-widest text-slate-300 mb-4">Ecosystem</h3>
             <ul className="space-y-2.5 text-xs sm:text-sm">
               <li>
-                <a href="#ecosystem" className="hover:text-cyan-300 transition-colors">
-                  Educational Platforms
+                <a href="https://astrology.nasven.com" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-300 transition-colors">
+                  Nasven Astrology
+                </a>
+              </li>
+              <li>
+                <a href="https://www.yagyaashram.com" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-300 transition-colors">
+                  Yagya Ashram
+                </a>
+              </li>
+              <li>
+                <a href="https://vartalekh.in" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-300 transition-colors">
+                  Vartalekh
                 </a>
               </li>
               <li>
                 <a href="#ecosystem" className="hover:text-cyan-300 transition-colors">
-                  Cloud Infrastructure
+                  AI &amp; Computational Engines
                 </a>
               </li>
               <li>
-                <a href="#ecosystem" className="hover:text-cyan-300 transition-colors">
-                  Real-time Social
-                </a>
-              </li>
-              <li>
-                <a href="#ecosystem" className="hover:text-cyan-300 transition-colors">
-                  AI &amp; Automation
+                <a href="#pricing" className="hover:text-cyan-300 transition-colors">
+                  Engagements &amp; Pricing
                 </a>
               </li>
               <li>
@@ -98,7 +109,7 @@ export function Footer({ onOpenSSO, onOpenVision, onOpenLegal }: FooterProps) {
 
           {/* Column 3: Identity & Heritage */}
           <div>
-            <h4 className="text-xs font-mono uppercase tracking-widest text-slate-300 mb-4">Roots &amp; Heritage</h4>
+            <h3 className="text-xs font-mono uppercase tracking-widest text-slate-300 mb-4">Roots &amp; Heritage</h3>
             <ul className="space-y-2.5 text-xs sm:text-sm">
               <li>
                 <a href="#identity" className="hover:text-cyan-300 transition-colors">
@@ -129,43 +140,42 @@ export function Footer({ onOpenSSO, onOpenVision, onOpenLegal }: FooterProps) {
 
           {/* Column 4: Legal & Policy (Crucial links requested) */}
           <div>
-            <h4 className="text-xs font-mono uppercase tracking-widest text-slate-300 mb-4">Governance &amp; Legal</h4>
+            <h3 className="text-xs font-mono uppercase tracking-widest text-slate-300 mb-4">Governance &amp; Legal</h3>
             <ul className="space-y-2.5 text-xs sm:text-sm">
               <li>
-                <button 
-                  type="button" 
-                  onClick={() => onOpenLegal('Privacy Policy')}
-                  className="hover:text-cyan-300 transition-colors text-left"
-                >
+                <a href="/legal/privacy" className="hover:text-cyan-300 transition-colors">
                   Privacy Policy
-                </button>
+                </a>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => onOpenLegal('App Privacy Policy')}
-                  className="hover:text-cyan-300 transition-colors text-left"
-                >
+                <a href="/astrology-offline/privacy-policy" className="hover:text-cyan-300 transition-colors">
                   App Privacy Policy
-                </button>
+                </a>
               </li>
               <li>
-                <button 
-                  type="button" 
-                  onClick={() => onOpenLegal('Terms of Service')}
-                  className="hover:text-cyan-300 transition-colors text-left"
-                >
+                <a href="/legal/terms" className="hover:text-cyan-300 transition-colors">
                   Terms of Service
-                </button>
+                </a>
               </li>
               <li>
-                <button 
-                  type="button" 
-                  onClick={() => onOpenLegal('Legal Disclosures')}
-                  className="hover:text-cyan-300 transition-colors text-left"
-                >
+                <a href="/legal/refund" className="hover:text-cyan-300 transition-colors">
+                  Refund &amp; Cancellation
+                </a>
+              </li>
+              <li>
+                <a href="/legal/cookies" className="hover:text-cyan-300 transition-colors">
+                  Cookie Policy
+                </a>
+              </li>
+              <li>
+                <a href="/legal/disclosures" className="hover:text-cyan-300 transition-colors">
                   Legal Disclosures
-                </button>
+                </a>
+              </li>
+              <li>
+                <a href="/legal/grievance" className="hover:text-cyan-300 transition-colors">
+                  Grievance Officer
+                </a>
               </li>
               <li>
                 <a href="#contact" className="hover:text-cyan-300 transition-colors">
@@ -173,13 +183,9 @@ export function Footer({ onOpenSSO, onOpenVision, onOpenLegal }: FooterProps) {
                 </a>
               </li>
               <li>
-                <button 
-                  type="button" 
-                  onClick={() => onOpenLegal('Corporate Governance')}
-                  className="hover:text-cyan-300 transition-colors text-left"
-                >
+                <a href="/legal/governance" className="hover:text-cyan-300 transition-colors">
                   Corporate Charter
-                </button>
+                </a>
               </li>
             </ul>
           </div>

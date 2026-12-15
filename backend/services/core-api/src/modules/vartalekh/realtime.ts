@@ -42,8 +42,3 @@ export function broadcastVartalekhRealtime(event: VartalekhRealtimeEvent): void 
     }
   }
 }
-
-/** Current subscriber count (diagnostics/tests). */
-export function vartalekhRealtimeSubscriberCount(): number {
-  return subscribers.size;
-}

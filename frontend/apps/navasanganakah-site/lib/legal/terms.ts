@@ -165,8 +165,8 @@ export const terms: LegalDoc = {
       heading: { en: '14. Grievance redressal and contact', hi: '14. शिकायत निवारण और संपर्क' },
       body: [
         {
-          en: `Grievance Officer: The Director, ${COMPANY.legalName}. Email: ${COMPANY.email}. Phone: ${COMPANY.phone}. We acknowledge a complaint within 48 hours and aim to resolve it within 15 days.`,
-          hi: `शिकायत अधिकारी: निदेशक, ${COMPANY.legalName}। ईमेल: ${COMPANY.email}। फ़ोन: ${COMPANY.phone}। हम शिकायत की पावती 48 घंटे में देते हैं और उसे 15 दिनों में निपटाने का प्रयास करते हैं।`,
+          en: `Grievance Officer: Acharya Pandit Dheerendra Tripathi (Director), ${COMPANY.legalName}. Email: ${COMPANY.email}. Phone: ${COMPANY.phone}. We acknowledge a complaint within 48 hours and aim to resolve it within 15 days.`,
+          hi: `शिकायत अधिकारी: आचार्य पंडित धीरेंद्र त्रिपाठी (निदेशक), ${COMPANY.legalName}। ईमेल: ${COMPANY.email}। फ़ोन: ${COMPANY.phone}। हम शिकायत की पावती 48 घंटे में देते हैं और उसे 15 दिनों में निपटाने का प्रयास करते हैं।`,
         },
         {
           en: `Postal address: ${COMPANY.address}. Working hours: ${COMPANY.hours}.`,

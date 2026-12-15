@@ -10,11 +10,11 @@ import {
   Building2, 
   ShieldCheck, 
   ArrowRight,
-  Globe,
   AlertCircle,
   Loader2
 } from 'lucide-react';
 import { PUBLIC_API, apiErrorMessage } from '@/lib/public-api';
+import { ENTITY } from '@/components/legalContent';
 
 export function ContactSection() {
   const [status, setStatus] = useState<'idle' | 'submitting' | 'submitted' | 'error'>('idle');
@@ -22,7 +22,8 @@ export function ContactSection() {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
-    category: 'Ecosystem Partnership',
+    organization: '',
+    category: 'Vedic & Sanskrit Computational APIs',
     message: ''
   });
 
@@ -38,7 +39,7 @@ export function ContactSection() {
         body: JSON.stringify({
           name: formData.name,
           email: formData.email,
-          organization: '',
+          organization: formData.organization.trim(),
           subject: formData.category,
           message: formData.message
         })
@@ -76,7 +77,7 @@ export function ContactSection() {
             </h2>
 
             <p className="mt-4 text-slate-300 text-sm sm:text-base leading-relaxed font-normal">
-              Whether you are an institution seeking next-generation educational infrastructure, an enterprise requiring custom edge computing APIs, or a researcher in computational Sanskrit linguistics, we welcome your collaboration.
+              Whether you are an institution exploring Vedic &amp; Sanskrit computational APIs, a partner integrating sovereign hybrid AI, or a researcher in computational linguistics, we welcome your collaboration.
             </p>
 
             <div className="mt-8 space-y-4">
@@ -109,20 +110,20 @@ export function ContactSection() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-3.5 p-3.5 rounded-xl bg-slate-900/60 border border-slate-800">
+              <div className="flex items-start gap-3.5 p-3.5 rounded-xl bg-slate-900/60 border border-slate-800">
                 <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                  <Globe className="w-4 h-4" />
+                  <MapPin className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-xs text-slate-400 font-mono">Global Edge Reach</div>
-                  <div className="text-sm text-slate-200">Distributed across Bharat &amp; Global PoPs</div>
+                  <div className="text-xs text-slate-400 font-mono">Registered Office</div>
+                  <div className="text-sm text-slate-200">{ENTITY.registeredOffice}</div>
                 </div>
               </div>
             </div>
 
             <div className="mt-8 p-4 rounded-xl bg-cyan-950/20 border border-cyan-500/30 text-xs text-slate-300 flex items-center gap-3">
               <ShieldCheck className="w-5 h-5 text-cyan-400 shrink-0" />
-              <span>All corporate communications are cryptographically signed and secured via Nasven Edge TLS.</span>
+              <span>Inquiries are transmitted over TLS to our official systems and answered by the Nasven team, usually within one working day.</span>
             </div>
           </div>
 
@@ -143,7 +144,7 @@ export function ContactSection() {
                     onClick={() => {
                       setStatus('idle');
                       setErrorMsg('');
-                      setFormData({ name: '', email: '', category: 'Ecosystem Partnership', message: '' });
+                      setFormData({ name: '', email: '', organization: '', category: 'Vedic & Sanskrit Computational APIs', message: '' });
                     }}
                     className="mt-6 px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-white transition-all cursor-pointer"
                   >
@@ -190,6 +191,20 @@ export function ContactSection() {
                   </div>
 
                   <div>
+                    <label htmlFor="inquiry-org" className="block text-xs font-mono text-slate-300 mb-1.5 uppercase">
+                      Organization (optional)
+                    </label>
+                    <input
+                      id="inquiry-org"
+                      type="text"
+                      value={formData.organization}
+                      onChange={(e) => setFormData({ ...formData, organization: e.target.value })}
+                      placeholder="Institution or company name"
+                      className="w-full px-4 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-sm text-white placeholder-slate-500 outline-none transition-all"
+                    />
+                  </div>
+
+                  <div>
                     <label htmlFor="inquiry-category" className="block text-xs font-mono text-slate-300 mb-1.5 uppercase">
                       Inquiry Focus Area
                     </label>
@@ -199,10 +214,9 @@ export function ContactSection() {
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                       className="w-full px-4 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-sm text-white outline-none transition-all"
                     >
-                      <option value="Educational Platforms">Educational Platforms (LMS &amp; Sanskrit Computing)</option>
+                      <option value="Vedic & Sanskrit Computational APIs">Vedic &amp; Sanskrit Computational APIs</option>
                       <option value="Cloud Infrastructure">Cloud Infrastructure &amp; Edge APIs</option>
-                      <option value="Real-time Social">Real-time Social Platforms &amp; Calling</option>
-                      <option value="AI & Automation">AI &amp; Automation Solutions</option>
+                      <option value="Sovereign Hybrid AI Solutions">Sovereign Hybrid AI Solutions</option>
                       <option value="Corporate Investment & Governance">Corporate Investment &amp; Governance</option>
                     </select>
                   </div>
@@ -246,6 +260,11 @@ export function ContactSection() {
                       </>
                     )}
                   </button>
+
+                  <p className="text-center text-[11px] text-slate-500">
+                    By submitting, you agree to our{' '}
+                    <a href="/legal/privacy" className="text-cyan-400 underline-offset-2 hover:underline">Privacy Policy</a>.
+                  </p>
 
                   <div className="text-center pt-2">
                     <span className="text-[11px] text-slate-400 font-mono">

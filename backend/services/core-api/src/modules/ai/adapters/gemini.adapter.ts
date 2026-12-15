@@ -14,16 +14,17 @@ import {
   AiReplyRequest,
   AiReplyResult,
 } from './ai.interface';
+import { integrations } from '../../../core/config/env.integrations';
 
 export class GeminiAdapter implements AiProviderAdapter {
   public readonly name: AiProviderName = 'gemini';
 
   public async isAvailable(): Promise<boolean> {
-    return Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim() !== '');
+    return Boolean(integrations.geminiApiKey());
   }
 
   private async callGeminiRest(model: string, contents: string, systemInstruction?: string): Promise<string> {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = integrations.geminiApiKey();
     if (!apiKey) throw new Error('GEMINI_API_KEY is not configured');
     if (!/^[a-zA-Z0-9._-]{1,128}$/.test(model) || model.includes('..')) {
       throw new Error('Invalid Gemini model identifier');

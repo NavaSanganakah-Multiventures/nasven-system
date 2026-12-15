@@ -6,7 +6,7 @@
 
 export const VARTALEKH_BASE_URL = 'https://vartalekh.in';
 
-export const POST_STATUSES = ['Draft', 'Pending Review', 'Published', 'Rejected'] as const;
+export const POST_STATUSES = ['Draft', 'Pending Review', 'Published', 'Rejected', 'Scheduled', 'Needs Clarification'] as const;
 export type PostStatus = (typeof POST_STATUSES)[number];
 
 /** Record-only profile roles (dashboard assignment); never an authorization source. */
@@ -61,6 +61,19 @@ export interface VartalekhPostRow {
   category_name?: string | null;
   author_name?: string | null;
   author_handle?: string | null;
+  scheduled_at?: string | null;
+  needs_review?: boolean;
+  pending_updated_at?: string | null;
+  pending_ai_reason?: string | null;
+  pending_ai_verdict?: string | null;
+  ai_review_verdict?: string | null;
+  ai_review_reason?: string | null;
+  ai_reviewed_at?: string | null;
+  view_count?: number;
+  like_count?: number;
+  viewer_liked?: boolean;
+  bookmarked_by_me?: boolean;
+  tags?: Array<{ slug: string; name: string }>;
   [key: string]: unknown;
 }
 
@@ -115,6 +128,8 @@ export interface PostInput {
   seo_score?: number | string | null;
   meta_data?: unknown;
   faqs?: unknown;
+  scheduled_at?: string | null;
+  tags?: unknown;
 }
 
 export interface SettingsInput {
@@ -132,11 +147,4 @@ export interface NavigationInput {
   priority?: number | string;
   position?: number | string;
   location?: string;
-}
-
-export interface PublicPostFilters {
-  categorySlug?: string | null;
-  search?: string | null;
-  page: number;
-  limit: number;
 }

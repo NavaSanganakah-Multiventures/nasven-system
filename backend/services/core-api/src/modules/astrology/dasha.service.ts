@@ -4,8 +4,8 @@
  * Ported from astrology-api reference: dasha.js, dasha/ashtottari.js, dasha/yogini.js
  */
 
-import { AstroTime, Observer, Equator, Ecliptic, Body } from 'astronomy-engine';
-import { getAyanamsaFromTime, normalizeAngle, localToUTC } from './engine/astro-engine-core';
+import { AstroTime, Observer, Body } from 'astronomy-engine';
+import { getAyanamsaFromTime, getEclipticOfDate, normalizeAngle, localToUTC } from './engine/astro-engine-core';
 import {
   generateDashaTree,
   getMoonNakshatraIndex,
@@ -54,8 +54,7 @@ function moonNirayanaFor(input: DashaInput): { moonNirayana: number; birthMs: nu
   const time = new AstroTime(dateObj);
   const obs = new Observer(latitude, longitude, 0);
 
-  const moonEq = Equator(Body.Moon, time, obs, true, true);
-  const moonEcl = Ecliptic(moonEq.vec);
+  const moonEcl = getEclipticOfDate(Body.Moon, time, obs, 'topocentric');
   const moonNirayana = normalizeAngle(moonEcl.elon - getAyanamsaFromTime(time));
 
   return { moonNirayana, birthMs: dateObj.getTime() };

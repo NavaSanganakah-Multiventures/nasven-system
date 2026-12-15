@@ -64,6 +64,7 @@ export default function DashaToolPage() {
           {SYSTEMS.map((s) => (
             <button
               key={s.key}
+              type="button"
               onClick={() => setSystem(s.key)}
               className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                 system === s.key ? 'bg-amber-500 text-black' : 'border border-slate-700 text-slate-300 hover:border-amber-500'
@@ -82,10 +83,10 @@ export default function DashaToolPage() {
           <div className="mb-4 flex flex-wrap gap-4 text-sm text-slate-400">
             <span>पद्धति: <span className="text-white">{result.dashaSystem}</span></span>
             <span>जन्म नक्षत्र: <span className="text-amber-300">{result.startingNakshatra}</span></span>
-            <span>चंद्र निरयण: <span className="text-white">{result.moonNirayana.toFixed(2)}°</span></span>
+            <span>चंद्र निरयण: <span className="text-white">{result.moonNirayana?.toFixed(2)}°</span></span>
           </div>
           <div className="space-y-1">
-            {result.dashas.map((d, i) => (
+            {result.dashas?.map((d, i) => (
               <DashaRow key={i} node={d} depth={0} />
             ))}
           </div>

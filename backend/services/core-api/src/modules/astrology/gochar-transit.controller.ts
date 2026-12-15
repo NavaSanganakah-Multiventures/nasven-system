@@ -8,37 +8,34 @@ import { calculateGochar, GocharInput } from './gochar.service';
 import { calculateTransitEntry, TransitSearchInput } from './transit.service';
 import { calculateVargas, VargaInput } from './varga.service';
 import { calculateEphemeris, EphemerisInput } from './ephemeris.service';
-import { ok, fail, logCalculation, logHistory } from './controller-utils';
+import { runCalculation, STANDARD_OPTIONAL_NUMERIC_FIELDS } from './controller-utils';
 
 export class GocharController {
   public static async calculate(c: Context) {
-    try {
-      const body = (await c.req.json()) as GocharInput;
-      if (!body.year || !body.month || !body.day) {
-        return fail(c, 'INVALID_INPUT', 'Missing required date parameters (year, month, day).', 400);
-      }
-      const result = calculateGochar(body);
-      logCalculation(c, '/api/v1/astrology/gochar', body);
-      logHistory('/api/v1/astrology/gochar', body, result, c);
-      return ok(c, result);
-    } catch (err: any) {
-      return fail(c, 'GOCHAR_CALCULATION_FAILED', err.message, 500);
-    }
+    return runCalculation<GocharInput, ReturnType<typeof calculateGochar>>(c, {
+      endpoint: '/api/v1/astrology/gochar',
+      errorCode: 'GOCHAR_CALCULATION_FAILED',
+      requiredFields: ['year', 'month', 'day'],
+      optionalNumericFields: STANDARD_OPTIONAL_NUMERIC_FIELDS,
+      optionalDateFields: ['targetDate'],
+      compute: (body) => calculateGochar(body),
+    });
   }
 }
 
 export class TransitController {
   private static async handle(c: Context, target: 'rashi' | 'nakshatra', endpoint: string) {
-    try {
-      const body = (await c.req.json()) as TransitSearchInput;
-      const result = calculateTransitEntry(body, target);
-      logCalculation(c, endpoint, body);
-      logHistory(endpoint, body, result, c);
-      return ok(c, result);
-    } catch (err: any) {
-      const isNotFound = err.message.includes('Could not find');
-      return fail(c, 'TRANSIT_SEARCH_FAILED', err.message, isNotFound ? 404 : 400);
-    }
+    return runCalculation<TransitSearchInput, ReturnType<typeof calculateTransitEntry>>(c, {
+      endpoint,
+      errorCode: 'TRANSIT_SEARCH_FAILED',
+      // Index fields stay service-validated (their 404/400 mapping is historical);
+      // only the numeric date/observer fields that previously crashed the
+      // search (global 500) are pre-validated here.
+      optionalNumericFields: ['startYear', 'startMonth', 'startDay', 'lat', 'lon'],
+      errorStatusFor: (err) =>
+        typeof err?.message === 'string' && err.message.includes('Could not find') ? 404 : 400,
+      compute: (body) => calculateTransitEntry(body, target),
+    });
   }
 
   public static rashi(c: Context) {
@@ -52,34 +49,25 @@ export class TransitController {
 
 export class VargaController {
   public static async calculate(c: Context) {
-    try {
-      const body = (await c.req.json()) as VargaInput;
-      if (!body.year || !body.month || !body.day) {
-        return fail(c, 'INVALID_INPUT', 'Missing required parameters (year, month, day).', 400);
-      }
-      const result = calculateVargas(body);
-      logCalculation(c, '/api/v1/astrology/varga', body);
-      logHistory('/api/v1/astrology/varga', body, result, c);
-      return ok(c, result);
-    } catch (err: any) {
-      return fail(c, 'VARGA_CALCULATION_FAILED', err.message, 500);
-    }
+    return runCalculation<VargaInput, ReturnType<typeof calculateVargas>>(c, {
+      endpoint: '/api/v1/astrology/varga',
+      errorCode: 'VARGA_CALCULATION_FAILED',
+      requiredFields: ['year', 'month', 'day'],
+      missingMessage: 'Missing required parameters (year, month, day).',
+      optionalNumericFields: [...STANDARD_OPTIONAL_NUMERIC_FIELDS, 'lat', 'lon'],
+      compute: (body) => calculateVargas(body),
+    });
   }
 }
 
 export class EphemerisController {
   public static async calculate(c: Context) {
-    try {
-      const body = (await c.req.json()) as EphemerisInput;
-      if (!body.year || !body.month || !body.day) {
-        return fail(c, 'INVALID_INPUT', 'Missing required date parameters (year, month, day).', 400);
-      }
-      const result = calculateEphemeris(body);
-      logCalculation(c, '/api/v1/astrology/ephemeris', body);
-      logHistory('/api/v1/astrology/ephemeris', body, result, c);
-      return ok(c, result);
-    } catch (err: any) {
-      return fail(c, 'EPHEMERIS_CALCULATION_FAILED', err.message, 500);
-    }
+    return runCalculation<EphemerisInput, ReturnType<typeof calculateEphemeris>>(c, {
+      endpoint: '/api/v1/astrology/ephemeris',
+      errorCode: 'EPHEMERIS_CALCULATION_FAILED',
+      requiredFields: ['year', 'month', 'day'],
+      optionalNumericFields: STANDARD_OPTIONAL_NUMERIC_FIELDS,
+      compute: (body) => calculateEphemeris(body),
+    });
   }
 }

@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import ToolShell from '@/components/ToolShell';
 import BirthDetailsForm from '@/components/BirthDetailsForm';
-import KundliSvg from '@/components/KundliSvg';
+import dynamic from 'next/dynamic';
+const KundliSvg = dynamic(() => import('@/components/KundliSvg'), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-xl bg-slate-900/40" /> });
 import { calcVarga } from '@/lib/tools';
 import type { BirthInput } from '@/lib/types';
 
