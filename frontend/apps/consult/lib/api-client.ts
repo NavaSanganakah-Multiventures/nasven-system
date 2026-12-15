@@ -32,6 +32,9 @@ export function getApiBase(): string {
 // ---------------------------------------------------------------------------
 
 const ACCESS_KEY = 'consult_access_token';
+// Legacy only: refresh tokens are no longer persisted (HttpOnly cookie, P2).
+// The key is still removed on sign-out and after a successful cookie refresh
+// so pre-migration copies do not linger in browsers.
 const REFRESH_KEY = 'consult_refresh_token';
 const ID_KEY = 'consult_id_token';
 const USER_KEY = 'consult_user';
@@ -90,7 +93,6 @@ function deviceHeaders(): Record<string, string> {
 }
 
 export const getAccessToken = (): string | null => lsGet(ACCESS_KEY);
-export const getRefreshToken = (): string | null => lsGet(REFRESH_KEY);
 export const getIdToken = (): string | null => lsGet(ID_KEY);
 
 export function setAccessToken(token: string | null): void {
@@ -99,9 +101,9 @@ export function setAccessToken(token: string | null): void {
   emitAuthChange();
 }
 
-export function setRefreshToken(token: string | null): void {
-  if (token) lsSet(REFRESH_KEY, token);
-  else lsRemove(REFRESH_KEY);
+/** Removes a pre-migration stored refresh token, if one is still around. */
+export function clearLegacyRefreshToken(): void {
+  lsRemove(REFRESH_KEY);
 }
 
 export function setIdToken(token: string | null): void {
@@ -133,34 +135,44 @@ export function clearAuthState(): void {
 }
 
 // ---------------------------------------------------------------------------
-// Refresh: rotate the 15-minute access token from the 30-day refresh token.
-// Only a definitive rejection clears local state.
+// Refresh: rotate the 15-minute access token via the HttpOnly refresh cookie.
+// The refresh token itself never touches localStorage: the browser sends the
+// cookie automatically (credentials: 'include') and the server rotates it,
+// re-issuing cookies on POST /auth/refresh. Concurrent callers share one
+// in-flight refresh. Only a definitive rejection clears local state.
 // ---------------------------------------------------------------------------
 
+let refreshInFlight: Promise<string | null> | null = null;
+
 export async function refreshAuthSession(): Promise<string | null> {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return null;
-  try {
-    const res = await fetch(`${origin()}/api/v1/auth/refresh`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...deviceHeaders() },
-      credentials: 'include',
-      body: JSON.stringify({ refreshToken }),
-    });
-    const body = await res.json().catch(() => null);
-    if (res.ok && body?.success && body.data?.accessToken) {
-      setAccessToken(String(body.data.accessToken));
-      if (body.data.refreshToken) setRefreshToken(String(body.data.refreshToken));
-      return String(body.data.accessToken);
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    try {
+      const res = await fetch(`${origin()}/api/v1/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...deviceHeaders() },
+        credentials: 'include',
+        body: JSON.stringify({}),
+      });
+      const body = await res.json().catch(() => null);
+      if (res.ok && body?.success && body.data?.accessToken) {
+        setAccessToken(String(body.data.accessToken));
+        // Cookie refresh succeeded: drop any legacy stored refresh token.
+        lsRemove(REFRESH_KEY);
+        return String(body.data.accessToken);
+      }
+      if (res.status === 401 || res.status === 403) {
+        // Refresh cookie definitively rejected — the session is over.
+        clearAuthState();
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
     }
-    if (res.status === 401 || res.status === 403) {
-      // Refresh token definitively rejected — the session is over.
-      clearAuthState();
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  })();
+  return refreshInFlight;
 }
 
 // ---------------------------------------------------------------------------
@@ -189,8 +201,8 @@ async function request<T>(
   try {
     let res = await doFetch();
 
-    // Expired access token: rotate once and retry the same request.
-    if (res.status === 401 && auth !== 'public' && getRefreshToken()) {
+    // Expired access token: rotate once (via cookie) and retry the request.
+    if (res.status === 401 && auth !== 'public') {
       const fresh = await refreshAuthSession();
       if (fresh) {
         headers.Authorization = `Bearer ${fresh}`;
