@@ -10,6 +10,11 @@
  */
 
 import { app } from '../services/core-api/src/index';
+import { sessionPolicy } from '../services/core-api/src/core/security/session-policy';
+import {
+  appendAdminRefreshCookie,
+  appendSsoCookies,
+} from '../services/core-api/src/middlewares/sso-cookie.middleware';
 
 let passed = 0;
 let failed = 0;
@@ -26,6 +31,35 @@ function assert(condition: boolean, testName: string, detail?: string) {
 
 async function run() {
   console.log('\n===== RUNNING UNIVERSAL AUTO-REFRESH & SSO COOKIE TEST SUITE =====\n');
+
+  // 0. Cookie writers themselves: Max-Age must track the session policy for
+  // both the shared SSO cookies and the admin-console refresh cookie. A fake
+  // context captures the appended Set-Cookie headers without needing a login.
+  const fakeContext = () => {
+    const headers = new Headers();
+    return {
+      headers,
+      res: { headers },
+      req: { header: () => 'api.nasven.com' },
+    } as any;
+  };
+  const ssoCtx: any = fakeContext();
+  appendSsoCookies(ssoCtx, 'access-dummy', 'refresh-dummy');
+  const ssoCookies = ssoCtx.headers.get('set-cookie') || '';
+  assert(ssoCookies.includes(`Max-Age=${sessionPolicy.accessTtlSeconds}`), 'SSO access cookie Max-Age follows JWT TTL');
+  assert(
+    ssoCookies.includes(`Max-Age=${Math.round(sessionPolicy.refreshMs / 1000)}`),
+    'SSO refresh cookie Max-Age follows the sliding window'
+  );
+  const adminCtx: any = fakeContext();
+  appendAdminRefreshCookie(adminCtx, 'admin-refresh-dummy');
+  const adminCookie = adminCtx.headers.get('set-cookie') || '';
+  assert(adminCookie.includes('nasven_admin_refresh_token=admin-refresh-dummy'), 'Admin refresh cookie is written');
+  assert(
+    adminCookie.includes(`Max-Age=${Math.round(sessionPolicy.refreshMs / 1000)}`),
+    'Admin refresh cookie Max-Age follows the sliding window'
+  );
+  assert(adminCookie.includes('Path=/api/v1/admin/auth'), 'Admin refresh cookie keeps its scoped path');
   const stamp = Date.now();
   const email = `refresh.test.${stamp}@nasven.com`;
   const password = 'RefreshPassword@1234';
@@ -69,6 +103,18 @@ async function run() {
   const loginCookies = loginRes.headers.get('set-cookie') || '';
   assert(loginCookies.includes('nasven_access_token'), 'Login set-cookie includes nasven_access_token');
   assert(loginCookies.includes('nasven_refresh_token'), 'Login set-cookie includes nasven_refresh_token');
+  // Cookie lifetimes follow the session policy, not legacy hard-coded values:
+  // access cookie = JWT TTL, refresh cookie = sliding refresh window.
+  assert(
+    loginCookies.includes(`Max-Age=${sessionPolicy.accessTtlSeconds}`),
+    'Access cookie Max-Age matches the configured JWT TTL',
+    loginCookies
+  );
+  assert(
+    loginCookies.includes(`Max-Age=${Math.round(sessionPolicy.refreshMs / 1000)}`),
+    'Refresh cookie Max-Age matches the sliding refresh window',
+    loginCookies
+  );
 
   // 2. Refresh via JSON Body
   const refBodyRes = await app.request('/api/v1/auth/refresh', {

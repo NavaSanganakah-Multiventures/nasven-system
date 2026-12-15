@@ -62,7 +62,25 @@ const APP_REFRESH_TOKEN_KEY = 'vartalekh_refresh_token';
 const NASVEN_REFRESH_TOKEN_KEY = 'nasven_refresh_token';
 const APP_ID_TOKEN_KEY = 'vartalekh_id_token';
 const USER_KEY = 'vartalekh_user';
+const DEVICE_ID_KEY = 'nasven_device_id';
 const OIDC_CLIENT_ID = process.env.NEXT_PUBLIC_OIDC_CLIENT_ID || 'nasven_vartalekh_web';
+
+/**
+ * Stable per-browser device id for the "logged-in devices" screen. Not a
+ * credential: the server uses it only to group sessions and replace the
+ * previous session when this browser signs in again (#586).
+ */
+export function getDeviceId(): string | null {
+  if (typeof window === 'undefined') return null;
+  const existing = lsGet(DEVICE_ID_KEY);
+  if (existing && /^[A-Za-z0-9._:-]{8,128}$/.test(existing)) return existing;
+  const generated =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  lsSet(DEVICE_ID_KEY, generated);
+  return generated;
+}
 
 function clearLegacyCookie(name: string): void {
   if (typeof window === 'undefined') return;
@@ -302,6 +320,9 @@ function withAuthHeader(init: RequestInit): Record<string, string> {
     headers.set('Content-Type', 'application/json');
   }
   if (!headers.has('Accept')) headers.set('Accept', 'application/json');
+  const deviceId = getDeviceId();
+  if (deviceId && !headers.has('X-Device-Id')) headers.set('X-Device-Id', deviceId);
+  if (deviceId && !headers.has('X-Client-Platform')) headers.set('X-Client-Platform', 'web');
   const token = getAccessToken();
   if (token && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${token}`);
@@ -372,9 +393,15 @@ export async function refreshAuthSession(): Promise<string | null> {
   refreshPromise = (async () => {
     refreshWasRejected = false;
     try {
+      const deviceId = getDeviceId();
       const res = await fetchWithTimeout(`${getCoreApiBaseUrl()}/oauth/token`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          // Refresh also carries device identity so the rotated session keeps
+          // its device row (this call bypasses withAuthHeader by design).
+          ...(deviceId ? { 'X-Device-Id': deviceId, 'X-Client-Platform': 'web' } : {}),
+        },
         body: JSON.stringify({
           grant_type: 'refresh_token',
           client_id: OIDC_CLIENT_ID,

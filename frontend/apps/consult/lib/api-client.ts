@@ -35,6 +35,7 @@ const ACCESS_KEY = 'consult_access_token';
 const REFRESH_KEY = 'consult_refresh_token';
 const ID_KEY = 'consult_id_token';
 const USER_KEY = 'consult_user';
+const DEVICE_ID_KEY = 'nasven_device_id';
 
 function lsGet(key: string): string | null {
   if (typeof window === 'undefined') return null;
@@ -64,6 +65,28 @@ function lsRemove(key: string): void {
 function emitAuthChange(): void {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new Event(AUTH_EVENT));
+}
+
+/**
+ * Stable per-browser device id for the "logged-in devices" screen. Not a
+ * credential: the server uses it only to group sessions and replace the
+ * previous session when this browser signs in again (#586).
+ */
+export function getDeviceId(): string | null {
+  if (typeof window === 'undefined') return null;
+  const existing = lsGet(DEVICE_ID_KEY);
+  if (existing && /^[A-Za-z0-9._:-]{8,128}$/.test(existing)) return existing;
+  const generated =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  lsSet(DEVICE_ID_KEY, generated);
+  return generated;
+}
+
+function deviceHeaders(): Record<string, string> {
+  const deviceId = getDeviceId();
+  return deviceId ? { 'X-Device-Id': deviceId, 'X-Client-Platform': 'web' } : {};
 }
 
 export const getAccessToken = (): string | null => lsGet(ACCESS_KEY);
@@ -120,7 +143,7 @@ export async function refreshAuthSession(): Promise<string | null> {
   try {
     const res = await fetch(`${origin()}/api/v1/auth/refresh`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...deviceHeaders() },
       credentials: 'include',
       body: JSON.stringify({ refreshToken }),
     });
@@ -152,6 +175,7 @@ async function request<T>(
 ): Promise<ApiEnvelope<T>> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    ...deviceHeaders(),
     ...((init.headers as Record<string, string>) ?? {}),
   };
   const token = getAccessToken();

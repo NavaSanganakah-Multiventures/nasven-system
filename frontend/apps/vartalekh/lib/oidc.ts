@@ -8,6 +8,7 @@
 import {
   clearAuthState,
   getAccountOrigin,
+  getDeviceId,
   setAccessToken,
   setIdToken,
   setRefreshToken,
@@ -182,9 +183,14 @@ export async function completeOidcCallback(
   }
 
   try {
+    const deviceId = getDeviceId();
     const res = await fetch(`${getOidcApiOrigin()}/api/v1/oauth/token`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        // Tag the session created by this exchange with this browser's device.
+        ...(deviceId ? { 'X-Device-Id': deviceId, 'X-Client-Platform': 'web' } : {}),
+      },
       body: JSON.stringify({
         grant_type: 'authorization_code',
         code,

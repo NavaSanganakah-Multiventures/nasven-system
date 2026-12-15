@@ -4,7 +4,7 @@
 // Every sign-in goes through /api/v1/oauth/authorize -> account.nasven.com
 // -> /auth/callback -> /oauth/token. WebCrypto only, no dependencies.
 
-import { clearAuthState, setAccessToken, setIdToken, setRefreshToken } from './api-client';
+import { clearAuthState, getDeviceId, setAccessToken, setIdToken, setRefreshToken } from './api-client';
 
 export const OIDC_CLIENT_ID = process.env.NEXT_PUBLIC_OIDC_CLIENT_ID || 'nasven_consult_web';
 
@@ -144,9 +144,14 @@ export async function completeOidcCallback(
   }
 
   try {
+    const deviceId = getDeviceId();
     const res = await fetch(`${getOidcApiOrigin()}/api/v1/oauth/token`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        // Tag the session created by this exchange with this browser's device.
+        ...(deviceId ? { 'X-Device-Id': deviceId, 'X-Client-Platform': 'web' } : {}),
+      },
       credentials: 'include',
       body: JSON.stringify({
         grant_type: 'authorization_code',
