@@ -11,7 +11,7 @@ import { MailerService } from '../../core/email/mailer.service';
 import { logger, maskEmail, sanitizeLogError } from '../../core/observability/logger';
 import { burnOtp, claimOtpAttempt, MAX_OTP_ATTEMPTS } from './otp-attempts';
 import { SecurityAuditService } from './security-audit.service';
-import { claimPasswordResetAlert } from '../../core/security/fresh-session';
+import { claimPasswordResetAlert, releasePasswordResetAlert } from '../../core/security/fresh-session';
 
 export class PasswordResetService {
   /**
@@ -135,11 +135,21 @@ export class PasswordResetService {
     }).catch(() => {});
 
     if (revokedCount > 0 && ownerEmail) {
-      // Atomic claim: only the reset that wins the 15-minute window emails.
-      if (await claimPasswordResetAlert(userId)) {
-        await MailerService.sendSecurityAlertEmail(ownerEmail, 'Password was reset — all devices signed out', {
-          time: new Date().toLocaleString('hi-IN'),
-        }).catch(() => {});
+      // Atomic claim first, send second; a failed send releases the slot so
+      // the alert is retried on the next reset instead of lost forever.
+      const claimed = await claimPasswordResetAlert(userId).catch(() => false);
+      if (claimed) {
+        try {
+          await MailerService.sendSecurityAlertEmail(ownerEmail, 'Password was reset — all devices signed out', {
+            time: new Date().toLocaleString('hi-IN'),
+          });
+        } catch (err: any) {
+          logger.warn('auth.password_reset_alert_failed', {
+            user_id: userId,
+            error: sanitizeLogError(err),
+          });
+          await releasePasswordResetAlert(userId);
+        }
       }
     }
 

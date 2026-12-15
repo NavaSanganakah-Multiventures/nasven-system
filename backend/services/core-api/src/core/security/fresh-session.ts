@@ -72,7 +72,7 @@ export async function markReauthenticated(
   userId: string,
   email: string,
   ipAddress?: string | null
-): Promise<'OK' | 'INVALID_PROOF' | 'NOT_SUPPORTED' | 'LOCKED'> {
+): Promise<'OK' | 'INVALID_PROOF' | 'NOT_SUPPORTED' | 'LOCKED' | 'SESSION_GONE'> {
   const lockout = await LoginRateLimiter.checkLockout(email, ipAddress);
   if (lockout.locked) return 'LOCKED';
 
@@ -117,7 +117,7 @@ export async function markReauthenticated(
     if (/column .* does not exist/i.test(err?.message || '')) return 'NOT_SUPPORTED';
     throw err;
   }
-  if (updated.rowCount === 0) return 'INVALID_PROOF';
+  if (updated.rowCount === 0) return 'SESSION_GONE';
 
   // Proof accepted only now: burn the OTP so it cannot be replayed.
   if (claimedOtpId) {
@@ -134,18 +134,27 @@ export async function markReauthenticated(
  * Claims the once-per-reset-window "all devices signed out" email slot.
  * The marker expires after ALERT_DEDUPE_MS, so a later reset alerts again;
  * claiming before sending is atomic, so concurrent resets send one email.
+ * Returns false only when the window is already claimed; genuine DB errors
+ * propagate so a transient failure never silently drops the alert.
  */
 export async function claimPasswordResetAlert(userId: string): Promise<boolean> {
-  try {
-    const res = await db.query(
-      `UPDATE users SET password_reset_alert_sent_for = CURRENT_TIMESTAMP
-       WHERE id = $1
-         AND (password_reset_alert_sent_for IS NULL
-              OR password_reset_alert_sent_for < CURRENT_TIMESTAMP - ($2 || ' milliseconds')::interval)`,
-      [userId, String(ALERT_DEDUPE_MS)]
-    );
-    return res.rowCount === 1;
-  } catch {
-    return false;
-  }
+  const since = new Date(Date.now() - ALERT_DEDUPE_MS);
+  const res = await db.query(
+    `UPDATE users SET password_reset_alert_sent_for = CURRENT_TIMESTAMP
+     WHERE id = $1
+       AND (password_reset_alert_sent_for IS NULL OR password_reset_alert_sent_for < $2)`,
+    [userId, since]
+  );
+  return res.rowCount === 1;
+}
+
+/**
+ * Releases a claimed alert slot after a failed send so the next reset retries
+ * instead of losing the alert forever.
+ */
+export async function releasePasswordResetAlert(userId: string): Promise<void> {
+  await db.query(
+    'UPDATE users SET password_reset_alert_sent_for = NULL WHERE id = $1',
+    [userId]
+  ).catch(() => {});
 }

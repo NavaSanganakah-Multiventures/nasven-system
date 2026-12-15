@@ -109,6 +109,9 @@ export class SecuritySettingsController {
         user.email,
         extractClientIp(c)
       );
+      if (result === 'SESSION_GONE') {
+        return c.json({ success: false, error: { code: 'SESSION_REVOKED', message: 'Session has been revoked. Please sign in again.' } }, 401);
+      }
       if (result === 'LOCKED') {
         return c.json({ success: false, error: { code: 'RATE_LIMITED', message: 'Too many attempts. Please try again later.' } }, 429);
       }

@@ -176,6 +176,52 @@ async function run() {
     'Second reset inside the window does not claim a new alert slot'
   );
 
+  // 8. OTP proof: wrong code rejected; a live 2FA OTP unlocks step-up.
+  const otpLogin = await login(email, newPassword);
+  assert(otpLogin.res.status === 200 && Boolean(otpLogin.accessToken), 'Login for OTP re-auth checks succeeds');
+
+  const wrongOtp = await app.request('/api/v1/auth/security/reauthenticate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${otpLogin.accessToken}` },
+    body: JSON.stringify({ otp: '000000' }),
+  });
+  assert(wrongOtp.status === 401, 'Wrong OTP cannot re-authenticate');
+
+  const twoSteps = await app.request('/api/v1/auth/security/toggle-2fa', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${otpLogin.accessToken}` },
+    body: JSON.stringify({ enable: true, currentPassword: newPassword }),
+  });
+  assert(twoSteps.status === 200, '2FA can be enabled for the OTP test', `status ${twoSteps.status}`);
+
+  const challenged = await login(email, newPassword);
+  assert(challenged.json?.data?.requiresTwoFactor === true, 'Login challenges for 2FA');
+  const twoFactorToken = challenged.json?.data?.twoFactorToken;
+
+  const resend = await app.request('/api/v1/auth/2fa/resend', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ twoFactorToken }),
+  });
+  const resendJson = await resend.json().catch(() => null);
+  const otpCode = resendJson.data?.devOtp;
+  assert(Boolean(otpCode), '2FA resend returns a dev OTP for the test');
+
+  const otpReauth = await app.request('/api/v1/auth/security/reauthenticate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${otpLogin.accessToken}` },
+    body: JSON.stringify({ otp: otpCode }),
+  });
+  const otpReauthJson = await otpReauth.json().catch(() => null);
+  assert(otpReauth.status === 200, 'Live OTP re-authenticates the session', `status ${otpReauth.status}: ${JSON.stringify(otpReauthJson)}`);
+
+  const replay = await app.request('/api/v1/auth/security/reauthenticate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${otpLogin.accessToken}` },
+    body: JSON.stringify({ otp: otpCode }),
+  });
+  assert(replay.status === 401, 'Consumed OTP cannot be replayed');
+
   console.log('\n================================================================');
   console.log(`TOTAL TESTS: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
   console.log('================================================================\n');
