@@ -7,11 +7,11 @@
 
 import {
   clearAuthState,
+  clearLegacyRefreshToken,
   getAccountOrigin,
   getDeviceId,
   setAccessToken,
   setIdToken,
-  setRefreshToken,
 } from './api-client';
 
 export const OIDC_CLIENT_ID =
@@ -221,7 +221,7 @@ export async function completeOidcCallback(
     }
 
     setAccessToken(String(body.access_token));
-    if (body.refresh_token) setRefreshToken(String(body.refresh_token));
+    clearLegacyRefreshToken();
     setIdToken(String(body.id_token));
 
     clearStoredTx();

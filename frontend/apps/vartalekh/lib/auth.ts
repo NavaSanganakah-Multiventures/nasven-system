@@ -11,7 +11,6 @@ import {
   fetchWithTimeout,
   getCoreApiBaseUrl,
   getAccessToken,
-  getRefreshToken,
   normalizeAuthUser,
   vartalekhFetch,
   clearAuthState,
@@ -114,7 +113,6 @@ export async function fetchMeResponse(): Promise<Response> {
  */
 export async function logout(opts?: { silent?: boolean }): Promise<void> {
   const token = getAccessToken();
-  const refreshToken = getRefreshToken();
   if (opts?.silent) {
     clearAuthStateSilent();
   } else {
@@ -129,7 +127,7 @@ export async function logout(opts?: { silent?: boolean }): Promise<void> {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+        body: JSON.stringify({}),
         credentials: 'include',
         keepalive: true,
       },

@@ -16,7 +16,6 @@ import {
 import {
   AUTH_EVENT,
   getAccessToken,
-  getRefreshToken,
   getStoredUser,
   setStoredUser,
   refreshAuthSession,
@@ -68,8 +67,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const stored = getStoredUser<AuthUser>();
 
       // An expired access token with a valid DB session: renew from the
-      // refresh token before deciding the person is signed out.
-      if (!token && getRefreshToken()) {
+      // HttpOnly refresh cookie before deciding the person is signed out.
+      if (!token) {
         token = await refreshAuthSession();
       }
 
@@ -91,10 +90,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // Only a credential that is actually gone means "logged out". A stored
-      // credential here means the gateway was unreachable or timed out, which
-      // must not bounce a signed-in person to /login.
-      const stillHasCredential = Boolean(getAccessToken() || getRefreshToken());
+      // Only a credential that is actually gone means "logged out". What
+      // remains after a failed check is the access token or the stored
+      // profile; a definitive rejection clears both (see clearAuthState),
+      // so reaching this branch with either present means the gateway was
+      // unreachable or timed out, which must not bounce a signed-in person
+      // to /login.
+      const stillHasCredential = Boolean(getAccessToken() || getStoredUser<AuthUser>());
       if (stillHasCredential) {
         console.warn(
           '[vartalekh] session check failed but credential is intact:',
