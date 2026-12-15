@@ -36,7 +36,18 @@ export const isHttpUrl = (v: string) => {
 export function isBlockedHost(rawHost: string): boolean {
   // Brackets come from IPv6 literals; trailing dots are an FQDN spelling of
   // the same host (localhost.. resolves like localhost), so normalize both.
-  const host = rawHost.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
+  let host = rawHost.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
+  // Dotted-quad IPv6 tails (::ffff:127.0.0.1, 64:ff9b:1::127.0.0.1, expanded
+  // 0:0:0:0:0:ffff:127.0.0.1) arrive from resolver rendering without URL
+  // normalization — rewrite the tail to hex hextets up front so every check
+  // below (mapped/NAT64/6to4/ranges) sees one canonical spelling.
+  const dottedTail = host.match(/^(.*:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (dottedTail) {
+    const [a, b, c, d] = dottedTail.slice(2).map(Number);
+    const hi = ((a << 8) | b).toString(16);
+    const lo = ((c << 8) | d).toString(16);
+    host = `${dottedTail[1]}${hi}:${lo}`;
+  }
   if (
     host === 'localhost' ||
     host.endsWith('.localhost') || // RFC 6761: every *.localhost is loopback
@@ -109,7 +120,7 @@ export function isBlockedHost(rawHost: string): boolean {
       if (!Number.isNaN(hi) && !Number.isNaN(lo) && isBlockedHost(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)) return true;
     }
     // NAT64 local-use 64:ff9b:1::/48 embeds IPv4 in the last two hextets.
-    if (hextets[0] === '64' && hextets[1] === 'ff9b' && hextets[2] === '1') {
+    if (hextets[0] === '64' && hextets[1] === 'ff9b' && parseInt(hextets[2] ?? '', 16) === 1) {
       const hi = parseInt(hextets[6] ?? '', 16);
       const lo = parseInt(hextets[7] ?? '', 16);
       if (!Number.isNaN(hi) && !Number.isNaN(lo) && isBlockedHost(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)) return true;

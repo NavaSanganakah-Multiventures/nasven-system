@@ -17,6 +17,7 @@ import { isBlockedHost, normalizePublicHttpUrl } from '../services/core-api/src/
 import {
   consumeGithubState,
   createGithubState,
+  runScrapeJob,
   verifyGithubState,
 } from '../services/core-api/src/modules/client-work/client-work.integrations';
 
@@ -225,6 +226,13 @@ async function main() {
     '192.0.2.1',
     '198.51.100.9',
     '203.0.113.9',
+    '0:0:0:0:0:ffff:127.0.0.1',
+    '0:0:0:0:0:ffff:7f00:1',
+    '64:ff9b:1::7f00:1',
+    '64:ff9b:1::127.0.0.1',
+    '2001:0::1',
+    '2001:2::1',
+    '2001:20::1',
   ];
   for (const h of blockedHosts) {
     assert(isBlockedHost(h) === true, `isBlockedHost blocks raw/resolver form ${h}`);
@@ -248,6 +256,55 @@ async function main() {
   const tampered = `${ghState.slice(0, -1)}${ghState.endsWith('a') ? 'b' : 'a'}`;
   assert(verifyGithubState(tampered) === null, 'tampered state is rejected');
   delete process.env.GITHUB_OAUTH_CLIENT_SECRET;
+
+  // 11. Repo dot-segments are rejected at write time (URL-normalization bypass).
+  const badRepo = await app.request('/api/v1/client-work/admin/projects', {
+    method: 'POST', headers: bearer(adminToken),
+    body: JSON.stringify({ orgId: clientA.orgId, clientName: 'Bad Repo Co', githubRepo: 'acme/..' }),
+  }, TRUSTED_PEER);
+  const badRepoJson = await badRepo.json().catch(() => null);
+  assert(badRepo.status === 400 && badRepoJson?.error?.code === 'GITHUB_REPO_INVALID', 'admin rejects dot-segment githubRepo', `status ${badRepo.status}`);
+
+  // 12. GitHub-connect role gate reads the DB role, not stale JWT claims:
+  // demote the client owner to MEMBER in the DB and the (still valid) JWT
+  // must no longer pass the gate.
+  process.env.GITHUB_OAUTH_CLIENT_ID = 'test-client-id';
+  process.env.GITHUB_OAUTH_CLIENT_SECRET = 'test-client-secret';
+  await db.query(
+    'UPDATE organization_members SET role = $1 WHERE user_id = $2 AND org_id = $3',
+    ['MEMBER', clientA.userId, clientA.orgId]
+  );
+  const demoted = await app.request(`/api/v1/client-work/portal/github/connect?projectId=${projectId}`, {
+    headers: bearer(clientA.token), redirect: 'manual',
+  });
+  const demotedJson = await demoted.json().catch(() => null);
+  assert(demoted.status === 403 && demotedJson?.error?.code === 'FORBIDDEN_ROLE', 'demoted member blocked from GitHub connect (DB role)', `status ${demoted.status}`);
+  await db.query(
+    'UPDATE organization_members SET role = $1 WHERE user_id = $2 AND org_id = $3',
+    ['OWNER', clientA.userId, clientA.orgId]
+  );
+  delete process.env.GITHUB_OAUTH_CLIENT_ID;
+  delete process.env.GITHUB_OAUTH_CLIENT_SECRET;
+
+  // 13. Scraper response cap: an oversized upstream body fails the job with a
+  // sanitized generic error (no upstream text persisted or leaked).
+  const realFetch = globalThis.fetch;
+  process.env.CRAWL4AI_BASE_URL = 'http://scraper.internal:11235';
+  process.env.CRAWL4AI_API_TOKEN = 'test-scraper-token';
+  globalThis.fetch = (async () => new Response('x'.repeat(2_000_001), { status: 200 })) as typeof fetch;
+  try {
+    await runScrapeJob(jobJson.data.job);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.CRAWL4AI_BASE_URL;
+    delete process.env.CRAWL4AI_API_TOKEN;
+  }
+  const cappedJob = await db.query('SELECT status, error FROM scrape_jobs WHERE id = $1', [jobJson.data.job.id]);
+  assert(
+    cappedJob.rows[0]?.status === 'failed' && cappedJob.rows[0]?.error === 'Scraper request failed',
+    'oversized scraper response fails job with sanitized error',
+    JSON.stringify(cappedJob.rows[0])
+  );
 
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);

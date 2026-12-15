@@ -35,14 +35,18 @@ import { fail, ok, requireProject, toPortalProject, userOf } from './client-work
  */
 async function canManageGithub(c: Context): Promise<boolean> {
   const u = userOf(c);
-  if (u.isSuperAdmin && (await verifySuperAdminDb(u.userId))) return true;
-  if (!u.orgId) return false;
-  const { rows } = await db.query(
-    'SELECT role FROM organization_members WHERE user_id = $1 AND org_id = $2 AND is_active = TRUE LIMIT 1',
-    [u.userId, u.orgId]
-  );
-  const role = rows[0]?.role;
-  return role === 'OWNER' || role === 'ADMIN';
+  try {
+    if (u.isSuperAdmin && (await verifySuperAdminDb(u.userId))) return true;
+    if (!u.orgId) return false;
+    const { rows } = await db.query(
+      'SELECT role FROM organization_members WHERE user_id = $1 AND org_id = $2 AND is_active = TRUE LIMIT 1',
+      [u.userId, u.orgId]
+    );
+    const role = rows[0]?.role;
+    return role === 'OWNER' || role === 'ADMIN';
+  } catch {
+    return false; // DB failure must fail closed, never 500 into the OAuth flow
+  }
 }
 
 /** Portal-safe scrape jobs: raw internal error text never reaches clients. */

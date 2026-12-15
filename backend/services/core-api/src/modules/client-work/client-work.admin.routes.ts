@@ -62,7 +62,7 @@ clientWorkAdminRouter.post('/projects', async (c) => {
   if (!org.rows[0]) return fail(c, 404, 'ORGANIZATION_NOT_FOUND', 'Organization not found');
   const project = await createProject({
     orgId, clientName: clientName.trim(), clientEmail: clientEmail ?? null,
-    websiteUrl: websiteUrlNorm, githubRepo: githubRepo ?? null, notes: notes ?? null,
+    websiteUrl: websiteUrlNorm, githubRepo: githubRepo != null && String(githubRepo).trim() ? String(githubRepo).trim() : null, notes: notes ?? null,
     createdBy: userOf(c).userId,
   });
   return ok(c, { project }, 201);
@@ -111,7 +111,7 @@ clientWorkAdminRouter.patch('/projects/:id', async (c) => {
     if (body.github_repo != null && String(body.github_repo).trim() && !isValidRepoFullName(String(body.github_repo))) {
       return fail(c, 400, 'GITHUB_REPO_INVALID', 'github_repo must look like owner/repo');
     }
-    patch.github_repo = body.github_repo != null ? String(body.github_repo) : null;
+    patch.github_repo = body.github_repo != null && String(body.github_repo).trim() ? String(body.github_repo).trim() : null;
   }
   if (body.notes !== undefined) {
     if (body.notes != null && (typeof body.notes !== 'string' || body.notes.length > 5000)) {
@@ -159,7 +159,7 @@ clientWorkAdminRouter.post('/projects/:id/github', async (c) => {
   }
   const connection = await upsertGithubConnection({
     orgId: project.org_id, projectId: project.id, githubLogin: String(body.githubLogin),
-    repoFullName: body.repoFullName ?? project.github_repo ?? null,
+    repoFullName: body.repoFullName != null && String(body.repoFullName).trim() ? String(body.repoFullName).trim() : (project.github_repo ?? null),
     scopes: body.scopes ?? null, status: 'manual',
   });
   await addEvent({

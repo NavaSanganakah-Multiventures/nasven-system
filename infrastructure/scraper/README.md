@@ -74,6 +74,28 @@ It inserts DOCKER-USER rules for the container IP only (public egress stays
 allowed). Remove anytime with `--remove`. Verify with the commands printed by
 the script (metadata IP blocked, example.com still 200).
 
+**Persistence:** iptables rules are memory-only. Re-run the script after a
+reboot or container recreate (the container IP can change), or install it as a
+systemd oneshot that runs after docker.service, e.g.
+`/etc/systemd/system/nasven-scraper-egress.service`:
+
+```ini
+[Unit]
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/egress-firewall.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then `systemctl enable --now nasven-scraper-egress` (copy the script to
+`/usr/local/sbin/` first). Re-running is idempotent.
+
 ## Access (team only)
 
 The port is bound to `127.0.0.1` on the VPS. From your machine:

@@ -135,8 +135,8 @@ export interface GithubConnectionInput {
 export async function upsertGithubConnection(input: GithubConnectionInput) {
   const tokenEnc = input.accessToken ? CryptoEngine.encryptAes256Gcm(input.accessToken) : null;
   // Single atomic upsert (no SELECT-then-write race). On conflict the
-  // connection keeps its original project_id: reconnecting the same GitHub
-  // login from a different project must not silently re-point it.
+  // connection re-points to the reconnecting project when one is supplied
+  // (COALESCE below); the callback logs a github_connected event there.
   const { rows } = await db.query(
     `INSERT INTO client_github_connections
        (org_id, project_id, github_login, repo_full_name, access_token_encrypted, scopes, status)

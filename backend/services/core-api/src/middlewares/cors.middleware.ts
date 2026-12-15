@@ -33,7 +33,8 @@ export async function corsMiddleware(c: Context, next: Next) {
   }
 
   c.header('Access-Control-Allow-Origin', origin);
-  c.header('Vary', 'Origin');
+  const existingVary = c.res.headers.get('Vary');
+  c.header('Vary', existingVary ? (existingVary.includes('Origin') ? existingVary : `${existingVary}, Origin`) : 'Origin');
   c.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   c.header(
     'Access-Control-Allow-Headers',
