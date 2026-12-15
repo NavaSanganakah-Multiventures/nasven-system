@@ -30,6 +30,7 @@ async function run() {
   // near-instant logout, and the ceiling must cover idle and refresh windows.
   assert(parseDurationMs('90', 1234) === 1234, 'unitless duration falls back instead of parsing as milliseconds');
   assert(parseDurationMs('15m', 0) === 15 * 60_000, 'explicit duration unit parses');
+  assert(parseDurationMs('999999999999d', 777) === 777, 'out-of-range duration falls back');
   assert(sessionPolicy.absoluteMs >= sessionPolicy.idleMs, 'absolute ceiling covers the inactivity window');
   assert(sessionPolicy.absoluteMs >= sessionPolicy.refreshMs, 'absolute ceiling covers the refresh window');
   const stamp = Date.now();
@@ -140,11 +141,13 @@ async function run() {
   assert(touchedAgeMs < 5 * 60 * 1000, 'Astrology request slid last_active_at forward');
 
   // 6. Test Inactivity Expiration on HTTP Request (beyond the configured window)
+  // `expires_at` stays in the future so the 401 can only come from the
+  // inactivity check, not from an already-expired row.
   const idleCutoff = new Date(Date.now() - (sessionPolicy.idleDays + 1) * 24 * 60 * 60 * 1000);
   await db.query(
     `UPDATE user_sessions
      SET last_active_at = $2,
-         expires_at = CURRENT_TIMESTAMP - INTERVAL '5 minutes'
+         expires_at = CURRENT_TIMESTAMP + INTERVAL '1 day'
      WHERE id = $1`,
     [session.id, idleCutoff]
   );
@@ -175,11 +178,11 @@ async function run() {
   const reloginJson = await reloginRes.json();
   const secondRefresh = reloginJson.data?.tokens?.refreshToken;
 
-  // Age the second session beyond the inactivity window
+  // Age the second session beyond the inactivity window (expiry still future)
   await db.query(
     `UPDATE user_sessions
      SET last_active_at = $2,
-         expires_at = CURRENT_TIMESTAMP - INTERVAL '10 minutes'
+         expires_at = CURRENT_TIMESTAMP + INTERVAL '1 day'
      WHERE user_id = $1`,
     [regJson.data?.user?.id, idleCutoff]
   );

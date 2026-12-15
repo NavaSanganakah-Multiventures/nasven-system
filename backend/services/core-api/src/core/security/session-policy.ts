@@ -15,7 +15,9 @@
 import { env } from '../config/env';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const MIN_REFRESH_MS = 60_000;
+// A session TTL beyond ten years is certainly a typo; reject it instead of
+// handing `new Date()` an out-of-range value.
+const MAX_DURATION_MS = 10 * 365 * DAY_MS;
 
 const UNIT_MS: Record<string, number> = {
   ms: 1,
@@ -39,15 +41,13 @@ export function parseDurationMs(value: string | undefined | null, fallbackMs: nu
   const amount = Number(match[1]);
   const unit = match[2].toLowerCase();
   const ms = amount * (UNIT_MS[unit] ?? 1);
-  return Number.isFinite(ms) && ms > 0 ? ms : fallbackMs;
+  return Number.isFinite(ms) && ms > 0 && ms <= MAX_DURATION_MS ? ms : fallbackMs;
 }
 
 export const sessionPolicy = {
   /** Sliding refresh-token lifetime; every activity pushes it forward. */
   get refreshMs(): number {
-    // Floor: an explicit but absurd value (e.g. "1ms") must not mean instant
-    // logout for everyone; parseDurationMs already rejects unitless input.
-    return Math.max(MIN_REFRESH_MS, parseDurationMs(env.JWT_REFRESH_EXPIRES_IN, 90 * DAY_MS));
+    return parseDurationMs(env.JWT_REFRESH_EXPIRES_IN, 90 * DAY_MS);
   },
   /** Inactivity window after which the session is revoked. */
   get idleMs(): number {
@@ -72,6 +72,8 @@ export const sessionPolicy = {
   },
   /** The same access TTL in whole seconds (OAuth `expires_in`). */
   get accessTtlSeconds(): number {
-    return Math.max(60, Math.floor(parseDurationMs(env.JWT_ACCESS_EXPIRES_IN, 15 * 60_000) / 1000));
+    // No floor above the signed TTL: advertising 60s for a 30s JWT would make
+    // OAuth clients hold a token the signature already considers expired.
+    return Math.max(1, Math.floor(parseDurationMs(env.JWT_ACCESS_EXPIRES_IN, 15 * 60_000) / 1000));
   },
 };

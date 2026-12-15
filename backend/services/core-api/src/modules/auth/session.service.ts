@@ -60,12 +60,22 @@ export class SessionService {
       [userId]
     );
 
-    // Inactivity is applied in JS so the policy has one definition
-    // (sessionPolicy) and the mock SQL store keeps working unchanged.
-    const activeSince = Date.now() - sessionPolicy.idleMs;
-    const rows = res.rows.filter(
-      (row: any) => new Date(row.last_active_at || row.created_at).getTime() >= activeSince
-    );
+    // Inactivity and the absolute ceiling are applied in JS so the policy has
+    // one definition (sessionPolicy) and the mock SQL store keeps working.
+    const now = Date.now();
+    const activeSince = now - sessionPolicy.idleMs;
+    const absoluteFloor = now - sessionPolicy.absoluteMs;
+    const rows = res.rows.filter((row: any) => {
+      const lastActive = new Date(row.last_active_at || row.created_at).getTime();
+      const createdAt = new Date(row.created_at).getTime();
+      // Non-finite timestamps are treated as dead (fail closed), not listed.
+      return (
+        Number.isFinite(lastActive) &&
+        lastActive >= activeSince &&
+        Number.isFinite(createdAt) &&
+        createdAt >= absoluteFloor
+      );
+    });
 
     return rows.map((row: any, idx: number) => ({
       id: row.id,
