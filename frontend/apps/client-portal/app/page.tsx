@@ -62,8 +62,16 @@ export default function ClientPortalPage() {
       setDetailError(res.error ?? 'Project की जानकारी लोड नहीं हो पाई।');
       return;
     }
+    // Shape-guard before dereferencing: a malformed payload (missing
+    // project/client_name) must surface as an error state, never a throw.
+    const proj = (res.data as { project?: { client_name?: unknown } }).project;
+    if (!proj || typeof proj.client_name !== 'string') {
+      setDetail(null);
+      setDetailError('Project की जानकारी लोड नहीं हो पाई।');
+      return;
+    }
     setDetail(res.data);
-    setAnnouncement(`${res.data.project.client_name} की जानकारी लोड हो गई।`);
+    setAnnouncement(`${proj.client_name} की जानकारी लोड हो गई।`);
   }, []);
 
   const loadProjects = useCallback(async (keepSelection: boolean) => {

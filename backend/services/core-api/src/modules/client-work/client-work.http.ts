@@ -3,6 +3,7 @@
  * Shared HTTP helpers for client-work routers (admin + portal).
  */
 
+import { lookup } from 'node:dns/promises';
 import type { Context } from 'hono';
 import type { AuthenticatedUser } from '../../middlewares/auth.middleware';
 import { getProject } from './client-work.service';
@@ -90,6 +91,12 @@ export function isBlockedHost(rawHost: string): boolean {
     if ((n0 & 0xffc0) === 0xfe80) return true; // link-local fe80::/10
     if ((n0 & 0xfe00) === 0xfc00) return true; // unique local fc00::/7
     if ((n0 & 0xff00) === 0xff00) return true; // multicast ff00::/8
+    // 6to4 2002::/16 embeds the IPv4 in hextets 2–3 (2002:7f00:0001:: = 127.0.0.1).
+    if (hextets[0] === '2002') {
+      const hi = parseInt(hextets[1] ?? '', 16);
+      const lo = parseInt(hextets[2] ?? '', 16);
+      if (!Number.isNaN(hi) && !Number.isNaN(lo) && isBlockedHost(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)) return true;
+    }
     // Reserved/documentation ranges, matched exactly (not by loose prefix):
     // 2001:db8::/32, 3fff::/20, 5f00::/16, 100::/64.
     if (hextets[0] === '2001' && hextets[1] === 'db8') return true;
@@ -120,6 +127,31 @@ export function normalizePublicHttpUrl(v: string): string | null {
   u.password = '';
   if (isBlockedHost(u.hostname)) return null;
   return u.href;
+}
+
+/**
+ * DNS-resolution SSRF check for scrape targets: every resolved address must
+ * be public. Literal hosts were already vetted by normalizePublicHttpUrl.
+ * Fails closed (false) on resolution errors. Residual risk (documented in
+ * infrastructure/scraper/README.md): the scraper follows redirects itself
+ * and re-resolves DNS, so egress controls on the scraper host remain the
+ * second line against rebinding/redirect-to-private.
+ */
+export async function resolvesToPublicAddress(normalizedUrl: string): Promise<boolean> {
+  let host: string;
+  try {
+    host = new URL(normalizedUrl).hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  } catch {
+    return false;
+  }
+  if (isBlockedHost(host)) return false;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':')) return true; // literal, vetted above
+  try {
+    const addrs = await lookup(host, { all: true, verbatim: true });
+    return addrs.length > 0 && addrs.every((a) => !isBlockedHost(a.address));
+  } catch {
+    return false;
+  }
 }
 
 /** Portal-safe project row: explicit allowlist, so internal fields never leave the admin boundary. */
