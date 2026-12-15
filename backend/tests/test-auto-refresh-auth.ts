@@ -39,6 +39,7 @@ async function run() {
     const headers = new Headers();
     return {
       headers,
+      res: { headers },
       req: { header: () => 'api.nasven.com' },
     } as any;
   };
