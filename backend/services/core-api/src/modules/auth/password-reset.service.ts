@@ -10,6 +10,8 @@ import { env } from '../../core/config/env';
 import { MailerService } from '../../core/email/mailer.service';
 import { logger, maskEmail, sanitizeLogError } from '../../core/observability/logger';
 import { burnOtp, claimOtpAttempt, MAX_OTP_ATTEMPTS } from './otp-attempts';
+import { SecurityAuditService } from './security-audit.service';
+import { claimPasswordResetAlert, releasePasswordResetAlert } from '../../core/security/fresh-session';
 
 export class PasswordResetService {
   /**
@@ -100,15 +102,68 @@ export class PasswordResetService {
     const newPasswordHash = await CryptoEngine.hashPassword(newPass);
 
     // Update password in database
-    await db.query(
-      `UPDATE users
-       SET password_hash = $1, last_password_reset_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $2`,
-      [newPasswordHash, userId]
-    );
+    try {
+      await db.query(
+        `UPDATE users
+         SET password_hash = $1, last_password_reset_at = CURRENT_TIMESTAMP,
+             password_changed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $2`,
+        [newPasswordHash, userId]
+      );
+    } catch (err: any) {
+      if (!/column .* does not exist/i.test(err?.message || '')) throw err;
+      await db.query(
+        `UPDATE users SET password_hash = $1, last_password_reset_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
+        [newPasswordHash, userId]
+      );
+    }
 
-    // Invalidate all active user sessions across all devices (Security Standard)
-    await db.query('DELETE FROM user_sessions WHERE user_id = $1', [userId]);
+    // Revoke every session on every device, and remember how many died so the
+    // owner gets exactly one alert ("all devices signed out") even if they
+    // reset twice in quick succession.
+    const revoked = await db.query('DELETE FROM user_sessions WHERE user_id = $1 RETURNING id', [userId]);
+    const revokedCount = revoked.rows.length;
+    const emailRes = await db.query('SELECT email FROM users WHERE id = $1', [userId]);
+    const ownerEmail = emailRes.rows[0]?.email || emailNorm;
+
+    await SecurityAuditService.recordEvent({
+      userId,
+      email: ownerEmail,
+      eventType: 'PASSWORD_RESET_ALL_DEVICES',
+      severity: 'WARNING',
+      metadata: { revokedCount },
+    }).catch(() => {});
+
+    if (revokedCount > 0 && ownerEmail) {
+      // Atomic claim first, send second; a failed send releases the slot so
+      // the alert is retried on the next reset instead of lost forever.
+      // DB errors propagate to the failure logging below, never swallowed.
+      try {
+        if (await claimPasswordResetAlert(userId)) {
+          try {
+            await MailerService.sendSecurityAlertEmail(ownerEmail, 'Password was reset — all devices signed out', {
+              time: new Date().toLocaleString('hi-IN'),
+            });
+          } catch (err: any) {
+            logger.warn('auth.password_reset_alert_failed', {
+              user_id: userId,
+              error: sanitizeLogError(err),
+            });
+            await releasePasswordResetAlert(userId).catch((releaseErr: any) =>
+              logger.error('auth.password_reset_alert_release_failed', {
+                user_id: userId,
+                error: sanitizeLogError(releaseErr),
+              })
+            );
+          }
+        }
+      } catch (err: any) {
+        logger.error('auth.password_reset_alert_claim_failed', {
+          user_id: userId,
+          error: sanitizeLogError(err),
+        });
+      }
+    }
 
     return {
       success: true,
