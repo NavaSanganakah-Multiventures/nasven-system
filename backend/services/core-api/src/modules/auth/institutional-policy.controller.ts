@@ -28,7 +28,7 @@ export class InstitutionalPolicyController {
       if (!orgId) {
         return c.json({ success: false, error: { code: 'ORG_REQUIRED', message: 'Organization ID required' } }, 400);
       }
-      const body = await c.req.json().catch(() => ({}));
+      const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
       const rules = await InstitutionalPolicyService.updateInstitutionalRules(orgId, body);
       return c.json({ success: true, message: 'Institutional rules updated successfully', data: rules });
     } catch (err: any) {

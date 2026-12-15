@@ -44,7 +44,7 @@ export class AstrologerServiceController {
   public static async create(c: Context) {
     const userId = userIdOf(c);
     if (!userId) return failAstrologer(c, 401, 'UNAUTHORIZED', 'Authentication required.');
-    const parsed = parseServiceInput(await c.req.json().catch(() => null));
+    const parsed = parseServiceInput(await c.req.json<Record<string, any>>().catch(() => null));
     if (!parsed.ok) return failAstrologer(c, 400, parsed.code, parsed.message);
     try {
       const orgId = await resolveConsultOrgId();
@@ -60,7 +60,7 @@ export class AstrologerServiceController {
     const userId = userIdOf(c);
     if (!userId) return failAstrologer(c, 401, 'UNAUTHORIZED', 'Authentication required.');
     const id = (c.req.param('id') || '').trim();
-    const parsed = parseServiceInput(await c.req.json().catch(() => null));
+    const parsed = parseServiceInput(await c.req.json<Record<string, any>>().catch(() => null));
     if (!isUuid(id)) return failAstrologer(c, 400, 'INVALID_ID', 'कृपया मान्य सेवा आईडी भेजें।');
     if (!parsed.ok) return failAstrologer(c, 400, parsed.code, parsed.message);
     try {
@@ -104,7 +104,7 @@ export class AstrologerServiceController {
   public static async putSlots(c: Context) {
     const userId = userIdOf(c);
     if (!userId) return failAstrologer(c, 401, 'UNAUTHORIZED', 'Authentication required.');
-    const parsed = parseWeeklySlots(await c.req.json().catch(() => null));
+    const parsed = parseWeeklySlots(await c.req.json<Record<string, any>>().catch(() => null));
     if (!parsed.ok) return failAstrologer(c, 400, parsed.code, parsed.message);
     try {
       const orgId = await resolveConsultOrgId();
@@ -132,7 +132,7 @@ export class AstrologerServiceController {
   public static async putTimeOff(c: Context) {
     const userId = userIdOf(c);
     if (!userId) return failAstrologer(c, 401, 'UNAUTHORIZED', 'Authentication required.');
-    const parsed = parseTimeOffInput(await c.req.json().catch(() => null));
+    const parsed = parseTimeOffInput(await c.req.json<Record<string, any>>().catch(() => null));
     if (!parsed.ok) return failAstrologer(c, 400, parsed.code, parsed.message);
     try {
       const orgId = await resolveConsultOrgId();

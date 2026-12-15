@@ -167,7 +167,7 @@ export class SystemController {
     }
 
     try {
-      const body = await c.req.json().catch(() => null);
+      const body = await c.req.json<Record<string, any>>().catch(() => null);
       if (!body || !body.name || !body.ownerEmail || !body.ownerName || !body.ownerPassword) {
         return c.json(
           {
@@ -189,7 +189,7 @@ export class SystemController {
           400
         );
       }
-      const result = await TenantService.createOrganization(body);
+      const result = await TenantService.createOrganization(body as Parameters<typeof TenantService.createOrganization>[0]);
       return c.json(
         {
           success: true,

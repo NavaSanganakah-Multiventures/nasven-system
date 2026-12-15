@@ -21,11 +21,24 @@ import {
 const EXCLUDED_PATHS = new Set(['/metrics']);
 let inFlightCount = 0;
 
-/** Route patterns keep label cardinality bounded (no raw ids in labels). */
+/**
+ * Route labels keep cardinality bounded (no raw ids in labels).
+ * Hono v5 removed `c.req.routePath`, so derive the label from the request
+ * path by collapsing id-like segments (uuid / numeric / rec_* / long hex)
+ * to ':id'. A hard cap on distinct labels prevents slug-shaped segments
+ * from growing the in-memory metrics registry without bound.
+ */
+const ID_SEGMENT_RE = /^(?:[0-9a-f]{8}-[0-9a-f-]{27,}$|\d{3,}|rec_[A-Za-z0-9]+|[0-9a-f]{24,})$/i;
+const seenRouteLabels = new Set<string>();
+const MAX_ROUTE_LABELS = 1000;
+
 const resolveRouteLabel = (c: Context): string => {
-  const matched = (c.req as { routePath?: string }).routePath;
-  if (matched && matched !== '*') return matched;
-  return 'unmatched';
+  const segments = c.req.path.split('/').filter(Boolean);
+  const label = segments.length === 0 ? '/' : '/' + segments.map((s) => (ID_SEGMENT_RE.test(s) ? ':id' : s)).join('/');
+  if (seenRouteLabels.has(label)) return label;
+  if (seenRouteLabels.size >= MAX_ROUTE_LABELS) return 'overflow';
+  seenRouteLabels.add(label);
+  return label;
 };
 
 export const observabilityMiddleware = async (c: Context, next: Next) => {

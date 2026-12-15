@@ -19,7 +19,7 @@ export async function createPostPreviewToken(c: Context) {
   if (!canManagePost({ userId: String(user.userId), isSuperAdminVerified: isAdmin }, current.author_id)) {
     return fail(c, 403, 'Forbidden');
   }
-  const body = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
   const result = await createPreviewToken(postId, String(user.userId), body?.expires_hours);
   if (!result.ok || !result.data) return fail(c, result.status ?? 400, result.message || 'Could not create preview token');
   return c.json(result.data, 201);

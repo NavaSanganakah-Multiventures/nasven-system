@@ -12,7 +12,7 @@ import { extractClientContext } from '../../core/security/client-context';
 export class TwoFactorController {
   public static async verify(c: Context) {
     try {
-      const body = await c.req.json();
+      const body = await c.req.json<Record<string, any>>();
       if (!body.twoFactorToken || !body.code) {
         return c.json(
           { success: false, error: { code: 'INVALID_INPUT', message: 'twoFactorToken and code are required' } },
@@ -29,7 +29,7 @@ export class TwoFactorController {
 
   public static async resend(c: Context) {
     try {
-      const body = await c.req.json();
+      const body = await c.req.json<Record<string, any>>();
       if (!body.twoFactorToken) {
         return c.json(
           { success: false, error: { code: 'INVALID_INPUT', message: 'twoFactorToken is required' } },
@@ -46,7 +46,7 @@ export class TwoFactorController {
   public static async enable(c: Context) {
     try {
       const user = c.get('user');
-      const body = await c.req.json().catch(() => ({}));
+      const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
       const result = await TwoFactorService.enableTwoFactor(user.userId, body.method || 'EMAIL_OTP');
       return c.json({ success: true, data: result });
     } catch (err: any) {
@@ -57,7 +57,7 @@ export class TwoFactorController {
   public static async disable(c: Context) {
     try {
       const user = c.get('user');
-      const body = await c.req.json();
+      const body = await c.req.json<Record<string, any>>();
       if (!body.currentPassword) {
         return c.json(
           { success: false, error: { code: 'INVALID_INPUT', message: 'currentPassword is required' } },

@@ -21,7 +21,7 @@ export class VedicOsController {
 
   public static async logActionMuhurta(c: Context) {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
-    const body = await c.req.json();
+    const body = await c.req.json<Record<string, any>>();
 
     if (!body.actionType) {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'actionType is required' } }, 400);
@@ -50,7 +50,7 @@ export class VedicOsController {
 
   public static async recordTrigunaTelemetry(c: Context) {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
-    const body = await c.req.json();
+    const body = await c.req.json<Record<string, any>>();
 
     if (!body.userId || body.responseLatencyMs === undefined) {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'userId and responseLatencyMs required' } }, 400);
@@ -87,13 +87,13 @@ export class VedicOsController {
 
   public static async createVastuZone(c: Context) {
     const orgId = c.get('orgId') || c.get('user')?.orgId;
-    const body = await c.req.json();
+    const body = await c.req.json<Record<string, any>>();
 
     if (!body.name || !body.direction || !body.primaryActivity) {
       return c.json({ success: false, error: { code: 'INVALID_INPUT', message: 'name, direction, primaryActivity required' } }, 400);
     }
 
-    const zone = await VastuService.createZone(orgId, body);
+    const zone = await VastuService.createZone(orgId, body as Parameters<typeof VastuService.createZone>[1]);
     return c.json({ success: true, data: { zone } }, 201);
   }
 
@@ -105,7 +105,7 @@ export class VedicOsController {
 
   // 4. Paninian Deterministic Validation
   public static async paninianValidate(c: Context) {
-    const body = await c.req.json();
+    const body = await c.req.json<Record<string, any>>();
     const type = (body.type || '').toUpperCase();
     const identifier = (body.identifier || '').trim();
 

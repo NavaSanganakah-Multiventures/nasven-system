@@ -14,7 +14,7 @@ import { verifyIntegrationKey } from './utils';
 
 export class VartalekhAiController {
   static async generate(c: Context) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : '';
     if (!prompt) return fail(c, 400, 'Missing prompt');
     const outcome = await VartalekhAiService.generateArticle(prompt);
@@ -27,7 +27,7 @@ export class VartalekhAiController {
   }
 
   static async optimize(c: Context) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     if (!body?.content) return fail(c, 400, 'Content is required');
     if (body.type !== 'seo' && body.type !== 'faqs') return fail(c, 400, 'Invalid type requested');
     const outcome = await VartalekhAiService.optimize({
@@ -44,7 +44,7 @@ export class VartalekhAiController {
   }
 
   static async imageGenerate(c: Context) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     if (!body?.prompt) return fail(c, 400, 'Prompt is required');
     return fail(c, 501, 'AI_IMAGE_NOT_AVAILABLE');
   }
@@ -61,7 +61,7 @@ export class VartalekhAiController {
     if (!verifyIntegrationKey(provided, expected)) {
       return fail(c, 401, 'Unauthorized integration request');
     }
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     if (!body) return fail(c, 400, 'Invalid JSON payload');
     const result = await VartalekhAiService.publishFromIntegration({
       title: body.title,

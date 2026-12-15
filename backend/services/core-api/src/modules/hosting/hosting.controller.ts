@@ -36,7 +36,7 @@ export class HostingController {
    * Adds a new domain routed to an internal loopback port.
    */
   public static async addDomain(c: Context) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
     const domain = (body?.domain || '').trim().toLowerCase();
     const targetPort = Number(body?.targetPort);
     const notes = (body?.notes || '').trim().slice(0, 500);
@@ -97,7 +97,7 @@ export class HostingController {
    */
   public static async updateDomain(c: Context) {
     const id = c.req.param('id');
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<Record<string, any>>().catch(() => null);
 
     const updates: string[] = [];
     const params: any[] = [];

@@ -43,7 +43,7 @@ export class OAuthClientController {
   public static async create(c: Context) {
     try {
       if (!(await requireSuperAdmin(c))) return c.json(DENIED, 403);
-      const body = await c.req.json().catch(() => null);
+      const body = await c.req.json<Record<string, any>>().catch(() => null);
       const created = await OAuthClientService.create({
         name: body?.name,
         redirectUris: body?.redirectUris,

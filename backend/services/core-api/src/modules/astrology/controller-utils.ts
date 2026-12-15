@@ -48,7 +48,7 @@ export function logHistory(endpoint: string, requestBody: unknown, responseData:
  * validation path instead of crashing property access.
  */
 export async function parseJsonBody<T>(c: Context): Promise<T> {
-  const parsed: unknown = await c.req.json().catch(() => null);
+  const parsed: unknown = await c.req.json<Record<string, any>>().catch(() => null);
   if (parsed === null || typeof parsed !== 'object') return {} as T;
   return parsed as T;
 }
