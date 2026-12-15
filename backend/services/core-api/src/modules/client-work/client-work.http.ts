@@ -74,6 +74,13 @@ export function isBlockedHost(rawHost: string): boolean {
       const lo = parseInt(compatible[2], 16);
       if (isBlockedHost(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)) return true;
     }
+    // NAT64 64:ff9b::/96 embeds an IPv4 tail in the last two hextets.
+    const nat64 = host.match(/^64:ff9b::([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (nat64) {
+      const hi = parseInt(nat64[1], 16);
+      const lo = parseInt(nat64[2], 16);
+      if (isBlockedHost(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)) return true;
+    }
     // Expand "::" so range checks see real hextet positions.
     const [head, tail] = host.split('::');
     const h = head ? head.split(':') : [];
