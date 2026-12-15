@@ -21,7 +21,7 @@ import {
   upsertGithubConnection,
 } from './client-work.service';
 import { runScrapeJob } from './client-work.integrations';
-import { ID_RE, fail, normalizePublicHttpUrl, ok, requireProject, userOf } from './client-work.http';
+import { ID_RE, fail, normalizePublicHttpUrl, ok, requireProject, resolvesToPublicAddress, userOf } from './client-work.http';
 
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
@@ -176,6 +176,9 @@ clientWorkAdminRouter.post('/projects/:id/scrape-jobs', async (c) => {
   const targetUrl = rawTarget ? normalizePublicHttpUrl(rawTarget) : null;
   if (!targetUrl) {
     return fail(c, 400, 'TARGET_URL_INVALID', 'targetUrl (or project website_url) must be a public http(s) URL');
+  }
+  if (!(await resolvesToPublicAddress(targetUrl))) {
+    return fail(c, 400, 'TARGET_URL_NOT_PUBLIC', 'targetUrl resolves to a non-public address');
   }
   const job = await createScrapeJob({ orgId: project.org_id, projectId: project.id, targetUrl, createdBy: userOf(c).userId });
   await addEvent({

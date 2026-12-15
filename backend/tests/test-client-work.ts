@@ -146,7 +146,7 @@ async function main() {
   // 6. Scrape job with no internal scraper configured stays honestly queued.
   const jobRes = await app.request(`/api/v1/client-work/admin/projects/${projectId}/scrape-jobs`, {
     method: 'POST', headers: bearer(adminToken),
-    body: JSON.stringify({ targetUrl: 'https://acme.example' }),
+    body: JSON.stringify({ targetUrl: 'https://example.com' }),
   }, TRUSTED_PEER);
   const jobJson = await jobRes.json();
   assert(jobRes.status === 201 && jobJson.data?.job?.status === 'queued', 'scrape job queued when scraper unconfigured', `status ${jobRes.status} / ${jobJson.data?.job?.status}`);
@@ -192,6 +192,9 @@ async function main() {
     'http://[fe80::1]/',
     'http://[fd00::1]/',
     'http://[::ffff:127.0.0.1]/',
+    'http://[2002:7f00:1::1]/',
+    'http://[2002:a9fe:a9fe::1]/',
+    'http://[2002:c0a8:101::1]/',
     'http://169.254.169.254/latest/meta-data',
     'http://169.254.169.254./latest/meta-data',
     'http://10.0.0.1/',
@@ -205,6 +208,10 @@ async function main() {
     assert(normalizePublicHttpUrl(url) === null, `SSRF guard blocks ${url}`);
   }
   assert(normalizePublicHttpUrl('https://acme.example/path') === 'https://acme.example/path', 'SSRF guard allows public URLs');
+  assert(
+    normalizePublicHttpUrl('http://[2002:801:101::1]/') === 'http://[2002:801:101::1]/',
+    'SSRF guard allows 6to4 with public embedded IPv4 (8.1.1.1)'
+  );
   assert(
     normalizePublicHttpUrl('https://user:secret@acme.example/') === 'https://acme.example/',
     'URL normalization strips embedded credentials'
