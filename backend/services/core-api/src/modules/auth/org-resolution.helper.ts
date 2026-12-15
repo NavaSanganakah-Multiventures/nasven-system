@@ -84,51 +84,9 @@ export async function resolveActiveMembership(
   };
 }
 
-/**
- * Inserts a new user session with defensive fallback if last_active_at column is missing.
- */
-export async function insertUserSession(
-  userId: string,
-  refreshHash: string,
-  expiresAt: Date,
-  clientContext?: { ipAddress?: string | null; userAgent?: string | null },
-  clientId?: string | null
-): Promise<string> {
-  // OAuth-issued sessions bind the issuing client_id (migration 0076) so a
-  // refresh token minted for one client cannot be exchanged by another.
-  // Password-login sessions pass no clientId (column stays NULL).
-  try {
-    const res = await db.query(
-      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, ip_address, user_agent, last_active_at, client_id)
-       VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, $6) RETURNING id`,
-      [userId, refreshHash, expiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null, clientId || null]
-    );
-    return res.rows[0].id;
-  } catch (err: any) {
-    if (err?.message?.includes('client_id')) {
-      // Pre-0076 database: retry without the client binding columns.
-      try {
-        const res = await db.query(
-          `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, ip_address, user_agent, last_active_at)
-           VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP) RETURNING id`,
-          [userId, refreshHash, expiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null]
-        );
-        return res.rows[0].id;
-      } catch (err2: any) {
-        if (!err2?.message?.includes('last_active_at')) throw err2;
-      }
-    }
-    if (err?.message?.includes('last_active_at')) {
-      const fallback = await db.query(
-        `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, ip_address, user_agent)
-         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-        [userId, refreshHash, expiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null]
-      );
-      return fallback.rows[0].id;
-    }
-    throw err;
-  }
-}
+// Session persistence lives in its own module (Rule 12); re-exported so
+// existing imports keep working.
+export { insertUserSession } from './session-store';
 
 export type RefreshRotation =
   | { action: 'rotated'; newRawToken: string }

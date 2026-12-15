@@ -364,7 +364,7 @@ Sovereign Cross-Module Mesh (Rule 09): Allows organizations to dynamically enabl
 ```
 
 ### 3.5 List Active User Sessions (`GET /api/v1/auth/sessions`)
-Retrieves all non-expired active sessions across devices for the authenticated user, identifying IP address, user agent, client device summary, and creation timestamp.
+Retrieves all non-expired active sessions across devices for the authenticated user, identifying IP address, user agent, device identity and timestamps. Clients should send `X-Device-Id` (opaque, 8–128 chars, one per install/browser), `X-Client-Platform` (`web`/`android`/`ios`/`desktop`/`api`) and optionally `X-Device-Name` on every request; signing in again from the same `X-Device-Id` replaces that device's previous session instead of creating a duplicate.
 * **Headers:** `Authorization: Bearer <accessToken>`
 * **Success Response (HTTP 200 OK):**
 ```json
@@ -378,7 +378,10 @@ Retrieves all non-expired active sessions across devices for the authenticated u
         "userId": "usr_uuid",
         "ipAddress": "103.21.244.1",
         "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)...",
-        "deviceSummary": "Google Chrome • Windows 10/11",
+        "deviceSummary": "Office Chrome",
+        "deviceId": "web-9f2c1e7a",
+        "deviceName": "Office Chrome",
+        "platform": "web",
         "isCurrent": true,
         "createdAt": "2026-11-07T14:40:00.000Z",
         "lastActiveAt": "2026-11-09T13:20:00.000Z",
@@ -414,7 +417,21 @@ Terminates all sessions for the user across all devices except the current activ
 }
 ```
 
-### 3.8 Security Audit Trail (`GET /api/v1/auth/security/audit-logs`)
+### 3.8 Log Out Everywhere (`POST /api/v1/auth/sessions/revoke-all`)
+Revokes **every** session for the user, including the one used to call this endpoint. The client must clear its local tokens after a 200 response.
+* **Headers:** `Authorization: Bearer <accessToken>`
+* **Success Response (HTTP 200 OK):**
+```json
+{
+  "success": true,
+  "message": "All 3 session(s) revoked. Please sign in again.",
+  "data": {
+    "revokedCount": 3
+  }
+}
+```
+
+### 3.9 Security Audit Trail (`GET /api/v1/auth/security/audit-logs`)
 Retrieves the immutable security audit log for the current user or platform superadmin.
 * **Headers:** `Authorization: Bearer <accessToken>`
 * **Query Parameters:**
@@ -452,7 +469,7 @@ Retrieves the immutable security audit log for the current user or platform supe
 }
 ```
 
-### 3.9 Change Password with Session Revocation (`POST /api/v1/auth/security/change-password`)
+### 3.10 Change Password with Session Revocation (`POST /api/v1/auth/security/change-password`)
 Safely updates the user's password, invalidates all other active sessions across devices, records an immutable audit log, and dispatches a security notification email.
 * **Headers:** `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
 * **Request Body:**
@@ -592,6 +609,7 @@ All authentication events are logged to the PostgreSQL table `security_audit_log
 * `RATE_LIMIT_LOCKOUT`: Triggered when an account exceeds 5 failed attempts in 15 minutes.
 * `SESSION_REVOKED`: Recorded when a user revokes an active session.
 * `SESSION_REVOKED_OTHERS`: Recorded when all other sessions are terminated.
+* `SESSION_REVOKED_ALL`: Recorded when the user logs out of every device.
 * `PASSWORD_CHANGED`: Recorded upon successful password update.
 * `2FA_ENABLED` / `2FA_DISABLED`: Recorded on two-factor status toggles.
 * `IP_PERIMETER_BLOCKED`: Triggered and recorded with `CRITICAL` severity when an unauthorized IP attempts to access superadmin or administrative endpoints.

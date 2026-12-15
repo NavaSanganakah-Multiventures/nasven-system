@@ -414,6 +414,16 @@ jobs:
           PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-auto-refresh-auth.ts
 
+      - name: Execute Device Sessions Suite
+        env:
+          USE_REAL_DB: 'true'
+          PGHOST: '127.0.0.1'
+          PGPORT: '5432'
+          PGDATABASE: 'nasven_db'
+          PGUSER: 'nasven_user'
+          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
+        run: npx tsx backend/tests/test-device-sessions.ts
+
       # Password-reset OTPs and login share a durable attempt store; five bad
       # guesses must cap the code/identifier even across API instances.
       - name: Execute Auth Brute-Force Cap Suite

@@ -14,6 +14,9 @@ export interface UserSessionRecord {
   ipAddress: string;
   userAgent: string;
   deviceSummary: string;
+  deviceId: string | null;
+  deviceName: string | null;
+  platform: string | null;
   isCurrent: boolean;
   createdAt: string;
   lastActiveAt: string;
@@ -51,14 +54,30 @@ export class SessionService {
    * Retrieves active, non-expired sessions for a user.
    */
   public static async listActiveSessions(userId: string, currentSessionId?: string): Promise<UserSessionRecord[]> {
-    const res = await db.query(
-      `SELECT id, user_id, ip_address, user_agent, last_active_at, expires_at, created_at
-       FROM user_sessions
-       WHERE user_id = $1
-         AND expires_at > CURRENT_TIMESTAMP
-       ORDER BY COALESCE(last_active_at, created_at) DESC LIMIT 50`,
-      [userId]
-    );
+    let res;
+    try {
+      res = await db.query(
+        `SELECT id, user_id, ip_address, user_agent, device_id, device_name, platform,
+                last_active_at, expires_at, created_at
+         FROM user_sessions
+         WHERE user_id = $1
+           AND expires_at > CURRENT_TIMESTAMP
+         ORDER BY COALESCE(last_active_at, created_at) DESC LIMIT 50`,
+        [userId]
+      );
+    } catch (err: any) {
+      // Pre-0087 database (deploy before migration): list without device fields
+      // rather than failing the whole screen.
+      if (!/column .* does not exist/i.test(err?.message || '')) throw err;
+      res = await db.query(
+        `SELECT id, user_id, ip_address, user_agent, last_active_at, expires_at, created_at
+         FROM user_sessions
+         WHERE user_id = $1
+           AND expires_at > CURRENT_TIMESTAMP
+         ORDER BY COALESCE(last_active_at, created_at) DESC LIMIT 50`,
+        [userId]
+      );
+    }
 
     // Inactivity and the absolute ceiling are applied in JS so the policy has
     // one definition (sessionPolicy) and the mock SQL store keeps working.
@@ -82,7 +101,10 @@ export class SessionService {
       userId: row.user_id,
       ipAddress: row.ip_address || '127.0.0.1',
       userAgent: row.user_agent || 'Unknown Client',
-      deviceSummary: this.parseDeviceSummary(row.user_agent),
+      deviceSummary: row.device_name || this.parseDeviceSummary(row.user_agent),
+      deviceId: row.device_id ?? null,
+      deviceName: row.device_name ?? null,
+      platform: row.platform ?? null,
       isCurrent: currentSessionId ? row.id === currentSessionId : idx === 0,
       createdAt: row.created_at,
       lastActiveAt: row.last_active_at || row.created_at,
@@ -120,6 +142,18 @@ export class SessionService {
         [userId]
       );
     }
+    return res.rows.length;
+  }
+
+  /**
+   * Revokes every session for the user, including the caller's. Used by the
+   * "log out everywhere" action; the client clears its tokens on success.
+   */
+  public static async revokeAllSessions(userId: string): Promise<number> {
+    const res = await db.query(
+      `DELETE FROM user_sessions WHERE user_id = $1 RETURNING id`,
+      [userId]
+    );
     return res.rows.length;
   }
 }
