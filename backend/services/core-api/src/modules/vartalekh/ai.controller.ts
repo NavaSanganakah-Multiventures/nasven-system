@@ -7,13 +7,10 @@
  */
 
 import { Context } from 'hono';
-import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { fail } from './http-helpers';
 import { env } from '../../core/config/env';
 import { VartalekhAiService } from './ai.service';
 import { verifyIntegrationKey } from './utils';
-
-const fail = (c: Context, status: number, message: string) =>
-  c.json({ error: message }, status as ContentfulStatusCode);
 
 export class VartalekhAiController {
   static async generate(c: Context) {

@@ -1,10 +1,12 @@
 "use client";
 import { vartalekhFetch, buildLoginUrl } from '@/lib/api-client';
 import { fetchMeResponse } from '@/lib/auth';
+import { DashboardSkeleton } from '@/components/Skeleton';
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardSidebar from '@/components/DashboardSidebar';
+import { useVartalekhStream } from '@/lib/useVartalekhStream';
 import { CheckCircle2, XCircle } from 'lucide-react';
 
 export default function ArtistApplicationsAdminPage() {
@@ -30,17 +32,36 @@ export default function ArtistApplicationsAdminPage() {
     })();
   }, [router]);
 
+  // Live: new artist applications appear instantly (SSE).
+  useVartalekhStream((event) => {
+    if (event.type === 'artist.applied') void fetchList();
+  });
+
   const decide = async (id: string, action: 'approve' | 'reject') => {
-    const reason = action === 'reject' ? prompt('Reject reason:') || 'Rejected by admin' : undefined;
-    await vartalekhFetch(`/dashboard/artist-applications/${id}/${action}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(reason ? { reason } : {})
-    });
+    let reason: string | undefined;
+    if (action === 'reject') {
+      const entered = prompt('Reject reason:');
+      if (entered === null) return; // cancelled — do not reject
+      reason = entered.trim() || 'Rejected by admin';
+    }
+    try {
+      const res = await vartalekhFetch(`/dashboard/artist-applications/${id}/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(reason ? { reason } : {})
+      });
+      if (!res.ok) {
+        const err: any = await res.json().catch(() => null);
+        const errText = typeof err?.error === 'string' ? err.error : err?.error?.message;
+        alert(errText || 'Failed to process application');
+      }
+    } catch {
+      alert('Failed to process application. Please retry.');
+    }
     await fetchList();
   };
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center text-gray-500">Loading...</div>;
+  if (loading) return <DashboardSkeleton label="आवेदन लोड हो रहे हैं…" />;
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row">
@@ -57,8 +78,14 @@ export default function ArtistApplicationsAdminPage() {
                   <td className="p-3 capitalize">{a.status}</td>
                   <td className="p-3 text-gray-700 max-w-xl truncate">{a.bio || '-'}</td>
                   <td className="p-3 text-right space-x-2">
-                    <button onClick={() => decide(a.id, 'approve')} className="px-3 py-2 rounded-lg bg-green-600 text-white inline-flex items-center gap-1"><CheckCircle2 size={14} />Approve</button>
-                    <button onClick={() => decide(a.id, 'reject')} className="px-3 py-2 rounded-lg bg-red-600 text-white inline-flex items-center gap-1"><XCircle size={14} />Reject</button>
+                    {a.status === 'pending' ? (
+                      <>
+                        <button onClick={() => decide(a.id, 'approve')} className="px-3 py-2 rounded-lg bg-green-600 text-white inline-flex items-center gap-1"><CheckCircle2 size={14} />Approve</button>
+                        <button onClick={() => decide(a.id, 'reject')} className="px-3 py-2 rounded-lg bg-red-600 text-white inline-flex items-center gap-1"><XCircle size={14} />Reject</button>
+                      </>
+                    ) : (
+                      <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">निर्णय लिया गया</span>
+                    )}
                   </td>
                 </tr>
               ))}

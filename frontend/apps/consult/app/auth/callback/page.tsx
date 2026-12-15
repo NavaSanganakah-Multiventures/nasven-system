@@ -7,7 +7,7 @@ import { completeOidcCallback } from '@/lib/oidc';
 import { useAuth } from '@/components/AuthProvider';
 
 function safeLocalPath(raw: string): string {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/portal';
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\') || /[\u0000-\u001F\u007F]/.test(raw)) return '/portal';
   return raw;
 }
 

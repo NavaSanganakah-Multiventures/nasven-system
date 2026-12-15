@@ -7,10 +7,11 @@
  */
 
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import ToolShell from '@/components/ToolShell';
 import QueryBirthForm from '@/components/QueryBirthForm';
-import KundliSvg from '@/components/KundliSvg';
-import ShadbalaVisualizer from '@/components/ShadbalaVisualizer';
+const KundliSvg = dynamic(() => import('@/components/KundliSvg'), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-xl bg-slate-900/40" /> });
+const ShadbalaVisualizer = dynamic(() => import('@/components/ShadbalaVisualizer'), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-xl bg-slate-900/40" /> });
 import { calcAstro, calcShadbala, calcBhavachalit } from '@/lib/tools';
 import type { AstroResult, BirthInput } from '@/lib/types';
 import { Orbit, Award, Compass, Table } from 'lucide-react';
@@ -129,7 +130,7 @@ export default function AstroToolPage() {
                         </td>
                         <td className="px-4 py-2.5 text-slate-300">{p.bhav}</td>
                         <td className="px-4 py-2.5 font-mono text-xs text-slate-300">
-                          {p.nirayana.toFixed(2)}°
+                          {p.nirayana?.toFixed(2)}°
                         </td>
                       </tr>
                     );
@@ -137,7 +138,7 @@ export default function AstroToolPage() {
                 </tbody>
               </table>
               <p className="px-4 py-2 text-xs text-slate-500">
-                अयनांश: {result.ayanamsa.name} ({result.ayanamsa.value.toFixed(4)}°) • जूलियन दिवस: {result.julianDay.toFixed(2)}
+                अयनांश: {result.ayanamsa?.name} ({result.ayanamsa?.value?.toFixed(4)}°) • जूलियन दिवस: {result.julianDay?.toFixed(2)}
               </p>
             </div>
           )}
@@ -166,7 +167,7 @@ export default function AstroToolPage() {
                       <td className="py-2.5 px-3 font-mono text-slate-300">{b.cusp?.toFixed(2)}°</td>
                       <td className="py-2.5 px-3 text-slate-300">
                         {b.planets?.length > 0
-                          ? b.planets.map((pl: any) => `${pl.name} (${pl.degree.toFixed(1)}°)`).join(', ')
+                          ? b.planets.map((pl: any) => `${pl.name} (${pl.degree?.toFixed(1) ?? '—'}°)`).join(', ')
                           : '—'}
                       </td>
                     </tr>

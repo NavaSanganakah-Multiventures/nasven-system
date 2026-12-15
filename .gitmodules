@@ -1,0 +1,3 @@
+[submodule "lib/astrology"]
+	path = lib/astrology
+	url = https://github.com/NavaSanganakah-Multiventures/nasven-astrology.git

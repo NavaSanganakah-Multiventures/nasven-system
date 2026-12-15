@@ -3,7 +3,7 @@
 **Module:** Core API (platform-wide, not tenant scoped)
 **Brand:** NASVEN
 **Parent Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED
-**Endpoints:** `GET /metrics` (Prometheus exposition), `GET /health` (liveness)
+**Endpoints:** `GET /metrics` (Prometheus exposition), `GET /health` (readiness, DB-backed), `GET /live` (liveness, process-only — no DB query)
 **Code:** `backend/services/core-api/src/core/observability/`, `backend/services/core-api/src/middlewares/observability.middleware.ts`
 
 ---
@@ -67,6 +67,12 @@ pm2 logs nasven-core-api --lines 5000 --nostream | jq -c 'select(.request_id=="a
 2. The caller sends `Authorization: Bearer $METRICS_TOKEN`.
 
 Every other request — including all public traffic that Caddy proxies — receives `403 METRICS_FORBIDDEN`. Never add `/metrics` to the Caddy public routes.
+
+### 4.1 Health probing: `/live` vs `/health`
+
+- `GET /live` — **liveness only.** Returns process status/uptime with **no database query**. Safe to poll frequently (e.g. every 60s) from the external uptime monitor on the GCP helper VPS (`infrastructure/monitoring/uptime-kuma/`). It never wakes Neon compute.
+- `GET /health` — **readiness.** Runs `db.checkHealth()` and reports database status. Poll it **infrequently** (every 10–30 min): every hit wakes Neon compute, and a hit every minute would keep the compute active 24/7 and defeat scale-to-zero.
+- Never point an external monitor at `/metrics` (loopback/token-only by design, Rule 15 §4).
 
 ---
 

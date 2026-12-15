@@ -36,7 +36,7 @@ PORT=3001
 NASVEN_STAGING=true
 PGDATABASE=nasven_staging_db
 STORAGE_VAULT_PATH=$STAGING_STORAGE
-ALLOWED_ORIGINS=http://localhost:3001,http://127.0.0.1:3001,https://dheetantra.nasven.com,https://*.nasven.com
+ALLOWED_ORIGINS=http://localhost:3001,http://127.0.0.1:3001,https://*.nasven.com
 EOF
 chmod 600 "$STAGING_ENV_FILE"
 

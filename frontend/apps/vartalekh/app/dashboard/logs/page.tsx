@@ -1,6 +1,7 @@
 "use client";
 import { vartalekhFetch, buildLoginUrl } from '@/lib/api-client';
 import { fetchMeResponse } from '@/lib/auth';
+import { DashboardSkeleton } from '@/components/Skeleton';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -53,7 +54,7 @@ export default function SystemLogs() {
     fetchData();
   }, [router]);
 
-  if (loading) return <div className="min-h-screen bg-[#fafafa] flex items-center justify-center font-black uppercase tracking-widest">Initializing Terminal...</div>;
+  if (loading) return <DashboardSkeleton label="लॉग लोड हो रहे हैं…" />;
 
   return (
     <div className="min-h-screen bg-[#fafafa] text-gray-900 font-sans selection:bg-purple-300 flex flex-col md:flex-row">
@@ -85,9 +86,9 @@ export default function SystemLogs() {
               {logs.map((log) => (
                 <div key={log.id} className="border-l-2 border-red-500 pl-4 py-2 bg-red-950/20">
                   <div className="flex items-center gap-4 mb-2 text-xs text-gray-400">
-                    <span className="flex items-center gap-1"><Clock size={12} /> {new Date(log.timestamp).toLocaleString()}</span>
+                    <span className="flex items-center gap-1"><Clock size={12} /> {new Date(log.timestamp || log.created_at).toLocaleString()}</span>
                     <span className="text-red-400 font-bold">{log.level || 'ERROR'}</span>
-                    <span>ID: {log.id.split('-')[0]}</span>
+                    <span>ID: {String(log.id ?? '').split('-')[0]}</span>
                   </div>
                   <p className="text-sm text-red-300 font-bold mb-2">{log.message}</p>
                   {log.context && (

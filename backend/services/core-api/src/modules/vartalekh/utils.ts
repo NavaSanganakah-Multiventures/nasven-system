@@ -52,6 +52,17 @@ export function ensureUniqueSlug(base: string, taken: ReadonlySet<string>): stri
   return `${root}-${Date.now()}`;
 }
 
+/**
+ * Handle for an author without a chosen username: slugified central name.
+ * Cosmetic only (post URLs are looked up by slug, handle uniqueness is not
+ * required) — but never empty, and never the generic 'author' while a real
+ * name exists. 'author' remains only for a truly nameless fallback row.
+ */
+export function deriveAuthorHandle(authorName: unknown): string {
+  const derived = typeof authorName === 'string' ? slugify(authorName) : '';
+  return derived && derived !== 'post' ? derived : 'author';
+}
+
 /** Source profile shape: lowercase, whitespace removed. */
 export function normalizeUsername(raw: string): string {
   return raw.toLowerCase().trim().replace(/\s+/g, '');
@@ -113,13 +124,24 @@ export function resolveUpdateStatus(
   if (requested === undefined) return undefined;
   if (!isValidPostStatus(requested)) return null;
   if (isSuperAdmin) return requested;
-  if (requested === 'Published') {
-    return currentStatus === 'Published' ? 'Published' : 'Pending Review';
+  // Authors cannot set Needs Clarification themselves (AI/admin-driven state);
+  // the request is a no-op status-wise (content edits still apply).
+  if (requested === 'Needs Clarification') return undefined;
+  if (requested === 'Published' || requested === 'Scheduled') {
+    // Authors cannot self-publish or self-schedule past review; on an
+    // already-live post the request maps back to Published (content edits
+    // are captured as pending versions by the service, not applied live).
+    return currentStatus === 'Published' && requested === 'Published' ? 'Published' : 'Pending Review';
   }
   if (requested === 'Rejected') return 'Pending Review';
   return requested;
 }
 
+
+/** PG 22P02 (invalid uuid syntax) — callers map it to not-found instead of 500. */
+export function isInvalidUuidError(err: unknown): boolean {
+  return (err as { code?: string } | null)?.code === '22P02';
+}
 
 /** Ownership rule: owner or verified superadmin may manage a post. */
 export function canManagePost(

@@ -83,6 +83,38 @@ export async function checkUserSession(payload: TokenPayload): Promise<SessionCh
     };
   }
 
+  // Account-state revalidation (audit 2026-12-13): a still-valid JWT must not
+  // keep working after the account is removed or its org membership is
+  // revoked/deactivated. Superadmins are exempt from the membership leg
+  // (their authority is platform-wide and DB-rechecked in rbacMiddleware).
+  const userRes = await db.query<{ is_superadmin: boolean }>(
+    'SELECT is_superadmin FROM users WHERE id = $1',
+    [payload.userId]
+  );
+  if (userRes.rows.length === 0) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'SESSION_REVOKED',
+      message: 'Account no longer exists. Please log in again.',
+    };
+  }
+  if (!userRes.rows[0].is_superadmin && payload.orgId) {
+    const memberRes = await db.query(
+      `SELECT id FROM organization_members
+       WHERE org_id = $1 AND user_id = $2 AND is_active = TRUE`,
+      [payload.orgId, payload.userId]
+    );
+    if (memberRes.rows.length === 0) {
+      return {
+        ok: false,
+        status: 401,
+        code: 'MEMBERSHIP_REVOKED',
+        message: 'Organization membership is no longer active. Please log in again.',
+      };
+    }
+  }
+
   if (now - lastActiveTime > ACTIVITY_THROTTLE_MS) {
     // Awaited so the slide is durable before the request continues (a dropped
     // promise would leave the old timestamp in place), but never fatal.

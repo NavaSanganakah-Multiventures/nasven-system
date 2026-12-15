@@ -1,10 +1,12 @@
 "use client";
 import { vartalekhFetch, buildLoginUrl } from '@/lib/api-client';
 import { fetchMeResponse } from '@/lib/auth';
+import { DashboardSkeleton } from '@/components/Skeleton';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import DashboardSidebar from '@/components/DashboardSidebar';
+import { useVartalekhStream } from '@/lib/useVartalekhStream';
 import { BarChart3, FileText, Users, Tag, TrendingUp, CheckCircle, Clock, XCircle } from 'lucide-react';
 
 export default function DashboardOverview() {
@@ -48,7 +50,23 @@ export default function DashboardOverview() {
     fetchData();
   }, [router]);
 
-  if (loading) return <div className="min-h-screen bg-gray-50 flex items-center justify-center font-semibold text-gray-500">Initializing Workspace...</div>;
+  // Live stats refresh on any post/artist change (SSE). Re-runs the mount
+  // fetch for the stats block only — cheap, and keeps numbers instant.
+  const refreshStats = async () => {
+    try {
+      const statsRes = await vartalekhFetch('/dashboard/stats', { headers: {} });
+      if (statsRes.ok) {
+        const s = await statsRes.json();
+        setStats(s);
+        setSystemStatus({ Users: s.totalUsers || 0, Posts: s.totalPosts || 0, Categories: s.totalCategories || 0 });
+      }
+    } catch {
+      /* transient — next event or reload will fix it */
+    }
+  };
+  useVartalekhStream(() => { void refreshStats(); });
+
+  if (loading) return <DashboardSkeleton label="डैशबोर्ड लोड हो रहा है…" />;
 
   const totalPosts = stats?.posts?.reduce((acc: number, curr: any) => acc + curr.count, 0) || 0;
   const publishedPosts = stats?.posts?.find((p: any) => p.status === 'Published')?.count || 0;
@@ -68,10 +86,17 @@ export default function DashboardOverview() {
             </h2>
             <div className="text-right">
               <p className="text-xs font-medium text-gray-500">Node Status</p>
-              <p className="text-sm font-semibold text-green-600 flex items-center gap-2 justify-end">
-                <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
-                PostgreSQL Connected
-              </p>
+              {stats ? (
+                <p className="text-sm font-semibold text-green-600 flex items-center gap-2 justify-end">
+                  <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                  PostgreSQL Connected
+                </p>
+              ) : (
+                <p className="text-sm font-semibold text-gray-500 flex items-center gap-2 justify-end">
+                  <span className="w-2 h-2 bg-gray-400 rounded-full"></span>
+                  स्टेटस उपलब्ध नहीं
+                </p>
+              )}
             </div>
           </div>
 

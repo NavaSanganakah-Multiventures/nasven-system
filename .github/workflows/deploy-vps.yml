@@ -75,6 +75,8 @@ jobs:
     if: ${{ github.event.inputs.deploy_target != 'Test Only (Skip Deployment)' && !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout Code
@@ -85,6 +87,10 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USERNAME || 'ubuntu' }}
           VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
+          # Optional host-key pin (audit 2026-12-13): set secret VPS_HOST_KEY_FINGERPRINT
+          # to the VPS ED25519 SHA256 fingerprint to replace trust-on-first-use
+          # keyscan with strict verification. Unset = TOFU with a warning.
+          VPS_HOST_KEY_FINGERPRINT: ${{ secrets.VPS_HOST_KEY_FINGERPRINT }}
           VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
           APP_DIR: ${{ secrets.VPS_APP_DIR || '/home/ubuntu/nasven-backend' }}
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -121,7 +127,15 @@ jobs:
           ZOHO_PAYMENTS_REFRESH_TOKEN: ${{ secrets.ZOHO_PAYMENTS_REFRESH_TOKEN }}
           ADMIN_ALLOWED_IPS: ${{ secrets.ADMIN_ALLOWED_IPS }}
           ADMIN_EMERGENCY_KEY: ${{ secrets.ADMIN_EMERGENCY_KEY }}
+          OIDC_PRIVATE_KEY: ${{ secrets.OIDC_PRIVATE_KEY }}
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
           LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # Short-lived Actions token: lets the VPS git-pull the private repo
+          # without any stored credential on the VPS (see git_auth below).
+          NASVEN_GITHUB_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$VPS_HOST" ] || [ -z "$VPS_KEY" ]; then
             echo "Notice: VPS_HOST or VPS_SSH_KEY not set in GitHub Secrets. Skipping automated SSH deploy step."
@@ -155,6 +169,7 @@ jobs:
 
           DB_B64="$(printf '%s' "$NEON_DATABASE_URL" | base64 -w0)"
           TOKEN_B64="$(printf '%s' "$TUNNEL_TOKEN" | base64 -w0)"
+          GH_B64="$(printf '%s' "$NASVEN_GITHUB_TOKEN" | base64 -w0)"
 
           echo "Setting up SSH agent..."
           mkdir -p ~/.ssh
@@ -162,14 +177,47 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
+          # Host-key verification (audit 2026-12-13): when the fingerprint
+          # secret is set, the scanned key must match it exactly and SSH runs
+          # with StrictHostKeyChecking=yes — a MITM at deploy time then fails
+          # loudly instead of capturing the packed app secrets. Without the
+          # secret we keep the previous trust-on-first-use behaviour.
+          SSH_HOSTKEY_OPTS=""
+          if [ -n "${VPS_HOST_KEY_FINGERPRINT:-}" ]; then
+            SCANNED_FINGERPRINTS="$(ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" 2>/dev/null | ssh-keygen -lf /dev/stdin 2>/dev/null | awk '{print $2}')"
+            if ! printf '%s\n' "$SCANNED_FINGERPRINTS" | grep -qx "$VPS_HOST_KEY_FINGERPRINT"; then
+              echo "::error::VPS host key fingerprint mismatch (expected $VPS_HOST_KEY_FINGERPRINT). Aborting deploy."
+              exit 1
+            fi
+            echo "VPS host key fingerprint verified."
+            SSH_HOSTKEY_OPTS="-o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
+          else
+            echo "::warning::VPS_HOST_KEY_FINGERPRINT secret not set — using trust-on-first-use host key verification."
+          fi
+
           echo "Connecting to VPS ($VPS_HOST) and executing Docker deployment..."
-          ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
-            "APP_DIR='$APP_DIR' NASVEN_DATABASE_URL_B64='$DB_B64' NASVEN_TUNNEL_TOKEN_B64='$TOKEN_B64' NASVEN_APP_SECRETS_B64='$SECRETS_B64' bash -s" << 'EOF'
+          # shellcheck disable=SC2086  # SSH_HOSTKEY_OPTS is an options list, not paths
+          ssh $SSH_HOSTKEY_OPTS -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
+            "APP_DIR='$APP_DIR' NASVEN_DATABASE_URL_B64='$DB_B64' NASVEN_TUNNEL_TOKEN_B64='$TOKEN_B64' NASVEN_APP_SECRETS_B64='$SECRETS_B64' NASVEN_GITHUB_TOKEN_B64='$GH_B64' bash -s" << 'EOF'
             set -e
             APP_DIR="${APP_DIR:-/home/ubuntu/nasven-backend}"
+            # Private-repo auth: the VPS stores no GitHub credential (no
+            # credential helper, no ~/.git-credentials, no SSH key), so a
+            # plain pull dies on an interactive username prompt. The Actions
+            # run passes a short-lived token in; git_auth supplies it via a
+            # credential helper that reads the env var (never persisted).
+            NASVEN_GITHUB_TOKEN="$(printf '%s' "${NASVEN_GITHUB_TOKEN_B64:-}" | base64 -d 2>/dev/null || true)"
+            export NASVEN_GITHUB_TOKEN GIT_TERMINAL_PROMPT=0
+            git_auth() {
+              if [ -n "${NASVEN_GITHUB_TOKEN:-}" ]; then
+                git -c credential.helper='!f() { echo username=x-access-token; echo password="$NASVEN_GITHUB_TOKEN"; }; f' "$@"
+              else
+                git "$@"
+              fi
+            }
             if [ ! -d "$APP_DIR" ]; then
               echo "Cloning repository on VPS..."
-              git clone https://github.com/NavaSanganakah-Multiventures/nasven-system.git "$APP_DIR"
+              git_auth clone https://github.com/NavaSanganakah-Multiventures/nasven-system.git "$APP_DIR"
             fi
 
             cd "$APP_DIR"
@@ -187,7 +235,7 @@ jobs:
             fi
 
             echo "Pulling latest code on VPS..."
-            git pull --ff-only origin main || { echo "[ERROR] git pull failed (non-fast-forward). Manual intervention required."; exit 1; }
+            git_auth pull --ff-only origin main || { echo "[ERROR] git pull failed (non-fast-forward). Manual intervention required."; exit 1; }
 
             # Fresh machine: keep the host bootstrap (swap, Caddy config, certs,
             # storage vault). Docker then takes over the application processes.

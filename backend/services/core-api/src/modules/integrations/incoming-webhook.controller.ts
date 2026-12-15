@@ -59,7 +59,8 @@ export class IncomingWebhookController {
         201
       );
     } catch (err: any) {
-      return c.json({ success: false, error: { code: 'INGESTION_FAILED', message: err.message } }, 500);
+      console.error('[INTEGRATIONS] incoming webhook ingestion failed:', err?.message);
+      return c.json({ success: false, error: { code: 'INGESTION_FAILED', message: 'Webhook ingestion failed' } }, 500);
     }
   }
 }

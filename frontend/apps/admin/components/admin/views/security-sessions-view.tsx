@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { ShieldCheck, Laptop, Smartphone, Trash2, RefreshCw, AlertTriangle, KeyRound, Lock, CheckCircle2, Shield, Key, Globe, XCircle, Loader2 } from 'lucide-react';
 import { adminApi, AdminSession } from '@/lib/admin-api';
 import { useAdminSession } from '@/lib/use-admin-session';

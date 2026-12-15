@@ -114,7 +114,8 @@ export class OAuthTokenService {
       user.id,
       CryptoEngine.sha256(rawRefreshToken),
       new Date(Date.now() + TOKEN_TTL_SECONDS * 1000),
-      clientContext
+      clientContext,
+      client.client_id
     );
 
     const accessToken = CryptoEngine.signAccessToken({
@@ -175,7 +176,7 @@ export class OAuthTokenService {
     const scope = parseScope(input.scope, client.redirect_uris?.[0] || 'https://account.nasven.com');
     let refreshed;
     try {
-      refreshed = await AuthService.refreshAccessToken(input.refreshToken);
+      refreshed = await AuthService.refreshAccessToken(input.refreshToken, false, client.client_id);
     } catch {
       throw new OAuthError('invalid_grant', 'The refresh token is invalid or expired.');
     }

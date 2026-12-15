@@ -6,12 +6,12 @@
 import { Context } from 'hono';
 import { calculateReverse, ReverseInput } from './reverse.service';
 import { calculateChartSvg, ChartInput } from './chart.service';
-import { ok, fail, logCalculation, logHistory } from './controller-utils';
+import { ok, fail, logCalculation, logHistory, parseJsonBody } from './controller-utils';
 
 export class ReverseController {
   public static async calculate(c: Context) {
     try {
-      const body = (await c.req.json()) as ReverseInput;
+      const body = await parseJsonBody<ReverseInput>(c);
       const result = calculateReverse(body);
       if (result.error) {
         return fail(c, 'REVERSE_SEARCH_FAILED', result.error, 404);
@@ -28,7 +28,7 @@ export class ReverseController {
 export class ChartController {
   public static async svg(c: Context) {
     try {
-      const body = (await c.req.json()) as ChartInput;
+      const body = await parseJsonBody<ChartInput>(c);
       const svgContent = calculateChartSvg(body);
       logCalculation(c, '/api/v1/astrology/chart/svg', body);
       logHistory('/api/v1/astrology/chart/svg', body, { style: body.style || 'north' }, c);

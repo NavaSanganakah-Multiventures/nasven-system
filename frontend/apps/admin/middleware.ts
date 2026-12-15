@@ -29,6 +29,16 @@ function ipInCidr(ip: string, cidr: string): boolean {
   }
 }
 
+/** Constant-time string compare for the emergency rescue key (audit 2026-12-13). */
+function safeSecretEqual(a: string, b: string): boolean {
+  const maxLen = Math.max(a.length, b.length);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < maxLen; i++) {
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return diff === 0;
+}
+
 function isIpAllowed(clientIp: string, allowedList: string[]): boolean {
   const normalized = clientIp.replace(/^::ffff:/, '').trim();
   if (['127.0.0.1', '::1', 'localhost'].includes(normalized)) {
@@ -65,18 +75,22 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Client IP (audit 2026-12-13): on Cloudflare Workers, `cf-connecting-ip`
+  // is set by the edge and cannot be spoofed by the client. Never trust
+  // `x-real-ip` / `x-forwarded-for` here — they are client-controllable on
+  // any path that bypasses the edge, and the previous '127.0.0.1' fallback
+  // silently granted the always-allowed loopback. Unknown IP now fails the
+  // allowlist check closed (403 below).
   const clientIp =
-    request.headers.get('cf-connecting-ip') ||
-    request.headers.get('x-real-ip') ||
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    request.headers.get('cf-connecting-ip')?.trim() ||
     (request as any).ip ||
-    '127.0.0.1';
+    '';
 
-  // Check emergency rescue key bypass
-  const headerKey = request.headers.get('x-admin-rescue-key');
-  const queryKey = request.nextUrl.searchParams.get('admin_rescue_key');
-  const providedRescueKey = headerKey || queryKey;
-  if (emergencyKey && providedRescueKey && providedRescueKey.trim() === emergencyKey.trim()) {
+  // Emergency rescue key bypass — header only. The previous ?admin_rescue_key=
+  // query-param channel leaked the key into URLs, logs and browser history,
+  // and used a timing-unsafe === comparison.
+  const providedRescueKey = request.headers.get('x-admin-rescue-key');
+  if (emergencyKey && providedRescueKey && safeSecretEqual(providedRescueKey.trim(), emergencyKey.trim())) {
     return NextResponse.next();
   }
 
@@ -91,8 +105,7 @@ export function middleware(request: NextRequest) {
         success: false,
         error: {
           code: 'FORBIDDEN_IP_RESTRICTED',
-          message: `Access denied: Client IP ${clientIp} is not authorized for administrative console.`,
-          clientIp,
+          message: 'Access denied: client IP is not authorized for the administrative console.',
         },
       },
       { status: 403 }
@@ -117,7 +130,6 @@ export function middleware(request: NextRequest) {
   <div class="card">
     <h1>403 Forbidden: Perimeter IP Restriction</h1>
     <p>Access to the NASVEN Superadmin Console is strictly restricted to authorized administrative networks.</p>
-    <p>Your Client IP: <span class="ip">${clientIp}</span></p>
     <p>If you are an authorized administrator traveling or on a dynamic connection, supply your designated Emergency Rescue Key or connect via the secure WireGuard VPN mesh.</p>
     <div class="footer">NAVASANGANAKAH MULTIVENTURES | Sovereign Security Engine</div>
   </div>

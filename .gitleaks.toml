@@ -20,9 +20,18 @@ regex = '''(?i)(INTERNAL_WORKER_SECRET|MIGRATION_ADMIN_SECRET|PORTAL_ENCRYPTION_
 tags = ["nasven", "key"]
 
 [[rules]]
+id = "nasven-critical-secret"
+description = "Critical app secret (JWT/OIDC/admin/backup/SMTP/Cloudflare)"
+regex = '''(?i)(JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|ADMIN_EMERGENCY_KEY|TUNNEL_TOKEN|BACKUP_PASSPHRASE|SMTP_PASS|INDEXNOW_KEY|CLOUDFLARE_API_TOKEN|OIDC_PRIVATE_KEY)\s*[:=]\s*['"]?[A-Za-z0-9_\-/+=]{16,}'''
+tags = ["nasven", "key"]
+
+[[rules]]
 id = "neon-database-url"
 description = "Neon / Postgres connection string with a password"
-regex = '''postgres(ql)?://[^:\s]+:[^@\s]{8,}@[^\s'"]+'''
+# Non-capturing group on purpose: with a capturing group gitleaks reports the
+# captured text ("ql") as the secret instead of the whole URL, which breaks
+# both the allowlist below and the redacted report.
+regex = '''postgres(?:ql)?://[^:\s]+:[^@\s]{8,}@[^\s'"]+'''
 tags = ["nasven", "database"]
 
 [[rules]]
@@ -77,6 +86,11 @@ regexes = [
   '''example\.com''',
   '''REPLACE_WITH_[A-Z_]+''',
   '''your-[a-z-]*-(key|token|secret)''',
+  # Documentation examples that ship inside ECC agent/skill files: local demo
+  # credentials such as postgresql://user:password@localhost:5432/mydb.
+  # Anchored to a local host on purpose: a real leak that reuses a weak demo
+  # credential against a production host is still reported.
+  '''postgres(?:ql)?://(postgres:postgres|user:password)@(localhost|127\.0\.0\.1|db)(:\d+)?(/|$)''',
 ]
 
 # Commits that only ever touched documentation cannot leak a credential.

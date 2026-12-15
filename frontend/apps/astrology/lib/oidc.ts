@@ -23,6 +23,7 @@ interface OidcTx {
   nonce: string;
   next: string;
   redirectUri: string;
+  createdAt?: number;
 }
 
 export function getOidcApiOrigin(): string {
@@ -55,7 +56,7 @@ async function sha256Challenge(verifier: string): Promise<string> {
 }
 
 function safeNext(raw?: string | null, fallback = '/dashboard'): string {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return fallback;
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\') || /[\u0000-\u001F\u007F]/.test(raw)) return fallback;
   if (
     raw.startsWith('/login') ||
     raw.startsWith('/register') ||
@@ -67,6 +68,38 @@ function safeNext(raw?: string | null, fallback = '/dashboard'): string {
   return raw;
 }
 
+const TX_BACKUP_KEY = TX_KEY + '_backup';
+const TX_TTL_MS = 10 * 60_000;
+
+function parseStoredTx(raw: string | null): OidcTx | null {
+  if (!raw) return null;
+  try {
+    const tx = JSON.parse(raw) as OidcTx;
+    return tx && typeof tx.verifier === 'string' && typeof tx.state === 'string' && typeof tx.nonce === 'string' && typeof tx.redirectUri === 'string' ? tx : null;
+  } catch { return null; }
+}
+
+/** Session first (per-tab), then the localStorage backup (survives tab/context switches). */
+function readStoredTx(): OidcTx | null {
+  try { const tx = parseStoredTx(sessionStorage.getItem(TX_KEY)); if (tx) return tx; } catch { /* restricted */ }
+  try { return parseStoredTx(localStorage.getItem(TX_BACKUP_KEY)); } catch { return null; }
+}
+
+function storeTx(tx: OidcTx): void {
+  const raw = JSON.stringify(tx);
+  try { sessionStorage.setItem(TX_KEY, raw); } catch { /* restricted */ }
+  try { localStorage.setItem(TX_BACKUP_KEY, raw); } catch { /* restricted */ }
+}
+
+function clearStoredTx(): void {
+  try { sessionStorage.removeItem(TX_KEY); } catch { /* ignore */ }
+  try { localStorage.removeItem(TX_BACKUP_KEY); } catch { /* ignore */ }
+}
+
+function isReusableTx(tx: OidcTx | null, next: string, redirectUri: string): tx is OidcTx {
+  return !!tx && tx.next === next && tx.redirectUri === redirectUri && (!tx.createdAt || Date.now() - tx.createdAt < TX_TTL_MS);
+}
+
 export async function buildOidcEntryUrl(opts: {
   path: '/login' | '/register' | '/forgot-password';
   next?: string | null;
@@ -76,19 +109,17 @@ export async function buildOidcEntryUrl(opts: {
     return `${getAccountOrigin()}/forgot-password`;
   }
 
-  const verifier = randomUrlSafe(32);
-  const state = randomUrlSafe(24);
-  const nonce = randomUrlSafe(24);
-  const challenge = await sha256Challenge(verifier);
   const redirectUri = `${window.location.origin}/auth/callback`;
   const next = safeNext(opts.next, opts.defaultNext || '/dashboard');
-
-  const tx: OidcTx = { verifier, state, nonce, next, redirectUri };
-  try {
-    sessionStorage.setItem(TX_KEY, JSON.stringify(tx));
-  } catch {
-    // storage restricted
-  }
+  // Reuse a fresh in-flight transaction instead of overwriting it: double
+  // clicks / second tabs previously invalidated the first attempt's callback.
+  const existing = readStoredTx();
+  const tx: OidcTx = isReusableTx(existing, next, redirectUri)
+    ? existing
+    : { verifier: randomUrlSafe(32), state: randomUrlSafe(24), nonce: randomUrlSafe(24), next, redirectUri, createdAt: Date.now() };
+  if (tx !== existing) storeTx(tx);
+  const challenge = await sha256Challenge(tx.verifier);
+  const { state, nonce } = tx;
 
   const authorizeUrl = new URL(`${getOidcApiOrigin()}/api/v1/oauth/authorize`);
   authorizeUrl.searchParams.set('response_type', 'code');
@@ -142,14 +173,9 @@ export async function completeOidcCallback(
     return { ok: false, message: 'OpenID कॉलबैक में code या state अनुपस्थित है।' };
   }
 
-  let tx: OidcTx | null = null;
-  try {
-    const raw = sessionStorage.getItem(TX_KEY);
-    if (raw) tx = JSON.parse(raw) as OidcTx;
-  } catch {
-    tx = null;
-  }
+  const tx = readStoredTx();
   if (!tx || tx.state !== state) {
+    clearStoredTx();
     return { ok: false, message: 'सुरक्षा राज्य (OIDC state) मेल नहीं खाया। कृपया पुनः लॉगिन करें।' };
   }
 
@@ -190,11 +216,7 @@ export async function completeOidcCallback(
     if (body.refresh_token) setRefreshToken(String(body.refresh_token));
     setIdToken(String(body.id_token));
 
-    try {
-      sessionStorage.removeItem(TX_KEY);
-    } catch {
-      // ignore
-    }
+    clearStoredTx();
 
     return { ok: true, next: tx.next || '/dashboard' };
   } catch {

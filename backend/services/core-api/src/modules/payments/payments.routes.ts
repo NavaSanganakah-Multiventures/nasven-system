@@ -38,8 +38,9 @@ paymentsRouter.get('/plans', async (c: Context) => {
     const plans = await listActivePlans(productKind);
     return c.json({ success: true, data: { plans, gatewayConfigured: razorpayConfigured() } });
   } catch (error) {
+    console.error('[PAYMENTS] public plans failed:', (error as Error).message);
     return c.json(
-      { success: false, error: { code: 'PLANS_UNAVAILABLE', message: (error as Error).message } },
+      { success: false, error: { code: 'PLANS_UNAVAILABLE', message: 'Plans are temporarily unavailable' } },
       500
     );
   }
@@ -59,8 +60,9 @@ paymentsRouter.get('/products', async (c: Context) => {
     );
     return c.json({ success: true, data: { products: res.rows } });
   } catch (error) {
+    console.error('[PAYMENTS] public products failed:', (error as Error).message);
     return c.json(
-      { success: false, error: { code: 'PRODUCTS_UNAVAILABLE', message: (error as Error).message } },
+      { success: false, error: { code: 'PRODUCTS_UNAVAILABLE', message: 'Products are temporarily unavailable' } },
       500
     );
   }
@@ -79,8 +81,9 @@ paymentsRouter.get(
       const overview = await getAdminPaymentsOverview();
       return c.json({ success: true, data: overview });
     } catch (error) {
+      console.error('[PAYMENTS] admin overview failed:', (error as Error).message);
       return c.json(
-        { success: false, error: { code: 'OVERVIEW_FAILED', message: (error as Error).message } },
+        { success: false, error: { code: 'OVERVIEW_FAILED', message: 'Failed to load payments overview' } },
         500
       );
     }
@@ -108,8 +111,9 @@ paymentsRouter.post(
     } catch (error) {
       // A Razorpay-side failure is a bad gateway; anything else is ours.
       const status = error instanceof RazorpayError ? 502 : 500;
+      console.error('[PAYMENTS] plan sync failed:', (error as Error).message);
       return c.json(
-        { success: false, error: { code: 'SYNC_FAILED', message: (error as Error).message } },
+        { success: false, error: { code: 'SYNC_FAILED', message: 'Plan sync failed' } },
         status
       );
     }

@@ -7,26 +7,16 @@
 import { Context } from 'hono';
 import { storageAdapter } from '../../core/adapters/storage.adapter';
 import { db } from '../../core/db/pool';
+import { verifySuperAdminDb } from '../../core/security/superadmin';
+import { sniffMimeType, contentDispositionFor } from './mime-sniff';
 
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
-const SAFE_INLINE_MIMES = new Set([
-  'application/pdf',
-  'image/png',
-  'image/jpeg',
-  'image/webp',
-  'image/gif',
-  'audio/mpeg',
-  'video/mp4',
-]);
 
-function contentDispositionFor(mimeType: string, fileName: string): string {
-  const mode = SAFE_INLINE_MIMES.has(String(mimeType || '').toLowerCase()) ? 'inline' : 'attachment';
-  return `${mode}; filename="${encodeURIComponent(fileName)}"`;
-}
-
-function canAccessRecord(user: any, record: any): boolean {
+async function canAccessRecord(user: any, record: any): Promise<boolean> {
   if (!user?.userId) return false;
-  if (user.isSuperAdmin === true) return true;
+  // Superadmin bypass requires DB verification, not just the JWT claim
+  // (audit 2026-12-13: demoted admins kept vault access until token expiry).
+  if (user.isSuperAdmin === true && (await verifySuperAdminDb(user.userId))) return true;
   return Boolean(user.orgId && record.org_id && user.orgId === record.org_id);
 }
 
@@ -60,6 +50,8 @@ export class StorageController {
       }
       const arrayBuffer = await fileObj.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
+      // Store the sniffed type, not the client-declared one (audit 2026-12-13).
+      const storedMimeType = sniffMimeType(buffer);
 
       const uploadResult = await storageAdapter.saveFile(
         buffer,
@@ -77,7 +69,7 @@ export class StorageController {
           uploadedBy,
           fileObj.name || 'unnamed_upload',
           uploadResult.sizeBytes,
-          fileObj.type || 'application/octet-stream',
+          storedMimeType,
           uploadResult.driver,
           uploadResult.storageKey,
           isPublic,
@@ -193,7 +185,7 @@ export class StorageController {
       const record = res.rows[0];
 
       // Multi-tenant isolation: Verify user belongs to file's organization
-      if (!canAccessRecord(user, record)) {
+      if (!(await canAccessRecord(user, record))) {
         return c.json(
           { success: false, error: { code: 'UNAUTHORIZED_ACCESS', message: 'Access denied to organization vault file.' } },
           403
@@ -233,7 +225,8 @@ export class StorageController {
       const record = res.rows[0];
       const isPrivilegedOrgRole = user?.role === 'OWNER' || user?.role === 'ADMIN';
       const isUploader = Boolean(user?.userId && record.uploaded_by === user.userId);
-      if (!canAccessRecord(user, record) || (!user?.isSuperAdmin && !isPrivilegedOrgRole && !isUploader)) {
+      const isDbSuperAdmin = user?.isSuperAdmin ? await verifySuperAdminDb(user.userId) : false;
+      if (!(await canAccessRecord(user, record)) || (!isDbSuperAdmin && !isPrivilegedOrgRole && !isUploader)) {
         return c.json({ success: false, error: { code: 'UNAUTHORIZED_ACCESS', message: 'Access denied.' } }, 403);
       }
 

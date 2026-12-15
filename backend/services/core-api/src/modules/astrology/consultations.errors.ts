@@ -4,6 +4,7 @@
  */
 
 import type { Context } from 'hono';
+import { logger, sanitizeLogError } from '../../core/observability/logger';
 
 export class ConsultationServiceError extends Error {
   constructor(
@@ -31,7 +32,10 @@ export function handleConsultError(c: Context, err: unknown, fallbackCode: strin
   const message = (err as Error)?.message || 'Consultation operation failed.';
   const isRzpMissing = message === 'Razorpay is not configured';
   if (!isRzpMissing) {
-    console.error('[astrology/consultations] error:', err);
+    logger.error('astrology.consultation_operation_failed', {
+      code: fallbackCode,
+      error: sanitizeLogError(err),
+    });
   }
   return failConsult(
     c,

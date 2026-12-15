@@ -34,9 +34,6 @@ export const PLANET_NAMES_HINDI = [
   'सूर्य', 'चंद्र', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि',
 ] as const;
 
-/** Lahiri Ayanamsa at J2000.0 (degrees) — reference-port value. */
-export const LAHIRI_J2000 = 23.853056;
-
 /** Standard Ayanamsa Offsets at Epoch J2000.0 (Degrees) */
 export const AYANAMSA_OFFSETS_J2000 = {
   LAHIRI: 23.853056,

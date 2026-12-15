@@ -4,6 +4,7 @@
  * Never throws so webhook or checkout finalization cannot be blocked by invoicing.
  */
 
+import { createHash } from 'node:crypto';
 import { db } from '../../core/db/pool';
 
 const GST_RATE = 0.18;
@@ -61,11 +62,20 @@ export async function recordBillingReceipt(input: BillingReceiptInput): Promise<
     const baseRupees = Number((totalRupees / (1 + GST_RATE)).toFixed(2));
     const taxRupees = Number((totalRupees - baseRupees).toFixed(2));
     // Deterministic per source row: a retried verify/webhook re-uses the same
-    // invoice number, so ON CONFLICT really dedupes. A timestamp here minted a
-    // fresh GST invoice on every replay.
-    const refKey = (input.sourceRefId || crypto.randomUUID())
-      .replace(/[^a-zA-Z0-9]/g, '')
-      .toUpperCase();
+    // invoice number, so ON CONFLICT really dedupes. A random/timestamp ref
+    // here minted a fresh GST invoice on every replay. When the caller ref
+    // is missing (or strips to nothing), fall back to a hash of the stable
+    // payment fields so retries still dedupe instead of colliding on ''.
+    const callerRef = (input.sourceRefId || '').trim();
+    const strippedRef = callerRef.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+    const refKey =
+      strippedRef ||
+      createHash('sha256')
+        .update(`${orgId}|${input.sourceModule}|${input.userId ?? ''}|${input.amountPaise}|${input.itemName}`)
+        .digest('hex')
+        .slice(0, 32)
+        .toUpperCase();
+    const sourceRefId = callerRef || refKey;
     const kind = input.sourceModule === 'astrology_subscription' ? 'SUB' : 'RPT';
     const invoiceNumber = `INV-${kind}-${refKey}`.slice(0, 80);
 
@@ -87,7 +97,7 @@ export async function recordBillingReceipt(input: BillingReceiptInput): Promise<
         input.currency || 'INR',
         JSON.stringify([{ description: input.itemName, quantity: 1, rate: baseRupees, tax: taxRupees, total: totalRupees }]),
         input.sourceModule,
-        input.sourceRefId.slice(0, 100),
+        sourceRefId.slice(0, 100),
         input.paymentMethod,
       ]
     );

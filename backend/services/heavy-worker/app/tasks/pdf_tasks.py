@@ -122,7 +122,12 @@ def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[
     """
     safe_job_id = _safe_token(job_id, "job")
     native_name = payload.get("nativeName", "Seeker")
-    vault_dir = Path(STORAGE_VAULT_PATH) / "public" / "astrology_reports"
+    # Authenticated reports live in the PRIVATE zone (audit 2026-12-13):
+    # only an explicit isPublicReport=True payload (guest share-link flow)
+    # may write to the public zone. Birth details are PII.
+    is_public_report = payload.get("isPublicReport") is True
+    zone = "public" if is_public_report else "private"
+    vault_dir = Path(STORAGE_VAULT_PATH) / zone / "astrology_reports"
     vault_dir.mkdir(parents=True, exist_ok=True)
     file_name = f"horoscope_{safe_job_id}_{int(time.time())}.pdf"
     file_path = vault_dir / file_name
@@ -139,7 +144,7 @@ def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[
         raise RuntimeError(f"Astrology PDF rendering failed: {exc}") from exc
 
     file_size = os.path.getsize(str(file_path))
-    storage_key = f"public/astrology_reports/{file_name}"
+    storage_key = f"{zone}/astrology_reports/{file_name}"
     uploaded = upload_file(file_path, storage_key)
 
     return {
@@ -148,9 +153,11 @@ def generate_astrology_report_pdf(job_id: str, payload: Dict[str, Any]) -> Dict[
         "file_size": file_size,
         "native_name": native_name,
         "storage_key": storage_key,
-        "is_public": True,
+        "is_public": is_public_report,
         "engine": engine,
         "storage_driver": "cloudflare_r2" if uploaded else "vps_local_disk",
-        "download_url": public_url(storage_key) or f"/api/v1/storage/public/{file_name}",
+        "download_url": (public_url(storage_key) or f"/api/v1/storage/public/{file_name}")
+        if is_public_report
+        else f"/api/v1/storage/files/{file_name}",
         "completed_at": time.strftime("%Y-%m-%d %H:%M:%S"),
     }

@@ -5,44 +5,6 @@
  * Rule 12 compliant: Sub-250 lines modular mathematical core.
  */
 
-export interface PlanetPos {
-  id: string;
-  name: string;
-  nirayana: number;
-  rashi: number;
-  speed?: number;
-  isRetrograde?: boolean;
-}
-
-export interface ShadbalaBreakdown {
-  sthana_bala: {
-    uchcha: number;
-    saptavargaja: number;
-    ojhayugma: number;
-    kendradi: number;
-    drekkana: number;
-    total: number;
-  };
-  dig_bala: number;
-  kala_bala: {
-    nathonnatha: number;
-    paksha: number;
-    tribhaga: number;
-    varsha_masa_dina_hora: number;
-    ayana: number;
-    total: number;
-  };
-  cheshta_bala: number;
-  naisargika_bala: number;
-  drik_bala: number;
-  total_virupas: number;
-  total_rupas: number;
-  required_rupas: number;
-  is_strong: boolean;
-  ishta_phala: number;
-  kashta_phala: number;
-}
-
 // Deep debilitation (Neecha) Nirayana degrees
 export const NEECHA_DEGREES: Record<string, number> = {
   Sun: 190,     // Libra 10°

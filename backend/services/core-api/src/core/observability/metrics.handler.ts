@@ -12,6 +12,7 @@
  */
 
 import { Context } from 'hono';
+import { env } from '../config/env';
 import { db } from '../db/pool';
 import { CryptoEngine } from '../security/crypto';
 import { metrics } from './metrics.registry';
@@ -25,7 +26,7 @@ const readRemoteAddress = (c: Context): string => {
 };
 
 export const isMetricsScrapeAllowed = (c: Context): boolean => {
-  const expectedToken = process.env.METRICS_TOKEN;
+  const expectedToken = env.METRICS_TOKEN;
   if (expectedToken) {
     const presented = c.req.header('authorization') || '';
     if (CryptoEngine.safeSecretEqual(presented, `Bearer ${expectedToken}`)) return true;

@@ -21,6 +21,7 @@ const PRUNE_THRESHOLD = 20_000;
 
 const exemptPrefixes = [
   '/health',
+  '/live',
   '/metrics',
   '/.well-known/',
   '/api/v1/payments/webhook/',

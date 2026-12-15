@@ -1,8 +1,10 @@
 import { Metadata } from 'next';
 import { Suspense } from 'react';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import ArticleClient from './ArticleClient';
 import { vartalekhFetch } from '@/lib/api-client';
+import { articleHref } from '@/lib/utils';
+import { ArticleSkeleton } from '@/components/Skeleton';
 
 type RouteParams = {
   params: Promise<{
@@ -29,6 +31,11 @@ async function fetchPostByIdOrSlug(idOrSlug: string) {
   }
 }
 
+/** Next hands us the raw first segment, which already carries the leading '@'. */
+function authorHandle(segment: string | undefined): string {
+  return String(segment ?? '').replace(/^@+/, '');
+}
+
 // Published article from the central vartalekh module
 // (GET /api/v1/vartalekh/posts/:idOrSlug). Canonical URL is
 // /@{author_handle}/{category_slug}/{slug} — the third route segment is the
@@ -38,7 +45,7 @@ async function getPostData(resolvedParams: any, searchParams: any) {
   const slugParam = resolvedParams.slug as string | undefined;
   const articleId = searchParams.a as string | undefined;
   const expectedSlug = articleId
-    ? `/@${resolvedParams.username}/${resolvedParams.category}/a?a=${articleId}`
+    ? `/@${authorHandle(resolvedParams.username)}/${resolvedParams.category}/a?a=${articleId}`
     : null;
 
   const candidates = [
@@ -52,25 +59,30 @@ async function getPostData(resolvedParams: any, searchParams: any) {
     if (post) return post;
   }
 
-  try {
-    const res = await vartalekhFetch('/posts?limit=100');
-    if (res.ok) {
-      const payload: any = await res.json().catch(() => null);
-      const posts = Array.isArray(payload) ? payload : payload?.posts || [];
-      const found = posts.find(
-        (p: any) =>
-          p.slug === slugParam ||
-          (articleId && p.slug === String(articleId)) ||
-          (expectedSlug && p.slug === expectedSlug) ||
-          (articleId && String(p.slug || '').endsWith(`?a=${articleId}`))
-      );
-      if (found) return found;
-    }
-  } catch {
-    // fall through to not-found
-  }
-
+  // Phase 1 note: the old fallback fetched /posts?limit=100 and matched by
+  // slug — but list rows are now slim (no full `content`), so a list hit
+  // could never render the article correctly anyway. All real candidates
+  // above hit the detail endpoint directly; anything else is a genuine
+  // not-found. This also removes a duplicate full-list scan per request.
   return null;
+}
+
+// Related reading: same-category published posts from the public list
+// endpoint (GET /posts?category=<slug>), excluding the current post.
+// Frontend-only — the list API already returns everything a card needs;
+// any failure simply renders no related section.
+async function fetchRelatedPosts(post: any): Promise<any[]> {
+  const categorySlug = typeof post?.category_slug === 'string' ? post.category_slug.trim() : '';
+  if (!categorySlug || categorySlug === 'uncategorized' || !post?.id) return [];
+  try {
+    const res = await vartalekhFetch(`/posts?category=${encodeURIComponent(categorySlug)}&limit=4`);
+    if (!res.ok) return [];
+    const payload: any = await res.json().catch(() => null);
+    const list = Array.isArray(payload) ? payload : Array.isArray(payload?.posts) ? payload.posts : [];
+    return list.filter((p: any) => String(p?.id) !== String(post.id)).slice(0, 3);
+  } catch {
+    return [];
+  }
 }
 
 export const revalidate = 300;
@@ -90,7 +102,9 @@ export async function generateMetadata({ params, searchParams }: RouteParams): P
   }
 
   const description = (post.content || '').replace(/<[^>]*>/g, '').substring(0, 160) + '...';
-  const url = `${BASE_URL}/@${resolvedParams.username}/${resolvedParams.category}/${resolvedParams.slug}${resolvedSearchParams.a ? `?a=${resolvedSearchParams.a}` : ''}`;
+  // Canonical/OG URL always point at the post's own canonical path. Using the
+  // raw route segments produced a double '@' (`/@/@handle/...`).
+  const url = `${BASE_URL}${articleHref(post)}`;
 
   return {
     title: post.title,
@@ -126,19 +140,45 @@ export default async function ArticlePage({ params, searchParams }: RouteParams)
     notFound();
   }
 
+  // Canonicalise: the detail endpoint resolves a slug under ANY author /
+  // category segment, so /@someone-else/wrong-cat/<slug> used to render the
+  // real article (duplicate content + a link that misattributes authorship).
+  // Send such URLs to the post's own canonical path.
+  const canonical = articleHref(post);
+  const canonicalPath = canonical.split('?')[0] || canonical;
+  // Next may already hand us a decoded segment; a literal '%' in a slug must
+  // never turn this into a URIError 500.
+  const safeDecode = (value: string) => {
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value;
+    }
+  };
+  const requested = `/@${authorHandle(safeDecode(resolvedParams.username))}/${safeDecode(
+    resolvedParams.category
+  )}/${safeDecode(resolvedParams.slug)}`;
+  // Compare paths only: a legacy `?a=` canonical keeps the very same path,
+  // so this can never ping-pong between the two forms.
+  if (canonicalPath.toLowerCase() !== requested.toLowerCase()) {
+    permanentRedirect(canonical);
+  }
+
   const jsonLd = post ? generateArticleSchema(post) : null;
+  const relatedPosts = post ? await fetchRelatedPosts(post) : [];
 
   return (
     <>
       {jsonLd && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
         />
       )}
-      <Suspense fallback={<div className="min-h-screen bg-gray-50 flex items-center justify-center font-semibold text-gray-400">Loading Article...</div>}>
+      <Suspense fallback={<ArticleSkeleton label="लेख लोड हो रहा है…" />}>
         <ArticleClient
           initialPost={post}
+          relatedPosts={relatedPosts}
         />
       </Suspense>
     </>

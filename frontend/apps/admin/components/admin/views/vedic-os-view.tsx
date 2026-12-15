@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { vedicApi, VedicMuhurta, VastuCrossAnalytics } from '@/lib/vedic-api';
 import { MuhurtaTrigunaGrid } from './vedic/muhurta-triguna-grid';

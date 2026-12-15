@@ -1,0 +1,34 @@
+name: Weekly Link Check
+
+# External-link health for the three public sites. Runs weekly (and on
+# demand) against the live sitemaps. fail:false on purpose: a third-party
+# outage or rate-limit must never block deploys — findings land in the run
+# log/summary instead. Promote to fail:true once a clean baseline exists.
+
+on:
+  schedule:
+    - cron: '17 4 * * 1' # Mondays 04:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-links:
+    name: Check production links (lychee)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check sitemap links with lychee
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --verbose
+            --max-concurrency 10
+            --max-retries 2
+            --timeout 20
+            https://www.navasanganakah.com/sitemap.xml
+            https://www.nasven.com/sitemap.xml
+            https://astrology.nasven.com/sitemap.xml
+          fail: false
+          jobSummary: true

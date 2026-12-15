@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { CreatePlanModal } from '@/components/admin/modals/create-plan-modal';
 import { EditPlanModal } from '@/components/admin/modals/edit-plan-modal';
 import { AssignPlanModal } from '@/components/admin/modals/assign-plan-modal';

@@ -1,21 +1,11 @@
-"use client";
-import { vartalekhFetch } from '@/lib/api-client';
-
-import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Menu, X, ArrowUpRight } from 'lucide-react';
+import { getNavigation, getSettings } from '@/lib/site-data';
+import NavbarMenu from './NavbarMenu';
+import { NavbarDesktopAuth } from './NavbarAuth';
 
-export default function Navbar() {
-  const [settings, setSettings] = useState<any>(null);
-  const [navItems, setNavItems] = useState<any[]>([]);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-
-  useEffect(() => {
-    vartalekhFetch('/settings').then(res => res.json()).then(setSettings).catch(() => {});
-    vartalekhFetch('/navigation').then(res => res.json()).then(data => {
-      setNavItems(Array.isArray(data) ? data.filter((i: any) => i.location === 'header') : []);
-    }).catch(() => {});
-  }, []);
+export default async function Navbar() {
+  const [settings, navItems] = await Promise.all([getSettings(), getNavigation()]);
+  const headerItems = navItems.filter((i: any) => i.location === 'header');
 
   return (
     <header className="border-b border-gray-100 sticky top-0 bg-white/70 backdrop-blur-xl z-50">
@@ -33,53 +23,21 @@ export default function Navbar() {
           {/* Desktop Nav */}
           <nav className="hidden md:flex gap-8 items-center">
             <Link href="/blog" className="text-sm font-bold text-gray-600 hover:text-purple-600 transition-all hover:translate-y-[-1px]">Blog</Link>
-            {navItems.map(item => (
-              <Link 
-                key={item.id} 
-                href={item.url} 
+            {headerItems.map((item: any) => (
+              <Link
+                key={item.id}
+                href={item.url}
                 className="text-sm font-bold text-gray-600 hover:text-purple-600 transition-all hover:translate-y-[-1px]"
               >
                 {item.label}
               </Link>
             ))}
-            <Link 
-              href="/dashboard" 
-              className="px-5 py-2.5 bg-gray-900 text-white rounded-xl text-sm font-bold hover:bg-purple-600 transition-all shadow-lg shadow-gray-200 hover:shadow-purple-100 flex items-center gap-2"
-            >
-              Terminal <ArrowUpRight size={16} />
-            </Link>
+            <NavbarDesktopAuth />
           </nav>
 
-          {/* Mobile Toggle */}
-          <button className="md:hidden p-2 text-gray-600" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}>
-            {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
-          </button>
+          <NavbarMenu navItems={headerItems} />
         </div>
       </div>
-
-      {/* Mobile Menu */}
-      {isMobileMenuOpen && (
-        <div className="md:hidden bg-white border-b border-gray-100 p-4 space-y-4 animate-in slide-in-from-top duration-300">
-          <Link href="/blog" className="text-sm font-bold text-gray-600 hover:text-purple-600 transition-all hover:translate-y-[-1px]">Blog</Link>
-            {navItems.map(item => (
-            <Link 
-              key={item.id} 
-              href={item.url} 
-              className="block px-4 py-2 text-lg font-bold text-gray-800 hover:bg-purple-50 rounded-lg"
-              onClick={() => setIsMobileMenuOpen(false)}
-            >
-              {item.label}
-            </Link>
-          ))}
-          <Link 
-            href="/dashboard" 
-            className="block px-4 py-3 bg-gray-900 text-white rounded-xl text-center font-bold"
-            onClick={() => setIsMobileMenuOpen(false)}
-          >
-            Terminal Login
-          </Link>
-        </div>
-      )}
     </header>
   );
 }

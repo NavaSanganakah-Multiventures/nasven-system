@@ -1,28 +1,176 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion, useScroll, useSpring } from 'motion/react';
-import { 
-  Share2, 
-  MessageCircle, 
-  Twitter, 
-  Facebook, 
-  Link as LinkIcon, 
-  Clock, 
-  User, 
+import {
+  Share2,
+  MessageCircle,
+  Twitter,
+  Link as LinkIcon,
+  Clock,
   Calendar,
   ArrowLeft,
-  ChevronRight
+  ChevronRight,
+  Eye,
+  Heart,
+  Bookmark,
+  Trash2
 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import { useAuth } from '@/components/AuthProvider';
+import {
+  buildLoginUrl,
+  recordPostView,
+  togglePostLike,
+  setPostBookmark,
+  getAuthorDetail,
+  setAuthorFollow,
+  getPostComments,
+  createPostComment,
+  deletePostComment,
+  type VartalekhPostComment,
+} from '@/lib/api-client';
 import { sanitizeHtml } from '@/lib/sanitizeHtml';
+import { articleHref, postExcerpt } from '@/lib/utils';
 
-export default function ArticleClient({ initialPost }: { initialPost: any }) {
+function formatHindiCount(value: unknown): string {
+  const n = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  return new Intl.NumberFormat('hi-IN').format(n);
+}
+
+function formatCommentDate(value: unknown): string {
+  if (typeof value !== 'string' || !value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('hi-IN', { month: 'long', day: 'numeric', year: 'numeric' });
+}
+
+export default function ArticleClient({ initialPost, relatedPosts = [] }: { initialPost: any; relatedPosts?: any[] }) {
   const post = initialPost;
   const [copied, setCopied] = useState(false);
+  const { user, isLoggedIn, isAuthReady } = useAuth();
+
+  const postId = post?.id != null ? String(post.id) : '';
+  const authorId = post?.author_id != null && post.author_id !== '' ? String(post.author_id) : '';
+
+  // Engagement state — null-safe defaults for older API payloads/mocks.
+  const [viewCount, setViewCount] = useState<number>(post?.view_count ?? 0);
+  const [likeCount, setLikeCount] = useState<number>(post?.like_count ?? 0);
+  const [liked, setLiked] = useState<boolean>(Boolean(post?.viewer_liked));
+  const [bookmarked, setBookmarked] = useState<boolean>(Boolean(post?.bookmarked_by_me));
+  const [likeBusy, setLikeBusy] = useState(false);
+  const [bookmarkBusy, setBookmarkBusy] = useState(false);
+  const [following, setFollowing] = useState(false);
+  const [followerCount, setFollowerCount] = useState<number>(0);
+  const [followBusy, setFollowBusy] = useState(false);
+
+  // Comments state.
+  const [comments, setComments] = useState<VartalekhPostComment[]>([]);
+  const [commentsLoaded, setCommentsLoaded] = useState(false);
+  const [commentsError, setCommentsError] = useState(false);
+  const [commentBody, setCommentBody] = useState('');
+  const [commentSubmitting, setCommentSubmitting] = useState(false);
+  const [commentNotice, setCommentNotice] = useState('');
+  const [commentError, setCommentError] = useState('');
+  const [replyToId, setReplyToId] = useState<string | null>(null);
+  const [replyBody, setReplyBody] = useState('');
+  const [replySubmitting, setReplySubmitting] = useState(false);
+  const [replyError, setReplyError] = useState('');
+
+  const redirectToLogin = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      window.location.href = buildLoginUrl(`${window.location.pathname}${window.location.search}`);
+    }
+  }, []);
+
+  // Record exactly one view per article mount (server dedupes repeats).
+  const viewedRef = useRef(false);
+  useEffect(() => {
+    if (!postId || viewedRef.current) return;
+    viewedRef.current = true;
+    recordPostView(postId)
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data: any = await res.json().catch(() => null);
+        if (typeof data?.view_count === 'number') setViewCount(data.view_count);
+        else setViewCount((c) => c + 1);
+      })
+      .catch(() => {
+        /* fire-and-forget: stay silent on failure */
+      });
+  }, [postId]);
+
+  const fetchComments = useCallback(async (): Promise<{ list: any[] | null; error: boolean }> => {
+    if (!postId) return { list: [], error: false };
+    try {
+      const res = await getPostComments(postId, 1, 100);
+      if (!res.ok) return { list: null, error: true };
+      const data: any = await res.json().catch(() => null);
+      const list = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.comments)
+          ? data.comments
+          : Array.isArray(data?.data)
+            ? data.data
+            : [];
+      return { list: list.filter((c: any) => c && c.id != null), error: false };
+    } catch {
+      return { list: null, error: true };
+    }
+  }, [postId]);
+
+  const loadComments = useCallback(() => {
+    return fetchComments().then(({ list, error }) => {
+      if (error || !list) setCommentsError(true);
+      else {
+        setComments(list);
+        setCommentsError(false);
+      }
+      setCommentsLoaded(true);
+    });
+  }, [fetchComments]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchComments().then(({ list, error }) => {
+      if (cancelled) return;
+      if (error || !list) setCommentsError(true);
+      else {
+        setComments(list);
+        setCommentsError(false);
+      }
+      setCommentsLoaded(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchComments]);
+
+  // Author follow state comes from the author payload (follower_count /
+  // following_by_me); the article payload does not carry it.
+  useEffect(() => {
+    if (!isAuthReady || !isLoggedIn || !authorId) return;
+    let cancelled = false;
+    getAuthorDetail(authorId)
+      .then(async (res) => {
+        if (cancelled || !res.ok) return;
+        const data: any = await res.json().catch(() => null);
+        const author = data?.author || data;
+        if (!author || cancelled) return;
+        if (typeof author.follower_count === 'number') setFollowerCount(author.follower_count);
+        else if (typeof author.followers_count === 'number') setFollowerCount(author.followers_count);
+        setFollowing(Boolean(author.following_by_me));
+      })
+      .catch(() => {
+        /* keep defaults */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthReady, isLoggedIn, authorId]);
   
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
@@ -50,11 +198,299 @@ export default function ArticleClient({ initialPost }: { initialPost: any }) {
   const wordCount = post.content ? post.content.replace(/<[^>]*>/g, '').split(/\s+/).length : 0;
   const readingTime = Math.ceil(wordCount / 225);
   const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
+  // Author page accepts the central user UUID (GET /authors/:id); the
+  // detail payload carries author_id. (author_handle may be a derived
+  // display handle, not a stored username, so it is not used as a link.)
+  const authorHref = post.author_id ? `/author/${post.author_id}` : null;
+  const categoryHref =
+    post.category_slug && post.category_slug !== 'uncategorized'
+      ? `/c?c=${encodeURIComponent(post.category_slug)}`
+      : null;
 
   const copyLink = () => {
     navigator.clipboard.writeText(shareUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const tags: { slug: string; name: string }[] = (Array.isArray(post.tags) ? post.tags : [])
+    .filter((t: any) => t && typeof t.slug === 'string' && t.slug)
+    .map((t: any) => ({ slug: t.slug, name: typeof t.name === 'string' && t.name ? t.name : t.slug }));
+
+  const isOwnArticle = Boolean(user?.id && authorId && String(user.id) === authorId);
+
+  const handleLike = async () => {
+    if (!postId || likeBusy) return;
+    if (!isLoggedIn) {
+      redirectToLogin();
+      return;
+    }
+    setLikeBusy(true);
+    try {
+      const res = await togglePostLike(postId);
+      if (res.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      if (!res.ok) return;
+      const data: any = await res.json().catch(() => null);
+      if (typeof data?.liked === 'boolean') setLiked(data.liked);
+      else setLiked((v) => !v);
+      if (typeof data?.like_count === 'number') setLikeCount(data.like_count);
+      else setLikeCount((c) => (liked ? Math.max(0, c - 1) : c + 1));
+    } catch {
+      /* keep current state */
+    } finally {
+      setLikeBusy(false);
+    }
+  };
+
+  const handleBookmark = async () => {
+    if (!postId || bookmarkBusy) return;
+    if (!isLoggedIn) {
+      redirectToLogin();
+      return;
+    }
+    setBookmarkBusy(true);
+    try {
+      const res = await setPostBookmark(postId, !bookmarked);
+      if (res.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      if (!res.ok) return;
+      const data: any = await res.json().catch(() => null);
+      if (typeof data?.bookmarked === 'boolean') setBookmarked(data.bookmarked);
+      else setBookmarked((v) => !v);
+    } catch {
+      /* keep current state */
+    } finally {
+      setBookmarkBusy(false);
+    }
+  };
+
+  const handleFollow = async () => {
+    if (!authorId || followBusy) return;
+    if (!isLoggedIn) {
+      redirectToLogin();
+      return;
+    }
+    setFollowBusy(true);
+    try {
+      const res = await setAuthorFollow(authorId, !following);
+      if (res.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      if (!res.ok) return;
+      const data: any = await res.json().catch(() => null);
+      if (typeof data?.following === 'boolean') setFollowing(data.following);
+      else setFollowing((v) => !v);
+      if (typeof data?.follower_count === 'number') setFollowerCount(data.follower_count);
+      else if (typeof data?.followers_count === 'number') setFollowerCount(data.followers_count);
+    } catch {
+      /* keep current state */
+    } finally {
+      setFollowBusy(false);
+    }
+  };
+
+  const handleCommentSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const body = commentBody.trim();
+    if (!postId || !body || commentSubmitting) return;
+    if (!isLoggedIn) {
+      redirectToLogin();
+      return;
+    }
+    setCommentSubmitting(true);
+    setCommentError('');
+    setCommentNotice('');
+    try {
+      const res = await createPostComment(postId, body);
+      if (res.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok) {
+        setCommentError('टिप्पणी नहीं भेजी जा सकी। कृपया फिर से प्रयास करें।');
+        return;
+      }
+      const created = data?.comment || data;
+      setCommentBody('');
+      if (created?.status === 'pending') {
+        setCommentNotice('समीक्षा में है, प्रकाशित होने पर दिखेगा');
+      }
+      void loadComments();
+    } catch {
+      setCommentError('टिप्पणी नहीं भेजी जा सकी। कृपया फिर से प्रयास करें।');
+    } finally {
+      setCommentSubmitting(false);
+    }
+  };
+
+  const handleReplySubmit = async (e: React.FormEvent, parentId: string) => {
+    e.preventDefault();
+    const body = replyBody.trim();
+    if (!postId || !body || replySubmitting) return;
+    if (!isLoggedIn) {
+      redirectToLogin();
+      return;
+    }
+    setReplySubmitting(true);
+    setReplyError('');
+    try {
+      const res = await createPostComment(postId, body, parentId);
+      if (res.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok) {
+        setReplyError('जवाब नहीं भेजा जा सका। कृपया फिर से प्रयास करें।');
+        return;
+      }
+      const created = data?.comment || data;
+      setReplyBody('');
+      setReplyToId(null);
+      if (created?.status === 'pending') {
+        setCommentNotice('समीक्षा में है, प्रकाशित होने पर दिखेगा');
+      }
+      void loadComments();
+    } catch {
+      setReplyError('जवाब नहीं भेजा जा सका। कृपया फिर से प्रयास करें।');
+    } finally {
+      setReplySubmitting(false);
+    }
+  };
+
+  const handleDeleteComment = async (commentId: string) => {
+    if (!commentId) return;
+    if (typeof window !== 'undefined' && !window.confirm('क्या आप यह टिप्पणी हटाना चाहते हैं?')) return;
+    try {
+      const res = await deletePostComment(commentId);
+      if (res.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      if (!res.ok) return;
+      setComments((prev) => prev.filter((c) => String(c.id) !== String(commentId)));
+    } catch {
+      /* keep current list */
+    }
+  };
+
+  const canDeleteComment = (c: VartalekhPostComment) => {
+    if (!user?.id) return false;
+    const uid = String(user.id);
+    if (c.author_id != null && String(c.author_id) === uid) return true;
+    if (authorId && uid === authorId) return true;
+    return Boolean(user.isSuperAdmin || user.is_superadmin);
+  };
+
+  // Thread one level: replies render under their parent; a reply whose
+  // parent is missing (or itself a reply) is treated as top-level.
+  const byCreatedAt = (a: VartalekhPostComment, b: VartalekhPostComment) => {
+    const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
+    const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
+    return ta - tb;
+  };
+  const parentIds = new Set(
+    comments.filter((c) => !c.parent_id).map((c) => String(c.id))
+  );
+  const topLevelComments = comments
+    .filter((c) => !c.parent_id || !parentIds.has(String(c.parent_id)))
+    .sort(byCreatedAt);
+  const repliesByParent = new Map<string, VartalekhPostComment[]>();
+  for (const c of comments) {
+    if (c.parent_id && parentIds.has(String(c.parent_id))) {
+      const list = repliesByParent.get(String(c.parent_id)) || [];
+      list.push(c);
+      repliesByParent.set(String(c.parent_id), list);
+    }
+  }
+  repliesByParent.forEach((list) => list.sort(byCreatedAt));
+
+  const renderComment = (c: VartalekhPostComment, isReply: boolean) => {
+    const displayName = c.author_name || (c.author_handle ? `@${c.author_handle}` : 'पाठक');
+    const date = formatCommentDate(c.created_at);
+    const topId = c.parent_id && parentIds.has(String(c.parent_id)) ? String(c.parent_id) : String(c.id);
+    const replyOpen = replyToId === topId && !isReply;
+    return (
+      <div key={c.id} className={isReply ? '' : 'bg-gray-50 rounded-3xl border border-gray-100 p-5'}>
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 shrink-0 rounded-full bg-purple-100 flex items-center justify-center font-bold text-sm text-purple-600 border border-purple-200">
+              {displayName.charAt(0).toUpperCase()}
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-gray-900 truncate">{displayName}</p>
+              {date && <p className="text-xs font-medium text-gray-400">{date}</p>}
+            </div>
+          </div>
+          {canDeleteComment(c) && (
+            <button
+              type="button"
+              onClick={() => void handleDeleteComment(String(c.id))}
+              className="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-gray-400 hover:text-red-600 transition-colors"
+              title="टिप्पणी हटाएँ"
+            >
+              <Trash2 size={14} />
+              हटाएँ
+            </button>
+          )}
+        </div>
+        <p className="text-sm leading-relaxed text-gray-700 mt-3 whitespace-pre-wrap break-words">{c.body}</p>
+        {!isReply && isLoggedIn && (
+          <div className="mt-3">
+            <button
+              type="button"
+              onClick={() => {
+                setReplyToId(replyOpen ? null : topId);
+                setReplyBody('');
+                setReplyError('');
+              }}
+              className="text-xs font-bold text-purple-600 hover:text-purple-800 transition-colors"
+            >
+              जवाब दें
+            </button>
+            {replyOpen && (
+              <form onSubmit={(e) => void handleReplySubmit(e, topId)} className="mt-3">
+                <textarea
+                  value={replyBody}
+                  onChange={(e) => setReplyBody(e.target.value)}
+                  rows={3}
+                  placeholder="अपना जवाब लिखें…"
+                  className="w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm leading-relaxed text-gray-800 placeholder:text-gray-400 focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-100"
+                />
+                {replyError && <p className="text-sm font-medium text-red-600 mt-2">{replyError}</p>}
+                <div className="flex items-center gap-3 mt-3">
+                  <button
+                    type="submit"
+                    disabled={replySubmitting || !replyBody.trim()}
+                    className="px-5 py-2.5 bg-gray-900 text-white rounded-xl text-sm font-bold hover:bg-purple-600 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {replySubmitting ? 'भेजा जा रहा है…' : 'जवाब भेजें'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReplyToId(null);
+                      setReplyBody('');
+                      setReplyError('');
+                    }}
+                    className="text-sm font-bold text-gray-500 hover:text-gray-900 transition-colors"
+                  >
+                    रद्द करें
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -74,7 +510,11 @@ export default function ArticleClient({ initialPost }: { initialPost: any }) {
             <nav className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gray-400 mb-8">
               <Link href="/" className="hover:text-purple-600 transition-colors">Home</Link>
               <ChevronRight size={14} />
-              <span className="text-purple-600">{post.category_name}</span>
+              {categoryHref ? (
+                <Link href={categoryHref} className="text-purple-600 hover:text-purple-800 transition-colors">{post.category_name}</Link>
+              ) : (
+                <span className="text-purple-600">{post.category_name}</span>
+              )}
             </nav>
 
             <motion.h1 
@@ -91,8 +531,14 @@ export default function ArticleClient({ initialPost }: { initialPost: any }) {
                   {post.author_name?.charAt(0)}
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-gray-900">{post.author_name}</p>
-                  <p className="text-xs font-medium text-gray-500">Editorial Team</p>
+                  {authorHref ? (
+                    <Link href={authorHref} className="text-sm font-bold text-gray-900 hover:text-purple-600 transition-colors">{post.author_name}</Link>
+                  ) : (
+                    <p className="text-sm font-bold text-gray-900">{post.author_name}</p>
+                  )}
+                  {post.author_handle && (
+                    <p className="text-xs font-medium text-gray-500">@{post.author_handle}</p>
+                  )}
                 </div>
               </div>
 
@@ -108,6 +554,50 @@ export default function ArticleClient({ initialPost }: { initialPost: any }) {
                   {readingTime} min read
                 </span>
               </div>
+            </div>
+
+            {/* Engagement row: views / like / bookmark / share */}
+            <div className="flex flex-wrap items-center gap-3 mt-6">
+              <span
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 bg-white text-sm font-bold text-gray-600"
+                title="कुल देखा गया"
+              >
+                <Eye size={16} className="text-gray-400" />
+                {formatHindiCount(viewCount)}
+                <span className="text-xs font-semibold text-gray-400">देखा</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleLike()}
+                disabled={likeBusy}
+                aria-pressed={liked}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-bold transition-all disabled:opacity-60 disabled:cursor-not-allowed ${liked ? 'bg-purple-600 border-purple-600 text-white' : 'bg-white border-gray-200 text-gray-600 hover:border-purple-600 hover:text-purple-600'}`}
+                title="पसंद करें"
+              >
+                <Heart size={16} fill={liked ? 'currentColor' : 'none'} />
+                {formatHindiCount(likeCount)}
+                <span className="text-xs font-semibold opacity-70">पसंद</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleBookmark()}
+                disabled={bookmarkBusy}
+                aria-pressed={bookmarked}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-bold transition-all disabled:opacity-60 disabled:cursor-not-allowed ${bookmarked ? 'bg-purple-600 border-purple-600 text-white' : 'bg-white border-gray-200 text-gray-600 hover:border-purple-600 hover:text-purple-600'}`}
+                title="बुकमार्क करें"
+              >
+                <Bookmark size={16} fill={bookmarked ? 'currentColor' : 'none'} />
+                <span className="text-xs font-semibold">{bookmarked ? 'सहेजा गया' : 'सहेजें'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={copyLink}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-bold transition-all ${copied ? 'bg-purple-600 border-purple-600 text-white' : 'bg-white border-gray-200 text-gray-600 hover:border-purple-600 hover:text-purple-600'}`}
+                title="लिंक कॉपी करें"
+              >
+                <LinkIcon size={16} />
+                <span className="text-xs font-semibold">{copied ? 'कॉपी हुआ' : 'शेयर करें'}</span>
+              </button>
             </div>
           </div>
         </header>
@@ -172,6 +662,20 @@ export default function ArticleClient({ initialPost }: { initialPost: any }) {
                 dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.content) }}
               />
 
+              {tags.length > 0 && (
+                <div className="flex flex-wrap gap-2 mt-12">
+                  {tags.map((tag) => (
+                    <Link
+                      key={tag.slug}
+                      href={`/blog?tag=${encodeURIComponent(tag.slug)}`}
+                      className="inline-flex items-center px-4 py-1.5 rounded-full bg-purple-50 border border-purple-100 text-xs font-bold text-purple-700 hover:bg-purple-600 hover:text-white hover:border-purple-600 transition-all"
+                    >
+                      #{tag.name}
+                    </Link>
+                  ))}
+                </div>
+              )}
+
               {/* Author Footer Card */}
               <footer className="mt-20 pt-12 border-t border-gray-100">
                 <div className="bg-gray-50 rounded-[2.5rem] p-8 md:p-12 flex flex-col md:flex-row items-center gap-8 border border-gray-100">
@@ -180,21 +684,144 @@ export default function ArticleClient({ initialPost }: { initialPost: any }) {
                   </div>
                   <div className="text-center md:text-left flex-1">
                     <h4 className="text-2xl font-bold font-space text-gray-900 mb-2">Written by {post.author_name}</h4>
-                    <p className="text-gray-500 font-medium leading-relaxed mb-6">
-                      Our editorial team is dedicated to bringing you the most insightful stories on education, 
-                      technology, and modern lifestyle. Every piece is curated with precision and passion.
-                    </p>
-                    <div className="flex flex-wrap justify-center md:justify-start gap-4">
-                      <button className="px-6 py-2 bg-white border border-gray-200 rounded-full text-xs font-black uppercase tracking-widest text-gray-700 hover:border-purple-600 hover:text-purple-600 transition-all">
-                        Follow Author
-                      </button>
-                      <button className="px-6 py-2 bg-white border border-gray-200 rounded-full text-xs font-black uppercase tracking-widest text-gray-700 hover:border-purple-600 hover:text-purple-600 transition-all">
-                        View Profile
-                      </button>
-                    </div>
+                    {(authorHref || (authorId && !isOwnArticle)) && (
+                      <div className="flex flex-wrap items-center justify-center md:justify-start gap-4">
+                        {authorHref && (
+                          <Link
+                            href={authorHref}
+                            className="px-6 py-2 bg-white border border-gray-200 rounded-full text-xs font-black uppercase tracking-widest text-gray-700 hover:border-purple-600 hover:text-purple-600 transition-all"
+                          >
+                            लेखक के सभी लेख
+                          </Link>
+                        )}
+                        {authorId && !isOwnArticle && (
+                          <button
+                            type="button"
+                            onClick={() => void handleFollow()}
+                            disabled={followBusy}
+                            aria-pressed={following}
+                            className={`px-6 py-2 rounded-full text-xs font-black uppercase tracking-widest transition-all disabled:opacity-60 disabled:cursor-not-allowed ${following ? 'bg-purple-600 text-white hover:bg-purple-700' : 'bg-gray-900 text-white hover:bg-purple-600'}`}
+                          >
+                            {following ? 'फ़ॉलो कर रहे हैं' : 'फ़ॉलो करें'}
+                          </button>
+                        )}
+                        {followerCount > 0 && (
+                          <span className="text-xs font-bold text-gray-400">
+                            {formatHindiCount(followerCount)} फ़ॉलोअर्स
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </footer>
+
+              {/* Comments */}
+              <section className="mt-16" id="comments">
+                <h3 className="text-2xl font-bold font-space text-gray-900 mb-6">
+                  टिप्पणियाँ
+                  {commentsLoaded && comments.length > 0 && (
+                    <span className="text-base font-semibold text-gray-400 ml-2">({formatHindiCount(comments.length)})</span>
+                  )}
+                </h3>
+
+                {isLoggedIn ? (
+                  <form onSubmit={(e) => void handleCommentSubmit(e)} className="bg-gray-50 rounded-3xl border border-gray-100 p-5 mb-8">
+                    <textarea
+                      value={commentBody}
+                      onChange={(e) => {
+                        setCommentBody(e.target.value);
+                        if (commentNotice) setCommentNotice('');
+                        if (commentError) setCommentError('');
+                      }}
+                      rows={4}
+                      placeholder="अपनी टिप्पणी लिखें…"
+                      className="w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm leading-relaxed text-gray-800 placeholder:text-gray-400 focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-100"
+                    />
+                    {commentNotice && (
+                      <p className="text-sm font-medium text-purple-700 mt-3" role="status">{commentNotice}</p>
+                    )}
+                    {commentError && (
+                      <p className="text-sm font-medium text-red-600 mt-3" role="alert">{commentError}</p>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={commentSubmitting || !commentBody.trim()}
+                      className="mt-4 px-6 py-3 bg-gray-900 text-white rounded-xl text-sm font-bold hover:bg-purple-600 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {commentSubmitting ? 'भेजा जा रहा है…' : 'टिप्पणी भेजें'}
+                    </button>
+                  </form>
+                ) : (
+                  <div className="bg-gray-50 rounded-3xl border border-gray-100 p-6 mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <p className="text-sm font-medium text-gray-600">टिप्पणी करने के लिए लॉगिन करें।</p>
+                    <Link
+                      href={buildLoginUrl(typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/')}
+                      className="inline-flex items-center justify-center px-6 py-3 bg-gray-900 text-white rounded-xl text-sm font-bold hover:bg-purple-600 transition-all"
+                    >
+                      लॉगिन करें
+                    </Link>
+                  </div>
+                )}
+
+                {!commentsLoaded ? (
+                  <p className="text-sm font-medium text-gray-400 py-6">टिप्पणियाँ लोड हो रही हैं…</p>
+                ) : commentsError ? (
+                  <div className="py-6">
+                    <p className="text-sm font-medium text-gray-500 mb-3">टिप्पणियाँ लोड नहीं हो सकीं।</p>
+                    <button
+                      type="button"
+                      onClick={() => void loadComments()}
+                      className="px-5 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-bold text-gray-700 hover:border-purple-600 hover:text-purple-600 transition-all"
+                    >
+                      फिर से प्रयास करें
+                    </button>
+                  </div>
+                ) : comments.length === 0 ? (
+                  <p className="text-sm font-medium text-gray-400 py-6">अभी कोई टिप्पणी नहीं है। पहली टिप्पणी करें।</p>
+                ) : (
+                  <div className="space-y-4">
+                    {topLevelComments.map((c) => (
+                      <div key={c.id} className="space-y-3">
+                        {renderComment(c, false)}
+                        {(repliesByParent.get(String(c.id)) || []).length > 0 && (
+                          <div className="ml-6 sm:ml-10 space-y-3 border-l-2 border-purple-100 pl-4">
+                            {(repliesByParent.get(String(c.id)) || []).map((r) => renderComment(r, true))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {relatedPosts.length > 0 && (
+                <section className="mt-16">
+                  <h3 className="text-2xl font-bold font-space text-gray-900 mb-6">संबंधित लेख</h3>
+                  <div className="space-y-6">
+                    {relatedPosts.map((related: any) => (
+                      <Link
+                        key={related.id}
+                        href={articleHref(related)}
+                        className="flex gap-5 items-start bg-gray-50 rounded-3xl border border-gray-100 p-5 hover:shadow-md hover:border-purple-200 transition-all group"
+                      >
+                        {related.cover_image_url && (
+                          <div className="relative w-28 h-20 shrink-0 rounded-2xl overflow-hidden bg-gray-100">
+                            <Image src={related.cover_image_url} alt={related.title} fill sizes="112px" className="object-cover" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-bold uppercase tracking-widest text-purple-600 mb-1">{related.category_name}</p>
+                          <h4 className="text-lg font-bold font-space leading-snug text-gray-900 group-hover:text-purple-600 transition-colors">{related.title}</h4>
+                          {postExcerpt(related) && (
+                            <p className="text-sm text-gray-500 mt-1 line-clamp-2">{postExcerpt(related)}</p>
+                          )}
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                </section>
+              )}
             </article>
 
           </div>

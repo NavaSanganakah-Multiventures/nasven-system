@@ -1,15 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import {
-  Cpu,
   RefreshCw,
-  CheckCircle,
   AlertCircle,
-  Clock,
-  Activity,
-  FileText,
-  Sparkles,
   Zap,
 } from 'lucide-react';
 import { systemTelemetryApi, SystemJob } from '@/lib/system-telemetry-api';

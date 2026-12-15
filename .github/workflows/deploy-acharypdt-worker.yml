@@ -20,6 +20,9 @@ on:
 # rollback is to recreate the www CNAME -> acharypdt.pages.dev (proxied);
 # the old Pages project and its last deployment are left untouched.
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -35,7 +38,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: frontend/apps/acharypdt-site
-        run: npm install --legacy-peer-deps
+        run: npm ci --legacy-peer-deps
 
       - name: Build
         working-directory: frontend/apps/acharypdt-site

@@ -11,7 +11,9 @@ BACKUP_DIR="${NASVEN_BACKUP_DIR:-/var/nasven/backups}"
 STORAGE_DIR="${NASVEN_STORAGE_DIR:-/var/nasven/storage}"
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
-TEMP_DIR="/tmp/nasven_backup_${TIMESTAMP}"
+# mktemp -d (0700, unpredictable) instead of a predictable /tmp path — the
+# staging dir holds plaintext dumps + a .env copy (audit 2026-12-13).
+TEMP_DIR="$(mktemp -d /tmp/nasven_backup_XXXXXXXX)"
 SNAPSHOT_NAME="nasven_snapshot_${TIMESTAMP}"
 BUNDLE_FILE="${BACKUP_DIR}/${SNAPSHOT_NAME}.tar"
 STATUS_FILE="${BACKUP_DIR}/last_backup.json"
@@ -21,6 +23,7 @@ PASSPHRASE="${BACKUP_PASSPHRASE:-}"
 if [ -z "$PASSPHRASE" ] && [ -f "${APP_DIR}/.env" ]; then
     PASSPHRASE=$(grep -E '^BACKUP_PASSPHRASE=' "${APP_DIR}/.env" | cut -d '=' -f2- | tr -d '"' | tr -d "'" || true)
 fi
+export BACKUP_PASSPHRASE="$PASSPHRASE"
 if [ -z "$PASSPHRASE" ]; then
     # SECURITY: never fall back to a hardcoded key. A constant in this repository
     # is not a secret - anyone holding the R2 bucket could decrypt the database.
@@ -106,21 +109,21 @@ echo "✓ System metadata archived"
 echo -e "\n[4/5] Encrypting Archives with Military-Grade AES-256..."
 openssl enc -aes-256-cbc -salt -pbkdf2 -iter 100000 \
     -in "$DB_DUMP_RAW" -out "${TEMP_DIR}/database.sql.gz.enc" \
-    -pass pass:"$PASSPHRASE"
+    -pass env:BACKUP_PASSPHRASE
 
 # Roles/globals: without this member a fresh VPS has no nasven_user and the
 # restore cannot create or own the database.
 openssl enc -aes-256-cbc -salt -pbkdf2 -iter 100000 \
     -in "$GLOBALS_DUMP_RAW" -out "${TEMP_DIR}/globals.sql.gz.enc" \
-    -pass pass:"$PASSPHRASE"
+    -pass env:BACKUP_PASSPHRASE
 
 openssl enc -aes-256-cbc -salt -pbkdf2 -iter 100000 \
     -in "$STORAGE_TAR_RAW" -out "${TEMP_DIR}/storage.tar.gz.enc" \
-    -pass pass:"$PASSPHRASE"
+    -pass env:BACKUP_PASSPHRASE
 
 openssl enc -aes-256-cbc -salt -pbkdf2 -iter 100000 \
     -in "$META_TAR_RAW" -out "${TEMP_DIR}/meta.tar.gz.enc" \
-    -pass pass:"$PASSPHRASE"
+    -pass env:BACKUP_PASSPHRASE
 
 # Generate Manifest
 DB_SHA256=$(sha256sum "${TEMP_DIR}/database.sql.gz.enc" | cut -d ' ' -f1)

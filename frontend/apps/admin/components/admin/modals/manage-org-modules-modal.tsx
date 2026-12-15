@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import {
   X,
   Layers,
@@ -14,7 +14,7 @@ import {
   Loader2,
   AlertCircle,
 } from 'lucide-react';
-import { systemTelemetryApi, OrgModulesConfig } from '@/lib/system-telemetry-api';
+import { systemTelemetryApi } from '@/lib/system-telemetry-api';
 import { AdminTenant } from '@/lib/admin-api';
 
 interface ManageOrgModulesModalProps {

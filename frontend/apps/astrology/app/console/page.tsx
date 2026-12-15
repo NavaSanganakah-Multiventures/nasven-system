@@ -257,12 +257,14 @@ export default function ManageConsultationsPage() {
 
             <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
               <input
+                aria-label="मीटिंग / कॉल लिंक (यदि हो)"
                 className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-slate-200"
                 placeholder="मीटिंग / कॉल लिंक (यदि हो)"
                 value={meetingDrafts[a.id] ?? a.meeting_link ?? ''}
                 onChange={(e) => setMeetingDrafts((p) => ({ ...p, [a.id]: e.target.value }))}
               />
               <input
+                aria-label="आचार्य / टीम नोट"
                 className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-slate-200"
                 placeholder="आचार्य / टीम नोट"
                 value={noteDrafts[a.id] ?? a.admin_notes ?? ''}

@@ -244,7 +244,7 @@ export function notifySessionExpired(returnTo?: string): void {
  * localhost return_to is ignored there — production is unaffected.)
  */
 function safeNextPath(next?: string | null): string | null {
-  if (!next || !next.startsWith('/') || next.startsWith('//')) return null;
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\') || /[\u0000-\u001F\u007F]/.test(next)) return null;
   // Never bounce back to an auth redirect screen (loop).
   if (
     next === '/login' || next.startsWith('/login?') || next.startsWith('/login/') ||

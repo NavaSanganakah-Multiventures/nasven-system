@@ -4,8 +4,8 @@
  * Ported from astrology-api reference: functions/api/ephemeris.js
  */
 
-import { AstroTime, Observer, Equator, Ecliptic, Body } from 'astronomy-engine';
-import { localToUTC } from './engine/astro-engine-core';
+import { AstroTime, Observer, Equator, Body } from 'astronomy-engine';
+import { localToUTC, getEclipticOfDate } from './engine/astro-engine-core';
 
 export interface EphemerisInput {
   year: number;
@@ -65,10 +65,9 @@ export function calculateEphemeris(input: EphemerisInput): Record<string, Epheme
 
   for (const p of PLANETS) {
     const eq = Equator(p.body, time, obs, true, true);
-    const ecl = Ecliptic(eq.vec);
+    const ecl = getEclipticOfDate(p.body, time, obs, 'topocentric');
 
-    const eqPrev = Equator(p.body, timePrev, obs, true, true);
-    const eclPrev = Ecliptic(eqPrev.vec);
+    const eclPrev = getEclipticOfDate(p.body, timePrev, obs, 'topocentric');
 
     let speed = ecl.elon - eclPrev.elon;
     if (speed < -180) speed += 360;

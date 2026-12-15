@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { X, Upload } from 'lucide-react';
 import { HostingDomain } from '@/lib/admin-api';
 

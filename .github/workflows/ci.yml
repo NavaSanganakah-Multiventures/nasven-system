@@ -14,6 +14,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Least-privilege GITHUB_TOKEN (audit 2026-12-13): CI only reads the repo.
+permissions:
+  contents: read
+
 jobs:
   code-quality:
     name: Code Quality & Modularity Guard
@@ -31,7 +35,7 @@ jobs:
           cache: 'npm'
 
       - name: Install Dependencies
-        run: npm install --legacy-peer-deps
+        run: npm ci --legacy-peer-deps
 
       - name: Audit Production Dependencies
         run: |
@@ -52,6 +56,11 @@ jobs:
 
       - name: Enforce Frontend Topology (Workers only, never Pages)
         run: npx tsx backend/scripts/ci/check-frontend-topology.ts
+
+      - name: Validate scraper compose file
+        env:
+          CRAWL4AI_API_TOKEN: ci-compose-check
+        run: docker compose -f infrastructure/scraper/docker-compose.yml config -q
 
       - name: Portability Gate — node build
         run: npm run build:node
@@ -104,7 +113,7 @@ jobs:
         image: postgres:17-alpine
         env:
           POSTGRES_USER: nasven_user
-          POSTGRES_PASSWORD: NasvenDB@2026Secure
+          POSTGRES_PASSWORD: ${{ secrets.CI_PG_PASSWORD }}
           POSTGRES_DB: nasven_db
         ports:
           - 5432:5432
@@ -125,7 +134,7 @@ jobs:
           cache: 'npm'
 
       - name: Install Dependencies
-        run: npm install --legacy-peer-deps
+        run: npm ci --legacy-peer-deps
 
       - name: Execute Database Migration Pipeline
         env:
@@ -134,7 +143,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: 'NasvenDB@2026Secure'
+          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/scripts/ci/run-migrations.ts
 
       - name: Run Schema Drift & Symmetry Verifier
@@ -144,7 +153,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: 'NasvenDB@2026Secure'
+          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/scripts/ci/verify-database-schema.ts
 
   api-integration-tests:
@@ -152,13 +161,17 @@ jobs:
     needs: [code-quality, database-schema-integrity]
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Fixture admin password for the seeded test superadmin (audit 2026-12-13:
+    # was a literal in ci.yml + test files). Tests read CI_ADMIN_PASSWORD.
+    env:
+      CI_ADMIN_PASSWORD: ${{ secrets.CI_ADMIN_PASSWORD }}
 
     services:
       postgres:
         image: postgres:17-alpine
         env:
           POSTGRES_USER: nasven_user
-          POSTGRES_PASSWORD: NasvenDB@2026Secure
+          POSTGRES_PASSWORD: ${{ secrets.CI_PG_PASSWORD }}
           POSTGRES_DB: nasven_db
         ports:
           - 5432:5432
@@ -179,7 +192,7 @@ jobs:
           cache: 'npm'
 
       - name: Install Dependencies
-        run: npm install --legacy-peer-deps
+        run: npm ci --legacy-peer-deps
 
       - name: Execute Database Migration Pipeline
         env:
@@ -188,21 +201,29 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: 'NasvenDB@2026Secure'
+          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/scripts/ci/run-migrations.ts
 
       # CI-only fixture: this database is an ephemeral service container that
       # is destroyed with the job and is never populated with production data.
+      # Passwords come from GitHub secrets (CI_PG_PASSWORD / CI_ADMIN_PASSWORD)
+      # — never literals in tracked files (Rule 19, security audit 2026-12-13).
       - name: Restore CI-only Master Admin Fixture
         env:
-          PGPASSWORD: 'NasvenDB@2026Secure'
+          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
+          CI_ADMIN_PASSWORD: ${{ secrets.CI_ADMIN_PASSWORD }}
         run: |
-          psql -h 127.0.0.1 -U nasven_user -d nasven_db -v ON_ERROR_STOP=1 -c "
-            UPDATE users
-            SET password_hash = crypt('Nasven@2026Secure', gen_salt('bf', 12)),
-                is_verified = TRUE
-            WHERE email = 'dheetantra@nasven.com';
-          "
+          # Heredoc (not psql -v/-c): psql variable interpolation does not
+          # reliably apply inside -c strings. The password is generated
+          # base64url ([A-Za-z0-9_-] only), so shell expansion into the SQL
+          # literal cannot break out of the quotes.
+          cat > /tmp/ci-fixture.sql <<SQL
+          UPDATE users
+          SET password_hash = crypt('$CI_ADMIN_PASSWORD', gen_salt('bf', 12)),
+              is_verified = TRUE
+          WHERE email = 'dheetantra@nasven.com';
+          SQL
+          psql -h 127.0.0.1 -U nasven_user -d nasven_db -v ON_ERROR_STOP=1 -f /tmp/ci-fixture.sql
 
       - name: Start Ephemeral Core API Server
         env:
@@ -213,7 +234,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: 'NasvenDB@2026Secure'
+          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: |
           npx tsx backend/services/core-api/src/server.ts &
           echo "Waiting for Core API Server on http://127.0.0.1:3000/health..."
@@ -287,7 +308,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: 'NasvenDB@2026Secure'
+          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-mobile-sync.ts
 
       - name: Execute Astrology Consultations & Appointment Suite
@@ -297,7 +318,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: 'NasvenDB@2026Secure'
+          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-astrology-consultations.ts
 
       - name: Execute Astrology Dual-Gateway Billing Suite
@@ -307,7 +328,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: 'NasvenDB@2026Secure'
+          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-astrology-dual-gateway-billing.ts
 
       # Webhook idempotency: a captured delivery replayed under a fresh
@@ -319,7 +340,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: 'NasvenDB@2026Secure'
+          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-payments-webhook-idempotency.ts
 
       # A signature proves the payment id, not the amount: a partially paid
@@ -370,7 +391,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: 'NasvenDB@2026Secure'
+          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-astrology-kundli-and-varga.ts
 
       - name: Execute 2-Hour Inactivity & Session Slide Suite
@@ -380,7 +401,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: 'NasvenDB@2026Secure'
+          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-session-inactivity-expiry.ts
 
       - name: Execute Universal Auto-Refresh & SSO Cookie Suite
@@ -390,7 +411,7 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: 'NasvenDB@2026Secure'
+          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-auto-refresh-auth.ts
 
       # Password-reset OTPs and login share a durable attempt store; five bad
@@ -425,8 +446,36 @@ jobs:
           PGPORT: '5432'
           PGDATABASE: 'nasven_db'
           PGUSER: 'nasven_user'
-          PGPASSWORD: 'NasvenDB@2026Secure'
+          PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-astrology-public-isolation.ts
+
+      # Client-work platform: central-admin projects, org-isolated client
+      # portal, GitHub connection records, scrape-job lifecycle (mock DB).
+      - name: Execute Client-Work Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-client-work.ts
+
+      # VartaLekh module (Phase 1 perf contracts): slim list payload, public
+      # cache headers, detail full row. Mock DB (NODE_ENV=test) — mirrors the
+      # local run command in the suite header.
+      - name: Execute Vartalekh API Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-vartalekh-api.ts
+
+      - name: Execute Vartalekh Utils Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-vartalekh-utils.ts
+
+      # Engagement/editorial batch: views, likes, bookmarks, follows,
+      # moderated comments, newsletter, tags, scheduled, preview tokens,
+      # pending-review capture, RSS (mock DB, same harness as api suite).
+      - name: Execute Vartalekh Engagement Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-vartalekh-engagement.ts
 
       - name: Execute Comprehensive Endpoint Verification
         run: bash backend/tests/test-all-endpoints.sh

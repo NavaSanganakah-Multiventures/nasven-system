@@ -8,7 +8,7 @@
  * or `evil-nasven.com` would pass.
  */
 
-const ALLOWED_ROOTS = ['nasven.com', 'navasanganakah.com'] as const;
+const ALLOWED_ROOTS = ['nasven.com', 'navasanganakah.com', 'vartalekh.in'] as const;
 
 function isLoopbackHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');

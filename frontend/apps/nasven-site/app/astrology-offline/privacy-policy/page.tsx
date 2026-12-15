@@ -111,7 +111,7 @@ export default function OfflineAppPrivacyPage() {
           <p className="mt-4">
             This page is the authoritative version for the Android application. The website and
             platform are covered by the{' '}
-            <Link href="/" className="text-cyan-400 underline-offset-2 hover:underline">
+            <Link href="/legal/privacy" className="text-cyan-400 underline-offset-2 hover:underline">
               general Privacy Policy
             </Link>
             .

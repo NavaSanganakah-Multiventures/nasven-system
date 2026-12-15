@@ -8,6 +8,20 @@ import { CallJoin } from '@/components/CallJoin';
 import { listMyAppointments, submitReview, trackAppointment } from '@/lib/astrologers';
 import type { Appointment } from '@/lib/types';
 
+// meeting_link is set by the astrologer (lower-trust principal) — only
+// render it as a clickable href when it is a clean https URL. Prevents
+// javascript:/data: scheme execution in this origin (audit 2026-12-13).
+function safeMeetingLink(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'https:' || u.username || u.password) return null;
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
 export default function AppointmentsPage() {
   const { isLoggedIn, isAuthReady } = useAuth();
   const [items, setItems] = useState<Appointment[]>([]);
@@ -101,9 +115,9 @@ export default function AppointmentsPage() {
         </span>
       </div>
 
-      {a.meeting_link && (
+      {safeMeetingLink(a.meeting_link) && (
         <a
-          href={a.meeting_link}
+          href={safeMeetingLink(a.meeting_link) ?? undefined}
           target="_blank"
           rel="noreferrer"
           className="btn-outline mt-3 inline-flex items-center gap-1 text-xs"

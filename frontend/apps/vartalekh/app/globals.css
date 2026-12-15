@@ -3,6 +3,6 @@
 
 
 @theme {
-  --font-sans: "Noto Sans Devanagari", Inter, ui-sans-serif, system-ui, sans-serif;
-  --font-space: "Space Grotesk", Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-noto-sans-devanagari), "Noto Sans Devanagari", Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-space: var(--font-space-grotesk), "Space Grotesk", Inter, ui-sans-serif, system-ui, sans-serif;
 }

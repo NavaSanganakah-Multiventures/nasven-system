@@ -1,8 +1,10 @@
 "use client";
 import { vartalekhFetch, buildLoginUrl } from '@/lib/api-client';
 import { fetchMeResponse } from '@/lib/auth';
+import { DashboardSkeleton } from '@/components/Skeleton';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import DashboardSidebar from '@/components/DashboardSidebar';
 import { BadgeCheck, Send } from 'lucide-react';
@@ -51,7 +53,24 @@ export default function ArtistApplicationPage() {
     }
   };
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center text-gray-500">Loading...</div>;
+  if (loading) return <DashboardSkeleton label="लोड हो रहा है…" />;
+
+  // Already approved: applying again would reset artist_status to
+  // pending on the backend, so show the status instead of the form.
+  if (user?.artist_status === 'approved' || user?.role === 'Artist') {
+    return (
+      <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row">
+        <DashboardSidebar user={user} />
+        <main className="flex-1 p-8 md:p-12">
+          <div className="max-w-3xl mx-auto bg-white border rounded-2xl p-8 shadow-sm">
+            <h1 className="text-2xl font-bold flex items-center gap-2"><BadgeCheck className="text-green-600" /> आप पहले से Artist हैं</h1>
+            <p className="text-sm text-gray-500 mt-2">आपकी artist verification approved है — दोबारा आवेदन करने की ज़रूरत नहीं है।</p>
+            <Link href="/dashboard/artist-dashboard" className="inline-flex mt-4 bg-purple-600 text-white px-5 py-3 rounded-xl font-semibold">Artist Dashboard खोलें</Link>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row">

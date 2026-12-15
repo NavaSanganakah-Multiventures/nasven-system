@@ -10,17 +10,8 @@ import { isRequestIpAllowed, verifyEmergencyRescueKey } from '../core/security/i
 import { db } from '../core/db/pool';
 import { SecurityAuditService } from '../modules/auth/security-audit.service';
 
-async function verifySuperAdminDb(userId: string): Promise<boolean> {
-  try {
-    const res = await db.query<{ is_superadmin: boolean }>(
-      'SELECT is_superadmin FROM users WHERE id = $1',
-      [userId]
-    );
-    return Boolean(res.rows[0]?.is_superadmin);
-  } catch {
-    return false;
-  }
-}
+import { verifySuperAdminDb } from '../core/security/superadmin';
+export { verifySuperAdminDb };
 
 function recordPerimeterRejection(c: Context, clientIp: string, user?: AuthenticatedUser) {
   SecurityAuditService.recordEvent({

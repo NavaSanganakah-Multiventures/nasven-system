@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { FileText, LayoutDashboard, LogOut, Users, Tag, AlertCircle, BarChart3, Settings, Menu, X, User, BadgeCheck, Navigation } from 'lucide-react';
+import { FileText, LayoutDashboard, LogOut, Users, Tag, AlertCircle, BarChart3, Settings, Menu, X, User, BadgeCheck, Navigation, Bookmark } from 'lucide-react';
 import { useAuth } from './AuthProvider';
 
 interface DashboardSidebarProps {
@@ -25,13 +25,15 @@ export default function DashboardSidebar({ user }: DashboardSidebarProps) {
     { name: 'Overview', href: '/dashboard/overview', icon: BarChart3, adminOnly: true },
     { name: 'Write Article', href: '/dashboard/write', icon: FileText, adminOnly: false },
     { name: 'Manage Posts', href: '/dashboard/posts', icon: LayoutDashboard, adminOnly: false },
+    { name: 'Saved / सहेजे लेख', href: '/dashboard/bookmarks', icon: Bookmark, adminOnly: false },
     { name: 'Categories', href: '/dashboard/categories', icon: Tag, adminOnly: true },
     { name: 'Navigation', href: '/dashboard/navigation', icon: Navigation, adminOnly: true },
     { name: 'Settings', href: '/dashboard/settings', icon: Settings, adminOnly: true },
     { name: 'User Access', href: '/dashboard/users', icon: Users, adminOnly: true },
     { name: 'My Profile', href: '/dashboard/profile', icon: User, adminOnly: false },
     { name: 'Artist Dashboard', href: '/dashboard/artist-dashboard', icon: BadgeCheck, adminOnly: false },
-    { name: 'Become Artist', href: '/dashboard/artist', icon: BadgeCheck, adminOnly: false },
+    // Hidden once approved: re-applying resets artist_status to pending.
+    { name: 'Become Artist', href: '/dashboard/artist', icon: BadgeCheck, adminOnly: false, hideIfArtistApproved: true },
     { name: 'Artist Requests', href: '/dashboard/artist-applications', icon: BadgeCheck, adminOnly: true },
     { name: 'System Logs', href: '/dashboard/logs', icon: AlertCircle, adminOnly: true },
   ];
@@ -73,7 +75,7 @@ export default function DashboardSidebar({ user }: DashboardSidebarProps) {
                 Varta<span className="text-purple-600">Lekh</span>
               </h1>
             </Link>
-            <p className="text-xs font-bold text-gray-400 mt-2 uppercase tracking-widest">Admin Terminal</p>
+            <p className="text-xs font-bold text-gray-400 mt-2 uppercase tracking-widest">Dashboard</p>
           </div>
           <button
             className="md:hidden p-2 text-gray-400 hover:bg-gray-100 rounded-lg transition-colors"
@@ -86,15 +88,16 @@ export default function DashboardSidebar({ user }: DashboardSidebarProps) {
         <nav className="flex-1 p-6 space-y-2 overflow-y-auto custom-scrollbar">
           {menuItems.map((item) => {
           if (item.adminOnly && !isAdmin) return null;
+          if ((item as any).hideIfArtistApproved && (user?.artist_status === 'approved' || user?.role === 'Artist')) return null;
           const isActive = pathname === item.href;
 
           return (
             <Link
               key={item.name}
               href={item.href}
-              className={`flex items-center gap-4 px-4 py-3.5 text-sm font-bold rounded-2xl transition-all duration-300 group ${
+              className={`relative flex items-center gap-4 px-4 py-3.5 text-sm font-bold rounded-2xl transition-all duration-300 group ${
                 isActive
-                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-[0_8px_16px_rgba(124,58,237,0.2)]'
+                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-[0_8px_16px_rgba(124,58,237,0.2)] before:absolute before:left-0 before:top-1/2 before:h-6 before:w-1 before:-translate-y-1/2 before:rounded-full before:bg-white/90'
                   : 'text-gray-500 hover:text-gray-900 hover:bg-gray-50'
               }`}
               onClick={() => setMobileMenuOpen(false)}

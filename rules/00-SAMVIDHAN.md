@@ -71,6 +71,7 @@
 | `19-no-secrets-in-repo.md` | No secrets in git history, secret scan rules, rotation & allowlist policy |
 | `20-corporate-compliance-and-vedic-iks.md` | Corporate Registration (`OPC` + `NIC 62011` + `DPIIT`), Disclaimers, Vedic Focus & Phased Non-Vedic Decommissioning Law |
 | `21-release-notes-and-changelogs.md` | User-facing release notes (Hindi + English, emoji bullets, ≤500 chars) on every Play upload — closed testing and production alike |
+| `22-website-security-performance-checklist.md` | Website Security & Performance 100-point checklist (Top 50 must-have security checks + Top 50 performance anti-patterns) — pre-ship audit for every web change |
 
 ### Archived rules (`rules/archive/`, Phase D4)
 

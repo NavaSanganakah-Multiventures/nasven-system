@@ -6,9 +6,11 @@
  */
 
 import { Hono, type Context, type Next } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { corsMiddleware } from './middlewares/cors.middleware';
 import { observabilityMiddleware } from './middlewares/observability.middleware';
 import { metricsHandler } from './core/observability/metrics.handler';
+import { logger, sanitizeLogError } from './core/observability/logger';
 import { authRouter } from './modules/auth/auth.routes';
 import { adminAuthRouter } from './modules/auth/admin-auth.routes';
 import { oauthRouter } from './modules/auth/oauth.routes';
@@ -29,6 +31,7 @@ import { paymentsRouter } from './modules/payments/payments.routes';
 import { publicRouter } from './modules/public/public.routes';
 import { mobileRouter } from './modules/mobile/mobile.routes';
 import { vartalekhRouter } from './modules/vartalekh/routes';
+import { clientWorkRouter } from './modules/client-work/client-work.routes';
 import { db } from './core/db/pool';
 import { env } from './core/config/env';
 import { apiRateLimitMiddleware } from './middlewares/api-rate-limit.middleware';
@@ -38,6 +41,14 @@ export const app = new Hono();
 // Global Middlewares
 app.use('*', corsMiddleware);
 app.use('*', apiRateLimitMiddleware);
+// Bound request memory before any handler reads the body (audit 2026-12-13:
+// webhook handlers previously read unbounded bodies before auth/HMAC, and
+// the 25 MB storage upload was size-checked only after full buffering).
+// Storage uploads get a larger cap; everything else 10 MB.
+app.use('*', (c, next) => {
+  const maxSize = c.req.path.startsWith('/api/v1/storage/') ? 30 * 1024 * 1024 : 10 * 1024 * 1024;
+  return bodyLimit({ maxSize })(c, next);
+});
 // Rule 23: every admin/console API path carries X-Robots-Tag noindex so
 // search engines never cache it, and browsers cannot frame/embed it.
 app.use(
@@ -51,6 +62,7 @@ app.use(
       path.startsWith('/api/v1/hosting') ||
       path.startsWith('/api/v1/settings') ||
       path.startsWith('/api/v1/vartalekh/dashboard') ||
+      path.startsWith('/api/v1/client-work/admin') ||
       path.includes('/admin/') ||
       path.includes('/console/')
     ) {
@@ -122,6 +134,15 @@ function getEnvironmentMode(hostHeader?: string): string {
   return process.env.NODE_ENV || 'development';
 }
 
+// Liveness probe: process-only, deliberately NO database query. External
+// uptime monitors poll this frequently (e.g. every 60s from the GCP helper
+// VPS); a DB-backed probe at that cadence would keep Neon compute awake 24/7
+// and defeat scale-to-zero. Use /health (below) for DB readiness checks at a
+// much lower cadence.
+app.get('/live', (c) =>
+  c.json({ status: 'UP', uptime: process.uptime(), platform: env.PLATFORM }),
+);
+
 app.get('/health', async (c) => {
   const dbHealth = await db.checkHealth();
   const host = c.req.header('host') || c.req.header('x-forwarded-host') || '';
@@ -163,6 +184,7 @@ app.route('/api/v1/vedic-os', vedicOsRouter);
 app.route('/api/v1/payments', paymentsRouter);
 app.route('/api/v1/mobile', mobileRouter);
 app.route('/api/v1/vartalekh', vartalekhRouter);
+app.route('/api/v1/client-work', clientWorkRouter);
 
 // Standard 404 Handler
 app.notFound((c) => {
@@ -180,7 +202,14 @@ app.notFound((c) => {
 
 // Standard Error Handler
 app.onError((err, c) => {
-  console.error('[NASVEN-ERROR]', err);
+  // Rule 02 §10.2: never dump the raw error object — pg errors carry
+  // `detail`/parameters that can hold emails and OTP values. Log a masked
+  // single-line JSON event with the correlation id instead.
+  logger.error('api.unhandled_error', {
+    request_id: (c.get as unknown as (key: string) => string | undefined)('requestId') || 'none',
+    route: `${c.req.method} ${c.req.path}`,
+    error: sanitizeLogError(err),
+  });
   const safeMessage =
     env.NODE_ENV === 'production'
       ? 'An unexpected internal error occurred'

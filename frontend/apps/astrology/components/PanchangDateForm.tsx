@@ -53,6 +53,7 @@ export default function PanchangDateForm({
 
   return (
     <form
+      action="#"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit({ isoDate, city });
@@ -66,6 +67,7 @@ export default function PanchangDateForm({
             पंचांग दिनांक
           </span>
           <input
+            aria-label="पंचांग दिनांक"
             type="date"
             className={inputCls}
             value={isoDate}
@@ -82,6 +84,7 @@ export default function PanchangDateForm({
             स्थान (सूर्योदय/अस्त हेतु)
           </span>
           <select
+            aria-label="स्थान (सूर्योदय/अस्त हेतु)"
             className={inputCls}
             value={city.name}
             onChange={(event) => setCityName(event.target.value)}

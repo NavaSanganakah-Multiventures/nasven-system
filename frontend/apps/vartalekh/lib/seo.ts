@@ -1,25 +1,5 @@
 export const BASE_URL = 'https://vartalekh.in';
 
-export function getAbsoluteUrl(path: string) {
-  const cleanPath = path.startsWith('/') ? path : `/${path}`;
-  return `${BASE_URL}${cleanPath}`;
-}
-
-export function generateOrganizationSchema() {
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'Organization',
-    name: 'VartaLekh',
-    url: BASE_URL,
-    logo: `${BASE_URL}/favicon.ico`,
-    sameAs: [
-      'https://twitter.com/vartalekh',
-      'https://facebook.com/vartalekh',
-      'https://instagram.com/vartalekh'
-    ]
-  };
-}
-
 export function generateArticleSchema(post: any) {
   return {
     '@context': 'https://schema.org',

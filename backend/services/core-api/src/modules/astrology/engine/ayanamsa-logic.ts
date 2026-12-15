@@ -76,6 +76,30 @@ export function getAyanamsaInfo(
 }
 
 /**
+ * Ecliptic-of-date coordinates of a body.
+ *
+ * `Astronomy.Ecliptic()` converts an **EQJ (J2000 mean equator)** vector into
+ * the true ecliptic of date. The input must therefore stay in the J2000 frame:
+ * passing an equator-of-date vector (`Equator(..., ofdate = true)`) makes the
+ * conversion apply precession twice. In 2026 that is ~0.38° — enough to move
+ * nakshatra padas, D9 navamsha and tithi/nakshatra end times off their boundary.
+ * This helper is the single place that owns that convention.
+ */
+export function getEclipticOfDate(
+  body: Astronomy.Body,
+  time: Astronomy.AstroTime,
+  observer: Astronomy.Observer,
+  frame: CalculationFrame = 'geocentric'
+): Astronomy.EclipticCoordinates {
+  if (normalizeCalculationFrame(frame) === 'topocentric') {
+    // ofdate = false keeps the EQJ frame that Ecliptic() expects.
+    return Astronomy.Ecliptic(Astronomy.Equator(body, time, observer, false, true).vec);
+  }
+  // Geocentric: observed from Earth's center (classical Vedic standard).
+  return Astronomy.Ecliptic(Astronomy.GeoVector(body, time, true));
+}
+
+/**
  * Computes Ecliptic coordinates of a celestial body in Geocentric (Earth-center)
  * or Topocentric (Observer surface) frame.
  */
@@ -85,18 +109,7 @@ export function getBodyEcliptic(
   observer: Astronomy.Observer,
   frame: CalculationFrame = 'geocentric'
 ): { elon: number; elat: number } {
-  const normFrame = normalizeCalculationFrame(frame);
-
-  if (normFrame === 'topocentric') {
-    // Equator with equOfDate = false returns EQJ vector for accurate Ecliptic of Date conversion
-    const eq = Astronomy.Equator(body, time, observer, false, true);
-    const ecl = Astronomy.Ecliptic(eq.vec);
-    return { elon: ecl.elon, elat: ecl.elat };
-  }
-
-  // Geocentric: Observed from Earth's center (Classical Vedic standard)
-  const gv = Astronomy.GeoVector(body, time, true);
-  const ecl = Astronomy.Ecliptic(gv);
+  const ecl = getEclipticOfDate(body, time, observer, frame);
   return { elon: ecl.elon, elat: ecl.elat };
 }
 
