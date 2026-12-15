@@ -22,7 +22,8 @@ export class SecuritySettingsService {
     userId: string,
     currentPass: string,
     newPass: string,
-    clientContext?: { ipAddress?: string; userAgent?: string }
+    clientContext?: { ipAddress?: string; userAgent?: string },
+    currentSessionId?: string
   ) {
     if (!newPass || newPass.length < 8) {
       throw new Error('नया पासवर्ड कम से कम 8 अक्षरों का होना चाहिए (Minimum 8 characters required)');
@@ -51,13 +52,22 @@ export class SecuritySettingsService {
     }
 
     const newHash = await CryptoEngine.hashPassword(newPass);
-    await db.query('UPDATE users SET password_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [
-      newHash,
-      user.id,
-    ]);
+    try {
+      await db.query('UPDATE users SET password_hash = $1, password_changed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [
+        newHash,
+        user.id,
+      ]);
+    } catch (err: any) {
+      if (!/column .* does not exist/i.test(err?.message || '')) throw err;
+      await db.query('UPDATE users SET password_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [newHash, user.id]);
+    }
 
-    // Revoke all other active sessions for security
-    await db.query('DELETE FROM user_sessions WHERE user_id = $1', [user.id]);
+    // Revoke every other session; keep only the one that proved fresh possession.
+    if (currentSessionId) {
+      await db.query('DELETE FROM user_sessions WHERE user_id = $1 AND id != $2', [user.id, currentSessionId]);
+    } else {
+      await db.query('DELETE FROM user_sessions WHERE user_id = $1', [user.id]);
+    }
 
     const device = SessionService.parseDeviceSummary(clientContext?.userAgent);
     await SecurityAuditService.recordEvent({

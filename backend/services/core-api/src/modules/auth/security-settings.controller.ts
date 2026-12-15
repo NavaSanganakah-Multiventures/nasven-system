@@ -11,6 +11,7 @@ import { extractClientContext } from '../../core/security/client-context';
 import { extractClientIp } from '../../core/security/ip-guard';
 import { clampLimit, clampOffset } from '../../core/http/pagination';
 import { verifySuperAdminDb } from '../../core/security/superadmin';
+import { requireFreshSession, markReauthenticated } from '../../core/security/fresh-session';
 
 export class SecuritySettingsController {
   public static async getOverview(c: Context) {
@@ -57,6 +58,16 @@ export class SecuritySettingsController {
       const user = c.get('user');
       if (!user) return c.json({ success: false, error: { message: 'Unauthorized' } }, 401);
 
+      // Step-up: a long-lived session must prove fresh possession before it can
+      // be used to replace the password. The user re-authenticates first.
+      const fresh = await requireFreshSession(user.sessionId);
+      if (!fresh.ok) {
+        return c.json(
+          { success: false, error: { code: 'REAUTH_REQUIRED', message: 'Please re-authenticate to change your password.' } },
+          401
+        );
+      }
+
       const body = await c.req.json<Record<string, any>>();
       const { currentPassword, newPassword } = body;
       if (!currentPassword || !newPassword) {
@@ -68,10 +79,44 @@ export class SecuritySettingsController {
         user.userId,
         currentPassword,
         newPassword,
-        clientContext
+        clientContext,
+        user.sessionId
       );
 
       return c.json({ success: true, message: result.message });
+    } catch (err: any) {
+      return c.json({ success: false, error: { message: err.message } }, 400);
+    }
+  }
+
+  public static async reauthenticate(c: Context) {
+    try {
+      const user = c.get('user');
+      if (!user?.sessionId) {
+        return c.json({ success: false, error: { code: 'SESSION_REQUIRED', message: 'Session required' } }, 401);
+      }
+      const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
+      const result = await markReauthenticated(
+        user.sessionId,
+        { password: typeof body?.password === 'string' ? body.password : undefined, otp: typeof body?.otp === 'string' ? body.otp : undefined },
+        user.userId,
+        user.email
+      );
+      if (result === 'INVALID_PROOF') {
+        return c.json({ success: false, error: { code: 'INVALID_CREDENTIALS', message: 'Incorrect password or code.' } }, 401);
+      }
+      if (result === 'NOT_SUPPORTED') {
+        return c.json({ success: false, error: { code: 'REAUTH_NOT_SUPPORTED', message: 'Re-authentication is not available yet.' } }, 503);
+      }
+      SecurityAuditService.recordEvent({
+        userId: user.userId,
+        email: user.email,
+        eventType: 'SESSION_REAUTHENTICATED',
+        severity: 'INFO',
+        ipAddress: extractClientIp(c),
+        userAgent: c.req.header('user-agent'),
+      }).catch(() => {});
+      return c.json({ success: true, message: 'Session re-authenticated.' });
     } catch (err: any) {
       return c.json({ success: false, error: { message: err.message } }, 400);
     }

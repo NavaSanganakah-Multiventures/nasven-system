@@ -469,8 +469,19 @@ Retrieves the immutable security audit log for the current user or platform supe
 }
 ```
 
-### 3.10 Change Password with Session Revocation (`POST /api/v1/auth/security/change-password`)
-Safely updates the user's password, invalidates all other active sessions across devices, records an immutable audit log, and dispatches a security notification email.
+### 3.10 Re-authenticate Session (`POST /api/v1/auth/security/reauthenticate`)
+Mark this session as freshly verified so it can perform sensitive actions for 15 minutes. The default session is **not** fresh — ordinary activity never sets this, only an explicit password (or live 2FA OTP) proof does. Returns `401 INVALID_CREDENTIALS` for a wrong proof and `503 REAUTH_NOT_SUPPORTED` before migration 0088.
+* **Headers:** `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
+* **Request Body (either):**
+```json
+{ "password": "CurrentPassword#2026" }
+```
+```json
+{ "otp": "123456" }
+```
+
+### 3.11 Change Password with Session Revocation (`POST /api/v1/auth/security/change-password`)
+Requires a freshly re-authenticated session (see 3.10); without it the API answers `401 REAUTH_REQUIRED`. Safely updates the user's password, invalidates all other active sessions across devices (the current device stays signed in), records an immutable audit log, and dispatches a security notification email.
 * **Headers:** `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
 * **Request Body:**
 ```json
@@ -487,7 +498,7 @@ Safely updates the user's password, invalidates all other active sessions across
 }
 ```
 
-### 3.10 Toggle 2FA Authentication (`POST /api/v1/auth/security/toggle-2fa`)
+### 3.12 Toggle 2FA Authentication (`POST /api/v1/auth/security/toggle-2fa`)
 Enables or disables Two-Factor Authentication with mandatory password verification.
 * **Headers:** `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
 * **Request Body:**
@@ -610,7 +621,9 @@ All authentication events are logged to the PostgreSQL table `security_audit_log
 * `SESSION_REVOKED`: Recorded when a user revokes an active session.
 * `SESSION_REVOKED_OTHERS`: Recorded when all other sessions are terminated.
 * `SESSION_REVOKED_ALL`: Recorded when the user logs out of every device.
+* `SESSION_REAUTHENTICATED`: Recorded when a session proves fresh possession for sensitive actions.
 * `PASSWORD_CHANGED`: Recorded upon successful password update.
+* `PASSWORD_RESET_ALL_DEVICES`: Recorded when a reset revokes every session (with the revoked count).
 * `2FA_ENABLED` / `2FA_DISABLED`: Recorded on two-factor status toggles.
 * `IP_PERIMETER_BLOCKED`: Triggered and recorded with `CRITICAL` severity when an unauthorized IP attempts to access superadmin or administrative endpoints.
 
