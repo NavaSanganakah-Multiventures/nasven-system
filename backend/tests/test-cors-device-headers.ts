@@ -37,9 +37,16 @@ async function run() {
   });
   assert(preflight.status === 204, 'Preflight with device headers returns 204', `status ${preflight.status}`);
 
-  const allowHeaders = (preflight.headers.get('Access-Control-Allow-Headers') || '').toLowerCase();
+  // Exact token membership: a substring match would also accept a near-miss
+  // like "x-device-id-legacy", which browsers would still reject.
+  const allowTokens = new Set(
+    (preflight.headers.get('Access-Control-Allow-Headers') || '')
+      .split(',')
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean)
+  );
   for (const header of ['x-device-id', 'x-client-platform', 'x-device-name', 'x-nasven-source', 'content-type']) {
-    assert(allowHeaders.includes(header), `Allow-Headers includes ${header}`, allowHeaders);
+    assert(allowTokens.has(header), `Allow-Headers includes ${header}`, [...allowTokens].join(', '));
   }
   assert(
     preflight.headers.get('Access-Control-Allow-Origin') === 'https://account.nasven.com',
