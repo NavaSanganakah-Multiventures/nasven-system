@@ -28,6 +28,7 @@
     "test:mobile-sync": "tsx backend/tests/test-mobile-sync.ts",
     "test:device-sessions": "tsx backend/tests/test-device-sessions.ts",
     "test:recovery-stepup": "tsx backend/tests/test-recovery-stepup.ts",
+    "test:cors-device-headers": "tsx backend/tests/test-cors-device-headers.ts",
     "flag:test-orgs": "tsx backend/scripts/flag-test-orgs.ts",
     "test:ai-providers": "tsx backend/tests/test-ai-providers.ts",
     "test:email-verification": "tsx backend/tests/test-email-verification.ts",
