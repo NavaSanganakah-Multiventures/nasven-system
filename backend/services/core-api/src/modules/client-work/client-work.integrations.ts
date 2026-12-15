@@ -141,20 +141,22 @@ export function verifyGithubState(state: string): GithubStatePayload | null {
   }
 }
 
-/** Marks a verified state used. False when it was already consumed (replay). */
+/** Upper bound for the in-memory one-time state store (10-minute TTL entries). */
+export const MAX_CONSUMED_GITHUB_STATES = 1000;
+
+/**
+ * Marks a verified state used. False when it was already consumed (replay) or
+ * when the store is full: unexpired jtis are never evicted, because dropping
+ * one would silently re-open the replay window this check exists to close.
+ */
 export function consumeGithubState(payload: GithubStatePayload): boolean {
   if (consumedStates.has(payload.jti)) return false;
+  const now = Date.now();
+  for (const [jti, exp] of consumedStates) if (exp <= now) consumedStates.delete(jti);
+  // Fail closed at the cap: a rejected connect can be retried, a replayed
+  // state cannot be un-consumed.
+  if (consumedStates.size >= MAX_CONSUMED_GITHUB_STATES) return false;
   consumedStates.set(payload.jti, payload.exp);
-  if (consumedStates.size > 100) {
-    const now = Date.now();
-    for (const [jti, exp] of consumedStates) if (exp <= now) consumedStates.delete(jti);
-    // Hard cap: evict oldest (insertion order) until back under the limit.
-    while (consumedStates.size > 100) {
-      const oldest = consumedStates.keys().next().value;
-      if (oldest === undefined) break;
-      consumedStates.delete(oldest);
-    }
-  }
   return true;
 }
 

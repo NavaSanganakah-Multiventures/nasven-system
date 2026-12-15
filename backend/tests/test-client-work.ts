@@ -15,6 +15,7 @@ import { app } from '../services/core-api/src/index';
 import { db } from '../services/core-api/src/core/db/pool';
 import { isBlockedHost, normalizePublicHttpUrl } from '../services/core-api/src/modules/client-work/client-work.http';
 import {
+  MAX_CONSUMED_GITHUB_STATES,
   consumeGithubState,
   createGithubState,
   runScrapeJob,
@@ -304,6 +305,20 @@ async function main() {
     cappedJob.rows[0]?.status === 'failed' && cappedJob.rows[0]?.error === 'Scraper request failed',
     'oversized scraper response fails job with sanitized error',
     JSON.stringify(cappedJob.rows[0])
+  );
+
+  // 14. State store fails closed at its cap: unexpired jtis are never evicted,
+  // so a state consumed early can't become replayable by later traffic.
+  const stateExp = Date.now() + 60_000;
+  const statePayload = (jti: string) => ({ orgId: 'cap-org', projectId: 'cap-project', userId: 'cap-user', exp: stateExp, jti });
+  for (let i = 0; i < MAX_CONSUMED_GITHUB_STATES; i++) consumeGithubState(statePayload(`cap-${i}`));
+  assert(
+    consumeGithubState(statePayload('cap-0')) === false,
+    'earliest consumed state stays rejected after store reaches cap'
+  );
+  assert(
+    consumeGithubState(statePayload('cap-overflow')) === false,
+    'state consumption fails closed at cap instead of evicting a valid jti'
   );
 
   console.log(`\n${passed} passed, ${failed} failed`);
