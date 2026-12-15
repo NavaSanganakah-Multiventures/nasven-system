@@ -64,7 +64,7 @@ async function req(path: string, options: ReqOptions = {}) {
     }
     return { status: res.status, json, location: res.headers.get('location') || '', setCookie: res.headers.get('set-cookie') || '' };
   } catch {
-    return { status: 0, json: null, location: '' };
+    return { status: 0, json: null, location: '', setCookie: '' };
   }
 }
 
@@ -232,7 +232,14 @@ async function main() {
   const tokenSetCookie = tokenRes.setCookie ?? '';
   assert(tokenSetCookie.includes('nasven_access_token='), 'Token exchange sets the access SSO cookie', tokenSetCookie);
   assert(tokenSetCookie.includes('nasven_refresh_token='), 'Token exchange sets the refresh SSO cookie', tokenSetCookie);
-  assert(tokenSetCookie.includes('HttpOnly'), 'SSO cookies from token exchange are HttpOnly');
+  // Per-cookie HttpOnly: split the combined header at cookie boundaries and
+  // require the flag on every segment, not just once overall.
+  const cookieSegments = tokenSetCookie.split(/,\s*(?=nasven_)/).filter((s) => s.includes('nasven_'));
+  assert(
+    cookieSegments.length >= 2 && cookieSegments.every((s) => s.includes('HttpOnly')),
+    'Every SSO cookie from token exchange is HttpOnly',
+    tokenSetCookie
+  );
   assert(
     tokenSetCookie.includes(`Max-Age=${Math.round(sessionPolicy.refreshMs / 1000)}`),
     'Refresh SSO cookie Max-Age follows the sliding window',
