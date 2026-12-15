@@ -18,6 +18,7 @@ import {
   upsertGithubConnection,
 } from './client-work.service';
 import {
+  consumeGithubState,
   createGithubState,
   githubConfigured,
   verifyGithubState,
@@ -32,9 +33,58 @@ function canManageGithub(c: Context): boolean {
 
 /** Portal-safe scrape jobs: raw internal error text never reaches clients. */
 function portalJobs(jobs: any[]) {
-  return jobs.map((j) => ({
-    ...j,
-    error: j.status === 'failed' ? 'Scan failed — our team has been notified' : null,
+  return jobs.map((j) => {
+    // JSONB comes back parsed from PostgreSQL; the in-memory test store keeps
+    // whatever was written, so accept a JSON string too.
+    let summary: Record<string, unknown> | null = null;
+    try {
+      const raw = typeof j.result_summary === 'string' ? JSON.parse(j.result_summary) : j.result_summary;
+      if (raw && typeof raw === 'object') summary = raw;
+    } catch { summary = null; }
+    // Explicit allowlist: internal note/finalUrl and any future summary keys
+    // must never auto-leak to the client.
+    const safeSummary = summary
+      ? {
+          configured: summary.configured,
+          statusCode: summary.statusCode,
+          markdownChars: summary.markdownChars,
+          internalLinks: summary.internalLinks,
+          externalLinks: summary.externalLinks,
+          images: summary.images,
+        }
+      : null;
+    return {
+      id: j.id,
+      target_url: j.target_url,
+      status: j.status,
+      result_summary: safeSummary,
+      error: j.status === 'failed' ? 'Scan failed — our team has been notified' : null,
+      created_at: j.created_at,
+      completed_at: j.completed_at ?? null,
+    };
+  });
+}
+
+/** Portal-safe timeline events: internal org/actor ids never reach clients. */
+function portalEvents(events: any[]) {
+  return events.map((e) => ({
+    id: e.id,
+    event_type: e.event_type,
+    title: e.title,
+    detail: e.detail ?? null,
+    created_at: e.created_at,
+  }));
+}
+
+/** Portal-safe GitHub connections: tenant/project ids and scopes stay internal. */
+function portalGithubConnections(conns: any[]) {
+  return conns.map((g) => ({
+    id: g.id,
+    github_login: g.github_login,
+    repo_full_name: g.repo_full_name ?? null,
+    status: g.status,
+    connected_at: g.connected_at,
+    last_sync_at: g.last_sync_at ?? null,
   }));
 }
 
@@ -62,7 +112,12 @@ clientWorkPortalRouter.get('/projects/:id', async (c) => {
     listGithubConnections(project.id, orgId),
     listScrapeJobs(project.id, orgId),
   ]);
-  return ok(c, { project: toPortalProject(project), events, githubConnections: github, scrapeJobs: portalJobs(scrapeJobs) });
+  return ok(c, {
+    project: toPortalProject(project),
+    events: portalEvents(events),
+    githubConnections: portalGithubConnections(github),
+    scrapeJobs: portalJobs(scrapeJobs),
+  });
 });
 
 clientWorkPortalRouter.get('/github/connect', async (c) => {
@@ -77,7 +132,7 @@ clientWorkPortalRouter.get('/github/connect', async (c) => {
   if (!orgId || !(await requireProject(projectId, orgId))) {
     return fail(c, 404, 'PROJECT_NOT_FOUND', 'Project not found');
   }
-  const redirectUri = `${new URL(c.req.url).origin}/api/v1/client-work/portal/github/callback`;
+  const redirectUri = `${env.API_PUBLIC_URL}/api/v1/client-work/portal/github/callback`;
   const params = new URLSearchParams({
     client_id: env.GITHUB_OAUTH_CLIENT_ID,
     redirect_uri: redirectUri,
@@ -96,6 +151,9 @@ clientWorkPortalRouter.get('/github/callback', async (c) => {
   if (!code || !payload || payload.userId !== user.userId || payload.orgId !== (user.orgId ?? '') || !canManageGithub(c)) {
     return back('error');
   }
+  // Consume only after the state is bound to this user/org: opening someone
+  // else's connect link must not burn their one-time state.
+  if (!consumeGithubState(payload)) return back('error');
   const project = await getProject(payload.projectId, payload.orgId);
   if (!project) return back('error');
   try {
@@ -106,6 +164,7 @@ clientWorkPortalRouter.get('/github/callback', async (c) => {
         client_id: env.GITHUB_OAUTH_CLIENT_ID,
         client_secret: env.GITHUB_OAUTH_CLIENT_SECRET,
         code,
+        redirect_uri: `${env.API_PUBLIC_URL}/api/v1/client-work/portal/github/callback`,
       }),
       signal: AbortSignal.timeout(30_000),
     });

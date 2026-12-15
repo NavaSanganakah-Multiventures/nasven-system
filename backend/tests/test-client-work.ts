@@ -13,6 +13,12 @@
 
 import { app } from '../services/core-api/src/index';
 import { db } from '../services/core-api/src/core/db/pool';
+import { normalizePublicHttpUrl } from '../services/core-api/src/modules/client-work/client-work.http';
+import {
+  consumeGithubState,
+  createGithubState,
+  verifyGithubState,
+} from '../services/core-api/src/modules/client-work/client-work.integrations';
 
 let passed = 0;
 let failed = 0;
@@ -155,6 +161,67 @@ async function main() {
     'GitHub connect fails closed without OAuth env',
     `status ${connectRes.status}`
   );
+
+  // 8. Portal payloads never leak internal ids or raw job internals.
+  const detail3 = await app.request(`/api/v1/client-work/portal/projects/${projectId}`, { headers: bearer(clientA.token) });
+  const detail3Json = await detail3.json();
+  const portalEvents = detail3Json.data?.events ?? [];
+  const portalJobs = detail3Json.data?.scrapeJobs ?? [];
+  const portalConns = detail3Json.data?.githubConnections ?? [];
+  const portalProject = detail3Json.data?.project ?? {};
+  // Non-empty guards: the leak checks below must not pass vacuously.
+  assert(portalEvents.length > 0 && portalJobs.length > 0 && portalConns.length > 0, 'portal detail has data to check');
+  const portalEvent = portalEvents[0] ?? {};
+  const portalJob = portalJobs[0] ?? {};
+  assert(!('actor_user_id' in portalEvent) && !('org_id' in portalEvent), 'portal events omit internal ids');
+  assert(!('created_by' in portalJob) && !('org_id' in portalJob), 'portal scrape jobs omit internal ids');
+  assert(
+    !('org_id' in portalConns[0]) && !('project_id' in portalConns[0]) && !('scopes' in portalConns[0]),
+    'portal GitHub connections omit internal ids/scopes'
+  );
+  assert(!('org_id' in portalProject) && !('client_email' in portalProject), 'portal project omits internal fields');
+  assert(!('finalUrl' in (portalJob.result_summary ?? {})) && !('note' in (portalJob.result_summary ?? {})), 'portal scan summary is allowlisted');
+
+  // 9. SSRF guard: private/loopback/link-local/reserved literals are rejected.
+  const blocked = [
+    'http://localhost/',
+    'http://localhost./',
+    'http://localhost../',
+    'http://foo.localhost/',
+    'http://[::1]/',
+    'http://[fe80::1]/',
+    'http://[fd00::1]/',
+    'http://[::ffff:127.0.0.1]/',
+    'http://169.254.169.254/latest/meta-data',
+    'http://169.254.169.254./latest/meta-data',
+    'http://10.0.0.1/',
+    'http://192.168.1.1/',
+    'http://172.20.0.1/',
+    'http://100.64.0.1/',
+    'http://0.0.0.0/',
+    'ftp://acme.example/',
+  ];
+  for (const url of blocked) {
+    assert(normalizePublicHttpUrl(url) === null, `SSRF guard blocks ${url}`);
+  }
+  assert(normalizePublicHttpUrl('https://acme.example/path') === 'https://acme.example/path', 'SSRF guard allows public URLs');
+  assert(
+    normalizePublicHttpUrl('https://user:secret@acme.example/') === 'https://acme.example/',
+    'URL normalization strips embedded credentials'
+  );
+
+  // 10. GitHub OAuth state: merely verifying must not consume the one-time
+  // jti (another signed-in user opening the link could burn it); the bound
+  // callback consumes it exactly once and replays are rejected.
+  process.env.GITHUB_OAUTH_CLIENT_SECRET = 'test-state-secret';
+  const ghState = createGithubState('org-1', 'proj-1', 'user-1');
+  const verified = verifyGithubState(ghState);
+  assert(!!verified && verifyGithubState(ghState) !== null, 'verifying a state does not consume it');
+  assert(verified !== null && consumeGithubState(verified) && !consumeGithubState(verified), 'state jti is single-use');
+  assert(verifyGithubState(ghState) === null, 'consumed state is rejected on replay');
+  const tampered = `${ghState.slice(0, -1)}${ghState.endsWith('a') ? 'b' : 'a'}`;
+  assert(verifyGithubState(tampered) === null, 'tampered state is rejected');
+  delete process.env.GITHUB_OAUTH_CLIENT_SECRET;
 
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);
