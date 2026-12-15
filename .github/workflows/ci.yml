@@ -434,6 +434,11 @@ jobs:
           PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-recovery-stepup.ts
 
+      - name: Execute CORS Device Headers Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-cors-device-headers.ts
+
       # Password-reset OTPs and login share a durable attempt store; five bad
       # guesses must cap the code/identifier even across API instances.
       - name: Execute Auth Brute-Force Cap Suite
