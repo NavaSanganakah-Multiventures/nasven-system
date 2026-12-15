@@ -3,48 +3,19 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Client Portal (client.nasven.com) — the client sees ONLY their own org's
- * project: process timeline, GitHub connection status, and scan reports.
- * Auth comes from the shared .nasven.com SSO cookie (account.nasven.com);
+ * project. Auth is the shared .nasven.com SSO cookie (account.nasven.com);
  * every API call is org-scoped by the JWT on the server.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  AlertTriangle, ExternalLink, FolderKanban, Github, Globe, Loader2, Lock, RefreshCw,
-} from 'lucide-react';
-import { API_BASE, LOGIN_HREF, apiGet, timeoutSignal, type Project, type ProjectDetail } from '@/lib/api';
-import { STAGES, jobLabel, stageIndex, statusLabel } from '@/lib/labels';
+import { RefreshCw } from 'lucide-react';
+import { API_BASE, apiGet, timeoutSignal, type Project, type ProjectDetail } from '@/lib/api';
+import { ProjectDetailPanel } from './components/project-detail';
+import { ProjectList } from './components/project-list';
+import { PortalEmpty, PortalLoadError, PortalLoading, PortalLoginRequired } from './components/portal-states';
 
 type Phase = 'loading' | 'ready' | 'error' | 'unauthenticated';
 type Banner = { kind: 'success' | 'error'; text: string } | null;
-
-const dateLabel = (iso?: string | null): string | null => {
-  if (!iso) return null;
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('hi-IN', { dateStyle: 'medium', timeStyle: 'short' });
-};
-
-const isOffProcess = (status: string) => status === 'paused' || status === 'archived';
-
-const statusPill = (status: string) =>
-  `rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-    isOffProcess(status) ? 'bg-white/10 text-mist-300' : 'bg-saffron-500/20 text-saffron-300'
-  }`;
-
-const jobStatusClass = (status: string) =>
-  status === 'failed' ? 'text-alert-400' : status === 'completed' ? 'text-signal-400' : 'text-saffron-300';
-
-const card = 'rounded-2xl border border-white/10 bg-ink-900/70';
-
-function DetailSkeleton() {
-  return (
-    <div className="space-y-5" aria-hidden="true">
-      <div className={`h-28 animate-pulse ${card}`} />
-      <div className={`h-44 animate-pulse ${card}`} />
-      <div className={`h-44 animate-pulse ${card}`} />
-    </div>
-  );
-}
 
 export default function ClientPortalPage() {
   const [phase, setPhase] = useState<Phase>('loading');
@@ -113,14 +84,25 @@ export default function ClientPortalPage() {
       setPhase((p) => (p === 'ready' ? p : 'error'));
       return;
     }
-    const list = res.data.projects ?? [];
+    const list = Array.isArray(res.data.projects) ? res.data.projects : [];
     setProjects(list);
     setPhase('ready');
     const keep = keepSelection ? selectedIdRef.current : null;
     const next = list.find((p) => p.id === keep) ?? list[0] ?? null;
+    if (next?.id !== selectedIdRef.current) {
+      // Programmatic selection change: the old project's GitHub-connect state
+      // must not leak onto the new one.
+      connectReq.current++;
+      setConnecting(false);
+      setConnectError('');
+    }
     selectProject(next?.id ?? null);
-    if (next) await loadDetail(next.id);
+    // Fire-and-forget: the list paint must not wait for the detail round-trip.
+    if (next) void loadDetail(next.id);
     else {
+      // Cancel an in-flight detail load: a removed project must not resurrect.
+      detailReq.current++;
+      setDetailLoading(false);
       setDetail(null);
       setDetailError('');
     }
@@ -178,6 +160,7 @@ export default function ClientPortalPage() {
         return;
       }
       const json: unknown = await res.json().catch(() => null);
+      if (reqId !== connectReq.current || projectId !== selectedIdRef.current) return;
       const message =
         typeof json === 'object' && json !== null && 'error' in json
           ? (json as { error?: { message?: unknown } }).error?.message
@@ -193,7 +176,6 @@ export default function ClientPortalPage() {
   };
 
   const busy = phase === 'loading' || refreshing;
-  const stageIdx = detail ? stageIndex(detail.project.status) : -1;
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
@@ -226,53 +208,10 @@ export default function ClientPortalPage() {
         </p>
       )}
 
-      {phase === 'loading' && (
-        <section className={`mt-12 p-8 text-center ${card}`} role="status" aria-live="polite">
-          <Loader2 className="mx-auto h-6 w-6 animate-spin text-saffron-400" aria-hidden="true" />
-          <p className="mt-3 text-sm text-mist-400">आपके projects लोड हो रहे हैं…</p>
-        </section>
-      )}
-
-      {phase === 'unauthenticated' && (
-        <section className={`mt-12 p-8 text-center ${card}`}>
-          <Lock className="mx-auto h-8 w-8 text-saffron-400" aria-hidden="true" />
-          <h2 className="mt-3 text-lg font-semibold text-mist-100">लॉगिन आवश्यक है</h2>
-          <p className="mx-auto mt-1 max-w-md text-sm text-mist-400">
-            Portal देखने के लिए अपने NASVEN account से login करें। Login के बाद आप इसी page पर वापस आ जाएँगे।
-          </p>
-          <a
-            href={LOGIN_HREF}
-            className="mt-5 inline-block rounded-xl bg-saffron-500 px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-saffron-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-saffron-300"
-          >
-            NASVEN Account से Login करें
-          </a>
-        </section>
-      )}
-
-      {phase === 'error' && (
-        <section className={`mt-12 p-8 text-center ${card}`}>
-          <AlertTriangle className="mx-auto h-8 w-8 text-alert-400" aria-hidden="true" />
-          <h2 className="mt-3 text-lg font-semibold text-mist-100">Projects लोड नहीं हो पाए</h2>
-          <p role="alert" className="mx-auto mt-1 max-w-md text-sm text-mist-400">{listError}</p>
-          <button
-            type="button"
-            onClick={() => void loadProjects(true)}
-            className="mt-5 rounded-xl bg-saffron-500 px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-saffron-400"
-          >
-            फिर कोशिश करें
-          </button>
-        </section>
-      )}
-
-      {phase === 'ready' && projects.length === 0 && (
-        <section className={`mt-12 p-8 text-center ${card}`}>
-          <FolderKanban className="mx-auto h-8 w-8 text-saffron-400" aria-hidden="true" />
-          <h2 className="mt-3 text-lg font-semibold text-mist-100">अभी कोई project नहीं मिला</h2>
-          <p className="mx-auto mt-1 max-w-md text-sm text-mist-400">
-            जब आपका project शुरू होगा, उसकी स्थिति यहाँ दिखेगी। किसी सवाल के लिए हमसे संपर्क करें: info@navasanganakah.com
-          </p>
-        </section>
-      )}
+      {phase === 'loading' && <PortalLoading />}
+      {phase === 'unauthenticated' && <PortalLoginRequired />}
+      {phase === 'error' && <PortalLoadError message={listError} onRetry={() => void loadProjects(true)} />}
+      {phase === 'ready' && projects.length === 0 && <PortalEmpty error={listError} />}
 
       {phase === 'ready' && projects.length > 0 && (
         <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-[320px_1fr]">
@@ -287,212 +226,17 @@ export default function ClientPortalPage() {
           )}
 
           {/* Project list */}
-          <ul aria-label="आपके projects" className="space-y-3">
-            {projects.map((p) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  onClick={() => selectAndLoad(p.id)}
-                  aria-current={selectedId === p.id ? 'true' : undefined}
-                  className={`w-full rounded-2xl border p-4 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-saffron-400 ${
-                    selectedId === p.id
-                      ? 'border-saffron-500/50 bg-saffron-500/10'
-                      : 'border-white/10 bg-ink-900/70 hover:border-white/25'
-                  }`}
-                >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-mist-100">{p.client_name}</span>
-                    <span className={statusPill(p.status)}>{statusLabel(p.status)}</span>
-                  </span>
-                  {p.website_url && (
-                    <span className="mt-1 flex items-center gap-1.5 text-[11px] text-mist-400">
-                      <Globe className="h-3 w-3" aria-hidden="true" /> {p.website_url}
-                    </span>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <ProjectList projects={projects} selectedId={selectedId} onSelect={selectAndLoad} />
 
-          {/* Detail */}
-          <div className="space-y-5">
-            {detailLoading && <DetailSkeleton />}
-
-            {!detailLoading && detailError && (
-              <section className={`p-6 ${card}`}>
-                <p role="alert" className="flex items-center gap-2 text-sm text-alert-400">
-                  <AlertTriangle className="h-4 w-4" aria-hidden="true" /> {detailError}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => selectedId && void loadDetail(selectedId)}
-                  className="mt-3 rounded-xl border border-saffron-500/30 bg-saffron-500/10 px-3.5 py-2 text-xs font-semibold text-saffron-300 transition hover:bg-saffron-500/20"
-                >
-                  फिर कोशिश करें
-                </button>
-              </section>
-            )}
-
-            {!detailLoading && detail && (
-              <>
-                {/* Project summary */}
-                <section className={`p-5 ${card}`}>
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h2 className="font-serif text-xl font-bold text-mist-100">{detail.project.client_name}</h2>
-                      <p className="mt-1 text-xs text-mist-400">
-                        शुरू हुआ: {dateLabel(detail.project.created_at) ?? '—'}
-                        {detail.project.updated_at && <> · अंतिम update: {dateLabel(detail.project.updated_at)}</>}
-                      </p>
-                    </div>
-                    <span className={statusPill(detail.project.status)}>{statusLabel(detail.project.status)}</span>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-4 text-xs">
-                    {detail.project.website_url && (
-                      <a
-                        href={detail.project.website_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-saffron-300 underline-offset-2 hover:underline"
-                      >
-                        <Globe className="h-3.5 w-3.5" aria-hidden="true" /> {detail.project.website_url}
-                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                        <span className="sr-only"> (नई tab में खुलेगा)</span>
-                      </a>
-                    )}
-                    {detail.project.github_repo && (
-                      <a
-                        href={`https://github.com/${detail.project.github_repo}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-saffron-300 underline-offset-2 hover:underline"
-                      >
-                        <Github className="h-3.5 w-3.5" aria-hidden="true" /> {detail.project.github_repo}
-                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                        <span className="sr-only"> (नई tab में खुलेगा)</span>
-                      </a>
-                    )}
-                  </div>
-                </section>
-
-                {/* Stepper */}
-                {stageIdx >= 0 ? (
-                  <ol className="flex flex-wrap items-center gap-1.5" aria-label="Project की प्रक्रिया">
-                    {STAGES.map((s, i) => {
-                      const current = i === stageIdx;
-                      return (
-                        <li key={s.id} className="flex items-center gap-1.5">
-                          <span
-                            aria-current={current ? 'step' : undefined}
-                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                              current
-                                ? 'bg-saffron-500 text-black ring-2 ring-saffron-300/60'
-                                : i < stageIdx
-                                  ? 'bg-saffron-500/60 text-black'
-                                  : 'bg-white/5 text-mist-400'
-                            }`}
-                          >
-                            {s.label}
-                          </span>
-                          {i < STAGES.length - 1 && <span className="h-px w-3 bg-white/15" aria-hidden="true" />}
-                        </li>
-                      );
-                    })}
-                  </ol>
-                ) : (
-                  <p className="text-sm text-mist-400">
-                    इस project की स्थिति:{' '}
-                    <span className="font-semibold text-saffron-300">{statusLabel(detail.project.status)}</span>
-                  </p>
-                )}
-
-                {/* GitHub */}
-                <section className={`p-5 ${card}`}>
-                  <h2 className="flex items-center gap-2 text-sm font-semibold text-mist-100">
-                    <Github className="h-4 w-4 text-saffron-400" aria-hidden="true" /> GitHub Connection
-                  </h2>
-                  {detail.githubConnections.length === 0 ? (
-                    <p className="mt-2 text-sm text-mist-400">अभी GitHub connect नहीं हुआ है।</p>
-                  ) : (
-                    detail.githubConnections.map((g) => (
-                      <p key={g.id} className="mt-2 text-sm text-mist-300">
-                        <span className="font-semibold text-mist-100">@{g.github_login}</span>
-                        {g.repo_full_name ? ` · ${g.repo_full_name}` : ''}
-                        {' · '}
-                        <span className="text-saffron-300">
-                          {g.status === 'connected' ? 'जुड़ा हुआ ✓' : g.status === 'manual' ? 'दर्ज' : g.status}
-                        </span>
-                      </p>
-                    ))
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => void connectGithub(detail.project.id)}
-                    disabled={connecting}
-                    className="mt-4 inline-flex items-center gap-2 rounded-xl bg-saffron-500 px-4 py-2 text-sm font-semibold text-black transition hover:bg-saffron-400 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {connecting ? (
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Github className="h-4 w-4" aria-hidden="true" />
-                    )}
-                    {detail.githubConnections.length ? 'GitHub फिर से Connect करें' : 'GitHub Connect करें'}
-                  </button>
-                  {connectError && <p className="mt-2 text-xs text-alert-400" role="alert">{connectError}</p>}
-                </section>
-
-                {/* Timeline */}
-                <section className={`p-5 ${card}`}>
-                  <h2 className="text-sm font-semibold text-mist-100">Process Timeline</h2>
-                  {detail.events.length === 0 && <p className="mt-2 text-sm text-mist-400">अभी कोई update नहीं है।</p>}
-                  <ul className="mt-3 space-y-2.5">
-                    {detail.events.map((e) => (
-                      <li key={e.id} className="border-l-2 border-saffron-500/40 pl-3">
-                        <p className="text-sm text-mist-100">{e.title}</p>
-                        {e.detail && <p className="text-xs text-mist-400">{e.detail}</p>}
-                        {e.created_at && (
-                          <time dateTime={e.created_at} className="text-[10px] text-mist-400">
-                            {dateLabel(e.created_at)}
-                          </time>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-
-                {/* Scrape jobs */}
-                <section className={`p-5 ${card}`}>
-                  <h2 className="text-sm font-semibold text-mist-100">Website Scan Reports</h2>
-                  {detail.scrapeJobs.length === 0 && <p className="mt-2 text-sm text-mist-400">अभी कोई scan report नहीं है।</p>}
-                  <ul className="mt-3 space-y-2">
-                    {detail.scrapeJobs.map((j) => (
-                      <li key={j.id} className="rounded-xl border border-white/10 bg-ink-950/60 px-3 py-2 text-xs text-mist-300">
-                        <span className="break-all text-mist-100">{j.target_url}</span>
-                        {' · '}
-                        <span className={`font-semibold ${jobStatusClass(j.status)}`}>{jobLabel(j.status)}</span>
-                        {j.result_summary && (
-                          <span className="text-mist-400">
-                            {' '}· content {String(j.result_summary.markdownChars ?? '—')} chars · links{' '}
-                            {String(j.result_summary.internalLinks ?? 0)}/{String(j.result_summary.externalLinks ?? 0)}
-                            {j.result_summary.images != null && <> · images {String(j.result_summary.images)}</>}
-                          </span>
-                        )}
-                        {j.result_summary?.configured === false && (
-                          <span className="text-mist-400"> · स्कैन सेवा अभी उपलब्ध नहीं है, job कतार में है</span>
-                        )}
-                        {j.error && <span className="text-alert-400"> · {j.error}</span>}
-                        {j.created_at && (
-                          <span className="block text-[10px] text-mist-400">
-                            <time dateTime={j.created_at}>{dateLabel(j.created_at)}</time>
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              </>
-            )}
-          </div>
+          <ProjectDetailPanel
+            detail={detail}
+            loading={detailLoading}
+            error={detailError}
+            connecting={connecting}
+            connectError={connectError}
+            onRetry={() => selectedId && void loadDetail(selectedId)}
+            onConnect={(projectId) => void connectGithub(projectId)}
+          />
         </div>
       )}
 

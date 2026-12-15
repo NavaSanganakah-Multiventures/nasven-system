@@ -169,6 +169,13 @@ async function main() {
   const portalJob = (detail3Json.data?.scrapeJobs ?? [])[0] ?? {};
   assert(!('actor_user_id' in portalEvent) && !('org_id' in portalEvent), 'portal events omit internal ids');
   assert(!('created_by' in portalJob) && !('org_id' in portalJob), 'portal scrape jobs omit internal ids');
+  const portalConn = (detail3Json.data?.githubConnections ?? [])[0] ?? {};
+  assert(
+    !('org_id' in portalConn) && !('project_id' in portalConn) && !('scopes' in portalConn),
+    'portal GitHub connections omit internal ids/scopes'
+  );
+  assert(!('org_id' in (detail3Json.data?.project ?? {})) && !('client_email' in (detail3Json.data?.project ?? {})), 'portal project omits internal fields');
+  assert(!('finalUrl' in (portalJob.result_summary ?? {})) && !('note' in (portalJob.result_summary ?? {})), 'portal scan summary is allowlisted');
 
   // 9. SSRF guard: private/loopback/link-local/reserved literals are rejected.
   const blocked = [

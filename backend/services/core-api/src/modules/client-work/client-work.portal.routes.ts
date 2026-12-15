@@ -36,15 +36,28 @@ function portalJobs(jobs: any[]) {
   return jobs.map((j) => {
     // JSONB comes back parsed from PostgreSQL; the in-memory test store keeps
     // whatever was written, so accept a JSON string too.
-    let summary = j.result_summary ?? null;
-    if (typeof summary === 'string') {
-      try { summary = JSON.parse(summary); } catch { summary = null; }
-    }
+    let summary: Record<string, unknown> | null = null;
+    try {
+      const raw = typeof j.result_summary === 'string' ? JSON.parse(j.result_summary) : j.result_summary;
+      if (raw && typeof raw === 'object') summary = raw;
+    } catch { summary = null; }
+    // Explicit allowlist: internal note/finalUrl and any future summary keys
+    // must never auto-leak to the client.
+    const safeSummary = summary
+      ? {
+          configured: summary.configured,
+          statusCode: summary.statusCode,
+          markdownChars: summary.markdownChars,
+          internalLinks: summary.internalLinks,
+          externalLinks: summary.externalLinks,
+          images: summary.images,
+        }
+      : null;
     return {
       id: j.id,
       target_url: j.target_url,
       status: j.status,
-      result_summary: summary,
+      result_summary: safeSummary,
       error: j.status === 'failed' ? 'Scan failed — our team has been notified' : null,
       created_at: j.created_at,
       completed_at: j.completed_at ?? null,
@@ -60,6 +73,18 @@ function portalEvents(events: any[]) {
     title: e.title,
     detail: e.detail ?? null,
     created_at: e.created_at,
+  }));
+}
+
+/** Portal-safe GitHub connections: tenant/project ids and scopes stay internal. */
+function portalGithubConnections(conns: any[]) {
+  return conns.map((g) => ({
+    id: g.id,
+    github_login: g.github_login,
+    repo_full_name: g.repo_full_name ?? null,
+    status: g.status,
+    connected_at: g.connected_at,
+    last_sync_at: g.last_sync_at ?? null,
   }));
 }
 
@@ -90,7 +115,7 @@ clientWorkPortalRouter.get('/projects/:id', async (c) => {
   return ok(c, {
     project: toPortalProject(project),
     events: portalEvents(events),
-    githubConnections: github,
+    githubConnections: portalGithubConnections(github),
     scrapeJobs: portalJobs(scrapeJobs),
   });
 });

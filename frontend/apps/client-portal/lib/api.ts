@@ -65,9 +65,14 @@ export interface ApiResult<T> {
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
-/** AbortSignal.timeout where supported; older browsers simply skip the timer. */
+/** AbortSignal that fires after `ms`, even where AbortSignal.timeout is missing. */
 export function timeoutSignal(ms: number): AbortSignal | undefined {
-  return typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(ms) : undefined;
+  if (typeof AbortSignal === 'undefined') return undefined;
+  if ('timeout' in AbortSignal) return AbortSignal.timeout(ms);
+  if (typeof AbortController === 'undefined') return undefined;
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(new DOMException('Timeout', 'TimeoutError')), ms);
+  return controller.signal;
 }
 
 /** GET against the core API. Never throws: failures become an empty result. */

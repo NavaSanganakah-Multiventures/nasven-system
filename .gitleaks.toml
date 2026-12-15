@@ -88,8 +88,9 @@ regexes = [
   '''your-[a-z-]*-(key|token|secret)''',
   # Documentation examples that ship inside ECC agent/skill files: local demo
   # credentials such as postgresql://user:password@localhost:5432/mydb.
-  '''postgres(?:ql)?://postgres:postgres@''',
-  '''postgres(?:ql)?://user:password@''',
+  # Anchored to a local host on purpose: a real leak that reuses a weak demo
+  # credential against a production host is still reported.
+  '''postgres(?:ql)?://(postgres:postgres|user:password)@(localhost|127\.0\.0\.1|db)(:\d+)?(/|$)''',
 ]
 
 # Commits that only ever touched documentation cannot leak a credential.

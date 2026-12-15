@@ -67,10 +67,19 @@ export function isBlockedHost(rawHost: string): boolean {
       const lo = parseInt(mapped[2], 16);
       if (isBlockedHost(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)) return true;
     }
+    // IPv4-compatible (::a.b.c.d -> ::7f00:1, deprecated but resolved by some stacks).
+    const compatible = host.match(/^::([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (compatible) {
+      const hi = parseInt(compatible[1], 16);
+      const lo = parseInt(compatible[2], 16);
+      if (isBlockedHost(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)) return true;
+    }
     const first = host.split(':')[0];
     if (/^fe[89ab]/.test(first)) return true; // link-local fe80::/10
     if (/^f[cd]/.test(first)) return true; // unique local fc00::/7
     if (/^ff/.test(first)) return true; // multicast
+    // documentational/reserved: 2001:db8::/32, 3fff::/20, 5f00::/16, 100::/64
+    if (/^2001:db8/.test(host) || /^3fff/.test(first) || /^5f00/.test(first) || /^100$/.test(first)) return true;
   }
   return false;
 }
@@ -97,10 +106,17 @@ export function normalizePublicHttpUrl(v: string): string | null {
   return u.href;
 }
 
-/** Portal-safe project row: internal notes/creator never leave the admin boundary. */
-export function toPortalProject<T extends Record<string, any>>(row: T): Omit<T, 'notes' | 'created_by'> {
-  const { notes: _notes, created_by: _creator, ...rest } = row;
-  return rest;
+/** Portal-safe project row: explicit allowlist, so internal fields never leave the admin boundary. */
+export function toPortalProject(row: any) {
+  return {
+    id: row.id,
+    client_name: row.client_name,
+    website_url: row.website_url ?? null,
+    github_repo: row.github_repo ?? null,
+    status: row.status,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
 }
 
 export async function requireProject(id: string, orgId?: string) {

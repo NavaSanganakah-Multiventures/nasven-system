@@ -96,7 +96,13 @@ export function ClientsView({ token }: { token: string | null }) {
   }, [loadProjects]);
 
   useEffect(() => {
-    if (selectedId) loadDetail(selectedId);
+    if (selectedId) {
+      // Clear the previous project immediately: while the new one loads, its
+      // forms must not stay actionable and target the newly selected project.
+      setDetail(null);
+      setError('');
+      loadDetail(selectedId);
+    }
   }, [selectedId, loadDetail]);
 
   const createProject = async () => {

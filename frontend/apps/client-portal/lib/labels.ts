@@ -43,3 +43,46 @@ export function jobLabel(status: string): string {
 export function stageIndex(status: string): number {
   return STAGES.findIndex((s) => s.id === status);
 }
+
+const card = 'rounded-2xl border border-white/10 bg-ink-900/70';
+
+export function dateLabel(iso?: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('hi-IN', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+export function isOffProcess(status: string): boolean {
+  return status === 'paused' || status === 'archived';
+}
+
+export function statusPill(status: string): string {
+  return `rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+    isOffProcess(status) ? 'bg-white/10 text-mist-300' : 'bg-saffron-500/20 text-saffron-300'
+  }`;
+}
+
+export function jobStatusClass(status: string): string {
+  return status === 'failed' ? 'text-alert-400' : status === 'completed' ? 'text-signal-400' : 'text-saffron-300';
+}
+
+/** Shared card class + a safe external link (only http/https from the API). */
+export { card };
+
+export function safeHttpUrl(url?: string | null): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** GitHub repo names are owner/repo; encode each segment into the URL. */
+export function githubRepoUrl(repo?: string | null): string | null {
+  if (!repo) return null;
+  const parts = repo.split('/');
+  if (parts.length !== 2 || !parts.every((p) => p)) return null;
+  return `https://github.com/${encodeURIComponent(parts[0])}/${encodeURIComponent(parts[1])}`;
+}
