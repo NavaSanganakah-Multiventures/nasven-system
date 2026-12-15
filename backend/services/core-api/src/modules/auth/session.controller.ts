@@ -81,4 +81,30 @@ export class SessionController {
       return c.json({ success: false, error: { code: 'REVOKE_ALL_FAILED', message: err.message } }, 500);
     }
   }
+
+  /** "Log out everywhere": revokes every session, including the caller's. */
+  public static async revokeAllSessions(c: Context) {
+    const user = c.get('user');
+    if (!user || !user.userId) {
+      return c.json({ success: false, error: { code: 'UNAUTHORIZED', message: 'Authentication required' } }, 401);
+    }
+
+    try {
+      const revokedCount = await SessionService.revokeAllSessions(user.userId);
+      SecurityAuditService.recordEvent({
+        userId: user.userId,
+        email: user.email,
+        eventType: 'SESSION_REVOKED_ALL',
+        severity: 'INFO',
+        metadata: { revokedCount },
+      }).catch(() => {});
+      return c.json({
+        success: true,
+        message: `All ${revokedCount} session(s) revoked. Please sign in again.`,
+        data: { revokedCount },
+      });
+    } catch (err: any) {
+      return c.json({ success: false, error: { code: 'REVOKE_EVERYWHERE_FAILED', message: err.message } }, 500);
+    }
+  }
 }

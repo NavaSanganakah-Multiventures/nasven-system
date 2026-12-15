@@ -78,7 +78,25 @@ const ASTRO_REFRESH_TOKEN_KEY = 'astrology_nasa_refresh_token';
 const ASTRO_ID_TOKEN_KEY = 'astrology_nasa_id_token';
 const USER_KEY = 'astrology_nasa_user';
 const API_KEY_KEY = 'astrology_nasa_api_key';
+const DEVICE_ID_KEY = 'nasven_device_id';
 const OIDC_CLIENT_ID = process.env.NEXT_PUBLIC_OIDC_CLIENT_ID || 'nasven_astrology_web';
+
+/**
+ * Stable per-browser device id for the "logged-in devices" screen. It is not a
+ * credential: the server only uses it to group sessions and to replace the
+ * previous session when this browser signs in again.
+ */
+export function getDeviceId(): string | null {
+  if (typeof window === 'undefined') return null;
+  const existing = lsGet(DEVICE_ID_KEY);
+  if (existing && /^[A-Za-z0-9._:-]{8,128}$/.test(existing)) return existing;
+  const generated =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  lsSet(DEVICE_ID_KEY, generated);
+  return generated;
+}
 
 export function getCookie(name: string): string | null {
   if (typeof window === 'undefined') return null;
@@ -341,6 +359,12 @@ async function astroFetch(
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
   };
+
+  const deviceId = getDeviceId();
+  if (deviceId) {
+    headers['X-Device-Id'] = deviceId;
+    headers['X-Client-Platform'] = 'web';
+  }
 
   // `anonymous` is the public calculation namespace (no credential, 50/day/IP).
   // `public` keeps the product base for genuinely public product routes such as

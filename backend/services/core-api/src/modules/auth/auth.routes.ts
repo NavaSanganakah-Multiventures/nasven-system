@@ -51,6 +51,7 @@ authRouter.post('/2fa/disable', authMiddleware, AuthController.disableTwoFactor)
 authRouter.get('/sessions', authMiddleware, SessionController.listSessions);
 authRouter.delete('/sessions/:id', authMiddleware, SessionController.revokeSession);
 authRouter.post('/sessions/revoke-others', authMiddleware, SessionController.revokeOtherSessions);
+authRouter.post('/sessions/revoke-all', authMiddleware, SessionController.revokeAllSessions);
 
 // Protected In-House Security Controls & Audit Trail
 authRouter.get('/security/overview', authMiddleware, SecuritySettingsController.getOverview);

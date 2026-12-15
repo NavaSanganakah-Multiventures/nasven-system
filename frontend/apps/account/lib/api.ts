@@ -25,6 +25,30 @@ export class ApiError extends Error {
 
 type Json = Record<string, unknown>;
 
+const DEVICE_ID_KEY = 'nasven_device_id';
+
+/**
+ * Stable per-browser device id for the "logged-in devices" screen. Display and
+ * grouping only — never a credential. Storage can throw (private mode), in
+ * which case we simply omit the headers.
+ */
+function deviceHeaders(): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  try {
+    let id = window.localStorage.getItem(DEVICE_ID_KEY);
+    if (!id || !/^[A-Za-z0-9._:-]{8,128}$/.test(id)) {
+      id =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      window.localStorage.setItem(DEVICE_ID_KEY, id);
+    }
+    return { 'X-Device-Id': id, 'X-Client-Platform': 'web' };
+  } catch {
+    return {};
+  }
+}
+
 /** The API answers errors as { error: { code, message } } or { message }; both are
  *  read here so a page never guesses, and a network failure stays distinguishable
  *  from a rejected password — they need different words on screen. */
@@ -36,7 +60,7 @@ export async function postJson<T = Json>(
   try {
     response = await fetch(`${API_BASE}${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...deviceHeaders() },
       credentials: 'include',
       body: JSON.stringify(body),
     });
@@ -80,7 +104,7 @@ export async function getJson<T = Json>(path: string): Promise<T> {
   try {
     response = await fetch(`${API_BASE}${path}`, {
       method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...deviceHeaders() },
       credentials: 'include',
     });
   } catch {

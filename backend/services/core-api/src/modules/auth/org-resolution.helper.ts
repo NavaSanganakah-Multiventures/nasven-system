@@ -85,49 +85,78 @@ export async function resolveActiveMembership(
 }
 
 /**
- * Inserts a new user session with defensive fallback if last_active_at column is missing.
+ * Inserts a new user session with defensive fallback when optional columns are
+ * missing (pre-0076 client_id, pre-last_active_at, pre-0087 device columns).
+ * A login from a device we have already seen replaces that device's previous
+ * session, so the device list never shows duplicates for the same install.
  */
 export async function insertUserSession(
   userId: string,
   refreshHash: string,
   expiresAt: Date,
-  clientContext?: { ipAddress?: string | null; userAgent?: string | null },
+  clientContext?: {
+    ipAddress?: string | null;
+    userAgent?: string | null;
+    deviceId?: string | null;
+    deviceName?: string | null;
+    platform?: string | null;
+  },
   clientId?: string | null
 ): Promise<string> {
-  // OAuth-issued sessions bind the issuing client_id (migration 0076) so a
-  // refresh token minted for one client cannot be exchanged by another.
-  // Password-login sessions pass no clientId (column stays NULL).
-  try {
-    const res = await db.query(
-      `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, ip_address, user_agent, last_active_at, client_id)
-       VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, $6) RETURNING id`,
-      [userId, refreshHash, expiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null, clientId || null]
-    );
-    return res.rows[0].id;
-  } catch (err: any) {
-    if (err?.message?.includes('client_id')) {
-      // Pre-0076 database: retry without the client binding columns.
-      try {
-        const res = await db.query(
-          `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, ip_address, user_agent, last_active_at)
-           VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP) RETURNING id`,
-          [userId, refreshHash, expiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null]
-        );
-        return res.rows[0].id;
-      } catch (err2: any) {
-        if (!err2?.message?.includes('last_active_at')) throw err2;
-      }
-    }
-    if (err?.message?.includes('last_active_at')) {
-      const fallback = await db.query(
-        `INSERT INTO user_sessions (user_id, refresh_token_hash, expires_at, ip_address, user_agent)
-         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-        [userId, refreshHash, expiresAt, clientContext?.ipAddress || null, clientContext?.userAgent || null]
-      );
-      return fallback.rows[0].id;
-    }
-    throw err;
+  const ip = clientContext?.ipAddress || null;
+  const ua = clientContext?.userAgent || null;
+  const deviceId = clientContext?.deviceId || null;
+
+  // One row per device. Best-effort: a failed prune must never block sign-in.
+  if (deviceId) {
+    await db.query(
+      'DELETE FROM user_sessions WHERE user_id = $1 AND device_id = $2',
+      [userId, deviceId]
+    ).catch(() => {});
   }
+  // Tried in order; only a missing optional column moves to the next shape.
+  // Each variant pairs its column list with an explicit VALUES clause so a
+  // column can never be listed without a value.
+  const variants: Array<{ cols: string; values: string; params: Array<string | Date | null> }> = [
+    {
+      cols: 'user_id, refresh_token_hash, expires_at, ip_address, user_agent, last_active_at, client_id, device_id, device_name, platform',
+      values: '($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, $6, $7, $8, $9)',
+      params: [userId, refreshHash, expiresAt, ip, ua, clientId || null, deviceId, clientContext?.deviceName || null, clientContext?.platform || null],
+    },
+    {
+      // Pre-0087 database: no device metadata columns.
+      cols: 'user_id, refresh_token_hash, expires_at, ip_address, user_agent, last_active_at, client_id',
+      values: '($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, $6)',
+      params: [userId, refreshHash, expiresAt, ip, ua, clientId || null],
+    },
+    {
+      // Pre-0076 database: no OAuth client binding column.
+      cols: 'user_id, refresh_token_hash, expires_at, ip_address, user_agent, last_active_at',
+      values: '($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)',
+      params: [userId, refreshHash, expiresAt, ip, ua],
+    },
+    {
+      // Very old database: no last_active_at column at all.
+      cols: 'user_id, refresh_token_hash, expires_at, ip_address, user_agent',
+      values: '($1, $2, $3, $4, $5)',
+      params: [userId, refreshHash, expiresAt, ip, ua],
+    },
+  ];
+
+  let lastError: unknown;
+  for (const variant of variants) {
+    try {
+      const res = await db.query(
+        `INSERT INTO user_sessions (${variant.cols}) VALUES ${variant.values} RETURNING id`,
+        variant.params
+      );
+      return res.rows[0].id;
+    } catch (err: any) {
+      lastError = err;
+      if (!/column .* does not exist/i.test(err?.message || '')) throw err;
+    }
+  }
+  throw lastError;
 }
 
 export type RefreshRotation =

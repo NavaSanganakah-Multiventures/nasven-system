@@ -63,6 +63,10 @@ CREATE TABLE IF NOT EXISTS user_sessions (
     refresh_token_hash VARCHAR(128) NOT NULL UNIQUE,
     ip_address VARCHAR(45),
     user_agent TEXT,
+    -- Opaque client device identity for the "logged-in devices" screen.
+    device_id VARCHAR(128),
+    device_name VARCHAR(120),
+    platform VARCHAR(32),
     expires_at TIMESTAMPTZ NOT NULL,
     last_active_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP

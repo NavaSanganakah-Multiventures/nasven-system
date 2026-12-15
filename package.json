@@ -26,6 +26,7 @@
     "test:public-astrology": "tsx backend/tests/test-public-astrology-api.ts",
     "test:astrology-public-isolation": "tsx backend/tests/test-astrology-public-isolation.ts",
     "test:mobile-sync": "tsx backend/tests/test-mobile-sync.ts",
+    "test:device-sessions": "tsx backend/tests/test-device-sessions.ts",
     "flag:test-orgs": "tsx backend/scripts/flag-test-orgs.ts",
     "test:ai-providers": "tsx backend/tests/test-ai-providers.ts",
     "test:email-verification": "tsx backend/tests/test-email-verification.ts",

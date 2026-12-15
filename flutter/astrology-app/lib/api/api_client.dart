@@ -1,4 +1,7 @@
+import 'dart:math';
+
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'endpoints.dart';
@@ -21,6 +24,9 @@ class ApiClient {
   static const _storage = FlutterSecureStorage();
   static const _accessTokenKey = 'nasven_access_token';
   static const _refreshTokenKey = 'nasven_refresh_token';
+  static const _deviceIdKey = 'nasven_device_id';
+  static final RegExp _deviceIdPattern = RegExp(r'^[A-Za-z0-9._:-]{8,128}$');
+  static String? _cachedDeviceId;
 
   /// Called when a 401 refresh fails so UI state returns to login cleanly.
   static void Function()? onSessionExpired;
@@ -80,6 +86,8 @@ class ApiClient {
     );
     dio.interceptors.add(InterceptorsWrapper(
       onRequest: (options, handler) async {
+        options.headers['X-Device-Id'] = await getDeviceId();
+        options.headers['X-Client-Platform'] = _platform;
         final token = await getAccessToken();
         if (token != null && options.path != Endpoints.refresh) {
           options.headers['Authorization'] = 'Bearer $token';
@@ -139,6 +147,51 @@ class ApiClient {
           'सर्वर त्रुटि (HTTP ${response.statusCode})।');
     }
     throw const ApiException('INVALID_RESPONSE', 'अमान्य सर्वर उत्तर।');
+  }
+
+  // ---- device identity (display/grouping only, never a credential) ----
+  static Future<String> getDeviceId() async {
+    final cached = _cachedDeviceId;
+    if (cached != null) return cached;
+    try {
+      final stored = await _storage.read(key: _deviceIdKey);
+      if (stored != null && _deviceIdPattern.hasMatch(stored)) {
+        _cachedDeviceId = stored;
+        return stored;
+      }
+    } catch (_) {
+      // Secure storage unavailable: keep going with an in-memory id.
+    }
+    final generated = _generateDeviceId();
+    _cachedDeviceId = generated;
+    try {
+      await _storage.write(key: _deviceIdKey, value: generated);
+    } catch (_) {
+      // Not fatal: the device id only affects the device list.
+    }
+    return generated;
+  }
+
+  static String _generateDeviceId() {
+    final rand = Random.secure();
+    final bytes = List<int>.generate(16, (_) => rand.nextInt(256));
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return 'app-$hex';
+  }
+
+  static String get _platform {
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        return 'android';
+      case TargetPlatform.iOS:
+        return 'ios';
+      case TargetPlatform.macOS:
+      case TargetPlatform.windows:
+      case TargetPlatform.linux:
+        return 'desktop';
+      default:
+        return 'android';
+    }
   }
 
   // ---- token storage (encrypted) ----
