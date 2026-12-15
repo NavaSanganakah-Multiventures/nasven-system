@@ -14,11 +14,15 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^0.553.0",
+    "nasven-system": "file:../../..",
     "next": "^15.4.9",
-    "postcss": "^8.5.6",
+    "postcss": "^8.5.35",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
     "tailwind-merge": "^3.3.1"
+  },
+  "overrides": {
+    "postcss": "$postcss"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.5",
