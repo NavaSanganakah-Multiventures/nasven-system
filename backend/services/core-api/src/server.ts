@@ -8,6 +8,7 @@ import { serve } from '@hono/node-server';
 import { app } from './index';
 import { env } from './core/config/env';
 import { db } from './core/db/pool';
+import { parseDurationMs } from './core/security/session-policy';
 import { EventDispatcher } from './core/events/event.dispatcher';
 
 const listenPort = env.PORT;
@@ -30,6 +31,13 @@ const server = serve(
     if (env.NODE_ENV === 'production' && env.ADMIN_ALLOWED_IPS.length === 0) {
       console.warn(
         '[NASVEN-SECURITY] ADMIN_ALLOWED_IPS is unset in production: superadmin routes have no IP perimeter (JWT + DB checks still apply). Set ADMIN_ALLOWED_IPS for defense in depth.'
+      );
+    }
+    // A sub-minute refresh TTL would log every user out almost immediately;
+    // sessionPolicy falls back to 90d, and this warning makes that visible.
+    if (parseDurationMs(env.JWT_REFRESH_EXPIRES_IN, 90 * 24 * 60 * 60 * 1000) < 60_000) {
+      console.warn(
+        '[NASVEN-SECURITY] JWT_REFRESH_EXPIRES_IN is below one minute; sessionPolicy is using the 90-day default for the refresh TTL.'
       );
     }
     // AI Staff: internal event loop (outbox -> policy runs). Safe to start

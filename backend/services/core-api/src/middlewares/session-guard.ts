@@ -6,16 +6,16 @@
  * check. Before this file existed, only the core auth middleware did: the
  * astrology middleware verified the JWT and nothing else, so a session whose
  * owner was busy calculating charts was never touched. Its `last_active_at`
- * stayed at login time, the 2-hour inactivity window closed anyway, and the
+ * stayed at login time, the inactivity window closed anyway, and the
  * refresh call that followed the access-token expiry failed with a dead
  * session. That is the "refresh token does not work" report.
  */
 
 import { db } from '../core/db/pool';
 import type { TokenPayload } from '../core/security/crypto';
+import { sessionPolicy } from '../core/security/session-policy';
 import { touchUserSession } from '../modules/auth/org-resolution.helper';
 
-export const INACTIVITY_TIMEOUT_MS = 2 * 60 * 60 * 1000; // 2 hours
 const ACTIVITY_THROTTLE_MS = 60 * 1000; // 1 minute
 
 export type SessionCheck =
@@ -43,13 +43,13 @@ export async function checkUserSession(payload: TokenPayload): Promise<SessionCh
   let sessionRes;
   try {
     sessionRes = await db.query(
-      `SELECT last_active_at, expires_at FROM user_sessions WHERE id = $1`,
+      `SELECT last_active_at, expires_at, created_at FROM user_sessions WHERE id = $1`,
       [payload.sessionId]
     );
   } catch (err: any) {
     if (err?.message?.includes('last_active_at')) {
       sessionRes = await db.query(
-        `SELECT created_at AS last_active_at, expires_at FROM user_sessions WHERE id = $1`,
+        `SELECT created_at AS last_active_at, expires_at, created_at FROM user_sessions WHERE id = $1`,
         [payload.sessionId]
       );
     } else {
@@ -66,11 +66,37 @@ export async function checkUserSession(payload: TokenPayload): Promise<SessionCh
     };
   }
 
-  const { last_active_at, expires_at } = sessionRes.rows[0];
+  const { last_active_at, expires_at, created_at } = sessionRes.rows[0];
   const now = Date.now();
   const lastActiveTime = new Date(last_active_at || expires_at).getTime();
+  const createdAt = new Date(created_at || lastActiveTime).getTime();
+  const expiresAtTime = new Date(expires_at).getTime();
 
-  if (now - lastActiveTime > INACTIVITY_TIMEOUT_MS || new Date(expires_at).getTime() < now) {
+  // Fail closed on a corrupt row: NaN makes every comparison below false, which
+  // would accept the session with no policy applied at all.
+  if (!Number.isFinite(createdAt) || !Number.isFinite(lastActiveTime) || !Number.isFinite(expiresAtTime)) {
+    await db.query(`DELETE FROM user_sessions WHERE id = $1`, [payload.sessionId]).catch(() => {});
+    return {
+      ok: false,
+      status: 401,
+      code: 'SESSION_REVOKED',
+      message: 'Session record is invalid. Please log in again.',
+    };
+  }
+
+  // Absolute ceiling first: an attacker (or a very old tab) must not be able to
+  // keep a session alive forever just by generating traffic.
+  if (now - createdAt > sessionPolicy.absoluteMs) {
+    await db.query(`DELETE FROM user_sessions WHERE id = $1`, [payload.sessionId]).catch(() => {});
+    return {
+      ok: false,
+      status: 401,
+      code: 'SESSION_ABSOLUTE_EXPIRED',
+      message: 'Session reached its maximum lifetime. Please log in again.',
+    };
+  }
+
+  if (now - lastActiveTime > sessionPolicy.idleMs || expiresAtTime < now) {
     // Awaited: a fire-and-forget delete let the next query still see the dead
     // session (the inactivity suite asserts the row is gone when the 401 is
     // returned). The delete is never fatal — the token is rejected regardless.
@@ -79,7 +105,7 @@ export async function checkUserSession(payload: TokenPayload): Promise<SessionCh
       ok: false,
       status: 401,
       code: 'SESSION_INACTIVE_EXPIRED',
-      message: 'Auth token has expired due to 2 hours of inactivity. Please log in again.',
+      message: `Auth token expired after ${sessionPolicy.idleDays} days of inactivity. Please log in again.`,
     };
   }
 
@@ -118,7 +144,7 @@ export async function checkUserSession(payload: TokenPayload): Promise<SessionCh
   if (now - lastActiveTime > ACTIVITY_THROTTLE_MS) {
     // Awaited so the slide is durable before the request continues (a dropped
     // promise would leave the old timestamp in place), but never fatal.
-    await touchUserSession(payload.sessionId).catch(() => {});
+    await touchUserSession(payload.sessionId, createdAt + sessionPolicy.absoluteMs).catch(() => {});
   }
 
   return { ok: true };

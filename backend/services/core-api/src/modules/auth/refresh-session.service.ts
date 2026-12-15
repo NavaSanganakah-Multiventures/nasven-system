@@ -5,14 +5,16 @@
  * On every refresh the presented token is rotated: the stored hash becomes
  * the previous hash (60s grace for concurrent-tab races), a fresh token is
  * issued, and replaying a rotated-out token after the grace window revokes
- * the whole session (theft signal). Sessions also have a 30-day absolute
- * ceiling so sliding inactivity can never keep a stolen token alive forever.
+ * the whole session (theft signal). Sessions also have an absolute ceiling
+ * (SESSION_ABSOLUTE_DAYS) so sliding inactivity can never keep a stolen token
+ * alive forever.
  * OAuth-issued sessions are bound to their client_id (migration 0076).
  * Audit reference: plan/security-audit-2026-12-13.md.
  */
 
 import { db } from '../../core/db/pool';
 import { CryptoEngine } from '../../core/security/crypto';
+import { sessionPolicy } from '../../core/security/session-policy';
 import { AdminAccessError } from './admin-access';
 import { SecurityAuditService } from './security-audit.service';
 import {
@@ -20,8 +22,6 @@ import {
   touchUserSession,
   rotateSessionRefreshToken,
 } from './org-resolution.helper';
-
-const ABSOLUTE_SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 
 export interface RefreshResult {
   accessToken: string;
@@ -64,13 +64,17 @@ export async function refreshSessionTokens(
   const now = Date.now();
   const lastActive = new Date(session.last_active_at || session.created_at || now).getTime();
   const createdAt = new Date(session.created_at || now).getTime();
-  if (
-    now - createdAt > ABSOLUTE_SESSION_LIFETIME_MS ||
-    now - lastActive > 2 * 60 * 60 * 1000 ||
-    new Date(session.expires_at).getTime() < now
-  ) {
+  if (now - createdAt > sessionPolicy.absoluteMs) {
     await db.query('DELETE FROM user_sessions WHERE id = $1', [session.id]);
-    throw new Error('सत्र अक्रियता (2 घंटे) के कारण समाप्त हो चुका है। (Session expired due to 2 hours of inactivity)');
+    throw new Error(
+      'सत्र की अधिकतम आयु पूरी हो गई। (Session expired after reaching its maximum lifetime)'
+    );
+  }
+  if (now - lastActive > sessionPolicy.idleMs || new Date(session.expires_at).getTime() < now) {
+    await db.query('DELETE FROM user_sessions WHERE id = $1', [session.id]);
+    throw new Error(
+      `सत्र ${sessionPolicy.idleDays} दिन की अक्रियता के कारण समाप्त हो चुका है। (Session expired due to ${sessionPolicy.idleDays} days of inactivity)`
+    );
   }
 
   const rotation = await rotateSessionRefreshToken(
@@ -89,7 +93,7 @@ export async function refreshSessionTokens(
   }
   const effectiveRefreshToken = rotation.action === 'unavailable' ? rawRefreshToken : rotation.newRawToken;
 
-  await touchUserSession(session.id);
+  await touchUserSession(session.id, createdAt + sessionPolicy.absoluteMs);
 
   const active = await resolveActiveMembership(session.user_id, session.last_active_org_id || null);
   const { orgId, role, permissions } = active;
@@ -107,7 +111,7 @@ export async function refreshSessionTokens(
   return {
     accessToken: newAccessToken,
     refreshToken: effectiveRefreshToken,
-    expiresIn: '2h',
+    expiresIn: sessionPolicy.accessTtl,
     clientId: session.client_id ?? null,
   };
 }

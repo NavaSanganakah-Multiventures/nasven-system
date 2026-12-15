@@ -394,7 +394,7 @@ jobs:
           PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-astrology-kundli-and-varga.ts
 
-      - name: Execute 2-Hour Inactivity & Session Slide Suite
+      - name: Execute Configurable Session Expiry & Slide Suite
         env:
           USE_REAL_DB: 'true'
           PGHOST: '127.0.0.1'

@@ -189,12 +189,24 @@ export function resetPasswordFailure(err: any): Failure {
 
 export function refreshFailure(err: any): Failure {
   const msg = err?.message || '';
-  // The 2-hour inactivity sentence is written for the person and explains why
-  // they must sign in again; keep it (and its documented code) intact.
-  if (/अक्रियता|2 घंटे/i.test(msg)) {
+  // The inactivity sentence is written for the person and explains why they
+  // must sign in again; keep it (and its documented code) intact. The window is
+  // configurable (SESSION_IDLE_DAYS), so match the word, never a fixed number.
+  if (/अक्रियता|inactivity/i.test(msg)) {
     return {
       status: 401,
       error: { code: 'SESSION_INACTIVE_EXPIRED', message: msg },
+    };
+  }
+  // Checked before the generic /expired/ branch so the ceiling keeps its own
+  // code: the guard and the refresh path must classify the same event alike.
+  if (/maximum lifetime|अधिकतम आयु/i.test(msg)) {
+    return {
+      status: 401,
+      error: {
+        code: 'SESSION_ABSOLUTE_EXPIRED',
+        message: 'सत्र की अधिकतम आयु पूरी हो गई। कृपया पुनः लॉगिन करें। (Session reached its maximum lifetime. Please log in again.)',
+      },
     };
   }
   if (/expired/i.test(msg)) {

@@ -6,6 +6,7 @@
  */
 
 import { db } from '../../core/db/pool';
+import { sessionPolicy } from '../../core/security/session-policy';
 
 export const DEFAULT_MASTER_ORG_ID = '00000000-0000-0000-0000-000000000001';
 
@@ -185,21 +186,32 @@ export async function rotateSessionRefreshToken(
 
 /**
  * Updates session activity timestamp with defensive fallback.
+ * `absoluteDeadlineMs` (created_at + absolute ceiling) caps the new expiry so a
+ * touch can never advertise life beyond the session's hard ceiling.
  */
-export async function touchUserSession(sessionId: string): Promise<void> {
+export async function touchUserSession(sessionId: string, absoluteDeadlineMs?: number): Promise<void> {
+  // Computed in JS (not SQL INTERVAL) so the policy lives in one place and the
+  // mock SQL store used by tests keeps working unchanged.
+  const now = Date.now();
+  const slidingExpiry = now + sessionPolicy.refreshMs;
+  const nextExpiry = new Date(
+    typeof absoluteDeadlineMs === 'number' && Number.isFinite(absoluteDeadlineMs)
+      ? Math.min(slidingExpiry, absoluteDeadlineMs)
+      : slidingExpiry
+  );
   try {
     await db.query(
       `UPDATE user_sessions
        SET last_active_at = CURRENT_TIMESTAMP,
-           expires_at = CURRENT_TIMESTAMP + INTERVAL '2 hours'
+           expires_at = $2
        WHERE id = $1`,
-      [sessionId]
+      [sessionId, nextExpiry]
     );
   } catch (err: any) {
     if (err?.message?.includes('last_active_at')) {
       await db.query(
-        `UPDATE user_sessions SET expires_at = CURRENT_TIMESTAMP + INTERVAL '2 hours' WHERE id = $1`,
-        [sessionId]
+        `UPDATE user_sessions SET expires_at = $2 WHERE id = $1`,
+        [sessionId, nextExpiry]
       ).catch(() => {});
       return;
     }

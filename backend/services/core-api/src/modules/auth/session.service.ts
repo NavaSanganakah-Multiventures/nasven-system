@@ -6,6 +6,7 @@
  */
 
 import { db } from '../../core/db/pool';
+import { sessionPolicy } from '../../core/security/session-policy';
 
 export interface UserSessionRecord {
   id: string;
@@ -55,12 +56,28 @@ export class SessionService {
        FROM user_sessions
        WHERE user_id = $1
          AND expires_at > CURRENT_TIMESTAMP
-         AND COALESCE(last_active_at, created_at) >= CURRENT_TIMESTAMP - INTERVAL '2 hours'
        ORDER BY COALESCE(last_active_at, created_at) DESC LIMIT 50`,
       [userId]
     );
 
-    return res.rows.map((row: any, idx: number) => ({
+    // Inactivity and the absolute ceiling are applied in JS so the policy has
+    // one definition (sessionPolicy) and the mock SQL store keeps working.
+    const now = Date.now();
+    const activeSince = now - sessionPolicy.idleMs;
+    const absoluteFloor = now - sessionPolicy.absoluteMs;
+    const rows = res.rows.filter((row: any) => {
+      const lastActive = new Date(row.last_active_at || row.created_at).getTime();
+      const createdAt = new Date(row.created_at).getTime();
+      // Non-finite timestamps are treated as dead (fail closed), not listed.
+      return (
+        Number.isFinite(lastActive) &&
+        lastActive >= activeSince &&
+        Number.isFinite(createdAt) &&
+        createdAt >= absoluteFloor
+      );
+    });
+
+    return rows.map((row: any, idx: number) => ({
       id: row.id,
       userId: row.user_id,
       ipAddress: row.ip_address || '127.0.0.1',

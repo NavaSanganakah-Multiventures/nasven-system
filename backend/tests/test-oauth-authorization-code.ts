@@ -17,6 +17,7 @@
 export {};
 
 import crypto from 'node:crypto';
+import { sessionPolicy } from '../services/core-api/src/core/security/session-policy';
 
 const BASE = 'http://127.0.0.1:3000/api/v1';
 const SUPERADMIN_EMAIL = 'dheetantra@nasven.com';
@@ -219,7 +220,7 @@ async function main() {
   const accessToken: string = tokenRes.json?.access_token;
   assert(
     tokenRes.status === 200 && Boolean(accessToken) && tokenRes.json?.token_type === 'Bearer' &&
-      tokenRes.json?.expires_in === 7200 && tokenRes.json?.scope === 'profile',
+      tokenRes.json?.expires_in === sessionPolicy.accessTtlSeconds && tokenRes.json?.scope === 'profile',
     'Confidential client exchanges the code for a bearer token (form body)'
   );
 

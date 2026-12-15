@@ -47,7 +47,7 @@ Astrology accounts are 100% harmonized with the central `users` table:
     "success": true,
     "data": {
       "user": { "id": "...", "email": "user@nasven.com", "fullName": "Pandit Ji" },
-      "tokens": { "accessToken": "eyJhbGciOi...", "refreshToken": "...", "expiresIn": "2h" },
+      "tokens": { "accessToken": "eyJhbGciOi...", "refreshToken": "...", "expiresIn": "15m" },
       "astrologyApiKey": "sk_live_..."
     }
   }
@@ -64,7 +64,7 @@ Astrology accounts are 100% harmonized with the central `users` table:
     "success": true,
     "data": {
       "user": { "id": "...", "email": "user@nasven.com", "fullName": "Pandit Ji" },
-      "tokens": { "accessToken": "eyJhbGciOi...", "refreshToken": "...", "expiresIn": "2h" }
+      "tokens": { "accessToken": "eyJhbGciOi...", "refreshToken": "...", "expiresIn": "15m" }
     }
   }
   ```

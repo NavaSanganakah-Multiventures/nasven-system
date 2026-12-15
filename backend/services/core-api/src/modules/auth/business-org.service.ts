@@ -8,6 +8,7 @@
 
 import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
+import { env } from '../../core/config/env';
 import { originForTestAwareness } from '../system/org-hygiene';
 
 export interface EnsureBusinessOrgResult {
@@ -77,7 +78,7 @@ export class BusinessOrgService {
         orgName: biz.org_name,
         role: biz.role,
         accessToken,
-        expiresIn: '15m',
+        expiresIn: env.JWT_ACCESS_EXPIRES_IN,
       };
     }
 
@@ -132,7 +133,7 @@ export class BusinessOrgService {
       orgName,
       role: 'OWNER',
       accessToken,
-      expiresIn: '15m',
+      expiresIn: env.JWT_ACCESS_EXPIRES_IN,
     };
   }
 }

@@ -11,7 +11,6 @@ import { DEFAULT_SCOPE, SUPPORTED_SCOPES } from './oauth-clients.service';
 import { OAuthError } from './oauth.errors';
 
 export const AUTHORIZATION_CODE_TTL_MS = 5 * 60 * 1000;
-export const TOKEN_TTL_SECONDS = 2 * 60 * 60;
 export const MAX_STATE_LENGTH = 512;
 
 export function safeEqual(leftValue: string, rightValue: string): boolean {
