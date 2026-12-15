@@ -150,11 +150,12 @@ export async function claimPasswordResetAlert(userId: string): Promise<boolean> 
 
 /**
  * Releases a claimed alert slot after a failed send so the next reset retries
- * instead of losing the alert forever.
+ * instead of losing the alert forever. Errors propagate so the caller can log
+ * them instead of silently leaving the slot claimed.
  */
 export async function releasePasswordResetAlert(userId: string): Promise<void> {
   await db.query(
     'UPDATE users SET password_reset_alert_sent_for = NULL WHERE id = $1',
     [userId]
-  ).catch(() => {});
+  );
 }

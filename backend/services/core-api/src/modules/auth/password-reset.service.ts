@@ -137,19 +137,31 @@ export class PasswordResetService {
     if (revokedCount > 0 && ownerEmail) {
       // Atomic claim first, send second; a failed send releases the slot so
       // the alert is retried on the next reset instead of lost forever.
-      const claimed = await claimPasswordResetAlert(userId).catch(() => false);
-      if (claimed) {
-        try {
-          await MailerService.sendSecurityAlertEmail(ownerEmail, 'Password was reset — all devices signed out', {
-            time: new Date().toLocaleString('hi-IN'),
-          });
-        } catch (err: any) {
-          logger.warn('auth.password_reset_alert_failed', {
-            user_id: userId,
-            error: sanitizeLogError(err),
-          });
-          await releasePasswordResetAlert(userId);
+      // DB errors propagate to the failure logging below, never swallowed.
+      try {
+        if (await claimPasswordResetAlert(userId)) {
+          try {
+            await MailerService.sendSecurityAlertEmail(ownerEmail, 'Password was reset — all devices signed out', {
+              time: new Date().toLocaleString('hi-IN'),
+            });
+          } catch (err: any) {
+            logger.warn('auth.password_reset_alert_failed', {
+              user_id: userId,
+              error: sanitizeLogError(err),
+            });
+            await releasePasswordResetAlert(userId).catch((releaseErr: any) =>
+              logger.error('auth.password_reset_alert_release_failed', {
+                user_id: userId,
+                error: sanitizeLogError(releaseErr),
+              })
+            );
+          }
         }
+      } catch (err: any) {
+        logger.error('auth.password_reset_alert_claim_failed', {
+          user_id: userId,
+          error: sanitizeLogError(err),
+        });
       }
     }
 
