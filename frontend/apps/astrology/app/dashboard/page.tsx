@@ -5,7 +5,7 @@
 import { useEffect, useState, FormEvent } from 'react';
 import Link from 'next/link';
 import { fetchMe } from '@/lib/auth';
-import { buildLoginUrl, getAccessToken, getRefreshToken } from '@/lib/api-client';
+import { buildLoginUrl, getAccessToken } from '@/lib/api-client';
 import { deleteKundli, listKundlis, saveKundli } from '@/lib/tools';
 import { listMyConsultations, type AppointmentRecord } from '@/lib/consultations';
 import { fetchBillingStatus, type UserBillingStatus } from '@/lib/billing';
@@ -59,7 +59,7 @@ export default function DashboardPage() {
       // A token that exists but could not be verified is a network problem,
       // not a logout. Bouncing here is what produced the "login -> dashboard
       // -> login again" loop; offer a retry instead.
-      if (!getAccessToken() && !getRefreshToken()) {
+      if (!getAccessToken()) {
         window.location.replace(buildLoginUrl('/dashboard', 'login_required'));
       }
       return;
@@ -175,7 +175,7 @@ export default function DashboardPage() {
     // A missing credential is a plain "please log in", not a failed check.
     // Rendering the "unverified" card for a deliberate logout (or a guest)
     // told people their session was broken when they had simply signed out.
-    if (!getAccessToken() && !getRefreshToken()) {
+    if (!getAccessToken()) {
       return (
         <main className="mx-auto max-w-xl px-4 py-16 text-center">
           <h1 className="mb-2 text-xl font-bold text-white">लॉगिन आवश्यक है</h1>

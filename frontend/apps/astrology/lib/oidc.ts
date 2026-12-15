@@ -5,11 +5,13 @@
 // /api/v1/oauth/authorize -> account.nasven.com -> /auth/callback -> /oauth/token.
 
 import {
+  bumpAuthGeneration,
   clearAuthState,
+  clearLegacyRefreshToken,
   getAccountOrigin,
+  getDeviceId,
   setAccessToken,
   setIdToken,
-  setRefreshToken,
 } from './api-client';
 
 export const OIDC_CLIENT_ID =
@@ -180,9 +182,17 @@ export async function completeOidcCallback(
   }
 
   try {
+    const deviceId = getDeviceId();
     const res = await fetch(`${getOidcApiOrigin()}/api/v1/oauth/token`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      // Required cross-origin: without it the browser drops the HttpOnly SSO
+      // cookies this response sets, and cookie refresh would never work.
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        // Tag the session created by this exchange with this browser's device.
+        ...(deviceId ? { 'X-Device-Id': deviceId, 'X-Client-Platform': 'web' } : {}),
+      },
       body: JSON.stringify({
         grant_type: 'authorization_code',
         code,
@@ -213,7 +223,8 @@ export async function completeOidcCallback(
     }
 
     setAccessToken(String(body.access_token));
-    if (body.refresh_token) setRefreshToken(String(body.refresh_token));
+    bumpAuthGeneration();
+    clearLegacyRefreshToken();
     setIdToken(String(body.id_token));
 
     clearStoredTx();

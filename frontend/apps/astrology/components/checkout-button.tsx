@@ -19,7 +19,7 @@ import {
   type GatewayAvailability,
 } from '../lib/billing';
 import { openZohoCheckoutWidget } from '../lib/zoho-billing';
-import { buildLoginUrl, getAccessToken, getRefreshToken } from '../lib/api-client';
+import { buildLoginUrl, getAccessToken, refreshAuthSession } from '../lib/api-client';
 import { useAuth } from './AuthProvider';
 
 type Kind = 'report' | 'plan';
@@ -127,11 +127,15 @@ export function CheckoutButton({
     setMessage(null);
 
     try {
-      if (!getAccessToken() && !getRefreshToken()) {
-        window.location.replace(
-          buildLoginUrl(window.location.pathname + window.location.search, 'login_required')
-        );
-        return;
+      if (!getAccessToken()) {
+        // Cookie-only session (SSO): mint an access token before giving up.
+        const fresh = await refreshAuthSession();
+        if (!fresh) {
+          window.location.replace(
+            buildLoginUrl(window.location.pathname + window.location.search, 'login_required')
+          );
+          return;
+        }
       }
 
       if (!anyReady) {
