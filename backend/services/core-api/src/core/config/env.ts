@@ -205,7 +205,6 @@ export const env = {
       ? 'https://account.nasven.com/login'
       : 'http://localhost:3108/login'),
   OIDC_ISSUER: (process.env.OIDC_ISSUER || (process.env.NODE_ENV === 'production' ? 'https://api.nasven.com' : '')).trim(),
-  // Canonical public origin of this API (OAuth redirect_uri base) — never the request Host header.
   API_PUBLIC_URL: (process.env.API_PUBLIC_URL || (process.env.NODE_ENV === 'production' ? 'https://api.nasven.com' : 'http://localhost:3000')).trim().replace(/\/+$/, ''),
   OIDC_PRIVATE_KEY: (process.env.OIDC_PRIVATE_KEY || '').replace(/\\n/g, '\n').trim(),
   OIDC_KEY_ID: (process.env.OIDC_KEY_ID || 'nasven-oidc-1').trim(),
