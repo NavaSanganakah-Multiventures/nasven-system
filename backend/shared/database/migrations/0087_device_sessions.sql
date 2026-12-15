@@ -16,6 +16,11 @@ ALTER TABLE user_sessions
     ADD COLUMN IF NOT EXISTS device_name VARCHAR(120),
     ADD COLUMN IF NOT EXISTS platform VARCHAR(32);
 
--- Device list and "same device logged in again" lookups.
-CREATE INDEX IF NOT EXISTS idx_user_sessions_device
-    ON user_sessions (user_id, device_id);
+-- One row per device. Every lookup is an equality on a non-null device_id and
+-- this same index backs the ON CONFLICT upsert in insertUserSession(), so a
+-- partial unique index does both jobs. CONCURRENTLY is not used because the
+-- migration runner wraps each file in a transaction (CONCURRENTLY cannot run
+-- inside one) and user_sessions is small.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_user_sessions_device
+    ON user_sessions (user_id, device_id)
+    WHERE device_id IS NOT NULL;

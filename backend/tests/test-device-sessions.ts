@@ -88,7 +88,7 @@ async function run() {
   assert(rowA.rows.length === 1, 'Device A session row exists');
   assert(rowA.rows[0]?.device_name === 'Test Browser', 'Device name stored');
   assert(rowA.rows[0]?.platform === 'web', 'Platform stored');
-  const sessionAId = rowA.rows[0]?.id;
+  const sessionAIdFirst = rowA.rows[0]?.id;
 
   // 3. Device list exposes device metadata
   const listRes = await app.request('/api/v1/auth/sessions', {
@@ -96,7 +96,7 @@ async function run() {
     headers: { Authorization: `Bearer ${first.accessToken}` },
   });
   const listJson = await listRes.json();
-  const listed = listJson.data?.sessions?.find((s: any) => s.id === sessionAId);
+  const listed = listJson.data?.sessions?.find((s: any) => s.id === sessionAIdFirst);
   assert(listRes.status === 200 && listJson.data?.total === 1, 'Device list returns one session');
   assert(listed?.deviceId === deviceA, 'Device list exposes deviceId');
   assert(listed?.platform === 'web', 'Device list exposes platform');
@@ -112,6 +112,15 @@ async function run() {
   assert(countA.rows[0]?.count === 1, 'Same device keeps exactly one session row');
   assert((await refresh(first.refreshToken)).status === 401, 'Previous device A refresh token is invalidated');
   assert((await refresh(second.refreshToken)).status === 200, 'New device A refresh token works');
+
+  // The upsert updates the existing row in place, so the id is preserved and
+  // the old refresh hash is replaced.
+  const rowAAfter = await db.query(
+    `SELECT id FROM user_sessions WHERE user_id = $1 AND device_id = $2`,
+    [regJson.data?.user?.id, deviceA]
+  );
+  const sessionAId = rowAAfter.rows[0]?.id;
+  assert(Boolean(sessionAId) && sessionAId === sessionAIdFirst, 'Re-login updates the device A session in place');
 
   // 5. A second device creates its own session
   const phone = await login(email, password, DEVICE_HEADERS(deviceB, 'android', 'Test Phone'));
