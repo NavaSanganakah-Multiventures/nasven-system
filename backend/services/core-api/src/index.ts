@@ -10,6 +10,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { corsMiddleware } from './middlewares/cors.middleware';
 import { observabilityMiddleware } from './middlewares/observability.middleware';
 import { metricsHandler } from './core/observability/metrics.handler';
+import { logger, sanitizeLogError } from './core/observability/logger';
 import { authRouter } from './modules/auth/auth.routes';
 import { adminAuthRouter } from './modules/auth/admin-auth.routes';
 import { oauthRouter } from './modules/auth/oauth.routes';
@@ -201,7 +202,14 @@ app.notFound((c) => {
 
 // Standard Error Handler
 app.onError((err, c) => {
-  console.error('[NASVEN-ERROR]', err);
+  // Rule 02 §10.2: never dump the raw error object — pg errors carry
+  // `detail`/parameters that can hold emails and OTP values. Log a masked
+  // single-line JSON event with the correlation id instead.
+  logger.error('api.unhandled_error', {
+    request_id: (c.get as unknown as (key: string) => string | undefined)('requestId') || 'none',
+    route: `${c.req.method} ${c.req.path}`,
+    error: sanitizeLogError(err),
+  });
   const safeMessage =
     env.NODE_ENV === 'production'
       ? 'An unexpected internal error occurred'

@@ -4,6 +4,7 @@
  */
 
 import type { Context } from 'hono';
+import { logger, sanitizeLogError } from '../../core/observability/logger';
 
 export type AstrologerErrorStatus = 400 | 401 | 403 | 404 | 409;
 
@@ -34,6 +35,9 @@ export function handleAstrologerError(c: Context, err: unknown, fallbackCode: st
   if (pgCode === '23505') {
     return failAstrologer(c, 409, 'SLOT_UNAVAILABLE', 'यह समय-स्लॉट अभी बुक हो गया है। कृपया दूसरा समय चुनें।');
   }
-  console.error('[astrology/astrologers] error:', err);
+  logger.error('astrology.astrologer_operation_failed', {
+    code: fallbackCode,
+    error: sanitizeLogError(err),
+  });
   return failAstrologer(c, 500, fallbackCode, 'Astrologer operation failed. Please try again.');
 }
