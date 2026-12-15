@@ -144,12 +144,13 @@ export async function completeOidcCallback(
   }
 
   try {
+    const deviceId = getDeviceId();
     const res = await fetch(`${getOidcApiOrigin()}/api/v1/oauth/token`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         // Tag the session created by this exchange with this browser's device.
-        ...(getDeviceId() ? { 'X-Device-Id': getDeviceId() as string, 'X-Client-Platform': 'web' } : {}),
+        ...(deviceId ? { 'X-Device-Id': deviceId, 'X-Client-Platform': 'web' } : {}),
       },
       credentials: 'include',
       body: JSON.stringify({

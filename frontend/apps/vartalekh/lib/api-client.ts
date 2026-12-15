@@ -393,13 +393,14 @@ export async function refreshAuthSession(): Promise<string | null> {
   refreshPromise = (async () => {
     refreshWasRejected = false;
     try {
+      const deviceId = getDeviceId();
       const res = await fetchWithTimeout(`${getCoreApiBaseUrl()}/oauth/token`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           // Refresh also carries device identity so the rotated session keeps
           // its device row (this call bypasses withAuthHeader by design).
-          ...(getDeviceId() ? { 'X-Device-Id': getDeviceId() as string, 'X-Client-Platform': 'web' } : {}),
+          ...(deviceId ? { 'X-Device-Id': deviceId, 'X-Client-Platform': 'web' } : {}),
         },
         body: JSON.stringify({
           grant_type: 'refresh_token',
