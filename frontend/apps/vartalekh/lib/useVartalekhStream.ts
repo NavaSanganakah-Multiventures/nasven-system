@@ -14,7 +14,7 @@
 // next SSE 'ready' simply resumes live updates).
 
 import { useEffect } from 'react';
-import { getAccessToken, getVartalekhApiBaseUrl } from './api-client';
+import { getAccessToken, getVartalekhApiBaseUrl, refreshAuthSession } from './api-client';
 
 export interface VartalekhStreamEvent {
   type: string;
@@ -24,16 +24,22 @@ export interface VartalekhStreamEvent {
 
 export function useVartalekhStream(onEvent: (event: VartalekhStreamEvent) => void): void {
   useEffect(() => {
-    const token = getAccessToken();
-    if (!token) return;
-
     let source: EventSource | null = null;
     let retryTimer: number | undefined;
     let stopped = false;
     let attempt = 0;
 
-    const connect = () => {
+    const connect = async () => {
       if (stopped) return;
+      // The access token is memory-only now: on first load it may not exist
+      // yet (cookie bootstrap still in flight), and after ~15 minutes the
+      // captured one expires. Re-read per attempt and mint from the cookie
+      // when missing instead of giving up for the whole visit.
+      let token = getAccessToken();
+      if (!token) {
+        token = await refreshAuthSession().catch(() => null);
+      }
+      if (stopped || !token) return;
       const url = `${getVartalekhApiBaseUrl()}/dashboard/stream?access_token=${encodeURIComponent(token)}`;
       source = new EventSource(url);
       source.addEventListener('vartalekh', (e: MessageEvent) => {
@@ -54,7 +60,7 @@ export function useVartalekhStream(onEvent: (event: VartalekhStreamEvent) => voi
       };
     };
 
-    connect();
+    void connect();
     return () => {
       stopped = true;
       if (retryTimer) window.clearTimeout(retryTimer);

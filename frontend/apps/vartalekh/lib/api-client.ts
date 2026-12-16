@@ -98,21 +98,25 @@ function clearLegacyCookie(name: string): void {
 // ---------------------------------------------------------------------------
 // Auth state storage (central OIDC tokens)
 // ---------------------------------------------------------------------------
+// Access token lives in memory only (P2): never persisted, so script/storage
+// theft cannot read it. On reload it is re-minted from the HttpOnly refresh
+// cookie by refreshAuthSession() (fetchMe/AuthProvider bootstrap). The
+// cross-app nasven_* mirror key is no longer read either: cookie bootstrap
+// replaces it. Pre-migration persisted copies are purged on set/clear.
+let memoryAccessToken: string | null = null;
+
 export const getAccessToken = (): string | null => {
+  // Server components import this module: never hand out module state there
+  // (a long-running isolate could otherwise leak a token across requests).
   if (typeof window === 'undefined') return null;
-  return lsGet(APP_ACCESS_TOKEN_KEY) || lsGet(NASVEN_ACCESS_TOKEN_KEY);
+  return memoryAccessToken;
 };
 
 export const setAccessToken = (token: string | null): void => {
   if (typeof window === 'undefined') return;
-  if (token) {
-    lsSet(APP_ACCESS_TOKEN_KEY, token);
-    lsSet(NASVEN_ACCESS_TOKEN_KEY, token);
-  } else {
-    lsRemove(APP_ACCESS_TOKEN_KEY);
-    lsRemove(NASVEN_ACCESS_TOKEN_KEY);
-    clearLegacyCookie(NASVEN_ACCESS_TOKEN_KEY);
-  }
+  memoryAccessToken = token;
+  lsRemove(APP_ACCESS_TOKEN_KEY);
+  lsRemove(NASVEN_ACCESS_TOKEN_KEY);
 };
 
 // Legacy only: refresh tokens are no longer persisted (HttpOnly cookie, P2).
