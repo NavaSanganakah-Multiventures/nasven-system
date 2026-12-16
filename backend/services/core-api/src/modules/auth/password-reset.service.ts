@@ -117,7 +117,9 @@ export class PasswordResetService {
     }
 
     // Even a correct guess is refused while the identifier is locked out.
-    const lockout = await LoginRateLimiter.checkLockout(emailNorm).catch(() => ({ locked: false }));
+    // No fail-open catch: a limiter DB error fails the reset closed (the
+    // per-code claim above has already been counted either way).
+    const lockout = await LoginRateLimiter.checkLockout(emailNorm);
     if (lockout.locked) {
       throw new Error('Too many invalid verification attempts');
     }

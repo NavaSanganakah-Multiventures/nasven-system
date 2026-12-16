@@ -71,22 +71,32 @@ export class SecuritySettingsService {
       const rawNext = CryptoEngine.generateSecureToken(32);
       const nextHash = CryptoEngine.sha256(rawNext);
       try {
-        await db.query(
+        // No grace window on a remediation rotation: previous hash cleared,
+        // so a stolen pre-change copy dies immediately instead of living
+        // through the normal rotation grace.
+        const rotated = await db.query(
           `UPDATE user_sessions
-           SET refresh_token_hash = $2, previous_refresh_token_hash = refresh_token_hash,
+           SET refresh_token_hash = $2, previous_refresh_token_hash = NULL,
                refresh_rotated_at = CURRENT_TIMESTAMP
            WHERE id = $1 AND user_id = $3`,
           [currentSessionId, nextHash, user.id]
         );
-        rotatedRefreshToken = rawNext;
+        if ((rotated.rowCount ?? 0) === 1) rotatedRefreshToken = rawNext;
       } catch (err: any) {
         if (!/column .* does not exist/i.test(err?.message || '')) throw err;
-        await db.query('UPDATE user_sessions SET refresh_token_hash = $2 WHERE id = $1 AND user_id = $3', [
-          currentSessionId,
-          nextHash,
-          user.id,
-        ]).catch(() => {});
-        rotatedRefreshToken = rawNext;
+        try {
+          const fallback = await db.query('UPDATE user_sessions SET refresh_token_hash = $2 WHERE id = $1 AND user_id = $3', [
+            currentSessionId,
+            nextHash,
+            user.id,
+          ]);
+          if ((fallback.rowCount ?? 0) === 1) rotatedRefreshToken = rawNext;
+        } catch (fbErr: any) {
+          logger.warn('security.password_change_rotation_fallback_failed', {
+            user_id: user.id,
+            error: sanitizeLogError(fbErr),
+          });
+        }
       }
     } else {
       await db.query('DELETE FROM user_sessions WHERE user_id = $1', [user.id]);
