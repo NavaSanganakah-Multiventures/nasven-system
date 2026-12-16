@@ -470,6 +470,11 @@ export function wasRefreshRejected(): boolean {
   return refreshWasRejected;
 }
 
+/** True when the last refresh found no credential at all (latched no-cookie). */
+export function wasNoCookieLatched(): boolean {
+  return noCookieLatched;
+}
+
 /**
  * One-time bridge for sessions minted before SSO cookies were attached to
  * OAuth token responses (#591): exchange the legacy stored refresh token

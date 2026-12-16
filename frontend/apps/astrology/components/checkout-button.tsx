@@ -19,7 +19,7 @@ import {
   type GatewayAvailability,
 } from '../lib/billing';
 import { openZohoCheckoutWidget } from '../lib/zoho-billing';
-import { buildLoginUrl, getAccessToken, refreshAuthSession, wasRefreshRejected } from '../lib/api-client';
+import { buildLoginUrl, getAccessToken, refreshAuthSession, wasNoCookieLatched, wasRefreshRejected } from '../lib/api-client';
 import { useAuth } from './AuthProvider';
 
 type Kind = 'report' | 'plan';
@@ -135,7 +135,7 @@ export function CheckoutButton({
         // outcome is not a rejection, but there is no session to retry with.
         const fresh = await refreshAuthSession();
         if (!fresh) {
-          if (wasRefreshRejected() || !user) {
+          if (wasRefreshRejected() || wasNoCookieLatched() || !user) {
             window.location.replace(
               buildLoginUrl(window.location.pathname + window.location.search, 'login_required')
             );
