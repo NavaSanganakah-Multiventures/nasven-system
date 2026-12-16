@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { AuthProvider } from '@/components/AuthProvider';
+import SessionExpiredRedirect from '@/components/SessionExpiredRedirect';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -12,7 +13,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="hi">
       <body>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <SessionExpiredRedirect />
+          {children}
+        </AuthProvider>
       </body>
     </html>
   );
