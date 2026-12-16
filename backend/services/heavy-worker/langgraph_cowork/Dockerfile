@@ -19,8 +19,15 @@ ENV PYTHONUNBUFFERED=1 \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY graph.py auth.py langgraph.json ./
+COPY graph.py auth.py security.py langgraph.json ./
 COPY skills ./skills
+
+# Run unprivileged: nothing here needs root, and a prompt-injected agent
+# path must never own the container. The .langgraph_api volume is chowned
+# to this uid by deploy-cowork.yml before the first non-root start.
+RUN useradd --create-home --uid 10001 app \
+ && chown -R app:app /app
+USER app
 
 EXPOSE 2024
 
