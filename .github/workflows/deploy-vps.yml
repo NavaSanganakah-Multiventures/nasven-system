@@ -133,6 +133,10 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # Cowork LangGraph module (Rule 24): URL derived from ORACLE_HOST;
+          # empty while ORACLE_HOST is unset, pack skips it (VPS keeps value).
+          COWORK_LANGGRAPH_URL: ${{ secrets.ORACLE_HOST && format('http://{0}:2024', secrets.ORACLE_HOST) || '' }}
+          COWORK_LANGGRAPH_SECRET: ${{ secrets.COWORK_LANGGRAPH_SECRET }}
           # Short-lived Actions token: lets the VPS git-pull the private repo
           # without any stored credential on the VPS (see git_auth below).
           NASVEN_GITHUB_TOKEN: ${{ github.token }}
