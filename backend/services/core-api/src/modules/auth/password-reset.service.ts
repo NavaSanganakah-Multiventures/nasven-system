@@ -12,6 +12,7 @@ import { logger, maskEmail, sanitizeLogError } from '../../core/observability/lo
 import { burnOtp, claimOtpAttempt, MAX_OTP_ATTEMPTS } from './otp-attempts';
 import { SecurityAuditService } from './security-audit.service';
 import { claimPasswordResetAlert, releasePasswordResetAlert } from '../../core/security/fresh-session';
+import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
 
 export class PasswordResetService {
   /**
@@ -23,6 +24,23 @@ export class PasswordResetService {
 
     // Return generic message even if email not found to prevent user enumeration
     if (userRes.rows.length === 0) {
+      return {
+        success: true,
+        message: 'If an account exists with this email, a verification code has been dispatched.',
+      };
+    }
+
+    // Anti-guessing bound: the per-code attempt cap alone resets whenever a
+    // fresh code is issued, so reissue itself is capped per identifier per
+    // hour (generic response, no enumeration signal).
+    const hourCount = await db.query(
+      `SELECT COUNT(*)::int AS c FROM user_otps
+       WHERE identifier = $1 AND purpose = 'PASSWORD_RESET'
+         AND created_at > CURRENT_TIMESTAMP - INTERVAL '1 hour'`,
+      [emailNorm]
+    );
+    if (Number(hourCount.rows[0]?.c || 0) >= 5) {
+      logger.warn('auth.password_reset_issue_capped', { email: maskEmail(emailNorm) });
       return {
         success: true,
         message: 'If an account exists with this email, a verification code has been dispatched.',
@@ -88,6 +106,9 @@ export class PasswordResetService {
     }
 
     if (!claim.matched) {
+      // Identifier-scoped budget (durable limiter): survives code reissue, so
+      // cycling forgot-password cannot reset the guess counter.
+      await LoginRateLimiter.recordFailure(emailNorm).catch(() => {});
       if (claim.attempts >= MAX_OTP_ATTEMPTS) {
         await burnOtp(claim.id);
         throw new Error('Too many invalid verification attempts');
@@ -95,8 +116,15 @@ export class PasswordResetService {
       throw new Error('Invalid or expired verification code');
     }
 
+    // Even a correct guess is refused while the identifier is locked out.
+    const lockout = await LoginRateLimiter.checkLockout(emailNorm).catch(() => ({ locked: false }));
+    if (lockout.locked) {
+      throw new Error('Too many invalid verification attempts');
+    }
+
     // Mark OTP as used
     await burnOtp(claim.id);
+    await LoginRateLimiter.recordSuccess(emailNorm).catch(() => {});
 
     // Hash new password with 12-round bcrypt
     const newPasswordHash = await CryptoEngine.hashPassword(newPass);

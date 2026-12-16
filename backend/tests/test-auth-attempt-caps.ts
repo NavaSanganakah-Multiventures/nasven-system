@@ -7,10 +7,12 @@
  * Regression guards:
  *  - a 6-digit reset code cannot be guessed more than 5 times;
  *  - after the cap the code is burned, so even the correct code is refused;
- *  - a fresh code still resets the password;
+ *  - the identifier lockout survives reissue (fresh code rejected while locked);
  *  - five failed logins lock the identifier durably (DB-backed counter).
  */
 export {};
+
+import { db } from '../services/core-api/src/core/db/pool';
 
 const BASE = 'http://127.0.0.1:3000/api/v1';
 
@@ -126,18 +128,38 @@ async function runAttemptCapSuite() {
     `${burned.status} ${burned.json?.error?.code}`
   );
 
-  // A freshly requested code is a clean slate and must succeed.
+  // A freshly requested code does NOT lift the identifier lockout: the
+  // durable limiter recorded the five failures against the email, so even a
+  // correct fresh code is refused while locked (the locked attempt also
+  // consumes that code). This is what stops forgot-password cycling from
+  // resetting the guess budget.
   const freshOtp = await requestResetCode(email);
   assert(typeof freshOtp === 'string' && freshOtp.length === 6, 'Fresh reset code issued');
   if (freshOtp) {
-    const reset = await req('/auth/reset-password', {
+    const locked = await req('/auth/reset-password', {
       method: 'POST',
       body: { email, otp: freshOtp, newPassword: nextPass },
     });
-    assert(reset.status === 200 && reset.json?.success, 'Fresh code resets the password');
+    assert(
+      locked.status === 429 && locked.json?.error?.code === 'TOO_MANY_ATTEMPTS',
+      'Fresh code is refused while the identifier is locked out',
+      `${locked.status} ${locked.json?.error?.code}`
+    );
 
-    const relogin = await req('/auth/login', { method: 'POST', body: { email, password: nextPass } });
-    assert(relogin.status === 200 && relogin.json?.success, 'New password can log in');
+    // Simulate the lockout window passing, then a new code resets cleanly.
+    await db.query('DELETE FROM login_attempts WHERE identifier = $1', [email]).catch(() => {});
+    const retryOtp = await requestResetCode(email);
+    assert(typeof retryOtp === 'string' && retryOtp.length === 6, 'Reset code issued after lockout cleared');
+    if (retryOtp) {
+      const reset = await req('/auth/reset-password', {
+        method: 'POST',
+        body: { email, otp: retryOtp, newPassword: nextPass },
+      });
+      assert(reset.status === 200 && reset.json?.success, 'Fresh code resets the password after lockout');
+
+      const relogin = await req('/auth/login', { method: 'POST', body: { email, password: nextPass } });
+      assert(relogin.status === 200 && relogin.json?.success, 'New password can log in');
+    }
   }
 
   // Login lockout: five failures lock the identifier on the shared store.

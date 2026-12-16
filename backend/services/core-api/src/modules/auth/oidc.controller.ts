@@ -70,7 +70,12 @@ export class OidcController {
     if (accessToken) {
       try {
         const payload = CryptoEngine.verifyAccessTokenAllowExpired(accessToken);
-        await AuthService.logout(payload.userId, payload.sessionId);
+        // Session-less tokens (e.g. 2FA challenges) must not mass-revoke:
+        // only a bound session may sign its own device out here. The refresh
+        // cookie path below still revokes the real session.
+        if (payload.sessionId) {
+          await AuthService.logout(payload.userId, payload.sessionId);
+        }
       } catch {
         // ignore invalid/expired token on logout
       }

@@ -62,9 +62,32 @@ export class SecuritySettingsService {
       await db.query('UPDATE users SET password_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [newHash, user.id]);
     }
 
-    // Revoke every other session; keep only the one that proved fresh possession.
+    // Revoke every other session; keep only the one that proved fresh
+    // possession — and rotate its refresh credential, so a copy stolen
+    // before the change dies with the remediation instead of living on.
+    let rotatedRefreshToken: string | null = null;
     if (currentSessionId) {
       await db.query('DELETE FROM user_sessions WHERE user_id = $1 AND id != $2', [user.id, currentSessionId]);
+      const rawNext = CryptoEngine.generateSecureToken(32);
+      const nextHash = CryptoEngine.sha256(rawNext);
+      try {
+        await db.query(
+          `UPDATE user_sessions
+           SET refresh_token_hash = $2, previous_refresh_token_hash = refresh_token_hash,
+               refresh_rotated_at = CURRENT_TIMESTAMP
+           WHERE id = $1 AND user_id = $3`,
+          [currentSessionId, nextHash, user.id]
+        );
+        rotatedRefreshToken = rawNext;
+      } catch (err: any) {
+        if (!/column .* does not exist/i.test(err?.message || '')) throw err;
+        await db.query('UPDATE user_sessions SET refresh_token_hash = $2 WHERE id = $1 AND user_id = $3', [
+          currentSessionId,
+          nextHash,
+          user.id,
+        ]).catch(() => {});
+        rotatedRefreshToken = rawNext;
+      }
     } else {
       await db.query('DELETE FROM user_sessions WHERE user_id = $1', [user.id]);
     }
@@ -91,6 +114,7 @@ export class SecuritySettingsService {
     return {
       success: true,
       message: 'पासवर्ड सफलतापूर्वक बदल दिया गया है। सुरक्षा कारणों से अन्य सभी सत्र समाप्त कर दिए गए हैं।',
+      ...(rotatedRefreshToken ? { refreshToken: rotatedRefreshToken } : {}),
     };
   }
 
