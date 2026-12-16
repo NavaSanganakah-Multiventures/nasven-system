@@ -4,10 +4,10 @@
 - chat_agent: plain chat via google-genai directly when GOOGLE_API_KEY is
   present, else deterministic demo reply. Direct calls avoid langchain
   content-block conversion quirks with UI image blocks.
-- skill_agent: DeepAgents graph with LocalShellBackend rooted at this
-  folder; skills in ./skills (SKILL.md + scripts) are discovered from
-  frontmatter and read on demand; the agent can also execute the skill
-  .mjs scripts with node through the backend execute tool.
+- skill_agent: DeepAgents graph over ./skills (SKILL.md frontmatter
+  discovery, read on demand). Production default is a read-only
+  FilesystemBackend (no shell). COWORK_SKILL_EXECUTE=1 (local trusted
+  dev only) switches to LocalShellBackend so .mjs scripts can run.
 
 Run locally (this folder):  langgraph dev --port 2024
 core-api reaches this service via COWORK_LANGGRAPH_URL and never sends it
@@ -49,6 +49,18 @@ _builder.add_edge("approval", END)
 graph = _builder.compile()
 
 
+def _image_magic_ok(raw: bytes, mime: str) -> bool:
+    if mime == "image/jpeg":
+        return raw[:3] == b"\xff\xd8\xff"
+    if mime == "image/png":
+        return raw[:4] == b"\x89PNG"
+    if mime == "image/gif":
+        return raw[:4] == b"GIF8"
+    if mime == "image/webp":
+        return len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"
+    return False
+
+
 _client = None
 
 
@@ -78,7 +90,14 @@ def _gemini_text(messages) -> str:
                     parts.append(types.Part(text=b.get("text", "")))
                 elif t == "image" and b.get("data"):
                     mime = b.get("mimeType") or b.get("mime_type") or "image/jpeg"
-                    raw = base64.b64decode(b["data"])
+                    try:
+                        raw = base64.b64decode(b["data"], validate=True)
+                    except Exception:
+                        parts.append(types.Part(text="[invalid image]"))
+                        continue
+                    if not _image_magic_ok(raw, mime):
+                        parts.append(types.Part(text="[invalid image]"))
+                        continue
                     parts.append(types.Part.from_bytes(data=raw, mime_type=mime))
                 elif t == "image_url":
                     url = (b.get("image_url") or {}).get("url", "")
@@ -109,7 +128,7 @@ def _chat_reply(state: MessagesState) -> dict:
         try:
             return {"messages": [AIMessage(content=_gemini_text(state.get("messages", [])))]}
         except Exception as exc:  # keep UI alive if provider fails
-            print("GEMINI_CALL_FAILED", type(exc).__name__, str(exc)[:300])
+            print("GEMINI_CALL_FAILED", type(exc).__name__)
     last = ""
     if state.get("messages"):
         c = state["messages"][-1].content
@@ -138,18 +157,38 @@ try:
     from deepagents.backends import LocalShellBackend
 
     _base = _Path(__file__).resolve().parent
-    _backend = LocalShellBackend(root_dir=str(_base), timeout=120)
+    if os.environ.get("COWORK_SKILL_EXECUTE") == "1":
+        # LOCAL TRUSTED DEV ONLY: the backing shell runs arbitrary commands
+        # on this host. Production must use the read-only branch below.
+        _backend = LocalShellBackend(root_dir=str(_base), timeout=120)
+        _permissions = None
+        _execute_hint = (
+            "Ganana ke liye scripts/ ki .mjs files execute tool se node se chala sakte ho."
+        )
+    else:
+        from deepagents.backends.filesystem import FilesystemBackend
+        from deepagents.middleware.filesystem import FilesystemPermission
+
+        _backend = FilesystemBackend(root_dir=str(_base))
+        _permissions = [
+            FilesystemPermission(operations=["write"], paths=["/**"], mode="deny")
+        ]
+        _execute_hint = (
+            "Ganana ke liye pehle skill ki scripts/ soochi aur README padho; "
+            "tum khud shell nahi chala sakte, ganana kisi trusted path se hogi."
+        )
     _model_name = os.environ.get("GOOGLE_MODEL", "gemini-3.5-flash-lite")
     skill_agent = create_deep_agent(
         model=f"google_genai:{_model_name}",
         backend=_backend,
         skills=["/skills/"],
+        permissions=_permissions,
         system_prompt=(
             "Tum NASVEN ke jyotish sahayak ho. Jab sawal jyotish, kundli, "
             "panchang ya ganana se juda ho, to pehle relevant skill ki "
             "SKILL.md padho (read_file tool), phir uske steps follow karo. "
-            "Ganana ke liye scripts/ ki .mjs files execute tool se node "
-            "se chala sakte ho. Jawab Hindi (Devanagari) me saaf do."
+            + _execute_hint
+            + " Jawab Hindi (Devanagari) me saaf do."
         ),
     )
     print("SKILL_AGENT_READY deepagents skills=/skills/")
