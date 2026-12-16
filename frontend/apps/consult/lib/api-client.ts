@@ -106,10 +106,16 @@ export function bumpAuthGeneration(): void {
   authGeneration += 1;
 }
 
-export const getAccessToken = (): string | null => memoryAccessToken;
+export const getAccessToken = (): string | null => {
+  // Server components import this module: never hand out module state there
+  // (a long-running isolate could otherwise leak it across requests).
+  if (typeof window === 'undefined') return null;
+  return memoryAccessToken;
+};
 export const getIdToken = (): string | null => lsGet(ID_KEY);
 
 export function setAccessToken(token: string | null): void {
+  if (typeof window === 'undefined') return;
   memoryAccessToken = token;
   // Purge any pre-migration persisted copy either way.
   lsRemove(ACCESS_KEY);
