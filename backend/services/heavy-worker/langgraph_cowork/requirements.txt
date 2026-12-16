@@ -9,7 +9,10 @@ langgraph>=1.3,<2
 # startup: exec: "langgraph": executable file not found in $PATH
 # (Oracle deploy run 49747913363). Pairing verified locally: langgraph
 # 1.3.3 + langgraph-cli 0.5.1.
-langgraph-cli>=0.5,<1
+# The [inmem] extra is mandatory too: `langgraph dev` refuses to start
+# without langgraph-api (Oracle deploy run 49762411749). Verified locally:
+# langgraph-cli 0.5.1 + langgraph-api 0.20.3.
+langgraph-cli[inmem]>=0.5,<1
 deepagents>=0.7,<1
 langchain-google-genai>=4.0,<5
 google-genai>=1.0
