@@ -105,11 +105,16 @@ function clearLegacyCookie(name: string): void {
 // replaces it. Pre-migration persisted copies are purged on set/clear.
 let memoryAccessToken: string | null = null;
 
-export const getAccessToken = (): string | null => memoryAccessToken;
+export const getAccessToken = (): string | null => {
+  // Server components import this module: never hand out module state there
+  // (a long-running isolate could otherwise leak a token across requests).
+  if (typeof window === 'undefined') return null;
+  return memoryAccessToken;
+};
 
 export const setAccessToken = (token: string | null): void => {
-  memoryAccessToken = token;
   if (typeof window === 'undefined') return;
+  memoryAccessToken = token;
   lsRemove(APP_ACCESS_TOKEN_KEY);
   lsRemove(NASVEN_ACCESS_TOKEN_KEY);
 };
