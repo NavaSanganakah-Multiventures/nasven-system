@@ -152,16 +152,35 @@ export async function rotateSessionRefreshToken(
       throw err;
     }
   }
-  // CAS kept losing to concurrent rotations but the presented token is
-  // still the fresh previous hash inside its grace window: keep the
-  // session alive without rotating ('unavailable' reuses the presented
-  // credential) instead of condemning it as reuse. Anything else is reuse.
-  const stillPrevious =
-    Boolean(snapshot.previous_refresh_token_hash) &&
-    presentedHash === snapshot.previous_refresh_token_hash &&
-    snapshot.refresh_rotated_at &&
-    Date.now() - new Date(snapshot.refresh_rotated_at).getTime() <= ROTATION_GRACE_MS;
-  return stillPrevious ? { action: 'unavailable' } : { action: 'reuse' };
+  // Final convergence attempt: the CAS kept losing to concurrent tabs, but
+  // the presented credential is still live (current, or previous inside its
+  // grace window). Rotate by session id only — the winner's token becomes
+  // the previous hash and grace-rotates on its next refresh, so all tabs
+  // converge on this token instead of the session being condemned as reuse.
+  const presentedIsLive =
+    presentedHash === snapshot.refresh_token_hash ||
+    (Boolean(snapshot.previous_refresh_token_hash) &&
+      presentedHash === snapshot.previous_refresh_token_hash &&
+      Boolean(snapshot.refresh_rotated_at) &&
+      Date.now() - new Date(snapshot.refresh_rotated_at as string).getTime() <= ROTATION_GRACE_MS);
+  if (!presentedIsLive) return { action: 'reuse' };
+  const finalRawToken = generateRawToken();
+  try {
+    const fin = await db.query(
+      `UPDATE user_sessions
+       SET previous_refresh_token_hash = refresh_token_hash,
+           refresh_token_hash = $2,
+           refresh_rotated_at = CURRENT_TIMESTAMP
+       WHERE id = $1`,
+      [snapshot.id, hashToken(finalRawToken)]
+    );
+    return fin.rowCount === 1 ? { action: 'grace', newRawToken: finalRawToken } : { action: 'reuse' };
+  } catch (err: any) {
+    if (err?.message?.includes('previous_refresh_token_hash') || err?.message?.includes('refresh_rotated_at')) {
+      return { action: 'unavailable' };
+    }
+    throw err;
+  }
 }
 
 /**

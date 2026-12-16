@@ -58,6 +58,13 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
         }
         res = await adminApi.enableTwoFactor(token);
       }
+      if (!res.success && res.error?.code === 'REAUTH_REQUIRED') {
+        // Retried once already — stop instead of looping the prompt.
+        setShowEnableReauth(false);
+        setEnablePassword('');
+        setActionMessage({ text: 'पुनः प्रमाणीकरण के बाद भी 2FA सक्रिय नहीं हो सका। कृपया पुनः प्रयास करें।', isError: true });
+        return;
+      }
       if (res.success) {
         setTwoFactorEnabled(true);
         setShowEnableReauth(false);
@@ -91,6 +98,10 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
           return;
         }
         res = await adminApi.disableTwoFactor(token, disablePassword);
+      }
+      if (!res.success && res.error?.code === 'REAUTH_REQUIRED') {
+        setActionMessage({ text: 'पुनः प्रमाणीकरण के बाद भी 2FA निष्क्रिय नहीं हो सका। कृपया पुनः प्रयास करें।', isError: true });
+        return;
       }
       if (res.success) {
         setTwoFactorEnabled(false);

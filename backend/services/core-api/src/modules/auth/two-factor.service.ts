@@ -202,6 +202,10 @@ export class TwoFactorService {
   public static async enableTwoFactor(userId: string, method: string = 'EMAIL_OTP') {
     const supportedMethod = resolveTwoFactorMethod(method);
     await db.query(`UPDATE users SET is_two_factor_enabled = TRUE, two_factor_method = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [userId, supportedMethod]);
+    const emailRes = await db.query('SELECT email FROM users WHERE id = $1', [userId]);
+    await SecurityAuditService.recordEvent({
+      userId, email: emailRes.rows[0]?.email, eventType: '2FA_ENABLED', severity: 'INFO',
+    }).catch(() => {});
     return { success: true, message: `Two-Factor Authentication (${supportedMethod}) enabled successfully.` };
   }
 
@@ -223,6 +227,10 @@ export class TwoFactorService {
     await LoginRateLimiter.recordSuccess(user.email, clientContext?.ipAddress);
     if (user.is_superadmin === true) throw new Error('मास्टर एडमिन के लिए 2FA अनिवार्य है; इसे निष्क्रिय नहीं किया जा सकता।');
     await db.query(`UPDATE users SET is_two_factor_enabled = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [userId]);
+    await SecurityAuditService.recordEvent({
+      userId, email: user.email, eventType: '2FA_DISABLED', severity: 'WARNING',
+      ipAddress: clientContext?.ipAddress, userAgent: clientContext?.userAgent,
+    }).catch(() => {});
     return { success: true, message: 'Two-Factor Authentication disabled.' };
   }
 }

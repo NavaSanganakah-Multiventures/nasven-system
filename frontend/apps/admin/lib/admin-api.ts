@@ -64,9 +64,10 @@ export async function adminFetch(url: string, init: RequestInit = {}): Promise<R
   const reqInit: RequestInit = { credentials: 'include', ...init, headers };
   let res = await fetch(url, reqInit);
   // Credential-checking endpoints answer 401 for a wrong password/OTP;
-  // refreshing there would turn a typo into a logout. Protected /auth/* routes
+  // refreshing there would turn a typo into a logout (and a second
+  // lockout failure). reauthenticate is one too. Protected /auth/* routes
   // (sessions, security, audit) must still refresh.
-  const isCredentialCheck = /\/(auth\/login|auth\/2fa\/verify|auth\/2fa\/resend)(\?|$)/.test(url);
+  const isCredentialCheck = /\/(auth\/login|auth\/2fa\/verify|auth\/2fa\/resend|auth\/security\/reauthenticate)(\?|$)/.test(url);
   if (res.status === 401 && typeof window !== 'undefined' && !isCredentialCheck) {
     const newToken = await refreshAdminToken();
     if (newToken) {
