@@ -110,8 +110,14 @@ jobs:
           echo "== Pulling latest main"
           git_auth pull --ff-only origin main || { echo "[ERROR] git pull failed on Oracle (non-fast-forward). Manual intervention required."; exit 1; }
           if ! command -v docker >/dev/null 2>&1; then
-            echo "== Docker not found — installing (one-time)"
-            curl -fsSL https://get.docker.com | sudo sh
+            echo "== Docker not found — installing from the Docker apt repo (explicit package list: the get.docker.com script also installs docker-model-plugin, which does not exist for EOL releases such as Ubuntu focal — apt exit 100, run 49746741089)"
+            sudo install -m 0755 -d /etc/apt/keyrings
+            curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor --yes -o /etc/apt/keyrings/docker.gpg
+            sudo chmod a+r /etc/apt/keyrings/docker.gpg
+            CODENAME="$(. /etc/os-release && echo "${VERSION_CODENAME:-}")"
+            echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $CODENAME stable" | sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
+            sudo apt-get update -qq
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
             sudo usermod -aG docker "$USER" || true
           fi
           docker --version || sudo docker --version
