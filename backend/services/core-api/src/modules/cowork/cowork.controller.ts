@@ -7,6 +7,7 @@
 import { Context } from 'hono';
 import * as agentsSvc from './cowork-agents.service';
 import * as skillsSvc from './cowork-skills.service';
+import { getMe } from './cowork-me.service';
 import { langgraphStatus } from './cowork-langgraph';
 import {
   body,
@@ -23,6 +24,26 @@ export class CoworkController {
   public static async getStatus(c: Context) {
     try {
       return ok(c, await langgraphStatus());
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  /* Signed-in identity (single login: central users row, no cowork store) */
+  public static async getMe(c: Context) {
+    try {
+      const user = c.get('user') as
+        | { userId?: string; email?: string; orgId?: string; role?: string }
+        | undefined;
+      return ok(
+        c,
+        await getMe({
+          userId: userId(c),
+          email: user?.email,
+          orgId: user?.orgId,
+          role: user?.role,
+        })
+      );
     } catch (e) {
       return fail(c, e);
     }

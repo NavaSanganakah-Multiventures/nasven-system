@@ -12,6 +12,7 @@
     "start:server": "tsx backend/services/core-api/src/server.ts",
     "test:server": "tsx backend/tests/test-universal-subscriptions-and-smtp.ts",
     "ci:check-limits": "tsx backend/scripts/ci/check-file-limits.ts",
+    "ci:check-cowork-guards": "tsx backend/scripts/ci/check-cowork-guards.ts",
     "ci:check-runtime-purity": "tsx backend/scripts/ci/check-runtime-purity.ts",
     "build:node": "tsc --noEmit",
     "build:worker": "npx wrangler deploy -c infrastructure/cloudflare/wrangler.jsonc --dry-run",

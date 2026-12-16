@@ -1,11 +1,12 @@
 @import "tailwindcss";
+@import "./cowork.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
-  One palette, two themes. Semantic tokens drive new components; the neutral
-  and amber scales are remapped so the existing slate-* / amber-* utilities on
-  older tool pages also follow the theme without a line-by-line rewrite.
+  One palette, two themes. Semantic tokens drive every cowork surface; the
+  neutral and amber scales are remapped so the few legacy slate-* / amber-*
+  utilities on older auth screens still follow the theme.
 */
 @theme inline {
   --color-background: var(--background);
@@ -48,15 +49,6 @@
   --color-emerald-400: var(--emerald-400);
   --color-emerald-500: var(--emerald-500);
   --color-emerald-950: var(--emerald-950);
-  --color-sky-300: var(--sky-300);
-  --color-sky-400: var(--sky-400);
-  --color-sky-500: var(--sky-500);
-  --color-cyan-300: var(--cyan-300);
-  --color-cyan-400: var(--cyan-400);
-  --color-purple-300: var(--purple-300);
-  --color-purple-400: var(--purple-400);
-  --color-purple-500: var(--purple-500);
-  --color-purple-950: var(--purple-950);
 }
 
 :root {
@@ -67,9 +59,26 @@
   --surface-2: #eef2f9;
   --line: #e1e7f1;
   --muted: #5b6b83;
+  --text-soft: #3f4a5c;
   --accent: #b45309;
   --accent-strong: #d97706;
-  --accent-contrast: #1a1206;
+  --accent-pressed: #93420f;
+  --accent-soft: #fdf1e5;
+  --accent-border: #ecd9c6;
+  --accent-contrast: #ffffff;
+  --hover: #eef2f9;
+  --chip-bg: #f1f5fb;
+  --ok: #2e7d4f;
+  --ok-strong: #205c39;
+  --ok-soft: #e9f4ec;
+  --ok-border: #bcd8c6;
+  --danger: #b3261e;
+  --danger-strong: #8a2019;
+  --danger-soft: #fbeae8;
+  --danger-border: #e3b3ae;
+  --shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
+  --font-sans: "Noto Sans Devanagari", "Nirmala UI", "Mangal", system-ui,
+    -apple-system, "Segoe UI", Roboto, sans-serif;
 
   /* Neutral scale inverted for light surfaces. */
   --white: #0d1526;
@@ -101,15 +110,6 @@
   --emerald-400: #047857;
   --emerald-500: #059669;
   --emerald-950: #d1fae5;
-  --sky-300: #0369a1;
-  --sky-400: #0369a1;
-  --sky-500: #0284c7;
-  --cyan-300: #0e7490;
-  --cyan-400: #0e7490;
-  --purple-300: #6d28d9;
-  --purple-400: #6d28d9;
-  --purple-500: #7c3aed;
-  --purple-950: #ede9fe;
 }
 
 .dark {
@@ -120,9 +120,24 @@
   --surface-2: #0a1020;
   --line: #1e293b;
   --muted: #94a3b8;
+  --text-soft: #cbd5e1;
   --accent: #fbbf24;
   --accent-strong: #f59e0b;
+  --accent-pressed: #fcd34d;
+  --accent-soft: rgba(251, 191, 36, 0.12);
+  --accent-border: rgba(251, 191, 36, 0.32);
   --accent-contrast: #1a1206;
+  --hover: #131c30;
+  --chip-bg: #131c30;
+  --ok: #4ade80;
+  --ok-strong: #86efac;
+  --ok-soft: rgba(74, 222, 128, 0.12);
+  --ok-border: rgba(74, 222, 128, 0.3);
+  --danger: #f87171;
+  --danger-strong: #fca5a5;
+  --danger-soft: rgba(248, 113, 113, 0.12);
+  --danger-border: rgba(248, 113, 113, 0.32);
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
 
   --white: #ffffff;
   --slate-50: #f8fafc;
@@ -153,15 +168,6 @@
   --emerald-400: #34d399;
   --emerald-500: #10b981;
   --emerald-950: #022c22;
-  --sky-300: #7dd3fc;
-  --sky-400: #38bdf8;
-  --sky-500: #0ea5e9;
-  --cyan-300: #67e8f9;
-  --cyan-400: #22d3ee;
-  --purple-300: #d8b4fe;
-  --purple-400: #c084fc;
-  --purple-500: #a855f7;
-  --purple-950: #3b0764;
 }
 
 @layer base {
@@ -171,12 +177,11 @@
   body {
     background-color: var(--background);
     background-image:
-      radial-gradient(ellipse 80% 50% at 50% -10%, color-mix(in srgb, var(--accent-strong) 12%, transparent), transparent),
-      radial-gradient(circle 400px at 85% 20%, rgba(139, 92, 246, 0.05), transparent),
-      radial-gradient(circle 500px at 15% 60%, rgba(217, 119, 6, 0.04), transparent);
+      radial-gradient(ellipse 80% 50% at 50% -10%, color-mix(in srgb, var(--accent-strong) 10%, transparent), transparent),
+      radial-gradient(circle 500px at 15% 60%, color-mix(in srgb, var(--accent) 4%, transparent), transparent);
     background-attachment: fixed;
     color: var(--foreground);
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
   }
@@ -222,57 +227,6 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--accent-strong);
-}
-
-/* Kundli SVG panel — cream chart paper, kept literal in both themes. */
-.kundli-svg-box {
-  background: #fffbeb;
-  border-radius: 12px;
-  padding: 12px;
-  display: inline-block;
-  box-shadow: 0 0 40px rgba(217, 119, 6, 0.2);
-}
-.kundli-svg-box svg {
-  display: block;
-  max-width: 100%;
-  height: auto;
-}
-
-/* Vedic card & glow utilities now read from the theme tokens. */
-.card-vedic {
-  background: color-mix(in srgb, var(--surface) 82%, transparent);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(12px);
-  border-radius: 1rem;
-  transition: border-color 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.card-vedic:hover {
-  border-color: color-mix(in srgb, var(--accent-strong) 45%, transparent);
-  box-shadow: 0 10px 30px -10px color-mix(in srgb, var(--accent-strong) 22%, transparent);
-  transform: translateY(-2px);
-}
-
-.glow-amber-sm {
-  box-shadow: 0 0 15px color-mix(in srgb, var(--accent-strong) 22%, transparent);
-}
-.glow-amber-md {
-  box-shadow: 0 0 25px color-mix(in srgb, var(--accent-strong) 32%, transparent);
-}
-
-.text-gradient-vedic {
-  background-image: linear-gradient(100deg, var(--accent), color-mix(in srgb, var(--accent) 65%, #f97316), var(--accent-strong));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-@keyframes shimmerPulse {
-  0%, 100% { opacity: 0.8; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.02); }
-}
-.animate-shimmer {
-  animation: shimmerPulse 3s infinite ease-in-out;
 }
 
 @media (prefers-reduced-motion: reduce) {

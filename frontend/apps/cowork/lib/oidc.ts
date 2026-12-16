@@ -1,6 +1,6 @@
 'use client';
 
-// OpenID Connect (OIDC) Authorization Code + PKCE client for @nasven/astrology.
+// OpenID Connect (OIDC) Authorization Code + PKCE client for NASVEN Cowork.
 // Uses WebCrypto (zero external dependencies) so every sign-in goes through
 // /api/v1/oauth/authorize -> account.nasven.com -> /auth/callback -> /oauth/token.
 

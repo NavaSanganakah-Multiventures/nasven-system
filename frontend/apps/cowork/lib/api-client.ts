@@ -1,18 +1,13 @@
-// Astrology NASA — API client with Universal SSO cookie & token synchronization.
+// NASVEN Cowork — session/credential client.
+//
+// Cowork consumes the central NASVEN SSO session: the access token lives in
+// memory only, the refresh token rides an HttpOnly .nasven.com cookie, and a
+// definitive refresh rejection is the only thing that signs anyone out. No
+// product-specific calculation API lives here — workspace calls are built in
+// the page from `getCoreApiBaseUrl()`.
 
-import type { ApiEnvelope } from './types';
-
-export function getAstroApiBaseUrl(): string {
-  if (typeof window !== 'undefined') {
-    // In browser: use relative /api/v1/astrology for Next.js rewrite (100% same-origin, zero CORS)
-    return process.env.NEXT_PUBLIC_ASTROLOGY_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1/astrology';
-  }
-  const serverOrigin =
-    process.env.NASVEN_API_ORIGIN ||
-    process.env.INTERNAL_BACKEND_URL ||
-    'http://127.0.0.1:3000';
-  return `${serverOrigin.replace(/\/+$/, '')}/api/v1/astrology`;
-}
+export const CORE_API_BASE_URL =
+  typeof window !== 'undefined' ? '/api/v1' : 'http://127.0.0.1:3000/api/v1';
 
 export function getCoreApiBaseUrl(): string {
   if (typeof window !== 'undefined') {
@@ -24,25 +19,6 @@ export function getCoreApiBaseUrl(): string {
     'http://127.0.0.1:3000';
   return `${serverOrigin.replace(/\/+$/, '')}/api/v1`;
 }
-
-/**
- * Anonymous public namespace. Logged-out visitors are routed here instead of
- * the metered product so the real /api/v1/astrology API always requires a
- * credential. The server enforces 50 calculations / 24h / IP.
- */
-export function getPublicAstroApiBaseUrl(): string {
-  if (typeof window !== 'undefined') {
-    return process.env.NEXT_PUBLIC_ASTROLOGY_PUBLIC_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1/public/astrology';
-  }
-  const serverOrigin =
-    process.env.NASVEN_API_ORIGIN ||
-    process.env.INTERNAL_BACKEND_URL ||
-    'http://127.0.0.1:3000';
-  return `${serverOrigin.replace(/\/+$/, '')}/api/v1/public/astrology`;
-}
-
-export const ASTRO_API_BASE_URL = typeof window !== 'undefined' ? '/api/v1/astrology' : 'http://127.0.0.1:3000/api/v1/astrology';
-export const CORE_API_BASE_URL = typeof window !== 'undefined' ? '/api/v1' : 'http://127.0.0.1:3000/api/v1';
 
 // Storage can throw instead of returning null (Safari private mode, some
 // in-app webviews with site data blocked). An exception inside getAccessToken
@@ -70,14 +46,18 @@ function lsRemove(key: string): void {
   }
 }
 
-// Storage keys scoped to @nasven/astrology's own OIDC tokens
+// Current keys plus the pre-extraction keys that still have to be purged from
+// browsers that used the old dashboard. The legacy strings are write-once
+// cleanup targets, never read as credentials.
+const USER_KEY = 'nasven_cowork_user';
+const LEGACY_USER_KEY = 'astrology_nasa_user';
+const LEGACY_API_KEY_KEY = 'astrology_nasa_api_key';
+const LEGACY_ACCESS_TOKEN_KEY = 'astrology_nasa_access_token';
+const LEGACY_ID_TOKEN_KEY = 'astrology_nasa_id_token';
+const LEGACY_REFRESH_TOKEN_KEY = 'astrology_nasa_refresh_token';
 const NASVEN_ACCESS_TOKEN_KEY = 'nasven_access_token';
 const NASVEN_REFRESH_TOKEN_KEY = 'nasven_refresh_token';
-const ASTRO_ACCESS_TOKEN_KEY = 'astrology_nasa_access_token';
-const ASTRO_REFRESH_TOKEN_KEY = 'astrology_nasa_refresh_token';
-const ASTRO_ID_TOKEN_KEY = 'astrology_nasa_id_token';
-const USER_KEY = 'astrology_nasa_user';
-const API_KEY_KEY = 'astrology_nasa_api_key';
+const NASVEN_ID_TOKEN_KEY = 'nasven_id_token';
 const DEVICE_ID_KEY = 'nasven_device_id';
 const OIDC_CLIENT_ID = process.env.NEXT_PUBLIC_OIDC_CLIENT_ID || 'nasven_cowork_web';
 
@@ -96,16 +76,6 @@ export function getDeviceId(): string | null {
       : `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   lsSet(DEVICE_ID_KEY, generated);
   return generated;
-}
-
-export function getCookie(name: string): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
-    return match ? decodeURIComponent(match[2]) : null;
-  } catch {
-    return null;
-  }
 }
 
 function clearLegacyCookie(name: string): void {
@@ -143,7 +113,7 @@ let noCookieLatched = false;
 // Access token lives in memory only (P2): never persisted, so script/storage
 // theft cannot read it. On reload it is re-minted from the HttpOnly refresh
 // cookie by AuthProvider's bootstrap (refreshAuthSession). Pre-migration
-// localStorage copies under either key are purged on set/clear.
+// localStorage copies under any key are purged on set/clear.
 let memoryAccessToken: string | null = null;
 
 export function bumpAuthGeneration(): void {
@@ -162,7 +132,7 @@ export const setAccessToken = (token: string | null): void => {
   // clearLegacyCookie('nasven_access_token'): JS expiry writes would
   // delete the live HttpOnly SSO cookie (same name/domain/path). The
   // server expires it on logout.
-  lsRemove(ASTRO_ACCESS_TOKEN_KEY);
+  lsRemove(LEGACY_ACCESS_TOKEN_KEY);
   lsRemove(NASVEN_ACCESS_TOKEN_KEY);
   if (token) {
     // A fresh credential supersedes any earlier no-cookie latch.
@@ -179,42 +149,22 @@ export const setAccessToken = (token: string | null): void => {
 // it itself on logout).
 export const getLegacyRefreshToken = (): string | null => {
   if (typeof window === 'undefined') return null;
-  return lsGet(ASTRO_REFRESH_TOKEN_KEY) || lsGet(NASVEN_REFRESH_TOKEN_KEY);
+  return lsGet(LEGACY_REFRESH_TOKEN_KEY) || lsGet(NASVEN_REFRESH_TOKEN_KEY);
 };
 
 export const clearLegacyRefreshToken = (): void => {
   if (typeof window === 'undefined') return;
-  lsRemove(ASTRO_REFRESH_TOKEN_KEY);
+  lsRemove(LEGACY_REFRESH_TOKEN_KEY);
   lsRemove(NASVEN_REFRESH_TOKEN_KEY);
-};
-
-export const getIdToken = (): string | null => {
-  if (typeof window === 'undefined') return null;
-  return lsGet(ASTRO_ID_TOKEN_KEY);
 };
 
 export const setIdToken = (token: string | null): void => {
   if (typeof window === 'undefined') return;
-  if (token) lsSet(ASTRO_ID_TOKEN_KEY, token);
-  else lsRemove(ASTRO_ID_TOKEN_KEY);
-};
-
-// Plaintext API keys are never persisted in localStorage/cookies (CodeQL / migration 0064).
-let inMemoryApiKey: string | null = null;
-
-export const getApiKey = (): string | null => {
-  if (typeof window === 'undefined') return null;
-  if (inMemoryApiKey) return inMemoryApiKey;
-  lsRemove(API_KEY_KEY);
-  clearLegacyCookie(API_KEY_KEY);
-  return null;
-};
-
-export const setApiKey = (key: string | null) => {
-  inMemoryApiKey = key;
-  if (typeof window === 'undefined') return;
-  lsRemove(API_KEY_KEY);
-  clearLegacyCookie(API_KEY_KEY);
+  if (token) lsSet(LEGACY_ID_TOKEN_KEY, token);
+  else {
+    lsRemove(LEGACY_ID_TOKEN_KEY);
+    lsRemove(NASVEN_ID_TOKEN_KEY);
+  }
 };
 
 export const getStoredUser = <T>(): T | null => {
@@ -231,7 +181,10 @@ export const getStoredUser = <T>(): T | null => {
 export const setStoredUser = <T>(user: T | null) => {
   if (typeof window === 'undefined') return;
   if (user) lsSet(USER_KEY, JSON.stringify(user));
-  else lsRemove(USER_KEY);
+  else {
+    lsRemove(USER_KEY);
+    lsRemove(LEGACY_USER_KEY);
+  }
 };
 
 /**
@@ -254,8 +207,8 @@ export const clearAuthStateSilent = () => {
   setAccessToken(null);
   clearLegacyRefreshToken();
   setIdToken(null);
-  if (typeof window !== 'undefined') lsRemove('nasven_id_token');
-  setApiKey(null);
+  lsRemove(LEGACY_API_KEY_KEY);
+  clearLegacyCookie(LEGACY_API_KEY_KEY);
   setStoredUser(null);
 };
 
@@ -267,10 +220,9 @@ export const clearAuthState = () => {
   const hadState =
     getAccessToken() !== null ||
     getLegacyRefreshToken() !== null ||
-    lsGet(ASTRO_ID_TOKEN_KEY) !== null ||
-    (typeof window !== 'undefined' ? lsGet('nasven_id_token') : null) !== null ||
-    getStoredUser() !== null ||
-    inMemoryApiKey !== null;
+    lsGet(LEGACY_ID_TOKEN_KEY) !== null ||
+    lsGet(NASVEN_ID_TOKEN_KEY) !== null ||
+    getStoredUser() !== null;
   clearAuthStateSilent();
   if (hadState) announceAuthChange();
 };
@@ -299,8 +251,7 @@ export function notifySessionExpired(returnTo?: string): void {
  * helpers build account-app URLs with a safe return path. The account app
  * re-validates `return_to` against its own host allowlist (https + nasven
  * domains), so a tampered value degrades to its signed-in screen, never an
- * open redirect. (Local dev note: its https-only rule means an http
- * localhost return_to is ignored there — production is unaffected.)
+ * open redirect.
  */
 function safeNextPath(next?: string | null): string | null {
   if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\') || /[\u0000-\u001F\u007F]/.test(next)) return null;
@@ -335,16 +286,10 @@ export function buildLoginUrl(returnTo?: string, reason?: string): string {
   return `/login${query ? `?${query}` : ''}`;
 }
 
-// ---------------------------------------------------------------------------
-// Request wrapper
-// ---------------------------------------------------------------------------
-export type AuthMode = 'auto' | 'api-key' | 'bearer' | 'public' | 'anonymous' | 'optional';
-
 /**
  * Bounded fetch. Without a deadline a stalled connection leaves protected
  * screens on their loading state forever (`isAuthReady` never flips), which
- * reads as a broken UI rather than a network problem. The abort surfaces as
- * the usual friendly NETWORK_ERROR envelope.
+ * reads as a broken UI rather than a network problem.
  */
 export async function fetchWithTimeout(
   input: string,
@@ -367,7 +312,7 @@ export async function fetchWithTimeout(
   }
 }
 
-/** Codes that mean "the credential is gone", never "the calculation failed". */
+/** Codes that mean "the credential is gone", never "the request failed". */
 const AUTH_ERROR_CODES = new Set([
   'INVALID_TOKEN',
   'TOKEN_EXPIRED',
@@ -383,79 +328,6 @@ const AUTH_ERROR_CODES = new Set([
   'API_KEY_REVOKED',
 ]);
 
-const SESSION_EXPIRED_MESSAGE =
-  'आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।';
-
-/** Shown when the gateway could not confirm the session — the login is intact. */
-const SESSION_UNVERIFIED_MESSAGE =
-  'सर्वर से पुष्टि नहीं हो पाई। आपका लॉगिन सुरक्षित है — कृपया पुनः प्रयास करें।';
-
-async function astroFetch(
-  path: string,
-  options: RequestInit = {},
-  authMode: AuthMode = 'auto',
-  stripCredential = false
-): Promise<Response> {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...(options.headers as Record<string, string>),
-  };
-
-  const deviceId = getDeviceId();
-  if (deviceId) {
-    headers['X-Device-Id'] = deviceId;
-    headers['X-Client-Platform'] = 'web';
-  }
-
-  // `anonymous` is the public calculation namespace (no credential, 50/day/IP).
-  // `public` keeps the product base for genuinely public product routes such as
-  // `/plans`; it must not silently send a stale token.
-  let usePublic = authMode === 'anonymous';
-
-  if (authMode === 'api-key') {
-    const key = getApiKey();
-    if (key) {
-      headers['x-api-key'] = key;
-      headers['x-nasven-source'] = 'api';
-    }
-  } else if (authMode === 'bearer') {
-    const token = getAccessToken();
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-      headers['x-nasven-source'] = 'dashboard';
-    }
-  } else if (authMode === 'auto') {
-    const token = getAccessToken();
-    const key = getApiKey();
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-      headers['x-nasven-source'] = 'dashboard';
-    } else if (key) {
-      headers['x-api-key'] = key;
-      headers['x-nasven-source'] = 'api';
-    } else {
-      // No credential → anonymous public namespace, never the metered product.
-      usePublic = true;
-    }
-  } else if (authMode === 'optional' && !stripCredential) {
-    // Product base with the bearer attached only when one exists. Used by the
-    // guest-capable consultation endpoints (create / track / checkout), whose
-    // handlers live on the product router and optionally link the booking to
-    // the signed-in user — the public namespace does not mirror them, so
-    // routing guests there 404s the whole booking flow.
-    const token = getAccessToken();
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-      headers['x-nasven-source'] = 'dashboard';
-    }
-  }
-
-  const cleanPath = path.startsWith('/') ? path : `/${path}`;
-  const baseUrl = usePublic ? getPublicAstroApiBaseUrl() : getAstroApiBaseUrl();
-  const url = `${baseUrl}${cleanPath}`;
-  return fetchWithTimeout(url, { ...options, headers });
-}
-
 let refreshPromise: Promise<string | null> | null = null;
 
 /**
@@ -463,10 +335,7 @@ let refreshPromise: Promise<string | null> | null = null;
  *
  * A failed refresh is not automatically a dead session: the gateway can be
  * unreachable, return a 502/524, answer with an HTML error page, or time out.
- * The old code wiped the stored credential on all of those, so a single blip
- * during a page load logged the person out and the guarded page immediately
- * bounced them to /login — the "login works, then the login page opens again"
- * loop. Callers may only discard the session when this is true.
+ * Callers may only discard the session when this is true.
  */
 let refreshWasRejected = false;
 
@@ -628,221 +497,4 @@ export async function refreshAuthSession(): Promise<string | null> {
   })();
 
   return refreshPromise;
-}
-
-export async function astroCall<T>(
-  path: string,
-  options: RequestInit = {},
-  authMode: AuthMode = 'auto'
-): Promise<ApiEnvelope<T>> {
-  try {
-    const credentialBefore = getAccessToken();
-    const hadCredential = Boolean(credentialBefore || getApiKey());
-    let res = await astroFetch(path, options, authMode);
-    let data = await res.json().catch(() => null);
-
-    // Step-up gate (401 REAUTH_REQUIRED): the session is valid but stale.
-    // Pass the envelope through untouched — no refresh retry, no logout —
-    // so the caller can prompt for re-authentication and retry once.
-    if (res.status === 401 && data?.error?.code === 'REAUTH_REQUIRED') {
-      return {
-        success: false,
-        error: { code: 'REAUTH_REQUIRED', message: data.error.message || SESSION_EXPIRED_MESSAGE },
-      };
-    }
-
-    if (res.status === 401 && authMode === 'api-key') {
-      const code = data?.error?.code as string | undefined;
-      if (code === 'INVALID_API_KEY' || code === 'API_KEY_REVOKED') setApiKey(null);
-      return {
-        success: false,
-        error: {
-          code: code || 'INVALID_API_KEY',
-          message: 'API Key अमान्य या निष्क्रिय है। कृपया नई कुंजी दर्ज करें।',
-        },
-      };
-    }
-
-    if (res.status === 401 && (authMode === 'auto' || authMode === 'bearer' || authMode === 'optional')) {
-      const code = data?.error?.code as string | undefined;
-      const refreshed = await refreshAuthSession();
-
-      const currentToken = getAccessToken();
-      const sameOrCleared = currentToken === null || currentToken === credentialBefore;
-      if (refreshed) {
-        res = await astroFetch(path, options, authMode);
-        data = await res.json().catch(() => null);
-      } else if (authMode === 'auto') {
-        // A stale token or key must not break a tool that works anonymously.
-        // Drop it and continue in the public namespace (50/day/IP) instead of
-        // showing the backend's "invalid or expired JWT" sentence.
-        if (code === 'INVALID_API_KEY' || code === 'API_KEY_REVOKED') setApiKey(null);
-        res = await astroFetch(path, options, 'anonymous');
-        data = await res.json().catch(() => null);
-      } else if (authMode === 'optional' && hadCredential && sameOrCleared) {
-        // A dead or unverifiable credential must not dead-end the booking; the
-        // handler treats the retried request as a guest booking.
-        if (wasRefreshRejected()) clearAuthState();
-        res = await astroFetch(path, options, 'optional', true);
-        data = await res.json().catch(() => null);
-      } else if (hadCredential && sameOrCleared) {
-        if (wasRefreshRejected()) {
-          // The refresh endpoint explicitly rejected the refresh token.
-          clearAuthState();
-          notifySessionExpired();
-        } else {
-          // We could not reach the refresh endpoint. The session is unverified,
-          // not dead — say so instead of signing the person out.
-          return {
-            success: false,
-            error: { code: 'NETWORK_ERROR', message: SESSION_UNVERIFIED_MESSAGE },
-          };
-        }
-      }
-    }
-
-    if (!res.ok) {
-      const code = data?.error?.code as string | undefined;
-
-      // Auth failures never leak the raw backend message. Protected calls also
-      // raise the central session-expired event so the layout can redirect.
-      if (res.status === 401 || (code && AUTH_ERROR_CODES.has(code))) {
-        // Bearer calls that still fail after a refresh attempt (e.g. the
-        // session was revoked between refresh and retry) must raise the same
-        // session-expired event as the definitive-reject path above, or a
-        // protected page shows an error card instead of redirecting to login.
-        if (res.status === 401 && authMode === 'bearer' && hadCredential) {
-          clearAuthState();
-          notifySessionExpired();
-        }
-        return {
-          success: false,
-          error: { code: 'AUTH_REQUIRED', message: SESSION_EXPIRED_MESSAGE },
-        };
-      }
-
-      // Permission failures arrive in English ("Access denied: Master System
-      // Superadmin privileges required."). A Hindi screen must not print that
-      // verbatim; the caller only needs to know it is not allowed.
-      if (res.status === 403) {
-        return {
-          success: false,
-          error: {
-            code: code || 'FORBIDDEN',
-            message:
-              code === 'VERIFICATION_REQUIRED' && data?.error?.message
-                ? data.error.message
-                : 'इस कार्य के लिए आपके खाते को अनुमति नहीं है।',
-          },
-        };
-      }
-
-      let msg =
-        data?.error?.message ||
-        data?.message ||
-        `HTTP Error ${res.status}: ${res.statusText}`;
-
-      if (code === 'QUOTA_EXCEEDED' || res.status === 402) {
-        msg = data?.error?.message || 'आपकी मासिक गणना सीमा समाप्त हो गई है। कृपया प्लान अपग्रेड करें।';
-      } else if (code === 'GUEST_LIMIT_REACHED' || res.status === 429) {
-        msg = data?.error?.message || 'निःशुल्क अतिथि गणना सीमा समाप्त हो गई है। कृपया लॉगिन करें।';
-      }
-
-      return {
-        success: false,
-        error: { code: code || 'REQUEST_FAILED', message: msg },
-      };
-    }
-
-    if (data && typeof data === 'object' && 'success' in data) {
-      return data as ApiEnvelope<T>;
-    }
-
-    return { success: true, data: data as T };
-  } catch (err: any) {
-    return {
-      success: false,
-      error: {
-        code: 'NETWORK_ERROR',
-        message: err?.message
-          ? `नेटवर्क त्रुटि: ${err.message}`
-          : 'नेटवर्क त्रुटि — API से सम्पर्क नहीं हो सका। कृपया पुनः प्रयास करें।',
-      },
-    };
-  }
-}
-
-/**
- * Calls the unauthenticated, cached public API namespace (`/api/v1/public`).
- * No token, no API key, no quota — safe for SSR, crawlers and logged-out users.
- */
-export async function publicCall<T>(
-  path: string,
-  options: RequestInit = {}
-): Promise<ApiEnvelope<T>> {
-  try {
-    const cleanPath = path.startsWith('/') ? path : `/${path}`;
-    const res = await fetchWithTimeout(`${getCoreApiBaseUrl()}${cleanPath}`, {
-      ...options,
-      headers: { Accept: 'application/json', ...(options.headers as Record<string, string>) },
-    });
-
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-      return {
-        success: false,
-        error: {
-          code: data?.error?.code || 'REQUEST_FAILED',
-          message: data?.error?.message || `HTTP Error ${res.status}: ${res.statusText}`,
-        },
-      };
-    }
-    if (data && typeof data === 'object' && 'success' in data) {
-      return data as ApiEnvelope<T>;
-    }
-    return { success: true, data: data as T };
-  } catch (err: any) {
-    return {
-      success: false,
-      error: {
-        code: 'NETWORK_ERROR',
-        message: err?.message
-          ? `नेटवर्क त्रुटि: ${err.message}`
-          : 'नेटवर्क त्रुटि — सार्वजनिक पंचांग से सम्पर्क नहीं हो सका।',
-      },
-    };
-  }
-}
-
-/** Raw fetch for non-JSON responses (SVG chart). */
-export async function astroFetchRaw(
-  path: string,
-  options: RequestInit = {},
-  authMode: AuthMode = 'auto'
-): Promise<Response> {
-  const credentialBefore = getAccessToken();
-  const hadCredential = Boolean(credentialBefore || getApiKey());
-  let res = await astroFetch(path, options, authMode);
-  if (res.status === 401 && (authMode === 'auto' || authMode === 'bearer' || authMode === 'optional')) {
-    const refreshed = await refreshAuthSession();
-    if (refreshed) {
-      res = await astroFetch(path, options, authMode);
-      if (res.status === 401 && authMode === 'bearer' && hadCredential) {
-        clearAuthState();
-        notifySessionExpired();
-      }
-    } else if (authMode === 'auto') {
-      res = await astroFetch(path, options, 'anonymous');
-    } else if (
-      hadCredential &&
-      (getAccessToken() === null || getAccessToken() === credentialBefore) &&
-      wasRefreshRejected()
-    ) {
-      // Only a definitive refresh rejection ends the session (see
-      // refreshAuthSession); a gateway blip must not sign anyone out.
-      clearAuthState();
-      notifySessionExpired();
-    }
-  }
-  return res;
 }

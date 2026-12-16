@@ -5,13 +5,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  buildLoginUrl,
   fetchWithTimeout,
   getAccessToken,
   getCoreApiBaseUrl,
   notifySessionExpired,
 } from '@/lib/api-client';
 import { useAuth } from '@/components/AuthProvider';
+import { AuthLoadingScreen, BrandMark, GuestLanding } from '@/components/AuthScreens';
 
 type View = 'home' | 'chat' | 'agents' | 'skills' | 'connectors' | 'schedules' | 'kb' | 'settings';
 
@@ -153,129 +153,6 @@ async function coworkCall<T>(path: string, init: RequestInit = {}, timeoutMs = 3
   return data.data as T;
 }
 
-const CSS = `
-.cw-root{display:flex;min-height:100vh;background:#f7f6f3;color:#211d18;font-family:"Nirmala UI","Noto Sans Devanagari","Mangal","Segoe UI",system-ui,sans-serif}
-.cw-sidebar{width:262px;flex:none;background:#fbfaf8;border-right:1px solid #e7e2d9;display:flex;flex-direction:column;padding:16px 12px 12px;gap:10px;position:sticky;top:0;height:100vh}
-.cw-brand{display:flex;align-items:center;gap:10px;padding:2px 8px 8px}
-.cw-brand-name{font-weight:800;letter-spacing:.1em;font-size:16px;line-height:1.1}
-.cw-brand-sub{font-size:11.5px;color:#7a7368}
-.cw-newchat{display:flex;align-items:center;gap:8px;border:none;cursor:pointer;background:#b3541e;color:#fff;font-weight:600;font-size:14.5px;padding:10px 14px;border-radius:12px;width:100%}
-.cw-newchat:hover{background:#93420f}
-.cw-nav{display:flex;flex-direction:column;gap:2px}
-.cw-navitem{display:flex;align-items:center;gap:10px;border:none;background:transparent;cursor:pointer;color:#4d463c;font-size:14.5px;font-weight:500;padding:9px 10px;border-radius:10px;text-align:left;width:100%;font-family:inherit}
-.cw-navitem:hover{background:#f1ede6}
-.cw-navitem.cw-active{background:#f8ece2;color:#93420f;font-weight:650}
-.cw-ic{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.cw-recent{flex:1;overflow-y:auto;padding-top:8px;min-height:60px}
-.cw-recent-title{font-size:11.5px;font-weight:700;letter-spacing:.06em;color:#7a7368;padding:0 10px 6px}
-.cw-recent-item{display:block;width:100%;text-align:left;border:none;background:transparent;cursor:pointer;font-size:13.5px;color:#4d463c;padding:7px 10px;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit}
-.cw-recent-item:hover{background:#f1ede6}
-.cw-recent-item.cw-active{background:#f8ece2;color:#93420f}
-.cw-foot{border-top:1px solid #e7e2d9;padding-top:10px;display:flex;flex-direction:column;gap:2px}
-.cw-conn{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#7a7368;padding:4px 10px 8px}
-.cw-dot{width:9px;height:9px;border-radius:50%;flex:none;background:#c9c2b4}
-.cw-dot-ok{background:#2e7d4f}.cw-dot-bad{background:#b3261e}
-.cw-main{flex:1;min-width:0}
-.cw-home{max-width:880px;margin:0 auto;padding:8vh 28px 40px}
-.cw-greeting{font-size:clamp(26px,3.4vw,38px);font-weight:750;margin:0 0 10px}
-.cw-greeting-sub{color:#7a7368;font-size:16px;margin:0 0 30px;max-width:660px;line-height:1.6}
-.cw-composer{background:#fff;border:1px solid #e7e2d9;border-radius:24px;box-shadow:0 10px 28px rgba(60,44,24,.10);padding:14px 16px 10px}
-.cw-composer:focus-within{border-color:#d9c3ab}
-.cw-composer textarea{width:100%;border:none;outline:none;resize:none;background:transparent;font:inherit;font-size:16px;line-height:1.55;color:#211d18;padding:2px 2px 6px}
-.cw-bar{display:flex;align-items:center;gap:8px;padding-top:4px;flex-wrap:wrap}
-.cw-toolbtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;color:#7a7368;cursor:pointer;border:1px solid #e7e2d9;background:#fff}
-.cw-toolbtn:hover{color:#93420f;border-color:#dcc7ae}
-.cw-toolbtn:focus-within{outline:2px solid #b3541e;outline-offset:2px}
-.cw-select{border:1px solid #e7e2d9;background:#fff;border-radius:999px;padding:6px 10px;font:inherit;font-size:13px;color:#4d463c;max-width:230px;cursor:pointer}
-.cw-modelchip{font-size:12.5px;color:#7a7368;border:1px solid #e7e2d9;border-radius:999px;padding:5px 11px;background:#fbfaf8}
-.cw-spacer{flex:1}
-.cw-send{width:38px;height:38px;border-radius:50%;border:none;cursor:pointer;flex:none;background:#b3541e;color:#fff;display:inline-flex;align-items:center;justify-content:center}
-.cw-send:hover{background:#93420f}
-.cw-send:disabled{opacity:.45;cursor:default}
-.cw-imgchip{display:flex;align-items:center;gap:8px;background:#f8ece2;border:1px solid #ecd9c6;border-radius:12px;padding:6px 10px;margin-bottom:8px;font-size:13px;color:#93420f;width:max-content;max-width:100%}
-.cw-imgchip img{width:34px;height:34px;object-fit:cover;border-radius:8px}
-.cw-chipx{border:none;background:transparent;font-size:17px;cursor:pointer;color:#93420f;line-height:1}
-.cw-suggests{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:26px}
-.cw-suggest{text-align:left;background:#fff;border:1px solid #e7e2d9;border-radius:16px;padding:16px 18px;cursor:pointer;font:inherit}
-.cw-suggest:hover{border-color:#dcc7ae;box-shadow:0 6px 18px rgba(60,44,24,.08)}
-.cw-suggest-t{font-weight:650;font-size:15px;margin-bottom:4px;color:#211d18}
-.cw-suggest-s{color:#7a7368;font-size:13px;line-height:1.45}
-.cw-note{margin-top:26px;background:#fff;border:1px dashed #ddcbb6;border-radius:16px;padding:14px 18px;font-size:14px;line-height:1.65;color:#5b5245}
-.cw-page{max-width:1040px;margin:0 auto;padding:34px 28px 48px}
-.cw-pagehead{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:22px}
-.cw-pagehead h2{margin:0 0 6px;font-size:26px;font-weight:750}
-.cw-pagehead p{margin:0;color:#7a7368;line-height:1.6;max-width:660px}
-.cw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(285px,100%),1fr));gap:16px}
-.cw-card{background:#fff;border:1px solid #e7e2d9;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:9px}
-.cw-cardtitle{font-weight:700;font-size:16.5px}
-.cw-carddesc{color:#7a7368;font-size:13.5px;line-height:1.6;flex:1}
-.cw-chips{display:flex;flex-wrap:wrap;gap:6px}
-.cw-chip{font-size:12px;background:#f4efe7;border:1px solid #e7e2d9;border-radius:999px;padding:3px 10px;color:#5b5245}
-.cw-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.cw-badge{font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;background:#f8ece2;color:#93420f;border:1px solid #ecd9c6}
-.cw-badge-m{background:#f4f1ec;color:#7a7368;border-color:#e7e2d9}
-.cw-accent{display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:#b3541e;color:#fff;border:none;cursor:pointer;font:inherit;font-weight:600;font-size:15px;padding:12px 22px;border-radius:11px;text-decoration:none}
-.cw-accent:hover{background:#93420f}
-.cw-ghost{background:#fff;color:#4d463c;border:1px solid #e7e2d9;cursor:pointer;font:inherit;font-weight:550;font-size:13.5px;padding:8px 14px;border-radius:11px}
-.cw-ghost:hover{border-color:#dcc7ae;color:#93420f}
-.cw-ghost-danger:hover{color:#b3261e;border-color:#e3b3ae}
-.cw-form{background:#fff;border:1px solid #e7e2d9;border-radius:16px;padding:20px;margin-bottom:20px;display:flex;flex-direction:column;gap:12px}
-.cw-form h3{margin:0 0 2px;font-size:17px}
-.cw-form label{display:flex;flex-direction:column;gap:5px;font-size:13.5px;font-weight:600;color:#4d463c}
-.cw-form input[type=text],.cw-form textarea,.cw-form select{font:inherit;font-weight:400;font-size:14.5px;border:1px solid #e7e2d9;border-radius:11px;padding:9px 12px;background:#fff;color:#211d18;outline:none;width:100%}
-.cw-form input:focus,.cw-form textarea:focus,.cw-form select:focus{border-color:#d9c3ab}
-.cw-formactions{display:flex;gap:10px;justify-content:flex-end}
-.cw-formnote{color:#7a7368;font-size:12.5px;line-height:1.6;margin:0}
-.cw-checkrow{display:flex;flex-wrap:wrap;gap:8px}
-.cw-checkpill{display:inline-flex;align-items:center;gap:7px;border:1px solid #e7e2d9;border-radius:999px;padding:7px 13px;font-size:13.5px;cursor:pointer;background:#fff;font-weight:400}
-.cw-checkpill input{accent-color:#b3541e}
-.cw-switch{position:relative;width:44px;height:24px;flex:none;cursor:pointer;display:inline-block}
-.cw-switch input{opacity:0;width:0;height:0}
-.cw-slider{position:absolute;inset:0;background:#d8d1c4;border-radius:999px;transition:.2s}
-.cw-slider:before{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:3px;left:3px;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
-.cw-switch input:checked + .cw-slider{background:#2e7d4f}
-.cw-switch input:checked + .cw-slider:before{transform:translateX(20px)}
-.cw-chatwrap{max-width:860px;margin:0 auto;padding:22px 24px 18px;display:flex;flex-direction:column;min-height:100vh}
-.cw-chathead{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding-bottom:14px;border-bottom:1px solid #e7e2d9}
-.cw-chattitle{font-size:19px;font-weight:700}
-.cw-chatsub{color:#7a7368;font-size:13px;margin-top:2px}
-.cw-enginechip{font-size:12px;color:#93420f;background:#f8ece2;border:1px solid #ecd9c6;border-radius:999px;padding:5px 11px;white-space:nowrap}
-.cw-messages{flex:1;padding:20px 2px;display:flex;flex-direction:column;gap:14px}
-.cw-msgrow{display:flex;gap:10px;max-width:88%}
-.cw-msgrow-user{align-self:flex-end;flex-direction:row-reverse}
-.cw-avatar{width:30px;height:30px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;background:#f8ece2;color:#93420f;border:1px solid #ecd9c6;margin-top:2px}
-.cw-msgrow-user .cw-avatar{background:#efe9df;color:#6b6152;border-color:#e7e2d9}
-.cw-bubble{background:#fff;border:1px solid #e7e2d9;border-radius:16px;padding:11px 15px;line-height:1.65;white-space:pre-wrap;word-break:break-word;font-size:15px}
-.cw-msgrow-user .cw-bubble{background:#b3541e;border-color:#b3541e;color:#fff}
-.cw-bubble img{max-width:260px;border-radius:10px;display:block;margin-bottom:8px}
-.cw-msgname{font-size:11.5px;color:#7a7368;margin:0 2px 3px}
-.cw-msgrow-user-name{text-align:right}
-.cw-typing{color:#7a7368;font-style:italic}
-.cw-list{display:flex;flex-direction:column;gap:12px}
-.cw-listcard{background:#fff;border:1px solid #e7e2d9;border-radius:16px;padding:16px 18px}
-.cw-empty{color:#7a7368;font-size:14px;background:#fff;border:1px dashed #e7e2d9;border-radius:16px;padding:18px;text-align:center}
-.cw-twocol{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
-.cw-kv{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid #e7e2d9;font-size:14px}
-.cw-kv span{color:#7a7368}.cw-kv strong{text-align:right;font-weight:600}
-.cw-banner{margin:14px 28px 0;border-radius:12px;padding:11px 16px;font-size:14px;line-height:1.55}
-.cw-banner-err{background:#fbeae8;border:1px solid #e3b3ae;color:#8a2019}
-.cw-banner-ok{background:#e9f4ec;border:1px solid #bcd8c6;color:#205c39}
-.cw-sep{border:none;border-top:1px solid #e7e2d9;margin:4px 0;width:100%}
-.cw-doc{border-top:1px solid #e7e2d9;padding:10px 0 2px;margin-top:10px}
-.cw-doctitle{font-weight:650;font-size:13.5px}
-.cw-docbody{color:#7a7368;font-size:13px;line-height:1.6;white-space:pre-wrap;margin-top:3px;max-height:120px;overflow:hidden}
-@media (max-width:920px){.cw-twocol{grid-template-columns:1fr}}
-@media (max-width:760px){
-  .cw-sidebar{width:74px;padding:14px 9px 10px}
-  .cw-brandtxt,.cw-navlabel,.cw-recent,.cw-conntext{display:none}
-  .cw-navitem{justify-content:center;padding:10px 6px}
-  .cw-newchat{justify-content:center;padding:10px 6px}
-  .cw-home{padding:5vh 16px 32px}
-  .cw-page{padding:22px 14px 36px}
-  .cw-pagehead{flex-direction:column}
-  .cw-modelchip{display:none}
-}
-`;
 
 /** SSE client for the cowork stream endpoint; onDelta per text chunk. */
 async function streamSend(
@@ -376,7 +253,7 @@ const CONNECTORS = [
 ];
 
 export default function CoworkPage() {
-  const { isLoggedIn, isAuthReady, isAuthChecking } = useAuth();
+  const { user, isLoggedIn, isAuthReady, isAuthChecking, isLoggingOut, logout } = useAuth();
   const authSettled = isAuthReady && !isAuthChecking;
 
   const [view, setView] = useState<View>('home');
@@ -462,8 +339,7 @@ export default function CoworkPage() {
     } catch (e) {
       showError(e);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [showError]);
 
   useEffect(() => {
     if (authSettled && isLoggedIn) {
@@ -488,7 +364,6 @@ export default function CoworkPage() {
     if (view === 'settings' && isLoggedIn) {
       void loadUsage();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, isLoggedIn]);
 
   // Zoho OAuth callback lands here with ?cowork=connected
@@ -632,9 +507,11 @@ export default function CoworkPage() {
     }
   }
 
-  function startWithPrompt(agentNamePart: string, prompt: string) {
-    const agent = agents.find((a) => a.name.includes(agentNamePart)) ?? null;
-    setHomeAgentId(agent?.id ?? homeAgentId);
+  function startWithPrompt(prompt: string, agentNamePart?: string) {
+    const agent = agentNamePart
+      ? (agents.find((a) => a.name.includes(agentNamePart)) ?? null)
+      : null;
+    if (agent) setHomeAgentId(agent.id);
     void (async () => {
       try {
         await createConversation(agent?.id ?? null);
@@ -933,61 +810,49 @@ export default function CoworkPage() {
   }
 
   const connOk = status?.configured && status?.reachable;
+  const displayName = user?.name?.trim() || 'नास्वेन उपयोगकर्ता';
+  const userInitials = displayName
+    .split(/\s+/)
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join('');
 
   if (!authSettled) {
-    return (
-      <div className="cw-root">
-        <style>{CSS}</style>
-        <div className="cw-home">
-          <p>लोड हो रहा है…</p>
-        </div>
-      </div>
-    );
+    return <AuthLoadingScreen />;
   }
 
   if (!isLoggedIn) {
-    return (
-      <div className="cw-root">
-        <style>{CSS}</style>
-        <div className="cw-home">
-          <h1 className="cw-greeting">नास्वेन कोवर्क</h1>
-          <p className="cw-greeting-sub">
-            कार्यशाला देखने के लिए लॉगिन आवश्यक है — वही एक नास्वेन खाता सभी उत्पादों में चलता है।
-          </p>
-          <a className="cw-accent" href={buildLoginUrl('/')} style={{ textDecoration: 'none' }}>
-            लॉगिन करें
-          </a>
-        </div>
-      </div>
-    );
+    return <GuestLanding />;
   }
 
   return (
     <div className="cw-root">
-      <style>{CSS}</style>
-
-      <aside className="cw-sidebar">
+      <aside className="cw-sidebar" aria-label="वर्कस्पेस नेविगेशन">
         <div className="cw-brand">
-          <svg className="cw-ic" viewBox="0 0 32 32" aria-hidden="true" style={{ width: 34, height: 34 }}>
-            <circle cx="16" cy="16" r="6.5" fill="#b3541e" stroke="none" />
-            <circle cx="16" cy="16" r="11.5" fill="none" stroke="#b3541e" strokeWidth="2" strokeDasharray="4 5" />
-          </svg>
+          <BrandMark />
           <div className="cw-brandtxt">
             <div className="cw-brand-name">नास्वेन</div>
             <div className="cw-brand-sub">कोवर्क वर्कस्पेस</div>
           </div>
         </div>
 
-        <button className="cw-newchat" aria-label="नवीन वार्तालाप" onClick={() => void handleNewChat()}>
+        <button
+          type="button"
+          className="cw-newchat"
+          aria-label="नवीन वार्तालाप"
+          onClick={() => void handleNewChat()}
+        >
           <Icon d="M12 5v14M5 12h14" />
           <span className="cw-navlabel">नवीन वार्तालाप</span>
         </button>
 
-        <nav className="cw-nav">
+        <nav className="cw-nav" aria-label="मुख्य मेनू">
           {NAV.map((n) => (
             <button
+              type="button"
               key={n.view}
               aria-label={n.label}
+              aria-current={view === n.view ? 'page' : undefined}
               className={`cw-navitem ${view === n.view ? 'cw-active' : ''}`}
               onClick={() => setView(n.view)}
             >
@@ -1000,12 +865,16 @@ export default function CoworkPage() {
         <div className="cw-recent">
           <div className="cw-recent-title cw-navlabel">पूर्व वार्तालाप</div>
           {conversations.length === 0 ? (
-            <div style={{ fontSize: 12.5, color: '#7a7368', padding: '0 10px' }}>अभी कोई वार्तालाप नहीं</div>
+            <div className="cw-mutedtext" style={{ padding: '0 10px' }}>
+              अभी कोई वार्तालाप नहीं
+            </div>
           ) : (
             conversations.slice(0, 14).map((cv) => (
               <button
+                type="button"
                 key={cv.id}
                 className={`cw-recent-item ${cv.id === currentConvId ? 'cw-active' : ''}`}
+                aria-current={cv.id === currentConvId ? 'true' : undefined}
                 onClick={() => void openConversation(cv.id)}
               >
                 {cv.title}
@@ -1016,25 +885,61 @@ export default function CoworkPage() {
 
         <div className="cw-foot">
           <div className="cw-conn">
-            <span className={`cw-dot ${status ? (connOk ? 'cw-dot-ok' : 'cw-dot-bad') : ''}`} />
+            <span
+              className={`cw-dot ${status ? (connOk ? 'cw-dot-ok' : 'cw-dot-bad') : ''}`}
+              aria-hidden="true"
+            />
             <span className="cw-conntext">
               {status ? (connOk ? 'लैंगग्राफ़ सेवा चालू है' : 'लैंगग्राफ़ सेवा नहीं मिली') : 'सेवा-स्थिति देख रहे हैं…'}
             </span>
           </div>
           <button
+            type="button"
             aria-label="विन्यास"
+            aria-current={view === 'settings' ? 'page' : undefined}
             className={`cw-navitem ${view === 'settings' ? 'cw-active' : ''}`}
             onClick={() => setView('settings')}
           >
             <Icon d="M12 12h.01 M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.2 5.2l2.1 2.1 M16.7 16.7l2.1 2.1 M18.8 5.2l-2.1 2.1 M7.3 16.7l-2.1 2.1" />
             <span className="cw-navlabel">विन्यास</span>
           </button>
+          <div className="cw-usercard">
+            <span className="cw-useravatar" aria-hidden="true">
+              {userInitials || 'न'}
+            </span>
+            <div className="cw-userinfo">
+              <div className="cw-username">{displayName}</div>
+              <div className="cw-useremail">{user?.email || 'साइन-इन'}</div>
+            </div>
+            <button
+              type="button"
+              className="cw-logout"
+              aria-label="लॉगआउट करें"
+              title="लॉगआउट करें"
+              disabled={isLoggingOut}
+              onClick={logout}
+            >
+              {isLoggingOut ? (
+                <span className="cw-spinner cw-spinner-sm" aria-hidden="true" />
+              ) : (
+                <Icon d="M15 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H15 M10 12h10 M17 8.5 20.5 12 17 15.5" />
+              )}
+            </button>
+          </div>
         </div>
       </aside>
 
-      <main className="cw-main">
-        {errorText ? <div className="cw-banner cw-banner-err">{errorText}</div> : null}
-        {notice ? <div className="cw-banner cw-banner-ok">{notice}</div> : null}
+      <main id="main-content" className="cw-main" tabIndex={-1}>
+        {errorText ? (
+          <div className="cw-banner cw-banner-err" role="alert">
+            {errorText}
+          </div>
+        ) : null}
+        {notice ? (
+          <div className="cw-banner cw-banner-ok" role="status">
+            {notice}
+          </div>
+        ) : null}
 
         {view === 'home' && (
           <div className="cw-home">
@@ -1050,13 +955,20 @@ export default function CoworkPage() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={homeImg.preview} alt="" />
                   <span>{homeImg.name}</span>
-                  <button className="cw-chipx" onClick={() => setHomeImg(null)} title="छवि हटाइए">
+                  <button
+                    type="button"
+                    className="cw-chipx"
+                    onClick={() => setHomeImg(null)}
+                    aria-label="छवि हटाइए"
+                    title="छवि हटाइए"
+                  >
                     ×
                   </button>
                 </div>
               ) : null}
               <textarea
                 rows={2}
+                aria-label="कार्य का निर्देश"
                 placeholder="कौन सा कार्य करवाना है? लिखिए या छवि लगाइए…"
                 value={homeText}
                 onChange={(e) => setHomeText(e.target.value)}
@@ -1083,9 +995,9 @@ export default function CoworkPage() {
                 </label>
                 <select
                   className="cw-select"
+                  aria-label="सहायक चुनिए"
                   value={homeAgentId}
                   onChange={(e) => setHomeAgentId(e.target.value)}
-                  title="सहायक चुनिए"
                 >
                   {agents.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -1095,7 +1007,14 @@ export default function CoworkPage() {
                 </select>
                 <span className="cw-modelchip">जेमिनी 3.5 फ़्लैश लाइट</span>
                 <span className="cw-spacer" />
-                <button className="cw-send" disabled={sending} onClick={() => void sendFrom('home')} title="भेजिए">
+                <button
+                  type="button"
+                  className="cw-send"
+                  disabled={sending}
+                  onClick={() => void sendFrom('home')}
+                  aria-label="भेजिए"
+                  title="भेजिए"
+                >
                   <Icon d="M12 19V5 M6 11l6-6 6 6" />
                 </button>
               </div>
@@ -1103,31 +1022,34 @@ export default function CoworkPage() {
 
             <div className="cw-suggests">
               <button
+                type="button"
                 className="cw-suggest"
                 onClick={() =>
                   startWithPrompt(
-                    'विश्लेषक',
-                    'मेरी कुंडली का विश्लेषण करो — जन्म तिथि, समय और स्थान मैं देता हूँ, पहले पूछो क्या चाहिए।'
+                    'इस दस्तावेज़ का मुख्य सारांश और कार्य-सूची बनाइए — पहले बताइए कि कौन-सी जानकारी चाहिए।'
                   )
                 }
               >
-                <div className="cw-suggest-t">कुंडली विश्लेषण</div>
-                <div className="cw-suggest-s">ज्योतिष विश्लेषक सहायक के साथ आरंभ करें</div>
+                <div className="cw-suggest-t">दस्तावेज़ सारांश</div>
+                <div className="cw-suggest-s">लंबे पाठ से मुख्य बिंदु और अगले कदम निकालिए</div>
               </button>
               <button
-                className="cw-suggest"
-                onClick={() =>
-                  startWithPrompt('गणना', 'आज का पंचांग और ग्रह स्थिति बताओ — तिथि, नक्षत्र, शुभ मुहूर्त।')
-                }
-              >
-                <div className="cw-suggest-t">आज का पंचांग-ग्रह स्थिति</div>
-                <div className="cw-suggest-s">दिन की स्थिति एक झलक में</div>
-              </button>
-              <button
+                type="button"
                 className="cw-suggest"
                 onClick={() =>
                   startWithPrompt(
-                    'सामान्य',
+                    'एक व्यावसायिक ईमेल ड्राफ़्ट बनाइए — मैं प्राप्तकर्ता और मुख्य संदेश देता हूँ।'
+                  )
+                }
+              >
+                <div className="cw-suggest-t">ईमेल ड्राफ़्ट</div>
+                <div className="cw-suggest-s">शिष्टाचारी ईमेल कुछ ही पंक्तियों में तैयार</div>
+              </button>
+              <button
+                type="button"
+                className="cw-suggest"
+                onClick={() =>
+                  startWithPrompt(
                     'एक छोटी सी व्यावसायिक प्रतिवेदन का सारांश बनाओ — मैं आँकड़े देता हूँ।'
                   )
                 }
@@ -1138,10 +1060,9 @@ export default function CoworkPage() {
             </div>
 
             <div className="cw-note">
-              <strong>अभी की स्थिति:</strong> वार्ता असल में कोर-एपीआई → लैंगग्राफ़ से जुड़ी है (छवि सहित)। ज्योतिष
-              सहायकों के साथ स्किल इंजन जुड़ गया है — सहायक अब आपकी स्किल संचिकाएँ स्वयं पढ़ता है। बाह्य संयोजनों की
-              असली कड़ियाँ (ज़ोहो बुक्स पहले) और नियत कार्यों का स्वतः चालन अगले चरणों में जुड़ेंगे; सिंगल लॉगिन
-              कोर-एपीआई से ही आता है।
+              <strong>अभी की स्थिति:</strong> वार्ता कोर-एपीआई → लैंगग्राफ़ से जुड़ी है (छवि सहित)। कौशल-युक्त सहायक
+              आपकी कौशल संचिकाएँ स्वयं पढ़ता है। बाह्य संयोजनों की असली कड़ियाँ (ज़ोहो बुक्स पहले) और नियत कार्यों का
+              स्वतः चालन अगले चरणों में जुड़ेंगे; सिंगल लॉगिन कोर-एपीआई से ही आता है।
             </div>
           </div>
         )}
@@ -1160,10 +1081,10 @@ export default function CoworkPage() {
               </span>
             </div>
 
-            <div className="cw-messages" ref={messagesRef}>
+            <div className="cw-messages" ref={messagesRef} aria-live="polite">
               {messages.length === 0 ? (
                 <div className="cw-empty">
-                  इस सहायक को अपना पहला कार्य लिखिए — जैसे &ldquo;मेरी कुंडली बनानी है, क्या-क्या चाहिए पूछो।&rdquo;
+                  इस सहायक को अपना पहला कार्य लिखिए — जैसे &ldquo;इस दस्तावेज़ का सारांश बनाइए।&rdquo;
                 </div>
               ) : (
                 messages.map((m, i) => {
@@ -1213,13 +1134,20 @@ export default function CoworkPage() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={chatImg.preview} alt="" />
                   <span>{chatImg.name}</span>
-                  <button className="cw-chipx" onClick={() => setChatImg(null)} title="छवि हटाइए">
+                  <button
+                    type="button"
+                    className="cw-chipx"
+                    onClick={() => setChatImg(null)}
+                    aria-label="छवि हटाइए"
+                    title="छवि हटाइए"
+                  >
                     ×
                   </button>
                 </div>
               ) : null}
               <textarea
                 rows={2}
+                aria-label="सहायक को संदेश"
                 placeholder="सहायक को लिखिए… (Enter = भेजिए)"
                 value={chatText}
                 onChange={(e) => setChatText(e.target.value)}
@@ -1246,7 +1174,14 @@ export default function CoworkPage() {
                 </label>
                 <span className="cw-modelchip">जेमिनी 3.5 फ़्लैश लाइट</span>
                 <span className="cw-spacer" />
-                <button className="cw-send" disabled={sending} onClick={() => void sendFrom('chat')} title="भेजिए">
+                <button
+                  type="button"
+                  className="cw-send"
+                  disabled={sending}
+                  onClick={() => void sendFrom('chat')}
+                  aria-label="भेजिए"
+                  title="भेजिए"
+                >
                   <Icon d="M12 19V5 M6 11l6-6 6 6" />
                 </button>
               </div>
@@ -1264,7 +1199,7 @@ export default function CoworkPage() {
                   सकते हैं।
                 </p>
               </div>
-              <button className="cw-accent" onClick={() => setAgentFormOpen(true)}>
+              <button type="button" className="cw-accent" onClick={() => setAgentFormOpen(true)}>
                 + नवीन सहायक
               </button>
             </div>
@@ -1274,18 +1209,23 @@ export default function CoworkPage() {
                 <h3>नवीन सहायक बनाइए</h3>
                 <label>
                   सहायक का नाम
-                  <input type="text" placeholder="जैसे पंचांग दैनिक" value={agName} onChange={(e) => setAgName(e.target.value)} />
+                  <input
+                    type="text"
+                    placeholder="जैसे दैनिक प्रतिवेदन सहायक"
+                    value={agName}
+                    onChange={(e) => setAgName(e.target.value)}
+                  />
                 </label>
                 <label>
                   यह सहायक क्या कार्य करेगा? (सीधे शब्दों में लिखिए)
                   <textarea
                     rows={2}
-                    placeholder="जैसे हर रोज़ प्रातः आज का पंचांग और ग्रह स्थिति हिंदी में बनाओ"
+                    placeholder="जैसे हर सोमवार साप्ताहिक बिक्री प्रतिवेदन का सारांश हिंदी में बनाओ"
                     value={agDesc}
                     onChange={(e) => setAgDesc(e.target.value)}
                   />
                 </label>
-                <div style={{ fontSize: 13.5, fontWeight: 600, color: '#4d463c' }}>कौशल जोड़िए</div>
+                <div className="cw-formlabel">कौशल जोड़िए</div>
                 <div className="cw-checkrow">
                   {skills.map((s) => (
                     <label key={s.id} className="cw-checkpill">
@@ -1305,10 +1245,10 @@ export default function CoworkPage() {
                   ))}
                 </div>
                 <div className="cw-formactions">
-                  <button className="cw-ghost" onClick={() => setAgentFormOpen(false)}>
+                  <button type="button" className="cw-ghost" onClick={() => setAgentFormOpen(false)}>
                     रद्द करें
                   </button>
-                  <button className="cw-accent" onClick={() => void handleCreateAgent()}>
+                  <button type="button" className="cw-accent" onClick={() => void handleCreateAgent()}>
                     सहायक बनाइए
                   </button>
                 </div>
@@ -1322,7 +1262,7 @@ export default function CoworkPage() {
             <div className="cw-grid">
               {agents.map((a) => (
                 <div key={a.id} className="cw-card">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                  <div className="cw-between">
                     <div className="cw-cardtitle">{a.name}</div>
                     <span className="cw-badge cw-badge-m">{a.graph_id === 'skill_agent' ? 'कौशल युक्त' : 'सामान्य'}</span>
                   </div>
@@ -1396,17 +1336,16 @@ export default function CoworkPage() {
                   />
                 </label>
                 <div className="cw-formactions">
-                  <button className="cw-ghost" onClick={() => setSkillFormOpen(false)}>
+                  <button type="button" className="cw-ghost" onClick={() => setSkillFormOpen(false)}>
                     रद्द करें
                   </button>
-                  <button className="cw-accent" onClick={() => void handleCreateSkill()}>
+                  <button type="button" className="cw-accent" onClick={() => void handleCreateSkill()}>
                     सुरक्षित करें
                   </button>
                 </div>
                 <p className="cw-formnote">
                   यहाँ बनी कौशल कोर-एपीआई में सुरक्षित होती है और आपके ही सहायकों के रन में उनके निर्देश शामिल
-                  किए जाते हैं — दूसरे उपयोगकर्ताओं की कौशलें कभी नहीं मिलतीं। सेवा में चलने वाली सिस्टम कौशलें
-                  ज्योतिष वाली दो हैं।
+                  किए जाते हैं — दूसरे उपयोगकर्ताओं की कौशलें कभी नहीं मिलतीं।
                 </p>
               </div>
             ) : null}
@@ -1414,7 +1353,7 @@ export default function CoworkPage() {
             <div className="cw-grid">
               {skills.map((s) => (
                 <div key={s.id} className="cw-card">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                  <div className="cw-between">
                     <div className="cw-cardtitle">{s.name}</div>
                     <span className="cw-badge">
                       {s.source === 'system' ? 'सिस्टम' : s.source === 'library' ? 'पुस्तकालय' : 'मेरी'}
@@ -1428,15 +1367,20 @@ export default function CoworkPage() {
                     <label className="cw-switch" title="इस कौशल को चालू/बंद करें">
                       <input
                         type="checkbox"
+                        aria-label={`${s.name} कौशल ${s.enabled ? 'बंद करें' : 'चालू करें'}`}
                         checked={s.enabled}
                         onChange={(e) => void handleToggleSkill(s, e.target.checked)}
                       />
                       <span className="cw-slider" />
                     </label>
-                    <span style={{ fontSize: 13, color: '#7a7368' }}>{s.enabled ? 'चालू है' : 'बंद है'}</span>
+                    <span className="cw-status">{s.enabled ? 'चालू है' : 'बंद है'}</span>
                     <span className="cw-spacer" />
                     {s.source === 'ui' ? (
-                      <button className="cw-ghost cw-ghost-danger" onClick={() => void handleDeleteSkill(s.id)}>
+                      <button
+                        type="button"
+                        className="cw-ghost cw-ghost-danger"
+                        onClick={() => void handleDeleteSkill(s.id)}
+                      >
                         हटाइए
                       </button>
                     ) : null}
@@ -1444,9 +1388,9 @@ export default function CoworkPage() {
                 </div>
               ))}
             </div>
-            <p style={{ color: '#7a7368', fontSize: 13.5, lineHeight: 1.65, marginTop: 20, maxWidth: 760 }}>
-              आपकी अपनी कौशलें: <strong>समग्र ज्योतिष विश्लेषण पद्धति</strong> और <strong>ज्योतिष गणना इंजन</strong>{' '}
-              (सिस्टम कौशल के रूप में कोर-एपीआई में पंजीकृत; पूरी संचिकाएँ लैंगग्राफ़ सेवा में हैं)।
+            <p className="cw-footnote">
+              सिस्टम और पुस्तकालय की साझा कौशलें सबको उपलब्ध रहती हैं; आपकी बनाई कौशलें केवल आपके ही सहायकों के रन में
+              लगती हैं।
             </p>
           </div>
         )}
@@ -1462,18 +1406,16 @@ export default function CoworkPage() {
                 </p>
               </div>
             </div>
-            <div className="cw-card" style={{ marginBottom: 16 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className="cw-badge cw-badge-m" style={{ fontSize: 14, padding: '7px 11px' }}>
-                  ज़ो
-                </span>
+            <div className="cw-card cw-mb-16">
+              <div className="cw-between-center">
+                <span className="cw-badge cw-badge-m cw-connectorbadge">ज़ो</span>
                 <span className="cw-chip">
                   {zohoConn?.connected ? 'जुड़ा हुआ' : zohoConn?.configured ? 'कनेक्ट उपलब्ध' : 'सेट नहीं'}
                 </span>
               </div>
               <div className="cw-cardtitle">ज़ोहो बुक्स</div>
-              <p className="cw-carddesc" style={{ margin: 0 }}>
-                सहायक इनवॉयस और हिसाब पढ़ सकेगा। एन8एन ब्रिज इसी से जुड़ेगा — कोर-एपीआई के ज़रिए, कोई अलग लॉगिन नहीं।
+              <p className="cw-carddesc">
+                सहायक इनवॉयस और हिसाब पढ़ सकेगा। कनेक्शन कोर-एपीआई के ज़रिए होगा — कोई अलग लॉगिन नहीं।
               </p>
               {!zohoConn?.configured ? (
                 <p className="cw-formnote">
@@ -1488,34 +1430,14 @@ export default function CoworkPage() {
                 </div>
               ) : (
                 <>
-                  <label
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 5,
-                      fontSize: 13.5,
-                      fontWeight: 600,
-                      color: '#4d463c',
-                    }}
-                  >
+                  <label className="cw-field">
                     संगठन आईडी (organization_id)
                     <input
                       type="text"
+                      className="cw-input"
                       placeholder="जैसे 123456789"
                       value={zohoOrg}
                       onChange={(e) => setZohoOrg(e.target.value)}
-                      style={{
-                        font: 'inherit',
-                        fontWeight: 400,
-                        fontSize: 14.5,
-                        border: '1px solid #e7e2d9',
-                        borderRadius: 11,
-                        padding: '9px 12px',
-                        background: '#fff',
-                        color: '#211d18',
-                        outline: 'none',
-                        width: '100%',
-                      }}
                     />
                   </label>
                   <div className="cw-actions">
@@ -1529,10 +1451,7 @@ export default function CoworkPage() {
                   {zohoInvoices.length ? (
                     <div>
                       {zohoInvoices.map((inv) => (
-                        <div
-                          key={inv.id}
-                          style={{ borderTop: '1px solid #e7e2d9', padding: '8px 0', fontSize: 13.5 }}
-                        >
+                        <div key={inv.id} className="cw-row">
                           <strong>{inv.number || inv.id}</strong> — {inv.customer} · कुल {inv.total} · शेष{' '}
                           {inv.balance} · {inv.status} · {inv.date}
                         </div>
@@ -1546,16 +1465,12 @@ export default function CoworkPage() {
             <div className="cw-grid">
               {CONNECTORS.map((cn) => (
                 <div key={cn.name} className="cw-card">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span className="cw-badge cw-badge-m" style={{ fontSize: 14, padding: '7px 11px' }}>
-                      {cn.badge}
-                    </span>
+                  <div className="cw-between-center">
+                    <span className="cw-badge cw-badge-m cw-connectorbadge">{cn.badge}</span>
                     <span className="cw-chip">{cn.phase}</span>
                   </div>
                   <div className="cw-cardtitle">{cn.name}</div>
-                  <p className="cw-carddesc" style={{ margin: 0 }}>
-                    {cn.desc}
-                  </p>
+                  <p className="cw-carddesc">{cn.desc}</p>
                   <div className="cw-actions">
                     <button
                       className="cw-ghost"
@@ -1580,8 +1495,8 @@ export default function CoworkPage() {
               <div>
                 <h2>नियत कार्य</h2>
                 <p>
-                  कार्य तय कर दीजिए — सहायक स्वयं चलेगा, जैसे हर सुबह पंचांग। (स्वतः चालन का डेमन अगले चरण में
-                  कोर-एपीआई से जुड़ेगा; अभी &ldquo;अभी चलाइए&rdquo; से कार्य असल में चलता है।)
+                  कार्य तय कर दीजिए — सहायक स्वयं चलेगा, जैसे हर सोमवार प्रतिवेदन सारांश। (स्वतः चालन का डेमन अगले
+                  चरण में कोर-एपीआई से जुड़ेगा; अभी &ldquo;अभी चलाइए&rdquo; से कार्य असल में चलता है।)
                 </p>
               </div>
             </div>
@@ -1589,13 +1504,18 @@ export default function CoworkPage() {
               <h3>नवीन नियत कार्य</h3>
               <label>
                 कार्य का नाम
-                <input type="text" placeholder="जैसे सुबह का पंचांग" value={scName} onChange={(e) => setScName(e.target.value)} />
+                <input
+                  type="text"
+                  placeholder="जैसे साप्ताहिक बिक्री सारांश"
+                  value={scName}
+                  onChange={(e) => setScName(e.target.value)}
+                />
               </label>
               <label>
                 सहायक को क्या करना है?
                 <textarea
                   rows={2}
-                  placeholder="जैसे आज की तिथि, नक्षत्र और शुभ मुहूर्त हिंदी में बताओ"
+                  placeholder="जैसे पिछले सप्ताह की बिक्री के आँकड़ों का संक्षिप्त सारांश हिंदी में बनाओ"
                   value={scPrompt}
                   onChange={(e) => setScPrompt(e.target.value)}
                 />
@@ -1605,49 +1525,54 @@ export default function CoworkPage() {
                 <input type="text" placeholder="0 9 * * *" value={scCron} onChange={(e) => setScCron(e.target.value)} />
               </label>
               <div className="cw-formactions">
-                <button className="cw-accent" onClick={() => void handleCreateSchedule()}>
+                <button type="button" className="cw-accent" onClick={() => void handleCreateSchedule()}>
                   नियत कार्य जोड़िए
                 </button>
               </div>
             </div>
 
             {schedules.length === 0 ? (
-              <div className="cw-empty">अभी कोई नियत कार्य नहीं है। ऊपर से पहला जोड़िए — जैसे रोज़ सुबह पंचांग।</div>
+              <div className="cw-empty">
+                अभी कोई नियत कार्य नहीं है। ऊपर से पहला जोड़िए — जैसे रोज़ सुबह का प्रतिवेदन सारांश।
+              </div>
             ) : (
               <div className="cw-list">
                 {schedules.map((s) => (
                   <div key={s.id} className="cw-listcard">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+                    <div className="cw-between">
                       <div>
-                        <div className="cw-cardtitle" style={{ fontSize: 15.5 }}>
-                          {s.name}
-                        </div>
-                        <div style={{ color: '#7a7368', fontSize: 13, marginTop: 3, lineHeight: 1.55 }}>
+                        <div className="cw-cardtitle cw-listtitle">{s.name}</div>
+                        <div className="cw-subtext">
                           {s.prompt}
                           <br />
-                          <span className="cw-chip" style={{ marginTop: 6, display: 'inline-block' }}>
+                          <span className="cw-chip cw-chipin">
                             cron: {s.cron_expr}
                           </span>{' '}
                           {s.last_run_at ? (
-                            <span className="cw-chip" style={{ marginTop: 6, display: 'inline-block' }}>
+                            <span className="cw-chip cw-chipin">
                               अंतिम चालन: {new Date(s.last_run_at).toLocaleString('hi-IN')}
                             </span>
                           ) : null}
                         </div>
                       </div>
-                      <div className="cw-actions" style={{ flex: 'none' }}>
+                      <div className="cw-actions cw-actions-nowrap">
                         <label className="cw-switch" title="चालू/बंद करें">
                           <input
                             type="checkbox"
+                            aria-label={`${s.name} नियत कार्य ${s.enabled ? 'बंद करें' : 'चालू करें'}`}
                             checked={s.enabled}
                             onChange={(e) => void handleToggleSchedule(s, e.target.checked)}
                           />
                           <span className="cw-slider" />
                         </label>
-                        <button className="cw-accent" onClick={() => void handleRunSchedule(s.id)}>
+                        <button type="button" className="cw-accent" onClick={() => void handleRunSchedule(s.id)}>
                           अभी चलाइए
                         </button>
-                        <button className="cw-ghost cw-ghost-danger" onClick={() => void handleDeleteSchedule(s.id)}>
+                        <button
+                          type="button"
+                          className="cw-ghost cw-ghost-danger"
+                          onClick={() => void handleDeleteSchedule(s.id)}
+                        >
                           हटाइए
                         </button>
                       </div>
@@ -1677,7 +1602,7 @@ export default function CoworkPage() {
                   नाम
                   <input
                     type="text"
-                    placeholder="जैसे मेरी ज्योतिष नोट्स"
+                    placeholder="जैसे कंपनी नीतियाँ और प्रक्रियाएँ"
                     value={kbName}
                     onChange={(e) => setKbName(e.target.value)}
                   />
@@ -1691,7 +1616,10 @@ export default function CoworkPage() {
                 <h3>दस्तावेज़ जोड़िए</h3>
                 <label>
                   किस ज्ञान आधार में?
-                  <select value={kbSelectId || kbs[0]?.id || ''} onChange={(e) => setKbSelectId(e.target.value)}>
+                  <select
+                    value={kbSelectId || kbs[0]?.id || ''}
+                    onChange={(e) => setKbSelectId(e.target.value)}
+                  >
                     {kbs.length === 0 ? <option value="">(पहले ज्ञान आधार बनाइए)</option> : null}
                     {kbs.map((k) => (
                       <option key={k.id} value={k.id}>
@@ -1704,7 +1632,7 @@ export default function CoworkPage() {
                   दस्तावेज़ का शीर्षक
                   <input
                     type="text"
-                    placeholder="जैसे षड्बल नोट्स"
+                    placeholder="जैसे अवकाश नीति 2026"
                     value={docTitle}
                     onChange={(e) => setDocTitle(e.target.value)}
                   />
@@ -1731,24 +1659,28 @@ export default function CoworkPage() {
                 <div className="cw-list">
                   {kbs.map((k) => (
                     <div key={k.id} className="cw-listcard">
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+                      <div className="cw-between">
                         <div>
-                          <div className="cw-cardtitle" style={{ fontSize: 15.5 }}>
-                            {k.name}
-                          </div>
-                          <div style={{ color: '#7a7368', fontSize: 13, marginTop: 3 }}>
-                            {k.documents.length} दस्तावेज़
-                          </div>
+                          <div className="cw-cardtitle cw-listtitle">{k.name}</div>
+                          <div className="cw-subtext">{k.documents.length} दस्तावेज़</div>
                         </div>
-                        <button className="cw-ghost cw-ghost-danger" onClick={() => void handleDeleteKb(k.id)}>
+                        <button
+                          type="button"
+                          className="cw-ghost cw-ghost-danger"
+                          onClick={() => void handleDeleteKb(k.id)}
+                        >
                           हटाइए
                         </button>
                       </div>
                       {k.documents.map((d) => (
                         <div key={d.id} className="cw-doc">
-                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+                          <div className="cw-between-center">
                             <span className="cw-doctitle">{d.title}</span>
-                            <button className="cw-ghost cw-ghost-danger" onClick={() => void handleDeleteDoc(k.id, d.id)}>
+                            <button
+                              type="button"
+                              className="cw-ghost cw-ghost-danger"
+                              onClick={() => void handleDeleteDoc(k.id, d.id)}
+                            >
                               हटाइए
                             </button>
                           </div>
@@ -1756,9 +1688,7 @@ export default function CoworkPage() {
                         </div>
                       ))}
                       {k.documents.length === 0 ? (
-                        <div style={{ color: '#7a7368', fontSize: 13, marginTop: 8 }}>
-                          इस ज्ञान आधार में अभी कोई दस्तावेज़ नहीं।
-                        </div>
+                        <div className="cw-mutedtext cw-mt-8">इस ज्ञान आधार में अभी कोई दस्तावेज़ नहीं।</div>
                       ) : null}
                     </div>
                   ))}
@@ -1775,7 +1705,7 @@ export default function CoworkPage() {
                 <h2>विन्यास</h2>
                 <p>सिस्टम की स्थिति — सब कुछ कोर-एपीआई से आता है (सिंगल लॉगिन)।</p>
               </div>
-              <button className="cw-ghost" onClick={() => void loadAll()}>
+              <button type="button" className="cw-ghost" onClick={() => void loadAll()}>
                 स्थिति फिर देखें
               </button>
             </div>
@@ -1814,10 +1744,33 @@ export default function CoworkPage() {
               </div>
             </div>
 
-            <div className="cw-card" style={{ marginTop: 16 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div className="cw-form">
+              <div className="cw-settings-user">
+                <span className="cw-useravatar" aria-hidden="true">
+                  {userInitials || 'न'}
+                </span>
+                <div className="cw-userinfo">
+                  <div className="cw-username">{displayName}</div>
+                  <div className="cw-useremail">{user?.email || '—'}</div>
+                </div>
+                <button
+                  type="button"
+                  className="cw-ghost cw-ghost-danger"
+                  disabled={isLoggingOut}
+                  onClick={logout}
+                >
+                  {isLoggingOut ? 'लॉगआउट हो रहा है…' : 'लॉगआउट करें'}
+                </button>
+              </div>
+              <p className="cw-formnote">
+                एक ही नास्वेन खाते से सभी उत्पादों में प्रवेश — लॉगआउट करने पर सत्र सभी उत्पादों से हट जाता है।
+              </p>
+            </div>
+
+            <div className="cw-card cw-mt-16">
+              <div className="cw-between-center">
                 <div className="cw-cardtitle">उपयोग — पिछले 30 दिन</div>
-                <button className="cw-ghost" onClick={() => void loadUsage()}>
+                <button type="button" className="cw-ghost" onClick={() => void loadUsage()}>
                   फिर देखें
                 </button>
               </div>
@@ -1856,10 +1809,7 @@ export default function CoworkPage() {
                     </strong>
                   </div>
                   {usageMe.daily.slice(-7).reverse().map((d) => (
-                    <div
-                      key={d.date}
-                      style={{ borderTop: '1px solid #e7e2d9', padding: '7px 0', fontSize: 13.5, color: '#5b5245' }}
-                    >
+                    <div key={d.date} className="cw-row">
                       {d.date} — संदेश {d.messages} · निर्गत टोकन {d.tokensOut}
                     </div>
                   ))}
@@ -1887,10 +1837,7 @@ export default function CoworkPage() {
                     <strong>{usageAdmin.totals.tokensOut}</strong>
                   </div>
                   {usageAdmin.topUsers.slice(0, 8).map((u) => (
-                    <div
-                      key={u.userId}
-                      style={{ borderTop: '1px solid #e7e2d9', padding: '7px 0', fontSize: 13.5, color: '#5b5245' }}
-                    >
+                    <div key={u.userId} className="cw-row">
                       उपयोगकर्ता {u.userId.slice(0, 8)}… — {u.events} घटनाएँ · {u.messages} संदेश
                     </div>
                   ))}
