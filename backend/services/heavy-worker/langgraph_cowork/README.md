@@ -28,7 +28,7 @@ system skills hain.
 
 ```powershell
 # is folder me .env banao (.env.example dekho), phir:
-pip install -r ../requirements.txt   # langgraph/deepagents lines samet
+pip install -r requirements.txt   # is folder ki apni deps (heavy-worker wali alag hai)
 langgraph dev --port 2024
 ```
 
@@ -53,3 +53,5 @@ endpoints saaf 503 error denge — UI tootegi nahi.
    hi kaafi hai (sirf core-api ko pahunchni chahiye).
 3. `COWORK_SKILL_EXECUTE` prod me **unset** rakhein (read-only backend).
 4. Migrations 0089–0091 deploy pipeline se lagayein; pehle core-api, phir ye seva.
+5. Ye seva heavy-worker image me nahi hai (us image ki deps compat alag hai) —
+   iske liye alag container/env banayein jahan `requirements.txt` (is folder wali) lage.
