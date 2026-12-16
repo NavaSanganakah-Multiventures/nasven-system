@@ -154,6 +154,7 @@ export class OAuthTokenService {
         accessToken,
         scope,
         nonce: claim.nonce || grant.nonce || null,
+        authTime: grant.created_at ? Math.floor(new Date(grant.created_at).getTime() / 1000) : Math.floor(Date.now() / 1000),
       });
     }
 
@@ -207,6 +208,7 @@ export class OAuthTokenService {
         isSuperAdmin: info.is_superadmin,
         accessToken: refreshed.accessToken,
         scope,
+        authTime: refreshed.authTime,
       });
     }
     return result;

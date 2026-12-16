@@ -11,7 +11,7 @@
 
 import { useState } from 'react';
 import { Copy, Check, KeyRound, RefreshCw } from 'lucide-react';
-import { regenerateApiKey, saveApiKeyLocally } from '@/lib/auth';
+import { regenerateApiKey, reauthenticate, saveApiKeyLocally } from '@/lib/auth';
 
 export default function ApiKeyCard({
   apiKey,
@@ -26,6 +26,9 @@ export default function ApiKeyCard({
   const [revealed, setRevealed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [needsReauth, setNeedsReauth] = useState(false);
+  const [reauthPassword, setReauthPassword] = useState('');
+  const [reauthRetried, setReauthRetried] = useState(false);
 
   const visibleKey = revealed || apiKey;
 
@@ -49,9 +52,32 @@ export default function ApiKeyCard({
       setRevealed(res.data.apiKey);
       saveApiKeyLocally(res.data.apiKey);
       onRegenerated?.();
+    } else if (res.error?.code === 'REAUTH_REQUIRED' && !reauthRetried) {
+      // Step-up gate: ask for the account password, re-authenticate, retry
+      // once. A second REAUTH_REQUIRED after the retry is a hard error.
+      setNeedsReauth(true);
+      setError('सुरक्षा हेतु इस क्रिया से पहले पुनः प्रमाणीकरण आवश्यक है।');
+    } else if (res.error?.code === 'REAUTH_REQUIRED') {
+      setError('पुनः प्रमाणीकरण के बाद भी कुंजी नहीं बन सकी। कृपया लॉगिन करके पुनः प्रयास करें।');
     } else {
       setError(res.error?.message || 'नई कुंजी नहीं बन सकी। कृपया पुनः प्रयास करें।');
     }
+  };
+
+  const confirmReauth = async () => {
+    if (!reauthPassword) return;
+    setBusy(true);
+    setError('');
+    const res = await reauthenticate(reauthPassword);
+    setReauthPassword('');
+    if (!res.success) {
+      setBusy(false);
+      setError(res.error?.message || 'पुनः प्रमाणीकरण विफल रहा।');
+      return;
+    }
+    setNeedsReauth(false);
+    setReauthRetried(true);
+    await regenerate();
   };
 
   return (
@@ -95,6 +121,38 @@ export default function ApiKeyCard({
         <p className="mt-2 text-xs text-red-300" role="alert">
           {error}
         </p>
+      )}
+
+      {needsReauth && (
+        <form
+          className="mt-3 flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void confirmReauth();
+          }}
+        >
+          <label className="sr-only" htmlFor="api-key-reauth-password">
+            खाता पासवर्ड (पुनः प्रमाणीकरण)
+          </label>
+          <input
+            id="api-key-reauth-password"
+            type="password"
+            value={reauthPassword}
+            onChange={(e) => setReauthPassword(e.target.value)}
+            required
+            aria-label="खाता पासवर्ड (पुनः प्रमाणीकरण)"
+            placeholder="खाता पासवर्ड (पुनः प्रमाणीकरण)"
+            className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950/60 px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500"
+            autoComplete="current-password"
+          />
+          <button
+            type="submit"
+            disabled={busy || !reauthPassword}
+            className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300 disabled:opacity-50"
+          >
+            {busy ? 'जाँच हो रही है…' : 'प्रमाणित करें व कुंजी बनाएँ'}
+          </button>
+        </form>
       )}
 
       <button

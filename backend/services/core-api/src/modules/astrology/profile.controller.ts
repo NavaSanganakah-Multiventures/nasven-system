@@ -13,6 +13,7 @@
 import { Context } from 'hono';
 import { getMe, regenerateApiKey } from './profile.service';
 import { resolveIpAddress } from './usage.service';
+import { requireFreshSession } from '../../core/security/fresh-session';
 import type { AstrologyAuthContext } from './astrology-auth.middleware';
 
 export class AstrologyProfileController {
@@ -32,6 +33,21 @@ export class AstrologyProfileController {
   public static async regenerateApiKey(c: Context) {
     try {
       const authCtx = c.get('astrologyAuth') as AstrologyAuthContext;
+      // Step-up: minting a fresh long-lived API key is a credential change —
+      // the dashboard session must have re-authenticated recently.
+      const fresh = await requireFreshSession(authCtx.sessionId || undefined);
+      if (!fresh.ok) {
+        if (fresh.reason === 'REAUTH_NOT_SUPPORTED') {
+          return c.json(
+            { success: false, error: { code: 'REAUTH_NOT_SUPPORTED', message: 'Re-authentication is not available yet.' } },
+            503
+          );
+        }
+        return c.json(
+          { success: false, error: { code: 'REAUTH_REQUIRED', message: 'Please re-authenticate to regenerate your API key.' } },
+          401
+        );
+      }
       const result = await regenerateApiKey(authCtx.userId, {
         ipAddress: resolveIpAddress(c),
         userAgent: c.req.header('user-agent'),

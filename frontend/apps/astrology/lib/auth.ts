@@ -41,6 +41,34 @@ export async function regenerateApiKey(): Promise<
 }
 
 /**
+ * Step-up proof for sensitive actions (API-key regenerate): re-authenticates
+ * the current central session with the account password so the fresh-session
+ * window opens, after which the gated call can be retried.
+ */
+export async function reauthenticate(password: string): Promise<ApiEnvelope<unknown>> {
+  const token = getAccessToken();
+  try {
+    const res = await fetchWithTimeout(
+      `${CORE_API_BASE_URL}/auth/security/reauthenticate`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ password }),
+        credentials: 'include',
+      },
+      15000
+    );
+    const json = await res.json().catch(() => null);
+    return (json ?? { success: false, error: { code: 'REQUEST_FAILED', message: 'पुनः प्रमाणीकरण विफल रहा।' } }) as ApiEnvelope<unknown>;
+  } catch {
+    return { success: false, error: { code: 'NETWORK_ERROR', message: 'सर्वर से संपर्क नहीं हो सका।' } };
+  }
+}
+
+/**
  * Signs out for real. Local state is cleared **first** so the UI can never
  * look signed in while the revoke request is in flight — waiting for the
  * network is what left a logged-out person sitting on /dashboard with a

@@ -65,6 +65,24 @@ async function run() {
   const profileJson = await profileRes.json();
   // Keys are digests at rest (migration 0064): profile masks them, so the
   // usable plaintext comes from the one-time regenerate response.
+  // Regenerate is step-up gated: prove the fresh login alone is refused,
+  // then re-authenticate and mint the key.
+  const regenBlockedRes = await app.request('/api/v1/astrology/profile/api-key/regenerate', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const regenBlockedJson = await regenBlockedRes.json().catch(() => null);
+  assert(
+    regenBlockedRes.status === 401 && regenBlockedJson?.error?.code === 'REAUTH_REQUIRED',
+    'Regenerate without step-up → 401 REAUTH_REQUIRED'
+  );
+  const reauthRes = await app.request('/api/v1/auth/security/reauthenticate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ password }),
+  });
+  assert(reauthRes.status === 200, 'Re-authentication succeeds for regenerate');
+
   const regenRes = await app.request('/api/v1/astrology/profile/api-key/regenerate', {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },

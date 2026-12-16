@@ -35,15 +35,40 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
   const [is2faBusy, setIs2faBusy] = useState(false);
   const [showDisableBox, setShowDisableBox] = useState(false);
   const [disablePassword, setDisablePassword] = useState('');
+  const [showEnableReauth, setShowEnableReauth] = useState(false);
+  const [enablePassword, setEnablePassword] = useState('');
 
-  const handleEnableTwoFactor = async () => {
+  const handleEnableTwoFactor = async (reauthPassword?: string) => {
     if (!token) return;
     setIs2faBusy(true);
     setActionMessage(null);
     try {
-      const res = await adminApi.enableTwoFactor(token);
+      let res = await adminApi.enableTwoFactor(token);
+      // Step-up gate: prompt for the password once, re-authenticate, retry.
+      if (!res.success && res.error?.code === 'REAUTH_REQUIRED' && !reauthPassword) {
+        setShowEnableReauth(true);
+        setActionMessage({ text: 'सुरक्षा हेतु पुनः प्रमाणीकरण आवश्यक है — पासवर्ड दर्ज करें।', isError: true });
+        return;
+      }
+      if (!res.success && res.error?.code === 'REAUTH_REQUIRED' && reauthPassword) {
+        const reauth = await adminApi.reauthenticate(token, reauthPassword);
+        if (!reauth.success) {
+          setActionMessage({ text: reauth.error?.message || 'पुनः प्रमाणीकरण विफल रहा।', isError: true });
+          return;
+        }
+        res = await adminApi.enableTwoFactor(token);
+      }
+      if (!res.success && res.error?.code === 'REAUTH_REQUIRED') {
+        // Retried once already — stop instead of looping the prompt.
+        setShowEnableReauth(false);
+        setEnablePassword('');
+        setActionMessage({ text: 'पुनः प्रमाणीकरण के बाद भी 2FA सक्रिय नहीं हो सका। कृपया पुनः प्रयास करें।', isError: true });
+        return;
+      }
       if (res.success) {
         setTwoFactorEnabled(true);
+        setShowEnableReauth(false);
+        setEnablePassword('');
         setActionMessage({
           text: 'दो-सौतिय सुरक्षा (Email OTP) सक्रिय हो गई। अगली बार लॉगिन पर ईमेल OTP अनिवार्य होगा।',
           isError: false,
@@ -63,7 +88,21 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
     setIs2faBusy(true);
     setActionMessage(null);
     try {
-      const res = await adminApi.disableTwoFactor(token, disablePassword);
+      let res = await adminApi.disableTwoFactor(token, disablePassword);
+      // Step-up gate: the password above is the proof — re-authenticate
+      // with it and retry once.
+      if (!res.success && res.error?.code === 'REAUTH_REQUIRED') {
+        const reauth = await adminApi.reauthenticate(token, disablePassword);
+        if (!reauth.success) {
+          setActionMessage({ text: reauth.error?.message || 'पुनः प्रमाणीकरण विफल रहा।', isError: true });
+          return;
+        }
+        res = await adminApi.disableTwoFactor(token, disablePassword);
+      }
+      if (!res.success && res.error?.code === 'REAUTH_REQUIRED') {
+        setActionMessage({ text: 'पुनः प्रमाणीकरण के बाद भी 2FA निष्क्रिय नहीं हो सका। कृपया पुनः प्रयास करें।', isError: true });
+        return;
+      }
       if (res.success) {
         setTwoFactorEnabled(false);
         setShowDisableBox(false);
@@ -243,6 +282,39 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
                     </div>
                   </div>
                 )
+              ) : showEnableReauth ? (
+                <div className="space-y-2 rounded-xl border border-amber-500/30 p-2.5">
+                  <label className="sr-only" htmlFor="enable-2fa-reauth-password">
+                    खाता पासवर्ड (पुनः प्रमाणीकरण)
+                  </label>
+                  <input
+                    id="enable-2fa-reauth-password"
+                    type="password"
+                    value={enablePassword}
+                    onChange={(e) => setEnablePassword(e.target.value)}
+                    placeholder="वर्तमान पासवर्ड (पुनः प्रमाणीकरण)"
+                    aria-label="खाता पासवर्ड (पुनः प्रमाणीकरण)"
+                    className="w-full px-2.5 py-1.5 rounded-lg text-xs bg-slate-950 border border-slate-700 text-slate-100 outline-none focus:border-amber-500"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={is2faBusy || !enablePassword}
+                      onClick={() => void handleEnableTwoFactor(enablePassword)}
+                      className="flex-1 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500 text-black hover:bg-emerald-400 disabled:opacity-50 cursor-pointer"
+                    >
+                      {is2faBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin mx-auto" /> : 'प्रमाणित करें व सक्रिय करें'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={is2faBusy}
+                      onClick={() => { setShowEnableReauth(false); setEnablePassword(''); }}
+                      className="px-3 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-700 text-slate-300 hover:border-slate-500 disabled:opacity-50 cursor-pointer"
+                    >
+                      रद्द
+                    </button>
+                  </div>
+                </div>
               ) : (
                 <button
                   type="button"

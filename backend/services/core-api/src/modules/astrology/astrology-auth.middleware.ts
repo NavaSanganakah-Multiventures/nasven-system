@@ -22,6 +22,7 @@ export interface AstrologyAuthContext {
   planType: string;
   apiKeyId: string | null;
   source: 'api' | 'dashboard';
+  sessionId?: string | null;
 }
 
 interface ApiKeyRow {
@@ -61,6 +62,7 @@ export async function astrologyAuthMiddleware(c: Context, next: Next) {
         planType: planInfo.planType,
         apiKeyId: planInfo.apiKeyId,
         source: 'dashboard',
+        sessionId: payload.sessionId || null,
       };
     } catch (error) {
       return c.json({ success: false, error: tokenFailure(error) }, 401);
@@ -144,6 +146,7 @@ export async function astrologyUserMiddleware(c: Context, next: Next) {
       planType: planInfo.planType,
       apiKeyId: planInfo.apiKeyId,
       source: 'dashboard',
+      sessionId: payload.sessionId || null,
     } as AstrologyAuthContext);
   } catch (error) {
     return c.json({ success: false, error: tokenFailure(error) }, 401);

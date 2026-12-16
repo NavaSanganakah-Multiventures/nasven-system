@@ -28,6 +28,9 @@ export interface RefreshResult {
   refreshToken: string;
   expiresIn: string;
   clientId: string | null;
+  // Epoch seconds of the session's last explicit authentication (reauth if
+  // present, else session creation) — threaded into OIDC id_token auth_time.
+  authTime?: number;
 }
 
 export async function refreshSessionTokens(
@@ -58,7 +61,9 @@ export async function refreshSessionTokens(
   if (requireSuperAdmin && !session.is_superadmin) throw new AdminAccessError();
   // OAuth-issued sessions are bound to their client (migration 0076):
   // a refresh token minted for client A must not exchange at client B.
-  if (expectedClientId && session.client_id && session.client_id !== expectedClientId) {
+  // Strict: when a client is expected, an unbound (NULL client) session is
+  // not eligible either — it was never issued to that client.
+  if (expectedClientId && session.client_id !== expectedClientId) {
     throw new Error('Invalid or expired refresh token');
   }
   const now = Date.now();
@@ -108,10 +113,16 @@ export async function refreshSessionTokens(
     isSuperAdmin: Boolean(session.is_superadmin),
   });
 
+  const authCandidates = [session.last_reauthenticated_at, session.created_at]
+    .map((v: any) => (v ? new Date(v).getTime() : NaN))
+    .filter((n: number) => Number.isFinite(n));
+  const authTime = authCandidates.length ? Math.floor(Math.max(...authCandidates) / 1000) : undefined;
+
   return {
     accessToken: newAccessToken,
     refreshToken: effectiveRefreshToken,
     expiresIn: sessionPolicy.accessTtl,
     clientId: session.client_id ?? null,
+    authTime,
   };
 }

@@ -180,6 +180,14 @@ async function runAuthSuite() {
   const twoFaToken = twoFaLogin.json?.data?.tokens?.accessToken;
   const twoFaUserId = twoFaLogin.json?.data?.user?.id;
 
+  // Legacy enable/disable are step-up gated: re-authenticate first.
+  const twoFaReauth = await req('/auth/security/reauthenticate', {
+    method: 'POST',
+    token: twoFaToken,
+    body: { password: pass },
+  });
+  assert(twoFaReauth.status === 200, 'POST /auth/security/reauthenticate → 200 (2FA user)');
+
   const enable2fa = await req('/auth/2fa/enable', { method: 'POST', token: twoFaToken });
   assert(enable2fa.status === 200 && enable2fa.json?.success, 'POST /auth/2fa/enable → 200');
 

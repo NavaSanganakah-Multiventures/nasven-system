@@ -637,6 +637,16 @@ export async function astroCall<T>(
     let res = await astroFetch(path, options, authMode);
     let data = await res.json().catch(() => null);
 
+    // Step-up gate (401 REAUTH_REQUIRED): the session is valid but stale.
+    // Pass the envelope through untouched — no refresh retry, no logout —
+    // so the caller can prompt for re-authentication and retry once.
+    if (res.status === 401 && data?.error?.code === 'REAUTH_REQUIRED') {
+      return {
+        success: false,
+        error: { code: 'REAUTH_REQUIRED', message: data.error.message || SESSION_EXPIRED_MESSAGE },
+      };
+    }
+
     if (res.status === 401 && authMode === 'api-key') {
       const code = data?.error?.code as string | undefined;
       if (code === 'INVALID_API_KEY' || code === 'API_KEY_REVOKED') setApiKey(null);

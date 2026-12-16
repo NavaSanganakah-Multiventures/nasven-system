@@ -9,6 +9,7 @@ import jwt from 'jsonwebtoken';
 import { Context } from 'hono';
 import { env } from '../../core/config/env';
 import { db } from '../../core/db/pool';
+import { sessionPolicy } from '../../core/security/session-policy';
 import { resolveActiveMembership } from './org-resolution.helper';
 
 export interface IdTokenInput {
@@ -110,7 +111,10 @@ export class OidcService {
       sub: input.userId,
       aud: input.clientId,
       iat: now,
-      exp: now + 7200,
+      // ID token lifetime aligned with the access-token TTL (was a fixed
+      // 2h while access tokens live 15 minutes); auth_time carries the
+      // real authentication moment for max_age/step-up checks.
+      exp: now + sessionPolicy.accessTtlSeconds,
       auth_time: input.authTime || now,
       at_hash: computeAtHash(input.accessToken),
     };

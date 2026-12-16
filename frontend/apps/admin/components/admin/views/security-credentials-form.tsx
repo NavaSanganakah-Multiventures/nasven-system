@@ -33,7 +33,19 @@ export function SecurityCredentialsForm({ token, adminEmail }: SecurityCredentia
     setIsSubmitting(true);
     setMessage(null);
     try {
-      const res = await adminApi.changePassword(token, currentPassword, newPassword);
+      let res = await adminApi.changePassword(token, currentPassword, newPassword);
+      // Step-up gate: a session that has not re-authenticated recently is
+      // refused with REAUTH_REQUIRED. The current-password field above is
+      // the proof — re-authenticate with it and retry once.
+      if (!res.success && res.error?.code === 'REAUTH_REQUIRED') {
+        const reauth = await adminApi.reauthenticate(token, currentPassword);
+        if (reauth.success) {
+          res = await adminApi.changePassword(token, currentPassword, newPassword);
+        } else {
+          setMessage({ text: reauth.error?.message || 'पुनः प्रमाणीकरण विफल रहा।', isError: true });
+          return;
+        }
+      }
       if (res.success) {
         setMessage({ text: res.message || 'पासवर्ड सफलतापूर्वक बदल दिया गया है!', isError: false });
         setCurrentPassword('');

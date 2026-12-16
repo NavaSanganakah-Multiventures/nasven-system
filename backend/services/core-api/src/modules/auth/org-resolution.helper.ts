@@ -114,26 +114,72 @@ export async function rotateSessionRefreshToken(
   generateRawToken: () => string,
   hashToken: (raw: string) => string
 ): Promise<RefreshRotation> {
-  const isCurrent = presentedHash === session.refresh_token_hash;
-  const isPrevious = Boolean(session.previous_refresh_token_hash) && presentedHash === session.previous_refresh_token_hash;
-  if (!isCurrent && !isPrevious) return { action: 'reuse' };
-  if (isPrevious) {
-    const rotatedAt = session.refresh_rotated_at ? new Date(session.refresh_rotated_at).getTime() : 0;
-    if (!rotatedAt || Date.now() - rotatedAt > ROTATION_GRACE_MS) return { action: 'reuse' };
+  let snapshot = session;
+  // Bounded CAS loop: if a concurrent tab rotated first, our UPDATE matches
+  // 0 rows. Instead of condemning the legit session as "reuse", re-read the
+  // row and retry — the presented token will usually match the fresh
+  // previous hash inside its grace window (concurrent-tab race).
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const isCurrent = presentedHash === snapshot.refresh_token_hash;
+    const isPrevious = Boolean(snapshot.previous_refresh_token_hash) && presentedHash === snapshot.previous_refresh_token_hash;
+    if (!isCurrent && !isPrevious) return { action: 'reuse' };
+    if (isPrevious) {
+      const rotatedAt = snapshot.refresh_rotated_at ? new Date(snapshot.refresh_rotated_at).getTime() : 0;
+      if (!rotatedAt || Date.now() - rotatedAt > ROTATION_GRACE_MS) return { action: 'reuse' };
+    }
+    const newRawToken = generateRawToken();
+    const newHash = hashToken(newRawToken);
+    try {
+      const res = await db.query(
+        `UPDATE user_sessions
+         SET previous_refresh_token_hash = refresh_token_hash,
+             refresh_token_hash = $2,
+             refresh_rotated_at = CURRENT_TIMESTAMP
+         WHERE id = $1 AND refresh_token_hash = $3`,
+        [snapshot.id, newHash, snapshot.refresh_token_hash]
+      );
+      if (res.rowCount === 1) return { action: isCurrent ? 'rotated' : 'grace', newRawToken };
+      const fresh = await db.query(
+        'SELECT id, refresh_token_hash, previous_refresh_token_hash, refresh_rotated_at FROM user_sessions WHERE id = $1',
+        [snapshot.id]
+      );
+      if (!fresh.rows[0]) return { action: 'reuse' };
+      snapshot = fresh.rows[0];
+    } catch (err: any) {
+      if (err?.message?.includes('previous_refresh_token_hash') || err?.message?.includes('refresh_rotated_at')) {
+        return { action: 'unavailable' };
+      }
+      throw err;
+    }
   }
-  const newRawToken = generateRawToken();
-  const newHash = hashToken(newRawToken);
+  // Final convergence attempt on a freshly re-read row: only mint when the
+  // presented credential is still live against THAT row, and guard the
+  // UPDATE with its current hash (CAS). A token rotated out twice fails
+  // the liveness check and is reuse, never silently re-minted.
+  const freshFinal = await db.query(
+    'SELECT id, refresh_token_hash, previous_refresh_token_hash, refresh_rotated_at FROM user_sessions WHERE id = $1',
+    [snapshot.id]
+  );
+  const live = freshFinal.rows[0];
+  if (!live) return { action: 'reuse' };
+  const presentedIsLive =
+    presentedHash === live.refresh_token_hash ||
+    (Boolean(live.previous_refresh_token_hash) &&
+      presentedHash === live.previous_refresh_token_hash &&
+      Boolean(live.refresh_rotated_at) &&
+      Date.now() - new Date(live.refresh_rotated_at).getTime() <= ROTATION_GRACE_MS);
+  if (!presentedIsLive) return { action: 'reuse' };
+  const finalRawToken = generateRawToken();
   try {
-    const res = await db.query(
+    const fin = await db.query(
       `UPDATE user_sessions
        SET previous_refresh_token_hash = refresh_token_hash,
            refresh_token_hash = $2,
            refresh_rotated_at = CURRENT_TIMESTAMP
        WHERE id = $1 AND refresh_token_hash = $3`,
-      [session.id, newHash, session.refresh_token_hash]
+      [live.id, hashToken(finalRawToken), live.refresh_token_hash]
     );
-    if (res.rowCount === 0) return { action: 'reuse' };
-    return { action: isCurrent ? 'rotated' : 'grace', newRawToken };
+    return fin.rowCount === 1 ? { action: 'grace', newRawToken: finalRawToken } : { action: 'reuse' };
   } catch (err: any) {
     if (err?.message?.includes('previous_refresh_token_hash') || err?.message?.includes('refresh_rotated_at')) {
       return { action: 'unavailable' };

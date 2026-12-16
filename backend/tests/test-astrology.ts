@@ -93,6 +93,20 @@ async function runAstrologySuite() {
     'GET /astrology/profile masks the API key (hash at rest, last4 only)'
   );
 
+  // Regenerate is step-up gated: re-authenticate, and prove the stale
+  // session alone is refused.
+  const regenBlocked = await req('/profile/api-key/regenerate', { method: 'POST', token });
+  assert(
+    regenBlocked.status === 401 && regenBlocked.json?.error?.code === 'REAUTH_REQUIRED',
+    'POST /profile/api-key/regenerate without step-up → 401 REAUTH_REQUIRED'
+  );
+  const reauthRes = await fetch(`${CORE}/auth/security/reauthenticate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ password: pass }),
+  });
+  assert(reauthRes.status === 200, 'POST /auth/security/reauthenticate → 200 (astrology)');
+
   const regen = await req('/profile/api-key/regenerate', { method: 'POST', token });
   let apiKey = regen.json?.data?.apiKey;
   assert(
