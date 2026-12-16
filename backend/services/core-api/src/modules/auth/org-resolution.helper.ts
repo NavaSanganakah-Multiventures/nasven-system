@@ -152,17 +152,22 @@ export async function rotateSessionRefreshToken(
       throw err;
     }
   }
-  // Final convergence attempt: the CAS kept losing to concurrent tabs, but
-  // the presented credential is still live (current, or previous inside its
-  // grace window). Rotate by session id only — the winner's token becomes
-  // the previous hash and grace-rotates on its next refresh, so all tabs
-  // converge on this token instead of the session being condemned as reuse.
+  // Final convergence attempt on a freshly re-read row: only mint when the
+  // presented credential is still live against THAT row, and guard the
+  // UPDATE with its current hash (CAS). A token rotated out twice fails
+  // the liveness check and is reuse, never silently re-minted.
+  const freshFinal = await db.query(
+    'SELECT id, refresh_token_hash, previous_refresh_token_hash, refresh_rotated_at FROM user_sessions WHERE id = $1',
+    [snapshot.id]
+  );
+  const live = freshFinal.rows[0];
+  if (!live) return { action: 'reuse' };
   const presentedIsLive =
-    presentedHash === snapshot.refresh_token_hash ||
-    (Boolean(snapshot.previous_refresh_token_hash) &&
-      presentedHash === snapshot.previous_refresh_token_hash &&
-      Boolean(snapshot.refresh_rotated_at) &&
-      Date.now() - new Date(snapshot.refresh_rotated_at as string).getTime() <= ROTATION_GRACE_MS);
+    presentedHash === live.refresh_token_hash ||
+    (Boolean(live.previous_refresh_token_hash) &&
+      presentedHash === live.previous_refresh_token_hash &&
+      Boolean(live.refresh_rotated_at) &&
+      Date.now() - new Date(live.refresh_rotated_at).getTime() <= ROTATION_GRACE_MS);
   if (!presentedIsLive) return { action: 'reuse' };
   const finalRawToken = generateRawToken();
   try {
@@ -171,8 +176,8 @@ export async function rotateSessionRefreshToken(
        SET previous_refresh_token_hash = refresh_token_hash,
            refresh_token_hash = $2,
            refresh_rotated_at = CURRENT_TIMESTAMP
-       WHERE id = $1`,
-      [snapshot.id, hashToken(finalRawToken)]
+       WHERE id = $1 AND refresh_token_hash = $3`,
+      [live.id, hashToken(finalRawToken), live.refresh_token_hash]
     );
     return fin.rowCount === 1 ? { action: 'grace', newRawToken: finalRawToken } : { action: 'reuse' };
   } catch (err: any) {

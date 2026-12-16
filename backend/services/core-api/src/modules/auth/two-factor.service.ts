@@ -199,12 +199,19 @@ export class TwoFactorService {
     };
   }
 
-  public static async enableTwoFactor(userId: string, method: string = 'EMAIL_OTP') {
+  public static async enableTwoFactor(
+    userId: string,
+    method: string = 'EMAIL_OTP',
+    clientContext?: { ipAddress?: string; userAgent?: string }
+  ) {
     const supportedMethod = resolveTwoFactorMethod(method);
-    await db.query(`UPDATE users SET is_two_factor_enabled = TRUE, two_factor_method = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [userId, supportedMethod]);
-    const emailRes = await db.query('SELECT email FROM users WHERE id = $1', [userId]);
+    const updated = await db.query(
+      `UPDATE users SET is_two_factor_enabled = TRUE, two_factor_method = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING email`,
+      [userId, supportedMethod]
+    );
     await SecurityAuditService.recordEvent({
-      userId, email: emailRes.rows[0]?.email, eventType: '2FA_ENABLED', severity: 'INFO',
+      userId, email: updated.rows[0]?.email, eventType: '2FA_ENABLED', severity: 'INFO',
+      ipAddress: clientContext?.ipAddress, userAgent: clientContext?.userAgent,
     }).catch(() => {});
     return { success: true, message: `Two-Factor Authentication (${supportedMethod}) enabled successfully.` };
   }

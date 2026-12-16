@@ -69,7 +69,7 @@ export class TwoFactorController {
       if (blocked) return blocked;
       const user = c.get('user');
       const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
-      const result = await TwoFactorService.enableTwoFactor(user.userId, body.method || 'EMAIL_OTP');
+      const result = await TwoFactorService.enableTwoFactor(user.userId, body.method || 'EMAIL_OTP', extractClientContext(c));
       return c.json({ success: true, data: result });
     } catch (err: any) {
       return c.json({ success: false, error: { code: '2FA_ENABLE_FAILED', message: err.message } }, 400);
