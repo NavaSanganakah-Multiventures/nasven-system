@@ -4,6 +4,7 @@
  */
 
 import { markAdminSessionExpired, setAdminSession } from './use-admin-session';
+import { deviceHeaders } from './device-id';
 
 const BASE_URL = '/api/v1';
 // Admin auth lives on its own server-side-gated API; every other admin call
@@ -26,7 +27,7 @@ export async function refreshAdminToken(): Promise<string | null> {
       const res = await fetch(`${AUTH_BASE_URL}/refresh`, {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...deviceHeaders() },
         body: JSON.stringify(legacyRefreshToken ? { refreshToken: legacyRefreshToken } : {}),
       });
       const data = await res.json().catch(() => null);
@@ -54,7 +55,13 @@ export async function refreshAdminToken(): Promise<string | null> {
 }
 
 export async function adminFetch(url: string, init: RequestInit = {}): Promise<Response> {
-  const reqInit: RequestInit = { credentials: 'include', ...init };
+  // Device identity on every admin call so sessions created/rotated here are
+  // tagged in the logged-in devices list (existing explicit headers win).
+  const headers = new Headers(init.headers || undefined);
+  for (const [name, value] of Object.entries(deviceHeaders())) {
+    if (!headers.has(name)) headers.set(name, value);
+  }
+  const reqInit: RequestInit = { credentials: 'include', ...init, headers };
   let res = await fetch(url, reqInit);
   // Credential-checking endpoints answer 401 for a wrong password/OTP;
   // refreshing there would turn a typo into a logout. Protected /auth/* routes
