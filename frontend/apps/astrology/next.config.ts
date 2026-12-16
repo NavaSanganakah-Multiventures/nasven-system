@@ -79,6 +79,14 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Cowork is its own app + domain now (cowork.nasven.com); old links to
+  // the former /cowork page inside this app land on the chat home.
+  async redirects() {
+    return [
+      { source: '/cowork', destination: 'https://cowork.nasven.com/', permanent: true },
+      { source: '/cowork/:path*', destination: 'https://cowork.nasven.com/', permanent: true },
+    ];
+  },
   webpack: (config, { dev }) => {
     // HMR is disabled in AI Studio via DISABLE_HMR env var.
     if (dev && process.env.DISABLE_HMR === 'true') {
