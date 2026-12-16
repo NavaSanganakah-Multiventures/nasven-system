@@ -29,7 +29,7 @@ function readCookie(c: Context, name: string): string | null {
   }
 }
 
-async function verifiedUserId(c: Context): Promise<string | null> {
+async function verifiedUserId(c: Context, expectedClientId?: string): Promise<string | null> {
   const token = readAccessToken(c);
   if (token) {
     try {
@@ -44,7 +44,9 @@ async function verifiedUserId(c: Context): Promise<string | null> {
   const refreshToken = readCookie(c, 'nasven_refresh_token');
   if (!refreshToken) return null;
   try {
-    const refreshed = await AuthService.refreshAccessToken(refreshToken);
+    // Bind the fallback rotation to the authorizing client: another
+    // client's session must not be rotated (or kept alive) by this request.
+    const refreshed = await AuthService.refreshAccessToken(refreshToken, false, expectedClientId || null);
     const payload = CryptoEngine.verifyAccessToken(refreshed.accessToken);
     appendSsoCookies(c, refreshed.accessToken, refreshed.refreshToken);
     return payload.userId;
@@ -122,7 +124,7 @@ export class OAuthController {
       return c.redirect(loginUrl(c, true), 302);
     }
 
-    const userId = await verifiedUserId(c);
+    const userId = await verifiedUserId(c, request.client.client_id);
     if (!userId) {
       if (request.prompt === 'none') {
         return c.redirect(

@@ -205,12 +205,23 @@ export class TwoFactorService {
     return { success: true, message: `Two-Factor Authentication (${supportedMethod}) enabled successfully.` };
   }
 
-  public static async disableTwoFactor(userId: string, currentPass: string) {
-    const userRes = await db.query('SELECT password_hash, is_superadmin FROM users WHERE id = $1', [userId]);
-    if (userRes.rows.length === 0 || !(await CryptoEngine.comparePassword(currentPass, userRes.rows[0].password_hash))) {
+  public static async disableTwoFactor(
+    userId: string,
+    currentPass: string,
+    clientContext?: { ipAddress?: string; userAgent?: string }
+  ) {
+    const userRes = await db.query('SELECT email, password_hash, is_superadmin FROM users WHERE id = $1', [userId]);
+    if (userRes.rows.length === 0) throw new Error('Incorrect current password');
+    const user = userRes.rows[0];
+    // Durable lockout on the password proof (shared with login/reauth/toggle).
+    const lockout = await LoginRateLimiter.checkLockout(user.email, clientContext?.ipAddress);
+    if (lockout.locked) throw new Error(`अत्यधिक असफल प्रयास। सुरक्षा कारणों से यह खाता ${lockout.waitSeconds} सेकंड के लिए अवरुद्ध है।`);
+    if (!(await CryptoEngine.comparePassword(currentPass, user.password_hash))) {
+      await LoginRateLimiter.recordFailure(user.email, clientContext?.ipAddress);
       throw new Error('Incorrect current password');
     }
-    if (userRes.rows[0]?.is_superadmin === true) throw new Error('मास्टर एडमिन के लिए 2FA अनिवार्य है; इसे निष्क्रिय नहीं किया जा सकता।');
+    await LoginRateLimiter.recordSuccess(user.email, clientContext?.ipAddress);
+    if (user.is_superadmin === true) throw new Error('मास्टर एडमिन के लिए 2FA अनिवार्य है; इसे निष्क्रिय नहीं किया जा सकता।');
     await db.query(`UPDATE users SET is_two_factor_enabled = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [userId]);
     return { success: true, message: 'Two-Factor Authentication disabled.' };
   }

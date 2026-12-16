@@ -144,6 +144,22 @@ export class SecuritySettingsController {
       const user = c.get('user');
       if (!user) return c.json({ success: false, error: { message: 'Unauthorized' } }, 401);
 
+      // Step-up: toggling 2FA is a credential change — a long-lived session
+      // must have re-authenticated recently, same as change-password.
+      const fresh = await requireFreshSession(user.sessionId);
+      if (!fresh.ok) {
+        if (fresh.reason === 'REAUTH_NOT_SUPPORTED') {
+          return c.json(
+            { success: false, error: { code: 'REAUTH_NOT_SUPPORTED', message: 'Re-authentication is not available yet.' } },
+            503
+          );
+        }
+        return c.json(
+          { success: false, error: { code: 'REAUTH_REQUIRED', message: 'Please re-authenticate to change your two-factor settings.' } },
+          401
+        );
+      }
+
       const body = await c.req.json<Record<string, any>>();
       const { enable, currentPassword } = body;
       if (typeof enable !== 'boolean' || !currentPassword) {

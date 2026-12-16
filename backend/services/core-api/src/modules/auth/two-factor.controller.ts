@@ -8,6 +8,26 @@
 import { Context } from 'hono';
 import { TwoFactorService } from './two-factor.service';
 import { extractClientContext } from '../../core/security/client-context';
+import { requireFreshSession } from '../../core/security/fresh-session';
+
+// Step-up gate shared by the legacy enable/disable endpoints: a long-lived
+// session alone must not change credential settings (same rule as
+// /security/toggle-2fa and change-password).
+async function freshGate(c: Context) {
+  const user = c.get('user');
+  const fresh = await requireFreshSession(user?.sessionId);
+  if (fresh.ok) return null;
+  if (fresh.reason === 'REAUTH_NOT_SUPPORTED') {
+    return c.json(
+      { success: false, error: { code: 'REAUTH_NOT_SUPPORTED', message: 'Re-authentication is not available yet.' } },
+      503
+    );
+  }
+  return c.json(
+    { success: false, error: { code: 'REAUTH_REQUIRED', message: 'Please re-authenticate to change your two-factor settings.' } },
+    401
+  );
+}
 
 export class TwoFactorController {
   public static async verify(c: Context) {
@@ -45,6 +65,8 @@ export class TwoFactorController {
 
   public static async enable(c: Context) {
     try {
+      const blocked = await freshGate(c);
+      if (blocked) return blocked;
       const user = c.get('user');
       const body = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
       const result = await TwoFactorService.enableTwoFactor(user.userId, body.method || 'EMAIL_OTP');
@@ -56,6 +78,8 @@ export class TwoFactorController {
 
   public static async disable(c: Context) {
     try {
+      const blocked = await freshGate(c);
+      if (blocked) return blocked;
       const user = c.get('user');
       const body = await c.req.json<Record<string, any>>();
       if (!body.currentPassword) {
@@ -64,7 +88,7 @@ export class TwoFactorController {
           400
         );
       }
-      const result = await TwoFactorService.disableTwoFactor(user.userId, body.currentPassword);
+      const result = await TwoFactorService.disableTwoFactor(user.userId, body.currentPassword, extractClientContext(c));
       return c.json({ success: true, data: result });
     } catch (err: any) {
       return c.json({ success: false, error: { code: '2FA_DISABLE_FAILED', message: err.message } }, 400);

@@ -13,6 +13,7 @@ import { SessionService } from './session.service';
 import { env } from '../../core/config/env';
 import { isIpAllowed } from '../../core/security/ip-guard';
 import { logger, sanitizeLogError } from '../../core/observability/logger';
+import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
 
 export class SecuritySettingsService {
   /**
@@ -137,16 +138,21 @@ export class SecuritySettingsService {
     currentPass: string,
     clientContext?: { ipAddress?: string; userAgent?: string }
   ) {
-    const userRes = await db.query('SELECT id, email, password_hash FROM users WHERE id = $1', [userId]);
-    if (userRes.rows.length === 0) {
-      throw new Error('User not found');
-    }
+    const userRes = await db.query('SELECT id, email, password_hash, is_superadmin FROM users WHERE id = $1', [userId]);
+    if (userRes.rows.length === 0) throw new Error('User not found');
     const user = userRes.rows[0];
 
+    // Same durable lockout as login/reauth: the password proof on this
+    // endpoint must not be brute-forceable with a stolen fresh session.
+    const lockout = await LoginRateLimiter.checkLockout(user.email, clientContext?.ipAddress);
+    if (lockout.locked) throw new Error(`अत्यधिक असफल प्रयास। सुरक्षा कारणों से यह खाता ${lockout.waitSeconds} सेकंड के लिए अवरुद्ध है।`);
     const isMatch = await CryptoEngine.comparePassword(currentPass, user.password_hash);
     if (!isMatch) {
+      await LoginRateLimiter.recordFailure(user.email, clientContext?.ipAddress);
       throw new Error('वर्तमान पासवर्ड गलत है। सुरक्षा सत्यापन विफल रहा।');
     }
+    await LoginRateLimiter.recordSuccess(user.email, clientContext?.ipAddress);
+    if (!enable && user.is_superadmin) throw new Error('मास्टर एडमिन के लिए 2FA अनिवार्य है; इसे निष्क्रिय नहीं किया जा सकता।');
 
     await db.query(
       `UPDATE users SET is_two_factor_enabled = $1, two_factor_method = 'EMAIL_OTP', updated_at = CURRENT_TIMESTAMP
@@ -154,22 +160,15 @@ export class SecuritySettingsService {
       [enable, userId]
     );
 
-    const eventType = enable ? '2FA_ENABLED' : '2FA_DISABLED';
     await SecurityAuditService.recordEvent({
-      userId: user.id,
-      email: user.email,
-      eventType,
-      severity: enable ? 'INFO' : 'WARNING',
-      ipAddress: clientContext?.ipAddress,
-      userAgent: clientContext?.userAgent,
+      userId: user.id, email: user.email, eventType: enable ? '2FA_ENABLED' : '2FA_DISABLED',
+      severity: enable ? 'INFO' : 'WARNING', ipAddress: clientContext?.ipAddress, userAgent: clientContext?.userAgent,
     });
 
     return {
       success: true,
       isTwoFactorEnabled: enable,
-      message: enable
-        ? 'टू-फैक्टर प्रमाणीकरण (2FA) सफलतापूर्वक सक्रिय किया गया।'
-        : 'टू-फैक्टर प्रमाणीकरण (2FA) निष्क्रिय कर दिया गया।',
+      message: enable ? 'टू-फैक्टर प्रमाणीकरण (2FA) सफलतापूर्वक सक्रिय किया गया।' : 'टू-फैक्टर प्रमाणीकरण (2FA) निष्क्रिय कर दिया गया।',
     };
   }
 

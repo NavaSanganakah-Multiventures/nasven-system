@@ -194,6 +194,26 @@ async function run() {
   });
   assert(wrongOtp.status === 401, 'Wrong OTP cannot re-authenticate');
 
+  // Step-up gate: a merely logged-in session cannot toggle 2FA.
+  const toggleBlocked = await app.request('/api/v1/auth/security/toggle-2fa', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${otpLogin.accessToken}` },
+    body: JSON.stringify({ enable: true, currentPassword: newPassword }),
+  });
+  const toggleBlockedJson = await toggleBlocked.json().catch(() => null);
+  assert(
+    toggleBlocked.status === 401 && toggleBlockedJson?.error?.code === 'REAUTH_REQUIRED',
+    'Toggle-2FA is blocked without step-up re-authentication',
+    `status ${toggleBlocked.status}`
+  );
+
+  const toggleReauth = await app.request('/api/v1/auth/security/reauthenticate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${otpLogin.accessToken}` },
+    body: JSON.stringify({ password: newPassword }),
+  });
+  assert(toggleReauth.status === 200, 'Password re-authentication unlocks the 2FA toggle');
+
   const twoSteps = await app.request('/api/v1/auth/security/toggle-2fa', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${otpLogin.accessToken}` },
