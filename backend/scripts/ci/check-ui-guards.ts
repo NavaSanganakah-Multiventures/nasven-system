@@ -96,6 +96,22 @@ for (const file of [...walk(path.join(uiPkg, 'src')), path.join(uiPkg, 'ui.css')
 }
 pass('raw-hex scan done for @nasven/ui sources (tokens.css is the only hex home)');
 
+// Docs app sources follow the same token-only law (Rule 25 §6).
+const docsScanFiles = [
+  ...walk(path.join(ROOT, 'frontend/apps/docs/app')),
+  ...walk(path.join(ROOT, 'frontend/apps/docs/lib')),
+  path.join(ROOT, 'frontend/apps/docs/mdx-components.tsx'),
+].filter((f) => fs.existsSync(f));
+for (const file of docsScanFiles) {
+  const rel = path.relative(ROOT, file).replace(/\\/g, '/');
+  fs.readFileSync(file, 'utf-8')
+    .split(/\r?\n/)
+    .forEach((line, i) => {
+      if (HEX_RE.test(line)) fail(`${rel}:${i + 1} raw hex in docs app (map tokens instead): ${line.trim().slice(0, 80)}`);
+    });
+}
+pass(`raw-hex scan done for docs app sources (${docsScanFiles.length} files)`);
+
 // 3. Agent protocol + visual-verification config.
 const agents = read('AGENTS.md') ?? '';
 if (agents.includes('Mandatory Frontend Execution Protocol')) pass('AGENTS.md carries Mandatory Frontend Execution Protocol');

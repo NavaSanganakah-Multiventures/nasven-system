@@ -46,7 +46,7 @@
     "test:razorpay": "tsx backend/scripts/razorpay-test-check.ts",
     "test:astrology-kundli-varga": "tsx backend/tests/test-astrology-kundli-and-varga.ts",
     "lint": "eslint .",
-    "prepare": "husky",
+    "prepare": "node ./node_modules/husky/bin.js || exit 0",
     "clean": "next clean"
   },
   "dependencies": {

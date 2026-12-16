@@ -248,7 +248,10 @@
   .ns-nav-label, .ns-sidebar-extra { display: none; }
   .ns-docs { grid-template-columns: minmax(0, 1fr); }
   .ns-docs-nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
-  .ns-portal-nav { display: none; }
+  /* Portal links stay reachable on mobile: horizontal scroll, never hidden. */
+  .ns-portal-nav { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .ns-portal-nav::-webkit-scrollbar { display: none; }
+  .ns-portal-nav a { white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ns-root *, .ns-root *::before, .ns-root *::after {
