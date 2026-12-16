@@ -20,6 +20,7 @@ export const coworkRouter = new Hono();
 coworkRouter.use('*', authMiddleware);
 
 coworkRouter.get('/status', CoworkController.getStatus);
+coworkRouter.get('/me', CoworkController.getMe);
 coworkRouter.get('/usage/me', CoworkUsageController.getMyUsage);
 coworkRouter.get('/usage/admin/overview', CoworkUsageController.getAdminOverview);
 

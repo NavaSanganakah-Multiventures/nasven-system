@@ -1,6 +1,6 @@
 'use client';
 
-// Astrology NASA — Auth context (user state + auto SSO hydration + logout)
+// NASVEN Cowork — Auth context (user state + auto SSO hydration + logout)
 
 import {
   createContext,
@@ -17,7 +17,6 @@ import {
   getAccessToken,
   getStoredUser,
   setStoredUser,
-  setApiKey,
   refreshAuthSession,
   wasRefreshRejected,
 } from '@/lib/api-client';
@@ -25,8 +24,8 @@ import {
 // Cowork dead-session rule: these auth error codes mean the credential is
 // GONE (mirror of api-client AUTH_ERROR_CODES). A fetchMe rejection with one
 // of them must clear state and show the guest login screen — never keep a
-// zombie logged-in workspace alive on a stored profile (that was the
-// logout-on-astrology trap: workspace rendered, every call 401'd raw).
+// zombie logged-in workspace alive on a stored profile (workspace rendered
+// while every API call 401'd raw).
 const AUTH_DEAD_CODES = new Set([
   'INVALID_TOKEN',
   'TOKEN_EXPIRED',
@@ -119,7 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // rejected flag distinguishes the two — same fallback as below.
         const stillStored = getStoredUser<AuthUser>();
         if (!wasRefreshRejected() && stillStored) {
-          console.warn('[astrology] cookie refresh failed transiently; keeping stored identity');
+          console.warn('[cowork] cookie refresh failed transiently; keeping stored identity');
           setUser(stillStored);
           setIsLoggedIn(true);
           return;
@@ -137,9 +136,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (res.success && res.data?.user) {
         const fetchedUser = res.data.user;
         setStoredUser<AuthUser>(fetchedUser);
-        if (fetchedUser.api_key) {
-          setApiKey(fetchedUser.api_key);
-        }
         setUser(fetchedUser);
         setIsLoggedIn(true);
         return;
@@ -168,15 +164,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const stillHasCredential = Boolean(getAccessToken() || getStoredUser<AuthUser>());
       if (stillHasCredential) {
         console.warn(
-          '[astrology] session check failed but credential is intact:',
+          '[cowork] session check failed but credential is intact:',
           res.error?.code || 'UNKNOWN_ERROR'
         );
         const fallbackUser: AuthUser = stored || {
           id: '',
-          name: 'NASVEN user',
+          name: 'NASVEN उपयोगकर्ता',
           email: '',
-          plan: 'free',
-          api_key: null,
         };
         setUser(fallbackUser);
         setIsLoggedIn(true);

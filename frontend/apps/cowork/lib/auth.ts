@@ -1,80 +1,91 @@
-// Astrology NASA — session identity (central gateway) + extension profile.
+// NASVEN Cowork — session identity.
 //
 // Auth *forms* (login, register + email verification, 2FA, password reset)
 // live on the account app (account.nasven.com) and hand the SSO session back
 // through the .nasven.com cookies. This module only consumes that session:
-// the astrology extension profile (plan, API key, usage), API-key rotation,
-// and a logout that revokes server-side while clearing local state first.
+// it reads the cowork profile from core-api and signs out for real.
 
 import {
   CORE_API_BASE_URL,
-  astroCall,
   fetchWithTimeout,
   getAccessToken,
   getLegacyRefreshToken,
-  setApiKey,
   clearAuthState,
   clearAuthStateSilent,
 } from './api-client';
-import type { MeResult, ApiEnvelope } from './types';
+import type { ApiEnvelope, MeResult } from './types';
+
+interface CoworkMePayload {
+  id: string;
+  name: string;
+  email: string;
+  role?: string | null;
+  orgId?: string | null;
+  isSuperAdmin?: boolean;
+  joinedAt?: string | null;
+}
 
 /**
- * Session identity comes from the central `/api/v1/auth/*` gateway; this call
- * only reads the astrology extension profile (plan, API key, usage). It is
- * deliberately not an `/auth/*` route, so the module cannot grow a second
- * authentication system (Rule 02 §5.3).
+ * Reads the signed-in person from core-api. Cowork deliberately has no user
+ * store of its own (single login, Rule 02 §5.3); `/cowork/me` returns the
+ * central `users` row plus the active org membership.
  */
 export async function fetchMe(): Promise<ApiEnvelope<MeResult>> {
-  return astroCall<MeResult>('/profile', {}, 'bearer');
-}
-
-/**
- * Rotates the caller's astrology API key. Keys exist only as digests now
- * (migration 0064), so this response is the one moment the new plaintext is
- * visible — the dashboard shows it once and stores it locally for this
- * browser; the old key stops working immediately.
- */
-export async function regenerateApiKey(): Promise<
-  ApiEnvelope<{ apiKey: string; apiKeyLast4: string; apiKeyStatus: string; plan: string }>
-> {
-  return astroCall('/profile/api-key/regenerate', { method: 'POST' }, 'bearer');
-}
-
-/**
- * Step-up proof for sensitive actions (API-key regenerate): re-authenticates
- * the current central session with the account password so the fresh-session
- * window opens, after which the gated call can be retried.
- */
-export async function reauthenticate(password: string): Promise<ApiEnvelope<unknown>> {
   const token = getAccessToken();
   try {
     const res = await fetchWithTimeout(
-      `${CORE_API_BASE_URL}/auth/security/reauthenticate`,
+      `${CORE_API_BASE_URL}/cowork/me`,
       {
-        method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
+          Accept: 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ password }),
         credentials: 'include',
       },
       15000
     );
-    const json = await res.json().catch(() => null);
-    return (json ?? { success: false, error: { code: 'REQUEST_FAILED', message: 'पुनः प्रमाणीकरण विफल रहा।' } }) as ApiEnvelope<unknown>;
+    const json = (await res.json().catch(() => null)) as ApiEnvelope<CoworkMePayload> | null;
+    if (!json) {
+      return {
+        success: false,
+        error: { code: 'REQUEST_FAILED', message: 'प्रोफ़ाइल प्राप्त नहीं हो सकी।' },
+      };
+    }
+    if (!res.ok || !json.success || !json.data) {
+      return {
+        success: false,
+        error: json.error ?? { code: `HTTP_${res.status}`, message: `HTTP ${res.status}` },
+      };
+    }
+    const me = json.data;
+    return {
+      success: true,
+      data: {
+        user: {
+          id: me.id,
+          name: me.name,
+          email: me.email,
+          role: me.role ?? null,
+          orgId: me.orgId ?? null,
+          isSuperAdmin: Boolean(me.isSuperAdmin),
+          joinedAt: me.joinedAt ?? null,
+        },
+      },
+    };
   } catch {
-    return { success: false, error: { code: 'NETWORK_ERROR', message: 'सर्वर से संपर्क नहीं हो सका।' } };
+    return {
+      success: false,
+      error: { code: 'NETWORK_ERROR', message: 'सर्वर से संपर्क नहीं हो सका।' },
+    };
   }
 }
 
 /**
  * Signs out for real. Local state is cleared **first** so the UI can never
- * look signed in while the revoke request is in flight — waiting for the
- * network is what left a logged-out person sitting on /dashboard with a
- * "session could not be verified" card. The credentials are captured before
- * clearing so the server can still revoke the session (body + header), and
- * the revoke itself is allowed to fail: this device is already signed out.
+ * look signed in while the revoke request is in flight. The credentials are
+ * captured before clearing so the server can still revoke the session (body +
+ * header), and the revoke itself is allowed to fail: this device is already
+ * signed out.
  */
 export async function logout(opts?: { silent?: boolean }): Promise<void> {
   const token = getAccessToken();
@@ -106,8 +117,4 @@ export async function logout(opts?: { silent?: boolean }): Promise<void> {
   } catch {
     // Offline logout still clears this device; the session will expire server-side.
   }
-}
-
-export function saveApiKeyLocally(apiKey: string): void {
-  setApiKey(apiKey);
 }

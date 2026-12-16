@@ -46,6 +46,9 @@ async function run() {
 const statusRes = await app.request('/api/v1/cowork/status');
 assert(statusRes.status === 401, 'cowork status requires login', `got ${statusRes.status}`);
 
+const meRes = await app.request('/api/v1/cowork/me');
+assert(meRes.status === 401, 'cowork me requires login', `got ${meRes.status}`);
+
 const agentsRes = await app.request('/api/v1/cowork/agents');
 assert(agentsRes.status === 401, 'cowork agents requires login', `got ${agentsRes.status}`);
 

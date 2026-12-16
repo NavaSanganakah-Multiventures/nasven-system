@@ -1,11 +1,10 @@
 'use client';
 
-// Cowork's dead-session handler (adapted from astrology's
-// SessionExpiredRedirect): every page of this app is protected, so any
+// Cowork's dead-session handler: every page of this app is protected, so any
 // SESSION_EXPIRED_EVENT sends the person to the local /login handoff
 // (account.nasven.com OIDC) — never leaving a raw 401 banner on screen
-// with no way back in. Without this mount, the extraction from astrology
-// lost the safety net and a dead session trapped users in the workspace.
+// with no way back in. Without this mount a dead session would trap users in
+// the workspace.
 
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';

@@ -52,41 +52,56 @@ function CallbackInner() {
 
   if (error) {
     return (
-      <main className="mx-auto max-w-md px-4 py-16">
-        <div className="rounded-xl border border-red-500/30 bg-slate-900/60 p-8 text-center">
-          <h1 className="text-lg font-semibold text-red-300">OpenID लॉगिन पूर्ण नहीं हो सका</h1>
-          <p className="mt-2 text-sm text-slate-300">{error}</p>
-          <div className="mt-5 flex justify-center gap-3">
-            <Link
-              href="/login"
-              className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-black hover:bg-amber-400"
-            >
-              पुनः लॉगिन करें
-            </Link>
-            <Link
-              href="/"
-              className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:text-white"
-            >
-              मुखपृष्ठ
-            </Link>
+      <div className="cw-root">
+        <main id="main-content" className="cw-screen">
+          <div className="cw-guest cw-authcard" role="alert">
+            <h1 className="cw-authtitle">OpenID लॉगिन पूर्ण नहीं हो सका</h1>
+            <p className="cw-authtext">{error}</p>
+            <div className="cw-guestactions cw-authactions">
+              <Link href="/login" className="cw-accent">
+                पुनः लॉगिन करें
+              </Link>
+              <Link href="/" className="cw-ghost">
+                मुखपृष्ठ
+              </Link>
+            </div>
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
     );
   }
 
   return (
-    <main className="mx-auto max-w-md px-4 py-16">
-      <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-8 text-center">
-        <p className="text-sm text-slate-300">OpenID सत्र सत्यापित किया जा रहा है…</p>
-      </div>
-    </main>
+    <div className="cw-root">
+      <main
+        id="main-content"
+        className="cw-screen"
+        aria-busy="true"
+        aria-live="polite"
+      >
+        <div className="cw-loading">
+          <span className="cw-spinner" aria-hidden="true" />
+          <span>OpenID सत्र सत्यापित किया जा रहा है…</span>
+        </div>
+      </main>
+    </div>
   );
 }
 
 export default function OidcCallbackPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense
+      fallback={
+        <div className="cw-root">
+          <main id="main-content" className="cw-screen" aria-busy="true" aria-live="polite">
+            <div className="cw-loading">
+              <span className="cw-spinner" aria-hidden="true" />
+              <span>OpenID सत्र सत्यापित किया जा रहा है…</span>
+            </div>
+          </main>
+        </div>
+      }
+    >
       <CallbackInner />
     </Suspense>
   );

@@ -11,6 +11,20 @@
 - `flutter/astrology-offline` (ऑफ़लाइन ऐप) को तब तक न छुएँ जब तक
   उपयोगकर्ता स्पष्ट रूप से न कहे।
 
+## UI / Design Rules (frontend + docs)
+- `frontend/` या user-facing `docs/` बदलने से **पहले** AI एजेंट को
+  `frontend/DESIGN.md` पढ़ना और `frontend-ui-engineering` skill load करना अनिवार्य है।
+- Visual polish/redesign के लिए `impeccable`/`oil-ui`, component/tokens के लिए
+  `shadcn`/`oh-my-design` skills देखें (`.opencode/skills/`)।
+- Marketing sites: clean grid/typography, interactive architecture cards, fast CTA
+  (Cloudflare/AWS जैसी सफ़ाई)। Apps (`astrology`, `admin`, `account`, `cowork`):
+  collapsible sidebar, top search/org switcher, data tables, status badges
+  (Zoho Books/CRM जैसी discipline) — detail `frontend/DESIGN.md` में।
+- Cowork app में astrology code/copy/endpoint नहीं; login और copy rules `DESIGN.md §4C`।
+- UI बदलाव से पहले/बाद checks: `npm run ci:check-cowork-guards`,
+  `frontend/apps/cowork` में `npx tsc --noEmit`, `npm run lint`, `npm run build`;
+  GitHub Actions हर push/PR पर यही checks अपने-आप चलाता है।
+
 ## Version Rules (Rule 22)
 - **हर Play Store release से पहले** `flutter/astrology-app/pubspec.yaml`
   में `version` को **bump** करना **अनिवार्य** है:
