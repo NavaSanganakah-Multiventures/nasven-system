@@ -506,7 +506,9 @@ export default function CoworkPage() {
           copy[copy.length - 1] = { role: 'assistant', text };
           return copy;
         });
-      const appendDelta = (delta: string) =>
+      let streamedText = '';
+      const appendDelta = (delta: string) => {
+        streamedText += delta;
         setMessages((prev) => {
           if (!prev.length) return prev;
           const copy = [...prev];
@@ -515,12 +517,21 @@ export default function CoworkPage() {
           copy[copy.length - 1] = { ...last, text: last.text + delta };
           return copy;
         });
+      };
       try {
         let reply = '';
         try {
           reply = await streamSend(conv.id, content, appendDelta);
           if (!reply.trim()) throw new Error('खाली उत्तर');
-        } catch {
+        } catch (streamErr) {
+          // Never auto-retry a run that already streamed a partial reply:
+          // the upstream run may have completed and billed already.
+          if (streamedText.trim()) {
+            setAssistantText(
+              `${streamedText}\n\n(स्ट्रीम टूटी — ऊपर आंशिक उत्तर दिख रहा है; फिर से भेजने के लिए स्वयं भेजिए।)`
+            );
+            throw streamErr;
+          }
           const res = await coworkCall<{ reply: string }>(
             `/conversations/${conv.id}/messages`,
             { method: 'POST', body: JSON.stringify({ content }) },
@@ -530,9 +541,11 @@ export default function CoworkPage() {
         }
         setAssistantText(reply);
       } catch (e) {
-        setAssistantText(
-          `सहायक से संपर्क नहीं हो पाया। ${e instanceof Error ? e.message : ''} विन्यास में सेवा-स्थिति देखिए।`
-        );
+        if (!streamedText.trim()) {
+          setAssistantText(
+            `सहायक से संपर्क नहीं हो पाया। ${e instanceof Error ? e.message : ''} विन्यास में सेवा-स्थिति देखिए।`
+          );
+        }
       }
       const refreshed = await coworkCall<Conversation[]>('/conversations').catch(() => null);
       if (refreshed) setConversations(refreshed);
@@ -799,6 +812,10 @@ export default function CoworkPage() {
   async function handleZohoConnect() {
     try {
       const res = await coworkCall<{ authorizeUrl: string }>('/connectors/zoho-books/start?format=json');
+      if (!res.authorizeUrl.startsWith('https://accounts.zoho.in/')) {
+        showError(new Error('अमान्य संयोजन पता मिला — कनेक्ट नहीं किया गया'));
+        return;
+      }
       window.location.href = res.authorizeUrl;
     } catch (e) {
       showError(e);
@@ -1313,8 +1330,9 @@ export default function CoworkPage() {
                   </button>
                 </div>
                 <p className="cw-formnote">
-                  यहाँ बनी कौशल कोर-एपीआई में सुरक्षित होती है। इन्हें लैंगग्राफ़ सेवा की `skills/` संचिका में
-                  sync करना अगले चरण में आएगा — तब तक चलने वाली कौशलें वही हैं जो सेवा में हैं (ज्योतिष वाली दो)।
+                  यहाँ बनी कौशल कोर-एपीआई में सुरक्षित होती है और आपके ही सहायकों के रन में उनके निर्देश शामिल
+                  किए जाते हैं — दूसरे उपयोगकर्ताओं की कौशलें कभी नहीं मिलतीं। सेवा में चलने वाली सिस्टम कौशलें
+                  ज्योतिष वाली दो हैं।
                 </p>
               </div>
             ) : null}
