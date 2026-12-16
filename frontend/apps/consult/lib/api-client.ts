@@ -106,6 +106,9 @@ export function clearLegacyRefreshToken(): void {
   lsRemove(REFRESH_KEY);
 }
 
+/** Reads a pre-migration stored refresh token, for logout revocation only. */
+export const getLegacyRefreshToken = (): string | null => lsGet(REFRESH_KEY);
+
 export function setIdToken(token: string | null): void {
   if (token) lsSet(ID_KEY, token);
   else lsRemove(ID_KEY);

@@ -2,7 +2,7 @@
 // Login/register/2FA/password forms live on account.nasven.com; this module
 // consumes the session (/auth/me), logs out, and builds the OIDC entry URL.
 
-import { coreCall, clearAuthState, getAccessToken, refreshAuthSession } from './api-client';
+import { coreCall, clearAuthState, getAccessToken, getLegacyRefreshToken, refreshAuthSession } from './api-client';
 
 export interface AuthUser {
   userId: string;
@@ -31,8 +31,15 @@ export async function fetchMe(): Promise<{ success: boolean; data?: MeResult; er
 
 /** POST /auth/logout — revoke server-side, clear local state. */
 export async function logout(): Promise<void> {
+  // Pre-migration sessions may hold only a stored refresh token (no cookie
+  // yet): capture it before clearing so the server session is revoked.
+  const legacyRefreshToken = getLegacyRefreshToken();
   try {
-    await coreCall<unknown>('/auth/logout', { method: 'POST', body: JSON.stringify({}) }, 'optional');
+    await coreCall<unknown>(
+      '/auth/logout',
+      { method: 'POST', body: JSON.stringify(legacyRefreshToken ? { refreshToken: legacyRefreshToken } : {}) },
+      'optional'
+    );
   } catch {
     // Network failure must never keep the person signed in locally.
   }
