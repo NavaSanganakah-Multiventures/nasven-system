@@ -1,0 +1,19 @@
+import type { Metadata } from 'next';
+import { AuthProvider } from '@/components/AuthProvider';
+import './globals.css';
+
+export const metadata: Metadata = {
+  title: 'NASVEN Cowork — AI कार्यशाला',
+  description:
+    'NASVEN Cowork: chat, कौशल, नियत कार्य, ज्ञान आधार और बाह्य संयोजन — एक ही login से।',
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="hi">
+      <body>
+        <AuthProvider>{children}</AuthProvider>
+      </body>
+    </html>
+  );
+}
