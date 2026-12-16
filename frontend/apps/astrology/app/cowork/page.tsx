@@ -146,6 +146,7 @@ const CSS = `
 .cw-bar{display:flex;align-items:center;gap:8px;padding-top:4px;flex-wrap:wrap}
 .cw-toolbtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;color:#7a7368;cursor:pointer;border:1px solid #e7e2d9;background:#fff}
 .cw-toolbtn:hover{color:#93420f;border-color:#dcc7ae}
+.cw-toolbtn:focus-within{outline:2px solid #b3541e;outline-offset:2px}
 .cw-select{border:1px solid #e7e2d9;background:#fff;border-radius:999px;padding:6px 10px;font:inherit;font-size:13px;color:#4d463c;max-width:230px;cursor:pointer}
 .cw-modelchip{font-size:12.5px;color:#7a7368;border:1px solid #e7e2d9;border-radius:999px;padding:5px 11px;background:#fbfaf8}
 .cw-spacer{flex:1}
@@ -165,7 +166,7 @@ const CSS = `
 .cw-pagehead{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:22px}
 .cw-pagehead h2{margin:0 0 6px;font-size:26px;font-weight:750}
 .cw-pagehead p{margin:0;color:#7a7368;line-height:1.6;max-width:660px}
-.cw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:16px}
+.cw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(285px,100%),1fr));gap:16px}
 .cw-card{background:#fff;border:1px solid #e7e2d9;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:9px}
 .cw-cardtitle{font-weight:700;font-size:16.5px}
 .cw-carddesc{color:#7a7368;font-size:13.5px;line-height:1.6;flex:1}
@@ -908,7 +909,7 @@ export default function CoworkPage() {
           </div>
         </div>
 
-        <button className="cw-newchat" onClick={() => void handleNewChat()}>
+        <button className="cw-newchat" aria-label="नवीन वार्तालाप" onClick={() => void handleNewChat()}>
           <Icon d="M12 5v14M5 12h14" />
           <span className="cw-navlabel">नवीन वार्तालाप</span>
         </button>
@@ -917,6 +918,7 @@ export default function CoworkPage() {
           {NAV.map((n) => (
             <button
               key={n.view}
+              aria-label={n.label}
               className={`cw-navitem ${view === n.view ? 'cw-active' : ''}`}
               onClick={() => setView(n.view)}
             >
@@ -951,6 +953,7 @@ export default function CoworkPage() {
             </span>
           </div>
           <button
+            aria-label="विन्यास"
             className={`cw-navitem ${view === 'settings' ? 'cw-active' : ''}`}
             onClick={() => setView('settings')}
           >
@@ -1001,7 +1004,8 @@ export default function CoworkPage() {
                   <input
                     type="file"
                     accept="image/*"
-                    hidden
+                    aria-label="छवि चुनें"
+                    style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}
                     onChange={(e) => {
                       onPickImage('home', e.target.files?.[0]);
                       e.target.value = '';
@@ -1163,7 +1167,8 @@ export default function CoworkPage() {
                   <input
                     type="file"
                     accept="image/*"
-                    hidden
+                    aria-label="छवि चुनें"
+                    style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}
                     onChange={(e) => {
                       onPickImage('chat', e.target.files?.[0]);
                       e.target.value = '';

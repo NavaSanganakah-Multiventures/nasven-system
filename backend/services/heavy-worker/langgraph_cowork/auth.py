@@ -29,7 +29,11 @@ def _header(headers: dict, name: str) -> str:
 def verify_cowork_secret(headers: dict) -> bool:
     secret = os.environ.get("COWORK_LANGGRAPH_SECRET", "").strip()
     if not secret:
-        return True  # dev only — production must set COWORK_LANGGRAPH_SECRET
+        # Fail closed when the deployment declares production, open only in dev.
+        env_name = (
+            os.environ.get("COWORK_LANGGRAPH_ENV", "") or os.environ.get("NODE_ENV", "")
+        ).strip().lower()
+        return env_name != "production"
     provided = _header(headers, "x-cowork-secret")
     return hmac.compare_digest(provided, secret)
 

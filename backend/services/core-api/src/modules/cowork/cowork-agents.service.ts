@@ -61,12 +61,18 @@ export async function listAgents(userId: string): Promise<CoworkAgentRow[]> {
         : [];
     const rows = await q<CoworkAgentRow>(
       `INSERT INTO cowork_agents (user_id, name, description, skills, graph_id, source)
-       VALUES ($1, $2, $3, $4::jsonb, $5, 'system') RETURNING *`,
+       VALUES ($1, $2, $3, $4::jsonb, $5, 'system')
+       ON CONFLICT (user_id, name) WHERE source = 'system' DO NOTHING RETURNING *`,
       [userId, def.name, def.description, JSON.stringify(skills), graphForSkills(skills)]
     );
     if (rows[0]) inserted.push(rows[0]);
   }
-  return inserted;
+  if (inserted.length === AGENT_DEFAULTS.length) return inserted;
+  // Lost a seeding race (or defaults pre-existed): return the full set.
+  return q<CoworkAgentRow>(
+    'SELECT * FROM cowork_agents WHERE user_id = $1 ORDER BY created_at ASC',
+    [userId]
+  );
 }
 
 const MAX_AGENTS_PER_USER = 20;
@@ -118,14 +124,14 @@ export async function updateAgent(
   const current = await getAgent(userId, id);
   const sets: string[] = [];
   const params: unknown[] = [];
-  const push = (col: string, val: unknown) => {
+  const push = (col: string, val: unknown, cast = '') => {
     params.push(val);
-    sets.push(`${col} = $${params.length}`);
+    sets.push(`${col} = $${params.length}${cast}`);
   };
   if (patch.name !== undefined) push('name', patch.name);
   if (patch.description !== undefined) push('description', patch.description);
   if (patch.skills !== undefined) {
-    push('skills', `${JSON.stringify(await validateAgentSkills(userId, patch.skills))}::jsonb`);
+    push('skills', JSON.stringify(await validateAgentSkills(userId, patch.skills)), '::jsonb');
   }
   let graphId = current.graph_id;
   if (patch.graphId && (VALID_GRAPHS as readonly string[]).includes(patch.graphId)) {

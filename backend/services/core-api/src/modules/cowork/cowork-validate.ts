@@ -61,7 +61,8 @@ export function validateContent(raw: unknown): { content: ChatContent; firstText
         blocks.push({ type: 'text', text: b.text });
       } else if (b.type === 'image') {
         const mime = typeof b.mimeType === 'string' ? b.mimeType : '';
-        const data = typeof b.data === 'string' ? b.data : '';
+        const rawData = typeof b.data === 'string' ? b.data : '';
+        const data = rawData.replace(/\s+/g, '');
         if (
           !IMAGE_MIMES.includes(mime) ||
           !data ||

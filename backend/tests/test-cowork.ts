@@ -156,6 +156,17 @@ assert(connInv.status === 401, 'zoho invoices requires login', `got ${connInv.st
 const cbRes = await app.request('/api/v1/cowork/connectors/zoho-books/callback');
 assert(cbRes.status === 400, 'zoho callback reachable without JWT (bad state -> 400)', `got ${cbRes.status}`);
 
+// 9. Base64 whitespace normalization (python strict decoder compatibility)
+const wsImg = validateContent([
+  { type: 'text', text: 'देखो' },
+  { type: 'image', mimeType: 'image/jpeg', data: '/9j/ abc=' },
+]);
+assert(
+  Array.isArray(wsImg.content) &&
+    (wsImg.content[1] as { data?: string }).data === '/9j/abc=',
+  'validateContent strips base64 whitespace'
+);
+
 console.log(`\nCowork smoke: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
 }

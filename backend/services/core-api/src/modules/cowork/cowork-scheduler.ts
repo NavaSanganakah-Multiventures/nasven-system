@@ -34,8 +34,15 @@ export class CoworkScheduler {
 
   public static async tick(force = false): Promise<{ ran: number }> {
     const nowMs = Date.now();
-    if (!force && nowMs - CoworkScheduler.lastTickAtMs < MIN_TICK_INTERVAL_MS) {
-      return { ran: 0 };
+    if (!force && CoworkScheduler.lastTickAtMs > 0) {
+      // Minute-aware throttle: repeated ticks inside the same minute are
+      // skipped, but a tick landing in a NEW minute always runs — so a
+      // Workers queue tick just before the minute cannot starve the cron.
+      const sameMinute =
+        Math.floor(nowMs / 60000) === Math.floor(CoworkScheduler.lastTickAtMs / 60000);
+      if (sameMinute && nowMs - CoworkScheduler.lastTickAtMs < MIN_TICK_INTERVAL_MS) {
+        return { ran: 0 };
+      }
     }
     if (CoworkScheduler.running) return { ran: 0 };
     CoworkScheduler.lastTickAtMs = nowMs;

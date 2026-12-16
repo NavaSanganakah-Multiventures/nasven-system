@@ -87,7 +87,14 @@ export class CoworkWorkController {
         throw new CoworkError(429, 'RATE_LIMITED', 'यह कार्य अभी-अभी चला है — एक मिनट बाद फिर प्रयास करें');
       }
       const conversation = await svc.createConversation(uid, null);
-      const reply = await sendConversationMessage(conversation, schedule.prompt);
+      let reply: string;
+      try {
+        reply = await sendConversationMessage(conversation, schedule.prompt);
+      } catch (e) {
+        // Don't leave an orphan empty conversation behind a failed run.
+        await svc.deleteConversation(uid, conversation.id).catch(() => undefined);
+        throw e;
+      }
       await schedulesSvc.markScheduleRun(uid, schedule.id);
       await svc.touchConversation(uid, conversation.id, schedule.name);
       return ok(c, { conversationId: conversation.id, reply });
