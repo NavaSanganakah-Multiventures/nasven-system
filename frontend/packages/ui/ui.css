@@ -1,0 +1,258 @@
+/*
+ * @nasven/ui component + shell styles (Rule 25 §1).
+ * Token-only: every color/spacing/radius below is a var(--token) from
+ * tokens.css — zero raw hex here. Apps import "@nasven/ui/ui.css" once
+ * (after tokens) and use the ns-* classes directly or via the React
+ * components in src/.
+ */
+
+.ns-root {
+  min-height: 100dvh;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.65;
+}
+.ns-root :focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.ns-skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -100px;
+  z-index: 100;
+  border-radius: var(--radius-sm);
+  background: var(--accent-strong);
+  color: var(--accent-contrast);
+  padding: 0.6rem 1rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  transition: top 0.15s ease;
+}
+.ns-skip-link:focus { top: 1rem; }
+
+/* ---------- Primitives: buttons ---------- */
+.ns-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 650;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.ns-btn-sm { min-height: 36px; padding: 0 var(--space-4); font-size: 13.5px; }
+.ns-btn-accent { background: var(--accent); color: var(--accent-contrast); }
+.ns-btn-accent:hover { background: var(--accent-pressed); }
+.ns-btn-ghost {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--foreground);
+}
+.ns-btn-ghost:hover { border-color: var(--accent-border); background: var(--accent-soft); }
+.ns-btn-ghost-danger {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--danger-strong);
+}
+.ns-btn-ghost-danger:hover { background: var(--danger-soft); border-color: var(--danger-border); }
+.ns-btn:disabled { opacity: 0.55; cursor: default; }
+
+/* ---------- Primitives: cards, badges, fields ---------- */
+.ns-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+}
+.ns-card:hover { border-color: var(--accent-border); box-shadow: var(--shadow-card); }
+.ns-card-title { font-size: 16px; font-weight: 700; margin: 0 0 4px; }
+.ns-card-desc { color: var(--muted); font-size: 13.5px; line-height: 1.55; margin: 0; }
+.ns-card-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-4); }
+
+.ns-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--chip-bg);
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.ns-badge-ok { background: var(--ok-soft); border-color: var(--ok-border); color: var(--ok-strong); }
+.ns-badge-warn { background: var(--warn-soft); border-color: var(--warn-border); color: var(--accent-pressed); }
+.ns-badge-danger { background: var(--danger-soft); border-color: var(--danger-border); color: var(--danger-strong); }
+.ns-badge-accent { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-pressed); }
+
+.ns-field { display: grid; gap: 6px; }
+.ns-field-label { font-size: 13px; font-weight: 650; color: var(--text-soft); }
+.ns-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 14.5px;
+}
+.ns-input:focus-visible { outline-offset: 0; border-color: var(--accent-strong); }
+.ns-input[aria-invalid="true"] { border-color: var(--danger); }
+.ns-field-hint { font-size: 12.5px; color: var(--muted); margin: 0; }
+.ns-field-error { font-size: 12.5px; color: var(--danger-strong); margin: 0; }
+
+/* ---------- Primitives: data table ---------- */
+.ns-table-wrap {
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.ns-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ns-table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-2);
+  color: var(--text-soft);
+  text-align: left;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.ns-table td { padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.ns-table tbody tr:hover td { background: var(--hover); }
+.ns-table td.ns-num, .ns-table th.ns-num { text-align: right; }
+.ns-table-empty { text-align: center; color: var(--muted); padding: 32px 16px !important; }
+
+/* ---------- Shell A: Sovereign Portal ---------- */
+.ns-portal-header {
+  position: sticky; top: 0; z-index: 40;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.ns-portal-header-in {
+  max-width: 1200px; margin: 0 auto;
+  display: flex; align-items: center; gap: var(--space-6);
+  padding: var(--space-3) var(--space-5);
+}
+.ns-brand { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 750; color: var(--foreground); text-decoration: none; }
+.ns-brand-mark { width: 28px; height: 28px; border-radius: 50%; border: 2px dashed var(--accent); display: inline-block; position: relative; flex: none; }
+.ns-brand-mark::after { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: var(--accent); }
+.ns-portal-nav { display: flex; gap: var(--space-5); margin-left: auto; }
+.ns-portal-nav a { color: var(--text-soft); text-decoration: none; font-weight: 600; font-size: 14px; }
+.ns-portal-nav a:hover, .ns-portal-nav a[aria-current="page"] { color: var(--accent-pressed); }
+.ns-container { max-width: 1200px; margin: 0 auto; padding: 0 var(--space-5); }
+.ns-portal-footer {
+  margin-top: var(--space-16);
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  padding: var(--space-8) 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ns-arch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-4); }
+
+/* ---------- Shell B: Karya-Kshetra Workspace ---------- */
+.ns-workspace { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100dvh; }
+.ns-workspace[data-collapsed="true"] { grid-template-columns: 74px minmax(0, 1fr); }
+.ns-sidebar {
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  padding: var(--space-4);
+  display: flex; flex-direction: column; gap: var(--space-4);
+  position: sticky; top: 0; height: 100dvh; overflow-y: auto;
+}
+.ns-sidebar-nav { display: grid; gap: 4px; }
+.ns-nav-item {
+  display: flex; align-items: center; gap: var(--space-3);
+  min-height: 40px; padding: 8px 12px;
+  border-radius: var(--radius-md);
+  color: var(--text-soft); text-decoration: none;
+  font-weight: 600; font-size: 14px; width: 100%;
+  background: none; border: 0; cursor: pointer; text-align: left; font-family: inherit;
+}
+.ns-nav-item:hover { background: var(--hover); }
+.ns-nav-item[aria-current="page"] { background: var(--accent-soft); color: var(--accent-pressed); }
+.ns-workspace[data-collapsed="true"] .ns-nav-label,
+.ns-workspace[data-collapsed="true"] .ns-sidebar-extra { display: none; }
+.ns-sidebar-foot { margin-top: auto; display: grid; gap: var(--space-3); }
+.ns-usercard {
+  display: flex; align-items: center; gap: var(--space-3);
+  border: 1px solid var(--line); border-radius: var(--radius-md);
+  padding: 10px 12px; background: var(--surface-2);
+}
+.ns-avatar {
+  width: 36px; height: 36px; border-radius: 50%; flex: none;
+  display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent-pressed);
+  font-weight: 750; font-size: 13px; border: 1px solid var(--accent-border);
+}
+.ns-topbar {
+  position: sticky; top: 0; z-index: 30;
+  display: flex; align-items: center; gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.ns-topbar-search { flex: 1; max-width: 480px; }
+.ns-main { padding: var(--space-6) var(--space-5); min-width: 0; }
+.ns-section-head { display: flex; align-items: flex-start; gap: var(--space-4); margin-bottom: var(--space-5); }
+.ns-section-head h1 { font-size: 24px; font-weight: 750; margin: 0; }
+.ns-section-head p { color: var(--muted); margin: 2px 0 0; font-size: 14px; }
+.ns-icon-btn {
+  width: 40px; height: 40px; border-radius: var(--radius-md); flex: none;
+  display: grid; place-items: center;
+  background: var(--surface); border: 1px solid var(--line); color: var(--text-soft);
+  cursor: pointer; font: inherit;
+}
+.ns-icon-btn:hover { border-color: var(--accent-border); background: var(--accent-soft); }
+
+/* ---------- Shell C: Docs portal ---------- */
+.ns-docs { display: grid; grid-template-columns: 260px minmax(0, 1fr) 220px; min-height: 100dvh; }
+.ns-docs-nav {
+  border-right: 1px solid var(--line); background: var(--surface);
+  padding: var(--space-4); position: sticky; top: 0; height: 100dvh; overflow-y: auto;
+}
+.ns-docs-main { padding: var(--space-8) var(--space-6); min-width: 0; max-width: 860px; }
+.ns-docs-toc {
+  border-left: 1px solid var(--line); padding: var(--space-4);
+  position: sticky; top: 0; height: 100dvh; overflow-y: auto; font-size: 13px;
+}
+.ns-docs-toc a { color: var(--muted); text-decoration: none; display: block; padding: 3px 0; }
+.ns-docs-toc a:hover { color: var(--accent-pressed); }
+.ns-docs-nav a.ns-nav-item[aria-current="page"] { background: var(--accent-soft); }
+
+@media (max-width: 1024px) {
+  .ns-docs { grid-template-columns: 220px minmax(0, 1fr); }
+  .ns-docs-toc { display: none; }
+}
+@media (max-width: 760px) {
+  .ns-workspace, .ns-workspace[data-collapsed="true"] { grid-template-columns: 74px minmax(0, 1fr); }
+  .ns-nav-label, .ns-sidebar-extra { display: none; }
+  .ns-docs { grid-template-columns: minmax(0, 1fr); }
+  .ns-docs-nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .ns-portal-nav { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ns-root *, .ns-root *::before, .ns-root *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

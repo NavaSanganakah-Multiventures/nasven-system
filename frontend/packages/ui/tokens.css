@@ -1,0 +1,92 @@
+/*
+ * NASVEN canonical design tokens — THE single source of truth (Rule 25 §1).
+ * Values mirror frontend/DESIGN.md §3. Change values here AND in DESIGN.md §3
+ * together; never fork a private palette in an app. Pre-migration apps mirror
+ * these values verbatim in their globals.css.
+ *
+ * Font stack: Latin glyphs from Inter, Devanagari glyphs fall through to
+ * Noto Sans Devanagari (per-character fallback), then system fonts.
+ */
+:root {
+  color-scheme: light;
+
+  /* Color — light theme */
+  --background: #f7f8fc;
+  --foreground: #0d1526;
+  --surface: #ffffff;
+  --surface-2: #eef2f9;
+  --line: #e1e7f1;
+  --muted: #5b6b83;
+  --text-soft: #3f4a5c;
+  --accent: #b45309;
+  --accent-strong: #d97706;
+  --accent-pressed: #93420f;
+  --accent-soft: #fdf1e5;
+  --accent-border: #ecd9c6;
+  --accent-contrast: #ffffff;
+  --hover: #eef2f9;
+  --chip-bg: #f1f5fb;
+  --ok: #2e7d4f;
+  --ok-strong: #205c39;
+  --ok-soft: #e9f4ec;
+  --ok-border: #bcd8c6;
+  --danger: #b3261e;
+  --danger-strong: #8a2019;
+  --danger-soft: #fbeae8;
+  --danger-border: #e3b3ae;
+  --warn: #b45309;
+  --warn-soft: #fdf1e5;
+  --warn-border: #ecd9c6;
+
+  /* Scale */
+  --radius-sm: 8px;
+  --radius-md: 11px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --shadow-card: 0 10px 28px rgba(15, 23, 42, 0.1);
+  --font-sans: "Inter", "Noto Sans Devanagari", "Nirmala UI", "Mangal",
+    system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Color — dark theme (same semantic names, never hardcode per-theme) */
+  --background: #070a14;
+  --foreground: #e2e8f0;
+  --surface: #0d1527;
+  --surface-2: #0a1020;
+  --line: #1e293b;
+  --muted: #94a3b8;
+  --text-soft: #cbd5e1;
+  --accent: #fbbf24;
+  --accent-strong: #f59e0b;
+  --accent-pressed: #fcd34d;
+  --accent-soft: rgba(251, 191, 36, 0.12);
+  --accent-border: rgba(251, 191, 36, 0.32);
+  --accent-contrast: #1a1206;
+  --hover: #131c30;
+  --chip-bg: #131c30;
+  --ok: #4ade80;
+  --ok-strong: #86efac;
+  --ok-soft: rgba(74, 222, 128, 0.12);
+  --ok-border: rgba(74, 222, 128, 0.3);
+  --danger: #f87171;
+  --danger-strong: #fca5a5;
+  --danger-soft: rgba(248, 113, 113, 0.12);
+  --danger-border: rgba(248, 113, 113, 0.32);
+  --warn: #fbbf24;
+  --warn-soft: rgba(251, 191, 36, 0.12);
+  --warn-border: rgba(251, 191, 36, 0.32);
+  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.45);
+}

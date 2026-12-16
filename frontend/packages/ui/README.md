@@ -1,7 +1,52 @@
-# @nasven/ui - Universal Sovereign Design System
+# @nasven/ui — NASVEN Sovereign Design System
 
-**Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED  
-**Brand:** NASVEN  
+**Company:** NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED
+**Brand:** NASVEN
+**Law:** `rules/25-ui-design-system.md` · Architecture: `DESIGN_ARCHITECTURE.md` ·
+Token values: `frontend/DESIGN.md` §3 (this package is their canonical CSS home)
 
-Universal reusable UI components, Tailwind typography tokens, icons, and layout primitives across all 120+ Nasven applications.
+Universal reusable UI for every NASVEN app: semantic design tokens, the three
+sovereign shells, and dependency-free primitives (React only — no Radix/framer
+runtime forced on consumers).
 
+## Contents
+
+| File | Purpose |
+|---|---|
+| `tokens.css` | **Single source of truth** for color/spacing/radius/shadow/font tokens (light `:root` + `.dark`) |
+| `ui.css` | Shell + primitive styles (`ns-*` classes), token-only, zero raw hex |
+| `src/shells/SovereignPortalShell.tsx` | Shell A — marketing/portal sites (Rule 20 footer slot) |
+| `src/shells/KaryaKshetraShell.tsx` | Shell B — workspace apps (collapsible sidebar, top search, org switcher, user card) |
+| `src/shells/DocsPortalShell.tsx` | Shell C — 3-column docs layout |
+| `src/primitives/Button.tsx` | `Button` + `buttonClassName` (accent / ghost / ghost-danger) |
+| `src/primitives/Card.tsx` | Flat token card |
+| `src/primitives/StatusBadge.tsx` | Text-first status badges (never color-only) |
+| `src/primitives/Field.tsx` | Visible-label field + styled `Input` |
+| `src/primitives/DataTable.tsx` | Sticky-header table: `aria-sort`, skeleton, empty state |
+
+## Consume in an app
+
+1. Link the package and import styles once, after Tailwind:
+
+   ```ts
+   import "@nasven/ui/tokens.css";
+   import "@nasven/ui/ui.css";
+   ```
+
+2. Use the React shells/primitives:
+
+   ```tsx
+   import { KaryaKshetraShell, StatusBadge } from "@nasven/ui";
+   ```
+
+3. Rules (Rule 25 §1): semantic tokens only — never raw hex in components;
+   import primitives instead of hand-rolling `<button>`/`<table>`; change token
+   values in `tokens.css` **and** `frontend/DESIGN.md` §3 together.
+
+## Migration status
+
+- `frontend/apps/docs` — greenfield consumer (Shell C contract).
+- `frontend/apps/cowork` — already token-based (`globals.css` mirrors `tokens.css`
+  values); migrate to `@nasven/ui` imports in its own PR.
+- All other apps migrate one PR at a time (see `DESIGN_ARCHITECTURE.md` §6 order),
+  each with Playwright desktop+mobile verification.

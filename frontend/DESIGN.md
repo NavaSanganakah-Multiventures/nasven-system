@@ -67,8 +67,10 @@ Same semantic tokens, values `globals.css` के `.dark` block में overri
 - **Radius**: sm `8px` · md `11px` · lg `16px` · xl `24px` (composer) · pill `999px`.
 - **Type scale**: page title `clamp(26px, 3.4vw, 38px)/1.15 750` · section title `22–26px 700` ·
   card title `16px 700` · body `15px/1.65` · helper `13px/1.5` · label `11.5px 700 tracking .06em`.
-- **Font stack**: `"Noto Sans Devanagari", "Nirmala UI", "Mangal", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`.
-  Latin text system font पर fallback करे।
+- **Font stack** (canonical: `frontend/packages/ui/tokens.css` `--font-sans`):
+  `"Inter", "Noto Sans Devanagari", "Nirmala UI", "Mangal", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`.
+  Latin glyphs Inter से, Devanagari glyphs per-character fallback से Noto Sans
+  Devanagari पर आएँ — दोनों fonts हमेशा साथ declare हों।
 - **Shadow**: `0 10px 28px rgba(15, 23, 42, .10)` composer फ़ॉल्ड; cards flat by default,
   hover पर हल्का border + shadow। Layered glow shadows नहीं।
 - **Focus**: हर interactive element पर `:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px }`.
