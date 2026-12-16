@@ -103,7 +103,14 @@ async function run() {
     body: JSON.stringify({ currentPassword: password, newPassword }),
   });
   assert(changed.status === 200, 'Password change succeeds after re-auth', `status ${changed.status}`);
-  assert((await refresh(first.refreshToken!)).status === 200, 'Current session survives the password change');
+  const changedJson = await changed.json().catch(() => null);
+  const rotatedRefresh = changedJson?.data?.refreshToken as string | undefined;
+  assert(Boolean(rotatedRefresh), 'Password change returns the rotated refresh credential');
+  assert(
+    rotatedRefresh ? (await refresh(rotatedRefresh)).status === 200 : false,
+    'Current session survives the password change with the rotated credential'
+  );
+  assert((await refresh(first.refreshToken!)).status === 401, 'Pre-change refresh copy is revoked by the rotation');
   assert((await refresh(second.refreshToken!)).status === 401, 'Other device session is revoked by the change');
 
   // 5. Reset revokes everything and marks the owner alert as sent exactly once.
