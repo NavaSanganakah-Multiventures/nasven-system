@@ -152,7 +152,16 @@ export async function rotateSessionRefreshToken(
       throw err;
     }
   }
-  return { action: 'reuse' };
+  // CAS kept losing to concurrent rotations but the presented token is
+  // still the fresh previous hash inside its grace window: keep the
+  // session alive without rotating ('unavailable' reuses the presented
+  // credential) instead of condemning it as reuse. Anything else is reuse.
+  const stillPrevious =
+    Boolean(snapshot.previous_refresh_token_hash) &&
+    presentedHash === snapshot.previous_refresh_token_hash &&
+    snapshot.refresh_rotated_at &&
+    Date.now() - new Date(snapshot.refresh_rotated_at).getTime() <= ROTATION_GRACE_MS;
+  return stillPrevious ? { action: 'unavailable' } : { action: 'reuse' };
 }
 
 /**

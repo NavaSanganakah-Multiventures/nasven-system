@@ -154,7 +154,7 @@ export class OAuthTokenService {
         accessToken,
         scope,
         nonce: claim.nonce || grant.nonce || null,
-        authTime: Math.floor(Date.now() / 1000),
+        authTime: grant.created_at ? Math.floor(new Date(grant.created_at).getTime() / 1000) : Math.floor(Date.now() / 1000),
       });
     }
 

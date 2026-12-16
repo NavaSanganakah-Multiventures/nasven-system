@@ -307,6 +307,68 @@ async function main() {
     '/oauth/userinfo returns OIDC user claims'
   );
 
+  // F10: id_token carries a real auth_time and its lifetime matches the
+  // access-token TTL (was a fixed 2h with auth_time always "now").
+  const decodeIdToken = (t?: string) => {
+    try {
+      return JSON.parse(Buffer.from(String(t).split('.')[1] || '', 'base64url').toString('utf8'));
+    } catch {
+      return null;
+    }
+  };
+  const idClaims = decodeIdToken(publicToken.json?.id_token);
+  assert(
+    idClaims &&
+      typeof idClaims.auth_time === 'number' &&
+      idClaims.auth_time <= Math.floor(Date.now() / 1000) &&
+      idClaims.exp - idClaims.iat === sessionPolicy.accessTtlSeconds,
+    'id_token auth_time present; lifetime aligned with access TTL'
+  );
+
+  // F4: a refresh token bound to one client must not exchange at another
+  // public client, and the refused attempt must not rotate/burn it.
+  const otherPublic = await req('/admin/auth/oauth/clients', {
+    method: 'POST',
+    token: adminToken,
+    body: { name: `Other ${stamp}`, redirectUris: [redirectUri], isPublic: true },
+  });
+  const otherPublicId: string = otherPublic.json?.data?.clientId;
+  assert(otherPublic.status === 201 && Boolean(otherPublicId), 'Superadmin creates a second public client');
+
+  const wrongClientRefresh = await req('/oauth/token', {
+    method: 'POST',
+    body: {
+      grant_type: 'refresh_token',
+      refresh_token: publicToken.json?.refresh_token,
+      client_id: otherPublicId,
+    },
+  });
+  assert(
+    wrongClientRefresh.status === 400 && wrongClientRefresh.json?.error === 'invalid_grant',
+    'Refresh token bound to another client is refused'
+  );
+
+  const okRefresh = await req('/oauth/token', {
+    method: 'POST',
+    body: {
+      grant_type: 'refresh_token',
+      refresh_token: publicToken.json?.refresh_token,
+      client_id: publicId,
+      scope: 'openid profile email',
+    },
+  });
+  assert(
+    okRefresh.status === 200 && Boolean(okRefresh.json?.refresh_token),
+    'Bound client can still refresh after the wrong-client refusal'
+  );
+  const refreshedClaims = decodeIdToken(okRefresh.json?.id_token);
+  assert(
+    refreshedClaims &&
+      typeof refreshedClaims.auth_time === 'number' &&
+      refreshedClaims.auth_time <= Math.floor(Date.now() / 1000),
+    'Refresh-grant id_token threads the session auth_time'
+  );
+
   // 5. Deactivation is immediate
   const doomed = await req('/admin/auth/oauth/clients', {
     method: 'POST',
