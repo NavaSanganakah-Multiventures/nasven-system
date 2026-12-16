@@ -35,9 +35,6 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
   const [is2faBusy, setIs2faBusy] = useState(false);
   const [showDisableBox, setShowDisableBox] = useState(false);
   const [disablePassword, setDisablePassword] = useState('');
-
-  const [showDisableBox, setShowDisableBox] = useState(false);
-  const [disablePassword, setDisablePassword] = useState('');
   const [showEnableReauth, setShowEnableReauth] = useState(false);
   const [enablePassword, setEnablePassword] = useState('');
 
