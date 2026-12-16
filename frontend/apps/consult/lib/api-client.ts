@@ -92,12 +92,27 @@ function deviceHeaders(): Record<string, string> {
   return deviceId ? { 'X-Device-Id': deviceId, 'X-Client-Platform': 'web' } : {};
 }
 
-export const getAccessToken = (): string | null => lsGet(ACCESS_KEY);
+// Access token lives in memory only (P2): never persisted, so script/storage
+// theft cannot read it. On reload it is re-minted from the HttpOnly refresh
+// cookie by refreshAuthSession(). Pre-migration localStorage copies are
+// purged whenever a new token is set or state is cleared.
+// Bumped whenever the signed-in identity changes underneath an in-flight
+// refresh (sign-out clear, fresh sign-in): the refresh then discards its
+// result instead of resurrecting/clobbering the newer identity.
+let memoryAccessToken: string | null = null;
+let authGeneration = 0;
+
+export function bumpAuthGeneration(): void {
+  authGeneration += 1;
+}
+
+export const getAccessToken = (): string | null => memoryAccessToken;
 export const getIdToken = (): string | null => lsGet(ID_KEY);
 
 export function setAccessToken(token: string | null): void {
-  if (token) lsSet(ACCESS_KEY, token);
-  else lsRemove(ACCESS_KEY);
+  memoryAccessToken = token;
+  // Purge any pre-migration persisted copy either way.
+  lsRemove(ACCESS_KEY);
   emitAuthChange();
 }
 
@@ -135,10 +150,13 @@ export function clearAuthState(): void {
   // every AUTH_EVENT — emitting unconditionally there would loop forever
   // (refresh -> 401 -> clear -> event -> refresh -> ...).
   const hadState =
+    memoryAccessToken !== null ||
     lsGet(ACCESS_KEY) !== null ||
     lsGet(REFRESH_KEY) !== null ||
     lsGet(ID_KEY) !== null ||
     lsGet(USER_KEY) !== null;
+  authGeneration += 1;
+  memoryAccessToken = null;
   lsRemove(ACCESS_KEY);
   lsRemove(REFRESH_KEY);
   lsRemove(ID_KEY);
@@ -159,6 +177,7 @@ let refreshInFlight: Promise<string | null> | null = null;
 export async function refreshAuthSession(): Promise<string | null> {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = (async () => {
+    const generationAtStart = authGeneration;
     try {
       const res = await fetch(`${origin()}/api/v1/auth/refresh`, {
         method: 'POST',
@@ -168,6 +187,9 @@ export async function refreshAuthSession(): Promise<string | null> {
       });
       const body = await res.json().catch(() => null);
       if (res.ok && body?.success && body.data?.accessToken) {
+        // A sign-out or fresh sign-in happened mid-flight: this result
+        // belongs to the previous identity — never write it back.
+        if (generationAtStart !== authGeneration) return memoryAccessToken;
         setAccessToken(String(body.data.accessToken));
         // Cookie refresh succeeded: drop any legacy stored refresh token.
         lsRemove(REFRESH_KEY);
@@ -175,7 +197,8 @@ export async function refreshAuthSession(): Promise<string | null> {
       }
       if (res.status === 401 || res.status === 403) {
         // Refresh cookie definitively rejected — the session is over.
-        clearAuthState();
+        // (Generation guard: never wipe a fresher sign-in's state.)
+        if (generationAtStart === authGeneration) clearAuthState();
       }
       return null;
     } catch {

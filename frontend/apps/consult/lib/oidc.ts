@@ -4,7 +4,7 @@
 // Every sign-in goes through /api/v1/oauth/authorize -> account.nasven.com
 // -> /auth/callback -> /oauth/token. WebCrypto only, no dependencies.
 
-import { clearAuthState, clearLegacyRefreshToken, getDeviceId, setAccessToken, setIdToken } from './api-client';
+import { bumpAuthGeneration, clearAuthState, clearLegacyRefreshToken, getDeviceId, setAccessToken, setIdToken } from './api-client';
 
 export const OIDC_CLIENT_ID = process.env.NEXT_PUBLIC_OIDC_CLIENT_ID || 'nasven_consult_web';
 
@@ -174,6 +174,7 @@ export async function completeOidcCallback(
     }
 
     setAccessToken(String(body.access_token));
+    bumpAuthGeneration();
     clearLegacyRefreshToken();
     setIdToken(String(body.id_token));
 

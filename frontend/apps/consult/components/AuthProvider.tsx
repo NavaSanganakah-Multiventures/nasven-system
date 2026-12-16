@@ -80,7 +80,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void refreshUser();
+    // Skip the bootstrap check on the OIDC callback page: it would race the
+    // code exchange for the same device session (cookie-jar last-writer-wins).
+    // The callback page itself calls refreshUser() after the exchange.
+    const isOidcCallback =
+      typeof window !== 'undefined' && window.location.pathname.startsWith('/auth/callback');
+    if (!isOidcCallback) {
+      void refreshUser();
+    }
     const onChange = () => void refreshUser();
     window.addEventListener(AUTH_EVENT, onChange);
     window.addEventListener('storage', onChange);
