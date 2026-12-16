@@ -130,10 +130,12 @@ export function CheckoutButton({
       if (!getAccessToken()) {
         // Cookie-only session (SSO): mint an access token before giving up.
         // Only a definitive rejection means "log in again" — a transient
-        // failure must not bounce a paying user to the login page.
+        // failure must not bounce a paying user to the login page. Guests
+        // (no signed-in user at all) still redirect: the latched no-cookie
+        // outcome is not a rejection, but there is no session to retry with.
         const fresh = await refreshAuthSession();
         if (!fresh) {
-          if (wasRefreshRejected()) {
+          if (wasRefreshRejected() || !user) {
             window.location.replace(
               buildLoginUrl(window.location.pathname + window.location.search, 'login_required')
             );
