@@ -48,3 +48,20 @@ coworkRouter.get('/conversations', CoworkController.listConversations);
 coworkRouter.get('/conversations/:id', CoworkController.getConversation);
 coworkRouter.delete('/conversations/:id', CoworkController.deleteConversation);
 coworkRouter.post('/conversations/:id/messages', CoworkController.sendMessage);
+coworkRouter.post('/conversations/:id/messages/stream', CoworkController.sendMessageStream);
+
+/* Connectors (authenticated) */
+coworkRouter.get('/connectors', CoworkController.listConnectors);
+coworkRouter.get('/connectors/zoho-books/start', CoworkController.startZohoBooks);
+coworkRouter.delete('/connectors/zoho-books', CoworkController.disconnectZohoBooks);
+coworkRouter.get('/connectors/zoho-books/invoices', CoworkController.listZohoInvoices);
+
+/* Internal skills export — mounted WITHOUT the JWT auth middleware;
+   guarded by COWORK_INTERNAL_TOKEN inside the handler. */
+export const coworkInternalRouter = new Hono();
+coworkInternalRouter.get('/skills-export', CoworkController.internalExportSkills);
+
+/* OAuth callback — mounted WITHOUT JWT auth (browser redirect from Zoho
+   carries no Bearer header); the single-use state identifies the user. */
+export const coworkOAuthRouter = new Hono();
+coworkOAuthRouter.get('/zoho-books/callback', CoworkController.zohoCallback);

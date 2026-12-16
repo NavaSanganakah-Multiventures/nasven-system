@@ -7,6 +7,8 @@
 
 import { Context } from 'hono';
 import * as svc from './cowork.service';
+import * as connectors from './cowork-connectors';
+import { env } from '../../core/config/env';
 
 type Body = Record<string, unknown>;
 
@@ -416,6 +418,172 @@ export class CoworkController {
       const reply = await svc.sendConversationMessage(conversation, content);
       await svc.touchConversation(uid, conversation.id, firstText);
       return ok(c, { reply, conversationId: conversation.id });
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  /** SSE stream of the same send; events: delta / done / error as data JSON. */
+  public static async sendMessageStream(c: Context) {
+    let conversation: svc.CoworkConversationRow;
+    let content: svc.ChatContent;
+    let firstText: string | undefined;
+    try {
+      const uid = userId(c);
+      conversation = await svc.getConversation(uid, param(c, 'id'));
+      const b = await body(c);
+      const validated = validateContent(b.content);
+      content = validated.content;
+      firstText = validated.firstText;
+    } catch (e) {
+      return fail(c, e);
+    }
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      start: async (controller) => {
+        try {
+          for await (const event of svc.streamConversationMessage(conversation, content)) {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+          }
+          await svc
+            .touchConversation(conversation.user_id, conversation.id, firstText)
+            .catch(() => undefined);
+        } catch (e) {
+          const message =
+            e instanceof svc.CoworkError ? e.message : 'एजेंट सेवा से उत्तर नहीं मिला';
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify({ type: 'error', message })}\n\n`)
+          );
+        } finally {
+          controller.close();
+        }
+      },
+    });
+    return new Response(stream, {
+      headers: {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+      },
+    });
+  }
+
+  /** Internal-token guarded export consumed by langgraph_cowork/sync_skills.py. */
+  public static async internalExportSkills(c: Context) {
+    const token = process.env.COWORK_INTERNAL_TOKEN;
+    if (!token) {
+      return c.json(
+        { success: false, error: { code: 'NOT_CONFIGURED', message: 'COWORK_INTERNAL_TOKEN सेट नहीं है' } },
+        503
+      );
+    }
+    if (c.req.header('x-cowork-internal-token') !== token) {
+      return c.json(
+        { success: false, error: { code: 'UNAUTHORIZED', message: 'आंतरिक टोकन अमान्य है' } },
+        401
+      );
+    }
+    try {
+      return ok(c, await svc.listExportableSkills());
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  /* Connectors */
+  public static async listConnectors(c: Context) {
+    try {
+      const conn = await connectors.getZohoConnection(userId(c));
+      return ok(c, [
+        {
+          id: connectors.ZOHO_BOOKS_PROVIDER,
+          name: 'ज़ोहो बुक्स',
+          configured: connectors.zohoBooksConfigured(),
+          connection: connectors.publicConnectionView(conn),
+        },
+        { id: 'gmail', name: 'जीमेल', configured: false, connection: null, comingSoon: true },
+        { id: 'google_drive', name: 'गूगल ड्राइव', configured: false, connection: null, comingSoon: true },
+        { id: 'slack', name: 'स्लैक', configured: false, connection: null, comingSoon: true },
+        { id: 'github', name: 'गिटहब', configured: false, connection: null, comingSoon: true },
+        { id: 'notion', name: 'नोट्शन', configured: false, connection: null, comingSoon: true },
+      ]);
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  public static async startZohoBooks(c: Context) {
+    try {
+      if (!connectors.zohoBooksConfigured()) {
+        throw new svc.CoworkError(
+          503,
+          'NOT_CONFIGURED',
+          'ज़ोहो बुक्स अभी सेट नहीं है (ZOHO_BOOKS_CLIENT_ID / ZOHO_BOOKS_CLIENT_SECRET)'
+        );
+      }
+      const state = await connectors.createZohoState(userId(c));
+      const authorizeUrl = connectors.buildZohoAuthorizeUrl(state);
+      if (c.req.query('format') === 'json') return ok(c, { authorizeUrl });
+      return c.redirect(authorizeUrl, 302);
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  public static async zohoCallback(c: Context) {
+    const page = (title: string, body: string, status = 200) =>
+      c.html(
+        `<!DOCTYPE html><html lang="hi"><head><meta charset="utf-8"><title>${title}</title></head>` +
+          `<body style="font-family:sans-serif;padding:40px;text-align:center;background:#f7f6f3;color:#211d18">${body}</body></html>`,
+        status as 200 | 400 | 502
+      );
+    try {
+      const userIdFromState = await connectors.consumeZohoState(c.req.query('state'));
+      if (!userIdFromState) {
+        return page(
+          'ज़ोहो संयोजन',
+          '<p>सुरक्षा कोड अमान्य या समाप्त हो गया है। कृपया कोवर्क से फिर कनेक्ट करें।</p>',
+          400
+        );
+      }
+      const code = c.req.query('code');
+      if (!code) {
+        return page('ज़ोहो संयोजन', '<p>ज़ोहो से कोड नहीं मिला। कृपया फिर प्रयास करें।</p>', 400);
+      }
+      const tokens = await connectors.exchangeZohoCode(code);
+      await connectors.upsertZohoConnection(userIdFromState, tokens);
+      if (env.COWORK_FRONTEND_URL) {
+        return c.redirect(`${env.COWORK_FRONTEND_URL}/cowork?cowork=connected`, 302);
+      }
+      return page(
+        'ज़ोहो बुक्स जुड़ गया',
+        '<h1>ज़ोहो बुक्स जुड़ गया</h1><p>अब आप कोवर्क पर लौटकर इनवॉयस देख सकते हैं।</p>'
+      );
+    } catch (e) {
+      const raw = e instanceof svc.CoworkError ? e.message : 'कनेक्शन में त्रुटि हुई';
+      const safe = raw.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return page('त्रुटि', `<p>${safe}</p><p>कृपया कोवर्क से फिर प्रयास करें।</p>`, 502);
+    }
+  }
+
+  public static async disconnectZohoBooks(c: Context) {
+    try {
+      await connectors.deleteZohoConnection(userId(c));
+      return ok(c, { deleted: true });
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  public static async listZohoInvoices(c: Context) {
+    try {
+      const pageNum = Number(c.req.query('page') ?? 1);
+      const invoices = await connectors.listZohoInvoices(
+        userId(c),
+        c.req.query('organization_id') ?? '',
+        Number.isFinite(pageNum) && pageNum > 0 ? Math.floor(pageNum) : 1
+      );
+      return ok(c, invoices);
     } catch (e) {
       return fail(c, e);
     }

@@ -10,6 +10,7 @@ import { env } from './core/config/env';
 import { db } from './core/db/pool';
 import { parseDurationMs } from './core/security/session-policy';
 import { EventDispatcher } from './core/events/event.dispatcher';
+import { CoworkScheduler } from './modules/cowork/cowork-scheduler';
 
 const listenPort = env.PORT;
 
@@ -43,6 +44,8 @@ const server = serve(
     // AI Staff: internal event loop (outbox -> policy runs). Safe to start
     // before any policy exists; it simply finds nothing to do.
     EventDispatcher.start();
+    // Cowork schedules: 30s ticker fires due prompts into LangGraph.
+    CoworkScheduler.start();
   }
 );
 
@@ -52,6 +55,7 @@ const shutdown = (signal: string) => {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`[NASVEN-SUITE] ${signal} received — stopping event dispatcher`);
+  CoworkScheduler.stop();
   EventDispatcher.stop();
   const forceExit = setTimeout(() => process.exit(1), 5000);
   forceExit.unref?.();

@@ -127,6 +127,10 @@ export const env = {
   get ZOHO_PAYMENTS_CLIENT_ID() { return (process.env.ZOHO_PAYMENTS_CLIENT_ID || '').trim(); },
   get ZOHO_PAYMENTS_CLIENT_SECRET() { return (process.env.ZOHO_PAYMENTS_CLIENT_SECRET || '').trim(); },
   get ZOHO_PAYMENTS_REFRESH_TOKEN() { return (process.env.ZOHO_PAYMENTS_REFRESH_TOKEN || '').trim(); },
+  get ZOHO_BOOKS_CLIENT_ID() { return (process.env.ZOHO_BOOKS_CLIENT_ID || '').trim(); },
+  get ZOHO_BOOKS_CLIENT_SECRET() { return (process.env.ZOHO_BOOKS_CLIENT_SECRET || '').trim(); },
+  get COWORK_ZOHO_REDIRECT_URI() { return (process.env.COWORK_ZOHO_REDIRECT_URI || '').trim(); },
+  get COWORK_FRONTEND_URL() { return (process.env.COWORK_FRONTEND_URL || '').trim().replace(/\/+$/, ''); },
   get ZOHO_PAYMENTS_ENV(): 'production' | 'sandbox' {
     return (process.env.ZOHO_PAYMENTS_ENV || '').trim().toLowerCase() === 'sandbox' ? 'sandbox' : 'production';
   },

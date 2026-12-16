@@ -613,6 +613,25 @@ export type ChatContent =
   | string
   | Array<Record<string, unknown>>;
 
+async function ensureThreadId(conversation: CoworkConversationRow): Promise<string> {
+  if (conversation.langgraph_thread_id) return conversation.langgraph_thread_id;
+  const res = await lgFetch('/threads', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  if (!res.ok) {
+    throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', `वार्तालाप शुरू नहीं हो पाया (HTTP ${res.status})`);
+  }
+  const created = (await res.json().catch(() => null)) as { thread_id?: string } | null;
+  if (!created?.thread_id) {
+    throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'वार्तालाप शुरू नहीं हो पाया');
+  }
+  await setThreadId(conversation.user_id, conversation.id, created.thread_id);
+  conversation.langgraph_thread_id = created.thread_id;
+  return created.thread_id;
+}
+
 export async function sendConversationMessage(
   conversation: CoworkConversationRow,
   content: ChatContent
@@ -620,22 +639,7 @@ export async function sendConversationMessage(
   let threadId = conversation.langgraph_thread_id;
   for (let attempt = 0; attempt < 2; attempt++) {
     const assistantId = await ensureAssistant(conversation.graph_id);
-    if (!threadId) {
-      const res = await lgFetch('/threads', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}',
-      });
-      if (!res.ok) {
-        throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', `वार्तालाप शुरू नहीं हो पाया (HTTP ${res.status})`);
-      }
-      const created = (await res.json().catch(() => null)) as { thread_id?: string } | null;
-      if (!created?.thread_id) {
-        throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'वार्तालाप शुरू नहीं हो पाया');
-      }
-      threadId = created.thread_id;
-      await setThreadId(conversation.user_id, conversation.id, threadId);
-    }
+    if (!threadId) threadId = await ensureThreadId(conversation);
     const res = await lgFetch(`/threads/${threadId}/runs/wait`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -647,6 +651,7 @@ export async function sendConversationMessage(
     if (res.status === 404 && attempt === 0) {
       // Thread vanished (service restart) — recreate once and retry.
       threadId = null;
+      conversation.langgraph_thread_id = null;
       await setThreadId(conversation.user_id, conversation.id, null);
       continue;
     }
@@ -661,6 +666,134 @@ export async function sendConversationMessage(
     return text;
   }
   throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट सेवा से उत्तर नहीं मिला');
+}
+
+export type CoworkStreamEvent =
+  | { type: 'delta'; text: string }
+  | { type: 'done'; reply: string };
+
+function chunkText(content: unknown): string {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((b) =>
+        b && typeof b === 'object' && 'text' in (b as Record<string, unknown>)
+          ? String((b as Record<string, unknown>).text ?? '')
+          : ''
+      )
+      .join('');
+  }
+  return '';
+}
+
+/**
+ * Streams a run via LangGraph `runs/stream` (messages mode). Upstream
+ * chunks carry cumulative text per message id, so deltas are derived by
+ * prefix-diff. Yields {type:'delta'} events then a final {type:'done'}.
+ */
+export async function* streamConversationMessage(
+  conversation: CoworkConversationRow,
+  content: ChatContent
+): AsyncGenerator<CoworkStreamEvent> {
+  const assistantId = await ensureAssistant(conversation.graph_id);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const threadId = await ensureThreadId(conversation);
+    const res = await lgFetch(
+      `/threads/${threadId}/runs/stream`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+        body: JSON.stringify({
+          assistant_id: assistantId,
+          input: { messages: [{ role: 'user', content }] },
+          stream_mode: ['messages'],
+        }),
+      },
+      300000
+    );
+    if (res.status === 404 && attempt === 0) {
+      conversation.langgraph_thread_id = null;
+      await setThreadId(conversation.user_id, conversation.id, null);
+      continue;
+    }
+    if (!res.ok || !res.body) {
+      throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', `एजेंट सेवा से उत्तर नहीं मिला (HTTP ${res.status})`);
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    const lastById = new Map<string, string>();
+    let finalReply = '';
+
+    const handlePayload = (payload: string): CoworkStreamEvent[] => {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(payload);
+      } catch {
+        return [];
+      }
+      if (!Array.isArray(parsed)) return [];
+      const events: CoworkStreamEvent[] = [];
+      for (const item of parsed) {
+        const msg = item as { type?: string; id?: string; content?: unknown };
+        if (!msg || msg.type !== 'ai') continue;
+        const text = chunkText(msg.content);
+        if (!text) continue;
+        const id = typeof msg.id === 'string' && msg.id ? msg.id : 'last';
+        const prev = lastById.get(id) ?? '';
+        const delta = text.startsWith(prev) ? text.slice(prev.length) : text;
+        lastById.set(id, text);
+        finalReply = text;
+        if (delta) events.push({ type: 'delta', text: delta });
+      }
+      return events;
+    };
+
+    const drainLines = function* (block: string): Generator<CoworkStreamEvent> {
+      for (const line of block.split('\n')) {
+        if (line.startsWith('data:')) {
+          yield* handlePayload(line.slice(5).trim());
+        }
+      }
+    };
+
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let idx = buffer.indexOf('\n\n');
+      while (idx >= 0) {
+        const block = buffer.slice(0, idx);
+        buffer = buffer.slice(idx + 2);
+        yield* drainLines(block);
+        idx = buffer.indexOf('\n\n');
+      }
+    }
+    if (buffer.trim()) yield* drainLines(buffer);
+    if (!finalReply) {
+      throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट का उत्तर खाली आया');
+    }
+    yield { type: 'done', reply: finalReply };
+    return;
+  }
+  throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट सेवा से उत्तर नहीं मिला');
+}
+
+/* Skills export for the python sync script (internal-token guarded). */
+export interface ExportableSkill {
+  id: string;
+  name: string;
+  description: string;
+  instructions: string | null;
+  enabled: boolean;
+  source: string;
+}
+
+export async function listExportableSkills(): Promise<ExportableSkill[]> {
+  return q<ExportableSkill>(
+    `SELECT id, name, description, instructions, enabled, source
+     FROM cowork_skills WHERE user_id IS NOT NULL ORDER BY created_at ASC`
+  );
 }
 
 export async function fetchThreadMessages(
