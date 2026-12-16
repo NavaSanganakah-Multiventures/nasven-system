@@ -21,6 +21,10 @@ services:
     volumes:
       - langgraph-data:/app/.langgraph_api
     mem_limit: 2g
+    # The service needs no Linux capabilities; drop them all so a
+    # compromised agent path starts from an unprivileged baseline.
+    cap_drop:
+      - ALL
     logging:
       driver: json-file
       options:

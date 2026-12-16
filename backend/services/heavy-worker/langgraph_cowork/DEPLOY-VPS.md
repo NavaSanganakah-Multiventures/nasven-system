@@ -40,10 +40,18 @@ curl -s http://127.0.0.1:2024/ok
 
 `.env` में होना चाहिए: `GOOGLE_API_KEY`, `GOOGLE_MODEL` (जैसे
 `gemini-3.5-flash-lite`), `COWORK_LANGGRAPH_SECRET` (लंबा random मान),
-`LANGSMITH_TRACING=false`। `COWORK_SKILL_EXECUTE` खाली छोड़ें।
+`LANGSMITH_TRACING=false`। `COWORK_SKILL_EXECUTE` खाली छोड़ें — production
+में यह flag **अनदेखा** रहता है (shell बंद ही रहता है)।
 
 compose में `COWORK_LANGGRAPH_ENV=production` पहले से है — secret न हो तो
-`auth.py` fail-closed रहता है (401), सेवा चुपचाप open नहीं होती।
+सेवा **शुरू ही नहीं होती** (`COWORK_SECURITY_FATAL`, fail-closed), चुपचाप
+open नहीं होती। marker की गलत spelling (`prod`, `live`) भी production मानी
+जाती है — केवल `dev/development/local/test` ही dev हैं। local `langgraph
+dev` के लिए `.env` में `COWORK_LANGGRAPH_ENV=development` रखें।
+
+```bash
+python test_security.py   # fail-closed matrix (auth/exec/deny patterns)
+```
 
 ## GitHub Actions से deployment (आधिकारिक तरीका)
 
@@ -80,6 +88,29 @@ workflow "Secrets Audit — Rule 24" इनकी मौजूदगी जा�
     `x-cowork-secret` auth हर request पर फिर भी ज़रूरी रहता है।
 - core-api env: `COWORK_LANGGRAPH_URL=http://<private-ip>:2024` और वही
   `COWORK_LANGGRAPH_SECRET` जो यहाँ `.env` में है।
+
+## सुरक्षा (hardening) — 2026 audit के बाद
+
+- **auth fail-closed**: production में secret के बिना service boot ही नहीं
+  होती; हर request पर `hmac.compare_digest` (byte-wise, timing-safe)।
+  गैर-ASCII header 401 देता है, 500 नहीं।
+- **exec interlock**: `COWORK_SKILL_EXECUTE=1` केवल non-production marker
+  पर लागू होता है; production में flag होते हुए भी shell बंद।
+- **read-only sandbox**: skill agent `FilesystemBackend` virtual_mode=True
+  में चलता है; `.env*`, `.langgraph_api/**`, `auth.py`, `security.py`,
+  Docker/compose files read-deny हैं — checkpoint में बैठे दूसरे users के
+  prompts agent पढ़ नहीं सकता।
+- **container**: non-root (uid 10001), `cap_drop: ALL`; deploy workflow
+  मौजूदा `langgraph-data` volume का ownership बदलकर ही शुरू करता है।
+- **port gate**: deploy workflow, GitHub runner (बाहरी IP) से 2024 खोलकर
+  देखता है — खुला मिला तो deploy **fail** (Security List leak पकड़ता है)।
+- **deps pinned**: `requirements.txt` exact versions (langgraph 1.3.3,
+  langgraph-cli 0.5.1, deepagents 0.7.53, langchain-google-genai 4.6.0,
+  google-genai 3.10.0) — upstream default बदलने से sandbox चुपचाप कमज़ोर
+  नहीं होगा।
+- **fail loud**: production में key invalid/quota खत्म हो तो demo जवाब नहीं
+  — साफ़ error (demo reply केवल dev में); skill graph build fail हो तो
+  production में startup fail, silent chat alias नहीं।
 
 ## core-api (VPS-A) की तरफ़
 

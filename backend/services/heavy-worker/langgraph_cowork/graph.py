@@ -2,12 +2,14 @@
 
 - smoke_agent: draft -> approval interrupt (checkpoint/interrupt proof)
 - chat_agent: plain chat via google-genai directly when GOOGLE_API_KEY is
-  present, else deterministic demo reply. Direct calls avoid langchain
-  content-block conversion quirks with UI image blocks.
+  present, else deterministic demo reply (dev only; production without a
+  key refuses to boot and a failing key fails loudly).
 - skill_agent: DeepAgents graph over ./skills (SKILL.md frontmatter
   discovery, read on demand). Production default is a read-only
-  FilesystemBackend (no shell). COWORK_SKILL_EXECUTE=1 (local trusted
-  dev only) switches to LocalShellBackend so .mjs scripts can run.
+  FilesystemBackend (virtual mode; read-deny for .env, checkpoints,
+  auth/security) — no shell. COWORK_SKILL_EXECUTE=1 switches to
+  LocalShellBackend ONLY on a non-production deployment marker
+  (security.exec_allowed); production ignores the flag.
 
 Run locally (this folder):  langgraph dev --port 2024
 core-api reaches this service via COWORK_LANGGRAPH_URL and never sends it
@@ -23,6 +25,8 @@ from typing import TypedDict
 from langchain_core.messages import AIMessage
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.types import interrupt
+
+import security
 
 
 class State(TypedDict, total=False):
@@ -49,16 +53,41 @@ _builder.add_edge("approval", END)
 graph = _builder.compile()
 
 
+# Decoded image size cap: providers accept single-digit-MB images; the cap
+# exists so a huge base64 blob cannot blow up container memory before the
+# provider ever sees it.
+_MAX_IMAGE_BYTES = 10 * 1024 * 1024
+
+
 def _image_magic_ok(raw: bytes, mime: str) -> bool:
+    # Full signatures: partial prefixes (4 of 8 PNG bytes, GIF8<anything>)
+    # let polyglot headers pass as "valid image".
     if mime == "image/jpeg":
         return raw[:3] == b"\xff\xd8\xff"
     if mime == "image/png":
-        return raw[:4] == b"\x89PNG"
+        return raw[:8] == b"\x89PNG\r\n\x1a\n"
     if mime == "image/gif":
-        return raw[:4] == b"GIF8"
+        return raw[:6] in (b"GIF87a", b"GIF89a")
     if mime == "image/webp":
         return len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"
     return False
+
+
+def _image_part(raw: bytes, mime: str):
+    """Validate and build an image Part; returns text Part on any failure.
+
+    Both image branches (base64 block and data: URI) must route through
+    this helper — the data: branch previously skipped size limits, strict
+    base64 validation and magic-byte sniffing, trusting the
+    attacker-supplied MIME in the URI header.
+    """
+    from google.genai import types
+
+    if len(raw) > _MAX_IMAGE_BYTES:
+        return types.Part(text="[invalid image]")
+    if not _image_magic_ok(raw, mime):
+        return types.Part(text="[invalid image]")
+    return types.Part.from_bytes(data=raw, mime_type=mime)
 
 
 _client = None
@@ -95,16 +124,18 @@ def _gemini_text(messages) -> str:
                     except Exception:
                         parts.append(types.Part(text="[invalid image]"))
                         continue
-                    if not _image_magic_ok(raw, mime):
-                        parts.append(types.Part(text="[invalid image]"))
-                        continue
-                    parts.append(types.Part.from_bytes(data=raw, mime_type=mime))
+                    parts.append(_image_part(raw, mime))
                 elif t == "image_url":
                     url = (b.get("image_url") or {}).get("url", "")
                     if url.startswith("data:"):
                         header, _, data = url.partition(",")
                         mime = header.split(";")[0].split(":")[1] if ":" in header else "image/jpeg"
-                        parts.append(types.Part.from_bytes(data=base64.b64decode(data), mime_type=mime))
+                        try:
+                            raw = base64.b64decode(data, validate=True)
+                        except Exception:
+                            parts.append(types.Part(text="[invalid image]"))
+                            continue
+                        parts.append(_image_part(raw, mime))
                     else:
                         parts.append(types.Part(text="[image url]"))
                 else:
@@ -129,6 +160,15 @@ def _chat_reply(state: MessagesState) -> dict:
             return {"messages": [AIMessage(content=_gemini_text(state.get("messages", [])))]}
         except Exception as exc:  # keep UI alive if provider fails
             print("GEMINI_CALL_FAILED", type(exc).__name__)
+            if security.is_production():
+                # A configured-but-failing key must never masquerade as a
+                # working assistant: quota burn, expired or wrong-model
+                # keys would all look like normal replies to users and
+                # monitoring. Fail loudly instead.
+                raise
+    elif security.is_production():
+        print("COWORK_SECURITY_FATAL production without GOOGLE_API_KEY")
+        raise RuntimeError("AI service not configured")
     last = ""
     if state.get("messages"):
         c = state["messages"][-1].content
@@ -147,9 +187,15 @@ chat_graph = _chat_builder.compile()
 
 
 # --- skill_agent: DeepAgents graph; reads SKILL.md skills from ./skills ---
-# LocalShellBackend gives the agent read_file + execute (node scripts) tools,
-# rooted at this folder. Wrapped in try/except so a deepagents failure can
-# never take the dev server down (falls back to chat_graph alias).
+# LocalShellBackend gives the agent read_file + execute (node scripts) tools.
+# Shell exec requires BOTH the explicit dev flag and a non-production
+# deployment marker (security.exec_allowed) — in production the flag alone
+# used to be enough, which would hand the model a host shell. The read-only
+# backend keeps the service-folder root (skills resolve as /skills/) but runs
+# in virtual mode with read-deny rules: auth, checkpoints (.langgraph_api)
+# and secret files are unreadable even though they sit beside ./skills.
+# virtual_mode=True is passed explicitly so absolute/.. paths and symlinked
+# targets outside the root can never escape (containment).
 try:
     from pathlib import Path as _Path
 
@@ -157,9 +203,10 @@ try:
     from deepagents.backends import LocalShellBackend
 
     _base = _Path(__file__).resolve().parent
-    if os.environ.get("COWORK_SKILL_EXECUTE") == "1":
+    if security.exec_allowed():
         # LOCAL TRUSTED DEV ONLY: the backing shell runs arbitrary commands
-        # on this host. Production must use the read-only branch below.
+        # on this host. security.exec_allowed() blocks this in production
+        # even if COWORK_SKILL_EXECUTE=1 leaks into the env.
         _backend = LocalShellBackend(root_dir=str(_base), timeout=120)
         _permissions = None
         _execute_hint = (
@@ -169,9 +216,20 @@ try:
         from deepagents.backends.filesystem import FilesystemBackend
         from deepagents.middleware.filesystem import FilesystemPermission
 
-        _backend = FilesystemBackend(root_dir=str(_base))
+        _backend = FilesystemBackend(
+            root_dir=security.backend_root(), virtual_mode=True
+        )
         _permissions = [
-            FilesystemPermission(operations=["write"], paths=["/**"], mode="deny")
+            # No writes anywhere in the sandbox.
+            FilesystemPermission(operations=["write"], paths=["/**"], mode="deny"),
+            # Defence in depth: the agent reads SKILL.md files and their
+            # scripts, never deploy secrets, the checkpoint store or the
+            # auth module (cross-tenant prompts live in the checkpoints).
+            FilesystemPermission(
+                operations=["read"],
+                paths=list(security.READ_DENY_PATHS),
+                mode="deny",
+            ),
         ]
         _execute_hint = (
             "Ganana ke liye pehle skill ki scripts/ soochi aur README padho; "
@@ -193,5 +251,10 @@ try:
     )
     print("SKILL_AGENT_READY deepagents skills=/skills/")
 except Exception as _exc:  # keep dev server alive no matter what
-    print("SKILL_AGENT_BUILD_FAILED", type(_exc).__name__, str(_exc)[:300])
+    print("SKILL_AGENT_BUILD_FAILED", type(_exc).__name__)
+    if security.is_production():
+        # Silent alias to plain chat would let the model answer jyotish
+        # questions WITHOUT running the calculation scripts — fabricated
+        # charts that look real. In production, skills are mandatory.
+        raise
     skill_agent = chat_graph
