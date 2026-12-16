@@ -147,7 +147,10 @@ async function runAttemptCapSuite() {
     );
 
     // Simulate the lockout window passing, then a new code resets cleanly.
-    await db.query('DELETE FROM login_attempts WHERE identifier = $1', [email]).catch(() => {});
+    // No catch: the suite runs against the real DB in CI (step env wired);
+    // a silent mock fallback here would no-op and mask the lockout state.
+    const cleared = await db.query('DELETE FROM login_attempts WHERE identifier = $1', [email]);
+    assert((cleared.rowCount ?? 0) >= 1, 'Lockout row cleared for the retry');
     const retryOtp = await requestResetCode(email);
     assert(typeof retryOtp === 'string' && retryOtp.length === 6, 'Reset code issued after lockout cleared');
     if (retryOtp) {
