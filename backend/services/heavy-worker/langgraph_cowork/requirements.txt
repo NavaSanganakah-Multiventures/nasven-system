@@ -4,6 +4,12 @@
 # heavy-worker Dockerfile does not copy this folder — this service deploys
 # from its own environment/container.
 langgraph>=1.3,<2
+# The `langgraph` CLI executable comes from langgraph-cli, NOT from the
+# langgraph library package. Without this line the container CMD dies at
+# startup: exec: "langgraph": executable file not found in $PATH
+# (Oracle deploy run 49747913363). Pairing verified locally: langgraph
+# 1.3.3 + langgraph-cli 0.5.1.
+langgraph-cli>=0.5,<1
 deepagents>=0.7,<1
 langchain-google-genai>=4.0,<5
 google-genai>=1.0
