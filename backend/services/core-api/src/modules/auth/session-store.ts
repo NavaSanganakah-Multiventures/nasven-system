@@ -45,14 +45,14 @@ export async function insertUserSession(
       const res = await db.query(
         `INSERT INTO user_sessions
            (user_id, refresh_token_hash, expires_at, ip_address, user_agent,
-            last_active_at, last_reauthenticated_at, client_id, device_id, device_name, platform)
-         VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, $6, $7, $8, $9)
+            last_active_at, client_id, device_id, device_name, platform)
+         VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, $6, $7, $8, $9)
          ON CONFLICT (user_id, device_id) WHERE device_id IS NOT NULL
          DO UPDATE SET
            refresh_token_hash = EXCLUDED.refresh_token_hash,
            previous_refresh_token_hash = NULL,
            refresh_rotated_at = NULL,
-           last_reauthenticated_at = CURRENT_TIMESTAMP,
+           last_reauthenticated_at = NULL,
            expires_at = EXCLUDED.expires_at,
            ip_address = EXCLUDED.ip_address,
            user_agent = EXCLUDED.user_agent,
@@ -84,14 +84,14 @@ export async function insertUserSession(
   // column can never be listed without a value.
   const variants: Array<{ cols: string; values: string; params: Array<string | Date | null> }> = [
     {
-      cols: 'user_id, refresh_token_hash, expires_at, ip_address, user_agent, last_active_at, last_reauthenticated_at, client_id, device_id, device_name, platform',
-      values: '($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, $6, $7, $8, $9)',
+      cols: 'user_id, refresh_token_hash, expires_at, ip_address, user_agent, last_active_at, client_id, device_id, device_name, platform',
+      values: '($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, $6, $7, $8, $9)',
       params: [userId, refreshHash, expiresAt, ip, ua, clientId || null, deviceId, deviceName, platform],
     },
     {
-      // Pre-0087 database: no device metadata columns (0088 reauth column included).
-      cols: 'user_id, refresh_token_hash, expires_at, ip_address, user_agent, last_active_at, last_reauthenticated_at, client_id',
-      values: '($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, $6)',
+      // Pre-0087 database: no device metadata columns.
+      cols: 'user_id, refresh_token_hash, expires_at, ip_address, user_agent, last_active_at, client_id',
+      values: '($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, $6)',
       params: [userId, refreshHash, expiresAt, ip, ua, clientId || null],
     },
     {
