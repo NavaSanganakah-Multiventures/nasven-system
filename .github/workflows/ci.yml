@@ -60,6 +60,9 @@ jobs:
       - name: Enforce Cowork Product Separation & Design Contract
         run: npm run ci:check-cowork-guards
 
+      - name: Enforce UI Design System SSOT (Rule 25)
+        run: npm run ci:check-ui-guards
+
       - name: Execute Cowork Regression Suite
         run: npm run test:cowork
 

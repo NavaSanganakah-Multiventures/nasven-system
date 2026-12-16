@@ -25,6 +25,29 @@
   `frontend/apps/cowork` में `npx tsc --noEmit`, `npm run lint`, `npm run build`;
   GitHub Actions हर push/PR पर यही checks अपने-आप चलाता है।
 
+### Mandatory Frontend Execution Protocol (Rule 25 §4)
+`frontend/` या user-facing `docs/` बदलने से **पहले** एजेंट अनिवार्य रूप से:
+1. `DESIGN_ARCHITECTURE.md`, `frontend/DESIGN.md`, `rules/25-ui-design-system.md`,
+   target app का `MODULE_GUIDE.md`, और `frontend/packages/ui` (`@nasven/ui`) के
+   मौजूदा tokens/shells/primitives पढ़ें।
+2. `.opencode/skills/frontend-ui-engineering` load करें (visual polish/redesign पर
+   `impeccable`/`oil-ui`, components/tokens पर `shadcn`/`oh-my-design`)।
+3. App की shell तय करें: marketing → Sovereign Portal (Cloudflare/AWS जैसी साफ़
+   grid/typography, interactive architecture cards, fast CTA); dashboard/app →
+   Karya-Kshetra Workspace (Zoho जैसी collapsible sidebar, top search/`org_id`
+   switcher, data tables, status badges); docs → Shastra Docs Shell।
+   साझा UI हमेशा `frontend/packages/ui` से import करें — app में नया कच्चा
+   `<button>`/`<table>`/hex color न लिखें।
+बदलाव के **बाद** एजेंट अनिवार्य रूप से:
+4. Touched app में `npx tsc --noEmit` + `npm run lint` (+ app-level बदलाव पर
+   `npm run build`) चलाकर अपने बनाए errors ठीक करे।
+5. Repo guards चलाए: `npm run ci:check-ui-guards`, `npm run ci:check-cowork-guards`,
+   `npm run test:cowork`, `npm run build:node`, `npm run ci:check-limits`,
+   `npm run ci:check-runtime-purity`, `npx tsx backend/scripts/ci/check-frontend-topology.ts`।
+6. Playwright MCP (`.mcp.json`) से desktop + mobile screenshot/visual check करे
+   (keyboard/focus, console errors, 320/768/1024/1440px responsive);
+   तभी काम पूरा माना जाए। GitHub Actions हर push/PR पर यही guards चलाता है।
+
 ## Version Rules (Rule 22)
 - **हर Play Store release से पहले** `flutter/astrology-app/pubspec.yaml`
   में `version` को **bump** करना **अनिवार्य** है:

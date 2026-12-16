@@ -1,0 +1,5 @@
+#!/bin/sh
+# NASVEN pre-commit guardrails (Rule 25 §6): UI SSOT + cowork separation.
+# Fast static guards only; full lint/typecheck/build run in CI on every push/PR.
+npm run ci:check-ui-guards || exit 1
+npm run ci:check-cowork-guards || exit 1
