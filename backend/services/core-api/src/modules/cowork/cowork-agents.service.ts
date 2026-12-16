@@ -8,6 +8,7 @@ import { db } from '../../core/db/pool';
 import { listSkills } from './cowork-skills.service';
 import { CoworkAgentRow, CoworkError, VALID_GRAPHS } from './cowork.types';
 import { getAgent, graphForSkills } from './cowork.service';
+import { recordUsage } from './cowork-usage.service';
 
 async function q<T>(text: string, params: unknown[] = []): Promise<T[]> {
   const result = await db.query<T>(text, params);
@@ -113,6 +114,7 @@ export async function createAgent(
      VALUES ($1, $2, $3, $4::jsonb, $5, 'ui') RETURNING *`,
     [userId, input.name, input.description, JSON.stringify(skills), graphId]
   );
+  await recordUsage({ userId, eventType: 'agent_created', agentId: rows[0].id, graphId });
   return rows[0];
 }
 

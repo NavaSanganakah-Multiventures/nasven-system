@@ -7,6 +7,7 @@
  */
 
 import { integrations } from '../../core/config/env.integrations';
+import { env } from '../../core/config/env';
 import { CoworkError, CoworkConversationRow, VALID_GRAPHS } from './cowork.types';
 import {
   extractReplyText,
@@ -15,12 +16,13 @@ import {
   setThreadIdIfUnset,
 } from './cowork.service';
 import { loadUserSkillsContext } from './cowork-skills.service';
+import { extractUsageFromMessages, recordUsage } from './cowork-usage.service';
 
 function langgraphUrl(): string {
   return integrations.coworkLanggraphUrl();
 }
 
-async function lgFetch(
+export async function lgFetch(
   path: string,
   init: RequestInit = {},
   timeoutMs = 120000
@@ -36,6 +38,13 @@ async function lgFetch(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const secret = integrations.coworkLanggraphSecret();
+  if (!secret && env.NODE_ENV === 'production') {
+    throw new CoworkError(
+      503,
+      'NOT_CONFIGURED',
+      'COWORK_LANGGRAPH_SECRET production में आवश्यक है'
+    );
+  }
   try {
     return await fetch(`${base}${path}`, {
       ...init,
@@ -56,15 +65,17 @@ async function lgFetch(
 export async function langgraphStatus(): Promise<{
   configured: boolean;
   reachable: boolean;
+  secretConfigured: boolean;
   graphs: string[];
 }> {
   const graphs = [...VALID_GRAPHS];
-  if (!langgraphUrl()) return { configured: false, reachable: false, graphs };
+  const secretConfigured = Boolean(integrations.coworkLanggraphSecret());
+  if (!langgraphUrl()) return { configured: false, reachable: false, secretConfigured, graphs };
   try {
     const res = await lgFetch('/ok', {}, 3000);
-    return { configured: true, reachable: res.ok, graphs };
+    return { configured: true, reachable: res.ok, secretConfigured, graphs };
   } catch {
-    return { configured: true, reachable: false, graphs };
+    return { configured: true, reachable: false, secretConfigured, graphs };
   }
 }
 
@@ -155,6 +166,8 @@ export async function sendConversationMessage(
   conversation: CoworkConversationRow,
   content: ChatContent
 ): Promise<string> {
+  const startedAt = Date.now();
+  try {
   const payloadMessages = await withUserSkillsContext(conversation, content);
   let threadId = conversation.langgraph_thread_id;
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -187,37 +200,30 @@ export async function sendConversationMessage(
     if (!text) {
       throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट का उत्तर खाली आया');
     }
+    const usage = extractUsageFromMessages(result?.messages ?? []);
+    await recordUsage({
+      userId: conversation.user_id,
+      eventType: 'message_sent',
+      conversationId: conversation.id,
+      agentId: conversation.agent_id,
+      graphId: conversation.graph_id,
+      tokensIn: usage.tokensIn,
+      tokensOut: usage.tokensOut,
+      latencyMs: Date.now() - startedAt,
+    });
     return text;
   }
   throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट सेवा से उत्तर नहीं मिला');
-}
-
-export async function fetchThreadMessages(
-  conversation: CoworkConversationRow
-): Promise<unknown[]> {
-  if (!conversation.langgraph_thread_id) return [];
-  const res = await lgFetch(
-    `/threads/${conversation.langgraph_thread_id}/state`,
-    {},
-    15000
-  );
-  if (!res.ok) return [];
-  const data = (await res.json().catch(() => null)) as
-    | { values?: { messages?: unknown[] }; messages?: unknown[] }
-    | null;
-  return data?.values?.messages ?? data?.messages ?? [];
-}
-
-/** Best-effort upstream thread deletion (privacy on conversation delete). */
-export async function deleteLangGraphThread(
-  conversation: CoworkConversationRow
-): Promise<boolean> {
-  const threadId = conversation.langgraph_thread_id;
-  if (!threadId) return false;
-  try {
-    const res = await lgFetch(`/threads/${threadId}`, { method: 'DELETE' }, 10000);
-    return res.ok;
-  } catch {
-    return false;
+  } catch (e) {
+    await recordUsage({
+      userId: conversation.user_id,
+      eventType: 'run_failed',
+      conversationId: conversation.id,
+      agentId: conversation.agent_id,
+      graphId: conversation.graph_id,
+      latencyMs: Date.now() - startedAt,
+    });
+    throw e;
   }
 }
+

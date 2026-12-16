@@ -21,6 +21,7 @@ import {
   isScheduleDue,
 } from '../services/core-api/src/modules/cowork/cowork-cron';
 import { formatUserSkillsContext } from '../services/core-api/src/modules/cowork/cowork-skills.service';
+import { extractUsageFromMessages } from '../services/core-api/src/modules/cowork/cowork-usage.service';
 import { integrations } from '../services/core-api/src/core/config/env.integrations';
 import {
   zohoBooksConfigured,
@@ -166,6 +167,22 @@ assert(
     (wsImg.content[1] as { data?: string }).data === '/9j/abc=',
   'validateContent strips base64 whitespace'
 );
+
+// 10. Usage extraction + usage routes auth
+const usageParsed = extractUsageFromMessages([
+  { type: 'ai', usage_metadata: { input_tokens: 10, output_tokens: 5 } },
+  { type: 'ai', usage_metadata: { prompt_tokens: 12, completion_tokens: 9 } },
+]);
+assert(
+  usageParsed.tokensIn === 12 && usageParsed.tokensOut === 9,
+  'extractUsageFromMessages last-wins',
+  JSON.stringify(usageParsed)
+);
+assert(extractUsageFromMessages([]).tokensIn === 0, 'extractUsageFromMessages empty -> zeros');
+const usageMeRes = await app.request('/api/v1/cowork/usage/me');
+assert(usageMeRes.status === 401, 'usage/me requires login', `got ${usageMeRes.status}`);
+const usageAdminRes = await app.request('/api/v1/cowork/usage/admin/overview');
+assert(usageAdminRes.status === 401, 'usage admin overview requires login', `got ${usageAdminRes.status}`);
 
 console.log(`\nCowork smoke: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

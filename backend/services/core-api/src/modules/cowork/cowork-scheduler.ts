@@ -14,6 +14,7 @@ import { logger } from '../../core/observability/logger';
 import { createConversation, touchConversation } from './cowork.service';
 import { sendConversationMessage } from './cowork-langgraph';
 import { isScheduleDue } from './cowork-cron';
+import { recordUsage } from './cowork-usage.service';
 
 interface DueRow {
   id: string;
@@ -84,6 +85,13 @@ export class CoworkScheduler {
           const conversation = await createConversation(schedule.user_id, null);
           await sendConversationMessage(conversation, schedule.prompt);
           await touchConversation(schedule.user_id, conversation.id, schedule.name);
+          await recordUsage({
+            userId: schedule.user_id,
+            eventType: 'schedule_fired',
+            conversationId: conversation.id,
+            graphId: conversation.graph_id,
+            metadata: { scheduleId: schedule.id, scheduleName: schedule.name },
+          });
           ran++;
         } catch (err) {
           logger.error('cowork_schedule_run_failed', {

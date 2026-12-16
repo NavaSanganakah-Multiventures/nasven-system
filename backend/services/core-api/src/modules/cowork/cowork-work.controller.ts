@@ -9,6 +9,7 @@ import * as schedulesSvc from './cowork-schedules.service';
 import * as kbSvc from './cowork-kb.service';
 import { sendConversationMessage } from './cowork-langgraph';
 import { CoworkError } from './cowork.types';
+import { recordUsage } from './cowork-usage.service';
 import {
   body,
   fail,
@@ -96,6 +97,13 @@ export class CoworkWorkController {
         throw e;
       }
       await schedulesSvc.markScheduleRun(uid, schedule.id);
+      await recordUsage({
+        userId: uid,
+        eventType: 'schedule_run_now',
+        conversationId: conversation.id,
+        graphId: conversation.graph_id,
+        metadata: { scheduleId: schedule.id },
+      });
       await svc.touchConversation(uid, conversation.id, schedule.name);
       return ok(c, { conversationId: conversation.id, reply });
     } catch (e) {

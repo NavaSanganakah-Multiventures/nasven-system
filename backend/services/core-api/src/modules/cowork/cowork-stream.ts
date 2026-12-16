@@ -11,9 +11,12 @@ import {
   ChatContent,
   ensureAssistant,
   ensureThreadId,
+  lgFetch,
   withUserSkillsContext,
 } from './cowork-langgraph';
 import { integrations } from '../../core/config/env.integrations';
+import { env } from '../../core/config/env';
+import { recordUsage } from './cowork-usage.service';
 
 export type CoworkStreamEvent =
   | { type: 'delta'; text: string }
@@ -47,6 +50,13 @@ async function lgStreamFetch(
     );
   }
   const secret = integrations.coworkLanggraphSecret();
+  if (!secret && env.NODE_ENV === 'production') {
+    throw new CoworkError(
+      503,
+      'NOT_CONFIGURED',
+      'COWORK_LANGGRAPH_SECRET production में आवश्यक है'
+    );
+  }
   try {
     return await fetch(`${base}${path}`, {
       method: 'POST',
@@ -69,6 +79,8 @@ export async function* streamConversationMessage(
   content: ChatContent,
   signal?: AbortSignal
 ): AsyncGenerator<CoworkStreamEvent> {
+  const startedAt = Date.now();
+  try {
   const payloadMessages = await withUserSkillsContext(conversation, content);
   const assistantId = await ensureAssistant(conversation.graph_id);
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -99,6 +111,7 @@ export async function* streamConversationMessage(
     let buffer = '';
     const lastById = new Map<string, string>();
     let finalReply = '';
+    const lastUsage = { tokensIn: 0, tokensOut: 0 };
 
     const handlePayload = (payload: string): CoworkStreamEvent[] => {
       let parsed: unknown;
@@ -118,6 +131,13 @@ export async function* streamConversationMessage(
         const prev = lastById.get(id) ?? '';
         const delta = text.startsWith(prev) ? text.slice(prev.length) : text;
         lastById.set(id, text);
+        const u = (msg as { usage_metadata?: Record<string, unknown> }).usage_metadata;
+        if (u && typeof u === 'object') {
+          const inp = u.input_tokens ?? u.prompt_tokens;
+          const out = u.output_tokens ?? u.completion_tokens;
+          if (typeof inp === 'number' && Number.isFinite(inp)) lastUsage.tokensIn = inp;
+          if (typeof out === 'number' && Number.isFinite(out)) lastUsage.tokensOut = out;
+        }
         if (text.length > 200_000) {
           throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट उत्तर अत्यधिक बड़ा है');
         }
@@ -167,8 +187,62 @@ export async function* streamConversationMessage(
     if (!finalReply) {
       throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट का उत्तर खाली आया');
     }
+    await recordUsage({
+      userId: conversation.user_id,
+      eventType: 'message_streamed',
+      conversationId: conversation.id,
+      agentId: conversation.agent_id,
+      graphId: conversation.graph_id,
+      tokensIn: lastUsage.tokensIn,
+      tokensOut: lastUsage.tokensOut,
+      latencyMs: Date.now() - startedAt,
+    });
     yield { type: 'done', reply: finalReply };
     return;
   }
   throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट सेवा से उत्तर नहीं मिला');
+  } catch (e) {
+    await recordUsage({
+      userId: conversation.user_id,
+      eventType: 'run_failed',
+      conversationId: conversation.id,
+      agentId: conversation.agent_id,
+      graphId: conversation.graph_id,
+      latencyMs: Date.now() - startedAt,
+      metadata: { streamed: true },
+    });
+    throw e;
+  }
+}
+
+/* Thread read/delete helpers (moved from cowork-langgraph.ts). */
+
+export async function fetchThreadMessages(
+  conversation: CoworkConversationRow
+): Promise<unknown[]> {
+  if (!conversation.langgraph_thread_id) return [];
+  const res = await lgFetch(
+    `/threads/${conversation.langgraph_thread_id}/state`,
+    {},
+    15000
+  );
+  if (!res.ok) return [];
+  const data = (await res.json().catch(() => null)) as
+    | { values?: { messages?: unknown[] }; messages?: unknown[] }
+    | null;
+  return data?.values?.messages ?? data?.messages ?? [];
+}
+
+/** Best-effort upstream thread deletion (privacy on conversation delete). */
+export async function deleteLangGraphThread(
+  conversation: CoworkConversationRow
+): Promise<boolean> {
+  const threadId = conversation.langgraph_thread_id;
+  if (!threadId) return false;
+  try {
+    const res = await lgFetch(`/threads/${threadId}`, { method: 'DELETE' }, 10000);
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
