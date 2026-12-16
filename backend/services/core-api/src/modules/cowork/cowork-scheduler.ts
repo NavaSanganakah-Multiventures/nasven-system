@@ -1,17 +1,18 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Cowork schedule runner — mirrors EventDispatcher.start/stop/tick:
- * a 30s in-process ticker (Node/VPS) plus an exported tick() for the
- * Workers cron/queue entry. The shared scheduler adapter has a single
- * timer (already used by EventDispatcher), so this module owns its own.
+ * Cowork schedule runner. No timer of its own (Rule 18): EventDispatcher
+ * calls tick() on the Node interval and on Workers cron/queue. Throttled
+ * in-process to ~25s so the dispatcher's 5s cadence does not hammer the DB.
  *
- * Multi-instance safety: a due schedule is claimed by stamping
- * last_run_at in the same minute; only the tick that wins the UPDATE
- * actually runs it. Missed firings (service down) are not replayed.
+ * Multi-instance safety: a due schedule is claimed by stamping last_run_at
+ * for the evaluated minute; only the tick that wins the UPDATE runs it.
+ * Missed firings (service down) are not replayed.
  */
 
 import { db } from '../../core/db/pool';
-import * as svc from './cowork.service';
+import { logger } from '../../core/observability/logger';
+import { createConversation, touchConversation } from './cowork.service';
+import { sendConversationMessage } from './cowork-langgraph';
 import { isScheduleDue } from './cowork-cron';
 
 interface DueRow {
@@ -24,32 +25,26 @@ interface DueRow {
 }
 
 const MAX_RUNS_PER_TICK = 10;
+const MAX_RUNS_PER_USER_PER_TICK = 3;
+const MIN_TICK_INTERVAL_MS = 25_000;
 
 export class CoworkScheduler {
-  private static timer: ReturnType<typeof setInterval> | null = null;
   private static running = false;
+  private static lastTickAtMs = 0;
 
-  public static start(intervalMs = 30000): void {
-    if (CoworkScheduler.timer) return;
-    CoworkScheduler.timer = setInterval(() => {
-      void CoworkScheduler.tick();
-    }, Math.max(intervalMs, 1000));
-    CoworkScheduler.timer.unref?.();
-  }
-
-  public static stop(): void {
-    if (CoworkScheduler.timer) {
-      clearInterval(CoworkScheduler.timer);
-      CoworkScheduler.timer = null;
+  public static async tick(force = false): Promise<{ ran: number }> {
+    const nowMs = Date.now();
+    if (!force && nowMs - CoworkScheduler.lastTickAtMs < MIN_TICK_INTERVAL_MS) {
+      return { ran: 0 };
     }
-  }
-
-  public static async tick(): Promise<{ ran: number }> {
     if (CoworkScheduler.running) return { ran: 0 };
+    CoworkScheduler.lastTickAtMs = nowMs;
     CoworkScheduler.running = true;
     let ran = 0;
     try {
       const now = new Date();
+      const evaluatedMinute = new Date(now);
+      evaluatedMinute.setSeconds(0, 0);
       const rows = (
         await db.query<DueRow>(
           `SELECT id, user_id, name, prompt, cron_expr, last_run_at
@@ -59,40 +54,41 @@ export class CoworkScheduler {
            LIMIT 200`
         )
       ).rows;
+      const perUser = new Map<string, number>();
       for (const schedule of rows) {
         if (ran >= MAX_RUNS_PER_TICK) break;
+        if ((perUser.get(schedule.user_id) ?? 0) >= MAX_RUNS_PER_USER_PER_TICK) continue;
         if (!isScheduleDue(schedule.cron_expr, now, schedule.last_run_at)) continue;
-        // Atomic claim: stamp this minute; only the winner runs it.
+        // Atomic claim bound to the evaluated minute (no boundary double-run).
         const claimed = (
           await db.query<{ id: string }>(
             `UPDATE cowork_schedules
              SET last_run_at = CURRENT_TIMESTAMP
              WHERE id = $1 AND user_id = $2
                AND (last_run_at IS NULL
-                    OR date_trunc('minute', last_run_at) < date_trunc('minute', CURRENT_TIMESTAMP))
+                    OR date_trunc('minute', last_run_at) < $3)
              RETURNING id`,
-            [schedule.id, schedule.user_id]
+            [schedule.id, schedule.user_id, evaluatedMinute.toISOString()]
           )
         ).rows;
         if (!claimed.length) continue;
+        perUser.set(schedule.user_id, (perUser.get(schedule.user_id) ?? 0) + 1);
         try {
-          const conversation = await svc.createConversation(schedule.user_id, null);
-          await svc.sendConversationMessage(conversation, schedule.prompt);
-          await svc.touchConversation(schedule.user_id, conversation.id, schedule.name);
+          const conversation = await createConversation(schedule.user_id, null);
+          await sendConversationMessage(conversation, schedule.prompt);
+          await touchConversation(schedule.user_id, conversation.id, schedule.name);
           ran++;
         } catch (err) {
-          console.error(
-            '[cowork-scheduler] run failed',
-            schedule.id,
-            err instanceof Error ? err.message : 'unknown error'
-          );
+          logger.error('cowork_schedule_run_failed', {
+            schedule_id: schedule.id,
+            error: err instanceof Error ? err.message : 'unknown error',
+          });
         }
       }
     } catch (err) {
-      console.error(
-        '[cowork-scheduler] tick failed',
-        err instanceof Error ? err.message : 'unknown error'
-      );
+      logger.error('cowork_scheduler_tick_failed', {
+        error: err instanceof Error ? err.message : 'unknown error',
+      });
     } finally {
       CoworkScheduler.running = false;
     }

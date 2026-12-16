@@ -1,0 +1,148 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Cowork work controller — scheduled tasks and knowledge bases.
+ */
+
+import { Context } from 'hono';
+import * as svc from './cowork.service';
+import * as schedulesSvc from './cowork-schedules.service';
+import * as kbSvc from './cowork-kb.service';
+import { sendConversationMessage } from './cowork-langgraph';
+import { CoworkError } from './cowork.types';
+import {
+  body,
+  fail,
+  ok,
+  optionalString,
+  param,
+  requiredString,
+  userId,
+} from './cowork-http';
+
+function enabledField(b: Record<string, unknown>): boolean | undefined {
+  if (b.enabled === undefined) return undefined;
+  if (typeof b.enabled !== 'boolean') {
+    throw new CoworkError(400, 'INVALID_INPUT', 'enabled हाँ/नहीं होना चाहिए');
+  }
+  return b.enabled;
+}
+
+export class CoworkWorkController {
+  /* Schedules */
+  public static async listSchedules(c: Context) {
+    try {
+      return ok(c, await schedulesSvc.listSchedules(userId(c)));
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  public static async createSchedule(c: Context) {
+    try {
+      const b = await body(c);
+      const row = await schedulesSvc.createSchedule(userId(c), {
+        name: requiredString(b, 'name', 200),
+        prompt: requiredString(b, 'prompt', 8000),
+        cronExpr: optionalString(b, 'cronExpr', 120) || '0 9 * * *',
+        enabled: enabledField(b),
+      });
+      return ok(c, row, 201);
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  public static async updateSchedule(c: Context) {
+    try {
+      const b = await body(c);
+      const row = await schedulesSvc.updateSchedule(userId(c), param(c, 'id'), {
+        name: optionalString(b, 'name', 200),
+        prompt: optionalString(b, 'prompt', 8000),
+        cronExpr: optionalString(b, 'cronExpr', 120),
+        enabled: enabledField(b),
+      });
+      return ok(c, row);
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  public static async deleteSchedule(c: Context) {
+    try {
+      await schedulesSvc.deleteSchedule(userId(c), param(c, 'id'));
+      return ok(c, { deleted: true });
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  public static async runScheduleNow(c: Context) {
+    try {
+      const uid = userId(c);
+      const schedule = await schedulesSvc.getSchedule(uid, param(c, 'id'));
+      if (
+        schedule.last_run_at &&
+        Date.now() - new Date(schedule.last_run_at).getTime() < 60_000
+      ) {
+        throw new CoworkError(429, 'RATE_LIMITED', 'यह कार्य अभी-अभी चला है — एक मिनट बाद फिर प्रयास करें');
+      }
+      const conversation = await svc.createConversation(uid, null);
+      const reply = await sendConversationMessage(conversation, schedule.prompt);
+      await schedulesSvc.markScheduleRun(uid, schedule.id);
+      await svc.touchConversation(uid, conversation.id, schedule.name);
+      return ok(c, { conversationId: conversation.id, reply });
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  /* Knowledge bases */
+  public static async listKnowledgeBases(c: Context) {
+    try {
+      return ok(c, await kbSvc.listKnowledgeBases(userId(c)));
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  public static async createKnowledgeBase(c: Context) {
+    try {
+      const b = await body(c);
+      const row = await kbSvc.createKnowledgeBase(userId(c), requiredString(b, 'name', 200));
+      return ok(c, row, 201);
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  public static async deleteKnowledgeBase(c: Context) {
+    try {
+      await kbSvc.deleteKnowledgeBase(userId(c), param(c, 'id'));
+      return ok(c, { deleted: true });
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  public static async addKbDocument(c: Context) {
+    try {
+      const b = await body(c);
+      const row = await kbSvc.addKbDocument(userId(c), param(c, 'id'), {
+        title: requiredString(b, 'title', 300),
+        body: requiredString(b, 'body', 100000),
+      });
+      return ok(c, row, 201);
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  public static async deleteKbDocument(c: Context) {
+    try {
+      await kbSvc.deleteKbDocument(userId(c), param(c, 'kbId'), param(c, 'docId'));
+      return ok(c, { deleted: true });
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+}

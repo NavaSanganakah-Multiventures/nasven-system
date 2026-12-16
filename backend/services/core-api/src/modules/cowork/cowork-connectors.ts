@@ -1,41 +1,37 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Cowork external connectors — Zoho Books (OAuth, per-user connection).
- *
- * Patterns reused from the existing codebase:
- * - Token calls: modules/payments/zoho.client.ts (accounts.zoho.in token
- *   endpoint, Zoho-oauthtoken header, 60s early-refresh skew).
- * - Token storage: modules/client-work GitHub connect (AES-256-GCM via
- *   CryptoEngine.encryptAes256Gcm, encrypted columns only in DB).
- * - OAuth state: hashed (sha256), single-use, 10-minute expiry in DB
- *   (multi-instance safe, unlike the GitHub in-memory map).
+ * Cowork connectors — Zoho Books OAuth state, token exchange and encrypted
+ * per-user connection storage (migration 0090). Patterns reused:
+ * modules/payments/zoho.client.ts (token endpoint) and client-work GitHub
+ * connect (CryptoEngine AES-256-GCM encrypted columns). Zoho API reads
+ * live in cowork-zoho.ts.
  */
 
 import crypto from 'node:crypto';
 import { env } from '../../core/config/env';
+import { integrations } from '../../core/config/env.integrations';
 import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
-import { CoworkError } from './cowork.service';
+import { CoworkError } from './cowork.types';
 
 export const ZOHO_BOOKS_PROVIDER = 'zoho_books';
 
 const ZOHO_AUTH_URL = 'https://accounts.zoho.in/oauth/v2/auth';
 const ZOHO_TOKEN_URL = 'https://accounts.zoho.in/oauth/v2/token';
-const ZOHO_API_BASE = 'https://www.zohoapis.in/books/v3';
-const ZOHO_BOOKS_SCOPE = 'ZohoBooks.fullaccess.all';
+export const ZOHO_BOOKS_SCOPE = 'ZohoBooks.invoices.READ';
 
 export function zohoBooksConfigured(): boolean {
-  return Boolean(env.ZOHO_BOOKS_CLIENT_ID && env.ZOHO_BOOKS_CLIENT_SECRET);
+  return Boolean(integrations.zohoBooksClientId() && integrations.zohoBooksClientSecret());
 }
 
 export function zohoRedirectUri(): string {
   return (
-    env.COWORK_ZOHO_REDIRECT_URI ||
+    integrations.coworkZohoRedirectUri() ||
     `${env.API_PUBLIC_URL}/api/v1/cowork/connectors/zoho-books/callback`
   );
 }
 
-interface ConnectionRow {
+export interface ConnectionRow {
   id: string;
   user_id: string;
   provider: string;
@@ -54,9 +50,14 @@ async function q<T>(text: string, params: unknown[] = []): Promise<T[]> {
   return result.rows;
 }
 
-/* ---------------- OAuth state ---------------- */
+/* ---------------- OAuth state (hashed, single-use, 10 min) ---------------- */
 
 export async function createZohoState(userId: string): Promise<string> {
+  // Purge this user's stale states so the table cannot grow via start spam.
+  await q('DELETE FROM cowork_oauth_states WHERE user_id = $1 AND provider = $2', [
+    userId,
+    ZOHO_BOOKS_PROVIDER,
+  ]);
   const raw = crypto.randomBytes(32).toString('hex');
   await q(
     `INSERT INTO cowork_oauth_states (state_hash, user_id, provider, expires_at)
@@ -79,7 +80,7 @@ export async function consumeZohoState(rawState: string | undefined): Promise<st
 export function buildZohoAuthorizeUrl(state: string): string {
   const params = new URLSearchParams({
     response_type: 'code',
-    client_id: env.ZOHO_BOOKS_CLIENT_ID,
+    client_id: integrations.zohoBooksClientId(),
     scope: ZOHO_BOOKS_SCOPE,
     redirect_uri: zohoRedirectUri(),
     state,
@@ -103,6 +104,7 @@ async function zohoTokenRequest(form: URLSearchParams): Promise<ZohoTokenRespons
   try {
     res = await fetch(ZOHO_TOKEN_URL, {
       method: 'POST',
+      redirect: 'error',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: form,
       signal: AbortSignal.timeout(15000),
@@ -128,47 +130,49 @@ export interface ZohoTokenBundle {
   scopes?: string;
 }
 
+function toBundle(data: ZohoTokenResponse): ZohoTokenBundle {
+  return {
+    accessToken: data.access_token as string,
+    refreshToken: data.refresh_token,
+    expiresAt: new Date(Date.now() + Math.max(300, data.expires_in ?? 3600) * 1000),
+    scopes: data.scope,
+  };
+}
+
 export async function exchangeZohoCode(code: string): Promise<ZohoTokenBundle> {
-  const data = await zohoTokenRequest(
-    new URLSearchParams({
-      grant_type: 'authorization_code',
-      client_id: env.ZOHO_BOOKS_CLIENT_ID,
-      client_secret: env.ZOHO_BOOKS_CLIENT_SECRET,
-      redirect_uri: zohoRedirectUri(),
-      code,
-    })
+  return toBundle(
+    await zohoTokenRequest(
+      new URLSearchParams({
+        grant_type: 'authorization_code',
+        client_id: integrations.zohoBooksClientId(),
+        client_secret: integrations.zohoBooksClientSecret(),
+        redirect_uri: zohoRedirectUri(),
+        code,
+      })
+    )
   );
-  return {
-    accessToken: data.access_token as string,
-    refreshToken: data.refresh_token,
-    expiresAt: new Date(Date.now() + Math.max(300, data.expires_in ?? 3600) * 1000),
-    scopes: data.scope,
-  };
 }
 
-async function refreshZohoToken(refreshToken: string): Promise<ZohoTokenBundle> {
-  const data = await zohoTokenRequest(
-    new URLSearchParams({
-      grant_type: 'refresh_token',
-      client_id: env.ZOHO_BOOKS_CLIENT_ID,
-      client_secret: env.ZOHO_BOOKS_CLIENT_SECRET,
-      refresh_token: refreshToken,
-    })
+export async function refreshZohoToken(refreshToken: string): Promise<ZohoTokenBundle> {
+  return toBundle(
+    await zohoTokenRequest(
+      new URLSearchParams({
+        grant_type: 'refresh_token',
+        client_id: integrations.zohoBooksClientId(),
+        client_secret: integrations.zohoBooksClientSecret(),
+        refresh_token: refreshToken,
+      })
+    )
   );
-  return {
-    accessToken: data.access_token as string,
-    refreshToken: data.refresh_token,
-    expiresAt: new Date(Date.now() + Math.max(300, data.expires_in ?? 3600) * 1000),
-    scopes: data.scope,
-  };
 }
 
-/* ---------------- Connection storage ---------------- */
+/* ---------------- Connection storage (encrypted tokens only) ---------------- */
 
 export async function upsertZohoConnection(
   userId: string,
   tokens: ZohoTokenBundle
 ): Promise<void> {
+  clearTokenCache(userId);
   await q(
     `INSERT INTO cowork_connections
        (user_id, provider, status, access_token_encrypted, refresh_token_encrypted, token_expires_at, scopes)
@@ -200,11 +204,11 @@ export async function getZohoConnection(userId: string): Promise<ConnectionRow |
 }
 
 export async function deleteZohoConnection(userId: string): Promise<void> {
+  clearTokenCache(userId);
   await q('DELETE FROM cowork_connections WHERE user_id = $1 AND provider = $2', [
     userId,
     ZOHO_BOOKS_PROVIDER,
   ]);
-  tokenCache.delete(userId);
 }
 
 export function publicConnectionView(conn: ConnectionRow | null) {
@@ -220,100 +224,20 @@ export function publicConnectionView(conn: ConnectionRow | null) {
   };
 }
 
-/* ---------------- Access token (cached + refresh) ---------------- */
+/* ---------------- Access-token cache (per user, short-lived) ---------------- */
 
 const tokenCache = new Map<string, { token: string; expiresAtMs: number }>();
 
-export async function getZohoAccessToken(
-  userId: string,
-  forceRefresh = false
-): Promise<{ token: string; organizationId: string | null }> {
-  const conn = await getZohoConnection(userId);
-  if (!conn || conn.status !== 'connected' || !conn.access_token_encrypted) {
-    throw new CoworkError(409, 'NOT_CONNECTED', 'ज़ोहो बुक्स जुड़ा नहीं है — पहले कनेक्ट करें');
-  }
+export function getCachedToken(userId: string): string | null {
   const cached = tokenCache.get(userId);
-  if (!forceRefresh && cached && cached.expiresAtMs > Date.now() + 60_000) {
-    return { token: cached.token, organizationId: conn.external_org_id };
-  }
-  const expiresAtMs = conn.token_expires_at ? new Date(conn.token_expires_at).getTime() : 0;
-  if (!forceRefresh && expiresAtMs > Date.now() + 60_000) {
-    const token = CryptoEngine.decryptAes256Gcm(conn.access_token_encrypted);
-    tokenCache.set(userId, { token, expiresAtMs });
-    return { token, organizationId: conn.external_org_id };
-  }
-  if (!conn.refresh_token_encrypted) {
-    throw new CoworkError(409, 'NOT_CONNECTED', 'ज़ोहो बुक्स का सत्र समाप्त हो गया है — फिर से कनेक्ट करें');
-  }
-  const refreshed = await refreshZohoToken(
-    CryptoEngine.decryptAes256Gcm(conn.refresh_token_encrypted)
-  );
-  await upsertZohoConnection(userId, refreshed);
-  tokenCache.set(userId, {
-    token: refreshed.accessToken,
-    expiresAtMs: refreshed.expiresAt.getTime(),
-  });
-  return { token: refreshed.accessToken, organizationId: conn.external_org_id };
+  if (cached && cached.expiresAtMs > Date.now() + 60_000) return cached.token;
+  return null;
 }
 
-/* ---------------- Books API ---------------- */
-
-export interface ZohoInvoiceSummary {
-  id: string;
-  number: string;
-  customer: string;
-  total: number;
-  balance: number;
-  status: string;
-  date: string;
+export function setCachedToken(userId: string, token: string, expiresAtMs: number): void {
+  tokenCache.set(userId, { token, expiresAtMs });
 }
 
-export async function listZohoInvoices(
-  userId: string,
-  organizationId: string,
-  page = 1
-): Promise<ZohoInvoiceSummary[]> {
-  const orgId = (organizationId || '').trim();
-  if (!orgId) {
-    throw new CoworkError(400, 'INVALID_INPUT', 'organization_id आवश्यक है');
-  }
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const { token } = await getZohoAccessToken(userId, attempt === 1);
-    let res: Response;
-    try {
-      res = await fetch(
-        `${ZOHO_API_BASE}/invoices?organization_id=${encodeURIComponent(orgId)}&per_page=25&page=${page}`,
-        {
-          headers: { Authorization: `Zoho-oauthtoken ${token}` },
-          signal: AbortSignal.timeout(20000),
-        }
-      );
-    } catch {
-      throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स से संपर्क नहीं हो पाया');
-    }
-    if (res.status === 401 && attempt === 0) {
-      tokenCache.delete(userId);
-      continue;
-    }
-    if (!res.ok) {
-      throw new CoworkError(
-        502,
-        'CONNECTOR_UPSTREAM_ERROR',
-        `ज़ोहो बुक्स से इनवॉयस नहीं मिले (HTTP ${res.status})`
-      );
-    }
-    const data = (await res.json().catch(() => null)) as {
-      invoices?: Array<Record<string, unknown>>;
-    } | null;
-    return (data?.invoices ?? []).map((inv) => ({
-      id: String(inv.invoice_id ?? ''),
-      number: String(inv.invoice_number ?? ''),
-      customer: String(inv.customer_name ?? ''),
-      total: Number(inv.total ?? 0),
-      balance: Number(inv.balance ?? 0),
-      status: String(inv.status ?? ''),
-      date: String(inv.date ?? ''),
-    }));
-  }
-  throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स से इनवॉयस नहीं मिले');
+export function clearTokenCache(userId: string): void {
+  tokenCache.delete(userId);
 }

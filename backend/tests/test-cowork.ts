@@ -11,11 +11,21 @@ import { app } from '../services/core-api/src/index';
 import {
   extractReplyText,
   graphForSkills,
-  VALID_GRAPHS,
 } from '../services/core-api/src/modules/cowork/cowork.service';
-import { validateContent } from '../services/core-api/src/modules/cowork/cowork.controller';
-import { cronMatches, isScheduleDue } from '../services/core-api/src/modules/cowork/cowork-cron';
-import { zohoBooksConfigured } from '../services/core-api/src/modules/cowork/cowork-connectors';
+import { VALID_GRAPHS } from '../services/core-api/src/modules/cowork/cowork.types';
+import { validateContent } from '../services/core-api/src/modules/cowork/cowork-validate';
+import {
+  cronExpressionValid,
+  cronMatches,
+  cronMinIntervalOk,
+  isScheduleDue,
+} from '../services/core-api/src/modules/cowork/cowork-cron';
+import { formatUserSkillsContext } from '../services/core-api/src/modules/cowork/cowork-skills.service';
+import { integrations } from '../services/core-api/src/core/config/env.integrations';
+import {
+  zohoBooksConfigured,
+  ZOHO_BOOKS_SCOPE,
+} from '../services/core-api/src/modules/cowork/cowork-connectors';
 
 let passed = 0;
 let failed = 0;
@@ -101,18 +111,32 @@ assert(
   'due again next day'
 );
 
-// 6. Internal skills-export guard (no DB hit on guard paths)
-delete process.env.COWORK_INTERNAL_TOKEN;
-const expUnset = await app.request('/api/v1/cowork/internal/skills-export');
-assert(expUnset.status === 503, 'skills-export 503 when internal token unset', `got ${expUnset.status}`);
-process.env.COWORK_INTERNAL_TOKEN = 'test-secret-value';
-const expNoHeader = await app.request('/api/v1/cowork/internal/skills-export');
-assert(expNoHeader.status === 401, 'skills-export 401 without token', `got ${expNoHeader.status}`);
-const expWrong = await app.request('/api/v1/cowork/internal/skills-export', {
-  headers: { 'x-cowork-internal-token': 'wrong' },
-});
-assert(expWrong.status === 401, 'skills-export 401 with wrong token', `got ${expWrong.status}`);
-delete process.env.COWORK_INTERNAL_TOKEN;
+// 6. Cron validation + minimum interval (cost guard)
+assert(cronExpressionValid('0 9 * * *'), 'valid cron accepted');
+assert(!cronExpressionValid('* * * *'), 'short cron rejected');
+assert(!cronMinIntervalOk('* * * * *'), 'every-minute cron rejected (<15min)');
+assert(!cronMinIntervalOk('*/10 * * * *'), '10-minute step rejected');
+assert(cronMinIntervalOk('*/15 * * * *'), '15-minute step accepted');
+assert(cronMinIntervalOk('0 9 * * *'), 'daily cron accepted');
+
+// 6b. Per-user skills context formatter (caps)
+assert(formatUserSkillsContext([]) === '', 'empty skills -> empty context');
+const ctxOut = formatUserSkillsContext([
+  { name: 'a', description: 'd', instructions: 'x'.repeat(5000) },
+]);
+assert(
+  ctxOut.includes('## कौशल: a') && ctxOut.length < 5000,
+  'context truncates long instructions',
+  `len=${ctxOut.length}`
+);
+
+// 6c. LangGraph secret getter follows env
+delete process.env.COWORK_LANGGRAPH_SECRET;
+assert(integrations.coworkLanggraphSecret() === '', 'langgraph secret empty when unset');
+process.env.COWORK_LANGGRAPH_SECRET = 's3cr3t-value';
+assert(integrations.coworkLanggraphSecret() === 's3cr3t-value', 'langgraph secret read from env');
+delete process.env.COWORK_LANGGRAPH_SECRET;
+assert(ZOHO_BOOKS_SCOPE === 'ZohoBooks.invoices.READ', 'zoho scope is least-privilege read');
 
 // 7. Zoho configured flag follows env
 delete process.env.ZOHO_BOOKS_CLIENT_ID;
@@ -123,6 +147,14 @@ process.env.ZOHO_BOOKS_CLIENT_SECRET = 'csecret';
 assert(zohoBooksConfigured(), 'zoho configured with both env vars');
 delete process.env.ZOHO_BOOKS_CLIENT_ID;
 delete process.env.ZOHO_BOOKS_CLIENT_SECRET;
+
+// 8. Router composition: connectors are auth-gated, OAuth callback is public
+const connList = await app.request('/api/v1/cowork/connectors');
+assert(connList.status === 401, 'connectors list requires login', `got ${connList.status}`);
+const connInv = await app.request('/api/v1/cowork/connectors/zoho-books/invoices?organization_id=1');
+assert(connInv.status === 401, 'zoho invoices requires login', `got ${connInv.status}`);
+const cbRes = await app.request('/api/v1/cowork/connectors/zoho-books/callback');
+assert(cbRes.status === 400, 'zoho callback reachable without JWT (bad state -> 400)', `got ${cbRes.status}`);
 
 console.log(`\nCowork smoke: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

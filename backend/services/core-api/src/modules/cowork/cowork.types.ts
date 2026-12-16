@@ -1,0 +1,94 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * Cowork workspace shared types + error (migration 0089/0090).
+ */
+
+export class CoworkError extends Error {
+  status: number;
+  code: string;
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export interface CoworkAgentRow {
+  id: string;
+  user_id: string;
+  name: string;
+  description: string;
+  skills: string[];
+  graph_id: string;
+  source: string;
+  created_at: string | Date;
+  updated_at: string | Date;
+}
+
+export interface CoworkSkillRow {
+  id: string;
+  user_id: string | null;
+  name: string;
+  description: string;
+  instructions: string | null;
+  source: string;
+  enabled: boolean;
+  created_at: string | Date;
+  updated_at: string | Date;
+}
+
+export interface CoworkScheduleRow {
+  id: string;
+  user_id: string;
+  name: string;
+  prompt: string;
+  cron_expr: string;
+  enabled: boolean;
+  last_run_at: string | Date | null;
+  created_at: string | Date;
+  updated_at: string | Date;
+}
+
+export interface CoworkKbRow {
+  id: string;
+  user_id: string;
+  name: string;
+  created_at: string | Date;
+  updated_at: string | Date;
+}
+
+export interface CoworkKbDocumentRow {
+  id: string;
+  kb_id: string;
+  user_id: string;
+  title: string;
+  body: string;
+  created_at: string | Date;
+}
+
+export interface CoworkKbWithDocs extends CoworkKbRow {
+  documents: CoworkKbDocumentRow[];
+}
+
+export interface CoworkConversationRow {
+  id: string;
+  user_id: string;
+  agent_id: string | null;
+  graph_id: string;
+  langgraph_thread_id: string | null;
+  title: string;
+  created_at: string | Date;
+  updated_at: string | Date;
+}
+
+export interface ExportableSkill {
+  id: string;
+  name: string;
+  description: string;
+  instructions: string | null;
+  enabled: boolean;
+  source: string;
+}
+
+export const DEFAULT_CONVERSATION_TITLE = 'नवीन वार्तालाप';
+export const VALID_GRAPHS = ['chat_agent', 'skill_agent'] as const;

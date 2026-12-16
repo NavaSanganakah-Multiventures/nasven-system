@@ -28,6 +28,14 @@ export const integrations = {
   localAiTimeoutMs(): string { return String(process.env.LOCAL_AI_TIMEOUT_MS || '').trim(); },
   localAiToken(): string { return String(process.env.LOCAL_AI_TOKEN || ''); },
 
+  /** Cowork workspace (modules/cowork + langgraph_cowork service). */
+  coworkLanggraphUrl(): string { return (process.env.COWORK_LANGGRAPH_URL || '').trim().replace(/\/+$/, ''); },
+  coworkLanggraphSecret(): string { return (process.env.COWORK_LANGGRAPH_SECRET || '').trim(); },
+  zohoBooksClientId(): string { return (process.env.ZOHO_BOOKS_CLIENT_ID || '').trim(); },
+  zohoBooksClientSecret(): string { return (process.env.ZOHO_BOOKS_CLIENT_SECRET || '').trim(); },
+  coworkZohoRedirectUri(): string { return (process.env.COWORK_ZOHO_REDIRECT_URI || '').trim(); },
+  coworkFrontendUrl(): string { return (process.env.COWORK_FRONTEND_URL || '').trim().replace(/\/+$/, ''); },
+
   /** Firebase service account for FCM push. Null = in-app notifications only. */
   firebaseServiceAccount(): { project_id: string; client_email: string; private_key: string } | null {
     const raw = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();

@@ -79,6 +79,31 @@ function sameMinute(a: Date, b: Date): boolean {
  * Due = cron matches this minute and it has not already run in this minute.
  * The scheduler ticks every ~30s, so the last_run_at guard prevents doubles.
  */
+export function cronExpressionValid(expr: string): boolean {
+  return parseCron(expr) !== null;
+}
+
+/**
+ * Minimum firing interval of an expression must be >= 15 minutes
+ * (cost guard: `* * * * *` schedules would burn paid model runs).
+ * Scans up to 45 days for the first two firings; fewer than two in that
+ * window means the interval is large by construction.
+ */
+export function cronMinIntervalOk(expr: string): boolean {
+  if (!cronExpressionValid(expr)) return false;
+  const start = new Date(2026, 0, 1, 0, 0, 0);
+  let prev: number | null = null;
+  for (let m = 0; m < 45 * 24 * 60; m++) {
+    const d = new Date(start.getTime() + m * 60000);
+    if (cronMatches(expr, d)) {
+      const t = d.getTime();
+      if (prev !== null) return t - prev >= 15 * 60000;
+      prev = t;
+    }
+  }
+  return true;
+}
+
 export function isScheduleDue(
   expr: string,
   now: Date,

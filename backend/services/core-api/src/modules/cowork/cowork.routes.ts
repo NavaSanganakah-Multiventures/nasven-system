@@ -2,11 +2,16 @@
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Cowork workspace routes — mounted at /api/v1/cowork.
  * Single login: every route requires the core-api JWT (authMiddleware);
- * there is no cowork-local user store.
+ * there is no cowork-local user store. The Zoho OAuth callback lives on a
+ * separate router without JWT auth (browser redirect carries no Bearer;
+ * the single-use state + browser cookie identify the user).
  */
 
 import { Hono } from 'hono';
 import { CoworkController } from './cowork.controller';
+import { CoworkWorkController } from './cowork-work.controller';
+import { CoworkConversationsController } from './cowork-conversations.controller';
+import { CoworkConnectorsController } from './cowork-connectors.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 
 export const coworkRouter = new Hono();
@@ -28,40 +33,32 @@ coworkRouter.put('/skills/:id', CoworkController.updateSkill);
 coworkRouter.delete('/skills/:id', CoworkController.deleteSkill);
 coworkRouter.post('/skills/:id/toggle', CoworkController.setSkillEnabled);
 
-/* Scheduled tasks */
-coworkRouter.get('/schedules', CoworkController.listSchedules);
-coworkRouter.post('/schedules', CoworkController.createSchedule);
-coworkRouter.put('/schedules/:id', CoworkController.updateSchedule);
-coworkRouter.delete('/schedules/:id', CoworkController.deleteSchedule);
-coworkRouter.post('/schedules/:id/run-now', CoworkController.runScheduleNow);
-
-/* Knowledge bases */
-coworkRouter.get('/knowledge-bases', CoworkController.listKnowledgeBases);
-coworkRouter.post('/knowledge-bases', CoworkController.createKnowledgeBase);
-coworkRouter.delete('/knowledge-bases/:id', CoworkController.deleteKnowledgeBase);
-coworkRouter.post('/knowledge-bases/:id/documents', CoworkController.addKbDocument);
-coworkRouter.delete('/knowledge-bases/:kbId/documents/:docId', CoworkController.deleteKbDocument);
+/* Scheduled tasks + knowledge bases */
+coworkRouter.get('/schedules', CoworkWorkController.listSchedules);
+coworkRouter.post('/schedules', CoworkWorkController.createSchedule);
+coworkRouter.put('/schedules/:id', CoworkWorkController.updateSchedule);
+coworkRouter.delete('/schedules/:id', CoworkWorkController.deleteSchedule);
+coworkRouter.post('/schedules/:id/run-now', CoworkWorkController.runScheduleNow);
+coworkRouter.get('/knowledge-bases', CoworkWorkController.listKnowledgeBases);
+coworkRouter.post('/knowledge-bases', CoworkWorkController.createKnowledgeBase);
+coworkRouter.delete('/knowledge-bases/:id', CoworkWorkController.deleteKnowledgeBase);
+coworkRouter.post('/knowledge-bases/:id/documents', CoworkWorkController.addKbDocument);
+coworkRouter.delete('/knowledge-bases/:kbId/documents/:docId', CoworkWorkController.deleteKbDocument);
 
 /* Conversations */
-coworkRouter.post('/conversations', CoworkController.createConversation);
-coworkRouter.get('/conversations', CoworkController.listConversations);
-coworkRouter.get('/conversations/:id', CoworkController.getConversation);
-coworkRouter.delete('/conversations/:id', CoworkController.deleteConversation);
-coworkRouter.post('/conversations/:id/messages', CoworkController.sendMessage);
-coworkRouter.post('/conversations/:id/messages/stream', CoworkController.sendMessageStream);
+coworkRouter.post('/conversations', CoworkConversationsController.createConversation);
+coworkRouter.get('/conversations', CoworkConversationsController.listConversations);
+coworkRouter.get('/conversations/:id', CoworkConversationsController.getConversation);
+coworkRouter.delete('/conversations/:id', CoworkConversationsController.deleteConversation);
+coworkRouter.post('/conversations/:id/messages', CoworkConversationsController.sendMessage);
+coworkRouter.post('/conversations/:id/messages/stream', CoworkConversationsController.sendMessageStream);
 
 /* Connectors (authenticated) */
-coworkRouter.get('/connectors', CoworkController.listConnectors);
-coworkRouter.get('/connectors/zoho-books/start', CoworkController.startZohoBooks);
-coworkRouter.delete('/connectors/zoho-books', CoworkController.disconnectZohoBooks);
-coworkRouter.get('/connectors/zoho-books/invoices', CoworkController.listZohoInvoices);
+coworkRouter.get('/connectors', CoworkConnectorsController.listConnectors);
+coworkRouter.get('/connectors/zoho-books/start', CoworkConnectorsController.startZohoBooks);
+coworkRouter.delete('/connectors/zoho-books', CoworkConnectorsController.disconnectZohoBooks);
+coworkRouter.get('/connectors/zoho-books/invoices', CoworkConnectorsController.listZohoInvoices);
 
-/* Internal skills export — mounted WITHOUT the JWT auth middleware;
-   guarded by COWORK_INTERNAL_TOKEN inside the handler. */
-export const coworkInternalRouter = new Hono();
-coworkInternalRouter.get('/skills-export', CoworkController.internalExportSkills);
-
-/* OAuth callback — mounted WITHOUT JWT auth (browser redirect from Zoho
-   carries no Bearer header); the single-use state identifies the user. */
+/* OAuth callback — mounted WITHOUT JWT auth (see file header). */
 export const coworkOAuthRouter = new Hono();
-coworkOAuthRouter.get('/zoho-books/callback', CoworkController.zohoCallback);
+coworkOAuthRouter.get('/zoho-books/callback', CoworkConnectorsController.zohoCallback);

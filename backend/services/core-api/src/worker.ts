@@ -14,7 +14,6 @@
 
 import { app } from './index';
 import { EventDispatcher } from './core/events/event.dispatcher';
-import { CoworkScheduler } from './modules/cowork/cowork-scheduler';
 import { setBindings } from './core/runtime/bindings';
 import type { RuntimeBindings } from './core/runtime/bindings';
 
@@ -57,22 +56,12 @@ const worker = {
           console.error('[NASVEN-WORKER] dispatcher tick failed', err);
         })
     );
-    ctx.waitUntil(
-      CoworkScheduler.tick()
-        .then((result) => {
-          console.log('[NASVEN-WORKER] cowork tick', result);
-        })
-        .catch((err: unknown) => {
-          console.error('[NASVEN-WORKER] cowork tick failed', err);
-        })
-    );
   },
 
   /** Queue consumer — one event per message. */
   async queue(_batch: unknown, env: RuntimeBindings): Promise<void> {
     setBindings(env);
     await EventDispatcher.tick();
-    await CoworkScheduler.tick().catch(() => undefined);
   },
 };
 
