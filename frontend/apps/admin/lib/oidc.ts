@@ -4,6 +4,7 @@
 // Uses prompt=login so Superadmin Console never silently reuses a casual portal session.
 
 import { setAdminSession } from './use-admin-session';
+import { deviceHeaders } from './device-id';
 
 export const ADMIN_OIDC_CLIENT_ID =
   process.env.NEXT_PUBLIC_OIDC_CLIENT_ID || 'nasven_admin_web';
@@ -139,7 +140,10 @@ export async function completeAdminOidcCallback(
   try {
     res = await fetch(`${getAdminOidcApiOrigin()}/api/v1/oauth/token`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      // Required cross-origin so the HttpOnly SSO cookies set by the token
+      // endpoint are stored by the browser (#591).
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', ...deviceHeaders() },
       body: JSON.stringify({
         grant_type: 'authorization_code',
         code,
