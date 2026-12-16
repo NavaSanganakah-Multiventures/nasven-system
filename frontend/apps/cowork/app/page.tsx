@@ -941,7 +941,7 @@ export default function CoworkPage() {
           <p className="cw-greeting-sub">
             कार्यशाला देखने के लिए लॉगिन आवश्यक है — वही एक नास्वेन खाता सभी उत्पादों में चलता है।
           </p>
-          <a className="cw-accent" href={buildLoginUrl('/cowork')} style={{ textDecoration: 'none' }}>
+          <a className="cw-accent" href={buildLoginUrl('/')} style={{ textDecoration: 'none' }}>
             लॉगिन करें
           </a>
         </div>
