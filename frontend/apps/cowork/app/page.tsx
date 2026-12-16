@@ -9,6 +9,7 @@ import {
   fetchWithTimeout,
   getAccessToken,
   getCoreApiBaseUrl,
+  notifySessionExpired,
 } from '@/lib/api-client';
 import { useAuth } from '@/components/AuthProvider';
 
@@ -142,6 +143,10 @@ async function coworkCall<T>(path: string, init: RequestInit = {}, timeoutMs = 3
     data?: T;
     error?: { message?: string };
   } | null;
+  if (res.status === 401) {
+    notifySessionExpired();
+    throw new Error('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।');
+  }
   if (!res.ok || !data?.success) {
     throw new Error(data?.error?.message || `HTTP ${res.status}`);
   }
@@ -209,7 +214,7 @@ const CSS = `
 .cw-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .cw-badge{font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;background:#f8ece2;color:#93420f;border:1px solid #ecd9c6}
 .cw-badge-m{background:#f4f1ec;color:#7a7368;border-color:#e7e2d9}
-.cw-accent{background:#b3541e;color:#fff;border:none;cursor:pointer;font:inherit;font-weight:600;font-size:14px;padding:9px 16px;border-radius:11px}
+.cw-accent{display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:#b3541e;color:#fff;border:none;cursor:pointer;font:inherit;font-weight:600;font-size:15px;padding:12px 22px;border-radius:11px;text-decoration:none}
 .cw-accent:hover{background:#93420f}
 .cw-ghost{background:#fff;color:#4d463c;border:1px solid #e7e2d9;cursor:pointer;font:inherit;font-weight:550;font-size:13.5px;padding:8px 14px;border-radius:11px}
 .cw-ghost:hover{border-color:#dcc7ae;color:#93420f}
@@ -291,6 +296,10 @@ async function streamSend(
       body: JSON.stringify({ content }),
       signal: controller.signal,
     });
+    if (res.status === 401) {
+      notifySessionExpired();
+      throw new Error('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।');
+    }
     if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -309,6 +318,10 @@ async function streamSend(
       } else if (ev.type === 'done' && typeof ev.reply === 'string') {
         reply = ev.reply;
       } else if (ev.type === 'error') {
+        if ((ev.message || '').includes('Authorization')) {
+          notifySessionExpired();
+          throw new Error('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।');
+        }
         throw new Error(ev.message || 'स्ट्रीम त्रुटि');
       }
     };

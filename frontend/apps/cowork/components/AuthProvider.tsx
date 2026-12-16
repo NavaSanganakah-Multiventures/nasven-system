@@ -13,6 +13,7 @@ import {
 } from 'react';
 import {
   AUTH_EVENT,
+  clearAuthState,
   getAccessToken,
   getStoredUser,
   setStoredUser,
@@ -20,6 +21,26 @@ import {
   refreshAuthSession,
   wasRefreshRejected,
 } from '@/lib/api-client';
+
+// Cowork dead-session rule: these auth error codes mean the credential is
+// GONE (mirror of api-client AUTH_ERROR_CODES). A fetchMe rejection with one
+// of them must clear state and show the guest login screen — never keep a
+// zombie logged-in workspace alive on a stored profile (that was the
+// logout-on-astrology trap: workspace rendered, every call 401'd raw).
+const AUTH_DEAD_CODES = new Set([
+  'INVALID_TOKEN',
+  'TOKEN_EXPIRED',
+  'MISSING_CREDENTIALS',
+  'UNAUTHORIZED',
+  'SESSION_EXPIRED',
+  'SESSION_ABSOLUTE_EXPIRED',
+  'SESSION_INACTIVE',
+  'SESSION_INACTIVE_EXPIRED',
+  'SESSION_REVOKED',
+  'SESSION_REQUIRED',
+  'INVALID_API_KEY',
+  'API_KEY_REVOKED',
+]);
 import { buildOidcLogoutUrl } from '@/lib/oidc';
 import { logout as doLogout, fetchMe } from '@/lib/auth';
 import type { AuthUser } from '@/lib/types';
@@ -121,6 +142,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         setUser(fetchedUser);
         setIsLoggedIn(true);
+        return;
+      }
+
+      // Cowork dead-session rule: a definitive auth rejection (dead code or
+      // the missing/malformed Authorization message) means the credential
+      // is GONE — clear everything and fall through to the guest login
+      // screen. Keeping the stored-profile fallback here trapped users in
+      // a zombie workspace after signing out on another NASVEN app: every
+      // call 401'd with the raw backend sentence and no way back to login.
+      const deadCode = res.error?.code;
+      const deadMsg = res.error?.message || '';
+      if ((deadCode && AUTH_DEAD_CODES.has(deadCode)) || deadMsg.includes('Authorization header')) {
+        clearAuthState();
+        setUser(null);
+        setIsLoggedIn(false);
         return;
       }
 
