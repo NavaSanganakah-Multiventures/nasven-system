@@ -61,7 +61,8 @@ export async function reauthenticate(password: string): Promise<ApiEnvelope<unkn
       },
       15000
     );
-    return (await res.json().catch(() => null)) as ApiEnvelope<unknown>;
+    const json = await res.json().catch(() => null);
+    return (json ?? { success: false, error: { code: 'REQUEST_FAILED', message: 'पुनः प्रमाणीकरण विफल रहा।' } }) as ApiEnvelope<unknown>;
   } catch {
     return { success: false, error: { code: 'NETWORK_ERROR', message: 'सर्वर से संपर्क नहीं हो सका।' } };
   }
