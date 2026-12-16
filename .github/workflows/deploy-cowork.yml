@@ -31,6 +31,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Checkout (for the security gate tests)
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
       - name: Check Oracle module secrets (Rule 24)
         env:
           ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
