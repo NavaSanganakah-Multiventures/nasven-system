@@ -20,9 +20,11 @@ def setenv(**kw):
 
 
 def check(name, got, want):
-    status = "PASS" if got == want else "FAIL"
-    print(f"{status} {name}: got={got!r} want={want!r}")
-    return got == want
+    # Never print the compared values: some of them are secret-shaped env
+    # values and CodeQL rightly flags logging secret-derived data.
+    ok = got == want
+    print(f"{'PASS' if ok else 'FAIL'} {name}")
+    return ok
 
 
 ok = True
