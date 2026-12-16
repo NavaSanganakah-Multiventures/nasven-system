@@ -1,0 +1,223 @@
+/**
+ * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
+ * LangGraph client for the cowork python service (heavy-worker
+ * langgraph_cowork). The python service is stateless (no users); identity
+ * and conversation rows stay in core-api, only thread ids live here.
+ * Streaming lives in cowork-stream.ts.
+ */
+
+import { integrations } from '../../core/config/env.integrations';
+import { CoworkError, CoworkConversationRow, VALID_GRAPHS } from './cowork.types';
+import {
+  extractReplyText,
+  getThreadId,
+  setThreadId,
+  setThreadIdIfUnset,
+} from './cowork.service';
+import { loadUserSkillsContext } from './cowork-skills.service';
+
+function langgraphUrl(): string {
+  return integrations.coworkLanggraphUrl();
+}
+
+async function lgFetch(
+  path: string,
+  init: RequestInit = {},
+  timeoutMs = 120000
+): Promise<Response> {
+  const base = langgraphUrl();
+  if (!base) {
+    throw new CoworkError(
+      503,
+      'AGENT_NOT_CONFIGURED',
+      'एजेंट सेवा अभी जुड़ी नहीं है (COWORK_LANGGRAPH_URL सेट करें)'
+    );
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const secret = integrations.coworkLanggraphSecret();
+  try {
+    return await fetch(`${base}${path}`, {
+      ...init,
+      redirect: 'error',
+      headers: {
+        ...((init.headers as Record<string, string> | undefined) ?? {}),
+        ...(secret ? { 'x-cowork-secret': secret } : {}),
+      },
+      signal: controller.signal,
+    });
+  } catch {
+    throw new CoworkError(502, 'AGENT_UNAVAILABLE', 'एजेंट सेवा उपलब्ध नहीं है');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function langgraphStatus(): Promise<{
+  configured: boolean;
+  reachable: boolean;
+  graphs: string[];
+}> {
+  const graphs = [...VALID_GRAPHS];
+  if (!langgraphUrl()) return { configured: false, reachable: false, graphs };
+  try {
+    const res = await lgFetch('/ok', {}, 3000);
+    return { configured: true, reachable: res.ok, graphs };
+  } catch {
+    return { configured: true, reachable: false, graphs };
+  }
+}
+
+const assistantCache = new Map<string, string>();
+
+export async function ensureAssistant(graphId: string): Promise<string> {
+  const cached = assistantCache.get(graphId);
+  if (cached) return cached;
+  const res = await lgFetch('/assistants/search', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ graph_id: graphId, limit: 1 }),
+  });
+  if (!res.ok) {
+    throw new CoworkError(
+      502,
+      'AGENT_UPSTREAM_ERROR',
+      `एजेंट सेवा से उत्तर नहीं मिला (HTTP ${res.status})`
+    );
+  }
+  const data = (await res.json().catch(() => null)) as unknown;
+  const first = Array.isArray(data)
+    ? (data[0] as { assistant_id?: string } | undefined)
+    : (data as { assistants?: Array<{ assistant_id?: string }> } | null)?.assistants?.[0];
+  if (!first?.assistant_id) {
+    throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', `ग्राफ़ ${graphId} एजेंट सेवा पर नहीं मिला`);
+  }
+  assistantCache.set(graphId, first.assistant_id);
+  return first.assistant_id;
+}
+
+export async function ensureThreadId(conversation: CoworkConversationRow): Promise<string> {
+  if (conversation.langgraph_thread_id) return conversation.langgraph_thread_id;
+  const res = await lgFetch('/threads', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  if (!res.ok) {
+    throw new CoworkError(
+      502,
+      'AGENT_UPSTREAM_ERROR',
+      `वार्तालाप शुरू नहीं हो पाया (HTTP ${res.status})`
+    );
+  }
+  const created = (await res.json().catch(() => null)) as { thread_id?: string } | null;
+  if (!created?.thread_id) {
+    throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'वार्तालाप शुरू नहीं हो पाया');
+  }
+  const claimed = await setThreadIdIfUnset(
+    conversation.user_id,
+    conversation.id,
+    created.thread_id
+  );
+  if (claimed) {
+    conversation.langgraph_thread_id = created.thread_id;
+    return created.thread_id;
+  }
+  // Parallel first send won the claim; use the winner's thread.
+  const winner = await getThreadId(conversation.user_id, conversation.id);
+  if (winner) {
+    conversation.langgraph_thread_id = winner;
+    return winner;
+  }
+  conversation.langgraph_thread_id = created.thread_id;
+  return created.thread_id;
+}
+
+/**
+ * Per-user skill injection: the conversation owner's OWN enabled skills
+ * are prepended as a system message for skill_agent runs only. System
+ * skills reach the agent via its files; other users' skills never enter.
+ */
+export async function withUserSkillsContext(
+  conversation: CoworkConversationRow,
+  content: ChatContent
+): Promise<Array<{ role: string; content: unknown }>> {
+  const userMessages = [{ role: 'user', content }];
+  if (conversation.graph_id !== 'skill_agent') return userMessages;
+  const ctx = await loadUserSkillsContext(conversation.user_id).catch(() => '');
+  if (!ctx) return userMessages;
+  return [{ role: 'system', content: ctx }, ...userMessages];
+}
+
+export type ChatContent = string | Array<Record<string, unknown>>;
+
+export async function sendConversationMessage(
+  conversation: CoworkConversationRow,
+  content: ChatContent
+): Promise<string> {
+  const payloadMessages = await withUserSkillsContext(conversation, content);
+  let threadId = conversation.langgraph_thread_id;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const assistantId = await ensureAssistant(conversation.graph_id);
+    if (!threadId) threadId = await ensureThreadId(conversation);
+    const res = await lgFetch(`/threads/${threadId}/runs/wait`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        assistant_id: assistantId,
+        input: { messages: payloadMessages },
+      }),
+    });
+    if (res.status === 404 && attempt === 0) {
+      // Thread vanished (service restart) — recreate once and retry.
+      threadId = null;
+      conversation.langgraph_thread_id = null;
+      await setThreadId(conversation.user_id, conversation.id, null);
+      continue;
+    }
+    if (!res.ok) {
+      throw new CoworkError(
+        502,
+        'AGENT_UPSTREAM_ERROR',
+        `एजेंट सेवा से उत्तर नहीं मिला (HTTP ${res.status})`
+      );
+    }
+    const result = (await res.json().catch(() => null)) as { messages?: unknown[] } | null;
+    const text = extractReplyText(result?.messages ?? []);
+    if (!text) {
+      throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट का उत्तर खाली आया');
+    }
+    return text;
+  }
+  throw new CoworkError(502, 'AGENT_UPSTREAM_ERROR', 'एजेंट सेवा से उत्तर नहीं मिला');
+}
+
+export async function fetchThreadMessages(
+  conversation: CoworkConversationRow
+): Promise<unknown[]> {
+  if (!conversation.langgraph_thread_id) return [];
+  const res = await lgFetch(
+    `/threads/${conversation.langgraph_thread_id}/state`,
+    {},
+    15000
+  );
+  if (!res.ok) return [];
+  const data = (await res.json().catch(() => null)) as
+    | { values?: { messages?: unknown[] }; messages?: unknown[] }
+    | null;
+  return data?.values?.messages ?? data?.messages ?? [];
+}
+
+/** Best-effort upstream thread deletion (privacy on conversation delete). */
+export async function deleteLangGraphThread(
+  conversation: CoworkConversationRow
+): Promise<boolean> {
+  const threadId = conversation.langgraph_thread_id;
+  if (!threadId) return false;
+  try {
+    const res = await lgFetch(`/threads/${threadId}`, { method: 'DELETE' }, 10000);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

@@ -1,0 +1,9 @@
+# NASVEN Cowork LangGraph service deps.
+# Separate from ../requirements.txt on purpose: langgraph/deepagents need a
+# newer pydantic than the PDF heavy-worker pins (pydantic==2.5.3), and the
+# heavy-worker Dockerfile does not copy this folder — this service deploys
+# from its own environment/container.
+langgraph>=1.3,<2
+deepagents>=0.7,<1
+langchain-google-genai>=4.0,<5
+google-genai>=1.0

@@ -1,0 +1,9 @@
+{
+  "name": "jyotish-ganana-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "astronomy-engine": "^2.1.19"
+  }
+}

@@ -31,6 +31,7 @@
     "test:cors-device-headers": "tsx backend/tests/test-cors-device-headers.ts",
     "flag:test-orgs": "tsx backend/scripts/flag-test-orgs.ts",
     "test:ai-providers": "tsx backend/tests/test-ai-providers.ts",
+    "test:cowork": "tsx backend/tests/test-cowork.ts",
     "test:email-verification": "tsx backend/tests/test-email-verification.ts",
     "test:oauth-authorization-code": "tsx backend/tests/test-oauth-authorization-code.ts",
     "test:oidc": "tsx backend/tests/test-oidc-provider.ts",

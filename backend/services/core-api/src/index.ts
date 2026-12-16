@@ -32,6 +32,7 @@ import { publicRouter } from './modules/public/public.routes';
 import { mobileRouter } from './modules/mobile/mobile.routes';
 import { vartalekhRouter } from './modules/vartalekh/routes';
 import { clientWorkRouter } from './modules/client-work/client-work.routes';
+import { coworkOAuthRouter, coworkRouter } from './modules/cowork/cowork.routes';
 import { db } from './core/db/pool';
 import { env } from './core/config/env';
 import { apiRateLimitMiddleware } from './middlewares/api-rate-limit.middleware';
@@ -185,6 +186,8 @@ app.route('/api/v1/payments', paymentsRouter);
 app.route('/api/v1/mobile', mobileRouter);
 app.route('/api/v1/vartalekh', vartalekhRouter);
 app.route('/api/v1/client-work', clientWorkRouter);
+app.route('/api/v1/cowork/connectors', coworkOAuthRouter);
+app.route('/api/v1/cowork', coworkRouter);
 
 // Standard 404 Handler
 app.notFound((c) => {

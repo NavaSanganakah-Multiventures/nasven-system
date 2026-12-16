@@ -1,0 +1,10 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "smoke_agent": "./graph.py:graph",
+    "chat_agent": "./graph.py:chat_graph",
+    "skill_agent": "./graph.py:skill_agent"
+  },
+  "env": ".env",
+  "auth": {"path": "./auth.py:auth"}
+}

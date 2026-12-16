@@ -14,6 +14,7 @@
  */
 
 import { EventBus } from './event.bus';
+import { CoworkScheduler } from '../../modules/cowork/cowork-scheduler';
 import { getSchedulerAdapter } from '../adapters/scheduler';
 import { logger } from '../observability/logger';
 import { metrics } from '../observability/metrics.registry';
@@ -73,6 +74,16 @@ export class EventDispatcher {
             error: err?.message || 'unknown error',
           });
         }
+      }
+
+      // Cowork schedules ride this tick on both runtimes (Node interval and
+      // Workers cron call tick()); throttled inside CoworkScheduler.
+      try {
+        await CoworkScheduler.tick();
+      } catch (err: any) {
+        logger.error('cowork_scheduler_tick_failed', {
+          error: err?.message || 'unknown error',
+        });
       }
     } finally {
       this.running = false;
