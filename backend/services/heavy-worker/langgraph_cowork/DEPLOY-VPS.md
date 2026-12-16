@@ -45,13 +45,39 @@ curl -s http://127.0.0.1:2024/ok
 compose में `COWORK_LANGGRAPH_ENV=production` पहले से है — secret न हो तो
 `auth.py` fail-closed रहता है (401), सेवा चुपचाप open नहीं होती।
 
+## GitHub Actions से deployment (आधिकारिक तरीका)
+
+सब कुछ GitHub Actions से होता है — नियम **Rule 24**
+(`rules/24-github-actions-secrets-mandatory.md`): हर secret का एकमात्र
+स्रोत GitHub Repository Secrets हैं। Oracle VPS के नाम pattern से हैं —
+`ORACLE_HOST` (public IP), `ORACLE_USERNAME`, `ORACLE_SSH_KEY` — और साथ
+में `GOOGLE_API_KEY` + `COWORK_LANGGRAPH_SECRET`। ये पाँचों Required हैं;
+workflow "Secrets Audit — Rule 24" इनकी मौजूदगी जाँचता है।
+
+- **Actions → Deploy Cowork LangGraph — Oracle VPS → Run workflow**:
+  यह workflow Oracle पर repo pull करता है, `langgraph_cowork/.env`
+  GitHub secrets से लिखता है, `docker-compose.oracle.yml` override के
+  साथ service चालू करके `/ok` health जाँचता है, फिर AWS core-api VPS
+  (VPS-A) की `.env` में `COWORK_LANGGRAPH_URL=http://<ORACLE_HOST>:2024`
+  और वही secret लिखकर api container को recreate करता है — और AWS से
+  Oracle तक पहुँच भी वहीं साबित करता है।
+- Oracle पर Docker न हो तो workflow पहली बार में official installer से
+  उसे लगा भी देता है।
+- local/manual तरीका (ऊपर वाला `docker compose up`) केवल आपात स्थिति
+  के लिए है — `.env` के मान हमेशा GitHub secrets से ही लें।
+
 ## नेटवर्क / firewall
 
-- Port 2024 को **कभी public interface पर न खोलें**:
+- Port 2024 को **कभी public interface पर बेधड़क न खोलें**:
   - core-api उसी VPS पर हो तो compose का loopback bind (`127.0.0.1:2024`) ही रहने दें।
   - core-api दूसरे VPS पर हो तो: दोनों hosts को provider private network /
     WireGuard / Tailscale से जोड़ें, और firewall में 2024 केवल core-api के
     private IP से allow करें (`ufw allow from <core-api-private-ip> to any port 2024`).
+  - core-api **AWS** पर और यह सेवा **Oracle** पर हो (cross-cloud, private
+    network उपलब्ध नहीं) तो: `docker-compose.oracle.yml` override से
+    `2024:2024` publish करें, और Oracle Security List + host ufw में 2024
+    **केवल AWS VPS के public IP से** allow करें (`0.0.0.0/0` कभी नहीं)।
+    `x-cowork-secret` auth हर request पर फिर भी ज़रूरी रहता है।
 - core-api env: `COWORK_LANGGRAPH_URL=http://<private-ip>:2024` और वही
   `COWORK_LANGGRAPH_SECRET` जो यहाँ `.env` में है।
 
