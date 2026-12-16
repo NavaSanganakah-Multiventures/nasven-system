@@ -14,11 +14,11 @@ import {
 import {
   AUTH_EVENT,
   getAccessToken,
-  getRefreshToken,
   getStoredUser,
   setStoredUser,
   setApiKey,
   refreshAuthSession,
+  wasRefreshRejected,
 } from '@/lib/api-client';
 import { buildOidcLogoutUrl } from '@/lib/oidc';
 import { logout as doLogout, fetchMe } from '@/lib/auth';
@@ -81,15 +81,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       let token = getAccessToken();
       const stored = getStoredUser<AuthUser>();
 
-      // A 2-hour access cookie can be gone while the DB session is still valid:
-      // renew from the refresh token before deciding the person is signed out.
-      if (!token && getRefreshToken()) {
+      // No stored access token (fresh tab, or a cookie-only SSO session from
+      // the account app): mint one from the HttpOnly refresh cookie before
+      // deciding the person is signed out. The api-client latches the
+      // no-cookie outcome, so guests do not re-hit the endpoint per check.
+      if (!token) {
         token = await refreshAuthSession();
       }
 
       if (loggingOutRef.current) return;
 
       if (!token) {
+        // Transient refresh failure (gateway unreachable) must not sign the
+        // person out when a stored profile remains: a definitive rejection
+        // clears storage inside refreshAuthSession, so a fresh read plus the
+        // rejected flag distinguishes the two — same fallback as below.
+        const stillStored = getStoredUser<AuthUser>();
+        if (!wasRefreshRejected() && stillStored) {
+          console.warn('[astrology] cookie refresh failed transiently; keeping stored identity');
+          setUser(stillStored);
+          setIsLoggedIn(true);
+          return;
+        }
         setUser(null);
         setIsLoggedIn(false);
         return;
@@ -116,7 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // stored credential here means this failure came from the gateway, a
       // timeout or one specific endpoint — not from a dead session. Treating
       // that as a logout is what produced the login -> dashboard -> login loop.
-      const stillHasCredential = Boolean(getAccessToken() || getRefreshToken());
+      const stillHasCredential = Boolean(getAccessToken() || getStoredUser<AuthUser>());
       if (stillHasCredential) {
         console.warn(
           '[astrology] session check failed but credential is intact:',
@@ -145,9 +158,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const id = window.setTimeout(() => {
-      void refreshUser();
-    }, 0);
+    // Skip the bootstrap check on the OIDC callback page: it would race the
+    // code exchange for the same device session (cookie-jar last-writer-wins).
+    // The callback page itself calls refreshUser() after the exchange.
+    const isOidcCallback =
+      typeof window !== 'undefined' && window.location.pathname.startsWith('/auth/callback');
+    const id = isOidcCallback
+      ? undefined
+      : window.setTimeout(() => {
+          void refreshUser();
+        }, 0);
 
     // `storage` fires in other tabs; AUTH_EVENT covers this tab. Without these
     // listeners a failed refresh cleared storage but left the navbar signed in.

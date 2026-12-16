@@ -11,7 +11,7 @@ import {
   astroCall,
   fetchWithTimeout,
   getAccessToken,
-  getRefreshToken,
+  getLegacyRefreshToken,
   setApiKey,
   clearAuthState,
   clearAuthStateSilent,
@@ -50,7 +50,9 @@ export async function regenerateApiKey(): Promise<
  */
 export async function logout(opts?: { silent?: boolean }): Promise<void> {
   const token = getAccessToken();
-  const refreshToken = getRefreshToken();
+  // Pre-migration sessions may hold only a stored refresh token (no cookie
+  // yet): send it so the server session is actually revoked.
+  const legacyRefreshToken = getLegacyRefreshToken();
   if (opts?.silent) {
     clearAuthStateSilent();
   } else {
@@ -65,7 +67,7 @@ export async function logout(opts?: { silent?: boolean }): Promise<void> {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+        body: JSON.stringify(legacyRefreshToken ? { refreshToken: legacyRefreshToken } : {}),
         credentials: 'include',
         // The caller navigates away immediately after logout; keepalive lets the
         // revoke reach the gateway instead of being cancelled by the unload.

@@ -19,7 +19,7 @@ import {
   type GatewayAvailability,
 } from '../lib/billing';
 import { openZohoCheckoutWidget } from '../lib/zoho-billing';
-import { buildLoginUrl, getAccessToken, getRefreshToken } from '../lib/api-client';
+import { buildLoginUrl, getAccessToken, refreshAuthSession, wasNoCookieLatched, wasRefreshRejected } from '../lib/api-client';
 import { useAuth } from './AuthProvider';
 
 type Kind = 'report' | 'plan';
@@ -127,11 +127,23 @@ export function CheckoutButton({
     setMessage(null);
 
     try {
-      if (!getAccessToken() && !getRefreshToken()) {
-        window.location.replace(
-          buildLoginUrl(window.location.pathname + window.location.search, 'login_required')
-        );
-        return;
+      if (!getAccessToken()) {
+        // Cookie-only session (SSO): mint an access token before giving up.
+        // Only a definitive rejection means "log in again" — a transient
+        // failure must not bounce a paying user to the login page. Guests
+        // (no signed-in user at all) still redirect: the latched no-cookie
+        // outcome is not a rejection, but there is no session to retry with.
+        const fresh = await refreshAuthSession();
+        if (!fresh) {
+          if (wasRefreshRejected() || wasNoCookieLatched() || !user) {
+            window.location.replace(
+              buildLoginUrl(window.location.pathname + window.location.search, 'login_required')
+            );
+          } else {
+            setMessage('नेटवर्क समस्या के कारण सत्र सत्यापित नहीं हो सका। कृपया पुनः प्रयास करें।');
+          }
+          return;
+        }
       }
 
       if (!anyReady) {
