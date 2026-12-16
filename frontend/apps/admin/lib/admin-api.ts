@@ -469,6 +469,15 @@ export const adminApi = {
     return res.json();
   },
 
+  async reauthenticate(token: string, password: string) {
+    const res = await adminFetch(`${BASE_URL}/auth/security/reauthenticate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ password }),
+    });
+    return res.json();
+  },
+
   async changePassword(token: string, currentPassword: string, newPassword: string) {
     const res = await adminFetch(`${BASE_URL}/auth/security/change-password`, {
       method: 'POST',
