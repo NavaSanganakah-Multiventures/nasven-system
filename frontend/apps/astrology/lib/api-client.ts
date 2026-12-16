@@ -135,11 +135,16 @@ function clearLegacyCookie(name: string): void {
 // cookie and no legacy token" so guest re-checks do not hammer /auth/refresh
 // (and never loop through AUTH_EVENT clears).
 // NOTE: module state is per-tab (each tab has its own JS context). Cross-tab
-// coordination relies on shared localStorage writes (storage events) plus the
-// backend's 60s previous-hash grace during rotation; SSR never reaches these
-// paths (all callers are window-guarded client code).
+// coordination relies on the backend's 60s previous-hash grace during
+// rotation; SSR never reaches these paths (all callers are window-guarded
+// client code).
 let authGeneration = 0;
 let noCookieLatched = false;
+// Access token lives in memory only (P2): never persisted, so script/storage
+// theft cannot read it. On reload it is re-minted from the HttpOnly refresh
+// cookie by AuthProvider's bootstrap (refreshAuthSession). Pre-migration
+// localStorage copies under either key are purged on set/clear.
+let memoryAccessToken: string | null = null;
 
 export function bumpAuthGeneration(): void {
   authGeneration += 1;
@@ -147,22 +152,21 @@ export function bumpAuthGeneration(): void {
 
 export const getAccessToken = (): string | null => {
   if (typeof window === 'undefined') return null;
-  return lsGet(ASTRO_ACCESS_TOKEN_KEY) || lsGet(NASVEN_ACCESS_TOKEN_KEY);
+  return memoryAccessToken;
 };
 
 export const setAccessToken = (token: string | null): void => {
   if (typeof window === 'undefined') return;
+  memoryAccessToken = token;
+  // Purge any pre-migration persisted copy either way. Deliberately no
+  // clearLegacyCookie('nasven_access_token'): JS expiry writes would
+  // delete the live HttpOnly SSO cookie (same name/domain/path). The
+  // server expires it on logout.
+  lsRemove(ASTRO_ACCESS_TOKEN_KEY);
+  lsRemove(NASVEN_ACCESS_TOKEN_KEY);
   if (token) {
-    lsSet(ASTRO_ACCESS_TOKEN_KEY, token);
-    lsSet(NASVEN_ACCESS_TOKEN_KEY, token);
     // A fresh credential supersedes any earlier no-cookie latch.
     noCookieLatched = false;
-  } else {
-    lsRemove(ASTRO_ACCESS_TOKEN_KEY);
-    lsRemove(NASVEN_ACCESS_TOKEN_KEY);
-    // Deliberately no clearLegacyCookie('nasven_access_token'): JS expiry
-    // writes would delete the live HttpOnly SSO cookie (same name/domain/path).
-    // The server expires it on logout.
   }
 };
 
