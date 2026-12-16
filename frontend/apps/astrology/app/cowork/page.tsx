@@ -70,7 +70,41 @@ interface PendingImg {
 interface CoworkStatus {
   configured: boolean;
   reachable: boolean;
+  secretConfigured?: boolean;
   graphs: string[];
+}
+interface UsageTotalsUi {
+  events: number;
+  conversationsCreated: number;
+  messagesSent: number;
+  messagesStreamed: number;
+  runsFailed: number;
+  schedulesFired: number;
+  runNow: number;
+  agentsCreated: number;
+  skillsCreated: number;
+  skillToggles: number;
+  connectorsConnected: number;
+  invoicesListed: number;
+  tokensIn: number;
+  tokensOut: number;
+}
+interface UsageDayUi {
+  date: string;
+  messages: number;
+  tokensOut: number;
+}
+interface UsageMe {
+  days: number;
+  totals: UsageTotalsUi;
+  daily: UsageDayUi[];
+}
+interface UsageAdmin {
+  days: number;
+  activeUsers: number;
+  totals: UsageTotalsUi;
+  daily: UsageDayUi[];
+  topUsers: Array<{ userId: string; events: number; messages: number; tokensOut: number }>;
 }
 interface ConnectorInfo {
   id: string;
@@ -340,6 +374,8 @@ export default function CoworkPage() {
   const [zohoOrg, setZohoOrg] = useState('');
   const [zohoInvoices, setZohoInvoices] = useState<ZohoInvoice[]>([]);
   const [zohoBusy, setZohoBusy] = useState(false);
+  const [usageMe, setUsageMe] = useState<UsageMe | null>(null);
+  const [usageAdmin, setUsageAdmin] = useState<UsageAdmin | null>(null);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
@@ -421,6 +457,26 @@ export default function CoworkPage() {
       void loadAll();
     }
   }, [authSettled, isLoggedIn, loadAll]);
+
+  async function loadUsage() {
+    try {
+      setUsageMe(await coworkCall<UsageMe>('/usage/me?days=30'));
+    } catch {
+      setUsageMe(null);
+    }
+    try {
+      setUsageAdmin(await coworkCall<UsageAdmin>('/usage/admin/overview?days=30'));
+    } catch {
+      setUsageAdmin(null);
+    }
+  }
+
+  useEffect(() => {
+    if (view === 'settings' && isLoggedIn) {
+      void loadUsage();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, isLoggedIn]);
 
   // Zoho OAuth callback lands here with ?cowork=connected
   useEffect(() => {
@@ -1728,6 +1784,10 @@ export default function CoworkPage() {
                 <strong>{status ? (status.reachable ? 'हाँ' : 'नहीं') : 'जाँच हो रही है…'}</strong>
               </div>
               <div className="cw-kv">
+                <span>लैंगग्राफ़ सीक्रेट सेट है?</span>
+                <strong>{status ? (status.secretConfigured ? 'हाँ' : 'नहीं') : '—'}</strong>
+              </div>
+              <div className="cw-kv">
                 <span>उपलब्ध इंजन</span>
                 <strong>{status ? status.graphs.join(', ') : '—'}</strong>
               </div>
@@ -1739,6 +1799,90 @@ export default function CoworkPage() {
                 <span>लॉगिन</span>
                 <strong>नास्वेन सिंगल लॉगिन (कोर-एपीआई)</strong>
               </div>
+            </div>
+
+            <div className="cw-card" style={{ marginTop: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div className="cw-cardtitle">उपयोग — पिछले 30 दिन</div>
+                <button className="cw-ghost" onClick={() => void loadUsage()}>
+                  फिर देखें
+                </button>
+              </div>
+              {usageMe ? (
+                <>
+                  <div className="cw-kv">
+                    <span>वार्तालाप बनाए</span>
+                    <strong>{usageMe.totals.conversationsCreated}</strong>
+                  </div>
+                  <div className="cw-kv">
+                    <span>संदेश (साधारण · स्ट्रीम)</span>
+                    <strong>
+                      {usageMe.totals.messagesSent} · {usageMe.totals.messagesStreamed}
+                    </strong>
+                  </div>
+                  <div className="cw-kv">
+                    <span>असफल रन</span>
+                    <strong>{usageMe.totals.runsFailed}</strong>
+                  </div>
+                  <div className="cw-kv">
+                    <span>नियत चालन (स्वतः · तुरंत)</span>
+                    <strong>
+                      {usageMe.totals.schedulesFired} · {usageMe.totals.runNow}
+                    </strong>
+                  </div>
+                  <div className="cw-kv">
+                    <span>टोकन (आगत · निर्गत)</span>
+                    <strong>
+                      {usageMe.totals.tokensIn} · {usageMe.totals.tokensOut}
+                    </strong>
+                  </div>
+                  <div className="cw-kv">
+                    <span>सहायक बनाए · कौशल बनाए</span>
+                    <strong>
+                      {usageMe.totals.agentsCreated} · {usageMe.totals.skillsCreated}
+                    </strong>
+                  </div>
+                  {usageMe.daily.slice(-7).reverse().map((d) => (
+                    <div
+                      key={d.date}
+                      style={{ borderTop: '1px solid #e7e2d9', padding: '7px 0', fontSize: 13.5, color: '#5b5245' }}
+                    >
+                      {d.date} — संदेश {d.messages} · निर्गत टोकन {d.tokensOut}
+                    </div>
+                  ))}
+                </>
+              ) : (
+                <p className="cw-formnote">
+                  उपयोग डेटा अभी लोड नहीं हुआ। (डेटाबेस जुड़े बिना यह खाली रहेगा।)
+                </p>
+              )}
+              {usageAdmin ? (
+                <div style={{ marginTop: 14 }}>
+                  <div className="cw-cardtitle" style={{ fontSize: 15 }}>
+                    मंच सारांश (प्रशासक)
+                  </div>
+                  <div className="cw-kv">
+                    <span>सक्रिय उपयोगकर्ता</span>
+                    <strong>{usageAdmin.activeUsers}</strong>
+                  </div>
+                  <div className="cw-kv">
+                    <span>कुल संदेश</span>
+                    <strong>{usageAdmin.totals.messagesSent + usageAdmin.totals.messagesStreamed}</strong>
+                  </div>
+                  <div className="cw-kv">
+                    <span>कुल निर्गत टोकन</span>
+                    <strong>{usageAdmin.totals.tokensOut}</strong>
+                  </div>
+                  {usageAdmin.topUsers.slice(0, 8).map((u) => (
+                    <div
+                      key={u.userId}
+                      style={{ borderTop: '1px solid #e7e2d9', padding: '7px 0', fontSize: 13.5, color: '#5b5245' }}
+                    >
+                      उपयोगकर्ता {u.userId.slice(0, 8)}… — {u.events} घटनाएँ · {u.messages} संदेश
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
           </div>
         )}

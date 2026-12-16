@@ -1,0 +1,246 @@
+name: Deploy Cowork LangGraph — Oracle VPS (Rule 24)
+
+# Deploys the Cowork LangGraph service to the Oracle VPS (ORACLE_* secrets,
+# Rule 24 registry), then points the AWS core-api VPS at it. Browser traffic
+# never touches LangGraph directly: core-api (VPS_HOST) is the only caller,
+# authenticated with COWORK_LANGGRAPH_SECRET.
+#
+# Oracle port 2024 must be opened in the Oracle Security List ONLY from the
+# AWS VPS public IP (secret VPS_HOST) — never 0.0.0.0/0. This workflow adds
+# the matching host-ufw rule when ufw is active; auth.py still requires the
+# shared secret on every request. Values are never printed — names only.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/services/heavy-worker/langgraph_cowork/**'
+      - '.github/workflows/deploy-cowork.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-cowork
+  cancel-in-progress: false
+
+jobs:
+  deploy-langgraph-oracle:
+    name: Deploy LangGraph service to Oracle VPS
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check Oracle module secrets (Rule 24)
+        env:
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          COWORK_LANGGRAPH_SECRET: ${{ secrets.COWORK_LANGGRAPH_SECRET }}
+        run: |
+          missing=0
+          [ -z "$ORACLE_HOST" ] && echo "::error::ORACLE_HOST is not set. Add the Oracle VPS public IP under Settings > Secrets and variables > Actions (Rule 24)." && missing=1
+          [ -z "$ORACLE_SSH_KEY" ] && echo "::error::ORACLE_SSH_KEY is not set. Add the Oracle VPS private SSH key (Rule 24)." && missing=1
+          [ -z "$COWORK_LANGGRAPH_SECRET" ] && echo "::error::COWORK_LANGGRAPH_SECRET is not set. Generate a long random value; the AWS core-api VPS must use the same value (Rule 24)." && missing=1
+          if [ -z "${GOOGLE_API_KEY:-}" ] && [ -z "${GEMINI_API_KEY:-}" ]; then
+            echo "::error::GOOGLE_API_KEY is not set (GEMINI_API_KEY fallback also empty). Add the Gemini API key (Rule 24)."
+            missing=1
+          fi
+          exit "$missing"
+
+      - name: Prepare LangGraph .env (values never printed)
+        env:
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          COWORK_LANGGRAPH_SECRET: ${{ secrets.COWORK_LANGGRAPH_SECRET }}
+          GOOGLE_MODEL: ${{ vars.GOOGLE_MODEL || 'gemini-3.5-flash-lite' }}
+        run: |
+          set -euo pipefail
+          KEY="${GOOGLE_API_KEY:-$GEMINI_API_KEY}"
+          umask 077
+          {
+            echo "GOOGLE_API_KEY=$KEY"
+            echo "GOOGLE_MODEL=$GOOGLE_MODEL"
+            echo "COWORK_LANGGRAPH_SECRET=$COWORK_LANGGRAPH_SECRET"
+            echo "COWORK_LANGGRAPH_ENV=production"
+            echo "LANGSMITH_TRACING=false"
+          } > .cowork.env
+          chmod 600 .cowork.env
+          echo "Prepared .cowork.env (names only): $(cut -d= -f1 .cowork.env | paste -sd, -)"
+
+      - name: Clone/pull repo on Oracle (one-time Docker install if missing)
+        env:
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_USER: ${{ secrets.ORACLE_USERNAME || 'ubuntu' }}
+          ORACLE_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+          ORACLE_PORT: ${{ secrets.ORACLE_PORT || '22' }}
+          APP_DIR: ${{ vars.ORACLE_APP_DIR || '/home/ubuntu/nasven-system' }}
+          NASVEN_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          GH_B64="$(printf '%s' "$NASVEN_GITHUB_TOKEN" | base64 -w0)"
+          mkdir -p ~/.ssh
+          echo "$ORACLE_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -p "$ORACLE_PORT" -H "$ORACLE_HOST" >> ~/.ssh/known_hosts
+          ssh -p "$ORACLE_PORT" "$ORACLE_USER@$ORACLE_HOST" \
+            "APP_DIR='$APP_DIR' NASVEN_GITHUB_TOKEN_B64='$GH_B64' bash -s" <<'REMOTE'
+          set -e
+          NASVEN_GITHUB_TOKEN="$(printf '%s' "${NASVEN_GITHUB_TOKEN_B64:-}" | base64 -d 2>/dev/null || true)"
+          export NASVEN_GITHUB_TOKEN GIT_TERMINAL_PROMPT=0
+          git_auth() {
+            if [ -n "${NASVEN_GITHUB_TOKEN:-}" ]; then
+              git -c credential.helper='!f() { echo username=x-access-token; echo password="$NASVEN_GITHUB_TOKEN"; }; f' "$@"
+            else
+              git "$@"
+            fi
+          }
+          if [ ! -d "$APP_DIR/.git" ]; then
+            echo "== Cloning repository on Oracle VPS"
+            mkdir -p "$(dirname "$APP_DIR")"
+            git_auth clone https://github.com/NavaSanganakah-Multiventures/nasven-system.git "$APP_DIR"
+          fi
+          cd "$APP_DIR"
+          git config core.fileMode false
+          if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+            echo "[WARN] Discarding local changes to tracked files on the Oracle VPS."
+            git reset --hard HEAD
+          fi
+          echo "== Pulling latest main"
+          git_auth pull --ff-only origin main || { echo "[ERROR] git pull failed on Oracle (non-fast-forward). Manual intervention required."; exit 1; }
+          if ! command -v docker >/dev/null 2>&1; then
+            echo "== Docker not found — installing (one-time)"
+            curl -fsSL https://get.docker.com | sudo sh
+            sudo usermod -aG docker "$USER" || true
+          fi
+          docker --version || sudo docker --version
+          REMOTE
+
+      - name: Copy .env to Oracle
+        env:
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_USER: ${{ secrets.ORACLE_USERNAME || 'ubuntu' }}
+          ORACLE_PORT: ${{ secrets.ORACLE_PORT || '22' }}
+          APP_DIR: ${{ vars.ORACLE_APP_DIR || '/home/ubuntu/nasven-system' }}
+        run: |
+          set -euo pipefail
+          scp -P "$ORACLE_PORT" -i ~/.ssh/id_rsa .cowork.env \
+            "$ORACLE_USER@$ORACLE_HOST:$APP_DIR/backend/services/heavy-worker/langgraph_cowork/.env"
+          ssh -p "$ORACLE_PORT" -i ~/.ssh/id_rsa "$ORACLE_USER@$ORACLE_HOST" \
+            "chmod 600 '$APP_DIR/backend/services/heavy-worker/langgraph_cowork/.env' && echo '.env copied (chmod 600)'"
+          rm -f .cowork.env
+
+      - name: Build + start LangGraph service, verify health
+        env:
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_USER: ${{ secrets.ORACLE_USERNAME || 'ubuntu' }}
+          ORACLE_PORT: ${{ secrets.ORACLE_PORT || '22' }}
+          APP_DIR: ${{ vars.ORACLE_APP_DIR || '/home/ubuntu/nasven-system' }}
+          AWS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          set -euo pipefail
+          ssh -p "$ORACLE_PORT" -i ~/.ssh/id_rsa "$ORACLE_USER@$ORACLE_HOST" \
+            "APP_DIR='$APP_DIR' AWS_HOST='$AWS_HOST' bash -s" <<'REMOTE'
+          set -e
+          cd "$APP_DIR/backend/services/heavy-worker/langgraph_cowork"
+          echo "== ufw: allow 2024 only from AWS core-api VPS"
+          if command -v ufw >/dev/null 2>&1 && sudo ufw status | grep -q "Status: active"; then
+            if [ -n "${AWS_HOST:-}" ]; then
+              sudo ufw allow from "$AWS_HOST" to any port 2024 proto tcp || true
+              echo "ufw rule added for $AWS_HOST"
+            fi
+          else
+            echo "ufw not active — Oracle Security List must still restrict 2024 to the AWS VPS IP."
+          fi
+          echo "== docker compose up (base + oracle override)"
+          sudo docker compose -f docker-compose.yml -f docker-compose.oracle.yml up -d --build
+          echo "== health check"
+          ok=0
+          for i in $(seq 1 30); do
+            if curl -sf --max-time 5 http://127.0.0.1:2024/ok >/dev/null; then ok=1; break; fi
+            sleep 4
+          done
+          if [ "$ok" -ne 1 ]; then
+            echo "::error::LangGraph service did not become healthy on Oracle."
+            sudo docker compose -f docker-compose.yml -f docker-compose.oracle.yml logs --tail=80 langgraph-cowork || true
+            exit 1
+          fi
+          echo "LangGraph healthy on Oracle: $(curl -s --max-time 5 http://127.0.0.1:2024/ok)"
+          sudo docker compose -f docker-compose.yml -f docker-compose.oracle.yml ps
+          REMOTE
+
+      - name: Remove local secret file
+        if: always()
+        run: rm -f .cowork.env
+
+  link-core-api:
+    name: Link AWS core-api to Oracle LangGraph
+    needs: deploy-langgraph-oracle
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check AWS + link secrets (Rule 24)
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          COWORK_LANGGRAPH_SECRET: ${{ secrets.COWORK_LANGGRAPH_SECRET }}
+        run: |
+          missing=0
+          [ -z "$VPS_HOST" ] && echo "::error::VPS_HOST is not set (Rule 24)." && missing=1
+          [ -z "$VPS_KEY" ] && echo "::error::VPS_SSH_KEY is not set (Rule 24)." && missing=1
+          [ -z "$ORACLE_HOST" ] && echo "::error::ORACLE_HOST is not set (Rule 24)." && missing=1
+          [ -z "$COWORK_LANGGRAPH_SECRET" ] && echo "::error::COWORK_LANGGRAPH_SECRET is not set (Rule 24)." && missing=1
+          exit "$missing"
+
+      - name: Point core-api at Oracle LangGraph + restart api
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USERNAME || 'ubuntu' }}
+          VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          APP_DIR: ${{ secrets.VPS_APP_DIR || '/home/ubuntu/nasven-backend' }}
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          COWORK_LANGGRAPH_SECRET: ${{ secrets.COWORK_LANGGRAPH_SECRET }}
+        run: |
+          set -euo pipefail
+          SECRET_B64="$(printf '%s' "$COWORK_LANGGRAPH_SECRET" | base64 -w0)"
+          mkdir -p ~/.ssh
+          echo "$VPS_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
+          ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
+            "APP_DIR='$APP_DIR' ORACLE_HOST='$ORACLE_HOST' COWORK_SECRET_B64='$SECRET_B64' bash -s" <<'REMOTE'
+          set -e
+          cd "$APP_DIR"
+          if [ ! -f .env ]; then echo "::error::.env not found in $APP_DIR — run the full VPS deploy (deploy-vps.yml) first."; exit 1; fi
+          COWORK_SECRET="$(printf '%s' "$COWORK_SECRET_B64" | base64 -d)"
+          sed -i '/^COWORK_LANGGRAPH_URL=/d; /^COWORK_LANGGRAPH_SECRET=/d' .env
+          {
+            echo "COWORK_LANGGRAPH_URL=http://$ORACLE_HOST:2024"
+            echo "COWORK_LANGGRAPH_SECRET=$COWORK_SECRET"
+          } >> .env
+          chmod 600 .env
+          echo "== .env updated (names only): COWORK_LANGGRAPH_URL, COWORK_LANGGRAPH_SECRET"
+          echo "== recreating api container"
+          sudo docker compose -f docker-compose.yml up -d --force-recreate --no-deps api
+          ok=0
+          for i in $(seq 1 30); do
+            if curl -sf --max-time 5 http://127.0.0.1:3000/health | grep -q '"status":"UP"'; then ok=1; break; fi
+            sleep 4
+          done
+          if [ "$ok" -ne 1 ]; then
+            echo "::error::API did not come back healthy after COWORK link."
+            sudo docker compose -f docker-compose.yml logs --tail=60 api || true
+            exit 1
+          fi
+          echo "== cross-VPS reachability: AWS -> Oracle :2024/ok"
+          if curl -sf --max-time 8 "http://$ORACLE_HOST:2024/ok" >/dev/null; then
+            echo "Oracle LangGraph reachable from AWS core-api VPS."
+          else
+            echo "::error::Oracle LangGraph NOT reachable from AWS VPS. Check Oracle Security List: TCP 2024 allowed only from this VPS public IP, and docker-compose.oracle.yml in use."
+            exit 1
+          fi
+          echo "Core-api link complete — cowork status should show configured/reachable/secretConfigured = true."
+          REMOTE

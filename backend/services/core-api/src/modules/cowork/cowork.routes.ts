@@ -12,6 +12,7 @@ import { CoworkController } from './cowork.controller';
 import { CoworkWorkController } from './cowork-work.controller';
 import { CoworkConversationsController } from './cowork-conversations.controller';
 import { CoworkConnectorsController } from './cowork-connectors.controller';
+import { CoworkUsageController } from './cowork-usage.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 
 export const coworkRouter = new Hono();
@@ -19,6 +20,8 @@ export const coworkRouter = new Hono();
 coworkRouter.use('*', authMiddleware);
 
 coworkRouter.get('/status', CoworkController.getStatus);
+coworkRouter.get('/usage/me', CoworkUsageController.getMyUsage);
+coworkRouter.get('/usage/admin/overview', CoworkUsageController.getAdminOverview);
 
 /* Agents */
 coworkRouter.get('/agents', CoworkController.listAgents);

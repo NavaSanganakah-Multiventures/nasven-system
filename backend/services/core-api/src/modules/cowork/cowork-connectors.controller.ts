@@ -12,6 +12,7 @@ import { integrations } from '../../core/config/env.integrations';
 import { CryptoEngine } from '../../core/security/crypto';
 import { env } from '../../core/config/env';
 import { CoworkError } from './cowork.types';
+import { recordUsage } from './cowork-usage.service';
 import { fail, ok, userId } from './cowork-http';
 
 const STATE_COOKIE = 'cowork_zoauth_state';
@@ -100,6 +101,7 @@ export class CoworkConnectorsController {
       }
       const tokens = await connectors.exchangeZohoCode(code);
       await connectors.upsertZohoConnection(userIdFromState, tokens);
+      await recordUsage({ userId: userIdFromState, eventType: 'connector_connected' });
       const front = integrations.coworkFrontendUrl();
       if (front) {
         return c.redirect(`${front}/cowork?cowork=connected`, 302);
@@ -121,6 +123,7 @@ export class CoworkConnectorsController {
   public static async disconnectZohoBooks(c: Context) {
     try {
       await connectors.deleteZohoConnection(userId(c));
+      await recordUsage({ userId: userId(c), eventType: 'connector_disconnected' });
       return ok(c, { deleted: true });
     } catch (e) {
       return fail(c, e);
@@ -135,6 +138,11 @@ export class CoworkConnectorsController {
         c.req.query('organization_id') ?? '',
         Number.isFinite(pageNum) && pageNum > 0 ? Math.floor(pageNum) : 1
       );
+      await recordUsage({
+        userId: userId(c),
+        eventType: 'invoice_listed',
+        metadata: { count: invoices.length },
+      });
       return ok(c, invoices);
     } catch (e) {
       return fail(c, e);

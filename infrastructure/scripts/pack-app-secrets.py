@@ -70,6 +70,12 @@ KEYS = [
     # Gemini fallback adapter (chain position 2). Skipped while the secret is
     # unset; the day GEMINI_API_KEY is added in GitHub it packs automatically.
     "GEMINI_API_KEY",
+    # Cowork LangGraph module (Rule 24): core-api on this (AWS) VPS reaches
+    # the LangGraph service on the Oracle VPS. COWORK_LANGGRAPH_URL is
+    # derived from ORACLE_HOST in the workflows (http://<ORACLE_HOST>:2024);
+    # both are skipped while unset, deploy-cowork.yml links them directly.
+    "COWORK_LANGGRAPH_URL",
+    "COWORK_LANGGRAPH_SECRET",
 ]
 
 
