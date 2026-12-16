@@ -139,6 +139,13 @@ export class AuthController {
   public static async logout(c: Context) {
     try {
       const user = c.get('user') as { userId?: string; sessionId?: string } | undefined;
+      if (user?.userId && !user.sessionId) {
+        // Session-less tokens (e.g. 2FA challenges) must never mass-revoke.
+        return c.json(
+          { success: false, error: { code: 'SESSION_REQUIRED', message: 'A signed-in session is required to log out.' } },
+          401
+        );
+      }
       if (user?.userId) {
         // One device logs out; other devices keep their own sessions.
         await AuthService.logout(user.userId, user.sessionId);

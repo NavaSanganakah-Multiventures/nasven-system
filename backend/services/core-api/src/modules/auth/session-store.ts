@@ -50,6 +50,9 @@ export async function insertUserSession(
          ON CONFLICT (user_id, device_id) WHERE device_id IS NOT NULL
          DO UPDATE SET
            refresh_token_hash = EXCLUDED.refresh_token_hash,
+           previous_refresh_token_hash = NULL,
+           refresh_rotated_at = NULL,
+           last_reauthenticated_at = NULL,
            expires_at = EXCLUDED.expires_at,
            ip_address = EXCLUDED.ip_address,
            user_agent = EXCLUDED.user_agent,

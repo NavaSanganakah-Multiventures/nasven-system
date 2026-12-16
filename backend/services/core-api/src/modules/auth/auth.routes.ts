@@ -58,7 +58,7 @@ authRouter.get('/security/overview', authMiddleware, SecuritySettingsController.
 authRouter.get('/security/audit-logs', authMiddleware, SecuritySettingsController.getAuditLogs);
 authRouter.get('/security/ip-perimeter', authMiddleware, SecuritySettingsController.getIpPerimeter);
 authRouter.post('/security/test-ip', authMiddleware, SecuritySettingsController.testIp);
-authRouter.post('/security/change-password', authMiddleware, SecuritySettingsController.changePassword);
+authRouter.post('/security/change-password', authMiddleware, ssoAttachCookieMiddleware, SecuritySettingsController.changePassword);
 authRouter.post('/security/reauthenticate', authMiddleware, SecuritySettingsController.reauthenticate);
 authRouter.post('/security/toggle-2fa', authMiddleware, SecuritySettingsController.toggleTwoFactor);
 

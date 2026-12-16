@@ -89,7 +89,11 @@ export class SecuritySettingsController {
         user.sessionId
       );
 
-      return c.json({ success: true, message: result.message });
+      return c.json({
+        success: true,
+        message: result.message,
+        ...(result.refreshToken ? { data: { refreshToken: result.refreshToken } } : {}),
+      });
     } catch (err: any) {
       return c.json({ success: false, error: { message: err.message } }, 400);
     }
