@@ -72,6 +72,22 @@ interface CoworkStatus {
   reachable: boolean;
   graphs: string[];
 }
+interface ConnectorInfo {
+  id: string;
+  name: string;
+  configured: boolean;
+  connection: { status: string } | null;
+  comingSoon?: boolean;
+}
+interface ZohoInvoice {
+  id: string;
+  number: string;
+  customer: string;
+  total: number;
+  balance: number;
+  status: string;
+  date: string;
+}
 
 async function coworkCall<T>(path: string, init: RequestInit = {}, timeoutMs = 30000): Promise<T> {
   const token = getAccessToken();
@@ -221,6 +237,71 @@ const CSS = `
 }
 `;
 
+/** SSE client for the cowork stream endpoint; onDelta per text chunk. */
+async function streamSend(
+  convId: string,
+  content: unknown,
+  onDelta: (delta: string) => void
+): Promise<string> {
+  const token = getAccessToken();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 180000);
+  try {
+    const res = await fetch(`${getCoreApiBaseUrl()}/cowork/conversations/${convId}/messages/stream`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ content }),
+      signal: controller.signal,
+    });
+    if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let reply = '';
+    const handle = (payload: string) => {
+      let ev: { type?: string; text?: string; reply?: string; message?: string };
+      try {
+        ev = JSON.parse(payload) as typeof ev;
+      } catch {
+        return;
+      }
+      if (ev.type === 'delta' && ev.text) {
+        reply += ev.text;
+        onDelta(ev.text);
+      } else if (ev.type === 'done' && typeof ev.reply === 'string') {
+        reply = ev.reply;
+      } else if (ev.type === 'error') {
+        throw new Error(ev.message || 'स्ट्रीम त्रुटि');
+      }
+    };
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let idx = buffer.indexOf('\n\n');
+      while (idx >= 0) {
+        const block = buffer.slice(0, idx);
+        buffer = buffer.slice(idx + 2);
+        for (const line of block.split('\n')) {
+          if (line.startsWith('data:')) handle(line.slice(5).trim());
+        }
+        idx = buffer.indexOf('\n\n');
+      }
+    }
+    if (buffer.trim()) {
+      for (const line of buffer.split('\n')) {
+        if (line.startsWith('data:')) handle(line.slice(5).trim());
+      }
+    }
+    return reply;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function Icon({ d }: { d: string }) {
   return (
     <svg viewBox="0 0 24 24" className="cw-ic" aria-hidden="true">
@@ -239,7 +320,6 @@ const NAV: Array<{ view: View; label: string; icon: string }> = [
 ];
 
 const CONNECTORS = [
-  { badge: 'ज़ो', name: 'ज़ोहो बुक्स', phase: 'चरण 2', desc: 'सहायक इनवॉयस और हिसाब पढ़ सके। एन8एन ब्रिज इसी से जुड़ेगा — कोर-एपीआई के ज़रिए, कोई अलग लॉगिन नहीं।' },
   { badge: 'जी', name: 'जीमेल', phase: 'चरण 2', desc: 'ईमेल पढ़ो, सारांश बनाओ, ड्राफ़्ट तैयार करो — भेजने से पहले अनुमति।' },
   { badge: 'गू', name: 'गूगल ड्राइव', phase: 'चरण 2', desc: 'अपनी संचिकाएँ सहायक को दो, वह उन पर कार्य करे।' },
   { badge: 'स्लै', name: 'स्लैक', phase: 'चरण 3', desc: 'टीम चैनल में सहायक से वार्ता करो।' },
@@ -255,6 +335,10 @@ export default function CoworkPage() {
   const [notice, setNotice] = useState<string>('');
   const [errorText, setErrorText] = useState<string>('');
   const [status, setStatus] = useState<CoworkStatus | null>(null);
+  const [zohoConn, setZohoConn] = useState<{ configured: boolean; connected: boolean } | null>(null);
+  const [zohoOrg, setZohoOrg] = useState('');
+  const [zohoInvoices, setZohoInvoices] = useState<ZohoInvoice[]>([]);
+  const [zohoBusy, setZohoBusy] = useState(false);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
@@ -303,13 +387,14 @@ export default function CoworkPage() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [st, ag, sk, sc, kb, cv] = await Promise.all([
+      const [st, ag, sk, sc, kb, cv, cn] = await Promise.all([
         coworkCall<CoworkStatus>('/status'),
         coworkCall<Agent[]>('/agents'),
         coworkCall<Skill[]>('/skills'),
         coworkCall<Schedule[]>('/schedules'),
         coworkCall<Kb[]>('/knowledge-bases'),
         coworkCall<Conversation[]>('/conversations'),
+        coworkCall<ConnectorInfo[]>('/connectors').catch(() => [] as ConnectorInfo[]),
       ]);
       setStatus(st);
       setAgents(ag);
@@ -317,6 +402,12 @@ export default function CoworkPage() {
       setSchedules(sc);
       setKbs(kb);
       setConversations(cv);
+      const zohoInfo = cn.find((x) => x.id === 'zoho_books');
+      setZohoConn(
+        zohoInfo
+          ? { configured: zohoInfo.configured, connected: Boolean(zohoInfo.connection) }
+          : null
+      );
       setHomeAgentId((cur) => cur || (ag.find((a) => a.name.includes('सामान्य'))?.id ?? ag[0]?.id ?? ''));
     } catch (e) {
       showError(e);
@@ -329,6 +420,17 @@ export default function CoworkPage() {
       void loadAll();
     }
   }, [authSettled, isLoggedIn, loadAll]);
+
+  // Zoho OAuth callback lands here with ?cowork=connected
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('cowork') === 'connected') {
+      showNotice('ज़ोहो बुक्स जुड़ गया — अब इनवॉयस देख सकते हैं');
+      const url = new URL(window.location.href);
+      url.searchParams.delete('cowork');
+      window.history.replaceState({}, '', url.toString());
+    }
+  }, [showNotice]);
 
   useEffect(() => {
     messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight });
@@ -396,11 +498,42 @@ export default function CoworkPage() {
             { type: 'image', mimeType: img.mime, data: img.data },
           ]
         : userMsg.text;
-      const res = await coworkCall<{ reply: string }>(`/conversations/${conv.id}/messages`, {
-        method: 'POST',
-        body: JSON.stringify({ content }),
-      }, 180000);
-      setMessages((prev) => [...prev, { role: 'assistant', text: res.reply }]);
+      setMessages((prev) => [...prev, { role: 'assistant', text: '' }]);
+      const setAssistantText = (text: string) =>
+        setMessages((prev) => {
+          if (!prev.length) return prev;
+          const copy = [...prev];
+          copy[copy.length - 1] = { role: 'assistant', text };
+          return copy;
+        });
+      const appendDelta = (delta: string) =>
+        setMessages((prev) => {
+          if (!prev.length) return prev;
+          const copy = [...prev];
+          const last = copy[copy.length - 1];
+          if (last.role !== 'assistant') return prev;
+          copy[copy.length - 1] = { ...last, text: last.text + delta };
+          return copy;
+        });
+      try {
+        let reply = '';
+        try {
+          reply = await streamSend(conv.id, content, appendDelta);
+          if (!reply.trim()) throw new Error('खाली उत्तर');
+        } catch {
+          const res = await coworkCall<{ reply: string }>(
+            `/conversations/${conv.id}/messages`,
+            { method: 'POST', body: JSON.stringify({ content }) },
+            180000
+          );
+          reply = res.reply;
+        }
+        setAssistantText(reply);
+      } catch (e) {
+        setAssistantText(
+          `सहायक से संपर्क नहीं हो पाया। ${e instanceof Error ? e.message : ''} विन्यास में सेवा-स्थिति देखिए।`
+        );
+      }
       const refreshed = await coworkCall<Conversation[]>('/conversations').catch(() => null);
       if (refreshed) setConversations(refreshed);
     } catch (e) {
@@ -658,6 +791,46 @@ export default function CoworkPage() {
           k.id === kbId ? { ...k, documents: k.documents.filter((d) => d.id !== docId) } : k
         )
       );
+    } catch (e) {
+      showError(e);
+    }
+  }
+
+  async function handleZohoConnect() {
+    try {
+      const res = await coworkCall<{ authorizeUrl: string }>('/connectors/zoho-books/start?format=json');
+      window.location.href = res.authorizeUrl;
+    } catch (e) {
+      showError(e);
+    }
+  }
+
+  async function handleZohoInvoices() {
+    if (!zohoOrg.trim()) {
+      showError(new Error('संगठन आईडी (organization_id) लिखना है'));
+      return;
+    }
+    setZohoBusy(true);
+    try {
+      const list = await coworkCall<ZohoInvoice[]>(
+        `/connectors/zoho-books/invoices?organization_id=${encodeURIComponent(zohoOrg.trim())}`
+      );
+      setZohoInvoices(list);
+      if (!list.length) showNotice('कोई इनवॉयस नहीं मिला');
+    } catch (e) {
+      showError(e);
+    } finally {
+      setZohoBusy(false);
+    }
+  }
+
+  async function handleZohoDisconnect() {
+    if (!window.confirm('ज़ोहो बुक्स कनेक्शन हटाएँ?')) return;
+    try {
+      await coworkCall('/connectors/zoho-books', { method: 'DELETE' });
+      setZohoConn((prev) => (prev ? { ...prev, connected: false } : prev));
+      setZohoInvoices([]);
+      showNotice('कनेक्शन हटा दिया');
     } catch (e) {
       showError(e);
     }
@@ -1197,6 +1370,87 @@ export default function CoworkPage() {
                 </p>
               </div>
             </div>
+            <div className="cw-card" style={{ marginBottom: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="cw-badge cw-badge-m" style={{ fontSize: 14, padding: '7px 11px' }}>
+                  ज़ो
+                </span>
+                <span className="cw-chip">
+                  {zohoConn?.connected ? 'जुड़ा हुआ' : zohoConn?.configured ? 'कनेक्ट उपलब्ध' : 'सेट नहीं'}
+                </span>
+              </div>
+              <div className="cw-cardtitle">ज़ोहो बुक्स</div>
+              <p className="cw-carddesc" style={{ margin: 0 }}>
+                सहायक इनवॉयस और हिसाब पढ़ सकेगा। एन8एन ब्रिज इसी से जुड़ेगा — कोर-एपीआई के ज़रिए, कोई अलग लॉगिन नहीं।
+              </p>
+              {!zohoConn?.configured ? (
+                <p className="cw-formnote">
+                  प्रशासक ने अभी ज़ोहो ऐप सेट नहीं किया है (ZOHO_BOOKS_CLIENT_ID / SECRET)। सेट होते ही यहाँ कनेक्ट
+                  बटन आएगा।
+                </p>
+              ) : !zohoConn.connected ? (
+                <div className="cw-actions">
+                  <button className="cw-accent" onClick={() => void handleZohoConnect()}>
+                    कनेक्ट करें
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <label
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 5,
+                      fontSize: 13.5,
+                      fontWeight: 600,
+                      color: '#4d463c',
+                    }}
+                  >
+                    संगठन आईडी (organization_id)
+                    <input
+                      type="text"
+                      placeholder="जैसे 123456789"
+                      value={zohoOrg}
+                      onChange={(e) => setZohoOrg(e.target.value)}
+                      style={{
+                        font: 'inherit',
+                        fontWeight: 400,
+                        fontSize: 14.5,
+                        border: '1px solid #e7e2d9',
+                        borderRadius: 11,
+                        padding: '9px 12px',
+                        background: '#fff',
+                        color: '#211d18',
+                        outline: 'none',
+                        width: '100%',
+                      }}
+                    />
+                  </label>
+                  <div className="cw-actions">
+                    <button className="cw-accent" disabled={zohoBusy} onClick={() => void handleZohoInvoices()}>
+                      इनवॉयस सूची देखें
+                    </button>
+                    <button className="cw-ghost cw-ghost-danger" onClick={() => void handleZohoDisconnect()}>
+                      कनेक्शन हटाइए
+                    </button>
+                  </div>
+                  {zohoInvoices.length ? (
+                    <div>
+                      {zohoInvoices.map((inv) => (
+                        <div
+                          key={inv.id}
+                          style={{ borderTop: '1px solid #e7e2d9', padding: '8px 0', fontSize: 13.5 }}
+                        >
+                          <strong>{inv.number || inv.id}</strong> — {inv.customer} · कुल {inv.total} · शेष{' '}
+                          {inv.balance} · {inv.status} · {inv.date}
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </div>
+
             <div className="cw-grid">
               {CONNECTORS.map((cn) => (
                 <div key={cn.name} className="cw-card">
