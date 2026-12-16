@@ -19,8 +19,9 @@ npm run dev   # http://localhost:3112
   `/api/v1/oauth/authorize` → `/auth/callback` → `/api/v1/oauth/token`
   चलता है (client_id: `nasven_vartalekh_web`, env
   `NEXT_PUBLIC_OIDC_CLIENT_ID` से override होगा)।
-- Tokens central storage keys (`nasven_access_token` आदि) में रहते हैं;
-  refresh और session-expired handling `lib/api-client.ts` में है।
+- Access token memory में रहता है (persist नहीं होता); refresh HttpOnly
+  cookie से होता है; refresh और session-expired handling `lib/api-client.ts`
+  में है।
 - Roles: Admin = central `isSuperAdmin`; Artist = vartalekh profile
   (`/api/v1/vartalekh/profile`); बाकी logged-in user = author।
 
