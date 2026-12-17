@@ -26,8 +26,8 @@ function CallbackInner() {
   }, [params]);
 
   return (
-    <main className="min-h-screen bg-[#070b14] text-slate-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-[#090e1a] p-8 text-center">
+    <main className="min-h-screen bg-background text-slate-100 flex items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-surface p-8 text-center">
         {error ? (
           <>
             <h1 className="text-lg font-semibold text-red-300">OpenID Sign-In Failed</h1>

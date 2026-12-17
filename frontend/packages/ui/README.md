@@ -69,5 +69,16 @@ runtime forced on consumers).
   `text-foreground`/`text-accent-contrast`/`bg-background`. Remaining raw hex is
   the fixed light-ink print certificate block in `app/globals.css` and
   `app/icon.svg` art. Shell/primitives adoption follows per-screen.
+- `frontend/apps/nasven-site` — **tokens consumed** from `@nasven/ui/tokens.css`
+  (Phase 6e, Shell A — Sovereign Portal): legacy slate/cyan/indigo/blue/purple/
+  sky/emerald/amber/orange/rose/red utilities are alias-only mappings in
+  `app/globals.css` (cyan+indigo+blue+purple map to the canonical `--info`
+  family to keep the tech-cyan identity), and all raw hex utilities were
+  replaced with semantic token classes (`bg-background`, `bg-surface`,
+  gradients → `from-background via-surface-2 to-background`); `text-white` →
+  `text-foreground`, `bg-black/…` → `bg-background/…`. Previously silent
+  non-standard steps (`slate-750`, `slate-850`) are now defined. Remaining raw
+  hex is `app/opengraph-image.tsx` (ImageResponse inline styles) and
+  `public/favicon.svg` art.
 - All other apps migrate one PR at a time (see `DESIGN_ARCHITECTURE.md` §6 order),
   each with Playwright desktop+mobile verification.

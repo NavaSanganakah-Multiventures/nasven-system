@@ -33,12 +33,12 @@ export function ProjectDetailModal({ project, onClose, onOpenSSO }: ProjectDetai
   if (!project) return null;
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={project.title} className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-md">
+    <div role="dialog" aria-modal="true" aria-label={project.title} className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-background/80 backdrop-blur-md">
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 15 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 15 }}
-        className="relative w-full max-w-2xl rounded-2xl bg-gradient-to-b from-slate-900 to-[#070b14] border border-slate-750 p-6 sm:p-8 shadow-2xl text-slate-100 max-h-[90vh] overflow-y-auto"
+        className="relative w-full max-w-2xl rounded-2xl bg-gradient-to-b from-slate-900 to-background border border-slate-750 p-6 sm:p-8 shadow-2xl text-slate-100 max-h-[90vh] overflow-y-auto"
       >
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-800">
@@ -50,14 +50,14 @@ export function ProjectDetailModal({ project, onClose, onOpenSSO }: ProjectDetai
               <ClaimLabel status={project.claimStatus} />
               <span className="text-xs text-slate-400 font-mono">Pillar Architecture Spec</span>
             </div>
-            <h3 className="text-xl sm:text-2xl font-bold text-white">{project.title}</h3>
+            <h3 className="text-xl sm:text-2xl font-bold text-foreground">{project.title}</h3>
             <p className="text-xs text-cyan-300 font-medium">{project.subtitle}</p>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-foreground hover:bg-slate-800 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -141,7 +141,7 @@ export function ProjectDetailModal({ project, onClose, onOpenSSO }: ProjectDetai
               href={project.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full sm:w-auto px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-md shadow-cyan-500/20"
+              className="w-full sm:w-auto px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-foreground text-xs font-semibold flex items-center justify-center gap-1.5 shadow-md shadow-cyan-500/20"
             >
               <span>Visit {project.title}</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -154,7 +154,7 @@ export function ProjectDetailModal({ project, onClose, onOpenSSO }: ProjectDetai
               onClose();
               onOpenSSO();
             }}
-            className="w-full sm:w-auto px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-md shadow-cyan-500/20"
+            className="w-full sm:w-auto px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-foreground text-xs font-semibold flex items-center justify-center gap-1.5 shadow-md shadow-cyan-500/20"
           >
             <span>Continue with NASVEN Account</span>
             <ArrowUpRight className="w-3.5 h-3.5" />

@@ -17,13 +17,13 @@ export function AboutFounder() {
   ];
 
   return (
-    <section id="about" className="py-24 sm:py-32 relative border-t border-slate-800/80 bg-[#070b14]">
+    <section id="about" className="py-24 sm:py-32 relative border-t border-slate-800/80 bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan-500/30 bg-cyan-950/20 text-xs font-mono text-cyan-300 uppercase tracking-widest mb-4">
             <span>About NASVEN</span>
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+          <h2 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">
             Ancient knowledge systems,{' '}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-400">
               engineered as production software
@@ -35,7 +35,7 @@ export function AboutFounder() {
         <div className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-5 p-6 sm:p-8 rounded-2xl bg-slate-900/60 border border-slate-800">
             <div className="text-xs font-mono uppercase tracking-widest text-cyan-300">Founder &amp; Director</div>
-            <h3 className="mt-3 text-2xl font-bold text-white">Acharya Pandit Dheerendra Tripathi</h3>
+            <h3 className="mt-3 text-2xl font-bold text-foreground">Acharya Pandit Dheerendra Tripathi</h3>
             <p className="mt-3 text-sm text-slate-300 leading-relaxed">
               Founder and Director of NavaSanganakah Multiventures (OPC) Private Limited. His work centres on
               computational Vedic astrology, Paninian linguistics and Indian knowledge systems, translated into

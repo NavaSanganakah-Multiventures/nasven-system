@@ -50,7 +50,7 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
   return (
     <section 
       id="ecosystem" 
-      className="py-24 sm:py-32 relative border-t border-slate-800/80 bg-[#070b14]"
+      className="py-24 sm:py-32 relative border-t border-slate-800/80 bg-background"
     >
       {/* Background ambient lighting */}
       <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-[500px] h-[500px] bg-cyan-500/5 blur-[140px] pointer-events-none rounded-full" />
@@ -65,7 +65,7 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
             <span>The Central Hub Grid</span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white tracking-tight">
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-foreground tracking-tight">
             Our Unified{' '}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400">
               Ecosystem
@@ -113,7 +113,7 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: idx * 0.1 }}
               whileHover={{ y: -4 }}
-              className="group relative rounded-2xl bg-gradient-to-b from-slate-900/80 to-[#0a101f]/90 border border-slate-800/80 hover:border-cyan-500/50 p-6 sm:p-8 transition-all duration-300 shadow-xl hover:shadow-2xl hover:shadow-cyan-950/30 flex flex-col justify-between"
+              className="group relative rounded-2xl bg-gradient-to-b from-slate-900/80 to-surface-2/90 border border-slate-800/80 hover:border-cyan-500/50 p-6 sm:p-8 transition-all duration-300 shadow-xl hover:shadow-2xl hover:shadow-cyan-950/30 flex flex-col justify-between"
             >
               {/* Top ambient hover glow */}
               <div className="absolute top-0 right-0 w-32 h-32 bg-cyan-500/0 group-hover:bg-cyan-500/10 blur-2xl rounded-full transition-all duration-500 pointer-events-none" />
@@ -144,7 +144,7 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
                 </div>
 
                 {/* Card Title */}
-                <h3 className="text-xl sm:text-2xl font-bold text-white group-hover:text-cyan-200 transition-colors">
+                <h3 className="text-xl sm:text-2xl font-bold text-foreground group-hover:text-cyan-200 transition-colors">
                   {project.title}
                 </h3>
 
@@ -207,7 +207,7 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
               <Zap className="w-5 h-5" />
             </div>
             <div>
-              <div className="text-sm font-semibold text-white">Universal SSO & Data Mesh Connectivity</div>
+              <div className="text-sm font-semibold text-foreground">Universal SSO & Data Mesh Connectivity</div>
               <div className="text-xs text-slate-400">All four platforms authenticate seamlessly through Nasven Central Identity SSO.</div>
             </div>
           </div>

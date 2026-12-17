@@ -45,7 +45,7 @@ function effectiveLabel(value: string): string {
 
 export default function OfflineAppPrivacyPage() {
   return (
-    <main className="min-h-screen bg-[#070b14] text-slate-100">
+    <main className="min-h-screen bg-background text-slate-100">
       <div className="mx-auto max-w-3xl px-5 py-10 sm:px-8 sm:py-16">
         <Link
           href="/"
@@ -61,7 +61,7 @@ export default function OfflineAppPrivacyPage() {
             Offline app · no data collected
           </div>
 
-          <h1 className="mt-4 text-2xl font-bold leading-tight text-white sm:text-3xl">
+          <h1 className="mt-4 text-2xl font-bold leading-tight text-foreground sm:text-3xl">
             {OFFLINE_APP_PRIVACY.title}
           </h1>
           <p className="mt-2 text-sm text-slate-400">{OFFLINE_APP_PRIVACY.summary}</p>
@@ -91,7 +91,7 @@ export default function OfflineAppPrivacyPage() {
         <article className="mt-8 space-y-8">
           {OFFLINE_APP_PRIVACY.sections.map((section) => (
             <section key={section.heading}>
-              <h2 className="text-base font-bold text-white sm:text-lg">{section.heading}</h2>
+              <h2 className="text-base font-bold text-foreground sm:text-lg">{section.heading}</h2>
               <div className="mt-2 space-y-2">
                 {section.body.map((paragraph, index) => (
                   <p key={index} className="text-sm leading-relaxed text-slate-300">

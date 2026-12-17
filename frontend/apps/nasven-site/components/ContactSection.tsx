@@ -56,7 +56,7 @@ export function ContactSection() {
   return (
     <section 
       id="contact" 
-      className="py-24 sm:py-32 relative bg-[#060911] border-t border-slate-800/80"
+      className="py-24 sm:py-32 relative bg-background border-t border-slate-800/80"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
@@ -69,7 +69,7 @@ export function ContactSection() {
               <span>Enterprise Inquiries</span>
             </div>
 
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">
               Connect with{' '}
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-400">
                 Nasven
@@ -87,7 +87,7 @@ export function ContactSection() {
                 </div>
                 <div className="flex-1">
                   <div className="text-xs text-slate-400 font-mono">Nasven Ecosystem &amp; Platform Inquiries</div>
-                  <a href="mailto:info@nasven.com" className="text-sm font-semibold text-white hover:text-cyan-300 transition-colors">
+                  <a href="mailto:info@nasven.com" className="text-sm font-semibold text-foreground hover:text-cyan-300 transition-colors">
                     info@nasven.com
                   </a>
                 </div>
@@ -129,13 +129,13 @@ export function ContactSection() {
 
           {/* Right Form Column (7 cols) */}
           <div className="lg:col-span-7">
-            <div className="rounded-2xl bg-gradient-to-b from-slate-900 to-[#080d19] border border-slate-800 p-6 sm:p-10 shadow-xl">
+            <div className="rounded-2xl bg-gradient-to-b from-slate-900 to-surface-2 border border-slate-800 p-6 sm:p-10 shadow-xl">
               {status === 'submitted' ? (
                 <div className="text-center py-12">
                   <div className="w-14 h-14 mx-auto rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-4">
                     <CheckCircle2 className="w-8 h-8" />
                   </div>
-                  <h3 className="text-xl font-bold text-white">Inquiry Transmitted Successfully</h3>
+                  <h3 className="text-xl font-bold text-foreground">Inquiry Transmitted Successfully</h3>
                   <p className="mt-2 text-sm text-slate-300 max-w-md mx-auto">
                     Thank you for reaching out to Nasven. An executive team member from <span className="whitespace-nowrap font-semibold text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span> will follow up shortly at {formData.email}.
                   </p>
@@ -146,7 +146,7 @@ export function ContactSection() {
                       setErrorMsg('');
                       setFormData({ name: '', email: '', organization: '', category: 'Vedic & Sanskrit Computational APIs', message: '' });
                     }}
-                    className="mt-6 px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-white transition-all cursor-pointer"
+                    className="mt-6 px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-foreground transition-all cursor-pointer"
                   >
                     Send Another Dispatch
                   </button>
@@ -154,7 +154,7 @@ export function ContactSection() {
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-5">
                   <div className="border-b border-slate-800 pb-4 mb-4">
-                    <h3 className="text-lg font-bold text-white">Initiate Enterprise Inquiry</h3>
+                    <h3 className="text-lg font-bold text-foreground">Initiate Enterprise Inquiry</h3>
                     <p className="text-xs text-slate-400">Direct transmission to the Nasven Ecosystem Architecture Office.</p>
                   </div>
 
@@ -170,7 +170,7 @@ export function ContactSection() {
                         value={formData.name}
                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                         placeholder="e.g., Dr. Ananya Sharma"
-                        className="w-full px-4 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-sm text-white placeholder-slate-500 outline-none transition-all"
+                        className="w-full px-4 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-sm text-foreground placeholder-slate-500 outline-none transition-all"
                       />
                     </div>
 
@@ -185,7 +185,7 @@ export function ContactSection() {
                         value={formData.email}
                         onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                         placeholder="name@organization.com"
-                        className="w-full px-4 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-sm text-white placeholder-slate-500 outline-none transition-all"
+                        className="w-full px-4 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-sm text-foreground placeholder-slate-500 outline-none transition-all"
                       />
                     </div>
                   </div>
@@ -200,7 +200,7 @@ export function ContactSection() {
                       value={formData.organization}
                       onChange={(e) => setFormData({ ...formData, organization: e.target.value })}
                       placeholder="Institution or company name"
-                      className="w-full px-4 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-sm text-white placeholder-slate-500 outline-none transition-all"
+                      className="w-full px-4 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-sm text-foreground placeholder-slate-500 outline-none transition-all"
                     />
                   </div>
 
@@ -212,7 +212,7 @@ export function ContactSection() {
                       id="inquiry-category"
                       value={formData.category}
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-sm text-white outline-none transition-all"
+                      className="w-full px-4 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-sm text-foreground outline-none transition-all"
                     >
                       <option value="Vedic & Sanskrit Computational APIs">Vedic &amp; Sanskrit Computational APIs</option>
                       <option value="Cloud Infrastructure">Cloud Infrastructure &amp; Edge APIs</option>
@@ -231,7 +231,7 @@ export function ContactSection() {
                       value={formData.message}
                       onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                       placeholder="Outline your prospective integration or strategic requirement..."
-                      className="w-full px-4 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-sm text-white placeholder-slate-500 outline-none transition-all resize-none"
+                      className="w-full px-4 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-sm text-foreground placeholder-slate-500 outline-none transition-all resize-none"
                     />
                   </div>
 
@@ -246,7 +246,7 @@ export function ContactSection() {
                     id="submit-inquiry-btn"
                     type="submit"
                     disabled={status === 'submitting'}
-                    className="w-full py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-lg shadow-cyan-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed text-foreground font-semibold text-sm shadow-lg shadow-cyan-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
                   >
                     {status === 'submitting' ? (
                       <>

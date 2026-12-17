@@ -70,7 +70,7 @@ export function Hero({ onOpenVision }: HeroProps) {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.1 }}
-              className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-white leading-[1.12]"
+              className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-foreground leading-[1.12]"
             >
               Deterministic Vedic Computation Meets{' '}
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400">
@@ -103,7 +103,7 @@ export function Hero({ onOpenVision }: HeroProps) {
                 href="https://astrology.nasven.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 text-white font-semibold text-sm sm:text-base shadow-xl shadow-cyan-500/25 hover:shadow-cyan-400/40 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 group cursor-pointer"
+                className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 text-foreground font-semibold text-sm sm:text-base shadow-xl shadow-cyan-500/25 hover:shadow-cyan-400/40 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 group cursor-pointer"
               >
                 <span>Launch Nasven Jyotish</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -113,7 +113,7 @@ export function Hero({ onOpenVision }: HeroProps) {
                 id="hero-secondary-cta"
                 type="button"
                 onClick={onOpenVision}
-                className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-slate-900/80 hover:bg-slate-850 text-slate-200 hover:text-white font-medium text-sm sm:text-base border border-slate-700/80 hover:border-cyan-500/40 transition-all flex items-center justify-center gap-2 group cursor-pointer"
+                className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-slate-900/80 hover:bg-slate-850 text-slate-200 hover:text-foreground font-medium text-sm sm:text-base border border-slate-700/80 hover:border-cyan-500/40 transition-all flex items-center justify-center gap-2 group cursor-pointer"
               >
                 <Sparkles className="w-4 h-4 text-cyan-400 group-hover:rotate-12 transition-transform" />
                 <span>Read our Vision</span>
@@ -132,7 +132,7 @@ export function Hero({ onOpenVision }: HeroProps) {
                   <Zap className="w-3.5 h-3.5 text-cyan-400" />
                   <span>HOSTING</span>
                 </div>
-                <div className="mt-1 text-xl sm:text-2xl font-bold text-white tracking-tight">
+                <div className="mt-1 text-xl sm:text-2xl font-bold text-foreground tracking-tight">
                   Own VPS
                 </div>
                 <div className="mt-1 text-[11px] text-slate-400">Workers frontend · Docker VPS (API) · India</div>
@@ -144,7 +144,7 @@ export function Hero({ onOpenVision }: HeroProps) {
                   <Globe className="w-3.5 h-3.5 text-blue-400" />
                   <span>PLATFORMS</span>
                 </div>
-                <div className="mt-1 text-xl sm:text-2xl font-bold text-white tracking-tight">
+                <div className="mt-1 text-xl sm:text-2xl font-bold text-foreground tracking-tight">
                   4
                 </div>
                 <div className="mt-1 text-[11px] text-slate-400">Live platforms</div>
@@ -156,7 +156,7 @@ export function Hero({ onOpenVision }: HeroProps) {
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                   <span>UPTIME</span>
                 </div>
-                <div className="mt-1 text-xl sm:text-2xl font-bold text-white tracking-tight">
+                <div className="mt-1 text-xl sm:text-2xl font-bold text-foreground tracking-tight">
                   Not measured
                 </div>
                 <div className="mt-1 text-[11px] text-slate-400">Public status page planned</div>
@@ -175,7 +175,7 @@ export function Hero({ onOpenVision }: HeroProps) {
           >
             <div 
               id="nasven-edge-console"
-              className="relative rounded-2xl bg-gradient-to-b from-slate-900/90 to-[#080d19]/95 border border-slate-800 p-5 sm:p-6 backdrop-blur-xl shadow-2xl shadow-cyan-950/40"
+              className="relative rounded-2xl bg-gradient-to-b from-slate-900/90 to-surface-2/95 border border-slate-800 p-5 sm:p-6 backdrop-blur-xl shadow-2xl shadow-cyan-950/40"
             >
               {/* Header Bar */}
               <div className="flex items-center justify-between pb-4 border-b border-slate-800">
@@ -211,7 +211,7 @@ export function Hero({ onOpenVision }: HeroProps) {
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-white">{loc.city}</span>
+                        <span className="text-xs font-semibold text-foreground">{loc.city}</span>
                         <span className="text-[10px] font-mono text-cyan-300">{loc.region}</span>
                       </div>
                       <div className="mt-2 flex items-center gap-1 text-[11px] text-slate-400">
