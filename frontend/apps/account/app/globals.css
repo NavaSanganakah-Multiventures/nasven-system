@@ -11,6 +11,41 @@
   The vault is dark-first: <html className="dark"> pins the dark token set.
 */
 @theme inline {
+  /* Canonical NASVEN semantic utilities */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-muted: var(--muted);
+  --color-text-soft: var(--text-soft);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-pressed: var(--accent-pressed);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-border: var(--accent-border);
+  --color-accent-contrast: var(--accent-contrast);
+  --color-hover: var(--hover);
+  --color-chip-bg: var(--chip-bg);
+  --color-ok: var(--ok);
+  --color-ok-strong: var(--ok-strong);
+  --color-ok-soft: var(--ok-soft);
+  --color-ok-border: var(--ok-border);
+  --color-danger: var(--danger);
+  --color-danger-strong: var(--danger-strong);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-border: var(--danger-border);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-border: var(--warn-border);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-border: var(--info-border);
+
+  /* Legacy ink/mist/saffron/signal/alert families -> canonical (alias-only).
+     ink-900 is the neutral band (surface-2) and ink-800 the raised card
+     (surface), matching the vault's layered dark surfaces. */
   --color-ink-950: var(--background);
   --color-ink-900: var(--surface-2);
   --color-ink-800: var(--surface);
