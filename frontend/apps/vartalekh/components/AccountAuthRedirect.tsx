@@ -36,11 +36,11 @@ export default function AccountAuthRedirect({
 
   return (
     <main className="mx-auto max-w-md px-4 py-16">
-      <div className="rounded-xl border border-gray-200 bg-white p-8 text-center shadow-sm">
-        <p className="text-sm text-gray-600">NASVEN OpenID सेवा पर भेजा जा रहा है…</p>
+      <div className="rounded-xl border border-line bg-surface p-8 text-center shadow-sm">
+        <p className="text-sm text-text-soft">NASVEN OpenID सेवा पर भेजा जा रहा है…</p>
         <a
           href={href}
-          className="mt-4 inline-block rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-600"
+          className="mt-4 inline-block rounded-lg bg-foreground px-4 py-2 text-sm font-semibold text-accent-contrast hover:bg-purple-600"
         >
           आगे बढ़ें
         </a>

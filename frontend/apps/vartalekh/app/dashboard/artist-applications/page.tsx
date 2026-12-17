@@ -64,32 +64,32 @@ export default function ArtistApplicationsAdminPage() {
   if (loading) return <DashboardSkeleton label="आवेदन लोड हो रहे हैं…" />;
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row">
+    <div className="min-h-screen bg-background flex flex-col md:flex-row">
       <DashboardSidebar user={user} />
       <main className="flex-1 p-8 md:p-12">
-        <div className="max-w-6xl mx-auto bg-white border rounded-2xl overflow-hidden">
+        <div className="max-w-6xl mx-auto bg-surface border rounded-2xl overflow-hidden">
           <div className="p-6 border-b"><h1 className="text-2xl font-bold">Artist Applications</h1></div>
           <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-gray-600"><tr><th className="p-3 text-left">User</th><th className="p-3 text-left">Status</th><th className="p-3 text-left">Bio</th><th className="p-3 text-right">Actions</th></tr></thead>
+            <thead className="bg-background text-text-soft"><tr><th className="p-3 text-left">User</th><th className="p-3 text-left">Status</th><th className="p-3 text-left">Bio</th><th className="p-3 text-right">Actions</th></tr></thead>
             <tbody>
               {items.map((a) => (
                 <tr key={a.id} className="border-t">
-                  <td className="p-3"><div className="font-semibold">{a.name}</div><div className="text-xs text-gray-500">@{a.username || 'no-handle'} · {a.email}</div></td>
+                  <td className="p-3"><div className="font-semibold">{a.name}</div><div className="text-xs text-muted">@{a.username || 'no-handle'} · {a.email}</div></td>
                   <td className="p-3 capitalize">{a.status}</td>
-                  <td className="p-3 text-gray-700 max-w-xl truncate">{a.bio || '-'}</td>
+                  <td className="p-3 text-text-soft max-w-xl truncate">{a.bio || '-'}</td>
                   <td className="p-3 text-right space-x-2">
                     {a.status === 'pending' ? (
                       <>
-                        <button onClick={() => decide(a.id, 'approve')} className="px-3 py-2 rounded-lg bg-green-600 text-white inline-flex items-center gap-1"><CheckCircle2 size={14} />Approve</button>
-                        <button onClick={() => decide(a.id, 'reject')} className="px-3 py-2 rounded-lg bg-red-600 text-white inline-flex items-center gap-1"><XCircle size={14} />Reject</button>
+                        <button onClick={() => decide(a.id, 'approve')} className="px-3 py-2 rounded-lg bg-green-600 text-accent-contrast inline-flex items-center gap-1"><CheckCircle2 size={14} />Approve</button>
+                        <button onClick={() => decide(a.id, 'reject')} className="px-3 py-2 rounded-lg bg-red-600 text-accent-contrast inline-flex items-center gap-1"><XCircle size={14} />Reject</button>
                       </>
                     ) : (
-                      <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">निर्णय लिया गया</span>
+                      <span className="text-xs font-bold text-muted uppercase tracking-wider">निर्णय लिया गया</span>
                     )}
                   </td>
                 </tr>
               ))}
-              {items.length === 0 && <tr><td className="p-6 text-center text-gray-500" colSpan={4}>No applications</td></tr>}
+              {items.length === 0 && <tr><td className="p-6 text-center text-muted" colSpan={4}>No applications</td></tr>}
             </tbody>
           </table>
         </div>

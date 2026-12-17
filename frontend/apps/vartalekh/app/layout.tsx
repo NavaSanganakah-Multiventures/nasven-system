@@ -40,7 +40,7 @@ export const metadata: Metadata = {
 export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
     <html lang="hi">
-      <body className={`font-sans antialiased bg-gray-50 text-gray-900 ${notoSansDevanagari.variable} ${spaceGrotesk.variable}`} suppressHydrationWarning>
+      <body className={`font-sans antialiased bg-background text-foreground ${notoSansDevanagari.variable} ${spaceGrotesk.variable}`} suppressHydrationWarning>
         <AuthProvider>
           <SessionExpiredRedirect />
           {children}
