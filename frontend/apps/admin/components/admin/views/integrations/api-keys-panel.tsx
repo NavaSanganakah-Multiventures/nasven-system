@@ -82,7 +82,7 @@ export function ApiKeysPanel({ token, apiKeys, onRefresh }: ApiKeysPanelProps) {
       </div>
 
       {isCreating && (
-        <form onSubmit={handleCreate} className="p-4 rounded-2xl bg-[#0a0f1d] border border-slate-800 space-y-3">
+        <form onSubmit={handleCreate} className="p-4 rounded-2xl bg-surface border border-slate-800 space-y-3">
           <input
             type="text"
             value={name}
@@ -104,7 +104,7 @@ export function ApiKeysPanel({ token, apiKeys, onRefresh }: ApiKeysPanelProps) {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {apiKeys.map((k) => (
-          <div key={k.id} className="p-4 rounded-2xl bg-[#0a0f1d] border border-slate-800 space-y-2">
+          <div key={k.id} className="p-4 rounded-2xl bg-surface border border-slate-800 space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-slate-200 text-xs">{k.name}</span>
               <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/20 text-emerald-300">Active</span>

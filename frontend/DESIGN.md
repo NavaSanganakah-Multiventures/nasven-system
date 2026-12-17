@@ -52,6 +52,8 @@ Color सिर्फ़ semantic tokens से लें — raw hex components
 | `--accent-border` | `#ecd9c6` | soft accent border |
 | `--accent-contrast` | `#ffffff` | text on accent |
 | `--ok` / `--ok-soft` / `--ok-border` | `#2e7d4f` / `#e9f4ec` / `#bcd8c6` | success |
+| `--info` / `--info-soft` / `--info-border` | `#0369a1` / `#e0f2fe` / `#bae6fd` | informational badges, telemetry |
+| `--warn` / `--warn-soft` / `--warn-border` | `#b45309` / `#fdf1e5` / `#ecd9c6` | warnings, pending states |
 | `--danger` / `--danger-strong` / `--danger-soft` / `--danger-border` | `#b3261e` / `#8a2019` / `#fbeae8` / `#e3b3ae` | error, destructive |
 | `--hover` | `#eef2f9` | hover fill on nav/list items |
 | `--chip-bg` | `#f1f5fb` | neutral chips |

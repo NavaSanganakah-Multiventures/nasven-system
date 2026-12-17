@@ -86,7 +86,7 @@ export function ManageOrgModulesModal({ tenant, token, onClose, onUpdated }: Man
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-      <div className="relative w-full max-w-xl rounded-2xl bg-[#090e1c] border border-amber-500/30 p-6 shadow-2xl space-y-5">
+      <div className="relative w-full max-w-xl rounded-2xl bg-surface border border-amber-500/30 p-6 shadow-2xl space-y-5">
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">

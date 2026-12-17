@@ -54,5 +54,12 @@ runtime forced on consumers).
   (Phase 6b): legacy ink/mist/saffron/signal/alert utilities are alias-only
   mappings in `app/globals.css` (zero raw values); the vault stays dark-first.
   Screen-level primitive adoption follows in per-screen PRs.
+- `frontend/apps/admin` — **tokens consumed** from `@nasven/ui/tokens.css`
+  (Phase 6c): legacy slate/amber/emerald/red/rose/sky/cyan/purple/orange
+  utilities are alias-only mappings in `app/globals.css`, and the 95 raw hex
+  utilities were replaced with semantic token classes (`bg-background`,
+  `bg-surface`, …). Remaining raw colors live only in `middleware.ts` (standalone
+  403 HTML that never loads the stylesheet) and `app/icon.tsx` (ImageResponse
+  inline styles). Primitive/shell adoption follows per-screen.
 - All other apps migrate one PR at a time (see `DESIGN_ARCHITECTURE.md` §6 order),
   each with Playwright desktop+mobile verification.

@@ -83,7 +83,7 @@ export function TenantsManagementView({
         </div>
       </div>
 
-      <div className="rounded-2xl bg-[#080d1a] border border-slate-800/80 overflow-hidden shadow-xl">
+      <div className="rounded-2xl bg-surface border border-slate-800/80 overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs text-slate-300">
             <thead className="bg-slate-950/80 border-b border-slate-800 text-[11px] font-mono text-slate-400">

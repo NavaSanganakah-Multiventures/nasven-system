@@ -11,7 +11,7 @@ export function MuhurtaTrigunaGrid({ muhurta }: MuhurtaTrigunaGridProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {/* Kaal-Jnana Muhurta Panel */}
-      <div className="p-5 rounded-2xl bg-[#0a0f1d] border border-slate-800 space-y-4">
+      <div className="p-5 rounded-2xl bg-surface border border-slate-800 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2">
             <Sun className="w-4 h-4 text-amber-400" />
@@ -61,7 +61,7 @@ export function MuhurtaTrigunaGrid({ muhurta }: MuhurtaTrigunaGridProps) {
       </div>
 
       {/* Samkhya Tri-Guna Psychometrics Overview */}
-      <div className="p-5 rounded-2xl bg-[#0a0f1d] border border-slate-800 space-y-4">
+      <div className="p-5 rounded-2xl bg-surface border border-slate-800 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2">
             <Activity className="w-4 h-4 text-emerald-400" />

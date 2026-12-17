@@ -24,7 +24,7 @@ const TAB_TITLES: Record<string, string> = {
 
 export function AdminTopbar({ activeTab, adminName, adminEmail, token, onLogout }: AdminTopbarProps) {
   return (
-    <header className="h-16 px-6 bg-[#0a0f1d] border-b border-slate-800/80 flex items-center justify-between gap-8 shrink-0 select-none">
+    <header className="h-16 px-6 bg-surface border-b border-slate-800/80 flex items-center justify-between gap-8 shrink-0 select-none">
       <div className="flex items-center gap-3">
         <span className="text-xs text-amber-500/80 font-mono tracking-wider">
           NASVEN COMMAND

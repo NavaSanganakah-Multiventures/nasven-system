@@ -27,7 +27,7 @@ export function PaninianVastuGrid({ token, vastuAnalytics }: PaninianVastuGridPr
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {/* Paninian CFG Parser Playground */}
-      <div className="p-5 rounded-2xl bg-[#0a0f1d] border border-slate-800 space-y-4">
+      <div className="p-5 rounded-2xl bg-surface border border-slate-800 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2">
             <Cpu className="w-4 h-4 text-cyan-400" />
@@ -87,7 +87,7 @@ export function PaninianVastuGrid({ token, vastuAnalytics }: PaninianVastuGridPr
       </div>
 
       {/* Vastu Shastra Spatial Map & Insights */}
-      <div className="p-5 rounded-2xl bg-[#0a0f1d] border border-slate-800 space-y-4">
+      <div className="p-5 rounded-2xl bg-surface border border-slate-800 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2">
             <Compass className="w-4 h-4 text-amber-400" />

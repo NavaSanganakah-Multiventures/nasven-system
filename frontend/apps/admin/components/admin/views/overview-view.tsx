@@ -69,7 +69,7 @@ export function OverviewView({ plans, tenants, migrationsData, onNavigateTab }: 
   return (
     <div className="space-y-6">
       {/* Executive Welcome Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#0d1428] via-[#090f20] to-[#121c38] border border-amber-500/25 p-6 shadow-xl relative overflow-hidden">
+      <div className="rounded-2xl bg-gradient-to-r from-surface via-surface-2 to-surface border border-amber-500/25 p-6 shadow-xl relative overflow-hidden">
         <div className="relative z-10 space-y-2">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-mono">
             <Server className="w-3.5 h-3.5 text-amber-400" />
@@ -93,7 +93,7 @@ export function OverviewView({ plans, tenants, migrationsData, onNavigateTab }: 
             <div
               key={i}
               onClick={() => onNavigateTab(c.tab)}
-              className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800/80 hover:border-amber-500/40 transition cursor-pointer group shadow-lg"
+              className="p-5 rounded-2xl bg-surface border border-slate-800/80 hover:border-amber-500/40 transition cursor-pointer group shadow-lg"
             >
               <div className="flex items-center justify-between mb-3">
                 <div className={`w-9 h-9 rounded-xl ${c.bg} border ${c.border} flex items-center justify-center ${c.color}`}>
@@ -111,7 +111,7 @@ export function OverviewView({ plans, tenants, migrationsData, onNavigateTab }: 
 
       {/* Quick Launch & System Status */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 p-6 rounded-2xl bg-[#080d1a] border border-slate-800/80 space-y-4">
+        <div className="lg:col-span-2 p-6 rounded-2xl bg-surface border border-slate-800/80 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-slate-200 flex items-center gap-2">
               <Layers className="w-4 h-4 text-amber-400" />
@@ -164,7 +164,7 @@ export function OverviewView({ plans, tenants, migrationsData, onNavigateTab }: 
           </div>
         </div>
 
-        <div className="p-6 rounded-2xl bg-[#080d1a] border border-slate-800/80 space-y-3">
+        <div className="p-6 rounded-2xl bg-surface border border-slate-800/80 space-y-3">
           <h3 className="text-sm font-bold text-slate-200 flex items-center gap-2">
             <Server className="w-4 h-4 text-emerald-400" />
             <span>कंपनी व संप्रभु विवरण</span>

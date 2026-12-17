@@ -60,7 +60,7 @@ export function SmtpManagementView({
 
       {/* Dual-Zone Explanation Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800 space-y-2">
+        <div className="p-5 rounded-2xl bg-surface border border-slate-800 space-y-2">
           <div className="flex items-center gap-2 text-xs font-bold text-amber-400">
             <Mail className="w-4 h-4" />
             <span>ज़ोन 1: प्लेटफ़ॉर्म डिफ़ॉल्ट मेलर (Master System Zone)</span>
@@ -73,7 +73,7 @@ export function SmtpManagementView({
           </span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-amber-500/25 space-y-2">
+        <div className="p-5 rounded-2xl bg-surface border border-amber-500/25 space-y-2">
           <div className="flex items-center gap-2 text-xs font-bold text-emerald-400">
             <Lock className="w-4 h-4" />
             <span>ज़ोन 2: संस्थागत कस्टम मेलर (AES-256-GCM Encrypted)</span>
@@ -88,7 +88,7 @@ export function SmtpManagementView({
       </div>
 
       {/* Settings Form and Test Area */}
-      <div className="rounded-2xl bg-[#080d1a] border border-slate-800/80 p-6 shadow-xl space-y-5">
+      <div className="rounded-2xl bg-surface border border-slate-800/80 p-6 shadow-xl space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-amber-400" />

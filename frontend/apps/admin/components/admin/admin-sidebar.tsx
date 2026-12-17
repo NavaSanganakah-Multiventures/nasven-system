@@ -48,7 +48,7 @@ export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {
   const navItems = allNavItems;
 
   return (
-    <aside className="w-64 bg-[#070b16] border-r border-slate-800/80 flex flex-col justify-between shrink-0 select-none">
+    <aside className="w-64 bg-surface-2 border-r border-slate-800/80 flex flex-col justify-between shrink-0 select-none">
       <div>
         {/* Brand Header */}
         <div className="h-16 px-6 border-b border-slate-800/80 flex items-center justify-between">
@@ -108,7 +108,7 @@ export function AdminSidebar({ activeTab, onTabChange }: AdminSidebarProps) {
       </div>
 
       {/* Corporate Metadata Footer */}
-      <div className="p-4 border-t border-slate-800/80 bg-[#050811] text-[10px] text-slate-400 space-y-1">
+      <div className="p-4 border-t border-slate-800/80 bg-surface-2 text-[10px] text-slate-400 space-y-1">
         <p className="font-semibold text-slate-300 truncate">NAVASANGANAKAH MULTIVENTURES</p>
         <p className="font-mono text-slate-400">CIN: U62011MP2026OPC087708</p>
         <p className="text-[9px] text-amber-500/80">Director: Acharya Pandit Dheerendra Tripathi</p>
