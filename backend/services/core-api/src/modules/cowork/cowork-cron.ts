@@ -7,6 +7,8 @@
  * when either one matches.
  */
 
+import { zonedParts } from '../../core/time/org-clock';
+
 /** Parse one field into the set of matching values, or null when invalid. */
 export function parseCronField(field: string, min: number, max: number): Set<number> | null {
   const values = new Set<number>();
@@ -51,27 +53,33 @@ function parseCron(expr: string) {
   return { minute, hour, dom, month, dow, domStar: fields[2] === '*', dowStar: fields[4] === '*' };
 }
 
-export function cronMatches(expr: string, date: Date): boolean {
+export function cronMatches(expr: string, date: Date, timezone?: string | null): boolean {
   const parsed = parseCron(expr);
   if (!parsed) return false;
-  if (!parsed.minute.has(date.getMinutes())) return false;
-  if (!parsed.hour.has(date.getHours())) return false;
-  if (!parsed.month.has(date.getMonth() + 1)) return false;
-  const domHit = parsed.dom.has(date.getDate());
-  const dowHit = parsed.dow.has(date.getDay());
+  // Match the wall clock the user sees, not the server's clock: the API runs
+  // in UTC on the VPS, so "0 9 * * *" must mean 09:00 in the org timezone.
+  const parts = zonedParts(date, timezone);
+  const dow = new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay();
+  if (!parsed.minute.has(parts.minute)) return false;
+  if (!parsed.hour.has(parts.hour)) return false;
+  if (!parsed.month.has(parts.month)) return false;
+  const domHit = parsed.dom.has(parts.day);
+  const dowHit = parsed.dow.has(dow);
   if (parsed.domStar && parsed.dowStar) return true;
   if (parsed.domStar) return dowHit;
   if (parsed.dowStar) return domHit;
   return domHit || dowHit;
 }
 
-function sameMinute(a: Date, b: Date): boolean {
+function sameMinute(a: Date, b: Date, timezone?: string | null): boolean {
+  const pa = zonedParts(a, timezone);
+  const pb = zonedParts(b, timezone);
   return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate() &&
-    a.getHours() === b.getHours() &&
-    a.getMinutes() === b.getMinutes()
+    pa.year === pb.year &&
+    pa.month === pb.month &&
+    pa.day === pb.day &&
+    pa.hour === pb.hour &&
+    pa.minute === pb.minute
   );
 }
 
@@ -86,16 +94,17 @@ export function cronExpressionValid(expr: string): boolean {
 /**
  * Minimum firing interval of an expression must be >= 15 minutes
  * (cost guard: `* * * * *` schedules would burn paid model runs).
- * Scans up to 45 days for the first two firings; fewer than two in that
- * window means the interval is large by construction.
+ * Scans up to 45 days of minutes in the org timezone for the first two
+ * firings; fewer than two in that window means the interval is large by
+ * construction.
  */
-export function cronMinIntervalOk(expr: string): boolean {
+export function cronMinIntervalOk(expr: string, timezone?: string | null): boolean {
   if (!cronExpressionValid(expr)) return false;
-  const start = new Date(2026, 0, 1, 0, 0, 0);
+  const start = Date.UTC(2026, 0, 1, 0, 0, 0);
   let prev: number | null = null;
   for (let m = 0; m < 45 * 24 * 60; m++) {
-    const d = new Date(start.getTime() + m * 60000);
-    if (cronMatches(expr, d)) {
+    const d = new Date(start + m * 60000);
+    if (cronMatches(expr, d, timezone)) {
       const t = d.getTime();
       if (prev !== null) return t - prev >= 15 * 60000;
       prev = t;
@@ -107,11 +116,12 @@ export function cronMinIntervalOk(expr: string): boolean {
 export function isScheduleDue(
   expr: string,
   now: Date,
-  lastRunAt: string | Date | null | undefined
+  lastRunAt: string | Date | null | undefined,
+  timezone?: string | null
 ): boolean {
-  if (!cronMatches(expr, now)) return false;
+  if (!cronMatches(expr, now, timezone)) return false;
   if (!lastRunAt) return true;
   const last = lastRunAt instanceof Date ? lastRunAt : new Date(lastRunAt);
   if (Number.isNaN(last.getTime())) return true;
-  return !sameMinute(last, now);
+  return !sameMinute(last, now, timezone);
 }

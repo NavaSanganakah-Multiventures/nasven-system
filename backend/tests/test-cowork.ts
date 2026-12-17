@@ -99,19 +99,25 @@ try {
 }
 assert(rejectedEmpty, 'validateContent rejects empty text');
 
-// 5. Cron matcher + due guard
-assert(cronMatches('0 9 * * *', new Date(2026, 0, 15, 9, 0)), 'cron daily 09:00 matches');
-assert(!cronMatches('0 9 * * *', new Date(2026, 0, 15, 9, 1)), 'cron daily 09:00 rejects 09:01');
-assert(cronMatches('*/15 * * * *', new Date(2026, 0, 15, 10, 15)), 'cron step matches :15');
-assert(cronMatches('0 0 1 * 1', new Date(2026, 0, 1, 0, 0)), 'cron dom/dow OR rule (dom hit)');
+// 5. Cron matcher + due guard. Dates are written as IST wall-clock instants
+// (new Date('...+05:30')) because matching follows the org timezone, not the
+// machine running the test.
+const ist = (iso: string) => new Date(iso);
+assert(cronMatches('0 9 * * *', ist('2026-01-15T09:00:00+05:30')), 'cron daily 09:00 matches');
+assert(!cronMatches('0 9 * * *', ist('2026-01-15T09:01:00+05:30')), 'cron daily 09:00 rejects 09:01');
+assert(cronMatches('*/15 * * * *', ist('2026-01-15T10:15:00+05:30')), 'cron step matches :15');
+assert(cronMatches('0 0 1 * 1', ist('2026-01-01T00:00:00+05:30')), 'cron dom/dow OR rule (dom hit)');
 assert(!cronMatches('bad expr', new Date()), 'cron invalid expression rejected');
-assert(isScheduleDue('0 9 * * *', new Date(2026, 0, 15, 9, 0), null), 'due when never run');
+// The API runs in UTC on the VPS: 09:00 IST is 03:30 UTC and must still match.
+assert(cronMatches('0 9 * * *', new Date('2026-01-15T03:30:00Z')), 'cron matches IST wall clock, not server UTC');
+assert(!cronMatches('0 9 * * *', new Date('2026-01-15T09:00:00Z')), 'cron does not match the same clock reading in UTC');
+assert(isScheduleDue('0 9 * * *', ist('2026-01-15T09:00:00+05:30'), null), 'due when never run');
 assert(
-  !isScheduleDue('0 9 * * *', new Date(2026, 0, 15, 9, 0, 30), new Date(2026, 0, 15, 9, 0, 5)),
+  !isScheduleDue('0 9 * * *', ist('2026-01-15T09:00:30+05:30'), ist('2026-01-15T09:00:05+05:30')),
   'not due twice in same minute'
 );
 assert(
-  isScheduleDue('0 9 * * *', new Date(2026, 0, 16, 9, 0), new Date(2026, 0, 15, 9, 0, 5)),
+  isScheduleDue('0 9 * * *', ist('2026-01-16T09:00:00+05:30'), ist('2026-01-15T09:00:05+05:30')),
   'due again next day'
 );
 
