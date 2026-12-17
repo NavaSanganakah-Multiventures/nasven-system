@@ -308,9 +308,9 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
                 )}
               </div>
 
-              <div className="pt-3 text-center">
+              <div className="pt-3 text-center px-2">
                 <span className="text-xs text-slate-400 font-mono">
-                  Unit of: <span className="whitespace-nowrap text-cyan-400 font-semibold">NavaSanganakah Multiventures (OPC) Private Limited</span>
+                  Unit of: <span className="text-cyan-400 font-semibold">NavaSanganakah Multiventures (OPC) Private Limited</span>
                 </span>
               </div>
             </div>

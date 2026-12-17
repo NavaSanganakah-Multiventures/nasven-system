@@ -89,7 +89,7 @@ export function IdentitySection() {
                 </div>
                 <p className="text-base sm:text-lg text-foreground font-medium leading-relaxed">
                   Nasven is the official technology brand and registered unit of{' '}
-                  <span className="whitespace-nowrap font-bold text-cyan-300 bg-cyan-950/80 px-2 py-0.5 rounded border border-cyan-500/40 inline-block">
+                  <span className="sm:whitespace-nowrap font-bold text-cyan-300 bg-cyan-950/80 px-2 py-0.5 rounded border border-cyan-500/40 inline-block">
                     NavaSanganakah Multiventures (OPC) Private Limited
                   </span>.
                 </p>

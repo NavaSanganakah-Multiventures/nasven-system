@@ -52,15 +52,15 @@ export function Hero({ onOpenVision }: HeroProps) {
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-cyan-500/30 bg-cyan-950/30 backdrop-blur-md mb-6 shadow-sm shadow-cyan-900/40"
+              className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 max-w-full px-3.5 py-1.5 rounded-full border border-cyan-500/30 bg-cyan-950/30 backdrop-blur-md mb-6 shadow-sm shadow-cyan-900/40 text-center"
             >
-              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
+              <span className="w-2 h-2 shrink-0 rounded-full bg-cyan-400 animate-ping" />
               <span className="text-xs sm:text-sm font-medium text-cyan-200">
                 AI-Native Deep-Tech & IKS Product Startup
               </span>
-              <span className="text-slate-500 text-xs">•</span>
+              <span className="hidden sm:inline text-slate-500 text-xs">•</span>
               <span className="text-xs text-slate-300 font-medium">
-                Unit of: <span className="whitespace-nowrap font-semibold text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
+                Unit of: <span className="font-semibold text-cyan-300 sm:whitespace-nowrap">NavaSanganakah Multiventures (OPC) Private Limited</span>
               </span>
             </motion.div>
 
@@ -254,7 +254,7 @@ export function Hero({ onOpenVision }: HeroProps) {
               {/* Legal Attribution Stamp inside console */}
               <div className="mt-4 pt-3 border-t border-slate-800/60 flex items-center justify-between text-[11px]">
                 <span className="text-slate-400">Enterprise Registry</span>
-                <span className="whitespace-nowrap font-semibold text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
+                <span className="sm:whitespace-nowrap font-semibold text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
               </div>
 
             </div>

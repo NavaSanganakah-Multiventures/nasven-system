@@ -120,7 +120,7 @@ export function ProjectDetailModal({ project, onClose, onOpenSSO }: ProjectDetai
           {/* Corporate Attribution */}
           <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-xs text-slate-400">
             <span>Corporate Operator</span>
-            <span className="whitespace-nowrap font-semibold text-cyan-300">
+            <span className="sm:whitespace-nowrap font-semibold text-cyan-300">
               NavaSanganakah Multiventures (OPC) Private Limited
             </span>
           </div>

@@ -50,7 +50,7 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
   return (
     <section 
       id="ecosystem" 
-      className="py-24 sm:py-32 relative border-t border-slate-800/80 bg-background"
+      className="py-24 sm:py-32 relative overflow-hidden border-t border-slate-800/80 bg-background"
     >
       {/* Background ambient lighting */}
       <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-[500px] h-[500px] bg-cyan-500/5 blur-[140px] pointer-events-none rounded-full" />
@@ -212,7 +212,7 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
             </div>
           </div>
           <div className="text-xs font-mono text-slate-400">
-            Unit of: <span className="whitespace-nowrap font-medium text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
+            Unit of: <span className="sm:sm:whitespace-nowrap font-medium text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
           </div>
         </div>
 
