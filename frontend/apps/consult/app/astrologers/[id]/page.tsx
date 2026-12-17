@@ -143,7 +143,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
       {/* Profile header */}
       <section className="trust-card p-6">
         <div className="flex items-start gap-5">
-          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-red-700 text-3xl font-bold text-white">
+          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-pressed text-3xl font-bold text-accent-contrast">
             {astrologer.display_name.slice(0, 1)}
           </div>
           <div className="flex-1">
@@ -182,7 +182,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
                 key={svc.id}
                 type="button"
                 onClick={() => setSelectedService(svc)}
-                className={`trust-card p-4 text-left ${selectedService?.id === svc.id ? 'border-[var(--accent)] ring-2 ring-orange-200' : ''}`}
+                className={`trust-card p-4 text-left ${selectedService?.id === svc.id ? 'border-[var(--accent)] ring-2 ring-accent-border' : ''}`}
               >
                 <p className="text-sm font-bold">{svc.title}</p>
                 <p className="mt-1 text-xs text-[var(--text-muted)]">{svc.duration_minutes} मिनट</p>
@@ -196,7 +196,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
       {/* Date + slot */}
       <section>
         <h2 className="section-title">समय चुनें</h2>
-        <div className="mt-3 rounded-2xl border border-[var(--border)] bg-white p-5">
+        <div className="mt-3 rounded-2xl border border-[var(--border)] bg-surface p-5">
           <label className="block text-sm font-semibold">
             तारीख
             <input
@@ -218,9 +218,9 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
                   onClick={() => setSelectedSlot(s.slot)}
                   className={`rounded-lg border px-3 py-1.5 text-sm transition ${
                     !s.available
-                      ? 'cursor-not-allowed border-gray-200 bg-gray-50 text-gray-300 line-through'
+                      ? 'cursor-not-allowed border-line bg-surface-2 text-muted line-through'
                       : selectedSlot === s.slot
-                        ? 'border-[var(--accent)] bg-[var(--accent)] font-bold text-white'
+                        ? 'border-[var(--accent)] bg-[var(--accent)] font-bold text-accent-contrast'
                         : 'border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)]'
                   }`}
                 >
@@ -238,7 +238,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
       {/* Mode + contact */}
       <section>
         <h2 className="section-title">माध्यम व संपर्क</h2>
-        <div className="mt-3 rounded-2xl border border-[var(--border)] bg-white p-5 space-y-4">
+        <div className="mt-3 rounded-2xl border border-[var(--border)] bg-surface p-5 space-y-4">
           <div>
             <p className="mb-2 text-sm font-semibold">परामर्श कैसे लेंगे?</p>
             <div className="flex gap-2">
@@ -253,7 +253,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
                   onClick={() => setMode(v)}
                   className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-semibold ${
                     mode === v
-                      ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                      ? 'border-[var(--accent)] bg-[var(--accent)] text-accent-contrast'
                       : 'border-[var(--border)] text-[var(--text)]'
                   }`}
                 >

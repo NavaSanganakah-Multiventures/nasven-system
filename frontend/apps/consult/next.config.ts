@@ -27,6 +27,10 @@ function apiOrigin(): string {
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   output: 'standalone',
+  // Next 16 defaults to Turbopack, whose build roots reject the linked
+  // @nasven/ui workspace package outside this app directory. The build
+  // script therefore runs `next build --webpack` (webpack has no such root
+  // restriction) while standalone output stays app-rooted.
 
   // Scope file tracing to this app. Without it Next walks the whole monorepo
   // and the trace step alone can outrun a short build timeout.
