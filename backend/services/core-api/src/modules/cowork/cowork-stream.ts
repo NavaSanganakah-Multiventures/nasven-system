@@ -11,6 +11,7 @@ import {
   ChatContent,
   ensureAssistant,
   ensureThreadId,
+  invalidateAssistant,
   lgFetch,
   withUserSkillsContext,
 } from './cowork-langgraph';
@@ -82,8 +83,8 @@ export async function* streamConversationMessage(
   const startedAt = Date.now();
   try {
   const payloadMessages = await withUserSkillsContext(conversation, content);
-  const assistantId = await ensureAssistant(conversation.graph_id);
   for (let attempt = 0; attempt < 2; attempt++) {
+    const assistantId = await ensureAssistant(conversation.graph_id);
     const threadId = await ensureThreadId(conversation);
     const res = await lgStreamFetch(
       `/threads/${threadId}/runs/stream`,
@@ -95,6 +96,8 @@ export async function* streamConversationMessage(
       signal
     );
     if (res.status === 404 && attempt === 0) {
+      // Thread or assistant vanished (service restart) - recreate both once.
+      invalidateAssistant(conversation.graph_id);
       conversation.langgraph_thread_id = null;
       await setThreadId(conversation.user_id, conversation.id, null);
       continue;
@@ -212,37 +215,5 @@ export async function* streamConversationMessage(
       metadata: { streamed: true },
     });
     throw e;
-  }
-}
-
-/* Thread read/delete helpers (moved from cowork-langgraph.ts). */
-
-export async function fetchThreadMessages(
-  conversation: CoworkConversationRow
-): Promise<unknown[]> {
-  if (!conversation.langgraph_thread_id) return [];
-  const res = await lgFetch(
-    `/threads/${conversation.langgraph_thread_id}/state`,
-    {},
-    15000
-  );
-  if (!res.ok) return [];
-  const data = (await res.json().catch(() => null)) as
-    | { values?: { messages?: unknown[] }; messages?: unknown[] }
-    | null;
-  return data?.values?.messages ?? data?.messages ?? [];
-}
-
-/** Best-effort upstream thread deletion (privacy on conversation delete). */
-export async function deleteLangGraphThread(
-  conversation: CoworkConversationRow
-): Promise<boolean> {
-  const threadId = conversation.langgraph_thread_id;
-  if (!threadId) return false;
-  try {
-    const res = await lgFetch(`/threads/${threadId}`, { method: 'DELETE' }, 10000);
-    return res.ok;
-  } catch {
-    return false;
   }
 }

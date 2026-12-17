@@ -14,6 +14,7 @@ import { logger } from '../../core/observability/logger';
 import { createConversation, touchConversation } from './cowork.service';
 import { sendConversationMessage } from './cowork-langgraph';
 import { isScheduleDue } from './cowork-cron';
+import { resolveTimezone } from '../../core/time/org-clock';
 import { recordUsage } from './cowork-usage.service';
 
 interface DueRow {
@@ -51,6 +52,7 @@ export class CoworkScheduler {
     let ran = 0;
     try {
       const now = new Date();
+      const tz = resolveTimezone();
       const evaluatedMinute = new Date(now);
       evaluatedMinute.setSeconds(0, 0);
       const rows = (
@@ -66,7 +68,7 @@ export class CoworkScheduler {
       for (const schedule of rows) {
         if (ran >= MAX_RUNS_PER_TICK) break;
         if ((perUser.get(schedule.user_id) ?? 0) >= MAX_RUNS_PER_USER_PER_TICK) continue;
-        if (!isScheduleDue(schedule.cron_expr, now, schedule.last_run_at)) continue;
+        if (!isScheduleDue(schedule.cron_expr, now, schedule.last_run_at, tz)) continue;
         // Atomic claim bound to the evaluated minute (no boundary double-run).
         const claimed = (
           await db.query<{ id: string }>(
