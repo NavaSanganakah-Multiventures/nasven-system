@@ -463,6 +463,13 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-astrology-gochar-target-date.ts
 
+      # Vivah muhurat must reject bad/reversed ranges and return one entry
+      # per day; midnight and zero coordinates are valid inputs.
+      - name: Execute Astrology Muhurat Range Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-muhurat-range.ts
+
       - name: Execute Configurable Session Expiry & Slide Suite
         env:
           USE_REAL_DB: 'true'
