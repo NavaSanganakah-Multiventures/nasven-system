@@ -201,6 +201,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
             तारीख
             <input
               type="date"
+              aria-label="परामर्श तिथि"
               className="input-field mt-1"
               min={new Date().toISOString().slice(0, 10)}
               value={date}
@@ -215,6 +216,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
                   key={s.slot}
                   type="button"
                   disabled={!s.available}
+                  aria-pressed={selectedSlot === s.slot}
                   onClick={() => setSelectedSlot(s.slot)}
                   className={`rounded-lg border px-3 py-1.5 text-sm transition ${
                     !s.available
@@ -263,15 +265,15 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <input className="input-field" placeholder="आपका नाम *" value={name} onChange={(e) => setName(e.target.value)} />
-            <input className="input-field" placeholder="फ़ोन / WhatsApp *" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <input className="input-field" aria-label="आपका नाम" placeholder="आपका नाम *" value={name} onChange={(e) => setName(e.target.value)} />
+            <input className="input-field" aria-label="फ़ोन / WhatsApp" inputMode="tel" placeholder="फ़ोन / WhatsApp *" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </div>
-          <select className="input-field" value={topic} onChange={(e) => setTopic(e.target.value)}>
+          <select className="input-field" aria-label="विषय" value={topic} onChange={(e) => setTopic(e.target.value)}>
             {['सामान्य परामर्श', 'कुंडली विश्लेषण', 'विवाह मिलान', 'करियर मार्गदर्शन', 'संतान', 'वास्तु', 'मुहूर्त'].map((t) => (
               <option key={t}>{t}</option>
             ))}
           </select>
-          {bookError && <p className="text-sm text-red-600">{bookError}</p>}
+          {bookError && <p role="alert" className="text-sm text-danger">{bookError}</p>}
           <button
             type="button"
             disabled={!selectedSlot || booking || !name.trim() || !phone.trim()}
