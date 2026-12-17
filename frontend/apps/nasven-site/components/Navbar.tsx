@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useSyncExternalStore } from 'react';
+import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   ShieldCheck, 
@@ -56,6 +56,8 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
   const signedInUser = useSyncExternalStore(subscribeSiteAuth, getSiteUserSnapshot, () => null);
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -64,6 +66,43 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  // Mobile menu keyboard contract: Escape closes it, focus is trapped inside
+  // while it is open, and closing returns focus to the toggle button.
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const menu = mobileMenuRef.current;
+    const focusables = () =>
+      Array.from(
+        menu?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        ) ?? []
+      );
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusables();
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    focusables()[0]?.focus();
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      mobileToggleRef.current?.focus();
+    };
+  }, [mobileMenuOpen]);
 
   const navLinks = [
     { name: 'Ecosystem', href: '#ecosystem' },
@@ -112,7 +151,7 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
                   HUB
                 </span>
               </div>
-              <span className="text-[11px] text-slate-400 tracking-tight flex items-center gap-1 font-mono">
+              <span className="hidden text-[11px] text-slate-400 tracking-tight sm:flex items-center gap-1 font-mono">
                 <span>Unit of:</span>
                 <span className="whitespace-nowrap font-medium text-slate-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
               </span>
@@ -165,7 +204,7 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
                 id="nasven-sso-login-btn"
                 onClick={onOpenSSO}
                 type="button"
-                className="relative group overflow-hidden rounded-xl p-[1px] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                className="relative hidden overflow-hidden rounded-xl p-[1px] group focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:block"
               >
                 <span className="absolute inset-0 bg-gradient-to-r from-cyan-500 via-blue-500 to-indigo-600 rounded-xl transition-all duration-300 group-hover:opacity-100 opacity-80" />
                 <span className="relative flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-[11px] bg-surface text-foreground font-medium text-xs sm:text-sm transition-all duration-300 group-hover:bg-background group-hover:text-cyan-200">
@@ -178,10 +217,13 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
             {/* Mobile Menu Button */}
             <button
               id="mobile-nav-toggle"
+              ref={mobileToggleRef}
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-nav-menu"
               className="md:hidden p-2 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-foreground focus:outline-none"
-              aria-label="Toggle Navigation Menu"
+              aria-label={mobileMenuOpen ? 'नेविगेशन मेनू बंद करें' : 'नेविगेशन मेनू खोलें'}
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -195,6 +237,10 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
         {mobileMenuOpen && (
           <motion.div
             id="mobile-nav-menu"
+            ref={mobileMenuRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="मोबाइल नेविगेशन"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
