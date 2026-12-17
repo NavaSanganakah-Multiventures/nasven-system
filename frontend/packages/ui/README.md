@@ -136,5 +136,21 @@ runtime forced on consumers).
   to canonical tokens (purple → accent), with status families mapped to
   ok/danger/warn/info; typography plugin and Devanagari/Space Grotesk fonts kept.
   Screens migrate to canonical utilities screen-by-screen.
+- **Palette-to-token swap (Phase 6l)**: the remaining raw Tailwind palette
+  classes were replaced 1:1 with the semantic utilities their own alias block
+  already mapped them to, so the rendered look is unchanged while the token
+  indirection is now the only source of color: vartalekh (35 files, gray/white/
+  black), astrology (54 files, slate; `bg-white/[0.0x]` overlays intentionally
+  kept because `--color-white` is foreground there), admin (37 files, slate;
+  modal scrims and saturated-button `text-white` kept), and nasven-site
+  (20 files, slate). `navasanganakah-site`, `acharypdt-site`, `account`,
+  `client-portal`, `consult`, `cowork`, `docs` and `yagya-ashram` have zero raw
+  palette classes left.
+- **Canonical color block registration (Phase 6m)**: `admin`, `nasven-site` and
+  `navasanganakah-site` TSX already used canonical utilities (`bg-surface`,
+  `text-foreground`, `border-line`, …) without registering those families in
+  `@theme inline`, so Tailwind emitted no CSS for them (dead classes). The
+  canonical block from `tokens.css` is now mapped in all three globals, verified
+  against the built stylesheets.
 - All other apps migrate one PR at a time (see `DESIGN_ARCHITECTURE.md` §6 order),
   each with Playwright desktop+mobile verification.
