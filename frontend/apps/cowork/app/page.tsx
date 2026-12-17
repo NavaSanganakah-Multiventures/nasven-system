@@ -259,6 +259,9 @@ export default function CoworkPage() {
   const [view, setView] = useState<View>('home');
   const [notice, setNotice] = useState<string>('');
   const [errorText, setErrorText] = useState<string>('');
+  // One in-flight write at a time: the create/delete buttons stay enabled
+  // during the request, so a double click used to create duplicates.
+  const [mutating, setMutating] = useState(false);
   const [status, setStatus] = useState<CoworkStatus | null>(null);
   const [zohoConn, setZohoConn] = useState<{ configured: boolean; connected: boolean } | null>(null);
   const [zohoOrg, setZohoOrg] = useState('');
@@ -544,10 +547,12 @@ export default function CoworkPage() {
   }
 
   async function handleCreateAgent() {
+    if (mutating) return;
     if (!agName.trim() || !agDesc.trim()) {
       showError(new Error('सहायक का नाम और कार्य दोनों लिखना है'));
       return;
     }
+    setMutating(true);
     try {
       const row = await coworkCall<Agent>('/agents', {
         method: 'POST',
@@ -561,21 +566,29 @@ export default function CoworkPage() {
       showNotice(`सहायक बन गया: ${row.name}`);
     } catch (e) {
       showError(e);
+    } finally {
+      setMutating(false);
     }
   }
 
   async function handleDeleteAgent(id: string) {
     if (!window.confirm('यह सहायक हटाएँ?')) return;
+    if (mutating) return;
+    setMutating(true);
     try {
       await coworkCall(`/agents/${id}`, { method: 'DELETE' });
       setAgents((prev) => prev.filter((a) => a.id !== id));
       showNotice('सहायक हटा दिया');
     } catch (e) {
       showError(e);
+    } finally {
+      setMutating(false);
     }
   }
 
   async function handleToggleSkill(skill: Skill, enabled: boolean) {
+    if (mutating) return;
+    setMutating(true);
     try {
       await coworkCall(`/skills/${skill.id}/toggle`, {
         method: 'POST',
@@ -584,6 +597,8 @@ export default function CoworkPage() {
       setSkills((prev) => prev.map((s) => (s.id === skill.id ? { ...s, enabled } : s)));
     } catch (e) {
       showError(e);
+    } finally {
+      setMutating(false);
     }
   }
 
@@ -592,6 +607,8 @@ export default function CoworkPage() {
       showError(new Error('कौशल का नाम और विवरण लिखना है'));
       return;
     }
+    if (mutating) return;
+    setMutating(true);
     try {
       const row = await coworkCall<Skill>('/skills', {
         method: 'POST',
@@ -609,17 +626,23 @@ export default function CoworkPage() {
       showNotice(`कौशल सुरक्षित हो गया: ${row.name}`);
     } catch (e) {
       showError(e);
+    } finally {
+      setMutating(false);
     }
   }
 
   async function handleDeleteSkill(id: string) {
     if (!window.confirm('यह कौशल हटाएँ?')) return;
+    if (mutating) return;
+    setMutating(true);
     try {
       await coworkCall(`/skills/${id}`, { method: 'DELETE' });
       setSkills((prev) => prev.filter((s) => s.id !== id));
       showNotice('कौशल हटा दिया');
     } catch (e) {
       showError(e);
+    } finally {
+      setMutating(false);
     }
   }
 
@@ -628,6 +651,8 @@ export default function CoworkPage() {
       showError(new Error('कार्य का नाम और सहायक के लिए निर्देश दोनों लिखना है'));
       return;
     }
+    if (mutating) return;
+    setMutating(true);
     try {
       const row = await coworkCall<Schedule>('/schedules', {
         method: 'POST',
@@ -644,10 +669,14 @@ export default function CoworkPage() {
       showNotice(`नियत कार्य जुड़ गया: ${row.name}`);
     } catch (e) {
       showError(e);
+    } finally {
+      setMutating(false);
     }
   }
 
   async function handleRunSchedule(id: string) {
+    if (mutating) return;
+    setMutating(true);
     try {
       setErrorText('');
       const res = await coworkCall<{ conversationId: string; reply: string }>(
@@ -661,10 +690,14 @@ export default function CoworkPage() {
       if (refreshed) setSchedules(refreshed);
     } catch (e) {
       showError(e);
+    } finally {
+      setMutating(false);
     }
   }
 
   async function handleToggleSchedule(s: Schedule, enabled: boolean) {
+    if (mutating) return;
+    setMutating(true);
     try {
       await coworkCall(`/schedules/${s.id}`, {
         method: 'PUT',
@@ -673,17 +706,23 @@ export default function CoworkPage() {
       setSchedules((prev) => prev.map((x) => (x.id === s.id ? { ...x, enabled } : x)));
     } catch (e) {
       showError(e);
+    } finally {
+      setMutating(false);
     }
   }
 
   async function handleDeleteSchedule(id: string) {
     if (!window.confirm('यह नियत कार्य हटाएँ?')) return;
+    if (mutating) return;
+    setMutating(true);
     try {
       await coworkCall(`/schedules/${id}`, { method: 'DELETE' });
       setSchedules((prev) => prev.filter((s) => s.id !== id));
       showNotice('नियत कार्य हटा दिया');
     } catch (e) {
       showError(e);
+    } finally {
+      setMutating(false);
     }
   }
 
@@ -692,6 +731,8 @@ export default function CoworkPage() {
       showError(new Error('ज्ञान आधार का नाम लिखना है'));
       return;
     }
+    if (mutating) return;
+    setMutating(true);
     try {
       const row = await coworkCall<Kb>('/knowledge-bases', {
         method: 'POST',
@@ -703,6 +744,8 @@ export default function CoworkPage() {
       showNotice(`ज्ञान आधार बन गया: ${row.name}`);
     } catch (e) {
       showError(e);
+    } finally {
+      setMutating(false);
     }
   }
 
@@ -716,6 +759,8 @@ export default function CoworkPage() {
       showError(new Error('दस्तावेज़ का शीर्षक और सामग्री दोनों चाहिए'));
       return;
     }
+    if (mutating) return;
+    setMutating(true);
     try {
       const doc = await coworkCall<KbDoc>(`/knowledge-bases/${kbId}/documents`, {
         method: 'POST',
@@ -729,21 +774,29 @@ export default function CoworkPage() {
       showNotice('दस्तावेज़ जुड़ गया');
     } catch (e) {
       showError(e);
+    } finally {
+      setMutating(false);
     }
   }
 
   async function handleDeleteKb(id: string) {
     if (!window.confirm('यह ज्ञान आधार और इसके सारे दस्तावेज़ हटाएँ?')) return;
+    if (mutating) return;
+    setMutating(true);
     try {
       await coworkCall(`/knowledge-bases/${id}`, { method: 'DELETE' });
       setKbs((prev) => prev.filter((k) => k.id !== id));
       showNotice('ज्ञान आधार हटा दिया');
     } catch (e) {
       showError(e);
+    } finally {
+      setMutating(false);
     }
   }
 
   async function handleDeleteDoc(kbId: string, docId: string) {
+    if (mutating) return;
+    setMutating(true);
     try {
       await coworkCall(`/knowledge-bases/${kbId}/documents/${docId}`, { method: 'DELETE' });
       setKbs((prev) =>
@@ -753,6 +806,8 @@ export default function CoworkPage() {
       );
     } catch (e) {
       showError(e);
+    } finally {
+      setMutating(false);
     }
   }
 
@@ -766,6 +821,8 @@ export default function CoworkPage() {
       window.location.href = res.authorizeUrl;
     } catch (e) {
       showError(e);
+    } finally {
+      setMutating(false);
     }
   }
 
@@ -797,15 +854,21 @@ export default function CoworkPage() {
       showNotice('कनेक्शन हटा दिया');
     } catch (e) {
       showError(e);
+    } finally {
+      setMutating(false);
     }
   }
 
   async function handleNewChat() {
+    if (mutating) return;
+    setMutating(true);
     try {
       await createConversation(null);
       setView('chat');
     } catch (e) {
       showError(e);
+    } finally {
+      setMutating(false);
     }
   }
 
@@ -1248,7 +1311,7 @@ export default function CoworkPage() {
                   <button type="button" className="cw-ghost" onClick={() => setAgentFormOpen(false)}>
                     रद्द करें
                   </button>
-                  <button type="button" className="cw-accent" onClick={() => void handleCreateAgent()}>
+                  <button type="button" className="cw-accent" disabled={mutating} onClick={() => void handleCreateAgent()}>
                     सहायक बनाइए
                   </button>
                 </div>
@@ -1287,7 +1350,7 @@ export default function CoworkPage() {
                       चलाइए
                     </button>
                     {a.source === 'ui' ? (
-                      <button className="cw-ghost cw-ghost-danger" onClick={() => void handleDeleteAgent(a.id)}>
+                      <button className="cw-ghost cw-ghost-danger" disabled={mutating} onClick={() => void handleDeleteAgent(a.id)}>
                         हटाइए
                       </button>
                     ) : null}
@@ -1339,7 +1402,7 @@ export default function CoworkPage() {
                   <button type="button" className="cw-ghost" onClick={() => setSkillFormOpen(false)}>
                     रद्द करें
                   </button>
-                  <button type="button" className="cw-accent" onClick={() => void handleCreateSkill()}>
+                  <button type="button" className="cw-accent" disabled={mutating} onClick={() => void handleCreateSkill()}>
                     सुरक्षित करें
                   </button>
                 </div>
@@ -1379,7 +1442,7 @@ export default function CoworkPage() {
                       <button
                         type="button"
                         className="cw-ghost cw-ghost-danger"
-                        onClick={() => void handleDeleteSkill(s.id)}
+                        disabled={mutating} onClick={() => void handleDeleteSkill(s.id)}
                       >
                         हटाइए
                       </button>
@@ -1525,7 +1588,7 @@ export default function CoworkPage() {
                 <input type="text" placeholder="0 9 * * *" value={scCron} onChange={(e) => setScCron(e.target.value)} />
               </label>
               <div className="cw-formactions">
-                <button type="button" className="cw-accent" onClick={() => void handleCreateSchedule()}>
+                <button type="button" className="cw-accent" disabled={mutating} onClick={() => void handleCreateSchedule()}>
                   नियत कार्य जोड़िए
                 </button>
               </div>
@@ -1565,13 +1628,13 @@ export default function CoworkPage() {
                           />
                           <span className="cw-slider" />
                         </label>
-                        <button type="button" className="cw-accent" onClick={() => void handleRunSchedule(s.id)}>
+                        <button type="button" className="cw-accent" disabled={mutating} onClick={() => void handleRunSchedule(s.id)}>
                           अभी चलाइए
                         </button>
                         <button
                           type="button"
                           className="cw-ghost cw-ghost-danger"
-                          onClick={() => void handleDeleteSchedule(s.id)}
+                          disabled={mutating} onClick={() => void handleDeleteSchedule(s.id)}
                         >
                           हटाइए
                         </button>
@@ -1608,7 +1671,7 @@ export default function CoworkPage() {
                   />
                 </label>
                 <div className="cw-formactions">
-                  <button className="cw-accent" onClick={() => void handleCreateKb()}>
+                  <button className="cw-accent" disabled={mutating} onClick={() => void handleCreateKb()}>
                     बनाइए
                   </button>
                 </div>
@@ -1647,7 +1710,7 @@ export default function CoworkPage() {
                   />
                 </label>
                 <div className="cw-formactions">
-                  <button className="cw-accent" onClick={() => void handleAddDoc()}>
+                  <button className="cw-accent" disabled={mutating} onClick={() => void handleAddDoc()}>
                     दस्तावेज़ जोड़िए
                   </button>
                 </div>
@@ -1667,7 +1730,7 @@ export default function CoworkPage() {
                         <button
                           type="button"
                           className="cw-ghost cw-ghost-danger"
-                          onClick={() => void handleDeleteKb(k.id)}
+                          disabled={mutating} onClick={() => void handleDeleteKb(k.id)}
                         >
                           हटाइए
                         </button>
@@ -1679,7 +1742,7 @@ export default function CoworkPage() {
                             <button
                               type="button"
                               className="cw-ghost cw-ghost-danger"
-                              onClick={() => void handleDeleteDoc(k.id, d.id)}
+                              disabled={mutating} onClick={() => void handleDeleteDoc(k.id, d.id)}
                             >
                               हटाइए
                             </button>
