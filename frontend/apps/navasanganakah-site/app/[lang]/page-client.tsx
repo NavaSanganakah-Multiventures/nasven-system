@@ -209,6 +209,7 @@ const insight = await SovereignAI.synthesize({
         </div>
       </nav>
 
+      <main>
       {/* Hero Section */}
       <section className="relative pt-24 pb-20 px-6 lg:pt-36 lg:pb-32 overflow-hidden">
         {/* Ambient Gradient Glows */}
@@ -903,7 +904,7 @@ const insight = await SovereignAI.synthesize({
               )}
               <p className="text-center text-[11px] text-muted-foreground/80">
                 {lang === 'hi' ? 'भेजकर आप हमारी ' : 'By submitting, you agree to our '}
-                <a href={`/${lang}/legal/privacy`} className="text-primary underline-offset-4 hover:underline">
+                <a href={`/${lang}/legal/privacy`} className="text-primary underline underline-offset-4 hover:no-underline">
                   {lang === 'hi' ? 'गोपनीयता नीति' : 'Privacy Policy'}
                 </a>
                 {lang === 'hi' ? ' से सहमत होते हैं।' : '.'}
@@ -912,6 +913,8 @@ const insight = await SovereignAI.synthesize({
           </Card>
         </div>
       </section>
+
+      </main>
 
       {/* Footer */}
       <footer className="py-16 px-6 border-t border-line bg-background/60 relative">
@@ -979,7 +982,7 @@ const insight = await SovereignAI.synthesize({
           </nav>
 
           <div className="border-b border-line pb-8">
-            <p className="mx-auto max-w-4xl text-center text-[11px] leading-relaxed text-muted-foreground/70">
+            <p className="mx-auto max-w-4xl text-center text-[11px] leading-relaxed text-muted-foreground">
               {GLOBAL_FOOTER_DISCLAIMER}
             </p>
             <p className="mt-3 text-center text-xs">
