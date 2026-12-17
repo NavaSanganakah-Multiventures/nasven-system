@@ -81,6 +81,11 @@ export async function langgraphStatus(): Promise<{
 
 const assistantCache = new Map<string, string>();
 
+/** Drop a cached assistant id (upstream restarted / graph redeployed). */
+export function invalidateAssistant(graphId: string): void {
+  assistantCache.delete(graphId);
+}
+
 export async function ensureAssistant(graphId: string): Promise<string> {
   const cached = assistantCache.get(graphId);
   if (cached) return cached;
@@ -182,7 +187,8 @@ export async function sendConversationMessage(
       }),
     });
     if (res.status === 404 && attempt === 0) {
-      // Thread vanished (service restart) — recreate once and retry.
+      // Thread or assistant vanished (service restart) - recreate both once.
+      invalidateAssistant(conversation.graph_id);
       threadId = null;
       conversation.langgraph_thread_id = null;
       await setThreadId(conversation.user_id, conversation.id, null);

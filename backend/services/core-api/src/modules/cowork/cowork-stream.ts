@@ -11,6 +11,7 @@ import {
   ChatContent,
   ensureAssistant,
   ensureThreadId,
+  invalidateAssistant,
   lgFetch,
   withUserSkillsContext,
 } from './cowork-langgraph';
@@ -82,8 +83,8 @@ export async function* streamConversationMessage(
   const startedAt = Date.now();
   try {
   const payloadMessages = await withUserSkillsContext(conversation, content);
-  const assistantId = await ensureAssistant(conversation.graph_id);
   for (let attempt = 0; attempt < 2; attempt++) {
+    const assistantId = await ensureAssistant(conversation.graph_id);
     const threadId = await ensureThreadId(conversation);
     const res = await lgStreamFetch(
       `/threads/${threadId}/runs/stream`,
@@ -95,6 +96,8 @@ export async function* streamConversationMessage(
       signal
     );
     if (res.status === 404 && attempt === 0) {
+      // Thread or assistant vanished (service restart) - recreate both once.
+      invalidateAssistant(conversation.graph_id);
       conversation.langgraph_thread_id = null;
       await setThreadId(conversation.user_id, conversation.id, null);
       continue;
