@@ -21,7 +21,7 @@ function PanchangHeading() {
         <Sparkles className="w-3.5 h-3.5 text-amber-400" />
         <span>प्रत्यक्ष वैदिक काल-गणना</span>
       </div>
-      <h2 className="text-balance font-serif text-3xl sm:text-4xl font-bold text-white tracking-wide">
+      <h2 className="text-balance font-serif text-3xl sm:text-4xl font-bold text-foreground tracking-wide">
         दैनिक पंचांग एवं हवन मुहूर्त
       </h2>
       <p className="text-xs sm:text-sm text-slate-300">
@@ -69,10 +69,10 @@ export function DailyPanchangWidget() {
 
   if (!panchang) {
     return (
-      <section id="panchang" className="py-20 bg-gradient-to-b from-[#080c16] via-[#0b101e] to-[#080c16] relative">
+      <section id="panchang" className="py-20 bg-gradient-to-b from-background via-surface-2 to-background relative">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <PanchangHeading />
-          <div className="max-w-4xl mx-auto rounded-3xl bg-[#090e1c] border border-amber-500/30 p-6 sm:p-10 shadow-2xl animate-pulse">
+          <div className="max-w-4xl mx-auto rounded-3xl bg-surface border border-amber-500/30 p-6 sm:p-10 shadow-2xl animate-pulse">
             <div className="h-12 w-56 rounded-xl bg-slate-800/80" />
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 my-8">
               {[0, 1, 2, 3].map((item) => (
@@ -87,11 +87,11 @@ export function DailyPanchangWidget() {
   }
 
   return (
-    <section id="panchang" className="py-20 bg-gradient-to-b from-[#080c16] via-[#0b101e] to-[#080c16] relative">
+    <section id="panchang" className="py-20 bg-gradient-to-b from-background via-surface-2 to-background relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <PanchangHeading />
 
-        <div className="max-w-4xl mx-auto rounded-3xl bg-[#090e1c] border border-amber-500/30 p-6 sm:p-10 shadow-2xl relative overflow-hidden">
+        <div className="max-w-4xl mx-auto rounded-3xl bg-surface border border-amber-500/30 p-6 sm:p-10 shadow-2xl relative overflow-hidden">
           {/* Top Date Header & Navigation */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-slate-800 gap-4">
             <div className="flex items-center gap-3">
@@ -115,7 +115,7 @@ export function DailyPanchangWidget() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => handleDateChange(-1)}
-                className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-500/40 text-slate-300 text-xs hover:text-white transition cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-500/40 text-slate-300 text-xs hover:text-foreground transition cursor-pointer"
                 title="पिछला दिन"
               >
                 ← पूर्व दिवस
@@ -123,14 +123,14 @@ export function DailyPanchangWidget() {
               {!isToday && (
                 <button
                   onClick={handleResetToday}
-                  className="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/40 text-amber-300 text-xs font-semibold hover:bg-amber-500 hover:text-black transition cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/40 text-amber-300 text-xs font-semibold hover:bg-amber-500 hover:text-accent-contrast transition cursor-pointer"
                 >
                   आज का दिन
                 </button>
               )}
               <button
                 onClick={() => handleDateChange(1)}
-                className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-500/40 text-slate-300 text-xs hover:text-white transition cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-500/40 text-slate-300 text-xs hover:text-foreground transition cursor-pointer"
                 title="अगला दिन"
               >
                 आगामी दिवस →

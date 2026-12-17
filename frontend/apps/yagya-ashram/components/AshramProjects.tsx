@@ -53,14 +53,14 @@ export function AshramProjects({ onOpenShiksha }: AshramProjectsProps) {
   ];
 
   return (
-    <section id="projects" className="py-20 bg-[#080c16] relative">
+    <section id="projects" className="py-20 bg-background relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-14 gap-4">
           <div>
             <span className="text-xs font-mono uppercase tracking-widest text-amber-400 block mb-2">
               • भारतीय ज्ञान परंपरा (IKS) •
             </span>
-            <h2 className="font-serif text-3xl sm:text-4xl font-bold text-white tracking-wide">
+            <h2 className="font-serif text-3xl sm:text-4xl font-bold text-foreground tracking-wide">
               वैदिक शिक्षा एवं सांस्कृतिक प्रकल्प
             </h2>
           </div>
@@ -75,7 +75,7 @@ export function AshramProjects({ onOpenShiksha }: AshramProjectsProps) {
             return (
               <div
                 key={p.id}
-                className="rounded-2xl bg-[#090e1c] border border-slate-800/90 hover:border-amber-500/40 p-7 flex flex-col justify-between transition hover:-translate-y-1 hover:shadow-xl group"
+                className="rounded-2xl bg-surface border border-slate-800/90 hover:border-amber-500/40 p-7 flex flex-col justify-between transition hover:-translate-y-1 hover:shadow-xl group"
               >
                 <div>
                   <div className="flex items-center justify-between mb-5">

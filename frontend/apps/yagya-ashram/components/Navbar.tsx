@@ -18,13 +18,13 @@ export function Navbar({ onOpenBooking, onOpenShiksha }: NavbarProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <nav className="sticky top-0 z-40 bg-[#080c16]/95 backdrop-blur-md border-b border-amber-500/20 shadow-xl">
+    <nav className="sticky top-0 z-40 bg-background/95 backdrop-blur-md border-b border-amber-500/20 shadow-xl">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20">
           {/* Logo & Title */}
           <Link href="/" className="flex items-center gap-3 group">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-orange-600 via-amber-500 to-amber-300 p-0.5 shadow-lg shadow-orange-500/20 group-hover:scale-105 transition">
-              <div className="w-full h-full bg-[#090d19] rounded-[14px] flex items-center justify-center">
+              <div className="w-full h-full bg-surface-2 rounded-[14px] flex items-center justify-center">
                 <Flame className="w-6 h-6 text-amber-400 animate-pulse" />
               </div>
             </div>
@@ -66,7 +66,7 @@ export function Navbar({ onOpenBooking, onOpenShiksha }: NavbarProps) {
             </button>
             <button
               onClick={onOpenBooking}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-black text-xs font-bold shadow-lg shadow-orange-600/30 transition cursor-pointer flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-accent-contrast text-xs font-bold shadow-lg shadow-orange-600/30 transition cursor-pointer flex items-center gap-1.5"
             >
               <Flame className="w-4 h-4" />
               <span>यज्ञ संकल्प</span>
@@ -85,7 +85,7 @@ export function Navbar({ onOpenBooking, onOpenShiksha }: NavbarProps) {
           <div className="flex xl:hidden items-center gap-2">
             <button
               onClick={onOpenBooking}
-              className="px-3 py-1.5 rounded-lg bg-amber-500 text-black text-xs font-bold sm:hidden"
+              className="px-3 py-1.5 rounded-lg bg-amber-500 text-accent-contrast text-xs font-bold sm:hidden"
             >
               संकल्प
             </button>
@@ -104,7 +104,7 @@ export function Navbar({ onOpenBooking, onOpenShiksha }: NavbarProps) {
 
       {/* Mobile Drawer Menu */}
       {isOpen && (
-        <div id="mobile-nav-drawer" className="xl:hidden bg-[#090e1c] border-b border-amber-500/20 px-4 pt-3 pb-6 space-y-2.5 text-sm font-semibold text-slate-200">
+        <div id="mobile-nav-drawer" className="xl:hidden bg-surface border-b border-amber-500/20 px-4 pt-3 pb-6 space-y-2.5 text-sm font-semibold text-slate-200">
           <a href="#services" onClick={() => setIsOpen(false)} className="block py-1 hover:text-amber-400">यज्ञ अनुष्ठान</a>
           <a href="#panchang" onClick={() => setIsOpen(false)} className="block py-1 hover:text-amber-400">पंचांग व मुहूर्त</a>
           <a href="#vidhi" onClick={() => setIsOpen(false)} className="block py-1 hover:text-amber-400">अग्निहोत्र विधि व मन्त्र</a>

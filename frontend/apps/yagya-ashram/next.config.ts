@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // @nasven/ui ships TypeScript source (Rule 25 SSOT) — transpile it like app code.
+  transpilePackages: ['@nasven/ui'],
   // Standalone output is what OpenNext packages into a Worker (Rule 18 keeps the
   // same code deployable to the VPS too).
   output: 'standalone',

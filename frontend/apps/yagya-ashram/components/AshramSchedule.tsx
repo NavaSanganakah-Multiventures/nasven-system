@@ -71,14 +71,14 @@ const SCHEDULE_SLOTS: ScheduleSlot[] = [
 
 export function AshramSchedule() {
   return (
-    <section id="schedule" className="py-20 bg-[#080c16] relative border-t border-slate-800">
+    <section id="schedule" className="py-20 bg-background relative border-t border-slate-800">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-2xl mx-auto mb-14 space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
             <Clock className="w-3.5 h-3.5 text-amber-400" />
             <span>वैदिक दिनचर्या</span>
           </div>
-          <h2 className="font-serif text-3xl sm:text-4xl font-bold text-white tracking-wide">
+          <h2 className="font-serif text-3xl sm:text-4xl font-bold text-foreground tracking-wide">
             आश्रम नित्य दिनचर्या क्रम
           </h2>
           <p className="text-xs sm:text-sm text-slate-300">
@@ -96,8 +96,8 @@ export function AshramSchedule() {
                 key={idx}
                 className={`p-5 rounded-2xl border transition flex items-start gap-4 ${
                   slot.highlight
-                    ? 'bg-gradient-to-r from-orange-950/30 via-[#0a0f20] to-[#090e1c] border-orange-500/40 shadow-lg shadow-orange-500/5'
-                    : 'bg-[#090e1c] border-slate-800/80 hover:border-amber-500/30'
+                    ? 'bg-gradient-to-r from-orange-950/30 via-surface-2 to-surface border-orange-500/40 shadow-lg shadow-orange-500/5'
+                    : 'bg-surface border-slate-800/80 hover:border-amber-500/30'
                 }`}
               >
                 <div

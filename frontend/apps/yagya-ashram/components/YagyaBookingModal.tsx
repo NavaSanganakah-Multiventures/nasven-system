@@ -109,9 +109,9 @@ export function YagyaBookingModal({ initialYagyaId, isOpen, onClose }: YagyaBook
   const inputCls = 'w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-600 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 transition';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto" onClick={onClose} role="presentation">
-      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="sankalp-modal-title" onClick={(e) => e.stopPropagation()} className="w-full max-w-xl rounded-3xl bg-[#090e1c] border border-amber-500/30 p-6 sm:p-8 shadow-2xl relative my-6 max-h-[90vh] overflow-y-auto scrollbar-thin">
-        <button onClick={handleReset} aria-label="संकल्प प्रपत्र बंद करें" className="absolute top-5 right-5 p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white transition cursor-pointer">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/85 backdrop-blur-md overflow-y-auto" onClick={onClose} role="presentation">
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="sankalp-modal-title" onClick={(e) => e.stopPropagation()} className="w-full max-w-xl rounded-3xl bg-surface border border-amber-500/30 p-6 sm:p-8 shadow-2xl relative my-6 max-h-[90vh] overflow-y-auto scrollbar-thin">
+        <button onClick={handleReset} aria-label="संकल्प प्रपत्र बंद करें" className="absolute top-5 right-5 p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-foreground transition cursor-pointer">
           <X className="w-4 h-4" />
         </button>
 
@@ -121,7 +121,7 @@ export function YagyaBookingModal({ initialYagyaId, isOpen, onClose }: YagyaBook
               <Flame className="w-5 h-5" />
               <span className="text-xs font-mono uppercase tracking-wider">डिजिटल वैदिक संकल्प एवं परामर्श प्रपत्र</span>
             </div>
-            <h3 id="sankalp-modal-title" className="font-serif text-2xl font-bold text-white mb-1">ऑनलाइन वैदिक संकल्प पंजीकरण</h3>
+            <h3 id="sankalp-modal-title" className="font-serif text-2xl font-bold text-foreground mb-1">ऑनलाइन वैदिक संकल्प पंजीकरण</h3>
             <p className="text-xs text-slate-400 mb-5 font-sans">
               आपके नाम एवं गोत्रोच्चार प्रारूप के साथ डिजिटल संकल्प पत्र तैयार किया जाएगा (पूर्णतः ऑनलाइन व शैक्षिक सेवा — कोई भौतिक सामग्री प्रेषित नहीं की जाती)।
             </p>
@@ -194,7 +194,7 @@ export function YagyaBookingModal({ initialYagyaId, isOpen, onClose }: YagyaBook
                 <textarea rows={2} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="ग्राम/शहर एवं संकल्प संबंधी प्रश्न..." className={inputCls} />
               </div>
 
-              <button type="submit" disabled={loading} className="w-full py-3 rounded-xl bg-gradient-to-r from-orange-600 via-amber-500 to-amber-400 hover:from-orange-500 hover:to-amber-300 text-black font-bold text-xs uppercase tracking-wider shadow-xl transition cursor-pointer mt-3 flex items-center justify-center gap-2">
+              <button type="submit" disabled={loading} className="w-full py-3 rounded-xl bg-gradient-to-r from-orange-600 via-amber-500 to-amber-400 hover:from-orange-500 hover:to-amber-300 text-accent-contrast font-bold text-xs uppercase tracking-wider shadow-xl transition cursor-pointer mt-3 flex items-center justify-center gap-2">
                 {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                 <span>{loading ? 'संकल्प दर्ज हो रहा है...' : 'पावन संकल्प प्रेषित करें →'}</span>
               </button>
@@ -225,7 +225,7 @@ export function YagyaBookingModal({ initialYagyaId, isOpen, onClose }: YagyaBook
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <button onClick={handleWhatsAppShare} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer">
+              <button onClick={handleWhatsAppShare} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-foreground font-bold text-xs flex items-center gap-1.5 transition cursor-pointer">
                 <MessageCircle className="w-4 h-4" />
                 <span>WhatsApp पर संकल्प भेजें</span>
               </button>
@@ -233,7 +233,7 @@ export function YagyaBookingModal({ initialYagyaId, isOpen, onClose }: YagyaBook
                 <Printer className="w-4 h-4" />
                 <span>प्रिंट करें</span>
               </button>
-              <button onClick={handleReset} className="px-4 py-2 rounded-xl bg-amber-500 text-black font-bold text-xs hover:bg-amber-400 transition cursor-pointer">
+              <button onClick={handleReset} className="px-4 py-2 rounded-xl bg-amber-500 text-accent-contrast font-bold text-xs hover:bg-amber-400 transition cursor-pointer">
                 पूर्ण
               </button>
             </div>

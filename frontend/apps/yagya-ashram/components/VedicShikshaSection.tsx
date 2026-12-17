@@ -47,14 +47,14 @@ const IKS_MODULES = [
 
 export function VedicShikshaSection({ onOpenBooking }: VedicShikshaSectionProps) {
   return (
-    <section id="shiksha" className="py-20 bg-[#070b14] border-t border-slate-800 relative">
+    <section id="shiksha" className="py-20 bg-background border-t border-slate-800 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
             <BookOpen className="w-3.5 h-3.5 text-amber-400" />
             <span>डिजिटल वेद-वेदांग एवं संस्कार अध्ययन</span>
           </div>
-          <h2 className="font-serif text-3xl sm:text-4xl font-bold text-white tracking-wide">
+          <h2 className="font-serif text-3xl sm:text-4xl font-bold text-foreground tracking-wide">
             भारतीय ज्ञान परंपरा (IKS) डिजिटल संकाय
           </h2>
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
@@ -69,7 +69,7 @@ export function VedicShikshaSection({ onOpenBooking }: VedicShikshaSectionProps)
             return (
               <div
                 key={idx}
-                className="p-5 rounded-2xl bg-[#090e1c] border border-slate-800 hover:border-amber-500/40 flex flex-col justify-between transition"
+                className="p-5 rounded-2xl bg-surface border border-slate-800 hover:border-amber-500/40 flex flex-col justify-between transition"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-3">
@@ -89,10 +89,10 @@ export function VedicShikshaSection({ onOpenBooking }: VedicShikshaSectionProps)
           })}
         </div>
 
-        <div className="max-w-3xl mx-auto rounded-3xl bg-gradient-to-br from-[#0d1426] via-[#090e1c] to-[#080c16] border border-amber-500/30 p-6 sm:p-8 shadow-2xl">
+        <div className="max-w-3xl mx-auto rounded-3xl bg-gradient-to-br from-surface via-surface to-background border border-amber-500/30 p-6 sm:p-8 shadow-2xl">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
             <div>
-              <h3 className="font-serif text-xl font-bold text-white mb-1">
+              <h3 className="font-serif text-xl font-bold text-foreground mb-1">
                 डिजिटल स्वाध्याय एवं ऑनलाइन परामर्श पंजीकरण
               </h3>
               <p className="text-xs text-slate-300 font-sans">
@@ -101,7 +101,7 @@ export function VedicShikshaSection({ onOpenBooking }: VedicShikshaSectionProps)
             </div>
             <button
               onClick={onOpenBooking}
-              className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-orange-600 via-amber-500 to-amber-400 hover:from-orange-500 hover:to-amber-300 text-black font-bold text-xs shadow-lg transition cursor-pointer"
+              className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-orange-600 via-amber-500 to-amber-400 hover:from-orange-500 hover:to-amber-300 text-accent-contrast font-bold text-xs shadow-lg transition cursor-pointer"
             >
               <span>परामर्श प्रपत्र खोलें</span>
               <ArrowRight className="w-4 h-4" />
