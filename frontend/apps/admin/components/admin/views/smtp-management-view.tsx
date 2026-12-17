@@ -52,20 +52,20 @@ export function SmtpManagementView({
     <div className="space-y-6">
       {/* Title */}
       <div>
-        <h2 className="text-lg font-bold text-slate-100 font-serif">डुअल-ज़ोन एंटरप्राइज SMTP मेलर कंट्रोल</h2>
-        <p className="text-xs text-slate-400">
+        <h2 className="text-lg font-bold text-foreground font-serif">डुअल-ज़ोन एंटरप्राइज SMTP मेलर कंट्रोल</h2>
+        <p className="text-xs text-muted">
           प्लेटफ़ॉर्म और संस्थाओं के लिए इन-हाउस सुरक्षित मेलर आर्किटेक्चर (AES-256-GCM सिफर सुरक्षित)।
         </p>
       </div>
 
       {/* Dual-Zone Explanation Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="p-5 rounded-2xl bg-surface border border-slate-800 space-y-2">
+        <div className="p-5 rounded-2xl bg-surface border border-line space-y-2">
           <div className="flex items-center gap-2 text-xs font-bold text-amber-400">
             <Mail className="w-4 h-4" />
             <span>ज़ोन 1: प्लेटफ़ॉर्म डिफ़ॉल्ट मेलर (Master System Zone)</span>
           </div>
-          <p className="text-xs text-slate-300 leading-relaxed">
+          <p className="text-xs text-text-soft leading-relaxed">
             सिस्टम 2FA OTPs, पासवर्ड रीसेट लिंक्स, और संस्थागत इनवॉइस भेजने हेतु केंद्रीय वीपीएस से संचालित होता है।
           </p>
           <span className="inline-flex text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
@@ -78,7 +78,7 @@ export function SmtpManagementView({
             <Lock className="w-4 h-4" />
             <span>ज़ोन 2: संस्थागत कस्टम मेलर (AES-256-GCM Encrypted)</span>
           </div>
-          <p className="text-xs text-slate-300 leading-relaxed">
+          <p className="text-xs text-text-soft leading-relaxed">
             स्कूल और गुरुकुल अपने डोमेन (जैसे admissions@gurukul.edu) से छात्र रिपोर्ट कार्ड व टीसी डिलीवरी हेतु उपयोग करते हैं।
           </p>
           <span className="inline-flex text-[10px] font-mono text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
@@ -88,16 +88,16 @@ export function SmtpManagementView({
       </div>
 
       {/* Settings Form and Test Area */}
-      <div className="rounded-2xl bg-surface border border-slate-800/80 p-6 shadow-xl space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
+      <div className="rounded-2xl bg-surface border border-line/80 p-6 shadow-xl space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-line">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-amber-400" />
-            <h3 className="text-sm font-bold text-slate-100">संस्थागत SMTP क्रेडेंशियल्स कॉन्फ़िगर करें</h3>
+            <h3 className="text-sm font-bold text-foreground">संस्थागत SMTP क्रेडेंशियल्स कॉन्फ़िगर करें</h3>
           </div>
           <button
             type="button"
             onClick={onTriggerTestPing}
-            className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-emerald-500/30 text-emerald-400 text-xs font-semibold flex items-center gap-2 transition cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-surface hover:bg-line border border-emerald-500/30 text-emerald-400 text-xs font-semibold flex items-center gap-2 transition cursor-pointer"
           >
             <Send className="w-3.5 h-3.5" />
             <span>डायग्नोस्टिक टेस्ट पिंग चलाएं (Test Connection)</span>
@@ -114,73 +114,73 @@ export function SmtpManagementView({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="sm:col-span-2">
-              <label className="block text-[11px] font-medium text-slate-300 mb-1">SMTP Hostname</label>
+              <label className="block text-[11px] font-medium text-text-soft mb-1">SMTP Hostname</label>
               <input
                 type="text"
                 required
                 value={host}
                 onChange={(e) => setHost(e.target.value)}
                 placeholder="smtp.institution.edu"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-amber-500/50"
+                className="w-full px-3 py-2 bg-background border border-line rounded-xl text-xs text-foreground placeholder:text-text-soft focus:outline-none focus:border-amber-500/50"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-slate-300 mb-1">SMTP Port</label>
+              <label className="block text-[11px] font-medium text-text-soft mb-1">SMTP Port</label>
               <input
                 type="number"
                 required
                 value={port}
                 onChange={(e) => setPort(Number(e.target.value))}
                 placeholder="587"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-amber-500/50"
+                className="w-full px-3 py-2 bg-background border border-line rounded-xl text-xs text-foreground placeholder:text-text-soft focus:outline-none focus:border-amber-500/50"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] font-medium text-slate-300 mb-1">Auth Username</label>
+              <label className="block text-[11px] font-medium text-text-soft mb-1">Auth Username</label>
               <input
                 type="text"
                 required
                 value={user}
                 onChange={(e) => setUser(e.target.value)}
                 placeholder="admissions@institution.edu"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-amber-500/50"
+                className="w-full px-3 py-2 bg-background border border-line rounded-xl text-xs text-foreground placeholder:text-text-soft focus:outline-none focus:border-amber-500/50"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-slate-300 mb-1">Auth Password (AES-256-GCM Encrypted)</label>
+              <label className="block text-[11px] font-medium text-text-soft mb-1">Auth Password (AES-256-GCM Encrypted)</label>
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={smtpSettings?.hasCustomSmtp ? '•••••••••••• (सुरक्षित है)' : 'पासवर्ड दर्ज करें'}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-amber-500/50"
+                className="w-full px-3 py-2 bg-background border border-line rounded-xl text-xs text-foreground placeholder:text-text-soft focus:outline-none focus:border-amber-500/50"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] font-medium text-slate-300 mb-1">Sender Email Address</label>
+              <label className="block text-[11px] font-medium text-text-soft mb-1">Sender Email Address</label>
               <input
                 type="email"
                 required
                 value={fromEmail}
                 onChange={(e) => setFromEmail(e.target.value)}
                 placeholder="admissions@institution.edu"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-amber-500/50"
+                className="w-full px-3 py-2 bg-background border border-line rounded-xl text-xs text-foreground placeholder:text-text-soft focus:outline-none focus:border-amber-500/50"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-slate-300 mb-1">Sender Display Name</label>
+              <label className="block text-[11px] font-medium text-text-soft mb-1">Sender Display Name</label>
               <input
                 type="text"
                 value={fromName}
                 onChange={(e) => setFromName(e.target.value)}
                 placeholder="Shri Sharda Gurukul Admissions"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-amber-500/50"
+                className="w-full px-3 py-2 bg-background border border-line rounded-xl text-xs text-foreground placeholder:text-text-soft focus:outline-none focus:border-amber-500/50"
               />
             </div>
           </div>
@@ -191,9 +191,9 @@ export function SmtpManagementView({
               id="smtpSecure"
               checked={secure}
               onChange={(e) => setSecure(e.target.checked)}
-              className="rounded bg-slate-950 border-slate-800 text-amber-500 focus:ring-0"
+              className="rounded bg-background border-line text-amber-500 focus:ring-0"
             />
-            <label htmlFor="smtpSecure" className="text-xs text-slate-300 cursor-pointer">
+            <label htmlFor="smtpSecure" className="text-xs text-text-soft cursor-pointer">
               SSL/TLS डायरेक्ट हैंडशेक सक्षम करें (Port 465 के लिए अनुशंसित)
             </label>
           </div>
@@ -202,7 +202,7 @@ export function SmtpManagementView({
             <button
               type="submit"
               disabled={isSaving}
-              className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 text-slate-950 font-bold text-xs shadow-lg shadow-amber-500/20 transition cursor-pointer disabled:opacity-50"
+              className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 text-background font-bold text-xs shadow-lg shadow-amber-500/20 transition cursor-pointer disabled:opacity-50"
             >
               {isSaving ? 'सहेजा जा रहा है...' : 'कस्टम सेटिंग्स सहेजें'}
             </button>

@@ -83,10 +83,10 @@ export function DisasterRecoveryView({ token }: DisasterRecoveryViewProps) {
             <Lock className="w-3.5 h-3.5" />
             <span>OpenSSL AES-256-CBC • 100,000 PBKDF2 Iterations</span>
           </div>
-          <h2 className="text-lg font-bold text-slate-100 font-serif">
+          <h2 className="text-lg font-bold text-foreground font-serif">
             सॉवरेन आपदा रिकवरी एवं स्नैपशॉट (Disaster Recovery & Vault)
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-muted">
             PostgreSQL डेटाबेस, स्टोरेज वॉल्ट (/var/nasven/storage), व सीक्रेट्स का एन्क्रिप्टेड बैकअप।
           </p>
         </div>
@@ -95,14 +95,14 @@ export function DisasterRecoveryView({ token }: DisasterRecoveryViewProps) {
           <button
             onClick={fetchData}
             disabled={loading}
-            className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition cursor-pointer"
+            className="p-2.5 rounded-xl bg-surface border border-line text-muted hover:text-foreground hover:bg-line transition cursor-pointer"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-amber-400' : ''}`} />
           </button>
           <button
             onClick={handleTriggerBackup}
             disabled={triggering || loading}
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-2 transition shadow-lg shadow-emerald-500/20 cursor-pointer disabled:opacity-50"
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 text-background font-bold text-xs flex items-center gap-2 transition shadow-lg shadow-emerald-500/20 cursor-pointer disabled:opacity-50"
           >
             {triggering ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -133,52 +133,52 @@ export function DisasterRecoveryView({ token }: DisasterRecoveryViewProps) {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-surface border border-slate-800/80 shadow-lg">
-          <p className="text-[11px] font-mono text-slate-400 uppercase">बैकअप स्थिति</p>
+        <div className="p-5 rounded-2xl bg-surface border border-line/80 shadow-lg">
+          <p className="text-[11px] font-mono text-muted uppercase">बैकअप स्थिति</p>
           <p className="text-xl font-bold text-emerald-400 mt-2 font-mono">
             {status?.status === 'IN_PROGRESS' ? 'प्रगति पर...' : 'सक्रिय (IDLE)'}
           </p>
-          <p className="text-[10px] text-slate-400 mt-1">शून्य-थर्ड पार्टी निर्भरता</p>
+          <p className="text-[10px] text-muted mt-1">शून्य-थर्ड पार्टी निर्भरता</p>
         </div>
-        <div className="p-5 rounded-2xl bg-surface border border-slate-800/80 shadow-lg">
-          <p className="text-[11px] font-mono text-slate-400 uppercase">कुल उपलब्ध स्नैपशॉट्स</p>
+        <div className="p-5 rounded-2xl bg-surface border border-line/80 shadow-lg">
+          <p className="text-[11px] font-mono text-muted uppercase">कुल उपलब्ध स्नैपशॉट्स</p>
           <p className="text-xl font-bold text-amber-400 mt-2 font-mono">
             {status?.totalSnapshots ?? snapshots.length}
           </p>
-          <p className="text-[10px] text-slate-400 mt-1">स्थानीय VPS वॉल्ट में संग्रहीत</p>
+          <p className="text-[10px] text-muted mt-1">स्थानीय VPS वॉल्ट में संग्रहीत</p>
         </div>
-        <div className="p-5 rounded-2xl bg-surface border border-slate-800/80 shadow-lg">
-          <p className="text-[11px] font-mono text-slate-400 uppercase">अंतिम स्नैपशॉट आकार</p>
+        <div className="p-5 rounded-2xl bg-surface border border-line/80 shadow-lg">
+          <p className="text-[11px] font-mono text-muted uppercase">अंतिम स्नैपशॉट आकार</p>
           <p className="text-xl font-bold text-cyan-400 mt-2 font-mono">
             {status?.lastSizeFormatted || 'उपलब्ध'}
           </p>
-          <p className="text-[10px] text-slate-400 mt-1">संपूर्ण आर्काइव कंप्रेस स्तर</p>
+          <p className="text-[10px] text-muted mt-1">संपूर्ण आर्काइव कंप्रेस स्तर</p>
         </div>
-        <div className="p-5 rounded-2xl bg-surface border border-slate-800/80 shadow-lg">
-          <p className="text-[11px] font-mono text-slate-400 uppercase">ऑफ़-साइट क्लाउड सिंक</p>
+        <div className="p-5 rounded-2xl bg-surface border border-line/80 shadow-lg">
+          <p className="text-[11px] font-mono text-muted uppercase">ऑफ़-साइट क्लाउड सिंक</p>
           <p className="text-xl font-bold text-purple-400 mt-2 font-mono flex items-center gap-1.5">
             <CloudCheck className="w-5 h-5 text-purple-400" />
             <span>सक्षम (R2)</span>
           </p>
-          <p className="text-[10px] text-slate-400 mt-1">Cloudflare R2 सॉवरेन वॉल्ट</p>
+          <p className="text-[10px] text-muted mt-1">Cloudflare R2 सॉवरेन वॉल्ट</p>
         </div>
       </div>
 
       {/* Snapshots Table */}
-      <div className="rounded-2xl bg-surface border border-slate-800/80 overflow-hidden shadow-xl">
-        <div className="p-4 border-b border-slate-800/80 flex items-center justify-between">
-          <h3 className="text-xs font-bold text-slate-200 flex items-center gap-2">
+      <div className="rounded-2xl bg-surface border border-line/80 overflow-hidden shadow-xl">
+        <div className="p-4 border-b border-line/80 flex items-center justify-between">
+          <h3 className="text-xs font-bold text-foreground flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
             <span>संग्रहीत स्नैपशॉट सूची (Archived Snapshots Manifest)</span>
           </h3>
-          <span className="text-[10px] font-mono text-slate-400">
+          <span className="text-[10px] font-mono text-muted">
             निर्देशिका: /var/nasven/backups
           </span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-300">
-            <thead className="bg-slate-950/80 border-b border-slate-800 text-[11px] font-mono text-slate-400">
+          <table className="w-full text-left text-xs text-text-soft">
+            <thead className="bg-background/80 border-b border-line text-[11px] font-mono text-muted">
               <tr>
                 <th className="py-3 px-4 font-semibold">स्नैपशॉट नाम</th>
                 <th className="py-3 px-4 font-semibold">आकार (Size)</th>
@@ -187,17 +187,17 @@ export function DisasterRecoveryView({ token }: DisasterRecoveryViewProps) {
                 <th className="py-3 px-4 font-semibold text-right">सत्यापन स्थिति</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 font-sans">
+            <tbody className="divide-y divide-line/60 font-sans">
               {snapshots.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-slate-500 font-mono text-xs">
+                  <td colSpan={5} className="py-12 text-center text-muted font-mono text-xs">
                     वर्तमान में कोई बैकअप स्नैपशॉट उपलब्ध नहीं है। ऊपर दिए बटन से स्नैपशॉट बनाएं।
                   </td>
                 </tr>
               ) : (
                 snapshots.map((s, idx) => (
-                  <tr key={idx} className="hover:bg-slate-900/40 transition">
-                    <td className="py-3 px-4 font-mono font-medium text-slate-200">
+                  <tr key={idx} className="hover:bg-surface/40 transition">
+                    <td className="py-3 px-4 font-mono font-medium text-foreground">
                       {s.snapshotName}
                     </td>
                     <td className="py-3 px-4 font-mono text-amber-400">{s.sizeFormatted}</td>
@@ -206,9 +206,9 @@ export function DisasterRecoveryView({ token }: DisasterRecoveryViewProps) {
                         {s.encryption}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-slate-400 text-[11px]">
+                    <td className="py-3 px-4 text-muted text-[11px]">
                       <div className="flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-slate-500" />
+                        <Clock className="w-3.5 h-3.5 text-muted" />
                         <span>{new Date(s.createdAt).toLocaleString('hi-IN')}</span>
                       </div>
                     </td>

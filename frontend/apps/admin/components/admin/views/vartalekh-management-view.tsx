@@ -72,19 +72,19 @@ interface Props {
   token: string | null;
 }
 
-const panelCls = 'p-6 rounded-2xl bg-surface border border-slate-800 shadow-xl';
+const panelCls = 'p-6 rounded-2xl bg-surface border border-line shadow-xl';
 const inputCls =
-  'px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-200 outline-none focus:border-amber-500/60 disabled:opacity-50';
-const labelCls = 'text-[11px] font-mono tracking-wider text-slate-400 uppercase';
+  'px-3 py-2 rounded-lg bg-surface border border-line-strong text-xs text-foreground outline-none focus:border-amber-500/60 disabled:opacity-50';
+const labelCls = 'text-[11px] font-mono tracking-wider text-muted uppercase';
 const actionBtnCls =
-  'flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+  'flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-semibold bg-line hover:bg-line-strong text-foreground cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 const primaryBtnCls =
   'flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 
 const POST_STATUS_META: Record<string, { badge: string; bar: string; hint: string }> = {
   Draft: {
-    badge: 'bg-slate-500/15 text-slate-300 border-slate-500/40',
-    bar: 'bg-slate-400',
+    badge: 'bg-muted/15 text-text-soft border-muted/40',
+    bar: 'bg-muted',
     hint: 'समीक्षा के लिए Pending Review करें',
   },
   'Pending Review': {
@@ -114,7 +114,7 @@ const POST_STATUS_META: Record<string, { badge: string; bar: string; hint: strin
   },
 };
 
-const ROLE_BAR_COLORS = ['bg-amber-400', 'bg-sky-400', 'bg-emerald-400', 'bg-purple-400', 'bg-slate-400'];
+const ROLE_BAR_COLORS = ['bg-amber-400', 'bg-sky-400', 'bg-emerald-400', 'bg-purple-400', 'bg-muted'];
 
 function commentStatusBadge(status: string): string {
   switch ((status || '').toLowerCase()) {
@@ -125,15 +125,15 @@ function commentStatusBadge(status: string): string {
     case 'pending':
       return 'bg-amber-500/15 text-amber-300 border-amber-500/40';
     default:
-      return 'bg-slate-500/15 text-slate-300 border-slate-500/40';
+      return 'bg-muted/15 text-text-soft border-muted/40';
   }
 }
 
 function statusMeta(status: string): { badge: string; bar: string; hint: string } {
   return (
     POST_STATUS_META[status] ?? {
-      badge: 'bg-slate-500/15 text-slate-300 border-slate-500/40',
-      bar: 'bg-slate-400',
+      badge: 'bg-muted/15 text-text-soft border-muted/40',
+      bar: 'bg-muted',
       hint: '',
     }
   );
@@ -170,7 +170,7 @@ function SectionError({ message, onRetry }: { message: string; onRetry: () => vo
       <span className="flex-1 min-w-[200px]">{message}</span>
       <button
         onClick={onRetry}
-        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 cursor-pointer"
+        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-surface hover:bg-line text-foreground border border-line-strong cursor-pointer"
       >
         <RefreshCw className="w-3 h-3" /> पुनः प्रयास
       </button>
@@ -182,7 +182,7 @@ function SkeletonRows({ rows = 3 }: { rows?: number }) {
   return (
     <div className="space-y-2" aria-label="लोड हो रहा है">
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="h-14 rounded-xl bg-slate-900/70 border border-slate-800 animate-pulse" />
+        <div key={i} className="h-14 rounded-xl bg-surface/70 border border-line animate-pulse" />
       ))}
     </div>
   );
@@ -198,12 +198,12 @@ function EmptyState({
   onAction?: () => void;
 }) {
   return (
-    <div className="p-6 rounded-xl border border-dashed border-slate-800 text-center">
-      <p className="text-xs text-slate-500">{text}</p>
+    <div className="p-6 rounded-xl border border-dashed border-line text-center">
+      <p className="text-xs text-muted">{text}</p>
       {actionLabel && onAction && (
         <button
           onClick={onAction}
-          className="mt-3 px-3 py-2 rounded-lg text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 cursor-pointer"
+          className="mt-3 px-3 py-2 rounded-lg text-[11px] font-semibold bg-surface hover:bg-line text-foreground border border-line-strong cursor-pointer"
         >
           {actionLabel}
         </button>
@@ -228,10 +228,10 @@ function PrevNextBar({
   loading?: boolean;
 }) {
   const btn =
-    'flex items-center gap-1 px-3 py-2 rounded-lg text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
+    'flex items-center gap-1 px-3 py-2 rounded-lg text-[11px] font-semibold bg-surface hover:bg-line text-foreground border border-line-strong cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
   return (
     <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-      <span className="text-[11px] text-slate-500">
+      <span className="text-[11px] text-muted">
         {loading ? 'लोड हो रहा है…' : label}
       </span>
       <div className="flex items-center gap-2">
@@ -986,7 +986,7 @@ export function VartalekhManagementView({ token }: Props) {
   if (!token) {
     return (
       <div className={panelCls}>
-        <p className="text-sm text-slate-300">Admin session token उपलब्ध नहीं है। कृपया पुनः login करें।</p>
+        <p className="text-sm text-text-soft">Admin session token उपलब्ध नहीं है। कृपया पुनः login करें।</p>
       </div>
     );
   }
@@ -997,15 +997,15 @@ export function VartalekhManagementView({ token }: Props) {
         <div className="flex items-start gap-3">
           <ShieldAlert className="w-6 h-6 text-red-400 shrink-0 mt-0.5" />
           <div>
-            <h2 className="text-base font-bold text-slate-100">VartaLekh admin पहुँच अस्वीकृत</h2>
-            <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+            <h2 className="text-base font-bold text-foreground">VartaLekh admin पहुँच अस्वीकृत</h2>
+            <p className="text-xs text-muted mt-1 leading-relaxed">
               VartaLekh के admin endpoints के लिए <b>verified superadmin</b> account चाहिए (token का isSuperAdmin claim
               और database में <code>users.is_superadmin</code> दोनों)। वर्तमान session इनमें से किसी एक पर खरा नहीं उतर
               रहा है। सुनिश्चित करें कि आप superadmin account (<code>dheetantra@nasven.com</code>) से login हैं।
             </p>
             <button
               onClick={() => void loadAll()}
-              className="mt-4 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 cursor-pointer"
+              className="mt-4 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-surface hover:bg-line text-foreground border border-line-strong cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> पुनः प्रयास करें
             </button>
@@ -1018,15 +1018,15 @@ export function VartalekhManagementView({ token }: Props) {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-6 rounded-2xl bg-surface border border-slate-800 shadow-xl">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-6 rounded-2xl bg-surface border border-line shadow-xl">
         <div>
           <div className="flex items-center gap-2.5">
             <span className="px-2.5 py-0.5 rounded text-[11px] font-bold font-mono tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
               VARTALEKH.IN
             </span>
-            <h2 className="text-xl font-bold text-slate-100 font-serif">VartaLekh प्रबंधन केंद्र</h2>
+            <h2 className="text-xl font-bold text-foreground font-serif">VartaLekh प्रबंधन केंद्र</h2>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-muted mt-1">
             लेख, टिप्पणियाँ, श्रेणियाँ, उपयोगकर्ता, artist आवेदन, site settings व navigation — सब यहीं से। AI लेख generation{' '}
             <a className="text-amber-300 underline" href="https://vartalekh.in/dashboard/write" target="_blank" rel="noreferrer">
               VartaLekh Write
@@ -1037,7 +1037,7 @@ export function VartalekhManagementView({ token }: Props) {
         <button
           onClick={() => void loadAll()}
           disabled={loading}
-          className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition cursor-pointer disabled:opacity-60"
+          className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-surface hover:bg-line text-text-soft border border-line transition cursor-pointer disabled:opacity-60"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           <span>रिफ्रेश</span>
@@ -1064,13 +1064,13 @@ export function VartalekhManagementView({ token }: Props) {
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium border transition cursor-pointer ${
                 active
                   ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
-                  : 'bg-surface text-slate-400 border-slate-800 hover:text-slate-200'
+                  : 'bg-surface text-muted border-line hover:text-foreground'
               }`}
             >
-              <Icon className={`w-3.5 h-3.5 ${active ? 'text-amber-400' : 'text-slate-500'}`} />
+              <Icon className={`w-3.5 h-3.5 ${active ? 'text-amber-400' : 'text-muted'}`} />
               {t.label}
               {count !== null && (
-                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${active ? 'bg-amber-500/25 text-amber-200' : 'bg-slate-800 text-slate-400'}`}>
+                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${active ? 'bg-amber-500/25 text-amber-200' : 'bg-line text-muted'}`}>
                   {count}
                 </span>
               )}
@@ -1102,16 +1102,16 @@ export function VartalekhManagementView({ token }: Props) {
                     key={c.label}
                     onClick={c.onClick}
                     title={c.hint}
-                    className="text-left p-4 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-amber-500/40 transition cursor-pointer"
+                    className="text-left p-4 rounded-xl bg-surface/70 border border-line hover:border-amber-500/40 transition cursor-pointer"
                   >
-                    <p className="text-2xl font-bold text-slate-100">{c.value}</p>
-                    <p className="text-[11px] text-slate-400 mt-1">{c.label}</p>
+                    <p className="text-2xl font-bold text-foreground">{c.value}</p>
+                    <p className="text-[11px] text-muted mt-1">{c.label}</p>
                     <p className="text-[10px] text-amber-300/80 mt-0.5">{c.hint} →</p>
                   </button>
                 ))}
               </div>
               <div className="grid md:grid-cols-2 gap-3 mt-4">
-                <div className="p-4 rounded-xl bg-slate-900/70 border border-slate-800">
+                <div className="p-4 rounded-xl bg-surface/70 border border-line">
                   <p className={labelCls}>Status अनुसार लेख — बार पर क्लिक करके उस filter से लेख खोलें</p>
                   <div className="mt-3 space-y-2.5">
                     {stats.posts.map((p) => {
@@ -1120,21 +1120,21 @@ export function VartalekhManagementView({ token }: Props) {
                       return (
                         <button key={p.status} onClick={() => { setSubTab('posts'); applyPostFilter(p.status); }} className="w-full text-left cursor-pointer group">
                           <span className="flex items-center justify-between text-xs">
-                            <span className="text-slate-300 group-hover:text-amber-200">{p.status}</span>
-                            <span className="text-slate-400">
-                              <b className="text-slate-100">{p.count}</b> · {pct}%
+                            <span className="text-text-soft group-hover:text-amber-200">{p.status}</span>
+                            <span className="text-muted">
+                              <b className="text-foreground">{p.count}</b> · {pct}%
                             </span>
                           </span>
-                          <span className="block mt-1 h-2 rounded-full bg-slate-800 overflow-hidden">
+                          <span className="block mt-1 h-2 rounded-full bg-line overflow-hidden">
                             <span className={`block h-full rounded-full ${meta.bar}`} style={{ width: `${pct}%` }} />
                           </span>
                         </button>
                       );
                     })}
-                    {stats.posts.length === 0 && <p className="text-xs text-slate-500">कोई लेख नहीं</p>}
+                    {stats.posts.length === 0 && <p className="text-xs text-muted">कोई लेख नहीं</p>}
                   </div>
                 </div>
-                <div className="p-4 rounded-xl bg-slate-900/70 border border-slate-800">
+                <div className="p-4 rounded-xl bg-surface/70 border border-line">
                   <p className={labelCls}>Role अनुसार प्रोफ़ाइल</p>
                   <div className="mt-3 space-y-2.5">
                     {[...stats.users]
@@ -1145,18 +1145,18 @@ export function VartalekhManagementView({ token }: Props) {
                         return (
                           <div key={u.role}>
                             <span className="flex items-center justify-between text-xs">
-                              <span className="text-slate-300">{u.role}</span>
-                              <span className="text-slate-400">
-                                <b className="text-slate-100">{u.count}</b> · {pct}%
+                              <span className="text-text-soft">{u.role}</span>
+                              <span className="text-muted">
+                                <b className="text-foreground">{u.count}</b> · {pct}%
                               </span>
                             </span>
-                            <span className="block mt-1 h-2 rounded-full bg-slate-800 overflow-hidden">
+                            <span className="block mt-1 h-2 rounded-full bg-line overflow-hidden">
                               <span className={`block h-full rounded-full ${ROLE_BAR_COLORS[i % ROLE_BAR_COLORS.length]}`} style={{ width: `${pct}%` }} />
                             </span>
                           </div>
                         );
                       })}
-                    {stats.users.length === 0 && <p className="text-xs text-slate-500">कोई प्रोफ़ाइल नहीं</p>}
+                    {stats.users.length === 0 && <p className="text-xs text-muted">कोई प्रोफ़ाइल नहीं</p>}
                   </div>
                 </div>
               </div>
@@ -1180,7 +1180,7 @@ export function VartalekhManagementView({ token }: Props) {
                   className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition ${
                     active
                       ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                      : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                      : 'bg-surface text-muted border-line hover:text-foreground'
                   }`}
                 >
                   {s === 'ALL' ? 'सभी' : s} <span className="opacity-80">({count})</span>
@@ -1192,7 +1192,7 @@ export function VartalekhManagementView({ token }: Props) {
               className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition ${
                 needsReviewOnly
                   ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                  : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                  : 'bg-surface text-muted border-line hover:text-foreground'
               }`}
             >
               समीक्षा लंबित <span className="opacity-80">({needsReviewCount})</span>
@@ -1227,7 +1227,7 @@ export function VartalekhManagementView({ token }: Props) {
               खोजें
             </button>
             {(postStatusFilter !== 'ALL' || appliedPostQuery || needsReviewOnly) && (
-              <button onClick={clearPostFilters} className="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 cursor-pointer">
+              <button onClick={clearPostFilters} className="px-3 py-2 rounded-lg text-xs font-semibold bg-surface hover:bg-line text-text-soft border border-line-strong cursor-pointer">
                 Filter हटाएँ
               </button>
             )}
@@ -1246,7 +1246,7 @@ export function VartalekhManagementView({ token }: Props) {
                 </option>
               ))}
             </select>
-            <span className="text-[11px] text-slate-500">
+            <span className="text-[11px] text-muted">
               {postsLoading
                 ? 'लोड हो रहा है…'
                 : `${postsForDisplay.length} परिणाम · पृष्ठ ${safePostsPage} / ${postsTotalPages} (superadmin को सभी दिखते हैं)`}
@@ -1265,9 +1265,9 @@ export function VartalekhManagementView({ token }: Props) {
                     ? `${VARTALEKH_SITE}/@${p.author_handle}/${p.category_slug}/${p.slug}`
                     : null;
                 return (
-                  <div key={p.id} className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+                  <div key={p.id} className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-surface/70 border border-line">
                     <div className="flex-1 min-w-[220px]">
-                      <p className="text-sm font-medium text-slate-100">
+                      <p className="text-sm font-medium text-foreground">
                         {p.title}{' '}
                         <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold border ${meta.badge}`}>{p.status}</span>
                         {p.needs_review && (
@@ -1276,11 +1276,11 @@ export function VartalekhManagementView({ token }: Props) {
                           </span>
                         )}
                       </p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
+                      <p className="text-[11px] text-muted mt-0.5">
                         {p.author_name || '—'} · {p.category_name || '—'} · /{p.slug} · {fmtDate(p.published_at || p.updated_at || p.created_at)}
                         {p.status === 'Scheduled' && p.scheduled_at ? ` · निर्धारित: ${fmtDateTime(p.scheduled_at)}` : ''}
                       </p>
-                      {meta.hint && <p className="text-[11px] text-slate-500 mt-0.5">{meta.hint}</p>}
+                      {meta.hint && <p className="text-[11px] text-muted mt-0.5">{meta.hint}</p>}
                       {p.ai_review_reason && (
                         <p className="text-[11px] text-orange-300/90 mt-0.5">AI स्पष्टीकरण: {p.ai_review_reason}</p>
                       )}
@@ -1294,7 +1294,7 @@ export function VartalekhManagementView({ token }: Props) {
                           नया संस्करण लाइव होगा, अस्वीकार करने पर पुराना ही रहेगा।
                         </p>
                       )}
-                      {p.excerpt ? <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{p.excerpt}</p> : null}
+                      {p.excerpt ? <p className="text-[11px] text-muted mt-0.5 line-clamp-2">{p.excerpt}</p> : null}
                     </div>
                     {p.needs_review && (
                       <>
@@ -1385,14 +1385,14 @@ export function VartalekhManagementView({ token }: Props) {
                   className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition ${
                     active
                       ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                      : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                      : 'bg-surface text-muted border-line hover:text-foreground'
                   }`}
                 >
                   {o.label} <span className="opacity-80">({o.id})</span>
                 </button>
               );
             })}
-            <span className="text-[11px] text-slate-500">
+            <span className="text-[11px] text-muted">
               {sectionLoading.comments
                 ? 'लोड हो रहा है…'
                 : `पृष्ठ ${commentsPage} · इस पृष्ठ पर ${comments.length} टिप्पणियाँ`}
@@ -1406,16 +1406,16 @@ export function VartalekhManagementView({ token }: Props) {
                 const busy = busyCommentId === c.id;
                 const statusLower = String(c.status || '').toLowerCase();
                 return (
-                  <div key={c.id} className="flex flex-wrap items-start gap-3 p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+                  <div key={c.id} className="flex flex-wrap items-start gap-3 p-3 rounded-xl bg-surface/70 border border-line">
                     <div className="flex-1 min-w-[220px]">
-                      <p className="text-[11px] text-slate-400">
-                        <span className="text-slate-500">लेख:</span>{' '}
-                        <span className="text-slate-200 font-medium">{c.post_title || c.post_id || '—'}</span>
+                      <p className="text-[11px] text-muted">
+                        <span className="text-muted">लेख:</span>{' '}
+                        <span className="text-foreground font-medium">{c.post_title || c.post_id || '—'}</span>
                       </p>
                       {/* Comment body is untrusted text — rendered as TEXT
                           only (React escapes it), never as HTML. */}
-                      <p className="text-sm text-slate-200 mt-1 whitespace-pre-wrap break-words">{c.body}</p>
-                      <p className="text-[11px] text-slate-400 mt-1.5">
+                      <p className="text-sm text-foreground mt-1 whitespace-pre-wrap break-words">{c.body}</p>
+                      <p className="text-[11px] text-muted mt-1.5">
                         {c.author_name || '—'}
                         {c.author_handle ? ` · @${c.author_handle}` : ''}
                         {c.parent_id ? ' · उत्तर (reply)' : ''} · {fmtDateTime(c.created_at)}{' '}
@@ -1516,7 +1516,7 @@ export function VartalekhManagementView({ token }: Props) {
             >
               {creatingCategory ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} श्रेणी जोड़ें
             </button>
-            <span className="text-[11px] text-slate-500">{categories.length} श्रेणियाँ</span>
+            <span className="text-[11px] text-muted">{categories.length} श्रेणियाँ</span>
           </div>
           <div className="mt-4 space-y-2">
             {sectionLoading.categories && categories.length === 0 ? (
@@ -1526,7 +1526,7 @@ export function VartalekhManagementView({ token }: Props) {
                 const editing = editingCategoryId === c.id;
                 const busy = savingCategoryId === c.id || deletingCategoryId === c.id;
                 return (
-                  <div key={c.id} className="p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+                  <div key={c.id} className="p-3 rounded-xl bg-surface/70 border border-line">
                     {editing ? (
                       <div className="flex flex-wrap items-end gap-2">
                         <div>
@@ -1551,8 +1551,8 @@ export function VartalekhManagementView({ token }: Props) {
                     ) : (
                       <div className="flex items-center gap-3">
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-slate-100">{c.name}</p>
-                          <p className="text-[11px] text-slate-400">
+                          <p className="text-sm font-medium text-foreground">{c.name}</p>
+                          <p className="text-[11px] text-muted">
                             /{c.slug}
                             {c.description ? ` · ${c.description}` : ''}
                           </p>
@@ -1582,7 +1582,7 @@ export function VartalekhManagementView({ token }: Props) {
         <div className={panelCls}>
           {sectionErrors.users && <SectionError message={sectionErrors.users} onRetry={() => void fetchUsers()} />}
           <div className="flex flex-wrap items-center gap-2 mb-3">
-            <span className="text-[11px] text-slate-500">
+            <span className="text-[11px] text-muted">
               {sectionLoading.users
                 ? 'लोड हो रहा है…'
                 : `पृष्ठ ${usersPage}${usersTotalPages ? ` / ${usersTotalPages}` : ''} · इस पृष्ठ पर ${users.length} उपयोगकर्ता${stats ? ` · कुल ${stats.totalUsers}` : ''}`}
@@ -1612,10 +1612,10 @@ export function VartalekhManagementView({ token }: Props) {
                 const editing = editingUserId === u.id;
                 const busy = busyUserRoleId === u.id || savingUserId === u.id;
                 return (
-                  <div key={u.id} className="p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+                  <div key={u.id} className="p-3 rounded-xl bg-surface/70 border border-line">
                     <div className="flex flex-wrap items-center gap-3">
                       <div className="flex-1 min-w-[200px]">
-                        <p className="text-sm font-medium text-slate-100">
+                        <p className="text-sm font-medium text-foreground">
                           {u.name || u.email}
                           {u.is_superadmin && (
                             <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
@@ -1623,7 +1623,7 @@ export function VartalekhManagementView({ token }: Props) {
                             </span>
                           )}
                         </p>
-                        <p className="text-[11px] text-slate-400 mt-0.5">
+                        <p className="text-[11px] text-muted mt-0.5">
                           {u.email}
                           {u.username ? ` · @${u.username}` : ''} · {u.is_verified ? 'Verified' : 'Unverified'} · {fmtDate(u.created_at)}
                         </p>
@@ -1646,7 +1646,7 @@ export function VartalekhManagementView({ token }: Props) {
                       </button>
                     </div>
                     {editing && (
-                      <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-slate-800 pt-3">
+                      <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-line pt-3">
                         <div>
                           <p className={labelCls}>Name</p>
                           <input className={inputCls} value={userForm.name} onChange={(e) => setUserForm({ ...userForm, name: e.target.value })} />
@@ -1662,7 +1662,7 @@ export function VartalekhManagementView({ token }: Props) {
                         <button onClick={() => void handleSaveUser(u.id)} disabled={busy} className={primaryBtnCls}>
                           {savingUserId === u.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} सहेजें
                         </button>
-                        <span className="text-[11px] text-slate-500">केवल बदले हुए fields भेजे जाते हैं।</span>
+                        <span className="text-[11px] text-muted">केवल बदले हुए fields भेजे जाते हैं।</span>
                       </div>
                     )}
                   </div>
@@ -1698,14 +1698,14 @@ export function VartalekhManagementView({ token }: Props) {
                   className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition ${
                     active
                       ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                      : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                      : 'bg-surface text-muted border-line hover:text-foreground'
                   }`}
                 >
                   {s === 'ALL' ? 'सभी' : s} <span className="opacity-80">({count})</span>
                 </button>
               );
             })}
-            <span className="text-[11px] text-slate-500">{artistFiltered.length} आवेदन दिख रहे हैं</span>
+            <span className="text-[11px] text-muted">{artistFiltered.length} आवेदन दिख रहे हैं</span>
           </div>
           <div className="space-y-2">
             {sectionLoading.artists && artists.length === 0 ? (
@@ -1715,13 +1715,13 @@ export function VartalekhManagementView({ token }: Props) {
                 const statusLower = String(a.status || '').toLowerCase();
                 const busy = busyArtistId === a.id;
                 return (
-                  <div key={a.id} className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+                  <div key={a.id} className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-surface/70 border border-line">
                     <div className="flex-1 min-w-[200px]">
-                      <p className="text-sm font-medium text-slate-100">{a.name || a.email || a.user_id}</p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
+                      <p className="text-sm font-medium text-foreground">{a.name || a.email || a.user_id}</p>
+                      <p className="text-[11px] text-muted mt-0.5">
                         {a.email || ''}
                         {a.username ? ` · @${a.username}` : ''} · {fmtDate(a.created_at)} · स्थिति:{' '}
-                        <b className={statusLower === 'pending' ? 'text-amber-300' : statusLower === 'approved' ? 'text-emerald-300' : 'text-slate-200'}>
+                        <b className={statusLower === 'pending' ? 'text-amber-300' : statusLower === 'approved' ? 'text-emerald-300' : 'text-foreground'}>
                           {a.status}
                         </b>
                       </p>
@@ -1786,7 +1786,7 @@ export function VartalekhManagementView({ token }: Props) {
                       src={previewUrl(settingsForm.site_logo)}
                       alt="site logo preview"
                       loading="lazy"
-                      className="mt-2 h-10 rounded-lg border border-slate-800 bg-slate-900 object-contain p-1"
+                      className="mt-2 h-10 rounded-lg border border-line bg-surface object-contain p-1"
                       onError={(e) => {
                         e.currentTarget.style.display = 'none';
                       }}
@@ -1802,13 +1802,13 @@ export function VartalekhManagementView({ token }: Props) {
                 <button
                   onClick={() => void handleSaveSettings()}
                   disabled={savingSettings}
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-500 text-background hover:bg-amber-400 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {savingSettings && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                   Settings सहेजें
                 </button>
                 {settings?.updated_at ? (
-                  <p className="text-[11px] text-slate-500">अंतिम update: {fmtDate(String(settings.updated_at))}</p>
+                  <p className="text-[11px] text-muted">अंतिम update: {fmtDate(String(settings.updated_at))}</p>
                 ) : null}
               </div>
             </>
@@ -1846,7 +1846,7 @@ export function VartalekhManagementView({ token }: Props) {
             >
               {creatingNav ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Item जोड़ें
             </button>
-            <span className="text-[11px] text-slate-500">{navigation.length} items</span>
+            <span className="text-[11px] text-muted">{navigation.length} items</span>
           </div>
           <div className="mt-4 space-y-2">
             {sectionLoading.navigation && navigation.length === 0 ? (
@@ -1856,7 +1856,7 @@ export function VartalekhManagementView({ token }: Props) {
                 const editing = editingNavId === n.id;
                 const busy = savingNavId === n.id || deletingNavId === n.id;
                 return (
-                  <div key={n.id} className="p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+                  <div key={n.id} className="p-3 rounded-xl bg-surface/70 border border-line">
                     {editing ? (
                       <div className="flex flex-wrap items-end gap-2">
                         <div>
@@ -1888,13 +1888,13 @@ export function VartalekhManagementView({ token }: Props) {
                     ) : (
                       <div className="flex items-center gap-3">
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-slate-100">
+                          <p className="text-sm font-medium text-foreground">
                             {n.label}{' '}
-                            <span className="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">
+                            <span className="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-line text-text-soft border border-line-strong">
                               {n.location}
                             </span>
                           </p>
-                          <p className="text-[11px] text-slate-400">
+                          <p className="text-[11px] text-muted">
                             {n.url} · priority {n.priority}
                           </p>
                         </div>
@@ -1935,7 +1935,7 @@ export function VartalekhManagementView({ token }: Props) {
                       ? lv === 'error'
                         ? 'bg-red-500/20 text-red-300 border-red-500/40'
                         : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                      : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                      : 'bg-surface text-muted border-line hover:text-foreground'
                   }`}
                 >
                   {lv === 'ALL' ? 'सभी levels' : lv} <span className="opacity-80">({count})</span>
@@ -1948,7 +1948,7 @@ export function VartalekhManagementView({ token }: Props) {
               value={logQuery}
               onChange={(e) => setLogQuery(e.target.value)}
             />
-            <span className="text-[11px] text-slate-500">
+            <span className="text-[11px] text-muted">
               {sectionLoading.logs ? 'लोड हो रहा है…' : `${filteredLogs.length} / ${logs.length} logs (ताज़ा 100 में से)`}
             </span>
           </div>
@@ -1957,19 +1957,19 @@ export function VartalekhManagementView({ token }: Props) {
               <SkeletonRows rows={4} />
             ) : (
               filteredLogs.map((l) => (
-                <div key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 rounded-lg bg-slate-900/70 border border-slate-800/70 text-[11px]">
+                <div key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 rounded-lg bg-surface/70 border border-line/70 text-[11px]">
                   <span
                     className={`px-1.5 py-0.5 rounded font-mono font-bold ${
                       (l.level || '').toLowerCase() === 'error'
                         ? 'bg-red-500/15 text-red-300 border border-red-500/30'
-                        : 'text-slate-400 font-mono'
+                        : 'text-muted font-mono'
                     }`}
                   >
                     {l.level}
                   </span>
-                  <span className="text-slate-500 font-mono">{l.context}</span>
-                  <span className="text-slate-200 flex-1 min-w-[200px]">{l.message}</span>
-                  <span className="text-slate-500">{fmtDateTime(l.created_at)}</span>
+                  <span className="text-muted font-mono">{l.context}</span>
+                  <span className="text-foreground flex-1 min-w-[200px]">{l.message}</span>
+                  <span className="text-muted">{fmtDateTime(l.created_at)}</span>
                 </div>
               ))
             )}
@@ -2000,11 +2000,11 @@ export function VartalekhManagementView({ token }: Props) {
             if (e.target === e.currentTarget) closeEditPost();
           }}
         >
-          <div className="w-full max-w-[520px] h-full overflow-y-auto bg-surface border-l border-slate-800 shadow-xl p-6 space-y-4">
+          <div className="w-full max-w-[520px] h-full overflow-y-auto bg-surface border-l border-line shadow-xl p-6 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-bold text-slate-100">लेख संपादित करें</h3>
-                <p className="text-[11px] text-slate-400 mt-1">
+                <h3 className="text-base font-bold text-foreground">लेख संपादित करें</h3>
+                <p className="text-[11px] text-muted mt-1">
                   /{editingPost.slug} · {editingPost.author_name || '—'}
                 </p>
               </div>
@@ -2014,7 +2014,7 @@ export function VartalekhManagementView({ token }: Props) {
             </div>
 
             {editLoading && (
-              <p className="flex items-center gap-2 text-xs text-slate-400">
+              <p className="flex items-center gap-2 text-xs text-muted">
                 <RefreshCw className="w-3.5 h-3.5 animate-spin" /> लेख विवरण लोड हो रहा है…
               </p>
             )}
@@ -2048,7 +2048,7 @@ export function VartalekhManagementView({ token }: Props) {
                 onChange={(e) => setEditForm({ ...editForm, excerpt: e.target.value })}
                 placeholder="लेख का छोटा सारांश…"
               />
-              <p className="text-[10px] text-slate-500 mt-1">खाली छोड़ने पर सहेजने से excerpt साफ़ हो जाएगा।</p>
+              <p className="text-[10px] text-muted mt-1">खाली छोड़ने पर सहेजने से excerpt साफ़ हो जाएगा।</p>
             </div>
             <div>
               <p className={labelCls}>Cover Image URL</p>
@@ -2066,15 +2066,15 @@ export function VartalekhManagementView({ token }: Props) {
                   src={previewUrl(editForm.cover_image_url)}
                   alt="cover preview"
                   loading="lazy"
-                  className="mt-2 w-full aspect-video rounded-xl border border-slate-800 bg-slate-900 object-cover"
+                  className="mt-2 w-full aspect-video rounded-xl border border-line bg-surface object-cover"
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
                   }}
                 />
               )}
             </div>
-            <p className="text-[11px] text-slate-500 leading-relaxed">
-              Slug इस form से नहीं बदलता — उसके लिए सूची में <b className="text-slate-300">Slug ठीक करें</b> का उपयोग करें।
+            <p className="text-[11px] text-muted leading-relaxed">
+              Slug इस form से नहीं बदलता — उसके लिए सूची में <b className="text-text-soft">Slug ठीक करें</b> का उपयोग करें।
               Status व content अपरिवर्तित रहते हैं।
             </p>
 
@@ -2082,7 +2082,7 @@ export function VartalekhManagementView({ token }: Props) {
               <button
                 onClick={() => void handleSavePostEdit()}
                 disabled={editSaving || editLoading || !editForm.title.trim()}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-500 text-background hover:bg-amber-400 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {editSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                 सहेजें
