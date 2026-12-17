@@ -491,6 +491,23 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-astrology-position-aliases.ts
 
+      # Pure engine suites (no server/db): these cover the calculation core
+      # itself, so a regression in an engine fails CI instead of only a dev box.
+      - name: Execute Astrology Engines Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-engines.ts
+
+      - name: Execute Astrology Sidereal Frame Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-sidereal-frame.ts
+
+      - name: Execute Astrology Calculation Fixes Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-calc-fixes.ts
+
       - name: Execute Configurable Session Expiry & Slide Suite
         env:
           USE_REAL_DB: 'true'
