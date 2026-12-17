@@ -64,9 +64,9 @@ export default function FreeKundliPage() {
             ['विम्शोत्तरी दशा', 'जन्म से क्रमशः महादशा-अंतर्दशा काल-तालिका और वर्तमान दशा।'],
             ['सहेजें व साझा करें', 'अपने खाते में कुंडली सहेजें और आवश्यकता पर पुनः देखें।'],
           ].map(([title, body]) => (
-            <div key={title} className="rounded-xl border border-slate-800 bg-slate-900/40 p-4">
+            <div key={title} className="rounded-xl border border-line bg-surface/40 p-4">
               <h3 className="text-sm font-bold text-amber-300">{title}</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-300">{body}</p>
+              <p className="mt-1.5 text-xs leading-relaxed text-text-soft">{body}</p>
             </div>
           ))}
         </div>
@@ -76,12 +76,12 @@ export default function FreeKundliPage() {
         <h2 className="text-xl font-bold text-white sm:text-2xl">तीन चरणों में जन्मपत्रिका</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {STEPS.map((step, index) => (
-            <div key={step.title} className="rounded-xl border border-slate-800 bg-slate-950/50 p-5">
+            <div key={step.title} className="rounded-xl border border-line bg-background/50 p-5">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-amber-500/15 text-sm font-bold text-amber-300">
                 {index + 1}
               </span>
               <h3 className="mt-3 text-sm font-bold text-white">{step.title}</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{step.body}</p>
+              <p className="mt-1.5 text-xs leading-relaxed text-muted">{step.body}</p>
             </div>
           ))}
         </div>
@@ -89,7 +89,7 @@ export default function FreeKundliPage() {
 
       <section className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-6 text-center">
         <h2 className="text-lg font-bold text-white">कुंडली पढ़ना सीखें या विशेषज्ञ से पूछें</h2>
-        <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-300">
+        <p className="mx-auto mt-2 max-w-2xl text-sm text-text-soft">
           अपनी कुंडली की गहरी व्याख्या चाहिए? हमारे सत्यापित ज्योतिषी विवाह, करियर, स्वास्थ्य या मुहूर्त —
           किसी भी विषय पर व्यक्तिगत सत्र देते हैं।
         </p>
@@ -102,7 +102,7 @@ export default function FreeKundliPage() {
           </Link>
           <Link
             href="/tools/matchmaking"
-            className="rounded-xl border border-slate-700 px-5 py-2 text-sm font-semibold text-slate-200 hover:border-amber-500"
+            className="rounded-xl border border-line-strong px-5 py-2 text-sm font-semibold text-foreground hover:border-amber-500"
           >
             कुंडली मिलान करें
           </Link>

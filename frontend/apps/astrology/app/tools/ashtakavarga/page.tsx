@@ -44,7 +44,7 @@ export default function AshtakavargaToolPage() {
       title="अष्टकवर्ग एवं सर्वाष्टकवर्ग"
       subtitle="12 राशियों के लिए सर्वाष्टकवर्ग बिंदु (SAV) एवं सूर्य से शनि तक भिन्नाष्टकवर्ग (BAV) तालिका।"
     >
-      <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+      <div className="mb-6 rounded-xl border border-line bg-surface/40 p-5">
         <BirthDetailsForm onSubmit={run} loading={loading} />
         {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
       </div>
@@ -52,10 +52,10 @@ export default function AshtakavargaToolPage() {
       {data && (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm">
-            <span className="text-slate-200">
+            <span className="text-foreground">
               <strong className="text-amber-300">लग्न:</strong> {data.lagna}
             </span>
-            <span className="text-xs text-slate-300">
+            <span className="text-xs text-text-soft">
               कुल सर्वाष्टकवर्ग बिंदु: <strong className="text-amber-300">{totalBindu}</strong>
             </span>
           </div>
@@ -73,33 +73,33 @@ export default function AshtakavargaToolPage() {
                 return (
                   <div key={rashi} className={`rounded-xl border p-4 ${badgeCls}`}>
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-slate-200">{rashi}</span>
+                      <span className="text-xs font-medium text-foreground">{rashi}</span>
                       <span className="text-xl font-bold">{info.points}</span>
                     </div>
-                    <p className="mt-1.5 text-[11px] text-slate-300">{info.interpretation}</p>
+                    <p className="mt-1.5 text-[11px] text-text-soft">{info.interpretation}</p>
                   </div>
                 );
               })}
             </div>
           </section>
 
-          <section className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/40 p-4">
+          <section className="overflow-x-auto rounded-xl border border-line bg-surface/40 p-4">
             <h2 className="mb-3 text-base font-semibold text-white">भिन्नाष्टकवर्ग सारणी (Bhinnashtakavarga)</h2>
             <table className="w-full min-w-[700px] text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-800 text-slate-400">
+                <tr className="border-b border-line text-muted">
                   <th className="py-2 pr-3">ग्रह</th>
                   {rashiEntries.map(([r]) => (
                     <th key={r} className="px-2 py-2 text-center">{r.split(' ')[0]}</th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
+              <tbody className="divide-y divide-line/60">
                 {planetRows.map(([planet, scores]) => (
                   <tr key={planet}>
                     <td className="py-2 pr-3 font-semibold text-amber-300">{planet}</td>
                     {rashiEntries.map(([r]) => (
-                      <td key={r} className="px-2 py-2 text-center text-slate-200">{scores[r] ?? 0}</td>
+                      <td key={r} className="px-2 py-2 text-center text-foreground">{scores[r] ?? 0}</td>
                     ))}
                   </tr>
                 ))}

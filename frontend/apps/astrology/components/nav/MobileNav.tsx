@@ -133,7 +133,7 @@ export default function MobileNav({ open, onClose }: { open: boolean; onClose: (
             <Link
               href={loginHref}
               onClick={onClose}
-              className="inline-flex items-center gap-1.5 text-slate-300 hover:text-foreground"
+              className="inline-flex items-center gap-1.5 text-text-soft hover:text-foreground"
             >
               <User className="h-3.5 w-3.5 text-accent" aria-hidden="true" /> लॉगिन करें
             </Link>
@@ -155,7 +155,7 @@ export default function MobileNav({ open, onClose }: { open: boolean; onClose: (
                 'rounded-lg px-3 py-1.5 text-xs font-medium transition',
                 isActive(link.href)
                   ? 'bg-accent/15 text-accent'
-                  : 'text-slate-300 hover:bg-surface-2 hover:text-foreground'
+                  : 'text-text-soft hover:bg-surface-2 hover:text-foreground'
               )}
             >
               {link.label}
@@ -178,7 +178,7 @@ export default function MobileNav({ open, onClose }: { open: boolean; onClose: (
                     'flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] transition',
                     isActive(tool.href)
                       ? 'bg-accent/15 text-accent'
-                      : 'text-slate-300 hover:bg-surface-2 hover:text-foreground'
+                      : 'text-text-soft hover:bg-surface-2 hover:text-foreground'
                   )}
                 >
                   <tool.icon className="h-3 w-3 shrink-0" aria-hidden="true" />

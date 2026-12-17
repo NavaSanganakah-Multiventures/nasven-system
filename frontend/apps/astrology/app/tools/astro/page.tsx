@@ -10,8 +10,8 @@ import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import ToolShell from '@/components/ToolShell';
 import QueryBirthForm from '@/components/QueryBirthForm';
-const KundliSvg = dynamic(() => import('@/components/KundliSvg'), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-xl bg-slate-900/40" /> });
-const ShadbalaVisualizer = dynamic(() => import('@/components/ShadbalaVisualizer'), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-xl bg-slate-900/40" /> });
+const KundliSvg = dynamic(() => import('@/components/KundliSvg'), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-xl bg-surface/40" /> });
+const ShadbalaVisualizer = dynamic(() => import('@/components/ShadbalaVisualizer'), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-xl bg-surface/40" /> });
 import { calcAstro, calcShadbala, calcBhavachalit } from '@/lib/tools';
 import type { AstroResult, BirthInput } from '@/lib/types';
 import { Orbit, Award, Compass, Table } from 'lucide-react';
@@ -68,7 +68,7 @@ export default function AstroToolPage() {
       title="संपूर्ण जन्मपत्रिका एवं ग्रह स्पष्ट"
       subtitle="लग्न व षोडशवर्ग चक्र, ग्रह स्पष्ट भोगांश, 6-बल षड्बल विश्लेषण एवं भाव चलित सन्धियां।"
     >
-      <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+      <div className="mb-6 rounded-xl border border-line bg-surface/40 p-5">
         <QueryBirthForm onSubmit={run} loading={loading} />
         {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
       </div>
@@ -76,7 +76,7 @@ export default function AstroToolPage() {
       {result && input && (
         <div className="space-y-6">
           {/* Workstation Tab Switcher */}
-          <div className="flex flex-wrap gap-2 border-b border-slate-800 pb-2">
+          <div className="flex flex-wrap gap-2 border-b border-line pb-2">
             {[
               { id: 'chart', label: '🕉️ लग्न चक्र (SVG)', icon: Orbit },
               { id: 'planets', label: 'ग्रह स्पष्ट (Planets)', icon: Table },
@@ -90,7 +90,7 @@ export default function AstroToolPage() {
                 className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
                   activeTab === tab.id
                     ? 'bg-amber-500 text-accent-contrast'
-                    : 'bg-slate-900/60 text-slate-300 hover:bg-slate-800 hover:text-white'
+                    : 'bg-surface/60 text-text-soft hover:bg-line hover:text-white'
                 }`}
               >
                 <tab.icon className="h-3.5 w-3.5" />
@@ -104,10 +104,10 @@ export default function AstroToolPage() {
 
           {/* Tab 2: Planetary Positions Table */}
           {activeTab === 'planets' && (
-            <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/40">
+            <div className="overflow-x-auto rounded-xl border border-line bg-surface/40">
               <table className="w-full min-w-[720px] text-left text-sm">
                 <thead>
-                  <tr className="border-b border-slate-800 text-xs uppercase text-slate-400">
+                  <tr className="border-b border-line text-xs uppercase text-muted">
                     <th className="px-4 py-3">ग्रह</th>
                     <th className="px-4 py-3">राशि</th>
                     <th className="px-4 py-3">नक्षत्र</th>
@@ -120,16 +120,16 @@ export default function AstroToolPage() {
                     const p = result.planets[key];
                     if (!p) return null;
                     return (
-                      <tr key={key} className="border-b border-slate-800/60 hover:bg-white/[0.03]">
+                      <tr key={key} className="border-b border-line/60 hover:bg-white/[0.03]">
                         <td className="px-4 py-2.5 font-medium text-white">{p.name}</td>
                         <td className="px-4 py-2.5 text-amber-300">
-                          {p.rashiName} <span className="text-slate-500">({p.rashi})</span>
+                          {p.rashiName} <span className="text-muted">({p.rashi})</span>
                         </td>
-                        <td className="px-4 py-2.5 text-slate-300">
-                          {p.nakshatraName} <span className="text-slate-500">— {p.nakshatra_swami}</span>
+                        <td className="px-4 py-2.5 text-text-soft">
+                          {p.nakshatraName} <span className="text-muted">— {p.nakshatra_swami}</span>
                         </td>
-                        <td className="px-4 py-2.5 text-slate-300">{p.bhav}</td>
-                        <td className="px-4 py-2.5 font-mono text-xs text-slate-300">
+                        <td className="px-4 py-2.5 text-text-soft">{p.bhav}</td>
+                        <td className="px-4 py-2.5 font-mono text-xs text-text-soft">
                           {p.nirayana?.toFixed(2)}°
                         </td>
                       </tr>
@@ -137,7 +137,7 @@ export default function AstroToolPage() {
                   })}
                 </tbody>
               </table>
-              <p className="px-4 py-2 text-xs text-slate-500">
+              <p className="px-4 py-2 text-xs text-muted">
                 अयनांश: {result.ayanamsa?.name} ({result.ayanamsa?.value?.toFixed(4)}°) • जूलियन दिवस: {result.julianDay?.toFixed(2)}
               </p>
             </div>
@@ -150,11 +150,11 @@ export default function AstroToolPage() {
 
           {/* Tab 4: Bhava Chalit */}
           {activeTab === 'bhava' && bhavaData && (
-            <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/40 p-4">
+            <div className="overflow-x-auto rounded-xl border border-line bg-surface/40 p-4">
               <h3 className="mb-3 text-sm font-semibold text-white">श्रीपति / प्लेसिडस भाव चलित सन्धियां</h3>
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-800 text-slate-400">
+                  <tr className="border-b border-line text-muted">
                     <th className="py-2 px-3">भाव</th>
                     <th className="py-2 px-3">भाव मध्य (Cusp)</th>
                     <th className="py-2 px-3">स्थित ग्रह</th>
@@ -162,10 +162,10 @@ export default function AstroToolPage() {
                 </thead>
                 <tbody>
                   {bhavaData.map((b: any) => (
-                    <tr key={b.house} className="border-b border-slate-800/40">
+                    <tr key={b.house} className="border-b border-line/40">
                       <td className="py-2.5 px-3 font-medium text-amber-300">भाव {b.house}</td>
-                      <td className="py-2.5 px-3 font-mono text-slate-300">{b.cusp?.toFixed(2)}°</td>
-                      <td className="py-2.5 px-3 text-slate-300">
+                      <td className="py-2.5 px-3 font-mono text-text-soft">{b.cusp?.toFixed(2)}°</td>
+                      <td className="py-2.5 px-3 text-text-soft">
                         {b.planets?.length > 0
                           ? b.planets.map((pl: any) => `${pl.name} (${pl.degree?.toFixed(1) ?? '—'}°)`).join(', ')
                           : '—'}

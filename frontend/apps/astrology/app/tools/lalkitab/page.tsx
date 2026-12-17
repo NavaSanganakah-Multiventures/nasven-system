@@ -41,7 +41,7 @@ export default function LalKitabToolPage() {
       title="लाल किताब चक्र एवं भाव स्थिति"
       subtitle="कालपुरुष सिद्धांत (प्रथम भाव मेष राशि) के आधार पर लाल किताब कुंडली में नवग्रहों की भाव स्थिति।"
     >
-      <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+      <div className="mb-6 rounded-xl border border-line bg-surface/40 p-5">
         <BirthDetailsForm onSubmit={run} loading={loading} />
         {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
       </div>
@@ -52,10 +52,10 @@ export default function LalKitabToolPage() {
             {houses.map((h) => {
               const inHouse = planetEntries.filter(([, p]) => p.house === h);
               return (
-                <div key={h} className="rounded-xl border border-slate-800 bg-slate-900/50 p-4">
+                <div key={h} className="rounded-xl border border-line bg-surface/50 p-4">
                   <p className="text-xs font-semibold text-amber-300">भाव {h}</p>
                   {inHouse.length === 0 ? (
-                    <p className="mt-2 text-xs text-slate-500">रिक्त भाव</p>
+                    <p className="mt-2 text-xs text-muted">रिक्त भाव</p>
                   ) : (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {inHouse.map(([k, p]) => (
@@ -73,21 +73,21 @@ export default function LalKitabToolPage() {
             })}
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/40 p-4">
+          <div className="overflow-x-auto rounded-xl border border-line bg-surface/40 p-4">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-800 text-slate-400">
+                <tr className="border-b border-line text-muted">
                   <th className="py-2 pr-4">ग्रह</th>
                   <th className="py-2 pr-4">लाल किताब भाव</th>
                   <th className="py-2">कालपुरुष राशि अंक</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
+              <tbody className="divide-y divide-line/60">
                 {planetEntries.map(([k, p]) => (
                   <tr key={k}>
                     <td className="py-2 pr-4 font-semibold text-white">{p.name}</td>
                     <td className="py-2 pr-4 text-amber-300">भाव {p.house}</td>
-                    <td className="py-2 text-slate-300">राशि {p.rashi ?? p.house}</td>
+                    <td className="py-2 text-text-soft">राशि {p.rashi ?? p.house}</td>
                   </tr>
                 ))}
               </tbody>

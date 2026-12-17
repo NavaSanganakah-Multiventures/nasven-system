@@ -89,14 +89,14 @@ export default function PlansSection() {
                   <div className="space-y-1 text-xs text-muted">
                     <p>
                       डैशबोर्ड गणनाएँ:{' '}
-                      <strong className="text-slate-300">
+                      <strong className="text-text-soft">
                         {plan.dashboard_limit.toLocaleString('hi-IN')}
                       </strong>
                       /माह
                     </p>
                     <p>
                       API कॉल्स:{' '}
-                      <strong className="text-slate-300">
+                      <strong className="text-text-soft">
                         {plan.api_limit.toLocaleString('hi-IN')}
                       </strong>
                       /माह

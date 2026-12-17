@@ -45,7 +45,7 @@ export default function SeoFaqSection() {
       />
       <div className="text-center space-y-2">
         <h2 className="text-2xl sm:text-3xl font-bold text-white">अक्सर पूछे जाने वाले प्रश्न (FAQ)</h2>
-        <p className="text-xs sm:text-sm text-slate-400">
+        <p className="text-xs sm:text-sm text-muted">
           वैदिक ज्योतिष गणना, कुंडली मिलान और परामर्श से जुड़े प्रमुख प्रश्नों के उत्तर।
         </p>
       </div>
@@ -62,7 +62,7 @@ export default function SeoFaqSection() {
               {item.q}
             </h3>
             <div itemScope itemProp="acceptedAnswer" itemType="https://schema.org/Answer">
-              <p itemProp="text" className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              <p itemProp="text" className="text-xs sm:text-sm text-text-soft leading-relaxed">
                 {item.a}
               </p>
             </div>

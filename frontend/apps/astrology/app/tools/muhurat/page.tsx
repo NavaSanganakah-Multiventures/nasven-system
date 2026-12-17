@@ -19,7 +19,7 @@ export default function MuhuratToolPage() {
   const [error, setError] = useState('');
 
   const inputCls =
-    'w-full rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-amber-500';
+    'w-full rounded-lg border border-line-strong bg-surface/60 px-3 py-2 text-sm text-foreground outline-none focus:border-amber-500';
 
   const run = async () => {
     setLoading(true);
@@ -48,29 +48,29 @@ export default function MuhuratToolPage() {
       title="विवाह मुहूर्त"
       subtitle="वर-वधु की राशि और दिनांक सीमा — खरमास, भद्रा, अस्त, तिथि/नक्षत्र शुद्धि और शुभ लग्न के साथ।"
     >
-      <div className="mb-6 grid grid-cols-2 gap-3 rounded-xl border border-slate-800 bg-slate-900/40 p-5 md:grid-cols-6">
+      <div className="mb-6 grid grid-cols-2 gap-3 rounded-xl border border-line bg-surface/40 p-5 md:grid-cols-6">
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">वर राशि (1-12)</span>
+          <span className="mb-1 block text-xs text-muted">वर राशि (1-12)</span>
           <input aria-label="वर राशि (1-12)" type="number" min={1} max={12} className={inputCls} value={boyRashi} onChange={(e) => setBoyRashi(Number(e.target.value))} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">वधु राशि (1-12)</span>
+          <span className="mb-1 block text-xs text-muted">वधु राशि (1-12)</span>
           <input aria-label="वधु राशि (1-12)" type="number" min={1} max={12} className={inputCls} value={girlRashi} onChange={(e) => setGirlRashi(Number(e.target.value))} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">प्रारंभ</span>
+          <span className="mb-1 block text-xs text-muted">प्रारंभ</span>
           <input aria-label="प्रारंभ" type="date" className={inputCls} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">समाप्ति</span>
+          <span className="mb-1 block text-xs text-muted">समाप्ति</span>
           <input aria-label="समाप्ति" type="date" className={inputCls} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">अक्षांश</span>
+          <span className="mb-1 block text-xs text-muted">अक्षांश</span>
           <input aria-label="अक्षांश" type="number" step="any" className={inputCls} value={latitude} onChange={(e) => setLatitude(Number(e.target.value))} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">देशांतर</span>
+          <span className="mb-1 block text-xs text-muted">देशांतर</span>
           <input aria-label="देशांतर" type="number" step="any" className={inputCls} value={longitude} onChange={(e) => setLongitude(Number(e.target.value))} />
         </label>
       </div>
@@ -100,11 +100,11 @@ export default function MuhuratToolPage() {
                 {d.color === 'Green' ? 'शुभ' : d.color === 'Yellow' ? 'मध्यम' : 'वर्जित'}
               </span>
             </div>
-            <p className="text-xs text-slate-300">
+            <p className="text-xs text-text-soft">
               {d.tithi} • {d.nakshatra} • अंक {d.score}/100
             </p>
             {d.reasons?.length > 0 && (
-              <p className="mt-2 text-[11px] leading-relaxed text-slate-400">{d.reasons.slice(0, 3).join(' • ')}</p>
+              <p className="mt-2 text-[11px] leading-relaxed text-muted">{d.reasons.slice(0, 3).join(' • ')}</p>
             )}
             {d.shubhLagnas?.length > 0 && (
               <p className="mt-2 text-[11px] text-emerald-300">

@@ -39,24 +39,24 @@ export default function BnnToolPage() {
   };
 
   const inputCls =
-    'w-full rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-amber-500';
+    'w-full rounded-lg border border-line-strong bg-surface/60 px-3 py-2 text-sm text-foreground outline-none focus:border-amber-500';
 
   return (
     <ToolShell
       title="भृगु नंदी नाड़ी (BNN) विश्लेषण"
       subtitle="बिना लग्न समय के केवल जन्म-तिथि से ग्रह-योग, गुरु वर्ष-प्रगति (Jupiter Progression) एवं करियर-विवाह कारक अध्ययन।"
     >
-      <form action="#" onSubmit={onSubmit} className="mb-6 grid grid-cols-1 gap-4 rounded-xl border border-slate-800 bg-slate-900/40 p-5 md:grid-cols-4">
+      <form action="#" onSubmit={onSubmit} className="mb-6 grid grid-cols-1 gap-4 rounded-xl border border-line bg-surface/40 p-5 md:grid-cols-4">
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">जन्म तिथि</span>
+          <span className="mb-1 block text-xs text-muted">जन्म तिथि</span>
           <input aria-label="जन्म तिथि" type="date" className={inputCls} value={dateString} onChange={(e) => setDateString(e.target.value)} required />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">लक्षित आयु (वर्ष)</span>
+          <span className="mb-1 block text-xs text-muted">लक्षित आयु (वर्ष)</span>
           <input aria-label="लक्षित आयु (वर्ष)" type="number" min={1} max={120} className={inputCls} value={targetAge} onChange={(e) => setTargetAge(Number(e.target.value))} required />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">जातक वर्ग</span>
+          <span className="mb-1 block text-xs text-muted">जातक वर्ग</span>
           <select aria-label="जातक वर्ग" className={inputCls} value={gender} onChange={(e) => setGender(e.target.value as 'male' | 'female')}>
             <option value="male">पुरुष (Male — कर्म कारक शनि)</option>
             <option value="female">स्त्री (Female — विवाह कारक गुरु)</option>
@@ -76,12 +76,12 @@ export default function BnnToolPage() {
 
       <div className="space-y-6">
         {yogasRes?.planetaryPositions && (
-          <section className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+          <section className="rounded-xl border border-line bg-surface/40 p-5">
             <h2 className="mb-3 text-base font-semibold text-amber-300">ग्रह राशि स्थिति (BNN बेस)</h2>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
               {Object.entries(yogasRes.planetaryPositions).map(([p, sign]) => (
-                <div key={p} className="rounded-lg border border-slate-800 bg-slate-950/60 p-2.5 text-xs">
-                  <span className="block text-slate-400">{p}</span>
+                <div key={p} className="rounded-lg border border-line bg-background/60 p-2.5 text-xs">
+                  <span className="block text-muted">{p}</span>
                   <span className="font-semibold text-white">{sign}</span>
                 </div>
               ))}
@@ -91,30 +91,30 @@ export default function BnnToolPage() {
 
         {lifeRes && (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
+            <div className="rounded-xl border border-line bg-surface/50 p-5">
               <h3 className="text-sm font-semibold text-amber-300">करियर व कर्म विचार ({lifeRes.career.karaka || 'शनि'})</h3>
-              <p className="mt-2 text-sm text-slate-200">{lifeRes.career.prediction}</p>
+              <p className="mt-2 text-sm text-foreground">{lifeRes.career.prediction}</p>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
+            <div className="rounded-xl border border-line bg-surface/50 p-5">
               <h3 className="text-sm font-semibold text-amber-300">विवाह व सहजीवन ({lifeRes.marriage.karaka || 'शुक्र/मंगल'})</h3>
-              <p className="mt-2 text-sm text-slate-200">{lifeRes.marriage.prediction}</p>
+              <p className="mt-2 text-sm text-foreground">{lifeRes.marriage.prediction}</p>
             </div>
           </div>
         )}
 
         {timingRes && (
-          <section className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
+          <section className="rounded-xl border border-line bg-surface/50 p-5">
             <h2 className="text-base font-semibold text-white">
               आयु {targetAge} वर्ष प्रगति — गुरु राशि: <span className="text-amber-300">{timingRes.progressedJupiterSign}</span>
             </h2>
-            <p className="mt-2 text-sm text-slate-200">{timingRes.prediction}</p>
+            <p className="mt-2 text-sm text-foreground">{timingRes.prediction}</p>
             {timingRes.impactingPlanets?.length > 0 && (
               <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {timingRes.impactingPlanets.map((row, idx) => (
-                  <div key={idx} className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs">
+                  <div key={idx} className="rounded-lg border border-line bg-background/60 p-3 text-xs">
                     <strong className="text-amber-300">{row.planet}</strong>
-                    {row.relationship && <span className="text-slate-400"> ({row.relationship})</span>}
-                    <p className="mt-1 text-slate-300">{row.effect}</p>
+                    {row.relationship && <span className="text-muted"> ({row.relationship})</span>}
+                    <p className="mt-1 text-text-soft">{row.effect}</p>
                   </div>
                 ))}
               </div>
@@ -123,17 +123,17 @@ export default function BnnToolPage() {
         )}
 
         {yogasRes?.bhriguYogas && yogasRes.bhriguYogas.length > 0 && (
-          <section className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+          <section className="rounded-xl border border-line bg-surface/40 p-5">
             <h2 className="mb-3 text-base font-semibold text-white">भृगु नंदी नाड़ी योग</h2>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {yogasRes.bhriguYogas.map((y, idx) => (
-                <div key={idx} className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+                <div key={idx} className="rounded-xl border border-line bg-background/60 p-4">
                   <div className="flex items-center justify-between text-xs">
                     <strong className="text-amber-300">{y.yogaName}</strong>
-                    <span className="text-slate-400">{y.planetsInvolved}</span>
+                    <span className="text-muted">{y.planetsInvolved}</span>
                   </div>
-                  <p className="mt-1 text-[11px] text-slate-500">{y.relationship}</p>
-                  <p className="mt-2 text-xs text-slate-300">{y.prediction}</p>
+                  <p className="mt-1 text-[11px] text-muted">{y.relationship}</p>
+                  <p className="mt-2 text-xs text-text-soft">{y.prediction}</p>
                 </div>
               ))}
             </div>

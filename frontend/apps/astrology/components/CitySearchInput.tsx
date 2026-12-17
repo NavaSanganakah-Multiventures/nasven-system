@@ -42,12 +42,12 @@ export default function CitySearchInput({ onSelect, selectedCityName }: CitySear
             setQuery(e.target.value);
             setIsOpen(true);
           }}
-          className="w-full rounded-lg border border-slate-700 bg-slate-900/80 py-2 pl-9 pr-3 text-xs text-slate-100 placeholder-slate-500 outline-none focus:border-amber-500"
+          className="w-full rounded-lg border border-line-strong bg-surface/80 py-2 pl-9 pr-3 text-xs text-foreground placeholder-slate-500 outline-none focus:border-amber-500"
         />
       </label>
 
       {isOpen && (
-        <div className="absolute z-50 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-700 bg-slate-900/95 p-1 shadow-2xl backdrop-blur">
+        <div className="absolute z-50 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-line-strong bg-surface/95 p-1 shadow-2xl backdrop-blur">
           {filtered.length > 0 ? (
             filtered.map((c) => (
               <button
@@ -58,16 +58,16 @@ export default function CitySearchInput({ onSelect, selectedCityName }: CitySear
                   setIsOpen(false);
                   onSelect(c);
                 }}
-                className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs text-slate-300 transition hover:bg-amber-500/15 hover:text-amber-300"
+                className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs text-text-soft transition hover:bg-amber-500/15 hover:text-amber-300"
               >
-                <span>{c.nameHindi} <span className="text-[10px] text-slate-500 font-mono">({c.name})</span></span>
-                <span className="text-[10px] text-slate-400 font-mono">
+                <span>{c.nameHindi} <span className="text-[10px] text-muted font-mono">({c.name})</span></span>
+                <span className="text-[10px] text-muted font-mono">
                   {c.lat.toFixed(2)}°, {c.lon.toFixed(2)}°
                 </span>
               </button>
             ))
           ) : (
-            <div className="px-3 py-2 text-center text-xs text-slate-500">
+            <div className="px-3 py-2 text-center text-xs text-muted">
               नगर नहीं मिला — कृपया नीचे अक्षांश/देशांतर सीधे दर्ज करें।
             </div>
           )}

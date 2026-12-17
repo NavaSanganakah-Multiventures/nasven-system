@@ -64,7 +64,7 @@ export default function BirthDetailsForm({
   });
 
   const inputCls =
-    'w-full rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-amber-500';
+    'w-full rounded-lg border border-line-strong bg-surface/60 px-3 py-2 text-sm text-foreground outline-none focus:border-amber-500';
 
   return (
     <form
@@ -77,7 +77,7 @@ export default function BirthDetailsForm({
     >
       {/* City search quick selector */}
       <div>
-        <span className="mb-1 block text-xs text-slate-400">
+        <span className="mb-1 block text-xs text-muted">
           जन्म स्थान (नगर चुनें या नीचे अक्षांश/देशांतर सीधे भरें):
         </span>
         <CitySearchInput onSelect={handleCitySelect} selectedCityName={selectedCity} />
@@ -85,7 +85,7 @@ export default function BirthDetailsForm({
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">जन्म वर्ष</span>
+          <span className="mb-1 block text-xs text-muted">जन्म वर्ष</span>
           <input
             type="number"
             className={inputCls}
@@ -96,7 +96,7 @@ export default function BirthDetailsForm({
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">माह (1-12)</span>
+          <span className="mb-1 block text-xs text-muted">माह (1-12)</span>
           <input
             type="number"
             min={1}
@@ -109,7 +109,7 @@ export default function BirthDetailsForm({
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">दिनांक</span>
+          <span className="mb-1 block text-xs text-muted">दिनांक</span>
           <input
             type="number"
             min={1}
@@ -122,7 +122,7 @@ export default function BirthDetailsForm({
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">समय क्षेत्र (IST=5.5)</span>
+          <span className="mb-1 block text-xs text-muted">समय क्षेत्र (IST=5.5)</span>
           <input
             type="number"
             step={0.5}
@@ -133,7 +133,7 @@ export default function BirthDetailsForm({
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">घंटा (24h)</span>
+          <span className="mb-1 block text-xs text-muted">घंटा (24h)</span>
           <input
             type="number"
             min={0}
@@ -145,7 +145,7 @@ export default function BirthDetailsForm({
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">मिनट</span>
+          <span className="mb-1 block text-xs text-muted">मिनट</span>
           <input
             type="number"
             min={0}
@@ -157,7 +157,7 @@ export default function BirthDetailsForm({
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">अक्षांश (Latitude)</span>
+          <span className="mb-1 block text-xs text-muted">अक्षांश (Latitude)</span>
           <input
             type="number"
             step="any"
@@ -169,7 +169,7 @@ export default function BirthDetailsForm({
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-slate-400">देशांतर (Longitude)</span>
+          <span className="mb-1 block text-xs text-muted">देशांतर (Longitude)</span>
           <input
             type="number"
             step="any"
@@ -183,7 +183,7 @@ export default function BirthDetailsForm({
       </div>
 
       {/* Advanced Calculation Settings: Ayanamsha & Geocentric/Topocentric Frame */}
-      <div className="rounded-lg border border-slate-800 bg-slate-900/40 p-3">
+      <div className="rounded-lg border border-line bg-surface/40 p-3">
         <button
           type="button"
           aria-expanded={showAdvancedSettings}
@@ -195,10 +195,10 @@ export default function BirthDetailsForm({
         </button>
 
         {showAdvancedSettings && (
-          <div className="mt-3 grid grid-cols-1 gap-3 pt-2 border-t border-slate-800 md:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-3 pt-2 border-t border-line md:grid-cols-2">
             <div>
               <label className="block">
-                <span className="mb-1 block text-xs text-slate-300 font-medium">अयनांश प्रणाली (Ayanamsha System):</span>
+                <span className="mb-1 block text-xs text-text-soft font-medium">अयनांश प्रणाली (Ayanamsha System):</span>
               <select
                 aria-label="अयनांश प्रणाली"
                 value={ayanamsa}
@@ -218,7 +218,7 @@ export default function BirthDetailsForm({
 
             <div>
               <label className="block">
-                <span className="mb-1 block text-xs text-slate-300 font-medium">गणना आधार / दृष्टि बिंदु (Observer Frame):</span>
+                <span className="mb-1 block text-xs text-text-soft font-medium">गणना आधार / दृष्टि बिंदु (Observer Frame):</span>
               <select
                 aria-label="गणना आधार / दृष्टि बिंदु"
                 value={observerType}

@@ -138,13 +138,13 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
   return (
     <main className="mx-auto max-w-lg px-4 py-14">
       <h1 className="sr-only">परामर्श भुगतान</h1>
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-7">
+      <div className="rounded-2xl border border-line bg-surface/40 p-7">
         <div className="flex items-center gap-2 text-xs text-emerald-300">
           <ShieldCheck className="h-4 w-4" /> सुरक्षित Razorpay भुगतान — astrology.nasven.com
         </div>
 
         {loading && (
-          <p className="mt-5 flex items-center gap-2 text-sm text-slate-300" role="status" aria-live="polite">
+          <p className="mt-5 flex items-center gap-2 text-sm text-text-soft" role="status" aria-live="polite">
             <Loader2 className="h-4 w-4 animate-spin" /> बुकिंग जाँची जा रही है…
           </p>
         )}
@@ -176,7 +176,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
                   value={phoneLast4}
                   onChange={(e) => setPhoneLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
                   placeholder="फ़ोन के अंतिम 4 अंक"
-                  className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500"
+                  className="flex-1 rounded-lg border border-line-strong bg-background px-3 py-2 text-sm text-white placeholder:text-muted"
                 />
                 <button
                   type="submit"
@@ -192,16 +192,16 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
         {appointment && (
           <>
             <h1 className="mt-4 text-xl font-bold text-white">परामर्श भुगतान</h1>
-            <div className="mt-4 space-y-1.5 text-sm text-slate-300">
+            <div className="mt-4 space-y-1.5 text-sm text-text-soft">
               <p>
-                <span className="text-slate-400">ज्योतिषी:</span>{' '}
+                <span className="text-muted">ज्योतिषी:</span>{' '}
                 {appointment.astrologer_name || appointment.astrologer_service_title || 'परामर्श'}
               </p>
               <p>
-                <span className="text-slate-400">समय:</span> {appointment.preferred_date} • {appointment.preferred_slot}
+                <span className="text-muted">समय:</span> {appointment.preferred_date} • {appointment.preferred_slot}
               </p>
               <p>
-                <span className="text-slate-400">यजमान:</span> {appointment.client_name} ({appointment.phone})
+                <span className="text-muted">यजमान:</span> {appointment.client_name} ({appointment.phone})
               </p>
               <p className="font-mono text-xs text-amber-300">Token: {appointment.token}</p>
             </div>
@@ -211,7 +211,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
                 <p className="flex items-center gap-2 text-sm font-semibold text-emerald-300">
                   <CheckCircle2 className="h-4 w-4" /> भुगतान सफल — बुकिंग confirm हो गई
                 </p>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-muted">
                   ज्योतिषी को सूचना भेज दी गई है। समय पर कॉल में जुड़ें।
                 </p>
                 <Link href={`${CONSULT_URL}/appointments`} className="mt-4 inline-flex items-center gap-1 rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-accent-contrast">
@@ -219,7 +219,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
                 </Link>
               </div>
             ) : fee <= 0 ? (
-              <p className="mt-6 rounded-xl border border-slate-700 bg-slate-950/50 p-4 text-sm text-slate-300">
+              <p className="mt-6 rounded-xl border border-line-strong bg-background/50 p-4 text-sm text-text-soft">
                 इस परामर्श के लिए कोई भुगतान आवश्यक नहीं है।
               </p>
             ) : (

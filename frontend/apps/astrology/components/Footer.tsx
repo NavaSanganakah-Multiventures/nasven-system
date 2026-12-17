@@ -51,7 +51,7 @@ export default function Footer() {
               शास्त्रीय वैदिक ज्योतिष, सूर्य-सिद्धांत एवं दृक्-गणित खगोलीय गणना का संप्रभु स्वदेशी मंच।
             </p>
             <div className="space-y-1 pt-1 text-[11px] text-muted">
-              <p className="font-semibold text-slate-300">
+              <p className="font-semibold text-text-soft">
                 NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED
               </p>
               <p>CIN: U62011MP2026OPC087708</p>

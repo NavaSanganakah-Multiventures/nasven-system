@@ -53,9 +53,9 @@ function CallbackInner() {
   if (error) {
     return (
       <main className="mx-auto max-w-md px-4 py-16">
-        <div className="rounded-xl border border-red-500/30 bg-slate-900/60 p-8 text-center">
+        <div className="rounded-xl border border-red-500/30 bg-surface/60 p-8 text-center">
           <h1 className="text-lg font-semibold text-red-300">OpenID लॉगिन पूर्ण नहीं हो सका</h1>
-          <p className="mt-2 text-sm text-slate-300">{error}</p>
+          <p className="mt-2 text-sm text-text-soft">{error}</p>
           <div className="mt-5 flex justify-center gap-3">
             <Link
               href="/login"
@@ -65,7 +65,7 @@ function CallbackInner() {
             </Link>
             <Link
               href="/"
-              className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:text-white"
+              className="rounded-lg border border-line-strong px-4 py-2 text-sm text-text-soft hover:text-white"
             >
               मुखपृष्ठ
             </Link>
@@ -77,8 +77,8 @@ function CallbackInner() {
 
   return (
     <main className="mx-auto max-w-md px-4 py-16">
-      <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-8 text-center">
-        <p className="text-sm text-slate-300">OpenID सत्र सत्यापित किया जा रहा है…</p>
+      <div className="rounded-xl border border-line bg-surface/40 p-8 text-center">
+        <p className="text-sm text-text-soft">OpenID सत्र सत्यापित किया जा रहा है…</p>
       </div>
     </main>
   );

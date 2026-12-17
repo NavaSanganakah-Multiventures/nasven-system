@@ -54,7 +54,7 @@ export default function ReviewForm({ appointmentId }: { appointmentId: string })
   }
 
   return (
-    <form action="#" onSubmit={onSubmit} className="space-y-2 rounded-lg border border-slate-700 bg-slate-950/60 p-3">
+    <form action="#" onSubmit={onSubmit} className="space-y-2 rounded-lg border border-line-strong bg-background/60 p-3">
       <div className="flex items-center gap-1" role="radiogroup" aria-label="रेटिंग चुनें">
         {[1, 2, 3, 4, 5].map((value) => {
           const active = value <= (hovered || rating);
@@ -70,20 +70,20 @@ export default function ReviewForm({ appointmentId }: { appointmentId: string })
             >
               <Star
                 className={`h-5 w-5 transition ${
-                  active ? 'fill-amber-400 text-amber-400' : 'text-slate-600 hover:text-amber-300'
+                  active ? 'fill-amber-400 text-amber-400' : 'text-muted hover:text-amber-300'
                 }`}
               />
             </button>
           );
         })}
-        <span className="ml-1 text-[11px] text-slate-400">अपना अनुभव रेट करें</span>
+        <span className="ml-1 text-[11px] text-muted">अपना अनुभव रेट करें</span>
       </div>
       <textarea
         value={comment}
         onChange={(e) => setComment(e.target.value)}
         maxLength={1000}
         placeholder="ज्योतिषी से आपके सत्र का अनुभव (वैकल्पिक)…"
-        className="min-h-16 w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-[11px] text-slate-100 outline-none focus:border-amber-500"
+        className="min-h-16 w-full rounded-lg border border-line-strong bg-background px-2.5 py-1.5 text-[11px] text-foreground outline-none focus:border-amber-500"
       />
       {error && <p className="text-[11px] text-red-400">{error}</p>}
       <button

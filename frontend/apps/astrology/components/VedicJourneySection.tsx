@@ -36,7 +36,7 @@ export default function VedicJourneySection() {
     <section id="how-it-works" className="space-y-6">
       <div className="text-center space-y-2">
         <h2 className="text-2xl sm:text-3xl font-bold text-white">कैसे उपयोग करें — 3 सरल चरण</h2>
-        <p className="text-xs sm:text-sm text-slate-400">
+        <p className="text-xs sm:text-sm text-muted">
           सटीक वैदिक खगोलीय गणना से लेकर व्यक्तिगत मार्गदर्शन तक सहज अनुभव।
         </p>
       </div>
@@ -53,7 +53,7 @@ export default function VedicJourneySection() {
                 </span>
               </div>
               <h3 className="text-base font-semibold text-white">{item.title}</h3>
-              <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">{item.desc}</p>
+              <p className="text-xs sm:text-sm text-muted leading-relaxed">{item.desc}</p>
             </div>
             <Link
               href={item.href}
