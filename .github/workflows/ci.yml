@@ -456,6 +456,13 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-astrology-kundli-validation.ts
 
+      # Gochar is also called from the deep-report pipeline, where a bad
+      # targetDate must fall back instead of producing NaN positions.
+      - name: Execute Astrology Gochar Target Date Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-gochar-target-date.ts
+
       - name: Execute Configurable Session Expiry & Slide Suite
         env:
           USE_REAL_DB: 'true'
