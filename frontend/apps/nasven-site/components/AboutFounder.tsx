@@ -43,7 +43,7 @@ export function AboutFounder() {
             </p>
             <p className="mt-4 text-sm text-muted">
               Reach the company through the contact section below, or write to{' '}
-              <a href="mailto:info@navasanganakah.com" className="text-cyan-300 hover:underline">info@navasanganakah.com</a>.
+              <a href="mailto:info@navasanganakah.com" className="text-cyan-300 underline underline-offset-2 hover:no-underline">info@navasanganakah.com</a>.
             </p>
           </div>
 

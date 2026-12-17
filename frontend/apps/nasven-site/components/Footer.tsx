@@ -50,17 +50,17 @@ export function Footer({ onOpenSSO, onOpenVision }: FooterProps) {
                   {ENTITY.registeredOffice}
                 </div>
                 <div className="text-[11px] font-mono text-muted mt-0.5">
-                  <a href="tel:+919669509950" className="hover:text-cyan-300">+91-9669509950</a>
+                  <a href="tel:+919669509950" className="inline-flex min-h-6 items-center hover:text-cyan-300">+91-9669509950</a>
                 </div>
               </div>
               <div className="pt-2 border-t border-line/80 text-[11px] font-mono space-y-1">
                 <div>
                   <span className="text-muted">Hub: </span>
-                  <a href="mailto:info@nasven.com" className="text-cyan-300 hover:underline">info@nasven.com</a>
+                  <a href="mailto:info@nasven.com" className="text-cyan-300 underline underline-offset-2 hover:no-underline">info@nasven.com</a>
                 </div>
                 <div>
                   <span className="text-muted">Parent: </span>
-                  <a href="mailto:info@navasanganakah.com" className="text-cyan-300 hover:underline">info@navasanganakah.com</a>
+                  <a href="mailto:info@navasanganakah.com" className="text-cyan-300 underline underline-offset-2 hover:no-underline">info@navasanganakah.com</a>
                 </div>
               </div>
             </div>
@@ -69,29 +69,29 @@ export function Footer({ onOpenSSO, onOpenVision }: FooterProps) {
           {/* Column 2: Ecosystem */}
           <div>
             <h3 className="text-xs font-mono uppercase tracking-widest text-text-soft mb-4">Ecosystem</h3>
-            <ul className="space-y-2.5 text-xs sm:text-sm">
+            <ul className="space-y-1 text-xs sm:text-sm">
               <li>
-                <a href="https://astrology.nasven.com" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-300 transition-colors">
+                <a href="https://astrology.nasven.com" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 items-center hover:text-cyan-300 transition-colors">
                   Nasven Astrology
                 </a>
               </li>
               <li>
-                <a href="https://www.yagyaashram.com" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-300 transition-colors">
+                <a href="https://www.yagyaashram.com" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 items-center hover:text-cyan-300 transition-colors">
                   Yagya Ashram
                 </a>
               </li>
               <li>
-                <a href="https://vartalekh.in" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-300 transition-colors">
+                <a href="https://vartalekh.in" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 items-center hover:text-cyan-300 transition-colors">
                   Vartalekh
                 </a>
               </li>
               <li>
-                <a href="#ecosystem" className="hover:text-cyan-300 transition-colors">
+                <a href="#ecosystem" className="inline-flex min-h-6 items-center hover:text-cyan-300 transition-colors">
                   AI &amp; Computational Engines
                 </a>
               </li>
               <li>
-                <a href="#pricing" className="hover:text-cyan-300 transition-colors">
+                <a href="#pricing" className="inline-flex min-h-6 items-center hover:text-cyan-300 transition-colors">
                   Engagements &amp; Pricing
                 </a>
               </li>
@@ -99,7 +99,7 @@ export function Footer({ onOpenSSO, onOpenVision }: FooterProps) {
                 <button 
                   type="button" 
                   onClick={onOpenSSO}
-                  className="text-cyan-400 hover:text-cyan-300 font-medium transition-colors text-left"
+                  className="inline-flex min-h-6 items-center text-cyan-400 hover:text-cyan-300 font-medium transition-colors text-left"
                 >
                   NASVEN Account Login →
                 </button>
@@ -110,9 +110,9 @@ export function Footer({ onOpenSSO, onOpenVision }: FooterProps) {
           {/* Column 3: Identity & Heritage */}
           <div>
             <h3 className="text-xs font-mono uppercase tracking-widest text-text-soft mb-4">Roots &amp; Heritage</h3>
-            <ul className="space-y-2.5 text-xs sm:text-sm">
+            <ul className="space-y-1 text-xs sm:text-sm">
               <li>
-                <a href="#identity" className="hover:text-cyan-300 transition-colors">
+                <a href="#identity" className="inline-flex min-h-6 items-center hover:text-cyan-300 transition-colors">
                   Sanskrit Roots (Nas &amp; Ven)
                 </a>
               </li>
@@ -120,18 +120,18 @@ export function Footer({ onOpenSSO, onOpenVision }: FooterProps) {
                 <button 
                   type="button" 
                   onClick={onOpenVision}
-                  className="hover:text-cyan-300 transition-colors text-left"
+                  className="inline-flex min-h-6 items-center hover:text-cyan-300 transition-colors text-left"
                 >
                   Vision Statement
                 </button>
               </li>
               <li>
-                <a href="#infrastructure" className="hover:text-cyan-300 transition-colors">
+                <a href="#infrastructure" className="inline-flex min-h-6 items-center hover:text-cyan-300 transition-colors">
                   Edge Infrastructure
                 </a>
               </li>
               <li>
-                <a href="#contact" className="hover:text-cyan-300 transition-colors">
+                <a href="#contact" className="inline-flex min-h-6 items-center hover:text-cyan-300 transition-colors">
                   Research Collaboration
                 </a>
               </li>
@@ -141,49 +141,49 @@ export function Footer({ onOpenSSO, onOpenVision }: FooterProps) {
           {/* Column 4: Legal & Policy (Crucial links requested) */}
           <div>
             <h3 className="text-xs font-mono uppercase tracking-widest text-text-soft mb-4">Governance &amp; Legal</h3>
-            <ul className="space-y-2.5 text-xs sm:text-sm">
+            <ul className="space-y-1 text-xs sm:text-sm">
               <li>
-                <a href="/legal/privacy" className="hover:text-cyan-300 transition-colors">
+                <a href="/legal/privacy" className="inline-flex min-h-6 items-center hover:text-cyan-300 transition-colors">
                   Privacy Policy
                 </a>
               </li>
               <li>
-                <a href="/astrology-offline/privacy-policy" className="hover:text-cyan-300 transition-colors">
+                <a href="/astrology-offline/privacy-policy" className="inline-flex min-h-6 items-center hover:text-cyan-300 transition-colors">
                   App Privacy Policy
                 </a>
               </li>
               <li>
-                <a href="/legal/terms" className="hover:text-cyan-300 transition-colors">
+                <a href="/legal/terms" className="inline-flex min-h-6 items-center hover:text-cyan-300 transition-colors">
                   Terms of Service
                 </a>
               </li>
               <li>
-                <a href="/legal/refund" className="hover:text-cyan-300 transition-colors">
+                <a href="/legal/refund" className="inline-flex min-h-6 items-center hover:text-cyan-300 transition-colors">
                   Refund &amp; Cancellation
                 </a>
               </li>
               <li>
-                <a href="/legal/cookies" className="hover:text-cyan-300 transition-colors">
+                <a href="/legal/cookies" className="inline-flex min-h-6 items-center hover:text-cyan-300 transition-colors">
                   Cookie Policy
                 </a>
               </li>
               <li>
-                <a href="/legal/disclosures" className="hover:text-cyan-300 transition-colors">
+                <a href="/legal/disclosures" className="inline-flex min-h-6 items-center hover:text-cyan-300 transition-colors">
                   Legal Disclosures
                 </a>
               </li>
               <li>
-                <a href="/legal/grievance" className="hover:text-cyan-300 transition-colors">
+                <a href="/legal/grievance" className="inline-flex min-h-6 items-center hover:text-cyan-300 transition-colors">
                   Grievance Officer
                 </a>
               </li>
               <li>
-                <a href="#contact" className="hover:text-cyan-300 transition-colors">
+                <a href="#contact" className="inline-flex min-h-6 items-center hover:text-cyan-300 transition-colors">
                   Contact Office
                 </a>
               </li>
               <li>
-                <a href="/legal/governance" className="hover:text-cyan-300 transition-colors">
+                <a href="/legal/governance" className="inline-flex min-h-6 items-center hover:text-cyan-300 transition-colors">
                   Corporate Charter
                 </a>
               </li>
