@@ -31,7 +31,7 @@ export function AdminLoginModal({}: AdminLoginModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <main className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
       <div className="w-full max-w-md rounded-2xl bg-surface border border-amber-500/30 p-8 shadow-2xl relative overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600" />
 
@@ -68,6 +68,6 @@ export function AdminLoginModal({}: AdminLoginModalProps) {
           )}
         </button>
       </div>
-    </div>
+    </main>
   );
 }
