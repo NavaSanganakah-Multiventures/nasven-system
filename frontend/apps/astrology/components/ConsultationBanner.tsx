@@ -11,7 +11,7 @@ import { Sparkles, PhoneCall, CheckCircle2, Shield, CalendarCheck } from 'lucide
 
 export default function ConsultationBanner() {
   return (
-    <section className="my-12 sm:my-16 rounded-2xl border border-amber-500/40 bg-gradient-to-br from-amber-950/30 via-slate-900/90 to-[#070a14] p-6 sm:p-8 lg:p-10 shadow-2xl relative overflow-hidden">
+    <section className="my-12 sm:my-16 rounded-2xl border border-amber-500/40 bg-gradient-to-br from-amber-950/30 via-slate-900/90 to-background p-6 sm:p-8 lg:p-10 shadow-2xl relative overflow-hidden">
       {/* Decorative Aura */}
       <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
       <div className="absolute -left-20 -bottom-20 h-64 w-64 rounded-full bg-purple-500/10 blur-3xl pointer-events-none" />
@@ -65,7 +65,7 @@ export default function ConsultationBanner() {
           <div className="mt-5 space-y-2.5">
             <Link
               href="/consult"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 py-3 text-xs sm:text-sm font-bold text-black shadow-lg hover:from-amber-400 hover:to-amber-500 transition"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 py-3 text-xs sm:text-sm font-bold text-accent-contrast shadow-lg hover:from-amber-400 hover:to-amber-500 transition"
             >
               <CalendarCheck className="h-4 w-4" />
               परामर्श अपॉइंटमेंट बुक करें

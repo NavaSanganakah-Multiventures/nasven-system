@@ -89,5 +89,15 @@ runtime forced on consumers).
   white/black/green arbitrary utilities and `rgba()` shadows were replaced with
   semantic token classes. Only `index.html`/`SEO.tsx` `theme-color` metadata
   keeps a literal hex (browser meta requirement).
+- `frontend/apps/astrology` — **tokens consumed** from `@nasven/ui/tokens.css`
+  (Phase 6h, dual-theme light + dark): the 288-line forked light/dark palette in
+  `app/globals.css` was removed; canonical semantic utilities plus alias-only
+  `@theme inline` mappings for the legacy slate/amber/yellow/orange/red/rose/
+  emerald/sky/blue/cyan/indigo/violet/purple families (mapped to canonical
+  accent/warn/danger/ok/info tokens) now drive both themes. Raw `text-black`
+  became `text-accent-contrast`, arbitrary gradient/glow colors became
+  `to-background`/`bg-background/70`/`hero-glow`, and `text-gradient-vedic` +
+  `.kundli-svg-box` use tokens (the cream chart-paper literal and
+  `lib/billing.ts` Razorpay theme hex stay as documented exceptions).
 - All other apps migrate one PR at a time (see `DESIGN_ARCHITECTURE.md` §6 order),
   each with Playwright desktop+mobile verification.

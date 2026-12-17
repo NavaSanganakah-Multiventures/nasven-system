@@ -17,7 +17,7 @@ export default function MyConsultationsSection({
         </h2>
         <a
           href="https://consult.astro.nasven.com"
-          className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-amber-400"
+          className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3.5 py-1.5 text-xs font-semibold text-accent-contrast hover:bg-amber-400"
         >
           ज्योतिषी से परामर्श बुक करें <ArrowRight className="h-3.5 w-3.5" />
         </a>

@@ -142,7 +142,7 @@ export default function PricingPage() {
                   type="button"
                   onClick={() => setCycle('monthly')}
                   className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                    cycle === 'monthly' ? 'bg-amber-500 text-black' : 'text-slate-300 hover:text-white'
+                    cycle === 'monthly' ? 'bg-amber-500 text-accent-contrast' : 'text-slate-300 hover:text-white'
                   }`}
                 >
                   मासिक (Monthly)
@@ -151,7 +151,7 @@ export default function PricingPage() {
                   type="button"
                   onClick={() => setCycle('yearly')}
                   className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                    cycle === 'yearly' ? 'bg-amber-500 text-black' : 'text-slate-300 hover:text-white'
+                    cycle === 'yearly' ? 'bg-amber-500 text-accent-contrast' : 'text-slate-300 hover:text-white'
                   }`}
                 >
                   वार्षिक (2 माह बचत)

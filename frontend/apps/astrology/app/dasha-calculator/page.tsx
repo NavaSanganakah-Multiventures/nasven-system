@@ -86,7 +86,7 @@ export default function DashaCalculatorPage() {
         <div className="mt-4 flex flex-wrap justify-center gap-3">
           <Link
             href="/astrologers"
-            className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-black hover:bg-amber-400"
+            className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-accent-contrast hover:bg-amber-400"
           >
             ज्योतिषी से पूछें
           </Link>

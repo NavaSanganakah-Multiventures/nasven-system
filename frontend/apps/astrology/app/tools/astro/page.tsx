@@ -89,7 +89,7 @@ export default function AstroToolPage() {
                 onClick={() => setActiveTab(tab.id as any)}
                 className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
                   activeTab === tab.id
-                    ? 'bg-amber-500 text-black'
+                    ? 'bg-amber-500 text-accent-contrast'
                     : 'bg-slate-900/60 text-slate-300 hover:bg-slate-800 hover:text-white'
                 }`}
               >

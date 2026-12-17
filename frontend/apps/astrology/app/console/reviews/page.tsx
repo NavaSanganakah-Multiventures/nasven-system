@@ -102,7 +102,7 @@ export default function ManageReviewsPage() {
         </h1>
         <Link
           href={isLoggedIn ? '/console' : '/login?next=/console/reviews'}
-          className="mt-5 inline-block rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-black"
+          className="mt-5 inline-block rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-accent-contrast"
         >
           {isLoggedIn ? 'अपॉइंटमेंट प्रबंधन' : 'लॉगिन करें'}
         </Link>

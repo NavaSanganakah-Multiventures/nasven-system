@@ -238,7 +238,7 @@ export default function BirthDetailsForm({
         <button
           type="submit"
           disabled={loading}
-          className="flex-1 rounded-lg bg-amber-500 py-2.5 text-sm font-semibold text-black transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex-1 rounded-lg bg-amber-500 py-2.5 text-sm font-semibold text-accent-contrast transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {loading ? 'गणना हो रही है…' : buttonLabel}
         </button>

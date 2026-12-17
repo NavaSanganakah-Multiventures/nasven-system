@@ -111,7 +111,7 @@ export default function VarshphalToolPage() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-lg bg-amber-500 py-2.5 text-sm font-semibold text-black transition hover:bg-amber-400 disabled:opacity-50"
+          className="w-full rounded-lg bg-amber-500 py-2.5 text-sm font-semibold text-accent-contrast transition hover:bg-amber-400 disabled:opacity-50"
         >
           {loading ? 'वर्षफल निकाला जा रहा है…' : 'वर्षफल देखें'}
         </button>

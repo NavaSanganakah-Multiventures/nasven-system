@@ -123,7 +123,7 @@ export default function TransitToolPage() {
             ))}
           </select>
           <input type="number" aria-label="वर्ष" className={inputCls} value={transitYear} onChange={(e) => setTransitYear(Number(e.target.value))} />
-          <button type="button" onClick={runTransit} disabled={loading} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-black hover:bg-amber-400">
+          <button type="button" onClick={runTransit} disabled={loading} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-accent-contrast hover:bg-amber-400">
             प्रवेश काल खोजें
           </button>
         </div>
@@ -149,7 +149,7 @@ export default function TransitToolPage() {
               <option key={i} value={i}>{r} संक्रांति</option>
             ))}
           </select>
-          <button type="button" onClick={runSankranti} disabled={loading} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-black hover:bg-amber-400">
+          <button type="button" onClick={runSankranti} disabled={loading} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-accent-contrast hover:bg-amber-400">
             संक्रांति काल खोजें
           </button>
         </div>
