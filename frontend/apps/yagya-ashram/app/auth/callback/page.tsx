@@ -26,12 +26,12 @@ function CallbackInner() {
   }, [params]);
 
   return (
-    <main className="min-h-screen bg-background text-slate-100 flex items-center justify-center p-4">
+    <main className="min-h-screen bg-background text-foreground flex items-center justify-center p-4">
       <div className="w-full max-w-md rounded-2xl border border-amber-500/30 bg-surface p-8 text-center">
         {error ? (
           <>
             <h1 className="text-lg font-semibold text-red-300">प्रमाणीकरण विफल</h1>
-            <p className="mt-2 text-sm text-slate-300">{error}</p>
+            <p className="mt-2 text-sm text-soft">{error}</p>
             <Link
               href="/auth"
               className="mt-5 inline-block rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-accent-contrast"

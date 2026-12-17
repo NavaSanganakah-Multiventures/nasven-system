@@ -94,7 +94,7 @@ export function YajmanTestimonials() {
   };
 
   return (
-    <section id="testimonials" className="py-20 bg-background relative border-t border-slate-800">
+    <section id="testimonials" className="py-20 bg-background relative border-t border-line">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-2xl mx-auto mb-14 space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
@@ -104,7 +104,7 @@ export function YajmanTestimonials() {
           <h2 className="font-serif text-3xl sm:text-4xl font-bold text-foreground tracking-wide">
             यजमान अनुभव एवं पावन संस्मरण
           </h2>
-          <p className="text-xs sm:text-sm text-slate-300">
+          <p className="text-xs sm:text-sm text-soft">
             आश्रम में संपन्न वैदिक अनुष्ठानों एवं नित्य अग्निहोत्र द्वारा यजमानों को प्राप्त
             अलौकिक शांति एवं कल्याण के प्रत्यक्ष अनुभव।
           </p>
@@ -114,7 +114,7 @@ export function YajmanTestimonials() {
           {testimonials.map((t, idx) => (
             <div
               key={t.id || idx}
-              className="rounded-2xl bg-surface border border-slate-800 hover:border-amber-500/30 p-6 flex flex-col justify-between transition group"
+              className="rounded-2xl bg-surface border border-line hover:border-amber-500/30 p-6 flex flex-col justify-between transition group"
             >
               <div>
                 <div className="flex items-center justify-between mb-4">
@@ -123,20 +123,20 @@ export function YajmanTestimonials() {
                       <Star key={i} className="w-4 h-4 fill-amber-400 text-amber-400" />
                     ))}
                   </div>
-                  <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
+                  <span className="text-[10px] font-mono text-ok bg-ok-soft px-2.5 py-1 rounded-full border border-ok-border">
                     {t.impact}
                   </span>
                 </div>
 
-                <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-sans mb-6 italic">
+                <p className="text-xs sm:text-sm text-foreground leading-relaxed font-sans mb-6 italic">
                   “{t.quote}”
                 </p>
               </div>
 
-              <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between">
+              <div className="pt-4 border-t border-line flex items-center justify-between">
                 <div>
                   <h4 className="font-serif text-sm font-bold text-amber-300">{t.name}</h4>
-                  <p className="text-[11px] text-slate-400">{t.location}</p>
+                  <p className="text-[11px] text-muted">{t.location}</p>
                 </div>
                 <span className="text-[11px] font-serif text-orange-400/90 font-medium">
                   {t.yagya}
@@ -149,9 +149,9 @@ export function YajmanTestimonials() {
         <div className="text-center">
           <button
             onClick={handleShareExperience}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-slate-900 border border-amber-500/30 hover:border-amber-500/60 text-amber-300 text-xs font-bold transition cursor-pointer hover:bg-slate-800"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-surface border border-amber-500/30 hover:border-amber-500/60 text-amber-300 text-xs font-bold transition cursor-pointer hover:bg-surface-2"
           >
-            <MessageCircle className="w-4 h-4 text-emerald-400" />
+            <MessageCircle className="w-4 h-4 text-ok" />
             <span>आप भी अपना अनुभव साझा करें (WhatsApp)</span>
           </button>
         </div>
