@@ -19,7 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AuthProvider>
           <Navbar />
           {children}
-          <footer className="mt-16 border-t border-[var(--border)] bg-white py-8 text-center text-xs text-[var(--text-muted)]">
+          <footer className="mt-16 border-t border-[var(--border)] bg-surface py-8 text-center text-xs text-[var(--text-muted)]">
             <p>© 2026 NAVASANGANAKAH MULTIVENTURES (OPC) PVT LTD — NASVEN Consult</p>
             <p className="mt-1">
               <a href="https://astrology.nasven.com/account-deletion" className="underline">खाता हटाएँ</a>

@@ -196,7 +196,7 @@ export function CallRoom({ appointmentId, onEnded }: { appointmentId: string; on
           type="button"
           onClick={() => void leave()}
           disabled={status === 'error'}
-          className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-40"
+          className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-accent-contrast hover:bg-red-700 disabled:opacity-40"
         >
           <PhoneOff className="mr-1 inline h-3.5 w-3.5" /> कॉल छोड़ें
         </button>

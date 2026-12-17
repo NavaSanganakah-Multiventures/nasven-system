@@ -1,50 +1,136 @@
 /*
- * Consult marketplace — warm, trust-first design (opposite of the dark
- * calculation instrument-panel on astrology.nasven.com).
+ * NASVEN Consult (Shell B — Karya-Kshetra Workspace, warm trust-first light).
+ * Canonical color values live in @nasven/ui/tokens.css (Rule 25 SSOT).
+ * Legacy --bg/--text/--border/... variables and Tailwind palette family names
+ * are ALIASES ONLY — zero raw values here — so existing screens follow the
+ * tokens while they migrate screen-by-screen to canonical semantic utilities.
  */
 
 @import "tailwindcss";
+@import "@nasven/ui/tokens.css";
+
+@theme inline {
+  /* Canonical NASVEN semantic utilities */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-muted: var(--muted);
+  --color-text-soft: var(--text-soft);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-pressed: var(--accent-pressed);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-border: var(--accent-border);
+  --color-accent-contrast: var(--accent-contrast);
+  --color-hover: var(--hover);
+  --color-chip-bg: var(--chip-bg);
+  --color-ok: var(--ok);
+  --color-ok-strong: var(--ok-strong);
+  --color-ok-soft: var(--ok-soft);
+  --color-ok-border: var(--ok-border);
+  --color-danger: var(--danger);
+  --color-danger-strong: var(--danger-strong);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-border: var(--danger-border);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-border: var(--warn-border);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-border: var(--info-border);
+
+  /* Legacy Tailwind families -> canonical tokens (alias-only) */
+  --color-red-50: var(--danger-soft);
+  --color-red-100: var(--danger-soft);
+  --color-red-200: var(--danger-border);
+  --color-red-400: var(--danger);
+  --color-red-500: var(--danger);
+  --color-red-600: var(--danger);
+  --color-red-700: var(--danger-strong);
+
+  --color-green-100: var(--ok-soft);
+  --color-green-200: var(--ok-border);
+  --color-green-600: var(--ok);
+  --color-green-700: var(--ok-strong);
+  --color-green-800: var(--ok-strong);
+
+  --color-amber-50: var(--accent-soft);
+  --color-amber-100: var(--accent-soft);
+  --color-amber-200: var(--accent-border);
+  --color-amber-700: var(--accent-pressed);
+  --color-amber-800: var(--accent-pressed);
+  --color-amber-900: var(--accent-pressed);
+
+  --color-orange-50: var(--accent-soft);
+  --color-orange-100: var(--accent-soft);
+  --color-orange-200: var(--accent-border);
+  --color-orange-400: var(--accent-strong);
+  --color-orange-500: var(--accent);
+  --color-orange-700: var(--accent-pressed);
+
+  --color-blue-100: var(--info-soft);
+  --color-blue-200: var(--info-border);
+  --color-blue-600: var(--info);
+  --color-blue-700: var(--info);
+
+  --color-purple-100: var(--info-soft);
+  --color-purple-600: var(--info);
+  --color-purple-700: var(--info);
+}
 
 :root {
-  --bg: #fffaf0;
-  --surface: #ffffff;
-  --surface-warm: #fffbf5;
-  --border: #f0e4d0;
-  --text: #292018;
-  --text-muted: #8a7d6b;
-  --accent: #c2410c;
-  --accent-hover: #9a3412;
-  --accent-light: #fff3e6;
-  --gold: #b45309;
-  --gold-light: #fef3c7;
-  --success: #059669;
-  --danger: #dc2626;
-  --verified: #2563eb;
+  /* Legacy variable aliases -> canonical tokens (alias-only) */
+  --bg: var(--background);
+  --surface-warm: var(--surface-2);
+  --border: var(--line);
+  --text: var(--foreground);
+  --text-muted: var(--muted);
+  --accent-hover: var(--accent-strong);
+  --accent-light: var(--accent-soft);
+  --gold: var(--accent-strong);
+  --gold-light: var(--warn-soft);
+  --success: var(--ok);
+  --verified: var(--info);
 }
 
 body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: 'Nirmala UI', 'Noto Sans Devanagari', system-ui, sans-serif;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Nirmala UI", "Noto Sans Devanagari", "Mangal", ui-sans-serif,
+    system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 /* Trust-card for astrologer profiles */
 .trust-card {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 1.25rem;
-  box-shadow: 0 2px 12px rgba(180, 83, 9, 0.06);
+  box-shadow: var(--shadow-card);
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 .trust-card:hover {
-  border-color: var(--gold);
-  box-shadow: 0 6px 24px rgba(180, 83, 9, 0.12);
+  border-color: var(--accent-strong);
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--accent-strong) 16%, transparent);
 }
 
-/* CTA button — saffron */
+/* CTA button — saffron accent */
 .btn-primary {
-  background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
-  color: #fff;
+  background: linear-gradient(135deg, var(--accent-strong) 0%, var(--accent) 100%);
+  color: var(--accent-contrast);
   font-weight: 700;
   border-radius: 0.75rem;
   padding: 0.65rem 1.5rem;
@@ -62,29 +148,29 @@ body {
   padding: 0.55rem 1.25rem;
   transition: background 0.2s;
 }
-.btn-outline:hover { background: var(--accent-light); }
+.btn-outline:hover { background: var(--accent-soft); }
 
 /* Inputs */
 .input-field {
   width: 100%;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 0.75rem;
   padding: 0.7rem 1rem;
-  color: var(--text);
+  color: var(--foreground);
   outline: none;
   transition: border-color 0.2s;
 }
-.input-field:focus { border-color: var(--accent); }
+.input-field:focus { border-color: var(--accent-strong); }
 
 /* Rating stars */
-.star-filled { color: #f59e0b; fill: #f59e0b; }
-.star-empty { color: #d4c5a5; }
+.star-filled { color: var(--accent-strong); fill: var(--accent-strong); }
+.star-empty { color: var(--line-strong); }
 
 /* Verified badge */
 .badge-verified {
-  background: var(--verified);
-  color: #fff;
+  background: var(--info);
+  color: var(--accent-contrast);
   font-size: 0.65rem;
   font-weight: 700;
   padding: 0.15rem 0.5rem;
@@ -98,16 +184,16 @@ body {
 .section-title {
   font-size: 1.5rem;
   font-weight: 800;
-  color: var(--text);
+  color: var(--foreground);
   letter-spacing: -0.02em;
 }
 
 /* Specialty chip */
 .chip {
-  background: var(--surface-warm);
-  border: 1px solid var(--border);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
   font-size: 0.7rem;
-  color: var(--text-muted);
+  color: var(--muted);
   padding: 0.25rem 0.7rem;
   border-radius: 9999px;
   display: inline-block;
@@ -115,6 +201,6 @@ body {
 .chip-active {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--accent-contrast);
   font-weight: 600;
 }

@@ -208,7 +208,7 @@ export default function AppointmentsPage() {
       )}
 
       {/* Token tracker for guests */}
-      <section className="rounded-2xl border border-[var(--border)] bg-white p-6">
+      <section className="rounded-2xl border border-[var(--border)] bg-surface p-6">
         <h2 className="text-lg font-bold">टोकन से खोजें (Guest)</h2>
         <p className="mt-1 text-xs text-[var(--text-muted)]">
           बुकिंग का token और फ़ोन के अंतिम 4 अंक डालकर अपॉइंटमेंट की स्थिति देखें।

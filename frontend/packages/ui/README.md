@@ -120,5 +120,15 @@ runtime forced on consumers).
   `bg-white`/`text-white`/`border-white` and the celestial-grid `rgba()`
   gradients became semantic utilities (`bg-surface`, `text-accent-contrast`,
   `border-line`, `color-mix()` token glows).
+- `frontend/apps/consult` — **tokens consumed** from `@nasven/ui/tokens.css`
+  (Phase 6j, Shell B workspace, warm trust-first light): the forked warm
+  bg/surface/border/text/accent/gold/success/verified variables are now
+  alias-only references to canonical tokens; legacy red/green/amber/orange/blue
+  utilities map to the canonical danger/ok/accent/info families; raw
+  `bg-white`/`text-white`/`border-gray`/`ring-orange` utilities became semantic
+  utilities (`bg-surface`, `text-accent-contrast`, `border-line`,
+  `ring-accent-border`); trust-card, CTA, input, star and chip styles use
+  tokens, and the Next 16 build runs with webpack so the linked `@nasven/ui`
+  package resolves outside the app root.
 - All other apps migrate one PR at a time (see `DESIGN_ARCHITECTURE.md` §6 order),
   each with Playwright desktop+mobile verification.
