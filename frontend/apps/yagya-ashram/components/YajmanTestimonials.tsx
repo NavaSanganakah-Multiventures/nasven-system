@@ -135,7 +135,7 @@ export function YajmanTestimonials() {
 
               <div className="pt-4 border-t border-line flex items-center justify-between">
                 <div>
-                  <h4 className="font-serif text-sm font-bold text-amber-300">{t.name}</h4>
+                  <h3 className="font-serif text-sm font-bold text-amber-300">{t.name}</h3>
                   <p className="text-[11px] text-muted">{t.location}</p>
                 </div>
                 <span className="text-[11px] font-serif text-orange-400/90 font-medium">
