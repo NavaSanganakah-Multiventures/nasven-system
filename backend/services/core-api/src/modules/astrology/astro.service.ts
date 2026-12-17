@@ -17,6 +17,7 @@ import {
   getAyanamsaInfo,
   getBodyEcliptic,
   normalizeCalculationFrame,
+  localToUTC,
 } from './engine/astro-engine-core';
 
 export interface AstroInput {
@@ -82,9 +83,9 @@ export function calculateAstro(input: AstroInput): {
     calculationMode: calcModeInput,
   } = input;
 
-  const tzHours = Math.floor(timezoneOffset);
-  const tzMinutes = Math.round((timezoneOffset - tzHours) * 60);
-  const dateObj = new Date(Date.UTC(year, month - 1, day, hour - tzHours, minute - tzMinutes, 0));
+  // One local->UTC conversion for every engine (panchang, chart, varga, ...):
+  // an inline copy here could silently drift from the shared helper.
+  const dateObj = localToUTC(year, month, day, hour, minute, timezoneOffset);
 
   const time = new AstroTime(dateObj);
   const observer = new Observer(latitude, longitude, 0);
