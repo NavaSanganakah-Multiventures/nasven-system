@@ -113,5 +113,12 @@ runtime forced on consumers).
   `to-background`/`bg-background/70`/`hero-glow`, and `text-gradient-vedic` +
   `.kundli-svg-box` use tokens (the cream chart-paper literal and
   `lib/billing.ts` Razorpay theme hex stay as documented exceptions).
+- `frontend/apps/client-portal` — **tokens consumed** from `@nasven/ui/tokens.css`
+  (Phase 6i, Shell B workspace, dark-first): the forked ink/mist/saffron/signal/
+  alert palette became alias-only `@theme inline` mappings to canonical
+  background/surface/foreground/muted/accent/ok/danger tokens; raw
+  `bg-white`/`text-white`/`border-white` and the celestial-grid `rgba()`
+  gradients became semantic utilities (`bg-surface`, `text-accent-contrast`,
+  `border-line`, `color-mix()` token glows).
 - All other apps migrate one PR at a time (see `DESIGN_ARCHITECTURE.md` §6 order),
   each with Playwright desktop+mobile verification.
