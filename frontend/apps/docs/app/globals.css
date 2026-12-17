@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "fumadocs-ui/style.css";
-@import "../../../packages/ui/tokens.css";
+@import "@nasven/ui/tokens.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
