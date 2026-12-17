@@ -89,7 +89,7 @@ export default function ReviewForm({ appointmentId }: { appointmentId: string })
       <button
         type="submit"
         disabled={submitting}
-        className="rounded-lg bg-amber-500 px-3.5 py-1.5 text-[11px] font-bold text-accent-contrast hover:bg-amber-400 disabled:opacity-50"
+        className="rounded-lg bg-accent px-3.5 py-1.5 text-[11px] font-bold text-accent-contrast hover:bg-accent-strong disabled:opacity-50"
       >
         {submitting ? 'सहेजा जा रहा है…' : 'समीक्षा भेजें'}
       </button>

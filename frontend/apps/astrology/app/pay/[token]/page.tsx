@@ -180,7 +180,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
                 />
                 <button
                   type="submit"
-                  className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-accent-contrast hover:bg-amber-400"
+                  className="rounded-lg bg-accent px-4 py-2 text-xs font-bold text-accent-contrast hover:bg-accent-strong"
                 >
                   सत्यापित करें
                 </button>
@@ -214,7 +214,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
                 <p className="mt-1 text-xs text-muted">
                   ज्योतिषी को सूचना भेज दी गई है। समय पर कॉल में जुड़ें।
                 </p>
-                <Link href={`${CONSULT_URL}/appointments`} className="mt-4 inline-flex items-center gap-1 rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-accent-contrast">
+                <Link href={`${CONSULT_URL}/appointments`} className="mt-4 inline-flex items-center gap-1 rounded-lg bg-accent px-4 py-2 text-xs font-bold text-accent-contrast">
                   अपने अपॉइंटमेंट देखें <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
@@ -229,7 +229,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
                   type="button"
                   disabled={paying}
                   onClick={() => void pay()}
-                  className="mt-4 w-full rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-accent-contrast hover:bg-amber-400 disabled:opacity-50"
+                  className="mt-4 w-full rounded-xl bg-accent px-5 py-3 text-sm font-bold text-accent-contrast hover:bg-accent-strong disabled:opacity-50"
                 >
                   {paying ? 'भुगतान खुल रहा है…' : `Razorpay से ₹${fee.toLocaleString('en-IN')} भुगतान करें`}
                 </button>

@@ -86,7 +86,7 @@ export default function ReverseToolPage() {
               type="button"
               onClick={() => setMode(t.id as any)}
               className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition ${
-                mode === t.id ? 'bg-amber-500 text-accent-contrast font-bold shadow' : 'bg-surface text-text-soft hover:bg-line'
+                mode === t.id ? 'bg-accent text-accent-contrast font-bold shadow' : 'bg-surface text-text-soft hover:bg-line'
               }`}
             >
               {t.label}

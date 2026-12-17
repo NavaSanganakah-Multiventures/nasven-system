@@ -102,7 +102,7 @@ export default function ManageAstrologersPage() {
         </p>
         <Link
           href={isLoggedIn ? '/console' : '/login?next=/console/astrologers'}
-          className="mt-5 inline-block rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-accent-contrast"
+          className="mt-5 inline-block rounded-lg bg-accent px-5 py-2 text-sm font-semibold text-accent-contrast"
         >
           {isLoggedIn ? 'अपॉइंटमेंट प्रबंधन' : 'लॉगिन करें'}
         </Link>
@@ -136,7 +136,7 @@ export default function ManageAstrologersPage() {
             type="button"
             onClick={() => setFilter(status)}
             className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-              filter === status ? 'bg-amber-500 text-accent-contrast' : 'bg-surface text-text-soft hover:bg-line'
+              filter === status ? 'bg-accent text-accent-contrast' : 'bg-surface text-text-soft hover:bg-line'
             }`}
           >
             {status}
