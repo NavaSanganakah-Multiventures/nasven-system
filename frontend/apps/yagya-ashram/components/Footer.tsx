@@ -12,12 +12,12 @@ import { COMPANY_IDENTITY, GLOBAL_FOOTER_DISCLAIMER, LEGAL_LINKS } from '@/lib/d
 
 export function Footer() {
   return (
-    <footer id="contact" className="bg-[#050810] border-t border-slate-900 pt-16 pb-12 text-slate-400 text-xs">
+    <footer id="contact" className="bg-background border-t border-slate-900 pt-16 pb-12 text-slate-400 text-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-12 border-b border-slate-800/80">
           {/* Col 1: Ashram Brand */}
           <div className="space-y-3 md:col-span-1">
-            <div className="flex items-center gap-2 text-white font-serif text-lg font-bold">
+            <div className="flex items-center gap-2 text-foreground font-serif text-lg font-bold">
               <div className="w-8 h-8 rounded-xl bg-orange-600/20 border border-orange-500/40 flex items-center justify-center text-orange-400">
                 <Flame className="w-4 h-4" />
               </div>

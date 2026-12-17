@@ -19,14 +19,14 @@ export function AgnihotraVidhi() {
   ];
 
   return (
-    <section id="vidhi" className="py-20 bg-gradient-to-b from-[#080c16] via-[#090e1d] to-[#080c16] relative border-t border-slate-800">
+    <section id="vidhi" className="py-20 bg-gradient-to-b from-background via-surface-2 to-background relative border-t border-slate-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-3xl mx-auto mb-14 space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-orange-600/10 border border-orange-500/30 text-orange-400 text-xs font-semibold">
             <Flame className="w-3.5 h-3.5" />
             <span>ऋग्वेदोक्त नित्य कर्म</span>
           </div>
-          <h2 className="font-serif text-3xl sm:text-4xl font-bold text-white tracking-wide">
+          <h2 className="font-serif text-3xl sm:text-4xl font-bold text-foreground tracking-wide">
             नित्य दैनिक अग्निहोत्र विधि एवं मन्त्र
           </h2>
           <p className="text-xs sm:text-sm text-slate-300">
@@ -38,10 +38,10 @@ export function AgnihotraVidhi() {
         {/* 2 Big Pillars: Samagri & Mantras */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start mb-12">
           {/* Left: 4 Sacred Ingredients */}
-          <div className="lg:col-span-5 rounded-3xl bg-[#090e1c] border border-amber-500/20 p-6 sm:p-8 shadow-xl">
+          <div className="lg:col-span-5 rounded-3xl bg-surface border border-amber-500/20 p-6 sm:p-8 shadow-xl">
             <div className="flex items-center gap-2 mb-6 text-amber-400">
               <BookOpen className="w-5 h-5" />
-              <h3 className="font-serif text-xl font-bold text-white">अग्निहोत्र आवश्यक सामग्री</h3>
+              <h3 className="font-serif text-xl font-bold text-foreground">अग्निहोत्र आवश्यक सामग्री</h3>
             </div>
             <div className="space-y-4">
               {samagriList.map((item, idx) => (
@@ -63,15 +63,15 @@ export function AgnihotraVidhi() {
           </div>
 
           {/* Right: Pratah & Sayam Mantras */}
-          <div className="lg:col-span-7 rounded-3xl bg-[#090e1c] border border-amber-500/30 p-6 sm:p-8 shadow-2xl relative overflow-hidden">
+          <div className="lg:col-span-7 rounded-3xl bg-surface border border-amber-500/30 p-6 sm:p-8 shadow-2xl relative overflow-hidden">
             {/* Tab Switcher */}
             <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-slate-900/80 border border-slate-800 mb-6">
               <button
                 onClick={() => setActiveTab('pratah')}
                 className={`flex-1 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
                   activeTab === 'pratah'
-                    ? 'bg-gradient-to-r from-orange-600 to-amber-500 text-black shadow-lg shadow-orange-600/30'
-                    : 'text-slate-300 hover:text-white'
+                    ? 'bg-gradient-to-r from-orange-600 to-amber-500 text-accent-contrast shadow-lg shadow-orange-600/30'
+                    : 'text-slate-300 hover:text-foreground'
                 }`}
               >
                 <Sun className="w-4 h-4" />
@@ -81,8 +81,8 @@ export function AgnihotraVidhi() {
                 onClick={() => setActiveTab('sayam')}
                 className={`flex-1 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
                   activeTab === 'sayam'
-                    ? 'bg-gradient-to-r from-sky-600 to-amber-500 text-black shadow-lg shadow-sky-600/30'
-                    : 'text-slate-300 hover:text-white'
+                    ? 'bg-gradient-to-r from-sky-600 to-amber-500 text-accent-contrast shadow-lg shadow-sky-600/30'
+                    : 'text-slate-300 hover:text-foreground'
                 }`}
               >
                 <Moon className="w-4 h-4" />
@@ -92,7 +92,7 @@ export function AgnihotraVidhi() {
 
             {activeTab === 'pratah' ? (
               <div className="space-y-6">
-                <div className="p-5 rounded-2xl bg-black/40 border border-amber-500/30">
+                <div className="p-5 rounded-2xl bg-background/40 border border-amber-500/30">
                   <span className="text-[10px] font-mono uppercase text-amber-400 block mb-2">प्रथम आहुति मन्त्र (सूर्योदय के क्षण):</span>
                   <p className="font-serif text-base sm:text-lg text-amber-200 leading-relaxed font-bold">
                     “ॐ सूर्याय स्वाहा, सूर्याय इदं न मम॥”
@@ -102,7 +102,7 @@ export function AgnihotraVidhi() {
                   </p>
                 </div>
 
-                <div className="p-5 rounded-2xl bg-black/40 border border-amber-500/30">
+                <div className="p-5 rounded-2xl bg-background/40 border border-amber-500/30">
                   <span className="text-[10px] font-mono uppercase text-amber-400 block mb-2">द्वितीय आहुति मन्त्र:</span>
                   <p className="font-serif text-base sm:text-lg text-amber-200 leading-relaxed font-bold">
                     “ॐ प्रजापतये स्वाहा, प्रजापतये इदं न मम॥”
@@ -114,7 +114,7 @@ export function AgnihotraVidhi() {
               </div>
             ) : (
               <div className="space-y-6">
-                <div className="p-5 rounded-2xl bg-black/40 border border-sky-500/30">
+                <div className="p-5 rounded-2xl bg-background/40 border border-sky-500/30">
                   <span className="text-[10px] font-mono uppercase text-sky-400 block mb-2">प्रथम आहुति मन्त्र (सूर्यास्त के क्षण):</span>
                   <p className="font-serif text-base sm:text-lg text-amber-200 leading-relaxed font-bold">
                     “ॐ अग्नये स्वाहा, अग्नये इदं न मम॥”
@@ -124,7 +124,7 @@ export function AgnihotraVidhi() {
                   </p>
                 </div>
 
-                <div className="p-5 rounded-2xl bg-black/40 border border-sky-500/30">
+                <div className="p-5 rounded-2xl bg-background/40 border border-sky-500/30">
                   <span className="text-[10px] font-mono uppercase text-sky-400 block mb-2">द्वितीय आहुति मन्त्र:</span>
                   <p className="font-serif text-base sm:text-lg text-amber-200 leading-relaxed font-bold">
                     “ॐ प्रजापतये स्वाहा, प्रजापतये इदं न मम॥”

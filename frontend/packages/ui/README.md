@@ -61,5 +61,13 @@ runtime forced on consumers).
   `bg-surface`, …). Remaining raw colors live only in `middleware.ts` (standalone
   403 HTML that never loads the stylesheet) and `app/icon.tsx` (ImageResponse
   inline styles). Primitive/shell adoption follows per-screen.
+- `frontend/apps/yagya-ashram` — **tokens consumed** from `@nasven/ui/tokens.css`
+  (Phase 6d, Shell A — Sovereign Portal): legacy slate/amber/orange/emerald/sky/
+  red/rose utilities are alias-only mappings in `app/globals.css`, all raw hex
+  utilities were replaced with semantic token classes (`bg-background`,
+  `bg-surface`, …), and `text-white`/`text-black`/`bg-black` became
+  `text-foreground`/`text-accent-contrast`/`bg-background`. Remaining raw hex is
+  the fixed light-ink print certificate block in `app/globals.css` and
+  `app/icon.svg` art. Shell/primitives adoption follows per-screen.
 - All other apps migrate one PR at a time (see `DESIGN_ARCHITECTURE.md` §6 order),
   each with Playwright desktop+mobile verification.

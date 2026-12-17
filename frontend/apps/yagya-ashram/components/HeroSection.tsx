@@ -14,7 +14,7 @@ interface HeroSectionProps {
 
 export function HeroSection({ onOpenBooking }: HeroSectionProps) {
   return (
-    <section className="relative overflow-hidden py-16 lg:py-24 bg-gradient-to-b from-[#080c16] via-[#0d1322] to-[#080c16]">
+    <section className="relative overflow-hidden py-16 lg:py-24 bg-gradient-to-b from-background via-surface-2 to-background">
       {/* Background Sacred Glow & Geometry */}
       <div aria-hidden className="absolute inset-0 bg-grid-pattern opacity-60 [mask-image:radial-gradient(ellipse_at_center,black,transparent_72%)]" />
       <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center select-none">
@@ -43,7 +43,7 @@ export function HeroSection({ onOpenBooking }: HeroSectionProps) {
           </div>
 
           {/* Main Title */}
-          <h1 className="text-balance text-glow-amber font-serif text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white leading-tight">
+          <h1 className="text-balance text-glow-amber font-serif text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-foreground leading-tight">
             सनातन वैदिक यज्ञ एवं<br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-orange-500">
               आध्यात्मिक साधना का पावन धाम
@@ -61,7 +61,7 @@ export function HeroSection({ onOpenBooking }: HeroSectionProps) {
           <div className="flex flex-wrap items-center justify-center gap-4 pt-3">
             <button
               onClick={onOpenBooking}
-              className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-orange-600 via-amber-500 to-amber-400 hover:from-orange-500 hover:to-amber-300 text-black font-bold text-sm tracking-wide shadow-xl shadow-orange-600/30 hover:scale-105 transition cursor-pointer flex items-center gap-2"
+              className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-orange-600 via-amber-500 to-amber-400 hover:from-orange-500 hover:to-amber-300 text-accent-contrast font-bold text-sm tracking-wide shadow-xl shadow-orange-600/30 hover:scale-105 transition cursor-pointer flex items-center gap-2"
             >
               <Flame className="w-5 h-5" />
               <span>ऑनलाइन यज्ञ संकल्प लें</span>

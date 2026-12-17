@@ -94,14 +94,14 @@ export function YajmanTestimonials() {
   };
 
   return (
-    <section id="testimonials" className="py-20 bg-[#080c16] relative border-t border-slate-800">
+    <section id="testimonials" className="py-20 bg-background relative border-t border-slate-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-2xl mx-auto mb-14 space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
             <MessageSquareQuote className="w-3.5 h-3.5 text-amber-400" />
             <span>श्रद्धा एवं अनुभव</span>
           </div>
-          <h2 className="font-serif text-3xl sm:text-4xl font-bold text-white tracking-wide">
+          <h2 className="font-serif text-3xl sm:text-4xl font-bold text-foreground tracking-wide">
             यजमान अनुभव एवं पावन संस्मरण
           </h2>
           <p className="text-xs sm:text-sm text-slate-300">
@@ -114,7 +114,7 @@ export function YajmanTestimonials() {
           {testimonials.map((t, idx) => (
             <div
               key={t.id || idx}
-              className="rounded-2xl bg-[#090e1c] border border-slate-800 hover:border-amber-500/30 p-6 flex flex-col justify-between transition group"
+              className="rounded-2xl bg-surface border border-slate-800 hover:border-amber-500/30 p-6 flex flex-col justify-between transition group"
             >
               <div>
                 <div className="flex items-center justify-between mb-4">
