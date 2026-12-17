@@ -477,6 +477,13 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-astrology-dasha-target-date.ts
 
+      # Lal Kitab reads hour/minute/offset with ??: midnight and a zero
+      # offset are valid values that || used to replace with defaults.
+      - name: Execute Astrology Lal Kitab Midnight Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-lalkitab-midnight.ts
+
       - name: Execute Configurable Session Expiry & Slide Suite
         env:
           USE_REAL_DB: 'true'

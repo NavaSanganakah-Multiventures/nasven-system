@@ -42,13 +42,15 @@ export function calculateLalKitab(input: LalKitabInput): LalKitabResult {
     if (modifier === 'AM' && h === 12) h = 0;
     exactUTC = parseISTtoUTC(y, m, d, h, min, s);
   } else if (input.year && input.month && input.day) {
+    // ?? not ||: midnight (hour 0 / minute 0) and a zero timezone offset are
+    // valid values that || silently replaced with the noon/UTC defaults.
     exactUTC = localToUTC(
       input.year,
       input.month,
       input.day,
-      input.hour || 12,
-      input.minute || 0,
-      input.timezoneOffset || 0
+      input.hour ?? 12,
+      input.minute ?? 0,
+      input.timezoneOffset ?? 0
     );
   } else {
     throw new Error('Missing required date parameters (dateIST or year, month, day).');
