@@ -46,7 +46,9 @@ runtime forced on consumers).
 ## Migration status
 
 - `frontend/apps/docs` — greenfield consumer (Shell C contract).
-- `frontend/apps/cowork` — already token-based (`globals.css` mirrors `tokens.css`
-  values); migrate to `@nasven/ui` imports in its own PR.
+- `frontend/apps/cowork` — **tokens consumed** from `@nasven/ui/tokens.css`
+  (Phase 6a); only legacy slate/amber scale remaps remain in its `globals.css`
+  until the auth screens migrate. Component-level shells/primitives adoption
+  follows in per-screen PRs.
 - All other apps migrate one PR at a time (see `DESIGN_ARCHITECTURE.md` §6 order),
   each with Playwright desktop+mobile verification.
