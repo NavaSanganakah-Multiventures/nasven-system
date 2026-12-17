@@ -5,10 +5,15 @@
  * - `public/` (fonts, images, etc.)
  * - `.next/static/` (client JS/CSS chunks)
  *
+ * With a monorepo tracing root (needed so Turbopack can resolve `@nasven/ui`
+ * tokens from the shared workspace), Next places the server at
+ * `.next/standalone/apps/<app>/server.js` instead of the top level. This
+ * script locates the emitted server.js dynamically and copies assets beside it.
+ *
  * This runs automatically as part of `npm run build`, so a plain
  * `npm run build && npm start` works on a VPS.
  */
-import { access, cp } from 'node:fs/promises';
+import { access, cp, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -26,36 +31,60 @@ async function exists(target) {
   }
 }
 
+async function findStandaloneServer(dir, depth = 0) {
+  if (depth > 6) return null;
+  if (await exists(path.join(dir, 'server.js'))) {
+    return path.join(dir, 'server.js');
+  }
+  let entries = [];
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name === 'node_modules' || entry.name === '.next') {
+      continue;
+    }
+    const found = await findStandaloneServer(path.join(dir, entry.name), depth + 1);
+    if (found) return found;
+  }
+  return null;
+}
+
 export async function copyStandaloneAssets() {
-  // `next.config.ts` uses `output: 'export'` for the Cloudflare Worker build:
-  // it writes `out/` and never creates a standalone Node server. There is
-  // nothing to prepare in that case, so skip instead of failing the build.
   if (!(await exists(standaloneDir))) {
-    console.log('[standalone] No .next/standalone directory — static export build, nothing to copy.');
+    console.log('[standalone] No .next/standalone directory — nothing to copy.');
     return;
   }
 
-  if (!(await exists(path.join(standaloneDir, 'server.js')))) {
+  const serverFile = await findStandaloneServer(standaloneDir);
+  if (!serverFile) {
     throw new Error(
-      '.next/standalone/server.js not found. Make sure next.config.ts has ' +
+      '.next/standalone/**/server.js not found. Make sure next.config.ts has ' +
         '`output: "standalone"` and run `next build` first.',
     );
   }
+  const standaloneRoot = path.dirname(serverFile);
 
   if (await exists(staticDir)) {
-    await cp(staticDir, path.join(standaloneDir, '.next', 'static'), {
+    await cp(staticDir, path.join(standaloneRoot, '.next', 'static'), {
       recursive: true,
       force: true,
     });
-    console.log('[standalone] Copied .next/static -> .next/standalone/.next/static');
+    console.log(
+      `[standalone] Copied .next/static -> ${path.relative(root, path.join(standaloneRoot, '.next', 'static'))}`,
+    );
   }
 
   if (await exists(publicDir)) {
-    await cp(publicDir, path.join(standaloneDir, 'public'), {
+    await cp(publicDir, path.join(standaloneRoot, 'public'), {
       recursive: true,
       force: true,
     });
-    console.log('[standalone] Copied public -> .next/standalone/public');
+    console.log(
+      `[standalone] Copied public -> ${path.relative(root, path.join(standaloneRoot, 'public'))}`,
+    );
   }
 }
 

@@ -40,7 +40,8 @@ const nextConfig: NextConfig = {
   // makes headers() below actually apply — export mode silently dropped them.
   output: 'standalone',
   // Keep the export app-rooted inside the monorepo.
-  outputFileTracingRoot: path.resolve(process.cwd()),
+  outputFileTracingRoot: path.resolve(process.cwd(), '../..'),
+  turbopack: { root: path.resolve(process.cwd(), '../..') },
   reactStrictMode: true,
   poweredByHeader: false,
   compress: true,
@@ -58,7 +59,7 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  transpilePackages: ['motion'],
+  transpilePackages: ['motion', '@nasven/ui'],
   async headers() {
     return [{ source: '/(.*)', headers: securityHeaders }];
   },

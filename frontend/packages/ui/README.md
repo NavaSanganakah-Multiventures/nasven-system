@@ -80,6 +80,18 @@ runtime forced on consumers).
   non-standard steps (`slate-750`, `slate-850`) are now defined. Remaining raw
   hex is `app/opengraph-image.tsx` (ImageResponse inline styles) and
   `public/favicon.svg` art.
+- `frontend/apps/navasanganakah-site` — **tokens consumed** from
+  `@nasven/ui/tokens.css` (Phase 6f, Shell A — Sovereign Portal, dark-first):
+  the inlined shadcn oklch palette and brand hex colors were replaced by
+  token-derived `@theme inline` aliases (`primary` → `--accent`, surfaces →
+  `--surface`/`--line`, muted text → `--muted`); legacy amber/emerald/green/
+  yellow/orange/red utilities map to canonical accent/ok/warn/danger families;
+  `text-white`/`text-black`/`border-white`/`bg-black` became
+  `text-foreground`/`text-accent-contrast`/`border-line`/`bg-background`, and
+  the arbitrary saffron `rgba()` shadows became `shadow-primary/<alpha>`.
+  Remaining raw colors are only `app/icon.svg` art. Turbopack resolves the
+  shared CSS via a monorepo `turbopack.root`; standalone scripts locate the
+  emitted nested `server.js`.
 - `frontend/apps/acharypdt-site` — **tokens consumed** from `@nasven/ui/tokens.css`
   (Phase 6g, Shell A — Sovereign Portal, light manuscript theme): the Vite +
   Tailwind v4 brand palette (ivory/cream/sand/ink/maroon/saffron/gold/forest)

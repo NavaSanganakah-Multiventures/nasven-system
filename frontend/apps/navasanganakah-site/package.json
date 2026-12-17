@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@nasven/ui": "file:../../packages/ui",
     "@google/genai": "^3.9.0",
     "@next/env": "^16.5.1",
     "class-variance-authority": "^0.7.1",
