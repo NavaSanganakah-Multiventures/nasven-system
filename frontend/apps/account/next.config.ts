@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: false,
   },
   poweredByHeader: false,
+  // @nasven/ui ships TypeScript source (Rule 25 SSOT) — transpile it like app code.
+  transpilePackages: ['@nasven/ui'],
   async headers() {
     return [
       {

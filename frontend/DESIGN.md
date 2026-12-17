@@ -28,7 +28,7 @@ Reference के tokens/patterns सीखें, brand/logo/copy copy न क�
 - **AI aesthetic से बचें**: purple/indigo gradient soup, हर जगह `rounded-2xl`, stock
   card grids, oversized empty padding, layered shadows, generic hero copy, placeholder lorem ipsum.
 
-## 3. Tokens (source of truth: `frontend/apps/cowork/app/globals.css`)
+## 3. Tokens (source of truth: `frontend/packages/ui/tokens.css`)
 
 Color सिर्फ़ semantic tokens से लें — raw hex components में नहीं। Light + dark दोनों themes
 `@theme inline` के ज़रिए Tailwind utilities (`bg-surface`, `border-line`, `text-foreground`,
@@ -42,6 +42,7 @@ Color सिर्फ़ semantic tokens से लें — raw hex components
 | `--surface` | `#ffffff` | cards, sidebar, inputs |
 | `--surface-2` | `#eef2f9` | subtle bands, hover fills |
 | `--line` | `#e1e7f1` | borders, dividers |
+| `--line-strong` | `#cbd5e1` | emphasized borders, hover outlines |
 | `--foreground` | `#0d1526` | primary text |
 | `--muted` | `#5b6b83` | secondary/helper text |
 | `--accent` | `#b45309` | primary buttons, active nav, brand mark |
