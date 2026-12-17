@@ -470,6 +470,13 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-astrology-muhurat-range.ts
 
+      # Dasha is also called from the deep-report pipeline: an invalid
+      # targetDate must fall back to now instead of NaN (no active dasha).
+      - name: Execute Astrology Dasha Target Date Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-dasha-target-date.ts
+
       - name: Execute Configurable Session Expiry & Slide Suite
         env:
           USE_REAL_DB: 'true'
