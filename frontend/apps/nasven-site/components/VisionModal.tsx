@@ -35,7 +35,7 @@ export function VisionModal({ isOpen, onClose }: VisionModalProps) {
             <div>
               <h3 className="text-xl font-bold text-foreground">Nasven Vision &amp; Founding Ethos</h3>
               <p className="text-xs text-slate-400">
-                A registered unit of <span className="whitespace-nowrap font-medium text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
+                A registered unit of <span className="sm:sm:whitespace-nowrap font-medium text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
               </p>
             </div>
           </div>
@@ -82,7 +82,7 @@ export function VisionModal({ isOpen, onClose }: VisionModalProps) {
             <div className="text-xs font-mono text-cyan-400 uppercase mb-1">Corporate Mandate &amp; Governance</div>
             <p className="text-foreground font-medium">
               &quot;Nasven is the official technology brand and registered unit of{' '}
-              <span className="whitespace-nowrap font-bold text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>.&quot;
+              <span className="sm:whitespace-nowrap font-bold text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>.&quot;
             </p>
             <p className="text-xs text-slate-300 mt-1.5">
               Operating under sovereign technological standards and the ethical integrity framework of the Dushṭ Sanhār initiative, delivering trusted, anti-fraud digital solutions across education, communications, and cloud.

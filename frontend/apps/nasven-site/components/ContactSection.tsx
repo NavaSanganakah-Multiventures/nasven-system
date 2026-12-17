@@ -101,7 +101,7 @@ export function ContactSection() {
                   <div className="text-xs text-slate-400 font-mono">Corporate Parent &amp; Legal Governance</div>
                   <div className="flex items-baseline justify-between flex-wrap gap-1">
                     <span className="text-sm font-semibold text-cyan-300">
-                      <span className="whitespace-nowrap font-bold">NavaSanganakah Multiventures (OPC) Private Limited</span>
+                      <span className="sm:whitespace-nowrap font-bold">NavaSanganakah Multiventures (OPC) Private Limited</span>
                     </span>
                     <a href="mailto:info@navasanganakah.com" className="text-xs font-mono text-cyan-400 hover:text-cyan-300 transition-colors">
                       info@navasanganakah.com
@@ -137,7 +137,7 @@ export function ContactSection() {
                   </div>
                   <h3 className="text-xl font-bold text-foreground">Inquiry Transmitted Successfully</h3>
                   <p className="mt-2 text-sm text-slate-300 max-w-md mx-auto">
-                    Thank you for reaching out to Nasven. An executive team member from <span className="whitespace-nowrap font-semibold text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span> will follow up shortly at {formData.email}.
+                    Thank you for reaching out to Nasven. An executive team member from <span className="sm:whitespace-nowrap font-semibold text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span> will follow up shortly at {formData.email}.
                   </p>
                   <button
                     type="button"

@@ -41,7 +41,7 @@ export function Footer({ onOpenSSO, onOpenVision }: FooterProps) {
               <div>
                 <div className="text-[11px] font-mono uppercase text-slate-400">Corporate Parent</div>
                 <div className="text-sm font-semibold text-cyan-300 mt-0.5">
-                  <span className="whitespace-nowrap font-bold">NavaSanganakah Multiventures (OPC) Private Limited</span>
+                  <span className="sm:whitespace-nowrap font-bold">NavaSanganakah Multiventures (OPC) Private Limited</span>
                 </div>
                 <div className="text-[11px] font-mono text-slate-400 mt-0.5">
                   CIN: U62011MP2026OPC087708

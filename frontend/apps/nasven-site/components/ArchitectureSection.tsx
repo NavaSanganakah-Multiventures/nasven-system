@@ -197,7 +197,7 @@ export function ArchitectureSection() {
                   {current.status === 'BETA' && 'Running with limited scope — not yet at production scale'}
                 </span>
                 <span className="font-mono text-slate-300">
-                  Unit of: <span className="whitespace-nowrap font-medium text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
+                  Unit of: <span className="sm:whitespace-nowrap font-medium text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
                 </span>
               </div>
             </motion.div>

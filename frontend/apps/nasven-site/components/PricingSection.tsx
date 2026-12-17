@@ -27,7 +27,7 @@ export function PricingSection() {
   ];
 
   return (
-    <section id="pricing" className="py-24 sm:py-32 relative border-t border-slate-800/80 bg-background">
+    <section id="pricing" className="py-24 sm:py-32 relative overflow-hidden border-t border-slate-800/80 bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-3xl mx-auto">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan-500/30 bg-cyan-950/20 text-xs font-mono text-cyan-300 uppercase tracking-widest mb-4">
