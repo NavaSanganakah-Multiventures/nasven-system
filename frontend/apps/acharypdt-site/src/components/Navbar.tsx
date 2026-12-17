@@ -26,7 +26,7 @@ export default function Navbar() {
         <div className="container-page flex h-9 items-center justify-between gap-4 text-[11px] tracking-wide">
           <p className="hidden sm:block">यज्ञ आश्रम, ब्यावरा (म.प्र.) · वैदिक ज्योतिष एवं खगोलीय गणना</p>
           <p className="sm:hidden">वैदिक ज्योतिष · खगोलीय गणित</p>
-          <a href={`tel:${SITE.phoneRaw}`} className="flex items-center gap-2 transition-colors hover:text-white">
+          <a href={`tel:${SITE.phoneRaw}`} className="flex items-center gap-2 transition-colors hover:text-accent-contrast">
             <Phone size={12} />
             <span>{SITE.phone}</span>
           </a>
@@ -36,7 +36,7 @@ export default function Navbar() {
       <header
         className={`sticky top-0 z-50 border-b transition-all duration-300 ${
           scrolled
-            ? 'border-ink/10 bg-ivory/90 shadow-[0_10px_30px_-24px_rgba(36,26,20,0.6)] backdrop-blur-xl'
+            ? 'border-ink/10 bg-ivory/90 shadow-[0_10px_30px_-24px] shadow-foreground/60 backdrop-blur-xl'
             : 'border-transparent bg-ivory/70 backdrop-blur-md'
         }`}
       >

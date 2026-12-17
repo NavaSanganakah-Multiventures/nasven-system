@@ -80,5 +80,14 @@ runtime forced on consumers).
   non-standard steps (`slate-750`, `slate-850`) are now defined. Remaining raw
   hex is `app/opengraph-image.tsx` (ImageResponse inline styles) and
   `public/favicon.svg` art.
+- `frontend/apps/acharypdt-site` — **tokens consumed** from `@nasven/ui/tokens.css`
+  (Phase 6g, Shell A — Sovereign Portal, light manuscript theme): the Vite +
+  Tailwind v4 brand palette (ivory/cream/sand/ink/maroon/saffron/gold/forest)
+  became alias-only `@theme inline` mappings to canonical tokens; canonical
+  semantic utilities (`bg-surface`, `border-line`, `text-accent-*`, `bg-ok/…`)
+  are generated from tokens; SVG emblem colors use `var(--…)` tokens; raw
+  white/black/green arbitrary utilities and `rgba()` shadows were replaced with
+  semantic token classes. Only `index.html`/`SEO.tsx` `theme-color` metadata
+  keeps a literal hex (browser meta requirement).
 - All other apps migrate one PR at a time (see `DESIGN_ARCHITECTURE.md` §6 order),
   each with Playwright desktop+mobile verification.

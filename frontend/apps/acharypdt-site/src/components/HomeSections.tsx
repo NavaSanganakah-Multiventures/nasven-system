@@ -95,7 +95,7 @@ export function Hero() {
             <OrbitMark className="slow-spin h-[115%] w-[115%]" />
           </div>
 
-          <div className="relative overflow-hidden rounded-[2rem] border border-ink/10 bg-cream p-5 shadow-[0_35px_80px_-45px_rgba(36,26,20,0.7)] sm:p-7">
+          <div className="relative overflow-hidden rounded-[2rem] border border-ink/10 bg-cream p-5 shadow-[0_35px_80px_-45px] shadow-foreground/70 sm:p-7">
             <div className="flex items-center justify-between border-b border-ink/10 pb-4">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-saffron">जन्म-कुंडली</p>
@@ -188,7 +188,7 @@ export function IntroSection() {
         </Reveal>
 
         <Reveal delay={0.1} className="relative">
-          <div className="relative overflow-hidden rounded-[2rem] border border-ink/10 bg-maroon p-8 text-ivory shadow-[0_30px_70px_-45px_rgba(74,20,32,0.9)] sm:p-10">
+          <div className="relative overflow-hidden rounded-[2rem] border border-ink/10 bg-maroon p-8 text-ivory shadow-[0_30px_70px_-45px] shadow-maroon/90 sm:p-10">
             <div className="pointer-events-none absolute inset-0 pattern-dots opacity-10" />
             <div className="relative">
               <div className="flex items-start justify-between gap-6">
@@ -230,7 +230,7 @@ export function IntroSection() {
 
           <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {STATS.map((stat) => (
-              <div key={stat.label} className="rounded-2xl border border-ink/10 bg-white/60 p-4 text-center">
+              <div key={stat.label} className="rounded-2xl border border-ink/10 bg-surface/60 p-4 text-center">
                 <p className="font-serif text-2xl font-semibold text-maroon">{stat.value}</p>
                 <p className="mt-1 text-[10px] leading-snug text-ink-soft">{stat.label}</p>
               </div>
@@ -269,7 +269,7 @@ export function ServicesSection() {
               <Reveal key={service.slug} delay={index * 0.05}>
                 <Link
                   to="/services"
-                  className="group flex h-full flex-col rounded-[1.75rem] border border-ink/10 bg-white/70 p-7 transition-all duration-300 hover:-translate-y-1 hover:border-maroon/25 hover:shadow-[0_24px_50px_-35px_rgba(110,34,48,0.55)]"
+                  className="group flex h-full flex-col rounded-[1.75rem] border border-ink/10 bg-surface/70 p-7 transition-all duration-300 hover:-translate-y-1 hover:border-maroon/25 hover:shadow-[0_24px_50px_-35px] shadow-maroon/55"
                 >
                   <div className="flex items-start justify-between gap-4">
                     <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-cream text-maroon transition-colors group-hover:bg-maroon group-hover:text-ivory">
@@ -360,7 +360,7 @@ export function ProcessSection() {
         <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {PROCESS.map((step, index) => (
             <Reveal key={step.title} delay={index * 0.06}>
-              <div className="relative h-full rounded-[1.5rem] border border-ink/10 bg-white/60 p-6">
+              <div className="relative h-full rounded-[1.5rem] border border-ink/10 bg-surface/60 p-6">
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-maroon text-sm font-bold text-ivory">
                   {index + 1}
                 </span>
@@ -407,7 +407,7 @@ export function WhySection() {
           <div className="grid gap-4 sm:grid-cols-2">
             {WHY_US.map((item, index) => (
               <Reveal key={item.title} delay={index * 0.04}>
-                <div className="h-full rounded-2xl border border-ink/10 bg-white/70 p-5">
+                <div className="h-full rounded-2xl border border-ink/10 bg-surface/70 p-5">
                   <div className="flex items-center gap-2.5">
                     <span className="flex h-7 w-7 items-center justify-center rounded-full bg-cream text-maroon">
                       <Check size={14} />
@@ -442,7 +442,7 @@ export function TestimonialsSection() {
         <div className="mt-12 grid gap-5 md:grid-cols-3">
           {TESTIMONIALS.map((testimonial, index) => (
             <Reveal key={testimonial.author} delay={index * 0.07}>
-              <figure className="flex h-full flex-col rounded-[1.75rem] border border-ink/10 bg-white/65 p-7">
+              <figure className="flex h-full flex-col rounded-[1.75rem] border border-ink/10 bg-surface/65 p-7">
                 <Quote size={26} className="text-gold/60" />
                 <blockquote className="mt-5 flex-1 font-serif text-xl leading-relaxed text-ink/85">
                   “{testimonial.text}”
@@ -494,7 +494,7 @@ export function FaqSection() {
         <div className="space-y-3">
           {FAQS.map((faq, index) => (
             <Reveal key={faq.q} delay={index * 0.04}>
-              <details className="group rounded-2xl border border-ink/10 bg-white/65 px-5 py-4 open:border-maroon/25 open:bg-white">
+              <details className="group rounded-2xl border border-ink/10 bg-surface/65 px-5 py-4 open:border-maroon/25 open:bg-surface">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[15px] font-semibold text-ink [&::-webkit-details-marker]:hidden">
                   {faq.q}
                   <ChevronDown

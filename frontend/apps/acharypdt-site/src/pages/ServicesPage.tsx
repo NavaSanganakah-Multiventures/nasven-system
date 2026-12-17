@@ -60,7 +60,7 @@ export default function ServicesPage() {
                 const Icon = service.icon;
                 return (
                   <Reveal key={service.slug} delay={index * 0.04}>
-                    <article className="flex h-full flex-col rounded-[1.75rem] border border-ink/10 bg-white/70 p-7 sm:p-8">
+                    <article className="flex h-full flex-col rounded-[1.75rem] border border-ink/10 bg-surface/70 p-7 sm:p-8">
                       <div className="flex items-start justify-between gap-4">
                         <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-cream text-maroon">
                           <Icon size={25} />
