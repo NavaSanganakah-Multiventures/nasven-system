@@ -44,7 +44,7 @@ export function stageIndex(status: string): number {
   return STAGES.findIndex((s) => s.id === status);
 }
 
-const card = 'rounded-2xl border border-white/10 bg-ink-900/70';
+const card = 'rounded-2xl border border-line bg-ink-900/70';
 
 export function dateLabel(iso?: string | null): string | null {
   if (!iso) return null;
@@ -58,7 +58,7 @@ export function isOffProcess(status: string): boolean {
 
 export function statusPill(status: string): string {
   return `rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-    isOffProcess(status) ? 'bg-white/10 text-mist-300' : 'bg-saffron-500/20 text-saffron-300'
+    isOffProcess(status) ? 'bg-line-strong/40 text-mist-300' : 'bg-saffron-500/20 text-saffron-300'
   }`;
 }
 

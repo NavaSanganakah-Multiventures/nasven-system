@@ -250,7 +250,7 @@ export default function ClientPortalPage() {
 
       <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
 
-      <footer className="mt-14 border-t border-white/10 pt-5 text-center text-[11px] text-mist-400">
+      <footer className="mt-14 border-t border-line pt-5 text-center text-[11px] text-mist-400">
         NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED · CIN: U62011MP2026OPC087708 · info@navasanganakah.com
       </footer>
     </main>

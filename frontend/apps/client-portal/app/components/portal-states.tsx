@@ -29,7 +29,7 @@ export function PortalLoginRequired() {
       </p>
       <a
         href={LOGIN_HREF}
-        className="mt-5 inline-block rounded-xl bg-saffron-500 px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-saffron-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-saffron-300"
+        className="mt-5 inline-block rounded-xl bg-saffron-500 px-5 py-2.5 text-sm font-semibold text-accent-contrast transition hover:bg-saffron-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-saffron-300"
       >
         NASVEN Account से Login करें
       </a>
@@ -46,7 +46,7 @@ export function PortalLoadError({ message, onRetry }: { message: string; onRetry
       <button
         type="button"
         onClick={onRetry}
-        className="mt-5 rounded-xl bg-saffron-500 px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-saffron-400"
+        className="mt-5 rounded-xl bg-saffron-500 px-5 py-2.5 text-sm font-semibold text-accent-contrast transition hover:bg-saffron-400"
       >
         फिर कोशिश करें
       </button>
