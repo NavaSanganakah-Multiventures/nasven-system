@@ -118,7 +118,6 @@ export class CoworkConversationsController {
     )[Symbol.asyncIterator]();
     const stream = new ReadableStream<Uint8Array>({
       start: async (controller) => {
-        const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
         const enqueue = (chunk: string): boolean => {
           try {
             controller.enqueue(encoder.encode(chunk));
@@ -130,13 +129,19 @@ export class CoworkConversationsController {
         try {
           // One pending next() at a time; idle 15s windows emit a keep-alive
           // comment frame so proxies/browsers never time the stream out
-          // during long skill runs.
+          // during long skill runs. The ping timer is cleared as soon as
+          // either side wins, so cancelled streams leave no timers behind.
           let pending = iterator.next();
           for (;;) {
+            let pingTimer: ReturnType<typeof setTimeout> | undefined;
+            const ping = new Promise<{ kind: 'ping' }>((resolve) => {
+              pingTimer = setTimeout(() => resolve({ kind: 'ping' }), 15000);
+            });
             const raced = await Promise.race([
               pending.then((v) => ({ kind: 'next' as const, v })),
-              sleep(15000).then(() => ({ kind: 'ping' as const })),
+              ping,
             ]);
+            clearTimeout(pingTimer);
             if (raced.kind === 'ping') {
               if (!enqueue(': ping\n\n')) break;
               continue;
