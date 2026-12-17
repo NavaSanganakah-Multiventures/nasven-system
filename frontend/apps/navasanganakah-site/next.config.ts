@@ -39,9 +39,12 @@ const nextConfig: NextConfig = {
   // this app outside the push-deploy matrix entirely); standalone output also
   // makes headers() below actually apply — export mode silently dropped them.
   output: 'standalone',
-  // Keep the export app-rooted inside the monorepo.
-  outputFileTracingRoot: path.resolve(process.cwd(), '../..'),
-  turbopack: { root: path.resolve(process.cwd(), '../..') },
+  // Keep the standalone export app-rooted so OpenNext/Cloudflare finds
+  // `.next/standalone/.next/server/pages-manifest.json` at the default path.
+  // The build runs with webpack (`next build --webpack`) because Turbopack
+  // requires a monorepo root to resolve the symlinked `@nasven/ui` workspace
+  // package, which would nest the standalone output under apps/<app>/.
+  outputFileTracingRoot: path.resolve(process.cwd()),
   reactStrictMode: true,
   poweredByHeader: false,
   compress: true,

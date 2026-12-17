@@ -5,10 +5,10 @@
  * - `public/` (fonts, images, etc.)
  * - `.next/static/` (client JS/CSS chunks)
  *
- * With a monorepo tracing root (needed so Turbopack can resolve `@nasven/ui`
- * tokens from the shared workspace), Next places the server at
- * `.next/standalone/apps/<app>/server.js` instead of the top level. This
- * script locates the emitted server.js dynamically and copies assets beside it.
+ * The app-rooted tracing root emits `.next/standalone/server.js`, but if a
+ * broader root ever places the server at `.next/standalone/apps/<app>/server.js`
+ * instead, this script locates the emitted server.js dynamically and copies
+ * assets beside it.
  *
  * This runs automatically as part of `npm run build`, so a plain
  * `npm run build && npm start` works on a VPS.

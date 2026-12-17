@@ -89,9 +89,11 @@ runtime forced on consumers).
   `text-white`/`text-black`/`border-white`/`bg-black` became
   `text-foreground`/`text-accent-contrast`/`border-line`/`bg-background`, and
   the arbitrary saffron `rgba()` shadows became `shadow-primary/<alpha>`.
-  Remaining raw colors are only `app/icon.svg` art. Turbopack resolves the
-  shared CSS via a monorepo `turbopack.root`; standalone scripts locate the
-  emitted nested `server.js`.
+  Remaining raw colors are only `app/icon.svg` art. The production build runs
+  with webpack (`next build --webpack`) so the standalone output stays
+  app-rooted for the OpenNext Cloudflare adapter while still resolving the
+  symlinked `@nasven/ui` workspace package; standalone scripts also handle a
+  nested `server.js` layout.
 - `frontend/apps/acharypdt-site` — **tokens consumed** from `@nasven/ui/tokens.css`
   (Phase 6g, Shell A — Sovereign Portal, light manuscript theme): the Vite +
   Tailwind v4 brand palette (ivory/cream/sand/ink/maroon/saffron/gold/forest)
