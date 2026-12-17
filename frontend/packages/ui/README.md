@@ -130,5 +130,11 @@ runtime forced on consumers).
   `ring-accent-border`); trust-card, CTA, input, star and chip styles use
   tokens, and the Next 16 build runs with webpack so the linked `@nasven/ui`
   package resolves outside the app root.
+- `frontend/apps/vartalekh` — **tokens consumed** from `@nasven/ui/tokens.css`
+  (Phase 6k, Shell B workspace, light-first): the gray neutral scale and the
+  editorial purple/indigo brand family are alias-only `@theme inline` mappings
+  to canonical tokens (purple → accent), with status families mapped to
+  ok/danger/warn/info; typography plugin and Devanagari/Space Grotesk fonts kept.
+  Screens migrate to canonical utilities screen-by-screen.
 - All other apps migrate one PR at a time (see `DESIGN_ARCHITECTURE.md` §6 order),
   each with Playwright desktop+mobile verification.
