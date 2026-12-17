@@ -53,7 +53,7 @@ export default function NumerologyToolPage() {
         type="button"
         onClick={run}
         disabled={loading}
-        className="mb-6 w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-accent-contrast hover:bg-amber-400 disabled:opacity-50"
+        className="mb-6 w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-contrast hover:bg-accent-strong disabled:opacity-50"
       >
         {loading ? 'गणना हो रही है…' : 'गणना करें'}
       </button>

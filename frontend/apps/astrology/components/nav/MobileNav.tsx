@@ -97,7 +97,7 @@ export default function MobileNav({ open, onClose }: { open: boolean; onClose: (
         <Link
           href="/consult"
           onClick={onClose}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 py-2.5 text-xs font-semibold text-accent-contrast"
+          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent py-2.5 text-xs font-semibold text-accent-contrast"
         >
           <Sparkles className="h-4 w-4" aria-hidden="true" /> आचार्य परामर्श बुक करें
         </Link>

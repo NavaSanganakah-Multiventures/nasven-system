@@ -34,7 +34,7 @@ export function Tabs({
             className={cn(
               'rounded-xl border px-4 py-2 text-xs font-semibold transition',
               selected
-                ? 'border-amber-500 bg-amber-500 text-accent-contrast shadow-sm'
+                ? 'border-accent bg-accent text-accent-contrast shadow-sm'
                 : 'border-line bg-surface/70 text-muted hover:border-accent/40 hover:text-foreground'
             )}
           >

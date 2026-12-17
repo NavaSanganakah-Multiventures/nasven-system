@@ -206,7 +206,7 @@ export function CheckoutButton({
         disabled={busy || done || !anyReady}
         className={
           className ??
-          'w-full rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-accent-contrast transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer'
+          'w-full rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-contrast transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer'
         }
       >
         {busy ? 'प्रक्रिया जारी है…' : done ? 'भुगतान सफल ✓' : anyReady ? label : 'गेटवे कॉन्फ़िगरेशन शेष'}

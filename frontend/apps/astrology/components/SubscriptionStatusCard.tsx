@@ -64,14 +64,14 @@ export default function SubscriptionStatusCard({
         <div className="flex items-center gap-2">
           <CreditCard className="h-5 w-5 text-amber-400" />
           <h2 className="text-base font-semibold text-white">सदस्यता एवं भुगतान विवरण</h2>
-          <span className="rounded-full bg-amber-500/15 border border-amber-500/30 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-amber-300">
+          <span className="rounded-full bg-accent/15 border border-amber-500/30 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-amber-300">
             {currentPlan}
           </span>
         </div>
 
         <Link
           href="/pricing"
-          className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3.5 py-1.5 text-xs font-semibold text-accent-contrast hover:bg-amber-400 transition"
+          className="inline-flex items-center gap-1 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-accent-contrast hover:bg-accent-strong transition"
         >
           <span>{currentPlan === 'free' ? 'प्लान अपग्रेड करें' : 'सभी योजनाएँ देखें'}</span>
           <ArrowUpRight className="h-3.5 w-3.5" />

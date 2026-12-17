@@ -59,7 +59,7 @@ function CallbackInner() {
           <div className="mt-5 flex justify-center gap-3">
             <Link
               href="/login"
-              className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-accent-contrast hover:bg-amber-400"
+              className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-contrast hover:bg-accent-strong"
             >
               पुनः लॉगिन करें
             </Link>

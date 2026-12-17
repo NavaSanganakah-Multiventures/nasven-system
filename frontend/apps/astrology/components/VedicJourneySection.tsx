@@ -48,7 +48,7 @@ export default function VedicJourneySection() {
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
                   <item.icon className="h-5 w-5" />
                 </span>
-                <span className="text-xs font-bold tracking-widest text-amber-400/70">
+                <span className="text-xs font-bold tracking-widest text-amber-400">
                   चरण {item.step}
                 </span>
               </div>

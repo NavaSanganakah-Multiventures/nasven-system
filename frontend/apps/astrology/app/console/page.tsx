@@ -131,7 +131,7 @@ export default function ManageConsultationsPage() {
         <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-amber-400" />
         <h1 className="text-xl font-bold text-white">सुपरएडमिन लॉगिन आवश्यक है</h1>
         <p className="mt-2 text-sm text-muted">कृपया पहले मास्टर एडमिन खाते से लॉगिन करें।</p>
-        <Link href="/login?next=/console" className="mt-5 inline-block rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-accent-contrast">
+        <Link href="/login?next=/console" className="mt-5 inline-block rounded-lg bg-accent px-5 py-2 text-sm font-semibold text-accent-contrast">
           लॉगिन करें
         </Link>
       </main>
@@ -148,7 +148,7 @@ export default function ManageConsultationsPage() {
           <button
             type="button"
             onClick={() => setAdminRetry((n) => n + 1)}
-            className="rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-accent-contrast hover:bg-amber-400"
+            className="rounded-lg bg-accent px-5 py-2 text-sm font-semibold text-accent-contrast hover:bg-accent-strong"
           >
             फिर जाँचें
           </button>
@@ -171,7 +171,7 @@ export default function ManageConsultationsPage() {
         <p className="mt-2 text-sm text-muted">
           आपका खाता साइन-इन है, पर परामर्श प्रबंधन का अधिकार केवल सुपरएडमिन के पास है।
         </p>
-        <Link href="/dashboard" className="mt-5 inline-block rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-accent-contrast">
+        <Link href="/dashboard" className="mt-5 inline-block rounded-lg bg-accent px-5 py-2 text-sm font-semibold text-accent-contrast">
           डैशबोर्ड पर जाएँ
         </Link>
       </main>
@@ -188,13 +188,13 @@ export default function ManageConsultationsPage() {
         <div className="flex flex-wrap gap-2">
           <Link
             href="/console/astrologers"
-            className="rounded-lg border border-amber-500/40 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/10"
+            className="rounded-lg border border-amber-500/40 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-accent/10"
           >
             ज्योतिषी सत्यापन
           </Link>
           <Link
             href="/console/reviews"
-            className="rounded-lg border border-amber-500/40 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/10"
+            className="rounded-lg border border-amber-500/40 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-accent/10"
           >
             समीक्षा प्रबंधन
           </Link>

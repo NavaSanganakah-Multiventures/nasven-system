@@ -26,7 +26,7 @@ export default function SeoLandingHero({
 }) {
   return (
     <section className="rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-500/10 via-surface/80 to-background p-6 sm:p-10">
-      <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs text-amber-300">
+      <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-accent/10 px-3 py-1 text-xs text-amber-300">
         <Sparkles className="h-3.5 w-3.5" /> निःशुल्क • प्रमाणिक वैदिक गणना
       </div>
       <h1 className="text-2xl font-bold text-white sm:text-4xl">
@@ -45,7 +45,7 @@ export default function SeoLandingHero({
       <div className="mt-6 flex flex-wrap gap-3">
         <Link
           href={primaryHref}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-accent-contrast transition hover:bg-amber-400"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-5 py-2.5 text-sm font-bold text-accent-contrast transition hover:bg-accent-strong"
         >
           {primaryCta} <ArrowRight className="h-4 w-4" />
         </Link>
