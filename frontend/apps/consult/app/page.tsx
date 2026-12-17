@@ -76,6 +76,7 @@ export default function DiscoveryPage() {
           <div className="lg:col-span-2">
             <input
               className="input-field"
+              aria-label="ज्योतिषी खोजें"
               placeholder="नाम या विषय खोजें…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -84,6 +85,7 @@ export default function DiscoveryPage() {
           </div>
           <select
             className="input-field"
+            aria-label="भाषा"
             value={language}
             onChange={(e) => setLanguage(e.target.value)}
           >
@@ -93,6 +95,7 @@ export default function DiscoveryPage() {
           </select>
           <select
             className="input-field"
+            aria-label="अधिकतम शुल्क"
             value={maxFeePaise}
             onChange={(e) => setMaxFeePaise(Number(e.target.value))}
           >
