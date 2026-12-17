@@ -107,7 +107,7 @@ export default function ContactPage() {
                       href={item.href}
                       target={item.href.startsWith('http') ? '_blank' : undefined}
                       rel={item.href.startsWith('http') ? 'noopener noreferrer' : undefined}
-                      className="group flex items-start gap-4 rounded-[1.5rem] border border-ink/10 bg-white/70 p-5 transition-all hover:-translate-y-0.5 hover:border-maroon/25"
+                      className="group flex items-start gap-4 rounded-[1.5rem] border border-ink/10 bg-surface/70 p-5 transition-all hover:-translate-y-0.5 hover:border-maroon/25"
                     >
                       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cream text-maroon">
                         <Icon size={20} />
@@ -141,7 +141,7 @@ export default function ContactPage() {
             </div>
 
             <Reveal delay={0.1}>
-              <form onSubmit={handleSubmit} className="rounded-[2rem] border border-ink/10 bg-white/75 p-6 sm:p-9">
+              <form onSubmit={handleSubmit} className="rounded-[2rem] border border-ink/10 bg-surface/75 p-6 sm:p-9">
                 <h2 className="text-3xl text-ink">संदेश लिखें</h2>
                 <p className="mt-1 text-sm text-ink-soft">
                   फॉर्म भरने पर आपका संदेश WhatsApp पर तैयार हो जाएगा।
@@ -158,7 +158,7 @@ export default function ContactPage() {
                       }}
                       placeholder="पूरा नाम"
                       autoComplete="name"
-                      className="w-full rounded-xl border border-ink/15 bg-ivory/70 px-4 py-3 text-sm text-ink outline-none transition-colors placeholder:text-ink-soft/45 focus:border-maroon/50 focus:bg-white"
+                      className="w-full rounded-xl border border-ink/15 bg-ivory/70 px-4 py-3 text-sm text-ink outline-none transition-colors placeholder:text-ink-soft/45 focus:border-maroon/50 focus:bg-surface"
                     />
                   </label>
 
@@ -170,7 +170,7 @@ export default function ContactPage() {
                       onChange={(event) => setForm({ ...form, email: event.target.value })}
                       placeholder="you@example.com"
                       autoComplete="email"
-                      className="w-full rounded-xl border border-ink/15 bg-ivory/70 px-4 py-3 text-sm text-ink outline-none transition-colors placeholder:text-ink-soft/45 focus:border-maroon/50 focus:bg-white"
+                      className="w-full rounded-xl border border-ink/15 bg-ivory/70 px-4 py-3 text-sm text-ink outline-none transition-colors placeholder:text-ink-soft/45 focus:border-maroon/50 focus:bg-surface"
                     />
                   </label>
 
@@ -184,7 +184,7 @@ export default function ContactPage() {
                         setStatus('');
                       }}
                       placeholder="अपना प्रश्न या संदेश यहाँ लिखें..."
-                      className="w-full resize-none rounded-xl border border-ink/15 bg-ivory/70 px-4 py-3 text-sm text-ink outline-none transition-colors placeholder:text-ink-soft/45 focus:border-maroon/50 focus:bg-white"
+                      className="w-full resize-none rounded-xl border border-ink/15 bg-ivory/70 px-4 py-3 text-sm text-ink outline-none transition-colors placeholder:text-ink-soft/45 focus:border-maroon/50 focus:bg-surface"
                     />
                   </label>
                 </div>

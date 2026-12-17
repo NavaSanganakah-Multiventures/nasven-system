@@ -35,26 +35,26 @@ export function KundliChart({ className = '' }: { className?: string }) {
     <svg viewBox="0 0 400 400" className={className} role="img" aria-label="उदाहरण जन्म-कुंडली">
       <defs>
         <radialGradient id="kundli-glow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#e3c98f" stopOpacity="0.35" />
-          <stop offset="100%" stopColor="#e3c98f" stopOpacity="0" />
+          <stop offset="0%" stopColor="var(--accent-border)" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="var(--accent-border)" stopOpacity="0" />
         </radialGradient>
       </defs>
 
       <circle cx="200" cy="200" r="190" fill="url(#kundli-glow)" />
 
-      <rect x="20" y="20" width="360" height="360" rx="6" fill="none" stroke="#6e2230" strokeWidth="1.4" opacity="0.8" />
-      <rect x="28" y="28" width="344" height="344" rx="4" fill="none" stroke="#a97f35" strokeWidth="0.7" opacity="0.55" />
-      <path d="M20 20 380 380M380 20 20 380" stroke="#6e2230" strokeWidth="0.9" opacity="0.4" />
-      <path d="M200 20 380 200 200 380 20 200Z" fill="none" stroke="#6e2230" strokeWidth="1" opacity="0.55" />
+      <rect x="20" y="20" width="360" height="360" rx="6" fill="none" stroke="var(--accent-pressed)" strokeWidth="1.4" opacity="0.8" />
+      <rect x="28" y="28" width="344" height="344" rx="4" fill="none" stroke="var(--accent)" strokeWidth="0.7" opacity="0.55" />
+      <path d="M20 20 380 380M380 20 20 380" stroke="var(--accent-pressed)" strokeWidth="0.9" opacity="0.4" />
+      <path d="M200 20 380 200 200 380 20 200Z" fill="none" stroke="var(--accent-pressed)" strokeWidth="1" opacity="0.55" />
 
-      <circle cx="200" cy="200" r="34" fill="#fbf7ef" stroke="#a97f35" strokeWidth="0.9" opacity="0.9" />
-      <text x="200" y="212" textAnchor="middle" fontFamily="Tiro Devanagari Hindi, serif" fontSize="30" fill="#6e2230">
+      <circle cx="200" cy="200" r="34" fill="var(--background)" stroke="var(--accent)" strokeWidth="0.9" opacity="0.9" />
+      <text x="200" y="212" textAnchor="middle" fontFamily="Tiro Devanagari Hindi, serif" fontSize="30" fill="var(--accent-pressed)">
         ॐ
       </text>
 
       {planets.map((planet) => (
         <g key={planet.label + planet.x}>
-          <circle cx={planet.x} cy={planet.y} r="15" fill="#fbf7ef" stroke="#a97f35" strokeWidth="0.6" opacity="0.95" />
+          <circle cx={planet.x} cy={planet.y} r="15" fill="var(--background)" stroke="var(--accent)" strokeWidth="0.6" opacity="0.95" />
           <text
             x={planet.x}
             y={planet.y + 4}
@@ -62,7 +62,7 @@ export function KundliChart({ className = '' }: { className?: string }) {
             fontFamily="Mukta, sans-serif"
             fontSize="11"
             fontWeight="600"
-            fill="#6e2230"
+            fill="var(--accent-pressed)"
           >
             {planet.label}
           </text>
@@ -76,7 +76,7 @@ export function KundliChart({ className = '' }: { className?: string }) {
           cy="200"
           r="174"
           fill="none"
-          stroke="#a97f35"
+          stroke="var(--accent)"
           strokeWidth="0.4"
           strokeDasharray="2 10"
           opacity="0.5"

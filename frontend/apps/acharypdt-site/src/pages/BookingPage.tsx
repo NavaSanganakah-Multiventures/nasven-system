@@ -220,7 +220,7 @@ export default function BookingPage() {
           <div className="container-page grid gap-8 lg:grid-cols-[1.35fr_0.65fr]">
             <Reveal>
               {booked ? (
-                <div className="rounded-[2rem] border border-forest/20 bg-white/75 p-8 text-center sm:p-12">
+                <div className="rounded-[2rem] border border-forest/20 bg-surface/75 p-8 text-center sm:p-12">
                   <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-forest/10 text-forest">
                     <CheckCircle2 size={32} />
                   </span>
@@ -254,7 +254,7 @@ export default function BookingPage() {
                   </div>
                 </div>
               ) : (
-                <form onSubmit={handleSubmit} className="rounded-[2rem] border border-ink/10 bg-white/70 p-6 sm:p-9">
+                <form onSubmit={handleSubmit} className="rounded-[2rem] border border-ink/10 bg-surface/70 p-6 sm:p-9">
                   <div className="mb-7 flex items-start justify-between gap-4">
                     <div>
                       <h2 className="text-3xl text-ink">अपॉइंटमेंट विवरण</h2>
@@ -460,7 +460,7 @@ export default function BookingPage() {
               </Reveal>
 
               <Reveal delay={0.14}>
-                <div className="rounded-[1.75rem] border border-ink/10 bg-white/70 p-6">
+                <div className="rounded-[1.75rem] border border-ink/10 bg-surface/70 p-6">
                   <h3 className="text-2xl text-ink">सीधा संपर्क</h3>
                   <div className="mt-4 space-y-3 text-sm">
                     <a href={`tel:${SITE.phoneRaw}`} className="flex items-center gap-3 text-ink-soft transition-colors hover:text-maroon">
@@ -529,7 +529,7 @@ function Field({
 }
 
 function inputClass(error?: string) {
-  return `w-full rounded-xl border bg-ivory/70 px-4 py-3 text-sm text-ink outline-none transition-colors placeholder:text-ink-soft/45 focus:border-maroon/50 focus:bg-white ${
+  return `w-full rounded-xl border bg-ivory/70 px-4 py-3 text-sm text-ink outline-none transition-colors placeholder:text-ink-soft/45 focus:border-maroon/50 focus:bg-surface ${
     error ? 'border-red-400' : 'border-ink/15'
   }`;
 }
