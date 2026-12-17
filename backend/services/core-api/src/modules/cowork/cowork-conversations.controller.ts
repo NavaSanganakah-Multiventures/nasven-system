@@ -9,10 +9,9 @@ import { Context } from 'hono';
 import * as svc from './cowork.service';
 import { sendConversationMessage } from './cowork-langgraph';
 import {
-  deleteLangGraphThread,
-  fetchThreadMessages,
   streamConversationMessage,
 } from './cowork-stream';
+import { deleteLangGraphThread, fetchThreadMessages } from './cowork-thread';
 import { CoworkError } from './cowork.types';
 import { validateContent } from './cowork-validate';
 import { body, fail, ok, param, userId } from './cowork-http';
