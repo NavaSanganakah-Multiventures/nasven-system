@@ -146,54 +146,54 @@ export default function NavigationManagement() {
   const footerItems = navItems.filter(i => i.location === 'footer');
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900 font-sans flex flex-col md:flex-row">
+    <div className="min-h-screen bg-background text-foreground font-sans flex flex-col md:flex-row">
       <DashboardSidebar user={user} />
 
       <main className="flex-1 p-8 md:p-12 overflow-y-auto">
         <div className="max-w-5xl mx-auto">
-          <div className="flex justify-between items-end mb-8 border-b border-gray-200 pb-4">
+          <div className="flex justify-between items-end mb-8 border-b border-line pb-4">
             <h2 className="text-3xl font-bold tracking-tight font-space flex items-center gap-3">
               <Menu size={32} className="text-purple-600" />
               Navigation Hub
             </h2>
-            <p className="text-sm font-medium text-gray-500 italic">Route Mapping System</p>
+            <p className="text-sm font-medium text-muted italic">Route Mapping System</p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Add New Item */}
             <div className="lg:col-span-1">
-              <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 sticky top-12">
+              <div className="bg-surface rounded-2xl p-6 shadow-sm border border-surface-2 sticky top-12">
                 <h3 className="font-bold text-lg mb-6 flex items-center gap-2">
                   <Plus size={20} className="text-purple-600" />
                   {editingId ? 'Edit Junction' : 'New Junction'}
                 </h3>
                 <form onSubmit={handleAdd} className="space-y-4">
                   <div>
-                    <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Label</label>
+                    <label className="block text-xs font-bold text-muted uppercase mb-1">Label</label>
                     <input
                       type="text"
                       required
-                      className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:ring-2 focus:ring-purple-500 outline-none text-sm font-medium"
+                      className="w-full px-4 py-2 rounded-lg border border-line focus:ring-2 focus:ring-purple-500 outline-none text-sm font-medium"
                       value={newItem.label}
                       onChange={(e) => setNewItem({ ...newItem, label: e.target.value })}
                       placeholder="e.g. Services"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Destination (href)</label>
+                    <label className="block text-xs font-bold text-muted uppercase mb-1">Destination (href)</label>
                     <input
                       type="text"
                       required
-                      className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:ring-2 focus:ring-purple-500 outline-none text-sm font-medium"
+                      className="w-full px-4 py-2 rounded-lg border border-line focus:ring-2 focus:ring-purple-500 outline-none text-sm font-medium"
                       value={newItem.href}
                       onChange={(e) => setNewItem({ ...newItem, href: e.target.value })}
                       placeholder="/about or https://..."
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Location</label>
+                    <label className="block text-xs font-bold text-muted uppercase mb-1">Location</label>
                     <select
-                      className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:ring-2 focus:ring-purple-500 outline-none text-sm font-medium bg-white"
+                      className="w-full px-4 py-2 rounded-lg border border-line focus:ring-2 focus:ring-purple-500 outline-none text-sm font-medium bg-surface"
                       value={newItem.location}
                       onChange={(e) => setNewItem({ ...newItem, location: e.target.value })}
                     >
@@ -204,7 +204,7 @@ export default function NavigationManagement() {
                   <button
                     type="submit"
                     disabled={saving}
-                    className="w-full py-3 bg-gray-900 text-white rounded-xl font-bold hover:bg-purple-600 transition-all flex items-center justify-center gap-2 disabled:opacity-50 mt-2"
+                    className="w-full py-3 bg-foreground text-accent-contrast rounded-xl font-bold hover:bg-purple-600 transition-all flex items-center justify-center gap-2 disabled:opacity-50 mt-2"
                   >
                     {saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
                     {editingId ? 'Update Item' : 'Create Item'}
@@ -213,7 +213,7 @@ export default function NavigationManagement() {
                     <button
                       type="button"
                       onClick={() => { resetForm(); setMessage(''); }}
-                      className="w-full py-2.5 rounded-xl border border-gray-200 font-bold text-sm text-gray-600 hover:bg-gray-50 transition-all"
+                      className="w-full py-2.5 rounded-xl border border-line font-bold text-sm text-text-soft hover:bg-background transition-all"
                     >
                       Cancel edit
                     </button>
@@ -230,7 +230,7 @@ export default function NavigationManagement() {
             {/* List Items */}
             <div className="lg:col-span-2 space-y-8">
               {/* Header Junctions */}
-              <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+              <div className="bg-surface rounded-2xl p-6 shadow-sm border border-surface-2">
                 <h3 className="font-bold text-lg mb-6 text-purple-600 flex items-center gap-2">
                   <Globe size={20} />
                   Header Junctions
@@ -239,12 +239,12 @@ export default function NavigationManagement() {
                   {headerItems.map((item) => (
                     <NavItem key={item.id} item={item} onDelete={() => handleDelete(item.id)} onEdit={() => handleEdit(item)} />
                   ))}
-                  {headerItems.length === 0 && <p className="text-gray-400 text-sm italic">No header items configured.</p>}
+                  {headerItems.length === 0 && <p className="text-muted text-sm italic">No header items configured.</p>}
                 </div>
               </div>
 
               {/* Footer Junctions */}
-              <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+              <div className="bg-surface rounded-2xl p-6 shadow-sm border border-surface-2">
                 <h3 className="font-bold text-lg mb-6 text-blue-600 flex items-center gap-2">
                   <ExternalLink size={20} />
                   Footer Junctions
@@ -253,7 +253,7 @@ export default function NavigationManagement() {
                   {footerItems.map((item) => (
                     <NavItem key={item.id} item={item} onDelete={() => handleDelete(item.id)} onEdit={() => handleEdit(item)} />
                   ))}
-                  {footerItems.length === 0 && <p className="text-gray-400 text-sm italic">No footer items configured.</p>}
+                  {footerItems.length === 0 && <p className="text-muted text-sm italic">No footer items configured.</p>}
                 </div>
               </div>
             </div>
@@ -266,21 +266,21 @@ export default function NavigationManagement() {
 
 function NavItem({ item, onDelete, onEdit }: any) {
   return (
-    <div className="flex items-center justify-between p-4 border border-gray-100 rounded-xl hover:border-purple-200 group transition-all">
+    <div className="flex items-center justify-between p-4 border border-surface-2 rounded-xl hover:border-purple-200 group transition-all">
       <div className="flex items-center gap-4">
-        <div className="p-2 bg-gray-50 rounded-lg group-hover:bg-purple-50 transition-colors">
-          <Menu size={16} className="text-gray-400 group-hover:text-purple-500" />
+        <div className="p-2 bg-background rounded-lg group-hover:bg-purple-50 transition-colors">
+          <Menu size={16} className="text-muted group-hover:text-purple-500" />
         </div>
         <div>
-          <p className="text-sm font-bold text-gray-800">{item.label}</p>
-          <p className="text-xs font-medium text-gray-400 font-mono">{item.href}</p>
+          <p className="text-sm font-bold text-foreground">{item.label}</p>
+          <p className="text-xs font-medium text-muted font-mono">{item.href}</p>
         </div>
       </div>
       <div className="flex items-center gap-2">
-        <button onClick={onEdit} className="p-2 text-gray-400 hover:text-purple-600 transition-colors" title="Edit item" aria-label={`Edit ${item.label}`}>
+        <button onClick={onEdit} className="p-2 text-muted hover:text-purple-600 transition-colors" title="Edit item" aria-label={`Edit ${item.label}`}>
           <Pencil size={18} />
         </button>
-        <button onClick={onDelete} className="p-2 text-gray-400 hover:text-red-500 transition-colors" title="Delete item" aria-label={`Delete ${item.label}`}>
+        <button onClick={onDelete} className="p-2 text-muted hover:text-red-500 transition-colors" title="Delete item" aria-label={`Delete ${item.label}`}>
           <Trash2 size={18} />
         </button>
       </div>

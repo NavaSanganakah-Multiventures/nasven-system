@@ -61,13 +61,13 @@ function LoginInner() {
   };
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 selection:bg-purple-200">
-      <div className="max-w-md w-full space-y-8 bg-white p-6 sm:p-10 rounded-2xl shadow-xl border border-gray-100 text-center">
+    <main className="min-h-screen flex items-center justify-center bg-background py-12 px-4 selection:bg-purple-200">
+      <div className="max-w-md w-full space-y-8 bg-surface p-6 sm:p-10 rounded-2xl shadow-xl border border-surface-2 text-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 font-space tracking-tight">
+          <h1 className="text-3xl font-bold text-foreground font-space tracking-tight">
             Varta<span className="text-purple-600">Lekh</span> में लॉगिन करें
           </h1>
-          <p className="mt-2 text-sm text-gray-500">
+          <p className="mt-2 text-sm text-muted">
             नए publisher हैं? मुफ़्त NASVEN खाता बनाएँ — एक खाता, सारी NASVEN sites।
           </p>
         </div>
@@ -76,7 +76,7 @@ function LoginInner() {
           type="button"
           disabled={busy || registerUrl === '#'}
           onClick={() => go(registerUrl)}
-          className="w-full flex justify-center py-3 px-4 rounded-xl text-sm font-bold text-white bg-gray-900 hover:bg-purple-600 transition-colors disabled:opacity-50 shadow-sm"
+          className="w-full flex justify-center py-3 px-4 rounded-xl text-sm font-bold text-accent-contrast bg-foreground hover:bg-purple-600 transition-colors disabled:opacity-50 shadow-sm"
         >
           {busy ? 'NASVEN सेवा पर भेजा जा रहा है…' : 'मुफ़्त NASVEN खाता बनाएँ'}
         </button>
@@ -85,12 +85,12 @@ function LoginInner() {
           type="button"
           disabled={busy || entryUrl === '#'}
           onClick={() => go(entryUrl)}
-          className="w-full flex justify-center py-3 px-4 rounded-xl text-sm font-bold border border-gray-300 bg-white text-gray-800 hover:border-purple-500 hover:text-purple-700 transition-colors disabled:opacity-50"
+          className="w-full flex justify-center py-3 px-4 rounded-xl text-sm font-bold border border-line-strong bg-surface text-foreground hover:border-purple-500 hover:text-purple-700 transition-colors disabled:opacity-50"
         >
           लॉगिन करें
         </button>
 
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-muted">
           पासवर्ड भूल गए?{' '}
           <a
             href={forgotUrl}
