@@ -38,6 +38,9 @@
   --warn: #b45309;
   --warn-soft: #fdf1e5;
   --warn-border: #ecd9c6;
+  --info: #0369a1;
+  --info-soft: #e0f2fe;
+  --info-border: #bae6fd;
 
   /* Scale */
   --radius-sm: 8px;
@@ -92,5 +95,8 @@
   --warn: #fbbf24;
   --warn-soft: rgba(251, 191, 36, 0.12);
   --warn-border: rgba(251, 191, 36, 0.32);
+  --info: #38bdf8;
+  --info-soft: rgba(56, 189, 248, 0.12);
+  --info-border: rgba(56, 189, 248, 0.32);
   --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.45);
 }

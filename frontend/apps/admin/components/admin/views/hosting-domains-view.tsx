@@ -113,10 +113,10 @@ export function HostingDomainsView({
       />
 
       {/* Domains Table */}
-      <div className="bg-[#0b101f] border border-slate-800/80 rounded-xl overflow-hidden shadow-xl">
+      <div className="bg-surface border border-slate-800/80 rounded-xl overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#070b16] text-slate-400 font-mono uppercase text-[10px] border-b border-slate-800">
+            <thead className="bg-surface-2 text-slate-400 font-mono uppercase text-[10px] border-b border-slate-800">
               <tr>
                 <th className="py-3 px-4">Domain</th>
                 <th className="py-3 px-4">Internal Port</th>

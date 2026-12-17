@@ -60,7 +60,7 @@ export function VpsPortsView() {
 
       {/* Metrics Row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-[#0b101f] border border-slate-800/80 rounded-xl p-4">
+        <div className="bg-surface border border-slate-800/80 rounded-xl p-4">
           <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">
             <Layers className="w-4 h-4 text-amber-400" />
             <span>Monorepo Projects</span>
@@ -68,7 +68,7 @@ export function VpsPortsView() {
           <p className="text-2xl font-bold font-mono text-slate-100">{SOVEREIGN_VPS_PORT_TOPOLOGY.length}</p>
           <p className="text-[10px] text-slate-400 mt-1">Multi-Port Isolation</p>
         </div>
-        <div className="bg-[#0b101f] border border-slate-800/80 rounded-xl p-4">
+        <div className="bg-surface border border-slate-800/80 rounded-xl p-4">
           <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">
             <Server className="w-4 h-4 text-emerald-400" />
             <span>Frontend Domain Apps</span>
@@ -78,7 +78,7 @@ export function VpsPortsView() {
           </p>
           <p className="text-[10px] text-slate-400 mt-1">Dedicated ports (3100-3104)</p>
         </div>
-        <div className="bg-[#0b101f] border border-slate-800/80 rounded-xl p-4">
+        <div className="bg-surface border border-slate-800/80 rounded-xl p-4">
           <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">
             <Cpu className="w-4 h-4 text-sky-400" />
             <span>Core Engines & Workers</span>
@@ -86,7 +86,7 @@ export function VpsPortsView() {
           <p className="text-2xl font-bold font-mono text-sky-400">3</p>
           <p className="text-[10px] text-slate-400 mt-1">Node API (3000), Python (8000), DB (5432)</p>
         </div>
-        <div className="bg-[#0b101f] border border-slate-800/80 rounded-xl p-4">
+        <div className="bg-surface border border-slate-800/80 rounded-xl p-4">
           <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">
             <ShieldCheck className="w-4 h-4 text-amber-400" />
             <span>Security Model</span>
@@ -121,10 +121,10 @@ export function VpsPortsView() {
       </div>
 
       {/* Services Table */}
-      <div className="bg-[#0b101f] border border-slate-800/80 rounded-xl overflow-hidden shadow-xl">
+      <div className="bg-surface border border-slate-800/80 rounded-xl overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#070b16] text-slate-400 font-mono uppercase text-[10px] border-b border-slate-800">
+            <thead className="bg-surface-2 text-slate-400 font-mono uppercase text-[10px] border-b border-slate-800">
               <tr>
                 <th className="py-3 px-4">Service & Directory</th>
                 <th className="py-3 px-4">Internal Port</th>

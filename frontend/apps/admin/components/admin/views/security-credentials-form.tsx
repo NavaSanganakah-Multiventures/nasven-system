@@ -64,7 +64,7 @@ export function SecurityCredentialsForm({ token, adminEmail }: SecurityCredentia
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {/* Change Password Card */}
-      <div className="p-6 rounded-2xl bg-[#080d1a] border border-slate-800 space-y-4">
+      <div className="p-6 rounded-2xl bg-surface border border-slate-800 space-y-4">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
             <Lock className="w-4 h-4" />
@@ -138,7 +138,7 @@ export function SecurityCredentialsForm({ token, adminEmail }: SecurityCredentia
       </div>
 
       {/* 2FA Status & Guidance Card */}
-      <div className="p-6 rounded-2xl bg-[#080d1a] border border-slate-800 space-y-4 flex flex-col justify-between">
+      <div className="p-6 rounded-2xl bg-surface border border-slate-800 space-y-4 flex flex-col justify-between">
         <div className="space-y-3">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">

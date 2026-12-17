@@ -54,7 +54,7 @@ export function SecurityAuditTable({ token }: SecurityAuditTableProps) {
   };
 
   return (
-    <div className="rounded-2xl bg-[#080d1a] border border-slate-800/80 overflow-hidden space-y-0">
+    <div className="rounded-2xl bg-surface border border-slate-800/80 overflow-hidden space-y-0">
       <div className="px-5 py-4 border-b border-slate-800/80 flex items-center justify-between">
         <div>
           <h3 className="text-xs font-bold text-slate-200 tracking-wide uppercase">सुरक्षा ऑडिट ट्रेल (Immutable Security Audit Trail)</h3>

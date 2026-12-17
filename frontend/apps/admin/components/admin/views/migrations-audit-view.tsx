@@ -75,21 +75,21 @@ export function MigrationsAuditView({
 
       {/* Summary KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-4 rounded-xl bg-[#080d1a] border border-slate-800/80">
+        <div className="p-4 rounded-xl bg-surface border border-slate-800/80">
           <p className="text-[11px] text-slate-400 font-mono">कुल माइग्रेशन फाइल्स</p>
           <p className="text-2xl font-bold font-mono text-slate-100 tabular-nums mt-1">
             {migrationsData?.total || 14}
           </p>
         </div>
 
-        <div className="p-4 rounded-xl bg-[#080d1a] border border-emerald-500/20">
+        <div className="p-4 rounded-xl bg-surface border border-emerald-500/20">
           <p className="text-[11px] text-emerald-400 font-mono">सफलतापूर्वक लागू (Applied)</p>
           <p className="text-2xl font-bold font-mono text-emerald-400 tabular-nums mt-1">
             {appliedCount}
           </p>
         </div>
 
-        <div className="p-4 rounded-xl bg-[#080d1a] border border-slate-800/80">
+        <div className="p-4 rounded-xl bg-surface border border-slate-800/80">
           <p className="text-[11px] text-slate-400 font-mono">पेंडिंग (Pending)</p>
           <p className="text-2xl font-bold font-mono text-slate-100 tabular-nums mt-1">
             {pendingCount}
@@ -98,7 +98,7 @@ export function MigrationsAuditView({
       </div>
 
       {/* Migrations Audit Table */}
-      <div className="rounded-2xl bg-[#080d1a] border border-slate-800/80 overflow-hidden shadow-xl">
+      <div className="rounded-2xl bg-surface border border-slate-800/80 overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs text-slate-300">
             <thead className="bg-slate-950/80 border-b border-slate-800 text-[11px] font-mono text-slate-400">

@@ -62,7 +62,7 @@ export function Metric({
   small?: boolean;
 }) {
   return (
-    <div className="bg-[#0b101f] border border-slate-800/80 rounded-xl p-4">
+    <div className="bg-surface border border-slate-800/80 rounded-xl p-4">
       <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">
         {icon}
         <span>{label}</span>
@@ -88,7 +88,7 @@ interface AddDomainFormProps {
 /** Inline add-domain form (optional redirect target). */
 export function AddDomainForm({ domain, port, notes, redirect, adding, onDomain, onPort, onNotes, onRedirect, onAdd }: AddDomainFormProps) {
   return (
-    <div className="bg-[#0b101f] border border-slate-800/80 rounded-xl p-4 flex flex-wrap items-end gap-3">
+    <div className="bg-surface border border-slate-800/80 rounded-xl p-4 flex flex-wrap items-end gap-3">
       <div className="flex-1 min-w-[220px]">
         <label className="text-[10px] font-mono uppercase text-slate-400">Domain</label>
         <input

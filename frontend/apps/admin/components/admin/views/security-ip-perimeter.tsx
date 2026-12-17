@@ -76,7 +76,7 @@ export function SecurityIpPerimeter({ token }: SecurityIpPerimeterProps) {
 
       {/* Top Banner & Overview */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800 space-y-2">
+        <div className="p-5 rounded-2xl bg-surface border border-slate-800 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-400">आपकी वर्तमान कनेक्टेड IP</span>
             <Globe className="w-4 h-4 text-sky-400" />
@@ -94,7 +94,7 @@ export function SecurityIpPerimeter({ token }: SecurityIpPerimeterProps) {
           <p className="text-[11px] text-slate-500">Cloudflare एवं आंतरिक प्रॉक्सी द्वारा अधिप्रमाणित।</p>
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800 space-y-2">
+        <div className="p-5 rounded-2xl bg-surface border border-slate-800 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-400">परिधि सुरक्षा स्थिति (Perimeter)</span>
             {status?.isEnforced ? <ShieldAlert className="w-4 h-4 text-emerald-400" /> : <ShieldCheck className="w-4 h-4 text-amber-400" />}
@@ -111,7 +111,7 @@ export function SecurityIpPerimeter({ token }: SecurityIpPerimeterProps) {
           </p>
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800 space-y-2">
+        <div className="p-5 rounded-2xl bg-surface border border-slate-800 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-400">आपातकालीन रेस्क्यू-की (Rescue Key)</span>
             <KeyRound className="w-4 h-4 text-amber-400" />
@@ -130,7 +130,7 @@ export function SecurityIpPerimeter({ token }: SecurityIpPerimeterProps) {
       {/* Rules & Tester Section */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Active Rules List */}
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800 space-y-4">
+        <div className="p-5 rounded-2xl bg-surface border border-slate-800 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-slate-200">सक्रिय IP नेटवर्क नियम (Active Allowlist)</h3>
             <button
@@ -157,7 +157,7 @@ export function SecurityIpPerimeter({ token }: SecurityIpPerimeterProps) {
         </div>
 
         {/* Live IP Simulator */}
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800 space-y-4">
+        <div className="p-5 rounded-2xl bg-surface border border-slate-800 space-y-4">
           <h3 className="text-sm font-bold text-slate-200">लाइव IP सिम्युलेटर एवं टेस्टर (IP Guard Simulator)</h3>
           <p className="text-xs text-slate-400">
             नया नेटवर्क या मोबाइल हॉटस्पॉट जोड़ने से पहले यह जाँचें कि वह सक्रिय परिधि नियमों से पास होगा या ब्लॉक।
@@ -203,7 +203,7 @@ export function SecurityIpPerimeter({ token }: SecurityIpPerimeterProps) {
       </div>
 
       {/* Emergency Rescue Protocol Guidance */}
-      <div className="p-5 rounded-2xl bg-[#080d1a] border border-amber-500/20 space-y-3">
+      <div className="p-5 rounded-2xl bg-surface border border-amber-500/20 space-y-3">
         <div className="flex items-center gap-2 text-amber-400 text-xs font-bold">
           <KeyRound className="w-4 h-4" />
           <span>संविधान नियम 02.9: आपातकालीन रेस्क्यू-की प्रोटोकॉल (Emergency Rescue Protocol)</span>

@@ -29,7 +29,7 @@ export function HostingCertModal({
 }: CertModalProps) {
   return (
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-      <div className="bg-[#0b101f] border border-slate-700 rounded-2xl w-full max-w-2xl p-6 space-y-4">
+      <div className="bg-surface border border-slate-700 rounded-2xl w-full max-w-2xl p-6 space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-sm font-bold text-slate-100 font-serif">
@@ -94,7 +94,7 @@ interface CaddyPreviewModalProps {
 export function CaddyPreviewModal({ caddyfile, onClose }: CaddyPreviewModalProps) {
   return (
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-      <div className="bg-[#070b16] border border-slate-700 rounded-2xl w-full max-w-3xl p-6 space-y-4">
+      <div className="bg-surface-2 border border-slate-700 rounded-2xl w-full max-w-3xl p-6 space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-100 font-serif">Generated Caddyfile (Preview)</h3>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-200 cursor-pointer">

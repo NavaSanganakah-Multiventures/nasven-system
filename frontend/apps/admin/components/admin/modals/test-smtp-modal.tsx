@@ -44,7 +44,7 @@ export function TestSmtpModal({ isOpen, token, onClose }: TestSmtpModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-2xl bg-[#090e1c] border border-amber-500/30 p-6 shadow-2xl space-y-4">
+      <div className="w-full max-w-md rounded-2xl bg-surface border border-amber-500/30 p-6 shadow-2xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">
           <div>
             <h3 className="text-base font-bold text-slate-100 font-serif">SMTP डायग्नोस्टिक पिंग</h3>

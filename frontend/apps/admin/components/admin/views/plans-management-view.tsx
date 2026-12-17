@@ -92,7 +92,7 @@ export function PlansManagementView({
           return (
             <div
               key={plan.plan_id}
-              className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800/80 hover:border-slate-700 transition flex flex-col justify-between shadow-lg relative"
+              className="p-5 rounded-2xl bg-surface border border-slate-800/80 hover:border-slate-700 transition flex flex-col justify-between shadow-lg relative"
             >
               <div>
                 <div className="flex items-start justify-between gap-2 mb-3">

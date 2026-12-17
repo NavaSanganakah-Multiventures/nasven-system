@@ -212,7 +212,7 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
 
       {/* Security Status Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-amber-500/30 space-y-3">
+        <div className="p-5 rounded-2xl bg-surface border border-amber-500/30 space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold text-amber-400">
             <KeyRound className="w-4 h-4" />
             <span>2FA प्रमाणीकरण स्थिति</span>
@@ -329,7 +329,7 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
           )}
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800 space-y-2">
+        <div className="p-5 rounded-2xl bg-surface border border-slate-800 space-y-2">
           <div className="flex items-center gap-2 text-xs font-bold text-emerald-400">
             <Lock className="w-4 h-4" />
             <span>ब्रूट-फोर्स प्रिवेंशन गार्ड</span>
@@ -338,7 +338,7 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
           <p className="text-[11px] text-slate-400">5 लगातार असफल प्रयासों पर खाता 15 मिनट के लिए ऑटो-लॉक हो जाता है।</p>
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800 space-y-2">
+        <div className="p-5 rounded-2xl bg-surface border border-slate-800 space-y-2">
           <div className="flex items-center gap-2 text-xs font-bold text-sky-400">
             <ShieldCheck className="w-4 h-4" />
             <span>कुल सक्रिय सत्र</span>
@@ -378,7 +378,7 @@ export function SecuritySessionsView({ token, adminEmail }: SecuritySessionsView
 
       {/* Tab 1: Active Sessions List */}
       {activeTab === 'sessions' && (
-        <div className="rounded-2xl bg-[#080d1a] border border-slate-800/80 overflow-hidden">
+        <div className="rounded-2xl bg-surface border border-slate-800/80 overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-800/80 flex items-center justify-between">
             <h3 className="text-xs font-bold text-slate-200 tracking-wide uppercase">सक्रिय डिवाइसेज एवं लॉगिन इतिहास</h3>
             <span className="text-[11px] text-slate-400 font-mono">Total: {sessions.length}</span>

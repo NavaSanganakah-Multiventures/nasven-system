@@ -49,7 +49,7 @@ export function WebhooksPanel({ token, webhooks, logs, activeSubTab, onRefresh }
 
   if (activeSubTab === 'logs') {
     return (
-      <div className="p-4 rounded-2xl bg-[#0a0f1d] border border-slate-800 space-y-3">
+      <div className="p-4 rounded-2xl bg-surface border border-slate-800 space-y-3">
         <h3 className="text-sm font-semibold text-slate-200">हालिया डिलीवरी प्रयास (Delivery Audit Logs)</h3>
         <div className="space-y-2">
           {logs.map((lg) => (
@@ -87,7 +87,7 @@ export function WebhooksPanel({ token, webhooks, logs, activeSubTab, onRefresh }
       </div>
 
       {isCreating && (
-        <form onSubmit={handleCreate} className="p-4 rounded-2xl bg-[#0a0f1d] border border-slate-800 space-y-3">
+        <form onSubmit={handleCreate} className="p-4 rounded-2xl bg-surface border border-slate-800 space-y-3">
           <input
             type="url"
             value={url}
@@ -109,7 +109,7 @@ export function WebhooksPanel({ token, webhooks, logs, activeSubTab, onRefresh }
 
       <div className="space-y-3">
         {webhooks.map((w) => (
-          <div key={w.id} className="p-4 rounded-2xl bg-[#0a0f1d] border border-slate-800 space-y-2">
+          <div key={w.id} className="p-4 rounded-2xl bg-surface border border-slate-800 space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-mono text-xs text-slate-200 break-all">{w.target_url}</span>
               <div className="flex items-center gap-2">

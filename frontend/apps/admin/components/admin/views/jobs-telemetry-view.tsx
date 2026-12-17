@@ -100,22 +100,22 @@ export function JobsTelemetryView({ token }: JobsTelemetryViewProps) {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800/80 shadow-lg">
+        <div className="p-5 rounded-2xl bg-surface border border-slate-800/80 shadow-lg">
           <p className="text-[11px] font-mono text-slate-400 uppercase">कुल संसाधित कार्य</p>
           <p className="text-xl font-bold text-slate-100 mt-2 font-mono tabular-nums">{jobs.length}</p>
           <p className="text-[10px] text-slate-400 mt-1">सिस्टम जॉब्स लॉग</p>
         </div>
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800/80 shadow-lg">
+        <div className="p-5 rounded-2xl bg-surface border border-slate-800/80 shadow-lg">
           <p className="text-[11px] font-mono text-slate-400 uppercase">सफलतापूर्वक पूर्ण</p>
           <p className="text-xl font-bold text-emerald-400 mt-2 font-mono tabular-nums">{completedCount}</p>
           <p className="text-[10px] text-slate-400 mt-1">HTTP 202 Accepted पाइपलाइन</p>
         </div>
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800/80 shadow-lg">
+        <div className="p-5 rounded-2xl bg-surface border border-slate-800/80 shadow-lg">
           <p className="text-[11px] font-mono text-slate-400 uppercase">कतार में प्रतीक्षारत</p>
           <p className="text-xl font-bold text-amber-400 mt-2 font-mono tabular-nums">{pendingCount}</p>
           <p className="text-[10px] text-slate-400 mt-1">Python वर्कर को असाइन्ड</p>
         </div>
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800/80 shadow-lg">
+        <div className="p-5 rounded-2xl bg-surface border border-slate-800/80 shadow-lg">
           <p className="text-[11px] font-mono text-slate-400 uppercase">विफल अथवा निरस्त</p>
           <p className="text-xl font-bold text-red-400 mt-2 font-mono tabular-nums">{failedCount}</p>
           <p className="text-[10px] text-slate-400 mt-1">स्वतः पुनःप्रयास (Auto-Retry)</p>
@@ -123,7 +123,7 @@ export function JobsTelemetryView({ token }: JobsTelemetryViewProps) {
       </div>
 
       {/* Filter Tabs & Jobs Table */}
-      <div className="rounded-2xl bg-[#080d1a] border border-slate-800/80 overflow-hidden shadow-xl">
+      <div className="rounded-2xl bg-surface border border-slate-800/80 overflow-hidden shadow-xl">
         <div className="p-4 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5">
             {['ALL', 'PENDING', 'RUNNING', 'COMPLETED', 'FAILED'].map((st) => (

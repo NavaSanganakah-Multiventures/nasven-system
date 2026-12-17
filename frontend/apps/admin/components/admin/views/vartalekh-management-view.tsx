@@ -72,7 +72,7 @@ interface Props {
   token: string | null;
 }
 
-const panelCls = 'p-6 rounded-2xl bg-[#090d1a] border border-slate-800 shadow-xl';
+const panelCls = 'p-6 rounded-2xl bg-surface border border-slate-800 shadow-xl';
 const inputCls =
   'px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-200 outline-none focus:border-amber-500/60 disabled:opacity-50';
 const labelCls = 'text-[11px] font-mono tracking-wider text-slate-400 uppercase';
@@ -1018,7 +1018,7 @@ export function VartalekhManagementView({ token }: Props) {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-6 rounded-2xl bg-[#090d1a] border border-slate-800 shadow-xl">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-6 rounded-2xl bg-surface border border-slate-800 shadow-xl">
         <div>
           <div className="flex items-center gap-2.5">
             <span className="px-2.5 py-0.5 rounded text-[11px] font-bold font-mono tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
@@ -1064,7 +1064,7 @@ export function VartalekhManagementView({ token }: Props) {
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium border transition cursor-pointer ${
                 active
                   ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
-                  : 'bg-[#090d1a] text-slate-400 border-slate-800 hover:text-slate-200'
+                  : 'bg-surface text-slate-400 border-slate-800 hover:text-slate-200'
               }`}
             >
               <Icon className={`w-3.5 h-3.5 ${active ? 'text-amber-400' : 'text-slate-500'}`} />
@@ -2000,7 +2000,7 @@ export function VartalekhManagementView({ token }: Props) {
             if (e.target === e.currentTarget) closeEditPost();
           }}
         >
-          <div className="w-full max-w-[520px] h-full overflow-y-auto bg-[#090d1a] border-l border-slate-800 shadow-xl p-6 space-y-4">
+          <div className="w-full max-w-[520px] h-full overflow-y-auto bg-surface border-l border-slate-800 shadow-xl p-6 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-slate-100">लेख संपादित करें</h3>

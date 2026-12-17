@@ -133,28 +133,28 @@ export function DisasterRecoveryView({ token }: DisasterRecoveryViewProps) {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800/80 shadow-lg">
+        <div className="p-5 rounded-2xl bg-surface border border-slate-800/80 shadow-lg">
           <p className="text-[11px] font-mono text-slate-400 uppercase">बैकअप स्थिति</p>
           <p className="text-xl font-bold text-emerald-400 mt-2 font-mono">
             {status?.status === 'IN_PROGRESS' ? 'प्रगति पर...' : 'सक्रिय (IDLE)'}
           </p>
           <p className="text-[10px] text-slate-400 mt-1">शून्य-थर्ड पार्टी निर्भरता</p>
         </div>
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800/80 shadow-lg">
+        <div className="p-5 rounded-2xl bg-surface border border-slate-800/80 shadow-lg">
           <p className="text-[11px] font-mono text-slate-400 uppercase">कुल उपलब्ध स्नैपशॉट्स</p>
           <p className="text-xl font-bold text-amber-400 mt-2 font-mono">
             {status?.totalSnapshots ?? snapshots.length}
           </p>
           <p className="text-[10px] text-slate-400 mt-1">स्थानीय VPS वॉल्ट में संग्रहीत</p>
         </div>
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800/80 shadow-lg">
+        <div className="p-5 rounded-2xl bg-surface border border-slate-800/80 shadow-lg">
           <p className="text-[11px] font-mono text-slate-400 uppercase">अंतिम स्नैपशॉट आकार</p>
           <p className="text-xl font-bold text-cyan-400 mt-2 font-mono">
             {status?.lastSizeFormatted || 'उपलब्ध'}
           </p>
           <p className="text-[10px] text-slate-400 mt-1">संपूर्ण आर्काइव कंप्रेस स्तर</p>
         </div>
-        <div className="p-5 rounded-2xl bg-[#080d1a] border border-slate-800/80 shadow-lg">
+        <div className="p-5 rounded-2xl bg-surface border border-slate-800/80 shadow-lg">
           <p className="text-[11px] font-mono text-slate-400 uppercase">ऑफ़-साइट क्लाउड सिंक</p>
           <p className="text-xl font-bold text-purple-400 mt-2 font-mono flex items-center gap-1.5">
             <CloudCheck className="w-5 h-5 text-purple-400" />
@@ -165,7 +165,7 @@ export function DisasterRecoveryView({ token }: DisasterRecoveryViewProps) {
       </div>
 
       {/* Snapshots Table */}
-      <div className="rounded-2xl bg-[#080d1a] border border-slate-800/80 overflow-hidden shadow-xl">
+      <div className="rounded-2xl bg-surface border border-slate-800/80 overflow-hidden shadow-xl">
         <div className="p-4 border-b border-slate-800/80 flex items-center justify-between">
           <h3 className="text-xs font-bold text-slate-200 flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
