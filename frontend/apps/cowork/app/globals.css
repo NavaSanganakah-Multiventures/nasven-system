@@ -1,12 +1,14 @@
 @import "tailwindcss";
+@import "@nasven/ui/tokens.css";
 @import "./cowork.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
-  One palette, two themes. Semantic tokens drive every cowork surface; the
-  neutral and amber scales are remapped so the few legacy slate-* / amber-*
-  utilities on older auth screens still follow the theme.
+  Canonical semantic tokens come from @nasven/ui (Rule 25 SSOT) — do not fork
+  values here. The blocks below keep ONLY the legacy neutral/amber/red/emerald
+  scale remaps so older slate-* / amber-* utilities on auth screens still
+  follow the theme; delete them when those screens migrate to semantic tokens.
 */
 @theme inline {
   --color-background: var(--background);
@@ -53,34 +55,8 @@
 
 :root {
   color-scheme: light;
-  --background: #f7f8fc;
-  --foreground: #0d1526;
-  --surface: #ffffff;
-  --surface-2: #eef2f9;
-  --line: #e1e7f1;
-  --muted: #5b6b83;
-  --text-soft: #3f4a5c;
-  --accent: #b45309;
-  --accent-strong: #d97706;
-  --accent-pressed: #93420f;
-  --accent-soft: #fdf1e5;
-  --accent-border: #ecd9c6;
-  --accent-contrast: #ffffff;
-  --hover: #eef2f9;
-  --chip-bg: #f1f5fb;
-  --ok: #2e7d4f;
-  --ok-strong: #205c39;
-  --ok-soft: #e9f4ec;
-  --ok-border: #bcd8c6;
-  --danger: #b3261e;
-  --danger-strong: #8a2019;
-  --danger-soft: #fbeae8;
-  --danger-border: #e3b3ae;
-  --shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
-  --font-sans: "Noto Sans Devanagari", "Nirmala UI", "Mangal", system-ui,
-    -apple-system, "Segoe UI", Roboto, sans-serif;
 
-  /* Neutral scale inverted for light surfaces. */
+  /* Neutral scale inverted for light surfaces (legacy remap, see header). */
   --white: #0d1526;
   --slate-50: #020617;
   --slate-100: #0f172a;
@@ -114,30 +90,6 @@
 
 .dark {
   color-scheme: dark;
-  --background: #070a14;
-  --foreground: #e2e8f0;
-  --surface: #0d1527;
-  --surface-2: #0a1020;
-  --line: #1e293b;
-  --muted: #94a3b8;
-  --text-soft: #cbd5e1;
-  --accent: #fbbf24;
-  --accent-strong: #f59e0b;
-  --accent-pressed: #fcd34d;
-  --accent-soft: rgba(251, 191, 36, 0.12);
-  --accent-border: rgba(251, 191, 36, 0.32);
-  --accent-contrast: #1a1206;
-  --hover: #131c30;
-  --chip-bg: #131c30;
-  --ok: #4ade80;
-  --ok-strong: #86efac;
-  --ok-soft: rgba(74, 222, 128, 0.12);
-  --ok-border: rgba(74, 222, 128, 0.3);
-  --danger: #f87171;
-  --danger-strong: #fca5a5;
-  --danger-soft: rgba(248, 113, 113, 0.12);
-  --danger-border: rgba(248, 113, 113, 0.32);
-  --shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
 
   --white: #ffffff;
   --slate-50: #f8fafc;
