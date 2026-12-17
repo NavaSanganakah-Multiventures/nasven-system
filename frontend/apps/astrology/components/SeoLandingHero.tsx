@@ -29,7 +29,7 @@ export default function SeoLandingHero({
       <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-accent/10 px-3 py-1 text-xs text-amber-300">
         <Sparkles className="h-3.5 w-3.5" /> निःशुल्क • प्रमाणिक वैदिक गणना
       </div>
-      <h1 className="text-2xl font-bold text-white sm:text-4xl">
+      <h1 className="text-2xl font-bold text-foreground sm:text-4xl">
         {title} {highlight && <span className="text-amber-300">{highlight}</span>}
       </h1>
       <p className="mt-3 max-w-3xl text-sm leading-relaxed text-text-soft sm:text-base">{description}</p>

@@ -75,7 +75,7 @@ export default function SadeSatiToolPage() {
 
           {/* Lifecycle Cycles */}
           <div className="rounded-xl border border-line bg-surface/40 p-5">
-            <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-white">
+            <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
               <Clock className="h-5 w-5 text-amber-400" /> जीवन काल में साढ़े साती के चक्र
             </h3>
 
@@ -83,7 +83,7 @@ export default function SadeSatiToolPage() {
               {data.lifecycleCycles?.map((cycle: any, cIdx: number) => (
                 <div key={cIdx} className="rounded-xl border border-line bg-background/60 p-4">
                   <div className="mb-3 border-b border-line pb-2">
-                    <h4 className="font-semibold text-white">{cycle.cycleName}</h4>
+                    <h4 className="font-semibold text-foreground">{cycle.cycleName}</h4>
                     <span className="text-xs text-muted">अनुमानित आयु: {cycle.ageSpan}</span>
                   </div>
 

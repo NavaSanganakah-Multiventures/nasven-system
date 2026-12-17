@@ -186,7 +186,7 @@ function DeepReportToolInner() {
                 <Loader2 className="h-5 w-5 animate-spin text-amber-400" />
               )}
               <div>
-                <h4 className="text-sm font-semibold text-white">
+                <h4 className="text-sm font-semibold text-foreground">
                   {pdfJob.status === 'COMPLETED'
                     ? 'आपकी डिजिटल जन्मपत्रिका PDF सफलतापूर्वक तैयार है!'
                     : pdfJob.status === 'FAILED'
@@ -203,7 +203,7 @@ function DeepReportToolInner() {
                 target="_blank"
                 rel="noreferrer"
                 download
-                className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
+                className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-foreground transition hover:bg-emerald-500"
               >
                 <Download className="h-4 w-4" />
                 PDF डाउनलोड करें
@@ -217,7 +217,7 @@ function DeepReportToolInner() {
         <div className="space-y-6">
           {/* Summary Box */}
           <div className="rounded-xl border border-line bg-surface/50 p-5">
-            <h3 className="mb-2 text-lg font-bold text-white flex items-center gap-2">
+            <h3 className="mb-2 text-lg font-bold text-foreground flex items-center gap-2">
               <FileText className="h-5 w-5 text-amber-400" />
               जातक विवरण: {reportData.nativeName}
             </h3>
@@ -262,7 +262,7 @@ function DeepReportToolInner() {
 
           {/* Yogas & Doshas Summary */}
           <div className="rounded-xl border border-line bg-surface/40 p-5">
-            <h3 className="mb-3 flex items-center gap-2 font-semibold text-white">
+            <h3 className="mb-3 flex items-center gap-2 font-semibold text-foreground">
               <Sparkles className="h-5 w-5 text-amber-400" />
               पत्रिका में उपस्थित कुल शुभ योग: {reportData.totalYogas || 0}
             </h3>

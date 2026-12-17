@@ -41,7 +41,7 @@ function ChoghadiyaColumn({
 }) {
   return (
     <div className="rounded-xl border border-line bg-surface/40 p-5">
-      <h2 className="mb-3 flex items-center gap-2 font-semibold text-white">
+      <h2 className="mb-3 flex items-center gap-2 font-semibold text-foreground">
         {icon} {title}
       </h2>
       <div className="space-y-2">
@@ -147,7 +147,7 @@ export default function ChoghadiyaToolClient({
               run({ year: y, month: m, day: d });
             }
           }}
-          className="rounded-lg border border-line-strong bg-line px-3 py-1.5 text-xs text-white"
+          className="rounded-lg border border-line-strong bg-line px-3 py-1.5 text-xs text-foreground"
         />
         {loading && <span className="text-xs text-amber-400">गणना प्रगति पर है...</span>}
       </div>
@@ -159,7 +159,7 @@ export default function ChoghadiyaToolClient({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-xl border border-line bg-surface/50 p-4">
               <span className="text-xs text-muted">सूर्योदय एवं सूर्यास्त</span>
-              <p className="mt-1 font-semibold text-white">
+              <p className="mt-1 font-semibold text-foreground">
                 🌅 {formatTime(data.sunrise)} — 🌇 {formatTime(data.sunset)}
               </p>
             </div>

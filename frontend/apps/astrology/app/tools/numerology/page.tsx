@@ -67,11 +67,11 @@ export default function NumerologyToolPage() {
           </div>
           <div className="rounded-xl border border-line bg-surface/40 p-6 text-center">
             <p className="mb-1 text-xs uppercase tracking-wide text-muted">भाग्यांक</p>
-            <p className="text-4xl font-bold text-white">{result.destinyNumber}</p>
+            <p className="text-4xl font-bold text-foreground">{result.destinyNumber}</p>
           </div>
           <div className="rounded-xl border border-line bg-surface/40 p-6 text-center">
             <p className="mb-1 text-xs uppercase tracking-wide text-muted">नामांक</p>
-            <p className="text-4xl font-bold text-white">{result.nameNumber ?? '—'}</p>
+            <p className="text-4xl font-bold text-foreground">{result.nameNumber ?? '—'}</p>
           </div>
         </div>
       )}

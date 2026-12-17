@@ -81,9 +81,9 @@ export default function DashaToolPage() {
       {result && (
         <div className="rounded-xl border border-line bg-surface/40 p-5">
           <div className="mb-4 flex flex-wrap gap-4 text-sm text-muted">
-            <span>पद्धति: <span className="text-white">{result.dashaSystem}</span></span>
+            <span>पद्धति: <span className="text-foreground">{result.dashaSystem}</span></span>
             <span>जन्म नक्षत्र: <span className="text-amber-300">{result.startingNakshatra}</span></span>
-            <span>चंद्र निरयण: <span className="text-white">{result.moonNirayana?.toFixed(2)}°</span></span>
+            <span>चंद्र निरयण: <span className="text-foreground">{result.moonNirayana?.toFixed(2)}°</span></span>
           </div>
           <div className="space-y-1">
             {result.dashas?.map((d, i) => (

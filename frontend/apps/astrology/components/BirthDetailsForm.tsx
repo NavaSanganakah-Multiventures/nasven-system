@@ -248,7 +248,7 @@ export default function BirthDetailsForm({
             type="button"
             disabled={pdfLoading || loading}
             onClick={() => onExportPdf(getFormInput())}
-            className="flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-foreground transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {pdfLoading ? 'PDF तैयार हो रहा है...' : '📄 PDF डाउनलोड करें'}
           </button>

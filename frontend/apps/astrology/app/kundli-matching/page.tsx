@@ -50,7 +50,7 @@ export default function KundliMatchingPage() {
       />
 
       <section className="space-y-4">
-        <h2 className="text-xl font-bold text-white sm:text-2xl">आठ कूट और उनके अंक</h2>
+        <h2 className="text-xl font-bold text-foreground sm:text-2xl">आठ कूट और उनके अंक</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {KOOTAS.map(([name, body]) => (
             <div key={name} className="rounded-xl border border-line bg-surface/40 p-4">
@@ -62,7 +62,7 @@ export default function KundliMatchingPage() {
       </section>
 
       <section className="rounded-2xl border border-amber-500/25 bg-amber-500/5 p-6 text-center">
-        <h2 className="text-lg font-bold text-white">अंक मिल गए? अब विशेषज्ञ की दृष्टि डालें</h2>
+        <h2 className="text-lg font-bold text-foreground">अंक मिल गए? अब विशेषज्ञ की दृष्टि डालें</h2>
         <p className="mx-auto mt-2 max-w-2xl text-sm text-text-soft">
           गुण-अंक केवल आरंभिक सोपान है। विवाह का निर्णय लेने से पूर्व सत्यापित ज्योतिषी से दोनों
           कुंडलियों का समग्र मिलान — दशा, सप्तम भाव व परिहार — कराएँ।

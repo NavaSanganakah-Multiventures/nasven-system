@@ -113,7 +113,7 @@ export default function WeatherToolClient({
       {rain && (
         <div className="mb-6 rounded-xl border border-sky-500/30 bg-surface/40 p-5">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-lg font-bold text-white">वर्षा संभावना</h2>
+            <h2 className="text-lg font-bold text-foreground">वर्षा संभावना</h2>
             <p className="text-3xl font-bold text-sky-400">{rain.rainProbabilityPercentage}%</p>
           </div>
           <div className="mb-4 h-3 overflow-hidden rounded-full bg-line">
@@ -146,7 +146,7 @@ export default function WeatherToolClient({
             <tbody>
               {nadi.map((row) => (
                 <tr key={row.planet} className="border-b border-line/60">
-                  <td className="px-4 py-2.5 font-medium text-white">{row.planet}</td>
+                  <td className="px-4 py-2.5 font-medium text-foreground">{row.planet}</td>
                   <td className="px-4 py-2.5 text-text-soft">{row.nakshatra}</td>
                   <td className={`px-4 py-2.5 ${row.isLordInOwnNadi ? 'font-semibold text-amber-300' : 'text-text-soft'}`}>
                     {row.nadi} {row.isLordInOwnNadi && '• स्वग्रही'}

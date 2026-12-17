@@ -80,7 +80,7 @@ export default function PrashnaToolPage() {
                 className={`flex items-center justify-between rounded-lg border p-3 text-left text-xs transition ${
                   category === c.id
                     ? 'border-amber-500/60 bg-amber-500/15 text-amber-300'
-                    : 'border-line bg-background/40 text-muted hover:border-line-strong hover:text-white'
+                    : 'border-line bg-background/40 text-muted hover:border-line-strong hover:text-foreground'
                 }`}
               >
                 <span>{c.label}</span>
@@ -107,7 +107,7 @@ export default function PrashnaToolPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
             <div>
               <span className="text-xs uppercase text-muted">कार्य भाव</span>
-              <h3 className="text-lg font-bold text-white">{result.karyaBhava}</h3>
+              <h3 className="text-lg font-bold text-foreground">{result.karyaBhava}</h3>
             </div>
             <div className="text-right">
               <span className="text-xs uppercase text-muted">प्रश्न लग्न राशि</span>

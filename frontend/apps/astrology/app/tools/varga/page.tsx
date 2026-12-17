@@ -97,7 +97,7 @@ export default function VargaToolPage() {
                   <tbody className="divide-y divide-line/60">
                     {Object.entries(active.planets).map(([key, p]) => (
                       <tr key={key}>
-                        <td className="py-2 pr-3 font-medium text-white">{p.name}</td>
+                        <td className="py-2 pr-3 font-medium text-foreground">{p.name}</td>
                         <td className="py-2 pr-3 text-amber-300">{p.rashiName || '-'}</td>
                         <td className="py-2 pr-3 text-text-soft">{p.rashiLord || '-'}</td>
                         <td className="py-2 font-mono text-muted">

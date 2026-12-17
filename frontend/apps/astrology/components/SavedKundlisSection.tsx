@@ -16,7 +16,7 @@ export default function SavedKundlisSection({
 }) {
   return (
     <section className="mt-8">
-      <h2 className="mb-4 text-lg font-semibold text-white">सहेजी गई कुंडलियाँ</h2>
+      <h2 className="mb-4 text-lg font-semibold text-foreground">सहेजी गई कुंडलियाँ</h2>
       {kundlis.length === 0 ? (
         <p className="text-sm text-muted">अभी कोई कुंडली सहेजी नहीं गई है।</p>
       ) : (
@@ -27,7 +27,7 @@ export default function SavedKundlisSection({
               <div key={k.id} className="flex flex-col justify-between rounded-xl border border-line bg-surface/40 p-4">
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-semibold text-white">{k.name}</h3>
+                    <h3 className="font-semibold text-foreground">{k.name}</h3>
                     <button
                       type="button"
                       onClick={() => onDelete(k.id)}

@@ -43,7 +43,7 @@ export default function KpJaiminiToolPage() {
       {jaiminiData && (
         <div className="mb-6 rounded-xl border border-line bg-surface/40 p-5">
           <div className="mb-4 flex items-center justify-between border-b border-line pb-3">
-            <h3 className="flex items-center gap-2 text-lg font-semibold text-white">
+            <h3 className="flex items-center gap-2 text-lg font-semibold text-foreground">
               <Award className="h-5 w-5 text-amber-400" /> जैमिनी चर कारक (Chara Karakas)
             </h3>
             <span className="text-xs text-amber-300">
@@ -54,7 +54,7 @@ export default function KpJaiminiToolPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {jaiminiData.karakas?.map((k: any) => (
               <div key={k.code} className="rounded-lg border border-line bg-background/60 p-3.5 text-xs">
-                <div className="flex items-center justify-between font-semibold text-white">
+                <div className="flex items-center justify-between font-semibold text-foreground">
                   <span>{k.nameHindi} ({k.code})</span>
                   <span className="text-amber-400">{k.planet}</span>
                 </div>
@@ -82,7 +82,7 @@ export default function KpJaiminiToolPage() {
       {kpData && (
         <div className="rounded-xl border border-line bg-surface/40 p-5">
           <div className="mb-4 flex items-center justify-between border-b border-line pb-3">
-            <h3 className="flex items-center gap-2 text-lg font-semibold text-white">
+            <h3 className="flex items-center gap-2 text-lg font-semibold text-foreground">
               <Compass className="h-5 w-5 text-indigo-400" /> के.पी. भाव सन्धियां एवं उप-स्वामी (Sub-Lords)
             </h3>
             <div className="text-xs text-muted">
@@ -108,7 +108,7 @@ export default function KpJaiminiToolPage() {
               <tbody>
                 {kpData.cusps?.map((c: any) => (
                   <tr key={c.house} className="border-b border-line/40 hover:bg-white/[0.02]">
-                    <td className="px-3 py-2 font-medium text-white">भाव {c.house}</td>
+                    <td className="px-3 py-2 font-medium text-foreground">भाव {c.house}</td>
                     <td className="px-3 py-2 font-mono text-text-soft">{c.cusp.toFixed(2)}°</td>
                     <td className="px-3 py-2 text-text-soft">{c.kp.signLord}</td>
                     <td className="px-3 py-2 text-text-soft">{c.kp.starLord}</td>

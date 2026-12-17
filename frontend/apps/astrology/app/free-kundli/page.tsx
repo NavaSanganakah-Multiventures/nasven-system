@@ -54,7 +54,7 @@ export default function FreeKundliPage() {
       />
 
       <section className="space-y-4">
-        <h2 className="text-xl font-bold text-white sm:text-2xl">आपकी कुंडली में क्या-क्या मिलेगा?</h2>
+        <h2 className="text-xl font-bold text-foreground sm:text-2xl">आपकी कुंडली में क्या-क्या मिलेगा?</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[
             ['लग्न व राशि चार्ट', 'उत्थान लग्न सहित भाव-विभाजन, ग्रहों की राशि-नक्षत्र स्थिति।'],
@@ -73,14 +73,14 @@ export default function FreeKundliPage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-bold text-white sm:text-2xl">तीन चरणों में जन्मपत्रिका</h2>
+        <h2 className="text-xl font-bold text-foreground sm:text-2xl">तीन चरणों में जन्मपत्रिका</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {STEPS.map((step, index) => (
             <div key={step.title} className="rounded-xl border border-line bg-background/50 p-5">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-amber-500/15 text-sm font-bold text-amber-300">
                 {index + 1}
               </span>
-              <h3 className="mt-3 text-sm font-bold text-white">{step.title}</h3>
+              <h3 className="mt-3 text-sm font-bold text-foreground">{step.title}</h3>
               <p className="mt-1.5 text-xs leading-relaxed text-muted">{step.body}</p>
             </div>
           ))}
@@ -88,7 +88,7 @@ export default function FreeKundliPage() {
       </section>
 
       <section className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-6 text-center">
-        <h2 className="text-lg font-bold text-white">कुंडली पढ़ना सीखें या विशेषज्ञ से पूछें</h2>
+        <h2 className="text-lg font-bold text-foreground">कुंडली पढ़ना सीखें या विशेषज्ञ से पूछें</h2>
         <p className="mx-auto mt-2 max-w-2xl text-sm text-text-soft">
           अपनी कुंडली की गहरी व्याख्या चाहिए? हमारे सत्यापित ज्योतिषी विवाह, करियर, स्वास्थ्य या मुहूर्त —
           किसी भी विषय पर व्यक्तिगत सत्र देते हैं।

@@ -90,7 +90,7 @@ export default function AstroToolPage() {
                 className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
                   activeTab === tab.id
                     ? 'bg-accent text-accent-contrast'
-                    : 'bg-surface/60 text-text-soft hover:bg-line hover:text-white'
+                    : 'bg-surface/60 text-text-soft hover:bg-line hover:text-foreground'
                 }`}
               >
                 <tab.icon className="h-3.5 w-3.5" />
@@ -121,7 +121,7 @@ export default function AstroToolPage() {
                     if (!p) return null;
                     return (
                       <tr key={key} className="border-b border-line/60 hover:bg-white/[0.03]">
-                        <td className="px-4 py-2.5 font-medium text-white">{p.name}</td>
+                        <td className="px-4 py-2.5 font-medium text-foreground">{p.name}</td>
                         <td className="px-4 py-2.5 text-amber-300">
                           {p.rashiName} <span className="text-muted">({p.rashi})</span>
                         </td>
@@ -151,7 +151,7 @@ export default function AstroToolPage() {
           {/* Tab 4: Bhava Chalit */}
           {activeTab === 'bhava' && bhavaData && (
             <div className="overflow-x-auto rounded-xl border border-line bg-surface/40 p-4">
-              <h3 className="mb-3 text-sm font-semibold text-white">श्रीपति / प्लेसिडस भाव चलित सन्धियां</h3>
+              <h3 className="mb-3 text-sm font-semibold text-foreground">श्रीपति / प्लेसिडस भाव चलित सन्धियां</h3>
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-line text-muted">

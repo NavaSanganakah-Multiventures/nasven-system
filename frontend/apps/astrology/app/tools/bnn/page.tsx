@@ -82,7 +82,7 @@ export default function BnnToolPage() {
               {Object.entries(yogasRes.planetaryPositions).map(([p, sign]) => (
                 <div key={p} className="rounded-lg border border-line bg-background/60 p-2.5 text-xs">
                   <span className="block text-muted">{p}</span>
-                  <span className="font-semibold text-white">{sign}</span>
+                  <span className="font-semibold text-foreground">{sign}</span>
                 </div>
               ))}
             </div>
@@ -104,7 +104,7 @@ export default function BnnToolPage() {
 
         {timingRes && (
           <section className="rounded-xl border border-line bg-surface/50 p-5">
-            <h2 className="text-base font-semibold text-white">
+            <h2 className="text-base font-semibold text-foreground">
               आयु {targetAge} वर्ष प्रगति — गुरु राशि: <span className="text-amber-300">{timingRes.progressedJupiterSign}</span>
             </h2>
             <p className="mt-2 text-sm text-foreground">{timingRes.prediction}</p>
@@ -124,7 +124,7 @@ export default function BnnToolPage() {
 
         {yogasRes?.bhriguYogas && yogasRes.bhriguYogas.length > 0 && (
           <section className="rounded-xl border border-line bg-surface/40 p-5">
-            <h2 className="mb-3 text-base font-semibold text-white">भृगु नंदी नाड़ी योग</h2>
+            <h2 className="mb-3 text-base font-semibold text-foreground">भृगु नंदी नाड़ी योग</h2>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {yogasRes.bhriguYogas.map((y, idx) => (
                 <div key={idx} className="rounded-xl border border-line bg-background/60 p-4">

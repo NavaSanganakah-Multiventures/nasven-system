@@ -44,7 +44,7 @@ export default function SeoFaqSection() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd).replace(/</g, '\\u003c') }}
       />
       <div className="text-center space-y-2">
-        <h2 className="text-2xl sm:text-3xl font-bold text-white">अक्सर पूछे जाने वाले प्रश्न (FAQ)</h2>
+        <h2 className="text-2xl sm:text-3xl font-bold text-foreground">अक्सर पूछे जाने वाले प्रश्न (FAQ)</h2>
         <p className="text-xs sm:text-sm text-muted">
           वैदिक ज्योतिष गणना, कुंडली मिलान और परामर्श से जुड़े प्रमुख प्रश्नों के उत्तर।
         </p>
