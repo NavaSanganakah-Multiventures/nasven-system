@@ -91,7 +91,7 @@ export default function TransitToolPage() {
               <tbody>
                 {Object.entries(gochar.gochar).map(([key, g]) => (
                   <tr key={key} className="border-b border-line/60">
-                    <td className="px-4 py-2.5 font-medium text-white">{g.name}</td>
+                    <td className="px-4 py-2.5 font-medium text-foreground">{g.name}</td>
                     <td className="px-4 py-2.5 text-amber-300">{g.transitRashiName}</td>
                     <td className="px-4 py-2.5 text-text-soft">{g.transitNakshatraName}</td>
                     <td className="px-4 py-2.5 text-text-soft">{g.bhavFromLagna}</td>
@@ -130,7 +130,7 @@ export default function TransitToolPage() {
         {transit && (
           <div className="mt-3 space-y-3">
             <p className="text-sm text-text-soft">
-              <span className="font-medium text-white">{transit.planet}</span> का{' '}
+              <span className="font-medium text-foreground">{transit.planet}</span> का{' '}
               <span className="text-amber-300">{transit.targetName}</span> में प्रवेश:{' '}
               <span className="text-emerald-300">{new Date(transit.timestampUTC).toLocaleString('en-IN')}</span>{' '}
               <span className="text-muted">({transit.timestampIST})</span>

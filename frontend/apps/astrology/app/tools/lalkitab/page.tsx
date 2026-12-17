@@ -85,7 +85,7 @@ export default function LalKitabToolPage() {
               <tbody className="divide-y divide-line/60">
                 {planetEntries.map(([k, p]) => (
                   <tr key={k}>
-                    <td className="py-2 pr-4 font-semibold text-white">{p.name}</td>
+                    <td className="py-2 pr-4 font-semibold text-foreground">{p.name}</td>
                     <td className="py-2 pr-4 text-amber-300">भाव {p.house}</td>
                     <td className="py-2 text-text-soft">राशि {p.rashi ?? p.house}</td>
                   </tr>

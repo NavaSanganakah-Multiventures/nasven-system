@@ -140,7 +140,7 @@ export default function MatchmakingToolPage() {
         <div className="mb-6 rounded-xl border border-amber-500/30 bg-surface/50 p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
             <div>
-              <h2 className="text-lg font-bold text-white">अष्टकूट गुण मिलान</h2>
+              <h2 className="text-lg font-bold text-foreground">अष्टकूट गुण मिलान</h2>
               <p className="text-xs text-muted">
                 वर: {ashtakoot.boyDetails.moonSign} ({ashtakoot.boyDetails.nakshatra} पाद {ashtakoot.boyDetails.pada}) • 
                 वधु: {ashtakoot.girlDetails.moonSign} ({ashtakoot.girlDetails.nakshatra} पाद {ashtakoot.girlDetails.pada})
@@ -169,7 +169,7 @@ export default function MatchmakingToolPage() {
             {Object.entries(ashtakoot.ashtakootScore).map(([key, k]) => (
               <div key={key} className="rounded-lg border border-line bg-background/60 p-3 text-center">
                 <p className="text-xs text-muted">{KOOTA_LABELS[key] || key}</p>
-                <p className={`text-xl font-bold font-mono my-1 ${k.hasDosha ? 'text-red-400' : 'text-white'}`}>
+                <p className={`text-xl font-bold font-mono my-1 ${k.hasDosha ? 'text-red-400' : 'text-foreground'}`}>
                   {k.score}<span className="text-xs text-muted">/{k.max}</span>
                 </p>
                 {k.pariharaApplied ? (
@@ -197,7 +197,7 @@ export default function MatchmakingToolPage() {
       {synastry && (
         <div className="rounded-xl border border-line bg-surface/40 p-5">
           <div className="mb-3 flex items-center justify-between border-b border-line pb-2">
-            <h2 className="text-base font-semibold text-white">ग्रह दृष्टि साम्य (Synastry)</h2>
+            <h2 className="text-base font-semibold text-foreground">ग्रह दृष्टि साम्य (Synastry)</h2>
             <span className="text-xl font-bold text-emerald-400 font-mono">{synastry.percentageScore}% सामंजस्य</span>
           </div>
           {synastry.specialYogas?.length > 0 && (

@@ -89,12 +89,12 @@ export default function MuhuratToolPage() {
         {days.map((d) => (
           <div key={d.date} className={`rounded-xl border p-4 ${colorCls[d.color]}`}>
             <div className="mb-1 flex items-center justify-between">
-              <p className="font-semibold text-white">
+              <p className="font-semibold text-foreground">
                 {new Date(d.date).toLocaleDateString('hi-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
               </p>
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                  d.color === 'Green' ? 'bg-emerald-500 text-accent-contrast' : d.color === 'Yellow' ? 'bg-yellow-500 text-accent-contrast' : 'bg-red-500 text-white'
+                  d.color === 'Green' ? 'bg-emerald-500 text-accent-contrast' : d.color === 'Yellow' ? 'bg-yellow-500 text-accent-contrast' : 'bg-red-500 text-foreground'
                 }`}
               >
                 {d.color === 'Green' ? 'शुभ' : d.color === 'Yellow' ? 'मध्यम' : 'वर्जित'}

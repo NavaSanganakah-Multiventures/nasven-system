@@ -61,7 +61,7 @@ export default function AshtakavargaToolPage() {
           </div>
 
           <section>
-            <h2 className="mb-3 text-base font-semibold text-white">सर्वाष्टकवर्ग (Sarvashtakavarga — राशि अनुसार)</h2>
+            <h2 className="mb-3 text-base font-semibold text-foreground">सर्वाष्टकवर्ग (Sarvashtakavarga — राशि अनुसार)</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {rashiEntries.map(([rashi, info]) => {
                 const badgeCls =
@@ -84,7 +84,7 @@ export default function AshtakavargaToolPage() {
           </section>
 
           <section className="overflow-x-auto rounded-xl border border-line bg-surface/40 p-4">
-            <h2 className="mb-3 text-base font-semibold text-white">भिन्नाष्टकवर्ग सारणी (Bhinnashtakavarga)</h2>
+            <h2 className="mb-3 text-base font-semibold text-foreground">भिन्नाष्टकवर्ग सारणी (Bhinnashtakavarga)</h2>
             <table className="w-full min-w-[700px] text-left text-xs">
               <thead>
                 <tr className="border-b border-line text-muted">

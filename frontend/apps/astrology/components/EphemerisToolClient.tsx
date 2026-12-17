@@ -83,7 +83,7 @@ export default function EphemerisToolClient({
       {ephemeris && (
         <div className="space-y-6">
           <section className="overflow-x-auto rounded-xl border border-line bg-surface/40 p-4">
-            <h2 className="mb-3 text-base font-semibold text-white">खगोलीय ग्रह सारणी (Astronomical Ephemeris)</h2>
+            <h2 className="mb-3 text-base font-semibold text-foreground">खगोलीय ग्रह सारणी (Astronomical Ephemeris)</h2>
             <table className="w-full min-w-[760px] text-left text-xs">
               <thead>
                 <tr className="border-b border-line text-muted">
@@ -124,7 +124,7 @@ export default function EphemerisToolClient({
 
           {mandochch && (
             <section>
-              <h2 className="mb-3 text-base font-semibold text-white">मंदोच्च / मंदनीच कक्षीय अवस्था (Apsis 3D States)</h2>
+              <h2 className="mb-3 text-base font-semibold text-foreground">मंदोच्च / मंदनीच कक्षीय अवस्था (Apsis 3D States)</h2>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {Object.entries(mandochch).map(([k, item]) => (
                   <div key={k} className="rounded-xl border border-line bg-surface/50 p-4">

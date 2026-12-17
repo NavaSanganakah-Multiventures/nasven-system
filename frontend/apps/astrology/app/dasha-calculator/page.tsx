@@ -51,7 +51,7 @@ export default function DashaCalculatorPage() {
       />
 
       <section className="space-y-4">
-        <h2 className="text-xl font-bold text-white sm:text-2xl">नौ महादशाएँ और उनकी अवधि</h2>
+        <h2 className="text-xl font-bold text-foreground sm:text-2xl">नौ महादशाएँ और उनकी अवधि</h2>
         <div className="overflow-hidden rounded-xl border border-line">
           <table className="w-full text-left text-xs">
             <thead className="bg-surface text-text-soft">
@@ -78,7 +78,7 @@ export default function DashaCalculatorPage() {
       </section>
 
       <section className="rounded-2xl border border-amber-500/25 bg-amber-500/5 p-6 text-center">
-        <h2 className="text-lg font-bold text-white">दशा ज्ञात हुई — अब आगे क्या?</h2>
+        <h2 className="text-lg font-bold text-foreground">दशा ज्ञात हुई — अब आगे क्या?</h2>
         <p className="mx-auto mt-2 max-w-2xl text-sm text-text-soft">
           शुभ दशा का लाभ उठाने या कठिन दशा के उपाय जानने हेतु अपनी कुंडली के साथ सत्यापित ज्योतिषी से
           व्यक्तिगत विश्लेषण कराएँ।

@@ -97,7 +97,7 @@ export default function ManageReviewsPage() {
     return (
       <main className="mx-auto max-w-3xl px-4 py-14 text-center">
         <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-amber-400" />
-        <h1 className="text-xl font-bold text-white">
+        <h1 className="text-xl font-bold text-foreground">
           {isLoggedIn ? 'यह पृष्ठ केवल मुख्य एडमिन के लिए है' : 'सुपरएडमिन लॉगिन आवश्यक है'}
         </h1>
         <Link
@@ -120,13 +120,13 @@ export default function ManageReviewsPage() {
           <Link href="/console" className="inline-flex items-center gap-1 text-xs text-muted hover:text-amber-300">
             <ArrowLeft className="h-3.5 w-3.5" /> अपॉइंटमेंट प्रबंधन
           </Link>
-          <h1 className="mt-1 text-2xl font-bold text-white">समीक्षा प्रबंधन (Admin)</h1>
+          <h1 className="mt-1 text-2xl font-bold text-foreground">समीक्षा प्रबंधन (Admin)</h1>
           <p className="text-xs text-muted">यजमानों की समीक्षाएँ प्रकाशित/छिपाएँ।</p>
         </div>
         <button
           type="button"
           onClick={() => setReloadKey((n) => n + 1)}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-3 py-1.5 text-xs text-text-soft hover:text-white"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-3 py-1.5 text-xs text-text-soft hover:text-foreground"
         >
           <RefreshCw className="h-3.5 w-3.5" /> रीफ्रेश
         </button>
@@ -163,7 +163,7 @@ export default function ManageReviewsPage() {
           <div key={review.id} className="rounded-xl border border-line bg-surface/50 p-4 space-y-2 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
               <div>
-                <span className="text-sm font-semibold text-white">{review.astrologer_name}</span>
+                <span className="text-sm font-semibold text-foreground">{review.astrologer_name}</span>
                 <span className="ml-2 font-mono text-muted">{review.appointment_token}</span>
               </div>
               <div className="flex items-center gap-2">

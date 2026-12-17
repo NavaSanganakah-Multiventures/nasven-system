@@ -23,7 +23,7 @@ export default function ConsultationBanner() {
             <Sparkles className="h-3.5 w-3.5" />
             प्रामाणिक वैदिक ज्योतिष परामर्श
           </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-white leading-tight">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-foreground leading-tight">
             आचार्य पंडित धीरेंद्र त्रिपाठी जी से{' '}
             <span className="text-amber-400">सीधा व्यक्तिगत परामर्श</span>
           </h2>
@@ -57,7 +57,7 @@ export default function ConsultationBanner() {
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/20 text-amber-400">
             <PhoneCall className="h-6 w-6" />
           </div>
-          <h3 className="text-base font-bold text-white">अपॉइंटमेंट स्लॉट बुक करें</h3>
+          <h3 className="text-base font-bold text-foreground">अपॉइंटमेंट स्लॉट बुक करें</h3>
           <p className="mt-1 text-xs text-muted">
             ऑनलाइन स्लॉट चुनें, जन्म विवरण भरें और निर्धारित समय पर सीधा संपर्क करें।
           </p>
@@ -72,7 +72,7 @@ export default function ConsultationBanner() {
             </Link>
             <Link
               href="/dashboard"
-              className="block w-full rounded-xl border border-line-strong py-2.5 text-xs text-text-soft hover:border-muted hover:text-white transition"
+              className="block w-full rounded-xl border border-line-strong py-2.5 text-xs text-text-soft hover:border-muted hover:text-foreground transition"
             >
               अपने पूर्व बुक स्लॉट की स्थिति देखें →
             </Link>

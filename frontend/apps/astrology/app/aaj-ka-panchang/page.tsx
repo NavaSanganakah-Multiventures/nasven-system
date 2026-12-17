@@ -49,7 +49,7 @@ export default function AajKaPanchangPage() {
       />
 
       <section className="space-y-4">
-        <h2 className="text-xl font-bold text-white sm:text-2xl">पंचांग के पाँच अंग</h2>
+        <h2 className="text-xl font-bold text-foreground sm:text-2xl">पंचांग के पाँच अंग</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {ANGAS.map(([name, body]) => (
             <div key={name} className="rounded-xl border border-line bg-surface/40 p-4">
@@ -67,7 +67,7 @@ export default function AajKaPanchangPage() {
       </section>
 
       <section className="rounded-2xl border border-amber-500/25 bg-amber-500/5 p-6 text-center">
-        <h2 className="text-lg font-bold text-white">मुहूर्त निकलवाना है?</h2>
+        <h2 className="text-lg font-bold text-foreground">मुहूर्त निकलवाना है?</h2>
         <p className="mx-auto mt-2 max-w-2xl text-sm text-text-soft">
           विवाह, गृह-प्रवेश, व्यापार आरंभ जैसे निर्णायक कार्यों के लिए पंचांग देखकर सत्यापित ज्योतिषी से
           व्यक्तिगत मुहूर्त निकलवाएँ — आपकी कुंडली और दशा के अनुसार।

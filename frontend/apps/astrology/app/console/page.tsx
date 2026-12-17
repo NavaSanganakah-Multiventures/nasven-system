@@ -129,7 +129,7 @@ export default function ManageConsultationsPage() {
     return (
       <main className="mx-auto max-w-3xl px-4 py-14 text-center">
         <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-amber-400" />
-        <h1 className="text-xl font-bold text-white">सुपरएडमिन लॉगिन आवश्यक है</h1>
+        <h1 className="text-xl font-bold text-foreground">सुपरएडमिन लॉगिन आवश्यक है</h1>
         <p className="mt-2 text-sm text-muted">कृपया पहले मास्टर एडमिन खाते से लॉगिन करें।</p>
         <Link href="/login?next=/console" className="mt-5 inline-block rounded-lg bg-accent px-5 py-2 text-sm font-semibold text-accent-contrast">
           लॉगिन करें
@@ -142,7 +142,7 @@ export default function ManageConsultationsPage() {
     return (
       <main className="mx-auto max-w-3xl px-4 py-14 text-center">
         <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-amber-400" />
-        <h1 className="text-xl font-bold text-white">एडमिन अधिकार जाँचे नहीं जा सके</h1>
+        <h1 className="text-xl font-bold text-foreground">एडमिन अधिकार जाँचे नहीं जा सके</h1>
         <p className="mt-2 text-sm text-muted">{gateError}</p>
         <div className="mt-5 flex flex-wrap justify-center gap-3">
           <button
@@ -167,7 +167,7 @@ export default function ManageConsultationsPage() {
     return (
       <main className="mx-auto max-w-3xl px-4 py-14 text-center">
         <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-amber-400" />
-        <h1 className="text-xl font-bold text-white">यह पृष्ठ केवल मुख्य एडमिन के लिए है</h1>
+        <h1 className="text-xl font-bold text-foreground">यह पृष्ठ केवल मुख्य एडमिन के लिए है</h1>
         <p className="mt-2 text-sm text-muted">
           आपका खाता साइन-इन है, पर परामर्श प्रबंधन का अधिकार केवल सुपरएडमिन के पास है।
         </p>
@@ -182,7 +182,7 @@ export default function ManageConsultationsPage() {
     <main className="mx-auto max-w-6xl px-4 py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white">परामर्श अपॉइंटमेंट प्रबंधन (Admin)</h1>
+          <h1 className="text-2xl font-bold text-foreground">परामर्श अपॉइंटमेंट प्रबंधन (Admin)</h1>
           <p className="text-xs text-muted">आने वाले सभी परामर्श अनुरोधों को स्वीकृत, पुनर्निर्धारित या पूर्ण करें।</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -201,7 +201,7 @@ export default function ManageConsultationsPage() {
           <button
             type="button"
             onClick={() => void load(filter)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-3 py-1.5 text-xs text-text-soft hover:text-white"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-3 py-1.5 text-xs text-text-soft hover:text-foreground"
           >
             <RefreshCw className="h-3.5 w-3.5" /> रीफ्रेश
           </button>
@@ -235,7 +235,7 @@ export default function ManageConsultationsPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
               <div>
                 <span className="font-mono font-bold text-amber-300">{a.token}</span>{' '}
-                <span className="ml-2 text-sm font-semibold text-white">{a.client_name}</span>
+                <span className="ml-2 text-sm font-semibold text-foreground">{a.client_name}</span>
                 <span className="ml-2 text-muted">({a.phone}{a.email ? ` • ${a.email}` : ''})</span>
                 {a.source_channel === 'acharypdt' && (
                   <span className="ml-2 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
@@ -243,7 +243,7 @@ export default function ManageConsultationsPage() {
                   </span>
                 )}
               </div>
-              <span className="rounded-full bg-line px-2.5 py-0.5 font-semibold text-white">
+              <span className="rounded-full bg-line px-2.5 py-0.5 font-semibold text-foreground">
                 {a.status} • {a.payment_status}
               </span>
             </div>
@@ -279,7 +279,7 @@ export default function ManageConsultationsPage() {
                   type="button"
                   disabled={savingId === a.id}
                   onClick={() => void applyUpdate(a.id, st)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-line px-3 py-1.5 font-semibold text-white hover:border-amber-500 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-line px-3 py-1.5 font-semibold text-foreground hover:border-amber-500 disabled:opacity-50"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5 text-amber-400" /> {st}
                 </button>

@@ -45,7 +45,7 @@ export default function YogasDoshasToolPage() {
           {/* Manglik Analysis */}
           <div className="rounded-xl border border-line bg-surface/50 p-5">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="flex items-center gap-2 font-semibold text-white">
+              <h3 className="flex items-center gap-2 font-semibold text-foreground">
                 <ShieldAlert className="h-5 w-5 text-amber-400" /> मांगलिक (कुज) दोष
               </h3>
               <span
@@ -72,7 +72,7 @@ export default function YogasDoshasToolPage() {
           {/* Kaal Sarp Analysis */}
           <div className="rounded-xl border border-line bg-surface/50 p-5">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="flex items-center gap-2 font-semibold text-white">
+              <h3 className="flex items-center gap-2 font-semibold text-foreground">
                 <AlertTriangle className="h-5 w-5 text-purple-400" /> कालसर्प योग
               </h3>
               <span
@@ -97,7 +97,7 @@ export default function YogasDoshasToolPage() {
       {yogasData && (
         <div className="rounded-xl border border-line bg-surface/40 p-5">
           <div className="mb-4 flex items-center justify-between border-b border-line pb-3">
-            <h3 className="flex items-center gap-2 text-lg font-semibold text-white">
+            <h3 className="flex items-center gap-2 text-lg font-semibold text-foreground">
               <Sparkles className="h-5 w-5 text-amber-400" /> पत्रिका में उपस्थित शुभ योग
             </h3>
             <span className="rounded-full bg-amber-500/20 px-3 py-1 text-xs font-medium text-amber-300">

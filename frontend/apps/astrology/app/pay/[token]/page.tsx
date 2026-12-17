@@ -176,7 +176,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
                   value={phoneLast4}
                   onChange={(e) => setPhoneLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
                   placeholder="फ़ोन के अंतिम 4 अंक"
-                  className="flex-1 rounded-lg border border-line-strong bg-background px-3 py-2 text-sm text-white placeholder:text-muted"
+                  className="flex-1 rounded-lg border border-line-strong bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted"
                 />
                 <button
                   type="submit"
@@ -191,7 +191,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
 
         {appointment && (
           <>
-            <h1 className="mt-4 text-xl font-bold text-white">परामर्श भुगतान</h1>
+            <h1 className="mt-4 text-xl font-bold text-foreground">परामर्श भुगतान</h1>
             <div className="mt-4 space-y-1.5 text-sm text-text-soft">
               <p>
                 <span className="text-muted">ज्योतिषी:</span>{' '}
@@ -224,7 +224,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
               </p>
             ) : (
               <>
-                <p className="mt-6 text-3xl font-extrabold text-white">₹{fee.toLocaleString('en-IN')}</p>
+                <p className="mt-6 text-3xl font-extrabold text-foreground">₹{fee.toLocaleString('en-IN')}</p>
                 <button
                   type="button"
                   disabled={paying}

@@ -125,7 +125,7 @@ export default function VarshphalToolPage() {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="rounded-xl border border-line bg-surface/50 p-5">
               <span className="text-xs text-muted uppercase tracking-wider">मुन्था स्थिति</span>
-              <h3 className="text-lg font-bold text-white mt-1">
+              <h3 className="text-lg font-bold text-foreground mt-1">
                 {data.muntha.munthaRashiName} (भाव {data.muntha.munthaHouse})
               </h3>
               <p className="mt-2 text-xs text-text-soft leading-relaxed">{data.muntha.prediction}</p>
@@ -143,7 +143,7 @@ export default function VarshphalToolPage() {
           {/* Tajika Yogas */}
           {data.tajikaYogas?.length > 0 && (
             <div className="rounded-xl border border-line bg-surface/40 p-5">
-              <h3 className="mb-3 flex items-center gap-2 font-semibold text-white">
+              <h3 className="mb-3 flex items-center gap-2 font-semibold text-foreground">
                 <Sparkles className="h-5 w-5 text-amber-400" /> सक्रिय ताजिक योग (Ithasala / Esharpha)
               </h3>
               <div className="space-y-3">
@@ -165,7 +165,7 @@ export default function VarshphalToolPage() {
           {/* Sahams */}
           {data.sahams?.length > 0 && (
             <div className="rounded-xl border border-line bg-surface/40 p-5">
-              <h3 className="mb-3 flex items-center gap-2 font-semibold text-white">
+              <h3 className="mb-3 flex items-center gap-2 font-semibold text-foreground">
                 <Award className="h-5 w-5 text-amber-400" /> ताजिक सहम बिंदु (Sensitive Lots)
               </h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

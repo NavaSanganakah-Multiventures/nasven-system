@@ -36,7 +36,7 @@ export default function ShadbalaVisualizer({ data }: ShadbalaVisualizerProps) {
   return (
     <div className="rounded-xl border border-line bg-surface/40 p-5">
       <div className="mb-4 flex items-center justify-between border-b border-line pb-3">
-        <h3 className="flex items-center gap-2 text-base font-semibold text-white">
+        <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
           <Award className="h-5 w-5 text-amber-400" /> षड्बल सारांश (Parashari 6-Fold Planetary Strength)
         </h3>
         <span className="text-xs text-muted">मापक: 60 विरूपा = 1 रूपा</span>
@@ -57,7 +57,7 @@ export default function ShadbalaVisualizer({ data }: ShadbalaVisualizerProps) {
               className="rounded-lg border border-line/80 bg-background/60 p-4 transition hover:border-line-strong"
             >
               <div className="mb-2 flex items-center justify-between">
-                <h4 className="font-semibold text-white">{p.name}</h4>
+                <h4 className="font-semibold text-foreground">{p.name}</h4>
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
                     isStrong

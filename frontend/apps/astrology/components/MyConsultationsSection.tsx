@@ -12,7 +12,7 @@ export default function MyConsultationsSection({
   return (
     <section className="mt-8">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
           <CalendarClock className="h-5 w-5 text-amber-400" /> मेरे परामर्श अपॉइंटमेंट्स
         </h2>
         <a
@@ -33,11 +33,11 @@ export default function MyConsultationsSection({
             <div key={a.id} className="rounded-xl border border-line bg-surface/40 p-4 text-xs space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono font-bold text-amber-300">{a.token}</span>
-                <span className="rounded-full bg-line px-2.5 py-0.5 font-semibold text-white">
+                <span className="rounded-full bg-line px-2.5 py-0.5 font-semibold text-foreground">
                   {a.status}
                 </span>
               </div>
-              <p className="font-semibold text-white">{a.service_title || a.topic}</p>
+              <p className="font-semibold text-foreground">{a.service_title || a.topic}</p>
               {a.astrologer_name && (
                 <p className="inline-flex items-center gap-1 text-amber-300">
                   <UserRound className="h-3 w-3" /> {a.astrologer_name}

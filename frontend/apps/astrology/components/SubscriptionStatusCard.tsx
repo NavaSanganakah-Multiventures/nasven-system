@@ -63,7 +63,7 @@ export default function SubscriptionStatusCard({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <CreditCard className="h-5 w-5 text-amber-400" />
-          <h2 className="text-base font-semibold text-white">सदस्यता एवं भुगतान विवरण</h2>
+          <h2 className="text-base font-semibold text-foreground">सदस्यता एवं भुगतान विवरण</h2>
           <span className="rounded-full bg-accent/15 border border-amber-500/30 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-amber-300">
             {currentPlan}
           </span>
@@ -81,7 +81,7 @@ export default function SubscriptionStatusCard({
       {activeSub ? (
         <div className="rounded-lg border border-line bg-background/60 p-4 text-xs space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-semibold text-white capitalize">
+            <span className="font-semibold text-foreground capitalize">
               प्लान: {activeSub.plan_name || activeSub.plan_code} ({activeSub.period || 'recurring'})
             </span>
             <span className="rounded bg-line px-2 py-0.5 font-mono text-[11px] text-emerald-300">
@@ -103,7 +103,7 @@ export default function SubscriptionStatusCard({
                   type="button"
                   disabled={cancelling}
                   onClick={() => void handleCancel(activeSub.id)}
-                  className="rounded bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-500 disabled:opacity-50 cursor-pointer"
+                  className="rounded bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-foreground hover:bg-rose-500 disabled:opacity-50 cursor-pointer"
                 >
                   {cancelling ? 'रद्द हो रहा है…' : 'हाँ, बंद करें'}
                 </button>
@@ -111,7 +111,7 @@ export default function SubscriptionStatusCard({
                   type="button"
                   disabled={cancelling}
                   onClick={() => setConfirmCancelId(null)}
-                  className="rounded border border-line-strong px-2.5 py-1 text-[11px] text-text-soft hover:text-white cursor-pointer"
+                  className="rounded border border-line-strong px-2.5 py-1 text-[11px] text-text-soft hover:text-foreground cursor-pointer"
                 >
                   नहीं
                 </button>

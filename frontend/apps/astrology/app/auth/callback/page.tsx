@@ -65,7 +65,7 @@ function CallbackInner() {
             </Link>
             <Link
               href="/"
-              className="rounded-lg border border-line-strong px-4 py-2 text-sm text-text-soft hover:text-white"
+              className="rounded-lg border border-line-strong px-4 py-2 text-sm text-text-soft hover:text-foreground"
             >
               मुखपृष्ठ
             </Link>

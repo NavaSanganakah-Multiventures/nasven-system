@@ -105,12 +105,12 @@ export default function PricingPage() {
   const hasYearlyOptions = plans.some((p) => p.period?.toLowerCase() === 'yearly');
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10 space-y-12 text-white">
+    <main className="mx-auto max-w-6xl px-4 py-10 space-y-12 text-foreground">
       <section className="rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-500/10 via-surface/80 to-background p-6 sm:p-8 space-y-3">
         <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs text-amber-300">
           <Sparkles className="h-3.5 w-3.5" /> पारदर्शी सदस्यता एवं डिजिटल रिपोर्ट शुल्क
         </div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-white">योजनाएँ एवं सम्पूर्ण जन्मपत्रिका रिपोर्ट</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold text-foreground">योजनाएँ एवं सम्पूर्ण जन्मपत्रिका रिपोर्ट</h1>
         <p className="max-w-3xl text-xs sm:text-sm leading-relaxed text-text-soft">
           सभी डिजिटल रिपोर्ट और सदस्यता सेवाएँ इसी पोर्टल पर ऐप के अंदर सुरक्षित Razorpay और Zoho Payments के माध्यम से तुरंत सक्रिय होती हैं। सभी राशियाँ भारतीय रुपये (₹) में हैं।
         </p>
@@ -135,14 +135,14 @@ export default function PricingPage() {
       {visiblePlans.length > 0 && (
         <section className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <h2 className="text-xl sm:text-2xl font-bold text-white">मासिक एवं वार्षिक सदस्यता योजनाएँ</h2>
+            <h2 className="text-xl sm:text-2xl font-bold text-foreground">मासिक एवं वार्षिक सदस्यता योजनाएँ</h2>
             {hasYearlyOptions && (
               <div className="inline-flex rounded-xl border border-line bg-background/80 p-1">
                 <button
                   type="button"
                   onClick={() => setCycle('monthly')}
                   className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                    cycle === 'monthly' ? 'bg-accent text-accent-contrast' : 'text-text-soft hover:text-white'
+                    cycle === 'monthly' ? 'bg-accent text-accent-contrast' : 'text-text-soft hover:text-foreground'
                   }`}
                 >
                   मासिक (Monthly)
@@ -151,7 +151,7 @@ export default function PricingPage() {
                   type="button"
                   onClick={() => setCycle('yearly')}
                   className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                    cycle === 'yearly' ? 'bg-accent text-accent-contrast' : 'text-text-soft hover:text-white'
+                    cycle === 'yearly' ? 'bg-accent text-accent-contrast' : 'text-text-soft hover:text-foreground'
                   }`}
                 >
                   वार्षिक (2 माह बचत)
@@ -180,7 +180,7 @@ export default function PricingPage() {
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-base font-bold text-white">
+                      <h3 className="text-base font-bold text-foreground">
                         {PLAN_TITLES[plan.name] || plan.name}
                       </h3>
                       {isCurrent ? (
@@ -251,7 +251,7 @@ export default function PricingPage() {
 
       {products.length > 0 && (
         <section className="space-y-5">
-          <h2 className="text-xl sm:text-2xl font-bold text-white">एकल जन्मपत्रिका एवं विशेष PDF रिपोर्ट</h2>
+          <h2 className="text-xl sm:text-2xl font-bold text-foreground">एकल जन्मपत्रिका एवं विशेष PDF रिपोर्ट</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {products.map((product) => (
               <article
@@ -259,7 +259,7 @@ export default function PricingPage() {
                 className="card-vedic p-6 flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-2">
-                  <h3 className="text-base font-bold text-white">{product.name}</h3>
+                  <h3 className="text-base font-bold text-foreground">{product.name}</h3>
                   {product.description && (
                     <p className="text-xs text-muted leading-relaxed">{product.description}</p>
                   )}
