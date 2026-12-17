@@ -25,7 +25,7 @@ export function ProjectList({ projects, selectedId, onSelect }: {
             className={`w-full rounded-2xl border p-4 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-saffron-400 ${
               selectedId === p.id
                 ? 'border-saffron-500/50 bg-saffron-500/10'
-                : 'border-white/10 bg-ink-900/70 hover:border-white/25'
+                : 'border-line bg-ink-900/70 hover:border-line-strong'
             }`}
           >
             <span className="flex items-center justify-between gap-2">
