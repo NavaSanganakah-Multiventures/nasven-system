@@ -33,31 +33,31 @@ export function Footer() {
 
           {/* Col 2: Fast Links */}
           <div className="space-y-2">
-            <h4 className="font-serif text-sm font-bold text-foreground">पावन अनुष्ठान</h4>
-            <ul className="space-y-1.5 text-[11px]">
-              <li><a href="#services" className="hover:text-amber-400 transition">नित्य दैनिक अग्निहोत्र</a></li>
-              <li><a href="#services" className="hover:text-amber-400 transition">महामृत्युंजय महायज्ञ</a></li>
-              <li><a href="#services" className="hover:text-amber-400 transition">नवग्रह शांति महायज्ञ</a></li>
-              <li><a href="#services" className="hover:text-amber-400 transition">श्री सूक्त लक्ष्मी महायज्ञ</a></li>
-              <li><a href="#services" className="hover:text-amber-400 transition">दुर्गा शतचंडी महायज्ञ</a></li>
+            <h3 className="font-serif text-sm font-bold text-foreground">पावन अनुष्ठान</h3>
+            <ul className="space-y-1 text-[11px]">
+              <li><a href="#services" className="inline-flex min-h-6 items-center hover:text-amber-400 transition">नित्य दैनिक अग्निहोत्र</a></li>
+              <li><a href="#services" className="inline-flex min-h-6 items-center hover:text-amber-400 transition">महामृत्युंजय महायज्ञ</a></li>
+              <li><a href="#services" className="inline-flex min-h-6 items-center hover:text-amber-400 transition">नवग्रह शांति महायज्ञ</a></li>
+              <li><a href="#services" className="inline-flex min-h-6 items-center hover:text-amber-400 transition">श्री सूक्त लक्ष्मी महायज्ञ</a></li>
+              <li><a href="#services" className="inline-flex min-h-6 items-center hover:text-amber-400 transition">दुर्गा शतचंडी महायज्ञ</a></li>
             </ul>
           </div>
 
           {/* Col 3: Ashram Seva & Shastra */}
           <div className="space-y-2">
-            <h4 className="font-serif text-sm font-bold text-foreground">आश्रम सेवा व शास्त्र</h4>
-            <ul className="space-y-1.5 text-[11px]">
-              <li><a href="#projects" className="hover:text-amber-400 transition">आदित्य वेद पाठशाला</a></li>
-              <li><a href="#projects" className="hover:text-amber-400 transition">सुरभि कामधेनु गोशाला</a></li>
-              <li><a href="#shiksha" className="hover:text-amber-400 transition">वैदिक शिक्षा संकाय</a></li>
-              <li><a href="#panchang" className="hover:text-amber-400 transition">दैनिक पंचांग व मुहूर्त</a></li>
-              <li><a href="#faq" className="hover:text-amber-400 transition">यज्ञ जिज्ञासा एवं समाधान</a></li>
+            <h3 className="font-serif text-sm font-bold text-foreground">आश्रम सेवा व शास्त्र</h3>
+            <ul className="space-y-1 text-[11px]">
+              <li><a href="#projects" className="inline-flex min-h-6 items-center hover:text-amber-400 transition">आदित्य वेद पाठशाला</a></li>
+              <li><a href="#projects" className="inline-flex min-h-6 items-center hover:text-amber-400 transition">सुरभि कामधेनु गोशाला</a></li>
+              <li><a href="#shiksha" className="inline-flex min-h-6 items-center hover:text-amber-400 transition">वैदिक शिक्षा संकाय</a></li>
+              <li><a href="#panchang" className="inline-flex min-h-6 items-center hover:text-amber-400 transition">दैनिक पंचांग व मुहूर्त</a></li>
+              <li><a href="#faq" className="inline-flex min-h-6 items-center hover:text-amber-400 transition">यज्ञ जिज्ञासा एवं समाधान</a></li>
             </ul>
           </div>
 
           {/* Col 4: Corporate Address */}
           <div className="space-y-2 text-[11px]">
-            <h4 className="font-serif text-sm font-bold text-foreground">पंजीकृत कार्यालय व संपर्क</h4>
+            <h3 className="font-serif text-sm font-bold text-foreground">पंजीकृत कार्यालय व संपर्क</h3>
             <div className="flex items-start gap-2 text-muted">
               <MapPin className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
               <span>

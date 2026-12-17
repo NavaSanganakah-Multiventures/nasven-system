@@ -120,9 +120,9 @@ export function AshramSchedule() {
                       </span>
                     )}
                   </div>
-                  <h4 className="font-serif text-sm sm:text-base font-bold text-foreground">
+                  <h3 className="font-serif text-sm sm:text-base font-bold text-foreground">
                     {slot.title}
-                  </h4>
+                  </h3>
                   <p className="text-xs text-muted mt-1 leading-relaxed font-sans">
                     {slot.desc}
                   </p>
