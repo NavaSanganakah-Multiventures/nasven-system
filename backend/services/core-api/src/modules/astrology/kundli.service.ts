@@ -28,14 +28,27 @@ export interface SavedKundli {
 
 export function validateKundliInput(body: unknown): body is KundliInput {
   const b = body as KundliInput;
+  if (!b || typeof b !== 'object') return false;
+  // Type and range matter, not just presence: a string latitude or a 500
+  // timezone would be stored happily and only break later calculations.
+  const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
   return Boolean(
-    b &&
-      b.name &&
-      b.dateOfBirth &&
-      b.timeOfBirth &&
-      b.latitude !== undefined &&
-      b.longitude !== undefined &&
-      b.timezone !== undefined &&
+    typeof b.name === 'string' &&
+      b.name.trim().length > 0 &&
+      b.name.length <= 120 &&
+      typeof b.dateOfBirth === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(b.dateOfBirth) &&
+      typeof b.timeOfBirth === 'string' &&
+      /^([01]\d|2[0-3]):[0-5]\d$/.test(b.timeOfBirth) &&
+      finite(b.latitude) &&
+      b.latitude >= -90 &&
+      b.latitude <= 90 &&
+      finite(b.longitude) &&
+      b.longitude >= -180 &&
+      b.longitude <= 180 &&
+      finite(b.timezone) &&
+      b.timezone >= -12 &&
+      b.timezone <= 14 &&
       b.chartData !== undefined
   );
 }
