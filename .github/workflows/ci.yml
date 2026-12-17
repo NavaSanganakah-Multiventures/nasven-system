@@ -417,6 +417,13 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-consultation-verify-idempotency.ts
 
+      # Verify-payment must refuse BEFORE the gateway on a wrong token, a
+      # missing order, a free appointment, or a mismatched/underpaid order.
+      - name: Execute Consultation Verify Guards Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-consultation-verify-guards.ts
+
       - name: Execute Billing Receipt Idempotency Suite
         env:
           NODE_ENV: test
