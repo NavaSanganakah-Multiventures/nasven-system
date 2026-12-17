@@ -49,20 +49,20 @@ export function WebhooksPanel({ token, webhooks, logs, activeSubTab, onRefresh }
 
   if (activeSubTab === 'logs') {
     return (
-      <div className="p-4 rounded-2xl bg-surface border border-slate-800 space-y-3">
-        <h3 className="text-sm font-semibold text-slate-200">हालिया डिलीवरी प्रयास (Delivery Audit Logs)</h3>
+      <div className="p-4 rounded-2xl bg-surface border border-line space-y-3">
+        <h3 className="text-sm font-semibold text-foreground">हालिया डिलीवरी प्रयास (Delivery Audit Logs)</h3>
         <div className="space-y-2">
           {logs.map((lg) => (
-            <div key={lg.id} className="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 flex items-center justify-between text-xs">
+            <div key={lg.id} className="p-3 rounded-xl bg-surface/60 border border-line/80 flex items-center justify-between text-xs">
               <div className="flex items-center gap-2.5">
                 <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
                   lg.status_code >= 200 && lg.status_code < 300 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
                 }`}>
                   HTTP {lg.status_code}
                 </span>
-                <span className="font-mono text-slate-300">{lg.event}</span>
+                <span className="font-mono text-text-soft">{lg.event}</span>
               </div>
-              <div className="flex items-center gap-3 text-[11px] text-slate-400 font-mono">
+              <div className="flex items-center gap-3 text-[11px] text-muted font-mono">
                 <span>{lg.duration_ms}ms</span>
                 <span>{new Date(lg.created_at).toLocaleTimeString()}</span>
               </div>
@@ -76,10 +76,10 @@ export function WebhooksPanel({ token, webhooks, logs, activeSubTab, onRefresh }
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center">
-        <h3 className="text-sm font-semibold text-slate-200">पंजीकृत वेबहुक्स (Outbound Endpoints)</h3>
+        <h3 className="text-sm font-semibold text-foreground">पंजीकृत वेबहुक्स (Outbound Endpoints)</h3>
         <button
           onClick={() => setIsCreating(!isCreating)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 transition cursor-pointer"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-background transition cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>नया Webhook जोड़ें</span>
@@ -87,20 +87,20 @@ export function WebhooksPanel({ token, webhooks, logs, activeSubTab, onRefresh }
       </div>
 
       {isCreating && (
-        <form onSubmit={handleCreate} className="p-4 rounded-2xl bg-surface border border-slate-800 space-y-3">
+        <form onSubmit={handleCreate} className="p-4 rounded-2xl bg-surface border border-line space-y-3">
           <input
             type="url"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="https://your-crm.com/api/webhooks/nasven"
             required
-            className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+            className="w-full px-3 py-2 rounded-xl bg-surface border border-line-strong text-xs text-foreground focus:outline-none focus:border-amber-500"
           />
           <div className="flex gap-2">
-            <button type="submit" className="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 font-bold">
+            <button type="submit" className="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-background font-bold">
               Webhook जोड़ें
             </button>
-            <button type="button" onClick={() => setIsCreating(false)} className="px-4 py-2 rounded-xl text-xs text-slate-400 hover:text-slate-200">
+            <button type="button" onClick={() => setIsCreating(false)} className="px-4 py-2 rounded-xl text-xs text-muted hover:text-foreground">
               रद्द करें
             </button>
           </div>
@@ -109,9 +109,9 @@ export function WebhooksPanel({ token, webhooks, logs, activeSubTab, onRefresh }
 
       <div className="space-y-3">
         {webhooks.map((w) => (
-          <div key={w.id} className="p-4 rounded-2xl bg-surface border border-slate-800 space-y-2">
+          <div key={w.id} className="p-4 rounded-2xl bg-surface border border-line space-y-2">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-xs text-slate-200 break-all">{w.target_url}</span>
+              <span className="font-mono text-xs text-foreground break-all">{w.target_url}</span>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => handleTest(w.id)}

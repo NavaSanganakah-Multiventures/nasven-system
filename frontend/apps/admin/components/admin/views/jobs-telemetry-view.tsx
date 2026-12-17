@@ -61,7 +61,7 @@ export function JobsTelemetryView({ token }: JobsTelemetryViewProps) {
       case 'FAILED':
         return 'bg-red-500/10 text-red-400 border-red-500/30';
       default:
-        return 'bg-slate-800 text-slate-400 border-slate-700';
+        return 'bg-line text-muted border-line-strong';
     }
   };
 
@@ -73,10 +73,10 @@ export function JobsTelemetryView({ token }: JobsTelemetryViewProps) {
             <Zap className="w-3.5 h-3.5" />
             <span>Python 3.11+ FastAPI Standalone Worker • Port 8000</span>
           </div>
-          <h2 className="text-lg font-bold text-slate-100 font-serif">
+          <h2 className="text-lg font-bold text-foreground font-serif">
             हेवी-वर्कर एवं बैकग्राउंड जॉब्स टेलीमेट्री (Heavy-Worker Queue)
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-muted">
             Node.js इवेंट लूप को ब्लॉक किए बिना PDF इनवॉइस, अंकसूची, व वैदिक गणनाओं का गैर-अवरोधक निष्पादन।
           </p>
         </div>
@@ -84,7 +84,7 @@ export function JobsTelemetryView({ token }: JobsTelemetryViewProps) {
         <button
           onClick={fetchJobs}
           disabled={loading}
-          className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-slate-100 hover:bg-slate-800 text-xs font-medium flex items-center gap-2 transition cursor-pointer self-start sm:self-auto"
+          className="px-4 py-2 rounded-xl bg-surface border border-line text-text-soft hover:text-foreground hover:bg-line text-xs font-medium flex items-center gap-2 transition cursor-pointer self-start sm:self-auto"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-amber-400' : ''}`} />
           कतार रिफ्रेश करें
@@ -100,31 +100,31 @@ export function JobsTelemetryView({ token }: JobsTelemetryViewProps) {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-surface border border-slate-800/80 shadow-lg">
-          <p className="text-[11px] font-mono text-slate-400 uppercase">कुल संसाधित कार्य</p>
-          <p className="text-xl font-bold text-slate-100 mt-2 font-mono tabular-nums">{jobs.length}</p>
-          <p className="text-[10px] text-slate-400 mt-1">सिस्टम जॉब्स लॉग</p>
+        <div className="p-5 rounded-2xl bg-surface border border-line/80 shadow-lg">
+          <p className="text-[11px] font-mono text-muted uppercase">कुल संसाधित कार्य</p>
+          <p className="text-xl font-bold text-foreground mt-2 font-mono tabular-nums">{jobs.length}</p>
+          <p className="text-[10px] text-muted mt-1">सिस्टम जॉब्स लॉग</p>
         </div>
-        <div className="p-5 rounded-2xl bg-surface border border-slate-800/80 shadow-lg">
-          <p className="text-[11px] font-mono text-slate-400 uppercase">सफलतापूर्वक पूर्ण</p>
+        <div className="p-5 rounded-2xl bg-surface border border-line/80 shadow-lg">
+          <p className="text-[11px] font-mono text-muted uppercase">सफलतापूर्वक पूर्ण</p>
           <p className="text-xl font-bold text-emerald-400 mt-2 font-mono tabular-nums">{completedCount}</p>
-          <p className="text-[10px] text-slate-400 mt-1">HTTP 202 Accepted पाइपलाइन</p>
+          <p className="text-[10px] text-muted mt-1">HTTP 202 Accepted पाइपलाइन</p>
         </div>
-        <div className="p-5 rounded-2xl bg-surface border border-slate-800/80 shadow-lg">
-          <p className="text-[11px] font-mono text-slate-400 uppercase">कतार में प्रतीक्षारत</p>
+        <div className="p-5 rounded-2xl bg-surface border border-line/80 shadow-lg">
+          <p className="text-[11px] font-mono text-muted uppercase">कतार में प्रतीक्षारत</p>
           <p className="text-xl font-bold text-amber-400 mt-2 font-mono tabular-nums">{pendingCount}</p>
-          <p className="text-[10px] text-slate-400 mt-1">Python वर्कर को असाइन्ड</p>
+          <p className="text-[10px] text-muted mt-1">Python वर्कर को असाइन्ड</p>
         </div>
-        <div className="p-5 rounded-2xl bg-surface border border-slate-800/80 shadow-lg">
-          <p className="text-[11px] font-mono text-slate-400 uppercase">विफल अथवा निरस्त</p>
+        <div className="p-5 rounded-2xl bg-surface border border-line/80 shadow-lg">
+          <p className="text-[11px] font-mono text-muted uppercase">विफल अथवा निरस्त</p>
           <p className="text-xl font-bold text-red-400 mt-2 font-mono tabular-nums">{failedCount}</p>
-          <p className="text-[10px] text-slate-400 mt-1">स्वतः पुनःप्रयास (Auto-Retry)</p>
+          <p className="text-[10px] text-muted mt-1">स्वतः पुनःप्रयास (Auto-Retry)</p>
         </div>
       </div>
 
       {/* Filter Tabs & Jobs Table */}
-      <div className="rounded-2xl bg-surface border border-slate-800/80 overflow-hidden shadow-xl">
-        <div className="p-4 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl bg-surface border border-line/80 overflow-hidden shadow-xl">
+        <div className="p-4 border-b border-line/80 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5">
             {['ALL', 'PENDING', 'RUNNING', 'COMPLETED', 'FAILED'].map((st) => (
               <button
@@ -133,21 +133,21 @@ export function JobsTelemetryView({ token }: JobsTelemetryViewProps) {
                 className={`px-3 py-1 rounded-lg text-xs font-mono transition cursor-pointer ${
                   filter === st
                     ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900 border border-transparent'
+                    : 'text-muted hover:text-foreground hover:bg-surface border border-transparent'
                 }`}
               >
                 {st}
               </button>
             ))}
           </div>
-          <span className="text-[11px] font-mono text-slate-400">
+          <span className="text-[11px] font-mono text-muted">
             दिखाए गए: {filteredJobs.length} कार्य
           </span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-300">
-            <thead className="bg-slate-950/80 border-b border-slate-800 text-[11px] font-mono text-slate-400">
+          <table className="w-full text-left text-xs text-text-soft">
+            <thead className="bg-background/80 border-b border-line text-[11px] font-mono text-muted">
               <tr>
                 <th className="py-3 px-4 font-semibold">जॉब आईडी (Job ID)</th>
                 <th className="py-3 px-4 font-semibold">प्रकार (Task Type)</th>
@@ -157,19 +157,19 @@ export function JobsTelemetryView({ token }: JobsTelemetryViewProps) {
                 <th className="py-3 px-4 font-semibold text-right">विवरण / परिणाम</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 font-sans">
+            <tbody className="divide-y divide-line/60 font-sans">
               {filteredJobs.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-500 font-mono text-xs">
+                  <td colSpan={6} className="py-12 text-center text-muted font-mono text-xs">
                     वर्तमान में कोई कार्य नहीं है।
                   </td>
                 </tr>
               ) : (
                 filteredJobs.map((j) => (
-                  <tr key={j.id} className="hover:bg-slate-900/40 transition">
-                    <td className="py-3 px-4 font-mono text-[11px] text-slate-300">{j.id.slice(0, 8)}...</td>
+                  <tr key={j.id} className="hover:bg-surface/40 transition">
+                    <td className="py-3 px-4 font-mono text-[11px] text-text-soft">{j.id.slice(0, 8)}...</td>
                     <td className="py-3 px-4">
-                      <span className="px-2.5 py-1 rounded-md bg-slate-900 text-amber-300 border border-amber-500/20 font-mono text-[10px]">
+                      <span className="px-2.5 py-1 rounded-md bg-surface text-amber-300 border border-amber-500/20 font-mono text-[10px]">
                         {j.job_type}
                       </span>
                     </td>
@@ -178,10 +178,10 @@ export function JobsTelemetryView({ token }: JobsTelemetryViewProps) {
                         {j.status}
                       </span>
                     </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-slate-400">
+                    <td className="py-3 px-4 font-mono text-[11px] text-muted">
                       {j.org_id ? `${j.org_id.slice(0, 8)}...` : 'प्लेटफॉर्म'}
                     </td>
-                    <td className="py-3 px-4 text-slate-400 text-[11px]">
+                    <td className="py-3 px-4 text-muted text-[11px]">
                       {new Date(j.created_at).toLocaleString('hi-IN')}
                     </td>
                     <td className="py-3 px-4 text-right">

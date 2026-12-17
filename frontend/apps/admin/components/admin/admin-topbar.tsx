@@ -24,13 +24,13 @@ const TAB_TITLES: Record<string, string> = {
 
 export function AdminTopbar({ activeTab, adminName, adminEmail, token, onLogout }: AdminTopbarProps) {
   return (
-    <header className="h-16 px-6 bg-surface border-b border-slate-800/80 flex items-center justify-between gap-8 shrink-0 select-none">
+    <header className="h-16 px-6 bg-surface border-b border-line/80 flex items-center justify-between gap-8 shrink-0 select-none">
       <div className="flex items-center gap-3">
         <span className="text-xs text-amber-500/80 font-mono tracking-wider">
           NASVEN COMMAND
         </span>
-        <span className="text-slate-600">/</span>
-        <h2 className="text-sm font-semibold text-slate-100">{TAB_TITLES[activeTab] || 'Master Administration'}</h2>
+        <span className="text-text-soft">/</span>
+        <h2 className="text-sm font-semibold text-foreground">{TAB_TITLES[activeTab] || 'Master Administration'}</h2>
       </div>
 
       <div className="flex items-center gap-4">
@@ -52,21 +52,21 @@ export function AdminTopbar({ activeTab, adminName, adminEmail, token, onLogout 
           <span>2FA OTP Active ✓</span>
         </div>
 
-        <div className="flex items-center gap-3 pl-2 border-l border-slate-800">
+        <div className="flex items-center gap-3 pl-2 border-l border-line">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-600 to-amber-400 flex items-center justify-center text-slate-950 font-bold text-xs shadow-md">
-              <ShieldCheck className="w-4 h-4 text-slate-950" />
+            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-600 to-amber-400 flex items-center justify-center text-background font-bold text-xs shadow-md">
+              <ShieldCheck className="w-4 h-4 text-background" />
             </div>
             <div className="hidden lg:block text-left">
-              <p className="text-xs font-semibold text-slate-200 leading-tight">{adminName}</p>
-              <p className="text-[10px] text-slate-400 font-mono leading-tight">{adminEmail}</p>
+              <p className="text-xs font-semibold text-foreground leading-tight">{adminName}</p>
+              <p className="text-[10px] text-muted font-mono leading-tight">{adminEmail}</p>
             </div>
           </div>
 
           <button
             onClick={onLogout}
             title="Sign Out of Master Console"
-            className="p-2 rounded-lg bg-slate-900 hover:bg-rose-950/40 text-slate-400 hover:text-rose-400 border border-slate-800 hover:border-rose-800/50 transition cursor-pointer"
+            className="p-2 rounded-lg bg-surface hover:bg-rose-950/40 text-muted hover:text-rose-400 border border-line hover:border-rose-800/50 transition cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
           </button>

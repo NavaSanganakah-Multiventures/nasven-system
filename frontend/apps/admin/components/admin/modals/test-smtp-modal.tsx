@@ -45,14 +45,14 @@ export function TestSmtpModal({ isOpen, token, onClose }: TestSmtpModalProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
       <div className="w-full max-w-md rounded-2xl bg-surface border border-amber-500/30 p-6 shadow-2xl space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div className="flex items-center justify-between pb-3 border-b border-line">
           <div>
-            <h3 className="text-base font-bold text-slate-100 font-serif">SMTP डायग्नोस्टिक पिंग</h3>
-            <p className="text-[11px] text-slate-400">लाइव ईमेल हैंडशेक व डिलीवरी का परीक्षण करें।</p>
+            <h3 className="text-base font-bold text-foreground font-serif">SMTP डायग्नोस्टिक पिंग</h3>
+            <p className="text-[11px] text-muted">लाइव ईमेल हैंडशेक व डिलीवरी का परीक्षण करें।</p>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition cursor-pointer"
+            className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-line transition cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -77,7 +77,7 @@ export function TestSmtpModal({ isOpen, token, onClose }: TestSmtpModalProps) {
 
         <form onSubmit={handleTest} className="space-y-4">
           <div>
-            <label className="block text-[11px] text-slate-300 mb-1 font-medium">
+            <label className="block text-[11px] text-text-soft mb-1 font-medium">
               प्राप्तकर्ता ईमेल पता (Target Recipient Email)
             </label>
             <input
@@ -86,25 +86,25 @@ export function TestSmtpModal({ isOpen, token, onClose }: TestSmtpModalProps) {
               value={targetEmail}
               onChange={(e) => setTargetEmail(e.target.value)}
               placeholder="recipient@example.com"
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 focus:outline-none focus:border-amber-500/50"
+              className="w-full px-3 py-2 bg-background border border-line rounded-xl text-xs text-foreground focus:outline-none focus:border-amber-500/50"
             />
-            <p className="text-[10px] text-slate-500 mt-1">
+            <p className="text-[10px] text-muted mt-1">
               इस पते पर तुरंत एक परीक्षण संदेश (Test Delivery) भेजा जाएगा।
             </p>
           </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
+          <div className="flex justify-end gap-2 pt-3 border-t border-line">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs font-semibold transition cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-surface hover:bg-line text-text-soft text-xs font-semibold transition cursor-pointer"
             >
               बंद करें
             </button>
             <button
               type="submit"
               disabled={isTesting}
-              className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition cursor-pointer disabled:opacity-50"
+              className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 text-background font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition cursor-pointer disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5" />
               <span>{isTesting ? 'हैंडशेक परीक्षण जारी है...' : 'परीक्षण ईमेल भेजें'}</span>
