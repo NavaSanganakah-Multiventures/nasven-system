@@ -118,7 +118,7 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
       id="main-navbar"
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         isScrolled 
-          ? 'bg-background/85 backdrop-blur-xl border-b border-slate-800/80 shadow-2xl shadow-cyan-950/20 py-3.5' 
+          ? 'bg-background/85 backdrop-blur-xl border-b border-line/80 shadow-2xl shadow-cyan-950/20 py-3.5' 
           : 'bg-transparent py-5'
       }`}
     >
@@ -151,21 +151,21 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
                   HUB
                 </span>
               </div>
-              <span className="hidden text-[11px] text-slate-400 tracking-tight sm:flex items-center gap-1 font-mono">
+              <span className="hidden text-[11px] text-muted tracking-tight sm:flex items-center gap-1 font-mono">
                 <span>Unit of:</span>
-                <span className="whitespace-nowrap font-medium text-slate-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
+                <span className="whitespace-nowrap font-medium text-text-soft">NavaSanganakah Multiventures (OPC) Private Limited</span>
               </span>
             </div>
           </a>
 
           {/* Middle: Desktop Navigation Links */}
-          <nav id="desktop-nav-menu" className="hidden md:flex items-center gap-1 lg:gap-2 bg-slate-900/60 p-1.5 rounded-full border border-slate-800/80 backdrop-blur-md shadow-inner shadow-black/40">
+          <nav id="desktop-nav-menu" className="hidden md:flex items-center gap-1 lg:gap-2 bg-surface/60 p-1.5 rounded-full border border-line/80 backdrop-blur-md shadow-inner shadow-black/40">
             {navLinks.map((link) => (
               <a
                 key={link.name}
                 id={`nav-link-${link.name.toLowerCase().replace(/\s+/g, '-')}`}
                 href={link.href}
-                className="px-4 py-1.5 text-xs lg:text-sm font-medium text-slate-300 hover:text-foreground hover:bg-slate-800/80 rounded-full transition-all duration-200"
+                className="px-4 py-1.5 text-xs lg:text-sm font-medium text-text-soft hover:text-foreground hover:bg-line/80 rounded-full transition-all duration-200"
               >
                 {link.name}
               </a>
@@ -193,7 +193,7 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
                   id="nasven-sso-logout-btn"
                   type="button"
                   onClick={logoutSiteOidc}
-                  className="ml-1 inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1 text-xs font-medium text-rose-300 hover:border-rose-500/40 hover:bg-rose-500/10 transition-colors"
+                  className="ml-1 inline-flex items-center gap-1 rounded-lg border border-line-strong px-2.5 py-1 text-xs font-medium text-rose-300 hover:border-rose-500/40 hover:bg-rose-500/10 transition-colors"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>Logout</span>
@@ -222,7 +222,7 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-menu"
-              className="md:hidden p-2 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-foreground focus:outline-none"
+              className="md:hidden p-2 rounded-xl bg-surface/80 border border-line text-text-soft hover:text-foreground focus:outline-none"
               aria-label={mobileMenuOpen ? 'नेविगेशन मेनू बंद करें' : 'नेविगेशन मेनू खोलें'}
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -245,7 +245,7 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.2 }}
-            className="md:hidden border-b border-slate-800 bg-background/95 backdrop-blur-2xl px-4 pt-3 pb-6 mt-3 shadow-2xl"
+            className="md:hidden border-b border-line bg-background/95 backdrop-blur-2xl px-4 pt-3 pb-6 mt-3 shadow-2xl"
           >
             <div className="flex flex-col gap-2">
               {navLinks.map((link) => (
@@ -253,10 +253,10 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
                   key={link.name}
                   href={link.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2 text-sm font-medium text-slate-300 hover:text-cyan-300 hover:bg-slate-850 rounded-lg transition-colors flex items-center justify-between"
+                  className="px-3 py-2 text-sm font-medium text-text-soft hover:text-cyan-300 hover:bg-line rounded-lg transition-colors flex items-center justify-between"
                 >
                   <span>{link.name}</span>
-                  <ChevronRight className="w-4 h-4 text-slate-500" />
+                  <ChevronRight className="w-4 h-4 text-muted" />
                 </a>
               ))}
               <button
@@ -274,7 +274,7 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
                 <ChevronRight className="w-4 h-4 text-cyan-500" />
               </button>
               
-              <div className="pt-3 border-t border-slate-800 mt-2">
+              <div className="pt-3 border-t border-line mt-2">
                 {isMounted && signedInUser ? (
                   <div className="space-y-2">
                     <div className="flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-xs text-cyan-100">
@@ -309,7 +309,7 @@ export function Navbar({ onOpenSSO, onOpenVision }: NavbarProps) {
               </div>
 
               <div className="pt-3 text-center px-2">
-                <span className="text-xs text-slate-400 font-mono">
+                <span className="text-xs text-muted font-mono">
                   Unit of: <span className="text-cyan-400 font-semibold">NavaSanganakah Multiventures (OPC) Private Limited</span>
                 </span>
               </div>
