@@ -449,6 +449,13 @@ jobs:
           PGPASSWORD: '${{ secrets.CI_PG_PASSWORD }}'
         run: npx tsx backend/tests/test-astrology-kundli-and-varga.ts
 
+      # Saved kundlis feed later calculations: wrong types or out-of-range
+      # coordinates must be rejected at save time, not stored.
+      - name: Execute Astrology Kundli Validation Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-kundli-validation.ts
+
       - name: Execute Configurable Session Expiry & Slide Suite
         env:
           USE_REAL_DB: 'true'
