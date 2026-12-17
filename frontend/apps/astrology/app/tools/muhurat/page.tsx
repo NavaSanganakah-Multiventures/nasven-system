@@ -79,7 +79,7 @@ export default function MuhuratToolPage() {
         type="button"
         onClick={run}
         disabled={loading}
-        className="mb-6 w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-400 disabled:opacity-50"
+        className="mb-6 w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-accent-contrast hover:bg-amber-400 disabled:opacity-50"
       >
         {loading ? 'मुहूर्त खोजा जा रहा है…' : 'मुहूर्त खोजें'}
       </button>
@@ -94,7 +94,7 @@ export default function MuhuratToolPage() {
               </p>
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                  d.color === 'Green' ? 'bg-emerald-500 text-black' : d.color === 'Yellow' ? 'bg-yellow-500 text-black' : 'bg-red-500 text-white'
+                  d.color === 'Green' ? 'bg-emerald-500 text-accent-contrast' : d.color === 'Yellow' ? 'bg-yellow-500 text-accent-contrast' : 'bg-red-500 text-white'
                 }`}
               >
                 {d.color === 'Green' ? 'शुभ' : d.color === 'Yellow' ? 'मध्यम' : 'वर्जित'}

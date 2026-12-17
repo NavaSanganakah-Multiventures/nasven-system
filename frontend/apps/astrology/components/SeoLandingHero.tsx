@@ -45,7 +45,7 @@ export default function SeoLandingHero({
       <div className="mt-6 flex flex-wrap gap-3">
         <Link
           href={primaryHref}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-black transition hover:bg-amber-400"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-accent-contrast transition hover:bg-amber-400"
         >
           {primaryCta} <ArrowRight className="h-4 w-4" />
         </Link>

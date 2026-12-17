@@ -96,7 +96,7 @@ export default function FreeKundliPage() {
         <div className="mt-4 flex flex-wrap justify-center gap-3">
           <Link
             href="/astrologers"
-            className="rounded-xl bg-emerald-500 px-5 py-2 text-sm font-bold text-black hover:bg-emerald-400"
+            className="rounded-xl bg-emerald-500 px-5 py-2 text-sm font-bold text-accent-contrast hover:bg-emerald-400"
           >
             ज्योतिषी चुनें
           </Link>

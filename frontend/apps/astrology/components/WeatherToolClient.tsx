@@ -104,7 +104,7 @@ export default function WeatherToolClient({
         type="button"
         onClick={run}
         disabled={loading}
-        className="mb-6 w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-400 disabled:opacity-50"
+        className="mb-6 w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-accent-contrast hover:bg-amber-400 disabled:opacity-50"
       >
         {loading ? 'गणना हो रही है…' : 'वर्षा संभावना देखें'}
       </button>

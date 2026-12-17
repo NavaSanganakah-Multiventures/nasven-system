@@ -35,7 +35,7 @@ export default function MobileNav({ open, onClose }: { open: boolean; onClose: (
         type="button"
         aria-label="नेविगेशन बंद करें"
         onClick={onClose}
-        className="absolute inset-x-0 top-full z-40 h-[100dvh] bg-black/30 lg:hidden"
+        className="absolute inset-x-0 top-full z-40 h-[100dvh] bg-background/70 lg:hidden"
       />
       <div
         id="mobile-nav"
@@ -45,7 +45,7 @@ export default function MobileNav({ open, onClose }: { open: boolean; onClose: (
         <Link
           href="/consult"
           onClick={onClose}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 py-2.5 text-xs font-semibold text-black"
+          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 py-2.5 text-xs font-semibold text-accent-contrast"
         >
           <Sparkles className="h-4 w-4" aria-hidden="true" /> आचार्य परामर्श बुक करें
         </Link>

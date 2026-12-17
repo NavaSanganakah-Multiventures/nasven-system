@@ -29,7 +29,7 @@ function DashaRow({ node, depth }: { node: DashaNode; depth: number }) {
         <span className="font-medium">{label}</span>
         <span className="text-xs text-slate-400">
           {new Date(node.start).toLocaleDateString('en-IN')} → {new Date(node.end).toLocaleDateString('en-IN')}
-          {node.isActive && <span className="ml-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-black">सक्रिय</span>}
+          {node.isActive && <span className="ml-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-accent-contrast">सक्रिय</span>}
         </span>
       </div>
       {node.sub?.map((child, i) => (
@@ -67,7 +67,7 @@ export default function DashaToolPage() {
               type="button"
               onClick={() => setSystem(s.key)}
               className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                system === s.key ? 'bg-amber-500 text-black' : 'border border-slate-700 text-slate-300 hover:border-amber-500'
+                system === s.key ? 'bg-amber-500 text-accent-contrast' : 'border border-slate-700 text-slate-300 hover:border-amber-500'
               }`}
             >
               {s.label}

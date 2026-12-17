@@ -131,7 +131,7 @@ export default function ManageConsultationsPage() {
         <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-amber-400" />
         <h1 className="text-xl font-bold text-white">सुपरएडमिन लॉगिन आवश्यक है</h1>
         <p className="mt-2 text-sm text-slate-400">कृपया पहले मास्टर एडमिन खाते से लॉगिन करें।</p>
-        <Link href="/login?next=/console" className="mt-5 inline-block rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-black">
+        <Link href="/login?next=/console" className="mt-5 inline-block rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-accent-contrast">
           लॉगिन करें
         </Link>
       </main>
@@ -148,7 +148,7 @@ export default function ManageConsultationsPage() {
           <button
             type="button"
             onClick={() => setAdminRetry((n) => n + 1)}
-            className="rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-black hover:bg-amber-400"
+            className="rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-accent-contrast hover:bg-amber-400"
           >
             फिर जाँचें
           </button>
@@ -171,7 +171,7 @@ export default function ManageConsultationsPage() {
         <p className="mt-2 text-sm text-slate-400">
           आपका खाता साइन-इन है, पर परामर्श प्रबंधन का अधिकार केवल सुपरएडमिन के पास है।
         </p>
-        <Link href="/dashboard" className="mt-5 inline-block rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-black">
+        <Link href="/dashboard" className="mt-5 inline-block rounded-lg bg-amber-500 px-5 py-2 text-sm font-semibold text-accent-contrast">
           डैशबोर्ड पर जाएँ
         </Link>
       </main>
@@ -215,7 +215,7 @@ export default function ManageConsultationsPage() {
             type="button"
             onClick={() => { setFilter(f); setLoading(true); }}
             className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-              filter === f ? 'bg-amber-500 text-black' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
+              filter === f ? 'bg-amber-500 text-accent-contrast' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
             }`}
           >
             {f}

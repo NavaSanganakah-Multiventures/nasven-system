@@ -94,7 +94,7 @@ export default function PrashnaToolPage() {
           type="button"
           onClick={run}
           disabled={loading}
-          className="w-full rounded-lg bg-amber-500 py-2.5 text-sm font-semibold text-black transition hover:bg-amber-400 disabled:opacity-50"
+          className="w-full rounded-lg bg-amber-500 py-2.5 text-sm font-semibold text-accent-contrast transition hover:bg-amber-400 disabled:opacity-50"
         >
           {loading ? 'प्रश्न लग्न निकाला जा रहा है…' : 'तत्काल प्रश्न विचार करें'}
         </button>

@@ -69,7 +69,7 @@ export default function VargaToolPage() {
                 type="button"
                 onClick={() => setSelectedVarga(k)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  selectedVarga === k ? 'bg-amber-500 text-black' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
+                  selectedVarga === k ? 'bg-amber-500 text-accent-contrast' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
                 }`}
               >
                 {k} • {data[k].vargaName}

@@ -86,7 +86,7 @@ export default function ReverseToolPage() {
               type="button"
               onClick={() => setMode(t.id as any)}
               className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition ${
-                mode === t.id ? 'bg-amber-500 text-black font-bold shadow' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
+                mode === t.id ? 'bg-amber-500 text-accent-contrast font-bold shadow' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
               }`}
             >
               {t.label}
@@ -210,7 +210,7 @@ export default function ReverseToolPage() {
               type="button"
               onClick={runSearch}
               disabled={loading}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black font-bold text-xs uppercase tracking-wider transition cursor-pointer disabled:opacity-50"
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-accent-contrast font-bold text-xs uppercase tracking-wider transition cursor-pointer disabled:opacity-50"
             >
               {loading ? 'खोज जारी है…' : 'संभावित जन्म-काल खोजें'}
             </button>

@@ -154,7 +154,7 @@ export default function DashboardPage() {
             <div className="flex flex-wrap gap-3">
               <a
                 href="/login?next=/dashboard"
-                className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-black hover:bg-amber-400"
+                className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-accent-contrast hover:bg-amber-400"
               >
                 लॉगिन करें
               </a>
@@ -184,7 +184,7 @@ export default function DashboardPage() {
           </p>
           <a
             href="/login?next=/dashboard&reason=login_required"
-            className="inline-block rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-black hover:bg-amber-400"
+            className="inline-block rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-accent-contrast hover:bg-amber-400"
           >
             लॉगिन करें
           </a>
@@ -205,7 +205,7 @@ export default function DashboardPage() {
             onClick={() => {
               void refreshUser();
             }}
-            className="rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-400"
+            className="rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-accent-contrast hover:bg-amber-400"
           >
             फिर जाँचें
           </button>
@@ -352,7 +352,7 @@ export default function DashboardPage() {
           </div>
           <button
             type="submit"
-            className="col-span-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-400 md:col-span-4"
+            className="col-span-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-accent-contrast hover:bg-amber-400 md:col-span-4"
           >
             सहेजें
           </button>

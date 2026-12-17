@@ -50,7 +50,7 @@ export default function Navbar() {
         <div className="flex items-center gap-2">
           <Link
             href="/consult"
-            className="hidden items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-semibold text-black transition hover:bg-amber-400 sm:inline-flex"
+            className="hidden items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-semibold text-accent-contrast transition hover:bg-amber-400 sm:inline-flex"
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             परामर्श
