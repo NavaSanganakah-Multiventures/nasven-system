@@ -59,7 +59,7 @@ export default function SubscriptionStatusCard({
   }
 
   return (
-    <section className="mt-6 rounded-xl border border-slate-800 bg-slate-900/50 p-5 space-y-4">
+    <section className="mt-6 rounded-xl border border-line bg-surface/50 p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <CreditCard className="h-5 w-5 text-amber-400" />
@@ -79,16 +79,16 @@ export default function SubscriptionStatusCard({
       </div>
 
       {activeSub ? (
-        <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-4 text-xs space-y-2">
+        <div className="rounded-lg border border-line bg-background/60 p-4 text-xs space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold text-white capitalize">
               प्लान: {activeSub.plan_name || activeSub.plan_code} ({activeSub.period || 'recurring'})
             </span>
-            <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-emerald-300">
+            <span className="rounded bg-line px-2 py-0.5 font-mono text-[11px] text-emerald-300">
               {activeSub.gateway} · {activeSub.status}
             </span>
           </div>
-          <div className="flex flex-wrap gap-x-6 gap-y-1 text-slate-400">
+          <div className="flex flex-wrap gap-x-6 gap-y-1 text-muted">
             <span>राशि: {formatInr(activeSub.amount_paise)}</span>
             <span>प्रारंभ: {formatDate(activeSub.current_start)}</span>
             <span>वैधता / नवीनीकरण: {formatDate(activeSub.current_end)}</span>
@@ -111,7 +111,7 @@ export default function SubscriptionStatusCard({
                   type="button"
                   disabled={cancelling}
                   onClick={() => setConfirmCancelId(null)}
-                  className="rounded border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 hover:text-white cursor-pointer"
+                  className="rounded border border-line-strong px-2.5 py-1 text-[11px] text-text-soft hover:text-white cursor-pointer"
                 >
                   नहीं
                 </button>
@@ -132,7 +132,7 @@ export default function SubscriptionStatusCard({
           ) : null}
         </div>
       ) : (
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-muted">
           अभी आप निःशुल्क (Free) टियर का उपयोग कर रहे हैं। अधिक मासिक गणनाओं व API सीमा के लिए Razorpay या Zoho Payments से Pro / Acharya प्लान सक्रिय करें।
         </p>
       )}
@@ -140,17 +140,17 @@ export default function SubscriptionStatusCard({
       {notice && <p className="text-xs text-emerald-400">{notice}</p>}
 
       {recentPayments.length > 0 && (
-        <div className="space-y-1.5 pt-2 border-t border-slate-800/80">
-          <p className="text-[11px] font-semibold text-slate-400">हालिया सफल भुगतान</p>
+        <div className="space-y-1.5 pt-2 border-t border-line/80">
+          <p className="text-[11px] font-semibold text-muted">हालिया सफल भुगतान</p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {recentPayments.slice(0, 4).map((p) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950/50 px-3 py-2 text-xs"
+                className="flex items-center justify-between rounded-lg border border-line bg-background/50 px-3 py-2 text-xs"
               >
                 <div>
-                  <p className="font-medium text-slate-200">{p.plan_code || p.product_ref || p.product_kind}</p>
-                  <p className="text-[10px] text-slate-500">
+                  <p className="font-medium text-foreground">{p.plan_code || p.product_ref || p.product_kind}</p>
+                  <p className="text-[10px] text-muted">
                     {p.gateway} · {formatDate(p.created_at)}
                   </p>
                 </div>

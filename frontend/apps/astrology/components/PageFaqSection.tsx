@@ -32,12 +32,12 @@ export default function PageFaqSection({ heading, faqs }: { heading: string; faq
         {faqs.map((item) => (
           <details
             key={item.q}
-            className="group rounded-xl border border-slate-800 bg-slate-900/40 p-4 [&_summary::-webkit-details-marker]:hidden"
+            className="group rounded-xl border border-line bg-surface/40 p-4 [&_summary::-webkit-details-marker]:hidden"
           >
             <summary className="cursor-pointer list-none text-sm font-semibold text-white transition group-open:text-amber-300">
               {item.q}
             </summary>
-            <p className="mt-2 text-sm leading-relaxed text-slate-300">{item.a}</p>
+            <p className="mt-2 text-sm leading-relaxed text-text-soft">{item.a}</p>
           </details>
         ))}
       </div>

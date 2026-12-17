@@ -29,7 +29,7 @@ export default function VarshphalToolPage() {
   const [data, setData] = useState<any>(null);
 
   const inputCls =
-    'w-full rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-amber-500';
+    'w-full rounded-lg border border-line-strong bg-surface/60 px-3 py-2 text-sm text-foreground outline-none focus:border-amber-500';
 
   const run = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,9 +64,9 @@ export default function VarshphalToolPage() {
       title="ताजिक वर्षफल (Annual Solar Return)"
       subtitle="ताजिक नीलकण्ठी के अनुसार वार्षिक मुन्था, वर्षेश (Lord of the Year), ताजिक योग एवं महत्वपूर्ण सहम।"
     >
-      <form action="#" onSubmit={run} className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5 space-y-4">
+      <form action="#" onSubmit={run} className="mb-6 rounded-xl border border-line bg-surface/40 p-5 space-y-4">
         <div>
-          <span className="mb-1 block text-xs text-slate-400">जन्म स्थान नगर:</span>
+          <span className="mb-1 block text-xs text-muted">जन्म स्थान नगर:</span>
           <CitySearchInput
             selectedCityName={city}
             onSelect={(c) => {
@@ -79,27 +79,27 @@ export default function VarshphalToolPage() {
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">जन्म वर्ष</span>
+            <span className="mb-1 block text-xs text-muted">जन्म वर्ष</span>
             <input aria-label="जन्म वर्ष" type="number" className={inputCls} value={birthYear} onChange={(e) => setBirthYear(Number(e.target.value))} required />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">जन्म माह</span>
+            <span className="mb-1 block text-xs text-muted">जन्म माह</span>
             <input aria-label="जन्म माह" type="number" min={1} max={12} className={inputCls} value={birthMonth} onChange={(e) => setBirthMonth(Number(e.target.value))} required />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">जन्म दिनांक</span>
+            <span className="mb-1 block text-xs text-muted">जन्म दिनांक</span>
             <input aria-label="जन्म दिनांक" type="number" min={1} max={31} className={inputCls} value={birthDay} onChange={(e) => setBirthDay(Number(e.target.value))} required />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">जन्म समय (घंटा 0–23)</span>
+            <span className="mb-1 block text-xs text-muted">जन्म समय (घंटा 0–23)</span>
             <input aria-label="जन्म समय (घंटा 0–23)" type="number" min={0} max={23} className={inputCls} value={birthHour} onChange={(e) => setBirthHour(Number(e.target.value))} required />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">मिनट (0–59)</span>
+            <span className="mb-1 block text-xs text-muted">मिनट (0–59)</span>
             <input aria-label="मिनट (0–59)" type="number" min={0} max={59} className={inputCls} value={birthMinute} onChange={(e) => setBirthMinute(Number(e.target.value))} required />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">टाइमज़ोन (IST = 5.5)</span>
+            <span className="mb-1 block text-xs text-muted">टाइमज़ोन (IST = 5.5)</span>
             <input aria-label="टाइमज़ोन (IST = 5.5)" type="number" step="0.5" min={-12} max={14} className={inputCls} value={timezoneOffset} onChange={(e) => setTimezoneOffset(Number(e.target.value))} required />
           </label>
           <label className="block">
@@ -123,39 +123,39 @@ export default function VarshphalToolPage() {
         <div className="space-y-6">
           {/* Muntha & Varsheshwara Banner */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
-              <span className="text-xs text-slate-400 uppercase tracking-wider">मुन्था स्थिति</span>
+            <div className="rounded-xl border border-line bg-surface/50 p-5">
+              <span className="text-xs text-muted uppercase tracking-wider">मुन्था स्थिति</span>
               <h3 className="text-lg font-bold text-white mt-1">
                 {data.muntha.munthaRashiName} (भाव {data.muntha.munthaHouse})
               </h3>
-              <p className="mt-2 text-xs text-slate-300 leading-relaxed">{data.muntha.prediction}</p>
+              <p className="mt-2 text-xs text-text-soft leading-relaxed">{data.muntha.prediction}</p>
             </div>
 
-            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
-              <span className="text-xs text-slate-400 uppercase tracking-wider">वर्षेश (Lord of the Year)</span>
+            <div className="rounded-xl border border-line bg-surface/50 p-5">
+              <span className="text-xs text-muted uppercase tracking-wider">वर्षेश (Lord of the Year)</span>
               <h3 className="text-lg font-bold text-amber-300 mt-1">
                 {data.varsheshwara.varsheshwara}
               </h3>
-              <p className="mt-2 text-xs text-slate-300 leading-relaxed">{data.varsheshwara.reason}</p>
+              <p className="mt-2 text-xs text-text-soft leading-relaxed">{data.varsheshwara.reason}</p>
             </div>
           </div>
 
           {/* Tajika Yogas */}
           {data.tajikaYogas?.length > 0 && (
-            <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+            <div className="rounded-xl border border-line bg-surface/40 p-5">
               <h3 className="mb-3 flex items-center gap-2 font-semibold text-white">
                 <Sparkles className="h-5 w-5 text-amber-400" /> सक्रिय ताजिक योग (Ithasala / Esharpha)
               </h3>
               <div className="space-y-3">
                 {data.tajikaYogas.map((y: any, idx: number) => (
-                  <div key={idx} className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs">
+                  <div key={idx} className="rounded-lg border border-line bg-background/60 p-3 text-xs">
                     <div className="flex items-center justify-between font-semibold text-amber-300 mb-1">
                       <span>{y.name}</span>
                       <span className={`rounded px-2 py-0.5 text-[10px] ${y.isFavorable ? 'bg-emerald-950 text-emerald-300' : 'bg-red-950 text-red-300'}`}>
                         {y.isFavorable ? 'शुभ / कार्य सिद्धि' : 'प्रयास साध्य'}
                       </span>
                     </div>
-                    <p className="text-slate-300">{y.meaning}</p>
+                    <p className="text-text-soft">{y.meaning}</p>
                   </div>
                 ))}
               </div>
@@ -164,16 +164,16 @@ export default function VarshphalToolPage() {
 
           {/* Sahams */}
           {data.sahams?.length > 0 && (
-            <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+            <div className="rounded-xl border border-line bg-surface/40 p-5">
               <h3 className="mb-3 flex items-center gap-2 font-semibold text-white">
                 <Award className="h-5 w-5 text-amber-400" /> ताजिक सहम बिंदु (Sensitive Lots)
               </h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {data.sahams.map((s: any, idx: number) => (
-                  <div key={idx} className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs">
+                  <div key={idx} className="rounded-lg border border-line bg-background/60 p-3 text-xs">
                     <h4 className="font-semibold text-amber-300">{s.nameHindi}</h4>
-                    <p className="text-slate-400 mt-1">{s.rashiName} ({s.nirayana}°)</p>
-                    <p className="text-[11px] text-slate-500 mt-2">{s.significance}</p>
+                    <p className="text-muted mt-1">{s.rashiName} ({s.nirayana}°)</p>
+                    <p className="text-[11px] text-muted mt-2">{s.significance}</p>
                   </div>
                 ))}
               </div>

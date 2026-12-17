@@ -75,18 +75,18 @@ export default function EphemerisToolClient({
       title={`आज का खगोलीय एफेमेरिस एवं मंदोच्च — ${istDateLabel}`}
       subtitle="दृक्-गणित खगोलीय मॉडल आधारित RA, Declination, Ecliptic Longitude, पृथ्वी से दूरी (AU), दैनिक गति व वक्री/मार्गी अवस्था।"
     >
-      <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+      <div className="mb-6 rounded-xl border border-line bg-surface/40 p-5">
         <BirthDetailsForm onSubmit={run} loading={loading} />
         {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
       </div>
 
       {ephemeris && (
         <div className="space-y-6">
-          <section className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/40 p-4">
+          <section className="overflow-x-auto rounded-xl border border-line bg-surface/40 p-4">
             <h2 className="mb-3 text-base font-semibold text-white">खगोलीय ग्रह सारणी (Astronomical Ephemeris)</h2>
             <table className="w-full min-w-[760px] text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-800 text-slate-400">
+                <tr className="border-b border-line text-muted">
                   <th className="py-2 pr-3">पिंड (Body)</th>
                   <th className="py-2 pr-3">स्थिति / गति</th>
                   <th className="py-2 pr-3">भोगांश (Ecl. Lon)</th>
@@ -96,7 +96,7 @@ export default function EphemerisToolClient({
                   <th className="py-2">दैनिक गति (°/दिन)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
+              <tbody className="divide-y divide-line/60">
                 {Object.entries(ephemeris).map(([key, row]) => (
                   <tr key={key}>
                     <td className="py-2.5 pr-3 font-semibold text-amber-300">{row.name}</td>
@@ -109,13 +109,13 @@ export default function EphemerisToolClient({
                         {row.motionType}
                       </span>
                     </td>
-                    <td className="py-2.5 pr-3 font-mono text-slate-200">{row.eclipticLongitude.toFixed(4)}°</td>
-                    <td className="py-2.5 pr-3 font-mono text-slate-400">{row.eclipticLatitude.toFixed(4)}°</td>
-                    <td className="py-2.5 pr-3 font-mono text-slate-400">
+                    <td className="py-2.5 pr-3 font-mono text-foreground">{row.eclipticLongitude.toFixed(4)}°</td>
+                    <td className="py-2.5 pr-3 font-mono text-muted">{row.eclipticLatitude.toFixed(4)}°</td>
+                    <td className="py-2.5 pr-3 font-mono text-muted">
                       {row.rightAscension.toFixed(2)}h / {row.declination.toFixed(2)}°
                     </td>
-                    <td className="py-2.5 pr-3 font-mono text-slate-300">{row.distanceAU.toFixed(4)}</td>
-                    <td className="py-2.5 font-mono text-slate-200">{row.dailySpeedDegrees.toFixed(4)}°</td>
+                    <td className="py-2.5 pr-3 font-mono text-text-soft">{row.distanceAU.toFixed(4)}</td>
+                    <td className="py-2.5 font-mono text-foreground">{row.dailySpeedDegrees.toFixed(4)}°</td>
                   </tr>
                 ))}
               </tbody>
@@ -127,10 +127,10 @@ export default function EphemerisToolClient({
               <h2 className="mb-3 text-base font-semibold text-white">मंदोच्च / मंदनीच कक्षीय अवस्था (Apsis 3D States)</h2>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {Object.entries(mandochch).map(([k, item]) => (
-                  <div key={k} className="rounded-xl border border-slate-800 bg-slate-900/50 p-4">
+                  <div key={k} className="rounded-xl border border-line bg-surface/50 p-4">
                     <h3 className="text-sm font-semibold text-amber-300">{item.name}</h3>
-                    <p className="mt-1 text-xs text-slate-300">{item.astronomicalState}</p>
-                    <p className="mt-1.5 text-[11px] text-slate-400">{item.astrologicalEffect}</p>
+                    <p className="mt-1 text-xs text-text-soft">{item.astronomicalState}</p>
+                    <p className="mt-1.5 text-[11px] text-muted">{item.astrologicalEffect}</p>
                   </div>
                 ))}
               </div>

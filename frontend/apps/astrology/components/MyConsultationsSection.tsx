@@ -24,16 +24,16 @@ export default function MyConsultationsSection({
       </div>
 
       {appointments.length === 0 ? (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5 text-sm text-slate-400">
+        <div className="rounded-xl border border-line bg-surface/40 p-5 text-sm text-muted">
           अभी कोई परामर्श अपॉइंटमेंट बुक नहीं है। अपनी जन्मपत्रिका या विषय पर मार्गदर्शन हेतु ऊपर दिए बटन से स्लॉट बुक करें।
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {appointments.map((a) => (
-            <div key={a.id} className="rounded-xl border border-slate-800 bg-slate-900/40 p-4 text-xs space-y-1.5">
+            <div key={a.id} className="rounded-xl border border-line bg-surface/40 p-4 text-xs space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono font-bold text-amber-300">{a.token}</span>
-                <span className="rounded-full bg-slate-800 px-2.5 py-0.5 font-semibold text-white">
+                <span className="rounded-full bg-line px-2.5 py-0.5 font-semibold text-white">
                   {a.status}
                 </span>
               </div>
@@ -43,10 +43,10 @@ export default function MyConsultationsSection({
                   <UserRound className="h-3 w-3" /> {a.astrologer_name}
                 </p>
               )}
-              <p className="text-slate-400">
+              <p className="text-muted">
                 {a.preferred_date} • {a.preferred_slot} IST ({a.consultation_mode})
               </p>
-              <p className="text-slate-500">
+              <p className="text-muted">
                 शुल्क: {a.fee_paise > 0 ? `₹${Math.round(a.fee_paise / 100)} (${a.payment_status})` : 'निःशुल्क अनुरोध'}
               </p>
               {(() => {

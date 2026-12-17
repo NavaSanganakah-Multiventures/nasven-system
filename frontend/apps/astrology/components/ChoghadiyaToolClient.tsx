@@ -40,7 +40,7 @@ function ChoghadiyaColumn({
   slots: ChoghadiyaSlot[];
 }) {
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+    <div className="rounded-xl border border-line bg-surface/40 p-5">
       <h2 className="mb-3 flex items-center gap-2 font-semibold text-white">
         {icon} {title}
       </h2>
@@ -51,13 +51,13 @@ function ChoghadiyaColumn({
             className={`flex items-center justify-between rounded-lg p-2.5 text-xs ${
               slot.isAuspicious
                 ? 'border border-emerald-500/30 bg-emerald-950/20 text-emerald-200'
-                : 'border border-slate-800 bg-slate-950/40 text-slate-300'
+                : 'border border-line bg-background/40 text-text-soft'
             }`}
           >
             <span className="font-medium">
               {slot.name} ({slot.ruler})
             </span>
-            <span className="font-mono text-slate-400">
+            <span className="font-mono text-muted">
               {formatTime(slot.startTime)} - {formatTime(slot.endTime)}
             </span>
           </div>
@@ -131,8 +131,8 @@ export default function ChoghadiyaToolClient({
       title={`आज का चौघड़िया, होरा एवं मुहूर्त — ${istDateLabel}`}
       subtitle="सूर्योदय से सूर्यास्त तक दिन व रात्रि के चौघड़िया (अमृत, शुभ, लाभ, चर, काल), राहुकाल एवं अभिजीत मुहूर्त (दैनिक IST अपडेट)।"
     >
-      <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/40 p-4">
-        <label htmlFor="choghadiya-date" className="text-xs text-slate-400">
+      <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface/40 p-4">
+        <label htmlFor="choghadiya-date" className="text-xs text-muted">
           दिनांक:
         </label>
         <input
@@ -147,7 +147,7 @@ export default function ChoghadiyaToolClient({
               run({ year: y, month: m, day: d });
             }
           }}
-          className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-white"
+          className="rounded-lg border border-line-strong bg-line px-3 py-1.5 text-xs text-white"
         />
         {loading && <span className="text-xs text-amber-400">गणना प्रगति पर है...</span>}
       </div>
@@ -157,8 +157,8 @@ export default function ChoghadiyaToolClient({
       {data && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4">
-              <span className="text-xs text-slate-400">सूर्योदय एवं सूर्यास्त</span>
+            <div className="rounded-xl border border-line bg-surface/50 p-4">
+              <span className="text-xs text-muted">सूर्योदय एवं सूर्यास्त</span>
               <p className="mt-1 font-semibold text-white">
                 🌅 {formatTime(data.sunrise)} — 🌇 {formatTime(data.sunset)}
               </p>
