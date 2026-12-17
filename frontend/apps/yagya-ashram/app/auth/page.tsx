@@ -41,15 +41,15 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-slate-100 flex flex-col justify-between font-sans selection:bg-amber-500 selection:text-accent-contrast">
-      <header className="p-6 border-b border-slate-900 flex items-center justify-between max-w-7xl mx-auto w-full">
+    <div className="min-h-screen bg-background text-foreground flex flex-col justify-between font-sans selection:bg-amber-500 selection:text-accent-contrast">
+      <header className="p-6 border-b border-line flex items-center justify-between max-w-7xl mx-auto w-full">
         <Link href="/" className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-orange-600/20 border border-orange-500/40 flex items-center justify-center text-orange-400">
             <Flame className="w-5 h-5" />
           </div>
           <span className="font-serif text-xl font-bold text-foreground tracking-wide">यज्ञ आश्रम</span>
         </Link>
-        <Link href="/" className="text-xs text-slate-400 hover:text-amber-400 transition">
+        <Link href="/" className="text-xs text-muted hover:text-amber-400 transition">
           ← आश्रम मुख्य पृष्ठ पर लौटें
         </Link>
       </header>
@@ -62,16 +62,16 @@ export default function AuthPage() {
               <span>NASVEN OpenID Connect SSO</span>
             </div>
             <h1 className="font-serif text-2xl font-bold text-foreground">यज्ञ आश्रम सदस्य प्रवेश</h1>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs text-muted mt-1">
               एक केंद्रीय OpenID पहचान से सभी NASVEN वैदिक पोर्टल पर सुरक्षित प्रवेश
             </p>
           </div>
 
           {isMounted && user ? (
-            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5 space-y-3 text-center">
-              <UserCheck className="w-8 h-8 text-emerald-400 mx-auto" />
+            <div className="rounded-2xl border border-ok-border bg-ok-soft p-5 space-y-3 text-center">
+              <UserCheck className="w-8 h-8 text-ok mx-auto" />
               <p className="text-sm font-semibold text-foreground">स्वागत है, {user.name} जी</p>
-              <p className="text-xs text-slate-300">{user.email}</p>
+              <p className="text-xs text-soft">{user.email}</p>
               <div className="pt-2 flex flex-col gap-2">
                 <Link
                   href="/"
@@ -104,7 +104,7 @@ export default function AuthPage() {
                 type="button"
                 disabled={busy}
                 onClick={() => handleLogin('register')}
-                className="w-full py-3 rounded-xl border border-amber-500/40 bg-slate-900/70 hover:bg-slate-800 text-amber-200 font-semibold text-xs transition disabled:opacity-60 cursor-pointer"
+                className="w-full py-3 rounded-xl border border-amber-500/40 bg-surface-2 hover:bg-surface-2 text-amber-200 font-semibold text-xs transition disabled:opacity-60 cursor-pointer"
               >
                 नया यजमान खाता बनाएँ (OpenID पंजीकरण)
               </button>
@@ -113,7 +113,7 @@ export default function AuthPage() {
         </div>
       </main>
 
-      <footer className="p-6 text-center text-[11px] text-slate-500 border-t border-slate-900">
+      <footer className="p-6 text-center text-[11px] text-muted border-t border-line">
         नवासांगणकः मल्टीवेंचर्स (ओपीसी) प्राइवेट लिमिटेड • NASVEN OpenID Connect
       </footer>
     </div>

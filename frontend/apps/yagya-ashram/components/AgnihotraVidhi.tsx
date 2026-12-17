@@ -19,7 +19,7 @@ export function AgnihotraVidhi() {
   ];
 
   return (
-    <section id="vidhi" className="py-20 bg-gradient-to-b from-background via-surface-2 to-background relative border-t border-slate-800">
+    <section id="vidhi" className="py-20 bg-gradient-to-b from-background via-surface-2 to-background relative border-t border-line">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-3xl mx-auto mb-14 space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-orange-600/10 border border-orange-500/30 text-orange-400 text-xs font-semibold">
@@ -29,7 +29,7 @@ export function AgnihotraVidhi() {
           <h2 className="font-serif text-3xl sm:text-4xl font-bold text-foreground tracking-wide">
             नित्य दैनिक अग्निहोत्र विधि एवं मन्त्र
           </h2>
-          <p className="text-xs sm:text-sm text-slate-300">
+          <p className="text-xs sm:text-sm text-soft">
             सूर्योदय एवं सूर्यास्त के संधि-काल में केवल १० मिनट का यह नित्य देवयज्ञ आपके गृह
             के वातावरण में शांति, एकाग्रता एवं सात्विक चेतना जागृत करता है।
           </p>
@@ -45,13 +45,13 @@ export function AgnihotraVidhi() {
             </div>
             <div className="space-y-4">
               {samagriList.map((item, idx) => (
-                <div key={idx} className="flex items-start gap-3.5 p-3.5 rounded-2xl bg-slate-900/40 border border-slate-800/80">
+                <div key={idx} className="flex items-start gap-3.5 p-3.5 rounded-2xl bg-surface/40 border border-line">
                   <div className="w-7 h-7 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0 font-mono text-xs font-bold mt-0.5">
                     {idx + 1}
                   </div>
                   <div>
-                    <h4 className="font-serif text-sm font-bold text-slate-100">{item.name}</h4>
-                    <p className="text-xs text-slate-400 mt-0.5">{item.desc}</p>
+                    <h4 className="font-serif text-sm font-bold text-foreground">{item.name}</h4>
+                    <p className="text-xs text-muted mt-0.5">{item.desc}</p>
                   </div>
                 </div>
               ))}
@@ -65,13 +65,13 @@ export function AgnihotraVidhi() {
           {/* Right: Pratah & Sayam Mantras */}
           <div className="lg:col-span-7 rounded-3xl bg-surface border border-amber-500/30 p-6 sm:p-8 shadow-2xl relative overflow-hidden">
             {/* Tab Switcher */}
-            <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-slate-900/80 border border-slate-800 mb-6">
+            <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-surface/80 border border-line mb-6">
               <button
                 onClick={() => setActiveTab('pratah')}
                 className={`flex-1 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
                   activeTab === 'pratah'
                     ? 'bg-gradient-to-r from-orange-600 to-amber-500 text-accent-contrast shadow-lg shadow-orange-600/30'
-                    : 'text-slate-300 hover:text-foreground'
+                    : 'text-soft hover:text-foreground'
                 }`}
               >
                 <Sun className="w-4 h-4" />
@@ -82,7 +82,7 @@ export function AgnihotraVidhi() {
                 className={`flex-1 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
                   activeTab === 'sayam'
                     ? 'bg-gradient-to-r from-sky-600 to-amber-500 text-accent-contrast shadow-lg shadow-sky-600/30'
-                    : 'text-slate-300 hover:text-foreground'
+                    : 'text-soft hover:text-foreground'
                 }`}
               >
                 <Moon className="w-4 h-4" />
@@ -97,7 +97,7 @@ export function AgnihotraVidhi() {
                   <p className="font-serif text-base sm:text-lg text-amber-200 leading-relaxed font-bold">
                     “ॐ सूर्याय स्वाहा, सूर्याय इदं न मम॥”
                   </p>
-                  <p className="text-xs text-slate-400 mt-2 font-sans">
+                  <p className="text-xs text-muted mt-2 font-sans">
                     (सूर्यदेव को यह हविष्य अर्पित है, यह मेरा नहीं है। समर्पण भाव से घृत-मिश्रित अक्षत आहुति दें।)
                   </p>
                 </div>
@@ -107,7 +107,7 @@ export function AgnihotraVidhi() {
                   <p className="font-serif text-base sm:text-lg text-amber-200 leading-relaxed font-bold">
                     “ॐ प्रजापतये स्वाहा, प्रजापतये इदं न मम॥”
                   </p>
-                  <p className="text-xs text-slate-400 mt-2 font-sans">
+                  <p className="text-xs text-muted mt-2 font-sans">
                     (सृष्टि के पालनकर्ता प्रजापति परमेश्वर को यह हविष्य अर्पित है, यह मेरा नहीं है।)
                   </p>
                 </div>
@@ -119,7 +119,7 @@ export function AgnihotraVidhi() {
                   <p className="font-serif text-base sm:text-lg text-amber-200 leading-relaxed font-bold">
                     “ॐ अग्नये स्वाहा, अग्नये इदं न मम॥”
                   </p>
-                  <p className="text-xs text-slate-400 mt-2 font-sans">
+                  <p className="text-xs text-muted mt-2 font-sans">
                     (पावक अग्निदेव को यह हविष्य अर्पित है, यह मेरा नहीं है।)
                   </p>
                 </div>
@@ -129,15 +129,15 @@ export function AgnihotraVidhi() {
                   <p className="font-serif text-base sm:text-lg text-amber-200 leading-relaxed font-bold">
                     “ॐ प्रजापतये स्वाहा, प्रजापतये इदं न मम॥”
                   </p>
-                  <p className="text-xs text-slate-400 mt-2 font-sans">
+                  <p className="text-xs text-muted mt-2 font-sans">
                     (समस्त चराचर के स्वामी प्रजापति को यह हविष्य अर्पित है, यह मेरा नहीं है।)
                   </p>
                 </div>
               </div>
             )}
 
-            <div className="mt-6 pt-5 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-              <span className="flex items-center gap-1.5 text-emerald-400">
+            <div className="mt-6 pt-5 border-t border-line flex items-center justify-between text-xs text-muted">
+              <span className="flex items-center gap-1.5 text-ok">
                 <CheckCircle2 className="w-4 h-4" />
                 <span>नित्य अग्निहोत्र से वास्तुदोष शमन</span>
               </span>

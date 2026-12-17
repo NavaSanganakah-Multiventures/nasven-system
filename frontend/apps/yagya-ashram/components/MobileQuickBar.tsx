@@ -25,7 +25,7 @@ export function MobileQuickBar({ onOpenBooking, onOpenShiksha }: MobileQuickBarP
         {/* 1. Services */}
         <a
           href="#services"
-          className="flex flex-col items-center gap-0.5 text-slate-400 hover:text-amber-400 py-1 transition"
+          className="flex flex-col items-center gap-0.5 text-muted hover:text-amber-400 py-1 transition"
         >
           <BookOpen className="w-4 h-4" />
           <span className="text-[10px] font-sans font-medium">अनुष्ठान</span>
@@ -34,7 +34,7 @@ export function MobileQuickBar({ onOpenBooking, onOpenShiksha }: MobileQuickBarP
         {/* 2. Panchang */}
         <a
           href="#panchang"
-          className="flex flex-col items-center gap-0.5 text-slate-400 hover:text-amber-400 py-1 transition"
+          className="flex flex-col items-center gap-0.5 text-muted hover:text-amber-400 py-1 transition"
         >
           <Calendar className="w-4 h-4" />
           <span className="text-[10px] font-sans font-medium">पंचांग</span>
@@ -56,7 +56,7 @@ export function MobileQuickBar({ onOpenBooking, onOpenShiksha }: MobileQuickBarP
         {/* 4. Shiksha */}
         <button
           onClick={onOpenShiksha}
-          className="flex flex-col items-center gap-0.5 text-slate-400 hover:text-amber-400 py-1 transition cursor-pointer"
+          className="flex flex-col items-center gap-0.5 text-muted hover:text-amber-400 py-1 transition cursor-pointer"
         >
           <HeartHandshake className="w-4 h-4" />
           <span className="text-[10px] font-sans font-medium">शिक्षा</span>
@@ -65,9 +65,9 @@ export function MobileQuickBar({ onOpenBooking, onOpenShiksha }: MobileQuickBarP
         {/* 5. WhatsApp Contact */}
         <button
           onClick={handleWhatsApp}
-          className="flex flex-col items-center gap-0.5 text-slate-400 hover:text-emerald-400 py-1 transition cursor-pointer"
+          className="flex flex-col items-center gap-0.5 text-muted hover:text-ok py-1 transition cursor-pointer"
         >
-          <MessageCircle className="w-4 h-4 text-emerald-400" />
+          <MessageCircle className="w-4 h-4 text-ok" />
           <span className="text-[10px] font-sans font-medium">संपर्क</span>
         </button>
       </div>
