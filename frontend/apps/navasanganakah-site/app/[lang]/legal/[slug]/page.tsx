@@ -76,7 +76,7 @@ export default async function LegalPage(props: {
         <div className="flex items-center justify-between">
           <Link
             href={`/${lang}`}
-            className="text-sm text-white/50 transition-colors hover:text-white"
+            className="text-sm text-foreground/50 transition-colors hover:text-foreground"
           >
             ← {pick(LABELS.back, lang)}
           </Link>
@@ -84,20 +84,20 @@ export default async function LegalPage(props: {
         </div>
 
         <h1 className="mt-8 font-serif text-4xl leading-tight">{pick(doc.title, lang)}</h1>
-        <p className="mt-4 text-white/60">{pick(doc.summary, lang)}</p>
-        <p className="mt-3 font-mono text-xs uppercase tracking-widest text-white/40">
+        <p className="mt-4 text-foreground/60">{pick(doc.summary, lang)}</p>
+        <p className="mt-3 font-mono text-xs uppercase tracking-widest text-foreground/40">
           {pick(LABELS.updated, lang)}: {doc.updated}
         </p>
 
         <div className="mt-12 space-y-10">
           {doc.sections.map((section) => (
             <section key={section.heading.en}>
-              <h2 className="font-serif text-xl text-white">{pick(section.heading, lang)}</h2>
+              <h2 className="font-serif text-xl text-foreground">{pick(section.heading, lang)}</h2>
               <div className="mt-3 space-y-3">
                 {section.body.map((paragraph) => (
                   <p
                     key={paragraph.en.slice(0, 40)}
-                    className="text-sm leading-relaxed text-white/70"
+                    className="text-sm leading-relaxed text-foreground/70"
                   >
                     {pick(paragraph, lang)}
                   </p>
@@ -107,27 +107,27 @@ export default async function LegalPage(props: {
           ))}
         </div>
 
-        <div className="mt-16 border-t border-white/10 pt-8">
-          <h2 className="font-mono text-xs uppercase tracking-widest text-white/40">
+        <div className="mt-16 border-t border-line pt-8">
+          <h2 className="font-mono text-xs uppercase tracking-widest text-foreground/40">
             {pick(LABELS.contact, lang)}
           </h2>
-          <p className="mt-3 text-sm text-white/70">{COMPANY.legalName}</p>
-          <p className="text-sm text-white/60">CIN {COMPANY.cin} · NIC {COMPANY.nic}</p>
-          <p className="mt-2 text-sm text-white/60">{address}</p>
-          <p className="mt-2 text-sm text-white/60">
-            <a href={`mailto:${COMPANY.email}`} className="hover:text-white">
+          <p className="mt-3 text-sm text-foreground/70">{COMPANY.legalName}</p>
+          <p className="text-sm text-foreground/60">CIN {COMPANY.cin} · NIC {COMPANY.nic}</p>
+          <p className="mt-2 text-sm text-foreground/60">{address}</p>
+          <p className="mt-2 text-sm text-foreground/60">
+            <a href={`mailto:${COMPANY.email}`} className="hover:text-foreground">
               {COMPANY.email}
             </a>
             {' · '}
-            <a href={`tel:${COMPANY.phone}`} className="hover:text-white">
+            <a href={`tel:${COMPANY.phone}`} className="hover:text-foreground">
               {COMPANY.phone}
             </a>
           </p>
         </div>
 
         {others.length > 0 && (
-          <nav className="mt-10 border-t border-white/10 pt-8">
-            <h2 className="font-mono text-xs uppercase tracking-widest text-white/40">
+          <nav className="mt-10 border-t border-line pt-8">
+            <h2 className="font-mono text-xs uppercase tracking-widest text-foreground/40">
               {pick(LABELS.other, lang)}
             </h2>
             <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
@@ -135,7 +135,7 @@ export default async function LegalPage(props: {
                 <li key={item.slug}>
                   <Link
                     href={`/${lang}/legal/${item.slug}`}
-                    className="text-sm text-white/60 underline-offset-4 hover:text-white hover:underline"
+                    className="text-sm text-foreground/60 underline-offset-4 hover:text-foreground hover:underline"
                   >
                     {pick(item.title, lang)}
                   </Link>
@@ -145,7 +145,7 @@ export default async function LegalPage(props: {
           </nav>
         )}
 
-        <p className="mt-12 border-t border-white/10 pt-8 text-xs leading-relaxed text-white/35">
+        <p className="mt-12 border-t border-line pt-8 text-xs leading-relaxed text-foreground/35">
           {FOOTER_DISCLAIMER}
         </p>
       </div>
