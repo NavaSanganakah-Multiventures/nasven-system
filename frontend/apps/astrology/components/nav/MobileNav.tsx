@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 import { LogOut, Sparkles, User } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -11,6 +12,53 @@ import { NAV_GROUPS, PRIMARY_LINKS, toolsByCategory } from './nav-config';
 export default function MobileNav({ open, onClose }: { open: boolean; onClose: () => void }) {
   const pathname = usePathname();
   const { user, isLoggedIn, logout } = useAuth();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  // Keyboard contract for the drawer: focus moves into it on open, Tab is
+  // trapped inside, Escape closes it, and focus returns to the trigger. Body
+  // scroll locks so the page behind cannot move under the panel.
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const panel = panelRef.current;
+    const focusables = () =>
+      Array.from(
+        panel?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        ) ?? []
+      );
+    focusables()[0]?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusables();
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      opener?.focus();
+    };
+  }, [open]);
 
   if (!open) return null;
 
@@ -39,6 +87,10 @@ export default function MobileNav({ open, onClose }: { open: boolean; onClose: (
       />
       <div
         id="mobile-nav"
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="मोबाइल नेविगेशन"
         className="absolute inset-x-0 top-full z-50 max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-line bg-background/98 px-4 pb-8 pt-4 shadow-2xl backdrop-blur-xl lg:hidden"
       >
       <div className="mb-4 flex items-center gap-2">
@@ -92,7 +144,7 @@ export default function MobileNav({ open, onClose }: { open: boolean; onClose: (
         )}
       </div>
 
-      <nav aria-label="मोबाइल नेविगेशन" className="space-y-3">
+      <nav aria-label="उपकरण और पेज" className="space-y-3">
         <div className="flex flex-wrap gap-1.5">
           {PRIMARY_LINKS.map((link) => (
             <Link
