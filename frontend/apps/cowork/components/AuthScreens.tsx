@@ -41,6 +41,33 @@ export function AuthLoadingScreen({ label = 'सत्र जाँचा जा
   );
 }
 
+/** Session check that never settles (gateway down): a way out instead of a spinner. */
+export function AuthStalledScreen() {
+  return (
+    <div className="cw-root">
+      <main id="main-content" className="cw-screen">
+        <section className="cw-guest" aria-labelledby="cw-stalled-title">
+          <div className="cw-alert" role="alert">
+            <span>सत्र की जाँच इस समय पूरी नहीं हो पा रही है। नेटवर्क देखकर पुनः प्रयास करें।</span>
+          </div>
+          <h1 id="cw-stalled-title">नास्वेन कोवर्क</h1>
+          <p className="cw-guest-lead">
+            लॉगिन पृष्ठ खोलकर दोबारा साइन-इन किया जा सकता है।
+          </p>
+          <div className="cw-guestactions">
+            <a className="cw-accent" href={buildLoginUrl('/')}>
+              लॉगिन करें
+            </a>
+            <button type="button" className="cw-ghost" onClick={() => window.location.reload()}>
+              पुनः प्रयास करें
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
+
 const FEATURES = [
   {
     title: 'सहायक वार्तालाप',

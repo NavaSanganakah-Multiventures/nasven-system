@@ -11,7 +11,7 @@ import {
   notifySessionExpired,
 } from '@/lib/api-client';
 import { useAuth } from '@/components/AuthProvider';
-import { AuthLoadingScreen, BrandMark, GuestLanding } from '@/components/AuthScreens';
+import { AuthLoadingScreen, AuthStalledScreen, BrandMark, GuestLanding } from '@/components/AuthScreens';
 
 type View = 'home' | 'chat' | 'agents' | 'skills' | 'connectors' | 'schedules' | 'kb' | 'settings';
 
@@ -255,6 +255,18 @@ const CONNECTORS = [
 export default function CoworkPage() {
   const { user, isLoggedIn, isAuthReady, isAuthChecking, isLoggingOut, logout } = useAuth();
   const authSettled = isAuthReady && !isAuthChecking;
+
+  // A session check that takes longer than the API timeout budget means the
+  // gateway is unreachable: offer a way out instead of an endless spinner.
+  const [authStalled, setAuthStalled] = useState(false);
+  useEffect(() => {
+    if (authSettled) {
+      setAuthStalled(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setAuthStalled(true), 12000);
+    return () => window.clearTimeout(timer);
+  }, [authSettled]);
 
   const [view, setView] = useState<View>('home');
   const [notice, setNotice] = useState<string>('');
@@ -821,8 +833,6 @@ export default function CoworkPage() {
       window.location.href = res.authorizeUrl;
     } catch (e) {
       showError(e);
-    } finally {
-      setMutating(false);
     }
   }
 
@@ -854,8 +864,6 @@ export default function CoworkPage() {
       showNotice('कनेक्शन हटा दिया');
     } catch (e) {
       showError(e);
-    } finally {
-      setMutating(false);
     }
   }
 
@@ -881,7 +889,7 @@ export default function CoworkPage() {
     .join('');
 
   if (!authSettled) {
-    return <AuthLoadingScreen />;
+    return authStalled ? <AuthStalledScreen /> : <AuthLoadingScreen />;
   }
 
   if (!isLoggedIn) {
@@ -1342,7 +1350,7 @@ export default function CoworkPage() {
                     )}
                   </div>
                   <div className="cw-actions">
-                    <button
+                    <button type="button"
                       className="cw-accent"
                       style={{ marginRight: 'auto' }}
                       onClick={() => void createConversation(a.id).then(() => setView('chat')).catch(showError)}
@@ -1350,7 +1358,7 @@ export default function CoworkPage() {
                       चलाइए
                     </button>
                     {a.source === 'ui' ? (
-                      <button className="cw-ghost cw-ghost-danger" disabled={mutating} onClick={() => void handleDeleteAgent(a.id)}>
+                      <button type="button" className="cw-ghost cw-ghost-danger" disabled={mutating} onClick={() => void handleDeleteAgent(a.id)}>
                         हटाइए
                       </button>
                     ) : null}
@@ -1368,7 +1376,7 @@ export default function CoworkPage() {
                 <h2>कौशल</h2>
                 <p>कौशल = किसी कार्य को करने की विधि। जब कार्य वैसा हो, सहायक संबंधित कौशल स्वयं पढ़ लेता है।</p>
               </div>
-              <button className="cw-accent" onClick={() => setSkillFormOpen(true)}>
+              <button type="button" className="cw-accent" onClick={() => setSkillFormOpen(true)}>
                 + नवीन कौशल
               </button>
             </div>
@@ -1487,7 +1495,7 @@ export default function CoworkPage() {
                 </p>
               ) : !zohoConn.connected ? (
                 <div className="cw-actions">
-                  <button className="cw-accent" onClick={() => void handleZohoConnect()}>
+                  <button type="button" className="cw-accent" onClick={() => void handleZohoConnect()}>
                     कनेक्ट करें
                   </button>
                 </div>
@@ -1504,10 +1512,10 @@ export default function CoworkPage() {
                     />
                   </label>
                   <div className="cw-actions">
-                    <button className="cw-accent" disabled={zohoBusy} onClick={() => void handleZohoInvoices()}>
+                    <button type="button" className="cw-accent" disabled={zohoBusy} onClick={() => void handleZohoInvoices()}>
                       इनवॉयस सूची देखें
                     </button>
-                    <button className="cw-ghost cw-ghost-danger" onClick={() => void handleZohoDisconnect()}>
+                    <button type="button" className="cw-ghost cw-ghost-danger" onClick={() => void handleZohoDisconnect()}>
                       कनेक्शन हटाइए
                     </button>
                   </div>
@@ -1535,7 +1543,7 @@ export default function CoworkPage() {
                   <div className="cw-cardtitle">{cn.name}</div>
                   <p className="cw-carddesc">{cn.desc}</p>
                   <div className="cw-actions">
-                    <button
+                    <button type="button"
                       className="cw-ghost"
                       onClick={() =>
                         showNotice(
@@ -1671,7 +1679,7 @@ export default function CoworkPage() {
                   />
                 </label>
                 <div className="cw-formactions">
-                  <button className="cw-accent" disabled={mutating} onClick={() => void handleCreateKb()}>
+                  <button type="button" className="cw-accent" disabled={mutating} onClick={() => void handleCreateKb()}>
                     बनाइए
                   </button>
                 </div>
@@ -1710,7 +1718,7 @@ export default function CoworkPage() {
                   />
                 </label>
                 <div className="cw-formactions">
-                  <button className="cw-accent" disabled={mutating} onClick={() => void handleAddDoc()}>
+                  <button type="button" className="cw-accent" disabled={mutating} onClick={() => void handleAddDoc()}>
                     दस्तावेज़ जोड़िए
                   </button>
                 </div>
