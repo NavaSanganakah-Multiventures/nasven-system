@@ -16,7 +16,7 @@ export function Footer({ onOpenSSO, onOpenVision }: FooterProps) {
   };
 
   return (
-    <footer id="global-footer" className="bg-[#05070e] text-slate-400 border-t border-slate-850 pt-16 pb-12">
+    <footer id="global-footer" className="bg-background text-slate-400 border-t border-slate-850 pt-16 pb-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Top Part: Columns & Navigation Links */}
@@ -26,11 +26,11 @@ export function Footer({ onOpenSSO, onOpenVision }: FooterProps) {
           <div className="lg:col-span-2">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-indigo-600 p-[1px]">
-                <div className="w-full h-full bg-[#080d19] rounded-[11px] flex items-center justify-center font-bold text-cyan-400 text-base">
+                <div className="w-full h-full bg-surface-2 rounded-[11px] flex items-center justify-center font-bold text-cyan-400 text-base">
                   N
                 </div>
               </div>
-              <span className="text-xl font-bold text-white tracking-tight">Nasven</span>
+              <span className="text-xl font-bold text-foreground tracking-tight">Nasven</span>
             </div>
 
             <p className="mt-4 text-xs sm:text-sm text-slate-400 max-w-sm leading-relaxed">
@@ -214,7 +214,7 @@ export function Footer({ onOpenSSO, onOpenVision }: FooterProps) {
               id="scroll-to-top-btn"
               type="button"
               onClick={scrollToTop}
-              className="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors flex items-center gap-1 cursor-pointer"
+              className="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-foreground transition-colors flex items-center gap-1 cursor-pointer"
               title="Return to Top"
             >
               <span>Back to Top</span>

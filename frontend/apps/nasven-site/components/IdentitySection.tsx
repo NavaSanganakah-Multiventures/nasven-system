@@ -18,7 +18,7 @@ export function IdentitySection() {
   return (
     <section 
       id="identity" 
-      className="py-24 sm:py-32 relative bg-[#060911] border-t border-slate-800/80 overflow-hidden"
+      className="py-24 sm:py-32 relative bg-background border-t border-slate-800/80 overflow-hidden"
     >
       {/* Decorative Glow */}
       <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-[700px] h-[350px] bg-gradient-to-r from-cyan-600/10 via-indigo-600/10 to-purple-600/10 blur-[130px] rounded-full pointer-events-none" />
@@ -32,7 +32,7 @@ export function IdentitySection() {
             <span>Ethos &amp; Heritage</span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white tracking-tight">
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-foreground tracking-tight">
             Backed by Vision. Grounded in Roots.
           </h2>
 
@@ -47,7 +47,7 @@ export function IdentitySection() {
 
         {/* Central Identity Presentation Box */}
         <div className="mt-14 max-w-4xl mx-auto">
-          <div className="relative rounded-2xl bg-gradient-to-b from-slate-900/90 via-[#0a0f1d]/95 to-slate-950 border border-slate-800 p-8 sm:p-12 shadow-2xl shadow-indigo-950/30">
+          <div className="relative rounded-2xl bg-gradient-to-b from-slate-900/90 via-surface-2/95 to-slate-950 border border-slate-800 p-8 sm:p-12 shadow-2xl shadow-indigo-950/30">
             
             {/* The Etymology Breakdown: Nas + Ven */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch pb-10 border-b border-slate-800">
@@ -58,7 +58,7 @@ export function IdentitySection() {
                   <span className="text-xs font-mono uppercase tracking-widest text-cyan-400">Sanskrit Root 01</span>
                   <span className="text-2xl font-bold font-serif text-cyan-300">&lsquo;Nas&rsquo; (नस्)</span>
                 </div>
-                <h3 className="text-lg font-bold text-white mb-2">Our &bull; Collective &bull; Shared</h3>
+                <h3 className="text-lg font-bold text-foreground mb-2">Our &bull; Collective &bull; Shared</h3>
                 <p className="text-sm text-slate-300 leading-relaxed font-normal">
                   Symbolizing the collective commonwealth, open connectivity, and technologies engineered for the shared advancement of society.
                 </p>
@@ -70,7 +70,7 @@ export function IdentitySection() {
                   <span className="text-xs font-mono uppercase tracking-widest text-indigo-400">Sanskrit Root 02</span>
                   <span className="text-2xl font-bold font-serif text-indigo-300">&lsquo;Ven&rsquo; (वेन्)</span>
                 </div>
-                <h3 className="text-lg font-bold text-white mb-2">Visionary &bull; Seer &bull; Perceptive</h3>
+                <h3 className="text-lg font-bold text-foreground mb-2">Visionary &bull; Seer &bull; Perceptive</h3>
                 <p className="text-sm text-slate-300 leading-relaxed font-normal">
                   Reflecting the visionary consciousness (&quot;Drashta&quot; / The Seer), striving to discern the technological horizon and craft computing architectures that endure.
                 </p>
@@ -87,7 +87,7 @@ export function IdentitySection() {
                 <div className="text-xs font-mono uppercase tracking-wider text-cyan-400 mb-1">
                   Legal Accreditation &amp; Corporate Identity
                 </div>
-                <p className="text-base sm:text-lg text-white font-medium leading-relaxed">
+                <p className="text-base sm:text-lg text-foreground font-medium leading-relaxed">
                   Nasven is the official technology brand and registered unit of{' '}
                   <span className="whitespace-nowrap font-bold text-cyan-300 bg-cyan-950/80 px-2 py-0.5 rounded border border-cyan-500/40 inline-block">
                     NavaSanganakah Multiventures (OPC) Private Limited

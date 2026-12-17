@@ -89,7 +89,7 @@ export function ArchitectureSection() {
   return (
     <section 
       id="infrastructure" 
-      className="py-24 sm:py-32 relative bg-[#070b14] border-t border-slate-800/80"
+      className="py-24 sm:py-32 relative bg-background border-t border-slate-800/80"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
@@ -100,7 +100,7 @@ export function ArchitectureSection() {
               <Cpu className="w-3.5 h-3.5 text-cyan-400" />
               <span>Technical Foundations</span>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">
               Enterprise Edge Architecture
             </h2>
             <p className="mt-2 text-slate-300 text-sm sm:text-base max-w-xl">
@@ -134,7 +134,7 @@ export function ArchitectureSection() {
                   onClick={() => setActiveTab(tab.id as any)}
                   className={`w-full p-4 rounded-xl text-left transition-all flex items-center justify-between border cursor-pointer ${
                     isSelected
-                      ? 'bg-slate-900 border-cyan-500/60 shadow-lg shadow-cyan-950/40 text-white'
+                      ? 'bg-slate-900 border-cyan-500/60 shadow-lg shadow-cyan-950/40 text-foreground'
                       : 'bg-slate-950/60 border-slate-800/80 text-slate-400 hover:text-slate-200 hover:border-slate-700'
                   }`}
                 >
@@ -160,12 +160,12 @@ export function ArchitectureSection() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3 }}
-              className="p-6 sm:p-8 rounded-2xl bg-gradient-to-b from-slate-900 to-[#080e1b] border border-slate-800 shadow-xl"
+              className="p-6 sm:p-8 rounded-2xl bg-gradient-to-b from-slate-900 to-surface-2 border border-slate-800 shadow-xl"
             >
               <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-800">
                 <div>
                   <span className="text-[11px] font-mono uppercase tracking-widest text-cyan-400">{current.tag}</span>
-                  <h3 className="text-xl sm:text-2xl font-bold text-white mt-1">{current.title}</h3>
+                  <h3 className="text-xl sm:text-2xl font-bold text-foreground mt-1">{current.title}</h3>
                   <div className="text-sm text-cyan-300 font-medium">{current.subtitle}</div>
                 </div>
                 <div className="flex items-center gap-2">

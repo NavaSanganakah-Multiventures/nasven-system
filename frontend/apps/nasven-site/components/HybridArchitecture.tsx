@@ -27,13 +27,13 @@ const STEPS = [
 
 export function HybridArchitecture() {
   return (
-    <section id="hybrid-ai" className="py-24 sm:py-32 relative border-t border-slate-800/80 bg-[#070b14]">
+    <section id="hybrid-ai" className="py-24 sm:py-32 relative border-t border-slate-800/80 bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-3xl mx-auto">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan-500/30 bg-cyan-950/20 text-xs font-mono text-cyan-300 uppercase tracking-widest mb-4">
             <span>Developer &amp; Architecture Transparency</span>
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+          <h2 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">
             How our AI works:{' '}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-400">
               zero-hallucination hybrid architecture
@@ -54,7 +54,7 @@ export function HybridArchitecture() {
                 </div>
                 <ClaimLabel status="LIVE" />
               </div>
-              <h3 className="text-lg font-bold text-white">{step.title}</h3>
+              <h3 className="text-lg font-bold text-foreground">{step.title}</h3>
               <p className="mt-3 text-sm text-slate-300 leading-relaxed">{step.body}</p>
             </div>
           ))}

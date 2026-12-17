@@ -52,26 +52,26 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
   if (!doc) notFound();
 
   return (
-    <div className="min-h-screen bg-[#070b14] text-slate-100">
+    <div className="min-h-screen bg-background text-slate-100">
       <header className="border-b border-slate-800">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-5 sm:px-6">
           <Link href="/" className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-indigo-600 font-bold text-white">N</span>
-            <span className="font-bold text-white">Nasven</span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-indigo-600 font-bold text-foreground">N</span>
+            <span className="font-bold text-foreground">Nasven</span>
           </Link>
           <Link href="/" className="text-sm text-cyan-300 hover:underline">← Back to home</Link>
         </div>
       </header>
 
       <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
-        <h1 className="text-3xl font-extrabold text-white sm:text-4xl">{doc.title}</h1>
+        <h1 className="text-3xl font-extrabold text-foreground sm:text-4xl">{doc.title}</h1>
         <p className="mt-3 text-slate-300">{doc.summary}</p>
         <p className="mt-2 text-xs font-mono text-slate-500">Effective: {doc.effective}</p>
 
         <div className="mt-10 space-y-8">
           {doc.sections.map((section) => (
             <section key={section.heading}>
-              <h2 className="text-base font-bold text-white">{section.heading}</h2>
+              <h2 className="text-base font-bold text-foreground">{section.heading}</h2>
               {section.body.map((paragraph, i) => (
                 <p key={i} className="mt-2 text-sm leading-relaxed text-slate-300">{paragraph}</p>
               ))}
