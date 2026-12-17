@@ -27,7 +27,7 @@ export function PricingSection() {
   ];
 
   return (
-    <section id="pricing" className="py-24 sm:py-32 relative overflow-hidden border-t border-slate-800/80 bg-background">
+    <section id="pricing" className="py-24 sm:py-32 relative overflow-hidden border-t border-line/80 bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-3xl mx-auto">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan-500/30 bg-cyan-950/20 text-xs font-mono text-cyan-300 uppercase tracking-widest mb-4">
@@ -39,7 +39,7 @@ export function PricingSection() {
               invoiced properly
             </span>
           </h2>
-          <p className="mt-4 text-slate-300 text-sm sm:text-base leading-relaxed">
+          <p className="mt-4 text-text-soft text-sm sm:text-base leading-relaxed">
             Fees are exclusive of GST unless stated otherwise. Every payment is invoiced by
             NavaSanganakah Multiventures (OPC) Private Limited, and refunds follow our{' '}
             <a href="/legal/refund" className="text-cyan-300 underline-offset-2 hover:underline">Refund &amp; Cancellation Policy</a>.
@@ -48,14 +48,14 @@ export function PricingSection() {
 
         <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">
           {tiers.map((tier) => (
-            <div key={tier.name} className="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 flex flex-col">
+            <div key={tier.name} className="p-6 rounded-2xl bg-surface/60 border border-line flex flex-col">
               <h3 className="text-lg font-bold text-foreground">{tier.name}</h3>
               <p className="mt-1 text-xs font-mono uppercase tracking-wider text-cyan-300">{tier.detail}</p>
-              <p className="mt-4 flex-1 text-sm text-slate-300 leading-relaxed">{tier.price}</p>
+              <p className="mt-4 flex-1 text-sm text-text-soft leading-relaxed">{tier.price}</p>
               <a
                 href={tier.cta.href}
                 {...(tier.cta.href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                className="mt-6 inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-foreground text-sm font-medium transition-colors"
+                className="mt-6 inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-line hover:bg-line-strong text-foreground text-sm font-medium transition-colors"
               >
                 {tier.cta.label}
               </a>

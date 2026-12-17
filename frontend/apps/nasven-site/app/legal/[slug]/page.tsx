@@ -52,8 +52,8 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
   if (!doc) notFound();
 
   return (
-    <div className="min-h-screen bg-background text-slate-100">
-      <header className="border-b border-slate-800">
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="border-b border-line">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-5 sm:px-6">
           <Link href="/" className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-indigo-600 font-bold text-foreground">N</span>
@@ -65,24 +65,24 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
 
       <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
         <h1 className="text-3xl font-extrabold text-foreground sm:text-4xl">{doc.title}</h1>
-        <p className="mt-3 text-slate-300">{doc.summary}</p>
-        <p className="mt-2 text-xs font-mono text-slate-500">Effective: {doc.effective}</p>
+        <p className="mt-3 text-text-soft">{doc.summary}</p>
+        <p className="mt-2 text-xs font-mono text-muted">Effective: {doc.effective}</p>
 
         <div className="mt-10 space-y-8">
           {doc.sections.map((section) => (
             <section key={section.heading}>
               <h2 className="text-base font-bold text-foreground">{section.heading}</h2>
               {section.body.map((paragraph, i) => (
-                <p key={i} className="mt-2 text-sm leading-relaxed text-slate-300">{paragraph}</p>
+                <p key={i} className="mt-2 text-sm leading-relaxed text-text-soft">{paragraph}</p>
               ))}
             </section>
           ))}
         </div>
 
-        <footer className="mt-14 border-t border-slate-800 pt-6 text-xs text-slate-500">
+        <footer className="mt-14 border-t border-line pt-6 text-xs text-muted">
           <p>{ENTITY.name} · CIN {ENTITY.cin}</p>
           <p className="mt-1">{ENTITY.registeredOffice}</p>
-          <GlobalDisclaimer className="mt-6 border-t border-slate-800/60 pt-4 text-justify" />
+          <GlobalDisclaimer className="mt-6 border-t border-line/60 pt-4 text-justify" />
         </footer>
       </main>
     </div>

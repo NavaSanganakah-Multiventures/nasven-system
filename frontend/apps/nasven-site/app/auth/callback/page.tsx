@@ -26,15 +26,15 @@ function CallbackInner() {
   }, [params]);
 
   return (
-    <main className="min-h-screen bg-background text-slate-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-surface p-8 text-center">
+    <main className="min-h-screen bg-background text-foreground flex items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-8 text-center">
         {error ? (
           <>
             <h1 className="text-lg font-semibold text-red-300">OpenID Sign-In Failed</h1>
-            <p className="mt-2 text-sm text-slate-300">{error}</p>
+            <p className="mt-2 text-sm text-text-soft">{error}</p>
             <Link
               href="/"
-              className="mt-5 inline-block rounded-xl bg-cyan-500 px-5 py-2.5 text-sm font-semibold text-slate-950"
+              className="mt-5 inline-block rounded-xl bg-cyan-500 px-5 py-2.5 text-sm font-semibold text-background"
             >
               Return Home
             </Link>

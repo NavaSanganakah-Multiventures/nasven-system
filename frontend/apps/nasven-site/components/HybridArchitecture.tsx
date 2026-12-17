@@ -27,7 +27,7 @@ const STEPS = [
 
 export function HybridArchitecture() {
   return (
-    <section id="hybrid-ai" className="py-24 sm:py-32 relative overflow-hidden border-t border-slate-800/80 bg-background">
+    <section id="hybrid-ai" className="py-24 sm:py-32 relative overflow-hidden border-t border-line/80 bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-3xl mx-auto">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan-500/30 bg-cyan-950/20 text-xs font-mono text-cyan-300 uppercase tracking-widest mb-4">
@@ -39,7 +39,7 @@ export function HybridArchitecture() {
               zero-hallucination hybrid architecture
             </span>
           </h2>
-          <p className="mt-4 text-slate-300 text-sm sm:text-base leading-relaxed">
+          <p className="mt-4 text-text-soft text-sm sm:text-base leading-relaxed">
             Deterministic computation first, language second. This is the pipeline behind every
             generated reading on Nasven products.
           </p>
@@ -47,20 +47,20 @@ export function HybridArchitecture() {
 
         <div className="mt-14 grid grid-cols-1 md:grid-cols-3 gap-6">
           {STEPS.map((step) => (
-            <div key={step.title} className="p-6 sm:p-8 rounded-2xl bg-slate-900/60 border border-slate-800">
+            <div key={step.title} className="p-6 sm:p-8 rounded-2xl bg-surface/60 border border-line">
               <div className="flex items-center justify-between mb-5">
-                <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+                <div className="p-3 rounded-xl bg-background/80 border border-line">
                   <step.icon className="w-5 h-5 text-cyan-400" />
                 </div>
                 <ClaimLabel status="LIVE" />
               </div>
               <h3 className="text-lg font-bold text-foreground">{step.title}</h3>
-              <p className="mt-3 text-sm text-slate-300 leading-relaxed">{step.body}</p>
+              <p className="mt-3 text-sm text-text-soft leading-relaxed">{step.body}</p>
             </div>
           ))}
         </div>
 
-        <p className="mt-10 mx-auto max-w-4xl text-center text-[11px] leading-relaxed text-slate-500">
+        <p className="mt-10 mx-auto max-w-4xl text-center text-[11px] leading-relaxed text-muted">
           {RESEARCH_OUTPUT_NOTICE}
         </p>
       </div>
