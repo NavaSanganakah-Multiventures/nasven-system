@@ -42,7 +42,7 @@ export function PricingSection() {
           <p className="mt-4 text-text-soft text-sm sm:text-base leading-relaxed">
             Fees are exclusive of GST unless stated otherwise. Every payment is invoiced by
             NavaSanganakah Multiventures (OPC) Private Limited, and refunds follow our{' '}
-            <a href="/legal/refund" className="text-cyan-300 underline-offset-2 hover:underline">Refund &amp; Cancellation Policy</a>.
+            <a href="/legal/refund" className="text-cyan-300 underline underline-offset-2 hover:no-underline">Refund &amp; Cancellation Policy</a>.
           </p>
         </div>
 
