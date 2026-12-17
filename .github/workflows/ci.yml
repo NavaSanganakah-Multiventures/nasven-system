@@ -484,6 +484,13 @@ jobs:
           NODE_ENV: test
         run: npx tsx backend/tests/test-astrology-lalkitab-midnight.ts
 
+      # Capitalised planet aliases (Sun, Jupiter, ...) must carry the same
+      # degree data as the lowercase entries that shadbala reads them from.
+      - name: Execute Astrology Position Aliases Suite
+        env:
+          NODE_ENV: test
+        run: npx tsx backend/tests/test-astrology-position-aliases.ts
+
       - name: Execute Configurable Session Expiry & Slide Suite
         env:
           USE_REAL_DB: 'true'

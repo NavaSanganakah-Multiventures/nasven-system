@@ -124,42 +124,38 @@ export function getPlanetaryPositions(
     ...getDetails(lagnaNirayana, true),
     rashiNum: Math.floor(lagnaNirayana / DEG_PER_RASHI) + 1,
   };
+  // Capitalised aliases must carry the same degree data as the lowercase
+  // entries: shadbala reads positions['Sun'].nirayana and positions['Jupiter']
+  // .rashi, so zeroed placeholders silently produced a wrong bala.
   positions['Ascendant'] = {
     name: 'लग्न',
-    rashi: 0,
-    rashiName: '',
-    nirayana: 0,
+    ...getDetails(lagnaNirayana, true),
     rashiNum: Math.floor(lagnaNirayana / DEG_PER_RASHI) + 1,
   };
 
   for (const p of PLANETS) {
     const ecl = getBodyEcliptic(p.obj, time, observer, observerFrame);
     const nirayana = toNirayana(ecl.elon, ayanamsa);
-    positions[p.id.toLowerCase()] = { name: p.name, ...getDetails(nirayana, true) };
+    const details = getDetails(nirayana, true);
+    positions[p.id.toLowerCase()] = { name: p.name, ...details };
     positions[p.id] = {
       name: p.name,
-      rashi: 0,
-      rashiName: '',
-      nirayana: 0,
-      rashiNum: Math.floor(nirayana / DEG_PER_RASHI) + 1,
+      ...getDetails(nirayana, false),
+      rashiNum: details.rashi,
     };
   }
 
   positions['rahu'] = { name: 'राहु', ...getDetails(rahuNirayana, true) };
   positions['Rahu'] = {
     name: 'राहु',
-    rashi: 0,
-    rashiName: '',
-    nirayana: 0,
+    ...getDetails(rahuNirayana, true),
     rashiNum: Math.floor(rahuNirayana / DEG_PER_RASHI) + 1,
   };
 
   positions['ketu'] = { name: 'केतु', ...getDetails(ketuNirayana, true) };
   positions['Ketu'] = {
     name: 'केतु',
-    rashi: 0,
-    rashiName: '',
-    nirayana: 0,
+    ...getDetails(ketuNirayana, true),
     rashiNum: Math.floor(ketuNirayana / DEG_PER_RASHI) + 1,
   };
 
