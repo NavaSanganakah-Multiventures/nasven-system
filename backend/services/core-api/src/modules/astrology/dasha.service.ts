@@ -65,7 +65,11 @@ export function calculateDasha(
   systemKey: DashaSystemKey
 ): DashaResult {
   const { moonNirayana, birthMs } = moonNirayanaFor(input);
-  const activeTargetMs = input.targetDate ? new Date(input.targetDate).getTime() : Date.now();
+  // The controller validates targetDate, but the deep-report pipeline calls
+  // this service directly: an invalid date must fall back to "now" instead of
+  // NaN, which would silently mark no dasha as active and expand no sub-tree.
+  const parsedTargetMs = input.targetDate ? new Date(input.targetDate).getTime() : NaN;
+  const activeTargetMs = Number.isFinite(parsedTargetMs) ? parsedTargetMs : Date.now();
 
   const system =
     systemKey === 'vimshottari' ? VIMSHOTTARI : systemKey === 'ashtottari' ? ASHTOTTARI : YOGINI;
