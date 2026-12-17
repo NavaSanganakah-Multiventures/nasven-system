@@ -12,7 +12,7 @@
     "clsx": "^2.1.1",
     "livekit-client": "^2.26.3",
     "lucide-react": "^1.89.0",
-    "next": "16.5.1",
+    "next": "16.5.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "@nasven/ui": "file:../../packages/ui"
@@ -24,7 +24,7 @@
     "@types/react-dom": "^19",
     "autoprefixer": "^10.4.21",
     "eslint": "^10",
-    "eslint-config-next": "16.5.1",
+    "eslint-config-next": "16.5.2",
     "postcss": "^8.5.6",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
