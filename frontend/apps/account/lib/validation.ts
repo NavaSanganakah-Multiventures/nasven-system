@@ -39,8 +39,8 @@ export function validateOtp(value: string): string | undefined {
 }
 
 /** Drops the undefined entries so a caller can test `Object.keys(...).length`. */
-export function compact(errors: FieldErrors): FieldErrors {
+export function compact(errors: Record<string, string | undefined>): FieldErrors {
   return Object.fromEntries(
     Object.entries(errors).filter(([, message]) => Boolean(message)),
-  );
+  ) as FieldErrors;
 }

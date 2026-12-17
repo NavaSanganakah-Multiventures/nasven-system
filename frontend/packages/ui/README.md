@@ -50,5 +50,9 @@ runtime forced on consumers).
   (Phase 6a); only legacy slate/amber scale remaps remain in its `globals.css`
   until the auth screens migrate. Component-level shells/primitives adoption
   follows in per-screen PRs.
+- `frontend/apps/account` — **tokens consumed** from `@nasven/ui/tokens.css`
+  (Phase 6b): legacy ink/mist/saffron/signal/alert utilities are alias-only
+  mappings in `app/globals.css` (zero raw values); the vault stays dark-first.
+  Screen-level primitive adoption follows in per-screen PRs.
 - All other apps migrate one PR at a time (see `DESIGN_ARCHITECTURE.md` §6 order),
   each with Playwright desktop+mobile verification.
