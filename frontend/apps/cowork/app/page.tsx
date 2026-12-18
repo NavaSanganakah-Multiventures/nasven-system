@@ -1000,6 +1000,17 @@ export default function CoworkPage() {
         </div>
       </aside>
 
+      <a
+        href="#main-content"
+        className="cw-skip"
+        onClick={(e) => {
+          e.preventDefault();
+          const el = document.getElementById('main-content');
+          if (el) el.focus();
+        }}
+      >
+        मुख्य सामग्री पर जाएँ
+      </a>
       <main id="main-content" className="cw-main" tabIndex={-1}>
         {errorText ? (
           <div className="cw-banner cw-banner-err" role="alert">
@@ -1095,6 +1106,7 @@ export default function CoworkPage() {
               <button
                 type="button"
                 className="cw-suggest"
+                disabled={mutating}
                 onClick={() =>
                   startWithPrompt(
                     'इस दस्तावेज़ का मुख्य सारांश और कार्य-सूची बनाइए — पहले बताइए कि कौन-सी जानकारी चाहिए।'
@@ -1107,6 +1119,7 @@ export default function CoworkPage() {
               <button
                 type="button"
                 className="cw-suggest"
+                disabled={mutating}
                 onClick={() =>
                   startWithPrompt(
                     'एक व्यावसायिक ईमेल ड्राफ़्ट बनाइए — मैं प्राप्तकर्ता और मुख्य संदेश देता हूँ।'
@@ -1119,6 +1132,7 @@ export default function CoworkPage() {
               <button
                 type="button"
                 className="cw-suggest"
+                disabled={mutating}
                 onClick={() =>
                   startWithPrompt(
                     'एक छोटी सी व्यावसायिक प्रतिवेदन का सारांश बनाओ — मैं आँकड़े देता हूँ।'
