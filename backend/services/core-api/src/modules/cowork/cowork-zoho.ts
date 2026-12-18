@@ -129,3 +129,78 @@ export async function listZohoInvoices(
   }
   throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स से इनवॉयस नहीं मिले');
 }
+
+export interface ZohoInvoiceDocument {
+  title: string;
+  body: string;
+  sourceRef: string;
+}
+
+/** Fetches one invoice and formats it as a plain-text knowledge document. */
+export async function getZohoInvoiceDocument(
+  userId: string,
+  organizationId: string,
+  invoiceId: string
+): Promise<ZohoInvoiceDocument> {
+  const orgId = (organizationId || '').trim();
+  const invId = (invoiceId || '').trim();
+  if (!/^\d{6,32}$/.test(orgId)) {
+    throw new CoworkError(400, 'INVALID_INPUT', 'organization_id अमान्य है');
+  }
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(invId)) {
+    throw new CoworkError(400, 'INVALID_INPUT', 'invoice_id अमान्य है');
+  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { token } = await getZohoAccessToken(userId, attempt === 1);
+    let res: Response;
+    try {
+      res = await fetch(
+        `${ZOHO_API_BASE}/invoices/${encodeURIComponent(invId)}?organization_id=${encodeURIComponent(orgId)}`,
+        {
+          redirect: 'error',
+          headers: { Authorization: `Zoho-oauthtoken ${token}` },
+          signal: AbortSignal.timeout(20000),
+        }
+      );
+    } catch {
+      throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स से संपर्क नहीं हो पाया');
+    }
+    if (res.status === 401 && attempt === 0) {
+      clearTokenCache(userId);
+      continue;
+    }
+    if (!res.ok) {
+      throw new CoworkError(
+        502,
+        'CONNECTOR_UPSTREAM_ERROR',
+        `ज़ोहो बुक्स से इनवॉयस विवरण नहीं मिला (HTTP ${res.status})`
+      );
+    }
+    const data = (await res.json().catch(() => null)) as {
+      invoice?: Record<string, unknown>;
+    } | null;
+    const inv = data?.invoice;
+    if (!inv) {
+      throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स से इनवॉयस विवरण खाली है');
+    }
+    const lines = Array.isArray(inv.line_items) ? (inv.line_items as Array<Record<string, unknown>>) : [];
+    const body = [
+      `इनवॉयस: ${inv.invoice_number ?? invId}`,
+      `ग्राहक: ${inv.customer_name ?? ''}`,
+      `दिनांक: ${inv.date ?? ''}`,
+      `स्थिति: ${inv.status ?? ''}`,
+      `कुल: ${inv.total ?? ''} ${inv.currency_code ?? ''}`,
+      `शेष: ${inv.balance ?? ''}`,
+      ...lines.map(
+        (l) =>
+          `- ${l.name ?? l.item_id ?? 'मद'}: ${l.quantity ?? 1} × ${l.rate ?? 0} = ${l.item_total ?? 0}`
+      ),
+    ].join('\n');
+    return {
+      title: `ज़ोहो इनवॉयस ${String(inv.invoice_number ?? invId)}`,
+      body: body.slice(0, 100000),
+      sourceRef: `zoho_books:${orgId}:${invId}`.slice(0, 500),
+    };
+  }
+  throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स से इनवॉयस विवरण नहीं मिला');
+}

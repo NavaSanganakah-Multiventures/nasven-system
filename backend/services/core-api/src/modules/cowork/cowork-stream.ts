@@ -12,12 +12,12 @@ import {
   ensureAssistant,
   ensureThreadId,
   invalidateAssistant,
-  lgFetch,
+  langgraphHeaders,
+  requireLanggraphBase,
   withUserSkillsContext,
 } from './cowork-langgraph';
-import { integrations } from '../../core/config/env.integrations';
-import { env } from '../../core/config/env';
 import { recordUsage } from './cowork-usage.service';
+import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
 
 export type CoworkStreamEvent =
   | { type: 'delta'; text: string }
@@ -40,33 +40,19 @@ function chunkText(content: unknown): string {
 async function lgStreamFetch(
   path: string,
   body: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  extraHeaders: Record<string, string> = {}
 ): Promise<Response> {
-  const base = integrations.coworkLanggraphUrl();
-  if (!base) {
-    throw new CoworkError(
-      503,
-      'AGENT_NOT_CONFIGURED',
-      'एजेंट सेवा अभी जुड़ी नहीं है (COWORK_LANGGRAPH_URL सेट करें)'
-    );
-  }
-  const secret = integrations.coworkLanggraphSecret();
-  if (!secret && env.NODE_ENV === 'production') {
-    throw new CoworkError(
-      503,
-      'NOT_CONFIGURED',
-      'COWORK_LANGGRAPH_SECRET production में आवश्यक है'
-    );
-  }
+  const base = requireLanggraphBase();
   try {
     return await fetch(`${base}${path}`, {
       method: 'POST',
       redirect: 'error',
-      headers: {
+      headers: langgraphHeaders({
         'Content-Type': 'application/json',
         Accept: 'text/event-stream',
-        ...(secret ? { 'x-cowork-secret': secret } : {}),
-      },
+        ...extraHeaders,
+      }),
       body,
       signal,
     });
@@ -83,6 +69,7 @@ export async function* streamConversationMessage(
   const startedAt = Date.now();
   try {
   const payloadMessages = await withUserSkillsContext(conversation, content);
+  const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id));
   for (let attempt = 0; attempt < 2; attempt++) {
     const assistantId = await ensureAssistant(conversation.graph_id);
     const threadId = await ensureThreadId(conversation);
@@ -93,7 +80,8 @@ export async function* streamConversationMessage(
         input: { messages: payloadMessages },
         stream_mode: ['messages'],
       }),
-      signal
+      signal,
+      aiHeaders
     );
     if (res.status === 404 && attempt === 0) {
       // Thread or assistant vanished (service restart) - recreate both once.

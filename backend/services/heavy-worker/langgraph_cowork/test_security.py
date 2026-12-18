@@ -102,6 +102,29 @@ ok &= check(
     False,
 )
 
+# --- AI provider header parsing (transient per-request credentials) ---
+_provider_headers = {
+    b"x-cowork-ai-provider": b"groq",
+    b"x-cowork-ai-key": b"test-key-value",
+    b"x-cowork-ai-model": b"llama-3.3-70b-versatile",
+    b"x-cowork-ai-region": b"us-chicago-1",
+}
+_parsed = auth.ai_provider_config(_provider_headers)
+ok &= check("provider header parsed", _parsed.get("provider"), "groq")
+ok &= check("provider key parsed", _parsed.get("api_key"), "test-key-value")
+ok &= check("provider model parsed", _parsed.get("model"), "llama-3.3-70b-versatile")
+ok &= check("provider unknown header ignored", "project" in _parsed, False)
+ok &= check(
+    "unknown provider -> no config",
+    auth.ai_provider_config({"x-cowork-ai-provider": "evil", "x-cowork-ai-key": "k"}),
+    {},
+)
+ok &= check(
+    "missing provider -> no config",
+    auth.ai_provider_config({"x-cowork-ai-key": "k"}),
+    {},
+)
+
 # --- backend root + read-deny patterns ---
 ok &= check(
     "backend root is the service folder",
@@ -127,8 +150,8 @@ for pat in security.READ_DENY_PATHS:
     )
 ok &= check(
     "deny pattern does not block a skill file",
-    wcglob.globmatch("/skills/jyotish/SKILL.md", "/.env*", flags=_flags)
-    or wcglob.globmatch("/skills/jyotish/SKILL.md", "/.langgraph_api/**", flags=_flags),
+    wcglob.globmatch("/skills/example/SKILL.md", "/.env*", flags=_flags)
+    or wcglob.globmatch("/skills/example/SKILL.md", "/.langgraph_api/**", flags=_flags),
     False,
 )
 

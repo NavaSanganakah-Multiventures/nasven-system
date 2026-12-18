@@ -58,10 +58,19 @@ export async function deleteKnowledgeBase(userId: string, id: string): Promise<v
   if (!rows.length) throw new CoworkError(404, 'NOT_FOUND', 'ज्ञान आधार नहीं मिला');
 }
 
+export type KbDocumentSource = 'manual' | 'url' | 'custom_api' | 'mcp' | 'zoho';
+
+export interface KbDocumentInput {
+  title: string;
+  body: string;
+  source?: KbDocumentSource;
+  sourceRef?: string;
+}
+
 export async function addKbDocument(
   userId: string,
   kbId: string,
-  input: { title: string; body: string }
+  input: KbDocumentInput
 ): Promise<CoworkKbDocumentRow> {
   const kb = await q<{ id: string }>(
     'SELECT id FROM cowork_knowledge_bases WHERE id = $1 AND user_id = $2',
@@ -76,8 +85,16 @@ export async function addKbDocument(
     throw new CoworkError(409, 'LIMIT_EXCEEDED', `दस्तावेज़ सीमा पूर्ण है (अधिकतम ${MAX_DOCS_PER_KB} प्रति ज्ञान आधार)`);
   }
   const rows = await q<CoworkKbDocumentRow>(
-    'INSERT INTO cowork_kb_documents (kb_id, user_id, title, body) VALUES ($1, $2, $3, $4) RETURNING *',
-    [kbId, userId, input.title, input.body]
+    `INSERT INTO cowork_kb_documents (kb_id, user_id, title, body, source, source_ref)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+    [
+      kbId,
+      userId,
+      input.title,
+      input.body,
+      input.source ?? 'manual',
+      input.sourceRef ? input.sourceRef.slice(0, 500) : null,
+    ]
   );
   return rows[0];
 }

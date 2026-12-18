@@ -13,6 +13,8 @@ import { CoworkWorkController } from './cowork-work.controller';
 import { CoworkConversationsController } from './cowork-conversations.controller';
 import { CoworkConnectorsController } from './cowork-connectors.controller';
 import { CoworkUsageController } from './cowork-usage.controller';
+import { CoworkAiProvidersController } from './cowork-ai-providers.controller';
+import { CoworkIntegrationsController } from './cowork-integrations.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 
 export const coworkRouter = new Hono();
@@ -23,6 +25,25 @@ coworkRouter.get('/status', CoworkController.getStatus);
 coworkRouter.get('/me', CoworkController.getMe);
 coworkRouter.get('/usage/me', CoworkUsageController.getMyUsage);
 coworkRouter.get('/usage/admin/overview', CoworkUsageController.getAdminOverview);
+
+/* AI providers (per-user encrypted keys) */
+coworkRouter.get('/ai-providers', CoworkAiProvidersController.listProviders);
+coworkRouter.post('/ai-providers', CoworkAiProvidersController.saveProvider);
+coworkRouter.post('/ai-providers/test', CoworkAiProvidersController.testProvider);
+coworkRouter.delete('/ai-providers/:provider', CoworkAiProvidersController.deleteProvider);
+
+/* Integrations: MCP servers + custom APIs + document attach (migration 0097) */
+coworkRouter.get('/integrations', CoworkIntegrationsController.list);
+coworkRouter.post('/integrations/mcp', CoworkIntegrationsController.saveMcp);
+coworkRouter.delete('/integrations/mcp/:id', CoworkIntegrationsController.deleteMcp);
+coworkRouter.post('/integrations/mcp/:id/test', CoworkIntegrationsController.testMcp);
+coworkRouter.post('/integrations/apis', CoworkIntegrationsController.saveApi);
+coworkRouter.delete('/integrations/apis/:id', CoworkIntegrationsController.deleteApi);
+coworkRouter.post('/integrations/apis/:id/test', CoworkIntegrationsController.testApi);
+coworkRouter.post(
+  '/knowledge-bases/:id/documents/attach',
+  CoworkIntegrationsController.attachDocument
+);
 
 /* Agents */
 coworkRouter.get('/agents', CoworkController.listAgents);

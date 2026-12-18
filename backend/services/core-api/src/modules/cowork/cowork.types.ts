@@ -63,7 +63,41 @@ export interface CoworkKbDocumentRow {
   user_id: string;
   title: string;
   body: string;
+  source?: string;
+  source_ref?: string | null;
   created_at: string | Date;
+}
+
+export interface CoworkMcpServerRow {
+  id: string;
+  user_id: string;
+  name: string;
+  transport: string;
+  url: string;
+  auth_header_name: string | null;
+  auth_value_encrypted: string | null;
+  enabled: boolean;
+  last_status: string | null;
+  last_checked_at: string | Date | null;
+  created_at: string | Date;
+  updated_at: string | Date;
+}
+
+export interface CoworkCustomApiRow {
+  id: string;
+  user_id: string;
+  name: string;
+  base_url: string;
+  http_method: string;
+  auth_type: string;
+  auth_key_name: string | null;
+  auth_value_encrypted: string | null;
+  documents_path: string;
+  enabled: boolean;
+  last_status: string | null;
+  last_checked_at: string | Date | null;
+  created_at: string | Date;
+  updated_at: string | Date;
 }
 
 export interface CoworkKbWithDocs extends CoworkKbRow {

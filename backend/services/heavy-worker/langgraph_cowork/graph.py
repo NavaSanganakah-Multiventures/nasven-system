@@ -2,8 +2,9 @@
 
 - smoke_agent: draft -> approval interrupt (checkpoint/interrupt proof)
 - chat_agent: plain chat via google-genai directly when GOOGLE_API_KEY is
-  present, else deterministic demo reply (dev only; production without a
-  key refuses to boot and a failing key fails loudly).
+  present, via the caller's configured AI provider when present, else a
+  deterministic demo reply (dev only; production without a key refuses to
+  boot and a failing key fails loudly).
 - skill_agent: DeepAgents graph over ./skills (SKILL.md frontmatter
   discovery, read on demand). Production default is a read-only
   FilesystemBackend (virtual mode; read-deny for .env, checkpoints,
@@ -11,18 +12,26 @@
   LocalShellBackend ONLY on a non-production deployment marker
   (security.exec_allowed); production ignores the flag.
 
+Per-request AI providers (Sarvam, Vertex, Oracle Cloud, Groq, OpenCode,
+Gemini) come from core-api as transient auth headers; the provider model is
+built per run and never persisted. Without a provider the env default
+(GOOGLE_MODEL / GOOGLE_API_KEY) is used.
+
 Run locally (this folder):  langgraph dev --port 2024
 core-api reaches this service via COWORK_LANGGRAPH_URL and never sends it
-user credentials — identity stays in core-api.
+user identities — only provider credentials per request for the run.
 
 Dev server provides persistence itself, so graphs compile WITHOUT a
 custom checkpointer here.
 """
 import base64
 import os
+import re
 from typing import TypedDict
 
+from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages import AIMessage
+from langgraph.config import get_config
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.types import interrupt
 
@@ -154,7 +163,192 @@ def _gemini_text(messages) -> str:
     return resp.text or ""
 
 
+# ---------------- Per-request AI provider models ----------------
+
+_PROVIDER_NAMES = ("sarvam", "vertex", "oracle", "groq", "opencode", "gemini")
+_REGION_RE = re.compile(r"^[a-z0-9-]{1,40}$")
+
+
+def _user_value(user, key: str) -> str:
+    getter = getattr(user, "get", None)
+    if callable(getter):
+        try:
+            value = getter(key)
+        except Exception:
+            value = None
+        if isinstance(value, str) and value:
+            return value
+    try:
+        value = getattr(user, key, None)
+    except Exception:
+        return ""
+    return value if isinstance(value, str) else ""
+
+
+def _provider_config() -> dict[str, str] | None:
+    """Read transient provider config from the current run's auth user."""
+    try:
+        cfg = get_config()
+    except Exception:
+        return None
+    configurable = cfg.get("configurable") if isinstance(cfg, dict) else None
+    if not isinstance(configurable, dict):
+        return None
+    user = configurable.get("langgraph_auth_user")
+    if user is None:
+        return None
+    provider = _user_value(user, "provider").strip().lower()
+    if provider not in _PROVIDER_NAMES:
+        return None
+    out = {"provider": provider}
+    for key in ("model", "api_key", "project", "location", "region"):
+        value = _user_value(user, key).strip()
+        if value:
+            out[key] = value
+    return out
+
+
+def build_provider_model(cfg: dict[str, str]):
+    """Build a LangChain chat model for one run's provider credentials."""
+    provider = cfg.get("provider", "").strip().lower()
+    api_key = cfg.get("api_key", "").strip()
+    if not api_key:
+        raise ValueError("AI provider API key missing")
+    model = cfg.get("model", "").strip()
+
+    if provider in ("gemini", "vertex"):
+        from langchain_google_genai import ChatGoogleGenerativeAI
+
+        if provider == "gemini":
+            return ChatGoogleGenerativeAI(
+                model=model or os.environ.get("GOOGLE_MODEL", "gemini-3.5-flash-lite"),
+                api_key=api_key,
+            )
+        kwargs: dict = {
+            "model": model or "gemini-3.5-flash-lite",
+            "api_key": api_key,
+            "vertexai": True,
+        }
+        if cfg.get("project"):
+            kwargs["project"] = cfg["project"]
+        kwargs["location"] = cfg.get("location") or "global"
+        return ChatGoogleGenerativeAI(**kwargs)
+
+    from langchain_openai import ChatOpenAI
+
+    if provider == "sarvam":
+        return ChatOpenAI(
+            model=model or "sarvam-105b",
+            base_url="https://api.sarvam.ai/v1",
+            api_key=api_key,
+            default_headers={"api-subscription-key": api_key},
+        )
+    if provider == "oracle":
+        if not model:
+            raise ValueError("Oracle Cloud AI model missing")
+        region = cfg.get("region") or "us-chicago-1"
+        if not _REGION_RE.match(region):
+            raise ValueError("Invalid Oracle region")
+        return ChatOpenAI(
+            model=model,
+            base_url=f"https://inference.generativeai.{region}.oci.oraclecloud.com/openai/v1",
+            api_key=api_key,
+        )
+    if provider == "groq":
+        return ChatOpenAI(
+            model=model or "llama-3.3-70b-versatile",
+            base_url="https://api.groq.com/openai/v1",
+            api_key=api_key,
+        )
+    if provider == "opencode":
+        return ChatOpenAI(
+            model=model or "big-pickle",
+            base_url="https://opencode.ai/zen/v1",
+            api_key=api_key,
+        )
+    raise ValueError(f"Unknown AI provider: {provider}")
+
+
+def _normalize_image_block(block):
+    """Convert core-api `{type:'image', mimeType, data}` to image_url when needed."""
+    if (
+        isinstance(block, dict)
+        and block.get("type") == "image"
+        and block.get("data")
+        and "source" not in block
+    ):
+        mime = block.get("mimeType") or block.get("mime_type") or "image/jpeg"
+        if isinstance(mime, str) and mime.startswith("image/"):
+            data = str(block["data"])
+            return {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{data}"}}
+    return block
+
+
+def _normalize_message(message):
+    content = getattr(message, "content", None)
+    if not isinstance(content, list):
+        return message
+    if not any(
+        isinstance(b, dict) and b.get("type") == "image" and b.get("data") and "source" not in b
+        for b in content
+    ):
+        return message
+    new_content = [_normalize_image_block(b) for b in content]
+    if hasattr(message, "model_copy"):
+        try:
+            return message.model_copy(update={"content": new_content})
+        except Exception:
+            pass
+    return message
+
+
+class DynamicProviderMiddleware(AgentMiddleware):
+    """Swap the model per model call using the run's provider credentials."""
+
+    def _prepare(self, request):
+        cfg = _provider_config()
+        if not cfg:
+            return request
+        model = build_provider_model(cfg)
+        messages = [_normalize_message(m) for m in request.messages]
+        return request.override(model=model, messages=messages)
+
+    def wrap_model_call(self, request, handler):
+        return handler(self._prepare(request))
+
+    async def awrap_model_call(self, request, handler):
+        return await handler(self._prepare(request))
+
+
+def _content_text(content) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts: list[str] = []
+        for b in content:
+            if isinstance(b, dict):
+                if b.get("type") == "text" and isinstance(b.get("text"), str):
+                    parts.append(b["text"])
+            elif isinstance(b, str):
+                parts.append(b)
+        return "".join(parts)
+    return str(content or "")
+
+
 def _chat_reply(state: MessagesState) -> dict:
+    cfg = _provider_config()
+    if cfg:
+        model = build_provider_model(cfg)
+        msgs = [_normalize_message(m) for m in state.get("messages", [])]
+        try:
+            reply = model.invoke(msgs)
+        except Exception as exc:
+            print("AI_PROVIDER_CALL_FAILED", cfg.get("provider"), type(exc).__name__)
+            raise
+        text = getattr(reply, "text", None)
+        if not isinstance(text, str) or not text:
+            text = _content_text(getattr(reply, "content", ""))
+        return {"messages": [AIMessage(content=text)]}
     if os.environ.get("GOOGLE_API_KEY"):
         try:
             return {"messages": [AIMessage(content=_gemini_text(state.get("messages", [])))]}
@@ -210,7 +404,7 @@ try:
         _backend = LocalShellBackend(root_dir=str(_base), timeout=120)
         _permissions = None
         _execute_hint = (
-            "Ganana ke liye scripts/ ki .mjs files execute tool se node se chala sakte ho."
+            "Zaroorat par scripts/ ki files execute tool se chala sakte ho."
         )
     else:
         from deepagents.backends.filesystem import FilesystemBackend
@@ -232,29 +426,39 @@ try:
             ),
         ]
         _execute_hint = (
-            "Ganana ke liye pehle skill ki scripts/ soochi aur README padho; "
-            "tum khud shell nahi chala sakte, ganana kisi trusted path se hogi."
+            "Tum khud shell nahi chala sakte — skill ki files padhkar unke "
+            "steps follow karo."
         )
+    # Constructible startup model: provider credentials arrive per request
+    # through DynamicProviderMiddleware; a placeholder key keeps import-time
+    # construction safe and production without a key fails loudly on call.
+    from langchain_google_genai import ChatGoogleGenerativeAI as _ChatGoogle
+
     _model_name = os.environ.get("GOOGLE_MODEL", "gemini-3.5-flash-lite")
+    _startup_model = _ChatGoogle(
+        model=_model_name,
+        api_key=os.environ.get("GOOGLE_API_KEY") or "unset",
+    )
     skill_agent = create_deep_agent(
-        model=f"google_genai:{_model_name}",
+        model=_startup_model,
+        middleware=[DynamicProviderMiddleware()],
         backend=_backend,
         skills=["/skills/"],
         permissions=_permissions,
         system_prompt=(
-            "Tum NASVEN ke jyotish sahayak ho. Jab sawal jyotish, kundli, "
-            "panchang ya ganana se juda ho, to pehle relevant skill ki "
+            "Tum NASVEN Cowork workspace ke sahayak ho. Jab sawal kisi "
+            "registered skill se juda ho, to pehle relevant skill ki "
             "SKILL.md padho (read_file tool), phir uske steps follow karo. "
             + _execute_hint
-            + " Jawab Hindi (Devanagari) me saaf do."
+            + " Jawab user ki bhasha me saaf do."
         ),
     )
     print("SKILL_AGENT_READY deepagents skills=/skills/")
 except Exception as _exc:  # keep dev server alive no matter what
     print("SKILL_AGENT_BUILD_FAILED", type(_exc).__name__)
     if security.is_production():
-        # Silent alias to plain chat would let the model answer jyotish
-        # questions WITHOUT running the calculation scripts — fabricated
-        # charts that look real. In production, skills are mandatory.
+        # Silent alias to plain chat would let the model answer without
+        # running its skill steps — fabricated results that look real.
+        # In production, skills are mandatory.
         raise
     skill_agent = chat_graph

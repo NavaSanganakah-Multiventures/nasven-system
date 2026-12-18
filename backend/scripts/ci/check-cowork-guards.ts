@@ -13,6 +13,8 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const COWORK = path.join(ROOT, 'frontend/apps/cowork');
 const SCAN_DIRS = ['app', 'components', 'lib'].map((d) => path.join(COWORK, d));
+const LANGGRAPH_COWORK = path.join(ROOT, 'backend/services/heavy-worker/langgraph_cowork');
+const SKIP_DIRS = new Set(['node_modules', '.next', '.venv', '__pycache__', '.langgraph_api']);
 
 const FORBIDDEN: Array<{ name: string; re: RegExp }> = [
   { name: 'astrology endpoint', re: /\/api\/v1\/astrology|\/astrology\/|\bastroCall\b|\bastroFetch\b/ },
@@ -22,14 +24,14 @@ const FORBIDDEN: Array<{ name: string; re: RegExp }> = [
   { name: 'astro profile route', re: /astroCall\s*\(\s*['"]\/profile['"]/ },
 ];
 
-function walk(dir: string): string[] {
+function walk(dir: string, extRe = /\.(ts|tsx|css)$/): string[] {
   if (!fs.existsSync(dir)) return [];
   const out: string[] = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === '.next') continue;
+    if (SKIP_DIRS.has(entry.name)) continue;
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...walk(full));
-    else if (/\.(ts|tsx|css)$/.test(entry.name)) out.push(full);
+    if (entry.isDirectory()) out.push(...walk(full, extRe));
+    else if (extRe.test(entry.name) && entry.name !== '.gitkeep') out.push(full);
   }
   return out;
 }
@@ -54,9 +56,9 @@ const authSrc = fs.existsSync(authLib) ? fs.readFileSync(authLib, 'utf-8') : '';
 if (/\/cowork\/me/.test(authSrc)) pass('lib/auth.ts reads /cowork/me');
 else fail('lib/auth.ts must read the cowork-owned /cowork/me endpoint');
 
-// 3. No astrology code, copy or endpoints inside cowork.
-for (const dir of SCAN_DIRS) {
-  for (const file of walk(dir)) {
+// 3. No astrology code, copy or endpoints inside cowork (frontend + LangGraph service).
+function scanTree(dir: string, extRe: RegExp) {
+  for (const file of walk(dir, extRe)) {
     const rel = path.relative(ROOT, file).replace(/\\/g, '/');
     const lines = fs.readFileSync(file, 'utf-8').split(/\r?\n/);
     lines.forEach((line, i) => {
@@ -69,6 +71,8 @@ for (const dir of SCAN_DIRS) {
     });
   }
 }
+for (const dir of SCAN_DIRS) scanTree(dir, /\.(ts|tsx|css)$/);
+scanTree(LANGGRAPH_COWORK, /\.(py|md|txt)$/);
 
 // 4. Cowork package must not pull the astrology app as a dependency.
 const pkg = JSON.parse(fs.readFileSync(path.join(COWORK, 'package.json'), 'utf-8')) as {

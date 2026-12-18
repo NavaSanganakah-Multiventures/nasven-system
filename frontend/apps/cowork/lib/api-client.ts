@@ -11,7 +11,18 @@ export const CORE_API_BASE_URL =
 
 export function getCoreApiBaseUrl(): string {
   if (typeof window !== 'undefined') {
-    return process.env.NEXT_PUBLIC_CORE_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1';
+    const url = process.env.NEXT_PUBLIC_CORE_API_BASE_URL?.replace(/\/+$/, '') || '/api/v1';
+    // प्रोडक्शन में core API हमेशा HTTPS पर होनी चाहिए — लोकलहोस्ट डेवलपमेंट को छोड़कर।
+    // यह गलती से HTTP URL पर API कुंजी और बीयरर टोकन प्लेनटेक्स्ट में जाने से रोकता है।
+    if (
+      url !== '/api/v1' &&
+      !url.startsWith('http://localhost') &&
+      !url.startsWith('http://127.') &&
+      url.startsWith('http://')
+    ) {
+      throw new Error('NEXT_PUBLIC_CORE_API_BASE_URL प्रोडक्शन में HTTPS होनी चाहिए।');
+    }
+    return url;
   }
   const serverOrigin =
     process.env.NASVEN_API_ORIGIN ||

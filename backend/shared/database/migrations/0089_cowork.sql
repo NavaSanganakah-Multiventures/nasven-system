@@ -93,5 +93,26 @@ CREATE TABLE IF NOT EXISTS cowork_conversations (
 CREATE INDEX IF NOT EXISTS idx_cowork_conversations_user
     ON cowork_conversations(user_id, updated_at DESC);
 
--- कोई बिल्ट-इन सिस्टम स्किल नहीं (कोवर्क में ज्योतिष कॉपी नहीं, DESIGN.md §4C)।
--- उपयोगकर्ता अपनी स्किलें UI से बनाता है; सिस्टम स्किल रजिस्ट्री खाली रखी गई है।
+-- Built-in system skills (shared; full SKILL.md files live in the python
+-- service under langgraph_cowork/skills/, this row is the registry entry).
+INSERT INTO cowork_skills (user_id, name, description, instructions, source, enabled)
+SELECT NULL,
+       'समग्र ज्योतिष विश्लेषण पद्धति',
+       'कुंडली, ग्रह, राशि, दशा और योगों का विश्लेषण करने की पूरी विधि। जब ज्योतिष विश्लेषण, कुंडली व्याख्या या दशा-फल की बात हो तो यह स्किल पढ़ो।',
+       'पूरी SKILL.md python सेवा की skills/samagra-jyotish-vishleshan-paddhati/SKILL.md में है। विश्लेषण से पहले उसे पढ़ो और उसके चरणों का पालन करो।',
+       'system', TRUE
+WHERE NOT EXISTS (
+    SELECT 1 FROM cowork_skills
+    WHERE source = 'system' AND name = 'समग्र ज्योतिष विश्लेषण पद्धति'
+);
+
+INSERT INTO cowork_skills (user_id, name, description, instructions, source, enabled)
+SELECT NULL,
+       'ज्योतिष गणना इंजन',
+       'astronomy-engine पर आधारित सटीक गणना स्क्रिप्ट्स (कुंडली, वर्ग, मिलान, मुहूर्त, पंचांग, गोचर, BNN, KP)। जब सटीक खगोलीय गणना चाहिए तो यह स्किल और इसकी scripts/ फ़ाइलें इस्तेमाल करो।',
+       'पूरी SKILL.md python सेवा की skills/jyotish-ganana-engine/SKILL.md में है; scripts/ की .mjs फ़ाइलें execute साधन से node द्वारा चलाओ (kundli.mjs, panchang.mjs, muhurat.mjs, gochar.mjs, milan.mjs आदि)।',
+       'system', TRUE
+WHERE NOT EXISTS (
+    SELECT 1 FROM cowork_skills
+    WHERE source = 'system' AND name = 'ज्योतिष गणना इंजन'
+);
