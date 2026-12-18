@@ -12,6 +12,7 @@ import {
   integrationStatusLabel,
   isSafeIntegrationUrl,
   McpServerView,
+  MCP_PRESETS,
   McpToolView,
 } from '@/lib/integrations';
 
@@ -415,6 +416,29 @@ export default function IntegrationsPanel({ data, loading, error, onReload }: Pr
               >
                 {busy?.kind === 'mcp-save' ? 'सहेजा जा रहा है…' : 'MCP सर्वर सहेजिए'}
               </button>
+            </div>
+            <hr className="cw-sep" />
+            <div className="cw-form">
+              <h4>तैयार MCP presets</h4>
+              {MCP_PRESETS.map((preset) => (
+                <div key={preset.id} className="cw-pitem">
+                  <div className="cw-pitem-head">
+                    <span className="cw-pitem-name">{preset.name}</span>
+                  </div>
+                  <div className="cw-pitem-meta">{preset.note}</div>
+                  {preset.url ? (
+                    <div className="cw-pitem-actions">
+                      <button
+                        type="button"
+                        className="cw-ghost"
+                        onClick={() => { setMUrl(preset.url as string); mNameRef.current?.focus(); }}
+                      >
+                        यह URL इस्तेमाल करें
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              ))}
             </div>
           </div>
         </div>

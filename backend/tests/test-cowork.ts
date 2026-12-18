@@ -22,6 +22,7 @@ import {
 } from '../services/core-api/src/modules/cowork/cowork-cron';
 import { formatUserSkillsContext } from '../services/core-api/src/modules/cowork/cowork-skills.service';
 import { oauthStateCookie } from '../services/core-api/src/modules/cowork/cowork-http';
+import { buildMoreConnectorAuthorizeUrl, moreConnectorConfigured } from '../services/core-api/src/modules/cowork/cowork-more-connectors';
 import { formatKnowledgeContext, formatMentionContext, parseChatMentions } from '../services/core-api/src/modules/cowork/cowork-chat-context';
 import { extractUsageFromMessages } from '../services/core-api/src/modules/cowork/cowork-usage.service';
 import { integrations } from '../services/core-api/src/core/config/env.integrations';
@@ -281,6 +282,8 @@ for (const [label, path, method] of [
   ['more connector start', '/api/v1/cowork/connectors/gmail/start?format=json', 'GET'],
   ['more connector docs', '/api/v1/cowork/connectors/gmail/documents', 'GET'],
   ['more connector disconnect', '/api/v1/cowork/connectors/gmail', 'DELETE'],
+  ['zoho mail start', '/api/v1/cowork/connectors/zoho_mail/start?format=json', 'GET'],
+  ['zoho projects documents', '/api/v1/cowork/connectors/zoho_projects/documents', 'GET'],
 ] as const) {
   const res = await app.request(path, { method });
   assert(res.status === 401, `${label} requires login`, `got ${res.status}`);
@@ -361,6 +364,23 @@ assert(mentionThrew, 'mcp mention with array args rejected');
 const mentionCtx = formatMentionContext('GitHub (live)', [{ title: 'repo/README', body: 'hello-live', sourceRef: 'github:owner/repo' }]);
 assert(mentionCtx.includes('[GitHub (live)]') && mentionCtx.includes('repo/README') && mentionCtx.includes('hello-live'), 'mention context formats label title body');
 assert(formatMentionContext('X', []) === '', 'mention context empty for no docs');
+
+// 7e. Zoho Mail/Projects provider config (env-gated, pure URL building)
+process.env.ZOHO_MAIL_CLIENT_ID = 'test-zoho-mail-id';
+process.env.ZOHO_MAIL_CLIENT_SECRET = 'test-zoho-mail-secret';
+process.env.ZOHO_PROJECTS_CLIENT_ID = 'test-zoho-proj-id';
+process.env.ZOHO_PROJECTS_CLIENT_SECRET = 'test-zoho-proj-secret';
+assert(moreConnectorConfigured('zoho_mail') === true, 'zoho mail configured when env present');
+assert(moreConnectorConfigured('zoho_projects') === true, 'zoho projects configured when env present');
+const zmUrl = buildMoreConnectorAuthorizeUrl('zoho_mail', 'state123');
+assert(zmUrl.startsWith('https://accounts.zoho.in/oauth/v2/auth') && zmUrl.includes('ZohoMail.messages.READ') && zmUrl.includes('state=state123'), 'zoho mail authorize url shape');
+const zpUrl = buildMoreConnectorAuthorizeUrl('zoho_projects', 'state456');
+assert(zpUrl.includes('ZohoProjects.projects.READ') && zpUrl.includes('ZohoProjects.portals.READ'), 'zoho projects authorize url scopes');
+delete process.env.ZOHO_MAIL_CLIENT_ID;
+delete process.env.ZOHO_MAIL_CLIENT_SECRET;
+delete process.env.ZOHO_PROJECTS_CLIENT_ID;
+delete process.env.ZOHO_PROJECTS_CLIENT_SECRET;
+assert(moreConnectorConfigured('zoho_mail') === false, 'zoho mail unconfigured without env');
 
 // 8. Integrations: routes require login
 for (const [label, path, method] of [

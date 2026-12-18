@@ -51,6 +51,12 @@ export const integrations = {
   githubOAuthClientId(): string { return (process.env.COWORK_GITHUB_CLIENT_ID || process.env.GITHUB_OAUTH_CLIENT_ID || '').trim(); },
   githubOAuthClientSecret(): string { return (process.env.COWORK_GITHUB_CLIENT_SECRET || process.env.GITHUB_OAUTH_CLIENT_SECRET || '').trim(); },
   githubOAuthRedirectUri(): string { return (process.env.COWORK_GITHUB_REDIRECT_URI || '').trim(); },
+  zohoMailClientId(): string { return (process.env.ZOHO_MAIL_CLIENT_ID || '').trim(); },
+  zohoMailClientSecret(): string { return (process.env.ZOHO_MAIL_CLIENT_SECRET || '').trim(); },
+  zohoMailRedirectUri(): string { return (process.env.COWORK_ZOHO_MAIL_REDIRECT_URI || '').trim(); },
+  zohoProjectsClientId(): string { return (process.env.ZOHO_PROJECTS_CLIENT_ID || '').trim(); },
+  zohoProjectsClientSecret(): string { return (process.env.ZOHO_PROJECTS_CLIENT_SECRET || '').trim(); },
+  zohoProjectsRedirectUri(): string { return (process.env.COWORK_ZOHO_PROJECTS_REDIRECT_URI || '').trim(); },
   /** Firebase service account for FCM push. Null = in-app notifications only. */
   firebaseServiceAccount(): { project_id: string; client_email: string; private_key: string } | null {
     const raw = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();

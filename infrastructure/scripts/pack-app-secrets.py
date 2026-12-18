@@ -100,6 +100,14 @@ KEYS = [
     "COWORK_GITHUB_CLIENT_ID",
     "COWORK_GITHUB_CLIENT_SECRET",
     "COWORK_GITHUB_REDIRECT_URI",
+    # Zoho Mail / Zoho Projects OAuth apps (separate Zoho consoles; the
+    # GITHUB_ prefix reservation does not apply, names stay ZOHO_*).
+    "ZOHO_MAIL_CLIENT_ID",
+    "ZOHO_MAIL_CLIENT_SECRET",
+    "COWORK_ZOHO_MAIL_REDIRECT_URI",
+    "ZOHO_PROJECTS_CLIENT_ID",
+    "ZOHO_PROJECTS_CLIENT_SECRET",
+    "COWORK_ZOHO_PROJECTS_REDIRECT_URI",
 ]
 
 
