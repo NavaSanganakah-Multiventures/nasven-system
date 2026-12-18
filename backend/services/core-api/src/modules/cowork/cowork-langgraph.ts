@@ -15,7 +15,7 @@ import {
   setThreadId,
   setThreadIdIfUnset,
 } from './cowork.service';
-import { loadUserSkillsContext } from './cowork-skills.service';
+import { withConversationContext } from './cowork-chat-context';
 import { extractUsageFromMessages, recordUsage } from './cowork-usage.service';
 import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
 
@@ -161,32 +161,17 @@ export async function ensureThreadId(conversation: CoworkConversationRow): Promi
   return created.thread_id;
 }
 
-/**
- * Per-user skill injection: the conversation owner's OWN enabled skills
- * are prepended as a system message for skill_agent runs only. System
- * skills reach the agent via its files; other users' skills never enter.
- */
-export async function withUserSkillsContext(
-  conversation: CoworkConversationRow,
-  content: ChatContent
-): Promise<Array<{ role: string; content: unknown }>> {
-  const userMessages = [{ role: 'user', content }];
-  if (conversation.graph_id !== 'skill_agent') return userMessages;
-  const ctx = await loadUserSkillsContext(conversation.user_id).catch(() => '');
-  if (!ctx) return userMessages;
-  return [{ role: 'system', content: ctx }, ...userMessages];
-}
-
 export type ChatContent = string | Array<Record<string, unknown>>;
 
 export async function sendConversationMessage(
   conversation: CoworkConversationRow,
-  content: ChatContent
+  content: ChatContent,
+  aiProviderOverride?: string | null
 ): Promise<string> {
   const startedAt = Date.now();
   try {
-  const payloadMessages = await withUserSkillsContext(conversation, content);
-  const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id));
+  const payloadMessages = await withConversationContext(conversation, content);
+  const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id, aiProviderOverride));
   let threadId = conversation.langgraph_thread_id;
   for (let attempt = 0; attempt < 2; attempt++) {
     const assistantId = await ensureAssistant(conversation.graph_id);
