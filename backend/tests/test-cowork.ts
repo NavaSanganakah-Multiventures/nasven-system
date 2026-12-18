@@ -326,6 +326,24 @@ const kbCtx = formatKnowledgeContext([
 assert(kbCtx.includes('GitHub Docs') && kbCtx.includes('README'), 'kb context includes kb name and doc title');
 assert(!kbCtx.includes('x'.repeat(5000)), 'kb context caps per-document body');
 assert(formatKnowledgeContext([]) === '', 'kb context empty when no knowledge bases');
+const kbTruncCtx = formatKnowledgeContext([
+  { id: 'kb2', user_id: 'u1', name: 'Big KB', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    documents: [{ id: 'd9', kb_id: 'kb2', user_id: 'u1', title: 'Long', body: 'y'.repeat(5000), source: 'manual', source_ref: null, created_at: '2026-01-01T00:00:00Z' }] } as never,
+]);
+assert(kbTruncCtx.includes('छोड़े गए'), 'kb context notes truncation to the agent');
+const kbSmallCtx = formatKnowledgeContext([
+  { id: 'kb3', user_id: 'u1', name: 'Small KB', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    documents: [{ id: 'd10', kb_id: 'kb3', user_id: 'u1', title: 'Short', body: 'tiny', source: 'manual', source_ref: null, created_at: '2026-01-01T00:00:00Z' }] } as never,
+]);
+assert(!kbSmallCtx.includes('छोड़े गए'), 'kb context has no truncation note when complete');
+process.env.COWORK_LANGGRAPH_SECRET = 'test-internal-secret';
+const intNoSecret = await app.request('/api/v1/cowork/internal/mcp/tools/list', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+assert(intNoSecret.status === 401, 'internal mcp list requires shared secret');
+const intWrong = await app.request('/api/v1/cowork/internal/mcp/tools/list', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cowork-secret': 'wrong' }, body: '{}' });
+assert(intWrong.status === 401, 'internal mcp list rejects wrong secret');
+const intOk = await app.request('/api/v1/cowork/internal/mcp/tools/list', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cowork-secret': 'test-internal-secret' }, body: '{}' });
+assert(intOk.status === 400, 'internal mcp list validates userId after secret check');
+delete process.env.COWORK_LANGGRAPH_SECRET;
 
 // 7d. Chat mentions parsing (pure validation) + mention formatting
 assert(parseChatMentions(undefined) === undefined, 'mentions undefined stays undefined');

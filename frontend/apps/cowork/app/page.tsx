@@ -1407,7 +1407,7 @@ export default function CoworkPage() {
                 aria-label="कार्य का निर्देश"
                 placeholder="कौन सा कार्य करवाना है? लिखिए या छवि लगाइए…"
                 value={homeText}
-                onChange={(e) => setHomeText(e.target.value)}
+                onChange={(e) => { setHomeText(e.target.value); if (e.target.value.endsWith('@')) setMentionOpenFor('home'); }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
@@ -1617,7 +1617,7 @@ export default function CoworkPage() {
                 aria-label="सहायक को संदेश"
                 placeholder="सहायक को लिखिए… (Enter = भेजिए)"
                 value={chatText}
-                onChange={(e) => setChatText(e.target.value)}
+                onChange={(e) => { setChatText(e.target.value); if (e.target.value.endsWith('@')) setMentionOpenFor('chat'); }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
