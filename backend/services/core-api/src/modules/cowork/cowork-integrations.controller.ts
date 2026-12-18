@@ -177,7 +177,18 @@ export class CoworkIntegrationsController {
           throw new CoworkError(400, 'INVALID_INPUT', 'Connector invalid hai');
         }
         const query = optionalString(b, 'query', 200) ?? '';
-        const max = Number(optionalString(b, 'max', 8) ?? 20);
+        const maxRaw = b.max;
+      let max = 20;
+      if (maxRaw !== undefined && maxRaw !== null) {
+        if (typeof maxRaw === 'number' && Number.isFinite(maxRaw)) max = maxRaw;
+        else if (typeof maxRaw === 'string') {
+          const parsed = Number(maxRaw);
+          if (!Number.isFinite(parsed)) throw new CoworkError(400, 'INVALID_INPUT', 'max number hona chahiye');
+          max = parsed;
+        } else {
+          throw new CoworkError(400, 'INVALID_INPUT', 'max number hona chahiye');
+        }
+      }
         docs = (await (async () => {
           switch (provider) {
             case 'gmail': return connectorDocs.fetchGmailDocuments(uid, query, max);

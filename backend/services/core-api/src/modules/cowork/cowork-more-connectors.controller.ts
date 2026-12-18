@@ -7,7 +7,7 @@ import * as more from './cowork-more-connectors';
 import * as docsMod from './cowork-more-connector-docs';
 import { recordUsage } from './cowork-usage.service';
 import { CoworkError } from './cowork.types';
-import { fail, ok, param, userId } from './cowork-http';
+import { fail, ok, userId } from './cowork-http';
 import { integrations } from '../../core/config/env.integrations';
 import { CryptoEngine } from '../../core/security/crypto';
 import { env } from '../../core/config/env';
@@ -27,10 +27,14 @@ function htmlPage(c: Context, title: string, body: string, status = 200) {
   );
 }
 
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 export class CoworkMoreConnectorsController {
   public static async start(c: Context) {
     try {
-      const provider = param(c, 'provider');
+      const provider = c.req.param('provider') ?? '';
       if (!isProvider(provider)) throw new CoworkError(400, 'INVALID_INPUT', 'Connector invalid hai');
       if (!more.moreConnectorConfigured(provider)) {
         throw new CoworkError(503, 'NOT_CONFIGURED', more.moreConnectorName(provider) + ' configured nahi hai');
@@ -77,7 +81,7 @@ export class CoworkMoreConnectorsController {
 
   public static async disconnect(c: Context) {
     try {
-      const provider = param(c, 'provider');
+      const provider = c.req.param('provider') ?? '';
       if (!isProvider(provider)) throw new CoworkError(400, 'INVALID_INPUT', 'Connector invalid hai');
       await more.deleteMoreConnection(userId(c), provider);
       await recordUsage({ userId: userId(c), eventType: 'connector_disconnected', metadata: { provider } });
@@ -89,7 +93,7 @@ export class CoworkMoreConnectorsController {
 
   public static async documents(c: Context) {
     try {
-      const provider = param(c, 'provider');
+      const provider = c.req.param('provider') ?? '';
       if (!isProvider(provider)) throw new CoworkError(400, 'INVALID_INPUT', 'Connector invalid hai');
       const uid = userId(c);
       const query = c.req.query('query') ?? '';

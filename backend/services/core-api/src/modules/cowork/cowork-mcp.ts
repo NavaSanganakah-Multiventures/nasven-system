@@ -6,7 +6,7 @@
  */
 
 import { CoworkError, CoworkMcpServerRow } from './cowork.types';
-import { integrationSecret } from './cowork-integration-secrets';
+import { integrationSecret, safeIntegrationUrl } from './cowork-integration-secrets';
 
 const PROTOCOL_VERSION = '2025-03-26';
 const TIMEOUT_MS = 15000;
@@ -75,9 +75,10 @@ async function rpc(
 ): Promise<{ response: RpcResponse | null; sessionId?: string }> {
   const headers = authHeaders(server);
   if (sessionId) headers['Mcp-Session-Id'] = sessionId;
+  const safeUrl = safeIntegrationUrl(server.url);
   let res: Response;
   try {
-    res = await fetch(server.url, {
+    res = await fetch(safeUrl, {
       method: 'POST',
       redirect: 'error',
       headers,

@@ -60,7 +60,7 @@ const PROVIDERS: Record<MoreConnectorProvider, ProviderConfig> = {
     scopes: 'https://www.googleapis.com/auth/gmail.readonly',
     clientId: () => integrations.googleOAuthClientId(),
     clientSecret: () => integrations.googleOAuthClientSecret(),
-    redirectUri: () => redirectUri('gmail', integrations.googleOAuthRedirectUri()),
+    redirectUri: () => redirectUri('gmail', integrations.coworkGmailRedirectUri()),
     extraAuthParams: { access_type: 'offline', prompt: 'consent' },
   },
   google_drive: {
@@ -72,7 +72,7 @@ const PROVIDERS: Record<MoreConnectorProvider, ProviderConfig> = {
     scopes: 'https://www.googleapis.com/auth/drive.readonly',
     clientId: () => integrations.googleOAuthClientId(),
     clientSecret: () => integrations.googleOAuthClientSecret(),
-    redirectUri: () => redirectUri('google_drive', integrations.googleOAuthRedirectUri()),
+    redirectUri: () => redirectUri('google_drive', integrations.coworkGoogleDriveRedirectUri()),
     extraAuthParams: { access_type: 'offline', prompt: 'consent' },
   },
   slack: {
@@ -176,7 +176,8 @@ export async function exchangeMoreConnectorCode(provider: MoreConnectorProvider,
     form.set('client_secret', cfg.clientSecret());
   }
   const data = await tokenRequest(provider, form, provider === 'github' ? { Accept: 'application/json' } : {});
-  const expiresIn = Number(data.expires_in ?? 3600);
+  const rawExpiresIn = Number(data.expires_in);
+  const expiresIn = Number.isFinite(rawExpiresIn) && rawExpiresIn > 0 ? rawExpiresIn : 10 * 365 * 24 * 3600;
   return {
     accessToken: String(data.access_token),
     refreshToken: typeof data.refresh_token === 'string' ? data.refresh_token : undefined,
@@ -197,7 +198,8 @@ export async function refreshMoreConnectorToken(provider: MoreConnectorProvider,
     form.set('client_secret', cfg.clientSecret());
   }
   const data = await tokenRequest(provider, form, {});
-  const expiresIn = Number(data.expires_in ?? 3600);
+  const rawExpiresIn = Number(data.expires_in);
+  const expiresIn = Number.isFinite(rawExpiresIn) && rawExpiresIn > 0 ? rawExpiresIn : 3600;
   return {
     accessToken: String(data.access_token),
     refreshToken: typeof data.refresh_token === 'string' ? data.refresh_token : refreshToken,

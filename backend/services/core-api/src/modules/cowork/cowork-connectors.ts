@@ -71,8 +71,8 @@ export async function consumeZohoState(rawState: string | undefined): Promise<st
   if (!rawState) return null;
   const rows = await q<{ user_id: string }>(
     `DELETE FROM cowork_oauth_states
-     WHERE state_hash = $1 AND expires_at > CURRENT_TIMESTAMP RETURNING user_id`,
-    [CryptoEngine.sha256(rawState)]
+     WHERE state_hash = $1 AND provider = $2 AND expires_at > CURRENT_TIMESTAMP RETURNING user_id`,
+    [CryptoEngine.sha256(rawState), ZOHO_BOOKS_PROVIDER]
   );
   return rows[0]?.user_id ?? null;
 }
