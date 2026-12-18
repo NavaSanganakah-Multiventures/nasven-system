@@ -262,14 +262,6 @@ const NAV: Array<{ view: View; label: string; icon: string }> = [
   { view: 'kb', label: 'ज्ञान आधार', icon: 'M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.7A1.7 1.7 0 0 0 5 19.7z M9 7.5h6' },
 ];
 
-const CONNECTORS = [
-  { badge: 'जी', name: 'जीमेल', phase: 'चरण 2', desc: 'ईमेल पढ़ो, सारांश बनाओ, ड्राफ़्ट तैयार करो — भेजने से पहले अनुमति।' },
-  { badge: 'गू', name: 'गूगल ड्राइव', phase: 'चरण 2', desc: 'अपनी संचिकाएँ सहायक को दो, वह उन पर कार्य करे।' },
-  { badge: 'स्लै', name: 'स्लैक', phase: 'चरण 3', desc: 'टीम चैनल में सहायक से वार्ता करो।' },
-  { badge: 'गि', name: 'गिटहब', phase: 'चरण 3', desc: 'Issues, PR और repo की जानकारी सहायक के पास।' },
-  { badge: 'नो', name: 'नोट्शन', phase: 'चरण 3', desc: 'नोट्स और पेजों से ज्ञान उठाओ।' },
-];
-
 export default function CoworkPage() {
   const { user, isLoggedIn, isAuthReady, isAuthChecking, isLoggingOut, logout } = useAuth();
   const authSettled = isAuthReady && !isAuthChecking;

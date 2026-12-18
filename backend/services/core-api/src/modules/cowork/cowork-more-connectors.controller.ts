@@ -97,13 +97,15 @@ export class CoworkMoreConnectorsController {
       if (!isProvider(provider)) throw new CoworkError(400, 'INVALID_INPUT', 'Connector invalid hai');
       const uid = userId(c);
       const query = c.req.query('query') ?? '';
-      const max = Number(c.req.query('max') ?? 20);
+      const maxRaw = c.req.query('max');
+      const max = maxRaw === undefined ? 20 : Number(maxRaw);
+      if (!Number.isFinite(max)) throw new CoworkError(400, 'INVALID_INPUT', 'max number hona chahiye');
       let docs: any;
       switch (provider) {
         case 'gmail': docs = await docsMod.fetchGmailDocuments(uid, query, max); break;
         case 'google_drive': docs = await docsMod.fetchGoogleDriveDocuments(uid, query, max); break;
         case 'slack': docs = await docsMod.fetchSlackDocuments(uid, c.req.query('channel') ?? '', max); break;
-        case 'github': docs = await docsMod.fetchGitHubDocuments(uid, max); break;
+        case 'github': docs = await docsMod.fetchGitHubDocuments(uid, '', max); break;
         case 'notion': docs = await docsMod.fetchNotionDocuments(uid, query, max); break;
       }
       return ok(c, docs);
