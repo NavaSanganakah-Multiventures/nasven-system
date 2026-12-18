@@ -7,6 +7,7 @@
 
 import { Context } from 'hono';
 import * as connectors from './cowork-connectors';
+import * as moreConnectors from './cowork-more-connectors';
 import { listZohoInvoices } from './cowork-zoho';
 import { integrations } from '../../core/config/env.integrations';
 import { CryptoEngine } from '../../core/security/crypto';
@@ -32,11 +33,15 @@ export class CoworkConnectorsController {
           configured: connectors.zohoBooksConfigured(),
           connection: connectors.publicConnectionView(conn),
         },
-        { id: 'gmail', name: 'जीमेल', configured: false, connection: null, comingSoon: true },
-        { id: 'google_drive', name: 'गूगल ड्राइव', configured: false, connection: null, comingSoon: true },
-        { id: 'slack', name: 'स्लैक', configured: false, connection: null, comingSoon: true },
-        { id: 'github', name: 'गिटहब', configured: false, connection: null, comingSoon: true },
-        { id: 'notion', name: 'नोट्शन', configured: false, connection: null, comingSoon: true },
+        ...(await Promise.all(
+          moreConnectors.MORE_CONNECTOR_PROVIDERS.map(async (provider) => ({
+            id: provider,
+            name: moreConnectors.moreConnectorName(provider),
+            configured: moreConnectors.moreConnectorConfigured(provider),
+            connection: moreConnectors.publicMoreConnectionView(await moreConnectors.getMoreConnection(userId(c), provider)),
+            comingSoon: false,
+          }))
+        )),
       ]);
     } catch (e) {
       return fail(c, e);

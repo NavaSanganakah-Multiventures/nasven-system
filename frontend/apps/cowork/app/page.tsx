@@ -294,6 +294,7 @@ export default function CoworkPage() {
   const [mutating, setMutating] = useState(false);
   const [status, setStatus] = useState<CoworkStatus | null>(null);
   const [zohoConn, setZohoConn] = useState<{ configured: boolean; connected: boolean } | null>(null);
+  const [connectorList, setConnectorList] = useState<ConnectorInfo[]>([]);
   const [zohoOrg, setZohoOrg] = useState('');
   const [zohoInvoices, setZohoInvoices] = useState<ZohoInvoice[]>([]);
   const [zohoBusy, setZohoBusy] = useState(false);
@@ -408,6 +409,7 @@ export default function CoworkPage() {
       setSchedules(sc);
       setKbs(kb);
       setConversations(cv);
+      setConnectorList(cn);
       const zohoInfo = cn.find((x) => x.id === 'zoho_books');
       setZohoConn(
         zohoInfo
@@ -451,12 +453,13 @@ export default function CoworkPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('cowork') === 'connected') {
-      showNotice('ज़ोहो बुक्स जुड़ गया — अब इनवॉयस देख सकते हैं');
+      showNotice('Connector jud gaya - list refresh ho rahi hai.');
+      void loadAll();
       const url = new URL(window.location.href);
       url.searchParams.delete('cowork');
       window.history.replaceState({}, '', url.toString());
     }
-  }, [showNotice]);
+  }, [showNotice, loadAll]);
 
   useEffect(() => {
     messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight });
@@ -911,6 +914,17 @@ export default function CoworkPage() {
         toolName: attachToolName.trim(),
         args,
       };
+    } else if (docSource === 'connector') {
+      if (!attachIntegrationId) {
+        showError(new Error('कनेक्टर चुनिए'));
+        return;
+      }
+      payload = {
+        source: 'connector',
+        provider: attachIntegrationId,
+        query: attachUrl.trim() || undefined,
+        max: 20,
+      };
     } else {
       if (!zohoOrg.trim() || !zohoInvoiceId.trim()) {
         showError(new Error('संगठन आईडी और इनवॉइस आईडी दोनों चाहिए'));
@@ -976,6 +990,39 @@ export default function CoworkPage() {
       showError(e);
     } finally {
       setMutating(false);
+    }
+  }
+
+  async function handleConnectorConnect(provider: string) {
+    try {
+      const res = await coworkCall<{ authorizeUrl: string }>(`/connectors/${provider}/start?format=json`);
+      if (!res.authorizeUrl.startsWith('https://')) {
+        showError(new Error('अमान्य authorize URL'));
+        return;
+      }
+      window.location.href = res.authorizeUrl;
+    } catch (e) {
+      showError(e);
+    }
+  }
+
+  async function handleConnectorDisconnect(provider: string) {
+    if (!window.confirm('कनेक्शन हटाएँ?')) return;
+    try {
+      await coworkCall(`/connectors/${provider}`, { method: 'DELETE' });
+      await loadAll();
+      showNotice('कनेक्शन हटा दिया');
+    } catch (e) {
+      showError(e);
+    }
+  }
+
+  async function handleConnectorTest(provider: string) {
+    try {
+      const docs = await coworkCall<any[]>(`/connectors/${provider}/documents?max=5`);
+      showNotice(`${provider}: ${docs.length} दस्तावेज़ मिले`);
+    } catch (e) {
+      showError(e);
     }
   }
 
@@ -1712,30 +1759,43 @@ export default function CoworkPage() {
               )}
             </div>
 
-            <div className="cw-grid">
-              {CONNECTORS.map((cn) => (
-                <div key={cn.name} className="cw-card">
+                        <div className="cw-grid">
+              {connectorList
+                .filter((cn) => cn.id !== 'zoho_books')
+                .map((cn) => (
+                <div key={cn.id} className="cw-card">
                   <div className="cw-between-center">
-                    <span className="cw-badge cw-badge-m cw-connectorbadge">{cn.badge}</span>
-                    <span className="cw-chip">{cn.phase}</span>
+                    <span className="cw-badge cw-badge-m cw-connectorbadge">{cn.id.replace(/_/g, ' ')}</span>
+                    <span className="cw-chip">
+                      {cn.connection ? 'जुड़ा हुआ' : cn.configured ? 'तैयार' : 'सेट नहीं'}
+                    </span>
                   </div>
                   <div className="cw-cardtitle">{cn.name}</div>
-                  <p className="cw-carddesc">{cn.desc}</p>
+                  <p className="cw-carddesc">
+                    {cn.comingSoon ? 'जल्द आएगा' : 'OAuth से जुड़िए; दस्तावेज़ सीधे ज्ञान आधार में आएँगे।'}
+                  </p>
                   <div className="cw-actions">
-                    <button type="button"
-                      className="cw-ghost"
-                      onClick={() =>
-                        showNotice(
-                          'यह संयोजन अगले चरण में कोर-एपीआई से जुड़ेगा — सिंगल लॉगिन वहीं से आएगा, कोई अलग पासवर्ड नहीं।'
-                        )
-                      }
-                    >
-                      कनेक्ट करें — बाद में
-                    </button>
+                    {!cn.configured ? (
+                      <span className="cw-formnote">सर्वर env में client id/secret सेट करें।</span>
+                    ) : !cn.connection ? (
+                      <button type="button" className="cw-accent" onClick={() => void handleConnectorConnect(cn.id)}>
+                        कनेक्ट करें
+                      </button>
+                    ) : (
+                      <>
+                        <button type="button" className="cw-ghost" onClick={() => void handleConnectorTest(cn.id)}>
+                          जाँचिए
+                        </button>
+                        <button type="button" className="cw-ghost cw-ghost-danger" onClick={() => void handleConnectorDisconnect(cn.id)}>
+                          हटाइए
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               ))}
             </div>
+
             <IntegrationsPanel
               data={integrations}
               loading={integrationsLoading}
@@ -2060,6 +2120,56 @@ export default function CoworkPage() {
                         onClick={() => void handleAttachDoc()}
                       >
                         MCP टूल से जोड़िए
+                      </button>
+                    </div>
+                  </>
+                ) : null}
+
+                {docSource === 'connector' ? (
+                  <>
+                    {connectorList.filter((c) => c.connection).length === 0 ? (
+                      <p className="cw-formnote">
+                        पहले &ldquo;बाह्य संयोजन&rdquo; में कोई कनेक्टर जोड़िए।
+                      </p>
+                    ) : (
+                      <label className="cw-field" htmlFor="doc-attach-connector">
+                        कनेक्टर
+                        <select
+                          id="doc-attach-connector"
+                          className="cw-select"
+                          value={attachIntegrationId}
+                          onChange={(e) => setAttachIntegrationId(e.target.value)}
+                        >
+                          <option value="">चुनिए…</option>
+                          {connectorList
+                            .filter((c) => c.connection && c.id !== 'zoho_books')
+                            .map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                    )}
+                    <label className="cw-field" htmlFor="doc-attach-connector-query">
+                      खोज (वैकल्पिक)
+                      <input
+                        id="doc-attach-connector-query"
+                        type="text"
+                        className="cw-input"
+                        placeholder="जैसे invoice, roadmap"
+                        value={attachUrl}
+                        onChange={(e) => setAttachUrl(e.target.value)}
+                      />
+                    </label>
+                    <div className="cw-formactions">
+                      <button
+                        type="button"
+                        className="cw-accent"
+                        disabled={mutating || connectorList.filter((c) => c.connection).length === 0}
+                        onClick={() => void handleAttachDoc()}
+                      >
+                        कनेक्टर से जोड़िए
                       </button>
                     </div>
                   </>

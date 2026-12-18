@@ -7,6 +7,7 @@
 import { Context } from 'hono';
 import * as integrations from './cowork-integrations.service';
 import * as kbSvc from './cowork-kb.service';
+import * as moreConnectors from './cowork-more-connectors';
 import { listMcpTools } from './cowork-mcp';
 import {
   fetchDocumentFromUrl,
@@ -14,6 +15,7 @@ import {
   importFromMcpTool,
 } from './cowork-document-import';
 import { getZohoInvoiceDocument } from './cowork-zoho';
+import * as connectorDocs from './cowork-more-connector-docs';
 import { recordUsage } from './cowork-usage.service';
 import { CoworkError } from './cowork.types';
 import {
@@ -169,6 +171,34 @@ export class CoworkIntegrationsController {
           ...d,
           source: 'mcp' as const,
         }));
+      } else if (source === 'connector') {
+        const provider = requiredString(b, 'provider', 32);
+        if (!moreConnectors.MORE_CONNECTOR_PROVIDERS.includes(provider as any)) {
+          throw new CoworkError(400, 'INVALID_INPUT', 'Connector invalid hai');
+        }
+        const query = optionalString(b, 'query', 200) ?? '';
+        const maxRaw = b.max;
+      let max = 20;
+      if (maxRaw !== undefined && maxRaw !== null) {
+        if (typeof maxRaw === 'number' && Number.isFinite(maxRaw)) max = maxRaw;
+        else if (typeof maxRaw === 'string') {
+          const parsed = Number(maxRaw);
+          if (!Number.isFinite(parsed)) throw new CoworkError(400, 'INVALID_INPUT', 'max number hona chahiye');
+          max = parsed;
+        } else {
+          throw new CoworkError(400, 'INVALID_INPUT', 'max number hona chahiye');
+        }
+      }
+        docs = (await (async () => {
+          switch (provider) {
+            case 'gmail': return connectorDocs.fetchGmailDocuments(uid, query, max);
+            case 'google_drive': return connectorDocs.fetchGoogleDriveDocuments(uid, query, max);
+            case 'slack': return connectorDocs.fetchSlackDocuments(uid, optionalString(b, 'channel', 80) ?? '', max);
+            case 'github': return connectorDocs.fetchGitHubDocuments(uid, max);
+            case 'notion': return connectorDocs.fetchNotionDocuments(uid, query, max);
+            default: throw new CoworkError(400, 'INVALID_INPUT', 'Connector invalid hai');
+          }
+        })()).map((d) => ({ ...d, source: 'connector' as const }));
       } else if (source === 'zoho') {
         const doc = await getZohoInvoiceDocument(
           uid,
@@ -177,7 +207,7 @@ export class CoworkIntegrationsController {
         );
         docs = [{ ...doc, source: 'zoho' as const }];
       } else {
-        throw new CoworkError(400, 'INVALID_INPUT', 'source अमान्य है (url/custom_api/mcp/zoho)');
+        throw new CoworkError(400, 'INVALID_INPUT', 'source अमान्य है (url/custom_api/mcp/zoho/connector)');
       }
       const saved = [];
       for (const doc of docs.slice(0, 50)) {

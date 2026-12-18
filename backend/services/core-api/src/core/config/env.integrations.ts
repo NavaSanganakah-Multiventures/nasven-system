@@ -1,4 +1,4 @@
-/**
+﻿/**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * Optional integration config (Rule 18: process.env access lives here).
  *
@@ -36,6 +36,21 @@ export const integrations = {
   coworkZohoRedirectUri(): string { return (process.env.COWORK_ZOHO_REDIRECT_URI || '').trim(); },
   coworkFrontendUrl(): string { return (process.env.COWORK_FRONTEND_URL || '').trim().replace(/\/+$/, ''); },
 
+  /** Cowork additional OAuth connectors (optional; absent config disables them). */
+  googleOAuthClientId(): string { return (process.env.GOOGLE_OAUTH_CLIENT_ID || '').trim(); },
+  googleOAuthClientSecret(): string { return (process.env.GOOGLE_OAUTH_CLIENT_SECRET || '').trim(); },
+  googleOAuthRedirectUri(): string { return (process.env.COWORK_GOOGLE_REDIRECT_URI || '').trim(); },
+  coworkGmailRedirectUri(): string { return (process.env.COWORK_GMAIL_REDIRECT_URI || '').trim(); },
+  coworkGoogleDriveRedirectUri(): string { return (process.env.COWORK_GOOGLE_DRIVE_REDIRECT_URI || '').trim(); },
+  slackClientId(): string { return (process.env.SLACK_CLIENT_ID || '').trim(); },
+  slackClientSecret(): string { return (process.env.SLACK_CLIENT_SECRET || '').trim(); },
+  slackRedirectUri(): string { return (process.env.COWORK_SLACK_REDIRECT_URI || '').trim(); },
+  notionClientId(): string { return (process.env.NOTION_CLIENT_ID || '').trim(); },
+  notionClientSecret(): string { return (process.env.NOTION_CLIENT_SECRET || '').trim(); },
+  notionRedirectUri(): string { return (process.env.COWORK_NOTION_REDIRECT_URI || '').trim(); },
+  githubOAuthClientId(): string { return (process.env.GITHUB_OAUTH_CLIENT_ID || '').trim(); },
+  githubOAuthClientSecret(): string { return (process.env.GITHUB_OAUTH_CLIENT_SECRET || '').trim(); },
+  githubOAuthRedirectUri(): string { return (process.env.COWORK_GITHUB_REDIRECT_URI || '').trim(); },
   /** Firebase service account for FCM push. Null = in-app notifications only. */
   firebaseServiceAccount(): { project_id: string; client_email: string; private_key: string } | null {
     const raw = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
@@ -46,3 +61,4 @@ export const integrations = {
     }
   },
 };
+

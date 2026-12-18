@@ -15,6 +15,7 @@ import { CoworkConnectorsController } from './cowork-connectors.controller';
 import { CoworkUsageController } from './cowork-usage.controller';
 import { CoworkAiProvidersController } from './cowork-ai-providers.controller';
 import { CoworkIntegrationsController } from './cowork-integrations.controller';
+import { CoworkMoreConnectorsController } from './cowork-more-connectors.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 
 export const coworkRouter = new Hono();
@@ -84,6 +85,12 @@ coworkRouter.get('/connectors/zoho-books/start', CoworkConnectorsController.star
 coworkRouter.delete('/connectors/zoho-books', CoworkConnectorsController.disconnectZohoBooks);
 coworkRouter.get('/connectors/zoho-books/invoices', CoworkConnectorsController.listZohoInvoices);
 
+/* Additional OAuth connectors (Gmail, Google Drive, Slack, GitHub, Notion) */
+coworkRouter.get('/connectors/:provider/start', CoworkMoreConnectorsController.start);
+coworkRouter.delete('/connectors/:provider', CoworkMoreConnectorsController.disconnect);
+coworkRouter.get('/connectors/:provider/documents', CoworkMoreConnectorsController.documents);
+
 /* OAuth callback — mounted WITHOUT JWT auth (see file header). */
 export const coworkOAuthRouter = new Hono();
 coworkOAuthRouter.get('/zoho-books/callback', CoworkConnectorsController.zohoCallback);
+coworkOAuthRouter.get('/:provider/callback', CoworkMoreConnectorsController.callback);

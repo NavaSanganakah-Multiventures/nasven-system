@@ -271,6 +271,17 @@ assert(aiTestRes.status === 401, 'ai providers test requires login', `got ${aiTe
 const aiDelRes = await app.request('/api/v1/cowork/ai-providers/groq', { method: 'DELETE' });
 assert(aiDelRes.status === 401, 'ai providers delete requires login', `got ${aiDelRes.status}`);
 
+// More connectors: routes require login
+for (const [label, path, method] of [
+  ['more connectors list', '/api/v1/cowork/connectors', 'GET'],
+  ['more connector start', '/api/v1/cowork/connectors/gmail/start?format=json', 'GET'],
+  ['more connector docs', '/api/v1/cowork/connectors/gmail/documents', 'GET'],
+  ['more connector disconnect', '/api/v1/cowork/connectors/gmail', 'DELETE'],
+] as const) {
+  const res = await app.request(path, { method });
+  assert(res.status === 401, `${label} requires login`, `got ${res.status}`);
+}
+
 // 8. Integrations: routes require login
 for (const [label, path, method] of [
   ['integrations list', '/api/v1/cowork/integrations', 'GET'],
