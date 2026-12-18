@@ -22,7 +22,7 @@ import {
 } from '../services/core-api/src/modules/cowork/cowork-cron';
 import { formatUserSkillsContext } from '../services/core-api/src/modules/cowork/cowork-skills.service';
 import { oauthStateCookie } from '../services/core-api/src/modules/cowork/cowork-http';
-import { formatKnowledgeContext } from '../services/core-api/src/modules/cowork/cowork-langgraph';
+import { formatKnowledgeContext } from '../services/core-api/src/modules/cowork/cowork-chat-context';
 import { extractUsageFromMessages } from '../services/core-api/src/modules/cowork/cowork-usage.service';
 import { integrations } from '../services/core-api/src/core/config/env.integrations';
 import {

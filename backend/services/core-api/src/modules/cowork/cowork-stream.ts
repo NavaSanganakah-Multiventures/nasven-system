@@ -14,8 +14,8 @@ import {
   invalidateAssistant,
   langgraphHeaders,
   requireLanggraphBase,
-  withConversationContext,
 } from './cowork-langgraph';
+import { withConversationContext } from './cowork-chat-context';
 import { recordUsage } from './cowork-usage.service';
 import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
 
