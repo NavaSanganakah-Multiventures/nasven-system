@@ -13,12 +13,14 @@ import { integrations } from '../../core/config/env.integrations';
 import { CryptoEngine } from '../../core/security/crypto';
 import { db } from '../../core/db/pool';
 import { CoworkError } from './cowork.types';
+import { ZOHO_BOOKS_SCOPE } from './cowork-zoho-modules';
 
 export const ZOHO_BOOKS_PROVIDER = 'zoho_books';
 
 const ZOHO_AUTH_URL = 'https://accounts.zoho.in/oauth/v2/auth';
 const ZOHO_TOKEN_URL = 'https://accounts.zoho.in/oauth/v2/token';
-export const ZOHO_BOOKS_SCOPE = 'ZohoBooks.invoices.READ';
+// Zoho Books scope lives with the module registry (cowork-zoho-modules.ts).
+export { ZOHO_BOOKS_SCOPE };
 
 export function zohoBooksConfigured(): boolean {
   return Boolean(integrations.zohoBooksClientId() && integrations.zohoBooksClientSecret());

@@ -1,9 +1,10 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
- * Zoho Books API reads for cowork connectors: on-demand access token
- * (60s early-refresh skew, one 401 retry with forced refresh), then
- * GET /books/v3/invoices with Zoho-oauthtoken header, following the
- * modules/payments/zoho.client.ts pattern.
+ * Zoho Books token + typed invoice reads for cowork connectors (on-demand
+ * access token, 60s early-refresh skew, one 401 retry with forced
+ * refresh), following modules/payments/zoho.client.ts. Module registry
+ * lives in cowork-zoho-modules.ts; generic per-module reads/formatters
+ * in cowork-zoho-reads.ts. Re-exports keep older import paths working.
  */
 
 import { CryptoEngine } from '../../core/security/crypto';
@@ -17,6 +18,9 @@ import {
   upsertZohoConnection,
 } from './cowork-connectors';
 import type { ZohoTokenBundle } from './cowork-connectors';
+
+export { ZOHO_BOOKS_MODULES, isZohoBooksModule } from './cowork-zoho-modules';
+export type { ZohoBooksModule, ZohoBooksModuleConfig } from './cowork-zoho-modules';
 
 const ZOHO_API_BASE = 'https://www.zohoapis.in/books/v3';
 
@@ -42,11 +46,7 @@ export async function getZohoAccessToken(
     }
   }
   if (!conn.refresh_token_encrypted) {
-    throw new CoworkError(
-      409,
-      'NOT_CONNECTED',
-      'ज़ोहो बुक्स का सत्र समाप्त हो गया है — फिर से कनेक्ट करें'
-    );
+    throw new CoworkError(409, 'NOT_CONNECTED', 'ज़ोहो बुक्स का सत्र समाप्त हो गया है — फिर से कनेक्ट करें');
   }
   let inflight = refreshInflight.get(userId);
   if (!inflight) {
@@ -68,6 +68,70 @@ export async function getZohoAccessToken(
   return { token: refreshed.accessToken, organizationId: conn.external_org_id };
 }
 
+export function assertZohoOrgId(organizationId: string): string {
+  const orgId = (organizationId || '').trim();
+  if (!/^\d{6,32}$/.test(orgId)) {
+    throw new CoworkError(400, 'INVALID_INPUT', 'organization_id अमान्य है');
+  }
+  return orgId;
+}
+
+/** One Zoho Books GET with the shared token + single 401 retry. */
+export async function zohoBooksGetJson(
+  userId: string,
+  path: string
+): Promise<Record<string, unknown>> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { token } = await getZohoAccessToken(userId, attempt === 1);
+    let res: Response;
+    try {
+      res = await fetch(`${ZOHO_API_BASE}/${path}`, {
+        redirect: 'error',
+        headers: { Authorization: `Zoho-oauthtoken ${token}` },
+        signal: AbortSignal.timeout(20000),
+      });
+    } catch {
+      throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स से संपर्क नहीं हो पाया');
+    }
+    if (res.status === 401 && attempt === 0) {
+      clearTokenCache(userId);
+      continue;
+    }
+    if (!res.ok) {
+      throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', `ज़ोहो बुक्स से डेटा नहीं मिला (HTTP ${res.status})`);
+    }
+    const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!data) {
+      throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स का उत्तर खाली है');
+    }
+    return data;
+  }
+  throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स से डेटा नहीं मिला');
+}
+
+export function pickArray(data: Record<string, unknown>, keys: string[]): Array<Record<string, unknown>> {
+  for (const key of keys) {
+    const value = data[key];
+    if (Array.isArray(value)) return value as Array<Record<string, unknown>>;
+  }
+  for (const value of Object.values(data)) {
+    if (Array.isArray(value)) return value as Array<Record<string, unknown>>;
+  }
+  return [];
+}
+
+export function pickRecord(data: Record<string, unknown>, keys: string[]): Record<string, unknown> | null {
+  for (const key of keys) {
+    const value = data[key];
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      return value as Record<string, unknown>;
+    }
+  }
+  return null;
+}
+
+/* ---------------- Typed invoices (existing callers) ---------------- */
+
 export interface ZohoInvoiceSummary {
   id: string;
   number: string;
@@ -83,51 +147,21 @@ export async function listZohoInvoices(
   organizationId: string,
   page = 1
 ): Promise<ZohoInvoiceSummary[]> {
-  const orgId = (organizationId || '').trim();
-  if (!/^\d{6,32}$/.test(orgId)) {
-    throw new CoworkError(400, 'INVALID_INPUT', 'organization_id अमान्य है');
-  }
+  const orgId = assertZohoOrgId(organizationId);
   const safePage = Math.min(Math.max(Math.floor(page) || 1, 1), 1000);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const { token } = await getZohoAccessToken(userId, attempt === 1);
-    let res: Response;
-    try {
-      res = await fetch(
-        `${ZOHO_API_BASE}/invoices?organization_id=${encodeURIComponent(orgId)}&per_page=25&page=${safePage}`,
-        {
-          redirect: 'error',
-          headers: { Authorization: `Zoho-oauthtoken ${token}` },
-          signal: AbortSignal.timeout(20000),
-        }
-      );
-    } catch {
-      throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स से संपर्क नहीं हो पाया');
-    }
-    if (res.status === 401 && attempt === 0) {
-      clearTokenCache(userId);
-      continue;
-    }
-    if (!res.ok) {
-      throw new CoworkError(
-        502,
-        'CONNECTOR_UPSTREAM_ERROR',
-        `ज़ोहो बुक्स से इनवॉयस नहीं मिले (HTTP ${res.status})`
-      );
-    }
-    const data = (await res.json().catch(() => null)) as {
-      invoices?: Array<Record<string, unknown>>;
-    } | null;
-    return (data?.invoices ?? []).map((inv) => ({
-      id: String(inv.invoice_id ?? ''),
-      number: String(inv.invoice_number ?? ''),
-      customer: String(inv.customer_name ?? ''),
-      total: Number(inv.total ?? 0),
-      balance: Number(inv.balance ?? 0),
-      status: String(inv.status ?? ''),
-      date: String(inv.date ?? ''),
-    }));
-  }
-  throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स से इनवॉयस नहीं मिले');
+  const data = await zohoBooksGetJson(
+    userId,
+    `invoices?organization_id=${encodeURIComponent(orgId)}&per_page=25&page=${safePage}`
+  );
+  return pickArray(data, ['invoices']).map((inv) => ({
+    id: String(inv.invoice_id ?? ''),
+    number: String(inv.invoice_number ?? ''),
+    customer: String(inv.customer_name ?? ''),
+    total: Number(inv.total ?? 0),
+    balance: Number(inv.balance ?? 0),
+    status: String(inv.status ?? ''),
+    date: String(inv.date ?? ''),
+  }));
 }
 
 export interface ZohoInvoiceDocument {
@@ -142,65 +176,34 @@ export async function getZohoInvoiceDocument(
   organizationId: string,
   invoiceId: string
 ): Promise<ZohoInvoiceDocument> {
-  const orgId = (organizationId || '').trim();
+  const orgId = assertZohoOrgId(organizationId);
   const invId = (invoiceId || '').trim();
-  if (!/^\d{6,32}$/.test(orgId)) {
-    throw new CoworkError(400, 'INVALID_INPUT', 'organization_id अमान्य है');
-  }
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(invId)) {
     throw new CoworkError(400, 'INVALID_INPUT', 'invoice_id अमान्य है');
   }
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const { token } = await getZohoAccessToken(userId, attempt === 1);
-    let res: Response;
-    try {
-      res = await fetch(
-        `${ZOHO_API_BASE}/invoices/${encodeURIComponent(invId)}?organization_id=${encodeURIComponent(orgId)}`,
-        {
-          redirect: 'error',
-          headers: { Authorization: `Zoho-oauthtoken ${token}` },
-          signal: AbortSignal.timeout(20000),
-        }
-      );
-    } catch {
-      throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स से संपर्क नहीं हो पाया');
-    }
-    if (res.status === 401 && attempt === 0) {
-      clearTokenCache(userId);
-      continue;
-    }
-    if (!res.ok) {
-      throw new CoworkError(
-        502,
-        'CONNECTOR_UPSTREAM_ERROR',
-        `ज़ोहो बुक्स से इनवॉयस विवरण नहीं मिला (HTTP ${res.status})`
-      );
-    }
-    const data = (await res.json().catch(() => null)) as {
-      invoice?: Record<string, unknown>;
-    } | null;
-    const inv = data?.invoice;
-    if (!inv) {
-      throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स से इनवॉयस विवरण खाली है');
-    }
-    const lines = Array.isArray(inv.line_items) ? (inv.line_items as Array<Record<string, unknown>>) : [];
-    const body = [
-      `इनवॉयस: ${inv.invoice_number ?? invId}`,
-      `ग्राहक: ${inv.customer_name ?? ''}`,
-      `दिनांक: ${inv.date ?? ''}`,
-      `स्थिति: ${inv.status ?? ''}`,
-      `कुल: ${inv.total ?? ''} ${inv.currency_code ?? ''}`,
-      `शेष: ${inv.balance ?? ''}`,
-      ...lines.map(
-        (l) =>
-          `- ${l.name ?? l.item_id ?? 'मद'}: ${l.quantity ?? 1} × ${l.rate ?? 0} = ${l.item_total ?? 0}`
-      ),
-    ].join('\n');
-    return {
-      title: `ज़ोहो इनवॉयस ${String(inv.invoice_number ?? invId)}`,
-      body: body.slice(0, 100000),
-      sourceRef: `zoho_books:${orgId}:${invId}`.slice(0, 500),
-    };
+  const data = await zohoBooksGetJson(
+    userId,
+    `invoices/${encodeURIComponent(invId)}?organization_id=${encodeURIComponent(orgId)}`
+  );
+  const inv = pickRecord(data, ['invoice']);
+  if (!inv) {
+    throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स से इनवॉयस विवरण खाली है');
   }
-  throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स से इनवॉयस विवरण नहीं मिला');
+  const lines = Array.isArray(inv.line_items) ? (inv.line_items as Array<Record<string, unknown>>) : [];
+  const body = [
+    `इनवॉयस: ${inv.invoice_number ?? invId}`,
+    `ग्राहक: ${inv.customer_name ?? ''}`,
+    `दिनांक: ${inv.date ?? ''}`,
+    `स्थिति: ${inv.status ?? ''}`,
+    `कुल: ${inv.total ?? ''} ${inv.currency_code ?? ''}`,
+    `शेष: ${inv.balance ?? ''}`,
+    ...lines.map(
+      (l) => `- ${l.name ?? l.item_id ?? 'मद'}: ${l.quantity ?? 1} × ${l.rate ?? 0} = ${l.item_total ?? 0}`
+    ),
+  ].join('\n');
+  return {
+    title: `ज़ोहो इनवॉयस ${String(inv.invoice_number ?? invId)}`,
+    body: body.slice(0, 100000),
+    sourceRef: `zoho_books:${orgId}:${invId}`.slice(0, 500),
+  };
 }

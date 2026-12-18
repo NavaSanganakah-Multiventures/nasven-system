@@ -149,6 +149,12 @@ export const MCP_PRESETS: McpPreset[] = [
     note: 'Zoho Projects portal में MCP Access enable करके जोड़ें। Cowork का static-token client इस OAuth-आधारित endpoint को सीधे नहीं चला पाएगा — ऊपर वाला Zoho MCP console URL बेहतर है।',
   },
   {
+    id: 'zoho-books-direct',
+    name: 'Zoho Books MCP (IN, direct)',
+    url: 'https://books.zohomcp.in/mcp/message',
+    note: 'Zoho Books organization में MCP Access enable करके जोड़ें, फिर MCP panel से इस server पर "OAuth जोड़ें" दबाकर Zoho login से अनुमति दें (dynamic registration + PKCE)। इनवॉयस बनाना/भेजना जैसे tool तभी चलेंगे; Cowork में बिना पुष्टि के कोई write नहीं होगा।',
+  },
+  {
     id: 'aws-api-selfhosted',
     name: 'AWS API MCP (awslabs, self-hosted)',
     note: 'अपने मशीन/VPS पर uvx awslabs.aws-api-mcp-server@latest streamable-http mode में चलाएँ (AUTH_TYPE=oauth; no-auth केवल localhost), फिर उसका URL यहाँ जोड़ें।',

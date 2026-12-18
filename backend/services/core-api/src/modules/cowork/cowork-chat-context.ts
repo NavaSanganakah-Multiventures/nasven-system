@@ -21,6 +21,9 @@ import {
 } from './cowork-more-connector-docs';
 import { MORE_CONNECTOR_PROVIDERS } from './cowork-more-connectors';
 import { listZohoInvoices } from './cowork-zoho';
+import { ZOHO_BOOKS_MODULES } from './cowork-zoho-modules';
+import type { ZohoBooksModule } from './cowork-zoho-modules';
+import { fetchZohoBooksModuleLines } from './cowork-zoho-reads';
 
 /**
  * Knowledge-base context for chat: documents the user attached from any
@@ -140,13 +143,36 @@ async function loadConnectorSection(userId: string, m: ChatMention, query: strin
   const provider = m.provider ?? '';
   if (provider === 'zoho_books') {
     if (!m.organizationId) return '[Zoho Books: organization_id चाहिए — Connectors में संगठन आईडी डालकर फिर से भेजिए]';
-    const invoices = await listZohoInvoices(userId, m.organizationId, 1);
-    const docs: ImportedDocument[] = invoices.slice(0, 3).map((inv) => ({
-      title: `${inv.number || inv.id} — ${inv.customer}`,
-      body: `कुल: ${inv.total} · शेष: ${inv.balance} · स्थिति: ${inv.status} · दिनांक: ${inv.date}`,
-      sourceRef: `zoho:${inv.id}`,
-    }));
-    return formatMentionContext('Zoho Books (live)', docs);
+    const orgId = m.organizationId;
+    const parts: string[] = [];
+    // Each module fails independently so one missing scope cannot hide the rest.
+    try {
+      const invoices = await listZohoInvoices(userId, orgId, 1);
+      if (invoices.length) {
+        const lines = invoices
+          .slice(0, 3)
+          .map(
+            (inv) =>
+              `- ${inv.number || inv.id} — ${inv.customer} · कुल: ${inv.total} · शेष: ${inv.balance} · स्थिति: ${inv.status} · दिनांक: ${inv.date}`
+          );
+        parts.push(`इनवॉयस:\n${lines.join('\n')}`);
+      }
+    } catch {
+      /* invoices unavailable (e.g. older token scope) — other modules still load */
+    }
+    const extraModules: ZohoBooksModule[] = ['contacts', 'items', 'estimates', 'expenses'];
+    for (const mod of extraModules) {
+      try {
+        const lines = await fetchZohoBooksModuleLines(userId, orgId, mod, 3);
+        if (lines.length) parts.push(`${ZOHO_BOOKS_MODULES[mod].label}:\n${lines.join('\n')}`);
+      } catch {
+        /* skip this module; remaining modules still contribute context */
+      }
+    }
+    if (!parts.length) {
+      return '[Zoho Books: कोई module डेटा नहीं मिला — संगठन आईडी जांचें; पुराने कनेक्शन पर Disconnect करके फिर Connect करें (नए scopes के लिए)]';
+    }
+    return `[Zoho Books (live)]\n\n${parts.join('\n\n')}`.slice(0, 12000);
   }
   let docs: ImportedDocument[] = [];
   if (provider === 'gmail') docs = await fetchGmailDocuments(userId, query, 3);
