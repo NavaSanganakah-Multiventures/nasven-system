@@ -78,6 +78,9 @@ may hold the same Google AI Studio key value.
 
 ### Optional secrets — workflows degrade gracefully when unset (warning only)
 
+
+> Note: GitHub Actions reserves the `GITHUB_` prefix for built-in secrets, so OAuth client credentials must be named `COWORK_GITHUB_CLIENT_ID` / `COWORK_GITHUB_CLIENT_SECRET` (never `GITHUB_OAUTH_*`).
+
 <!-- OPTIONAL-SECRETS-BEGIN -->
 - `VPS_USERNAME`
 - `VPS_PORT`
@@ -112,6 +115,8 @@ may hold the same Google AI Studio key value.
 - `COWORK_FRONTEND_URL`
 - `ZOHO_BOOKS_CLIENT_ID`
 - `ZOHO_BOOKS_CLIENT_SECRET`
+- `COWORK_GITHUB_CLIENT_ID`
+- `COWORK_GITHUB_CLIENT_SECRET`
 <!-- OPTIONAL-SECRETS-END -->
 
 ## Enforcement

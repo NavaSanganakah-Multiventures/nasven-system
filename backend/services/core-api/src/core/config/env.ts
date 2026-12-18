@@ -209,8 +209,8 @@ export const env = {
   // Client-work integrations: GitHub connect (client portal) + internal
   // scraper. Empty = feature off (connect -> 503, scrape jobs stay queued).
   CLIENT_PORTAL_URL: (process.env.CLIENT_PORTAL_URL || 'https://client.nasven.com').trim(),
-  get GITHUB_OAUTH_CLIENT_ID() { return (process.env.GITHUB_OAUTH_CLIENT_ID || '').trim(); },
-  get GITHUB_OAUTH_CLIENT_SECRET() { return (process.env.GITHUB_OAUTH_CLIENT_SECRET || '').trim(); },
+  get COWORK_GITHUB_CLIENT_ID() { return (process.env.COWORK_GITHUB_CLIENT_ID || process.env.GITHUB_OAUTH_CLIENT_ID || '').trim(); },
+  get COWORK_GITHUB_CLIENT_SECRET() { return (process.env.COWORK_GITHUB_CLIENT_SECRET || process.env.GITHUB_OAUTH_CLIENT_SECRET || '').trim(); },
   get CRAWL4AI_BASE_URL() { return (process.env.CRAWL4AI_BASE_URL || '').trim(); },
   get CRAWL4AI_API_TOKEN() { return (process.env.CRAWL4AI_API_TOKEN || '').trim(); },
 
