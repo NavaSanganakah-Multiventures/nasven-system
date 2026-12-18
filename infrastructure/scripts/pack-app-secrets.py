@@ -76,6 +76,30 @@ KEYS = [
     # both are skipped while unset, deploy-cowork.yml links them directly.
     "COWORK_LANGGRAPH_URL",
     "COWORK_LANGGRAPH_SECRET",
+    # Cowork: dedicated AI-key encryption secret (env.ts falls back to
+    # JWT_ACCESS_SECRET while this is unset, so AI provider save never 500s).
+    "AI_KEY_ENCRYPTION_SECRET",
+    # Cowork OAuth connectors (core-api on the AWS VPS runs every OAuth
+    # flow; Oracle LangGraph never reads these). GitHub Actions reserves
+    # the GITHUB_ secret prefix, hence COWORK_GITHUB_* names (Rule 24).
+    "ZOHO_BOOKS_CLIENT_ID",
+    "ZOHO_BOOKS_CLIENT_SECRET",
+    "COWORK_ZOHO_REDIRECT_URI",
+    "COWORK_FRONTEND_URL",
+    "GOOGLE_OAUTH_CLIENT_ID",
+    "GOOGLE_OAUTH_CLIENT_SECRET",
+    "COWORK_GOOGLE_REDIRECT_URI",
+    "COWORK_GMAIL_REDIRECT_URI",
+    "COWORK_GOOGLE_DRIVE_REDIRECT_URI",
+    "SLACK_CLIENT_ID",
+    "SLACK_CLIENT_SECRET",
+    "COWORK_SLACK_REDIRECT_URI",
+    "NOTION_CLIENT_ID",
+    "NOTION_CLIENT_SECRET",
+    "COWORK_NOTION_REDIRECT_URI",
+    "COWORK_GITHUB_CLIENT_ID",
+    "COWORK_GITHUB_CLIENT_SECRET",
+    "COWORK_GITHUB_REDIRECT_URI",
 ]
 
 

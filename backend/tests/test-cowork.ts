@@ -21,6 +21,7 @@ import {
   isScheduleDue,
 } from '../services/core-api/src/modules/cowork/cowork-cron';
 import { formatUserSkillsContext } from '../services/core-api/src/modules/cowork/cowork-skills.service';
+import { oauthStateCookie } from '../services/core-api/src/modules/cowork/cowork-http';
 import { extractUsageFromMessages } from '../services/core-api/src/modules/cowork/cowork-usage.service';
 import { integrations } from '../services/core-api/src/core/config/env.integrations';
 import {
@@ -281,6 +282,16 @@ for (const [label, path, method] of [
   const res = await app.request(path, { method });
   assert(res.status === 401, `${label} requires login`, `got ${res.status}`);
 }
+
+// 7b. OAuth state cookie: start may come via cowork host (proxy) while callback lands on api host
+const fakeCtx = (url: string) => ({ req: { url } }) as never;
+assert(oauthStateCookie(fakeCtx('https://api.nasven.com/api/v1/cowork/connectors/github/start'), 'st', 'hash', true).includes('Domain=.nasven.com'), 'state cookie parent domain on api host');
+assert(oauthStateCookie(fakeCtx('https://cowork.nasven.com/api/v1/cowork/connectors/github/start'), 'st', 'hash', true).includes('Domain=.nasven.com'), 'state cookie parent domain on cowork host');
+assert(!oauthStateCookie(fakeCtx('http://localhost:3000/api/v1/cowork/connectors/github/start'), 'st', 'hash', false).includes('Domain='), 'state cookie host-only on localhost');
+assert(oauthStateCookie(fakeCtx('https://api.nasven.com/x'), 'st', 'hash', true).includes('; Secure'), 'state cookie Secure when production');
+const oauthCbRes = await app.request('https://api.nasven.com/api/v1/cowork/connectors/github/callback?code=testcode&state=teststate');
+const oauthCbBody = await oauthCbRes.text();
+assert(oauthCbRes.status === 400 && oauthCbBody.includes('State verification failed'), 'oauth callback without state cookie fails closed');
 
 // 8. Integrations: routes require login
 for (const [label, path, method] of [
