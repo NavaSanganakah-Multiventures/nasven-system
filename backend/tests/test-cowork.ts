@@ -291,7 +291,7 @@ assert(!oauthStateCookie(fakeCtx('http://localhost:3000/api/v1/cowork/connectors
 assert(oauthStateCookie(fakeCtx('https://api.nasven.com/x'), 'st', 'hash', true).includes('; Secure'), 'state cookie Secure when production');
 const oauthCbRes = await app.request('https://api.nasven.com/api/v1/cowork/connectors/github/callback?code=testcode&state=teststate');
 const oauthCbBody = await oauthCbRes.text();
-assert(oauthCbRes.status === 400 && oauthCbBody.includes('State verification failed'), 'oauth callback without state cookie fails closed', 'got ' + oauthCbRes.status);
+assert(oauthCbRes.status === 400 && oauthCbBody.includes('State verification failed'), 'oauth callback without state cookie fails closed');
 
 // 8. Integrations: routes require login
 for (const [label, path, method] of [
