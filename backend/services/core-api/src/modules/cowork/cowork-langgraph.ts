@@ -17,16 +17,14 @@ import {
 } from './cowork.service';
 import { loadUserSkillsContext } from './cowork-skills.service';
 import { extractUsageFromMessages, recordUsage } from './cowork-usage.service';
+import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
 
 function langgraphUrl(): string {
   return integrations.coworkLanggraphUrl();
 }
 
-export async function lgFetch(
-  path: string,
-  init: RequestInit = {},
-  timeoutMs = 120000
-): Promise<Response> {
+/** Validate LangGraph base URL + production secret, return base URL. */
+export function requireLanggraphBase(): string {
   const base = langgraphUrl();
   if (!base) {
     throw new CoworkError(
@@ -35,8 +33,6 @@ export async function lgFetch(
       'एजेंट सेवा अभी जुड़ी नहीं है (COWORK_LANGGRAPH_URL सेट करें)'
     );
   }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
   const secret = integrations.coworkLanggraphSecret();
   if (!secret && env.NODE_ENV === 'production') {
     throw new CoworkError(
@@ -45,14 +41,30 @@ export async function lgFetch(
       'COWORK_LANGGRAPH_SECRET production में आवश्यक है'
     );
   }
+  return base;
+}
+
+/** Shared service auth headers (plus optional transient provider headers). */
+export function langgraphHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const secret = integrations.coworkLanggraphSecret();
+  return { ...extra, ...(secret ? { 'x-cowork-secret': secret } : {}) };
+}
+
+export async function lgFetch(
+  path: string,
+  init: RequestInit = {},
+  timeoutMs = 120000
+): Promise<Response> {
+  const base = requireLanggraphBase();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(`${base}${path}`, {
       ...init,
       redirect: 'error',
-      headers: {
-        ...((init.headers as Record<string, string> | undefined) ?? {}),
-        ...(secret ? { 'x-cowork-secret': secret } : {}),
-      },
+      headers: langgraphHeaders(
+        (init.headers as Record<string, string> | undefined) ?? {}
+      ),
       signal: controller.signal,
     });
   } catch {
@@ -174,13 +186,14 @@ export async function sendConversationMessage(
   const startedAt = Date.now();
   try {
   const payloadMessages = await withUserSkillsContext(conversation, content);
+  const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id));
   let threadId = conversation.langgraph_thread_id;
   for (let attempt = 0; attempt < 2; attempt++) {
     const assistantId = await ensureAssistant(conversation.graph_id);
     if (!threadId) threadId = await ensureThreadId(conversation);
     const res = await lgFetch(`/threads/${threadId}/runs/wait`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...aiHeaders },
       body: JSON.stringify({
         assistant_id: assistantId,
         input: { messages: payloadMessages },

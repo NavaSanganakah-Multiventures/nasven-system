@@ -12,6 +12,14 @@ import {
 } from '@/lib/api-client';
 import { useAuth } from '@/components/AuthProvider';
 import { AuthLoadingScreen, AuthStalledScreen, BrandMark, GuestLanding } from '@/components/AuthScreens';
+import AiProvidersPanel from '@/components/AiProvidersPanel';
+import {
+  activeAiProvider,
+  AiProviderView,
+  providerChipLabel,
+  providerMeta,
+  providerModelLabel,
+} from '@/lib/ai-providers';
 
 type View = 'home' | 'chat' | 'agents' | 'skills' | 'connectors' | 'schedules' | 'kb' | 'settings';
 
@@ -281,6 +289,9 @@ export default function CoworkPage() {
   const [zohoBusy, setZohoBusy] = useState(false);
   const [usageMe, setUsageMe] = useState<UsageMe | null>(null);
   const [usageAdmin, setUsageAdmin] = useState<UsageAdmin | null>(null);
+  const [aiProviders, setAiProviders] = useState<AiProviderView[]>([]);
+  const [aiProvidersLoading, setAiProvidersLoading] = useState(false);
+  const [aiProvidersError, setAiProvidersError] = useState('');
   const [agents, setAgents] = useState<Agent[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
@@ -327,7 +338,20 @@ export default function CoworkPage() {
     setNotice('');
   }, []);
 
+  const loadAiProviders = useCallback(async () => {
+    setAiProvidersLoading(true);
+    setAiProvidersError('');
+    try {
+      setAiProviders(await coworkCall<AiProviderView[]>('/ai-providers'));
+    } catch (e) {
+      setAiProvidersError(e instanceof Error ? e.message : 'AI प्रदाता सूची लोड नहीं हुई');
+    } finally {
+      setAiProvidersLoading(false);
+    }
+  }, []);
+
   const loadAll = useCallback(async () => {
+    void loadAiProviders();
     try {
       const [st, ag, sk, sc, kb, cv, cn] = await Promise.all([
         coworkCall<CoworkStatus>('/status'),
@@ -354,7 +378,7 @@ export default function CoworkPage() {
     } catch (e) {
       showError(e);
     }
-  }, [showError]);
+  }, [showError, loadAiProviders]);
 
   useEffect(() => {
     if (authSettled && isLoggedIn) {
@@ -881,6 +905,8 @@ export default function CoworkPage() {
   }
 
   const connOk = status?.configured && status?.reachable;
+  const activeAi = activeAiProvider(aiProviders);
+  const aiChipLabel = activeAi ? providerChipLabel(activeAi) : 'डिफ़ॉल्ट AI इंजन';
   const displayName = user?.name?.trim() || 'नास्वेन उपयोगकर्ता';
   const userInitials = displayName
     .split(/\s+/)
@@ -1087,7 +1113,7 @@ export default function CoworkPage() {
                     </option>
                   ))}
                 </select>
-                <span className="cw-modelchip">जेमिनी 3.5 फ़्लैश लाइट</span>
+                <span className="cw-modelchip">{aiChipLabel}</span>
                 <span className="cw-spacer" />
                 <button
                   type="button"
@@ -1257,7 +1283,7 @@ export default function CoworkPage() {
                     }}
                   />
                 </label>
-                <span className="cw-modelchip">जेमिनी 3.5 फ़्लैश लाइट</span>
+                <span className="cw-modelchip">{aiChipLabel}</span>
                 <span className="cw-spacer" />
                 <button
                   type="button"
@@ -1801,7 +1827,11 @@ export default function CoworkPage() {
               </div>
               <div className="cw-kv">
                 <span>मॉडल</span>
-                <strong>जेमिनी 3.5 फ़्लैश लाइट (कुंजी सेवा की .env में)</strong>
+                <strong>
+                  {activeAi
+                    ? `${providerMeta(activeAi.provider).label} — ${providerModelLabel(activeAi)}`
+                    : 'प्रदाता विन्यास से चुनेगा (नीचे AI प्रदाता)'}
+                </strong>
               </div>
               <div className="cw-kv">
                 <span>लैंगग्राफ़ सेवा जुड़ी है?</span>
@@ -1851,6 +1881,13 @@ export default function CoworkPage() {
                 एक ही नास्वेन खाते से सभी उत्पादों में प्रवेश — लॉगआउट करने पर सत्र सभी उत्पादों से हट जाता है।
               </p>
             </div>
+
+            <AiProvidersPanel
+              providers={aiProviders}
+              loading={aiProvidersLoading}
+              error={aiProvidersError}
+              onReload={loadAiProviders}
+            />
 
             <div className="cw-card cw-mt-16">
               <div className="cw-between-center">

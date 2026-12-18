@@ -27,6 +27,14 @@ import {
   zohoBooksConfigured,
   ZOHO_BOOKS_SCOPE,
 } from '../services/core-api/src/modules/cowork/cowork-connectors';
+import {
+  AI_PROVIDERS,
+  AI_PROVIDER_DEFAULTS,
+  AI_PROVIDER_LOCATION_RE,
+  isAiProvider,
+  maskApiKey,
+  providerHeaders,
+} from '../services/core-api/src/modules/cowork/cowork-ai';
 
 let passed = 0;
 let failed = 0;
@@ -192,6 +200,70 @@ const usageMeRes = await app.request('/api/v1/cowork/usage/me');
 assert(usageMeRes.status === 401, 'usage/me requires login', `got ${usageMeRes.status}`);
 const usageAdminRes = await app.request('/api/v1/cowork/usage/admin/overview');
 assert(usageAdminRes.status === 401, 'usage admin overview requires login', `got ${usageAdminRes.status}`);
+
+// 11. AI providers metadata, masking, transient headers + auth-gated routes
+assert(AI_PROVIDERS.length === 6, 'six AI providers supported', `got ${AI_PROVIDERS.length}`);
+assert(isAiProvider('groq') && !isAiProvider('evil'), 'provider allowlist enforced');
+assert(
+  AI_PROVIDER_DEFAULTS.oracle === '' &&
+    Object.entries(AI_PROVIDER_DEFAULTS).every(([k, v]) => k === 'oracle' || v.length > 0),
+  'provider defaults present except oracle model'
+);
+assert(maskApiKey('sk-1234567890') === '••••7890', 'maskApiKey shows last 4 only');
+assert(maskApiKey('short') === '••••', 'maskApiKey hides short keys');
+assert(!maskApiKey('sk-1234567890').includes('123456'), 'maskApiKey never exposes middle');
+assert(
+  AI_PROVIDER_LOCATION_RE.test('us-chicago-1') &&
+    AI_PROVIDER_LOCATION_RE.test('global') &&
+    !AI_PROVIDER_LOCATION_RE.test('BAD!') &&
+    !AI_PROVIDER_LOCATION_RE.test('a b'),
+  'location/region regex accepts safe slugs only'
+);
+assert(Object.keys(providerHeaders(null)).length === 0, 'no headers without config');
+assert(
+  Object.keys(providerHeaders({ provider: 'groq', apiKey: '', model: 'm' })).length === 0,
+  'no headers without API key'
+);
+const ph = providerHeaders({
+  provider: 'vertex',
+  apiKey: 'k-123',
+  model: 'gemini-3.5-flash-lite',
+  project: 'proj-1',
+  location: 'us-central1',
+  region: 'us-chicago-1',
+});
+assert(
+  ph['x-cowork-ai-provider'] === 'vertex' &&
+    ph['x-cowork-ai-key'] === 'k-123' &&
+    ph['x-cowork-ai-model'] === 'gemini-3.5-flash-lite' &&
+    ph['x-cowork-ai-project'] === 'proj-1' &&
+    ph['x-cowork-ai-location'] === 'us-central1' &&
+    ph['x-cowork-ai-region'] === 'us-chicago-1',
+  'provider headers carry transient credentials + fields'
+);
+const phMin = providerHeaders({ provider: 'gemini', apiKey: 'k', model: '' });
+assert(
+  Object.keys(phMin).length === 2 &&
+    !('x-cowork-ai-model' in phMin) &&
+    !('x-cowork-ai-project' in phMin),
+  'provider headers omit empty optional fields'
+);
+const aiListRes = await app.request('/api/v1/cowork/ai-providers');
+assert(aiListRes.status === 401, 'ai providers list requires login', `got ${aiListRes.status}`);
+const aiSaveRes = await app.request('/api/v1/cowork/ai-providers', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ provider: 'groq', apiKey: 'k' }),
+});
+assert(aiSaveRes.status === 401, 'ai providers save requires login', `got ${aiSaveRes.status}`);
+const aiTestRes = await app.request('/api/v1/cowork/ai-providers/test', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ provider: 'groq', apiKey: 'k' }),
+});
+assert(aiTestRes.status === 401, 'ai providers test requires login', `got ${aiTestRes.status}`);
+const aiDelRes = await app.request('/api/v1/cowork/ai-providers/groq', { method: 'DELETE' });
+assert(aiDelRes.status === 401, 'ai providers delete requires login', `got ${aiDelRes.status}`);
 
 console.log(`\nCowork smoke: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

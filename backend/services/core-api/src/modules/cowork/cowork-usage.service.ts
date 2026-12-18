@@ -22,6 +22,9 @@ export const USAGE_EVENT_TYPES = [
   'connector_connected',
   'connector_disconnected',
   'invoice_listed',
+  'ai_provider_saved',
+  'ai_provider_deleted',
+  'ai_provider_tested',
 ] as const;
 
 export type UsageEventType = (typeof USAGE_EVENT_TYPES)[number];
@@ -100,6 +103,9 @@ export interface UsageTotals {
   skillToggles: number;
   connectorsConnected: number;
   invoicesListed: number;
+  aiProvidersSaved: number;
+  aiProvidersDeleted: number;
+  aiProvidersTested: number;
   tokensIn: number;
   tokensOut: number;
 }
@@ -124,6 +130,9 @@ const TOTALS_SELECT = `
     COUNT(*) FILTER (WHERE event_type = 'skill_toggled')::int AS skill_toggles,
     COUNT(*) FILTER (WHERE event_type = 'connector_connected')::int AS connectors_connected,
     COUNT(*) FILTER (WHERE event_type = 'invoice_listed')::int AS invoices_listed,
+    COUNT(*) FILTER (WHERE event_type = 'ai_provider_saved')::int AS ai_providers_saved,
+    COUNT(*) FILTER (WHERE event_type = 'ai_provider_deleted')::int AS ai_providers_deleted,
+    COUNT(*) FILTER (WHERE event_type = 'ai_provider_tested')::int AS ai_providers_tested,
     COALESCE(SUM(tokens_in), 0)::int AS tokens_in,
     COALESCE(SUM(tokens_out), 0)::int AS tokens_out
   FROM cowork_usage_events
@@ -148,6 +157,9 @@ function mapTotals(row: Record<string, unknown> | undefined): UsageTotals {
     skillToggles: n(row?.skill_toggles),
     connectorsConnected: n(row?.connectors_connected),
     invoicesListed: n(row?.invoices_listed),
+    aiProvidersSaved: n(row?.ai_providers_saved),
+    aiProvidersDeleted: n(row?.ai_providers_deleted),
+    aiProvidersTested: n(row?.ai_providers_tested),
     tokensIn: n(row?.tokens_in),
     tokensOut: n(row?.tokens_out),
   };

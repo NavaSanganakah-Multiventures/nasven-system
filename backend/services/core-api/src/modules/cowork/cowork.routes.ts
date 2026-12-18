@@ -13,6 +13,7 @@ import { CoworkWorkController } from './cowork-work.controller';
 import { CoworkConversationsController } from './cowork-conversations.controller';
 import { CoworkConnectorsController } from './cowork-connectors.controller';
 import { CoworkUsageController } from './cowork-usage.controller';
+import { CoworkAiProvidersController } from './cowork-ai-providers.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 
 export const coworkRouter = new Hono();
@@ -23,6 +24,12 @@ coworkRouter.get('/status', CoworkController.getStatus);
 coworkRouter.get('/me', CoworkController.getMe);
 coworkRouter.get('/usage/me', CoworkUsageController.getMyUsage);
 coworkRouter.get('/usage/admin/overview', CoworkUsageController.getAdminOverview);
+
+/* AI providers (per-user encrypted keys) */
+coworkRouter.get('/ai-providers', CoworkAiProvidersController.listProviders);
+coworkRouter.post('/ai-providers', CoworkAiProvidersController.saveProvider);
+coworkRouter.post('/ai-providers/test', CoworkAiProvidersController.testProvider);
+coworkRouter.delete('/ai-providers/:provider', CoworkAiProvidersController.deleteProvider);
 
 /* Agents */
 coworkRouter.get('/agents', CoworkController.listAgents);
