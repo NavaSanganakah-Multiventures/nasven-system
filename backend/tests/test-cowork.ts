@@ -22,6 +22,7 @@ import {
 } from '../services/core-api/src/modules/cowork/cowork-cron';
 import { formatUserSkillsContext } from '../services/core-api/src/modules/cowork/cowork-skills.service';
 import { oauthStateCookie } from '../services/core-api/src/modules/cowork/cowork-http';
+import { formatKnowledgeContext } from '../services/core-api/src/modules/cowork/cowork-langgraph';
 import { extractUsageFromMessages } from '../services/core-api/src/modules/cowork/cowork-usage.service';
 import { integrations } from '../services/core-api/src/core/config/env.integrations';
 import {
@@ -35,7 +36,9 @@ import {
   isAiProvider,
   maskApiKey,
   providerHeaders,
+  selectProviderRow,
 } from '../services/core-api/src/modules/cowork/cowork-ai';
+import type { AiProviderRow } from '../services/core-api/src/modules/cowork/cowork-ai';
 import { safeIntegrationUrl } from '../services/core-api/src/modules/cowork/cowork-integration-secrets';
 import {
   assertPublicHttpsUrl,
@@ -292,6 +295,37 @@ assert(oauthStateCookie(fakeCtx('https://api.nasven.com/x'), 'st', 'hash', true)
 const oauthCbRes = await app.request('https://api.nasven.com/api/v1/cowork/connectors/github/callback?code=testcode&state=teststate');
 const oauthCbBody = await oauthCbRes.text();
 assert(oauthCbRes.status === 400 && oauthCbBody.includes('State verification failed'), 'oauth callback without state cookie fails closed');
+
+// 7c. Provider selection (per-message model override) + KB context formatting
+function provRow(provider: string, isDefault: boolean, enabled = true): AiProviderRow {
+  return {
+    id: provider + '-id',
+    user_id: 'u1',
+    provider,
+    api_key_encrypted: 'enc',
+    model: provider + '-model',
+    project: null,
+    location: null,
+    region: null,
+    enabled,
+    is_default: isDefault,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  };
+}
+const provRows = [provRow('groq', false), provRow('gemini', true), provRow('sarvam', false, false)];
+assert(selectProviderRow(provRows, 'groq')?.provider === 'groq', 'provider override picks matching enabled row');
+assert(selectProviderRow(provRows, 'sarvam')?.provider === 'gemini', 'disabled override falls back to default');
+assert(selectProviderRow(provRows, 'bogus')?.provider === 'gemini', 'invalid override falls back to default');
+assert(selectProviderRow(provRows)?.provider === 'gemini', 'no override uses default row');
+assert(selectProviderRow([], 'groq') === null, 'no rows yields null provider');
+const kbCtx = formatKnowledgeContext([
+  { id: 'kb1', user_id: 'u1', name: 'GitHub Docs', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    documents: [{ id: 'd1', kb_id: 'kb1', user_id: 'u1', title: 'README', body: 'x'.repeat(5000), source: 'connector', source_ref: 'github:repo', created_at: '2026-01-01T00:00:00Z' }] } as never,
+]);
+assert(kbCtx.includes('GitHub Docs') && kbCtx.includes('README'), 'kb context includes kb name and doc title');
+assert(!kbCtx.includes('x'.repeat(5000)), 'kb context caps per-document body');
+assert(formatKnowledgeContext([]) === '', 'kb context empty when no knowledge bases');
 
 // 8. Integrations: routes require login
 for (const [label, path, method] of [

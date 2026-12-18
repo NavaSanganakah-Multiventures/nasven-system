@@ -102,8 +102,10 @@ export function providerHeaders(
 export function selectProviderRow(
   rows: AiProviderRow[],
   override?: string | null
-): AiProviderRow | null {
-  const usable = rows.filter((r) => r.enabled && isAiProvider(r.provider));
+): (AiProviderRow & { provider: AiProvider }) | null {
+  const usable = rows.filter(
+    (r): r is AiProviderRow & { provider: AiProvider } => r.enabled && isAiProvider(r.provider)
+  );
   if (!usable.length) return null;
   if (override && isAiProvider(override)) {
     const hit = usable.find((r) => r.provider === override);
