@@ -25,6 +25,8 @@ export const USAGE_EVENT_TYPES = [
   'ai_provider_saved',
   'ai_provider_deleted',
   'ai_provider_tested',
+  'integration_tested',
+  'document_attached',
 ] as const;
 
 export type UsageEventType = (typeof USAGE_EVENT_TYPES)[number];

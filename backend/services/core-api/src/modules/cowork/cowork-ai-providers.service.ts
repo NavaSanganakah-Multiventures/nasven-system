@@ -45,7 +45,7 @@ async function q<T>(text: string, params: unknown[] = []): Promise<T[]> {
 function toView(row: AiProviderRow): AiProviderView {
   let apiKeyMasked = '••••';
   try {
-    apiKeyMasked = maskApiKey(CryptoEngine.decryptAes256Gcm(row.api_key_encrypted));
+    apiKeyMasked = maskApiKey(CryptoEngine.decryptAiKey(row.api_key_encrypted));
   } catch {
     /* unreadable ciphertext still yields a masked placeholder */
   }
@@ -102,7 +102,7 @@ export async function upsertProvider(
         )
       ).rows[0] as { c: number } | undefined;
       const encrypted = apiKey
-        ? CryptoEngine.encryptAes256Gcm(apiKey)
+        ? CryptoEngine.encryptAiKey(apiKey)
         : existing!.api_key_encrypted;
       const enabled = input.enabled ?? existing?.enabled ?? true;
       const isDefault = input.isDefault ?? existing?.is_default ?? (count?.c ?? 0) === 0;
@@ -199,7 +199,7 @@ export async function testProvider(
       savedModel = existing.model;
       if (!apiKey) {
         try {
-          apiKey = CryptoEngine.decryptAes256Gcm(existing.api_key_encrypted);
+          apiKey = CryptoEngine.decryptAiKey(existing.api_key_encrypted);
         } catch {
           throw new CoworkError(
             400,

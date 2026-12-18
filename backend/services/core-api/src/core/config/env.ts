@@ -42,11 +42,7 @@ function isCloudflareWorkers(): boolean {
   return typeof nav?.userAgent === 'string' && nav.userAgent === 'Cloudflare-Workers';
 }
 
-function resolveSecret(
-  name: string,
-  devFallback: string,
-  minLength = 16
-): string {
+function resolveSecret(name: string, devFallback: string, minLength = 16): string {
   const value = process.env[name];
   if (value && value.trim().length >= minLength) {
     return value.trim();
@@ -106,10 +102,7 @@ export const env = {
 
   // Enterprise Database Migration Secret (Protects /api/v1/system/migrations/*)
   get MIGRATION_ADMIN_SECRET(): string {
-    return resolveSecret(
-      'MIGRATION_ADMIN_SECRET',
-      'dev-only-migration-secret-change-me'
-    );
+    return resolveSecret('MIGRATION_ADMIN_SECRET', 'dev-only-migration-secret-change-me');
   },
 
   // Razorpay & Zoho Payments (India) — empty by default until credentials are supplied.
@@ -137,6 +130,10 @@ export const env = {
   },
   get JWT_REFRESH_SECRET(): string {
     return resolveSecret('JWT_REFRESH_SECRET', 'dev-only-jwt-refresh-secret-change-me');
+  },
+  // AI प्रदाता कुंजी एन्क्रिप्शन (JWT_ACCESS_SECRET से स्वतंत्र)
+  get AI_KEY_ENCRYPTION_SECRET(): string {
+    return resolveSecret('AI_KEY_ENCRYPTION_SECRET', 'dev-only-ai-key-encryption-secret-change-me');
   },
   JWT_ACCESS_EXPIRES_IN: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
   JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || '90d',

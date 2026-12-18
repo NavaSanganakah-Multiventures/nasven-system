@@ -13,6 +13,7 @@ import {
 import { useAuth } from '@/components/AuthProvider';
 import { AuthLoadingScreen, AuthStalledScreen, BrandMark, GuestLanding } from '@/components/AuthScreens';
 import AiProvidersPanel from '@/components/AiProvidersPanel';
+import IntegrationsPanel from '@/components/IntegrationsPanel';
 import {
   activeAiProvider,
   AiProviderView,
@@ -20,6 +21,13 @@ import {
   providerMeta,
   providerModelLabel,
 } from '@/lib/ai-providers';
+import {
+  DOC_SOURCE_OPTIONS,
+  DocSource,
+  docSourceLabel,
+  docSourceTone,
+  IntegrationsData,
+} from '@/lib/integrations';
 
 type View = 'home' | 'chat' | 'agents' | 'skills' | 'connectors' | 'schedules' | 'kb' | 'settings';
 
@@ -52,6 +60,8 @@ interface KbDoc {
   id: string;
   title: string;
   body: string;
+  source?: string;
+  source_ref?: string | null;
 }
 interface Kb {
   id: string;
@@ -328,6 +338,18 @@ export default function CoworkPage() {
   const [kbSelectId, setKbSelectId] = useState('');
   const [docTitle, setDocTitle] = useState('');
   const [docBody, setDocBody] = useState('');
+  const [docSource, setDocSource] = useState<DocSource>('manual');
+  const [attachUrl, setAttachUrl] = useState('');
+  const [attachIntegrationId, setAttachIntegrationId] = useState('');
+  const [attachToolName, setAttachToolName] = useState('');
+  const [attachArgs, setAttachArgs] = useState('');
+  const [zohoInvoiceId, setZohoInvoiceId] = useState('');
+  const [integrations, setIntegrations] = useState<IntegrationsData>({
+    mcpServers: [],
+    customApis: [],
+  });
+  const [integrationsLoading, setIntegrationsLoading] = useState(false);
+  const [integrationsError, setIntegrationsError] = useState('');
 
   const showNotice = useCallback((msg: string) => {
     setNotice(msg);
@@ -351,8 +373,24 @@ export default function CoworkPage() {
     }
   }, []);
 
+  const loadIntegrations = useCallback(async () => {
+    setIntegrationsLoading(true);
+    setIntegrationsError('');
+    try {
+      const data = await coworkCall<IntegrationsData>('/integrations');
+      setIntegrations(data);
+    } catch (e) {
+      setIntegrationsError(
+        e instanceof Error ? e.message : 'MCP/कस्टम API सूची लोड नहीं हुई'
+      );
+    } finally {
+      setIntegrationsLoading(false);
+    }
+  }, []);
+
   const loadAll = useCallback(async () => {
     void loadAiProviders();
+    void loadIntegrations();
     setConversationsLoading(true);
     try {
       const [st, ag, sk, sc, kb, cv, cn] = await Promise.all([
@@ -382,7 +420,7 @@ export default function CoworkPage() {
     } finally {
       setConversationsLoading(false);
     }
-  }, [showError, loadAiProviders]);
+  }, [showError, loadAiProviders, loadIntegrations]);
 
   useEffect(() => {
     if (authSettled && isLoggedIn) {
@@ -812,6 +850,96 @@ export default function CoworkPage() {
       setDocTitle('');
       setDocBody('');
       showNotice('दस्तावेज़ जुड़ गया');
+    } catch (e) {
+      showError(e);
+    } finally {
+      setMutating(false);
+    }
+  }
+
+  async function handleAttachDoc() {
+    const kbId = kbSelectId || kbs[0]?.id;
+    if (!kbId) {
+      showError(new Error('पहले ज्ञान आधार बनाइए'));
+      return;
+    }
+    if (docSource === 'manual') return;
+    let payload: Record<string, unknown>;
+    if (docSource === 'url') {
+      const url = attachUrl.trim();
+      if (!url) {
+        showError(new Error('दस्तावेज़ का URL लिखना है'));
+        return;
+      }
+      if (!url.startsWith('https://')) {
+        showError(new Error('दस्तावेज़ URL केवल HTTPS होना चाहिए'));
+        return;
+      }
+      payload = { source: 'url', url };
+    } else if (docSource === 'custom_api') {
+      if (!attachIntegrationId) {
+        showError(new Error('कस्टम API चुनिए'));
+        return;
+      }
+      payload = { source: 'custom_api', integrationId: attachIntegrationId };
+    } else if (docSource === 'mcp') {
+      if (!attachIntegrationId) {
+        showError(new Error('MCP सर्वर चुनिए'));
+        return;
+      }
+      if (!attachToolName.trim()) {
+        showError(new Error('MCP टूल का नाम लिखना है'));
+        return;
+      }
+      let args: Record<string, unknown> = {};
+      if (attachArgs.trim()) {
+        try {
+          const parsed = JSON.parse(attachArgs) as unknown;
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            showError(new Error('टूल तर्क JSON ऑब्जेक्ट होना चाहिए'));
+            return;
+          }
+          args = parsed as Record<string, unknown>;
+        } catch {
+          showError(new Error('टूल तर्क का JSON अमान्य है'));
+          return;
+        }
+      }
+      payload = {
+        source: 'mcp',
+        integrationId: attachIntegrationId,
+        toolName: attachToolName.trim(),
+        args,
+      };
+    } else {
+      if (!zohoOrg.trim() || !zohoInvoiceId.trim()) {
+        showError(new Error('संगठन आईडी और इनवॉइस आईडी दोनों चाहिए'));
+        return;
+      }
+      payload = {
+        source: 'zoho',
+        organizationId: zohoOrg.trim(),
+        invoiceId: zohoInvoiceId.trim(),
+      };
+    }
+    if (mutating) return;
+    setMutating(true);
+    try {
+      const added = await coworkCall<KbDoc[]>(`/knowledge-bases/${kbId}/documents/attach`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      setKbs((prev) =>
+        prev.map((k) =>
+          k.id === kbId ? { ...k, documents: [...added, ...k.documents] } : k
+        )
+      );
+      if (docSource === 'url') setAttachUrl('');
+      if (docSource === 'mcp') setAttachArgs('');
+      if (docSource === 'zoho') setZohoInvoiceId('');
+      showNotice(
+        added.length === 1 ? 'दस्तावेज़ जुड़ गया' : `${added.length} दस्तावेज़ जुड़ गए`
+      );
     } catch (e) {
       showError(e);
     } finally {
@@ -1608,6 +1736,12 @@ export default function CoworkPage() {
                 </div>
               ))}
             </div>
+            <IntegrationsPanel
+              data={integrations}
+              loading={integrationsLoading}
+              error={integrationsError}
+              onReload={loadIntegrations}
+            />
           </div>
         )}
 
@@ -1736,9 +1870,11 @@ export default function CoworkPage() {
                 </div>
                 <hr className="cw-sep" />
                 <h3>दस्तावेज़ जोड़िए</h3>
-                <label>
+                <label className="cw-field" htmlFor="doc-kb-select">
                   किस ज्ञान आधार में?
                   <select
+                    id="doc-kb-select"
+                    className="cw-select"
                     value={kbSelectId || kbs[0]?.id || ''}
                     onChange={(e) => setKbSelectId(e.target.value)}
                   >
@@ -1750,29 +1886,226 @@ export default function CoworkPage() {
                     ))}
                   </select>
                 </label>
-                <label>
-                  दस्तावेज़ का शीर्षक
-                  <input
-                    type="text"
-                    placeholder="जैसे अवकाश नीति 2026"
-                    value={docTitle}
-                    onChange={(e) => setDocTitle(e.target.value)}
-                  />
+                <label className="cw-field" htmlFor="doc-source-select">
+                  स्रोत
+                  <select
+                    id="doc-source-select"
+                    className="cw-select"
+                    value={docSource}
+                    onChange={(e) => setDocSource(e.target.value as DocSource)}
+                  >
+                    {DOC_SOURCE_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
                 </label>
-                <label>
-                  सामग्री
-                  <textarea
-                    rows={4}
-                    placeholder="यहाँ दस्तावेज़ का पाठ दीजिए…"
-                    value={docBody}
-                    onChange={(e) => setDocBody(e.target.value)}
-                  />
-                </label>
-                <div className="cw-formactions">
-                  <button type="button" className="cw-accent" disabled={mutating} onClick={() => void handleAddDoc()}>
-                    दस्तावेज़ जोड़िए
-                  </button>
-                </div>
+
+                {docSource === 'manual' ? (
+                  <>
+                    <label className="cw-field" htmlFor="doc-title-input">
+                      दस्तावेज़ का शीर्षक
+                      <input
+                        id="doc-title-input"
+                        type="text"
+                        className="cw-input"
+                        placeholder="जैसे अवकाश नीति 2026"
+                        value={docTitle}
+                        onChange={(e) => setDocTitle(e.target.value)}
+                      />
+                    </label>
+                    <label className="cw-field" htmlFor="doc-body-input">
+                      सामग्री
+                      <textarea
+                        id="doc-body-input"
+                        className="cw-input"
+                        rows={4}
+                        placeholder="यहाँ दस्तावेज़ का पाठ दीजिए…"
+                        value={docBody}
+                        onChange={(e) => setDocBody(e.target.value)}
+                      />
+                    </label>
+                    <div className="cw-formactions">
+                      <button
+                        type="button"
+                        className="cw-accent"
+                        disabled={mutating}
+                        onClick={() => void handleAddDoc()}
+                      >
+                        दस्तावेज़ जोड़िए
+                      </button>
+                    </div>
+                  </>
+                ) : null}
+
+                {docSource === 'url' ? (
+                  <>
+                    <label className="cw-field" htmlFor="doc-attach-url">
+                      दस्तावेज़ URL (HTTPS)
+                      <input
+                        id="doc-attach-url"
+                        type="url"
+                        className="cw-input"
+                        placeholder="https://docs.example.com/guide.md"
+                        value={attachUrl}
+                        aria-describedby="doc-attach-url-note"
+                        onChange={(e) => setAttachUrl(e.target.value)}
+                      />
+                      <span id="doc-attach-url-note" className="cw-fieldnote">
+                        पाठ/JSON दस्तावेज़ सीधे ज्ञान आधार में जुड़ जाएगा (अधिकतम 1MB)।
+                      </span>
+                    </label>
+                    <div className="cw-formactions">
+                      <button
+                        type="button"
+                        className="cw-accent"
+                        disabled={mutating}
+                        onClick={() => void handleAttachDoc()}
+                      >
+                        URL से जोड़िए
+                      </button>
+                    </div>
+                  </>
+                ) : null}
+
+                {docSource === 'custom_api' ? (
+                  <>
+                    {integrations.customApis.length === 0 ? (
+                      <p className="cw-formnote">
+                        पहले &ldquo;बाह्य संयोजन&rdquo; में कोई कस्टम API जोड़िए।
+                      </p>
+                    ) : (
+                      <label className="cw-field" htmlFor="doc-attach-api">
+                        कस्टम API
+                        <select
+                          id="doc-attach-api"
+                          className="cw-select"
+                          value={attachIntegrationId}
+                          onChange={(e) => setAttachIntegrationId(e.target.value)}
+                        >
+                          <option value="">चुनिए…</option>
+                          {integrations.customApis.map((api) => (
+                            <option key={api.id} value={api.id}>
+                              {api.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    <div className="cw-formactions">
+                      <button
+                        type="button"
+                        className="cw-accent"
+                        disabled={mutating || integrations.customApis.length === 0}
+                        onClick={() => void handleAttachDoc()}
+                      >
+                        API से जोड़िए
+                      </button>
+                    </div>
+                  </>
+                ) : null}
+
+                {docSource === 'mcp' ? (
+                  <>
+                    {integrations.mcpServers.length === 0 ? (
+                      <p className="cw-formnote">
+                        पहले &ldquo;बाह्य संयोजन&rdquo; में कोई MCP सर्वर जोड़िए।
+                      </p>
+                    ) : (
+                      <label className="cw-field" htmlFor="doc-attach-mcp">
+                        MCP सर्वर
+                        <select
+                          id="doc-attach-mcp"
+                          className="cw-select"
+                          value={attachIntegrationId}
+                          onChange={(e) => setAttachIntegrationId(e.target.value)}
+                        >
+                          <option value="">चुनिए…</option>
+                          {integrations.mcpServers.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    <label className="cw-field" htmlFor="doc-attach-tool">
+                      टूल का नाम
+                      <input
+                        id="doc-attach-tool"
+                        type="text"
+                        className="cw-input"
+                        placeholder="जैसे fetch_document"
+                        value={attachToolName}
+                        onChange={(e) => setAttachToolName(e.target.value)}
+                      />
+                    </label>
+                    <label className="cw-field" htmlFor="doc-attach-args">
+                      टूल तर्क (JSON, वैकल्पिक)
+                      <textarea
+                        id="doc-attach-args"
+                        className="cw-input"
+                        rows={2}
+                        placeholder='{"id": "123"}'
+                        value={attachArgs}
+                        onChange={(e) => setAttachArgs(e.target.value)}
+                      />
+                    </label>
+                    <div className="cw-formactions">
+                      <button
+                        type="button"
+                        className="cw-accent"
+                        disabled={mutating || integrations.mcpServers.length === 0}
+                        onClick={() => void handleAttachDoc()}
+                      >
+                        MCP टूल से जोड़िए
+                      </button>
+                    </div>
+                  </>
+                ) : null}
+
+                {docSource === 'zoho' ? (
+                  <>
+                    {!zohoConn?.connected ? (
+                      <p className="cw-formnote">
+                        पहले &ldquo;बाह्य संयोजन&rdquo; में ज़ोहो बुक्स कनेक्ट कीजिए।
+                      </p>
+                    ) : null}
+                    <label className="cw-field" htmlFor="doc-attach-invoice">
+                      इनवॉइस आईडी
+                      <input
+                        id="doc-attach-invoice"
+                        type="text"
+                        className="cw-input"
+                        placeholder="ज़ोहो इनवॉइस आईडी"
+                        value={zohoInvoiceId}
+                        onChange={(e) => setZohoInvoiceId(e.target.value)}
+                      />
+                    </label>
+                    <label className="cw-field" htmlFor="doc-attach-org">
+                      संगठन आईडी (organization_id)
+                      <input
+                        id="doc-attach-org"
+                        type="text"
+                        className="cw-input"
+                        placeholder="जैसे 123456789"
+                        value={zohoOrg}
+                        onChange={(e) => setZohoOrg(e.target.value)}
+                      />
+                    </label>
+                    <div className="cw-formactions">
+                      <button
+                        type="button"
+                        className="cw-accent"
+                        disabled={mutating || !zohoConn?.connected}
+                        onClick={() => void handleAttachDoc()}
+                      >
+                        इनवॉइस जोड़िए
+                      </button>
+                    </div>
+                  </>
+                ) : null}
               </div>
 
               {kbs.length === 0 ? (
@@ -1797,7 +2130,14 @@ export default function CoworkPage() {
                       {k.documents.map((d) => (
                         <div key={d.id} className="cw-doc">
                           <div className="cw-between-center">
-                            <span className="cw-doctitle">{d.title}</span>
+                            <span className="cw-docmeta">
+                              <span className="cw-doctitle">{d.title}</span>
+                              <span
+                                className={`cw-chip${docSourceTone(d.source) === 'ok' ? ' cw-chip-ok' : ''}`}
+                              >
+                                {docSourceLabel(d.source)}
+                              </span>
+                            </span>
                             <button
                               type="button"
                               className="cw-ghost cw-ghost-danger"
@@ -1806,6 +2146,9 @@ export default function CoworkPage() {
                               हटाइए
                             </button>
                           </div>
+                          {d.source_ref ? (
+                            <div className="cw-docref">{d.source_ref}</div>
+                          ) : null}
                           <div className="cw-docbody">{d.body}</div>
                         </div>
                       ))}

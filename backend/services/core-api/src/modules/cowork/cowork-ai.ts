@@ -112,7 +112,7 @@ export async function resolveUserAiProvider(
     );
     const row = result.rows[0];
     if (!row || !isAiProvider(row.provider)) return null;
-    const apiKey = CryptoEngine.decryptAes256Gcm(row.api_key_encrypted);
+    const apiKey = CryptoEngine.decryptAiKey(row.api_key_encrypted);
     if (!apiKey) return null;
     return {
       provider: row.provider,

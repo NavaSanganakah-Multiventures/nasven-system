@@ -35,6 +35,12 @@ import {
   maskApiKey,
   providerHeaders,
 } from '../services/core-api/src/modules/cowork/cowork-ai';
+import { safeIntegrationUrl } from '../services/core-api/src/modules/cowork/cowork-integration-secrets';
+import {
+  assertPublicHttpsUrl,
+  documentsFromJson,
+  resolvePath,
+} from '../services/core-api/src/modules/cowork/cowork-document-import';
 
 let passed = 0;
 let failed = 0;
@@ -264,6 +270,49 @@ const aiTestRes = await app.request('/api/v1/cowork/ai-providers/test', {
 assert(aiTestRes.status === 401, 'ai providers test requires login', `got ${aiTestRes.status}`);
 const aiDelRes = await app.request('/api/v1/cowork/ai-providers/groq', { method: 'DELETE' });
 assert(aiDelRes.status === 401, 'ai providers delete requires login', `got ${aiDelRes.status}`);
+
+// 8. Integrations: routes require login
+for (const [label, path, method] of [
+  ['integrations list', '/api/v1/cowork/integrations', 'GET'],
+  ['mcp save', '/api/v1/cowork/integrations/mcp', 'POST'],
+  ['custom api save', '/api/v1/cowork/integrations/apis', 'POST'],
+  ['document attach', '/api/v1/cowork/knowledge-bases/00000000-0000-0000-0000-000000000000/documents/attach', 'POST'],
+] as const) {
+  const res = await app.request(path, { method, headers: { 'Content-Type': 'application/json' }, body: method === 'POST' ? '{}' : undefined });
+  assert(res.status === 401, `${label} requires login`, `got ${res.status}`);
+}
+
+// 9. Integration URL validation
+assert(safeIntegrationUrl('https://mcp.example.com/rpc') === 'https://mcp.example.com/rpc', 'https integration url ok');
+assert(safeIntegrationUrl('http://localhost:8080/mcp') === 'http://localhost:8080/mcp', 'loopback http url ok');
+let threw = false;
+try { safeIntegrationUrl('http://mcp.example.com/rpc'); } catch { threw = true; }
+assert(threw, 'non-loopback http url rejected');
+threw = false;
+try { safeIntegrationUrl('https://user:pass@example.com'); } catch { threw = true; }
+assert(threw, 'credentials in url rejected');
+
+// 10. SSRF guard for document URLs
+assert(assertPublicHttpsUrl('https://docs.example.com/guide.txt').hostname === 'docs.example.com', 'public https doc url allowed');
+for (const bad of ['http://docs.example.com/a', 'https://127.0.0.1/a', 'https://192.168.1.5/a', 'https://localhost/a', 'https://10.0.0.2/a']) {
+  threw = false;
+  try { assertPublicHttpsUrl(bad); } catch { threw = true; }
+  assert(threw, `private/insecure doc url rejected: ${bad}`);
+}
+
+// 11. Custom API document extraction
+assert(resolvePath({ data: { documents: [{ title: 'x' }] } }, 'data.documents') instanceof Array, 'resolvePath nested');
+assert(resolvePath({ items: [] }, 'missing') === undefined, 'resolvePath missing -> undefined');
+const extracted = documentsFromJson(
+  { documents: [{ title: 'नीति', content: 'सामग्री' }, { name: 'Only body', text: 'नमूना' }, { title: 'skip' }] },
+  'documents',
+  'test-ref'
+);
+assert(extracted.length === 2 && extracted[0].title === 'नीति' && extracted[0].body === 'सामग्री', 'documentsFromJson maps title/content');
+assert(extracted[1].title === 'Only body', 'documentsFromJson accepts name/text');
+threw = false;
+try { documentsFromJson({ documents: [{ title: 'empty' }] }, 'documents', 'r'); } catch { threw = true; }
+assert(threw, 'documentsFromJson rejects body-less items');
 
 console.log(`\nCowork smoke: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
