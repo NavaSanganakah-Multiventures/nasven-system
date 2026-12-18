@@ -148,6 +148,7 @@ async function coworkCall<T>(path: string, init: RequestInit = {}, timeoutMs = 3
     `${getCoreApiBaseUrl()}/cowork${path}`,
     {
       ...init,
+      credentials: init.credentials ?? 'include',
       headers: {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),

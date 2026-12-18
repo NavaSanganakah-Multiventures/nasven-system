@@ -77,3 +77,29 @@ export function stringArray(body: Body, key: string): string[] {
   }
   return value as string[];
 }
+
+/**
+ * OAuth state cookie for connector start/callback flows.
+ * Start is called from the cowork frontend host (cowork.nasven.com, via the
+ * /api/v1 rewrite proxy) while the OAuth callback lands on the API host
+ * (api.nasven.com). A host-only cookie set on one sibling subdomain is
+ * never sent to the other, so the cookie must carry the registrable parent
+ * domain (Domain=.nasven.com) in production. Localhost/dev stays host-only.
+ */
+function stateCookieDomain(c: Context): string {
+  let hostname = '';
+  try {
+    hostname = new URL(c.req.url).hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+  if (!hostname || hostname === 'localhost' || hostname.includes(':')) return '';
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname)) return '';
+  const labels = hostname.split('.').filter(Boolean);
+  if (labels.length < 2) return '';
+  return `; Domain=.${labels.slice(-2).join('.')}`;
+}
+
+export function oauthStateCookie(c: Context, name: string, hashedState: string, secure: boolean): string {
+  return `${name}=${hashedState}; HttpOnly; Path=/api/v1/cowork/connectors; Max-Age=600; SameSite=Lax${stateCookieDomain(c)}${secure ? '; Secure' : ''}`;
+}
