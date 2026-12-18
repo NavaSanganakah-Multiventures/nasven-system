@@ -14,7 +14,9 @@ import {
   importFromCustomApi,
   importFromMcpTool,
 } from './cowork-document-import';
-import { getZohoInvoiceDocument } from './cowork-zoho';
+import { getZohoBooksModuleDocument } from './cowork-zoho-reads';
+import { isZohoBooksModule } from './cowork-zoho-modules';
+import type { ZohoBooksModule } from './cowork-zoho-modules';
 import * as connectorDocs from './cowork-more-connector-docs';
 import { recordUsage } from './cowork-usage.service';
 import { CoworkError } from './cowork.types';
@@ -202,10 +204,18 @@ export class CoworkIntegrationsController {
           }
         })()).map((d) => ({ ...d, source: 'connector' as const }));
       } else if (source === 'zoho') {
-        const doc = await getZohoInvoiceDocument(
+        const orgId = requiredString(b, 'organizationId', 40);
+        const moduleRaw = optionalString(b, 'module', 32) ?? 'invoices';
+        if (!isZohoBooksModule(moduleRaw)) {
+          throw new CoworkError(400, 'INVALID_INPUT', 'Zoho Books module अमान्य है');
+        }
+        const recordId =
+          optionalString(b, 'invoiceId', 64) ?? optionalString(b, 'recordId', 64) ?? undefined;
+        const doc = await getZohoBooksModuleDocument(
           uid,
-          requiredString(b, 'organizationId', 40),
-          requiredString(b, 'invoiceId', 64)
+          orgId,
+          moduleRaw as ZohoBooksModule,
+          recordId
         );
         docs = [{ ...doc, source: 'zoho' as const }];
       } else {

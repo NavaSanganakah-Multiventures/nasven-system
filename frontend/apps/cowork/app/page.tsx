@@ -354,6 +354,21 @@ export default function CoworkPage() {
   const [attachToolName, setAttachToolName] = useState('');
   const [attachArgs, setAttachArgs] = useState('');
   const [zohoInvoiceId, setZohoInvoiceId] = useState('');
+  const [zohoModule, setZohoModule] = useState('invoices');
+  const zohoModuleOptions: Array<{ value: string; label: string }> = [
+    { value: 'invoices', label: 'इनवॉयस' },
+    { value: 'contacts', label: 'संपर्क (ग्राहक/विक्रेता)' },
+    { value: 'items', label: 'मदें (items)' },
+    { value: 'estimates', label: 'अनुमान (estimates)' },
+    { value: 'expenses', label: 'खर्च' },
+    { value: 'bills', label: 'बिल (vendor bills)' },
+    { value: 'customerpayments', label: 'ग्राहक भुगतान' },
+    { value: 'salesorders', label: 'बिक्री आदेश' },
+    { value: 'purchaseorders', label: 'खरीद आदेश' },
+    { value: 'bankaccounts', label: 'बैंक खाते' },
+  ];
+  const zohoModuleLabel =
+    zohoModuleOptions.find((o) => o.value === zohoModule)?.label ?? 'इनवॉयस';
   const [integrations, setIntegrations] = useState<IntegrationsData>({
     mcpServers: [],
     customApis: [],
@@ -1068,14 +1083,16 @@ export default function CoworkPage() {
         max: 20,
       };
     } else {
-      if (!zohoOrg.trim() || !zohoInvoiceId.trim()) {
-        showError(new Error('संगठन आईडी और इनवॉइस आईडी दोनों चाहिए'));
+      if (!zohoOrg.trim()) {
+        showError(new Error('संगठन आईडी चाहिए'));
         return;
       }
       payload = {
         source: 'zoho',
         organizationId: zohoOrg.trim(),
-        invoiceId: zohoInvoiceId.trim(),
+        module: zohoModule,
+        // Empty record id (or module without id) attaches a latest-records snapshot.
+        invoiceId: zohoInvoiceId.trim() || undefined,
       };
     }
     if (mutating) return;
@@ -1092,7 +1109,10 @@ export default function CoworkPage() {
       );
       if (docSource === 'url') setAttachUrl('');
       if (docSource === 'mcp') setAttachArgs('');
-      if (docSource === 'zoho') setZohoInvoiceId('');
+      if (docSource === 'zoho') {
+        setZohoInvoiceId('');
+        setZohoModule('invoices');
+      }
       showNotice(
         added.length === 1 ? 'दस्तावेज़ जुड़ गया' : `${added.length} दस्तावेज़ जुड़ गए`
       );
@@ -1910,7 +1930,9 @@ export default function CoworkPage() {
               </div>
               <div className="cw-cardtitle">ज़ोहो बुक्स</div>
               <p className="cw-carddesc">
-                सहायक इनवॉयस और हिसाब पढ़ सकेगा। कनेक्शन कोर-एपीआई के ज़रिए होगा — कोई अलग लॉगिन नहीं।
+                सहायक सभी Books modules पढ़ सकेगा — इनवॉयस, संपर्क, मदें, अनुमान, खर्च, बिल, बिक्री/खरीद आदेश, ग्राहक भुगतान और
+                बैंक खाते। कनेक्शन कोर-एपीआई के ज़रिए होगा — कोई अलग लॉगिन नहीं। Books MCP के लिए &ldquo;तैयार MCP presets&rdquo; में Zoho
+                Books MCP (IN, direct) उपलब्ध है।
               </p>
               {!zohoConn?.configured ? (
                 <p className="cw-formnote">
@@ -1935,6 +1957,10 @@ export default function CoworkPage() {
                       onChange={(e) => setZohoOrg(e.target.value)}
                     />
                   </label>
+                  <p className="cw-formnote">
+                    सभी modules के scopes अब खुले हैं। यदि यह कनेक्शन पुराना है (सिर्फ़ इनवॉयस अनुमति वाला) और संपर्क/मदें आदि न
+                    दिखें, तो &ldquo;कनेक्शन हटाइए&rdquo; करके फिर कनेक्ट करें — Zoho नई अनुमति माँगेगा।
+                  </p>
                   <div className="cw-actions">
                     <button type="button" className="cw-accent" disabled={zohoBusy} onClick={() => void handleZohoInvoices()}>
                       इनवॉयस सूची देखें
@@ -2380,13 +2406,28 @@ export default function CoworkPage() {
                         पहले &ldquo;बाह्य संयोजन&rdquo; में ज़ोहो बुक्स कनेक्ट कीजिए।
                       </p>
                     ) : null}
+                    <label className="cw-field" htmlFor="doc-attach-zoho-module">
+                      Zoho Books module
+                      <select
+                        id="doc-attach-zoho-module"
+                        className="cw-input"
+                        value={zohoModule}
+                        onChange={(e) => setZohoModule(e.target.value)}
+                      >
+                        {zohoModuleOptions.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                     <label className="cw-field" htmlFor="doc-attach-invoice">
-                      इनवॉइस आईडी
+                      रिकॉर्ड आईडी (वैकल्पिक)
                       <input
                         id="doc-attach-invoice"
                         type="text"
                         className="cw-input"
-                        placeholder="ज़ोहो इनवॉइस आईडी"
+                        placeholder={`${zohoModuleLabel} की आईडी — खाली छोड़ने पर नवीनतम सूची जुड़ेगी`}
                         value={zohoInvoiceId}
                         onChange={(e) => setZohoInvoiceId(e.target.value)}
                       />
@@ -2409,7 +2450,7 @@ export default function CoworkPage() {
                         disabled={mutating || !zohoConn?.connected}
                         onClick={() => void handleAttachDoc()}
                       >
-                        इनवॉइस जोड़िए
+                        {zohoModuleLabel} जोड़िए
                       </button>
                     </div>
                   </>

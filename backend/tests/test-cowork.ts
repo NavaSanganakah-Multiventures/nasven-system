@@ -33,6 +33,10 @@ import {
   ZOHO_BOOKS_SCOPE,
 } from '../services/core-api/src/modules/cowork/cowork-connectors';
 import {
+  ZOHO_BOOKS_MODULES,
+  isZohoBooksModule,
+} from '../services/core-api/src/modules/cowork/cowork-zoho';
+import {
   AI_PROVIDERS,
   AI_PROVIDER_DEFAULTS,
   AI_PROVIDER_LOCATION_RE,
@@ -167,7 +171,23 @@ assert(integrations.coworkLanggraphSecret() === '', 'langgraph secret empty when
 process.env.COWORK_LANGGRAPH_SECRET = 's3cr3t-value';
 assert(integrations.coworkLanggraphSecret() === 's3cr3t-value', 'langgraph secret read from env');
 delete process.env.COWORK_LANGGRAPH_SECRET;
-assert(ZOHO_BOOKS_SCOPE === 'ZohoBooks.invoices.READ', 'zoho scope is least-privilege read');
+assert(
+  ZOHO_BOOKS_SCOPE ===
+    'ZohoBooks.contacts.READ,ZohoBooks.settings.READ,ZohoBooks.estimates.READ,ZohoBooks.invoices.READ,ZohoBooks.customerpayments.READ,ZohoBooks.expenses.READ,ZohoBooks.bills.READ,ZohoBooks.salesorders.READ,ZohoBooks.purchaseorders.READ,ZohoBooks.banking.READ',
+  'zoho scope covers all Books modules as READ (items via settings.READ)'
+);
+assert(Object.keys(ZOHO_BOOKS_MODULES).length === 10, 'zoho books exposes 10 modules');
+assert(
+  isZohoBooksModule('invoices') && isZohoBooksModule('bankaccounts') && isZohoBooksModule('items'),
+  'zoho module guard accepts known modules'
+);
+assert(!isZohoBooksModule('nonsense') && !isZohoBooksModule(''), 'zoho module guard rejects unknown modules');
+for (const [modKey, modCfg] of Object.entries(ZOHO_BOOKS_MODULES)) {
+  assert(
+    modCfg.path.length > 0 && modCfg.listKeys.length > 0 && modCfg.detailKeys.length > 0 && modCfg.titleKeys.length > 0,
+    `zoho module ${modKey} fully configured`
+  );
+}
 
 // 7. Zoho configured flag follows env
 delete process.env.ZOHO_BOOKS_CLIENT_ID;
