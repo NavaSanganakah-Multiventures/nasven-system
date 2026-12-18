@@ -417,6 +417,62 @@
   outline: 2px solid var(--accent-strong);
   outline-offset: 2px;
 }
+.cw-mentionbtn {
+  font-weight: 700;
+  font-size: 16px;
+}
+.cw-mentionchips {
+  padding: 8px 12px 0;
+}
+.cw-mentionpanel {
+  margin: 8px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 340px;
+  overflow-y: auto;
+}
+.cw-mentionhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.cw-mentiongroup {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.cw-mentionitem {
+  min-height: 44px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--background);
+  color: var(--foreground);
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 13.5px;
+}
+.cw-mentionitem:hover {
+  border-color: var(--accent-strong);
+}
+.cw-mentionitem:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+.cw-mentionform {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .cw-spacer {
   flex: 1;
 }
@@ -1554,6 +1610,9 @@
   }
   .cw-modelchip {
     display: none;
+  }
+  .cw-modelselect {
+    max-width: 118px;
   }
   .cw-modelselect {
     max-width: 118px;

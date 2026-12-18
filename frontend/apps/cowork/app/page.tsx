@@ -86,6 +86,14 @@ interface PendingImg {
   preview: string;
   name: string;
 }
+interface ChatMentionUi {
+  type: 'kb' | 'connector' | 'mcp';
+  id?: string;
+  provider?: string;
+  toolName?: string;
+  args?: Record<string, unknown>;
+  label: string;
+}
 interface CoworkStatus {
   configured: boolean;
   reachable: boolean;
@@ -178,7 +186,8 @@ async function streamSend(
   convId: string,
   content: unknown,
   onDelta: (delta: string) => void,
-  aiProvider?: string
+  aiProvider?: string,
+  mentionList?: Array<Record<string, unknown>>
 ): Promise<string> {
   const token = getAccessToken();
   const controller = new AbortController();
@@ -190,7 +199,7 @@ async function streamSend(
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify(aiProvider ? { content, aiProvider } : { content }),
+      body: JSON.stringify({ content, ...(aiProvider ? { aiProvider } : {}), ...(mentionList?.length ? { mentions: mentionList } : {}) }),
       signal: controller.signal,
     });
     if (res.status === 401) {
@@ -296,6 +305,11 @@ export default function CoworkPage() {
   const [usageAdmin, setUsageAdmin] = useState<UsageAdmin | null>(null);
   const [aiProviders, setAiProviders] = useState<AiProviderView[]>([]);
   const [selectedAiProvider, setSelectedAiProvider] = useState('');
+  const [chatMentions, setChatMentions] = useState<ChatMentionUi[]>([]);
+  const [mentionOpenFor, setMentionOpenFor] = useState<'home' | 'chat' | null>(null);
+  const [mcpPick, setMcpPick] = useState<{ id: string; label: string } | null>(null);
+  const [mcpToolName, setMcpToolName] = useState('');
+  const [mcpArgsText, setMcpArgsText] = useState('');
   const [aiProvidersLoading, setAiProvidersLoading] = useState(false);
   const [aiProvidersError, setAiProvidersError] = useState('');
   const [agents, setAgents] = useState<Agent[]>([]);
@@ -491,6 +505,135 @@ export default function CoworkPage() {
     }
   }
 
+  function mentionPayload(): Array<Record<string, unknown>> | undefined {
+    if (!chatMentions.length) return undefined;
+    return chatMentions.map((m) =>
+      m.type === 'connector' && m.provider === 'zoho_books'
+        ? { type: m.type, provider: m.provider, organizationId: zohoOrg.trim() || undefined }
+        : m.type === 'kb'
+          ? { type: m.type, id: m.id }
+          : { type: m.type, id: m.id, toolName: m.toolName, args: m.args ?? {} }
+    );
+  }
+
+  function addMention(m: ChatMentionUi) {
+    setChatMentions((prev) => {
+      const exists = prev.some((x) => x.type === m.type && x.id === m.id && x.provider === m.provider && x.toolName === m.toolName);
+      return exists ? prev : [...prev, m].slice(0, 5);
+    });
+  }
+
+  function removeMention(index: number) {
+    setChatMentions((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  function confirmMcpMention() {
+    if (!mcpPick) return;
+    if (!mcpToolName.trim()) {
+      showError(new Error('MCP tool का नाम लिखना है'));
+      return;
+    }
+    let args: Record<string, unknown> = {};
+    if (mcpArgsText.trim()) {
+      try {
+        const parsed = JSON.parse(mcpArgsText) as unknown;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          showError(new Error('Tool args JSON ऑब्जेक्ट होना चाहिए'));
+          return;
+        }
+        args = parsed as Record<string, unknown>;
+      } catch {
+        showError(new Error('Tool args का JSON अमान्य है'));
+        return;
+      }
+    }
+    addMention({ type: 'mcp', id: mcpPick.id, toolName: mcpToolName.trim(), args, label: `${mcpPick.label}/${mcpToolName.trim()}` });
+    setMcpPick(null);
+    setMcpToolName('');
+    setMcpArgsText('');
+  }
+
+  function mentionChips() {
+    if (!chatMentions.length) return null;
+    return (
+      <div className="cw-chips cw-mentionchips" aria-label="जुड़े संदर्भ">
+        {chatMentions.map((m, i) => (
+          <span key={i} className="cw-chip">
+            {m.label}
+            <button type="button" className="cw-chipx" aria-label={`संदर्भ हटाएँ: ${m.label}`} onClick={() => removeMention(i)}>
+              ×
+            </button>
+          </span>
+        ))}
+      </div>
+    );
+  }
+
+  function mentionPanel(source: 'home' | 'chat') {
+    if (mentionOpenFor !== source) return null;
+    const connected = connectorList.filter((c) => c.connection);
+    return (
+      <div className="cw-mentionpanel" role="group" aria-label="संदर्भ जोड़ें">
+        <div className="cw-mentionhead">
+          <strong>संदर्भ जोड़ें</strong>
+          <button type="button" className="cw-ghost" onClick={() => { setMentionOpenFor(null); setMcpPick(null); }}>
+            बंद करें
+          </button>
+        </div>
+        <div className="cw-mentiongroup">ज्ञान आधार</div>
+        {kbs.length ? (
+          kbs.map((kb) => (
+            <button key={kb.id} type="button" className="cw-mentionitem" onClick={() => addMention({ type: 'kb', id: kb.id, label: kb.name })}>
+              {kb.name}
+            </button>
+          ))
+        ) : (
+          <p className="cw-formnote">अभी कोई ज्ञान आधार नहीं — पहले ज्ञान आधार बनाइए।</p>
+        )}
+        <div className="cw-mentiongroup">Connectors (जुड़े हुए)</div>
+        {connected.length ? (
+          connected.map((c) => (
+            <button key={c.id} type="button" className="cw-mentionitem" onClick={() => addMention({ type: 'connector', provider: c.id, label: c.name })}>
+              {c.name} — live
+            </button>
+          ))
+        ) : (
+          <p className="cw-formnote">कोई connector जुड़ा नहीं — बाह्य संयोजन में Connect करें।</p>
+        )}
+        <div className="cw-mentiongroup">MCP servers</div>
+        {integrations.mcpServers.length ? (
+          integrations.mcpServers.map((srv) => (
+            <button key={srv.id} type="button" className="cw-mentionitem" onClick={() => { setMcpPick({ id: srv.id, label: srv.name }); setMcpToolName(''); setMcpArgsText(''); }}>
+              {srv.name}
+            </button>
+          ))
+        ) : (
+          <p className="cw-formnote">कोई MCP server नहीं — बाह्य संयोजन में जोड़िए।</p>
+        )}
+        {mcpPick ? (
+          <div className="cw-mentionform">
+            <label className="cw-field">
+              Tool का नाम ({mcpPick.label})
+              <input type="text" className="cw-input" placeholder="जैसे fetch_document" value={mcpToolName} onChange={(e) => setMcpToolName(e.target.value)} />
+            </label>
+            <label className="cw-field">
+              Tool args (JSON, वैकल्पिक)
+              <textarea className="cw-input" rows={2} placeholder={'{"id":"123"}'} value={mcpArgsText} onChange={(e) => setMcpArgsText(e.target.value)} />
+            </label>
+            <div className="cw-formactions">
+              <button type="button" className="cw-accent" disabled={sending} onClick={() => confirmMcpMention()}>
+                MCP जोड़ें
+              </button>
+              <button type="button" className="cw-ghost" onClick={() => setMcpPick(null)}>
+                रद्द करें
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
   async function sendFrom(source: 'home' | 'chat', presetText?: string) {
     const text = (presetText ?? (source === 'home' ? homeText : chatText)).trim();
     const img = source === 'home' ? homeImg : chatImg;
@@ -522,6 +665,10 @@ export default function CoworkPage() {
             { type: 'image', mimeType: img.mime, data: img.data },
           ]
         : userMsg.text;
+      const mentionsPayload = mentionPayload();
+      setChatMentions([]);
+      setMentionOpenFor(null);
+      setMcpPick(null);
       setMessages((prev) => [...prev, { role: 'assistant', text: '' }]);
       const setAssistantText = (text: string) =>
         setMessages((prev) => {
@@ -545,7 +692,7 @@ export default function CoworkPage() {
       try {
         let reply = '';
         try {
-          reply = await streamSend(conv.id, content, appendDelta, selectedAiProvider || undefined);
+          reply = await streamSend(conv.id, content, appendDelta, selectedAiProvider || undefined, mentionsPayload);
           if (!reply.trim()) throw new Error('खाली उत्तर');
         } catch (streamErr) {
           // Never auto-retry a run that already streamed a partial reply:
@@ -558,7 +705,7 @@ export default function CoworkPage() {
           }
           const res = await coworkCall<{ reply: string }>(
             `/conversations/${conv.id}/messages`,
-            { method: 'POST', body: JSON.stringify(selectedAiProvider ? { content, aiProvider: selectedAiProvider } : { content }) },
+            { method: 'POST', body: JSON.stringify({ content, ...(selectedAiProvider ? { aiProvider: selectedAiProvider } : {}), ...(mentionsPayload ? { mentions: mentionsPayload } : {}) }) },
             180000
           );
           reply = res.reply;
@@ -1282,6 +1429,15 @@ export default function CoworkPage() {
                     }}
                   />
                 </label>
+                <button
+                  type="button"
+                  className="cw-toolbtn cw-mentionbtn"
+                  aria-label="संदर्भ जोड़ें — ज्ञान आधार, connector या MCP"
+                  title="@ संदर्भ जोड़ें"
+                  onClick={() => { setMentionOpenFor((cur) => (cur === 'home' ? null : 'home')); setMcpPick(null); }}
+                >
+                  @
+                </button>
                 <select
                   className="cw-select"
                   aria-label="सहायक चुनिए"
@@ -1324,6 +1480,8 @@ export default function CoworkPage() {
                   <Icon d="M12 19V5 M6 11l6-6 6 6" />
                 </button>
               </div>
+              {mentionChips()}
+              {mentionPanel('home')}
             </div>
 
             <div className="cw-suggests">
@@ -1481,6 +1639,15 @@ export default function CoworkPage() {
                     }}
                   />
                 </label>
+                <button
+                  type="button"
+                  className="cw-toolbtn cw-mentionbtn"
+                  aria-label="संदर्भ जोड़ें — ज्ञान आधार, connector या MCP"
+                  title="@ संदर्भ जोड़ें"
+                  onClick={() => { setMentionOpenFor((cur) => (cur === 'chat' ? null : 'chat')); setMcpPick(null); }}
+                >
+                  @
+                </button>
                 {aiProviders.length ? (
                   <select
                     className="cw-select cw-modelselect"
@@ -1511,6 +1678,8 @@ export default function CoworkPage() {
                   <Icon d="M12 19V5 M6 11l6-6 6 6" />
                 </button>
               </div>
+              {mentionChips()}
+              {mentionPanel('chat')}
             </div>
           </div>
         )}

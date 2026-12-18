@@ -104,6 +104,16 @@ export interface CoworkKbWithDocs extends CoworkKbRow {
   documents: CoworkKbDocumentRow[];
 }
 
+/** Per-message @-mention resolved server-side into chat context. */
+export interface ChatMention {
+  type: 'kb' | 'connector' | 'mcp';
+  id?: string;
+  provider?: string;
+  organizationId?: string;
+  toolName?: string;
+  args?: Record<string, unknown>;
+}
+
 export interface CoworkConversationRow {
   id: string;
   user_id: string;

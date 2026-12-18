@@ -22,7 +22,7 @@ import {
 } from '../services/core-api/src/modules/cowork/cowork-cron';
 import { formatUserSkillsContext } from '../services/core-api/src/modules/cowork/cowork-skills.service';
 import { oauthStateCookie } from '../services/core-api/src/modules/cowork/cowork-http';
-import { formatKnowledgeContext } from '../services/core-api/src/modules/cowork/cowork-chat-context';
+import { formatKnowledgeContext, formatMentionContext, parseChatMentions } from '../services/core-api/src/modules/cowork/cowork-chat-context';
 import { extractUsageFromMessages } from '../services/core-api/src/modules/cowork/cowork-usage.service';
 import { integrations } from '../services/core-api/src/core/config/env.integrations';
 import {
@@ -326,6 +326,23 @@ const kbCtx = formatKnowledgeContext([
 assert(kbCtx.includes('GitHub Docs') && kbCtx.includes('README'), 'kb context includes kb name and doc title');
 assert(!kbCtx.includes('x'.repeat(5000)), 'kb context caps per-document body');
 assert(formatKnowledgeContext([]) === '', 'kb context empty when no knowledge bases');
+
+// 7d. Chat mentions parsing (pure validation) + mention formatting
+assert(parseChatMentions(undefined) === undefined, 'mentions undefined stays undefined');
+const parsedMentions = parseChatMentions([{ type: 'kb', id: 'kb-1' }, { type: 'connector', provider: 'github' }, { type: 'mcp', id: 's1', toolName: 'fetch_doc', args: { id: '42' } }]);
+assert(parsedMentions?.length === 3 && parsedMentions[2].toolName === 'fetch_doc', 'mentions parse kb connector mcp');
+let mentionThrew = false;
+try { parseChatMentions([{ type: 'bogus' }]); } catch { mentionThrew = true; }
+assert(mentionThrew, 'invalid mention type rejected');
+mentionThrew = false;
+try { parseChatMentions([{ type: 'mcp', id: 's1' }]); } catch { mentionThrew = true; }
+assert(mentionThrew, 'mcp mention without toolName rejected');
+mentionThrew = false;
+try { parseChatMentions([{ type: 'mcp', id: 's1', toolName: 't', args: [1, 2] }]); } catch { mentionThrew = true; }
+assert(mentionThrew, 'mcp mention with array args rejected');
+const mentionCtx = formatMentionContext('GitHub (live)', [{ title: 'repo/README', body: 'hello-live', sourceRef: 'github:owner/repo' }]);
+assert(mentionCtx.includes('[GitHub (live)]') && mentionCtx.includes('repo/README') && mentionCtx.includes('hello-live'), 'mention context formats label title body');
+assert(formatMentionContext('X', []) === '', 'mention context empty for no docs');
 
 // 8. Integrations: routes require login
 for (const [label, path, method] of [

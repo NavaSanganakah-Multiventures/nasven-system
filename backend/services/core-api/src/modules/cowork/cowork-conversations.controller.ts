@@ -12,10 +12,11 @@ import {
   streamConversationMessage,
 } from './cowork-stream';
 import { deleteLangGraphThread, fetchThreadMessages } from './cowork-thread';
-import { CoworkError } from './cowork.types';
+import { CoworkError, type ChatMention } from './cowork.types';
 import { validateContent } from './cowork-validate';
 import { body, fail, ok, optionalString, param, userId } from './cowork-http';
 import { isAiProvider } from './cowork-ai';
+import { parseChatMentions } from './cowork-chat-context';
 
 function aiProviderOverride(b: Record<string, unknown>): string | undefined {
   const value = optionalString(b, 'aiProvider', 40);
@@ -93,7 +94,7 @@ export class CoworkConversationsController {
       const conversation = await svc.getConversation(uid, param(c, 'id'));
       const b = await body(c);
       const { content, firstText } = validateContent(b.content);
-      const reply = await sendConversationMessage(conversation, content, aiProviderOverride(b));
+      const reply = await sendConversationMessage(conversation, content, aiProviderOverride(b), parseChatMentions(b.mentions));
       await svc.touchConversation(uid, conversation.id, firstText);
       return ok(c, { reply, conversationId: conversation.id });
     } catch (e) {
@@ -107,6 +108,7 @@ export class CoworkConversationsController {
     let content: Parameters<typeof streamConversationMessage>[1];
     let firstText: string | undefined;
     let aiOverride: string | undefined;
+    let mentions: ChatMention[] | undefined;
     try {
       const uid = userId(c);
       conversation = await svc.getConversation(uid, param(c, 'id'));
@@ -115,6 +117,7 @@ export class CoworkConversationsController {
       content = validated.content;
       firstText = validated.firstText;
       aiOverride = aiProviderOverride(b);
+      mentions = parseChatMentions(b.mentions);
     } catch (e) {
       return fail(c, e);
     }
@@ -123,7 +126,8 @@ export class CoworkConversationsController {
       conversation,
       content,
       c.req.raw.signal,
-      aiOverride
+      aiOverride,
+      mentions
     )[Symbol.asyncIterator]();
     const stream = new ReadableStream<Uint8Array>({
       start: async (controller) => {

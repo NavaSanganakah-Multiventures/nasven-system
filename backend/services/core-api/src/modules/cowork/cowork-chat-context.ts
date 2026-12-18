@@ -6,9 +6,19 @@
  * via URLs, MCP tools, custom APIs and OAuth connectors.
  */
 
-import { CoworkConversationRow, CoworkKbWithDocs } from './cowork.types';
+import { ChatMention, CoworkConversationRow, CoworkError, CoworkKbWithDocs } from './cowork.types';
 import { loadUserSkillsContext } from './cowork-skills.service';
 import { listKnowledgeBases } from './cowork-kb.service';
+import { ImportedDocument, importFromMcpTool } from './cowork-document-import';
+import {
+  fetchGitHubDocuments,
+  fetchGmailDocuments,
+  fetchGoogleDriveDocuments,
+  fetchNotionDocuments,
+  fetchSlackDocuments,
+} from './cowork-more-connector-docs';
+import { MORE_CONNECTOR_PROVIDERS } from './cowork-more-connectors';
+import { listZohoInvoices } from './cowork-zoho';
 
 /**
  * Knowledge-base context for chat: documents the user attached from any
@@ -56,14 +66,121 @@ export async function loadKnowledgeContext(userId: string): Promise<string> {
   }
 }
 
+const MENTION_TYPES = new Set(['kb', 'connector', 'mcp']);
+
+function mentionString(value: unknown, field: string, max: number, required: boolean): string | undefined {
+  if (value === undefined || value === null) {
+    if (required) throw new CoworkError(400, 'INVALID_INPUT', `${field} आवश्यक है`);
+    return undefined;
+  }
+  if (typeof value !== 'string' || !value.trim() || value.trim().length > max) {
+    throw new CoworkError(400, 'INVALID_INPUT', `${field} अमान्य है`);
+  }
+  return value.trim();
+}
+
+/** Validates the per-message mentions sent by the composer (@ picker). */
+export function parseChatMentions(value: unknown): ChatMention[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  const invalid = (msg: string) => new CoworkError(400, 'INVALID_INPUT', msg);
+  if (!Array.isArray(value)) throw invalid('mentions सूची होनी चाहिए');
+  if (value.length > 5) throw invalid('एक संदेश में अधिकतम 5 mentions');
+  return value.map((raw): ChatMention => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw invalid('प्रत्येक mention ऑब्जेक्ट होनी चाहिए');
+    const m = raw as Record<string, unknown>;
+    if (typeof m.type !== 'string' || !MENTION_TYPES.has(m.type)) throw invalid('mention type अमान्य है (kb/connector/mcp)');
+    if (m.type === 'kb') return { type: 'kb', id: mentionString(m.id, 'id', 64, true) };
+    if (m.type === 'connector') {
+      const provider = mentionString(m.provider, 'provider', 32, true) as string;
+      if (provider !== 'zoho_books' && !MORE_CONNECTOR_PROVIDERS.includes(provider as (typeof MORE_CONNECTOR_PROVIDERS)[number])) {
+        throw invalid('connector provider अमान्य है');
+      }
+      return { type: 'connector', provider, organizationId: mentionString(m.organizationId, 'organizationId', 40, false) };
+    }
+    const id = mentionString(m.id, 'id', 64, true) as string;
+    const toolName = mentionString(m.toolName, 'toolName', 120, true) as string;
+    let args: Record<string, unknown> = {};
+    if (m.args !== undefined && m.args !== null) {
+      if (typeof m.args !== 'object' || Array.isArray(m.args)) throw invalid('args ऑब्जेक्ट होना चाहिए');
+      if (JSON.stringify(m.args).length > 8000) throw invalid('args बहुत बड़ा है (अधिकतम 8000 अक्षर)');
+      args = m.args as Record<string, unknown>;
+    }
+    return { type: 'mcp', id, toolName, args };
+  });
+}
+
+const MENTION_DOC_MAX_CHARS = 4000;
+const MENTION_CONTEXT_MAX_CHARS = 24000;
+
+export function formatMentionContext(label: string, docs: ImportedDocument[]): string {
+  const parts = docs.slice(0, 3).map((d) => `${d.title}\n${(d.body ?? '').slice(0, MENTION_DOC_MAX_CHARS)}`);
+  if (!parts.length) return '';
+  return [`[${label}]`, parts.join('\n\n---\n\n')].join('\n');
+}
+
+function mentionLabel(m: ChatMention): string {
+  if (m.type === 'mcp') return `MCP ${m.toolName ?? ''}`;
+  if (m.type === 'connector') return (m.provider ?? '').replace(/_/g, ' ');
+  return 'ज्ञान आधार';
+}
+
+function mentionErrorText(e: unknown): string {
+  return e instanceof CoworkError ? e.message.slice(0, 160) : 'संपर्क नहीं हो पाया';
+}
+
+async function loadConnectorSection(userId: string, m: ChatMention, query: string): Promise<string> {
+  const provider = m.provider ?? '';
+  if (provider === 'zoho_books') {
+    if (!m.organizationId) return '[Zoho Books: organization_id चाहिए — Connectors में संगठन आईडी डालकर फिर से भेजिए]';
+    const invoices = await listZohoInvoices(userId, m.organizationId, 1);
+    const docs: ImportedDocument[] = invoices.slice(0, 3).map((inv) => ({
+      title: `${inv.number || inv.id} — ${inv.customer}`,
+      body: `कुल: ${inv.total} · शेष: ${inv.balance} · स्थिति: ${inv.status} · दिनांक: ${inv.date}`,
+      sourceRef: `zoho:${inv.id}`,
+    }));
+    return formatMentionContext('Zoho Books (live)', docs);
+  }
+  let docs: ImportedDocument[] = [];
+  if (provider === 'gmail') docs = await fetchGmailDocuments(userId, query, 3);
+  else if (provider === 'google_drive') docs = await fetchGoogleDriveDocuments(userId, query, 3);
+  else if (provider === 'slack') docs = await fetchSlackDocuments(userId, '', 10);
+  else if (provider === 'github') docs = await fetchGitHubDocuments(userId, query, 3);
+  else if (provider === 'notion') docs = await fetchNotionDocuments(userId, query, 3);
+  else return '';
+  return formatMentionContext(`${mentionLabel(m)} (live)`, docs);
+}
+
+async function loadMentionSections(userId: string, query: string, mentions: ChatMention[]): Promise<string[]> {
+  const sections: string[] = [];
+  for (const m of mentions) {
+    if (m.type === 'kb') continue; // handled by the KB loader in withConversationContext
+    try {
+      const text = m.type === 'mcp'
+        ? formatMentionContext(mentionLabel(m), await importFromMcpTool(userId, m.id!, m.toolName!, m.args ?? {}))
+        : await loadConnectorSection(userId, m, query);
+      if (text) sections.push(text);
+    } catch (e) {
+      sections.push(`[${mentionLabel(m)}: उपलब्ध नहीं — ${mentionErrorText(e)}]`);
+    }
+  }
+  return sections;
+}
+
+function plainTextOf(content: string | Array<Record<string, unknown>>): string {
+  if (typeof content === 'string') return content;
+  return content.map((b) => (typeof b?.text === 'string' ? b.text : '')).join(' ');
+}
+
 /**
- * Per-conversation context: the owner's OWN enabled skills (skill_agent
- * only, as before) plus knowledge-base documents (every graph). System
- * skills reach the agent via its files; other users' data never enters.
+ * Per-conversation context: owner's skills (skill_agent only) + KB
+ * documents (every graph; only mentioned KBs when kb mentions present)
+ * + live per-message mentions (connectors/MCP). Other users' data never
+ * enters; a source failure degrades to a short note, never breaks chat.
  */
 export async function withConversationContext(
   conversation: CoworkConversationRow,
-  content: string | Array<Record<string, unknown>>
+  content: string | Array<Record<string, unknown>>,
+  mentions?: ChatMention[]
 ): Promise<Array<{ role: string; content: unknown }>> {
   const userMessages = [{ role: 'user', content }];
   const sections: string[] = [];
@@ -71,8 +188,29 @@ export async function withConversationContext(
     const skillsCtx = await loadUserSkillsContext(conversation.user_id).catch(() => '');
     if (skillsCtx) sections.push(skillsCtx);
   }
-  const kbCtx = await loadKnowledgeContext(conversation.user_id);
+  const kbMentions = (mentions ?? []).filter((m) => m.type === 'kb');
+  let kbCtx = '';
+  if (kbMentions.length) {
+    try {
+      const ids = new Set(kbMentions.map((m) => m.id));
+      kbCtx = formatKnowledgeContext((await listKnowledgeBases(conversation.user_id)).filter((k) => ids.has(k.id)));
+    } catch {
+      kbCtx = '';
+    }
+  } else {
+    kbCtx = await loadKnowledgeContext(conversation.user_id);
+  }
   if (kbCtx) sections.push(kbCtx);
+  if (mentions?.length) {
+    const query = plainTextOf(content).replace(/@\S+/g, '').trim().slice(0, 200);
+    let used = 0;
+    for (const sec of await loadMentionSections(conversation.user_id, query, mentions)) {
+      if (used >= MENTION_CONTEXT_MAX_CHARS) break;
+      const capped = sec.slice(0, MENTION_CONTEXT_MAX_CHARS - used);
+      sections.push(capped);
+      used += capped.length;
+    }
+  }
   if (!sections.length) return userMessages;
   return [{ role: 'system', content: sections.join('\n\n') }, ...userMessages];
 }
