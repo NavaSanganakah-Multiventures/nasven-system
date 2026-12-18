@@ -220,6 +220,7 @@
   padding: 8px 6px 2px;
   margin-top: 4px;
   border-top: 1px solid var(--line);
+  justify-content: space-between;
 }
 .cw-useravatar {
   width: 32px;
@@ -272,6 +273,7 @@
   cursor: pointer;
   font-family: inherit;
   padding: 0;
+  min-width: 36px;
 }
 .cw-logout:hover {
   color: var(--danger);
@@ -615,16 +617,32 @@
   font-size: 13.5px;
   padding: 8px 14px;
   border-radius: 11px;
-  min-height: 38px;
+  min-height: 44px;
 }
 .cw-ghost:hover {
   border-color: var(--accent-border);
   color: var(--accent-pressed);
 }
+.cw-ghost-danger {
+  background: var(--danger-soft);
+  color: var(--danger-strong);
+  border: 1px solid var(--danger-border);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 550;
+  font-size: 13.5px;
+  padding: 8px 14px;
+  border-radius: 11px;
+  min-height: 38px;
+}
 .cw-ghost-danger:hover {
   color: var(--danger);
   border-color: var(--danger-border);
   background: var(--danger-soft);
+}
+.cw-ghost-danger:focus-visible {
+  outline: 2px solid var(--danger);
+  outline-offset: 2px;
 }
 .cw-form {
   background: var(--surface);
@@ -663,13 +681,20 @@
   color: var(--foreground);
   outline: none;
   width: 100%;
-  min-height: 42px;
+  min-height: 44px;
 }
 .cw-form input:focus,
 .cw-form textarea:focus,
 .cw-form select:focus,
 .cw-input:focus {
   border-color: var(--accent-border);
+}
+.cw-form input:focus-visible,
+.cw-form textarea:focus-visible,
+.cw-form select:focus-visible,
+.cw-input:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
 }
 .cw-formactions {
   display: flex;
@@ -1173,13 +1198,13 @@
 .cw-plist {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   margin-bottom: 14px;
 }
 .cw-pitem {
   border: 1px solid var(--line);
   border-radius: 12px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   background: var(--surface);
   display: flex;
   flex-direction: column;
@@ -1249,7 +1274,7 @@
   align-items: flex-start;
   border-radius: 11px;
   padding: 10px 12px;
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
@@ -1257,11 +1282,13 @@
   background: var(--ok-soft);
   border: 1px solid var(--ok-border);
   color: var(--ok);
+  margin-bottom: 12px;
 }
 .cw-pfeedback-err {
   background: var(--danger-soft);
   border: 1px solid var(--danger-border);
   color: var(--danger-strong);
+  margin-bottom: 12px;
 }
 .cw-form .cw-alert {
   margin-bottom: 0;
@@ -1298,7 +1325,7 @@
   color: var(--foreground);
   outline: none;
   width: 100%;
-  min-height: 42px;
+  min-height: 44px;
 }
 .cw-form input[type="password"]:focus {
   border-color: var(--accent-border);
@@ -1309,14 +1336,14 @@
 }
 .cw-fieldnote {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 1.55;
 }
 .cw-fielderror {
   margin: 0;
   color: var(--danger-strong);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.5;
 }
@@ -1339,7 +1366,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-soft);
 }
@@ -1347,7 +1374,7 @@
   position: relative;
   flex: none;
   width: 46px;
-  height: 28px;
+  height: 44px;
   padding: 0;
   border-radius: 999px;
   border: 1px solid var(--line-strong);
@@ -1357,8 +1384,8 @@
 .cw-togglebtn::after {
   content: '';
   position: absolute;
-  top: 3px;
-  left: 3px;
+  top: 12px;
+  left: 12px;
   width: 20px;
   height: 20px;
   border-radius: 50%;
@@ -1371,13 +1398,17 @@
   border-color: var(--accent);
 }
 .cw-togglebtn[aria-checked="true"]::after {
-  transform: translateX(18px);
+  transform: translateX(22px);
   background: var(--accent-contrast);
   border-color: var(--accent);
 }
 .cw-togglebtn:disabled {
   opacity: 0.55;
   cursor: default;
+}
+.cw-togglebtn:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
 }
 @media (max-width: 560px) {
   .cw-formrow {

@@ -188,7 +188,9 @@ export default function AiProvidersPanel({ providers, loading, error, onReload }
         text: `${providerMeta(saved.provider).label} सहेजा गया — ${providerModelLabel(saved)}।`,
       });
       await onReload();
-      clearForm(saved.provider);
+      // सहेजे गए मानों से फॉर्म रीसेट करें ताकि isDefault जैसी सेटिंग्स भ्रामक रूप से न बदले
+      resetForm(saved.provider);
+      window.setTimeout(() => selectRef.current?.focus(), 0);
     } catch (err) {
       setFeedback({ kind: 'err', text: errText(err) });
     } finally {
@@ -268,7 +270,7 @@ export default function AiProvidersPanel({ providers, loading, error, onReload }
     [fieldErrors[key] ? `ai-${key}-err` : '', extra ?? ''].filter(Boolean).join(' ') || undefined;
 
   return (
-    <section className="cw-form cw-mt-16" aria-labelledby="ai-providers-title">
+    <section className="cw-form cw-mt-16" aria-labelledby="ai-providers-title" aria-busy={busyAny}>
       <div className="cw-between-center cw-gap-wrap">
         <div>
           <h3 id="ai-providers-title">AI प्रदाता</h3>
@@ -291,6 +293,7 @@ export default function AiProvidersPanel({ providers, loading, error, onReload }
         <div
           className={`cw-pfeedback cw-pfeedback-${feedback.kind}`}
           role={feedback.kind === 'err' ? 'alert' : 'status'}
+          aria-live="polite"
         >
           <span aria-hidden="true">{feedback.kind === 'err' ? '!' : '✓'}</span>
           <span>{feedback.text}</span>
