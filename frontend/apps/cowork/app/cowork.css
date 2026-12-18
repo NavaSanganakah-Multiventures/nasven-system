@@ -21,6 +21,31 @@
   border: 0;
 }
 
+/* Skip-to-content link — visually hidden until focused (keyboard users). */
+.cw-skip {
+  position: absolute;
+  left: -9999px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  z-index: 10000;
+}
+.cw-skip:focus {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  width: auto;
+  height: auto;
+  padding: 8px 12px;
+  background: var(--background);
+  color: var(--foreground);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-decoration: underline;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+}
+
 /* ---------- Sidebar ---------- */
 .cw-sidebar {
   width: 262px;
