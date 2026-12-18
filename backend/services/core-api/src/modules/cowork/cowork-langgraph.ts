@@ -8,7 +8,7 @@
 
 import { integrations } from '../../core/config/env.integrations';
 import { env } from '../../core/config/env';
-import { CoworkError, CoworkConversationRow, VALID_GRAPHS } from './cowork.types';
+import { ChatMention, CoworkError, CoworkConversationRow, VALID_GRAPHS } from './cowork.types';
 import {
   extractReplyText,
   getThreadId,
@@ -166,11 +166,12 @@ export type ChatContent = string | Array<Record<string, unknown>>;
 export async function sendConversationMessage(
   conversation: CoworkConversationRow,
   content: ChatContent,
-  aiProviderOverride?: string | null
+  aiProviderOverride?: string | null,
+  mentions?: ChatMention[]
 ): Promise<string> {
   const startedAt = Date.now();
   try {
-  const payloadMessages = await withConversationContext(conversation, content);
+  const payloadMessages = await withConversationContext(conversation, content, mentions);
   const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id, aiProviderOverride));
   let threadId = conversation.langgraph_thread_id;
   for (let attempt = 0; attempt < 2; attempt++) {

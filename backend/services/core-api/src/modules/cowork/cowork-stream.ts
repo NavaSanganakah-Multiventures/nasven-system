@@ -5,7 +5,7 @@
  * prefix-diff. Yields {type:'delta'} events then a final {type:'done'}.
  */
 
-import { CoworkError, CoworkConversationRow } from './cowork.types';
+import { ChatMention, CoworkError, CoworkConversationRow } from './cowork.types';
 import { setThreadId } from './cowork.service';
 import {
   ChatContent,
@@ -65,11 +65,12 @@ export async function* streamConversationMessage(
   conversation: CoworkConversationRow,
   content: ChatContent,
   signal?: AbortSignal,
-  aiProviderOverride?: string | null
+  aiProviderOverride?: string | null,
+  mentions?: ChatMention[]
 ): AsyncGenerator<CoworkStreamEvent> {
   const startedAt = Date.now();
   try {
-  const payloadMessages = await withConversationContext(conversation, content);
+  const payloadMessages = await withConversationContext(conversation, content, mentions);
   const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id, aiProviderOverride));
   for (let attempt = 0; attempt < 2; attempt++) {
     const assistantId = await ensureAssistant(conversation.graph_id);
