@@ -16,6 +16,8 @@ export interface McpServerView {
   url: string;
   authHeaderName: string | null;
   authValueMasked: string;
+  oauthStatus?: string;
+  hasOAuthClient?: boolean;
   enabled: boolean;
   lastStatus: string | null;
   lastCheckedAt: string | null;

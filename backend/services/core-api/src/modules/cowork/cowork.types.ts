@@ -79,6 +79,14 @@ export interface CoworkMcpServerRow {
   enabled: boolean;
   last_status: string | null;
   last_checked_at: string | Date | null;
+  oauth_client_id: string | null;
+  oauth_client_secret_encrypted: string | null;
+  oauth_access_token_encrypted: string | null;
+  oauth_refresh_token_encrypted: string | null;
+  oauth_expires_at: string | Date | null;
+  oauth_token_endpoint: string | null;
+  oauth_scope: string | null;
+  oauth_pkce_verifier_encrypted: string | null;
   created_at: string | Date;
   updated_at: string | Date;
 }

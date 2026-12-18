@@ -33,7 +33,7 @@ interface Props {
 }
 
 type Busy =
-  | { kind: 'mcp-save' | 'mcp-test' | 'mcp-delete' | 'api-save' | 'api-test' | 'api-delete'; id?: string }
+  | { kind: 'mcp-save' | 'mcp-test' | 'mcp-delete' | 'api-save' | 'api-test' | 'api-delete' | 'mcp-oauth-start' | 'mcp-oauth-disconnect'; id?: string }
   | null;
 
 export default function IntegrationsPanel({ data, loading, error, onReload }: Props) {
@@ -46,6 +46,8 @@ export default function IntegrationsPanel({ data, loading, error, onReload }: Pr
   const [mTransport, setMTransport] = useState('http');
   const [mHeader, setMHeader] = useState('');
   const [mSecret, setMSecret] = useState('');
+  const [mOauthId, setMOauthId] = useState('');
+  const [mOauthSecret, setMOauthSecret] = useState('');
   const [mErr, setMErr] = useState<Record<string, string>>({});
   const mNameRef = useRef<HTMLInputElement | null>(null);
 
@@ -81,13 +83,51 @@ export default function IntegrationsPanel({ data, loading, error, onReload }: Pr
           transport: mTransport,
           authHeaderName: mHeader.trim() || undefined,
           authValue: mSecret.trim() || undefined,
+          oauthClientId: mOauthId.trim() || undefined,
+          oauthClientSecret: mOauthSecret.trim() || undefined,
         }),
       });
       setMName('');
       setMUrl('');
       setMHeader('');
       setMSecret('');
+      setMOauthId('');
+      setMOauthSecret('');
       setFeedback({ kind: 'ok', text: 'MCP सर्वर सहेजा गया।' });
+      await onReload();
+    } catch (e) {
+      setFeedback({ kind: 'err', text: errText(e) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleMcpOAuthStart(row: McpServerView) {
+    if (busyAny) return;
+    setFeedback(null);
+    setBusy({ kind: 'mcp-oauth-start', id: row.id });
+    try {
+      const res = await callIntegrations<{ authorizeUrl: string }>(`/integrations/mcp/${row.id}/oauth/start?format=json`, { method: 'POST' });
+      if (!res.authorizeUrl.startsWith('https://')) {
+        setFeedback({ kind: 'err', text: 'अमान्य authorize URL' });
+        return;
+      }
+      window.location.assign(res.authorizeUrl);
+    } catch (e) {
+      setFeedback({ kind: 'err', text: errText(e) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleMcpOAuthDisconnect(row: McpServerView) {
+    if (busyAny) return;
+    if (!window.confirm(`"${row.name}" का OAuth कनेक्शन हटाएँ?`)) return;
+    setFeedback(null);
+    setBusy({ kind: 'mcp-oauth-disconnect', id: row.id });
+    try {
+      await callIntegrations(`/integrations/mcp/${row.id}/oauth/disconnect`, { method: 'POST' });
+      setFeedback({ kind: 'ok', text: `${row.name} OAuth हटा दिया गया।` });
       await onReload();
     } catch (e) {
       setFeedback({ kind: 'err', text: errText(e) });
@@ -297,6 +337,7 @@ export default function IntegrationsPanel({ data, loading, error, onReload }: Pr
                     <div className="cw-pitem-meta">
                       {row.url} · {row.transport.toUpperCase()}
                       {row.authValueMasked ? ` · कुंजी ${row.authValueMasked}` : ''}
+                      {row.oauthStatus === 'connected' ? ' · OAuth जुड़ा' : row.oauthStatus === 'pending' ? ' · OAuth लंबित' : ''}
                     </div>
                     <div className="cw-pitem-actions">
                       <button
@@ -306,6 +347,14 @@ export default function IntegrationsPanel({ data, loading, error, onReload }: Pr
                         onClick={() => void handleMcpTest(row)}
                       >
                         {testing ? 'जाँच हो रही है…' : 'जाँचिए'}
+                      </button>
+                      <button
+                        type="button"
+                        className="cw-ghost"
+                        disabled={busyAny}
+                        onClick={() => void (row.oauthStatus === 'connected' ? handleMcpOAuthDisconnect(row) : handleMcpOAuthStart(row))}
+                      >
+                        {row.oauthStatus === 'connected' ? 'OAuth हटाएँ' : 'OAuth जोड़ें'}
                       </button>
                       <button
                         type="button"
@@ -405,6 +454,29 @@ export default function IntegrationsPanel({ data, loading, error, onReload }: Pr
                 placeholder="टोकन — एन्क्रिप्ट होकर सहेजा जाएगा"
                 value={mSecret}
                 onChange={(e) => setMSecret(e.target.value)}
+              />
+            </label>
+            <label className="cw-field" htmlFor="mcp-oauth-id">
+              OAuth Client ID (वैकल्पिक — OAuth वाले MCP servers के लिए)
+              <input
+                id="mcp-oauth-id"
+                type="text"
+                className="cw-input"
+                placeholder="खाली = dynamic registration कोशिश होगी"
+                value={mOauthId}
+                onChange={(e) => setMOauthId(e.target.value)}
+              />
+            </label>
+            <label className="cw-field" htmlFor="mcp-oauth-secret">
+              OAuth Client Secret (वैकल्पिक)
+              <input
+                id="mcp-oauth-secret"
+                type="password"
+                autoComplete="off"
+                className="cw-input"
+                placeholder="एन्क्रिप्ट होकर सहेजा जाएगा"
+                value={mOauthSecret}
+                onChange={(e) => setMOauthSecret(e.target.value)}
               />
             </label>
             <div className="cw-formactions">

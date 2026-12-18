@@ -32,6 +32,8 @@ function mcpView(row: CoworkMcpServerRow) {
     url: row.url,
     authHeaderName: row.auth_header_name,
     authValueMasked: maskSecret(row.auth_value_encrypted),
+    oauthStatus: row.oauth_access_token_encrypted ? 'connected' : row.oauth_pkce_verifier_encrypted ? 'pending' : 'none',
+    hasOAuthClient: Boolean(row.oauth_client_id),
     enabled: row.enabled,
     lastStatus: row.last_status,
     lastCheckedAt: row.last_checked_at,
@@ -79,6 +81,8 @@ export interface McpServerInput {
   transport?: string;
   authHeaderName?: string;
   authValue?: string;
+  oauthClientId?: string;
+  oauthClientSecret?: string;
   enabled?: boolean;
 }
 
@@ -93,13 +97,16 @@ export async function saveMcpServer(userId: string, input: McpServerInput) {
   const transport = input.transport === 'sse' ? 'sse' : 'http';
   const rows = await q<CoworkMcpServerRow>(
     `INSERT INTO cowork_mcp_servers
-       (user_id, name, transport, url, auth_header_name, auth_value_encrypted, enabled)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+       (user_id, name, transport, url, auth_header_name, auth_value_encrypted,
+        oauth_client_id, oauth_client_secret_encrypted, enabled)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      ON CONFLICT (user_id, name) DO UPDATE SET
        transport = EXCLUDED.transport,
        url = EXCLUDED.url,
        auth_header_name = EXCLUDED.auth_header_name,
        auth_value_encrypted = COALESCE(EXCLUDED.auth_value_encrypted, cowork_mcp_servers.auth_value_encrypted),
+       oauth_client_id = COALESCE(EXCLUDED.oauth_client_id, cowork_mcp_servers.oauth_client_id),
+       oauth_client_secret_encrypted = COALESCE(EXCLUDED.oauth_client_secret_encrypted, cowork_mcp_servers.oauth_client_secret_encrypted),
        enabled = EXCLUDED.enabled,
        updated_at = CURRENT_TIMESTAMP
      RETURNING *`,
@@ -110,6 +117,8 @@ export async function saveMcpServer(userId: string, input: McpServerInput) {
       safeIntegrationUrl(input.url),
       (input.authHeaderName ?? '').trim() || null,
       encryptSecret(input.authValue),
+      (input.oauthClientId ?? '').trim() || null,
+      encryptSecret(input.oauthClientSecret),
       input.enabled ?? true,
     ]
   );

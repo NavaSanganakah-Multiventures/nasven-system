@@ -68,6 +68,8 @@ export class CoworkIntegrationsController {
         transport: optionalString(b, 'transport', 16),
         authHeaderName: optionalString(b, 'authHeaderName', 80),
         authValue: optionalString(b, 'authValue', 2000),
+        oauthClientId: optionalString(b, 'oauthClientId', 200),
+        oauthClientSecret: optionalString(b, 'oauthClientSecret', 2000),
         enabled: boolField(b, 'enabled'),
       });
       return ok(c, row, 201);

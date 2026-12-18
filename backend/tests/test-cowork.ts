@@ -22,6 +22,8 @@ import {
 } from '../services/core-api/src/modules/cowork/cowork-cron';
 import { formatUserSkillsContext } from '../services/core-api/src/modules/cowork/cowork-skills.service';
 import { oauthStateCookie } from '../services/core-api/src/modules/cowork/cowork-http';
+import { discoveryUrls, pkceChallenge } from '../services/core-api/src/modules/cowork/cowork-mcp-oauth';
+import { createHash } from 'node:crypto';
 import { buildMoreConnectorAuthorizeUrl, moreConnectorConfigured } from '../services/core-api/src/modules/cowork/cowork-more-connectors';
 import { formatKnowledgeContext, formatMentionContext, parseChatMentions } from '../services/core-api/src/modules/cowork/cowork-chat-context';
 import { extractUsageFromMessages } from '../services/core-api/src/modules/cowork/cowork-usage.service';
@@ -284,6 +286,8 @@ for (const [label, path, method] of [
   ['more connector disconnect', '/api/v1/cowork/connectors/gmail', 'DELETE'],
   ['zoho mail start', '/api/v1/cowork/connectors/zoho_mail/start?format=json', 'GET'],
   ['zoho projects documents', '/api/v1/cowork/connectors/zoho_projects/documents', 'GET'],
+  ['mcp oauth start', '/api/v1/cowork/connectors/mcp/00000000-0000-0000-0000-000000000000/oauth/start?format=json', 'POST'],
+  ['mcp oauth disconnect', '/api/v1/cowork/connectors/mcp/00000000-0000-0000-0000-000000000000/oauth/disconnect', 'POST'],
 ] as const) {
   const res = await app.request(path, { method });
   assert(res.status === 401, `${label} requires login`, `got ${res.status}`);
@@ -381,6 +385,15 @@ delete process.env.ZOHO_MAIL_CLIENT_SECRET;
 delete process.env.ZOHO_PROJECTS_CLIENT_ID;
 delete process.env.ZOHO_PROJECTS_CLIENT_SECRET;
 assert(moreConnectorConfigured('zoho_mail') === false, 'zoho mail unconfigured without env');
+
+// 7f. MCP OAuth discovery URLs + PKCE (pure)
+const disc = discoveryUrls('https://projects.zohomcp.in/mcp/message');
+assert(disc.prmUrls[0] === 'https://projects.zohomcp.in/.well-known/oauth-protected-resource/mcp/message', 'prm path-inserted candidate first');
+assert(disc.prmUrls[1] === 'https://projects.zohomcp.in/.well-known/oauth-protected-resource', 'prm origin candidate second');
+assert(disc.asMetadataUrls('https://projects.zohomcp.in')[0] === 'https://projects.zohomcp.in/.well-known/oauth-authorization-server', 'as metadata url shape');
+const verifier = 'test-verifier-value-12345678901234567890abcd';
+const expectedChallenge = createHash('sha256').update(verifier).digest('base64url');
+assert(pkceChallenge(verifier) === expectedChallenge, 'pkce S256 challenge matches sha256');
 
 // 8. Integrations: routes require login
 for (const [label, path, method] of [

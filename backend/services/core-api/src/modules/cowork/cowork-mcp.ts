@@ -7,6 +7,9 @@
 
 import { CoworkError, CoworkMcpServerRow } from './cowork.types';
 import { integrationSecret, safeIntegrationUrl } from './cowork-integration-secrets';
+import { refreshOAuthTokens } from './cowork-mcp-oauth';
+import { saveMcpOAuthTokens } from './cowork-mcp-oauth-store';
+import { sseRpc } from './cowork-mcp-sse';
 
 const PROTOCOL_VERSION = '2025-03-26';
 const TIMEOUT_MS = 15000;
@@ -29,11 +32,34 @@ export interface McpToolInfo {
   description?: string;
 }
 
-function authHeaders(server: CoworkMcpServerRow): Record<string, string> {
+async function refreshServerOAuthToken(server: CoworkMcpServerRow): Promise<string | null> {
+  const refresh = integrationSecret(server.oauth_refresh_token_encrypted);
+  if (!refresh || !server.oauth_token_endpoint || !server.oauth_client_id) return null;
+  const tokens = await refreshOAuthTokens(server.oauth_token_endpoint, {
+    refreshToken: refresh,
+    clientId: server.oauth_client_id,
+    clientSecret: integrationSecret(server.oauth_client_secret_encrypted),
+  });
+  await saveMcpOAuthTokens(server.id, tokens);
+  return tokens.accessToken;
+}
+
+async function resolveAuthHeaders(server: CoworkMcpServerRow): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     Accept: 'application/json, text/event-stream',
   };
+  const access = integrationSecret(server.oauth_access_token_encrypted);
+  if (access) {
+    const expMs = server.oauth_expires_at ? new Date(server.oauth_expires_at).getTime() : 0;
+    if (expMs > Date.now() + 60000) {
+      headers.Authorization = `Bearer ${access}`;
+      return headers;
+    }
+    const refreshed = await refreshServerOAuthToken(server).catch(() => null);
+    headers.Authorization = `Bearer ${refreshed ?? access}`;
+    return headers;
+  }
   const secret = integrationSecret(server.auth_value_encrypted);
   if (secret && server.auth_header_name) {
     headers[server.auth_header_name] = secret;
@@ -73,20 +99,49 @@ async function rpc(
   id: number,
   sessionId?: string
 ): Promise<{ response: RpcResponse | null; sessionId?: string }> {
-  const headers = authHeaders(server);
+  const headers = await resolveAuthHeaders(server);
   if (sessionId) headers['Mcp-Session-Id'] = sessionId;
   const safeUrl = safeIntegrationUrl(server.url);
-  let res: Response;
-  try {
-    res = await fetch(safeUrl, {
+  const payload = JSON.stringify({ jsonrpc: '2.0', id, method, params });
+  if (server.transport === 'sse') {
+    let parsed: unknown;
+    try {
+      parsed = await sseRpc(safeUrl, headers, JSON.parse(payload) as Record<string, unknown>, sessionId);
+    } catch (e) {
+      if (e instanceof CoworkError) throw e;
+      throw new CoworkError(502, 'INTEGRATION_UPSTREAM_ERROR', 'MCP उत्तर समय पर नहीं आया');
+    }
+    const sseResponse = parsed as RpcResponse | null;
+    if (sseResponse?.error) {
+      throw new CoworkError(502, 'INTEGRATION_UPSTREAM_ERROR', sseResponse.error.message?.slice(0, 200) || 'MCP टूल त्रुटि');
+    }
+    return { response: sseResponse, sessionId };
+  }
+  const doFetch = (hdrs: Record<string, string>) =>
+    fetch(safeUrl, {
       method: 'POST',
       redirect: 'error',
-      headers,
-      body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
+      headers: hdrs,
+      body: payload,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+  let res: Response;
+  try {
+    res = await doFetch(headers);
   } catch {
     throw new CoworkError(502, 'INTEGRATION_UNREACHABLE', 'MCP सर्वर से संपर्क नहीं हो पाया');
+  }
+  if (res.status === 401 && method !== 'notifications/initialized') {
+    const refreshed = await refreshServerOAuthToken(server).catch(() => null);
+    if (refreshed) {
+      const retryHeaders: Record<string, string> = { ...headers, Authorization: `Bearer ${refreshed}` };
+      if (sessionId) retryHeaders['Mcp-Session-Id'] = sessionId;
+      try {
+        res = await doFetch(retryHeaders);
+      } catch {
+        throw new CoworkError(502, 'INTEGRATION_UNREACHABLE', 'MCP सर्वर से संपर्क नहीं हो पाया');
+      }
+    }
   }
   const nextSession = res.headers.get('mcp-session-id') ?? sessionId;
   if (!res.ok) {
