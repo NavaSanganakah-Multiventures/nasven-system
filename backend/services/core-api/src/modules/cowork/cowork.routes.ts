@@ -15,6 +15,7 @@ import { CoworkConnectorsController } from './cowork-connectors.controller';
 import { CoworkUsageController } from './cowork-usage.controller';
 import { CoworkAiProvidersController } from './cowork-ai-providers.controller';
 import { CoworkIntegrationsController } from './cowork-integrations.controller';
+import { CoworkInternalController } from './cowork-internal.controller';
 import { CoworkMoreConnectorsController } from './cowork-more-connectors.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 
@@ -94,3 +95,9 @@ coworkRouter.get('/connectors/:provider/documents', CoworkMoreConnectorsControll
 export const coworkOAuthRouter = new Hono();
 coworkOAuthRouter.get('/zoho-books/callback', CoworkConnectorsController.zohoCallback);
 coworkOAuthRouter.get('/:provider/callback', CoworkMoreConnectorsController.callback);
+
+/* Internal MCP proxy for the LangGraph service — shared-secret auth only,
+   mounted WITHOUT JWT authMiddleware like the OAuth callback router. */
+export const coworkInternalRouter = new Hono();
+coworkInternalRouter.post('/mcp/tools/list', CoworkInternalController.listMcpTools);
+coworkInternalRouter.post('/mcp/tools/call', CoworkInternalController.callMcpTool);

@@ -8,7 +8,7 @@
 
 import { ChatMention, CoworkConversationRow, CoworkError, CoworkKbWithDocs } from './cowork.types';
 import { loadUserSkillsContext } from './cowork-skills.service';
-import { listKnowledgeBases } from './cowork-kb.service';
+import { listKnowledgeBasesRecent } from './cowork-kb.service';
 import { ImportedDocument, importFromMcpTool } from './cowork-document-import';
 import {
   fetchGitHubDocuments,
@@ -32,35 +32,41 @@ const KB_CONTEXT_MAX_CHARS = 24000;
 const KB_CONTEXT_MAX_DOCS = 12;
 const KB_DOC_MAX_CHARS = 4000;
 
-function finishKnowledgeContext(parts: string[]): string {
+function finishKnowledgeContext(parts: string[], truncated = false): string {
   if (!parts.length) return '';
+  const note = truncated
+    ? '\n\n[कुछ दस्तावेज़/भाग सीमा (12 दस्तावेज़ / 24000 अक्षर) के कारण छोड़े गए — पूरा ज्ञान आधार UI में खोलकर देखें।]'
+    : '';
   return [
     'उपयोगकर्ता के ज्ञान आधार दस्तावेज़ (GitHub/Zoho/Gmail/Drive/Slack/Notion/MCP/API/URL से जोड़े गए सहित) — प्रश्न इनसे जुड़ा हो तो उत्तर इन्हीं पर आधारित होना चाहिए:',
     '',
-    parts.join('\n\n---\n\n'),
+    parts.join('\n\n---\n\n') + note,
   ].join('\n');
 }
 
 export function formatKnowledgeContext(kbs: CoworkKbWithDocs[]): string {
   const parts: string[] = [];
   let used = 0;
+  let truncated = false;
   for (const kb of kbs) {
     if (parts.length >= KB_CONTEXT_MAX_DOCS) break;
     for (const doc of kb.documents ?? []) {
-      if (parts.length >= KB_CONTEXT_MAX_DOCS) break;
-      const body = (doc.body ?? '').slice(0, KB_DOC_MAX_CHARS);
+      if (parts.length >= KB_CONTEXT_MAX_DOCS) { truncated = true; break; }
+      const rawBody = doc.body ?? '';
+      if (rawBody.length > KB_DOC_MAX_CHARS) truncated = true;
+      const body = rawBody.slice(0, KB_DOC_MAX_CHARS);
       const chunk = `[ज्ञान आधार: ${kb.name}] ${doc.title} (स्रोत: ${doc.source ?? 'manual'})\n${body}`;
-      if (parts.length && used + chunk.length > KB_CONTEXT_MAX_CHARS) return finishKnowledgeContext(parts);
+      if (parts.length && used + chunk.length > KB_CONTEXT_MAX_CHARS) return finishKnowledgeContext(parts, true);
       parts.push(chunk);
       used += chunk.length;
     }
   }
-  return finishKnowledgeContext(parts);
+  return finishKnowledgeContext(parts, truncated);
 }
 
-export async function loadKnowledgeContext(userId: string): Promise<string> {
+export async function loadKnowledgeContext(userId: string, kbIds?: string[]): Promise<string> {
   try {
-    return formatKnowledgeContext(await listKnowledgeBases(userId));
+    return formatKnowledgeContext(await listKnowledgeBasesRecent(userId, kbIds));
   } catch {
     return '';
   }
@@ -189,17 +195,9 @@ export async function withConversationContext(
     if (skillsCtx) sections.push(skillsCtx);
   }
   const kbMentions = (mentions ?? []).filter((m) => m.type === 'kb');
-  let kbCtx = '';
-  if (kbMentions.length) {
-    try {
-      const ids = new Set(kbMentions.map((m) => m.id));
-      kbCtx = formatKnowledgeContext((await listKnowledgeBases(conversation.user_id)).filter((k) => ids.has(k.id)));
-    } catch {
-      kbCtx = '';
-    }
-  } else {
-    kbCtx = await loadKnowledgeContext(conversation.user_id);
-  }
+  const kbCtx = kbMentions.length
+    ? await loadKnowledgeContext(conversation.user_id, kbMentions.map((m) => m.id!))
+    : await loadKnowledgeContext(conversation.user_id);
   if (kbCtx) sections.push(kbCtx);
   if (mentions?.length) {
     const query = plainTextOf(content).replace(/@\S+/g, '').trim().slice(0, 200);

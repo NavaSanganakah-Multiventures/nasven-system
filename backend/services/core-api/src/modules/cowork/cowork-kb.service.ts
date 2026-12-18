@@ -32,6 +32,31 @@ export async function listKnowledgeBases(userId: string): Promise<CoworkKbWithDo
   return kbs.map((kb) => ({ ...kb, documents: docs.filter((d) => d.kb_id === kb.id) }));
 }
 
+/**
+ * Recent-documents variant for chat context: same shape as
+ * listKnowledgeBases but the documents query is capped in SQL, so a
+ * 200-doc KB never loads every body into memory on each message.
+ * When kbIds are given only those bases are returned (chat mentions);
+ * documents are the most recent across them (LIMIT 24 — the chat
+ * formatter caps further to 12 docs / 24k chars).
+ */
+export async function listKnowledgeBasesRecent(
+  userId: string,
+  kbIds?: string[]
+): Promise<CoworkKbWithDocs[]> {
+  const kbs = await q<CoworkKbRow>(
+    'SELECT * FROM cowork_knowledge_bases WHERE user_id = $1 ORDER BY created_at DESC',
+    [userId]
+  );
+  const wanted = kbIds?.length ? kbs.filter((k) => kbIds.includes(k.id)) : kbs;
+  if (!wanted.length) return [];
+  const docs = await q<CoworkKbDocumentRow>(
+    'SELECT * FROM cowork_kb_documents WHERE user_id = $1 AND kb_id = ANY($2) ORDER BY created_at DESC LIMIT 24',
+    [userId, wanted.map((k) => k.id)]
+  );
+  return wanted.map((kb) => ({ ...kb, documents: docs.filter((d) => d.kb_id === kb.id) }));
+}
+
 export async function createKnowledgeBase(
   userId: string,
   name: string
