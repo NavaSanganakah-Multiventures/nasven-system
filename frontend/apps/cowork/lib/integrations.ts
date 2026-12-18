@@ -94,6 +94,8 @@ export function docSourceLabel(source: string | null | undefined): string {
       return 'ज़ोहो';
     case 'connector':
       return 'कनेक्टर';
+    case 'connector':
+      return 'कनेक्टर';
     default:
       return 'स्वयं लिखा';
   }

@@ -8,7 +8,7 @@
 
 import { CoworkError } from './cowork.types';
 import { getCustomApi, getMcpServer } from './cowork-integrations.service';
-import { integrationSecret } from './cowork-integration-secrets';
+import { integrationSecret, safeIntegrationUrl } from './cowork-integration-secrets';
 import { callMcpTool } from './cowork-mcp';
 
 const MAX_BYTES = 1_000_000;
@@ -25,6 +25,8 @@ function isPrivateHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) return true;
   if (host.includes(':')) {
+    const mapped = host.startsWith('::ffff:') ? host.slice(7) : host;
+    if (mapped !== host) return isPrivateHost(mapped);
     return host === '::1' || host === '::' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80');
   }
   const parts = host.split('.').map((p) => Number(p));
@@ -95,7 +97,7 @@ export async function fetchDocumentFromUrl(url: string): Promise<ImportedDocumen
   }
   const text = await readCapped(res);
   return {
-    title: decodeURIComponent(safe.pathname.split('/').filter(Boolean).pop() || safe.hostname).slice(0, 300),
+    title: (() => { try { return decodeURIComponent(safe.pathname.split('/').filter(Boolean).pop() || safe.hostname); } catch { return safe.hostname; } })().slice(0, 300),
     body: capBody(text),
     sourceRef: safe.toString().slice(0, 500),
   };
@@ -151,7 +153,7 @@ export async function importFromCustomApi(
   apiId: string
 ): Promise<ImportedDocument[]> {
   const api = await getCustomApi(userId, apiId);
-  const url = new URL(api.base_url);
+  const url = new URL(safeIntegrationUrl(api.base_url));
   const secret = integrationSecret(api.auth_value_encrypted);
   const headers: Record<string, string> = { Accept: 'application/json, text/plain' };
   if (secret) {

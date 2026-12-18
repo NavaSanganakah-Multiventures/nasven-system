@@ -453,12 +453,13 @@ export default function CoworkPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('cowork') === 'connected') {
-      showNotice('ज़ोहो बुक्स जुड़ गया — अब इनवॉयस देख सकते हैं');
+      showNotice('Connector jud gaya - list refresh ho rahi hai.');
+      void loadAll();
       const url = new URL(window.location.href);
       url.searchParams.delete('cowork');
       window.history.replaceState({}, '', url.toString());
     }
-  }, [showNotice]);
+  }, [showNotice, loadAll]);
 
   useEffect(() => {
     messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight });
@@ -2141,7 +2142,7 @@ export default function CoworkPage() {
                         >
                           <option value="">चुनिए…</option>
                           {connectorList
-                            .filter((c) => c.connection)
+                            .filter((c) => c.connection && c.id !== 'zoho_books')
                             .map((c) => (
                               <option key={c.id} value={c.id}>
                                 {c.name}
