@@ -15,6 +15,7 @@ import { CoworkConnectorsController } from './cowork-connectors.controller';
 import { CoworkUsageController } from './cowork-usage.controller';
 import { CoworkAiProvidersController } from './cowork-ai-providers.controller';
 import { CoworkIntegrationsController } from './cowork-integrations.controller';
+import { CoworkMcpOAuthController } from './cowork-mcp-oauth.controller';
 import { CoworkInternalController } from './cowork-internal.controller';
 import { CoworkMoreConnectorsController } from './cowork-more-connectors.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
@@ -39,6 +40,8 @@ coworkRouter.get('/integrations', CoworkIntegrationsController.list);
 coworkRouter.post('/integrations/mcp', CoworkIntegrationsController.saveMcp);
 coworkRouter.delete('/integrations/mcp/:id', CoworkIntegrationsController.deleteMcp);
 coworkRouter.post('/integrations/mcp/:id/test', CoworkIntegrationsController.testMcp);
+coworkRouter.post('/integrations/mcp/:id/oauth/start', CoworkMcpOAuthController.startMcpOAuth);
+coworkRouter.post('/integrations/mcp/:id/oauth/disconnect', CoworkMcpOAuthController.disconnectMcpOAuth);
 coworkRouter.post('/integrations/apis', CoworkIntegrationsController.saveApi);
 coworkRouter.delete('/integrations/apis/:id', CoworkIntegrationsController.deleteApi);
 coworkRouter.post('/integrations/apis/:id/test', CoworkIntegrationsController.testApi);
@@ -93,6 +96,7 @@ coworkRouter.get('/connectors/:provider/documents', CoworkMoreConnectorsControll
 
 /* OAuth callback — mounted WITHOUT JWT auth (see file header). */
 export const coworkOAuthRouter = new Hono();
+coworkOAuthRouter.get('/mcp/:id/callback', CoworkMcpOAuthController.callbackMcpOAuth);
 coworkOAuthRouter.get('/zoho-books/callback', CoworkConnectorsController.zohoCallback);
 coworkOAuthRouter.get('/:provider/callback', CoworkMoreConnectorsController.callback);
 
