@@ -133,7 +133,10 @@ export const env = {
   },
   // AI प्रदाता कुंजी एन्क्रिप्शन (JWT_ACCESS_SECRET से स्वतंत्र)
   get AI_KEY_ENCRYPTION_SECRET(): string {
-    return resolveSecret('AI_KEY_ENCRYPTION_SECRET', 'dev-only-ai-key-encryption-secret-change-me');
+    const dedicated = (process.env.AI_KEY_ENCRYPTION_SECRET || '').trim();
+    if (dedicated.length >= 16) return dedicated;
+    // Fallback keeps production working before the dedicated secret is provisioned.
+    return this.JWT_ACCESS_SECRET;
   },
   JWT_ACCESS_EXPIRES_IN: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
   JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || '90d',
