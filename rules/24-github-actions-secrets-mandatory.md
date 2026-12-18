@@ -112,6 +112,7 @@ may hold the same Google AI Studio key value.
 - `COWORK_FRONTEND_URL`
 - `ZOHO_BOOKS_CLIENT_ID`
 - `ZOHO_BOOKS_CLIENT_SECRET`
+- `AI_KEY_ENCRYPTION_SECRET`
 <!-- OPTIONAL-SECRETS-END -->
 
 ## Enforcement
