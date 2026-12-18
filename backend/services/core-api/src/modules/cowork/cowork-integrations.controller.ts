@@ -194,7 +194,7 @@ export class CoworkIntegrationsController {
             case 'gmail': return connectorDocs.fetchGmailDocuments(uid, query, max);
             case 'google_drive': return connectorDocs.fetchGoogleDriveDocuments(uid, query, max);
             case 'slack': return connectorDocs.fetchSlackDocuments(uid, optionalString(b, 'channel', 80) ?? '', max);
-            case 'github': return connectorDocs.fetchGitHubDocuments(uid, max);
+            case 'github': return connectorDocs.fetchGitHubDocuments(uid, '', max);
             case 'notion': return connectorDocs.fetchNotionDocuments(uid, query, max);
             default: throw new CoworkError(400, 'INVALID_INPUT', 'Connector invalid hai');
           }
