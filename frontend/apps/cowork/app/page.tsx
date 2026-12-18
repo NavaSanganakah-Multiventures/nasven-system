@@ -297,6 +297,7 @@ export default function CoworkPage() {
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [kbs, setKbs] = useState<Kb[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [conversationsLoading, setConversationsLoading] = useState(false);
 
   const [currentConvId, setCurrentConvId] = useState<string | null>(null);
   const [currentConv, setCurrentConv] = useState<Conversation | null>(null);
@@ -352,6 +353,7 @@ export default function CoworkPage() {
 
   const loadAll = useCallback(async () => {
     void loadAiProviders();
+    setConversationsLoading(true);
     try {
       const [st, ag, sk, sc, kb, cv, cn] = await Promise.all([
         coworkCall<CoworkStatus>('/status'),
@@ -377,6 +379,8 @@ export default function CoworkPage() {
       setHomeAgentId((cur) => cur || (ag.find((a) => a.name.includes('सामान्य'))?.id ?? ag[0]?.id ?? ''));
     } catch (e) {
       showError(e);
+    } finally {
+      setConversationsLoading(false);
     }
   }, [showError, loadAiProviders]);
 
@@ -961,7 +965,11 @@ export default function CoworkPage() {
 
         <div className="cw-recent">
           <div className="cw-recent-title cw-navlabel">पूर्व वार्तालाप</div>
-          {conversations.length === 0 ? (
+          {conversationsLoading ? (
+            <div className="cw-mutedtext" style={{ padding: '0 10px' }}>
+              <span className="cw-skel" style={{ width: 120, height: 20 }} aria-hidden="true" />
+            </div>
+          ) : conversations.length === 0 ? (
             <div className="cw-mutedtext" style={{ padding: '0 10px' }}>
               अभी कोई वार्तालाप नहीं
             </div>
@@ -1019,7 +1027,10 @@ export default function CoworkPage() {
               {isLoggingOut ? (
                 <span className="cw-spinner cw-spinner-sm" aria-hidden="true" />
               ) : (
-                <Icon d="M15 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H15 M10 12h10 M17 8.5 20.5 12 17 15.5" />
+                <>
+                  <Icon d="M15 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H15 M10 12h10 M17 8.5 20.5 12 17 15.5" />
+                  <span className="cw-logout-label">लॉगआउट</span>
+                </>
               )}
             </button>
           </div>
