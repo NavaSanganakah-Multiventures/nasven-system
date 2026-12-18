@@ -58,7 +58,7 @@ export async function deleteKnowledgeBase(userId: string, id: string): Promise<v
   if (!rows.length) throw new CoworkError(404, 'NOT_FOUND', 'ज्ञान आधार नहीं मिला');
 }
 
-export type KbDocumentSource = 'manual' | 'url' | 'custom_api' | 'mcp' | 'zoho';
+export type KbDocumentSource = 'manual' | 'url' | 'custom_api' | 'mcp' | 'zoho' | 'connector';
 
 export interface KbDocumentInput {
   title: string;

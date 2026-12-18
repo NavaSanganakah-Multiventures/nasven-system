@@ -50,7 +50,7 @@ export interface McpToolView {
   description?: string;
 }
 
-export type DocSource = 'manual' | 'url' | 'custom_api' | 'mcp' | 'zoho';
+export type DocSource = 'manual' | 'url' | 'custom_api' | 'mcp' | 'zoho' | 'connector';
 
 export const DOC_SOURCE_OPTIONS: Array<{ id: DocSource; label: string }> = [
   { id: 'manual', label: 'स्वयं लिखें' },
@@ -58,6 +58,7 @@ export const DOC_SOURCE_OPTIONS: Array<{ id: DocSource; label: string }> = [
   { id: 'custom_api', label: 'कस्टम API से' },
   { id: 'mcp', label: 'MCP टूल से' },
   { id: 'zoho', label: 'ज़ोहो इनवॉइस से' },
+  { id: 'connector', label: 'कनेक्टर से' },
 ];
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
@@ -91,6 +92,8 @@ export function docSourceLabel(source: string | null | undefined): string {
       return 'MCP';
     case 'zoho':
       return 'ज़ोहो';
+    case 'connector':
+      return 'कनेक्टर';
     default:
       return 'स्वयं लिखा';
   }
