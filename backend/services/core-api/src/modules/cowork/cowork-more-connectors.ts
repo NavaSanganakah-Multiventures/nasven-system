@@ -94,7 +94,7 @@ export async function getMoreAccessToken(userId: string, provider: MoreConnector
     return CryptoEngine.decryptAes256Gcm(conn.access_token_encrypted);
   }
   if (!conn.refresh_token_encrypted) {
-    throw new CoworkError(409, 'TOKEN_EXPIRED', `${oauth.moreConnectorName(provider)} session expire ho gaya; reconnect karein`);
+    return CryptoEngine.decryptAes256Gcm(conn.access_token_encrypted);
   }
   const refreshed = await refreshMoreConnectorToken(provider, CryptoEngine.decryptAes256Gcm(conn.refresh_token_encrypted));
   await upsertMoreConnection(userId, provider, refreshed);

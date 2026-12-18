@@ -117,6 +117,7 @@ may hold the same Google AI Studio key value.
 - `ZOHO_BOOKS_CLIENT_SECRET`
 - `COWORK_GITHUB_CLIENT_ID`
 - `COWORK_GITHUB_CLIENT_SECRET`
+- `AI_KEY_ENCRYPTION_SECRET`
 <!-- OPTIONAL-SECRETS-END -->
 
 ## Enforcement

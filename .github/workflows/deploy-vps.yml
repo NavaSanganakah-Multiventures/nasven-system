@@ -100,6 +100,7 @@ jobs:
           # merged into the VPS .env by sync-vps-env.sh on every deploy.
           MIGRATION_ADMIN_SECRET: ${{ secrets.MIGRATION_ADMIN_SECRET }}
           JWT_ACCESS_SECRET: ${{ secrets.JWT_ACCESS_SECRET }}
+          AI_KEY_ENCRYPTION_SECRET: ${{ secrets.AI_KEY_ENCRYPTION_SECRET }}
           JWT_REFRESH_SECRET: ${{ secrets.JWT_REFRESH_SECRET }}
           COWORK_GITHUB_CLIENT_ID: ${{ secrets.COWORK_GITHUB_CLIENT_ID }}
           COWORK_GITHUB_CLIENT_SECRET: ${{ secrets.COWORK_GITHUB_CLIENT_SECRET }}

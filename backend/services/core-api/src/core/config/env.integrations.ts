@@ -40,6 +40,8 @@ export const integrations = {
   googleOAuthClientId(): string { return (process.env.GOOGLE_OAUTH_CLIENT_ID || '').trim(); },
   googleOAuthClientSecret(): string { return (process.env.GOOGLE_OAUTH_CLIENT_SECRET || '').trim(); },
   googleOAuthRedirectUri(): string { return (process.env.COWORK_GOOGLE_REDIRECT_URI || '').trim(); },
+  coworkGmailRedirectUri(): string { return (process.env.COWORK_GMAIL_REDIRECT_URI || '').trim(); },
+  coworkGoogleDriveRedirectUri(): string { return (process.env.COWORK_GOOGLE_DRIVE_REDIRECT_URI || '').trim(); },
   slackClientId(): string { return (process.env.SLACK_CLIENT_ID || '').trim(); },
   slackClientSecret(): string { return (process.env.SLACK_CLIENT_SECRET || '').trim(); },
   slackRedirectUri(): string { return (process.env.COWORK_SLACK_REDIRECT_URI || '').trim(); },
