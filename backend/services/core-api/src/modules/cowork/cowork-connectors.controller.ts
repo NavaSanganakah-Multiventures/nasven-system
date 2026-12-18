@@ -14,7 +14,7 @@ import { CryptoEngine } from '../../core/security/crypto';
 import { env } from '../../core/config/env';
 import { CoworkError } from './cowork.types';
 import { recordUsage } from './cowork-usage.service';
-import { fail, ok, userId } from './cowork-http';
+import { fail, ok, oauthStateCookie, userId } from './cowork-http';
 
 const STATE_COOKIE = 'cowork_zoauth_state';
 
@@ -58,11 +58,7 @@ export class CoworkConnectorsController {
         );
       }
       const state = await connectors.createZohoState(userId(c));
-      const secure = env.NODE_ENV === 'production' ? '; Secure' : '';
-      c.header(
-        'Set-Cookie',
-        `${STATE_COOKIE}=${CryptoEngine.sha256(state)}; HttpOnly; Path=/api/v1/cowork/connectors; Max-Age=600; SameSite=Lax${secure}`
-      );
+      c.header('Set-Cookie', oauthStateCookie(c, STATE_COOKIE, CryptoEngine.sha256(state), env.NODE_ENV === 'production'));
       const authorizeUrl = connectors.buildZohoAuthorizeUrl(state);
       if (c.req.query('format') === 'json') return ok(c, { authorizeUrl });
       return c.redirect(authorizeUrl, 302);
