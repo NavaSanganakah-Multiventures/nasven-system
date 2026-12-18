@@ -452,6 +452,12 @@
   border-color: var(--accent-border);
   box-shadow: var(--shadow);
 }
+.cw-suggest:disabled {
+  opacity: 0.55;
+  cursor: default;
+  border-color: var(--line);
+  box-shadow: none;
+}
 .cw-suggest-t {
   font-weight: 650;
   font-size: 15px;
