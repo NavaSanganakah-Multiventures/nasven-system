@@ -16,6 +16,8 @@ import {
   fetchGoogleDriveDocuments,
   fetchNotionDocuments,
   fetchSlackDocuments,
+  fetchZohoMailDocuments,
+  fetchZohoProjectsDocuments,
 } from './cowork-more-connector-docs';
 import { MORE_CONNECTOR_PROVIDERS } from './cowork-more-connectors';
 import { listZohoInvoices } from './cowork-zoho';
@@ -152,6 +154,8 @@ async function loadConnectorSection(userId: string, m: ChatMention, query: strin
   else if (provider === 'slack') docs = await fetchSlackDocuments(userId, '', 10);
   else if (provider === 'github') docs = await fetchGitHubDocuments(userId, query, 3);
   else if (provider === 'notion') docs = await fetchNotionDocuments(userId, query, 3);
+  else if (provider === 'zoho_mail') docs = await fetchZohoMailDocuments(userId, query, 3);
+  else if (provider === 'zoho_projects') docs = await fetchZohoProjectsDocuments(userId, query, 3);
   else return '';
   return formatMentionContext(`${mentionLabel(m)} (live)`, docs);
 }

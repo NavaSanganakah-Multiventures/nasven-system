@@ -192,3 +192,5 @@ export async function fetchNotionDocuments(userId: string, query = '', max = 20)
   if (!docs.length) throw new CoworkError(400, 'INVALID_INPUT', 'Notion mein koi page nahi mila');
   return docs;
 }
+
+export { fetchZohoMailDocuments, fetchZohoProjectsDocuments } from './cowork-zoho-docs';

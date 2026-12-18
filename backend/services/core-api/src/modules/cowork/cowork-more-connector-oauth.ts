@@ -14,7 +14,9 @@ export type MoreConnectorProvider =
   | 'google_drive'
   | 'slack'
   | 'github'
-  | 'notion';
+  | 'notion'
+  | 'zoho_mail'
+  | 'zoho_projects';
 
 export const MORE_CONNECTOR_PROVIDERS: MoreConnectorProvider[] = [
   'gmail',
@@ -22,6 +24,8 @@ export const MORE_CONNECTOR_PROVIDERS: MoreConnectorProvider[] = [
   'slack',
   'github',
   'notion',
+  'zoho_mail',
+  'zoho_projects',
 ];
 
 export interface MoreTokenBundle {
@@ -108,6 +112,30 @@ const PROVIDERS: Record<MoreConnectorProvider, ProviderConfig> = {
     clientSecret: () => integrations.notionClientSecret(),
     redirectUri: () => redirectUri('notion', integrations.notionRedirectUri()),
     tokenAuth: 'basic',
+  },
+  zoho_mail: {
+    id: 'zoho_mail',
+    name: 'Zoho Mail',
+    configured: () => Boolean(integrations.zohoMailClientId() && integrations.zohoMailClientSecret()),
+    authUrl: 'https://accounts.zoho.in/oauth/v2/auth',
+    tokenUrl: 'https://accounts.zoho.in/oauth/v2/token',
+    scopes: 'ZohoMail.accounts.READ,ZohoMail.messages.READ',
+    clientId: () => integrations.zohoMailClientId(),
+    clientSecret: () => integrations.zohoMailClientSecret(),
+    redirectUri: () => redirectUri('zoho_mail', integrations.zohoMailRedirectUri()),
+    extraAuthParams: { access_type: 'offline' },
+  },
+  zoho_projects: {
+    id: 'zoho_projects',
+    name: 'Zoho Projects',
+    configured: () => Boolean(integrations.zohoProjectsClientId() && integrations.zohoProjectsClientSecret()),
+    authUrl: 'https://accounts.zoho.in/oauth/v2/auth',
+    tokenUrl: 'https://accounts.zoho.in/oauth/v2/token',
+    scopes: 'ZohoProjects.portals.READ,ZohoProjects.projects.READ',
+    clientId: () => integrations.zohoProjectsClientId(),
+    clientSecret: () => integrations.zohoProjectsClientSecret(),
+    redirectUri: () => redirectUri('zoho_projects', integrations.zohoProjectsRedirectUri()),
+    extraAuthParams: { access_type: 'offline' },
   },
 };
 

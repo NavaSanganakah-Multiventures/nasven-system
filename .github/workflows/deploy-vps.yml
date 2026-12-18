@@ -159,6 +159,12 @@ jobs:
           NOTION_CLIENT_ID: ${{ secrets.NOTION_CLIENT_ID }}
           NOTION_CLIENT_SECRET: ${{ secrets.NOTION_CLIENT_SECRET }}
           COWORK_NOTION_REDIRECT_URI: ${{ secrets.COWORK_NOTION_REDIRECT_URI }}
+          ZOHO_MAIL_CLIENT_ID: ${{ secrets.ZOHO_MAIL_CLIENT_ID }}
+          ZOHO_MAIL_CLIENT_SECRET: ${{ secrets.ZOHO_MAIL_CLIENT_SECRET }}
+          COWORK_ZOHO_MAIL_REDIRECT_URI: ${{ secrets.COWORK_ZOHO_MAIL_REDIRECT_URI }}
+          ZOHO_PROJECTS_CLIENT_ID: ${{ secrets.ZOHO_PROJECTS_CLIENT_ID }}
+          ZOHO_PROJECTS_CLIENT_SECRET: ${{ secrets.ZOHO_PROJECTS_CLIENT_SECRET }}
+          COWORK_ZOHO_PROJECTS_REDIRECT_URI: ${{ secrets.COWORK_ZOHO_PROJECTS_REDIRECT_URI }}
           # Short-lived Actions token: lets the VPS git-pull the private repo
           # without any stored credential on the VPS (see git_auth below).
           NASVEN_GITHUB_TOKEN: ${{ github.token }}
