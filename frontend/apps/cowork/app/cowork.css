@@ -403,6 +403,20 @@
   display: inline-flex;
   align-items: center;
 }
+.cw-modelselect {
+  min-height: 44px;
+  max-width: 180px;
+  font-size: 12.5px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: var(--surface);
+}
+.cw-modelselect:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
 .cw-spacer {
   flex: 1;
 }
@@ -1540,6 +1554,9 @@
   }
   .cw-modelchip {
     display: none;
+  }
+  .cw-modelselect {
+    max-width: 118px;
   }
   .cw-guest {
     padding: 24px 20px 22px;

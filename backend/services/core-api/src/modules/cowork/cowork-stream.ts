@@ -14,7 +14,7 @@ import {
   invalidateAssistant,
   langgraphHeaders,
   requireLanggraphBase,
-  withUserSkillsContext,
+  withConversationContext,
 } from './cowork-langgraph';
 import { recordUsage } from './cowork-usage.service';
 import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
@@ -64,12 +64,13 @@ async function lgStreamFetch(
 export async function* streamConversationMessage(
   conversation: CoworkConversationRow,
   content: ChatContent,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  aiProviderOverride?: string | null
 ): AsyncGenerator<CoworkStreamEvent> {
   const startedAt = Date.now();
   try {
-  const payloadMessages = await withUserSkillsContext(conversation, content);
-  const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id));
+  const payloadMessages = await withConversationContext(conversation, content);
+  const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id, aiProviderOverride));
   for (let attempt = 0; attempt < 2; attempt++) {
     const assistantId = await ensureAssistant(conversation.graph_id);
     const threadId = await ensureThreadId(conversation);

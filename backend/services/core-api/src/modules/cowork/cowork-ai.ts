@@ -98,20 +98,34 @@ export function providerHeaders(
   return headers;
 }
 
-/** Enabled default provider for a user, or null to use the env default. */
+/** Picks the enabled row to use: per-message override wins, else default/first. */
+export function selectProviderRow(
+  rows: AiProviderRow[],
+  override?: string | null
+): AiProviderRow | null {
+  const usable = rows.filter((r) => r.enabled && isAiProvider(r.provider));
+  if (!usable.length) return null;
+  if (override && isAiProvider(override)) {
+    const hit = usable.find((r) => r.provider === override);
+    if (hit) return hit;
+  }
+  return usable.find((r) => r.is_default) ?? usable[0];
+}
+
+/** Enabled provider for a user (optional per-message override), or null to use the env default. */
 export async function resolveUserAiProvider(
-  userId: string
+  userId: string,
+  providerOverride?: string | null
 ): Promise<AiProviderConfig | null> {
   try {
     const result = await db.query<AiProviderRow>(
       `SELECT * FROM cowork_ai_providers
        WHERE user_id = $1 AND enabled = TRUE
-       ORDER BY is_default DESC, updated_at DESC
-       LIMIT 1`,
+       ORDER BY is_default DESC, updated_at DESC`,
       [userId]
     );
-    const row = result.rows[0];
-    if (!row || !isAiProvider(row.provider)) return null;
+    const row = selectProviderRow(result.rows, providerOverride);
+    if (!row) return null;
     const apiKey = CryptoEngine.decryptAiKey(row.api_key_encrypted);
     if (!apiKey) return null;
     return {

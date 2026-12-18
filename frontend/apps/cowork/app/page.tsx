@@ -176,7 +176,8 @@ async function coworkCall<T>(path: string, init: RequestInit = {}, timeoutMs = 3
 async function streamSend(
   convId: string,
   content: unknown,
-  onDelta: (delta: string) => void
+  onDelta: (delta: string) => void,
+  aiProvider?: string
 ): Promise<string> {
   const token = getAccessToken();
   const controller = new AbortController();
@@ -188,7 +189,7 @@ async function streamSend(
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ content }),
+      body: JSON.stringify(aiProvider ? { content, aiProvider } : { content }),
       signal: controller.signal,
     });
     if (res.status === 401) {
@@ -293,6 +294,7 @@ export default function CoworkPage() {
   const [usageMe, setUsageMe] = useState<UsageMe | null>(null);
   const [usageAdmin, setUsageAdmin] = useState<UsageAdmin | null>(null);
   const [aiProviders, setAiProviders] = useState<AiProviderView[]>([]);
+  const [selectedAiProvider, setSelectedAiProvider] = useState('');
   const [aiProvidersLoading, setAiProvidersLoading] = useState(false);
   const [aiProvidersError, setAiProvidersError] = useState('');
   const [agents, setAgents] = useState<Agent[]>([]);
@@ -542,7 +544,7 @@ export default function CoworkPage() {
       try {
         let reply = '';
         try {
-          reply = await streamSend(conv.id, content, appendDelta);
+          reply = await streamSend(conv.id, content, appendDelta, selectedAiProvider || undefined);
           if (!reply.trim()) throw new Error('खाली उत्तर');
         } catch (streamErr) {
           // Never auto-retry a run that already streamed a partial reply:
@@ -555,7 +557,7 @@ export default function CoworkPage() {
           }
           const res = await coworkCall<{ reply: string }>(
             `/conversations/${conv.id}/messages`,
-            { method: 'POST', body: JSON.stringify({ content }) },
+            { method: 'POST', body: JSON.stringify(selectedAiProvider ? { content, aiProvider: selectedAiProvider } : { content }) },
             180000
           );
           reply = res.reply;
@@ -1291,7 +1293,24 @@ export default function CoworkPage() {
                     </option>
                   ))}
                 </select>
-                <span className="cw-modelchip">{aiChipLabel}</span>
+                {aiProviders.length ? (
+                  <select
+                    className="cw-select cw-modelselect"
+                    aria-label="AI मॉडल चुनें"
+                    value={selectedAiProvider}
+                    onChange={(e) => setSelectedAiProvider(e.target.value)}
+                    disabled={sending}
+                  >
+                    <option value="">{aiChipLabel}</option>
+                    {aiProviders.map((p) => (
+                      <option key={p.id} value={p.provider}>
+                        {providerMeta(p.provider).label} — {providerModelLabel(p)}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="cw-modelchip">{aiChipLabel}</span>
+                )}
                 <span className="cw-spacer" />
                 <button
                   type="button"
@@ -1461,7 +1480,24 @@ export default function CoworkPage() {
                     }}
                   />
                 </label>
-                <span className="cw-modelchip">{aiChipLabel}</span>
+                {aiProviders.length ? (
+                  <select
+                    className="cw-select cw-modelselect"
+                    aria-label="AI मॉडल चुनें"
+                    value={selectedAiProvider}
+                    onChange={(e) => setSelectedAiProvider(e.target.value)}
+                    disabled={sending}
+                  >
+                    <option value="">{aiChipLabel}</option>
+                    {aiProviders.map((p) => (
+                      <option key={p.id} value={p.provider}>
+                        {providerMeta(p.provider).label} — {providerModelLabel(p)}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="cw-modelchip">{aiChipLabel}</span>
+                )}
                 <span className="cw-spacer" />
                 <button
                   type="button"
