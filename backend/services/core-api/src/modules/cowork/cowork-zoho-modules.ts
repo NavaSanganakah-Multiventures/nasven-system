@@ -6,21 +6,28 @@
  */
 
 /**
- * Read-only scopes for every Books module Cowork reads (items ride on
- * settings.READ). Zoho requires re-consent when scopes grow, so a
- * connection made with the older invoices-only scope must reconnect.
+ * Full-access (ALL) scopes for every documented Zoho Books module family.
+ * Write operations are never executed silently: app-level edits go through
+ * the user Allow/Deny approval flow (cowork-approvals), and existing
+ * connections must re-consent (prompt=consent) to grant the grown scopes.
+ * Taxes/GST configuration rides on settings; items too.
  */
 export const ZOHO_BOOKS_SCOPE = [
-  'ZohoBooks.contacts.READ',
-  'ZohoBooks.settings.READ',
-  'ZohoBooks.estimates.READ',
-  'ZohoBooks.invoices.READ',
-  'ZohoBooks.customerpayments.READ',
-  'ZohoBooks.expenses.READ',
-  'ZohoBooks.bills.READ',
-  'ZohoBooks.salesorders.READ',
-  'ZohoBooks.purchaseorders.READ',
-  'ZohoBooks.banking.READ',
+  'ZohoBooks.contacts.ALL',
+  'ZohoBooks.settings.ALL',
+  'ZohoBooks.estimates.ALL',
+  'ZohoBooks.invoices.ALL',
+  'ZohoBooks.customerpayments.ALL',
+  'ZohoBooks.creditnotes.ALL',
+  'ZohoBooks.projects.ALL',
+  'ZohoBooks.expenses.ALL',
+  'ZohoBooks.salesorders.ALL',
+  'ZohoBooks.purchaseorders.ALL',
+  'ZohoBooks.bills.ALL',
+  'ZohoBooks.debitnotes.ALL',
+  'ZohoBooks.vendorpayments.ALL',
+  'ZohoBooks.banking.ALL',
+  'ZohoBooks.accountants.ALL',
 ].join(',');
 
 export interface ZohoBooksModuleConfig {
@@ -170,6 +177,17 @@ export const ZOHO_BOOKS_MODULES = {
       ['account_type', 'प्रकार'],
       ['balance', 'शेष'],
       ['currency_code', 'मुद्रा'],
+    ],
+  },
+  taxes: {
+    label: 'कर (taxes)',
+    path: 'settings/taxes',
+    listKeys: ['taxes'],
+    detailKeys: ['tax'],
+    titleKeys: ['tax_name'],
+    metaKeys: [
+      ['tax_percentage', 'दर %'],
+      ['status', 'स्थिति'],
     ],
   },
 } as const satisfies Record<string, ZohoBooksModuleConfig>;

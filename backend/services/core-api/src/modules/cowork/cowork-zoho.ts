@@ -24,7 +24,7 @@ import type { ZohoTokenBundle } from './cowork-connectors';
 export { ZOHO_BOOKS_MODULES, isZohoBooksModule } from './cowork-zoho-modules';
 export type { ZohoBooksModule, ZohoBooksModuleConfig } from './cowork-zoho-modules';
 
-const ZOHO_API_BASE = 'https://www.zohoapis.in/books/v3';
+export const ZOHO_API_BASE = 'https://www.zohoapis.in/books/v3';
 
 /** Per-user refresh lock: concurrent callers share one refresh round-trip. */
 const refreshInflight = new Map<string, Promise<ZohoTokenBundle>>();

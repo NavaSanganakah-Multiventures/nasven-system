@@ -186,6 +186,28 @@ async function coworkCall<T>(path: string, init: RequestInit = {}, timeoutMs = 3
   return data.data as T;
 }
 
+/** Binary download via the same auth as coworkCall (e.g. document PDFs). */
+async function coworkBlob(path: string, timeoutMs = 60000): Promise<Blob> {
+  const token = getAccessToken();
+  const res = await fetchWithTimeout(
+    `${getCoreApiBaseUrl()}/cowork${path}`,
+    {
+      credentials: 'include',
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    },
+    timeoutMs
+  );
+  if (res.status === 401) {
+    notifySessionExpired();
+    throw new Error('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।');
+  }
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+    throw new Error(data?.error?.message || `HTTP ${res.status}`);
+  }
+  return res.blob();
+}
+
 
 /** SSE client for the cowork stream endpoint; onDelta per text chunk. */
 async function streamSend(
@@ -331,6 +353,9 @@ export default function CoworkPage() {
   const [zohoOrgs, setZohoOrgs] = useState<ZohoOrgOption[]>([]);
   const [zohoInvoices, setZohoInvoices] = useState<ZohoInvoice[]>([]);
   const [zohoBusy, setZohoBusy] = useState(false);
+  const [approvalTarget, setApprovalTarget] = useState<ZohoInvoice | null>(null);
+  const [approvalStatus, setApprovalStatus] = useState('sent');
+  const [approvalBusy, setApprovalBusy] = useState(false);
   const [usageMe, setUsageMe] = useState<UsageMe | null>(null);
   const [usageAdmin, setUsageAdmin] = useState<UsageAdmin | null>(null);
   const [aiProviders, setAiProviders] = useState<AiProviderView[]>([]);
@@ -1351,6 +1376,84 @@ export default function CoworkPage() {
     }
   }
 
+  async function downloadZohoPdf(inv: ZohoInvoice) {
+    if (zohoBusy) return;
+    setZohoBusy(true);
+    try {
+      const org = zohoOrg.trim() || zohoConn?.external_org_id || '';
+      const path = `/connectors/zoho-books/invoices/${encodeURIComponent(inv.id)}/pdf${org ? `?organization_id=${encodeURIComponent(org)}` : ''}`;
+      const blob = await coworkBlob(path, 60000);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `invoice-${inv.number || inv.id}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      showError(e);
+    } finally {
+      setZohoBusy(false);
+    }
+  }
+
+  function openApproval(inv: ZohoInvoice) {
+    setApprovalStatus('sent');
+    setApprovalTarget(inv);
+  }
+
+  async function createInvoiceStatusApproval(allow: boolean, target: ZohoInvoice, status: string): Promise<{ id: string }> {
+    const org = zohoOrg.trim() || zohoConn?.external_org_id || '';
+    if (!org) throw new Error('पहले संगठन आईडी डालें या ऊपर से संगठन चुनें');
+    const created = await coworkCall<{ id: string }>('/approvals', {
+      method: 'POST',
+      body: JSON.stringify({
+        provider: 'zoho_books',
+        action: 'zoho_invoice_status',
+        payload: { invoiceId: target.id, organizationId: org, status },
+      }),
+    });
+    await coworkCall(`/approvals/${created.id}/decide`, {
+      method: 'POST',
+      body: JSON.stringify({ allow }),
+    });
+    return created;
+  }
+
+  async function handleApprovalAllow() {
+    const target = approvalTarget;
+    if (!target || approvalBusy) return;
+    setApprovalBusy(true);
+    try {
+      const created = await createInvoiceStatusApproval(true, target, approvalStatus);
+      await coworkCall(`/approvals/${created.id}/execute`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      setApprovalTarget(null);
+      showNotice('ज़ोहो बुक्स में invoice स्थिति बदल दी गई');
+      void handleZohoInvoices();
+    } catch (e) {
+      showError(e);
+    } finally {
+      setApprovalBusy(false);
+    }
+  }
+
+  async function handleApprovalDeny() {
+    const target = approvalTarget;
+    if (!target || approvalBusy) return;
+    setApprovalBusy(true);
+    try {
+      await createInvoiceStatusApproval(false, target, approvalStatus).catch(() => undefined);
+      showNotice('अस्वीकार किया गया — ज़ोहो बुक्स में कोई बदलाव नहीं हुआ');
+    } finally {
+      setApprovalBusy(false);
+      setApprovalTarget(null);
+    }
+  }
+
   async function handleZohoDisconnect() {
     if (!window.confirm('ज़ोहो बुक्स कनेक्शन हटाएँ?')) return;
     try {
@@ -2140,8 +2243,9 @@ export default function CoworkPage() {
                     </label>
                   ) : null}
                   <p className="cw-formnote" id="zoho-org-note">
-                    संगठन आईडी यहाँ डालते ही save हो जाएगी — फिर chat में @Zoho Books mention या सीधा Books प्रश्न पूछने पर
-                    भी वही संगठन उपयोग होगा। सभी modules के scopes अब खुले हैं; पुराने कनेक्शन पर संपर्क/मदें आदि न दिखें तो
+                    संगठन चुनते/डालते ही save हो जाएगा — chat में @Zoho Books mention या सीधा Books प्रश्न पूछने पर
+                    भी वही संगठन उपयोग होगा। सभी modules के पूरे permissions (ALL) कनेक्ट करते समय माँगे जाएँगे; कोई भी
+                    बदलाव (edit) आपकी Allow/Deny अनुमति के बाद ही होगा। पुराने कनेक्शन पर नए permissions न दिखें तो
                     &ldquo;कनेक्शन हटाइए&rdquo; करके फिर कनेक्ट करें।
                   </p>
                   <div className="cw-actions">
@@ -2155,11 +2259,91 @@ export default function CoworkPage() {
                   {zohoInvoices.length ? (
                     <div>
                       {zohoInvoices.map((inv) => (
-                        <div key={inv.id} className="cw-row">
-                          <strong>{inv.number || inv.id}</strong> — {inv.customer} · कुल {inv.total} · शेष{' '}
-                          {inv.balance} · {inv.status} · {inv.date}
+                        <div key={inv.id} className="cw-row cw-invoicerow">
+                          <span>
+                            <strong>{inv.number || inv.id}</strong> — {inv.customer} · कुल {inv.total} · शेष{' '}
+                            {inv.balance} · {inv.status} · {inv.date}
+                          </span>
+                          <span className="cw-rowactions">
+                            <button
+                              type="button"
+                              className="cw-ghost cw-minibtn"
+                              disabled={zohoBusy}
+                              onClick={() => void downloadZohoPdf(inv)}
+                              aria-label={`PDF डाउनलोड: ${inv.number || inv.id}`}
+                            >
+                              PDF डाउनलोड
+                            </button>
+                            <button
+                              type="button"
+                              className="cw-ghost cw-minibtn"
+                              disabled={zohoBusy}
+                              onClick={() => openApproval(inv)}
+                              aria-label={`स्थिति बदलने की अनुमति माँगें: ${inv.number || inv.id}`}
+                            >
+                              स्थिति बदलें…
+                            </button>
+                          </span>
                         </div>
                       ))}
+                    </div>
+                  ) : null}
+                  {approvalTarget ? (
+                    <div
+                      className="cw-modalback"
+                      onClick={() => {
+                        if (!approvalBusy) setApprovalTarget(null);
+                      }}
+                    >
+                      <div
+                        className="cw-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="cw-approval-title"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <h3 id="cw-approval-title" className="cw-modaltitle">
+                          अनुमति आवश्यक है
+                        </h3>
+                        <p className="cw-modaldesc">
+                          ज़ोहो बुक्स में invoice <strong>{approvalTarget.number || approvalTarget.id}</strong> (
+                          {approvalTarget.customer} · कुल {approvalTarget.total}) की स्थिति बदलेगी। बिना आपकी अनुमति
+                          कोई बदलाव नहीं होगा।
+                        </p>
+                        <label className="cw-field">
+                          नई स्थिति
+                          <select
+                            className="cw-input"
+                            aria-label="नई invoice स्थिति चुनें"
+                            value={approvalStatus}
+                            disabled={approvalBusy}
+                            onChange={(e) => setApprovalStatus(e.target.value)}
+                          >
+                            <option value="sent">भेजा गया चिह्नित करें</option>
+                            <option value="void">शून्य करें (void)</option>
+                            <option value="draft">ड्राफ़्ट में वापस करें</option>
+                            <option value="cancel">रद्द करें</option>
+                          </select>
+                        </label>
+                        <div className="cw-modalactions">
+                          <button
+                            type="button"
+                            className="cw-ghost cw-ghost-danger"
+                            disabled={approvalBusy}
+                            onClick={() => void handleApprovalDeny()}
+                          >
+                            अस्वीकार करें (Deny)
+                          </button>
+                          <button
+                            type="button"
+                            className="cw-accent"
+                            disabled={approvalBusy}
+                            onClick={() => void handleApprovalAllow()}
+                          >
+                            {approvalBusy ? 'कृपया रुकें…' : 'हाँ, अनुमति देकर करें (Allow)'}
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   ) : null}
                 </>

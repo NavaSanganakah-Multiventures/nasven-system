@@ -18,6 +18,7 @@ import { CoworkIntegrationsController } from './cowork-integrations.controller';
 import { CoworkMcpOAuthController } from './cowork-mcp-oauth.controller';
 import { CoworkInternalController } from './cowork-internal.controller';
 import { CoworkMoreConnectorsController } from './cowork-more-connectors.controller';
+import { CoworkApprovalsController } from './cowork-approvals.controller';
 import { authMiddleware } from '../../middlewares/auth.middleware';
 
 export const coworkRouter = new Hono();
@@ -28,6 +29,12 @@ coworkRouter.get('/status', CoworkController.getStatus);
 coworkRouter.get('/me', CoworkController.getMe);
 coworkRouter.get('/usage/me', CoworkUsageController.getMyUsage);
 coworkRouter.get('/usage/admin/overview', CoworkUsageController.getAdminOverview);
+
+/* Connector write approvals (user Allow/Deny gate — never silent edits) */
+coworkRouter.post('/approvals', CoworkApprovalsController.createApproval);
+coworkRouter.get('/approvals', CoworkApprovalsController.listApprovals);
+coworkRouter.post('/approvals/:id/decide', CoworkApprovalsController.decideApproval);
+coworkRouter.post('/approvals/:id/execute', CoworkApprovalsController.executeApproval);
 
 /* AI providers (per-user encrypted keys) */
 coworkRouter.get('/ai-providers', CoworkAiProvidersController.listProviders);
@@ -88,6 +95,8 @@ coworkRouter.get('/connectors', CoworkConnectorsController.listConnectors);
 coworkRouter.get('/connectors/zoho-books/start', CoworkConnectorsController.startZohoBooks);
 coworkRouter.delete('/connectors/zoho-books', CoworkConnectorsController.disconnectZohoBooks);
 coworkRouter.get('/connectors/zoho-books/invoices', CoworkConnectorsController.listZohoInvoices);
+coworkRouter.get('/connectors/zoho-books/invoices/:id/pdf', CoworkConnectorsController.downloadZohoInvoicePdf);
+coworkRouter.get('/connectors/zoho-books/bills/:id/pdf', CoworkConnectorsController.downloadZohoBillPdf);
 coworkRouter.get('/connectors/zoho-books/organizations', CoworkConnectorsController.listZohoOrganizations);
 coworkRouter.patch('/connectors/zoho-books/org', CoworkConnectorsController.saveZohoOrg);
 

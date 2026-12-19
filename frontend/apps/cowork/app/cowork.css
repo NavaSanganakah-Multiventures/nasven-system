@@ -1075,6 +1075,62 @@
 .cw-retrybtn:hover {
   background: var(--hover);
 }
+.cw-invoicerow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cw-rowactions {
+  display: inline-flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cw-minibtn {
+  min-height: 44px;
+  padding: 0 12px;
+}
+.cw-modalback {
+  position: fixed;
+  inset: 0;
+  background: rgba(13, 21, 38, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 80;
+  padding: 16px;
+}
+.cw-modal {
+  background: var(--surface);
+  color: var(--foreground);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  width: 100%;
+  max-width: 480px;
+  padding: 20px;
+}
+.cw-modaltitle {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.cw-modaldesc {
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: var(--text-soft);
+  line-height: 1.55;
+}
+.cw-modalactions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+.cw-modalactions button {
+  min-height: 44px;
+}
 @media (prefers-reduced-motion: reduce) {
   .cw-dot,
   .cw-streamcaret {
