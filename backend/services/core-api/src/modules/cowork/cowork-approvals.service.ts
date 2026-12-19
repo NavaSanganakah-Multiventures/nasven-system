@@ -12,6 +12,7 @@ import { CoworkError } from './cowork.types';
 import { assertZohoOrgId } from './cowork-zoho';
 import { isInvoiceStatusAction, updateZohoInvoiceStatus } from './cowork-zoho-write';
 import type { InvoiceStatusAction } from './cowork-zoho-write';
+import { dispatchGithubWorkflow, validateGithubDispatchPayload } from './cowork-github-actions';
 
 export type ApprovalStatus = 'pending' | 'allowed' | 'denied' | 'executed' | 'expired';
 
@@ -36,8 +37,9 @@ async function q<T>(text: string, params: unknown[] = []): Promise<T[]> {
 
 const RECORD_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** The only write action supported today (approval-gated invoice status). */
+/** The write actions supported today (all approval-gated). */
 export const APPROVAL_ACTION_INVOICE_STATUS = 'zoho_invoice_status';
+export const APPROVAL_ACTION_GITHUB_DISPATCH = 'github_workflow_dispatch';
 
 export interface InvoiceStatusPayload {
   invoiceId: string;
@@ -45,11 +47,8 @@ export interface InvoiceStatusPayload {
   status: InvoiceStatusAction;
 }
 
-/** Pure payload validation/normalisation for the supported write action. */
-export function validateApprovalPayload(action: string, payload: unknown): InvoiceStatusPayload {
-  if (action !== APPROVAL_ACTION_INVOICE_STATUS) {
-    throw new CoworkError(400, 'INVALID_INPUT', 'यह कार्रवाई समर्थित नहीं है');
-  }
+/** Pure payload validation/normalisation for the Zoho invoice-status action. */
+export function validateZohoInvoiceStatusPayload(payload: unknown): InvoiceStatusPayload {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new CoworkError(400, 'INVALID_INPUT', 'कार्रवाई विवरण आवश्यक है');
   }
@@ -63,6 +62,17 @@ export function validateApprovalPayload(action: string, payload: unknown): Invoi
     throw new CoworkError(400, 'INVALID_INPUT', 'invoice स्थिति अमान्य है');
   }
   return { invoiceId, organizationId, status: p.status };
+}
+
+/** Validates + normalises a payload for any supported approval action. */
+export function validateApprovalPayload(action: string, payload: unknown): Record<string, unknown> {
+  if (action === APPROVAL_ACTION_INVOICE_STATUS) {
+    return { ...validateZohoInvoiceStatusPayload(payload) };
+  }
+  if (action === APPROVAL_ACTION_GITHUB_DISPATCH) {
+    return { ...validateGithubDispatchPayload(payload) };
+  }
+  throw new CoworkError(400, 'INVALID_INPUT', 'यह कार्रवाई समर्थित नहीं है');
 }
 
 /** Pure decide transition: pending-(unexpired) -> allowed|denied; else no-op markers. */
@@ -95,7 +105,7 @@ export async function createApproval(
   action: string,
   payload: unknown
 ): Promise<ApprovalRow> {
-  if (provider !== 'zoho_books') {
+  if (provider !== 'zoho_books' && provider !== 'github') {
     throw new CoworkError(400, 'INVALID_INPUT', 'provider अमान्य है');
   }
   const clean = validateApprovalPayload(action, payload);
@@ -154,10 +164,19 @@ export async function executeApproval(userId: string, id: string): Promise<Appro
   if (row.status !== 'allowed') {
     throw new CoworkError(409, 'NOT_ALLOWED', 'पहले अनुमति (Allow) दें — बिना अनुमति कोई बदलाव नहीं होगा');
   }
-  const payload = validateApprovalPayload(row.action, row.payload);
-  const data = await updateZohoInvoiceStatus(userId, payload.organizationId, payload.invoiceId, payload.status);
-  const zohoMsg = typeof data.message === 'string' && data.message.trim() ? data.message.trim() : '';
-  const resultMessage = `स्थिति बदली गई: ${payload.status}${zohoMsg ? ` (${zohoMsg})` : ''}`.slice(0, 300);
+  let resultMessage: string;
+  if (row.action === APPROVAL_ACTION_INVOICE_STATUS) {
+    const payload = validateZohoInvoiceStatusPayload(row.payload);
+    const data = await updateZohoInvoiceStatus(userId, payload.organizationId, payload.invoiceId, payload.status);
+    const zohoMsg = typeof data.message === 'string' && data.message.trim() ? data.message.trim() : '';
+    resultMessage = `स्थिति बदली गई: ${payload.status}${zohoMsg ? ` (${zohoMsg})` : ''}`.slice(0, 300);
+  } else if (row.action === APPROVAL_ACTION_GITHUB_DISPATCH) {
+    const payload = validateGithubDispatchPayload(row.payload);
+    await dispatchGithubWorkflow(userId, payload);
+    resultMessage = `workflow चलाया गया: ${payload.workflowId} @ ${payload.ref} (${payload.owner}/${payload.repo})`.slice(0, 300);
+  } else {
+    throw new CoworkError(400, 'INVALID_INPUT', 'यह कार्रवाई समर्थित नहीं है');
+  }
   const rows = await q<ApprovalRow>(
     `UPDATE cowork_approvals SET status = 'executed', executed_at = CURRENT_TIMESTAMP, result_message = $3
      WHERE id = $1 AND user_id = $2 AND status = 'allowed' RETURNING *`,
