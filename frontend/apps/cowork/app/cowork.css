@@ -123,6 +123,9 @@
   min-height: 44px;
   font-family: inherit;
 }
+.cw-navlabel-m {
+  display: none;
+}
 .cw-navitem:hover {
   background: var(--hover);
 }
@@ -270,7 +273,7 @@
   gap: 6px;
   flex: none;
   width: auto;
-  height: 40px;
+  height: 44px;
   border-radius: 10px;
   border: 1px solid var(--line);
   background: var(--surface);
@@ -279,7 +282,7 @@
   font-family: inherit;
   padding: 0 10px;
   min-width: 40px;
-  min-height: 40px;
+  min-height: 44px;
 }
 .cw-logout:hover {
   color: var(--danger);
@@ -350,6 +353,7 @@
   border: none;
   outline: none;
   resize: none;
+  max-height: 168px;
   background: transparent;
   font: inherit;
   font-size: 16px;
@@ -1052,6 +1056,25 @@
     opacity: 0;
   }
 }
+.cw-bubbleactions {
+  display: block;
+  margin-top: 8px;
+}
+.cw-retrybtn {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-pressed);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cw-retrybtn:hover {
+  background: var(--hover);
+}
 @media (prefers-reduced-motion: reduce) {
   .cw-dot,
   .cw-streamcaret {
@@ -1647,10 +1670,22 @@
     padding: 2px 0 8px;
   }
   .cw-navitem {
+    flex-direction: column;
     justify-content: center;
     align-items: center;
-    padding: 10px 6px;
-    min-height: 44px;
+    gap: 3px;
+    padding: 8px 2px;
+    min-height: 52px;
+  }
+  .cw-navlabel-m {
+    display: block;
+    font-size: 9.5px;
+    line-height: 1.15;
+    text-align: center;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .cw-newchat {
     justify-content: center;

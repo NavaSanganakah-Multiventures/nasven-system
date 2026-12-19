@@ -79,6 +79,8 @@ interface Msg {
   role: 'user' | 'assistant';
   text: string;
   imgPreview?: string;
+  /** Original user text when this assistant bubble is a send failure. */
+  failedText?: string;
 }
 interface PendingImg {
   data: string;
@@ -273,13 +275,27 @@ function Icon({ d }: { d: string }) {
   );
 }
 
-const NAV: Array<{ view: View; label: string; icon: string }> = [
-  { view: 'home', label: 'मुख्य पृष्ठ', icon: 'M3 11.5 12 4l9 7.5 M5.5 9.5V20h13V9.5' },
-  { view: 'agents', label: 'सहायकगण', icon: 'M4.5 8h15v11a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z M12 8V4.5 M9.5 14h5' },
-  { view: 'skills', label: 'कौशल', icon: 'M12 3.5 13.8 9l5.5.3-4.4 3.4 1.5 5.3L12 14.9 7.6 18l1.5-5.3L4.7 9.3 10.2 9z' },
-  { view: 'connectors', label: 'बाह्य संयोजन', icon: 'M9 7V3.5 M15 7V3.5 M7 7h10v4a5 5 0 0 1-10 0z M12 16v4.5' },
-  { view: 'schedules', label: 'नियत कार्य', icon: 'M12 7.5V12l3 2' },
-  { view: 'kb', label: 'ज्ञान आधार', icon: 'M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.7A1.7 1.7 0 0 0 5 19.7z M9 7.5h6' },
+/** User-facing copy for a failed send: keeps server Hindi detail, drops HTTP codes. */
+function friendlySendError(e: unknown): string {
+  const detail = e instanceof Error ? e.message.replace(/\s*\(HTTP \d+\)\s*$/, '').trim() : '';
+  const base = 'माफ़ कीजिए, सहायक से अभी संपर्क नहीं हो पाया। थोड़ी देर में फिर प्रयास कीजिए — आपका संदेश ऊपर सुरक्षित है।';
+  return detail && detail !== base ? `${base} (${detail})` : base;
+}
+
+/** Grows a composer textarea with its content (capped in CSS). */
+function autoGrowTextarea(el: HTMLTextAreaElement | null) {
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
+}
+
+const NAV: Array<{ view: View; label: string; short: string; icon: string }> = [
+  { view: 'home', label: 'मुख्य पृष्ठ', short: 'मुख्य', icon: 'M3 11.5 12 4l9 7.5 M5.5 9.5V20h13V9.5' },
+  { view: 'agents', label: 'सहायकगण', short: 'सहायक', icon: 'M4.5 8h15v11a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z M12 8V4.5 M9.5 14h5' },
+  { view: 'skills', label: 'कौशल', short: 'कौशल', icon: 'M12 3.5 13.8 9l5.5.3-4.4 3.4 1.5 5.3L12 14.9 7.6 18l1.5-5.3L4.7 9.3 10.2 9z' },
+  { view: 'connectors', label: 'बाह्य संयोजन', short: 'जोड़ें', icon: 'M9 7V3.5 M15 7V3.5 M7 7h10v4a5 5 0 0 1-10 0z M12 16v4.5' },
+  { view: 'schedules', label: 'नियत कार्य', short: 'नियत', icon: 'M12 7.5V12l3 2' },
+  { view: 'kb', label: 'ज्ञान आधार', short: 'ज्ञान', icon: 'M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.7A1.7 1.7 0 0 0 5 19.7z M9 7.5h6' },
 ];
 
 export default function CoworkPage() {
@@ -533,6 +549,12 @@ export default function CoworkPage() {
     messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight });
   }, [messages]);
 
+  // Keep composer heights in sync when text is cleared/restored programmatically.
+  useEffect(() => {
+    autoGrowTextarea(document.getElementById('cw-home-input') as HTMLTextAreaElement | null);
+    autoGrowTextarea(document.getElementById('cw-chat-input') as HTMLTextAreaElement | null);
+  }, [homeText, chatText]);
+
   const skillName = useCallback(
     (id: string) => skills.find((s) => s.id === id)?.name ?? id.slice(0, 8),
     [skills]
@@ -704,6 +726,16 @@ export default function CoworkPage() {
     );
   }
 
+  function restoreFailedText(text: string) {
+    setChatText(text);
+    setView('chat');
+    requestAnimationFrame(() => {
+      const el = document.getElementById('cw-chat-input') as HTMLTextAreaElement | null;
+      autoGrowTextarea(el);
+      el?.focus();
+    });
+  }
+
   async function sendFrom(source: 'home' | 'chat', presetText?: string, convOverride?: Conversation | null) {
     const text = (presetText ?? (source === 'home' ? homeText : chatText)).trim();
     const img = source === 'home' ? homeImg : chatImg;
@@ -786,9 +818,15 @@ export default function CoworkPage() {
         setAssistantText(reply);
       } catch (e) {
         if (!streamedText.trim()) {
-          setAssistantText(
-            `सहायक से संपर्क नहीं हो पाया। ${e instanceof Error ? e.message : ''} विन्यास में सेवा-स्थिति देखिए। यदि बार-बार आए तो नया वार्तालाप खोलकर भेजिए।`
-          );
+          const friendly = friendlySendError(e);
+          setMessages((prev) => {
+            if (!prev.length) return prev;
+            const copy = [...prev];
+            const last = copy[copy.length - 1];
+            if (last.role !== 'assistant') return prev;
+            copy[copy.length - 1] = { ...last, text: friendly, failedText: userMsg.text };
+            return copy;
+          });
         }
       }
       const refreshed = await coworkCall<Conversation[]>('/conversations').catch(() => null);
@@ -804,7 +842,8 @@ export default function CoworkPage() {
         ...prev,
         {
           role: 'assistant',
-          text: `सहायक से संपर्क नहीं हो पाया। ${e instanceof Error ? e.message : ''} विन्यास में सेवा-स्थिति देखिए। यदि बार-बार आए तो नया वार्तालाप खोलकर भेजिए।`,
+          text: friendlySendError(e),
+          failedText: text || undefined,
         },
       ]);
     } finally {
@@ -1338,6 +1377,11 @@ export default function CoworkPage() {
   }
 
   const connOk = status?.configured && status?.reachable;
+  // Hide leftover empty conversations (default title, never messaged) from
+  // the sidebar clutter, except the one currently open.
+  const visibleConvs = conversations.filter(
+    (cv) => cv.id === currentConvId || cv.title !== 'नवीन वार्तालाप'
+  );
   const activeAi = activeAiProvider(aiProviders);
   const aiChipLabel = activeAi ? providerChipLabel(activeAi) : 'डिफ़ॉल्ट AI इंजन';
   const displayName = user?.name?.trim() || 'नास्वेन उपयोगकर्ता';
@@ -1388,6 +1432,7 @@ export default function CoworkPage() {
             >
               <Icon d={n.icon} />
               <span className="cw-navlabel">{n.label}</span>
+              <span className="cw-navlabel-m" aria-hidden="true">{n.short}</span>
             </button>
           ))}
         </nav>
@@ -1398,12 +1443,12 @@ export default function CoworkPage() {
             <div className="cw-mutedtext" style={{ padding: '0 10px' }}>
               <span className="cw-skel" style={{ width: 120, height: 20 }} aria-hidden="true" />
             </div>
-          ) : conversations.length === 0 ? (
+          ) : visibleConvs.length === 0 ? (
             <div className="cw-mutedtext" style={{ padding: '0 10px' }}>
               अभी कोई वार्तालाप नहीं
             </div>
           ) : (
-            conversations.slice(0, 14).map((cv) => (
+            visibleConvs.slice(0, 14).map((cv) => (
               <button
                 type="button"
                 key={cv.id}
@@ -1436,14 +1481,15 @@ export default function CoworkPage() {
           >
             <Icon d="M12 12h.01 M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.2 5.2l2.1 2.1 M16.7 16.7l2.1 2.1 M18.8 5.2l-2.1 2.1 M7.3 16.7l-2.1 2.1" />
             <span className="cw-navlabel">विन्यास</span>
+            <span className="cw-navlabel-m" aria-hidden="true">विन्यास</span>
           </button>
           <div className="cw-usercard">
             <span className="cw-useravatar" aria-hidden="true">
               {userInitials || 'न'}
             </span>
             <div className="cw-userinfo">
-              <div className="cw-username">{displayName}</div>
-              <div className="cw-useremail">{user?.email || 'साइन-इन'}</div>
+              <div className="cw-username" title={displayName}>{displayName}</div>
+              <div className="cw-useremail" title={user?.email || 'साइन-इन'}>{user?.email || 'साइन-इन'}</div>
             </div>
             <button
               type="button"
@@ -1515,11 +1561,12 @@ export default function CoworkPage() {
                 </div>
               ) : null}
               <textarea
+                id="cw-home-input"
                 rows={2}
                 aria-label="कार्य का निर्देश"
                 placeholder="कौन सा कार्य करवाना है? लिखिए या छवि लगाइए…"
                 value={homeText}
-                onChange={(e) => { setHomeText(e.target.value); if (/(^|\s)@[\w-]*$/.test(e.target.value)) setMentionOpenFor('home'); else setMentionOpenFor((cur) => (cur === 'home' ? null : cur)); }}
+                onChange={(e) => { autoGrowTextarea(e.currentTarget); setHomeText(e.target.value); if (/(^|\s)@[\w-]*$/.test(e.target.value)) setMentionOpenFor('home'); else setMentionOpenFor((cur) => (cur === 'home' ? null : cur)); }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
@@ -1639,9 +1686,8 @@ export default function CoworkPage() {
             </div>
 
             <div className="cw-note">
-              <strong>अभी की स्थिति:</strong> वार्ता कोर-एपीआई → लैंगग्राफ़ से जुड़ी है (छवि सहित)। कौशल-युक्त सहायक
-              आपकी कौशल संचिकाएँ स्वयं पढ़ता है। बाह्य संयोजनों की असली कड़ियाँ (ज़ोहो बुक्स पहले) और नियत कार्यों का
-              स्वतः चालन अगले चरणों में जुड़ेंगे; सिंगल लॉगिन कोर-एपीआई से ही आता है।
+              <strong>सुझाव:</strong> कार्य लिखते समय @ दबाकर ज़ोहो बुक्स, GitHub या ज्ञान आधार जोड़ सकते हैं — सहायक
+              असली डेटा देखकर उत्तर देगा। छवि भी लगा सकते हैं।
             </div>
           </div>
         )}
@@ -1656,7 +1702,7 @@ export default function CoworkPage() {
                 </div>
               </div>
               <span className="cw-enginechip">
-                इंजन: {currentConv?.graph_id ?? 'chat_agent'} (लैंगग्राफ़)
+                {connOk ? 'AI सेवा चालू है' : 'सेवा स्थिति देख रहे हैं…'}
               </span>
             </div>
 
@@ -1707,6 +1753,17 @@ export default function CoworkPage() {
                           {isStreamingTail && m.text ? (
                             <span className="cw-streamcaret" aria-hidden="true" />
                           ) : null}
+                          {m.failedText ? (
+                            <span className="cw-bubbleactions">
+                              <button
+                                type="button"
+                                className="cw-retrybtn"
+                                onClick={() => restoreFailedText(m.failedText as string)}
+                              >
+                                फिर से भेजिए
+                              </button>
+                            </span>
+                          ) : null}
                         </div>
                       </div>
                     </div>
@@ -1733,11 +1790,12 @@ export default function CoworkPage() {
                 </div>
               ) : null}
               <textarea
+                id="cw-chat-input"
                 rows={2}
                 aria-label="सहायक को संदेश"
                 placeholder="सहायक को लिखिए… (Enter = भेजिए)"
                 value={chatText}
-                onChange={(e) => { setChatText(e.target.value); if (/(^|\s)@[\w-]*$/.test(e.target.value)) setMentionOpenFor('chat'); else setMentionOpenFor((cur) => (cur === 'chat' ? null : cur)); }}
+                onChange={(e) => { autoGrowTextarea(e.currentTarget); setChatText(e.target.value); if (/(^|\s)@[\w-]*$/.test(e.target.value)) setMentionOpenFor('chat'); else setMentionOpenFor((cur) => (cur === 'chat' ? null : cur)); }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
