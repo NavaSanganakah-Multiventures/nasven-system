@@ -417,6 +417,16 @@ export default function CoworkPage() {
     source: 'home' | 'chat',
     e: React.KeyboardEvent<HTMLTextAreaElement>
   ) {
+    // Escape closes an open panel even when focus sits on an option button
+    // (the textarea handler only fires while the textarea itself has focus).
+    if (e.key === 'Escape' && (mentionOpenFor === source || mentionPanelRef.current?.contains(document.activeElement))) {
+      e.preventDefault();
+      setMentionOpenFor(null);
+      setMcpPick(null);
+      const back = document.getElementById(source === 'home' ? 'cw-home-input' : 'cw-chat-input') as HTMLTextAreaElement | null;
+      back?.focus();
+      return true;
+    }
     if (mentionOpenFor !== source) return false;
     const items = (): HTMLButtonElement[] =>
       Array.from(mentionPanelRef.current?.querySelectorAll<HTMLButtonElement>('.cw-mentionitem') ?? []);
@@ -703,6 +713,12 @@ export default function CoworkPage() {
     const strip = (t: string) => t.replace(/(^|\s)@[\w-]*$/, '$1');
     if (source === 'home') setHomeText((t) => strip(t));
     else setChatText((t) => strip(t));
+    // The picker has served its purpose: close it and return focus to the
+    // composer so the user can keep typing the question right away.
+    setMentionOpenFor(null);
+    setMcpPick(null);
+    const back = document.getElementById(source === 'home' ? 'cw-home-input' : 'cw-chat-input') as HTMLTextAreaElement | null;
+    back?.focus();
   }
 
   function removeMention(index: number) {
@@ -755,7 +771,21 @@ export default function CoworkPage() {
     if (mentionOpenFor !== source) return null;
     const connected = connectorList.filter((c) => c.connection);
     return (
-      <div className="cw-mentionpanel" role="group" aria-label="संदर्भ जोड़ें" ref={mentionPanelRef}>
+      <div
+        className="cw-mentionpanel"
+        role="group"
+        aria-label="संदर्भ जोड़ें"
+        ref={mentionPanelRef}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            setMentionOpenFor(null);
+            setMcpPick(null);
+            const back = document.getElementById(source === 'home' ? 'cw-home-input' : 'cw-chat-input') as HTMLTextAreaElement | null;
+            back?.focus();
+          }
+        }}
+      >
         <div className="cw-mentionhead">
           <strong>संदर्भ जोड़ें</strong>
           <button type="button" className="cw-ghost" onClick={() => { setMentionOpenFor(null); setMcpPick(null); }}>
