@@ -504,13 +504,18 @@ export default function CoworkPage() {
   }, [view, isLoggedIn]);
 
   // Organization picker options for the connected Zoho Books token.
+  // Errors (e.g. expired session) are surfaced instead of silently hiding
+  // the picker, so the user knows to reconnect.
   useEffect(() => {
     if (view === 'connectors' && zohoConn?.connected) {
       coworkCall<ZohoOrgOption[]>('/connectors/zoho-books/organizations')
         .then((orgs) => setZohoOrgs(Array.isArray(orgs) ? orgs : []))
-        .catch(() => setZohoOrgs([]));
+        .catch((e) => {
+          setZohoOrgs([]);
+          showError(e);
+        });
     }
-  }, [view, zohoConn?.connected]);
+  }, [view, zohoConn?.connected, showError]);
 
   // Zoho OAuth callback lands here with ?cowork=connected
   useEffect(() => {

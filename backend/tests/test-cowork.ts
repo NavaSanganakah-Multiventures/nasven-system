@@ -42,6 +42,7 @@ import {
 import { extractUsageFromMessages } from '../services/core-api/src/modules/cowork/cowork-usage.service';
 import { integrations } from '../services/core-api/src/core/config/env.integrations';
 import {
+  buildZohoAuthorizeUrl,
   getZohoConnection,
   upsertZohoConnection,
   zohoBooksConfigured,
@@ -246,6 +247,7 @@ assert(!zohoBooksConfigured(), 'zoho not configured without env');
 process.env.ZOHO_BOOKS_CLIENT_ID = 'cid';
 process.env.ZOHO_BOOKS_CLIENT_SECRET = 'csecret';
 assert(zohoBooksConfigured(), 'zoho configured with both env vars');
+assert(buildZohoAuthorizeUrl('state123').includes('prompt=consent'), 'zoho authorize asks for consent so a refresh token is issued');
 delete process.env.ZOHO_BOOKS_CLIENT_ID;
 delete process.env.ZOHO_BOOKS_CLIENT_SECRET;
 
