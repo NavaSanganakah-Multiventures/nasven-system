@@ -10,6 +10,9 @@ import { CoworkError } from './cowork.types';
 import { getCustomApi, getMcpServer } from './cowork-integrations.service';
 import { integrationSecret, safeIntegrationUrl } from './cowork-integration-secrets';
 import { callMcpTool } from './cowork-mcp';
+import { assertPublicFetchUrl } from './cowork-document-ssrf';
+
+export { assertPublicHttpsUrl, assertPublicFetchUrl, isPrivateHost } from './cowork-document-ssrf';
 
 const MAX_BYTES = 1_000_000;
 const MAX_DOC_CHARS = 100_000;
@@ -19,43 +22,6 @@ export interface ImportedDocument {
   title: string;
   body: string;
   sourceRef: string;
-}
-
-function isPrivateHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) return true;
-  if (host.includes(':')) {
-    const mapped = host.startsWith('::ffff:') ? host.slice(7) : host;
-    if (mapped !== host) return isPrivateHost(mapped);
-    return host === '::1' || host === '::' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80');
-  }
-  const parts = host.split('.').map((p) => Number(p));
-  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
-  const [a, b] = parts;
-  return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168)
-  );
-}
-
-export function assertPublicHttpsUrl(raw: string): URL {
-  let url: URL;
-  try {
-    url = new URL(raw.trim());
-  } catch {
-    throw new CoworkError(400, 'INVALID_INPUT', 'दस्तावेज़ URL अमान्य है');
-  }
-  if (url.protocol !== 'https:' || url.username || url.password) {
-    throw new CoworkError(400, 'INVALID_INPUT', 'दस्तावेज़ URL केवल HTTPS होना चाहिए');
-  }
-  if (isPrivateHost(url.hostname)) {
-    throw new CoworkError(400, 'INVALID_INPUT', 'निजी/लोकल नेटवर्क URL स्वीकार्य नहीं');
-  }
-  return url;
 }
 
 function capBody(text: string): string {
@@ -77,7 +43,7 @@ async function readCapped(res: Response): Promise<string> {
 }
 
 export async function fetchDocumentFromUrl(url: string): Promise<ImportedDocument> {
-  const safe = assertPublicHttpsUrl(url);
+  const safe = await assertPublicFetchUrl(url);
   let res: Response;
   try {
     res = await fetch(safe, {

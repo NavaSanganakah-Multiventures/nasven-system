@@ -616,7 +616,26 @@ assert(threw, 'credentials in url rejected');
 
 // 10. SSRF guard for document URLs
 assert(assertPublicHttpsUrl('https://docs.example.com/guide.txt').hostname === 'docs.example.com', 'public https doc url allowed');
-for (const bad of ['http://docs.example.com/a', 'https://127.0.0.1/a', 'https://192.168.1.5/a', 'https://localhost/a', 'https://10.0.0.2/a']) {
+const ssrfBad = [
+  'http://docs.example.com/a',
+  'https://127.0.0.1/a',
+  'https://192.168.1.5/a',
+  'https://localhost/a',
+  'https://10.0.0.2/a',
+  // bypass forms the old check missed:
+  'https://169.254.169.254/latest/meta-data', // cloud metadata
+  'https://2130706433/a', // decimal 127.0.0.1
+  'https://0x7f.1/a', // hex 127.0.0.1
+  'https://[::ffff:127.0.0.1]/a', // ipv4-mapped ipv6
+  'https://[::ffff:7f00:1]/a',
+  'https://[::1]/a',
+  'https://100.64.0.1/a', // CGNAT
+  'https://198.18.0.1/a', // benchmarking
+  'https://0.0.0.0/a',
+  'https://sub.localhost/a',
+  'https://224.0.0.1/a', // multicast
+];
+for (const bad of ssrfBad) {
   threw = false;
   try { assertPublicHttpsUrl(bad); } catch { threw = true; }
   assert(threw, `private/insecure doc url rejected: ${bad}`);
