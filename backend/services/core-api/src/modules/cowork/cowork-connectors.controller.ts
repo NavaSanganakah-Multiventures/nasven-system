@@ -9,7 +9,7 @@ import { Context } from 'hono';
 import * as connectors from './cowork-connectors';
 import * as moreConnectors from './cowork-more-connectors';
 import { listZohoInvoices, saveZohoOrgId } from './cowork-zoho';
-import { resolveZohoOrgId } from './cowork-zoho-org';
+import { resolveZohoOrgId, listZohoOrganizations } from './cowork-zoho-org';
 import { integrations } from '../../core/config/env.integrations';
 import { CryptoEngine } from '../../core/security/crypto';
 import { env } from '../../core/config/env';
@@ -149,6 +149,14 @@ export class CoworkConnectorsController {
         metadata: { provider: connectors.ZOHO_BOOKS_PROVIDER },
       });
       return ok(c, { external_org_id: organizationId });
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  public static async listZohoOrganizations(c: Context) {
+    try {
+      return ok(c, await listZohoOrganizations(userId(c)));
     } catch (e) {
       return fail(c, e);
     }

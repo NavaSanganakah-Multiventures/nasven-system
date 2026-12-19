@@ -52,7 +52,7 @@ import {
   isZohoBooksModule,
   saveZohoOrgId,
 } from '../services/core-api/src/modules/cowork/cowork-zoho';
-import { pickSingleZohoOrgId } from '../services/core-api/src/modules/cowork/cowork-zoho-org';
+import { parseZohoOrganizations, pickSingleZohoOrgId } from '../services/core-api/src/modules/cowork/cowork-zoho-org';
 import {
   AI_PROVIDERS,
   AI_PROVIDER_DEFAULTS,
@@ -234,6 +234,10 @@ assert(pickSingleZohoOrgId({ organizations: [] }) === null, 'zero zoho orgs -> n
 assert(pickSingleZohoOrgId({ organizations: [{ organization_id: 'abc' }] }) === null, 'malformed zoho org id ignored');
 assert(pickSingleZohoOrgId(null) === null, 'missing zoho organizations payload -> null');
 assert(pickSingleZohoOrgId({ organizations: [{ organization_id: '111111' }, { organization_id: '111111' }] }) === '111111', 'duplicate single zoho org still resolves');
+assert(parseZohoOrganizations({ organizations: [{ organization_id: '111111', organization_name: 'आश्रम' }, { organization_id: '222222', name: 'Shop' }, { organization_id: '111111' }, { organization_id: 'bad' }] }).length === 2, 'zoho orgs parsed, deduped, malformed dropped');
+assert(parseZohoOrganizations({ organizations: [{ organization_id: '111111', organization_name: 'आश्रम' }] })[0].name === 'आश्रम', 'zoho org name kept');
+assert(parseZohoOrganizations({ organizations: [{ id: '333333' }] })[0].name === '333333', 'zoho org name falls back to id');
+assert(parseZohoOrganizations(null).length === 0, 'zoho orgs null payload -> empty');
 
 // 7. Zoho configured flag follows env
 delete process.env.ZOHO_BOOKS_CLIENT_ID;
