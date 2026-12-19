@@ -6,6 +6,7 @@
  */
 
 import { CoworkError } from './cowork.types';
+import { integrations } from '../../core/config/env.integrations';
 import {
   AI_PROVIDER_DEFAULTS,
   AI_PROVIDER_LOCATION_RE,
@@ -137,7 +138,7 @@ export async function probeProvider(
 
   if (provider === 'local_ai') {
     // Self-hosted Vishtuti server on our Oracle VPS (OpenAI-compatible /v1).
-    const localBase = (process.env.VISHTUTI_BASE_URL || '').trim().replace(/\/+$/, '');
+    const localBase = integrations.localAiBaseUrl().replace(/\/+$/, '');
     if (!localBase) {
       throw new CoworkError(503, 'NOT_CONFIGURED', 'Vishtuti सेवा का पता सेट नहीं है (VISHTUTI_BASE_URL)');
     }

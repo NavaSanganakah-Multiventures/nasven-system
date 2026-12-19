@@ -141,7 +141,7 @@ jobs:
           COWORK_LANGGRAPH_URL: ${{ secrets.ORACLE_HOST && format('http://{0}:2024', secrets.ORACLE_HOST) || '' }}
           COWORK_LANGGRAPH_SECRET: ${{ secrets.COWORK_LANGGRAPH_SECRET }}
           # Self-hosted Vishtuti model server (infrastructure/vishtuti).
-          VISHTUTI_BASE_URL: ${{ secrets.ORACLE_HOST && format('http://{0}:8090/v1', secrets.ORACLE_HOST) || '' }}
+          VISHTUTI_BASE_URL: ${{ secrets.ORACLE_HOST && format('http://{0}:4090/v1', secrets.ORACLE_HOST) || '' }}
           VISHTUTI_TOKEN: ${{ secrets.VISHTUTI_TOKEN }}
           # Cowork connector OAuth secrets -> packed into VPS .env by
           # infrastructure/scripts/pack-app-secrets.py (names only in logs).
