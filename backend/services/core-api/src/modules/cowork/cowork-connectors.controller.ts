@@ -8,7 +8,7 @@
 import { Context } from 'hono';
 import * as connectors from './cowork-connectors';
 import * as moreConnectors from './cowork-more-connectors';
-import { listZohoInvoices } from './cowork-zoho';
+import { listZohoInvoices, saveZohoOrgId } from './cowork-zoho';
 import { integrations } from '../../core/config/env.integrations';
 import { CryptoEngine } from '../../core/security/crypto';
 import { env } from '../../core/config/env';
@@ -126,6 +126,28 @@ export class CoworkConnectorsController {
       await connectors.deleteZohoConnection(userId(c));
       await recordUsage({ userId: userId(c), eventType: 'connector_disconnected' });
       return ok(c, { deleted: true });
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  public static async saveZohoOrg(c: Context) {
+    try {
+      const body = (await c.req.json().catch(() => ({}))) as { organizationId?: unknown };
+      const organizationId = typeof body.organizationId === 'string' ? body.organizationId.trim() : '';
+      if (!/^\d{6,32}$/.test(organizationId)) {
+        throw new CoworkError(400, 'INVALID_INPUT', 'organization_id अमान्य है');
+      }
+      const saved = await saveZohoOrgId(userId(c), organizationId);
+      if (!saved) {
+        throw new CoworkError(409, 'NOT_CONNECTED', 'ज़ोहो बुक्स जुड़ा नहीं है — पहले कनेक्ट करें');
+      }
+      await recordUsage({
+        userId: userId(c),
+        eventType: 'connector_org_saved',
+        metadata: { provider: connectors.ZOHO_BOOKS_PROVIDER },
+      });
+      return ok(c, { external_org_id: organizationId });
     } catch (e) {
       return fail(c, e);
     }

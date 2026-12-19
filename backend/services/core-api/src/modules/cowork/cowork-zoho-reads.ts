@@ -10,9 +10,11 @@
 import { CoworkError } from './cowork.types';
 import { ZOHO_BOOKS_MODULES } from './cowork-zoho-modules';
 import type { ZohoBooksModule, ZohoBooksModuleConfig } from './cowork-zoho-modules';
+import { getZohoConnection } from './cowork-connectors';
 import {
   assertZohoOrgId,
   getZohoInvoiceDocument,
+  listZohoInvoices,
   pickArray,
   pickRecord,
   zohoBooksGetJson,
@@ -40,6 +42,26 @@ export function zohoRowLine(row: Record<string, unknown>, cfg: ZohoBooksModuleCo
     if (value) parts.push(`${label}: ${value}`);
   }
   return `- ${parts.join(' · ')}`;
+}
+
+export function detectZohoOrgIdFromText(text: string): string | undefined {
+  const matches = text.match(/(?<!\d)\d{6,32}(?!\d)/g) ?? [];
+  const distinct = [...new Set(matches)];
+  return distinct.length === 1 ? distinct[0] : undefined;
+}
+
+const ZOHO_BOOKS_QUESTION_RE =
+  /\b(?:invoices?|estimates?|expenses?|bills?|contacts?|items?|payments?|sales|purchase|orders?|bank|balance|outstanding|gst)\b|zoho\s*books|(?:^|[\s?.,!;:])(?:इनवॉयस|खर्च|बिल|संपर्क|मदें|भुगतान|आदेश|बैंक|बकाया|शेष|बुक्स)(?:$|[\s?.,!;:])/i;
+
+export function looksLikeZohoBooksQuestion(text: string): boolean {
+  return ZOHO_BOOKS_QUESTION_RE.test(text);
+}
+
+const ZOHO_ORG_CONTEXT_RE =
+  /\b(?:zoho|books|organization|organisation|org|org-id|organization-id|id)\b|संगठन|आईडी/i;
+
+export function hasZohoOrgContext(text: string): boolean {
+  return ZOHO_ORG_CONTEXT_RE.test(text);
 }
 
 /**
@@ -96,6 +118,53 @@ function formatZohoRecordBody(title: string, record: Record<string, unknown>): s
     }
   }
   return lines.join('\n');
+}
+
+/**
+ * Live Zoho Books section for chat context. Falls back to the saved
+ * organization_id on the user's connection when none is supplied. Each
+ * module fails independently so one missing scope cannot hide the rest.
+ */
+export async function loadZohoBooksLiveSection(
+  userId: string,
+  organizationId?: string
+): Promise<string> {
+  const conn = await getZohoConnection(userId).catch(() => null);
+  if (!conn || conn.status !== 'connected' || !conn.access_token_encrypted) {
+    return '[Zoho Books: जुड़ा नहीं है — बाह्य संयोजन में ज़ोहो बुक्स Connect करें]';
+  }
+  const orgId = (organizationId || '').trim() || (conn.external_org_id || '').trim();
+  if (!orgId) {
+    return '[Zoho Books: organization_id चाहिए — Connectors में संगठन आईडी डालकर Save करें, या यहाँ ID लिखकर भेजिए]';
+  }
+  const parts: string[] = [];
+  try {
+    const invoices = await listZohoInvoices(userId, orgId, 1);
+    if (invoices.length) {
+      const lines = invoices
+        .slice(0, 3)
+        .map(
+          (inv) =>
+            `- ${inv.number || inv.id} — ${inv.customer} · कुल: ${inv.total} · शेष: ${inv.balance} · स्थिति: ${inv.status} · दिनांक: ${inv.date}`
+        );
+      parts.push(`इनवॉयस:\n${lines.join('\n')}`);
+    }
+  } catch {
+    /* invoices unavailable (e.g. older token scope) — other modules still load */
+  }
+  const extraModules: ZohoBooksModule[] = ['contacts', 'items', 'estimates', 'expenses'];
+  for (const mod of extraModules) {
+    try {
+      const lines = await fetchZohoBooksModuleLines(userId, orgId, mod, 3);
+      if (lines.length) parts.push(`${ZOHO_BOOKS_MODULES[mod].label}:\n${lines.join('\n')}`);
+    } catch {
+      /* skip this module; remaining modules still contribute context */
+    }
+  }
+  if (!parts.length) {
+    return '[Zoho Books: कोई module डेटा नहीं मिला — संगठन आईडी जांचें; पुराने कनेक्शन पर Disconnect करके फिर Connect करें (नए scopes के लिए)]';
+  }
+  return `[Zoho Books (live)]\nनीचे realtime Zoho Books डेटा है — उत्तर इसी पर आधारित दो; जो जानकारी नीचे न हो, उसे अनुमान से मत बताओ।\n\n${parts.join('\n\n')}`.slice(0, 12000);
 }
 
 /**

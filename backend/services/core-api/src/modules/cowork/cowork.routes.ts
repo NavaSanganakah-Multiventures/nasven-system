@@ -88,6 +88,7 @@ coworkRouter.get('/connectors', CoworkConnectorsController.listConnectors);
 coworkRouter.get('/connectors/zoho-books/start', CoworkConnectorsController.startZohoBooks);
 coworkRouter.delete('/connectors/zoho-books', CoworkConnectorsController.disconnectZohoBooks);
 coworkRouter.get('/connectors/zoho-books/invoices', CoworkConnectorsController.listZohoInvoices);
+coworkRouter.patch('/connectors/zoho-books/org', CoworkConnectorsController.saveZohoOrg);
 
 /* Additional OAuth connectors (Gmail, Google Drive, Slack, GitHub, Notion) */
 coworkRouter.get('/connectors/:provider/start', CoworkMoreConnectorsController.start);

@@ -20,10 +20,13 @@ import {
   fetchZohoProjectsDocuments,
 } from './cowork-more-connector-docs';
 import { MORE_CONNECTOR_PROVIDERS } from './cowork-more-connectors';
-import { listZohoInvoices } from './cowork-zoho';
-import { ZOHO_BOOKS_MODULES } from './cowork-zoho-modules';
-import type { ZohoBooksModule } from './cowork-zoho-modules';
-import { fetchZohoBooksModuleLines } from './cowork-zoho-reads';
+import { getZohoConnection } from './cowork-connectors';
+import {
+  detectZohoOrgIdFromText,
+  hasZohoOrgContext,
+  loadZohoBooksLiveSection,
+  looksLikeZohoBooksQuestion,
+} from './cowork-zoho-reads';
 
 /**
  * Knowledge-base context for chat: documents the user attached from any
@@ -142,37 +145,7 @@ function mentionErrorText(e: unknown): string {
 async function loadConnectorSection(userId: string, m: ChatMention, query: string): Promise<string> {
   const provider = m.provider ?? '';
   if (provider === 'zoho_books') {
-    if (!m.organizationId) return '[Zoho Books: organization_id चाहिए — Connectors में संगठन आईडी डालकर फिर से भेजिए]';
-    const orgId = m.organizationId;
-    const parts: string[] = [];
-    // Each module fails independently so one missing scope cannot hide the rest.
-    try {
-      const invoices = await listZohoInvoices(userId, orgId, 1);
-      if (invoices.length) {
-        const lines = invoices
-          .slice(0, 3)
-          .map(
-            (inv) =>
-              `- ${inv.number || inv.id} — ${inv.customer} · कुल: ${inv.total} · शेष: ${inv.balance} · स्थिति: ${inv.status} · दिनांक: ${inv.date}`
-          );
-        parts.push(`इनवॉयस:\n${lines.join('\n')}`);
-      }
-    } catch {
-      /* invoices unavailable (e.g. older token scope) — other modules still load */
-    }
-    const extraModules: ZohoBooksModule[] = ['contacts', 'items', 'estimates', 'expenses'];
-    for (const mod of extraModules) {
-      try {
-        const lines = await fetchZohoBooksModuleLines(userId, orgId, mod, 3);
-        if (lines.length) parts.push(`${ZOHO_BOOKS_MODULES[mod].label}:\n${lines.join('\n')}`);
-      } catch {
-        /* skip this module; remaining modules still contribute context */
-      }
-    }
-    if (!parts.length) {
-      return '[Zoho Books: कोई module डेटा नहीं मिला — संगठन आईडी जांचें; पुराने कनेक्शन पर Disconnect करके फिर Connect करें (नए scopes के लिए)]';
-    }
-    return `[Zoho Books (live)]\n\n${parts.join('\n\n')}`.slice(0, 12000);
+    return loadZohoBooksLiveSection(userId, m.organizationId);
   }
   let docs: ImportedDocument[] = [];
   if (provider === 'gmail') docs = await fetchGmailDocuments(userId, query, 3);
@@ -237,6 +210,31 @@ export async function withConversationContext(
       const capped = sec.slice(0, MENTION_CONTEXT_MAX_CHARS - used);
       sections.push(capped);
       used += capped.length;
+    }
+  }
+  const hasZohoBooksMention = (mentions ?? []).some(
+    (m) => m.type === 'connector' && m.provider === 'zoho_books'
+  );
+  if (!hasZohoBooksMention) {
+    const rawText = plainTextOf(content);
+    const isBooksQuestion = looksLikeZohoBooksQuestion(rawText);
+    let autoOrgId = detectZohoOrgIdFromText(rawText);
+    // A bare long number (phone/PIN/date) is not an org id without context.
+    if (autoOrgId && !isBooksQuestion && !hasZohoOrgContext(rawText)) autoOrgId = undefined;
+    if (!autoOrgId && isBooksQuestion) {
+      const conn = await getZohoConnection(conversation.user_id).catch(() => null);
+      if (conn?.status === 'connected') autoOrgId = conn.external_org_id || undefined;
+    }
+    if (autoOrgId) {
+      const zohoSection = await loadZohoBooksLiveSection(conversation.user_id, autoOrgId).catch(
+        (e) => `[Zoho Books: उपलब्ध नहीं — ${mentionErrorText(e)}]`
+      );
+      const isLiveSection = zohoSection.startsWith('[Zoho Books (live)]');
+      // Suppress not-connected/no-data placeholders on incidental triggers;
+      // keep them for explicit Books questions so the agent cannot fabricate.
+      if (zohoSection && (isLiveSection || isBooksQuestion)) {
+        sections.push(zohoSection.slice(0, MENTION_CONTEXT_MAX_CHARS));
+      }
     }
   }
   if (!sections.length) return userMessages;
