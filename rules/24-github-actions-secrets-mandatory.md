@@ -78,6 +78,9 @@ may hold the same Google AI Studio key value.
 
 ### Optional secrets — workflows degrade gracefully when unset (warning only)
 
+
+> Note: GitHub Actions reserves the `GITHUB_` prefix for built-in secrets, so OAuth client credentials must be named `COWORK_GITHUB_CLIENT_ID` / `COWORK_GITHUB_CLIENT_SECRET` (never `GITHUB_OAUTH_*`).
+
 <!-- OPTIONAL-SECRETS-BEGIN -->
 - `VPS_USERNAME`
 - `VPS_PORT`
@@ -112,6 +115,28 @@ may hold the same Google AI Studio key value.
 - `COWORK_FRONTEND_URL`
 - `ZOHO_BOOKS_CLIENT_ID`
 - `ZOHO_BOOKS_CLIENT_SECRET`
+- `COWORK_GITHUB_CLIENT_ID`
+- `COWORK_GITHUB_CLIENT_SECRET`
+- `AI_KEY_ENCRYPTION_SECRET`
+- `GOOGLE_OAUTH_CLIENT_ID`
+- `GOOGLE_OAUTH_CLIENT_SECRET`
+- `SLACK_CLIENT_ID`
+- `SLACK_CLIENT_SECRET`
+- `NOTION_CLIENT_ID`
+- `NOTION_CLIENT_SECRET`
+- `COWORK_ZOHO_REDIRECT_URI`
+- `COWORK_GOOGLE_REDIRECT_URI`
+- `COWORK_GMAIL_REDIRECT_URI`
+- `COWORK_GOOGLE_DRIVE_REDIRECT_URI`
+- `COWORK_SLACK_REDIRECT_URI`
+- `COWORK_NOTION_REDIRECT_URI`
+- `COWORK_GITHUB_REDIRECT_URI`
+- `ZOHO_MAIL_CLIENT_ID`
+- `ZOHO_MAIL_CLIENT_SECRET`
+- `COWORK_ZOHO_MAIL_REDIRECT_URI`
+- `ZOHO_PROJECTS_CLIENT_ID`
+- `ZOHO_PROJECTS_CLIENT_SECRET`
+- `COWORK_ZOHO_PROJECTS_REDIRECT_URI`
 <!-- OPTIONAL-SECRETS-END -->
 
 ## Enforcement
@@ -139,3 +164,5 @@ may hold the same Google AI Studio key value.
 | App secrets (`pack-app-secrets.py` list) | AWS VPS `.env` → api container | `vps-secrets-sync.yml` / `deploy-vps.yml` |
 | `ORACLE_*` + `GOOGLE_API_KEY` + `COWORK_LANGGRAPH_SECRET` | Oracle VPS `langgraph_cowork/.env` | `deploy-cowork.yml` |
 | `COWORK_LANGGRAPH_URL` / `COWORK_LANGGRAPH_SECRET` | AWS VPS `.env` → api container | `deploy-cowork.yml` link job + pack sync |
+| Zoho Mail/Projects OAuth (`ZOHO_MAIL_*`, `ZOHO_PROJECTS_*`, redirect URIs) | AWS VPS `.env` -> api container via pack | `deploy-vps.yml` / `vps-secrets-sync.yml` |
+| Cowork connector OAuth secrets (below) | AWS VPS `.env` -> api container | `deploy-vps.yml` / `vps-secrets-sync.yml` pack sync |

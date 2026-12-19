@@ -8,14 +8,15 @@
 
 import { integrations } from '../../core/config/env.integrations';
 import { env } from '../../core/config/env';
-import { CoworkError, CoworkConversationRow, VALID_GRAPHS } from './cowork.types';
+import { ChatMention, CoworkError, CoworkConversationRow, VALID_GRAPHS } from './cowork.types';
 import {
   extractReplyText,
   getThreadId,
   setThreadId,
   setThreadIdIfUnset,
 } from './cowork.service';
-import { loadUserSkillsContext } from './cowork-skills.service';
+import { stripDuplicateUserTurn } from './cowork-thread';
+import { withConversationContext } from './cowork-chat-context';
 import { extractUsageFromMessages, recordUsage } from './cowork-usage.service';
 import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
 
@@ -53,7 +54,7 @@ export function langgraphHeaders(extra: Record<string, string> = {}): Record<str
 export async function lgFetch(
   path: string,
   init: RequestInit = {},
-  timeoutMs = 120000
+  timeoutMs = 240000
 ): Promise<Response> {
   const base = requireLanggraphBase();
   const controller = new AbortController();
@@ -105,7 +106,7 @@ export async function ensureAssistant(graphId: string): Promise<string> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ graph_id: graphId, limit: 1 }),
-  });
+  }, 30000);
   if (!res.ok) {
     throw new CoworkError(
       502,
@@ -130,7 +131,7 @@ export async function ensureThreadId(conversation: CoworkConversationRow): Promi
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: '{}',
-  });
+  }, 30000);
   if (!res.ok) {
     throw new CoworkError(
       502,
@@ -161,32 +162,19 @@ export async function ensureThreadId(conversation: CoworkConversationRow): Promi
   return created.thread_id;
 }
 
-/**
- * Per-user skill injection: the conversation owner's OWN enabled skills
- * are prepended as a system message for skill_agent runs only. System
- * skills reach the agent via its files; other users' skills never enter.
- */
-export async function withUserSkillsContext(
-  conversation: CoworkConversationRow,
-  content: ChatContent
-): Promise<Array<{ role: string; content: unknown }>> {
-  const userMessages = [{ role: 'user', content }];
-  if (conversation.graph_id !== 'skill_agent') return userMessages;
-  const ctx = await loadUserSkillsContext(conversation.user_id).catch(() => '');
-  if (!ctx) return userMessages;
-  return [{ role: 'system', content: ctx }, ...userMessages];
-}
-
 export type ChatContent = string | Array<Record<string, unknown>>;
 
 export async function sendConversationMessage(
   conversation: CoworkConversationRow,
-  content: ChatContent
+  content: ChatContent,
+  aiProviderOverride?: string | null,
+  mentions?: ChatMention[]
 ): Promise<string> {
   const startedAt = Date.now();
   try {
-  const payloadMessages = await withUserSkillsContext(conversation, content);
-  const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id));
+  let payloadMessages = await withConversationContext(conversation, content, mentions);
+  payloadMessages = await stripDuplicateUserTurn(conversation, payloadMessages);
+  const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id, aiProviderOverride));
   let threadId = conversation.langgraph_thread_id;
   for (let attempt = 0; attempt < 2; attempt++) {
     const assistantId = await ensureAssistant(conversation.graph_id);

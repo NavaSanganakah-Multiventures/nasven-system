@@ -14,7 +14,9 @@ import {
   importFromCustomApi,
   importFromMcpTool,
 } from './cowork-document-import';
-import { getZohoInvoiceDocument } from './cowork-zoho';
+import { getZohoBooksModuleDocument } from './cowork-zoho-reads';
+import { isZohoBooksModule } from './cowork-zoho-modules';
+import type { ZohoBooksModule } from './cowork-zoho-modules';
 import * as connectorDocs from './cowork-more-connector-docs';
 import { recordUsage } from './cowork-usage.service';
 import { CoworkError } from './cowork.types';
@@ -68,6 +70,8 @@ export class CoworkIntegrationsController {
         transport: optionalString(b, 'transport', 16),
         authHeaderName: optionalString(b, 'authHeaderName', 80),
         authValue: optionalString(b, 'authValue', 2000),
+        oauthClientId: optionalString(b, 'oauthClientId', 200),
+        oauthClientSecret: optionalString(b, 'oauthClientSecret', 2000),
         enabled: boolField(b, 'enabled'),
       });
       return ok(c, row, 201);
@@ -194,16 +198,24 @@ export class CoworkIntegrationsController {
             case 'gmail': return connectorDocs.fetchGmailDocuments(uid, query, max);
             case 'google_drive': return connectorDocs.fetchGoogleDriveDocuments(uid, query, max);
             case 'slack': return connectorDocs.fetchSlackDocuments(uid, optionalString(b, 'channel', 80) ?? '', max);
-            case 'github': return connectorDocs.fetchGitHubDocuments(uid, max);
+            case 'github': return connectorDocs.fetchGitHubDocuments(uid, '', max);
             case 'notion': return connectorDocs.fetchNotionDocuments(uid, query, max);
             default: throw new CoworkError(400, 'INVALID_INPUT', 'Connector invalid hai');
           }
         })()).map((d) => ({ ...d, source: 'connector' as const }));
       } else if (source === 'zoho') {
-        const doc = await getZohoInvoiceDocument(
+        const orgId = requiredString(b, 'organizationId', 40);
+        const moduleRaw = optionalString(b, 'module', 32) ?? 'invoices';
+        if (!isZohoBooksModule(moduleRaw)) {
+          throw new CoworkError(400, 'INVALID_INPUT', 'Zoho Books module अमान्य है');
+        }
+        const recordId =
+          optionalString(b, 'invoiceId', 64) ?? optionalString(b, 'recordId', 64) ?? undefined;
+        const doc = await getZohoBooksModuleDocument(
           uid,
-          requiredString(b, 'organizationId', 40),
-          requiredString(b, 'invoiceId', 64)
+          orgId,
+          moduleRaw as ZohoBooksModule,
+          recordId
         );
         docs = [{ ...doc, source: 'zoho' as const }];
       } else {

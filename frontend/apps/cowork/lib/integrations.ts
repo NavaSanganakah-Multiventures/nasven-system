@@ -16,6 +16,8 @@ export interface McpServerView {
   url: string;
   authHeaderName: string | null;
   authValueMasked: string;
+  oauthStatus?: string;
+  hasOAuthClient?: boolean;
   enabled: boolean;
   lastStatus: string | null;
   lastCheckedAt: string | null;
@@ -94,6 +96,8 @@ export function docSourceLabel(source: string | null | undefined): string {
       return 'ज़ोहो';
     case 'connector':
       return 'कनेक्टर';
+    case 'connector':
+      return 'कनेक्टर';
     default:
       return 'स्वयं लिखा';
   }
@@ -115,6 +119,47 @@ export function authTypeLabel(authType: string): string {
       return 'कोई नहीं';
   }
 }
+
+export interface McpPreset {
+  id: string;
+  name: string;
+  url?: string;
+  note: string;
+}
+
+/** One-click starting points for well-known MCP servers. Presets only fill
+ * the form; saving still goes through the encrypted MCP server flow. */
+export const MCP_PRESETS: McpPreset[] = [
+  {
+    id: 'aws-knowledge',
+    name: 'AWS Knowledge MCP (official)',
+    url: 'https://knowledge-mcp.global.api.aws',
+    note: 'AWS docs, code samples और API जानकारी — remote official server; URL सीधे MCP server में जोड़ें।',
+  },
+  {
+    id: 'zoho-console',
+    name: 'Zoho MCP Console',
+    url: 'https://mcp.zoho.in',
+    note: 'mcp.zoho.in पर अपना MCP server बनाकर generated URL (API key वाली) यहाँ MCP server में जोड़ें। URL को password जैसा रखें।',
+  },
+  {
+    id: 'zoho-projects-direct',
+    name: 'Zoho Projects MCP (IN, direct)',
+    url: 'https://projects.zohomcp.in/mcp/message',
+    note: 'Zoho Projects portal में MCP Access enable करके जोड़ें। Cowork का static-token client इस OAuth-आधारित endpoint को सीधे नहीं चला पाएगा — ऊपर वाला Zoho MCP console URL बेहतर है।',
+  },
+  {
+    id: 'zoho-books-direct',
+    name: 'Zoho Books MCP (IN, direct)',
+    url: 'https://books.zohomcp.in/mcp/message',
+    note: 'Zoho Books organization में MCP Access enable करके जोड़ें, फिर MCP panel से इस server पर "OAuth जोड़ें" दबाकर Zoho login से अनुमति दें (dynamic registration + PKCE)। इनवॉयस बनाना/भेजना जैसे tool तभी चलेंगे; Cowork में बिना पुष्टि के कोई write नहीं होगा।',
+  },
+  {
+    id: 'aws-api-selfhosted',
+    name: 'AWS API MCP (awslabs, self-hosted)',
+    note: 'अपने मशीन/VPS पर uvx awslabs.aws-api-mcp-server@latest streamable-http mode में चलाएँ (AUTH_TYPE=oauth; no-auth केवल localhost), फिर उसका URL यहाँ जोड़ें।',
+  },
+];
 
 export async function callIntegrations<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getAccessToken();

@@ -7,12 +7,18 @@ import * as more from './cowork-more-connectors';
 import * as docsMod from './cowork-more-connector-docs';
 import { recordUsage } from './cowork-usage.service';
 import { CoworkError } from './cowork.types';
-import { fail, ok, userId } from './cowork-http';
+import { fail, ok, oauthStateCookie, userId } from './cowork-http';
 import { integrations } from '../../core/config/env.integrations';
 import { CryptoEngine } from '../../core/security/crypto';
 import { env } from '../../core/config/env';
 
 const STATE_COOKIE = 'cowork_oauth_state';
+
+/** Per-provider cookie name: GitHub/Gmail/... flows must not overwrite each
+ *  other's state (a shared name caused "State verification failed"). */
+function stateCookieName(provider: string): string {
+  return `${STATE_COOKIE}_${provider}`;
+}
 
 function isProvider(value: string): value is more.MoreConnectorProvider {
   return more.MORE_CONNECTOR_PROVIDERS.includes(value as more.MoreConnectorProvider);
@@ -40,8 +46,7 @@ export class CoworkMoreConnectorsController {
         throw new CoworkError(503, 'NOT_CONFIGURED', more.moreConnectorName(provider) + ' configured nahi hai');
       }
       const state = await more.createMoreConnectorState(userId(c), provider);
-      const secure = env.NODE_ENV === 'production' ? '; Secure' : '';
-      c.header('Set-Cookie', STATE_COOKIE + '=' + CryptoEngine.sha256(state) + '; HttpOnly; Path=/api/v1/cowork/connectors; Max-Age=600; SameSite=Lax' + secure);
+      c.header('Set-Cookie', oauthStateCookie(c, stateCookieName(provider), CryptoEngine.sha256(state), env.NODE_ENV === 'production'));
       const authorizeUrl = more.buildMoreConnectorAuthorizeUrl(provider, state);
       if (c.req.query('format') === 'json') return ok(c, { authorizeUrl });
       return c.redirect(authorizeUrl, 302);
@@ -58,7 +63,7 @@ export class CoworkMoreConnectorsController {
       const provider = providerParam;
       const state = c.req.query('state');
       const cookieHeader = c.req.header('cookie') ?? '';
-      const cookieMatch = cookieHeader.match(new RegExp('(?:^|;\\s*)' + STATE_COOKIE + '=([^;]+)'));
+      const cookieMatch = cookieHeader.match(new RegExp('(?:^|;\\s*)' + stateCookieName(provider) + '=([^;]+)'));
       const cookieHash = cookieMatch ? decodeURIComponent(cookieMatch[1].trim()) : '';
       if (!state || !CryptoEngine.safeSecretEqual(cookieHash, CryptoEngine.sha256(state))) {
         return page('Connector error', '<p>State verification failed.</p>', 400);
@@ -75,7 +80,7 @@ export class CoworkMoreConnectorsController {
       return page('Connected', '<h1>' + more.moreConnectorName(provider) + ' connected</h1>');
     } catch (e) {
       const raw = e instanceof CoworkError ? e.message : 'Connector callback failed';
-      return page('Connector error', '<p>' + raw + '</p>', 502);
+      return page('Connector error', '<p>' + raw + '</p>', 503);
     }
   }
 
@@ -97,13 +102,15 @@ export class CoworkMoreConnectorsController {
       if (!isProvider(provider)) throw new CoworkError(400, 'INVALID_INPUT', 'Connector invalid hai');
       const uid = userId(c);
       const query = c.req.query('query') ?? '';
-      const max = Number(c.req.query('max') ?? 20);
+      const maxRaw = c.req.query('max');
+      const max = maxRaw === undefined ? 20 : Number(maxRaw);
+      if (!Number.isFinite(max)) throw new CoworkError(400, 'INVALID_INPUT', 'max number hona chahiye');
       let docs: any;
       switch (provider) {
         case 'gmail': docs = await docsMod.fetchGmailDocuments(uid, query, max); break;
         case 'google_drive': docs = await docsMod.fetchGoogleDriveDocuments(uid, query, max); break;
         case 'slack': docs = await docsMod.fetchSlackDocuments(uid, c.req.query('channel') ?? '', max); break;
-        case 'github': docs = await docsMod.fetchGitHubDocuments(uid, max); break;
+        case 'github': docs = await docsMod.fetchGitHubDocuments(uid, '', max); break;
         case 'notion': docs = await docsMod.fetchNotionDocuments(uid, query, max); break;
       }
       return ok(c, docs);

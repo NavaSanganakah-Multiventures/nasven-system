@@ -104,7 +104,7 @@ interface GithubStatePayload { orgId: string; projectId: string; userId: string;
 const consumedStates = new Map<string, number>();
 
 function stateKey(): string {
-  return env.GITHUB_OAUTH_CLIENT_SECRET;
+  return env.COWORK_GITHUB_CLIENT_SECRET;
 }
 
 function signState(payload: GithubStatePayload): string {
@@ -161,5 +161,5 @@ export function consumeGithubState(payload: GithubStatePayload): boolean {
 }
 
 export function githubConfigured(): boolean {
-  return Boolean(env.GITHUB_OAUTH_CLIENT_ID && env.GITHUB_OAUTH_CLIENT_SECRET);
+  return Boolean(env.COWORK_GITHUB_CLIENT_ID && env.COWORK_GITHUB_CLIENT_SECRET);
 }

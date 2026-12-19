@@ -5,7 +5,7 @@
  * prefix-diff. Yields {type:'delta'} events then a final {type:'done'}.
  */
 
-import { CoworkError, CoworkConversationRow } from './cowork.types';
+import { ChatMention, CoworkError, CoworkConversationRow } from './cowork.types';
 import { setThreadId } from './cowork.service';
 import {
   ChatContent,
@@ -14,8 +14,9 @@ import {
   invalidateAssistant,
   langgraphHeaders,
   requireLanggraphBase,
-  withUserSkillsContext,
 } from './cowork-langgraph';
+import { stripDuplicateUserTurn } from './cowork-thread';
+import { withConversationContext } from './cowork-chat-context';
 import { recordUsage } from './cowork-usage.service';
 import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
 
@@ -44,6 +45,9 @@ async function lgStreamFetch(
   extraHeaders: Record<string, string> = {}
 ): Promise<Response> {
   const base = requireLanggraphBase();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 300000);
+  signal?.addEventListener('abort', () => controller.abort(), { once: true });
   try {
     return await fetch(`${base}${path}`, {
       method: 'POST',
@@ -54,22 +58,29 @@ async function lgStreamFetch(
         ...extraHeaders,
       }),
       body,
-      signal,
+      signal: controller.signal,
     });
   } catch {
     throw new CoworkError(502, 'AGENT_UNAVAILABLE', 'एजेंट सेवा उपलब्ध नहीं है');
+  } finally {
+    clearTimeout(timer);
   }
 }
 
 export async function* streamConversationMessage(
   conversation: CoworkConversationRow,
   content: ChatContent,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  aiProviderOverride?: string | null,
+  mentions?: ChatMention[]
 ): AsyncGenerator<CoworkStreamEvent> {
   const startedAt = Date.now();
   try {
-  const payloadMessages = await withUserSkillsContext(conversation, content);
-  const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id));
+  const payloadMessages = await stripDuplicateUserTurn(
+    conversation,
+    await withConversationContext(conversation, content, mentions)
+  );
+  const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id, aiProviderOverride));
   for (let attempt = 0; attempt < 2; attempt++) {
     const assistantId = await ensureAssistant(conversation.graph_id);
     const threadId = await ensureThreadId(conversation);

@@ -79,12 +79,22 @@ interface Msg {
   role: 'user' | 'assistant';
   text: string;
   imgPreview?: string;
+  /** Original user text when this assistant bubble is a send failure. */
+  failedText?: string;
 }
 interface PendingImg {
   data: string;
   mime: string;
   preview: string;
   name: string;
+}
+interface ChatMentionUi {
+  type: 'kb' | 'connector' | 'mcp';
+  id?: string;
+  provider?: string;
+  toolName?: string;
+  args?: Record<string, unknown>;
+  label: string;
 }
 interface CoworkStatus {
   configured: boolean;
@@ -129,7 +139,7 @@ interface ConnectorInfo {
   id: string;
   name: string;
   configured: boolean;
-  connection: { status: string } | null;
+  connection: { status: string; external_org_id?: string | null; scopes?: string | null; scopes_current?: boolean } | null;
   comingSoon?: boolean;
 }
 interface ZohoInvoice {
@@ -141,6 +151,29 @@ interface ZohoInvoice {
   status: string;
   date: string;
 }
+interface ZohoOrgOption {
+  id: string;
+  name: string;
+}
+interface GhWorkflow {
+  id: string;
+  name: string;
+  path: string;
+  state: string;
+}
+interface GhRun {
+  id: string;
+  name: string;
+  status: string;
+  conclusion: string | null;
+  event: string;
+  branch: string;
+  createdAt: string;
+  url: string;
+}
+type ApprovalUi =
+  | { kind: 'zoho'; inv: ZohoInvoice }
+  | { kind: 'github'; wf: GhWorkflow };
 
 async function coworkCall<T>(path: string, init: RequestInit = {}, timeoutMs = 30000): Promise<T> {
   const token = getAccessToken();
@@ -148,6 +181,7 @@ async function coworkCall<T>(path: string, init: RequestInit = {}, timeoutMs = 3
     `${getCoreApiBaseUrl()}/cowork${path}`,
     {
       ...init,
+      credentials: init.credentials ?? 'include',
       headers: {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -171,16 +205,44 @@ async function coworkCall<T>(path: string, init: RequestInit = {}, timeoutMs = 3
   return data.data as T;
 }
 
+/** Binary download via the same auth as coworkCall (e.g. document PDFs). */
+async function coworkBlob(path: string, timeoutMs = 60000): Promise<Blob> {
+  const token = getAccessToken();
+  const res = await fetchWithTimeout(
+    `${getCoreApiBaseUrl()}/cowork${path}`,
+    {
+      credentials: 'include',
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    },
+    timeoutMs
+  );
+  if (res.status === 401) {
+    notifySessionExpired();
+    throw new Error('आपका सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।');
+  }
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+    throw new Error(data?.error?.message || `HTTP ${res.status}`);
+  }
+  return res.blob();
+}
+
 
 /** SSE client for the cowork stream endpoint; onDelta per text chunk. */
 async function streamSend(
   convId: string,
   content: unknown,
-  onDelta: (delta: string) => void
+  onDelta: (delta: string) => void,
+  aiProvider?: string,
+  mentionList?: Array<Record<string, unknown>>
 ): Promise<string> {
   const token = getAccessToken();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 180000);
+  let timer = setTimeout(() => controller.abort(), 240000);
+  const resetTimer = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => controller.abort(), 240000);
+  };
   try {
     const res = await fetch(`${getCoreApiBaseUrl()}/cowork/conversations/${convId}/messages/stream`, {
       method: 'POST',
@@ -188,7 +250,7 @@ async function streamSend(
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ content }),
+      body: JSON.stringify({ content, ...(aiProvider ? { aiProvider } : {}), ...(mentionList?.length ? { mentions: mentionList } : {}) }),
       signal: controller.signal,
     });
     if (res.status === 401) {
@@ -223,6 +285,7 @@ async function streamSend(
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
+      resetTimer();
       buffer += decoder.decode(value, { stream: true });
       let idx = buffer.indexOf('\n\n');
       while (idx >= 0) {
@@ -253,21 +316,27 @@ function Icon({ d }: { d: string }) {
   );
 }
 
-const NAV: Array<{ view: View; label: string; icon: string }> = [
-  { view: 'home', label: 'मुख्य पृष्ठ', icon: 'M3 11.5 12 4l9 7.5 M5.5 9.5V20h13V9.5' },
-  { view: 'agents', label: 'सहायकगण', icon: 'M4.5 8h15v11a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z M12 8V4.5 M9.5 14h5' },
-  { view: 'skills', label: 'कौशल', icon: 'M12 3.5 13.8 9l5.5.3-4.4 3.4 1.5 5.3L12 14.9 7.6 18l1.5-5.3L4.7 9.3 10.2 9z' },
-  { view: 'connectors', label: 'बाह्य संयोजन', icon: 'M9 7V3.5 M15 7V3.5 M7 7h10v4a5 5 0 0 1-10 0z M12 16v4.5' },
-  { view: 'schedules', label: 'नियत कार्य', icon: 'M12 7.5V12l3 2' },
-  { view: 'kb', label: 'ज्ञान आधार', icon: 'M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.7A1.7 1.7 0 0 0 5 19.7z M9 7.5h6' },
-];
+/** User-facing copy for a failed send: keeps server Hindi detail, drops HTTP codes. */
+function friendlySendError(e: unknown): string {
+  const detail = e instanceof Error ? e.message.replace(/\s*\(HTTP \d+\)\s*$/, '').trim() : '';
+  const base = 'माफ़ कीजिए, सहायक से अभी संपर्क नहीं हो पाया। थोड़ी देर में फिर प्रयास कीजिए — आपका संदेश ऊपर सुरक्षित है।';
+  return detail && detail !== base ? `${base} (${detail})` : base;
+}
 
-const CONNECTORS = [
-  { badge: 'जी', name: 'जीमेल', phase: 'चरण 2', desc: 'ईमेल पढ़ो, सारांश बनाओ, ड्राफ़्ट तैयार करो — भेजने से पहले अनुमति।' },
-  { badge: 'गू', name: 'गूगल ड्राइव', phase: 'चरण 2', desc: 'अपनी संचिकाएँ सहायक को दो, वह उन पर कार्य करे।' },
-  { badge: 'स्लै', name: 'स्लैक', phase: 'चरण 3', desc: 'टीम चैनल में सहायक से वार्ता करो।' },
-  { badge: 'गि', name: 'गिटहब', phase: 'चरण 3', desc: 'Issues, PR और repo की जानकारी सहायक के पास।' },
-  { badge: 'नो', name: 'नोट्शन', phase: 'चरण 3', desc: 'नोट्स और पेजों से ज्ञान उठाओ।' },
+/** Grows a composer textarea with its content (capped in CSS). */
+function autoGrowTextarea(el: HTMLTextAreaElement | null) {
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
+}
+
+const NAV: Array<{ view: View; label: string; short: string; icon: string }> = [
+  { view: 'home', label: 'मुख्य पृष्ठ', short: 'मुख्य', icon: 'M3 11.5 12 4l9 7.5 M5.5 9.5V20h13V9.5' },
+  { view: 'agents', label: 'सहायकगण', short: 'सहायक', icon: 'M4.5 8h15v11a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z M12 8V4.5 M9.5 14h5' },
+  { view: 'skills', label: 'कौशल', short: 'कौशल', icon: 'M12 3.5 13.8 9l5.5.3-4.4 3.4 1.5 5.3L12 14.9 7.6 18l1.5-5.3L4.7 9.3 10.2 9z' },
+  { view: 'connectors', label: 'बाह्य संयोजन', short: 'जोड़ें', icon: 'M9 7V3.5 M15 7V3.5 M7 7h10v4a5 5 0 0 1-10 0z M12 16v4.5' },
+  { view: 'schedules', label: 'नियत कार्य', short: 'नियत', icon: 'M12 7.5V12l3 2' },
+  { view: 'kb', label: 'ज्ञान आधार', short: 'ज्ञान', icon: 'M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.7A1.7 1.7 0 0 0 5 19.7z M9 7.5h6' },
 ];
 
 export default function CoworkPage() {
@@ -288,19 +357,40 @@ export default function CoworkPage() {
 
   const [view, setView] = useState<View>('home');
   const [notice, setNotice] = useState<string>('');
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [errorText, setErrorText] = useState<string>('');
   // One in-flight write at a time: the create/delete buttons stay enabled
   // during the request, so a double click used to create duplicates.
   const [mutating, setMutating] = useState(false);
   const [status, setStatus] = useState<CoworkStatus | null>(null);
-  const [zohoConn, setZohoConn] = useState<{ configured: boolean; connected: boolean } | null>(null);
+  const [zohoConn, setZohoConn] = useState<{
+    configured: boolean;
+    connected: boolean;
+    external_org_id?: string | null;
+    scopes_current?: boolean;
+  } | null>(null);
   const [connectorList, setConnectorList] = useState<ConnectorInfo[]>([]);
   const [zohoOrg, setZohoOrg] = useState('');
+  const [zohoOrgs, setZohoOrgs] = useState<ZohoOrgOption[]>([]);
   const [zohoInvoices, setZohoInvoices] = useState<ZohoInvoice[]>([]);
   const [zohoBusy, setZohoBusy] = useState(false);
+  const [approvalUi, setApprovalUi] = useState<ApprovalUi | null>(null);
+  const [approvalStatus, setApprovalStatus] = useState('sent');
+  const [approvalRef, setApprovalRef] = useState('main');
+  const [approvalBusy, setApprovalBusy] = useState(false);
+  const [ghRepo, setGhRepo] = useState('');
+  const [ghWorkflows, setGhWorkflows] = useState<GhWorkflow[]>([]);
+  const [ghRuns, setGhRuns] = useState<GhRun[]>([]);
+  const [ghBusy, setGhBusy] = useState(false);
   const [usageMe, setUsageMe] = useState<UsageMe | null>(null);
   const [usageAdmin, setUsageAdmin] = useState<UsageAdmin | null>(null);
   const [aiProviders, setAiProviders] = useState<AiProviderView[]>([]);
+  const [selectedAiProvider, setSelectedAiProvider] = useState('');
+  const [chatMentions, setChatMentions] = useState<ChatMentionUi[]>([]);
+  const [mentionOpenFor, setMentionOpenFor] = useState<'home' | 'chat' | null>(null);
+  const [mcpPick, setMcpPick] = useState<{ id: string; label: string } | null>(null);
+  const [mcpToolName, setMcpToolName] = useState('');
+  const [mcpArgsText, setMcpArgsText] = useState('');
   const [aiProvidersLoading, setAiProvidersLoading] = useState(false);
   const [aiProvidersError, setAiProvidersError] = useState('');
   const [agents, setAgents] = useState<Agent[]>([]);
@@ -319,7 +409,60 @@ export default function CoworkPage() {
   const [homeImg, setHomeImg] = useState<PendingImg | null>(null);
   const [chatImg, setChatImg] = useState<PendingImg | null>(null);
   const [sending, setSending] = useState(false);
+  // Synchronous in-flight guard: state updates land after the awaits, so two
+  // fast Enter presses could otherwise both pass the `sending` check and
+  // create two conversations/messages.
+  const sendingLockRef = useRef(false);
   const messagesRef = useRef<HTMLDivElement | null>(null);
+  const mentionPanelRef = useRef<HTMLDivElement | null>(null);
+
+  /** Keyboard support for the @ mention panel (WCAG 2.1.1): arrow keys move
+   *  between options, Enter picks, Escape closes and returns focus. */
+  function handleMentionKeyDown(
+    source: 'home' | 'chat',
+    e: React.KeyboardEvent<HTMLTextAreaElement>
+  ) {
+    // Escape closes an open panel even when focus sits on an option button
+    // (the textarea handler only fires while the textarea itself has focus).
+    if (e.key === 'Escape' && (mentionOpenFor === source || mentionPanelRef.current?.contains(document.activeElement))) {
+      e.preventDefault();
+      setMentionOpenFor(null);
+      setMcpPick(null);
+      const back = document.getElementById(source === 'home' ? 'cw-home-input' : 'cw-chat-input') as HTMLTextAreaElement | null;
+      back?.focus();
+      return true;
+    }
+    if (mentionOpenFor !== source) return false;
+    const items = (): HTMLButtonElement[] =>
+      Array.from(mentionPanelRef.current?.querySelectorAll<HTMLButtonElement>('.cw-mentionitem') ?? []);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const list = items();
+      if (!list.length) return true;
+      const inside = list.indexOf(document.activeElement as HTMLButtonElement);
+      const idx = e.key === 'ArrowDown'
+        ? inside < 0 ? 0 : (inside + 1) % list.length
+        : inside <= 0 ? list.length - 1 : inside - 1;
+      list[idx].focus();
+      return true;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setMentionOpenFor(null);
+      setMcpPick(null);
+      const back = document.getElementById(source === 'home' ? 'cw-home-input' : 'cw-chat-input') as HTMLTextAreaElement | null;
+      back?.focus();
+      return true;
+    }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      // When an option has focus, Enter selects it instead of sending text.
+      if (items().includes(document.activeElement as HTMLButtonElement)) {
+        e.preventDefault();
+        return true;
+      }
+    }
+    return false;
+  }
 
   const [agentFormOpen, setAgentFormOpen] = useState(false);
   const [agName, setAgName] = useState('');
@@ -345,6 +488,21 @@ export default function CoworkPage() {
   const [attachToolName, setAttachToolName] = useState('');
   const [attachArgs, setAttachArgs] = useState('');
   const [zohoInvoiceId, setZohoInvoiceId] = useState('');
+  const [zohoModule, setZohoModule] = useState('invoices');
+  const zohoModuleOptions: Array<{ value: string; label: string }> = [
+    { value: 'invoices', label: 'इनवॉयस' },
+    { value: 'contacts', label: 'संपर्क (ग्राहक/विक्रेता)' },
+    { value: 'items', label: 'मदें (items)' },
+    { value: 'estimates', label: 'अनुमान (estimates)' },
+    { value: 'expenses', label: 'खर्च' },
+    { value: 'bills', label: 'बिल (vendor bills)' },
+    { value: 'customerpayments', label: 'ग्राहक भुगतान' },
+    { value: 'salesorders', label: 'बिक्री आदेश' },
+    { value: 'purchaseorders', label: 'खरीद आदेश' },
+    { value: 'bankaccounts', label: 'बैंक खाते' },
+  ];
+  const zohoModuleLabel =
+    zohoModuleOptions.find((o) => o.value === zohoModule)?.label ?? 'इनवॉयस';
   const [integrations, setIntegrations] = useState<IntegrationsData>({
     mcpServers: [],
     customApis: [],
@@ -355,7 +513,13 @@ export default function CoworkPage() {
   const showNotice = useCallback((msg: string) => {
     setNotice(msg);
     setErrorText('');
-    window.setTimeout(() => setNotice(''), 4200);
+    // Re-arm per notice: without clearing, the first notice's timer cut the
+    // second one short.
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => {
+      setNotice('');
+      noticeTimerRef.current = null;
+    }, 4200);
   }, []);
   const showError = useCallback((e: unknown) => {
     setErrorText(e instanceof Error ? e.message : 'कुछ गलत हो गया। कृपया पुनः प्रयास करें।');
@@ -413,9 +577,16 @@ export default function CoworkPage() {
       const zohoInfo = cn.find((x) => x.id === 'zoho_books');
       setZohoConn(
         zohoInfo
-          ? { configured: zohoInfo.configured, connected: Boolean(zohoInfo.connection) }
+          ? {
+              configured: zohoInfo.configured,
+              connected: Boolean(zohoInfo.connection),
+              external_org_id: zohoInfo.connection?.external_org_id ?? null,
+              scopes_current: zohoInfo.connection?.scopes_current ?? true,
+            }
           : null
       );
+      const savedZohoOrg = zohoInfo?.connection?.external_org_id;
+      if (savedZohoOrg) setZohoOrg((cur) => cur || savedZohoOrg);
       setHomeAgentId((cur) => cur || (ag.find((a) => a.name.includes('सामान्य'))?.id ?? ag[0]?.id ?? ''));
     } catch (e) {
       showError(e);
@@ -436,6 +607,15 @@ export default function CoworkPage() {
     } catch {
       setUsageMe(null);
     }
+    // Admin overview is OWNER/ADMIN-only server-side; calling it for every
+    // user just yields a noisy 403. Skip it for non-admins.
+    const isAdminUser = Boolean(
+      user?.isSuperAdmin || user?.role === 'OWNER' || user?.role === 'ADMIN'
+    );
+    if (!isAdminUser) {
+      setUsageAdmin(null);
+      return;
+    }
     try {
       setUsageAdmin(await coworkCall<UsageAdmin>('/usage/admin/overview?days=30'));
     } catch {
@@ -447,7 +627,22 @@ export default function CoworkPage() {
     if (view === 'settings' && isLoggedIn) {
       void loadUsage();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, isLoggedIn]);
+
+  // Organization picker options for the connected Zoho Books token.
+  // Errors (e.g. expired session) are surfaced instead of silently hiding
+  // the picker, so the user knows to reconnect.
+  useEffect(() => {
+    if (view === 'connectors' && zohoConn?.connected) {
+      coworkCall<ZohoOrgOption[]>('/connectors/zoho-books/organizations')
+        .then((orgs) => setZohoOrgs(Array.isArray(orgs) ? orgs : []))
+        .catch((e) => {
+          setZohoOrgs([]);
+          showError(e);
+        });
+    }
+  }, [view, zohoConn?.connected, showError]);
 
   // Zoho OAuth callback lands here with ?cowork=connected
   useEffect(() => {
@@ -464,6 +659,12 @@ export default function CoworkPage() {
   useEffect(() => {
     messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight });
   }, [messages]);
+
+  // Keep composer heights in sync when text is cleared/restored programmatically.
+  useEffect(() => {
+    autoGrowTextarea(document.getElementById('cw-home-input') as HTMLTextAreaElement | null);
+    autoGrowTextarea(document.getElementById('cw-chat-input') as HTMLTextAreaElement | null);
+  }, [homeText, chatText]);
 
   const skillName = useCallback(
     (id: string) => skills.find((s) => s.id === id)?.name ?? id.slice(0, 8),
@@ -496,13 +697,184 @@ export default function CoworkPage() {
     }
   }
 
-  async function sendFrom(source: 'home' | 'chat', presetText?: string) {
+  function mentionPayload(): Array<Record<string, unknown>> | undefined {
+    if (!chatMentions.length) return undefined;
+    return chatMentions.map((m) =>
+      m.type === 'connector' && m.provider === 'zoho_books'
+        ? {
+            type: m.type,
+            provider: m.provider,
+            organizationId: zohoOrg.trim() || zohoConn?.external_org_id || undefined,
+          }
+        : m.type === 'kb'
+          ? { type: m.type, id: m.id }
+          : { type: m.type, id: m.id, toolName: m.toolName, args: m.args ?? {} }
+    );
+  }
+
+  function addMention(m: ChatMentionUi) {
+    setChatMentions((prev) => {
+      const exists = prev.some((x) => x.type === m.type && x.id === m.id && x.provider === m.provider && x.toolName === m.toolName);
+      return exists ? prev : [...prev, m].slice(0, 5);
+    });
+  }
+
+  function pickMention(source: 'home' | 'chat', m: ChatMentionUi) {
+    addMention(m);
+    const strip = (t: string) => t.replace(/(^|\s)@[\w-]*$/, '$1');
+    if (source === 'home') setHomeText((t) => strip(t));
+    else setChatText((t) => strip(t));
+    // The picker has served its purpose: close it and return focus to the
+    // composer so the user can keep typing the question right away.
+    setMentionOpenFor(null);
+    setMcpPick(null);
+    const back = document.getElementById(source === 'home' ? 'cw-home-input' : 'cw-chat-input') as HTMLTextAreaElement | null;
+    back?.focus();
+  }
+
+  function removeMention(index: number) {
+    setChatMentions((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  function confirmMcpMention(source: 'home' | 'chat') {
+    if (!mcpPick) return;
+    if (!mcpToolName.trim()) {
+      showError(new Error('MCP tool का नाम लिखना है'));
+      return;
+    }
+    let args: Record<string, unknown> = {};
+    if (mcpArgsText.trim()) {
+      try {
+        const parsed = JSON.parse(mcpArgsText) as unknown;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          showError(new Error('Tool args JSON ऑब्जेक्ट होना चाहिए'));
+          return;
+        }
+        args = parsed as Record<string, unknown>;
+      } catch {
+        showError(new Error('Tool args का JSON अमान्य है'));
+        return;
+      }
+    }
+    pickMention(source, { type: 'mcp', id: mcpPick.id, toolName: mcpToolName.trim(), args, label: `${mcpPick.label}/${mcpToolName.trim()}` });
+    setMcpPick(null);
+    setMcpToolName('');
+    setMcpArgsText('');
+  }
+
+  function mentionChips() {
+    if (!chatMentions.length) return null;
+    return (
+      <div className="cw-chips cw-mentionchips" aria-label="जुड़े संदर्भ">
+        {chatMentions.map((m, i) => (
+          <span key={i} className="cw-chip">
+            {m.label}
+            <button type="button" className="cw-chipx" aria-label={`संदर्भ हटाएँ: ${m.label}`} onClick={() => removeMention(i)}>
+              ×
+            </button>
+          </span>
+        ))}
+      </div>
+    );
+  }
+
+  function mentionPanel(source: 'home' | 'chat') {
+    if (mentionOpenFor !== source) return null;
+    const connected = connectorList.filter((c) => c.connection);
+    return (
+      <div
+        className="cw-mentionpanel"
+        role="group"
+        aria-label="संदर्भ जोड़ें"
+        ref={mentionPanelRef}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            setMentionOpenFor(null);
+            setMcpPick(null);
+            const back = document.getElementById(source === 'home' ? 'cw-home-input' : 'cw-chat-input') as HTMLTextAreaElement | null;
+            back?.focus();
+          }
+        }}
+      >
+        <div className="cw-mentionhead">
+          <strong>संदर्भ जोड़ें</strong>
+          <button type="button" className="cw-ghost" onClick={() => { setMentionOpenFor(null); setMcpPick(null); }}>
+            बंद करें
+          </button>
+        </div>
+        <div className="cw-mentiongroup">ज्ञान आधार</div>
+        {kbs.length ? (
+          kbs.map((kb) => (
+            <button key={kb.id} type="button" className="cw-mentionitem" onClick={() => pickMention(source, { type: 'kb', id: kb.id, label: kb.name })}>
+              {kb.name}
+            </button>
+          ))
+        ) : (
+          <p className="cw-formnote">अभी कोई ज्ञान आधार नहीं — पहले ज्ञान आधार बनाइए।</p>
+        )}
+        <div className="cw-mentiongroup">Connectors (जुड़े हुए)</div>
+        {connected.length ? (
+          connected.map((c) => (
+            <button key={c.id} type="button" className="cw-mentionitem" onClick={() => pickMention(source, { type: 'connector', provider: c.id, label: c.name })}>
+              {c.name} — live
+            </button>
+          ))
+        ) : (
+          <p className="cw-formnote">कोई connector जुड़ा नहीं — बाह्य संयोजन में Connect करें।</p>
+        )}
+        <div className="cw-mentiongroup">MCP servers</div>
+        {integrations.mcpServers.length ? (
+          integrations.mcpServers.map((srv) => (
+            <button key={srv.id} type="button" className="cw-mentionitem" onClick={() => { setMcpPick({ id: srv.id, label: srv.name }); setMcpToolName(''); setMcpArgsText(''); }}>
+              {srv.name}
+            </button>
+          ))
+        ) : (
+          <p className="cw-formnote">कोई MCP server नहीं — बाह्य संयोजन में जोड़िए।</p>
+        )}
+        {mcpPick ? (
+          <div className="cw-mentionform">
+            <label className="cw-field">
+              Tool का नाम ({mcpPick.label})
+              <input type="text" className="cw-input" placeholder="जैसे fetch_document" value={mcpToolName} onChange={(e) => setMcpToolName(e.target.value)} />
+            </label>
+            <label className="cw-field">
+              Tool args (JSON, वैकल्पिक)
+              <textarea className="cw-input" rows={2} placeholder={'{"id":"123"}'} value={mcpArgsText} onChange={(e) => setMcpArgsText(e.target.value)} />
+            </label>
+            <div className="cw-formactions">
+              <button type="button" className="cw-accent" disabled={sending} onClick={() => confirmMcpMention(source)}>
+                MCP जोड़ें
+              </button>
+              <button type="button" className="cw-ghost" onClick={() => setMcpPick(null)}>
+                रद्द करें
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  function restoreFailedText(text: string) {
+    setChatText(text);
+    setView('chat');
+    requestAnimationFrame(() => {
+      const el = document.getElementById('cw-chat-input') as HTMLTextAreaElement | null;
+      autoGrowTextarea(el);
+      el?.focus();
+    });
+  }
+
+  async function sendFrom(source: 'home' | 'chat', presetText?: string, convOverride?: Conversation | null) {
     const text = (presetText ?? (source === 'home' ? homeText : chatText)).trim();
     const img = source === 'home' ? homeImg : chatImg;
-    if ((!text && !img) || sending) return;
+    if ((!text && !img) || sending || sendingLockRef.current) return;
+    sendingLockRef.current = true;
     try {
       setErrorText('');
-      let conv: Conversation | null = currentConv;
+      let conv: Conversation | null = convOverride ?? currentConv;
       if (source === 'home' || !conv) {
         conv = await createConversation(source === 'home' ? homeAgentId || null : null);
       }
@@ -527,6 +899,10 @@ export default function CoworkPage() {
             { type: 'image', mimeType: img.mime, data: img.data },
           ]
         : userMsg.text;
+      const mentionsPayload = mentionPayload();
+      setChatMentions([]);
+      setMentionOpenFor(null);
+      setMcpPick(null);
       setMessages((prev) => [...prev, { role: 'assistant', text: '' }]);
       const setAssistantText = (text: string) =>
         setMessages((prev) => {
@@ -550,7 +926,7 @@ export default function CoworkPage() {
       try {
         let reply = '';
         try {
-          reply = await streamSend(conv.id, content, appendDelta);
+          reply = await streamSend(conv.id, content, appendDelta, selectedAiProvider || undefined, mentionsPayload);
           if (!reply.trim()) throw new Error('खाली उत्तर');
         } catch (streamErr) {
           // Never auto-retry a run that already streamed a partial reply:
@@ -561,33 +937,50 @@ export default function CoworkPage() {
             );
             throw streamErr;
           }
+          // Aborted (timeout): the upstream run may still complete and bill —
+          // do not silently re-run the same request as a fallback.
+          if (streamErr instanceof DOMException && streamErr.name === 'AbortError') throw streamErr;
           const res = await coworkCall<{ reply: string }>(
             `/conversations/${conv.id}/messages`,
-            { method: 'POST', body: JSON.stringify({ content }) },
-            180000
+            { method: 'POST', body: JSON.stringify({ content, ...(selectedAiProvider ? { aiProvider: selectedAiProvider } : {}), ...(mentionsPayload ? { mentions: mentionsPayload } : {}) }) },
+            300000
           );
           reply = res.reply;
         }
         setAssistantText(reply);
       } catch (e) {
         if (!streamedText.trim()) {
-          setAssistantText(
-            `सहायक से संपर्क नहीं हो पाया। ${e instanceof Error ? e.message : ''} विन्यास में सेवा-स्थिति देखिए।`
-          );
+          const friendly = friendlySendError(e);
+          setMessages((prev) => {
+            if (!prev.length) return prev;
+            const copy = [...prev];
+            const last = copy[copy.length - 1];
+            if (last.role !== 'assistant') return prev;
+            copy[copy.length - 1] = { ...last, text: friendly, failedText: userMsg.text };
+            return copy;
+          });
         }
       }
       const refreshed = await coworkCall<Conversation[]>('/conversations').catch(() => null);
-      if (refreshed) setConversations(refreshed);
+      if (refreshed) {
+        setConversations(refreshed);
+        // The server derives the title from the first message; mirror it in
+        // the header instead of leaving the fresh "नवीन वार्तालाप" title.
+        const fresh = conv ? refreshed.find((cv) => cv.id === conv.id) : undefined;
+        if (fresh) setCurrentConv(fresh);
+      }
     } catch (e) {
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          text: `सहायक से संपर्क नहीं हो पाया। ${e instanceof Error ? e.message : ''} विन्यास में सेवा-स्थिति देखिए।`,
+          text: friendlySendError(e),
+          failedText: text || undefined,
         },
       ]);
     } finally {
       setSending(false);
+      sendingLockRef.current = false;
     }
   }
 
@@ -598,8 +991,11 @@ export default function CoworkPage() {
     if (agent) setHomeAgentId(agent.id);
     void (async () => {
       try {
-        await createConversation(agent?.id ?? null);
-        await sendFrom('chat', prompt);
+        // Pass the just-created conversation explicitly: reading currentConv
+        // state here would be the stale pre-create value and sendFrom would
+        // create a second (empty) conversation alongside this one.
+        const conv = await createConversation(agent?.id ?? null);
+        await sendFrom('chat', prompt, conv);
       } catch (e) {
         showError(e);
       }
@@ -926,14 +1322,16 @@ export default function CoworkPage() {
         max: 20,
       };
     } else {
-      if (!zohoOrg.trim() || !zohoInvoiceId.trim()) {
-        showError(new Error('संगठन आईडी और इनवॉइस आईडी दोनों चाहिए'));
+      if (!zohoOrg.trim()) {
+        showError(new Error('संगठन आईडी चाहिए'));
         return;
       }
       payload = {
         source: 'zoho',
         organizationId: zohoOrg.trim(),
-        invoiceId: zohoInvoiceId.trim(),
+        module: zohoModule,
+        // Empty record id (or module without id) attaches a latest-records snapshot.
+        invoiceId: zohoInvoiceId.trim() || undefined,
       };
     }
     if (mutating) return;
@@ -950,7 +1348,10 @@ export default function CoworkPage() {
       );
       if (docSource === 'url') setAttachUrl('');
       if (docSource === 'mcp') setAttachArgs('');
-      if (docSource === 'zoho') setZohoInvoiceId('');
+      if (docSource === 'zoho') {
+        setZohoInvoiceId('');
+        setZohoModule('invoices');
+      }
       showNotice(
         added.length === 1 ? 'दस्तावेज़ जुड़ गया' : `${added.length} दस्तावेज़ जुड़ गए`
       );
@@ -1039,17 +1440,42 @@ export default function CoworkPage() {
     }
   }
 
-  async function handleZohoInvoices() {
-    if (!zohoOrg.trim()) {
-      showError(new Error('संगठन आईडी (organization_id) लिखना है'));
+  async function handleSaveZohoOrg(orgOverride?: string) {
+    const orgId = (orgOverride ?? zohoOrg).trim();
+    if (!orgId || !zohoConn?.connected || orgId === zohoConn.external_org_id) return;
+    if (!/^\d{6,32}$/.test(orgId)) {
+      showError(new Error('संगठन आईडी 6-32 अंकों की होनी चाहिए'));
       return;
     }
+    try {
+      await coworkCall('/connectors/zoho-books/org', {
+        method: 'PATCH',
+        body: JSON.stringify({ organizationId: orgId }),
+      });
+      setZohoConn((prev) => (prev ? { ...prev, external_org_id: orgId } : prev));
+    } catch (e) {
+      showError(e);
+    }
+  }
+
+  async function handleZohoInvoices() {
     setZohoBusy(true);
     try {
+      const org = zohoOrg.trim();
+      // Empty org is allowed: the server falls back to the saved org, or
+      // auto-detects when the connected token sees exactly one organization.
       const list = await coworkCall<ZohoInvoice[]>(
-        `/connectors/zoho-books/invoices?organization_id=${encodeURIComponent(zohoOrg.trim())}`
+        org
+          ? `/connectors/zoho-books/invoices?organization_id=${encodeURIComponent(org)}`
+          : '/connectors/zoho-books/invoices'
       );
       setZohoInvoices(list);
+      if (org) {
+        setZohoConn((prev) => (prev ? { ...prev, external_org_id: org } : prev));
+      } else {
+        // Fill the org field from the server-saved (auto-detected) value.
+        void loadAll();
+      }
       if (!list.length) showNotice('कोई इनवॉयस नहीं मिला');
     } catch (e) {
       showError(e);
@@ -1058,11 +1484,185 @@ export default function CoworkPage() {
     }
   }
 
+  async function downloadZohoPdf(inv: ZohoInvoice) {
+    if (zohoBusy) return;
+    setZohoBusy(true);
+    try {
+      const org = zohoOrg.trim() || zohoConn?.external_org_id || '';
+      const path = `/connectors/zoho-books/invoices/${encodeURIComponent(inv.id)}/pdf${org ? `?organization_id=${encodeURIComponent(org)}` : ''}`;
+      const blob = await coworkBlob(path, 60000);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `invoice-${inv.number || inv.id}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      showError(e);
+    } finally {
+      setZohoBusy(false);
+    }
+  }
+
+  function openApproval(inv: ZohoInvoice) {
+    setApprovalStatus('sent');
+    setApprovalUi({ kind: 'zoho', inv });
+  }
+
+  function openGithubApproval(wf: GhWorkflow) {
+    setApprovalRef('main');
+    setApprovalUi({ kind: 'github', wf });
+  }
+
+  async function createApprovalForUi(allow: boolean): Promise<{ id: string }> {
+    const target = approvalUi;
+    if (!target) throw new Error('कोई कार्रवाई चयनित नहीं है');
+    let provider: string;
+    let action: string;
+    let payload: Record<string, unknown>;
+    if (target.kind === 'zoho') {
+      const org = zohoOrg.trim() || zohoConn?.external_org_id || '';
+      if (!org) throw new Error('पहले संगठन आईडी डालें या ऊपर से संगठन चुनें');
+      provider = 'zoho_books';
+      action = 'zoho_invoice_status';
+      payload = { invoiceId: target.inv.id, organizationId: org, status: approvalStatus };
+    } else {
+      const parts = ghRepo.trim().split('/');
+      provider = 'github';
+      action = 'github_workflow_dispatch';
+      payload = {
+        owner: parts[0] ?? '',
+        repo: parts[1] ?? '',
+        workflowId: target.wf.id,
+        ref: approvalRef.trim() || 'main',
+      };
+    }
+    const created = await coworkCall<{ id: string }>('/approvals', {
+      method: 'POST',
+      body: JSON.stringify({ provider, action, payload }),
+    });
+    await coworkCall(`/approvals/${created.id}/decide`, {
+      method: 'POST',
+      body: JSON.stringify({ allow }),
+    });
+    return created;
+  }
+
+  async function handleApprovalAllow() {
+    const target = approvalUi;
+    if (!target || approvalBusy) return;
+    setApprovalBusy(true);
+    try {
+      const created = await createApprovalForUi(true);
+      await coworkCall(`/approvals/${created.id}/execute`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      setApprovalUi(null);
+      if (target.kind === 'zoho') {
+        showNotice('ज़ोहो बुक्स में invoice स्थिति बदल दी गई');
+        void handleZohoInvoices();
+      } else {
+        showNotice('GitHub workflow चला दिया गया — runs में स्थिति देखिए');
+        void handleGithubRuns();
+      }
+    } catch (e) {
+      showError(e);
+    } finally {
+      setApprovalBusy(false);
+    }
+  }
+
+  async function handleApprovalDeny() {
+    const target = approvalUi;
+    if (!target || approvalBusy) return;
+    setApprovalBusy(true);
+    try {
+      await createApprovalForUi(false).catch(() => undefined);
+      showNotice(
+        target.kind === 'zoho'
+          ? 'अस्वीकार किया गया — ज़ोहो बुक्स में कोई बदलाव नहीं हुआ'
+          : 'अस्वीकार किया गया — workflow नहीं चला'
+      );
+    } finally {
+      setApprovalBusy(false);
+      setApprovalUi(null);
+    }
+  }
+
+  async function handleGithubWorkflows() {
+    if (ghBusy) return;
+    if (!ghRepo.trim()) {
+      showError(new Error('repository owner/repo प्रारूप में लिखिए'));
+      return;
+    }
+    setGhBusy(true);
+    try {
+      const list = await coworkCall<GhWorkflow[]>(
+        `/connectors/github/workflows?repo=${encodeURIComponent(ghRepo.trim())}`
+      );
+      setGhWorkflows(list);
+      if (!list.length) showNotice('कोई workflow नहीं मिला');
+    } catch (e) {
+      showError(e);
+    } finally {
+      setGhBusy(false);
+    }
+  }
+
+  async function handleGithubRuns(workflowId?: string) {
+    if (ghBusy) return;
+    if (!ghRepo.trim()) {
+      showError(new Error('repository owner/repo प्रारूप में लिखिए'));
+      return;
+    }
+    setGhBusy(true);
+    try {
+      const qs = workflowId ? `&workflow_id=${encodeURIComponent(workflowId)}` : '';
+      const list = await coworkCall<GhRun[]>(
+        `/connectors/github/runs?repo=${encodeURIComponent(ghRepo.trim())}${qs}`
+      );
+      setGhRuns(list);
+      if (!list.length) showNotice('कोई run नहीं मिला');
+    } catch (e) {
+      showError(e);
+    } finally {
+      setGhBusy(false);
+    }
+  }
+
+  async function handleZohoReconnect() {
+    if (!window.confirm('ज़ोहो बुक्स रीकनेक्ट करें? नया consent screen खुलेगा और सभी modules के पूरे permissions मिलेंगे।')) return;
+    try {
+      await coworkCall('/connectors/zoho-books', { method: 'DELETE' });
+      const res = await coworkCall<{ authorizeUrl: string }>('/connectors/zoho-books/start?format=json');
+      if (!res.authorizeUrl.startsWith('https://accounts.zoho.in/')) {
+        showError(new Error('अमान्य संयोजन पता मिला — कनेक्ट नहीं किया गया'));
+        return;
+      }
+      window.location.href = res.authorizeUrl;
+    } catch (e) {
+      showError(e);
+    }
+  }
+
+  async function handleGithubReconnect() {
+    if (!window.confirm('GitHub रीकनेक्ट करें? नया consent screen खुलेगा (workflow अनुमति समेत)।')) return;
+    try {
+      await coworkCall('/connectors/github', { method: 'DELETE' });
+      await handleConnectorConnect('github');
+    } catch (e) {
+      showError(e);
+    }
+  }
+
   async function handleZohoDisconnect() {
     if (!window.confirm('ज़ोहो बुक्स कनेक्शन हटाएँ?')) return;
     try {
       await coworkCall('/connectors/zoho-books', { method: 'DELETE' });
-      setZohoConn((prev) => (prev ? { ...prev, connected: false } : prev));
+      setZohoConn((prev) => (prev ? { ...prev, connected: false, external_org_id: null } : prev));
       setZohoInvoices([]);
       showNotice('कनेक्शन हटा दिया');
     } catch (e) {
@@ -1084,6 +1684,16 @@ export default function CoworkPage() {
   }
 
   const connOk = status?.configured && status?.reachable;
+  // Hide leftover empty conversations (default title, never messaged) from
+  // the sidebar clutter, except the one currently open.
+  const visibleConvs = conversations.filter(
+    (cv) => cv.id === currentConvId || cv.title !== 'नवीन वार्तालाप'
+  );
+  const githubInfo = connectorList.find((c) => c.id === 'github');
+  const ghNeedsWorkflow = Boolean(
+    githubInfo?.connection &&
+      !(githubInfo.connection.scopes ?? '').split(/[\s,]+/).includes('workflow')
+  );
   const activeAi = activeAiProvider(aiProviders);
   const aiChipLabel = activeAi ? providerChipLabel(activeAi) : 'डिफ़ॉल्ट AI इंजन';
   const displayName = user?.name?.trim() || 'नास्वेन उपयोगकर्ता';
@@ -1134,6 +1744,7 @@ export default function CoworkPage() {
             >
               <Icon d={n.icon} />
               <span className="cw-navlabel">{n.label}</span>
+              <span className="cw-navlabel-m" aria-hidden="true">{n.short}</span>
             </button>
           ))}
         </nav>
@@ -1144,12 +1755,12 @@ export default function CoworkPage() {
             <div className="cw-mutedtext" style={{ padding: '0 10px' }}>
               <span className="cw-skel" style={{ width: 120, height: 20 }} aria-hidden="true" />
             </div>
-          ) : conversations.length === 0 ? (
+          ) : visibleConvs.length === 0 ? (
             <div className="cw-mutedtext" style={{ padding: '0 10px' }}>
               अभी कोई वार्तालाप नहीं
             </div>
           ) : (
-            conversations.slice(0, 14).map((cv) => (
+            visibleConvs.slice(0, 14).map((cv) => (
               <button
                 type="button"
                 key={cv.id}
@@ -1182,14 +1793,15 @@ export default function CoworkPage() {
           >
             <Icon d="M12 12h.01 M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.2 5.2l2.1 2.1 M16.7 16.7l2.1 2.1 M18.8 5.2l-2.1 2.1 M7.3 16.7l-2.1 2.1" />
             <span className="cw-navlabel">विन्यास</span>
+            <span className="cw-navlabel-m" aria-hidden="true">विन्यास</span>
           </button>
           <div className="cw-usercard">
             <span className="cw-useravatar" aria-hidden="true">
               {userInitials || 'न'}
             </span>
             <div className="cw-userinfo">
-              <div className="cw-username">{displayName}</div>
-              <div className="cw-useremail">{user?.email || 'साइन-इन'}</div>
+              <div className="cw-username" title={displayName}>{displayName}</div>
+              <div className="cw-useremail" title={user?.email || 'साइन-इन'}>{user?.email || 'साइन-इन'}</div>
             </div>
             <button
               type="button"
@@ -1261,12 +1873,14 @@ export default function CoworkPage() {
                 </div>
               ) : null}
               <textarea
+                id="cw-home-input"
                 rows={2}
                 aria-label="कार्य का निर्देश"
                 placeholder="कौन सा कार्य करवाना है? लिखिए या छवि लगाइए…"
                 value={homeText}
-                onChange={(e) => setHomeText(e.target.value)}
+                onChange={(e) => { autoGrowTextarea(e.currentTarget); setHomeText(e.target.value); if (/(^|\s)@[\w-]*$/.test(e.target.value)) setMentionOpenFor('home'); else setMentionOpenFor((cur) => (cur === 'home' ? null : cur)); }}
                 onKeyDown={(e) => {
+                  if (handleMentionKeyDown('home', e)) return;
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     void sendFrom('home');
@@ -1287,6 +1901,15 @@ export default function CoworkPage() {
                     }}
                   />
                 </label>
+                <button
+                  type="button"
+                  className="cw-toolbtn cw-mentionbtn"
+                  aria-label="संदर्भ जोड़ें — ज्ञान आधार, connector या MCP"
+                  title="@ संदर्भ जोड़ें"
+                  onClick={() => { setMentionOpenFor((cur) => (cur === 'home' ? null : 'home')); setMcpPick(null); }}
+                >
+                  @
+                </button>
                 <select
                   className="cw-select"
                   aria-label="सहायक चुनिए"
@@ -1299,7 +1922,24 @@ export default function CoworkPage() {
                     </option>
                   ))}
                 </select>
-                <span className="cw-modelchip">{aiChipLabel}</span>
+                {aiProviders.length ? (
+                  <select
+                    className="cw-select cw-modelselect"
+                    aria-label="AI मॉडल चुनें"
+                    value={selectedAiProvider}
+                    onChange={(e) => setSelectedAiProvider(e.target.value)}
+                    disabled={sending}
+                  >
+                    <option value="">{aiChipLabel}</option>
+                    {aiProviders.map((p) => (
+                      <option key={p.id} value={p.provider}>
+                        {providerMeta(p.provider).label} — {providerModelLabel(p)}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="cw-modelchip">{aiChipLabel}</span>
+                )}
                 <span className="cw-spacer" />
                 <button
                   type="button"
@@ -1312,6 +1952,8 @@ export default function CoworkPage() {
                   <Icon d="M12 19V5 M6 11l6-6 6 6" />
                 </button>
               </div>
+              {mentionChips()}
+              {mentionPanel('home')}
             </div>
 
             <div className="cw-suggests">
@@ -1357,9 +1999,8 @@ export default function CoworkPage() {
             </div>
 
             <div className="cw-note">
-              <strong>अभी की स्थिति:</strong> वार्ता कोर-एपीआई → लैंगग्राफ़ से जुड़ी है (छवि सहित)। कौशल-युक्त सहायक
-              आपकी कौशल संचिकाएँ स्वयं पढ़ता है। बाह्य संयोजनों की असली कड़ियाँ (ज़ोहो बुक्स पहले) और नियत कार्यों का
-              स्वतः चालन अगले चरणों में जुड़ेंगे; सिंगल लॉगिन कोर-एपीआई से ही आता है।
+              <strong>सुझाव:</strong> कार्य लिखते समय @ दबाकर ज़ोहो बुक्स, GitHub या ज्ञान आधार जोड़ सकते हैं — सहायक
+              असली डेटा देखकर उत्तर देगा। छवि भी लगा सकते हैं।
             </div>
           </div>
         )}
@@ -1374,7 +2015,7 @@ export default function CoworkPage() {
                 </div>
               </div>
               <span className="cw-enginechip">
-                इंजन: {currentConv?.graph_id ?? 'chat_agent'} (लैंगग्राफ़)
+                {connOk ? 'AI सेवा चालू है' : 'सेवा स्थिति देख रहे हैं…'}
               </span>
             </div>
 
@@ -1390,11 +2031,17 @@ export default function CoworkPage() {
                     agents.find((a) => a.id === currentConv?.agent_id)?.name ?? 'सामान्य सहायक';
                   const initials = isUser
                     ? 'आप'
-                    : agentNm
-                        .split(' ')
-                        .map((w) => w[0])
-                        .slice(0, 2)
-                        .join('');
+                    : /[ऀ-ॿ]/.test(agentNm)
+                      ? (agentNm.trim().split(/\s+/)[0] || '').slice(0, 2)
+                      : agentNm
+                          .split(' ')
+                          .map((w) => w[0])
+                          .slice(0, 2)
+                          .join('');
+                  // The trailing assistant bubble is the single live region:
+                  // thinking dots while it is still empty, a caret while its
+                  // streamed text grows. (No separate placeholder box.)
+                  const isStreamingTail = sending && !isUser && i === messages.length - 1;
                   return (
                     <div key={i}>
                       <div className={`cw-msgname ${isUser ? 'cw-msgrow-user-name' : ''}`}>
@@ -1408,21 +2055,34 @@ export default function CoworkPage() {
                             <img src={m.imgPreview} alt="लगाई गई छवि" />
                           ) : null}
                           {m.text}
+                          {isStreamingTail && !m.text ? (
+                            <span className="cw-thinking" role="status" aria-label="सहायक सोच रहा है">
+                              <span className="cw-dot" aria-hidden="true" />
+                              <span className="cw-dot" aria-hidden="true" />
+                              <span className="cw-dot" aria-hidden="true" />
+                              <span className="cw-thinkingtext">सोच रहा है…</span>
+                            </span>
+                          ) : null}
+                          {isStreamingTail && m.text ? (
+                            <span className="cw-streamcaret" aria-hidden="true" />
+                          ) : null}
+                          {m.failedText ? (
+                            <span className="cw-bubbleactions">
+                              <button
+                                type="button"
+                                className="cw-retrybtn"
+                                onClick={() => restoreFailedText(m.failedText as string)}
+                              >
+                                फिर से भेजिए
+                              </button>
+                            </span>
+                          ) : null}
                         </div>
                       </div>
                     </div>
                   );
                 })
               )}
-              {sending ? (
-                <div>
-                  <div className="cw-msgname">सहायक</div>
-                  <div className="cw-msgrow">
-                    <span className="cw-avatar">स</span>
-                    <div className="cw-bubble cw-typing">सहायक कार्य कर रहा है…</div>
-                  </div>
-                </div>
-              ) : null}
             </div>
 
             <div className="cw-composer">
@@ -1443,12 +2103,14 @@ export default function CoworkPage() {
                 </div>
               ) : null}
               <textarea
+                id="cw-chat-input"
                 rows={2}
                 aria-label="सहायक को संदेश"
                 placeholder="सहायक को लिखिए… (Enter = भेजिए)"
                 value={chatText}
-                onChange={(e) => setChatText(e.target.value)}
+                onChange={(e) => { autoGrowTextarea(e.currentTarget); setChatText(e.target.value); if (/(^|\s)@[\w-]*$/.test(e.target.value)) setMentionOpenFor('chat'); else setMentionOpenFor((cur) => (cur === 'chat' ? null : cur)); }}
                 onKeyDown={(e) => {
+                  if (handleMentionKeyDown('chat', e)) return;
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     void sendFrom('chat');
@@ -1469,7 +2131,33 @@ export default function CoworkPage() {
                     }}
                   />
                 </label>
-                <span className="cw-modelchip">{aiChipLabel}</span>
+                <button
+                  type="button"
+                  className="cw-toolbtn cw-mentionbtn"
+                  aria-label="संदर्भ जोड़ें — ज्ञान आधार, connector या MCP"
+                  title="@ संदर्भ जोड़ें"
+                  onClick={() => { setMentionOpenFor((cur) => (cur === 'chat' ? null : 'chat')); setMcpPick(null); }}
+                >
+                  @
+                </button>
+                {aiProviders.length ? (
+                  <select
+                    className="cw-select cw-modelselect"
+                    aria-label="AI मॉडल चुनें"
+                    value={selectedAiProvider}
+                    onChange={(e) => setSelectedAiProvider(e.target.value)}
+                    disabled={sending}
+                  >
+                    <option value="">{aiChipLabel}</option>
+                    {aiProviders.map((p) => (
+                      <option key={p.id} value={p.provider}>
+                        {providerMeta(p.provider).label} — {providerModelLabel(p)}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="cw-modelchip">{aiChipLabel}</span>
+                )}
                 <span className="cw-spacer" />
                 <button
                   type="button"
@@ -1482,6 +2170,8 @@ export default function CoworkPage() {
                   <Icon d="M12 19V5 M6 11l6-6 6 6" />
                 </button>
               </div>
+              {mentionChips()}
+              {mentionPanel('chat')}
             </div>
           </div>
         )}
@@ -1705,14 +2395,16 @@ export default function CoworkPage() {
             </div>
             <div className="cw-card cw-mb-16">
               <div className="cw-between-center">
-                <span className="cw-badge cw-badge-m cw-connectorbadge">ज़ो</span>
+                <span className="cw-badge cw-badge-m cw-connectorbadge">zoho books</span>
                 <span className="cw-chip">
-                  {zohoConn?.connected ? 'जुड़ा हुआ' : zohoConn?.configured ? 'कनेक्ट उपलब्ध' : 'सेट नहीं'}
+                  {zohoConn?.connected ? 'जुड़ा हुआ' : zohoConn?.configured ? 'तैयार' : 'सेट नहीं'}
                 </span>
               </div>
-              <div className="cw-cardtitle">ज़ोहो बुक्स</div>
+              <h3 className="cw-cardtitle">ज़ोहो बुक्स</h3>
               <p className="cw-carddesc">
-                सहायक इनवॉयस और हिसाब पढ़ सकेगा। कनेक्शन कोर-एपीआई के ज़रिए होगा — कोई अलग लॉगिन नहीं।
+                सहायक सभी Books modules पढ़ सकेगा — इनवॉयस, संपर्क, मदें, अनुमान, खर्च, बिल, बिक्री/खरीद आदेश, ग्राहक भुगतान और
+                बैंक खाते। कनेक्शन कोर-एपीआई के ज़रिए होगा — कोई अलग लॉगिन नहीं। Books MCP के लिए &ldquo;तैयार MCP presets&rdquo; में Zoho
+                Books MCP (IN, direct) उपलब्ध है।
               </p>
               {!zohoConn?.configured ? (
                 <p className="cw-formnote">
@@ -1721,12 +2413,23 @@ export default function CoworkPage() {
                 </p>
               ) : !zohoConn.connected ? (
                 <div className="cw-actions">
-                  <button type="button" className="cw-accent" onClick={() => void handleZohoConnect()}>
+                  <button type="button" className="cw-accent" aria-label="कनेक्ट करें: ज़ोहो बुक्स" onClick={() => void handleZohoConnect()}>
                     कनेक्ट करें
                   </button>
                 </div>
               ) : (
                 <>
+                  {zohoConn.scopes_current === false ? (
+                    <div className="cw-note" role="status">
+                      <strong>नए permissions बाकी हैं।</strong> यह कनेक्शन पुराने scopes से बना है — रीकनेक्ट करने पर
+                      सभी modules की पूरी पहुँच (ALL) मिलेगी, जिससे edits भी अनुमति के साथ हो सकेंगे।
+                      <div className="cw-actions">
+                        <button type="button" className="cw-accent" onClick={() => void handleZohoReconnect()}>
+                          रीकनेक्ट करें
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
                   <label className="cw-field">
                     संगठन आईडी (organization_id)
                     <input
@@ -1734,25 +2437,158 @@ export default function CoworkPage() {
                       className="cw-input"
                       placeholder="जैसे 123456789"
                       value={zohoOrg}
+                      inputMode="numeric"
+                      aria-describedby="zoho-org-note"
                       onChange={(e) => setZohoOrg(e.target.value)}
+                      onBlur={() => void handleSaveZohoOrg()}
                     />
                   </label>
+                  {zohoOrgs.length > 0 ? (
+                    <label className="cw-field">
+                      संगठन चुनें
+                      <select
+                        className="cw-input"
+                        aria-label="ज़ोहो बुक्स संगठन चुनें"
+                        value={zohoOrg}
+                        onChange={(e) => {
+                          setZohoOrg(e.target.value);
+                          void handleSaveZohoOrg(e.target.value);
+                        }}
+                      >
+                        <option value="">— संगठन चुनें —</option>
+                        {zohoOrgs.map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.name} ({o.id})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
+                  <p className="cw-formnote" id="zoho-org-note">
+                    संगठन चुनते/डालते ही save हो जाएगा — chat में @Zoho Books mention या सीधा Books प्रश्न पूछने पर
+                    भी वही संगठन उपयोग होगा। सभी modules के पूरे permissions (ALL) कनेक्ट करते समय माँगे जाएँगे; कोई भी
+                    बदलाव (edit) आपकी Allow/Deny अनुमति के बाद ही होगा। पुराने कनेक्शन पर नए permissions न दिखें तो
+                    &ldquo;कनेक्शन हटाइए&rdquo; करके फिर कनेक्ट करें।
+                  </p>
                   <div className="cw-actions">
                     <button type="button" className="cw-accent" disabled={zohoBusy} onClick={() => void handleZohoInvoices()}>
                       इनवॉयस सूची देखें
                     </button>
-                    <button type="button" className="cw-ghost cw-ghost-danger" onClick={() => void handleZohoDisconnect()}>
+                    <button type="button" className="cw-ghost cw-ghost-danger" aria-label="कनेक्शन हटाइए: ज़ोहो बुक्स" onClick={() => void handleZohoDisconnect()}>
                       कनेक्शन हटाइए
                     </button>
                   </div>
                   {zohoInvoices.length ? (
                     <div>
                       {zohoInvoices.map((inv) => (
-                        <div key={inv.id} className="cw-row">
-                          <strong>{inv.number || inv.id}</strong> — {inv.customer} · कुल {inv.total} · शेष{' '}
-                          {inv.balance} · {inv.status} · {inv.date}
+                        <div key={inv.id} className="cw-row cw-invoicerow">
+                          <span>
+                            <strong>{inv.number || inv.id}</strong> — {inv.customer} · कुल {inv.total} · शेष{' '}
+                            {inv.balance} · {inv.status} · {inv.date}
+                          </span>
+                          <span className="cw-rowactions">
+                            <button
+                              type="button"
+                              className="cw-ghost cw-minibtn"
+                              disabled={zohoBusy}
+                              onClick={() => void downloadZohoPdf(inv)}
+                              aria-label={`PDF डाउनलोड: ${inv.number || inv.id}`}
+                            >
+                              PDF डाउनलोड
+                            </button>
+                            <button
+                              type="button"
+                              className="cw-ghost cw-minibtn"
+                              disabled={zohoBusy}
+                              onClick={() => openApproval(inv)}
+                              aria-label={`स्थिति बदलने की अनुमति माँगें: ${inv.number || inv.id}`}
+                            >
+                              स्थिति बदलें…
+                            </button>
+                          </span>
                         </div>
                       ))}
+                    </div>
+                  ) : null}
+                  {approvalUi ? (
+                    <div
+                      className="cw-modalback"
+                      onClick={() => {
+                        if (!approvalBusy) setApprovalUi(null);
+                      }}
+                    >
+                      <div
+                        className="cw-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="cw-approval-title"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <h3 id="cw-approval-title" className="cw-modaltitle">
+                          अनुमति आवश्यक है
+                        </h3>
+                        {approvalUi.kind === 'zoho' ? (
+                          <>
+                            <p className="cw-modaldesc">
+                              ज़ोहो बुक्स में invoice <strong>{approvalUi.inv.number || approvalUi.inv.id}</strong> (
+                              {approvalUi.inv.customer} · कुल {approvalUi.inv.total}) की स्थिति बदलेगी। बिना आपकी अनुमति
+                              कोई बदलाव नहीं होगा।
+                            </p>
+                            <label className="cw-field">
+                              नई स्थिति
+                              <select
+                                className="cw-input"
+                                aria-label="नई invoice स्थिति चुनें"
+                                value={approvalStatus}
+                                disabled={approvalBusy}
+                                onChange={(e) => setApprovalStatus(e.target.value)}
+                              >
+                                <option value="sent">भेजा गया चिह्नित करें</option>
+                                <option value="void">शून्य करें (void)</option>
+                                <option value="draft">ड्राफ़्ट में वापस करें</option>
+                                <option value="cancel">रद्द करें</option>
+                              </select>
+                            </label>
+                          </>
+                        ) : (
+                          <>
+                            <p className="cw-modaldesc">
+                              GitHub repository <strong>{ghRepo.trim()}</strong> में workflow{' '}
+                              <strong>{approvalUi.wf.name}</strong> ({approvalUi.wf.path}) चलेगा। बिना आपकी अनुमति कोई
+                              workflow नहीं चलेगा।
+                            </p>
+                            <label className="cw-field">
+                              ब्रांच / ref
+                              <input
+                                type="text"
+                                className="cw-input"
+                                aria-label="workflow ref (ब्रांच)"
+                                value={approvalRef}
+                                disabled={approvalBusy}
+                                onChange={(e) => setApprovalRef(e.target.value)}
+                              />
+                            </label>
+                          </>
+                        )}
+                        <div className="cw-modalactions">
+                          <button
+                            type="button"
+                            className="cw-ghost cw-ghost-danger"
+                            disabled={approvalBusy}
+                            onClick={() => void handleApprovalDeny()}
+                          >
+                            अस्वीकार करें (Deny)
+                          </button>
+                          <button
+                            type="button"
+                            className="cw-accent"
+                            disabled={approvalBusy}
+                            onClick={() => void handleApprovalAllow()}
+                          >
+                            {approvalBusy ? 'कृपया रुकें…' : 'हाँ, अनुमति देकर करें (Allow)'}
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   ) : null}
                 </>
@@ -1763,35 +2599,112 @@ export default function CoworkPage() {
               {connectorList
                 .filter((cn) => cn.id !== 'zoho_books')
                 .map((cn) => (
-                <div key={cn.id} className="cw-card">
+                <div key={cn.id} className={cn.id === 'github' && cn.connection ? 'cw-card cw-ghfeatured' : 'cw-card'}>
                   <div className="cw-between-center">
                     <span className="cw-badge cw-badge-m cw-connectorbadge">{cn.id.replace(/_/g, ' ')}</span>
                     <span className="cw-chip">
                       {cn.connection ? 'जुड़ा हुआ' : cn.configured ? 'तैयार' : 'सेट नहीं'}
                     </span>
                   </div>
-                  <div className="cw-cardtitle">{cn.name}</div>
+                  <h3 className="cw-cardtitle">{cn.name}</h3>
                   <p className="cw-carddesc">
-                    {cn.comingSoon ? 'जल्द आएगा' : 'OAuth से जुड़िए; दस्तावेज़ सीधे ज्ञान आधार में आएँगे।'}
+                    {cn.comingSoon
+                      ? 'जल्द आएगा'
+                      : cn.id === 'github' && cn.connection
+                        ? 'Repository के workflows देखें, हाल के runs देखें और workflow चलाएँ — चलाने से पहले आपकी Allow/Deny अनुमति ज़रूरी होगी।'
+                        : 'OAuth से जुड़िए; दस्तावेज़ सीधे ज्ञान आधार में आएँगे।'}
                   </p>
                   <div className="cw-actions">
                     {!cn.configured ? (
                       <span className="cw-formnote">सर्वर env में client id/secret सेट करें।</span>
                     ) : !cn.connection ? (
-                      <button type="button" className="cw-accent" onClick={() => void handleConnectorConnect(cn.id)}>
+                      <button type="button" className="cw-accent" aria-label={`कनेक्ट करें: ${cn.name}`} onClick={() => void handleConnectorConnect(cn.id)}>
                         कनेक्ट करें
                       </button>
                     ) : (
                       <>
-                        <button type="button" className="cw-ghost" onClick={() => void handleConnectorTest(cn.id)}>
+                        <button type="button" className="cw-ghost" aria-label={`जाँचिए: ${cn.name}`} onClick={() => void handleConnectorTest(cn.id)}>
                           जाँचिए
                         </button>
-                        <button type="button" className="cw-ghost cw-ghost-danger" onClick={() => void handleConnectorDisconnect(cn.id)}>
+                        <button type="button" className="cw-ghost cw-ghost-danger" aria-label={`हटाइए: ${cn.name}`} onClick={() => void handleConnectorDisconnect(cn.id)}>
                           हटाइए
                         </button>
                       </>
                     )}
                   </div>
+                  {cn.id === 'github' && cn.connection ? (
+                    <div className="cw-ghactions">
+                      {ghNeedsWorkflow ? (
+                        <div className="cw-note" role="status">
+                          <strong>workflow अनुमति बाकी है।</strong> रीकनेक्ट करने पर workflow चलाने की अनुमति मिलेगी।
+                          <div className="cw-actions">
+                            <button type="button" className="cw-accent" onClick={() => void handleGithubReconnect()}>
+                              रीकनेक्ट करें
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
+                      <label className="cw-field">
+                        Repository (owner/repo)
+                        <input
+                          type="text"
+                          className="cw-input"
+                          placeholder="जैसे NavaSanganakah-Multiventures/nasven-system"
+                          value={ghRepo}
+                          disabled={ghBusy}
+                          onChange={(e) => setGhRepo(e.target.value)}
+                        />
+                      </label>
+                      <div className="cw-actions">
+                        <button type="button" className="cw-accent" disabled={ghBusy} onClick={() => void handleGithubWorkflows()}>
+                          प्रवाह सूची देखें
+                        </button>
+                        <button type="button" className="cw-ghost" disabled={ghBusy} onClick={() => void handleGithubRuns()}>
+                          हाल के रन देखें
+                        </button>
+                      </div>
+                      {ghWorkflows.length ? (
+                        <div className="cw-ghlist">
+                          {ghWorkflows.map((wf) => (
+                            <div key={wf.id} className="cw-row cw-invoicerow">
+                              <span>
+                                <strong>{wf.name}</strong> · {wf.path} · {wf.state}
+                              </span>
+                              <span className="cw-rowactions">
+                                <button
+                                  type="button"
+                                  className="cw-ghost cw-minibtn"
+                                  disabled={ghBusy || wf.state !== 'active'}
+                                  onClick={() => openGithubApproval(wf)}
+                                  aria-label={`workflow चलाने की अनुमति माँगें: ${wf.name}`}
+                                >
+                                  चलाएँ…
+                                </button>
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                      {ghRuns.length ? (
+                        <div className="cw-ghlist">
+                          {ghRuns.map((run) => (
+                            <div key={run.id} className="cw-row">
+                              #{run.id} {run.name} — {run.conclusion || run.status} · {run.event} · {run.branch} ·{' '}
+                              {run.createdAt ? run.createdAt.slice(0, 10) : ''}
+                              {run.url ? (
+                                <>
+                                  {' · '}
+                                  <a href={run.url} target="_blank" rel="noreferrer">
+                                    GitHub पर देखें
+                                  </a>
+                                </>
+                              ) : null}
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               ))}
             </div>
@@ -2182,13 +3095,28 @@ export default function CoworkPage() {
                         पहले &ldquo;बाह्य संयोजन&rdquo; में ज़ोहो बुक्स कनेक्ट कीजिए।
                       </p>
                     ) : null}
+                    <label className="cw-field" htmlFor="doc-attach-zoho-module">
+                      Zoho Books module
+                      <select
+                        id="doc-attach-zoho-module"
+                        className="cw-input"
+                        value={zohoModule}
+                        onChange={(e) => setZohoModule(e.target.value)}
+                      >
+                        {zohoModuleOptions.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                     <label className="cw-field" htmlFor="doc-attach-invoice">
-                      इनवॉइस आईडी
+                      रिकॉर्ड आईडी (वैकल्पिक)
                       <input
                         id="doc-attach-invoice"
                         type="text"
                         className="cw-input"
-                        placeholder="ज़ोहो इनवॉइस आईडी"
+                        placeholder={`${zohoModuleLabel} की आईडी — खाली छोड़ने पर नवीनतम सूची जुड़ेगी`}
                         value={zohoInvoiceId}
                         onChange={(e) => setZohoInvoiceId(e.target.value)}
                       />
@@ -2211,7 +3139,7 @@ export default function CoworkPage() {
                         disabled={mutating || !zohoConn?.connected}
                         onClick={() => void handleAttachDoc()}
                       >
-                        इनवॉइस जोड़िए
+                        {zohoModuleLabel} जोड़िए
                       </button>
                     </div>
                   </>

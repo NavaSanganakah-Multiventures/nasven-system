@@ -12,6 +12,22 @@ import {
   extractReplyText,
   graphForSkills,
 } from '../services/core-api/src/modules/cowork/cowork.service';
+import {
+  lastConversationalIsHumanText,
+  messageContentText,
+  threadMessagesForClient,
+} from '../services/core-api/src/modules/cowork/cowork-thread';
+import {
+  approvalDecideOutcome,
+  validateApprovalPayload,
+} from '../services/core-api/src/modules/cowork/cowork-approvals.service';
+import { zohoScopesSatisfied } from '../services/core-api/src/modules/cowork/cowork-zoho-modules';
+import {
+  mapGithubRuns,
+  mapGithubWorkflows,
+  parseGithubRepoTarget,
+  validateGithubDispatchPayload,
+} from '../services/core-api/src/modules/cowork/cowork-github-actions';
 import { VALID_GRAPHS } from '../services/core-api/src/modules/cowork/cowork.types';
 import { validateContent } from '../services/core-api/src/modules/cowork/cowork-validate';
 import {
@@ -21,12 +37,39 @@ import {
   isScheduleDue,
 } from '../services/core-api/src/modules/cowork/cowork-cron';
 import { formatUserSkillsContext } from '../services/core-api/src/modules/cowork/cowork-skills.service';
+import { oauthStateCookie } from '../services/core-api/src/modules/cowork/cowork-http';
+import { discoveryUrls, pkceChallenge } from '../services/core-api/src/modules/cowork/cowork-mcp-oauth';
+import { createHash } from 'node:crypto';
+import { buildMoreConnectorAuthorizeUrl, moreConnectorConfigured } from '../services/core-api/src/modules/cowork/cowork-more-connectors';
+import {
+  formatKnowledgeContext,
+  formatMentionContext,
+  parseChatMentions,
+} from '../services/core-api/src/modules/cowork/cowork-chat-context';
+import {
+  detectZohoOrgIdFromText,
+  hasZohoOrgContext,
+  looksLikeZohoBooksQuestion,
+} from '../services/core-api/src/modules/cowork/cowork-zoho-reads';
+import {
+  detectPlainTextMentions,
+  withPlainTextMentions,
+} from '../services/core-api/src/modules/cowork/cowork-plain-mentions';
 import { extractUsageFromMessages } from '../services/core-api/src/modules/cowork/cowork-usage.service';
 import { integrations } from '../services/core-api/src/core/config/env.integrations';
 import {
+  buildZohoAuthorizeUrl,
+  getZohoConnection,
+  upsertZohoConnection,
   zohoBooksConfigured,
   ZOHO_BOOKS_SCOPE,
 } from '../services/core-api/src/modules/cowork/cowork-connectors';
+import {
+  ZOHO_BOOKS_MODULES,
+  isZohoBooksModule,
+  saveZohoOrgId,
+} from '../services/core-api/src/modules/cowork/cowork-zoho';
+import { parseZohoOrganizations, pickSingleZohoOrgId } from '../services/core-api/src/modules/cowork/cowork-zoho-org';
 import {
   AI_PROVIDERS,
   AI_PROVIDER_DEFAULTS,
@@ -34,7 +77,9 @@ import {
   isAiProvider,
   maskApiKey,
   providerHeaders,
+  selectProviderRow,
 } from '../services/core-api/src/modules/cowork/cowork-ai';
+import type { AiProviderRow } from '../services/core-api/src/modules/cowork/cowork-ai';
 import { safeIntegrationUrl } from '../services/core-api/src/modules/cowork/cowork-integration-secrets';
 import {
   assertPublicHttpsUrl,
@@ -88,6 +133,42 @@ assert(
   'extractReplyText block form'
 );
 assert(extractReplyText([]) === '', 'extractReplyText empty');
+
+// 3b. Thread messages for client: system/tool plumbing never renders as chat.
+assert(
+  JSON.stringify(threadMessagesForClient([
+    { type: 'system', content: 'agent prompt' },
+    { type: 'human', content: 'नमस्ते' },
+    { type: 'system', content: '[Zoho Books (live)] गुप्त संदर्भ' },
+    { type: 'ai', content: 'उत्तर' },
+    { type: 'tool', content: 'tool output' },
+    { type: 'ai', content: '   ' },
+  ])) === JSON.stringify([{ role: 'user', text: 'नमस्ते' }, { role: 'assistant', text: 'उत्तर' }]),
+  'threadMessagesForClient drops system/tool and maps human/ai'
+);
+assert(threadMessagesForClient(null).length === 0, 'threadMessagesForClient non-array -> empty');
+assert(
+  threadMessagesForClient([{ role: 'system', content: 'x' }, { role: 'assistant', content: [{ type: 'text', text: 'hi' }] }]).length === 1,
+  'threadMessagesForClient handles role-form messages'
+);
+assert(
+  JSON.stringify(threadMessagesForClient([
+    { type: 'human', content: 'same' },
+    { type: 'human', content: 'same' },
+    { type: 'ai', content: 'ok' },
+    { type: 'human', content: 'same' },
+  ])) === JSON.stringify([
+    { role: 'user', text: 'same' },
+    { role: 'assistant', text: 'ok' },
+    { role: 'user', text: 'same' },
+  ]),
+  'threadMessagesForClient collapses consecutive duplicate user turns only'
+);
+assert(messageContentText([{ type: 'text', text: 'a' }, { type: 'image' }, { type: 'text', text: 'b' }]) === 'ab', 'messageContentText joins text blocks');
+assert(lastConversationalIsHumanText([{ type: 'human', content: 'hi' }, { type: 'system', content: 'ctx' }], 'hi') === true, 'dedupe: trailing human (system ignored) matches');
+assert(lastConversationalIsHumanText([{ type: 'human', content: 'hi' }, { type: 'ai', content: 'yo' }], 'hi') === false, 'dedupe: ai turn after human means no duplicate');
+assert(lastConversationalIsHumanText([{ type: 'human', content: 'bye' }], 'hi') === false, 'dedupe: different text no match');
+assert(lastConversationalIsHumanText([], 'hi') === false && lastConversationalIsHumanText(null, 'hi') === false, 'dedupe: empty/non-array -> false');
 
 // 4. Content validation
 assert(validateContent('  hello  ').firstText === 'hello', 'validateContent trims text');
@@ -160,7 +241,114 @@ assert(integrations.coworkLanggraphSecret() === '', 'langgraph secret empty when
 process.env.COWORK_LANGGRAPH_SECRET = 's3cr3t-value';
 assert(integrations.coworkLanggraphSecret() === 's3cr3t-value', 'langgraph secret read from env');
 delete process.env.COWORK_LANGGRAPH_SECRET;
-assert(ZOHO_BOOKS_SCOPE === 'ZohoBooks.invoices.READ', 'zoho scope is least-privilege read');
+assert(
+  ZOHO_BOOKS_SCOPE ===
+    'ZohoBooks.contacts.ALL,ZohoBooks.settings.ALL,ZohoBooks.estimates.ALL,ZohoBooks.invoices.ALL,ZohoBooks.customerpayments.ALL,ZohoBooks.creditnotes.ALL,ZohoBooks.projects.ALL,ZohoBooks.expenses.ALL,ZohoBooks.salesorders.ALL,ZohoBooks.purchaseorders.ALL,ZohoBooks.bills.ALL,ZohoBooks.debitnotes.ALL,ZohoBooks.vendorpayments.ALL,ZohoBooks.banking.ALL,ZohoBooks.accountants.ALL',
+  'zoho scope grants ALL on every Books module family (writes approval-gated in-app)'
+);
+assert(Object.keys(ZOHO_BOOKS_MODULES).length === 11, 'zoho books exposes 11 modules');
+assert(
+  isZohoBooksModule('invoices') && isZohoBooksModule('bankaccounts') && isZohoBooksModule('items'),
+  'zoho module guard accepts known modules'
+);
+assert(!isZohoBooksModule('nonsense') && !isZohoBooksModule(''), 'zoho module guard rejects unknown modules');
+assert(isZohoBooksModule('taxes'), 'zoho taxes module registered for GST context');
+{
+  const okPayload = validateApprovalPayload('zoho_invoice_status', {
+    invoiceId: '982000000567114',
+    organizationId: '60093469161',
+    status: 'sent',
+  });
+  assert(okPayload.invoiceId === '982000000567114' && okPayload.status === 'sent', 'approval payload validated');
+  let badStatusRejected = false;
+  try {
+    validateApprovalPayload('zoho_invoice_status', { invoiceId: '123456', organizationId: '60093469161', status: 'paid' });
+  } catch { badStatusRejected = true; }
+  assert(badStatusRejected, 'approval payload rejects non-endpoint invoice status');
+  let badActionRejected = false;
+  try {
+    validateApprovalPayload('zoho_invoice_delete', { invoiceId: '123456', organizationId: '60093469161', status: 'sent' });
+  } catch { badActionRejected = true; }
+  assert(badActionRejected, 'unsupported write action rejected');
+  const future = new Date(Date.now() + 60000);
+  const past = new Date(Date.now() - 60000);
+  assert(approvalDecideOutcome({ status: 'pending', expires_at: future }, true) === 'allowed', 'pending+allow -> allowed');
+  assert(approvalDecideOutcome({ status: 'pending', expires_at: future }, false) === 'denied', 'pending+deny -> denied');
+  assert(approvalDecideOutcome({ status: 'pending', expires_at: past }, true) === 'expired', 'expired pending -> expired');
+  assert(approvalDecideOutcome({ status: 'executed', expires_at: future }, true) === 'invalid', 'decided row cannot be re-decided');
+}
+assert(zohoScopesSatisfied(ZOHO_BOOKS_SCOPE) === true, 'full ALL grant satisfies zoho scopes');
+assert(zohoScopesSatisfied('ZohoBooks.invoices.READ ZohoBooks.settings.READ') === false, 'old READ grant does not satisfy ALL scopes');
+assert(zohoScopesSatisfied(null) === false, 'missing grant does not satisfy zoho scopes');
+assert(parseGithubRepoTarget('owner/repo').repo === 'repo', 'github repo target parsed');
+assert(parseGithubRepoTarget('https://github.com/owner/repo.git').owner === 'owner', 'github repo URL parsed');
+{
+  let badRepo = false;
+  try { parseGithubRepoTarget('noslash'); } catch { badRepo = true; }
+  assert(badRepo, 'github repo without slash rejected');
+  let dotDot = false;
+  try { parseGithubRepoTarget('../evil'); } catch { dotDot = true; }
+  assert(dotDot, 'github repo traversal rejected');
+}
+assert(
+  mapGithubWorkflows({ workflows: [{ id: 1, name: 'CI', path: '.github/workflows/ci.yml', state: 'active' }, { id: '', name: 'x' }] }).length === 1,
+  'github workflows mapped and filtered'
+);
+assert(
+  mapGithubRuns({ workflow_runs: [{ id: 9, name: 'CI', status: 'completed', conclusion: 'success', event: 'push', head_branch: 'main', created_at: '2026-01-01', html_url: 'u' }] })[0].conclusion === 'success',
+  'github runs mapped'
+);
+{
+  const ghPayload = validateGithubDispatchPayload({ owner: 'o', repo: 'r', workflowId: 'ci.yml', ref: 'main' });
+  assert(ghPayload.ref === 'main' && ghPayload.workflowId === 'ci.yml', 'github dispatch payload validated');
+  let badWorkflow = false;
+  try { validateGithubDispatchPayload({ owner: 'o', repo: 'r', workflowId: 'evil.exe', ref: 'main' }); } catch { badWorkflow = true; }
+  assert(badWorkflow, 'github dispatch rejects non-workflow file');
+  let badRef = false;
+  try { validateGithubDispatchPayload({ owner: 'o', repo: 'r', workflowId: '1', ref: '../etc' }); } catch { badRef = true; }
+  assert(badRef, 'github dispatch rejects traversal ref');
+  const viaDispatcher = validateApprovalPayload('github_workflow_dispatch', { owner: 'o', repo: 'r', workflowId: '2', ref: 'dev' });
+  assert(viaDispatcher.owner === 'o', 'approval dispatcher routes github action');
+}
+for (const [modKey, modCfg] of Object.entries(ZOHO_BOOKS_MODULES)) {
+  assert(
+    modCfg.path.length > 0 && modCfg.listKeys.length > 0 && modCfg.detailKeys.length > 0 && modCfg.titleKeys.length > 0,
+    `zoho module ${modKey} fully configured`
+  );
+}
+assert(detectZohoOrgIdFromText('60093469161 ये है id') === '60093469161', 'plain-text zoho org id detected');
+assert(detectZohoOrgIdFromText('12345') === undefined, 'short number is not a zoho org id');
+assert(detectZohoOrgIdFromText('111111 222222') === undefined, 'ambiguous org ids are not auto-detected');
+assert(looksLikeZohoBooksQuestion('मेरे invoices और expenses बताओ'), 'books question keywords detected (Hindi/English)');
+assert(looksLikeZohoBooksQuestion('बकाया बिल कितना है?'), 'hindi books question detected');
+assert(!looksLikeZohoBooksQuestion('weather kaisa hai'), 'non-books question not detected');
+assert(!looksLikeZohoBooksQuestion('यह बिल्कुल सही है'), 'hindi substring बिल्कुल is not a books bill');
+assert(!looksLikeZohoBooksQuestion('विशेष जानकारी चाहिए'), 'hindi substring विशेष is not a books balance');
+assert(hasZohoOrgContext('60093469161 ये है id'), 'org context detected from id wording');
+assert(!hasZohoOrgContext('9876543210'), 'bare phone-like number has no org context');
+assert((await saveZohoOrgId('test-user', 'abc')) === false, 'invalid zoho org id is not saved');
+await upsertZohoConnection('zoho-org-user', {
+  accessToken: 'test-access-token',
+  refreshToken: 'test-refresh-token',
+  expiresAt: new Date(Date.now() + 3600_000),
+  scopes: ZOHO_BOOKS_SCOPE,
+});
+assert(await saveZohoOrgId('zoho-org-user', '111111'), 'zoho org A saved');
+assert((await getZohoConnection('zoho-org-user'))?.external_org_id === '111111', 'zoho org A persisted');
+assert(await saveZohoOrgId('zoho-org-user', '222222'), 'zoho org B saved');
+assert((await getZohoConnection('zoho-org-user'))?.external_org_id === '222222', 'zoho org B persisted');
+assert(await saveZohoOrgId('zoho-org-user', '111111'), 'zoho org A re-saved after B');
+assert((await getZohoConnection('zoho-org-user'))?.external_org_id === '111111', 'zoho org A persisted after switch back');
+assert(pickSingleZohoOrgId({ organizations: [{ organization_id: '60093469161' }] }) === '60093469161', 'single zoho org auto-detected');
+assert(pickSingleZohoOrgId({ organizations: [{ organization_id: '111111' }, { organization_id: '222222' }] }) === null, 'multiple zoho orgs are not auto-picked');
+assert(pickSingleZohoOrgId({ organizations: [] }) === null, 'zero zoho orgs -> null');
+assert(pickSingleZohoOrgId({ organizations: [{ organization_id: 'abc' }] }) === null, 'malformed zoho org id ignored');
+assert(pickSingleZohoOrgId(null) === null, 'missing zoho organizations payload -> null');
+assert(pickSingleZohoOrgId({ organizations: [{ organization_id: '111111' }, { organization_id: '111111' }] }) === '111111', 'duplicate single zoho org still resolves');
+assert(parseZohoOrganizations({ organizations: [{ organization_id: '111111', organization_name: 'आश्रम' }, { organization_id: '222222', name: 'Shop' }, { organization_id: '111111' }, { organization_id: 'bad' }] }).length === 2, 'zoho orgs parsed, deduped, malformed dropped');
+assert(parseZohoOrganizations({ organizations: [{ organization_id: '111111', organization_name: 'आश्रम' }] })[0].name === 'आश्रम', 'zoho org name kept');
+assert(parseZohoOrganizations({ organizations: [{ id: '333333' }] })[0].name === '333333', 'zoho org name falls back to id');
+assert(parseZohoOrganizations(null).length === 0, 'zoho orgs null payload -> empty');
 
 // 7. Zoho configured flag follows env
 delete process.env.ZOHO_BOOKS_CLIENT_ID;
@@ -169,6 +357,7 @@ assert(!zohoBooksConfigured(), 'zoho not configured without env');
 process.env.ZOHO_BOOKS_CLIENT_ID = 'cid';
 process.env.ZOHO_BOOKS_CLIENT_SECRET = 'csecret';
 assert(zohoBooksConfigured(), 'zoho configured with both env vars');
+assert(buildZohoAuthorizeUrl('state123').includes('prompt=consent'), 'zoho authorize asks for consent so a refresh token is issued');
 delete process.env.ZOHO_BOOKS_CLIENT_ID;
 delete process.env.ZOHO_BOOKS_CLIENT_SECRET;
 
@@ -177,6 +366,12 @@ const connList = await app.request('/api/v1/cowork/connectors');
 assert(connList.status === 401, 'connectors list requires login', `got ${connList.status}`);
 const connInv = await app.request('/api/v1/cowork/connectors/zoho-books/invoices?organization_id=1');
 assert(connInv.status === 401, 'zoho invoices requires login', `got ${connInv.status}`);
+const connOrg = await app.request('/api/v1/cowork/connectors/zoho-books/org', {
+  method: 'PATCH',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ organizationId: '60093469161' }),
+});
+assert(connOrg.status === 401, 'zoho org save requires login', `got ${connOrg.status}`);
 const cbRes = await app.request('/api/v1/cowork/connectors/zoho-books/callback');
 assert(cbRes.status === 400, 'zoho callback reachable without JWT (bad state -> 400)', `got ${cbRes.status}`);
 
@@ -277,10 +472,126 @@ for (const [label, path, method] of [
   ['more connector start', '/api/v1/cowork/connectors/gmail/start?format=json', 'GET'],
   ['more connector docs', '/api/v1/cowork/connectors/gmail/documents', 'GET'],
   ['more connector disconnect', '/api/v1/cowork/connectors/gmail', 'DELETE'],
+  ['zoho mail start', '/api/v1/cowork/connectors/zoho_mail/start?format=json', 'GET'],
+  ['zoho projects documents', '/api/v1/cowork/connectors/zoho_projects/documents', 'GET'],
+  ['mcp oauth start', '/api/v1/cowork/connectors/mcp/00000000-0000-0000-0000-000000000000/oauth/start?format=json', 'POST'],
+  ['mcp oauth disconnect', '/api/v1/cowork/connectors/mcp/00000000-0000-0000-0000-000000000000/oauth/disconnect', 'POST'],
 ] as const) {
   const res = await app.request(path, { method });
   assert(res.status === 401, `${label} requires login`, `got ${res.status}`);
 }
+
+// 7b. OAuth state cookie: start may come via cowork host (proxy) while callback lands on api host
+const fakeCtx = (url: string) => ({ req: { url } }) as never;
+assert(oauthStateCookie(fakeCtx('https://api.nasven.com/api/v1/cowork/connectors/github/start'), 'st', 'hash', true).includes('Domain=.nasven.com'), 'state cookie parent domain on api host');
+assert(oauthStateCookie(fakeCtx('https://cowork.nasven.com/api/v1/cowork/connectors/github/start'), 'st', 'hash', true).includes('Domain=.nasven.com'), 'state cookie parent domain on cowork host');
+assert(!oauthStateCookie(fakeCtx('http://localhost:3000/api/v1/cowork/connectors/github/start'), 'st', 'hash', false).includes('Domain='), 'state cookie host-only on localhost');
+assert(oauthStateCookie(fakeCtx('https://api.nasven.com/x'), 'st', 'hash', true).includes('; Secure'), 'state cookie Secure when production');
+const oauthCbRes = await app.request('https://api.nasven.com/api/v1/cowork/connectors/github/callback?code=testcode&state=teststate');
+const oauthCbBody = await oauthCbRes.text();
+assert(oauthCbRes.status === 400 && oauthCbBody.includes('State verification failed'), 'oauth callback without state cookie fails closed');
+
+// 7c. Provider selection (per-message model override) + KB context formatting
+function provRow(provider: string, isDefault: boolean, enabled = true): AiProviderRow {
+  return {
+    id: provider + '-id',
+    user_id: 'u1',
+    provider,
+    api_key_encrypted: 'enc',
+    model: provider + '-model',
+    project: null,
+    location: null,
+    region: null,
+    enabled,
+    is_default: isDefault,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  };
+}
+const provRows = [provRow('groq', false), provRow('gemini', true), provRow('sarvam', false, false)];
+assert(selectProviderRow(provRows, 'groq')?.provider === 'groq', 'provider override picks matching enabled row');
+assert(selectProviderRow(provRows, 'sarvam')?.provider === 'gemini', 'disabled override falls back to default');
+assert(selectProviderRow(provRows, 'bogus')?.provider === 'gemini', 'invalid override falls back to default');
+assert(selectProviderRow(provRows)?.provider === 'gemini', 'no override uses default row');
+assert(selectProviderRow([], 'groq') === null, 'no rows yields null provider');
+const kbCtx = formatKnowledgeContext([
+  { id: 'kb1', user_id: 'u1', name: 'GitHub Docs', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    documents: [{ id: 'd1', kb_id: 'kb1', user_id: 'u1', title: 'README', body: 'x'.repeat(5000), source: 'connector', source_ref: 'github:repo', created_at: '2026-01-01T00:00:00Z' }] } as never,
+]);
+assert(kbCtx.includes('GitHub Docs') && kbCtx.includes('README'), 'kb context includes kb name and doc title');
+assert(!kbCtx.includes('x'.repeat(5000)), 'kb context caps per-document body');
+assert(formatKnowledgeContext([]) === '', 'kb context empty when no knowledge bases');
+const kbTruncCtx = formatKnowledgeContext([
+  { id: 'kb2', user_id: 'u1', name: 'Big KB', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    documents: [{ id: 'd9', kb_id: 'kb2', user_id: 'u1', title: 'Long', body: 'y'.repeat(5000), source: 'manual', source_ref: null, created_at: '2026-01-01T00:00:00Z' }] } as never,
+]);
+assert(kbTruncCtx.includes('छोड़े गए'), 'kb context notes truncation to the agent');
+const kbSmallCtx = formatKnowledgeContext([
+  { id: 'kb3', user_id: 'u1', name: 'Small KB', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    documents: [{ id: 'd10', kb_id: 'kb3', user_id: 'u1', title: 'Short', body: 'tiny', source: 'manual', source_ref: null, created_at: '2026-01-01T00:00:00Z' }] } as never,
+]);
+assert(!kbSmallCtx.includes('छोड़े गए'), 'kb context has no truncation note when complete');
+process.env.COWORK_LANGGRAPH_SECRET = 'test-internal-secret';
+const intNoSecret = await app.request('/api/v1/cowork/internal/mcp/tools/list', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+assert(intNoSecret.status === 401, 'internal mcp list requires shared secret');
+const intWrong = await app.request('/api/v1/cowork/internal/mcp/tools/list', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cowork-secret': 'wrong' }, body: '{}' });
+assert(intWrong.status === 401, 'internal mcp list rejects wrong secret');
+const intOk = await app.request('/api/v1/cowork/internal/mcp/tools/list', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cowork-secret': 'test-internal-secret' }, body: '{}' });
+assert(intOk.status === 400, 'internal mcp list validates userId after secret check');
+delete process.env.COWORK_LANGGRAPH_SECRET;
+
+// 7d. Chat mentions parsing (pure validation) + mention formatting
+assert(parseChatMentions(undefined) === undefined, 'mentions undefined stays undefined');
+const parsedMentions = parseChatMentions([{ type: 'kb', id: 'kb-1' }, { type: 'connector', provider: 'github' }, { type: 'mcp', id: 's1', toolName: 'fetch_doc', args: { id: '42' } }]);
+assert(parsedMentions?.length === 3 && parsedMentions[2].toolName === 'fetch_doc', 'mentions parse kb connector mcp');
+let mentionThrew = false;
+try { parseChatMentions([{ type: 'bogus' }]); } catch { mentionThrew = true; }
+assert(mentionThrew, 'invalid mention type rejected');
+mentionThrew = false;
+try { parseChatMentions([{ type: 'mcp', id: 's1' }]); } catch { mentionThrew = true; }
+assert(mentionThrew, 'mcp mention without toolName rejected');
+mentionThrew = false;
+try { parseChatMentions([{ type: 'mcp', id: 's1', toolName: 't', args: [1, 2] }]); } catch { mentionThrew = true; }
+assert(mentionThrew, 'mcp mention with array args rejected');
+const mentionCtx = formatMentionContext('GitHub (live)', [{ title: 'repo/README', body: 'hello-live', sourceRef: 'github:owner/repo' }]);
+assert(mentionCtx.includes('[GitHub (live)]') && mentionCtx.includes('repo/README') && mentionCtx.includes('hello-live'), 'mention context formats label title body');
+assert(formatMentionContext('X', []) === '', 'mention context empty for no docs');
+const plainGh = detectPlainTextMentions('@github me nasven-system repo dekho');
+assert(plainGh.length === 1 && plainGh[0].provider === 'github', 'plain-text @github detected');
+const plainZoho = detectPlainTextMentions('@Zoho Books ke invoices batao');
+assert(plainZoho.length === 1 && plainZoho[0].provider === 'zoho_books', 'plain-text @zoho books detected');
+assert(detectPlainTextMentions('mail user@gmail.com par bhejo').length === 0, 'email-like @gmail token not a mention');
+const mergedMentions = withPlainTextMentions([{ type: 'connector', provider: 'github', organizationId: '60093469161' }], '@github aur @slack dekho');
+assert(
+  mergedMentions.length === 2 && mergedMentions[0].organizationId === '60093469161' && mergedMentions[1].provider === 'slack',
+  'structured mention wins, plain-text fills gaps without duplicates'
+);
+
+// 7e. Zoho Mail/Projects provider config (env-gated, pure URL building)
+process.env.ZOHO_MAIL_CLIENT_ID = 'test-zoho-mail-id';
+process.env.ZOHO_MAIL_CLIENT_SECRET = 'test-zoho-mail-secret';
+process.env.ZOHO_PROJECTS_CLIENT_ID = 'test-zoho-proj-id';
+process.env.ZOHO_PROJECTS_CLIENT_SECRET = 'test-zoho-proj-secret';
+assert(moreConnectorConfigured('zoho_mail') === true, 'zoho mail configured when env present');
+assert(moreConnectorConfigured('zoho_projects') === true, 'zoho projects configured when env present');
+const zmUrl = buildMoreConnectorAuthorizeUrl('zoho_mail', 'state123');
+assert(zmUrl.startsWith('https://accounts.zoho.in/oauth/v2/auth') && zmUrl.includes('ZohoMail.messages.READ') && zmUrl.includes('state=state123'), 'zoho mail authorize url shape');
+const zpUrl = buildMoreConnectorAuthorizeUrl('zoho_projects', 'state456');
+assert(zpUrl.includes('ZohoProjects.projects.READ') && zpUrl.includes('ZohoProjects.portals.READ'), 'zoho projects authorize url scopes');
+delete process.env.ZOHO_MAIL_CLIENT_ID;
+delete process.env.ZOHO_MAIL_CLIENT_SECRET;
+delete process.env.ZOHO_PROJECTS_CLIENT_ID;
+delete process.env.ZOHO_PROJECTS_CLIENT_SECRET;
+assert(moreConnectorConfigured('zoho_mail') === false, 'zoho mail unconfigured without env');
+
+// 7f. MCP OAuth discovery URLs + PKCE (pure)
+const disc = discoveryUrls('https://projects.zohomcp.in/mcp/message');
+assert(disc.prmUrls[0] === 'https://projects.zohomcp.in/.well-known/oauth-protected-resource/mcp/message', 'prm path-inserted candidate first');
+assert(disc.prmUrls[1] === 'https://projects.zohomcp.in/.well-known/oauth-protected-resource', 'prm origin candidate second');
+assert(disc.asMetadataUrls('https://projects.zohomcp.in')[0] === 'https://projects.zohomcp.in/.well-known/oauth-authorization-server', 'as metadata url shape');
+const verifier = 'test-verifier-value-12345678901234567890abcd';
+const expectedChallenge = createHash('sha256').update(verifier).digest('base64url');
+assert(pkceChallenge(verifier) === expectedChallenge, 'pkce S256 challenge matches sha256');
 
 // 8. Integrations: routes require login
 for (const [label, path, method] of [

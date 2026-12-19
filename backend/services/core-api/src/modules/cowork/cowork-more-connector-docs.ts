@@ -131,21 +131,36 @@ export async function fetchSlackDocuments(userId: string, channelId = '', max = 
   return docs;
 }
 
-export async function fetchGitHubDocuments(userId: string, max = 20): Promise<ImportedDocument[]> {
+export async function fetchGitHubDocuments(userId: string, query = '', max = 20): Promise<ImportedDocument[]> {
   const token = await getMoreAccessToken(userId, 'github');
   const safeMax = Math.min(Math.max(Number.isFinite(Number(max)) ? Number(max) : 20, 1), MAX_DOCS);
-  const res = await fetch(`https://api.github.com/issues?state=all&per_page=${safeMax}&sort=updated`, {
+  const reposRes = await fetch(`https://api.github.com/user/repos?per_page=${safeMax}&sort=updated`, {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
     signal: AbortSignal.timeout(20000),
   });
-  if (!res.ok) throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', `GitHub issues failed (HTTP ${res.status})`);
-  const issues = (await readJson(res)) as any[];
+  if (!reposRes.ok) throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', `GitHub repos failed (HTTP ${reposRes.status})`);
+  const repos = (await readJson(reposRes)) as any[];
+  const filtered = (repos ?? [])
+    .filter((repo) => !query || String(repo.name ?? '').toLowerCase().includes(query.toLowerCase()))
+    .slice(0, safeMax);
   const docs: ImportedDocument[] = [];
-  for (const issue of (issues ?? []).slice(0, MAX_DOCS)) {
-    const repo = issue.repository_url?.split('/').slice(-2).join('/') ?? 'repo';
-    docs.push({ title: `${repo} #${issue.number}: ${issue.title}`.slice(0, 300), body: capBody(issue.body ?? '(no description)'), sourceRef: `github:${issue.html_url}`.slice(0, 500) });
+  for (const repo of filtered) {
+    const readmeRes = await fetch(`https://api.github.com/repos/${encodeURIComponent(repo.owner?.login ?? '')}/${encodeURIComponent(repo.name ?? '')}/readme`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!readmeRes.ok) continue;
+    const readme = (await readJson(readmeRes)) as { content?: string; encoding?: string };
+    if (!readme.content) continue;
+    const text = readme.encoding === 'base64' ? Buffer.from(readme.content, 'base64').toString('utf8') : readme.content;
+    docs.push({
+      title: `${repo.full_name ?? repo.name} README`.slice(0, 300),
+      body: capBody(text),
+      sourceRef: `github:${repo.html_url ?? ''}`.slice(0, 500),
+    });
+    if (docs.length >= MAX_DOCS) break;
   }
-  if (!docs.length) throw new CoworkError(400, 'INVALID_INPUT', 'GitHub mein koi issue/PR nahi mila');
+  if (!docs.length) throw new CoworkError(400, 'INVALID_INPUT', 'GitHub mein koi README/document nahi mila');
   return docs;
 }
 
@@ -177,3 +192,5 @@ export async function fetchNotionDocuments(userId: string, query = '', max = 20)
   if (!docs.length) throw new CoworkError(400, 'INVALID_INPUT', 'Notion mein koi page nahi mila');
   return docs;
 }
+
+export { fetchZohoMailDocuments, fetchZohoProjectsDocuments } from './cowork-zoho-docs';
