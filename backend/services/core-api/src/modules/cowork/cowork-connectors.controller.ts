@@ -118,7 +118,13 @@ export class CoworkConnectorsController {
         '<h1>ज़ोहो बुक्स जुड़ गया</h1><p>अब आप कोवर्क पर लौटकर इनवॉयस देख सकते हैं।</p>'
       );
     } catch (e) {
-      const raw = e instanceof CoworkError ? e.message : 'कनेक्शन में त्रुटि हुई';
+      // Keep the real reason visible: a CoworkError carries the Hindi cause,
+      // and a raw DB/network error still gets its message appended so the
+      // page is never an opaque "कुछ त्रुटि हुई" dead end.
+      const raw =
+        e instanceof CoworkError
+          ? e.message
+          : `कनेक्शन में त्रुटि हुई${e instanceof Error && e.message ? `: ${e.message.slice(0, 160)}` : ''}`;
       return page(
         'त्रुटि',
         `<p>${escapeHtml(raw)}</p><p>कृपया कोवर्क से फिर प्रयास करें।</p>`,
