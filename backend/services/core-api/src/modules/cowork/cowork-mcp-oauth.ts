@@ -1,14 +1,14 @@
 /**
  * NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED | Brand: NASVEN
  * MCP OAuth 2.1 client helpers (RFC 9728 discovery, RFC 8414 AS metadata,
- * RFC 7591 dynamic registration, PKCE S256). Verified live against Zoho
- * Projects MCP and AWS MCP authorization server metadata. Pure HTTP
- * helpers — persistence lives in cowork-mcp-oauth-store.ts.
+ * RFC 7591 dynamic registration, PKCE S256). Pure HTTP helpers —
+ * persistence lives in cowork-mcp-oauth-store.ts.
  */
 
 import crypto from 'node:crypto';
 import { CoworkError } from './cowork.types';
 import { safeIntegrationUrl } from './cowork-integration-secrets';
+import { assertPublicFetchUrl } from './cowork-document-ssrf';
 
 const TIMEOUT_MS = 15000;
 const MAX_BODY_BYTES = 1_000_000;
@@ -66,9 +66,13 @@ function asStringArray(v: unknown): string[] {
 }
 
 async function fetchJson(url: string, init: RequestInit): Promise<{ status: number; data: Record<string, unknown> | null }> {
+  // Discovered OAuth URLs come from the MCP server's own metadata: validate
+  // them like user URLs (HTTPS, no private/metadata hosts, DNS answers) so a
+  // malicious server cannot point our fetch at internal addresses (SSRF).
+  const safeUrl = await assertPublicFetchUrl(url);
   let res: Response;
   try {
-    res = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await fetch(safeUrl, { ...init, redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch {
     throw new CoworkError(502, 'INTEGRATION_UNREACHABLE', 'OAuth server se sampark nahi ho paya');
   }
