@@ -125,7 +125,7 @@ export class CoworkMcpOAuthController {
       return page('MCP OAuth connected', '<h1>MCP OAuth connected</h1><p>Ab aap Cowork chat me is server ke tools istemal kar sakte hain.</p>');
     } catch (e) {
       const raw = e instanceof CoworkError ? e.message : 'MCP OAuth callback failed';
-      return page('MCP OAuth error', `<p>${mcpEscapeHtml(raw)}</p>`, 502);
+      return page('MCP OAuth error', `<p>${mcpEscapeHtml(raw)}</p>`, 503);
     }
   }
 }

@@ -11,9 +11,14 @@ export type Body = Record<string, unknown>;
 
 export function fail(c: Context, e: unknown) {
   if (e instanceof CoworkError) {
+    // Cloudflare replaces origin 502 responses with its generic "Bad gateway"
+    // page, hiding the real reason from users (verified live 2026-12-19 on
+    // connector callbacks + upstream errors). Upstream failures therefore
+    // go out as 503 — same meaning here, but our message passes through.
+    const status = e.status === 502 ? 503 : e.status;
     return c.json(
       { success: false, error: { code: e.code, message: e.message } },
-      e.status as 400 | 401 | 403 | 404 | 409 | 429 | 502 | 503
+      status as 400 | 401 | 403 | 404 | 409 | 429 | 502 | 503
     );
   }
   throw e;

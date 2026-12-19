@@ -2515,7 +2515,7 @@ export default function CoworkPage() {
               {connectorList
                 .filter((cn) => cn.id !== 'zoho_books')
                 .map((cn) => (
-                <div key={cn.id} className="cw-card">
+                <div key={cn.id} className={cn.id === 'github' && cn.connection ? 'cw-card cw-ghfeatured' : 'cw-card'}>
                   <div className="cw-between-center">
                     <span className="cw-badge cw-badge-m cw-connectorbadge">{cn.id.replace(/_/g, ' ')}</span>
                     <span className="cw-chip">
@@ -2524,7 +2524,11 @@ export default function CoworkPage() {
                   </div>
                   <h3 className="cw-cardtitle">{cn.name}</h3>
                   <p className="cw-carddesc">
-                    {cn.comingSoon ? 'जल्द आएगा' : 'OAuth से जुड़िए; दस्तावेज़ सीधे ज्ञान आधार में आएँगे।'}
+                    {cn.comingSoon
+                      ? 'जल्द आएगा'
+                      : cn.id === 'github' && cn.connection
+                        ? 'Repository के workflows देखें, हाल के runs देखें और workflow चलाएँ — चलाने से पहले आपकी Allow/Deny अनुमति ज़रूरी होगी।'
+                        : 'OAuth से जुड़िए; दस्तावेज़ सीधे ज्ञान आधार में आएँगे।'}
                   </p>
                   <div className="cw-actions">
                     {!cn.configured ? (
@@ -2544,6 +2548,79 @@ export default function CoworkPage() {
                       </>
                     )}
                   </div>
+                  {cn.id === 'github' && cn.connection ? (
+                    <div className="cw-ghactions">
+                      {ghNeedsWorkflow ? (
+                        <div className="cw-note" role="status">
+                          <strong>workflow अनुमति बाकी है।</strong> रीकनेक्ट करने पर workflow चलाने की अनुमति मिलेगी।
+                          <div className="cw-actions">
+                            <button type="button" className="cw-accent" onClick={() => void handleGithubReconnect()}>
+                              रीकनेक्ट करें
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
+                      <label className="cw-field">
+                        Repository (owner/repo)
+                        <input
+                          type="text"
+                          className="cw-input"
+                          placeholder="जैसे NavaSanganakah-Multiventures/nasven-system"
+                          value={ghRepo}
+                          disabled={ghBusy}
+                          onChange={(e) => setGhRepo(e.target.value)}
+                        />
+                      </label>
+                      <div className="cw-actions">
+                        <button type="button" className="cw-accent" disabled={ghBusy} onClick={() => void handleGithubWorkflows()}>
+                          प्रवाह सूची देखें
+                        </button>
+                        <button type="button" className="cw-ghost" disabled={ghBusy} onClick={() => void handleGithubRuns()}>
+                          हाल के रन देखें
+                        </button>
+                      </div>
+                      {ghWorkflows.length ? (
+                        <div className="cw-ghlist">
+                          {ghWorkflows.map((wf) => (
+                            <div key={wf.id} className="cw-row cw-invoicerow">
+                              <span>
+                                <strong>{wf.name}</strong> · {wf.path} · {wf.state}
+                              </span>
+                              <span className="cw-rowactions">
+                                <button
+                                  type="button"
+                                  className="cw-ghost cw-minibtn"
+                                  disabled={ghBusy || wf.state !== 'active'}
+                                  onClick={() => openGithubApproval(wf)}
+                                  aria-label={`workflow चलाने की अनुमति माँगें: ${wf.name}`}
+                                >
+                                  चलाएँ…
+                                </button>
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                      {ghRuns.length ? (
+                        <div className="cw-ghlist">
+                          {ghRuns.map((run) => (
+                            <div key={run.id} className="cw-row">
+                              #{run.id} {run.name} — {run.conclusion || run.status} · {run.event} · {run.branch} ·{' '}
+                              {run.createdAt ? run.createdAt.slice(0, 10) : ''}
+                              {run.url ? (
+                                <>
+                                  {' · '}
+                                  <a href={run.url} target="_blank" rel="noreferrer">
+                                    GitHub पर देखें
+                                  </a>
+                                </>
+                              ) : null}
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               ))}
             </div>

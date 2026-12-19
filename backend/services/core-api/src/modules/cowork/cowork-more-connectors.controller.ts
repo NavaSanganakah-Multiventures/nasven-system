@@ -74,7 +74,7 @@ export class CoworkMoreConnectorsController {
       return page('Connected', '<h1>' + more.moreConnectorName(provider) + ' connected</h1>');
     } catch (e) {
       const raw = e instanceof CoworkError ? e.message : 'Connector callback failed';
-      return page('Connector error', '<p>' + raw + '</p>', 502);
+      return page('Connector error', '<p>' + raw + '</p>', 503);
     }
   }
 
