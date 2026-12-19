@@ -108,6 +108,11 @@ coworkRouter.get('/connectors/:provider/start', CoworkMoreConnectorsController.s
 coworkRouter.delete('/connectors/:provider', CoworkMoreConnectorsController.disconnect);
 coworkRouter.get('/connectors/:provider/documents', CoworkMoreConnectorsController.documents);
 
+/* Additional OAuth connectors (Gmail, Google Drive, Slack, GitHub, Notion) */
+coworkRouter.get('/connectors/:provider/start', CoworkMoreConnectorsController.start);
+coworkRouter.delete('/connectors/:provider', CoworkMoreConnectorsController.disconnect);
+coworkRouter.get('/connectors/:provider/documents', CoworkMoreConnectorsController.documents);
+
 /* OAuth callback — mounted WITHOUT JWT auth (see file header). */
 export const coworkOAuthRouter = new Hono();
 coworkOAuthRouter.get('/mcp/:id/callback', CoworkMcpOAuthController.callbackMcpOAuth);
