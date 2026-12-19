@@ -25,9 +25,9 @@ on:
   workflow_dispatch:
     inputs:
       model_file:
-        description: 'R2 bucket में मॉडल zip का file name (version इसी नाम से बनता है)'
+        description: 'R2 में मॉडल zip का file name (version इसी नाम से बनता है)'
         required: true
-        default: 'vishtuti-v1.2-vach_vishtuti-v1.2-vach-hd.zip'
+        default: 'vishtuti-v1.2-vach-hd.zip'
         type: string
       force_redeploy:
         description: 'वही version होने पर भी फिर से deploy करें'
@@ -87,7 +87,8 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
-          R2_PREFIX: ${{ vars.R2_VISHTUTI_PREFIX || '' }}
+          # Fixed layout of the private bucket: no variable needed.
+          R2_PREFIX: 'vishtuti-v1.2-vach'
           MODEL_FILE: ${{ inputs.model_file }}
         run: |
           set -euo pipefail
