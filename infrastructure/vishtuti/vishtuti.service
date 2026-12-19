@@ -6,7 +6,7 @@ After=network.target
 Type=simple
 User=ubuntu
 WorkingDirectory=/opt/vishtuti
-Environment=VISHTUTI_MODEL_DIR=/opt/vishtuti/models/current
+Environment=VISHTUTI_MODELS_DIR=/opt/vishtuti/models
 Environment=VISHTUTI_PORT=2025
 EnvironmentFile=/etc/vishtuti.env
 ExecStart=/opt/vishtuti/venv/bin/python /opt/vishtuti/server.py

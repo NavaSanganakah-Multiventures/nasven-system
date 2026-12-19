@@ -32,8 +32,10 @@ export const AI_PROVIDER_DEFAULTS: Record<AiProvider, string> = {
   groq: 'llama-3.3-70b-versatile',
   opencode: 'big-pickle',
   gemini: 'gemini-3.5-flash-lite',
-  // Self-hosted Vishtuti (LlamaForCausalLM, ~1M params) on our own server.
-  local_ai: 'vishtuti-v1.2-vach',
+  // Self-hosted Vishtuti: one provider, several installed checkpoints.
+  // "text" = the text-oriented master model; "speech" = the speech-oriented
+  // vach-hd model. The server matches these tokens against version dirs.
+  local_ai: 'master',
 };
 
 export const AI_PROVIDER_LOCATION_RE = /^[a-z0-9-]{1,40}$/;
@@ -90,11 +92,13 @@ export function maskApiKey(key: string): string {
 export function providerHeaders(
   cfg: AiProviderConfig | null | undefined
 ): Record<string, string> {
-  if (!cfg || !cfg.apiKey) return {};
+  if (!cfg) return {};
+  // local_ai runs keyless on our own server: send no key header when unset.
+  if (!cfg.apiKey && cfg.provider !== 'local_ai') return {};
   const headers: Record<string, string> = {
     'x-cowork-ai-provider': cfg.provider,
-    'x-cowork-ai-key': cfg.apiKey,
   };
+  if (cfg.apiKey) headers['x-cowork-ai-key'] = cfg.apiKey;
   if (cfg.model) headers['x-cowork-ai-model'] = cfg.model;
   if (cfg.project) headers['x-cowork-ai-project'] = cfg.project;
   if (cfg.location) headers['x-cowork-ai-location'] = cfg.location;
@@ -127,7 +131,7 @@ export async function resolveUserAiProvider(
 ): Promise<AiProviderConfig | null> {
   const localDefault: AiProviderConfig = {
     provider: 'local_ai',
-    apiKey: integrations.localAiToken() || 'local',
+    apiKey: integrations.localAiToken(),
     model: AI_PROVIDER_DEFAULTS.local_ai,
   };
   try {
@@ -141,11 +145,12 @@ export async function resolveUserAiProvider(
     if (!row) return localDefault;
     const apiKey =
       row.provider === 'local_ai'
-        ? // The Vishtuti server checks VISHTUTI_TOKEN (deployed env), not a
-          // per-user key; a DB 'local' placeholder must never be sent.
-          (integrations.localAiToken() || 'local')
+        ? // The Vishtuti server may require VISHTUTI_TOKEN (deployed env):
+          // send it when configured, never the per-user DB placeholder.
+          integrations.localAiToken()
         : CryptoEngine.decryptAiKey(row.api_key_encrypted);
-    if (!apiKey) return localDefault;
+    // local_ai needs no key at all (our own server); others need one.
+    if (!apiKey && row.provider !== 'local_ai') return localDefault;
     return {
       provider: row.provider,
       apiKey,

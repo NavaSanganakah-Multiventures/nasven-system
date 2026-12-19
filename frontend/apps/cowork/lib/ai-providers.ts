@@ -89,10 +89,10 @@ export const AI_PROVIDERS_UI: AiProviderMeta[] = [
   {
     id: 'local_ai',
     label: 'Vishtuti (स्वयं-होस्टेड)',
-    tagline: 'हमारा अपना छोटा मॉडल vishtuti-v1.2-vach — हमारे सर्वर पर चलता है, कुंजी नहीं चाहिए।',
-    defaultModel: 'vishtuti-v1.2-vach',
-    modelPlaceholder: 'vishtuti-v1.2-vach',
-    modelNote: 'खाली छोड़ने पर डिफ़ॉल्ट मॉडल चलेगा।',
+    tagline: 'हमारे अपने सर्वर पर चलने वाले दो मॉडल — Master (पाठ) और Vach-HD (वाचन) — किसी कुंजी की ज़रूरत नहीं।',
+    defaultModel: 'master',
+    modelPlaceholder: 'master',
+    modelNote: 'Master पाठ के लिए, Vach-HD वाचन के लिए।',
     fields: [],
   },
 ];

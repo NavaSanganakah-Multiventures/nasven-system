@@ -267,15 +267,20 @@ def build_provider_model(cfg: dict[str, str]):
             api_key=api_key,
         )
     if provider == "local_ai":
-        # Our own small model (Vishtuti) behind an OpenAI-compatible server
+        # Our own small models (Vishtuti) behind an OpenAI-compatible server
         # on our infrastructure. URL from env, never hardcoded.
         base_url = (os.environ.get("VISHTUTI_BASE_URL") or "").strip().rstrip("/")
         if not base_url:
             raise ValueError("VISHTUTI_BASE_URL missing")
+        headers = {}
+        token = (os.environ.get("VISHTUTI_TOKEN") or "").strip()
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
         return ChatOpenAI(streaming=True,
-            model=model or "vishtuti-v1.2-vach",
+            model=model or "master",
             base_url=base_url,
-            api_key=api_key or "local",
+            api_key="local",
+            default_headers=headers or None,
         )
     raise ValueError(f"Unknown AI provider: {provider}")
 
