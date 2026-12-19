@@ -357,6 +357,7 @@ export default function CoworkPage() {
 
   const [view, setView] = useState<View>('home');
   const [notice, setNotice] = useState<string>('');
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [errorText, setErrorText] = useState<string>('');
   // One in-flight write at a time: the create/delete buttons stay enabled
   // during the request, so a double click used to create duplicates.
@@ -408,6 +409,10 @@ export default function CoworkPage() {
   const [homeImg, setHomeImg] = useState<PendingImg | null>(null);
   const [chatImg, setChatImg] = useState<PendingImg | null>(null);
   const [sending, setSending] = useState(false);
+  // Synchronous in-flight guard: state updates land after the awaits, so two
+  // fast Enter presses could otherwise both pass the `sending` check and
+  // create two conversations/messages.
+  const sendingLockRef = useRef(false);
   const messagesRef = useRef<HTMLDivElement | null>(null);
   const mentionPanelRef = useRef<HTMLDivElement | null>(null);
 
@@ -508,7 +513,13 @@ export default function CoworkPage() {
   const showNotice = useCallback((msg: string) => {
     setNotice(msg);
     setErrorText('');
-    window.setTimeout(() => setNotice(''), 4200);
+    // Re-arm per notice: without clearing, the first notice's timer cut the
+    // second one short.
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => {
+      setNotice('');
+      noticeTimerRef.current = null;
+    }, 4200);
   }, []);
   const showError = useCallback((e: unknown) => {
     setErrorText(e instanceof Error ? e.message : 'कुछ गलत हो गया। कृपया पुनः प्रयास करें।');
@@ -859,7 +870,8 @@ export default function CoworkPage() {
   async function sendFrom(source: 'home' | 'chat', presetText?: string, convOverride?: Conversation | null) {
     const text = (presetText ?? (source === 'home' ? homeText : chatText)).trim();
     const img = source === 'home' ? homeImg : chatImg;
-    if ((!text && !img) || sending) return;
+    if ((!text && !img) || sending || sendingLockRef.current) return;
+    sendingLockRef.current = true;
     try {
       setErrorText('');
       let conv: Conversation | null = convOverride ?? currentConv;
@@ -968,6 +980,7 @@ export default function CoworkPage() {
       ]);
     } finally {
       setSending(false);
+      sendingLockRef.current = false;
     }
   }
 
