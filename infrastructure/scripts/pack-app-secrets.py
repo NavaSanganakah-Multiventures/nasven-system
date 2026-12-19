@@ -108,6 +108,11 @@ KEYS = [
     "ZOHO_PROJECTS_CLIENT_ID",
     "ZOHO_PROJECTS_CLIENT_SECRET",
     "COWORK_ZOHO_PROJECTS_REDIRECT_URI",
+    # Self-hosted Vishtuti model server on the Oracle VPS (port 4090). The
+    # core-api VPS reaches it at http://<ORACLE_HOST>:4090/v1; the token is
+    # optional (server may run keyless behind the restricted port).
+    "VISHTUTI_BASE_URL",
+    "VISHTUTI_TOKEN",
 ]
 
 
