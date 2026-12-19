@@ -1,34 +1,33 @@
 name: Deploy Vishtuti (local AI) to Oracle VPS
 
 # Versioned, idempotent install of the self-hosted Vishtuti model server
-# (OpenAI-compatible /v1 on :8090, CPU-only) on the Oracle VPS where the
+# (OpenAI-compatible /v1 on :4090, CPU-only) on the Oracle VPS where the
 # Cowork LangGraph service already runs (deploy-cowork.yml).
 #
-# INTELLIGENT / PRODUCTION-SAFE behaviour:
-#   * Model versions are immutable directories: /opt/vishtuti/models/<ver>/
-#     where <ver> comes from the zip FILE NAME (e.g. …v1.2-vach-hd.zip →
-#     v1.2-vach-hd). A changed file name = a new version to deploy.
-#   * Same version already present  -> SKIP (never overwrite/replace it).
-#   * New version                   -> unpack to a temp dir, swap the
-#     `current` symlink, health-check the new model, and ROLL BACK to the
-#     previous version if it fails. The service is only restarted after a
-#     successful unpack, and a failed health check restores the old link.
+# The model zip lives in a PRIVATE Cloudflare R2 bucket. The operator only
+# types the FILE NAME (e.g. vishtuti-v1.2-vach_vishtuti-v1.2-vach-hd.zip);
+# the workflow downloads it with the R2 API credentials below and installs
+# it on the Oracle host. Nothing about the model is public.
 #
-# Manual run only (workflow_dispatch). The model zip lives on the Oracle
-# host (upload once with scp); this workflow never fetches the model.
+# INTELLIGENT / PRODUCTION-SAFE behaviour:
+#   * Version = zip FILE NAME (immutable identity): …v1.2-vach-hd.zip →
+#     v1.2-vach-hd. A changed file name = a new version to deploy.
+#   * Same version already installed → SKIP (never overwrite/replace).
+#   * New version → download, unpack to staging, validate, swap the
+#     `current` symlink, health-check, and ROLL BACK on failure.
 #
 # Secrets (Rule 24 registry): ORACLE_HOST, ORACLE_USERNAME, ORACLE_SSH_KEY,
-# ORACLE_PORT, VISHTUTI_TOKEN. VPS_HOST is only used for the ufw rule
-# (port 8090 from the AWS core-api VPS).
-# Oracle Security List must allow TCP 8090 from the AWS VPS public IP only.
+# ORACLE_PORT, VISHTUTI_TOKEN, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
+# R2_SECRET_ACCESS_KEY, R2_BUCKET. VPS_HOST is only used for the ufw rule.
+# Oracle Security List must allow TCP 4090 from the AWS VPS IP only.
 
 on:
   workflow_dispatch:
     inputs:
-      model_zip:
-        description: 'Oracle VPS पर मॉडल zip का पथ (file name = version)'
+      model_file:
+        description: 'R2 bucket में मॉडल zip का file name (version इसी नाम से बनता है)'
         required: true
-        default: '/home/ubuntu/models/vishtuti-v1.2-vach_vishtuti-v1.2-vach-hd.zip'
+        default: 'vishtuti-v1.2-vach_vishtuti-v1.2-vach-hd.zip'
         type: string
       force_redeploy:
         description: 'वही version होने पर भी फिर से deploy करें'
@@ -47,20 +46,56 @@ jobs:
   deploy-vishtuti:
     name: Versioned install & health-check Vishtuti on Oracle VPS
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Check Oracle secrets (Rule 24)
+      - name: Check required secrets (Rule 24)
         env:
           ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
           ORACLE_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          MODEL_FILE: ${{ inputs.model_file }}
         run: |
-          if [ -z "$ORACLE_HOST" ]; then echo "::error::ORACLE_HOST is not set."; exit 1; fi
-          if [ -z "$ORACLE_KEY" ]; then echo "::error::ORACLE_SSH_KEY is not set."; exit 1; fi
+          missing=0
+          [ -z "$ORACLE_HOST" ] && echo "::error::ORACLE_HOST is not set." && missing=1
+          [ -z "$ORACLE_KEY" ] && echo "::error::ORACLE_SSH_KEY is not set." && missing=1
+          [ -z "$R2_ACCOUNT_ID" ] && echo "::error::R2_ACCOUNT_ID is not set." && missing=1
+          [ -z "$R2_ACCESS_KEY_ID" ] && echo "::error::R2_ACCESS_KEY_ID is not set." && missing=1
+          [ -z "$R2_SECRET_ACCESS_KEY" ] && echo "::error::R2_SECRET_ACCESS_KEY is not set." && missing=1
+          [ -z "$R2_BUCKET" ] && echo "::error::R2_BUCKET is not set." && missing=1
+          case "$MODEL_FILE" in
+            *.zip) ;;
+            *) echo "::error::model_file must end with .zip (got: $MODEL_FILE)"; missing=1 ;;
+          esac
+          case "$MODEL_FILE" in
+            */*|*\\*|..*) echo "::error::model_file must be a plain file name, no path (got: $MODEL_FILE)"; missing=1 ;;
+          esac
+          exit "$missing"
+
+      - name: Download model zip from R2 (private)
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_PREFIX: ${{ vars.R2_VISHTUTI_PREFIX || '' }}
+          MODEL_FILE: ${{ inputs.model_file }}
+        run: |
+          set -euo pipefail
+          pip install --quiet awscli-local 2>/dev/null || true
+          python3 -m pip install --quiet awscli 2>/dev/null || true
+          KEY="${R2_PREFIX:+$R2_PREFIX/}$MODEL_FILE"
+          echo "Downloading $MODEL_FILE from the private R2 bucket (key: $KEY)"
+          aws s3 cp "s3://$R2_BUCKET/$KEY" "./$MODEL_FILE" \
+            --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --only-show-errors
+          ls -l "./$MODEL_FILE"
 
       - name: SSH → versioned install on Oracle
         env:
@@ -70,7 +105,7 @@ jobs:
           ORACLE_PORT: ${{ secrets.ORACLE_PORT || '22' }}
           APP_DIR: ${{ vars.ORACLE_APP_DIR || '/home/ubuntu/nasven-system' }}
           AWS_HOST: ${{ secrets.VPS_HOST }}
-          MODEL_ZIP: ${{ inputs.model_zip }}
+          MODEL_FILE: ${{ inputs.model_file }}
           FORCE: ${{ inputs.force_redeploy }}
           VISHTUTI_TOKEN: ${{ secrets.VISHTUTI_TOKEN }}
         run: |
@@ -79,16 +114,18 @@ jobs:
           printf '%s\n' "$ORACLE_KEY" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -p "$ORACLE_PORT" -H "$ORACLE_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          scp -P "$ORACLE_PORT" -i ~/.ssh/id_rsa "./$MODEL_FILE" "$ORACLE_USER@$ORACLE_HOST:/tmp/$MODEL_FILE"
           ssh -p "$ORACLE_PORT" -i ~/.ssh/id_rsa "$ORACLE_USER@$ORACLE_HOST" \
-            "APP_DIR='$APP_DIR' AWS_HOST='$AWS_HOST' MODEL_ZIP='$MODEL_ZIP' FORCE='$FORCE' VISHTUTI_TOKEN='$VISHTUTI_TOKEN' bash -s" << 'EOF'
+            "APP_DIR='$APP_DIR' AWS_HOST='$AWS_HOST' MODEL_FILE='$MODEL_FILE' FORCE='$FORCE' VISHTUTI_TOKEN='$VISHTUTI_TOKEN' bash -s" << 'EOF'
             set -e
             APP_DIR="${APP_DIR:-/home/ubuntu/nasven-system}"
-            MODEL_ZIP="${MODEL_ZIP:-/home/ubuntu/models/vishtuti-v1.2-vach_vishtuti-v1.2-vach-hd.zip}"
+            MODEL_FILE="${MODEL_FILE:?model file name missing}"
+            MODEL_ZIP="/tmp/$MODEL_FILE"
             MODELS_DIR=/opt/vishtuti/models
             CURRENT="$MODELS_DIR/current"
 
             # ---- version from file name (immutable identity) ----
-            ZIP_BASE="$(basename "$MODEL_ZIP" .zip)"
+            ZIP_BASE="$(basename "$MODEL_FILE" .zip)"
             VERSION="$(printf '%s' "$ZIP_BASE" | sed -E 's/^vishtuti-[^_]+_//; s/^vishtuti-//' | tr -c 'A-Za-z0-9._-' '-' | sed 's/-\+$//')"
             if [ -z "$VERSION" ]; then
               echo "::error::Could not derive a version from the zip file name: $ZIP_BASE"
@@ -100,19 +137,21 @@ jobs:
             if [ -d "$MODELS_DIR/$VERSION" ] && [ "${FORCE:-false}" != "true" ]; then
               echo "== Version $VERSION already installed at $MODELS_DIR/$VERSION — SKIPPING (existing model is never replaced)."
               echo "   (Use force_redeploy=true only if you really want to re-deploy the same version.)"
+              rm -f "$MODEL_ZIP"
               exit 0
             fi
             if [ ! -f "$MODEL_ZIP" ]; then
-              echo "::error::model zip not found on Oracle host: $MODEL_ZIP (upload it once with scp)"
+              echo "::error::uploaded zip not found on Oracle host: $MODEL_ZIP"
               exit 1
             fi
 
             # ---- unpack to staging, validate layout ----
             STAGE="$MODELS_DIR/.stage-$VERSION-$$"
             sudo rm -rf "$STAGE"; sudo mkdir -p "$STAGE"
-            echo "== Unpacking $MODEL_ZIP"
+            echo "== Unpacking $MODEL_FILE"
             (command -v unzip >/dev/null && sudo unzip -oq "$MODEL_ZIP" -d "$STAGE") || \
               sudo python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$MODEL_ZIP" "$STAGE"
+            rm -f "$MODEL_ZIP"
             MODEL_INNER="$(find "$STAGE" -name config.json -path '*final-model*' | head -1)"
             if [ -z "$MODEL_INNER" ]; then echo "::error::config.json not found inside the zip"; sudo rm -rf "$STAGE"; exit 1; fi
             SAFETENSORS="$(find "$(dirname "$MODEL_INNER")" -name '*.safetensors' | head -1)"
@@ -155,14 +194,14 @@ jobs:
             fi
             sudo chown -R "$USER:$USER" /opt/vishtuti
 
-            # ---- ufw: 8090 from the AWS core-api VPS only ----
+            # ---- ufw: 4090 from the AWS core-api VPS only ----
             if command -v ufw >/dev/null 2>&1 && sudo ufw status | grep -q "Status: active"; then
               if [ -n "${AWS_HOST:-}" ]; then
-                sudo ufw allow from "$AWS_HOST" to any port 8090 proto tcp || true
+                sudo ufw allow from "$AWS_HOST" to any port 4090 proto tcp || true
                 echo "ufw rule added for $AWS_HOST"
               fi
             else
-              echo "ufw not active — Oracle Security List must still restrict 8090 to the AWS VPS IP."
+              echo "ufw not active — Oracle Security List must still restrict 4090 to the AWS VPS IP."
             fi
 
             # ---- restart + health check, rollback on failure ----
@@ -182,7 +221,7 @@ jobs:
             echo "== Waiting for /health on $VERSION"
             ok=0
             for i in $(seq 1 60); do
-              if curl -sf --max-time 5 "http://127.0.0.1:8090/health" >/dev/null; then ok=1; break; fi
+              if curl -sf --max-time 5 "http://127.0.0.1:4090/health" >/dev/null; then ok=1; break; fi
               sleep 2
             done
             if [ "$ok" -ne 1 ]; then
@@ -191,7 +230,7 @@ jobs:
               rollback
               exit 1
             fi
-            echo "== Vishtuti $VERSION healthy: $(curl -s http://127.0.0.1:8090/health)"
+            echo "== Vishtuti $VERSION healthy: $(curl -s http://127.0.0.1:4090/health)"
             echo "== Installed versions:"
             ls -1 "$MODELS_DIR" | grep -v '^\.' || true
           EOF

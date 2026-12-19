@@ -7,7 +7,7 @@ Type=simple
 User=ubuntu
 WorkingDirectory=/opt/vishtuti
 Environment=VISHTUTI_MODEL_DIR=/opt/vishtuti/models/current
-Environment=VISHTUTI_PORT=8090
+Environment=VISHTUTI_PORT=4090
 EnvironmentFile=/etc/vishtuti.env
 ExecStart=/opt/vishtuti/venv/bin/python /opt/vishtuti/server.py
 Restart=always

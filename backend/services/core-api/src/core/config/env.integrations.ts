@@ -23,7 +23,7 @@ export const integrations = {
   catalystApiToken(): string { return (process.env.CATALYST_AI_TOKEN || '').trim(); },
   catalystListenPort(): string { return (process.env.X_ZOHO_CATALYST_LISTEN_PORT || '').trim(); },
   localAiEnabled(): boolean { return String(process.env.LOCAL_AI_ENABLED || '').trim().toLowerCase() === 'true'; },
-  localAiBaseUrl(): string { return String(process.env.LOCAL_AI_BASE_URL || '').trim(); },
+  localAiBaseUrl(): string { return String(process.env.LOCAL_AI_BASE_URL || process.env.VISHTUTI_BASE_URL || '').trim(); },
   localAiModel(): string { return String(process.env.LOCAL_AI_MODEL || '').trim(); },
   localAiTimeoutMs(): string { return String(process.env.LOCAL_AI_TIMEOUT_MS || '').trim(); },
   localAiToken(): string { return String(process.env.LOCAL_AI_TOKEN || ''); },
