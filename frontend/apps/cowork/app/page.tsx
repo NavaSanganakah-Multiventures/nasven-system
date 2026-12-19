@@ -149,6 +149,10 @@ interface ZohoInvoice {
   status: string;
   date: string;
 }
+interface ZohoOrgOption {
+  id: string;
+  name: string;
+}
 
 async function coworkCall<T>(path: string, init: RequestInit = {}, timeoutMs = 30000): Promise<T> {
   const token = getAccessToken();
@@ -308,6 +312,7 @@ export default function CoworkPage() {
   } | null>(null);
   const [connectorList, setConnectorList] = useState<ConnectorInfo[]>([]);
   const [zohoOrg, setZohoOrg] = useState('');
+  const [zohoOrgs, setZohoOrgs] = useState<ZohoOrgOption[]>([]);
   const [zohoInvoices, setZohoInvoices] = useState<ZohoInvoice[]>([]);
   const [zohoBusy, setZohoBusy] = useState(false);
   const [usageMe, setUsageMe] = useState<UsageMe | null>(null);
@@ -497,6 +502,15 @@ export default function CoworkPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, isLoggedIn]);
+
+  // Organization picker options for the connected Zoho Books token.
+  useEffect(() => {
+    if (view === 'connectors' && zohoConn?.connected) {
+      coworkCall<ZohoOrgOption[]>('/connectors/zoho-books/organizations')
+        .then((orgs) => setZohoOrgs(Array.isArray(orgs) ? orgs : []))
+        .catch(() => setZohoOrgs([]));
+    }
+  }, [view, zohoConn?.connected]);
 
   // Zoho OAuth callback lands here with ?cowork=connected
   useEffect(() => {
@@ -1249,8 +1263,8 @@ export default function CoworkPage() {
     }
   }
 
-  async function handleSaveZohoOrg() {
-    const orgId = zohoOrg.trim();
+  async function handleSaveZohoOrg(orgOverride?: string) {
+    const orgId = (orgOverride ?? zohoOrg).trim();
     if (!orgId || !zohoConn?.connected || orgId === zohoConn.external_org_id) return;
     if (!/^\d{6,32}$/.test(orgId)) {
       showError(new Error('संगठन आईडी 6-32 अंकों की होनी चाहिए'));
@@ -2035,6 +2049,27 @@ export default function CoworkPage() {
                       onBlur={() => void handleSaveZohoOrg()}
                     />
                   </label>
+                  {zohoOrgs.length > 0 ? (
+                    <label className="cw-field">
+                      संगठन चुनें
+                      <select
+                        className="cw-input"
+                        aria-label="ज़ोहो बुक्स संगठन चुनें"
+                        value={zohoOrg}
+                        onChange={(e) => {
+                          setZohoOrg(e.target.value);
+                          void handleSaveZohoOrg(e.target.value);
+                        }}
+                      >
+                        <option value="">— संगठन चुनें —</option>
+                        {zohoOrgs.map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.name} ({o.id})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
                   <p className="cw-formnote" id="zoho-org-note">
                     संगठन आईडी यहाँ डालते ही save हो जाएगी — फिर chat में @Zoho Books mention या सीधा Books प्रश्न पूछने पर
                     भी वही संगठन उपयोग होगा। सभी modules के scopes अब खुले हैं; पुराने कनेक्शन पर संपर्क/मदें आदि न दिखें तो
