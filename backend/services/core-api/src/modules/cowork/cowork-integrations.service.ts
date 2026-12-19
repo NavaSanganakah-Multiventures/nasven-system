@@ -12,6 +12,7 @@ import {
   CoworkMcpServerRow,
 } from './cowork.types';
 import {
+  assertSafeIntegrationUrl,
   encryptSecret,
   maskSecret,
   safeIntegrationUrl,
@@ -114,7 +115,7 @@ export async function saveMcpServer(userId: string, input: McpServerInput) {
       userId,
       input.name,
       transport,
-      safeIntegrationUrl(input.url),
+      await assertSafeIntegrationUrl(input.url),
       (input.authHeaderName ?? '').trim() || null,
       encryptSecret(input.authValue),
       (input.oauthClientId ?? '').trim() || null,
@@ -185,7 +186,7 @@ export async function saveCustomApi(userId: string, input: CustomApiInput) {
     [
       userId,
       input.name,
-      safeIntegrationUrl(input.baseUrl),
+      await assertSafeIntegrationUrl(input.baseUrl),
       input.httpMethod === 'POST' ? 'POST' : 'GET',
       authType,
       (input.authKeyName ?? '').trim() || null,
