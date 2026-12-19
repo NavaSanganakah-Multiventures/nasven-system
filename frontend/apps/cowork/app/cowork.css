@@ -1003,9 +1003,60 @@
 .cw-msgrow-user-name {
   text-align: right;
 }
-.cw-typing {
+.cw-thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--muted);
+  font-size: 13.5px;
+}
+.cw-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: cw-dotpulse 1.2s ease-in-out infinite;
+}
+.cw-dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.cw-dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.cw-thinkingtext {
+  margin-left: 8px;
   font-style: italic;
+}
+@keyframes cw-dotpulse {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+.cw-streamcaret {
+  display: inline-block;
+  width: 7px;
+  height: 0.95em;
+  margin-left: 4px;
+  vertical-align: -2px;
+  border-radius: 2px;
+  background: var(--accent);
+  animation: cw-blink 1s steps(1, start) infinite;
+}
+@keyframes cw-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cw-dot,
+  .cw-streamcaret {
+    animation: none;
+  }
 }
 .cw-list {
   display: flex;

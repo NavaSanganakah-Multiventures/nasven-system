@@ -1674,6 +1674,10 @@ export default function CoworkPage() {
                           .map((w) => w[0])
                           .slice(0, 2)
                           .join('');
+                  // The trailing assistant bubble is the single live region:
+                  // thinking dots while it is still empty, a caret while its
+                  // streamed text grows. (No separate placeholder box.)
+                  const isStreamingTail = sending && !isUser && i === messages.length - 1;
                   return (
                     <div key={i}>
                       <div className={`cw-msgname ${isUser ? 'cw-msgrow-user-name' : ''}`}>
@@ -1687,21 +1691,23 @@ export default function CoworkPage() {
                             <img src={m.imgPreview} alt="लगाई गई छवि" />
                           ) : null}
                           {m.text}
+                          {isStreamingTail && !m.text ? (
+                            <span className="cw-thinking" role="status" aria-label="सहायक सोच रहा है">
+                              <span className="cw-dot" aria-hidden="true" />
+                              <span className="cw-dot" aria-hidden="true" />
+                              <span className="cw-dot" aria-hidden="true" />
+                              <span className="cw-thinkingtext">सोच रहा है…</span>
+                            </span>
+                          ) : null}
+                          {isStreamingTail && m.text ? (
+                            <span className="cw-streamcaret" aria-hidden="true" />
+                          ) : null}
                         </div>
                       </div>
                     </div>
                   );
                 })
               )}
-              {sending ? (
-                <div>
-                  <div className="cw-msgname">सहायक</div>
-                  <div className="cw-msgrow">
-                    <span className="cw-avatar">स</span>
-                    <div className="cw-bubble cw-typing">सहायक कार्य कर रहा है…</div>
-                  </div>
-                </div>
-              ) : null}
             </div>
 
             <div className="cw-composer">
