@@ -137,6 +137,7 @@ may hold the same Google AI Studio key value.
 - `ZOHO_PROJECTS_CLIENT_ID`
 - `ZOHO_PROJECTS_CLIENT_SECRET`
 - `COWORK_ZOHO_PROJECTS_REDIRECT_URI`
+- `VISHTUTI_TOKEN`
 <!-- OPTIONAL-SECRETS-END -->
 
 ## Enforcement
@@ -163,6 +164,7 @@ may hold the same Google AI Studio key value.
 | ------------ | ---------- | -- |
 | App secrets (`pack-app-secrets.py` list) | AWS VPS `.env` → api container | `vps-secrets-sync.yml` / `deploy-vps.yml` |
 | `ORACLE_*` + `GOOGLE_API_KEY` + `COWORK_LANGGRAPH_SECRET` | Oracle VPS `langgraph_cowork/.env` | `deploy-cowork.yml` |
+| `VISHTUTI_TOKEN` (+ derived `VISHTUTI_BASE_URL`) | Oracle VPS `/etc/vishtuti.env` + `langgraph_cowork/.env` | `deploy-vishtuti.yml` / `deploy-cowork.yml` |
 | `COWORK_LANGGRAPH_URL` / `COWORK_LANGGRAPH_SECRET` | AWS VPS `.env` → api container | `deploy-cowork.yml` link job + pack sync |
 | Zoho Mail/Projects OAuth (`ZOHO_MAIL_*`, `ZOHO_PROJECTS_*`, redirect URIs) | AWS VPS `.env` -> api container via pack | `deploy-vps.yml` / `vps-secrets-sync.yml` |
 | Cowork connector OAuth secrets (below) | AWS VPS `.env` -> api container | `deploy-vps.yml` / `vps-secrets-sync.yml` pack sync |
