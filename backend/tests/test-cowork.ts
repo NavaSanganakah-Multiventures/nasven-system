@@ -25,16 +25,28 @@ import { oauthStateCookie } from '../services/core-api/src/modules/cowork/cowork
 import { discoveryUrls, pkceChallenge } from '../services/core-api/src/modules/cowork/cowork-mcp-oauth';
 import { createHash } from 'node:crypto';
 import { buildMoreConnectorAuthorizeUrl, moreConnectorConfigured } from '../services/core-api/src/modules/cowork/cowork-more-connectors';
-import { formatKnowledgeContext, formatMentionContext, parseChatMentions } from '../services/core-api/src/modules/cowork/cowork-chat-context';
+import {
+  formatKnowledgeContext,
+  formatMentionContext,
+  parseChatMentions,
+} from '../services/core-api/src/modules/cowork/cowork-chat-context';
+import {
+  detectZohoOrgIdFromText,
+  hasZohoOrgContext,
+  looksLikeZohoBooksQuestion,
+} from '../services/core-api/src/modules/cowork/cowork-zoho-reads';
 import { extractUsageFromMessages } from '../services/core-api/src/modules/cowork/cowork-usage.service';
 import { integrations } from '../services/core-api/src/core/config/env.integrations';
 import {
+  getZohoConnection,
+  upsertZohoConnection,
   zohoBooksConfigured,
   ZOHO_BOOKS_SCOPE,
 } from '../services/core-api/src/modules/cowork/cowork-connectors';
 import {
   ZOHO_BOOKS_MODULES,
   isZohoBooksModule,
+  saveZohoOrgId,
 } from '../services/core-api/src/modules/cowork/cowork-zoho';
 import {
   AI_PROVIDERS,
@@ -188,6 +200,29 @@ for (const [modKey, modCfg] of Object.entries(ZOHO_BOOKS_MODULES)) {
     `zoho module ${modKey} fully configured`
   );
 }
+assert(detectZohoOrgIdFromText('60093469161 ये है id') === '60093469161', 'plain-text zoho org id detected');
+assert(detectZohoOrgIdFromText('12345') === undefined, 'short number is not a zoho org id');
+assert(detectZohoOrgIdFromText('111111 222222') === undefined, 'ambiguous org ids are not auto-detected');
+assert(looksLikeZohoBooksQuestion('मेरे invoices और expenses बताओ'), 'books question keywords detected (Hindi/English)');
+assert(looksLikeZohoBooksQuestion('बकाया बिल कितना है?'), 'hindi books question detected');
+assert(!looksLikeZohoBooksQuestion('weather kaisa hai'), 'non-books question not detected');
+assert(!looksLikeZohoBooksQuestion('यह बिल्कुल सही है'), 'hindi substring बिल्कुल is not a books bill');
+assert(!looksLikeZohoBooksQuestion('विशेष जानकारी चाहिए'), 'hindi substring विशेष is not a books balance');
+assert(hasZohoOrgContext('60093469161 ये है id'), 'org context detected from id wording');
+assert(!hasZohoOrgContext('9876543210'), 'bare phone-like number has no org context');
+assert((await saveZohoOrgId('test-user', 'abc')) === false, 'invalid zoho org id is not saved');
+await upsertZohoConnection('zoho-org-user', {
+  accessToken: 'test-access-token',
+  refreshToken: 'test-refresh-token',
+  expiresAt: new Date(Date.now() + 3600_000),
+  scopes: ZOHO_BOOKS_SCOPE,
+});
+assert(await saveZohoOrgId('zoho-org-user', '111111'), 'zoho org A saved');
+assert((await getZohoConnection('zoho-org-user'))?.external_org_id === '111111', 'zoho org A persisted');
+assert(await saveZohoOrgId('zoho-org-user', '222222'), 'zoho org B saved');
+assert((await getZohoConnection('zoho-org-user'))?.external_org_id === '222222', 'zoho org B persisted');
+assert(await saveZohoOrgId('zoho-org-user', '111111'), 'zoho org A re-saved after B');
+assert((await getZohoConnection('zoho-org-user'))?.external_org_id === '111111', 'zoho org A persisted after switch back');
 
 // 7. Zoho configured flag follows env
 delete process.env.ZOHO_BOOKS_CLIENT_ID;
@@ -204,6 +239,12 @@ const connList = await app.request('/api/v1/cowork/connectors');
 assert(connList.status === 401, 'connectors list requires login', `got ${connList.status}`);
 const connInv = await app.request('/api/v1/cowork/connectors/zoho-books/invoices?organization_id=1');
 assert(connInv.status === 401, 'zoho invoices requires login', `got ${connInv.status}`);
+const connOrg = await app.request('/api/v1/cowork/connectors/zoho-books/org', {
+  method: 'PATCH',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ organizationId: '60093469161' }),
+});
+assert(connOrg.status === 401, 'zoho org save requires login', `got ${connOrg.status}`);
 const cbRes = await app.request('/api/v1/cowork/connectors/zoho-books/callback');
 assert(cbRes.status === 400, 'zoho callback reachable without JWT (bad state -> 400)', `got ${cbRes.status}`);
 

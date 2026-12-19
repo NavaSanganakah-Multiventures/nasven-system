@@ -8,8 +8,10 @@
  */
 
 import { CryptoEngine } from '../../core/security/crypto';
+import { db } from '../../core/db/pool';
 import { CoworkError } from './cowork.types';
 import {
+  ZOHO_BOOKS_PROVIDER,
   clearTokenCache,
   getCachedToken,
   getZohoConnection,
@@ -30,19 +32,19 @@ const refreshInflight = new Map<string, Promise<ZohoTokenBundle>>();
 export async function getZohoAccessToken(
   userId: string,
   forceRefresh = false
-): Promise<{ token: string; organizationId: string | null }> {
+): Promise<{ token: string; organizationId: string | null; connectionId: string }> {
   const conn = await getZohoConnection(userId);
   if (!conn || conn.status !== 'connected' || !conn.access_token_encrypted) {
     throw new CoworkError(409, 'NOT_CONNECTED', 'ज़ोहो बुक्स जुड़ा नहीं है — पहले कनेक्ट करें');
   }
   if (!forceRefresh) {
     const cached = getCachedToken(userId);
-    if (cached) return { token: cached, organizationId: conn.external_org_id };
+    if (cached) return { token: cached, organizationId: conn.external_org_id, connectionId: conn.id };
     const expiresAtMs = conn.token_expires_at ? new Date(conn.token_expires_at).getTime() : 0;
     if (expiresAtMs > Date.now() + 60_000) {
       const token = CryptoEngine.decryptAes256Gcm(conn.access_token_encrypted);
       setCachedToken(userId, token, expiresAtMs);
-      return { token, organizationId: conn.external_org_id };
+      return { token, organizationId: conn.external_org_id, connectionId: conn.id };
     }
   }
   if (!conn.refresh_token_encrypted) {
@@ -65,7 +67,7 @@ export async function getZohoAccessToken(
     inflight.then(cleanup, cleanup);
   }
   const refreshed = await inflight;
-  return { token: refreshed.accessToken, organizationId: conn.external_org_id };
+  return { token: refreshed.accessToken, organizationId: conn.external_org_id, connectionId: conn.id };
 }
 
 export function assertZohoOrgId(organizationId: string): string {
@@ -76,13 +78,37 @@ export function assertZohoOrgId(organizationId: string): string {
   return orgId;
 }
 
+const lastSavedZohoOrgByConnection = new Map<string, string>();
+
+/** Persist the org id on the connected row so later mentions need not resend it. */
+export async function saveZohoOrgId(
+  userId: string,
+  organizationId: string,
+  connectionId?: string
+): Promise<boolean> {
+  const orgId = (organizationId || '').trim();
+  if (!/^\d{6,32}$/.test(orgId)) return false;
+  const connId = connectionId || (await getZohoConnection(userId).catch(() => null))?.id;
+  if (!connId) return false;
+  if (lastSavedZohoOrgByConnection.get(connId) === orgId) return true;
+  const result = await db.query<{ id: string }>(
+    `UPDATE cowork_connections
+        SET external_org_id = $3, updated_at = CURRENT_TIMESTAMP
+      WHERE user_id = $1 AND provider = $2 AND id = $4 AND status = 'connected'
+      RETURNING id`,
+    [userId, ZOHO_BOOKS_PROVIDER, orgId, connId]
+  );
+  if (result.rows.length) lastSavedZohoOrgByConnection.set(connId, orgId);
+  return result.rows.length > 0;
+}
+
 /** One Zoho Books GET with the shared token + single 401 retry. */
 export async function zohoBooksGetJson(
   userId: string,
   path: string
 ): Promise<Record<string, unknown>> {
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { token } = await getZohoAccessToken(userId, attempt === 1);
+    const { token, connectionId } = await getZohoAccessToken(userId, attempt === 1);
     let res: Response;
     try {
       res = await fetch(`${ZOHO_API_BASE}/${path}`, {
@@ -103,6 +129,10 @@ export async function zohoBooksGetJson(
     const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
     if (!data) {
       throw new CoworkError(502, 'CONNECTOR_UPSTREAM_ERROR', 'ज़ोहो बुक्स का उत्तर खाली है');
+    }
+    const orgMatch = path.match(/[?&]organization_id=([^&]+)/);
+    if (orgMatch) {
+      void saveZohoOrgId(userId, decodeURIComponent(orgMatch[1]), connectionId).catch(() => undefined);
     }
     return data;
   }

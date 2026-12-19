@@ -137,7 +137,7 @@ interface ConnectorInfo {
   id: string;
   name: string;
   configured: boolean;
-  connection: { status: string } | null;
+  connection: { status: string; external_org_id?: string | null } | null;
   comingSoon?: boolean;
 }
 interface ZohoInvoice {
@@ -296,7 +296,11 @@ export default function CoworkPage() {
   // during the request, so a double click used to create duplicates.
   const [mutating, setMutating] = useState(false);
   const [status, setStatus] = useState<CoworkStatus | null>(null);
-  const [zohoConn, setZohoConn] = useState<{ configured: boolean; connected: boolean } | null>(null);
+  const [zohoConn, setZohoConn] = useState<{
+    configured: boolean;
+    connected: boolean;
+    external_org_id?: string | null;
+  } | null>(null);
   const [connectorList, setConnectorList] = useState<ConnectorInfo[]>([]);
   const [zohoOrg, setZohoOrg] = useState('');
   const [zohoInvoices, setZohoInvoices] = useState<ZohoInvoice[]>([]);
@@ -437,9 +441,15 @@ export default function CoworkPage() {
       const zohoInfo = cn.find((x) => x.id === 'zoho_books');
       setZohoConn(
         zohoInfo
-          ? { configured: zohoInfo.configured, connected: Boolean(zohoInfo.connection) }
+          ? {
+              configured: zohoInfo.configured,
+              connected: Boolean(zohoInfo.connection),
+              external_org_id: zohoInfo.connection?.external_org_id ?? null,
+            }
           : null
       );
+      const savedZohoOrg = zohoInfo?.connection?.external_org_id;
+      if (savedZohoOrg) setZohoOrg((cur) => cur || savedZohoOrg);
       setHomeAgentId((cur) => cur || (ag.find((a) => a.name.includes('सामान्य'))?.id ?? ag[0]?.id ?? ''));
     } catch (e) {
       showError(e);
@@ -524,7 +534,11 @@ export default function CoworkPage() {
     if (!chatMentions.length) return undefined;
     return chatMentions.map((m) =>
       m.type === 'connector' && m.provider === 'zoho_books'
-        ? { type: m.type, provider: m.provider, organizationId: zohoOrg.trim() || undefined }
+        ? {
+            type: m.type,
+            provider: m.provider,
+            organizationId: zohoOrg.trim() || zohoConn?.external_org_id || undefined,
+          }
         : m.type === 'kb'
           ? { type: m.type, id: m.id }
           : { type: m.type, id: m.id, toolName: m.toolName, args: m.args ?? {} }
@@ -1201,6 +1215,24 @@ export default function CoworkPage() {
     }
   }
 
+  async function handleSaveZohoOrg() {
+    const orgId = zohoOrg.trim();
+    if (!orgId || !zohoConn?.connected || orgId === zohoConn.external_org_id) return;
+    if (!/^\d{6,32}$/.test(orgId)) {
+      showError(new Error('संगठन आईडी 6-32 अंकों की होनी चाहिए'));
+      return;
+    }
+    try {
+      await coworkCall('/connectors/zoho-books/org', {
+        method: 'PATCH',
+        body: JSON.stringify({ organizationId: orgId }),
+      });
+      setZohoConn((prev) => (prev ? { ...prev, external_org_id: orgId } : prev));
+    } catch (e) {
+      showError(e);
+    }
+  }
+
   async function handleZohoInvoices() {
     if (!zohoOrg.trim()) {
       showError(new Error('संगठन आईडी (organization_id) लिखना है'));
@@ -1212,6 +1244,9 @@ export default function CoworkPage() {
         `/connectors/zoho-books/invoices?organization_id=${encodeURIComponent(zohoOrg.trim())}`
       );
       setZohoInvoices(list);
+      setZohoConn((prev) =>
+        prev ? { ...prev, external_org_id: zohoOrg.trim() || prev.external_org_id } : prev
+      );
       if (!list.length) showNotice('कोई इनवॉयस नहीं मिला');
     } catch (e) {
       showError(e);
@@ -1224,7 +1259,7 @@ export default function CoworkPage() {
     if (!window.confirm('ज़ोहो बुक्स कनेक्शन हटाएँ?')) return;
     try {
       await coworkCall('/connectors/zoho-books', { method: 'DELETE' });
-      setZohoConn((prev) => (prev ? { ...prev, connected: false } : prev));
+      setZohoConn((prev) => (prev ? { ...prev, connected: false, external_org_id: null } : prev));
       setZohoInvoices([]);
       showNotice('कनेक्शन हटा दिया');
     } catch (e) {
@@ -1955,11 +1990,13 @@ export default function CoworkPage() {
                       placeholder="जैसे 123456789"
                       value={zohoOrg}
                       onChange={(e) => setZohoOrg(e.target.value)}
+                      onBlur={() => void handleSaveZohoOrg()}
                     />
                   </label>
                   <p className="cw-formnote">
-                    सभी modules के scopes अब खुले हैं। यदि यह कनेक्शन पुराना है (सिर्फ़ इनवॉयस अनुमति वाला) और संपर्क/मदें आदि न
-                    दिखें, तो &ldquo;कनेक्शन हटाइए&rdquo; करके फिर कनेक्ट करें — Zoho नई अनुमति माँगेगा।
+                    संगठन आईडी यहाँ डालते ही save हो जाएगी — फिर chat में @Zoho Books mention या सीधा Books प्रश्न पूछने पर
+                    भी वही संगठन उपयोग होगा। सभी modules के scopes अब खुले हैं; पुराने कनेक्शन पर संपर्क/मदें आदि न दिखें तो
+                    &ldquo;कनेक्शन हटाइए&rdquo; करके फिर कनेक्ट करें।
                   </p>
                   <div className="cw-actions">
                     <button type="button" className="cw-accent" disabled={zohoBusy} onClick={() => void handleZohoInvoices()}>

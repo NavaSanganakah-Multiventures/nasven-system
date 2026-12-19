@@ -21,6 +21,7 @@ export const USAGE_EVENT_TYPES = [
   'skill_toggled',
   'connector_connected',
   'connector_disconnected',
+  'connector_org_saved',
   'invoice_listed',
   'ai_provider_saved',
   'ai_provider_deleted',
