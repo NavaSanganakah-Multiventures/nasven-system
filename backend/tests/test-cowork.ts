@@ -11,7 +11,12 @@ import { app } from '../services/core-api/src/index';
 import {
   extractReplyText,
   graphForSkills,
+  threadMessagesForClient,
 } from '../services/core-api/src/modules/cowork/cowork.service';
+import {
+  approvalDecideOutcome,
+  validateApprovalPayload,
+} from '../services/core-api/src/modules/cowork/cowork-approvals.service';
 import { VALID_GRAPHS } from '../services/core-api/src/modules/cowork/cowork.types';
 import { validateContent } from '../services/core-api/src/modules/cowork/cowork-validate';
 import {
@@ -118,6 +123,24 @@ assert(
 );
 assert(extractReplyText([]) === '', 'extractReplyText empty');
 
+// 3b. Thread messages for client: system/tool plumbing never renders as chat.
+assert(
+  JSON.stringify(threadMessagesForClient([
+    { type: 'system', content: 'agent prompt' },
+    { type: 'human', content: 'नमस्ते' },
+    { type: 'system', content: '[Zoho Books (live)] गुप्त संदर्भ' },
+    { type: 'ai', content: 'उत्तर' },
+    { type: 'tool', content: 'tool output' },
+    { type: 'ai', content: '   ' },
+  ])) === JSON.stringify([{ role: 'user', text: 'नमस्ते' }, { role: 'assistant', text: 'उत्तर' }]),
+  'threadMessagesForClient drops system/tool and maps human/ai'
+);
+assert(threadMessagesForClient(null).length === 0, 'threadMessagesForClient non-array -> empty');
+assert(
+  threadMessagesForClient([{ role: 'system', content: 'x' }, { role: 'assistant', content: [{ type: 'text', text: 'hi' }] }]).length === 1,
+  'threadMessagesForClient handles role-form messages'
+);
+
 // 4. Content validation
 assert(validateContent('  hello  ').firstText === 'hello', 'validateContent trims text');
 const withImage = validateContent([
@@ -191,15 +214,40 @@ assert(integrations.coworkLanggraphSecret() === 's3cr3t-value', 'langgraph secre
 delete process.env.COWORK_LANGGRAPH_SECRET;
 assert(
   ZOHO_BOOKS_SCOPE ===
-    'ZohoBooks.contacts.READ,ZohoBooks.settings.READ,ZohoBooks.estimates.READ,ZohoBooks.invoices.READ,ZohoBooks.customerpayments.READ,ZohoBooks.expenses.READ,ZohoBooks.bills.READ,ZohoBooks.salesorders.READ,ZohoBooks.purchaseorders.READ,ZohoBooks.banking.READ',
-  'zoho scope covers all Books modules as READ (items via settings.READ)'
+    'ZohoBooks.contacts.ALL,ZohoBooks.settings.ALL,ZohoBooks.estimates.ALL,ZohoBooks.invoices.ALL,ZohoBooks.customerpayments.ALL,ZohoBooks.creditnotes.ALL,ZohoBooks.projects.ALL,ZohoBooks.expenses.ALL,ZohoBooks.salesorders.ALL,ZohoBooks.purchaseorders.ALL,ZohoBooks.bills.ALL,ZohoBooks.debitnotes.ALL,ZohoBooks.vendorpayments.ALL,ZohoBooks.banking.ALL,ZohoBooks.accountants.ALL',
+  'zoho scope grants ALL on every Books module family (writes approval-gated in-app)'
 );
-assert(Object.keys(ZOHO_BOOKS_MODULES).length === 10, 'zoho books exposes 10 modules');
+assert(Object.keys(ZOHO_BOOKS_MODULES).length === 11, 'zoho books exposes 11 modules');
 assert(
   isZohoBooksModule('invoices') && isZohoBooksModule('bankaccounts') && isZohoBooksModule('items'),
   'zoho module guard accepts known modules'
 );
 assert(!isZohoBooksModule('nonsense') && !isZohoBooksModule(''), 'zoho module guard rejects unknown modules');
+assert(isZohoBooksModule('taxes'), 'zoho taxes module registered for GST context');
+{
+  const okPayload = validateApprovalPayload('zoho_invoice_status', {
+    invoiceId: '982000000567114',
+    organizationId: '60093469161',
+    status: 'sent',
+  });
+  assert(okPayload.invoiceId === '982000000567114' && okPayload.status === 'sent', 'approval payload validated');
+  let badStatusRejected = false;
+  try {
+    validateApprovalPayload('zoho_invoice_status', { invoiceId: '123456', organizationId: '60093469161', status: 'paid' });
+  } catch { badStatusRejected = true; }
+  assert(badStatusRejected, 'approval payload rejects non-endpoint invoice status');
+  let badActionRejected = false;
+  try {
+    validateApprovalPayload('zoho_invoice_delete', { invoiceId: '123456', organizationId: '60093469161', status: 'sent' });
+  } catch { badActionRejected = true; }
+  assert(badActionRejected, 'unsupported write action rejected');
+  const future = new Date(Date.now() + 60000);
+  const past = new Date(Date.now() - 60000);
+  assert(approvalDecideOutcome({ status: 'pending', expires_at: future }, true) === 'allowed', 'pending+allow -> allowed');
+  assert(approvalDecideOutcome({ status: 'pending', expires_at: future }, false) === 'denied', 'pending+deny -> denied');
+  assert(approvalDecideOutcome({ status: 'pending', expires_at: past }, true) === 'expired', 'expired pending -> expired');
+  assert(approvalDecideOutcome({ status: 'executed', expires_at: future }, true) === 'invalid', 'decided row cannot be re-decided');
+}
 for (const [modKey, modCfg] of Object.entries(ZOHO_BOOKS_MODULES)) {
   assert(
     modCfg.path.length > 0 && modCfg.listKeys.length > 0 && modCfg.detailKeys.length > 0 && modCfg.titleKeys.length > 0,

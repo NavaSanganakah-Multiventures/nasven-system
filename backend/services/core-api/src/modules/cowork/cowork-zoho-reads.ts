@@ -145,7 +145,7 @@ export async function loadZohoBooksLiveSection(
   const parts: string[] = [];
   // Modules fetch concurrently (independent reads); each fails on its own
   // so one missing scope cannot hide the rest or stall the whole section.
-  const extraModules: ZohoBooksModule[] = ['contacts', 'items', 'estimates', 'expenses'];
+  const extraModules: ZohoBooksModule[] = ['contacts', 'items', 'estimates', 'expenses', 'taxes'];
   const [invoices, ...moduleLines] = await Promise.all([
     listZohoInvoices(userId, orgId, 1).catch(() => null),
     ...extraModules.map((mod) => fetchZohoBooksModuleLines(userId, orgId, mod, 3).catch(() => [] as string[])),

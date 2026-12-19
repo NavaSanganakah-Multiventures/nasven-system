@@ -49,25 +49,9 @@ export class CoworkConversationsController {
       const uid = userId(c);
       const conversation = await svc.getConversation(uid, param(c, 'id'));
       const rawMessages = await fetchThreadMessages(conversation).catch(() => [] as unknown[]);
-      const messages = (Array.isArray(rawMessages) ? rawMessages : [])
-        .filter((m) => m && typeof m === 'object')
-        .map((m) => {
-          const msg = m as { type?: string; role?: string; content?: unknown };
-          const role = msg.type === 'ai' || msg.role === 'assistant' ? 'assistant' : 'user';
-          let text = '';
-          if (typeof msg.content === 'string') text = msg.content;
-          else if (Array.isArray(msg.content)) {
-            text = msg.content
-              .map((b) =>
-                b && typeof b === 'object' && 'text' in (b as Record<string, unknown>)
-                  ? String((b as Record<string, unknown>).text ?? '')
-                  : ''
-              )
-              .join('');
-          }
-          return { role, text };
-        })
-        .filter((m) => m.text.trim());
+      // System context snapshots and tool messages are internal prompt
+      // plumbing — never surface them as chat bubbles (see service helper).
+      const messages = svc.threadMessagesForClient(rawMessages);
       return ok(c, { conversation, messages });
     } catch (e) {
       return fail(c, e);
