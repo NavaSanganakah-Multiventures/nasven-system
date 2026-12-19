@@ -15,6 +15,7 @@ import {
   setThreadId,
   setThreadIdIfUnset,
 } from './cowork.service';
+import { stripDuplicateUserTurn } from './cowork-thread';
 import { withConversationContext } from './cowork-chat-context';
 import { extractUsageFromMessages, recordUsage } from './cowork-usage.service';
 import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
@@ -171,7 +172,8 @@ export async function sendConversationMessage(
 ): Promise<string> {
   const startedAt = Date.now();
   try {
-  const payloadMessages = await withConversationContext(conversation, content, mentions);
+  let payloadMessages = await withConversationContext(conversation, content, mentions);
+  payloadMessages = await stripDuplicateUserTurn(conversation, payloadMessages);
   const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id, aiProviderOverride));
   let threadId = conversation.langgraph_thread_id;
   for (let attempt = 0; attempt < 2; attempt++) {

@@ -11,8 +11,12 @@ import { app } from '../services/core-api/src/index';
 import {
   extractReplyText,
   graphForSkills,
-  threadMessagesForClient,
 } from '../services/core-api/src/modules/cowork/cowork.service';
+import {
+  lastConversationalIsHumanText,
+  messageContentText,
+  threadMessagesForClient,
+} from '../services/core-api/src/modules/cowork/cowork-thread';
 import {
   approvalDecideOutcome,
   validateApprovalPayload,
@@ -140,6 +144,11 @@ assert(
   threadMessagesForClient([{ role: 'system', content: 'x' }, { role: 'assistant', content: [{ type: 'text', text: 'hi' }] }]).length === 1,
   'threadMessagesForClient handles role-form messages'
 );
+assert(messageContentText([{ type: 'text', text: 'a' }, { type: 'image' }, { type: 'text', text: 'b' }]) === 'ab', 'messageContentText joins text blocks');
+assert(lastConversationalIsHumanText([{ type: 'human', content: 'hi' }, { type: 'system', content: 'ctx' }], 'hi') === true, 'dedupe: trailing human (system ignored) matches');
+assert(lastConversationalIsHumanText([{ type: 'human', content: 'hi' }, { type: 'ai', content: 'yo' }], 'hi') === false, 'dedupe: ai turn after human means no duplicate');
+assert(lastConversationalIsHumanText([{ type: 'human', content: 'bye' }], 'hi') === false, 'dedupe: different text no match');
+assert(lastConversationalIsHumanText([], 'hi') === false && lastConversationalIsHumanText(null, 'hi') === false, 'dedupe: empty/non-array -> false');
 
 // 4. Content validation
 assert(validateContent('  hello  ').firstText === 'hello', 'validateContent trims text');
