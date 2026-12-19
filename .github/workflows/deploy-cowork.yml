@@ -61,7 +61,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           COWORK_LANGGRAPH_SECRET: ${{ secrets.COWORK_LANGGRAPH_SECRET }}
           GOOGLE_MODEL: ${{ vars.GOOGLE_MODEL || 'gemini-3.5-flash-lite' }}
-          VISHTUTI_BASE_URL: ${{ secrets.ORACLE_HOST && format('http://{0}:4090/v1', secrets.ORACLE_HOST) || '' }}
+          VISHTUTI_BASE_URL: ${{ secrets.ORACLE_HOST && format('http://{0}:2025/v1', secrets.ORACLE_HOST) || '' }}
           VISHTUTI_TOKEN: ${{ secrets.VISHTUTI_TOKEN }}
         run: |
           set -euo pipefail

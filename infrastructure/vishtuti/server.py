@@ -16,7 +16,7 @@ with VISHTUTI_TOKEN as the bearer key.
 
 Env:
   VISHTUTI_MODEL_DIR   directory with config.json + model.safetensors
-  VISHTUTI_PORT        default 4090
+  VISHTUTI_PORT        default 2025
   VISHTUTI_TOKEN       optional bearer token (Cowork sends it as api key)
   VISHTUTI_MAX_TOKENS  generation cap, default 256
 """
@@ -32,7 +32,7 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 MODEL_DIR = os.environ.get("VISHTUTI_MODEL_DIR", "/opt/vishtuti/model")
-PORT = int(os.environ.get("VISHTUTI_PORT", "4090"))
+PORT = int(os.environ.get("VISHTUTI_PORT", "2025"))
 TOKEN = os.environ.get("VISHTUTI_TOKEN", "")
 MAX_NEW = int(os.environ.get("VISHTUTI_MAX_TOKENS", "256"))
 MODEL_ID = "vishtuti-v1.2-vach"
