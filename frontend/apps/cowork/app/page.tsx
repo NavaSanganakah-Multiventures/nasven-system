@@ -191,7 +191,7 @@ async function streamSend(
 ): Promise<string> {
   const token = getAccessToken();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 180000);
+  const timer = setTimeout(() => controller.abort(), 300000);
   try {
     const res = await fetch(`${getCoreApiBaseUrl()}/cowork/conversations/${convId}/messages/stream`, {
       method: 'POST',
@@ -552,11 +552,18 @@ export default function CoworkPage() {
     });
   }
 
+  function pickMention(source: 'home' | 'chat', m: ChatMentionUi) {
+    addMention(m);
+    const strip = (t: string) => t.replace(/(^|\s)@[\w-]*$/, '$1');
+    if (source === 'home') setHomeText((t) => strip(t));
+    else setChatText((t) => strip(t));
+  }
+
   function removeMention(index: number) {
     setChatMentions((prev) => prev.filter((_, i) => i !== index));
   }
 
-  function confirmMcpMention() {
+  function confirmMcpMention(source: 'home' | 'chat') {
     if (!mcpPick) return;
     if (!mcpToolName.trim()) {
       showError(new Error('MCP tool का नाम लिखना है'));
@@ -576,7 +583,7 @@ export default function CoworkPage() {
         return;
       }
     }
-    addMention({ type: 'mcp', id: mcpPick.id, toolName: mcpToolName.trim(), args, label: `${mcpPick.label}/${mcpToolName.trim()}` });
+    pickMention(source, { type: 'mcp', id: mcpPick.id, toolName: mcpToolName.trim(), args, label: `${mcpPick.label}/${mcpToolName.trim()}` });
     setMcpPick(null);
     setMcpToolName('');
     setMcpArgsText('');
@@ -612,7 +619,7 @@ export default function CoworkPage() {
         <div className="cw-mentiongroup">ज्ञान आधार</div>
         {kbs.length ? (
           kbs.map((kb) => (
-            <button key={kb.id} type="button" className="cw-mentionitem" onClick={() => addMention({ type: 'kb', id: kb.id, label: kb.name })}>
+            <button key={kb.id} type="button" className="cw-mentionitem" onClick={() => pickMention(source, { type: 'kb', id: kb.id, label: kb.name })}>
               {kb.name}
             </button>
           ))
@@ -622,7 +629,7 @@ export default function CoworkPage() {
         <div className="cw-mentiongroup">Connectors (जुड़े हुए)</div>
         {connected.length ? (
           connected.map((c) => (
-            <button key={c.id} type="button" className="cw-mentionitem" onClick={() => addMention({ type: 'connector', provider: c.id, label: c.name })}>
+            <button key={c.id} type="button" className="cw-mentionitem" onClick={() => pickMention(source, { type: 'connector', provider: c.id, label: c.name })}>
               {c.name} — live
             </button>
           ))
@@ -650,7 +657,7 @@ export default function CoworkPage() {
               <textarea className="cw-input" rows={2} placeholder={'{"id":"123"}'} value={mcpArgsText} onChange={(e) => setMcpArgsText(e.target.value)} />
             </label>
             <div className="cw-formactions">
-              <button type="button" className="cw-accent" disabled={sending} onClick={() => confirmMcpMention()}>
+              <button type="button" className="cw-accent" disabled={sending} onClick={() => confirmMcpMention(source)}>
                 MCP जोड़ें
               </button>
               <button type="button" className="cw-ghost" onClick={() => setMcpPick(null)}>
@@ -735,7 +742,7 @@ export default function CoworkPage() {
           const res = await coworkCall<{ reply: string }>(
             `/conversations/${conv.id}/messages`,
             { method: 'POST', body: JSON.stringify({ content, ...(selectedAiProvider ? { aiProvider: selectedAiProvider } : {}), ...(mentionsPayload ? { mentions: mentionsPayload } : {}) }) },
-            180000
+            300000
           );
           reply = res.reply;
         }
@@ -743,7 +750,7 @@ export default function CoworkPage() {
       } catch (e) {
         if (!streamedText.trim()) {
           setAssistantText(
-            `सहायक से संपर्क नहीं हो पाया। ${e instanceof Error ? e.message : ''} विन्यास में सेवा-स्थिति देखिए।`
+            `सहायक से संपर्क नहीं हो पाया। ${e instanceof Error ? e.message : ''} विन्यास में सेवा-स्थिति देखिए। यदि बार-बार आए तो नया वार्तालाप खोलकर भेजिए।`
           );
         }
       }
@@ -754,7 +761,7 @@ export default function CoworkPage() {
         ...prev,
         {
           role: 'assistant',
-          text: `सहायक से संपर्क नहीं हो पाया। ${e instanceof Error ? e.message : ''} विन्यास में सेवा-स्थिति देखिए।`,
+          text: `सहायक से संपर्क नहीं हो पाया। ${e instanceof Error ? e.message : ''} विन्यास में सेवा-स्थिति देखिए। यदि बार-बार आए तो नया वार्तालाप खोलकर भेजिए।`,
         },
       ]);
     } finally {
@@ -1462,7 +1469,7 @@ export default function CoworkPage() {
                 aria-label="कार्य का निर्देश"
                 placeholder="कौन सा कार्य करवाना है? लिखिए या छवि लगाइए…"
                 value={homeText}
-                onChange={(e) => { setHomeText(e.target.value); if (e.target.value.endsWith('@')) setMentionOpenFor('home'); }}
+                onChange={(e) => { setHomeText(e.target.value); if (/(^|\s)@[\w-]*$/.test(e.target.value)) setMentionOpenFor('home'); else setMentionOpenFor((cur) => (cur === 'home' ? null : cur)); }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
@@ -1672,7 +1679,7 @@ export default function CoworkPage() {
                 aria-label="सहायक को संदेश"
                 placeholder="सहायक को लिखिए… (Enter = भेजिए)"
                 value={chatText}
-                onChange={(e) => { setChatText(e.target.value); if (e.target.value.endsWith('@')) setMentionOpenFor('chat'); }}
+                onChange={(e) => { setChatText(e.target.value); if (/(^|\s)@[\w-]*$/.test(e.target.value)) setMentionOpenFor('chat'); else setMentionOpenFor((cur) => (cur === 'chat' ? null : cur)); }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
@@ -1958,9 +1965,9 @@ export default function CoworkPage() {
             </div>
             <div className="cw-card cw-mb-16">
               <div className="cw-between-center">
-                <span className="cw-badge cw-badge-m cw-connectorbadge">ज़ो</span>
+                <span className="cw-badge cw-badge-m cw-connectorbadge">zoho books</span>
                 <span className="cw-chip">
-                  {zohoConn?.connected ? 'जुड़ा हुआ' : zohoConn?.configured ? 'कनेक्ट उपलब्ध' : 'सेट नहीं'}
+                  {zohoConn?.connected ? 'जुड़ा हुआ' : zohoConn?.configured ? 'तैयार' : 'सेट नहीं'}
                 </span>
               </div>
               <div className="cw-cardtitle">ज़ोहो बुक्स</div>

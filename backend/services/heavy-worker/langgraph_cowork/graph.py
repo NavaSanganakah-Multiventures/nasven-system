@@ -306,11 +306,12 @@ class DynamicProviderMiddleware(AgentMiddleware):
     """Swap the model per model call using the run's provider credentials."""
 
     def _prepare(self, request):
+        messages = [_normalize_message(m) for m in request.messages]
+        messages = _trim_messages_for_model(messages)
         cfg = _provider_config()
         if not cfg:
-            return request
+            return request.override(messages=messages)
         model = build_provider_model(cfg)
-        messages = [_normalize_message(m) for m in request.messages]
         return request.override(model=model, messages=messages)
 
     def wrap_model_call(self, request, handler):
@@ -335,11 +336,119 @@ def _content_text(content) -> str:
     return str(content or "")
 
 
+_MODEL_CONTEXT_MAX_CHARS = 120000
+_MODEL_RECENT_MESSAGES = 24
+
+
+def _message_char_len(message) -> int:
+    content = getattr(message, "content", "")
+    if isinstance(content, str):
+        return len(content)
+    if isinstance(content, list):
+        total = 0
+        for block in content:
+            if isinstance(block, str):
+                total += len(block)
+            elif isinstance(block, dict):
+                text = block.get("text")
+                if isinstance(text, str):
+                    total += len(text)
+                # Images count at a fixed token-equivalent cost, never by
+                # base64 length: a real photo must not blow the budget and
+                # get silently dropped from the prompt.
+                if (
+                    block.get("type") in ("image", "image_url")
+                    or "image_url" in block
+                    or "mimeType" in block
+                    or "mime_type" in block
+                ):
+                    total += 2000
+                elif isinstance(block.get("data"), str):
+                    total += 2000
+        return total
+    return len(str(content or ""))
+
+
+def _is_agent_system(message) -> bool:
+    return getattr(message, "type", None) == "system" and (
+        "NASVEN Cowork workspace ke sahayak ho"
+        in _content_text(getattr(message, "content", ""))
+    )
+
+
+def _trim_messages_for_model(messages) -> list:
+    """Bound the model prompt: core-api context snapshots are appended as a
+    fresh system message every turn, so checkpoint history otherwise grows
+    without limit and long threads time out at the provider (HTTP 502).
+    Keep the agent system prompt + only the latest context system message,
+    plus the most recent conversation messages within budget."""
+    try:
+        msgs = list(messages or [])
+        if not msgs:
+            return msgs
+        keep: set[int] = set()
+        context_systems: list[int] = []
+        for idx, message in enumerate(msgs):
+            if getattr(message, "type", None) != "system":
+                continue
+            if _is_agent_system(message):
+                keep.add(idx)
+            else:
+                context_systems.append(idx)
+        if context_systems:
+            keep.add(context_systems[-1])
+            # A short first system message is an agent prompt, not a context
+            # snapshot (those are long): preserve it even if reworded later.
+            first_system = context_systems[0]
+            if _message_char_len(msgs[first_system]) <= 4000:
+                keep.add(first_system)
+        last_non_system = max(
+            (idx for idx, m in enumerate(msgs) if getattr(m, "type", None) != "system"),
+            default=-1,
+        )
+        total = sum(_message_char_len(msgs[idx]) for idx in sorted(keep))
+        recent = 0
+        for idx in range(len(msgs) - 1, -1, -1):
+            if getattr(msgs[idx], "type", None) == "system":
+                continue
+            if recent >= _MODEL_RECENT_MESSAGES:
+                break
+            size = _message_char_len(msgs[idx])
+            # The latest user/tool message is always kept, whatever its size.
+            if idx != last_non_system and total + size > _MODEL_CONTEXT_MAX_CHARS and (keep or recent > 0):
+                break
+            keep.add(idx)
+            total += size
+            recent += 1
+        ordered = [message for idx, message in enumerate(msgs) if idx in keep]
+        # Drop orphan tool results at the trim boundary (their AI tool-call
+        # message was cut): providers reject unpaired tool messages.
+        result: list = []
+        prev_non_system = None
+        for message in ordered:
+            mtype = getattr(message, "type", None)
+            if mtype == "system":
+                result.append(message)
+                continue
+            if mtype == "tool" and (
+                prev_non_system is None
+                or getattr(prev_non_system, "type", None) not in ("ai", "tool")
+            ):
+                continue
+            result.append(message)
+            prev_non_system = message
+        return result
+    except Exception:
+        return list(messages or [])
+
+
 def _chat_reply(state: MessagesState) -> dict:
     cfg = _provider_config()
     if cfg:
         model = build_provider_model(cfg)
-        msgs = [_normalize_message(m) for m in state.get("messages", [])]
+        msgs = _trim_messages_for_model(
+            [_normalize_message(m) for m in state.get("messages", [])]
+        )
         try:
             reply = model.invoke(msgs)
         except Exception as exc:
@@ -351,7 +460,15 @@ def _chat_reply(state: MessagesState) -> dict:
         return {"messages": [AIMessage(content=text)]}
     if os.environ.get("GOOGLE_API_KEY"):
         try:
-            return {"messages": [AIMessage(content=_gemini_text(state.get("messages", [])))]}
+            return {
+                "messages": [
+                    AIMessage(
+                        content=_gemini_text(
+                            _trim_messages_for_model(state.get("messages", []))
+                        )
+                    )
+                ]
+            }
         except Exception as exc:  # keep UI alive if provider fails
             print("GEMINI_CALL_FAILED", type(exc).__name__)
             if security.is_production():

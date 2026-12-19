@@ -53,7 +53,7 @@ export function langgraphHeaders(extra: Record<string, string> = {}): Record<str
 export async function lgFetch(
   path: string,
   init: RequestInit = {},
-  timeoutMs = 120000
+  timeoutMs = 240000
 ): Promise<Response> {
   const base = requireLanggraphBase();
   const controller = new AbortController();

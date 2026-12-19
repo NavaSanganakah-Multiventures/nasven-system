@@ -35,6 +35,10 @@ import {
   hasZohoOrgContext,
   looksLikeZohoBooksQuestion,
 } from '../services/core-api/src/modules/cowork/cowork-zoho-reads';
+import {
+  detectPlainTextMentions,
+  withPlainTextMentions,
+} from '../services/core-api/src/modules/cowork/cowork-plain-mentions';
 import { extractUsageFromMessages } from '../services/core-api/src/modules/cowork/cowork-usage.service';
 import { integrations } from '../services/core-api/src/core/config/env.integrations';
 import {
@@ -429,6 +433,16 @@ assert(mentionThrew, 'mcp mention with array args rejected');
 const mentionCtx = formatMentionContext('GitHub (live)', [{ title: 'repo/README', body: 'hello-live', sourceRef: 'github:owner/repo' }]);
 assert(mentionCtx.includes('[GitHub (live)]') && mentionCtx.includes('repo/README') && mentionCtx.includes('hello-live'), 'mention context formats label title body');
 assert(formatMentionContext('X', []) === '', 'mention context empty for no docs');
+const plainGh = detectPlainTextMentions('@github me nasven-system repo dekho');
+assert(plainGh.length === 1 && plainGh[0].provider === 'github', 'plain-text @github detected');
+const plainZoho = detectPlainTextMentions('@Zoho Books ke invoices batao');
+assert(plainZoho.length === 1 && plainZoho[0].provider === 'zoho_books', 'plain-text @zoho books detected');
+assert(detectPlainTextMentions('mail user@gmail.com par bhejo').length === 0, 'email-like @gmail token not a mention');
+const mergedMentions = withPlainTextMentions([{ type: 'connector', provider: 'github', organizationId: '60093469161' }], '@github aur @slack dekho');
+assert(
+  mergedMentions.length === 2 && mergedMentions[0].organizationId === '60093469161' && mergedMentions[1].provider === 'slack',
+  'structured mention wins, plain-text fills gaps without duplicates'
+);
 
 // 7e. Zoho Mail/Projects provider config (env-gated, pure URL building)
 process.env.ZOHO_MAIL_CLIENT_ID = 'test-zoho-mail-id';

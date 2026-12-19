@@ -155,5 +155,49 @@ ok &= check(
     False,
 )
 
+# --- prompt trim (_trim_messages_for_model): bounded history, images kept ---
+try:
+    import graph as cowork_graph  # noqa: E402
+except Exception:
+    cowork_graph = None
+
+if cowork_graph is None:
+    print("SKIP trim tests (graph deps unavailable in this env)")
+else:
+
+    class _FakeMsg:
+        def __init__(self, type_, content):
+            self.type = type_
+            self.content = content
+
+    _trim = cowork_graph._trim_messages_for_model
+    _agent_sys = _FakeMsg("system", "You are the NASVEN Cowork workspace ke sahayak ho. short prompt")
+    _ctx_old = _FakeMsg("system", "old context " + "o" * 5000)
+    _ctx_new = _FakeMsg("system", "new context")
+    _human1 = _FakeMsg("human", "first question")
+    _ai1 = _FakeMsg("ai", "assistant reply")
+    _img = _FakeMsg(
+        "human",
+        [{"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + "A" * 500000}}],
+    )
+    _kept = _trim([_agent_sys, _ctx_old, _human1, _ai1, _ctx_new, _img])
+    ok &= check("trim keeps agent system", _agent_sys in _kept, True)
+    ok &= check("trim drops stale context system", _ctx_old in _kept, False)
+    ok &= check("trim keeps latest context system", _ctx_new in _kept, True)
+    ok &= check("trim keeps oversized latest image message", _img in _kept, True)
+    _seq = [_agent_sys]
+    for _i in range(30):
+        _seq.append(_FakeMsg("human", f"q{_i}"))
+        _seq.append(_FakeMsg("ai", "call"))
+        _seq.append(_FakeMsg("tool", "result"))
+    _kept2 = _trim(_seq)
+    _non_system = [m for m in _kept2 if m.type != "system"]
+    ok &= check(
+        "trim drops orphan leading tool result",
+        bool(_non_system) and _non_system[0].type != "tool",
+        True,
+    )
+    ok &= check("trim empty input", _trim([]), [])
+
 print("\nRESULT:", "ALL PASS" if ok else "FAILURES PRESENT")
 sys.exit(0 if ok else 1)
