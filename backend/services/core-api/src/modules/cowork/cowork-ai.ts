@@ -11,6 +11,7 @@
 import { db } from '../../core/db/pool';
 import { logger } from '../../core/observability/logger';
 import { CryptoEngine } from '../../core/security/crypto';
+import { integrations } from '../../core/config/env.integrations';
 
 export const AI_PROVIDERS = [
   'sarvam',
@@ -126,7 +127,7 @@ export async function resolveUserAiProvider(
 ): Promise<AiProviderConfig | null> {
   const localDefault: AiProviderConfig = {
     provider: 'local_ai',
-    apiKey: 'local',
+    apiKey: integrations.localAiToken() || 'local',
     model: AI_PROVIDER_DEFAULTS.local_ai,
   };
   try {
@@ -138,7 +139,12 @@ export async function resolveUserAiProvider(
     );
     const row = selectProviderRow(result.rows, providerOverride);
     if (!row) return localDefault;
-    const apiKey = row.provider === 'local_ai' ? 'local' : CryptoEngine.decryptAiKey(row.api_key_encrypted);
+    const apiKey =
+      row.provider === 'local_ai'
+        ? // The Vishtuti server checks VISHTUTI_TOKEN (deployed env), not a
+          // per-user key; a DB 'local' placeholder must never be sent.
+          (integrations.localAiToken() || 'local')
+        : CryptoEngine.decryptAiKey(row.api_key_encrypted);
     if (!apiKey) return localDefault;
     return {
       provider: row.provider,
