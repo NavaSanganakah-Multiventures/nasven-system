@@ -1082,6 +1082,19 @@
   gap: 12px;
   flex-wrap: wrap;
 }
+.cw-ghfeatured {
+  grid-column: 1 / -1;
+}
+.cw-ghactions {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.cw-ghlist {
+  margin-top: 10px;
+  max-height: 300px;
+  overflow-y: auto;
+}
 .cw-rowactions {
   display: inline-flex;
   gap: 8px;

@@ -79,7 +79,7 @@ export class CoworkConnectorsController {
       c.html(
         `<!DOCTYPE html><html lang="hi"><head><meta charset="utf-8"><title>${title}</title></head>` +
           `<body style="font-family:sans-serif;padding:40px;text-align:center;background:#f7f6f3;color:#211d18">${body}</body></html>`,
-        status as 200 | 400 | 502
+        status as 200 | 400 | 503
       );
     try {
       const state = c.req.query('state');
@@ -122,7 +122,7 @@ export class CoworkConnectorsController {
       return page(
         'त्रुटि',
         `<p>${escapeHtml(raw)}</p><p>कृपया कोवर्क से फिर प्रयास करें।</p>`,
-        502
+        503
       );
     }
   }
