@@ -1,13 +1,21 @@
 name: Deploy Vishtuti (local AI) to Oracle VPS
 
-# Installs/updates the self-hosted Vishtuti model server (OpenAI-compatible
-# /v1 on :8090, CPU-only) on the Oracle VPS where the Cowork LangGraph
-# service already runs (deploy-cowork.yml), so core-api can reach it at
-# http://ORACLE_HOST:8090 alongside :2024.
+# Versioned, idempotent install of the self-hosted Vishtuti model server
+# (OpenAI-compatible /v1 on :8090, CPU-only) on the Oracle VPS where the
+# Cowork LangGraph service already runs (deploy-cowork.yml).
 #
-# Manual run only. The 262 MB model zip is uploaded to the Oracle host once
-# (e.g. /home/ubuntu/models/vishtuti-v1.2-vach_vishtuti-v1.2-vach-hd.zip);
-# this workflow unpacks it, installs the service, and gates on /health.
+# INTELLIGENT / PRODUCTION-SAFE behaviour:
+#   * Model versions are immutable directories: /opt/vishtuti/models/<ver>/
+#     where <ver> comes from the zip FILE NAME (e.g. …v1.2-vach-hd.zip →
+#     v1.2-vach-hd). A changed file name = a new version to deploy.
+#   * Same version already present  -> SKIP (never overwrite/replace it).
+#   * New version                   -> unpack to a temp dir, swap the
+#     `current` symlink, health-check the new model, and ROLL BACK to the
+#     previous version if it fails. The service is only restarted after a
+#     successful unpack, and a failed health check restores the old link.
+#
+# Manual run only (workflow_dispatch). The model zip lives on the Oracle
+# host (upload once with scp); this workflow never fetches the model.
 #
 # Secrets (Rule 24 registry): ORACLE_HOST, ORACLE_USERNAME, ORACLE_SSH_KEY,
 # ORACLE_PORT, VISHTUTI_TOKEN. VPS_HOST is only used for the ufw rule
@@ -18,12 +26,12 @@ on:
   workflow_dispatch:
     inputs:
       model_zip:
-        description: 'Oracle VPS पर मॉडल zip का पथ'
+        description: 'Oracle VPS पर मॉडल zip का पथ (file name = version)'
         required: true
         default: '/home/ubuntu/models/vishtuti-v1.2-vach_vishtuti-v1.2-vach-hd.zip'
         type: string
-      restart_only:
-        description: 'केवल सेवा restart करें (मॉडल पहले से unpacked है)'
+      force_redeploy:
+        description: 'वही version होने पर भी फिर से deploy करें'
         required: false
         default: false
         type: boolean
@@ -37,7 +45,7 @@ concurrency:
 
 jobs:
   deploy-vishtuti:
-    name: Install & restart Vishtuti on Oracle VPS
+    name: Versioned install & health-check Vishtuti on Oracle VPS
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -54,7 +62,7 @@ jobs:
           if [ -z "$ORACLE_HOST" ]; then echo "::error::ORACLE_HOST is not set."; exit 1; fi
           if [ -z "$ORACLE_KEY" ]; then echo "::error::ORACLE_SSH_KEY is not set."; exit 1; fi
 
-      - name: SSH → install model server on Oracle
+      - name: SSH → versioned install on Oracle
         env:
           ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
           ORACLE_USER: ${{ secrets.ORACLE_USERNAME || 'ubuntu' }}
@@ -63,7 +71,7 @@ jobs:
           APP_DIR: ${{ vars.ORACLE_APP_DIR || '/home/ubuntu/nasven-system' }}
           AWS_HOST: ${{ secrets.VPS_HOST }}
           MODEL_ZIP: ${{ inputs.model_zip }}
-          RESTART_ONLY: ${{ inputs.restart_only }}
+          FORCE: ${{ inputs.force_redeploy }}
           VISHTUTI_TOKEN: ${{ secrets.VISHTUTI_TOKEN }}
         run: |
           set -euo pipefail
@@ -72,28 +80,58 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -p "$ORACLE_PORT" -H "$ORACLE_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
           ssh -p "$ORACLE_PORT" -i ~/.ssh/id_rsa "$ORACLE_USER@$ORACLE_HOST" \
-            "APP_DIR='$APP_DIR' AWS_HOST='$AWS_HOST' MODEL_ZIP='$MODEL_ZIP' RESTART_ONLY='$RESTART_ONLY' VISHTUTI_TOKEN='$VISHTUTI_TOKEN' bash -s" << 'EOF'
+            "APP_DIR='$APP_DIR' AWS_HOST='$AWS_HOST' MODEL_ZIP='$MODEL_ZIP' FORCE='$FORCE' VISHTUTI_TOKEN='$VISHTUTI_TOKEN' bash -s" << 'EOF'
             set -e
             APP_DIR="${APP_DIR:-/home/ubuntu/nasven-system}"
             MODEL_ZIP="${MODEL_ZIP:-/home/ubuntu/models/vishtuti-v1.2-vach_vishtuti-v1.2-vach-hd.zip}"
-            sudo mkdir -p /opt/vishtuti
-            if [ "${RESTART_ONLY:-false}" != "true" ]; then
-              if [ ! -f "$MODEL_ZIP" ]; then
-                echo "::error::model zip not found on Oracle host: $MODEL_ZIP (upload it once with scp)"
-                exit 1
-              fi
-              echo "== Unpacking model"
-              sudo rm -rf /opt/vishtuti/model-tmp
-              sudo mkdir -p /opt/vishtuti/model-tmp
-              (command -v unzip >/dev/null && sudo unzip -oq "$MODEL_ZIP" -d /opt/vishtuti/model-tmp) || \
-                sudo python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$MODEL_ZIP" /opt/vishtuti/model-tmp
-              MODEL_INNER="$(find /opt/vishtuti/model-tmp -name config.json -path '*final-model*' | head -1)"
-              if [ -z "$MODEL_INNER" ]; then echo "::error::config.json not found inside the zip"; exit 1; fi
-              sudo rm -rf /opt/vishtuti/model
-              sudo mv "$(dirname "$MODEL_INNER")" /opt/vishtuti/model
-              sudo rm -rf /opt/vishtuti/model-tmp
-              echo "== Model installed at /opt/vishtuti/model"
+            MODELS_DIR=/opt/vishtuti/models
+            CURRENT="$MODELS_DIR/current"
+
+            # ---- version from file name (immutable identity) ----
+            ZIP_BASE="$(basename "$MODEL_ZIP" .zip)"
+            VERSION="$(printf '%s' "$ZIP_BASE" | sed -E 's/^vishtuti-[^_]+_//; s/^vishtuti-//' | tr -c 'A-Za-z0-9._-' '-' | sed 's/-\+$//')"
+            if [ -z "$VERSION" ]; then
+              echo "::error::Could not derive a version from the zip file name: $ZIP_BASE"
+              exit 1
             fi
+            echo "== Model version: $VERSION"
+
+            sudo mkdir -p "$MODELS_DIR"
+            if [ -d "$MODELS_DIR/$VERSION" ] && [ "${FORCE:-false}" != "true" ]; then
+              echo "== Version $VERSION already installed at $MODELS_DIR/$VERSION — SKIPPING (existing model is never replaced)."
+              echo "   (Use force_redeploy=true only if you really want to re-deploy the same version.)"
+              exit 0
+            fi
+            if [ ! -f "$MODEL_ZIP" ]; then
+              echo "::error::model zip not found on Oracle host: $MODEL_ZIP (upload it once with scp)"
+              exit 1
+            fi
+
+            # ---- unpack to staging, validate layout ----
+            STAGE="$MODELS_DIR/.stage-$VERSION-$$"
+            sudo rm -rf "$STAGE"; sudo mkdir -p "$STAGE"
+            echo "== Unpacking $MODEL_ZIP"
+            (command -v unzip >/dev/null && sudo unzip -oq "$MODEL_ZIP" -d "$STAGE") || \
+              sudo python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$MODEL_ZIP" "$STAGE"
+            MODEL_INNER="$(find "$STAGE" -name config.json -path '*final-model*' | head -1)"
+            if [ -z "$MODEL_INNER" ]; then echo "::error::config.json not found inside the zip"; sudo rm -rf "$STAGE"; exit 1; fi
+            SAFETENSORS="$(find "$(dirname "$MODEL_INNER")" -name '*.safetensors' | head -1)"
+            if [ -z "$SAFETENSORS" ]; then echo "::error::no *.safetensors found inside the zip"; sudo rm -rf "$STAGE"; exit 1; fi
+            echo "== Validated model layout (config.json + $(basename "$SAFETENSORS"))"
+
+            # ---- remember the previous version for rollback ----
+            PREV=""
+            if [ -L "$CURRENT" ]; then PREV="$(basename "$(readlink "$CURRENT")")"; fi
+            echo "== Previous version: ${PREV:-none}"
+
+            # ---- swap in the new version (immutable dir) ----
+            if [ -d "$MODELS_DIR/$VERSION" ]; then sudo rm -rf "$MODELS_DIR/$VERSION"; fi
+            sudo mv "$(dirname "$MODEL_INNER")" "$MODELS_DIR/$VERSION"
+            sudo rm -rf "$STAGE"
+            sudo ln -sfn "$MODELS_DIR/$VERSION" "$CURRENT"
+            echo "== current -> $VERSION"
+
+            # ---- service files + deps ----
             if [ -d "$APP_DIR/infrastructure/vishtuti" ]; then
               sudo cp "$APP_DIR/infrastructure/vishtuti/server.py" /opt/vishtuti/server.py
               sudo cp "$APP_DIR/infrastructure/vishtuti/requirements.txt" /opt/vishtuti/requirements.txt
@@ -116,7 +154,8 @@ jobs:
               sudo touch /etc/vishtuti.env
             fi
             sudo chown -R "$USER:$USER" /opt/vishtuti
-            echo "== ufw: allow 8090 only from the AWS core-api VPS"
+
+            # ---- ufw: 8090 from the AWS core-api VPS only ----
             if command -v ufw >/dev/null 2>&1 && sudo ufw status | grep -q "Status: active"; then
               if [ -n "${AWS_HOST:-}" ]; then
                 sudo ufw allow from "$AWS_HOST" to any port 8090 proto tcp || true
@@ -125,18 +164,34 @@ jobs:
             else
               echo "ufw not active — Oracle Security List must still restrict 8090 to the AWS VPS IP."
             fi
+
+            # ---- restart + health check, rollback on failure ----
+            rollback() {
+              if [ -n "$PREV" ] && [ -d "$MODELS_DIR/$PREV" ]; then
+                echo "== ROLLING BACK to $PREV"
+                sudo ln -sfn "$MODELS_DIR/$PREV" "$CURRENT"
+                sudo systemctl restart vishtuti || true
+              else
+                echo "== No previous version to roll back to; stopping the service."
+                sudo systemctl stop vishtuti || true
+              fi
+            }
             sudo systemctl daemon-reload
             sudo systemctl enable vishtuti >/dev/null 2>&1 || true
             sudo systemctl restart vishtuti
-            echo "== Waiting for /health"
+            echo "== Waiting for /health on $VERSION"
+            ok=0
             for i in $(seq 1 60); do
-              if curl -sf --max-time 5 "http://127.0.0.1:8090/health" >/dev/null; then
-                echo "Vishtuti healthy: $(curl -s http://127.0.0.1:8090/health)"
-                exit 0
-              fi
+              if curl -sf --max-time 5 "http://127.0.0.1:8090/health" >/dev/null; then ok=1; break; fi
               sleep 2
             done
-            echo "::error::Vishtuti did not become healthy in 120s"
-            sudo journalctl -u vishtuti -n 40 --no-pager || true
-            exit 1
+            if [ "$ok" -ne 1 ]; then
+              echo "::error::Vishtuti $VERSION did not become healthy in 120s"
+              sudo journalctl -u vishtuti -n 40 --no-pager || true
+              rollback
+              exit 1
+            fi
+            echo "== Vishtuti $VERSION healthy: $(curl -s http://127.0.0.1:8090/health)"
+            echo "== Installed versions:"
+            ls -1 "$MODELS_DIR" | grep -v '^\.' || true
           EOF
