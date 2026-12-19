@@ -2,20 +2,26 @@
 """
 Vishtuti model server (OpenAI-compatible /v1) for NASVEN Cowork.
 
-Serves the self-trained Vishtuti LlamaForCausalLM (~262 MB safetensors,
-bf16, 12 layers, hidden 768) on CPU: no GPU needed, low RAM.
+Serves every installed Vishtuti checkpoint (self-trained LlamaForCausalLM,
+~125-131M params, bf16) from one CPU-only process. Model directory layout
+(written by deploy-vishtuti.yml, versioned and never overwritten):
+
+  /opt/vishtuti/models/<version>/          immutable checkpoint dirs
+  /opt/vishtuti/models/current            -> the newest deployed version
+
+The model id in a request (`model`) is matched against the directory name
+(e.g. "v1.2-master") or a prefix ("master", "vach"); the newest match wins.
+No match -> the current version. Requests load a model lazily and keep a
+bounded cache, so both speech-oriented and text-oriented checkpoints can
+run side by side.
 
 Endpoints:
   GET  /health
   GET  /v1/models
   POST /v1/chat/completions   (stream=true supported, SSE)
 
-Deploy: installs from the model zip via GitHub Actions
-(.github/workflows/deploy-vishtuti.yml); the service runs behind Caddy
-with VISHTUTI_TOKEN as the bearer key.
-
 Env:
-  VISHTUTI_MODEL_DIR   directory with config.json + model.safetensors
+  VISHTUTI_MODELS_DIR  default /opt/vishtuti/models (or VISHTUTI_MODEL_DIR)
   VISHTUTI_PORT        default 2025
   VISHTUTI_TOKEN       optional bearer token (Cowork sends it as api key)
   VISHTUTI_MAX_TOKENS  generation cap, default 256
@@ -31,53 +37,110 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-MODEL_DIR = os.environ.get("VISHTUTI_MODEL_DIR", "/opt/vishtuti/model")
+MODELS_DIR = os.environ.get("VISHTUTI_MODELS_DIR") or os.environ.get(
+    "VISHTUTI_MODEL_DIR", "/opt/vishtuti/models"
+)
 PORT = int(os.environ.get("VISHTUTI_PORT", "2025"))
 TOKEN = os.environ.get("VISHTUTI_TOKEN", "")
 MAX_NEW = int(os.environ.get("VISHTUTI_MAX_TOKENS", "256"))
-MODEL_ID = "vishtuti-v1.2-vach"
+MAX_LOADED = 3
 
-print(f"[vishtuti] loading {MODEL_DIR} on CPU…", flush=True)
-_t0 = time.time()
-_tokenizer = AutoTokenizer.from_pretrained(MODEL_DIR)
-_model = AutoModelForCausalLM.from_pretrained(
-    MODEL_DIR, torch_dtype=torch.float32, low_cpu_mem_usage=True
-)
-_model.eval()
-print(f"[vishtuti] ready in {time.time() - _t0:.1f}s", flush=True)
-_lock = threading.Lock()
+# ---- model discovery -------------------------------------------------------
+def _version_dirs():
+    """[(version, abs_path)] of real checkpoint dirs (the `current` link is
+    resolved into its target and skipped as a duplicate)."""
+    out = {}
+    try:
+        for name in sorted(os.listdir(MODELS_DIR)):
+            if name.startswith("."):
+                continue
+            path = os.path.join(MODELS_DIR, name)
+            real = os.path.realpath(path)
+            if os.path.isfile(os.path.join(real, "config.json")):
+                out[os.path.basename(real)] = real
+    except FileNotFoundError:
+        pass
+    return sorted(out.items(), key=lambda kv: os.path.getmtime(kv[1]))
 
 
-def _generate(messages, max_tokens, temperature):
-    """Plain completion over a rendered chat transcript (no chat template in
-    this checkpoint: tokens are joined with newlines and the model continues)."""
+def resolve_model_id(requested):
+    """Pure: map a requested model id to an installed version name.
+
+    Exact dir name wins; otherwise the newest version whose name contains
+    the requested token (case-insensitive); otherwise the newest version."""
+    versions = [v for v, _ in _version_dirs()]
+    if not versions:
+        return None
+    want = (requested or "").strip().lower()
+    if not want:
+        return versions[-1]
+    for v in versions:
+        if v.lower() == want:
+            return v
+    for v in reversed(versions):
+        if want in v.lower():
+            return v
+    return versions[-1]
+
+
+_loaded = {}  # version -> (tokenizer, model, path)
+_load_lock = threading.Lock()
+_gen_lock = threading.Lock()
+
+
+def _get_model(version):
+    with _load_lock:
+        hit = _loaded.get(version)
+        if hit and hit[2] == dict(_version_dirs()).get(version, hit[2]):
+            return hit
+        path = dict(_version_dirs()).get(version)
+        if not path:
+            raise KeyError(version)
+        print(f"[vishtuti] loading {version} from {path}…", flush=True)
+        t0 = time.time()
+        tok = AutoTokenizer.from_pretrained(path)
+        mdl = AutoModelForCausalLM.from_pretrained(
+            path, torch_dtype=torch.float32, low_cpu_mem_usage=True
+        )
+        mdl.eval()
+        if len(_loaded) >= MAX_LOADED:
+            oldest = next(iter(_loaded))
+            _loaded.pop(oldest, None)
+        _loaded[version] = (tok, mdl, path)
+        print(f"[vishtuti] {version} ready in {time.time() - t0:.1f}s", flush=True)
+        return _loaded[version]
+
+
+def _generate(version, messages, max_tokens, temperature):
+    """Plain completion over a rendered chat transcript (the checkpoints have
+    no chat template: roles are joined as text and the model continues)."""
+    tok, mdl, _ = _get_model(version)
     parts = []
     for m in messages:
-        role = m.get("role", "user")
         text = m.get("content", "")
         if isinstance(text, list):
             text = " ".join(
                 str(b.get("text", "")) for b in text if isinstance(b, dict) and b.get("type") == "text"
             )
-        parts.append(f"{role}: {text}")
+        parts.append(f"{m.get('role', 'user')}: {text}")
     prompt = "\n".join(parts) + "\nassistant:"
-    inputs = _tokenizer(prompt, return_tensors="pt", truncation=True, max_length=768)
-    with _lock, torch.no_grad():
-        out = _model.generate(
+    inputs = tok(prompt, return_tensors="pt", truncation=True, max_length=768)
+    with _gen_lock, torch.no_grad():
+        out = mdl.generate(
             **inputs,
             max_new_tokens=max(1, min(int(max_tokens or MAX_NEW), 512)),
             do_sample=float(temperature or 0) > 0,
             temperature=max(float(temperature or 0), 0.01),
-            pad_token_id=_tokenizer.pad_token_id or _tokenizer.eos_token_id,
+            pad_token_id=tok.pad_token_id or tok.eos_token_id,
         )
     gen = out[0][inputs["input_ids"].shape[1]:]
-    return _tokenizer.decode(gen, skip_special_tokens=True).strip()
+    return tok.decode(gen, skip_special_tokens=True).strip()
 
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
-    def log_message(self, fmt, *args):  # keep server logs quiet
+    def log_message(self, fmt, *args):
         print(f"[vishtuti] {fmt % args}", flush=True)
 
     def _auth_ok(self):
@@ -95,11 +158,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/health":
-            return self._json(200, {"status": "ok", "model": MODEL_ID})
+            return self._json(200, {"status": "ok", "models": [v for v, _ in _version_dirs()]})
         if self.path == "/v1/models":
             if not self._auth_ok():
                 return self._json(401, {"error": {"message": "unauthorized"}})
-            return self._json(200, {"object": "list", "data": [{"id": MODEL_ID, "object": "model"}]})
+            return self._json(200, {
+                "object": "list",
+                "data": [{"id": f"vishtuti-{v}", "object": "model"} for v, _ in _version_dirs()],
+            })
         self._json(404, {"error": {"message": "not found"}})
 
     def do_POST(self):
@@ -110,14 +176,18 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length", "0"))
             data = json.loads(self.rfile.read(length) or b"{}")
+            requested = str(data.get("model") or "")
+            version = resolve_model_id(requested)
+            if not version:
+                return self._json(503, {"error": {"message": "no model installed"}})
             messages = data.get("messages") or []
-            text = _generate(messages, data.get("max_tokens"), data.get("temperature"))
+            text = _generate(version, messages, data.get("max_tokens"), data.get("temperature"))
             now = int(time.time())
             base = {
                 "id": f"chatcmpl-{uuid.uuid4().hex[:24]}",
                 "object": "chat.completion",
                 "created": now,
-                "model": data.get("model") or MODEL_ID,
+                "model": f"vishtuti-{version}",
             }
             if data.get("stream"):
                 self.send_response(200)
@@ -153,5 +223,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"[vishtuti] serving on :{PORT} (auth={'on' if TOKEN else 'off'})", flush=True)
+    print(
+        f"[vishtuti] serving on :{PORT} (auth={'on' if TOKEN else 'off'}, models={[v for v, _ in _version_dirs()]})",
+        flush=True,
+    )
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

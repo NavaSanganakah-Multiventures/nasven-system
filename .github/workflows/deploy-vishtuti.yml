@@ -34,6 +34,11 @@ on:
         required: false
         default: false
         type: boolean
+      use_token:
+        description: 'Bearer token अनिवार्य करें (port पहले से AWS VPS तक सीमित है, इसलिए default बंद)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -109,6 +114,7 @@ jobs:
           AWS_HOST: ${{ secrets.VPS_HOST }}
           MODEL_FILE: ${{ inputs.model_file }}
           FORCE: ${{ inputs.force_redeploy }}
+          USE_TOKEN: ${{ inputs.use_token }}
           VISHTUTI_TOKEN: ${{ secrets.VISHTUTI_TOKEN }}
         run: |
           set -euo pipefail
@@ -118,7 +124,7 @@ jobs:
           ssh-keyscan -p "$ORACLE_PORT" -H "$ORACLE_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
           scp -P "$ORACLE_PORT" -i ~/.ssh/id_rsa "./$MODEL_FILE" "$ORACLE_USER@$ORACLE_HOST:/tmp/$MODEL_FILE"
           ssh -p "$ORACLE_PORT" -i ~/.ssh/id_rsa "$ORACLE_USER@$ORACLE_HOST" \
-            "APP_DIR='$APP_DIR' AWS_HOST='$AWS_HOST' MODEL_FILE='$MODEL_FILE' FORCE='$FORCE' VISHTUTI_TOKEN='$VISHTUTI_TOKEN' bash -s" << 'EOF'
+            "APP_DIR='$APP_DIR' AWS_HOST='$AWS_HOST' MODEL_FILE='$MODEL_FILE' FORCE='$FORCE' USE_TOKEN='$USE_TOKEN' VISHTUTI_TOKEN='$VISHTUTI_TOKEN' bash -s" << 'EOF'
             set -e
             APP_DIR="${APP_DIR:-/home/ubuntu/nasven-system}"
             MODEL_FILE="${MODEL_FILE:?model file name missing}"
@@ -128,7 +134,11 @@ jobs:
 
             # ---- version from file name (immutable identity) ----
             ZIP_BASE="$(basename "$MODEL_FILE" .zip)"
-            VERSION="$(printf '%s' "$ZIP_BASE" | sed -E 's/^vishtuti-[^_]+_//; s/^vishtuti-//' | tr -c 'A-Za-z0-9._-' '-' | sed 's/-\+$//')"
+            # "vishtuti-v1.2-vach_vishtuti-v1.2-vach-hd" -> "v1.2-vach:hd"
+            # (the first model name's version + the second segment's suffix),
+            # so …vach-hd and …master never collapse into the same version.
+            VERSION="$(printf '%s' "$ZIP_BASE" | sed -E 's/^vishtuti-//; s/_vishtuti-/_/; s/^([^-]+-[^-]+-[^-]+)-([^_]+)_\1-/\1:/; s/_/:/g; s/[^A-Za-z0-9._:-]/-/g')"
+            VERSION="$(printf '%s' "$VERSION" | sed -E 's/-+$//')"
             if [ -z "$VERSION" ]; then
               echo "::error::Could not derive a version from the zip file name: $ZIP_BASE"
               exit 1
@@ -166,9 +176,19 @@ jobs:
             echo "== Previous version: ${PREV:-none}"
 
             # ---- swap in the new version (immutable dir) ----
-            if [ -d "$MODELS_DIR/$VERSION" ]; then sudo rm -rf "$MODELS_DIR/$VERSION"; fi
+            # ---- install the new version (immutable: other versions kept) ----
+            # NEVER overwrite an existing version dir: that is the "replace"
+            # guarantee. After staging validation the dir is expected to be
+            # absent (the SKIP above), so this guard is a last line of defence.
+            if [ -d "$MODELS_DIR/$VERSION" ]; then
+              echo "::error::$MODELS_DIR/$VERSION appeared during the run - refusing to replace it."
+              sudo rm -rf "$STAGE"
+              exit 1
+            fi
             sudo mv "$(dirname "$MODEL_INNER")" "$MODELS_DIR/$VERSION"
             sudo rm -rf "$STAGE"
+            # `current` points at the newest installed version; other versions
+            # stay on disk and the server serves all of them by model id.
             sudo ln -sfn "$MODELS_DIR/$VERSION" "$CURRENT"
             echo "== current -> $VERSION"
 
@@ -188,11 +208,15 @@ jobs:
             echo "== Installing Python deps (CPU torch)"
             sudo /opt/vishtuti/venv/bin/pip install --quiet --upgrade pip
             sudo /opt/vishtuti/venv/bin/pip install --quiet -r /opt/vishtuti/requirements.txt
-            if [ -n "${VISHTUTI_TOKEN:-}" ]; then
+            if [ "${USE_TOKEN:-false}" = "true" ] && [ -n "${VISHTUTI_TOKEN:-}" ]; then
               printf 'VISHTUTI_TOKEN=%s\n' "$VISHTUTI_TOKEN" | sudo tee /etc/vishtuti.env >/dev/null
               sudo chmod 600 /etc/vishtuti.env
+              echo "== Token auth enabled"
             else
+              # Default: no token. The port is only open from the core-api VPS.
+              sudo rm -f /etc/vishtuti.env
               sudo touch /etc/vishtuti.env
+              echo "== Token auth disabled (port restriction is the boundary)"
             fi
             sudo chown -R "$USER:$USER" /opt/vishtuti
 
@@ -233,6 +257,10 @@ jobs:
               exit 1
             fi
             echo "== Vishtuti $VERSION healthy: $(curl -s http://127.0.0.1:2025/health)"
+            if ! curl -s http://127.0.0.1:2025/health | grep -q "$VERSION"; then
+              echo "::error::Server healthy but $VERSION is not in its model list"
+              exit 1
+            fi
             echo "== Installed versions:"
             ls -1 "$MODELS_DIR" | grep -v '^\.' || true
           EOF

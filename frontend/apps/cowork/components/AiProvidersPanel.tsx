@@ -453,20 +453,36 @@ export default function AiProvidersPanel({ providers, loading, error, onReload }
 
           <label htmlFor="ai-model">
             मॉडल {provider === 'oracle' ? '(आवश्यक)' : '(वैकल्पिक)'}
-            <input
-              id="ai-model"
-              type="text"
-              value={model}
-              placeholder={meta.modelPlaceholder}
-              autoComplete="off"
-              maxLength={160}
-              aria-invalid={fieldErrors.model ? true : undefined}
-              aria-describedby={describedBy('model', 'ai-model-note')}
-              disabled={busyAny}
-              onChange={(e) => setModel(e.target.value)}
-            />
+            {provider === 'local_ai' ? (
+              <select
+                id="ai-model"
+                className="cw-input"
+                value={model || 'master'}
+                aria-describedby="ai-model-note"
+                disabled={busyAny}
+                onChange={(e) => setModel(e.target.value)}
+              >
+                <option value="master">Vishtuti Master — text के लिए</option>
+                <option value="vach">Vishtuti Vach-HD — speech के लिए</option>
+              </select>
+            ) : (
+              <input
+                id="ai-model"
+                type="text"
+                value={model}
+                placeholder={meta.modelPlaceholder}
+                autoComplete="off"
+                maxLength={160}
+                aria-invalid={fieldErrors.model ? true : undefined}
+                aria-describedby={describedBy('model', 'ai-model-note')}
+                disabled={busyAny}
+                onChange={(e) => setModel(e.target.value)}
+              />
+            )}
             <span id="ai-model-note" className="cw-fieldnote">
-              {meta.modelNote}
+              {provider === 'local_ai'
+                ? 'दोनों मॉडल हमारे सर्वर पर एक साथ रहते हैं: Master पाठ के लिए, Vach-HD वाचन/ध्वनि के लिए। जो चुनेंगे वही इस प्रदाता के संदेशों में जाएगा।'
+                : meta.modelNote}
             </span>
             {fieldError('model')}
           </label>
