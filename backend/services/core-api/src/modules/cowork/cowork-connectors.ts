@@ -86,6 +86,10 @@ export function buildZohoAuthorizeUrl(state: string): string {
     scope: ZOHO_BOOKS_SCOPE,
     redirect_uri: zohoRedirectUri(),
     state,
+    // Zoho only returns a refresh_token when the consent screen is shown;
+    // without this, a re-connect after Disconnect stores access-only and
+    // the session dies when the 1-hour access token expires.
+    prompt: 'consent',
   });
   return `${ZOHO_AUTH_URL}?${params.toString()}`;
 }

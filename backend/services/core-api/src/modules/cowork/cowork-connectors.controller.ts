@@ -168,13 +168,20 @@ export class CoworkConnectorsController {
       const requestedOrg = (c.req.query('organization_id') ?? '').trim();
       // Empty input is fine: saved org wins, else a single-org token is
       // auto-detected (and saved) server-side.
-      const orgId = requestedOrg || (await resolveZohoOrgId(userId(c)));
+      let orgId = requestedOrg || (await resolveZohoOrgId(userId(c)));
       if (!orgId) {
-        throw new CoworkError(
-          400,
-          'INVALID_INPUT',
-          'organization_id चाहिए — Connectors में संगठन आईडी डालकर Save करें'
-        );
+        // Distinguish "session expired" (409 with a reconnect message) and
+        // upstream failures from the plain "pick an organization" guidance.
+        const orgs = await listZohoOrganizations(userId(c));
+        if (orgs.length !== 1) {
+          throw new CoworkError(
+            400,
+            'INVALID_INPUT',
+            'organization_id चाहिए — Connectors में संगठन चुनकर Save करें या आईडी लिखें'
+          );
+        }
+        orgId = orgs[0].id;
+        void saveZohoOrgId(userId(c), orgId).catch(() => undefined);
       }
       const invoices = await listZohoInvoices(
         userId(c),
