@@ -52,6 +52,7 @@ import {
   isZohoBooksModule,
   saveZohoOrgId,
 } from '../services/core-api/src/modules/cowork/cowork-zoho';
+import { pickSingleZohoOrgId } from '../services/core-api/src/modules/cowork/cowork-zoho-org';
 import {
   AI_PROVIDERS,
   AI_PROVIDER_DEFAULTS,
@@ -227,6 +228,12 @@ assert(await saveZohoOrgId('zoho-org-user', '222222'), 'zoho org B saved');
 assert((await getZohoConnection('zoho-org-user'))?.external_org_id === '222222', 'zoho org B persisted');
 assert(await saveZohoOrgId('zoho-org-user', '111111'), 'zoho org A re-saved after B');
 assert((await getZohoConnection('zoho-org-user'))?.external_org_id === '111111', 'zoho org A persisted after switch back');
+assert(pickSingleZohoOrgId({ organizations: [{ organization_id: '60093469161' }] }) === '60093469161', 'single zoho org auto-detected');
+assert(pickSingleZohoOrgId({ organizations: [{ organization_id: '111111' }, { organization_id: '222222' }] }) === null, 'multiple zoho orgs are not auto-picked');
+assert(pickSingleZohoOrgId({ organizations: [] }) === null, 'zero zoho orgs -> null');
+assert(pickSingleZohoOrgId({ organizations: [{ organization_id: 'abc' }] }) === null, 'malformed zoho org id ignored');
+assert(pickSingleZohoOrgId(null) === null, 'missing zoho organizations payload -> null');
+assert(pickSingleZohoOrgId({ organizations: [{ organization_id: '111111' }, { organization_id: '111111' }] }) === '111111', 'duplicate single zoho org still resolves');
 
 // 7. Zoho configured flag follows env
 delete process.env.ZOHO_BOOKS_CLIENT_ID;

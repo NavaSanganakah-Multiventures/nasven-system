@@ -120,7 +120,7 @@
   border-radius: 10px;
   text-align: left;
   width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   font-family: inherit;
 }
 .cw-navitem:hover {
@@ -149,6 +149,10 @@
   overflow-y: auto;
   padding-top: 8px;
   min-height: 60px;
+  /* Soften the item the scroll viewport happens to cut mid-way instead of
+     leaving a hard-sliced row at the container edge. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent 100%);
 }
 .cw-recent-title {
   font-size: 11.5px;
@@ -167,6 +171,7 @@
   font-size: 13.5px;
   color: var(--text-soft);
   padding: 8px 10px;
+  min-height: 44px;
   border-radius: 9px;
   white-space: nowrap;
   overflow: hidden;
@@ -1592,7 +1597,9 @@
   }
   .cw-navitem {
     justify-content: center;
+    align-items: center;
     padding: 10px 6px;
+    min-height: 44px;
   }
   .cw-newchat {
     justify-content: center;
