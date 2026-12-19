@@ -239,7 +239,7 @@ export class MockDatabaseStore {
       const isMatch = params.every((p, i) => rowMatchesParam(sql, i + 1, p, r));
       if (isMatch) {
         table.delete(key);
-        return { rows: [{ id: r.id, user_id: r.user_id || r.id }], rowCount: 1, command: 'DELETE' };
+        return { rows: [{ ...r }], rowCount: 1, command: 'DELETE' };
       }
     }
     return { rows: [], rowCount: 0, command: 'DELETE' };

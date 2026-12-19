@@ -138,29 +138,25 @@ export async function loadZohoBooksLiveSection(
     return '[Zoho Books: organization_id चाहिए — Connectors में संगठन आईडी डालकर Save करें, या यहाँ ID लिखकर भेजिए]';
   }
   const parts: string[] = [];
-  try {
-    const invoices = await listZohoInvoices(userId, orgId, 1);
-    if (invoices.length) {
-      const lines = invoices
-        .slice(0, 3)
-        .map(
-          (inv) =>
-            `- ${inv.number || inv.id} — ${inv.customer} · कुल: ${inv.total} · शेष: ${inv.balance} · स्थिति: ${inv.status} · दिनांक: ${inv.date}`
-        );
-      parts.push(`इनवॉयस:\n${lines.join('\n')}`);
-    }
-  } catch {
-    /* invoices unavailable (e.g. older token scope) — other modules still load */
-  }
+  // Modules fetch concurrently (independent reads); each fails on its own
+  // so one missing scope cannot hide the rest or stall the whole section.
   const extraModules: ZohoBooksModule[] = ['contacts', 'items', 'estimates', 'expenses'];
-  for (const mod of extraModules) {
-    try {
-      const lines = await fetchZohoBooksModuleLines(userId, orgId, mod, 3);
-      if (lines.length) parts.push(`${ZOHO_BOOKS_MODULES[mod].label}:\n${lines.join('\n')}`);
-    } catch {
-      /* skip this module; remaining modules still contribute context */
-    }
+  const [invoices, ...moduleLines] = await Promise.all([
+    listZohoInvoices(userId, orgId, 1).catch(() => null),
+    ...extraModules.map((mod) => fetchZohoBooksModuleLines(userId, orgId, mod, 3).catch(() => [] as string[])),
+  ]);
+  if (invoices?.length) {
+    const lines = invoices
+      .slice(0, 3)
+      .map(
+        (inv) =>
+          `- ${inv.number || inv.id} — ${inv.customer} · कुल: ${inv.total} · शेष: ${inv.balance} · स्थिति: ${inv.status} · दिनांक: ${inv.date}`
+      );
+    parts.push(`इनवॉयस:\n${lines.join('\n')}`);
   }
+  moduleLines.forEach((lines, i) => {
+    if (lines.length) parts.push(`${ZOHO_BOOKS_MODULES[extraModules[i]].label}:\n${lines.join('\n')}`);
+  });
   if (!parts.length) {
     return '[Zoho Books: कोई module डेटा नहीं मिला — संगठन आईडी जांचें; पुराने कनेक्शन पर Disconnect करके फिर Connect करें (नए scopes के लिए)]';
   }

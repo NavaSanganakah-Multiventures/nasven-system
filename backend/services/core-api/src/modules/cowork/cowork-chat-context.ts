@@ -21,12 +21,8 @@ import {
 } from './cowork-more-connector-docs';
 import { MORE_CONNECTOR_PROVIDERS } from './cowork-more-connectors';
 import { getZohoConnection } from './cowork-connectors';
-import {
-  detectZohoOrgIdFromText,
-  hasZohoOrgContext,
-  loadZohoBooksLiveSection,
-  looksLikeZohoBooksQuestion,
-} from './cowork-zoho-reads';
+import { detectZohoOrgIdFromText, hasZohoOrgContext, loadZohoBooksLiveSection, looksLikeZohoBooksQuestion } from './cowork-zoho-reads';
+import { withPlainTextMentions } from './cowork-plain-mentions';
 
 /**
  * Knowledge-base context for chat: documents the user attached from any
@@ -124,7 +120,7 @@ export function parseChatMentions(value: unknown): ChatMention[] | undefined {
 }
 
 const MENTION_DOC_MAX_CHARS = 4000;
-const MENTION_CONTEXT_MAX_CHARS = 24000;
+const TOTAL_CONTEXT_MAX_CHARS = 24000; // hard cap for the whole assembled system context
 
 export function formatMentionContext(label: string, docs: ImportedDocument[]): string {
   const parts = docs.slice(0, 3).map((d) => `${d.title}\n${(d.body ?? '').slice(0, MENTION_DOC_MAX_CHARS)}`);
@@ -160,19 +156,22 @@ async function loadConnectorSection(userId: string, m: ChatMention, query: strin
 }
 
 async function loadMentionSections(userId: string, query: string, mentions: ChatMention[]): Promise<string[]> {
-  const sections: string[] = [];
-  for (const m of mentions) {
-    if (m.type === 'kb') continue; // handled by the KB loader in withConversationContext
-    try {
-      const text = m.type === 'mcp'
-        ? formatMentionContext(mentionLabel(m), await importFromMcpTool(userId, m.id!, m.toolName!, m.args ?? {}))
-        : await loadConnectorSection(userId, m, query);
-      if (text) sections.push(text);
-    } catch (e) {
-      sections.push(`[${mentionLabel(m)}: उपलब्ध नहीं — ${mentionErrorText(e)}]`);
-    }
-  }
-  return sections;
+  // Load independent sources concurrently (order preserved): serial fetches
+  // could burn minutes of the stream budget before the model even starts.
+  const targets = mentions.filter((m) => m.type !== 'kb'); // kb handled by the KB loader
+  const results = await Promise.all(
+    targets.map(async (m) => {
+      try {
+        const text = m.type === 'mcp'
+          ? formatMentionContext(mentionLabel(m), await importFromMcpTool(userId, m.id!, m.toolName!, m.args ?? {}))
+          : await loadConnectorSection(userId, m, query);
+        return text || null;
+      } catch (e) {
+        return `[${mentionLabel(m)}: उपलब्ध नहीं — ${mentionErrorText(e)}]`;
+      }
+    })
+  );
+  return results.filter((t): t is string => !!t);
 }
 
 function plainTextOf(content: string | Array<Record<string, unknown>>): string {
@@ -192,31 +191,37 @@ export async function withConversationContext(
   mentions?: ChatMention[]
 ): Promise<Array<{ role: string; content: unknown }>> {
   const userMessages = [{ role: 'user', content }];
+  const rawText = plainTextOf(content);
+  const effectiveMentions = withPlainTextMentions(mentions, rawText);
   const sections: string[] = [];
+  let sectionBudget = TOTAL_CONTEXT_MAX_CHARS;
+  const pushSection = (text: string) => {
+    if (!text || sectionBudget <= 0) return;
+    if (text.length <= sectionBudget) { sections.push(text); sectionBudget -= text.length; return; }
+    const marker = '\n[संदर्भ सीमा के कारण आगे का भाग छोड़ा गया]';
+    const take = Math.max(0, sectionBudget - marker.length);
+    if (take > 0) sections.push(text.slice(0, take) + marker);
+    sectionBudget = 0;
+  };
   if (conversation.graph_id === 'skill_agent') {
     const skillsCtx = await loadUserSkillsContext(conversation.user_id).catch(() => '');
-    if (skillsCtx) sections.push(skillsCtx);
+    if (skillsCtx) pushSection(skillsCtx);
   }
-  const kbMentions = (mentions ?? []).filter((m) => m.type === 'kb');
+  // Explicit per-message mentions get budget priority over the generic KB
+  // snapshot, so a large KB can never starve what the user just asked for.
+  if (effectiveMentions.length) {
+    const query = rawText.replace(/@\S+/g, '').trim().slice(0, 200);
+    for (const sec of await loadMentionSections(conversation.user_id, query, effectiveMentions)) {
+      pushSection(sec);
+    }
+  }
+  const kbMentions = effectiveMentions.filter((m) => m.type === 'kb');
   const kbCtx = kbMentions.length
     ? await loadKnowledgeContext(conversation.user_id, kbMentions.map((m) => m.id!))
     : await loadKnowledgeContext(conversation.user_id);
-  if (kbCtx) sections.push(kbCtx);
-  if (mentions?.length) {
-    const query = plainTextOf(content).replace(/@\S+/g, '').trim().slice(0, 200);
-    let used = 0;
-    for (const sec of await loadMentionSections(conversation.user_id, query, mentions)) {
-      if (used >= MENTION_CONTEXT_MAX_CHARS) break;
-      const capped = sec.slice(0, MENTION_CONTEXT_MAX_CHARS - used);
-      sections.push(capped);
-      used += capped.length;
-    }
-  }
-  const hasZohoBooksMention = (mentions ?? []).some(
-    (m) => m.type === 'connector' && m.provider === 'zoho_books'
-  );
+  if (kbCtx) pushSection(kbCtx);
+  const hasZohoBooksMention = effectiveMentions.some((m) => m.type === 'connector' && m.provider === 'zoho_books');
   if (!hasZohoBooksMention) {
-    const rawText = plainTextOf(content);
     const isBooksQuestion = looksLikeZohoBooksQuestion(rawText);
     let autoOrgId = detectZohoOrgIdFromText(rawText);
     // A bare long number (phone/PIN/date) is not an org id without context.
@@ -233,7 +238,7 @@ export async function withConversationContext(
       // Suppress not-connected/no-data placeholders on incidental triggers;
       // keep them for explicit Books questions so the agent cannot fabricate.
       if (zohoSection && (isLiveSection || isBooksQuestion)) {
-        sections.push(zohoSection.slice(0, MENTION_CONTEXT_MAX_CHARS));
+        pushSection(zohoSection);
       }
     }
   }

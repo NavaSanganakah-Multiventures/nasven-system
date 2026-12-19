@@ -625,6 +625,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(285px, 100%), 1fr));
   gap: 16px;
+  align-items: stretch;
 }
 .cw-card {
   background: var(--surface);
@@ -634,10 +635,15 @@
   display: flex;
   flex-direction: column;
   gap: 9px;
+  height: 100%;
+}
+.cw-card .cw-actions {
+  margin-top: auto;
 }
 .cw-cardtitle {
   font-weight: 700;
   font-size: 16.5px;
+  margin: 0;
 }
 .cw-carddesc {
   color: var(--muted);
@@ -659,7 +665,7 @@
 .cw-mt-8 {
   margin-top: 8px;
 }
-.cw-connectorbadge {
+.cw-badge.cw-connectorbadge {
   font-size: 14px;
   padding: 7px 11px;
 }
@@ -748,7 +754,7 @@
   font-size: 13.5px;
   padding: 8px 14px;
   border-radius: 11px;
-  min-height: 38px;
+  min-height: 44px;
 }
 .cw-ghost-danger:hover {
   color: var(--danger);
@@ -1375,7 +1381,7 @@
   align-items: center;
 }
 .cw-pitem-actions .cw-ghost {
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 12px;
 }
 .cw-badge-ok {

@@ -44,6 +44,9 @@ async function lgStreamFetch(
   extraHeaders: Record<string, string> = {}
 ): Promise<Response> {
   const base = requireLanggraphBase();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 300000);
+  signal?.addEventListener('abort', () => controller.abort(), { once: true });
   try {
     return await fetch(`${base}${path}`, {
       method: 'POST',
@@ -54,10 +57,12 @@ async function lgStreamFetch(
         ...extraHeaders,
       }),
       body,
-      signal,
+      signal: controller.signal,
     });
   } catch {
     throw new CoworkError(502, 'AGENT_UNAVAILABLE', 'एजेंट सेवा उपलब्ध नहीं है');
+  } finally {
+    clearTimeout(timer);
   }
 }
 
