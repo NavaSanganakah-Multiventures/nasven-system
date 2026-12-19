@@ -60,6 +60,8 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           COWORK_LANGGRAPH_SECRET: ${{ secrets.COWORK_LANGGRAPH_SECRET }}
           GOOGLE_MODEL: ${{ vars.GOOGLE_MODEL || 'gemini-3.5-flash-lite' }}
+          VISHTUTI_BASE_URL: ${{ secrets.ORACLE_HOST && format('http://{0}:8090/v1', secrets.ORACLE_HOST) || '' }}
+          VISHTUTI_TOKEN: ${{ secrets.VISHTUTI_TOKEN }}
         run: |
           set -euo pipefail
           KEY="${GOOGLE_API_KEY:-$GEMINI_API_KEY}"
@@ -70,6 +72,10 @@ jobs:
             echo "COWORK_LANGGRAPH_SECRET=$COWORK_LANGGRAPH_SECRET"
             echo "COWORK_LANGGRAPH_ENV=production"
             echo "LANGSMITH_TRACING=false"
+            if [ -n "${VISHTUTI_BASE_URL:-}" ]; then
+              echo "VISHTUTI_BASE_URL=$VISHTUTI_BASE_URL"
+              echo "VISHTUTI_TOKEN=$VISHTUTI_TOKEN"
+            fi
           } > .cowork.env
           chmod 600 .cowork.env
           echo "Prepared .cowork.env (names only): $(cut -d= -f1 .cowork.env | paste -sd, -)"

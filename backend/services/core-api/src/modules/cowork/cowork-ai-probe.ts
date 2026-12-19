@@ -135,6 +135,20 @@ export async function probeProvider(
     return { provider, model };
   }
 
+  if (provider === 'local_ai') {
+    // Self-hosted Vishtuti server on our Oracle VPS (OpenAI-compatible /v1).
+    const localBase = (process.env.VISHTUTI_BASE_URL || '').trim().replace(/\/+$/, '');
+    if (!localBase) {
+      throw new CoworkError(503, 'NOT_CONFIGURED', 'Vishtuti सेवा का पता सेट नहीं है (VISHTUTI_BASE_URL)');
+    }
+    await postJson(
+      `${localBase}/chat/completions`,
+      { ...(key && key !== 'local' ? { Authorization: `Bearer ${key}` } : {}) },
+      openAiChatBody(model)
+    );
+    return { provider, model };
+  }
+
   await postJson(
     'https://opencode.ai/zen/v1/chat/completions',
     { Authorization: `Bearer ${key}` },
