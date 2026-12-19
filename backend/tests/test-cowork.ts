@@ -144,6 +144,19 @@ assert(
   threadMessagesForClient([{ role: 'system', content: 'x' }, { role: 'assistant', content: [{ type: 'text', text: 'hi' }] }]).length === 1,
   'threadMessagesForClient handles role-form messages'
 );
+assert(
+  JSON.stringify(threadMessagesForClient([
+    { type: 'human', content: 'same' },
+    { type: 'human', content: 'same' },
+    { type: 'ai', content: 'ok' },
+    { type: 'human', content: 'same' },
+  ])) === JSON.stringify([
+    { role: 'user', text: 'same' },
+    { role: 'assistant', text: 'ok' },
+    { role: 'user', text: 'same' },
+  ]),
+  'threadMessagesForClient collapses consecutive duplicate user turns only'
+);
 assert(messageContentText([{ type: 'text', text: 'a' }, { type: 'image' }, { type: 'text', text: 'b' }]) === 'ab', 'messageContentText joins text blocks');
 assert(lastConversationalIsHumanText([{ type: 'human', content: 'hi' }, { type: 'system', content: 'ctx' }], 'hi') === true, 'dedupe: trailing human (system ignored) matches');
 assert(lastConversationalIsHumanText([{ type: 'human', content: 'hi' }, { type: 'ai', content: 'yo' }], 'hi') === false, 'dedupe: ai turn after human means no duplicate');

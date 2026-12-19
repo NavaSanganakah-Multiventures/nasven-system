@@ -68,7 +68,12 @@ export function threadMessagesForClient(raw: unknown): Array<{ role: 'user' | 'a
     if (kind !== 'ai' && kind !== 'assistant' && kind !== 'human' && kind !== 'user') continue;
     const text = messageContentText(msg.content);
     if (!text.trim()) continue;
-    out.push({ role: kind === 'ai' || kind === 'assistant' ? 'assistant' : 'user', text });
+    const role = kind === 'ai' || kind === 'assistant' ? 'assistant' : 'user';
+    // Collapse consecutive duplicate user turns left in older threads by
+    // pre-dedupe stream->fallback retries (same text appended twice).
+    const prev = out[out.length - 1];
+    if (role === 'user' && prev && prev.role === 'user' && prev.text === text) continue;
+    out.push({ role, text });
   }
   return out;
 }
