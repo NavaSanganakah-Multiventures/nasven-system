@@ -1,7 +1,7 @@
 // NASVEN Cowork — AI प्रदाता UI मेटाडेटा (core-api /cowork/ai-providers के अनुरूप)।
 // कुंजी कभी यहाँ नहीं आती — API केवल mask दिखाती है।
 
-export type AiProviderId = 'sarvam' | 'vertex' | 'oracle' | 'groq' | 'opencode' | 'gemini';
+export type AiProviderId = 'sarvam' | 'vertex' | 'oracle' | 'groq' | 'opencode' | 'gemini' | 'local_ai';
 
 export interface AiProviderView {
   id: string;
@@ -83,6 +83,15 @@ export const AI_PROVIDERS_UI: AiProviderMeta[] = [
     tagline: 'OpenCode Zen की कुंजी से — डिफ़ॉल्ट मॉडल big-pickle।',
     defaultModel: 'big-pickle',
     modelPlaceholder: 'big-pickle',
+    modelNote: 'खाली छोड़ने पर डिफ़ॉल्ट मॉडल चलेगा।',
+    fields: [],
+  },
+  {
+    id: 'local_ai',
+    label: 'Vishtuti (स्वयं-होस्टेड)',
+    tagline: 'हमारा अपना छोटा मॉडल vishtuti-v1.2-vach — हमारे सर्वर पर चलता है, कुंजी नहीं चाहिए।',
+    defaultModel: 'vishtuti-v1.2-vach',
+    modelPlaceholder: 'vishtuti-v1.2-vach',
     modelNote: 'खाली छोड़ने पर डिफ़ॉल्ट मॉडल चलेगा।',
     fields: [],
   },

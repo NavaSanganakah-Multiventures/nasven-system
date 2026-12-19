@@ -19,6 +19,7 @@ export const AI_PROVIDERS = [
   'groq',
   'opencode',
   'gemini',
+  'local_ai',
 ] as const;
 
 export type AiProvider = (typeof AI_PROVIDERS)[number];
@@ -30,6 +31,8 @@ export const AI_PROVIDER_DEFAULTS: Record<AiProvider, string> = {
   groq: 'llama-3.3-70b-versatile',
   opencode: 'big-pickle',
   gemini: 'gemini-3.5-flash-lite',
+  // Self-hosted Vishtuti (LlamaForCausalLM, ~1M params) on our own server.
+  local_ai: 'vishtuti-v1.2-vach',
 };
 
 export const AI_PROVIDER_LOCATION_RE = /^[a-z0-9-]{1,40}$/;
