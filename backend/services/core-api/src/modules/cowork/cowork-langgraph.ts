@@ -105,7 +105,7 @@ export async function ensureAssistant(graphId: string): Promise<string> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ graph_id: graphId, limit: 1 }),
-  });
+  }, 30000);
   if (!res.ok) {
     throw new CoworkError(
       502,
@@ -130,7 +130,7 @@ export async function ensureThreadId(conversation: CoworkConversationRow): Promi
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: '{}',
-  });
+  }, 30000);
   if (!res.ok) {
     throw new CoworkError(
       502,

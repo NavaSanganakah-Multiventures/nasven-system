@@ -643,6 +643,7 @@
 .cw-cardtitle {
   font-weight: 700;
   font-size: 16.5px;
+  margin: 0;
 }
 .cw-carddesc {
   color: var(--muted);
@@ -664,7 +665,7 @@
 .cw-mt-8 {
   margin-top: 8px;
 }
-.cw-connectorbadge {
+.cw-badge.cw-connectorbadge {
   font-size: 14px;
   padding: 7px 11px;
 }
@@ -753,7 +754,7 @@
   font-size: 13.5px;
   padding: 8px 14px;
   border-radius: 11px;
-  min-height: 38px;
+  min-height: 44px;
 }
 .cw-ghost-danger:hover {
   color: var(--danger);
@@ -1380,7 +1381,7 @@
   align-items: center;
 }
 .cw-pitem-actions .cw-ghost {
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 12px;
 }
 .cw-badge-ok {

@@ -191,7 +191,11 @@ async function streamSend(
 ): Promise<string> {
   const token = getAccessToken();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 300000);
+  let timer = setTimeout(() => controller.abort(), 240000);
+  const resetTimer = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => controller.abort(), 240000);
+  };
   try {
     const res = await fetch(`${getCoreApiBaseUrl()}/cowork/conversations/${convId}/messages/stream`, {
       method: 'POST',
@@ -234,6 +238,7 @@ async function streamSend(
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
+      resetTimer();
       buffer += decoder.decode(value, { stream: true });
       let idx = buffer.indexOf('\n\n');
       while (idx >= 0) {
@@ -739,6 +744,9 @@ export default function CoworkPage() {
             );
             throw streamErr;
           }
+          // Aborted (timeout): the upstream run may still complete and bill —
+          // do not silently re-run the same request as a fallback.
+          if (streamErr instanceof DOMException && streamErr.name === 'AbortError') throw streamErr;
           const res = await coworkCall<{ reply: string }>(
             `/conversations/${conv.id}/messages`,
             { method: 'POST', body: JSON.stringify({ content, ...(selectedAiProvider ? { aiProvider: selectedAiProvider } : {}), ...(mentionsPayload ? { mentions: mentionsPayload } : {}) }) },
@@ -1970,7 +1978,7 @@ export default function CoworkPage() {
                   {zohoConn?.connected ? 'जुड़ा हुआ' : zohoConn?.configured ? 'तैयार' : 'सेट नहीं'}
                 </span>
               </div>
-              <div className="cw-cardtitle">ज़ोहो बुक्स</div>
+              <h3 className="cw-cardtitle">ज़ोहो बुक्स</h3>
               <p className="cw-carddesc">
                 सहायक सभी Books modules पढ़ सकेगा — इनवॉयस, संपर्क, मदें, अनुमान, खर्च, बिल, बिक्री/खरीद आदेश, ग्राहक भुगतान और
                 बैंक खाते। कनेक्शन कोर-एपीआई के ज़रिए होगा — कोई अलग लॉगिन नहीं। Books MCP के लिए &ldquo;तैयार MCP presets&rdquo; में Zoho
@@ -1983,7 +1991,7 @@ export default function CoworkPage() {
                 </p>
               ) : !zohoConn.connected ? (
                 <div className="cw-actions">
-                  <button type="button" className="cw-accent" onClick={() => void handleZohoConnect()}>
+                  <button type="button" className="cw-accent" aria-label="कनेक्ट करें: ज़ोहो बुक्स" onClick={() => void handleZohoConnect()}>
                     कनेक्ट करें
                   </button>
                 </div>
@@ -1996,11 +2004,13 @@ export default function CoworkPage() {
                       className="cw-input"
                       placeholder="जैसे 123456789"
                       value={zohoOrg}
+                      inputMode="numeric"
+                      aria-describedby="zoho-org-note"
                       onChange={(e) => setZohoOrg(e.target.value)}
                       onBlur={() => void handleSaveZohoOrg()}
                     />
                   </label>
-                  <p className="cw-formnote">
+                  <p className="cw-formnote" id="zoho-org-note">
                     संगठन आईडी यहाँ डालते ही save हो जाएगी — फिर chat में @Zoho Books mention या सीधा Books प्रश्न पूछने पर
                     भी वही संगठन उपयोग होगा। सभी modules के scopes अब खुले हैं; पुराने कनेक्शन पर संपर्क/मदें आदि न दिखें तो
                     &ldquo;कनेक्शन हटाइए&rdquo; करके फिर कनेक्ट करें।
@@ -2009,7 +2019,7 @@ export default function CoworkPage() {
                     <button type="button" className="cw-accent" disabled={zohoBusy} onClick={() => void handleZohoInvoices()}>
                       इनवॉयस सूची देखें
                     </button>
-                    <button type="button" className="cw-ghost cw-ghost-danger" onClick={() => void handleZohoDisconnect()}>
+                    <button type="button" className="cw-ghost cw-ghost-danger" aria-label="कनेक्शन हटाइए: ज़ोहो बुक्स" onClick={() => void handleZohoDisconnect()}>
                       कनेक्शन हटाइए
                     </button>
                   </div>
@@ -2038,7 +2048,7 @@ export default function CoworkPage() {
                       {cn.connection ? 'जुड़ा हुआ' : cn.configured ? 'तैयार' : 'सेट नहीं'}
                     </span>
                   </div>
-                  <div className="cw-cardtitle">{cn.name}</div>
+                  <h3 className="cw-cardtitle">{cn.name}</h3>
                   <p className="cw-carddesc">
                     {cn.comingSoon ? 'जल्द आएगा' : 'OAuth से जुड़िए; दस्तावेज़ सीधे ज्ञान आधार में आएँगे।'}
                   </p>
@@ -2046,15 +2056,15 @@ export default function CoworkPage() {
                     {!cn.configured ? (
                       <span className="cw-formnote">सर्वर env में client id/secret सेट करें।</span>
                     ) : !cn.connection ? (
-                      <button type="button" className="cw-accent" onClick={() => void handleConnectorConnect(cn.id)}>
+                      <button type="button" className="cw-accent" aria-label={`कनेक्ट करें: ${cn.name}`} onClick={() => void handleConnectorConnect(cn.id)}>
                         कनेक्ट करें
                       </button>
                     ) : (
                       <>
-                        <button type="button" className="cw-ghost" onClick={() => void handleConnectorTest(cn.id)}>
+                        <button type="button" className="cw-ghost" aria-label={`जाँचिए: ${cn.name}`} onClick={() => void handleConnectorTest(cn.id)}>
                           जाँचिए
                         </button>
-                        <button type="button" className="cw-ghost cw-ghost-danger" onClick={() => void handleConnectorDisconnect(cn.id)}>
+                        <button type="button" className="cw-ghost cw-ghost-danger" aria-label={`हटाइए: ${cn.name}`} onClick={() => void handleConnectorDisconnect(cn.id)}>
                           हटाइए
                         </button>
                       </>

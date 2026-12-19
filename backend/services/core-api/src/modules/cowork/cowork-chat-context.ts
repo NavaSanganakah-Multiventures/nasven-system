@@ -156,19 +156,22 @@ async function loadConnectorSection(userId: string, m: ChatMention, query: strin
 }
 
 async function loadMentionSections(userId: string, query: string, mentions: ChatMention[]): Promise<string[]> {
-  const sections: string[] = [];
-  for (const m of mentions) {
-    if (m.type === 'kb') continue; // handled by the KB loader in withConversationContext
-    try {
-      const text = m.type === 'mcp'
-        ? formatMentionContext(mentionLabel(m), await importFromMcpTool(userId, m.id!, m.toolName!, m.args ?? {}))
-        : await loadConnectorSection(userId, m, query);
-      if (text) sections.push(text);
-    } catch (e) {
-      sections.push(`[${mentionLabel(m)}: उपलब्ध नहीं — ${mentionErrorText(e)}]`);
-    }
-  }
-  return sections;
+  // Load independent sources concurrently (order preserved): serial fetches
+  // could burn minutes of the stream budget before the model even starts.
+  const targets = mentions.filter((m) => m.type !== 'kb'); // kb handled by the KB loader
+  const results = await Promise.all(
+    targets.map(async (m) => {
+      try {
+        const text = m.type === 'mcp'
+          ? formatMentionContext(mentionLabel(m), await importFromMcpTool(userId, m.id!, m.toolName!, m.args ?? {}))
+          : await loadConnectorSection(userId, m, query);
+        return text || null;
+      } catch (e) {
+        return `[${mentionLabel(m)}: उपलब्ध नहीं — ${mentionErrorText(e)}]`;
+      }
+    })
+  );
+  return results.filter((t): t is string => !!t);
 }
 
 function plainTextOf(content: string | Array<Record<string, unknown>>): string {
@@ -194,11 +197,7 @@ export async function withConversationContext(
   let sectionBudget = TOTAL_CONTEXT_MAX_CHARS;
   const pushSection = (text: string) => {
     if (!text || sectionBudget <= 0) return;
-    if (text.length <= sectionBudget) {
-      sections.push(text);
-      sectionBudget -= text.length;
-      return;
-    }
+    if (text.length <= sectionBudget) { sections.push(text); sectionBudget -= text.length; return; }
     const marker = '\n[संदर्भ सीमा के कारण आगे का भाग छोड़ा गया]';
     const take = Math.max(0, sectionBudget - marker.length);
     if (take > 0) sections.push(text.slice(0, take) + marker);

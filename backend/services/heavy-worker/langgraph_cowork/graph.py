@@ -237,7 +237,7 @@ def build_provider_model(cfg: dict[str, str]):
     from langchain_openai import ChatOpenAI
 
     if provider == "sarvam":
-        return ChatOpenAI(
+        return ChatOpenAI(streaming=True,
             model=model or "sarvam-105b",
             base_url="https://api.sarvam.ai/v1",
             api_key=api_key,
@@ -249,19 +249,19 @@ def build_provider_model(cfg: dict[str, str]):
         region = cfg.get("region") or "us-chicago-1"
         if not _REGION_RE.match(region):
             raise ValueError("Invalid Oracle region")
-        return ChatOpenAI(
+        return ChatOpenAI(streaming=True,
             model=model,
             base_url=f"https://inference.generativeai.{region}.oci.oraclecloud.com/openai/v1",
             api_key=api_key,
         )
     if provider == "groq":
-        return ChatOpenAI(
+        return ChatOpenAI(streaming=True,
             model=model or "llama-3.3-70b-versatile",
             base_url="https://api.groq.com/openai/v1",
             api_key=api_key,
         )
     if provider == "opencode":
-        return ChatOpenAI(
+        return ChatOpenAI(streaming=True,
             model=model or "big-pickle",
             base_url="https://opencode.ai/zen/v1",
             api_key=api_key,
@@ -437,7 +437,51 @@ def _trim_messages_for_model(messages) -> list:
                 continue
             result.append(message)
             prev_non_system = message
-        return result
+        # Only the latest message may carry images: older image blocks are
+        # replaced by a placeholder so prompt wire size stays bounded even
+        # though trim counts images at a fixed cost.
+        latest = None
+        for message in result:
+            if getattr(message, "type", None) != "system":
+                latest = message
+        stripped: list = []
+        for message in result:
+            content = getattr(message, "content", None)
+            if (
+                message is not latest
+                and getattr(message, "type", None) != "system"
+                and isinstance(content, list)
+                and any(
+                    isinstance(block, dict)
+                    and (
+                        block.get("type") in ("image", "image_url")
+                        or "image_url" in block
+                        or "mimeType" in block
+                        or "mime_type" in block
+                    )
+                    for block in content
+                )
+            ):
+                text_blocks = [
+                    block
+                    for block in content
+                    if not (
+                        isinstance(block, dict)
+                        and (
+                            block.get("type") in ("image", "image_url")
+                            or "image_url" in block
+                            or "mimeType" in block
+                            or "mime_type" in block
+                        )
+                    )
+                ]
+                text_blocks.append({"type": "text", "text": "[छवि पहले भेजी गई थी]"})
+                try:
+                    message = message.model_copy(update={"content": text_blocks})
+                except Exception:
+                    pass
+            stripped.append(message)
+        return stripped
     except Exception:
         return list(messages or [])
 
