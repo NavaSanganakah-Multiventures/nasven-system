@@ -403,8 +403,8 @@ const usageAdminRes = await app.request('/api/v1/cowork/usage/admin/overview');
 assert(usageAdminRes.status === 401, 'usage admin overview requires login', `got ${usageAdminRes.status}`);
 
 // 11. AI providers metadata, masking, transient headers + auth-gated routes
-assert(AI_PROVIDERS.length === 6, 'six AI providers supported', `got ${AI_PROVIDERS.length}`);
-assert(isAiProvider('groq') && !isAiProvider('evil'), 'provider allowlist enforced');
+assert(AI_PROVIDERS.length === 7, 'seven AI providers supported (incl. local_ai)', `got ${AI_PROVIDERS.length}`);
+assert(isAiProvider('groq') && isAiProvider('local_ai') && !isAiProvider('evil'), 'provider allowlist enforced');
 assert(
   AI_PROVIDER_DEFAULTS.oracle === '' &&
     Object.entries(AI_PROVIDER_DEFAULTS).every(([k, v]) => k === 'oracle' || v.length > 0),

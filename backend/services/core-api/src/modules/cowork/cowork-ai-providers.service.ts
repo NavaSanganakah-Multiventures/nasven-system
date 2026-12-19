@@ -84,6 +84,8 @@ export async function upsertProvider(
   if (provider === 'oracle' && !model) {
     throw new CoworkError(400, 'INVALID_INPUT', 'Oracle Cloud AI के लिए मॉडल आवश्यक है');
   }
+  // local_ai is our own server-side model: no user API key exists for it.
+  const effectiveKey = provider === 'local_ai' ? apiKey || 'local' : apiKey;
   try {
     const row = await db.transaction(async (tx) => {
       const existing = (
@@ -92,7 +94,7 @@ export async function upsertProvider(
           [userId, provider]
         )
       ).rows[0] as AiProviderRow | undefined;
-      if (!existing && !apiKey) {
+      if (!existing && !effectiveKey) {
         throw new CoworkError(400, 'INVALID_INPUT', 'API कुंजी आवश्यक है');
       }
       const count = (
@@ -101,8 +103,8 @@ export async function upsertProvider(
           [userId]
         )
       ).rows[0] as { c: number } | undefined;
-      const encrypted = apiKey
-        ? CryptoEngine.encryptAiKey(apiKey)
+      const encrypted = effectiveKey
+        ? CryptoEngine.encryptAiKey(effectiveKey)
         : existing!.api_key_encrypted;
       const enabled = input.enabled ?? existing?.enabled ?? true;
       const isDefault = input.isDefault ?? existing?.is_default ?? (count?.c ?? 0) === 0;

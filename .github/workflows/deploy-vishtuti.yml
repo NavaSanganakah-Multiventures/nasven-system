@@ -1,0 +1,130 @@
+name: Deploy Vishtuti (local AI) to VPS
+
+# Installs/updates the self-hosted Vishtuti model server (OpenAI-compatible
+# /v1 on :8090, CPU-only) from the model zip stored on the VPS:
+#   /home/ubuntu/models/vishtuti-v1.2-vach_vishtuti-v1.2-vach-hd.zip
+#
+# Manual run only: the VPS carries the model file (262 MB) and this workflow
+# restarts the service, so it should never fire on every push.
+# Secrets needed: VPS_HOST, VPS_USERNAME, VPS_SSH_KEY (+ optional VPS_PORT,
+# VISHTUTI_TOKEN). The service is reachable to Cowork via VISHTUTI_BASE_URL.
+
+on:
+  workflow_dispatch:
+    inputs:
+      model_zip:
+        description: 'VPS पर मॉडल zip का पथ'
+        required: true
+        default: '/home/ubuntu/models/vishtuti-v1.2-vach_vishtuti-v1.2-vach-hd.zip'
+        type: string
+      restart_only:
+        description: 'केवल सेवा restart करें (मॉडल फ़ाइल पहले से है)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vishtuti-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-vishtuti:
+    name: Install & restart Vishtuti on VPS
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check secrets
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$VPS_HOST" ]; then echo "::error::VPS_HOST not set."; exit 1; fi
+          if [ -z "$VPS_KEY" ]; then echo "::error::VPS_SSH_KEY not set."; exit 1; fi
+
+      - name: SSH → install model server
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USERNAME || 'ubuntu' }}
+          VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          MODEL_ZIP: ${{ inputs.model_zip }}
+          RESTART_ONLY: ${{ inputs.restart_only }}
+          VISHTUTI_TOKEN: ${{ secrets.VISHTUTI_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
+            "MODEL_ZIP='$MODEL_ZIP' RESTART_ONLY='$RESTART_ONLY' VISHTUTI_TOKEN='$VISHTUTI_TOKEN' bash -s" << 'EOF'
+            set -e
+            MODEL_ZIP="${MODEL_ZIP:-/home/ubuntu/models/vishtuti-v1.2-vach_vishtuti-v1.2-vach-hd.zip}"
+            sudo mkdir -p /opt/vishtuti
+            if [ "${RESTART_ONLY:-false}" != "true" ]; then
+              if [ ! -f "$MODEL_ZIP" ]; then
+                echo "[ERROR] model zip not found on VPS: $MODEL_ZIP"
+                echo "Upload it once (e.g. scp) and re-run this workflow."
+                exit 1
+              fi
+              echo "Unpacking model…"
+              sudo rm -rf /opt/vishtuti/model-tmp
+              sudo mkdir -p /opt/vishtuti/model-tmp
+              (command -v unzip >/dev/null && sudo unzip -oq "$MODEL_ZIP" -d /opt/vishtuti/model-tmp) || \
+                sudo python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$MODEL_ZIP" /opt/vishtuti/model-tmp
+              MODEL_INNER="$(find /opt/vishtuti/model-tmp -name config.json -path '*final-model*' | head -1)"
+              if [ -z "$MODEL_INNER" ]; then
+                echo "[ERROR] config.json not found inside the zip"
+                exit 1
+              fi
+              sudo rm -rf /opt/vishtuti/model
+              sudo mv "$(dirname "$MODEL_INNER")" /opt/vishtuti/model
+              sudo rm -rf /opt/vishtuti/model-tmp
+              echo "Model installed at /opt/vishtuti/model"
+            fi
+            # Server code from the checked-out repo mirror (deploy clone).
+            REPO_DIR="${REPO_DIR:-/home/ubuntu/nasven-backend}"
+            if [ -d "$REPO_DIR/infrastructure/vishtuti" ]; then
+              sudo cp "$REPO_DIR/infrastructure/vishtuti/server.py" /opt/vishtuti/server.py
+              sudo cp "$REPO_DIR/infrastructure/vishtuti/requirements.txt" /opt/vishtuti/requirements.txt
+              sudo cp "$REPO_DIR/infrastructure/vishtuti/vishtuti.service" /etc/systemd/system/vishtuti.service
+            else
+              echo "[WARN] repo mirror not found at $REPO_DIR — using already-installed server.py"
+            fi
+            if [ ! -x /opt/vishtuti/venv/bin/python ]; then
+              echo "Creating venv…"
+              sudo apt-get install -y python3-venv >/dev/null 2>&1 || true
+              sudo python3 -m venv /opt/vishtuti/venv
+            fi
+            echo "Installing Python deps (CPU torch)…"
+            sudo /opt/vishtuti/venv/bin/pip install --upgrade pip >/dev/null
+            sudo /opt/vishtuti/venv/bin/pip install -r /opt/vishtuti/requirements.txt
+            if [ -n "${VISHTUTI_TOKEN:-}" ]; then
+              printf 'VISHTUTI_TOKEN=%s\n' "$VISHTUTI_TOKEN" | sudo tee /etc/vishtuti.env >/dev/null
+              sudo chmod 600 /etc/vishtuti.env
+            else
+              sudo touch /etc/vishtuti.env
+            fi
+            sudo chown -R ubuntu:ubuntu /opt/vishtuti
+            sudo systemctl daemon-reload
+            sudo systemctl enable vishtuti >/dev/null 2>&1 || true
+            sudo systemctl restart vishtuti
+            echo "Waiting for /health…"
+            for i in $(seq 1 60); do
+              if curl -sf "http://127.0.0.1:8090/health" >/dev/null; then
+                echo "Vishtuti is healthy."
+                curl -s "http://127.0.0.1:8090/health"; echo
+                exit 0
+              fi
+              sleep 2
+            done
+            echo "[ERROR] Vishtuti did not become healthy in 120s"
+            sudo journalctl -u vishtuti -n 40 --no-pager || true
+            exit 1
+          EOF

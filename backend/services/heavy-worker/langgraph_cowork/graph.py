@@ -165,7 +165,7 @@ def _gemini_text(messages) -> str:
 
 # ---------------- Per-request AI provider models ----------------
 
-_PROVIDER_NAMES = ("sarvam", "vertex", "oracle", "groq", "opencode", "gemini")
+_PROVIDER_NAMES = ("sarvam", "vertex", "oracle", "groq", "opencode", "gemini", "local_ai")
 _REGION_RE = re.compile(r"^[a-z0-9-]{1,40}$")
 
 
@@ -212,7 +212,7 @@ def build_provider_model(cfg: dict[str, str]):
     """Build a LangChain chat model for one run's provider credentials."""
     provider = cfg.get("provider", "").strip().lower()
     api_key = cfg.get("api_key", "").strip()
-    if not api_key:
+    if not api_key and provider != "local_ai":
         raise ValueError("AI provider API key missing")
     model = cfg.get("model", "").strip()
 
@@ -265,6 +265,17 @@ def build_provider_model(cfg: dict[str, str]):
             model=model or "big-pickle",
             base_url="https://opencode.ai/zen/v1",
             api_key=api_key,
+        )
+    if provider == "local_ai":
+        # Our own small model (Vishtuti) behind an OpenAI-compatible server
+        # on our infrastructure. URL from env, never hardcoded.
+        base_url = (os.environ.get("VISHTUTI_BASE_URL") or "").strip().rstrip("/")
+        if not base_url:
+            raise ValueError("VISHTUTI_BASE_URL missing")
+        return ChatOpenAI(streaming=True,
+            model=model or "vishtuti-v1.2-vach",
+            base_url=base_url,
+            api_key=api_key or "local",
         )
     raise ValueError(f"Unknown AI provider: {provider}")
 
