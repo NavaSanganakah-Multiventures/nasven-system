@@ -44,36 +44,6 @@ export function extractReplyText(messages: unknown[]): string {
   return '';
 }
 
-/**
- * Maps raw LangGraph thread messages to the client-visible conversation.
- * System context snapshots (KB/connector live sections injected per turn)
- * and tool messages are NOT user-visible: they must never render as chat
- * bubbles when a conversation is reopened. Only human/ai turns survive.
- */
-export function threadMessagesForClient(raw: unknown): Array<{ role: 'user' | 'assistant'; text: string }> {
-  if (!Array.isArray(raw)) return [];
-  const out: Array<{ role: 'user' | 'assistant'; text: string }> = [];
-  for (const item of raw) {
-    if (!item || typeof item !== 'object') continue;
-    const msg = item as { type?: string; role?: string; content?: unknown };
-    const kind = msg.type ?? msg.role;
-    if (kind !== 'ai' && kind !== 'assistant' && kind !== 'human' && kind !== 'user') continue;
-    let text = '';
-    if (typeof msg.content === 'string') text = msg.content;
-    else if (Array.isArray(msg.content)) {
-      text = msg.content
-        .map((b) =>
-          b && typeof b === 'object' && 'text' in (b as Record<string, unknown>)
-            ? String((b as Record<string, unknown>).text ?? '')
-            : ''
-        )
-        .join('');
-    }
-    if (!text.trim()) continue;
-    out.push({ role: kind === 'ai' || kind === 'assistant' ? 'assistant' : 'user', text });
-  }
-  return out;
-}
 
 export async function getAgent(
   userId: string,

@@ -11,7 +11,7 @@ import { sendConversationMessage } from './cowork-langgraph';
 import {
   streamConversationMessage,
 } from './cowork-stream';
-import { deleteLangGraphThread, fetchThreadMessages } from './cowork-thread';
+import { deleteLangGraphThread, fetchThreadMessages, threadMessagesForClient } from './cowork-thread';
 import { CoworkError, type ChatMention } from './cowork.types';
 import { validateContent } from './cowork-validate';
 import { body, fail, ok, optionalString, param, userId } from './cowork-http';
@@ -51,7 +51,7 @@ export class CoworkConversationsController {
       const rawMessages = await fetchThreadMessages(conversation).catch(() => [] as unknown[]);
       // System context snapshots and tool messages are internal prompt
       // plumbing — never surface them as chat bubbles (see service helper).
-      const messages = svc.threadMessagesForClient(rawMessages);
+      const messages = threadMessagesForClient(rawMessages);
       return ok(c, { conversation, messages });
     } catch (e) {
       return fail(c, e);

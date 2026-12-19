@@ -15,6 +15,7 @@ import {
   langgraphHeaders,
   requireLanggraphBase,
 } from './cowork-langgraph';
+import { stripDuplicateUserTurn } from './cowork-thread';
 import { withConversationContext } from './cowork-chat-context';
 import { recordUsage } from './cowork-usage.service';
 import { providerHeaders, resolveUserAiProvider } from './cowork-ai';
@@ -75,7 +76,10 @@ export async function* streamConversationMessage(
 ): AsyncGenerator<CoworkStreamEvent> {
   const startedAt = Date.now();
   try {
-  const payloadMessages = await withConversationContext(conversation, content, mentions);
+  const payloadMessages = await stripDuplicateUserTurn(
+    conversation,
+    await withConversationContext(conversation, content, mentions)
+  );
   const aiHeaders = providerHeaders(await resolveUserAiProvider(conversation.user_id, aiProviderOverride));
   for (let attempt = 0; attempt < 2; attempt++) {
     const assistantId = await ensureAssistant(conversation.graph_id);
