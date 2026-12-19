@@ -30,6 +30,13 @@ export const ZOHO_BOOKS_SCOPE = [
   'ZohoBooks.accountants.ALL',
 ].join(',');
 
+/** True when a stored grant already covers every required ALL scope. */
+export function zohoScopesSatisfied(granted: string | null | undefined): boolean {
+  if (!granted) return false;
+  const have = new Set(granted.split(/[\s,]+/).filter(Boolean));
+  return ZOHO_BOOKS_SCOPE.split(',').every((scope) => have.has(scope));
+}
+
 export interface ZohoBooksModuleConfig {
   /** Hindi label shown in UI/chat context. */
   label: string;

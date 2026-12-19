@@ -96,7 +96,9 @@ const PROVIDERS: Record<MoreConnectorProvider, ProviderConfig> = {
     configured: () => Boolean(integrations.githubOAuthClientId() && integrations.githubOAuthClientSecret()),
     authUrl: 'https://github.com/login/oauth/authorize',
     tokenUrl: 'https://github.com/login/oauth/access_token',
-    scopes: 'repo,read:user',
+    // workflow scope: trigger/manage GitHub Actions (dispatches are
+    // approval-gated in Cowork). Re-consent required for existing grants.
+    scopes: 'repo,workflow,read:user',
     clientId: () => integrations.githubOAuthClientId(),
     clientSecret: () => integrations.githubOAuthClientSecret(),
     redirectUri: () => redirectUri('github', integrations.githubOAuthRedirectUri()),

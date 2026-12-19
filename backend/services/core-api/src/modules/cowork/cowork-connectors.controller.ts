@@ -9,7 +9,11 @@ import { Context } from 'hono';
 import * as connectors from './cowork-connectors';
 import * as moreConnectors from './cowork-more-connectors';
 import { listZohoInvoices, saveZohoOrgId } from './cowork-zoho';
-import { getZohoBillPdf, getZohoInvoicePdf } from './cowork-zoho-write';
+import {
+  listGithubWorkflowRuns,
+  listGithubWorkflows,
+  parseGithubRepoTarget,
+} from './cowork-github-actions';
 import { resolveZohoOrgId, listZohoOrganizations } from './cowork-zoho-org';
 import { integrations } from '../../core/config/env.integrations';
 import { CryptoEngine } from '../../core/security/crypto';
@@ -163,36 +167,26 @@ export class CoworkConnectorsController {
     }
   }
 
-  public static async downloadZohoInvoicePdf(c: Context) {
-    return CoworkConnectorsController.downloadZohoPdf(c, 'invoices');
-  }
-
-  public static async downloadZohoBillPdf(c: Context) {
-    return CoworkConnectorsController.downloadZohoPdf(c, 'bills');
-  }
-
-  private static async downloadZohoPdf(c: Context, kind: 'invoices' | 'bills') {
+  public static async listGithubWorkflows(c: Context) {
     try {
-      const uid = userId(c);
-      const recordId = c.req.param('id') ?? '';
-      const requestedOrg = (c.req.query('organization_id') ?? '').trim();
-      const orgId = requestedOrg || (await resolveZohoOrgId(uid));
-      if (!orgId) {
-        throw new CoworkError(
-          400,
-          'INVALID_INPUT',
-          'organization_id चाहिए — Connectors में संगठन चुनकर Save करें या आईडी लिखें'
-        );
+      const target = parseGithubRepoTarget(c.req.query('repo') ?? '');
+      return ok(c, await listGithubWorkflows(userId(c), target.owner, target.repo));
+    } catch (e) {
+      return fail(c, e);
+    }
+  }
+
+  public static async listGithubWorkflowRuns(c: Context) {
+    try {
+      const target = parseGithubRepoTarget(c.req.query('repo') ?? '');
+      const workflowId = (c.req.query('workflow_id') ?? '').trim();
+      if (workflowId && !/^[A-Za-z0-9_.\-/]+$/.test(workflowId)) {
+        throw new CoworkError(400, 'INVALID_INPUT', 'workflow_id अमान्य है');
       }
-      const pdf =
-        kind === 'invoices'
-          ? await getZohoInvoicePdf(uid, orgId, recordId)
-          : await getZohoBillPdf(uid, orgId, recordId);
-      const filename = `${kind === 'invoices' ? 'invoice' : 'bill'}-${recordId}.pdf`;
-      return c.body(pdf.bytes.buffer as ArrayBuffer, 200, {
-        'Content-Type': pdf.contentType || 'application/pdf',
-        'Content-Disposition': `attachment; filename="${filename}"`,
-      });
+      return ok(
+        c,
+        await listGithubWorkflowRuns(userId(c), target.owner, target.repo, workflowId || undefined)
+      );
     } catch (e) {
       return fail(c, e);
     }

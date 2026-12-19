@@ -139,7 +139,7 @@ interface ConnectorInfo {
   id: string;
   name: string;
   configured: boolean;
-  connection: { status: string; external_org_id?: string | null } | null;
+  connection: { status: string; external_org_id?: string | null; scopes?: string | null; scopes_current?: boolean } | null;
   comingSoon?: boolean;
 }
 interface ZohoInvoice {
@@ -155,6 +155,25 @@ interface ZohoOrgOption {
   id: string;
   name: string;
 }
+interface GhWorkflow {
+  id: string;
+  name: string;
+  path: string;
+  state: string;
+}
+interface GhRun {
+  id: string;
+  name: string;
+  status: string;
+  conclusion: string | null;
+  event: string;
+  branch: string;
+  createdAt: string;
+  url: string;
+}
+type ApprovalUi =
+  | { kind: 'zoho'; inv: ZohoInvoice }
+  | { kind: 'github'; wf: GhWorkflow };
 
 async function coworkCall<T>(path: string, init: RequestInit = {}, timeoutMs = 30000): Promise<T> {
   const token = getAccessToken();
@@ -347,15 +366,21 @@ export default function CoworkPage() {
     configured: boolean;
     connected: boolean;
     external_org_id?: string | null;
+    scopes_current?: boolean;
   } | null>(null);
   const [connectorList, setConnectorList] = useState<ConnectorInfo[]>([]);
   const [zohoOrg, setZohoOrg] = useState('');
   const [zohoOrgs, setZohoOrgs] = useState<ZohoOrgOption[]>([]);
   const [zohoInvoices, setZohoInvoices] = useState<ZohoInvoice[]>([]);
   const [zohoBusy, setZohoBusy] = useState(false);
-  const [approvalTarget, setApprovalTarget] = useState<ZohoInvoice | null>(null);
+  const [approvalUi, setApprovalUi] = useState<ApprovalUi | null>(null);
   const [approvalStatus, setApprovalStatus] = useState('sent');
+  const [approvalRef, setApprovalRef] = useState('main');
   const [approvalBusy, setApprovalBusy] = useState(false);
+  const [ghRepo, setGhRepo] = useState('');
+  const [ghWorkflows, setGhWorkflows] = useState<GhWorkflow[]>([]);
+  const [ghRuns, setGhRuns] = useState<GhRun[]>([]);
+  const [ghBusy, setGhBusy] = useState(false);
   const [usageMe, setUsageMe] = useState<UsageMe | null>(null);
   const [usageAdmin, setUsageAdmin] = useState<UsageAdmin | null>(null);
   const [aiProviders, setAiProviders] = useState<AiProviderView[]>([]);
@@ -496,6 +521,7 @@ export default function CoworkPage() {
               configured: zohoInfo.configured,
               connected: Boolean(zohoInfo.connection),
               external_org_id: zohoInfo.connection?.external_org_id ?? null,
+              scopes_current: zohoInfo.connection?.scopes_current ?? true,
             }
           : null
       );
@@ -1400,19 +1426,40 @@ export default function CoworkPage() {
 
   function openApproval(inv: ZohoInvoice) {
     setApprovalStatus('sent');
-    setApprovalTarget(inv);
+    setApprovalUi({ kind: 'zoho', inv });
   }
 
-  async function createInvoiceStatusApproval(allow: boolean, target: ZohoInvoice, status: string): Promise<{ id: string }> {
-    const org = zohoOrg.trim() || zohoConn?.external_org_id || '';
-    if (!org) throw new Error('पहले संगठन आईडी डालें या ऊपर से संगठन चुनें');
+  function openGithubApproval(wf: GhWorkflow) {
+    setApprovalRef('main');
+    setApprovalUi({ kind: 'github', wf });
+  }
+
+  async function createApprovalForUi(allow: boolean): Promise<{ id: string }> {
+    const target = approvalUi;
+    if (!target) throw new Error('कोई कार्रवाई चयनित नहीं है');
+    let provider: string;
+    let action: string;
+    let payload: Record<string, unknown>;
+    if (target.kind === 'zoho') {
+      const org = zohoOrg.trim() || zohoConn?.external_org_id || '';
+      if (!org) throw new Error('पहले संगठन आईडी डालें या ऊपर से संगठन चुनें');
+      provider = 'zoho_books';
+      action = 'zoho_invoice_status';
+      payload = { invoiceId: target.inv.id, organizationId: org, status: approvalStatus };
+    } else {
+      const parts = ghRepo.trim().split('/');
+      provider = 'github';
+      action = 'github_workflow_dispatch';
+      payload = {
+        owner: parts[0] ?? '',
+        repo: parts[1] ?? '',
+        workflowId: target.wf.id,
+        ref: approvalRef.trim() || 'main',
+      };
+    }
     const created = await coworkCall<{ id: string }>('/approvals', {
       method: 'POST',
-      body: JSON.stringify({
-        provider: 'zoho_books',
-        action: 'zoho_invoice_status',
-        payload: { invoiceId: target.id, organizationId: org, status },
-      }),
+      body: JSON.stringify({ provider, action, payload }),
     });
     await coworkCall(`/approvals/${created.id}/decide`, {
       method: 'POST',
@@ -1422,18 +1469,23 @@ export default function CoworkPage() {
   }
 
   async function handleApprovalAllow() {
-    const target = approvalTarget;
+    const target = approvalUi;
     if (!target || approvalBusy) return;
     setApprovalBusy(true);
     try {
-      const created = await createInvoiceStatusApproval(true, target, approvalStatus);
+      const created = await createApprovalForUi(true);
       await coworkCall(`/approvals/${created.id}/execute`, {
         method: 'POST',
         body: JSON.stringify({}),
       });
-      setApprovalTarget(null);
-      showNotice('ज़ोहो बुक्स में invoice स्थिति बदल दी गई');
-      void handleZohoInvoices();
+      setApprovalUi(null);
+      if (target.kind === 'zoho') {
+        showNotice('ज़ोहो बुक्स में invoice स्थिति बदल दी गई');
+        void handleZohoInvoices();
+      } else {
+        showNotice('GitHub workflow चला दिया गया — runs में स्थिति देखिए');
+        void handleGithubRuns();
+      }
     } catch (e) {
       showError(e);
     } finally {
@@ -1442,15 +1494,85 @@ export default function CoworkPage() {
   }
 
   async function handleApprovalDeny() {
-    const target = approvalTarget;
+    const target = approvalUi;
     if (!target || approvalBusy) return;
     setApprovalBusy(true);
     try {
-      await createInvoiceStatusApproval(false, target, approvalStatus).catch(() => undefined);
-      showNotice('अस्वीकार किया गया — ज़ोहो बुक्स में कोई बदलाव नहीं हुआ');
+      await createApprovalForUi(false).catch(() => undefined);
+      showNotice(
+        target.kind === 'zoho'
+          ? 'अस्वीकार किया गया — ज़ोहो बुक्स में कोई बदलाव नहीं हुआ'
+          : 'अस्वीकार किया गया — workflow नहीं चला'
+      );
     } finally {
       setApprovalBusy(false);
-      setApprovalTarget(null);
+      setApprovalUi(null);
+    }
+  }
+
+  async function handleGithubWorkflows() {
+    if (ghBusy) return;
+    if (!ghRepo.trim()) {
+      showError(new Error('repository owner/repo प्रारूप में लिखिए'));
+      return;
+    }
+    setGhBusy(true);
+    try {
+      const list = await coworkCall<GhWorkflow[]>(
+        `/connectors/github/workflows?repo=${encodeURIComponent(ghRepo.trim())}`
+      );
+      setGhWorkflows(list);
+      if (!list.length) showNotice('कोई workflow नहीं मिला');
+    } catch (e) {
+      showError(e);
+    } finally {
+      setGhBusy(false);
+    }
+  }
+
+  async function handleGithubRuns(workflowId?: string) {
+    if (ghBusy) return;
+    if (!ghRepo.trim()) {
+      showError(new Error('repository owner/repo प्रारूप में लिखिए'));
+      return;
+    }
+    setGhBusy(true);
+    try {
+      const qs = workflowId ? `&workflow_id=${encodeURIComponent(workflowId)}` : '';
+      const list = await coworkCall<GhRun[]>(
+        `/connectors/github/runs?repo=${encodeURIComponent(ghRepo.trim())}${qs}`
+      );
+      setGhRuns(list);
+      if (!list.length) showNotice('कोई run नहीं मिला');
+    } catch (e) {
+      showError(e);
+    } finally {
+      setGhBusy(false);
+    }
+  }
+
+  async function handleZohoReconnect() {
+    if (!window.confirm('ज़ोहो बुक्स रीकनेक्ट करें? नया consent screen खुलेगा और सभी modules के पूरे permissions मिलेंगे।')) return;
+    try {
+      await coworkCall('/connectors/zoho-books', { method: 'DELETE' });
+      const res = await coworkCall<{ authorizeUrl: string }>('/connectors/zoho-books/start?format=json');
+      if (!res.authorizeUrl.startsWith('https://accounts.zoho.in/')) {
+        showError(new Error('अमान्य संयोजन पता मिला — कनेक्ट नहीं किया गया'));
+        return;
+      }
+      window.location.href = res.authorizeUrl;
+    } catch (e) {
+      showError(e);
+    }
+  }
+
+  async function handleGithubReconnect() {
+    if (!window.confirm('GitHub रीकनेक्ट करें? नया consent screen खुलेगा (workflow अनुमति समेत)।')) return;
+    try {
+      await coworkCall('/connectors/github', { method: 'DELETE' });
+      await handleConnectorConnect('github');
+    } catch (e) {
+      showError(e);
     }
   }
 
@@ -1484,6 +1606,11 @@ export default function CoworkPage() {
   // the sidebar clutter, except the one currently open.
   const visibleConvs = conversations.filter(
     (cv) => cv.id === currentConvId || cv.title !== 'नवीन वार्तालाप'
+  );
+  const githubInfo = connectorList.find((c) => c.id === 'github');
+  const ghNeedsWorkflow = Boolean(
+    githubInfo?.connection &&
+      !(githubInfo.connection.scopes ?? '').split(/[\s,]+/).includes('workflow')
   );
   const activeAi = activeAiProvider(aiProviders);
   const aiChipLabel = activeAi ? providerChipLabel(activeAi) : 'डिफ़ॉल्ट AI इंजन';
@@ -2208,6 +2335,17 @@ export default function CoworkPage() {
                 </div>
               ) : (
                 <>
+                  {zohoConn.scopes_current === false ? (
+                    <div className="cw-note" role="status">
+                      <strong>नए permissions बाकी हैं।</strong> यह कनेक्शन पुराने scopes से बना है — रीकनेक्ट करने पर
+                      सभी modules की पूरी पहुँच (ALL) मिलेगी, जिससे edits भी अनुमति के साथ हो सकेंगे।
+                      <div className="cw-actions">
+                        <button type="button" className="cw-accent" onClick={() => void handleZohoReconnect()}>
+                          रीकनेक्ट करें
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
                   <label className="cw-field">
                     संगठन आईडी (organization_id)
                     <input
@@ -2288,11 +2426,11 @@ export default function CoworkPage() {
                       ))}
                     </div>
                   ) : null}
-                  {approvalTarget ? (
+                  {approvalUi ? (
                     <div
                       className="cw-modalback"
                       onClick={() => {
-                        if (!approvalBusy) setApprovalTarget(null);
+                        if (!approvalBusy) setApprovalUi(null);
                       }}
                     >
                       <div
@@ -2305,26 +2443,49 @@ export default function CoworkPage() {
                         <h3 id="cw-approval-title" className="cw-modaltitle">
                           अनुमति आवश्यक है
                         </h3>
-                        <p className="cw-modaldesc">
-                          ज़ोहो बुक्स में invoice <strong>{approvalTarget.number || approvalTarget.id}</strong> (
-                          {approvalTarget.customer} · कुल {approvalTarget.total}) की स्थिति बदलेगी। बिना आपकी अनुमति
-                          कोई बदलाव नहीं होगा।
-                        </p>
-                        <label className="cw-field">
-                          नई स्थिति
-                          <select
-                            className="cw-input"
-                            aria-label="नई invoice स्थिति चुनें"
-                            value={approvalStatus}
-                            disabled={approvalBusy}
-                            onChange={(e) => setApprovalStatus(e.target.value)}
-                          >
-                            <option value="sent">भेजा गया चिह्नित करें</option>
-                            <option value="void">शून्य करें (void)</option>
-                            <option value="draft">ड्राफ़्ट में वापस करें</option>
-                            <option value="cancel">रद्द करें</option>
-                          </select>
-                        </label>
+                        {approvalUi.kind === 'zoho' ? (
+                          <>
+                            <p className="cw-modaldesc">
+                              ज़ोहो बुक्स में invoice <strong>{approvalUi.inv.number || approvalUi.inv.id}</strong> (
+                              {approvalUi.inv.customer} · कुल {approvalUi.inv.total}) की स्थिति बदलेगी। बिना आपकी अनुमति
+                              कोई बदलाव नहीं होगा।
+                            </p>
+                            <label className="cw-field">
+                              नई स्थिति
+                              <select
+                                className="cw-input"
+                                aria-label="नई invoice स्थिति चुनें"
+                                value={approvalStatus}
+                                disabled={approvalBusy}
+                                onChange={(e) => setApprovalStatus(e.target.value)}
+                              >
+                                <option value="sent">भेजा गया चिह्नित करें</option>
+                                <option value="void">शून्य करें (void)</option>
+                                <option value="draft">ड्राफ़्ट में वापस करें</option>
+                                <option value="cancel">रद्द करें</option>
+                              </select>
+                            </label>
+                          </>
+                        ) : (
+                          <>
+                            <p className="cw-modaldesc">
+                              GitHub repository <strong>{ghRepo.trim()}</strong> में workflow{' '}
+                              <strong>{approvalUi.wf.name}</strong> ({approvalUi.wf.path}) चलेगा। बिना आपकी अनुमति कोई
+                              workflow नहीं चलेगा।
+                            </p>
+                            <label className="cw-field">
+                              ब्रांच / ref
+                              <input
+                                type="text"
+                                className="cw-input"
+                                aria-label="workflow ref (ब्रांच)"
+                                value={approvalRef}
+                                disabled={approvalBusy}
+                                onChange={(e) => setApprovalRef(e.target.value)}
+                              />
+                            </label>
+                          </>
+                        )}
                         <div className="cw-modalactions">
                           <button
                             type="button"
@@ -2386,6 +2547,89 @@ export default function CoworkPage() {
                 </div>
               ))}
             </div>
+
+            {githubInfo?.connection ? (
+              <div className="cw-card cw-mb-16">
+                <div className="cw-between-center">
+                  <span className="cw-badge cw-badge-m cw-connectorbadge">github actions</span>
+                  <span className="cw-chip">जुड़ा हुआ</span>
+                </div>
+                <h3 className="cw-cardtitle">GitHub Actions</h3>
+                <p className="cw-carddesc">
+                  Repository के workflows देखें, हाल के runs देखें और workflow चलाएँ — चलाने से पहले आपकी Allow/Deny
+                  अनुमति ज़रूरी होगी।
+                </p>
+                {ghNeedsWorkflow ? (
+                  <div className="cw-note" role="status">
+                    <strong>workflow अनुमति बाकी है।</strong> रीकनेक्ट करने पर workflow चलाने की अनुमति मिलेगी।
+                    <div className="cw-actions">
+                      <button type="button" className="cw-accent" onClick={() => void handleGithubReconnect()}>
+                        रीकनेक्ट करें
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+                <label className="cw-field">
+                  Repository (owner/repo)
+                  <input
+                    type="text"
+                    className="cw-input"
+                    placeholder="जैसे NavaSanganakah-Multiventures/nasven-system"
+                    value={ghRepo}
+                    disabled={ghBusy}
+                    onChange={(e) => setGhRepo(e.target.value)}
+                  />
+                </label>
+                <div className="cw-actions">
+                  <button type="button" className="cw-accent" disabled={ghBusy} onClick={() => void handleGithubWorkflows()}>
+                    प्रवाह सूची देखें
+                  </button>
+                  <button type="button" className="cw-ghost" disabled={ghBusy} onClick={() => void handleGithubRuns()}>
+                    हाल के रन देखें
+                  </button>
+                </div>
+                {ghWorkflows.length ? (
+                  <div>
+                    {ghWorkflows.map((wf) => (
+                      <div key={wf.id} className="cw-row cw-invoicerow">
+                        <span>
+                          <strong>{wf.name}</strong> · {wf.path} · {wf.state}
+                        </span>
+                        <span className="cw-rowactions">
+                          <button
+                            type="button"
+                            className="cw-ghost cw-minibtn"
+                            disabled={ghBusy || wf.state !== 'active'}
+                            onClick={() => openGithubApproval(wf)}
+                            aria-label={`workflow चलाने की अनुमति माँगें: ${wf.name}`}
+                          >
+                            चलाएँ…
+                          </button>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                {ghRuns.length ? (
+                  <div>
+                    {ghRuns.map((run) => (
+                      <div key={run.id} className="cw-row">
+                        #{run.id} {run.name} — {run.conclusion || run.status} · {run.event} · {run.branch} ·{' '}
+                        {run.createdAt ? run.createdAt.slice(0, 10) : ''}
+                        {run.url ? (
+                          <>
+                            {' · '}
+                            <a href={run.url} target="_blank" rel="noreferrer">
+                              GitHub पर देखें
+                            </a>
+                          </>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
 
             <IntegrationsPanel
               data={integrations}

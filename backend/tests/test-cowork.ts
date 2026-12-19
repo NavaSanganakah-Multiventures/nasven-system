@@ -21,6 +21,13 @@ import {
   approvalDecideOutcome,
   validateApprovalPayload,
 } from '../services/core-api/src/modules/cowork/cowork-approvals.service';
+import { zohoScopesSatisfied } from '../services/core-api/src/modules/cowork/cowork-zoho-modules';
+import {
+  mapGithubRuns,
+  mapGithubWorkflows,
+  parseGithubRepoTarget,
+  validateGithubDispatchPayload,
+} from '../services/core-api/src/modules/cowork/cowork-github-actions';
 import { VALID_GRAPHS } from '../services/core-api/src/modules/cowork/cowork.types';
 import { validateContent } from '../services/core-api/src/modules/cowork/cowork-validate';
 import {
@@ -269,6 +276,39 @@ assert(isZohoBooksModule('taxes'), 'zoho taxes module registered for GST context
   assert(approvalDecideOutcome({ status: 'pending', expires_at: future }, false) === 'denied', 'pending+deny -> denied');
   assert(approvalDecideOutcome({ status: 'pending', expires_at: past }, true) === 'expired', 'expired pending -> expired');
   assert(approvalDecideOutcome({ status: 'executed', expires_at: future }, true) === 'invalid', 'decided row cannot be re-decided');
+}
+assert(zohoScopesSatisfied(ZOHO_BOOKS_SCOPE) === true, 'full ALL grant satisfies zoho scopes');
+assert(zohoScopesSatisfied('ZohoBooks.invoices.READ ZohoBooks.settings.READ') === false, 'old READ grant does not satisfy ALL scopes');
+assert(zohoScopesSatisfied(null) === false, 'missing grant does not satisfy zoho scopes');
+assert(parseGithubRepoTarget('owner/repo').repo === 'repo', 'github repo target parsed');
+assert(parseGithubRepoTarget('https://github.com/owner/repo.git').owner === 'owner', 'github repo URL parsed');
+{
+  let badRepo = false;
+  try { parseGithubRepoTarget('noslash'); } catch { badRepo = true; }
+  assert(badRepo, 'github repo without slash rejected');
+  let dotDot = false;
+  try { parseGithubRepoTarget('../evil'); } catch { dotDot = true; }
+  assert(dotDot, 'github repo traversal rejected');
+}
+assert(
+  mapGithubWorkflows({ workflows: [{ id: 1, name: 'CI', path: '.github/workflows/ci.yml', state: 'active' }, { id: '', name: 'x' }] }).length === 1,
+  'github workflows mapped and filtered'
+);
+assert(
+  mapGithubRuns({ workflow_runs: [{ id: 9, name: 'CI', status: 'completed', conclusion: 'success', event: 'push', head_branch: 'main', created_at: '2026-01-01', html_url: 'u' }] })[0].conclusion === 'success',
+  'github runs mapped'
+);
+{
+  const ghPayload = validateGithubDispatchPayload({ owner: 'o', repo: 'r', workflowId: 'ci.yml', ref: 'main' });
+  assert(ghPayload.ref === 'main' && ghPayload.workflowId === 'ci.yml', 'github dispatch payload validated');
+  let badWorkflow = false;
+  try { validateGithubDispatchPayload({ owner: 'o', repo: 'r', workflowId: 'evil.exe', ref: 'main' }); } catch { badWorkflow = true; }
+  assert(badWorkflow, 'github dispatch rejects non-workflow file');
+  let badRef = false;
+  try { validateGithubDispatchPayload({ owner: 'o', repo: 'r', workflowId: '1', ref: '../etc' }); } catch { badRef = true; }
+  assert(badRef, 'github dispatch rejects traversal ref');
+  const viaDispatcher = validateApprovalPayload('github_workflow_dispatch', { owner: 'o', repo: 'r', workflowId: '2', ref: 'dev' });
+  assert(viaDispatcher.owner === 'o', 'approval dispatcher routes github action');
 }
 for (const [modKey, modCfg] of Object.entries(ZOHO_BOOKS_MODULES)) {
   assert(

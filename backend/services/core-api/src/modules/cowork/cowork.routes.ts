@@ -12,6 +12,7 @@ import { CoworkController } from './cowork.controller';
 import { CoworkWorkController } from './cowork-work.controller';
 import { CoworkConversationsController } from './cowork-conversations.controller';
 import { CoworkConnectorsController } from './cowork-connectors.controller';
+import { CoworkZohoPdfController } from './cowork-zoho-pdf.controller';
 import { CoworkUsageController } from './cowork-usage.controller';
 import { CoworkAiProvidersController } from './cowork-ai-providers.controller';
 import { CoworkIntegrationsController } from './cowork-integrations.controller';
@@ -95,9 +96,11 @@ coworkRouter.get('/connectors', CoworkConnectorsController.listConnectors);
 coworkRouter.get('/connectors/zoho-books/start', CoworkConnectorsController.startZohoBooks);
 coworkRouter.delete('/connectors/zoho-books', CoworkConnectorsController.disconnectZohoBooks);
 coworkRouter.get('/connectors/zoho-books/invoices', CoworkConnectorsController.listZohoInvoices);
-coworkRouter.get('/connectors/zoho-books/invoices/:id/pdf', CoworkConnectorsController.downloadZohoInvoicePdf);
-coworkRouter.get('/connectors/zoho-books/bills/:id/pdf', CoworkConnectorsController.downloadZohoBillPdf);
+coworkRouter.get('/connectors/zoho-books/invoices/:id/pdf', CoworkZohoPdfController.downloadZohoInvoicePdf);
+coworkRouter.get('/connectors/zoho-books/bills/:id/pdf', CoworkZohoPdfController.downloadZohoBillPdf);
 coworkRouter.get('/connectors/zoho-books/organizations', CoworkConnectorsController.listZohoOrganizations);
+coworkRouter.get('/connectors/github/workflows', CoworkConnectorsController.listGithubWorkflows);
+coworkRouter.get('/connectors/github/runs', CoworkConnectorsController.listGithubWorkflowRuns);
 coworkRouter.patch('/connectors/zoho-books/org', CoworkConnectorsController.saveZohoOrg);
 
 /* Additional OAuth connectors (Gmail, Google Drive, Slack, GitHub, Notion) */
