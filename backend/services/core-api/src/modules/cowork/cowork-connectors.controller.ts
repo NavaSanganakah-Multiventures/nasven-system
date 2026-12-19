@@ -9,6 +9,7 @@ import { Context } from 'hono';
 import * as connectors from './cowork-connectors';
 import * as moreConnectors from './cowork-more-connectors';
 import { listZohoInvoices, saveZohoOrgId } from './cowork-zoho';
+import { resolveZohoOrgId } from './cowork-zoho-org';
 import { integrations } from '../../core/config/env.integrations';
 import { CryptoEngine } from '../../core/security/crypto';
 import { env } from '../../core/config/env';
@@ -156,9 +157,20 @@ export class CoworkConnectorsController {
   public static async listZohoInvoices(c: Context) {
     try {
       const pageNum = Number(c.req.query('page') ?? 1);
+      const requestedOrg = (c.req.query('organization_id') ?? '').trim();
+      // Empty input is fine: saved org wins, else a single-org token is
+      // auto-detected (and saved) server-side.
+      const orgId = requestedOrg || (await resolveZohoOrgId(userId(c)));
+      if (!orgId) {
+        throw new CoworkError(
+          400,
+          'INVALID_INPUT',
+          'organization_id चाहिए — Connectors में संगठन आईडी डालकर Save करें'
+        );
+      }
       const invoices = await listZohoInvoices(
         userId(c),
-        c.req.query('organization_id') ?? '',
+        orgId,
         Number.isFinite(pageNum) && pageNum > 0 ? Math.floor(pageNum) : 1
       );
       await recordUsage({

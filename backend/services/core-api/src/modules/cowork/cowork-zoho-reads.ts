@@ -19,6 +19,7 @@ import {
   pickRecord,
   zohoBooksGetJson,
 } from './cowork-zoho';
+import { resolveZohoOrgId } from './cowork-zoho-org';
 import type { ZohoInvoiceDocument } from './cowork-zoho';
 
 function scalarText(value: unknown): string {
@@ -133,7 +134,11 @@ export async function loadZohoBooksLiveSection(
   if (!conn || conn.status !== 'connected' || !conn.access_token_encrypted) {
     return '[Zoho Books: जुड़ा नहीं है — बाह्य संयोजन में ज़ोहो बुक्स Connect करें]';
   }
-  const orgId = (organizationId || '').trim() || (conn.external_org_id || '').trim();
+  const orgId =
+    (organizationId || '').trim() ||
+    (conn.external_org_id || '').trim() ||
+    (await resolveZohoOrgId(userId)) ||
+    '';
   if (!orgId) {
     return '[Zoho Books: organization_id चाहिए — Connectors में संगठन आईडी डालकर Save करें, या यहाँ ID लिखकर भेजिए]';
   }

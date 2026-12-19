@@ -475,6 +475,15 @@ export default function CoworkPage() {
     } catch {
       setUsageMe(null);
     }
+    // Admin overview is OWNER/ADMIN-only server-side; calling it for every
+    // user just yields a noisy 403. Skip it for non-admins.
+    const isAdminUser = Boolean(
+      user?.isSuperAdmin || user?.role === 'OWNER' || user?.role === 'ADMIN'
+    );
+    if (!isAdminUser) {
+      setUsageAdmin(null);
+      return;
+    }
     try {
       setUsageAdmin(await coworkCall<UsageAdmin>('/usage/admin/overview?days=30'));
     } catch {
@@ -486,6 +495,7 @@ export default function CoworkPage() {
     if (view === 'settings' && isLoggedIn) {
       void loadUsage();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, isLoggedIn]);
 
   // Zoho OAuth callback lands here with ?cowork=connected
@@ -675,13 +685,13 @@ export default function CoworkPage() {
     );
   }
 
-  async function sendFrom(source: 'home' | 'chat', presetText?: string) {
+  async function sendFrom(source: 'home' | 'chat', presetText?: string, convOverride?: Conversation | null) {
     const text = (presetText ?? (source === 'home' ? homeText : chatText)).trim();
     const img = source === 'home' ? homeImg : chatImg;
     if ((!text && !img) || sending) return;
     try {
       setErrorText('');
-      let conv: Conversation | null = currentConv;
+      let conv: Conversation | null = convOverride ?? currentConv;
       if (source === 'home' || !conv) {
         conv = await createConversation(source === 'home' ? homeAgentId || null : null);
       }
@@ -763,7 +773,13 @@ export default function CoworkPage() {
         }
       }
       const refreshed = await coworkCall<Conversation[]>('/conversations').catch(() => null);
-      if (refreshed) setConversations(refreshed);
+      if (refreshed) {
+        setConversations(refreshed);
+        // The server derives the title from the first message; mirror it in
+        // the header instead of leaving the fresh "नवीन वार्तालाप" title.
+        const fresh = conv ? refreshed.find((cv) => cv.id === conv.id) : undefined;
+        if (fresh) setCurrentConv(fresh);
+      }
     } catch (e) {
       setMessages((prev) => [
         ...prev,
@@ -784,8 +800,11 @@ export default function CoworkPage() {
     if (agent) setHomeAgentId(agent.id);
     void (async () => {
       try {
-        await createConversation(agent?.id ?? null);
-        await sendFrom('chat', prompt);
+        // Pass the just-created conversation explicitly: reading currentConv
+        // state here would be the stale pre-create value and sendFrom would
+        // create a second (empty) conversation alongside this one.
+        const conv = await createConversation(agent?.id ?? null);
+        await sendFrom('chat', prompt, conv);
       } catch (e) {
         showError(e);
       }
@@ -1249,19 +1268,23 @@ export default function CoworkPage() {
   }
 
   async function handleZohoInvoices() {
-    if (!zohoOrg.trim()) {
-      showError(new Error('संगठन आईडी (organization_id) लिखना है'));
-      return;
-    }
     setZohoBusy(true);
     try {
+      const org = zohoOrg.trim();
+      // Empty org is allowed: the server falls back to the saved org, or
+      // auto-detects when the connected token sees exactly one organization.
       const list = await coworkCall<ZohoInvoice[]>(
-        `/connectors/zoho-books/invoices?organization_id=${encodeURIComponent(zohoOrg.trim())}`
+        org
+          ? `/connectors/zoho-books/invoices?organization_id=${encodeURIComponent(org)}`
+          : '/connectors/zoho-books/invoices'
       );
       setZohoInvoices(list);
-      setZohoConn((prev) =>
-        prev ? { ...prev, external_org_id: zohoOrg.trim() || prev.external_org_id } : prev
-      );
+      if (org) {
+        setZohoConn((prev) => (prev ? { ...prev, external_org_id: org } : prev));
+      } else {
+        // Fill the org field from the server-saved (auto-detected) value.
+        void loadAll();
+      }
       if (!list.length) showNotice('कोई इनवॉयस नहीं मिला');
     } catch (e) {
       showError(e);
@@ -1630,11 +1653,13 @@ export default function CoworkPage() {
                     agents.find((a) => a.id === currentConv?.agent_id)?.name ?? 'सामान्य सहायक';
                   const initials = isUser
                     ? 'आप'
-                    : agentNm
-                        .split(' ')
-                        .map((w) => w[0])
-                        .slice(0, 2)
-                        .join('');
+                    : /[ऀ-ॿ]/.test(agentNm)
+                      ? (agentNm.trim().split(/\s+/)[0] || '').slice(0, 2)
+                      : agentNm
+                          .split(' ')
+                          .map((w) => w[0])
+                          .slice(0, 2)
+                          .join('');
                   return (
                     <div key={i}>
                       <div className={`cw-msgname ${isUser ? 'cw-msgrow-user-name' : ''}`}>
