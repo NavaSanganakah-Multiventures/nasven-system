@@ -136,9 +136,9 @@ export default function AiProvidersPanel({ providers, loading, error, onReload }
     const locTrim = location.trim();
     const regTrim = region.trim();
 
-    if (mode === 'save' && !existing && !key) {
+    if (mode === 'save' && !existing && !key && provider !== 'local_ai') {
       errors.apiKey = 'पहली बार सहेजने के लिए API कुंजी आवश्यक है।';
-    } else if (mode === 'test' && !existing && !key) {
+    } else if (mode === 'test' && !existing && !key && provider !== 'local_ai') {
       errors.apiKey = 'जाँचने के लिए API कुंजी भरिए।';
     }
     if (key.length > 512) errors.apiKey = 'कुंजी 512 अक्षरों से छोटी रखें।';
@@ -537,29 +537,35 @@ export default function AiProvidersPanel({ providers, loading, error, onReload }
           </div>
         ) : null}
 
-        <label htmlFor="ai-key">
-          API कुंजी {existing ? '(बदलने ही भरें)' : ''}
-          <input
-            id="ai-key"
-            ref={keyRef}
-            type="password"
-            value={apiKey}
-            placeholder={existing ? `${existing.apiKeyMasked} — नई कुंजी लिखें` : 'API कुंजी पेस्ट करें'}
-            autoComplete="new-password"
-            spellCheck={false}
-            maxLength={512}
-            aria-invalid={fieldErrors.apiKey ? true : undefined}
-            aria-describedby={describedBy('apiKey', 'ai-key-note')}
-            disabled={busyAny}
-            onChange={(e) => setApiKey(e.target.value)}
-          />
-          <span id="ai-key-note" className="cw-fieldnote">
-            {existing
-              ? `सहेजी कुंजी ${existing.apiKeyMasked} सुरक्षित है; खाली छोड़ने पर वही रहेगी।`
-              : 'कुंजी एन्क्रिप्ट होकर केवल आपके खाते के लिए सहेजी जाती है।'}
-          </span>
-          {fieldError('apiKey')}
-        </label>
+        {provider === 'local_ai' ? (
+          <p className="cw-fieldnote" id="ai-key-note">
+            Vishtuti हमारे अपने सर्वर पर चलता है — इसके लिए किसी API कुंजी की आवश्यकता नहीं है।
+          </p>
+        ) : (
+          <label htmlFor="ai-key">
+            API कुंजी {existing ? '(बदलने ही भरें)' : ''}
+            <input
+              id="ai-key"
+              ref={keyRef}
+              type="password"
+              value={apiKey}
+              placeholder={existing ? `${existing.apiKeyMasked} — नई कुंजी लिखें` : 'API कुंजी पेस्ट करें'}
+              autoComplete="new-password"
+              spellCheck={false}
+              maxLength={512}
+              aria-invalid={fieldErrors.apiKey ? true : undefined}
+              aria-describedby={describedBy('apiKey', 'ai-key-note')}
+              disabled={busyAny}
+              onChange={(e) => setApiKey(e.target.value)}
+            />
+            <span id="ai-key-note" className="cw-fieldnote">
+              {existing
+                ? `सहेजी कुंजी ${existing.apiKeyMasked} सुरक्षित है; खाली छोड़ने पर वही रहेगी।`
+                : 'कुंजी एन्क्रिप्ट होकर केवल आपके खाते के लिए सहेजी जाती है।'}
+            </span>
+            {fieldError('apiKey')}
+          </label>
+        )}
 
         <div className="cw-togglelist">
           <div className="cw-toggle-row">

@@ -48,9 +48,10 @@ jobs:
           [ -z "$ORACLE_HOST" ] && echo "::error::ORACLE_HOST is not set. Add the Oracle VPS public IP under Settings > Secrets and variables > Actions (Rule 24)." && missing=1
           [ -z "$ORACLE_SSH_KEY" ] && echo "::error::ORACLE_SSH_KEY is not set. Add the Oracle VPS private SSH key (Rule 24)." && missing=1
           [ -z "$COWORK_LANGGRAPH_SECRET" ] && echo "::error::COWORK_LANGGRAPH_SECRET is not set. Generate a long random value; the AWS core-api VPS must use the same value (Rule 24)." && missing=1
+          # Gemini is optional: the self-hosted Vishtuti model is the default
+          # provider and needs no cloud key (VISHTUTI_BASE_URL is derived below).
           if [ -z "${GOOGLE_API_KEY:-}" ] && [ -z "${GEMINI_API_KEY:-}" ]; then
-            echo "::error::GOOGLE_API_KEY is not set (GEMINI_API_KEY fallback also empty). Add the Gemini API key (Rule 24)."
-            missing=1
+            echo "::warning::GOOGLE_API_KEY/GEMINI_API_KEY not set — Gemini provider will be unavailable; Vishtuti (local_ai) remains the default."
           fi
           exit "$missing"
 
@@ -67,7 +68,7 @@ jobs:
           KEY="${GOOGLE_API_KEY:-$GEMINI_API_KEY}"
           umask 077
           {
-            echo "GOOGLE_API_KEY=$KEY"
+            if [ -n "${KEY:-}" ]; then echo "GOOGLE_API_KEY=$KEY"; fi
             echo "GOOGLE_MODEL=$GOOGLE_MODEL"
             echo "COWORK_LANGGRAPH_SECRET=$COWORK_LANGGRAPH_SECRET"
             echo "COWORK_LANGGRAPH_ENV=production"

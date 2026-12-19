@@ -117,11 +117,18 @@ export function selectProviderRow(
   return usable.find((r) => r.is_default) ?? usable[0];
 }
 
-/** Enabled provider for a user (optional per-message override), or null to use the env default. */
+/** Enabled provider for a user (optional per-message override). When the
+ *  user has no usable row, the self-hosted Vishtuti model is the default:
+ *  it runs on our own server and needs no API key. */
 export async function resolveUserAiProvider(
   userId: string,
   providerOverride?: string | null
 ): Promise<AiProviderConfig | null> {
+  const localDefault: AiProviderConfig = {
+    provider: 'local_ai',
+    apiKey: 'local',
+    model: AI_PROVIDER_DEFAULTS.local_ai,
+  };
   try {
     const result = await db.query<AiProviderRow>(
       `SELECT * FROM cowork_ai_providers
@@ -130,9 +137,9 @@ export async function resolveUserAiProvider(
       [userId]
     );
     const row = selectProviderRow(result.rows, providerOverride);
-    if (!row) return null;
-    const apiKey = CryptoEngine.decryptAiKey(row.api_key_encrypted);
-    if (!apiKey) return null;
+    if (!row) return localDefault;
+    const apiKey = row.provider === 'local_ai' ? 'local' : CryptoEngine.decryptAiKey(row.api_key_encrypted);
+    if (!apiKey) return localDefault;
     return {
       provider: row.provider,
       apiKey,

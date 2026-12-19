@@ -60,7 +60,7 @@ export async function probeProvider(
 ): Promise<{ provider: string; model: string }> {
   const provider = cfg.provider;
   const key = cfg.apiKey;
-  if (!key) throw new CoworkError(400, 'INVALID_INPUT', 'API कुंजी आवश्यक है');
+  if (!key && provider !== 'local_ai') throw new CoworkError(400, 'INVALID_INPUT', 'API कुंजी आवश्यक है');
   const model = cfg.model || AI_PROVIDER_DEFAULTS[provider];
 
   if (provider === 'gemini') {
