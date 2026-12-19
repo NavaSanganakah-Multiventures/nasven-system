@@ -180,10 +180,16 @@ jobs:
             # NEVER overwrite an existing version dir: that is the "replace"
             # guarantee. After staging validation the dir is expected to be
             # absent (the SKIP above), so this guard is a last line of defence.
+            # force_redeploy=true is the explicit override (operator asked).
             if [ -d "$MODELS_DIR/$VERSION" ]; then
-              echo "::error::$MODELS_DIR/$VERSION appeared during the run - refusing to replace it."
-              sudo rm -rf "$STAGE"
-              exit 1
+              if [ "${FORCE:-false}" = "true" ]; then
+                echo "== force_redeploy: replacing $MODELS_DIR/$VERSION"
+                sudo rm -rf "$MODELS_DIR/$VERSION"
+              else
+                echo "::error::$MODELS_DIR/$VERSION appeared during the run - refusing to replace it."
+                sudo rm -rf "$STAGE"
+                exit 1
+              fi
             fi
             sudo mv "$(dirname "$MODEL_INNER")" "$MODELS_DIR/$VERSION"
             sudo rm -rf "$STAGE"
