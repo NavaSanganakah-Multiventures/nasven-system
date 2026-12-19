@@ -82,15 +82,16 @@ jobs:
       - name: Download model zip from R2 (private)
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          # AWS CLI reads these standard names (R2 is S3-compatible).
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_PREFIX: ${{ vars.R2_VISHTUTI_PREFIX || '' }}
           MODEL_FILE: ${{ inputs.model_file }}
         run: |
           set -euo pipefail
-          pip install --quiet awscli-local 2>/dev/null || true
-          python3 -m pip install --quiet awscli 2>/dev/null || true
+          python3 -m pip install --quiet awscli
           KEY="${R2_PREFIX:+$R2_PREFIX/}$MODEL_FILE"
           echo "Downloading $MODEL_FILE from the private R2 bucket (key: $KEY)"
           aws s3 cp "s3://$R2_BUCKET/$KEY" "./$MODEL_FILE" \
