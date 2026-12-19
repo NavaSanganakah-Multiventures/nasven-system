@@ -14,6 +14,12 @@ import { env } from '../../core/config/env';
 
 const STATE_COOKIE = 'cowork_oauth_state';
 
+/** Per-provider cookie name: GitHub/Gmail/... flows must not overwrite each
+ *  other's state (a shared name caused "State verification failed"). */
+function stateCookieName(provider: string): string {
+  return `${STATE_COOKIE}_${provider}`;
+}
+
 function isProvider(value: string): value is more.MoreConnectorProvider {
   return more.MORE_CONNECTOR_PROVIDERS.includes(value as more.MoreConnectorProvider);
 }
@@ -40,7 +46,7 @@ export class CoworkMoreConnectorsController {
         throw new CoworkError(503, 'NOT_CONFIGURED', more.moreConnectorName(provider) + ' configured nahi hai');
       }
       const state = await more.createMoreConnectorState(userId(c), provider);
-      c.header('Set-Cookie', oauthStateCookie(c, STATE_COOKIE, CryptoEngine.sha256(state), env.NODE_ENV === 'production'));
+      c.header('Set-Cookie', oauthStateCookie(c, stateCookieName(provider), CryptoEngine.sha256(state), env.NODE_ENV === 'production'));
       const authorizeUrl = more.buildMoreConnectorAuthorizeUrl(provider, state);
       if (c.req.query('format') === 'json') return ok(c, { authorizeUrl });
       return c.redirect(authorizeUrl, 302);
@@ -57,7 +63,7 @@ export class CoworkMoreConnectorsController {
       const provider = providerParam;
       const state = c.req.query('state');
       const cookieHeader = c.req.header('cookie') ?? '';
-      const cookieMatch = cookieHeader.match(new RegExp('(?:^|;\\s*)' + STATE_COOKIE + '=([^;]+)'));
+      const cookieMatch = cookieHeader.match(new RegExp('(?:^|;\\s*)' + stateCookieName(provider) + '=([^;]+)'));
       const cookieHash = cookieMatch ? decodeURIComponent(cookieMatch[1].trim()) : '';
       if (!state || !CryptoEngine.safeSecretEqual(cookieHash, CryptoEngine.sha256(state))) {
         return page('Connector error', '<p>State verification failed.</p>', 400);

@@ -32,7 +32,7 @@ import {
 } from './cowork-mcp-oauth-store';
 import { recordUsage } from './cowork-usage.service';
 
-const MCP_OAUTH_STATE_COOKIE = 'cowork_oauth_state';
+const MCP_OAUTH_STATE_COOKIE = 'cowork_mcp_oauth_state';
 
 function mcpOAuthPage(c: Context, title: string, bodyHtml: string, status = 200) {
   c.header('Content-Security-Policy', "default-src 'none'");
