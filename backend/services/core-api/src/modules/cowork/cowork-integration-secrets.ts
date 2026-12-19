@@ -5,34 +5,10 @@
  */
 
 import { CryptoEngine } from '../../core/security/crypto';
-import net from 'node:net';
 import { CoworkError } from './cowork.types';
+import { assertPublicFetchUrl, isPrivateHost } from './cowork-document-ssrf';
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
-
-function isPrivateHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) return true;
-  if (host.includes(':')) {
-    const mapped = host.startsWith('::ffff:') ? host.slice(7) : host;
-    if (mapped !== host) return isPrivateHost(mapped);
-    return host === '::1' || host === '::' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80');
-  }
-  if (net.isIP(host) === 4) {
-    const parts = host.split('.').map((p) => Number(p));
-    const [a, b] = parts;
-    return (
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168)
-    );
-  }
-  if (/^(0[xX][0-9a-fA-F]+|0[0-7]*|\d+)$/.test(host)) return true;
-  return false;
-}
 
 /** Validates an integration URL: HTTPS everywhere, plain HTTP only on loopback. */
 export function safeIntegrationUrl(raw: string): string {
@@ -53,6 +29,17 @@ export function safeIntegrationUrl(raw: string): string {
     throw new CoworkError(400, 'INVALID_INPUT', 'केवल HTTPS URL स्वीकार्य है');
   }
   return url.toString();
+}
+
+/**
+ * Saving an integration: the URL check above plus a DNS answer check, so a
+ * public-looking hostname that resolves to a private/metadata address is
+ * refused before it is ever stored (async variant of the same rule).
+ */
+export async function assertSafeIntegrationUrl(raw: string): Promise<string> {
+  const safe = safeIntegrationUrl(raw);
+  await assertPublicFetchUrl(safe);
+  return safe;
 }
 
 export function maskSecret(encrypted: string | null): string {
