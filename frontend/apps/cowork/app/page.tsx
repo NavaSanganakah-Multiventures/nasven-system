@@ -409,6 +409,45 @@ export default function CoworkPage() {
   const [chatImg, setChatImg] = useState<PendingImg | null>(null);
   const [sending, setSending] = useState(false);
   const messagesRef = useRef<HTMLDivElement | null>(null);
+  const mentionPanelRef = useRef<HTMLDivElement | null>(null);
+
+  /** Keyboard support for the @ mention panel (WCAG 2.1.1): arrow keys move
+   *  between options, Enter picks, Escape closes and returns focus. */
+  function handleMentionKeyDown(
+    source: 'home' | 'chat',
+    e: React.KeyboardEvent<HTMLTextAreaElement>
+  ) {
+    if (mentionOpenFor !== source) return false;
+    const items = (): HTMLButtonElement[] =>
+      Array.from(mentionPanelRef.current?.querySelectorAll<HTMLButtonElement>('.cw-mentionitem') ?? []);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const list = items();
+      if (!list.length) return true;
+      const inside = list.indexOf(document.activeElement as HTMLButtonElement);
+      const idx = e.key === 'ArrowDown'
+        ? inside < 0 ? 0 : (inside + 1) % list.length
+        : inside <= 0 ? list.length - 1 : inside - 1;
+      list[idx].focus();
+      return true;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setMentionOpenFor(null);
+      setMcpPick(null);
+      const back = document.getElementById(source === 'home' ? 'cw-home-input' : 'cw-chat-input') as HTMLTextAreaElement | null;
+      back?.focus();
+      return true;
+    }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      // When an option has focus, Enter selects it instead of sending text.
+      if (items().includes(document.activeElement as HTMLButtonElement)) {
+        e.preventDefault();
+        return true;
+      }
+    }
+    return false;
+  }
 
   const [agentFormOpen, setAgentFormOpen] = useState(false);
   const [agName, setAgName] = useState('');
@@ -716,7 +755,7 @@ export default function CoworkPage() {
     if (mentionOpenFor !== source) return null;
     const connected = connectorList.filter((c) => c.connection);
     return (
-      <div className="cw-mentionpanel" role="group" aria-label="संदर्भ जोड़ें">
+      <div className="cw-mentionpanel" role="group" aria-label="संदर्भ जोड़ें" ref={mentionPanelRef}>
         <div className="cw-mentionhead">
           <strong>संदर्भ जोड़ें</strong>
           <button type="button" className="cw-ghost" onClick={() => { setMentionOpenFor(null); setMcpPick(null); }}>
@@ -1798,6 +1837,7 @@ export default function CoworkPage() {
                 value={homeText}
                 onChange={(e) => { autoGrowTextarea(e.currentTarget); setHomeText(e.target.value); if (/(^|\s)@[\w-]*$/.test(e.target.value)) setMentionOpenFor('home'); else setMentionOpenFor((cur) => (cur === 'home' ? null : cur)); }}
                 onKeyDown={(e) => {
+                  if (handleMentionKeyDown('home', e)) return;
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     void sendFrom('home');
@@ -2027,6 +2067,7 @@ export default function CoworkPage() {
                 value={chatText}
                 onChange={(e) => { autoGrowTextarea(e.currentTarget); setChatText(e.target.value); if (/(^|\s)@[\w-]*$/.test(e.target.value)) setMentionOpenFor('chat'); else setMentionOpenFor((cur) => (cur === 'chat' ? null : cur)); }}
                 onKeyDown={(e) => {
+                  if (handleMentionKeyDown('chat', e)) return;
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     void sendFrom('chat');
