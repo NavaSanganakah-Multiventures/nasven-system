@@ -194,7 +194,7 @@ export async function testProvider(
         [userId, input.provider]
       )
     )[0];
-    if (!existing && !apiKey) {
+    if (!existing && !apiKey && input.provider !== 'local_ai') {
       throw new CoworkError(400, 'INVALID_INPUT', 'API कुंजी आवश्यक है');
     }
     if (existing) {
@@ -203,7 +203,7 @@ export async function testProvider(
         try {
           apiKey = CryptoEngine.decryptAiKey(existing.api_key_encrypted);
         } catch {
-          throw new CoworkError(
+          if (input.provider !== 'local_ai') throw new CoworkError(
             400,
             'INVALID_INPUT',
             'सहेजी गई कुंजी पढ़ी नहीं जा सकी — कुंजी फिर से सहेजें'
