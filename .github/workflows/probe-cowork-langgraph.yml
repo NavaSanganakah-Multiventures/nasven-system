@@ -1,0 +1,72 @@
+name: Cowork LangGraph probe (manual)
+
+# Read-only diagnostic on the Oracle VPS: asks the LangGraph service directly
+# for a graph reply (non-streaming runs/wait) and prints only the reply text or
+# the error class. Secrets are used but never printed. Manual run only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      graph:
+        description: 'Graph id (chat_agent | skill_agent)'
+        required: true
+        default: chat_agent
+        type: string
+      message:
+        description: 'Test message'
+        required: true
+        default: 'नमस्ते, आप कौन हैं? एक वाक्य में बताइए।'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Probe LangGraph on Oracle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: SSH → probe
+        env:
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_USER: ${{ secrets.ORACLE_USERNAME || 'ubuntu' }}
+          ORACLE_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+          ORACLE_PORT: ${{ secrets.ORACLE_PORT || '22' }}
+          LANGGRAPH_SECRET: ${{ secrets.COWORK_LANGGRAPH_SECRET }}
+          GRAPH: ${{ inputs.graph }}
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ORACLE_HOST" ] || [ -z "$ORACLE_KEY" ]; then echo "::error::ORACLE_HOST/ORACLE_SSH_KEY missing"; exit 1; fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$ORACLE_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -p "$ORACLE_PORT" -H "$ORACLE_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          ssh -p "$ORACLE_PORT" -i ~/.ssh/id_rsa "$ORACLE_USER@$ORACLE_HOST" \
+            "GRAPH='$GRAPH' MESSAGE='$MESSAGE' LANGGRAPH_SECRET='$LANGGRAPH_SECRET' bash -s" << 'EOF'
+          set -e
+          echo "== local health"
+          curl -s --max-time 5 http://127.0.0.1:2024/ok || true
+          echo
+          echo "== container logs (last 30) for provider errors"
+          (sudo docker compose -f ~/nasven-system/backend/services/heavy-worker/langgraph_cowork/docker-compose.yml logs --tail=30 2>/dev/null || true) | grep -iE "AI_PROVIDER|VISHTUTI|error|fail" | sed -E 's/(key|token|secret)[^ ]*/\1=***/Ig' | head -20 || true
+          echo "== assistant id"
+          AID="$(curl -s -X POST http://127.0.0.1:2024/assistants/search -H "x-cowork-secret: $LANGGRAPH_SECRET" -H 'Content-Type: application/json' -d "{\"graph_id\":\"$GRAPH\",\"limit\":1}" | python3 -c 'import sys,json; d=json.load(sys.stdin); print((d[0] if isinstance(d,list) else d.get("assistants",[{}])[0]).get("assistant_id",""))' 2>/dev/null || true)"
+          echo "assistant: ${AID:-none}"
+          echo "== thread"
+          TID="$(curl -s -X POST http://127.0.0.1:2024/threads -H "x-cowork-secret: $LANGGRAPH_SECRET" -H 'Content-Type: application/json' -d '{}' | python3 -c 'import sys,json; print(json.load(sys.stdin).get("thread_id",""))' 2>/dev/null || true)"
+          echo "thread: ${TID:-none}"
+          if [ -z "$AID" ] || [ -z "$TID" ]; then echo "::error::could not create assistant/thread"; exit 1; fi
+          echo "== runs/wait (timeout 240s)"
+          BODY="$(python3 -c 'import json,os; print(json.dumps({"assistant_id":os.environ["AID"],"input":{"messages":[{"role":"user","content":os.environ["MESSAGE"]}]}}))' AID="$AID" MESSAGE="$MESSAGE" 2>/dev/null || python3 - "$AID" "$MESSAGE" <<'PY'
+          import json,sys
+          print(json.dumps({"assistant_id":sys.argv[1],"input":{"messages":[{"role":"user","content":sys.argv[2]}]}}))
+          PY
+          )"
+          RES="$(curl -s -m 240 -w '\nHTTP:%{http_code}' -X POST "http://127.0.0.1:2024/threads/$TID/runs/wait" -H "x-cowork-secret: $LANGGRAPH_SECRET" -H 'Content-Type: application/json' -d "$BODY" || true)"
+          echo "$RES" | tail -c 3000
+          echo
+          echo "== provider env names present (values hidden)"
+          sudo docker compose -f ~/nasven-system/backend/services/heavy-worker/langgraph_cowork/docker-compose.yml exec -T langgraph-cowork sh -c 'env | grep -E "^(VISHTUTI|GOOGLE)" | cut -d= -f1' 2>/dev/null || true
+          EOF
