@@ -4,7 +4,10 @@ import type { Astrologer } from '@/lib/types';
 
 export function AstrologerCard({ astrologer }: { astrologer: Astrologer }) {
   const fee = astrologer.min_fee_paise !== null ? Math.round(astrologer.min_fee_paise / 100) : null;
-  const initials = astrologer.display_name.replace(/[^अ-हा-ािीूृेैॉोंँअ-हA-Za-z]/g, '').slice(0, 2) || 'ज';
+  // Devanagari block (U+0900-U+097F: consonants, matras, anusvara...) +
+  // Latin letters, nothing else. One unambiguous class (the old class had
+  // overlapping ranges and अ-ह twice, which CodeQL flags).
+  const initials = astrologer.display_name.replace(/[^ऀ-ॿA-Za-z]/g, '').slice(0, 2) || 'ज';
 
   return (
     <Link href={`/astrologers/${astrologer.id}`} className="trust-card block p-5">
