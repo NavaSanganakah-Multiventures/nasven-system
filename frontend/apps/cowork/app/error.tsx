@@ -4,6 +4,7 @@
 // recoverable card instead of Next's default error page.
 
 import { useEffect } from 'react';
+import Link from 'next/link';
 
 export default function CoworkError({
   error,
@@ -31,9 +32,9 @@ export default function CoworkError({
             <button type="button" className="cw-accent" onClick={reset}>
               पुनः प्रयास करें
             </button>
-            <a className="cw-ghost" href="/">
+            <Link className="cw-ghost" href="/">
               मुख्य पृष्ठ
-            </a>
+            </Link>
           </div>
         </section>
       </main>
