@@ -16,6 +16,7 @@
  */
 
 import { logger } from '../../core/observability/logger';
+import { integrations } from '../../core/config/env.integrations';
 import {
   metrics,
   WEBHOOK_ATTEMPTS_TOTAL,
@@ -39,8 +40,8 @@ type AttemptCounter = ReturnType<typeof metrics.counter>;
 
 const resolveMaxAttempts = (requested?: number): number => {
   if (requested && requested > 0) return Math.min(requested, 5);
-  const fromEnv = Number(process.env.WEBHOOK_MAX_ATTEMPTS || '');
-  if (Number.isFinite(fromEnv) && fromEnv > 0) return Math.min(fromEnv, 5);
+  const fromEnv = integrations.webhookMaxAttempts();
+  if (fromEnv > 0) return fromEnv;
   return DEFAULT_MAX_ATTEMPTS;
 };
 

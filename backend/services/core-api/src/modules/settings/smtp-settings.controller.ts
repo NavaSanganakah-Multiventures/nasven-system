@@ -165,7 +165,7 @@ export class SmtpSettingsController {
 
       const targetEmail = b.targetEmail || user?.email || fromEmail;
 
-      if (process.env.NODE_ENV !== 'production' && (host.includes('example.com') || host.includes('institution.edu') || host.includes('freemail.org'))) {
+      if (env.NODE_ENV !== 'production' && (host.includes('example.com') || host.includes('institution.edu') || host.includes('freemail.org'))) {
         console.log(`[SMTP-TEST-DEV] Mocking SMTP handshake for dev mock host: ${host}`);
         await db.query(
           `UPDATE organization_smtp_settings SET
