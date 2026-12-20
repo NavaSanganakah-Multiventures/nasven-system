@@ -35,14 +35,22 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoModelForCausalLM, AutoTokenizer, TextIteratorStreamer
+
+# CPU tuning: use every core, and keep the checkpoint in bf16 (the dtype it
+# was trained in) so the 262 MB weights need ~half the RAM and math is faster.
+torch.set_num_threads(max(2, os.cpu_count() or 4))
+try:
+    torch.set_num_interop_threads(1)
+except Exception:
+    pass
 
 MODELS_DIR = os.environ.get("VISHTUTI_MODELS_DIR") or os.environ.get(
     "VISHTUTI_MODEL_DIR", "/opt/vishtuti/models"
 )
 PORT = int(os.environ.get("VISHTUTI_PORT", "2025"))
 TOKEN = os.environ.get("VISHTUTI_TOKEN", "")
-MAX_NEW = int(os.environ.get("VISHTUTI_MAX_TOKENS", "256"))
+MAX_NEW = int(os.environ.get("VISHTUTI_MAX_TOKENS", "128"))
 MAX_LOADED = 3
 
 # ---- model discovery -------------------------------------------------------
@@ -100,7 +108,7 @@ def _get_model(version):
         t0 = time.time()
         tok = AutoTokenizer.from_pretrained(path)
         mdl = AutoModelForCausalLM.from_pretrained(
-            path, torch_dtype=torch.float32, low_cpu_mem_usage=True
+            path, torch_dtype=torch.bfloat16, low_cpu_mem_usage=True
         )
         mdl.eval()
         if len(_loaded) >= MAX_LOADED:
@@ -111,10 +119,31 @@ def _get_model(version):
         return _loaded[version]
 
 
-def _generate(version, messages, max_tokens, temperature):
-    """Plain completion over a rendered chat transcript (the checkpoints have
-    no chat template: roles are joined as text and the model continues)."""
+def _generate_stream(version, messages, max_tokens, temperature):
+    """Token-by-token generation: yields text pieces as they are produced, so
+    the UI shows words immediately instead of waiting for the whole answer."""
     tok, mdl, _ = _get_model(version)
+    prompt = _render_prompt(messages)
+    inputs = tok(prompt, return_tensors="pt", truncation=True, max_length=768)
+    limit = max(1, min(int(max_tokens or MAX_NEW), 512))
+    streamer = TextIteratorStreamer(tok, skip_prompt=True, skip_special_tokens=True)
+    kwargs = dict(
+        **inputs,
+        max_new_tokens=limit,
+        do_sample=float(temperature or 0) > 0,
+        temperature=max(float(temperature or 0), 0.01),
+        pad_token_id=tok.pad_token_id or tok.eos_token_id,
+        streamer=streamer,
+    )
+    with _gen_lock:
+        thread = threading.Thread(target=mdl.generate, kwargs=kwargs, daemon=True)
+        thread.start()
+        for piece in streamer:
+            if piece:
+                yield piece
+
+
+def _render_prompt(messages) -> str:
     parts = []
     for m in messages:
         text = m.get("content", "")
@@ -123,7 +152,14 @@ def _generate(version, messages, max_tokens, temperature):
                 str(b.get("text", "")) for b in text if isinstance(b, dict) and b.get("type") == "text"
             )
         parts.append(f"{m.get('role', 'user')}: {text}")
-    prompt = "\n".join(parts) + "\nassistant:"
+    return "\n".join(parts) + "\nassistant:"
+
+
+def _generate(version, messages, max_tokens, temperature):
+    """Plain completion over a rendered chat transcript (the checkpoints have
+    no chat template: roles are joined as text and the model continues)."""
+    tok, mdl, _ = _get_model(version)
+    prompt = _render_prompt(messages)
     inputs = tok(prompt, return_tensors="pt", truncation=True, max_length=768)
     with _gen_lock, torch.no_grad():
         out = mdl.generate(
@@ -181,7 +217,6 @@ class Handler(BaseHTTPRequestHandler):
             if not version:
                 return self._json(503, {"error": {"message": "no model installed"}})
             messages = data.get("messages") or []
-            text = _generate(version, messages, data.get("max_tokens"), data.get("temperature"))
             now = int(time.time())
             base = {
                 "id": f"chatcmpl-{uuid.uuid4().hex[:24]}",
@@ -206,12 +241,13 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.flush()
 
                 chunk({"role": "assistant", "content": ""})
-                for piece in text.split(" ") if text else []:
-                    chunk({"content": piece + " "})
+                for piece in _generate_stream(version, messages, data.get("max_tokens"), data.get("temperature")):
+                    chunk({"content": piece})
                 chunk({}, "stop")
                 self.wfile.write(b"data: [DONE]\n\n")
                 self.wfile.flush()
                 return
+            text = _generate(version, messages, data.get("max_tokens"), data.get("temperature"))
             return self._json(200, {
                 **base,
                 "choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}],
