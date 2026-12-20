@@ -54,7 +54,8 @@ async function main() {
   }
   const isTestMode = env.RAZORPAY_KEY_ID.startsWith('rzp_test_');
   console.log(`Key ID : ${mask(env.RAZORPAY_KEY_ID)}`);
-  console.log(`Secret : ${mask(env.RAZORPAY_KEY_SECRET)}`);
+  // Never print the secret itself (not even a prefix): presence only.
+  console.log(`Secret : ${env.RAZORPAY_KEY_SECRET ? '(set)' : '(not set)'}`);
   console.log(`Mode   : ${isTestMode ? 'TEST (rzp_test_)' : 'LIVE (!!) - be careful'}`);
   report(true, 'Credentials present in environment');
   report(isTestMode, 'Key is a TEST-mode key', isTestMode ? '' : 'This script is meant for rzp_test_ keys');
