@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { notFound, permanentRedirect } from 'next/navigation';
 import ArticleClient from './ArticleClient';
 import { vartalekhFetch } from '@/lib/api-client';
-import { articleHref } from '@/lib/utils';
+import { articleHref, htmlToPlainText } from '@/lib/utils';
 import { ArticleSkeleton } from '@/components/Skeleton';
 
 type RouteParams = {
@@ -101,7 +101,7 @@ export async function generateMetadata({ params, searchParams }: RouteParams): P
     };
   }
 
-  const description = (post.content || '').replace(/<[^>]*>/g, '').substring(0, 160) + '...';
+  const description = htmlToPlainText(post.content || '').substring(0, 160) + '...';
   // Canonical/OG URL always point at the post's own canonical path. Using the
   // raw route segments produced a double '@' (`/@/@handle/...`).
   const url = `${BASE_URL}${articleHref(post)}`;

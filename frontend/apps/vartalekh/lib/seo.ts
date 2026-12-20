@@ -1,3 +1,5 @@
+import { htmlToPlainText } from './utils';
+
 export const BASE_URL = 'https://vartalekh.in';
 
 export function generateArticleSchema(post: any) {
@@ -21,7 +23,7 @@ export function generateArticleSchema(post: any) {
     },
     datePublished: post.published_at || post.updated_at,
     dateModified: post.updated_at || post.published_at,
-    description: (post.content || '').replace(/<[^>]*>/g, '').substring(0, 160) + '...'
+    description: htmlToPlainText(post.content || '').substring(0, 160) + '...'
   };
 }
 
