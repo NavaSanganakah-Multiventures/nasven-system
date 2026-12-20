@@ -13,6 +13,7 @@
 
 import { Context } from 'hono';
 import { env } from '../../core/config/env';
+import { integrations } from '../../core/config/env.integrations';
 import { LoginRateLimiter } from '../../core/security/login-rate-limiter';
 import { MailerService } from '../../core/email/mailer.service';
 import { fail, successWithMessage } from './controller-utils';
@@ -76,7 +77,7 @@ export class AstrologyReportErrorController {
       `Stack Trace:\n${errorStack}\n\n` +
       `User Agent: ${userAgent}`;
 
-    const adminEmail = process.env.ADMIN_EMAIL || env.SMTP_FROM_EMAIL;
+    const adminEmail = integrations.adminEmail() || env.SMTP_FROM_EMAIL;
     const result = await MailerService.sendMail({
       to: adminEmail,
       subject: `System Error Alert on ${url}`,

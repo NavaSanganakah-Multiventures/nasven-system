@@ -57,6 +57,14 @@ export const integrations = {
   zohoProjectsClientId(): string { return (process.env.ZOHO_PROJECTS_CLIENT_ID || '').trim(); },
   zohoProjectsClientSecret(): string { return (process.env.ZOHO_PROJECTS_CLIENT_SECRET || '').trim(); },
   zohoProjectsRedirectUri(): string { return (process.env.COWORK_ZOHO_PROJECTS_REDIRECT_URI || '').trim(); },
+  /** Admin alert routing + webhook retry tuning (optional; absent = defaults). */
+  adminEmail(): string { return (process.env.ADMIN_EMAIL || '').trim(); },
+  /** Extra webhook attempts from env, capped at 5. 0 = no override. */
+  webhookMaxAttempts(): number {
+    const raw = Number((process.env.WEBHOOK_MAX_ATTEMPTS || '').trim());
+    return Number.isFinite(raw) && raw > 0 ? Math.min(raw, 5) : 0;
+  },
+
   /** Firebase service account for FCM push. Null = in-app notifications only. */
   firebaseServiceAccount(): { project_id: string; client_email: string; private_key: string } | null {
     const raw = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();

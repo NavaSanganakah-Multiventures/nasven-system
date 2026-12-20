@@ -132,7 +132,7 @@ function getEnvironmentMode(hostHeader?: string): string {
     }
   }
 
-  return process.env.NODE_ENV || 'development';
+  return env.NODE_ENV;
 }
 
 // Liveness probe: process-only, deliberately NO database query. External
