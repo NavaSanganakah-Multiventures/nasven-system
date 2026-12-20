@@ -319,8 +319,11 @@ function Icon({ d }: { d: string }) {
 /** User-facing copy for a failed send: keeps server Hindi detail, drops HTTP codes. */
 function friendlySendError(e: unknown): string {
   const detail = e instanceof Error ? e.message.replace(/\s*\(HTTP \d+\)\s*$/, '').trim() : '';
-  const base = 'माफ़ कीजिए, सहायक से अभी संपर्क नहीं हो पाया। थोड़ी देर में फिर प्रयास कीजिए — आपका संदेश ऊपर सुरक्षित है।';
-  return detail && detail !== base ? `${base} (${detail})` : base;
+  const aborted = e instanceof DOMException && e.name === 'AbortError';
+  const base = aborted
+    ? 'सहायक से समय पर उत्तर नहीं आया। यदि Vishtuti (स्वयं-होस्टेड) चुना है तो वह अभी धीमा है — विन्यास में दूसरा AI प्रदाता चुनकर फिर भेजिए। आपका संदेश ऊपर सुरक्षित है।'
+    : 'माफ़ कीजिए, सहायक से अभी संपर्क नहीं हो पाया। थोड़ी देर में फिर प्रयास कीजिए — आपका संदेश ऊपर सुरक्षित है।';
+  return detail && detail !== base && !aborted ? `${base} (${detail})` : base;
 }
 
 /** Grows a composer textarea with its content (capped in CSS). */
