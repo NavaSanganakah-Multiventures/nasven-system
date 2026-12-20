@@ -57,7 +57,16 @@ async function resolveAuthHeaders(server: CoworkMcpServerRow): Promise<Record<st
       return headers;
     }
     const refreshed = await refreshServerOAuthToken(server).catch(() => null);
-    headers.Authorization = `Bearer ${refreshed ?? access}`;
+    if (refreshed) {
+      headers.Authorization = `Bearer ${refreshed}`;
+      return headers;
+    }
+    // Refresh failed: the expired token would only produce a confusing 401
+    // from the MCP server. Treat it as no OAuth credential (the static
+    // header below may still be configured).
+    const secret = integrationSecret(server.auth_value_encrypted);
+    if (secret && server.auth_header_name) headers[server.auth_header_name] = secret;
+    else if (secret) headers.Authorization = `Bearer ${secret}`;
     return headers;
   }
   const secret = integrationSecret(server.auth_value_encrypted);
