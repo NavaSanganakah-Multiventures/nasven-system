@@ -1875,7 +1875,9 @@ export default function CoworkPage() {
               <textarea
                 id="cw-home-input"
                 rows={2}
+                maxLength={8000}
                 aria-label="कार्य का निर्देश"
+                aria-describedby="cw-home-limit"
                 placeholder="कौन सा कार्य करवाना है? लिखिए या छवि लगाइए…"
                 value={homeText}
                 onChange={(e) => { autoGrowTextarea(e.currentTarget); setHomeText(e.target.value); if (/(^|\s)@[\w-]*$/.test(e.target.value)) setMentionOpenFor('home'); else setMentionOpenFor((cur) => (cur === 'home' ? null : cur)); }}
@@ -1887,6 +1889,9 @@ export default function CoworkPage() {
                   }
                 }}
               />
+              <span id="cw-home-limit" className={`cw-fieldnote cw-limitnote ${homeText.length > 7600 ? 'cw-limit-near' : ''}`}>
+                {homeText.length} / 8000 अक्षर
+              </span>
               <div className="cw-bar">
                 <label className="cw-toolbtn" title="छवि लगाइए">
                   <Icon d="M3.5 5h17v14h-17z M9 10h.01 M4 18l5.2-5.2 3.2 3.2L17 11.5l3 3.2" />
@@ -2105,7 +2110,9 @@ export default function CoworkPage() {
               <textarea
                 id="cw-chat-input"
                 rows={2}
+                maxLength={8000}
                 aria-label="सहायक को संदेश"
+                aria-describedby="cw-chat-limit"
                 placeholder="सहायक को लिखिए… (Enter = भेजिए)"
                 value={chatText}
                 onChange={(e) => { autoGrowTextarea(e.currentTarget); setChatText(e.target.value); if (/(^|\s)@[\w-]*$/.test(e.target.value)) setMentionOpenFor('chat'); else setMentionOpenFor((cur) => (cur === 'chat' ? null : cur)); }}
@@ -2117,6 +2124,9 @@ export default function CoworkPage() {
                   }
                 }}
               />
+              <span id="cw-chat-limit" className={`cw-fieldnote cw-limitnote ${chatText.length > 7600 ? 'cw-limit-near' : ''}`}>
+                {chatText.length} / 8000 अक्षर
+              </span>
               <div className="cw-bar">
                 <label className="cw-toolbtn" title="छवि लगाइए">
                   <Icon d="M3.5 5h17v14h-17z M9 10h.01 M4 18l5.2-5.2 3.2 3.2L17 11.5l3 3.2" />
