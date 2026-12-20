@@ -615,6 +615,13 @@ export async function refreshAuthSession(): Promise<string | null> {
         return null;
       }
       refreshWasRejected = true;
+      if (accessBefore === null && !getLegacyRefreshToken()) {
+        // Guest with no credential at all: latch like the no-cookie 400 case
+        // so visitor page loads stop hammering /auth/refresh (403 noise) and
+        // never get signed-out events they do not have a session for.
+        noCookieLatched = true;
+        return null;
+      }
       // The user may have signed in while this refresh was in flight. Only
       // wipe state that still belongs to the identity we tried.
       if (generationAtStart === authGeneration) clearAuthState();
