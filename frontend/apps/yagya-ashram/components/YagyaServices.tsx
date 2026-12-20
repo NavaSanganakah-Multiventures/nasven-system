@@ -52,17 +52,17 @@ export function YagyaServices({ onSelectYagya }: YagyaServicesProps) {
     : services.filter((s) => s.category === filter);
 
   return (
-    <section id="services" className="py-20 bg-[#070b14] border-t border-slate-800 relative">
+    <section id="services" className="py-20 bg-background border-t border-line relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-2xl mx-auto mb-10 space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-orange-600/10 border border-orange-500/30 text-orange-400 text-xs font-semibold">
             <Flame className="w-3.5 h-3.5" />
             <span>शास्त्रीय वैदिक विधान</span>
           </div>
-          <h2 className="font-serif text-3xl sm:text-4xl font-bold text-white tracking-wide">
+          <h2 className="font-serif text-3xl sm:text-4xl font-bold text-foreground tracking-wide">
             प्रमुख वैदिक यज्ञ एवं अनुष्ठान
           </h2>
-          <p className="text-xs sm:text-sm text-slate-300">
+          <p className="text-xs sm:text-sm text-soft">
             शास्त्रोक्त विधि, शुद्ध वैदिक समिधा, एवं निष्णात आचार्यों द्वारा आश्रम में संपन्न होने वाले प्रमुख महायज्ञ।
           </p>
 
@@ -74,8 +74,8 @@ export function YagyaServices({ onSelectYagya }: YagyaServicesProps) {
                 aria-pressed={filter === tab.id}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
                   filter === tab.id
-                    ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
-                    : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
+                    ? 'bg-amber-500 text-accent-contrast shadow-lg shadow-amber-500/20'
+                    : 'bg-surface border border-line text-soft hover:text-foreground hover:border-line-strong'
                 }`}
               >
                 {tab.label}
@@ -90,11 +90,11 @@ export function YagyaServices({ onSelectYagya }: YagyaServicesProps) {
             return (
               <div
                 key={s.id}
-                className="rounded-2xl bg-[#090e1c] border border-slate-800 hover:border-amber-500/40 p-5 flex flex-col justify-between transition hover:-translate-y-1 hover:shadow-2xl hover:shadow-amber-500/5 group"
+                className="rounded-2xl bg-surface border border-line hover:border-amber-500/40 p-5 flex flex-col justify-between transition hover:-translate-y-1 hover:shadow-2xl hover:shadow-amber-500/5 group"
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 group-hover:bg-amber-500 group-hover:text-black transition">
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 group-hover:bg-amber-500 group-hover:text-accent-contrast transition">
                       <Icon className="w-5 h-5" />
                     </div>
                     <span className="text-[10px] font-mono text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
@@ -102,34 +102,34 @@ export function YagyaServices({ onSelectYagya }: YagyaServicesProps) {
                     </span>
                   </div>
 
-                  <h3 className="font-serif text-base font-bold text-slate-100 mb-1 group-hover:text-amber-300 transition">
+                  <h3 className="font-serif text-base font-bold text-foreground mb-1 group-hover:text-amber-300 transition">
                     {s.name}
                   </h3>
                   <p className="text-[11px] text-amber-200/70 mb-2.5">{s.tagline}</p>
 
-                  <div className="p-2.5 rounded-xl bg-black/40 border border-slate-800/80 mb-3 font-serif text-[10px] text-amber-100/80 italic leading-relaxed">
+                  <div className="p-2.5 rounded-xl bg-background/40 border border-line mb-3 font-serif text-[10px] text-amber-100/80 italic leading-relaxed">
                     {s.shloka}
                   </div>
 
-                  <p className="text-[11px] text-slate-300 mb-3 leading-relaxed font-sans line-clamp-3">
+                  <p className="text-[11px] text-soft mb-3 leading-relaxed font-sans line-clamp-3">
                     {s.description}
                   </p>
 
                   <div className="space-y-1 mb-3">
                     {s.benefits.slice(0, 2).map((b, idx) => (
-                      <div key={idx} className="flex items-center gap-1.5 text-[11px] text-slate-200">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <div key={idx} className="flex items-center gap-1.5 text-[11px] text-foreground">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-ok shrink-0" />
                         <span className="truncate">{b}</span>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
-                  <span className="text-[10px] text-slate-400 truncate max-w-[100px]">{s.samagri}</span>
+                <div className="pt-3 border-t border-line flex items-center justify-between gap-2">
+                  <span className="text-[10px] text-muted truncate max-w-[100px]">{s.samagri}</span>
                   <button
                     onClick={() => onSelectYagya(s.id)}
-                    className="px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500 text-amber-300 hover:text-black border border-amber-500/30 text-xs font-bold transition cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500 text-amber-300 hover:text-accent-contrast border border-amber-500/30 text-xs font-bold transition cursor-pointer"
                   >
                     संकल्प लें →
                   </button>

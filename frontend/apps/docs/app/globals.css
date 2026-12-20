@@ -1,0 +1,45 @@
+@import "tailwindcss";
+@import "fumadocs-ui/style.css";
+@import "@nasven/ui/tokens.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Fumadocs theme variables mapped onto NASVEN sovereign tokens (Rule 25 §1):
+ * the docs portal wears the NASVEN palette, generated values still come from
+ * tokens.css — no hex lives in this file.
+ */
+:root {
+  --color-fd-background: var(--background);
+  --color-fd-foreground: var(--foreground);
+  --color-fd-card: var(--surface);
+  --color-fd-card-foreground: var(--foreground);
+  --color-fd-popover: var(--surface);
+  --color-fd-popover-foreground: var(--foreground);
+  --color-fd-primary: var(--accent);
+  --color-fd-primary-foreground: var(--accent-contrast);
+  --color-fd-secondary: var(--surface-2);
+  --color-fd-secondary-foreground: var(--text-soft);
+  --color-fd-muted: var(--surface-2);
+  --color-fd-muted-foreground: var(--muted);
+  --color-fd-accent: var(--accent-soft);
+  --color-fd-accent-foreground: var(--accent-pressed);
+  --color-fd-border: var(--line);
+  --color-fd-input: var(--line);
+  --color-fd-ring: var(--accent-strong);
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}

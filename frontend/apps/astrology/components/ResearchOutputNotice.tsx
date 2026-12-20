@@ -15,7 +15,7 @@ export default function ResearchOutputNotice({
     <p
       id={id}
       data-compliance-notice="research-output"
-      className={`rounded-xl border border-slate-800 bg-slate-900/40 p-4 text-[11px] leading-relaxed text-slate-500 ${className}`.trim()}
+      className={`rounded-xl border border-line bg-surface/40 p-4 text-[11px] leading-relaxed text-muted ${className}`.trim()}
     >
       {RESEARCH_OUTPUT_NOTICE}
     </p>

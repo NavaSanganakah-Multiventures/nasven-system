@@ -86,18 +86,18 @@ export function ManageOrgModulesModal({ tenant, token, onClose, onUpdated }: Man
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-      <div className="relative w-full max-w-xl rounded-2xl bg-[#090e1c] border border-amber-500/30 p-6 shadow-2xl space-y-5">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div className="relative w-full max-w-xl rounded-2xl bg-surface border border-amber-500/30 p-6 shadow-2xl space-y-5">
+        <div className="flex items-center justify-between border-b border-line pb-3">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
               <Layers className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-100 font-serif">संस्था मॉड्यूल नियंत्रण (Module Mesh)</h2>
-              <p className="text-[11px] text-slate-400">{tenant.name} ({tenant.slug})</p>
+              <h2 className="text-sm font-bold text-foreground font-serif">संस्था मॉड्यूल नियंत्रण (Module Mesh)</h2>
+              <p className="text-[11px] text-muted">{tenant.name} ({tenant.slug})</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition">
+          <button onClick={onClose} className="p-1 rounded-lg text-muted hover:text-foreground hover:bg-line transition">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -116,7 +116,7 @@ export function ManageOrgModulesModal({ tenant, token, onClose, onUpdated }: Man
         )}
 
         {loading ? (
-          <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-400 text-xs font-mono">
+          <div className="py-12 flex flex-col items-center justify-center gap-3 text-muted text-xs font-mono">
             <Loader2 className="w-6 h-6 animate-spin text-amber-400" />
             <span>सक्रिय मॉड्यूल लोड हो रहे हैं...</span>
           </div>
@@ -130,20 +130,20 @@ export function ManageOrgModulesModal({ tenant, token, onClose, onUpdated }: Man
                   key={mod.id}
                   onClick={() => toggleModule(mod.id)}
                   className={`p-3 rounded-xl border transition cursor-pointer flex items-center justify-between ${
-                    isEnabled ? 'bg-slate-900/90 border-amber-500/40 shadow-sm' : 'bg-slate-950/40 border-slate-800/80 hover:border-slate-700 opacity-60'
+                    isEnabled ? 'bg-surface/90 border-amber-500/40 shadow-sm' : 'bg-background/40 border-line/80 hover:border-line-strong opacity-60'
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <div className={`w-8 h-8 rounded-lg ${mod.bg} border border-slate-700 flex items-center justify-center ${mod.color} shrink-0`}>
+                    <div className={`w-8 h-8 rounded-lg ${mod.bg} border border-line-strong flex items-center justify-center ${mod.color} shrink-0`}>
                       <Icon className="w-4 h-4" />
                     </div>
                     <div>
-                      <p className="text-xs font-semibold text-slate-200">{mod.label}</p>
-                      <p className="text-[10px] text-slate-400 mt-0.5">{mod.description}</p>
+                      <p className="text-xs font-semibold text-foreground">{mod.label}</p>
+                      <p className="text-[10px] text-muted mt-0.5">{mod.description}</p>
                     </div>
                   </div>
-                  <div className={`w-10 h-5 rounded-full transition-colors flex items-center p-0.5 shrink-0 ${isEnabled ? 'bg-amber-500 justify-end' : 'bg-slate-800 justify-start'}`}>
-                    <div className="w-4 h-4 rounded-full bg-slate-950 shadow-md" />
+                  <div className={`w-10 h-5 rounded-full transition-colors flex items-center p-0.5 shrink-0 ${isEnabled ? 'bg-amber-500 justify-end' : 'bg-line justify-start'}`}>
+                    <div className="w-4 h-4 rounded-full bg-background shadow-md" />
                   </div>
                 </div>
               );
@@ -151,18 +151,18 @@ export function ManageOrgModulesModal({ tenant, token, onClose, onUpdated }: Man
           </div>
         )}
 
-        <div className="flex items-center justify-between border-t border-slate-800 pt-3">
-          <p className="text-[11px] text-slate-400 font-mono">
+        <div className="flex items-center justify-between border-t border-line pt-3">
+          <p className="text-[11px] text-muted font-mono">
             सक्रिय मॉड्यूल: <span className="text-amber-400">{enabledModules.length}</span>/6
           </p>
           <div className="flex items-center gap-2">
-            <button onClick={onClose} disabled={saving} className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs font-medium transition cursor-pointer">
+            <button onClick={onClose} disabled={saving} className="px-4 py-2 rounded-xl bg-surface hover:bg-line text-text-soft text-xs font-medium transition cursor-pointer">
               रद्द करें
             </button>
             <button
               onClick={handleSave}
               disabled={saving || loading}
-              className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 text-slate-950 font-semibold text-xs flex items-center gap-2 transition shadow-lg shadow-amber-500/20 cursor-pointer disabled:opacity-50"
+              className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 text-background font-semibold text-xs flex items-center gap-2 transition shadow-lg shadow-amber-500/20 cursor-pointer disabled:opacity-50"
             >
               {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               परिवर्तन सहेजें

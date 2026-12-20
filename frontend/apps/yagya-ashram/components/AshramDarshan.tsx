@@ -77,17 +77,17 @@ const DARSHAN_ITEMS: DarshanItem[] = [
 
 export function AshramDarshan() {
   return (
-    <section id="darshan" className="py-20 bg-[#070b14] relative border-t border-slate-800">
+    <section id="darshan" className="py-20 bg-background relative border-t border-line">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-2xl mx-auto mb-14 space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-orange-600/10 border border-orange-500/30 text-orange-400 text-xs font-semibold">
             <Eye className="w-3.5 h-3.5" />
             <span>पावन आश्रम दर्शन</span>
           </div>
-          <h2 className="font-serif text-3xl sm:text-4xl font-bold text-white tracking-wide">
+          <h2 className="font-serif text-3xl sm:text-4xl font-bold text-foreground tracking-wide">
             आश्रम तीर्थ परिसर एवं प्रकल्प दर्शन
           </h2>
-          <p className="text-xs sm:text-sm text-slate-300">
+          <p className="text-xs sm:text-sm text-soft">
             सुठालिया (राजगढ़, म.प्र.) स्थित पावन तपोभूमि, जहाँ वैदिक सनातन धर्म के समस्त अंग
             सजीव रूप में विद्यमान हैं।
           </p>
@@ -99,11 +99,11 @@ export function AshramDarshan() {
             return (
               <div
                 key={item.id}
-                className="rounded-2xl bg-[#090e1c] border border-slate-800 hover:border-amber-500/40 p-6 flex flex-col justify-between transition hover:-translate-y-1 hover:shadow-2xl hover:shadow-amber-500/5 group"
+                className="rounded-2xl bg-surface border border-line hover:border-amber-500/40 p-6 flex flex-col justify-between transition hover:-translate-y-1 hover:shadow-2xl hover:shadow-amber-500/5 group"
               >
                 <div>
                   <div className="flex items-center justify-between mb-4">
-                    <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 group-hover:bg-amber-500 group-hover:text-black transition">
+                    <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 group-hover:bg-amber-500 group-hover:text-accent-contrast transition">
                       <Icon className="w-6 h-6" />
                     </div>
                     <span className="text-[10px] font-mono text-amber-300 bg-amber-500/10 px-2.5 py-1 rounded-full border border-amber-500/20">
@@ -111,19 +111,19 @@ export function AshramDarshan() {
                     </span>
                   </div>
 
-                  <h3 className="font-serif text-lg font-bold text-slate-100 mb-1 group-hover:text-amber-300 transition">
+                  <h3 className="font-serif text-lg font-bold text-foreground mb-1 group-hover:text-amber-300 transition">
                     {item.name}
                   </h3>
                   <p className="text-xs text-amber-200/70 mb-3">{item.subtitle}</p>
 
-                  <p className="text-xs text-slate-300 leading-relaxed font-sans mb-4">
+                  <p className="text-xs text-soft leading-relaxed font-sans mb-4">
                     {item.desc}
                   </p>
                 </div>
 
-                <div className="pt-4 border-t border-slate-800 flex items-center justify-between">
-                  <span className="text-[11px] font-mono text-emerald-400 font-bold">{item.metric}</span>
-                  <span className="text-[10px] text-slate-400">आश्रम प्रत्यक्ष प्रकल्प</span>
+                <div className="pt-4 border-t border-line flex items-center justify-between">
+                  <span className="text-[11px] font-mono text-ok font-bold">{item.metric}</span>
+                  <span className="text-[10px] text-muted">आश्रम प्रत्यक्ष प्रकल्प</span>
                 </div>
               </div>
             );

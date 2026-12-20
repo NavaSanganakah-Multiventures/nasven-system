@@ -42,7 +42,7 @@ export default function ReverseToolPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const inputCls = 'rounded-lg border border-slate-700 bg-slate-900/80 px-2 py-1.5 text-xs text-slate-100 outline-none focus:border-amber-500';
+  const inputCls = 'rounded-lg border border-line-strong bg-surface/80 px-2 py-1.5 text-xs text-foreground outline-none focus:border-amber-500';
 
   const runSearch = async () => {
     setLoading(true);
@@ -75,7 +75,7 @@ export default function ReverseToolPage() {
   return (
     <ToolShell title="नष्ट जातक विपरीत गणना (Lost Birth-Chart Rectifier)" subtitle="नक्षत्र, चरण, राशि अथवा स्पष्ट अंशों से सटीक जन्म-काल खोजें।">
       <div className="mb-6 rounded-2xl border border-amber-500/30 bg-surface p-5 shadow-2xl">
-        <div className="mb-5 flex flex-wrap gap-2 border-b border-slate-800 pb-3">
+        <div className="mb-5 flex flex-wrap gap-2 border-b border-line pb-3">
           {[
             { id: 'nakshatra', label: 'नक्षत्र व चरण आधारित' },
             { id: 'rashi', label: 'राशि आधारित' },
@@ -86,7 +86,7 @@ export default function ReverseToolPage() {
               type="button"
               onClick={() => setMode(t.id as any)}
               className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition ${
-                mode === t.id ? 'bg-amber-500 text-black font-bold shadow' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
+                mode === t.id ? 'bg-accent text-accent-contrast font-bold shadow' : 'bg-surface text-text-soft hover:bg-line'
               }`}
             >
               {t.label}
@@ -97,7 +97,7 @@ export default function ReverseToolPage() {
         {mode === 'nakshatra' && (
           <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
             {BODIES.map((b) => (
-              <div key={b.key} className="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5">
+              <div key={b.key} className="rounded-xl border border-line bg-background/60 p-2.5">
                 <span className="block text-[11px] font-bold text-amber-400 mb-1">{b.name}</span>
                 <div className="flex gap-1.5">
                   <select
@@ -141,7 +141,7 @@ export default function ReverseToolPage() {
         {mode === 'rashi' && (
           <div className="mb-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
             {BODIES.map((b) => (
-              <label key={b.key} className="block rounded-xl border border-slate-800 bg-slate-950/60 p-2.5">
+              <label key={b.key} className="block rounded-xl border border-line bg-background/60 p-2.5">
                 <span className="block text-[11px] font-bold text-amber-400 mb-1">{b.name}</span>
                 <select
                   aria-label={`${b.name} राशि`}
@@ -167,7 +167,7 @@ export default function ReverseToolPage() {
         {mode === 'degree' && (
           <div className="mb-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
             {BODIES.map((b) => (
-              <label key={b.key} className="block rounded-xl border border-slate-800 bg-slate-950/60 p-2.5">
+              <label key={b.key} className="block rounded-xl border border-line bg-background/60 p-2.5">
                 <span className="block text-[11px] font-bold text-amber-400 mb-1">{b.name} (0-360°)</span>
                 <input
                   aria-label={`${b.name} (0-360°)`}
@@ -188,21 +188,21 @@ export default function ReverseToolPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 pt-3 border-t border-slate-800/80 items-end">
+        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 pt-3 border-t border-line/80 items-end">
           <label className="block">
-            <span className="block text-[10px] text-slate-400 mb-1">प्रारंभ वर्ष</span>
+            <span className="block text-[10px] text-muted mb-1">प्रारंभ वर्ष</span>
             <input aria-label="प्रारंभ वर्ष" type="number" className={`w-full ${inputCls}`} value={startYear} onChange={(e) => setStartYear(Number(e.target.value))} />
           </label>
           <label className="block">
-            <span className="block text-[10px] text-slate-400 mb-1">समाप्ति वर्ष</span>
+            <span className="block text-[10px] text-muted mb-1">समाप्ति वर्ष</span>
             <input aria-label="समाप्ति वर्ष" type="number" className={`w-full ${inputCls}`} value={endYear} onChange={(e) => setEndYear(Number(e.target.value))} />
           </label>
           <label className="block">
-            <span className="block text-[10px] text-slate-400 mb-1">अक्षांश (Lat)</span>
+            <span className="block text-[10px] text-muted mb-1">अक्षांश (Lat)</span>
             <input aria-label="अक्षांश (Lat)" type="number" step="0.0001" className={`w-full ${inputCls}`} value={lat} onChange={(e) => setLat(Number(e.target.value))} />
           </label>
           <label className="block">
-            <span className="block text-[10px] text-slate-400 mb-1">देशांतर (Lon)</span>
+            <span className="block text-[10px] text-muted mb-1">देशांतर (Lon)</span>
             <input aria-label="देशांतर (Lon)" type="number" step="0.0001" className={`w-full ${inputCls}`} value={lon} onChange={(e) => setLon(Number(e.target.value))} />
           </label>
           <div className="col-span-2 flex items-end">
@@ -210,7 +210,7 @@ export default function ReverseToolPage() {
               type="button"
               onClick={runSearch}
               disabled={loading}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black font-bold text-xs uppercase tracking-wider transition cursor-pointer disabled:opacity-50"
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-accent-contrast font-bold text-xs uppercase tracking-wider transition cursor-pointer disabled:opacity-50"
             >
               {loading ? 'खोज जारी है…' : 'संभावित जन्म-काल खोजें'}
             </button>
@@ -221,8 +221,8 @@ export default function ReverseToolPage() {
       {error && <div className="mb-6 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">{error}</div>}
 
       {matches.length > 0 && (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-5 shadow-xl">
-          <p className="mb-3 text-xs text-slate-400">
+        <div className="rounded-2xl border border-line bg-surface/40 p-5 shadow-xl">
+          <p className="mb-3 text-xs text-muted">
             कुल मिलान काल: <span className="font-bold text-amber-400">{total}</span> (प्रथम {matches.length} परिणाम)
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -230,11 +230,11 @@ export default function ReverseToolPage() {
               const dt = new Date(m.matchedDate);
               const istStr = dt.toLocaleString('hi-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'full', timeStyle: 'medium' });
               return (
-                <div key={i} className="flex flex-col justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs">
+                <div key={i} className="flex flex-col justify-between gap-2 rounded-xl border border-line bg-background/60 p-3 text-xs">
                   <div>
                     <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">{m.accuracy}</span>
-                    <p className="mt-2 font-bold text-slate-100">{istStr}</p>
-                    <p className="text-[10px] font-mono text-slate-400">UTC: {m.matchedDate}</p>
+                    <p className="mt-2 font-bold text-foreground">{istStr}</p>
+                    <p className="text-[10px] font-mono text-muted">UTC: {m.matchedDate}</p>
                   </div>
                   <Link
                     href={(() => {

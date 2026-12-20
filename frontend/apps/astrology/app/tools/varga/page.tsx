@@ -4,7 +4,7 @@ import { useState } from 'react';
 import ToolShell from '@/components/ToolShell';
 import BirthDetailsForm from '@/components/BirthDetailsForm';
 import dynamic from 'next/dynamic';
-const KundliSvg = dynamic(() => import('@/components/KundliSvg'), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-xl bg-slate-900/40" /> });
+const KundliSvg = dynamic(() => import('@/components/KundliSvg'), { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-xl bg-surface/40" /> });
 import { calcVarga } from '@/lib/tools';
 import type { BirthInput } from '@/lib/types';
 
@@ -55,7 +55,7 @@ export default function VargaToolPage() {
       title="षोडशवर्ग एवं विभागीय कुंडली (D1–D60)"
       subtitle="लग्न, होरा (D2), द्रेष्काण (D3), सप्तांश (D7), नवमांश (D9), दशमांश (D10) एवं षष्ट्यांश (D60)।"
     >
-      <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+      <div className="mb-6 rounded-xl border border-line bg-surface/40 p-5">
         <BirthDetailsForm onSubmit={run} loading={loading} />
         {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
       </div>
@@ -69,7 +69,7 @@ export default function VargaToolPage() {
                 type="button"
                 onClick={() => setSelectedVarga(k)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  selectedVarga === k ? 'bg-amber-500 text-black' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'
+                  selectedVarga === k ? 'bg-accent text-accent-contrast' : 'bg-surface text-text-soft hover:bg-line'
                 }`}
               >
                 {k} • {data[k].vargaName}
@@ -81,26 +81,26 @@ export default function VargaToolPage() {
             <KundliSvg input={input} varga={selectedVarga} />
 
             {active && (
-              <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/40 p-4">
+              <div className="overflow-x-auto rounded-xl border border-line bg-surface/40 p-4">
                 <h2 className="mb-3 text-base font-semibold text-amber-300">
                   {selectedVarga} — {active.vargaName}
                 </h2>
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-slate-800 text-slate-400">
+                    <tr className="border-b border-line text-muted">
                       <th className="py-2 pr-3">ग्रह / लग्न</th>
                       <th className="py-2 pr-3">राशि</th>
                       <th className="py-2 pr-3">राशि स्वामी</th>
                       <th className="py-2">अंश</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/60">
+                  <tbody className="divide-y divide-line/60">
                     {Object.entries(active.planets).map(([key, p]) => (
                       <tr key={key}>
-                        <td className="py-2 pr-3 font-medium text-white">{p.name}</td>
+                        <td className="py-2 pr-3 font-medium text-foreground">{p.name}</td>
                         <td className="py-2 pr-3 text-amber-300">{p.rashiName || '-'}</td>
-                        <td className="py-2 pr-3 text-slate-300">{p.rashiLord || '-'}</td>
-                        <td className="py-2 font-mono text-slate-400">
+                        <td className="py-2 pr-3 text-text-soft">{p.rashiLord || '-'}</td>
+                        <td className="py-2 font-mono text-muted">
                           {p.longitudeInVarga != null ? `${p.longitudeInVarga.toFixed(2)}°` : '-'}
                         </td>
                       </tr>

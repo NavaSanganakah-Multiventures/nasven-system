@@ -8,6 +8,7 @@
 
 import { db } from '../../core/db/pool';
 import { CoworkError, CoworkSkillRow, ExportableSkill } from './cowork.types';
+import { recordUsage } from './cowork-usage.service';
 
 const MAX_USER_SKILLS = 50;
 
@@ -45,6 +46,7 @@ export async function createSkill(
      VALUES ($1, $2, $3, $4, 'ui', TRUE) RETURNING *`,
     [userId, input.name, input.description, input.instructions ?? null]
   );
+  await recordUsage({ userId, eventType: 'skill_created' });
   return rows[0];
 }
 
@@ -104,6 +106,7 @@ export async function setSkillEnabled(
       'UPDATE cowork_skills SET enabled = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *',
       [skillId, enabled]
     );
+    await recordUsage({ userId, eventType: 'skill_toggled', metadata: { enabled } });
     return { ...updated[0], enabled };
   }
   await q(
@@ -113,6 +116,7 @@ export async function setSkillEnabled(
      DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = CURRENT_TIMESTAMP`,
     [userId, skillId, enabled]
   );
+  await recordUsage({ userId, eventType: 'skill_toggled', metadata: { enabled } });
   return { ...skill, enabled };
 }
 

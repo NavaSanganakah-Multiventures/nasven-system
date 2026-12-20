@@ -107,15 +107,15 @@ export function ProjectDetailPanel({ detail, loading, error, connecting, connect
                       aria-current={current ? 'step' : undefined}
                       className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
                         current
-                          ? 'bg-saffron-500 text-black ring-2 ring-saffron-300/60'
+                          ? 'bg-saffron-500 text-accent-contrast ring-2 ring-saffron-300/60'
                           : i < stageIdx
-                            ? 'bg-saffron-500/60 text-black'
-                            : 'bg-white/5 text-mist-400'
+                            ? 'bg-saffron-500/60 text-accent-contrast'
+                            : 'bg-surface-2 text-mist-400'
                       }`}
                     >
                       {s.label}
                     </span>
-                    {i < STAGES.length - 1 && <span className="h-px w-3 bg-white/15" aria-hidden="true" />}
+                    {i < STAGES.length - 1 && <span className="h-px w-3 bg-line-strong" aria-hidden="true" />}
                   </li>
                 );
               })}
@@ -150,7 +150,7 @@ export function ProjectDetailPanel({ detail, loading, error, connecting, connect
               type="button"
               onClick={() => onConnect(detail.project.id)}
               disabled={connecting}
-              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-saffron-500 px-4 py-2 text-sm font-semibold text-black transition hover:bg-saffron-400 disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-saffron-500 px-4 py-2 text-sm font-semibold text-accent-contrast transition hover:bg-saffron-400 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {connecting ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -187,7 +187,7 @@ export function ProjectDetailPanel({ detail, loading, error, connecting, connect
             {detail.scrapeJobs.length === 0 && <p className="mt-2 text-sm text-mist-400">अभी कोई scan report नहीं है।</p>}
             <ul className="mt-3 space-y-2">
               {detail.scrapeJobs.map((j) => (
-                <li key={j.id} className="rounded-xl border border-white/10 bg-ink-950/60 px-3 py-2 text-xs text-mist-300">
+                <li key={j.id} className="rounded-xl border border-line bg-ink-950/60 px-3 py-2 text-xs text-mist-300">
                   <span className="break-all text-mist-100">{j.target_url}</span>
                   {' · '}
                   <span className={`font-semibold ${jobStatusClass(j.status)}`}>{jobLabel(j.status)}</span>

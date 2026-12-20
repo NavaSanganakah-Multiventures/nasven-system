@@ -42,7 +42,7 @@ export default async function BlogPage({ searchParams }: Props) {
   const { posts, error } = await getPosts(query, tag);
 
   return (
-    <div className="min-h-screen bg-white text-gray-900">
+    <div className="min-h-screen bg-surface text-foreground">
       <Navbar />
       <main className="max-w-6xl mx-auto px-4 py-10">
         {error ? (
@@ -50,14 +50,14 @@ export default async function BlogPage({ searchParams }: Props) {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
               <div>
                 <h1 className="text-4xl font-bold font-space">Blog Archive</h1>
-                <p className="text-gray-500 mt-1">All published posts in one place.</p>
+                <p className="text-muted mt-1">All published posts in one place.</p>
               </div>
             </div>
-            <div className="py-20 px-6 text-center bg-gray-50/50 rounded-[3rem] border border-dashed border-gray-200">
-              <p className="text-base font-medium text-gray-600 mb-6">लेख लोड नहीं हो सके। अपना इंटरनेट कनेक्शन जाँचकर पेज रीफ़्रेश करें।</p>
+            <div className="py-20 px-6 text-center bg-background/50 rounded-[3rem] border border-dashed border-line">
+              <p className="text-base font-medium text-text-soft mb-6">लेख लोड नहीं हो सके। अपना इंटरनेट कनेक्शन जाँचकर पेज रीफ़्रेश करें।</p>
               <Link
                 href="/blog"
-                className="inline-block px-6 py-2.5 bg-gray-900 text-white rounded-xl text-sm font-bold hover:bg-purple-600 transition-all"
+                className="inline-block px-6 py-2.5 bg-foreground text-accent-contrast rounded-xl text-sm font-bold hover:bg-purple-600 transition-all"
               >
                 फिर से प्रयास करें
               </Link>

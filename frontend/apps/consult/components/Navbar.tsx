@@ -8,10 +8,10 @@ export function Navbar() {
   const { user, isLoggedIn, isAuthReady, logout } = useAuth();
 
   return (
-    <nav className="border-b border-[var(--border)] bg-white">
+    <nav className="border-b border-[var(--border)] bg-surface">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
         <Link href="/" className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-red-700 text-lg text-white">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-accent-strong to-accent-pressed text-lg text-accent-contrast">
             🕉️
           </span>
           <span className="leading-tight">
@@ -51,7 +51,7 @@ export function Navbar() {
           ) : (
             <Link
               href="/login"
-              className="rounded-lg bg-[var(--accent)] px-3 py-1.5 font-bold text-white hover:bg-[var(--accent-hover)]"
+              className="rounded-lg bg-[var(--accent)] px-3 py-1.5 font-bold text-accent-contrast hover:bg-[var(--accent-hover)]"
             >
               लॉगिन
             </Link>

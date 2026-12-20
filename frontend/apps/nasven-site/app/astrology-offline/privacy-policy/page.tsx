@@ -45,45 +45,45 @@ function effectiveLabel(value: string): string {
 
 export default function OfflineAppPrivacyPage() {
   return (
-    <main className="min-h-screen bg-[#070b14] text-slate-100">
+    <main className="min-h-screen bg-background text-foreground">
       <div className="mx-auto max-w-3xl px-5 py-10 sm:px-8 sm:py-16">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-xs text-slate-400 transition-colors hover:text-cyan-300"
+          className="inline-flex items-center gap-2 text-xs text-muted transition-colors hover:text-cyan-300"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to {ENTITY.brand}
         </Link>
 
-        <header className="mt-8 border-b border-slate-800 pb-6">
+        <header className="mt-8 border-b border-line pb-6">
           <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-[11px] font-medium uppercase tracking-widest text-cyan-300">
             <ShieldCheck className="h-3.5 w-3.5" />
             Offline app · no data collected
           </div>
 
-          <h1 className="mt-4 text-2xl font-bold leading-tight text-white sm:text-3xl">
+          <h1 className="mt-4 text-2xl font-bold leading-tight text-foreground sm:text-3xl">
             {OFFLINE_APP_PRIVACY.title}
           </h1>
-          <p className="mt-2 text-sm text-slate-400">{OFFLINE_APP_PRIVACY.summary}</p>
+          <p className="mt-2 text-sm text-muted">{OFFLINE_APP_PRIVACY.summary}</p>
 
-          <dl className="mt-5 grid gap-2 text-xs text-slate-400 sm:grid-cols-2">
+          <dl className="mt-5 grid gap-2 text-xs text-muted sm:grid-cols-2">
             <div>
-              <dt className="text-slate-500">Publisher</dt>
-              <dd className="text-slate-300">{ENTITY.name}</dd>
+              <dt className="text-muted">Publisher</dt>
+              <dd className="text-text-soft">{ENTITY.name}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Application</dt>
-              <dd className="text-slate-300">
+              <dt className="text-muted">Application</dt>
+              <dd className="text-text-soft">
                 NASVEN Jyotish (Offline) · com.nasven.astrology.offline
               </dd>
             </div>
             <div>
-              <dt className="text-slate-500">Version</dt>
-              <dd className="text-slate-300">{effectiveLabel(OFFLINE_APP_PRIVACY.effective)}</dd>
+              <dt className="text-muted">Version</dt>
+              <dd className="text-text-soft">{effectiveLabel(OFFLINE_APP_PRIVACY.effective)}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Data collected</dt>
-              <dd className="text-slate-300">None</dd>
+              <dt className="text-muted">Data collected</dt>
+              <dd className="text-text-soft">None</dd>
             </div>
           </dl>
         </header>
@@ -91,10 +91,10 @@ export default function OfflineAppPrivacyPage() {
         <article className="mt-8 space-y-8">
           {OFFLINE_APP_PRIVACY.sections.map((section) => (
             <section key={section.heading}>
-              <h2 className="text-base font-bold text-white sm:text-lg">{section.heading}</h2>
+              <h2 className="text-base font-bold text-foreground sm:text-lg">{section.heading}</h2>
               <div className="mt-2 space-y-2">
                 {section.body.map((paragraph, index) => (
-                  <p key={index} className="text-sm leading-relaxed text-slate-300">
+                  <p key={index} className="text-sm leading-relaxed text-text-soft">
                     {paragraph}
                   </p>
                 ))}
@@ -103,7 +103,7 @@ export default function OfflineAppPrivacyPage() {
           ))}
         </article>
 
-        <footer className="mt-12 border-t border-slate-800 pt-6 text-xs text-slate-500">
+        <footer className="mt-12 border-t border-line pt-6 text-xs text-muted">
           <p>
             {ENTITY.name} · CIN {ENTITY.cin}
           </p>
@@ -116,7 +116,7 @@ export default function OfflineAppPrivacyPage() {
             </Link>
             .
           </p>
-          <GlobalDisclaimer className="mt-6 border-t border-slate-800/60 pt-4 text-justify" />
+          <GlobalDisclaimer className="mt-6 border-t border-line/60 pt-4 text-justify" />
         </footer>
       </div>
     </main>

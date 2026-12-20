@@ -29,7 +29,7 @@ export default function PublisherCta({
   const { user, isLoggedIn, isAuthReady } = useAuth();
   const [busy, setBusy] = useState(false);
 
-  const primaryCls = `inline-flex items-center justify-center gap-2 bg-gray-900 text-white rounded-xl font-bold hover:bg-purple-600 transition-all shadow-lg shadow-gray-200 hover:shadow-purple-100 disabled:opacity-50 ${SIZE_CLS[size]}`;
+  const primaryCls = `inline-flex items-center justify-center gap-2 bg-foreground text-accent-contrast rounded-xl font-bold hover:bg-purple-600 transition-all shadow-lg shadow-gray-200 hover:shadow-purple-100 disabled:opacity-50 ${SIZE_CLS[size]}`;
 
   if (!isAuthReady) {
     return (

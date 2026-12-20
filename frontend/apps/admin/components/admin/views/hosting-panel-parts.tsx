@@ -13,7 +13,7 @@ interface BannerProps {
 /** Panel header banner with preview/apply actions. */
 export function HostingBanner({ onPreview, onApply, applying }: BannerProps) {
   return (
-    <div className="bg-gradient-to-r from-emerald-500/10 via-slate-900 to-slate-900 border border-emerald-500/20 rounded-2xl p-6">
+    <div className="bg-gradient-to-r from-emerald-500/10 via-surface to-surface border border-emerald-500/20 rounded-2xl p-6">
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
@@ -24,15 +24,15 @@ export function HostingBanner({ onPreview, onApply, applying }: BannerProps) {
               Caddy + Cloudflare Origin CA
             </span>
           </div>
-          <h2 className="text-xl font-bold text-slate-100 font-serif">Hosting & Dynamic Domains</h2>
-          <p className="text-xs text-slate-400 mt-1 max-w-2xl">
+          <h2 className="text-xl font-bold text-foreground font-serif">Hosting & Dynamic Domains</h2>
+          <p className="text-xs text-muted mt-1 max-w-2xl">
             Domain जोड़िए → Origin CA certificate upload कीजिए → Apply दबाइए — Caddy reverse proxy अपने आप sync हो जाता है।
           </p>
         </div>
         <div className="flex gap-2">
           <button
             onClick={onPreview}
-            className="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-amber-300 text-xs font-mono inline-flex items-center gap-1.5 cursor-pointer transition"
+            className="px-3 py-2 rounded-lg bg-surface hover:bg-line border border-line-strong text-text-soft hover:text-amber-300 text-xs font-mono inline-flex items-center gap-1.5 cursor-pointer transition"
           >
             <FileCode className="w-3.5 h-3.5" /> Caddyfile देखें
           </button>
@@ -62,12 +62,12 @@ export function Metric({
   small?: boolean;
 }) {
   return (
-    <div className="bg-[#0b101f] border border-slate-800/80 rounded-xl p-4">
-      <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">
+    <div className="bg-surface border border-line/80 rounded-xl p-4">
+      <div className="flex items-center gap-2 text-muted text-xs mb-1">
         {icon}
         <span>{label}</span>
       </div>
-      <p className={`${small ? 'text-sm' : 'text-2xl'} font-bold font-mono text-slate-100`}>{value}</p>
+      <p className={`${small ? 'text-sm' : 'text-2xl'} font-bold font-mono text-foreground`}>{value}</p>
     </div>
   );
 }
@@ -88,41 +88,41 @@ interface AddDomainFormProps {
 /** Inline add-domain form (optional redirect target). */
 export function AddDomainForm({ domain, port, notes, redirect, adding, onDomain, onPort, onNotes, onRedirect, onAdd }: AddDomainFormProps) {
   return (
-    <div className="bg-[#0b101f] border border-slate-800/80 rounded-xl p-4 flex flex-wrap items-end gap-3">
+    <div className="bg-surface border border-line/80 rounded-xl p-4 flex flex-wrap items-end gap-3">
       <div className="flex-1 min-w-[220px]">
-        <label className="text-[10px] font-mono uppercase text-slate-400">Domain</label>
+        <label className="text-[10px] font-mono uppercase text-muted">Domain</label>
         <input
           value={domain}
           onChange={(e) => onDomain(e.target.value)}
           placeholder="app.nasven.com"
-          className="mt-1 w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 font-mono focus:border-amber-500 outline-none"
+          className="mt-1 w-full bg-surface border border-line-strong rounded-lg px-3 py-2 text-xs text-foreground font-mono focus:border-amber-500 outline-none"
         />
       </div>
       <div className="w-28">
-        <label className="text-[10px] font-mono uppercase text-slate-400">Internal Port</label>
+        <label className="text-[10px] font-mono uppercase text-muted">Internal Port</label>
         <input
           value={port}
           onChange={(e) => onPort(e.target.value)}
           placeholder="3105"
-          className="mt-1 w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 font-mono focus:border-amber-500 outline-none"
+          className="mt-1 w-full bg-surface border border-line-strong rounded-lg px-3 py-2 text-xs text-foreground font-mono focus:border-amber-500 outline-none"
         />
       </div>
       <div className="flex-1 min-w-[160px]">
-        <label className="text-[10px] font-mono uppercase text-slate-400">Notes</label>
+        <label className="text-[10px] font-mono uppercase text-muted">Notes</label>
         <input
           value={notes}
           onChange={(e) => onNotes(e.target.value)}
           placeholder="मेरा नया ऐप"
-          className="mt-1 w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:border-amber-500 outline-none"
+          className="mt-1 w-full bg-surface border border-line-strong rounded-lg px-3 py-2 text-xs text-foreground focus:border-amber-500 outline-none"
         />
       </div>
       <div className="flex-1 min-w-[160px]">
-        <label className="text-[10px] font-mono uppercase text-slate-400">Redirect to (optional)</label>
+        <label className="text-[10px] font-mono uppercase text-muted">Redirect to (optional)</label>
         <input
           value={redirect}
           onChange={(e) => onRedirect(e.target.value)}
           placeholder="www.nasven.com"
-          className="mt-1 w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 font-mono focus:border-amber-500 outline-none"
+          className="mt-1 w-full bg-surface border border-line-strong rounded-lg px-3 py-2 text-xs text-foreground font-mono focus:border-amber-500 outline-none"
         />
       </div>
       <button

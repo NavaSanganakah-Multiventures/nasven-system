@@ -5,7 +5,7 @@
 
 import { db } from '../../core/db/pool';
 import { SecurityAuditService } from '../auth/security-audit.service';
-import { apiKeyLast4, generateApiKey, hashApiKey } from './usage.service';
+import { apiKeyLast4, currentMonthKey, generateApiKey, hashApiKey } from './usage.service';
 
 export interface MeResponse {
   user: {
@@ -80,7 +80,9 @@ export async function getMe(userId: string): Promise<MeResponse> {
   );
   const planLimits = planRes.rows[0] || { dashboard_limit: 100, api_limit: 50 };
 
-  const month = new Date().toISOString().substring(0, 7);
+  // Same month key the usage logger writes, so the reported counters can
+  // never drift from the rows they count.
+  const month = currentMonthKey();
   const usageRes = await db.query<{ source: string; count: string }>(
     'SELECT source, COUNT(*) AS count FROM astrology_api_usage WHERE user_id = $1 AND year_month = $2 GROUP BY source',
     [userId, month]

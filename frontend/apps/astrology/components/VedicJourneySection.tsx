@@ -35,8 +35,8 @@ export default function VedicJourneySection() {
   return (
     <section id="how-it-works" className="space-y-6">
       <div className="text-center space-y-2">
-        <h2 className="text-2xl sm:text-3xl font-bold text-white">कैसे उपयोग करें — 3 सरल चरण</h2>
-        <p className="text-xs sm:text-sm text-slate-400">
+        <h2 className="text-2xl sm:text-3xl font-bold text-foreground">कैसे उपयोग करें — 3 सरल चरण</h2>
+        <p className="text-xs sm:text-sm text-muted">
           सटीक वैदिक खगोलीय गणना से लेकर व्यक्तिगत मार्गदर्शन तक सहज अनुभव।
         </p>
       </div>
@@ -48,12 +48,12 @@ export default function VedicJourneySection() {
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
                   <item.icon className="h-5 w-5" />
                 </span>
-                <span className="text-xs font-bold tracking-widest text-amber-400/70">
+                <span className="text-xs font-bold tracking-widest text-amber-400">
                   चरण {item.step}
                 </span>
               </div>
-              <h3 className="text-base font-semibold text-white">{item.title}</h3>
-              <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">{item.desc}</p>
+              <h3 className="text-base font-semibold text-foreground">{item.title}</h3>
+              <p className="text-xs sm:text-sm text-muted leading-relaxed">{item.desc}</p>
             </div>
             <Link
               href={item.href}

@@ -9,6 +9,7 @@ import * as schedulesSvc from './cowork-schedules.service';
 import * as kbSvc from './cowork-kb.service';
 import { sendConversationMessage } from './cowork-langgraph';
 import { CoworkError } from './cowork.types';
+import { recordUsage } from './cowork-usage.service';
 import {
   body,
   fail,
@@ -80,10 +81,8 @@ export class CoworkWorkController {
     try {
       const uid = userId(c);
       const schedule = await schedulesSvc.getSchedule(uid, param(c, 'id'));
-      if (
-        schedule.last_run_at &&
-        Date.now() - new Date(schedule.last_run_at).getTime() < 60_000
-      ) {
+      // Atomic claim (not read-then-run): parallel clicks cannot both run.
+      if (!(await schedulesSvc.claimScheduleRun(uid, schedule.id))) {
         throw new CoworkError(429, 'RATE_LIMITED', 'यह कार्य अभी-अभी चला है — एक मिनट बाद फिर प्रयास करें');
       }
       const conversation = await svc.createConversation(uid, null);
@@ -91,12 +90,22 @@ export class CoworkWorkController {
       try {
         reply = await sendConversationMessage(conversation, schedule.prompt);
       } catch (e) {
-        // Don't leave an orphan empty conversation behind a failed run.
+        // Don't leave an orphan empty conversation behind a failed run, and
+        // release the claim so the user can retry right away.
         await svc.deleteConversation(uid, conversation.id).catch(() => undefined);
+        await schedulesSvc.releaseScheduleRun(uid, schedule.id, schedule.last_run_at).catch(() => undefined);
         throw e;
       }
-      await schedulesSvc.markScheduleRun(uid, schedule.id);
-      await svc.touchConversation(uid, conversation.id, schedule.name);
+      await recordUsage({
+        userId: uid,
+        eventType: 'schedule_run_now',
+        conversationId: conversation.id,
+        graphId: conversation.graph_id,
+        metadata: { scheduleId: schedule.id },
+      });
+      // The reply already exists: a title/updated_at failure must not turn a
+      // successful run into an error response.
+      await svc.touchConversation(uid, conversation.id, schedule.name).catch(() => undefined);
       return ok(c, { conversationId: conversation.id, reply });
     } catch (e) {
       return fail(c, e);

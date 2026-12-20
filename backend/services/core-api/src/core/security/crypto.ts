@@ -107,7 +107,50 @@ export class CryptoEngine {
   }
 
   /**
+   * Encrypts AI provider API keys with a dedicated secret (independent of JWT).
+   */
+  public static encryptAiKey(text: string): string {
+    const key = crypto.createHash('sha256').update(env.AI_KEY_ENCRYPTION_SECRET).digest();
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    let enc = cipher.update(text, 'utf8', 'hex');
+    enc += cipher.final('hex');
+    const tag = cipher.getAuthTag().toString('hex');
+    return `${iv.toString('hex')}:${tag}:${enc}`;
+  }
+
+  /**
+   * Decrypts AI provider API keys encrypted with encryptAiKey.
+   */
+  public static decryptAiKey(encrypted: string): string {
+    try {
+      return this.decryptWithSecret(encrypted, env.AI_KEY_ENCRYPTION_SECRET);
+    } catch {
+      // Legacy rows were encrypted with JWT_ACCESS_SECRET before the dedicated
+      // key existed; re-saving the provider migrates them to the new secret.
+      return this.decryptWithSecret(encrypted, env.JWT_ACCESS_SECRET);
+    }
+  }
+
+  private static decryptWithSecret(encrypted: string, secret: string): string {
+    const parts = encrypted.split(':');
+    if (parts.length !== 3) throw new Error('Invalid encrypted AI key payload format');
+    const [ivHex, tagHex, contentHex] = parts;
+    const key = crypto.createHash('sha256').update(secret).digest();
+    const decipher = crypto.createDecipheriv(
+      'aes-256-gcm',
+      key,
+      Buffer.from(ivHex, 'hex')
+    );
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    let dec = decipher.update(contentHex, 'hex', 'utf8');
+    dec += decipher.final('utf8');
+    return dec;
+  }
+
+  /**
    * Encrypts sensitive credentials (like SMTP passwords) with AES-256-GCM.
+   * Uses JWT_ACCESS_SECRET — kept for non-AI credentials (connectors, Zoho).
    */
   public static encryptAes256Gcm(text: string): string {
     const key = crypto.createHash('sha256').update(env.JWT_ACCESS_SECRET).digest();

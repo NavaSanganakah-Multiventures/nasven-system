@@ -42,11 +42,7 @@ function isCloudflareWorkers(): boolean {
   return typeof nav?.userAgent === 'string' && nav.userAgent === 'Cloudflare-Workers';
 }
 
-function resolveSecret(
-  name: string,
-  devFallback: string,
-  minLength = 16
-): string {
+function resolveSecret(name: string, devFallback: string, minLength = 16): string {
   const value = process.env[name];
   if (value && value.trim().length >= minLength) {
     return value.trim();
@@ -106,10 +102,7 @@ export const env = {
 
   // Enterprise Database Migration Secret (Protects /api/v1/system/migrations/*)
   get MIGRATION_ADMIN_SECRET(): string {
-    return resolveSecret(
-      'MIGRATION_ADMIN_SECRET',
-      'dev-only-migration-secret-change-me'
-    );
+    return resolveSecret('MIGRATION_ADMIN_SECRET', 'dev-only-migration-secret-change-me');
   },
 
   // Razorpay & Zoho Payments (India) — empty by default until credentials are supplied.
@@ -137,6 +130,13 @@ export const env = {
   },
   get JWT_REFRESH_SECRET(): string {
     return resolveSecret('JWT_REFRESH_SECRET', 'dev-only-jwt-refresh-secret-change-me');
+  },
+  // AI प्रदाता कुंजी एन्क्रिप्शन (JWT_ACCESS_SECRET से स्वतंत्र)
+  get AI_KEY_ENCRYPTION_SECRET(): string {
+    const dedicated = (process.env.AI_KEY_ENCRYPTION_SECRET || '').trim();
+    if (dedicated.length >= 16) return dedicated;
+    // Fallback keeps production working before the dedicated secret is provisioned.
+    return this.JWT_ACCESS_SECRET;
   },
   JWT_ACCESS_EXPIRES_IN: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
   JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || '90d',
@@ -212,8 +212,8 @@ export const env = {
   // Client-work integrations: GitHub connect (client portal) + internal
   // scraper. Empty = feature off (connect -> 503, scrape jobs stay queued).
   CLIENT_PORTAL_URL: (process.env.CLIENT_PORTAL_URL || 'https://client.nasven.com').trim(),
-  get GITHUB_OAUTH_CLIENT_ID() { return (process.env.GITHUB_OAUTH_CLIENT_ID || '').trim(); },
-  get GITHUB_OAUTH_CLIENT_SECRET() { return (process.env.GITHUB_OAUTH_CLIENT_SECRET || '').trim(); },
+  get COWORK_GITHUB_CLIENT_ID() { return (process.env.COWORK_GITHUB_CLIENT_ID || process.env.GITHUB_OAUTH_CLIENT_ID || '').trim(); },
+  get COWORK_GITHUB_CLIENT_SECRET() { return (process.env.COWORK_GITHUB_CLIENT_SECRET || process.env.GITHUB_OAUTH_CLIENT_SECRET || '').trim(); },
   get CRAWL4AI_BASE_URL() { return (process.env.CRAWL4AI_BASE_URL || '').trim(); },
   get CRAWL4AI_API_TOKEN() { return (process.env.CRAWL4AI_API_TOKEN || '').trim(); },
 

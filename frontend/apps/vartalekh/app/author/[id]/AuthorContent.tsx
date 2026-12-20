@@ -98,15 +98,15 @@ export default function AuthorContent({ author, posts }: { author: any; posts: a
   const isOwnProfile = Boolean(user?.id && authorId && String(user.id) === authorId);
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900 font-sans selection:bg-purple-200">
-      <header className="border-b border-gray-200 sticky top-0 bg-white/80 backdrop-blur-md z-50">
+    <div className="min-h-screen bg-background text-foreground font-sans selection:bg-purple-200">
+      <header className="border-b border-line sticky top-0 bg-surface/80 backdrop-blur-md z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
           <Link href="/">
             <h1 className="text-2xl font-bold tracking-tight font-space">
               Varta<span className="text-purple-600">Lekh</span>
             </h1>
           </Link>
-          <nav className="hidden md:flex gap-6 font-medium text-sm text-gray-600">
+          <nav className="hidden md:flex gap-6 font-medium text-sm text-text-soft">
             <Link href="/" className="hover:text-purple-600 transition-colors">Home</Link>
             <Link href="/dashboard" className="hover:text-purple-600 transition-colors">Dashboard</Link>
           </nav>
@@ -114,18 +114,18 @@ export default function AuthorContent({ author, posts }: { author: any; posts: a
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="bg-white p-12 border border-gray-100 shadow-sm rounded-3xl mb-16 text-center">
+        <div className="bg-surface p-12 border border-surface-2 shadow-sm rounded-3xl mb-16 text-center">
           <div className="w-32 h-32 bg-purple-50 text-purple-700 rounded-full flex items-center justify-center text-6xl font-bold mx-auto mb-6">
             {(author.name?.charAt(0) || '?').toUpperCase()}
           </div>
-          <h1 className="text-4xl md:text-5xl font-bold text-gray-900 font-space tracking-tight">{author.name}</h1>
+          <h1 className="text-4xl md:text-5xl font-bold text-foreground font-space tracking-tight">{author.name}</h1>
           {author.username && (
             <p className="text-purple-600 mt-2 font-bold">@{author.username}</p>
           )}
           {author.bio ? (
-            <p className="text-gray-500 mt-4 font-medium leading-relaxed max-w-2xl mx-auto">{author.bio}</p>
+            <p className="text-muted mt-4 font-medium leading-relaxed max-w-2xl mx-auto">{author.bio}</p>
           ) : (
-            <p className="text-gray-500 mt-4 font-semibold">Author Profile</p>
+            <p className="text-muted mt-4 font-semibold">Author Profile</p>
           )}
           {authorId && !isOwnProfile && (
             <div className="mt-6 flex flex-col items-center gap-2">
@@ -134,11 +134,11 @@ export default function AuthorContent({ author, posts }: { author: any; posts: a
                 onClick={() => void handleFollow()}
                 disabled={followBusy}
                 aria-pressed={following}
-                className={`px-8 py-3 rounded-full text-sm font-black uppercase tracking-widest transition-all disabled:opacity-60 disabled:cursor-not-allowed ${following ? 'bg-purple-600 text-white hover:bg-purple-700' : 'bg-gray-900 text-white hover:bg-purple-600'}`}
+                className={`px-8 py-3 rounded-full text-sm font-black uppercase tracking-widest transition-all disabled:opacity-60 disabled:cursor-not-allowed ${following ? 'bg-purple-600 text-accent-contrast hover:bg-purple-700' : 'bg-foreground text-accent-contrast hover:bg-purple-600'}`}
               >
                 {following ? 'फ़ॉलो कर रहे हैं' : 'फ़ॉलो करें'}
               </button>
-              <p className="text-sm font-bold text-gray-400">
+              <p className="text-sm font-bold text-muted">
                 {new Intl.NumberFormat('hi-IN').format(followerCount)} फ़ॉलोअर्स
               </p>
             </div>
@@ -146,13 +146,13 @@ export default function AuthorContent({ author, posts }: { author: any; posts: a
         </div>
 
         <section>
-          <div className="flex justify-between items-end mb-8 border-b border-gray-200 pb-4">
+          <div className="flex justify-between items-end mb-8 border-b border-line pb-4">
             <h2 className="text-2xl font-bold tracking-tight font-space">Published Articles</h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {posts.map((post: any, i: number) => (
-              <article key={post.id} className="group flex flex-col bg-white rounded-2xl shadow-sm hover:shadow-md transition-shadow border border-gray-100 overflow-hidden">
-                <Link href={articleHref(post)} className="block relative h-56 w-full overflow-hidden bg-gray-100">
+              <article key={post.id} className="group flex flex-col bg-surface rounded-2xl shadow-sm hover:shadow-md transition-shadow border border-surface-2 overflow-hidden">
+                <Link href={articleHref(post)} className="block relative h-56 w-full overflow-hidden bg-surface-2">
                   {post.cover_image_url ? (
                     <Image src={post.cover_image_url} alt={post.title} fill sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />
                   ) : (
@@ -173,15 +173,15 @@ export default function AuthorContent({ author, posts }: { author: any; posts: a
                     </Link>
                   </h3>
                   <div 
-                    className="text-gray-600 line-clamp-3 mb-4 text-sm"
+                    className="text-text-soft line-clamp-3 mb-4 text-sm"
                     dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.excerpt ?? post.content ?? '') }}
                   />
                 </div>
               </article>
             ))}
             {posts.length === 0 && (
-              <div className="col-span-full py-20 text-center bg-white rounded-2xl border border-gray-100 shadow-sm">
-                <p className="text-lg font-medium text-gray-500 font-space">इस लेखक के अभी कोई लेख प्रकाशित नहीं हुए हैं।</p>
+              <div className="col-span-full py-20 text-center bg-surface rounded-2xl border border-surface-2 shadow-sm">
+                <p className="text-lg font-medium text-muted font-space">इस लेखक के अभी कोई लेख प्रकाशित नहीं हुए हैं।</p>
               </div>
             )}
           </div>

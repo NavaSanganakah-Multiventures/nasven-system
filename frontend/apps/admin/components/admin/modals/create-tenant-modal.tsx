@@ -46,13 +46,13 @@ export function CreateTenantModal({ onClose, onCreated, token, createTenant }: C
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-4 shadow-2xl">
+      <div className="w-full max-w-lg rounded-2xl bg-surface border border-line p-6 space-y-4 shadow-2xl">
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold text-slate-100 flex items-center space-x-2">
+          <h3 className="text-base font-bold text-foreground flex items-center space-x-2">
             <Building2 className="w-4 h-4 text-amber-400" />
             <span>नई संस्था पंजीकृत करें (School/Gurukul)</span>
           </h3>
-          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition cursor-pointer">
+          <button onClick={onClose} className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-line transition cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -88,13 +88,13 @@ export function CreateTenantModal({ onClose, onCreated, token, createTenant }: C
           </Field>
 
           <div className="flex justify-end space-x-2 pt-2">
-            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs hover:bg-slate-700 transition cursor-pointer">
+            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-line text-text-soft text-xs hover:bg-line-strong transition cursor-pointer">
               रद्द करें
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold inline-flex items-center gap-2 transition cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-background text-xs font-semibold inline-flex items-center gap-2 transition cursor-pointer disabled:opacity-50"
             >
               {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
               संस्था बनाएं
@@ -102,7 +102,7 @@ export function CreateTenantModal({ onClose, onCreated, token, createTenant }: C
           </div>
         </form>
 
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-muted">
           Owner को apne email-password se account.nasven.com/login पर प्रवेश मिलेगा — वे अपनी संस्था की जानकारी अलग-अलग manage करेंगे (org isolation).
         </p>
       </div>
@@ -111,12 +111,12 @@ export function CreateTenantModal({ onClose, onCreated, token, createTenant }: C
 }
 
 const inputCls =
-  'w-full py-2 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-amber-500/40';
+  'w-full py-2 px-3 rounded-xl bg-background border border-line text-xs text-foreground focus:outline-none focus:border-amber-500/40';
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="block text-xs font-medium text-slate-300 mb-1">{label}</label>
+      <label className="block text-xs font-medium text-text-soft mb-1">{label}</label>
       {children}
     </div>
   );

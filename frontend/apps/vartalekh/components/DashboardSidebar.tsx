@@ -41,15 +41,15 @@ export default function DashboardSidebar({ user }: DashboardSidebarProps) {
   return (
     <>
       {/* Mobile Top Bar */}
-      <div className="md:hidden flex items-center justify-between bg-white border-b border-gray-200 p-4 sticky top-0 z-40 shadow-sm">
+      <div className="md:hidden flex items-center justify-between bg-surface border-b border-line p-4 sticky top-0 z-40 shadow-sm">
         <Link href="/">
-          <h1 className="text-xl font-bold tracking-tight font-space text-gray-900">
+          <h1 className="text-xl font-bold tracking-tight font-space text-foreground">
             Varta<span className="text-purple-600">Lekh</span>
           </h1>
         </Link>
         <button
           onClick={() => setMobileMenuOpen(true)}
-          className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+          className="p-2 text-text-soft hover:bg-surface-2 rounded-lg transition-colors"
         >
           <Menu size={24} />
         </button>
@@ -58,27 +58,27 @@ export default function DashboardSidebar({ user }: DashboardSidebarProps) {
       {/* Overlay for mobile */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 bg-gray-900/50 z-40 md:hidden transition-opacity"
+          className="fixed inset-0 bg-foreground/50 z-40 md:hidden transition-opacity"
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
 
       {/* Sidebar */}
       <aside className={`
-        fixed inset-y-0 left-0 bg-white border-r border-gray-100 flex flex-col z-50 shadow-[4px_0_24px_rgba(0,0,0,0.02)] transition-transform duration-300 w-72
+        fixed inset-y-0 left-0 bg-surface border-r border-surface-2 flex flex-col z-50 shadow-[4px_0_24px_rgba(0,0,0,0.02)] transition-transform duration-300 w-72
         ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0 md:sticky md:top-0 md:h-screen'}
       `}>
-        <div className="p-8 border-b border-gray-50 flex items-center justify-between bg-gradient-to-b from-purple-50/50 to-transparent">
+        <div className="p-8 border-b border-background flex items-center justify-between bg-gradient-to-b from-purple-50/50 to-transparent">
           <div>
             <Link href="/" onClick={() => setMobileMenuOpen(false)} className="group inline-block">
-              <h1 className="text-3xl font-extrabold tracking-tight font-space text-gray-900 group-hover:opacity-80 transition-opacity">
+              <h1 className="text-3xl font-extrabold tracking-tight font-space text-foreground group-hover:opacity-80 transition-opacity">
                 Varta<span className="text-purple-600">Lekh</span>
               </h1>
             </Link>
-            <p className="text-xs font-bold text-gray-400 mt-2 uppercase tracking-widest">Dashboard</p>
+            <p className="text-xs font-bold text-muted mt-2 uppercase tracking-widest">Dashboard</p>
           </div>
           <button
-            className="md:hidden p-2 text-gray-400 hover:bg-gray-100 rounded-lg transition-colors"
+            className="md:hidden p-2 text-muted hover:bg-surface-2 rounded-lg transition-colors"
             onClick={() => setMobileMenuOpen(false)}
           >
             <X size={24} />
@@ -97,33 +97,33 @@ export default function DashboardSidebar({ user }: DashboardSidebarProps) {
               href={item.href}
               className={`relative flex items-center gap-4 px-4 py-3.5 text-sm font-bold rounded-2xl transition-all duration-300 group ${
                 isActive
-                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-[0_8px_16px_rgba(124,58,237,0.2)] before:absolute before:left-0 before:top-1/2 before:h-6 before:w-1 before:-translate-y-1/2 before:rounded-full before:bg-white/90'
-                  : 'text-gray-500 hover:text-gray-900 hover:bg-gray-50'
+                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-accent-contrast shadow-[0_8px_16px_rgba(124,58,237,0.2)] before:absolute before:left-0 before:top-1/2 before:h-6 before:w-1 before:-translate-y-1/2 before:rounded-full before:bg-surface/90'
+                  : 'text-muted hover:text-foreground hover:bg-background'
               }`}
               onClick={() => setMobileMenuOpen(false)}
             >
-              <item.icon size={20} className={`transition-transform duration-300 ${isActive ? 'text-white scale-110' : 'text-gray-400 group-hover:scale-110 group-hover:text-purple-600'}`} />
+              <item.icon size={20} className={`transition-transform duration-300 ${isActive ? 'text-accent-contrast scale-110' : 'text-muted group-hover:scale-110 group-hover:text-purple-600'}`} />
               {item.name}
             </Link>
           );
         })}
         </nav>
 
-        <div className="p-8 border-t border-gray-50 bg-gradient-to-t from-gray-50/80 to-transparent">
+        <div className="p-8 border-t border-background bg-gradient-to-t from-background/80 to-transparent">
           {user && (
-            <div className="mb-6 p-4 rounded-2xl bg-white border border-gray-100 shadow-sm flex items-center gap-3">
+            <div className="mb-6 p-4 rounded-2xl bg-surface border border-surface-2 shadow-sm flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center font-bold text-purple-600 border border-purple-200">
                 {user.name?.charAt(0)}
               </div>
               <div className="overflow-hidden">
-                <p className="text-sm font-extrabold text-gray-900 truncate">{user.name}</p>
+                <p className="text-sm font-extrabold text-foreground truncate">{user.name}</p>
                 <p className="text-[10px] uppercase tracking-widest text-purple-600 font-bold mt-0.5">{displayRole}</p>
               </div>
             </div>
           )}
           <button
             onClick={logout}
-            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-red-50 text-sm font-bold text-red-600 rounded-xl hover:bg-red-600 hover:text-white hover:shadow-[0_8px_16px_rgba(220,38,38,0.2)] transition-all duration-300 group"
+            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-red-50 text-sm font-bold text-red-600 rounded-xl hover:bg-red-600 hover:text-accent-contrast hover:shadow-[0_8px_16px_rgba(220,38,38,0.2)] transition-all duration-300 group"
           >
             <LogOut size={18} className="group-hover:-translate-x-1 transition-transform" /> Sign Out
           </button>

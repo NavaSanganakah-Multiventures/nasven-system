@@ -27,11 +27,11 @@ export function PaninianVastuGrid({ token, vastuAnalytics }: PaninianVastuGridPr
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {/* Paninian CFG Parser Playground */}
-      <div className="p-5 rounded-2xl bg-[#0a0f1d] border border-slate-800 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div className="p-5 rounded-2xl bg-surface border border-line space-y-4">
+        <div className="flex items-center justify-between border-b border-line pb-3">
           <div className="flex items-center gap-2">
             <Cpu className="w-4 h-4 text-cyan-400" />
-            <h3 className="text-sm font-semibold text-slate-200">पाणिनीय व्याकरण पार्सर (Paninian CFG Engine)</h3>
+            <h3 className="text-sm font-semibold text-foreground">पाणिनीय व्याकरण पार्सर (Paninian CFG Engine)</h3>
           </div>
           <span className="text-[10px] font-mono text-cyan-400">&lt; 100μs Latency</span>
         </div>
@@ -41,7 +41,7 @@ export function PaninianVastuGrid({ token, vastuAnalytics }: PaninianVastuGridPr
             <select
               value={parseType}
               onChange={(e) => setParseType(e.target.value as any)}
-              className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-cyan-500"
+              className="px-3 py-2 rounded-xl bg-surface border border-line-strong text-xs text-foreground focus:outline-none focus:border-cyan-500"
             >
               <option value="PAN">PAN कार्ड</option>
               <option value="GSTIN">GSTIN नंबर</option>
@@ -52,12 +52,12 @@ export function PaninianVastuGrid({ token, vastuAnalytics }: PaninianVastuGridPr
               value={parseInput}
               onChange={(e) => setParseInput(e.target.value.toUpperCase())}
               placeholder="उदा. AAMCN2157L"
-              className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 font-mono focus:outline-none focus:border-cyan-500"
+              className="flex-1 px-3 py-2 rounded-xl bg-surface border border-line-strong text-xs text-foreground font-mono focus:outline-none focus:border-cyan-500"
             />
             <button
               type="submit"
               disabled={isParsing}
-              className="px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold transition cursor-pointer"
+              className="px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-background font-bold transition cursor-pointer"
             >
               {isParsing ? '...' : 'जाँचें (Parse)'}
             </button>
@@ -72,12 +72,12 @@ export function PaninianVastuGrid({ token, vastuAnalytics }: PaninianVastuGridPr
                   {parseResult.isValid ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
                   <span>{parseResult.isValid ? 'वैध (Valid Format)' : 'अवैध (Invalid Structure)'}</span>
                 </div>
-                <span className="text-[10px] font-mono text-slate-400">
+                <span className="text-[10px] font-mono text-muted">
                   पार्सिंग समय: {parseResult.parsedInMicroseconds}μs
                 </span>
               </div>
               {parseResult.components && (
-                <pre className="p-2 rounded bg-slate-950/80 text-[10px] font-mono text-slate-300 overflow-x-auto">
+                <pre className="p-2 rounded bg-background/80 text-[10px] font-mono text-text-soft overflow-x-auto">
                   {JSON.stringify(parseResult.components, null, 2)}
                 </pre>
               )}
@@ -87,11 +87,11 @@ export function PaninianVastuGrid({ token, vastuAnalytics }: PaninianVastuGridPr
       </div>
 
       {/* Vastu Shastra Spatial Map & Insights */}
-      <div className="p-5 rounded-2xl bg-[#0a0f1d] border border-slate-800 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div className="p-5 rounded-2xl bg-surface border border-line space-y-4">
+        <div className="flex items-center justify-between border-b border-line pb-3">
           <div className="flex items-center gap-2">
             <Compass className="w-4 h-4 text-amber-400" />
-            <h3 className="text-sm font-semibold text-slate-200">वास्तु शास्त्र स्पेस इंटेलिजेंस (Spatial Mesh)</h3>
+            <h3 className="text-sm font-semibold text-foreground">वास्तु शास्त्र स्पेस इंटेलिजेंस (Spatial Mesh)</h3>
           </div>
           <span className="text-[10px] font-mono text-amber-400">8 दिशा अष्टकोण</span>
         </div>
@@ -99,12 +99,12 @@ export function PaninianVastuGrid({ token, vastuAnalytics }: PaninianVastuGridPr
         {vastuAnalytics ? (
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800">
-                <span className="text-[10px] text-slate-400 font-mono">परामर्श वित्तीय आभा (Consultation Aura)</span>
+              <div className="p-3 rounded-xl bg-surface/60 border border-line">
+                <span className="text-[10px] text-muted font-mono">परामर्श वित्तीय आभा (Consultation Aura)</span>
                 <p className="text-xs font-bold text-emerald-400 mt-0.5">{vastuAnalytics.financialAura.financialHealth}</p>
               </div>
-              <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800">
-                <span className="text-[10px] text-slate-400 font-mono">परामर्श तनाव स्तर (Consultation Stress)</span>
+              <div className="p-3 rounded-xl bg-surface/60 border border-line">
+                <span className="text-[10px] text-muted font-mono">परामर्श तनाव स्तर (Consultation Stress)</span>
                 <p className="text-xs font-bold text-amber-400 mt-0.5">{vastuAnalytics.stressIndex.stressLevel}</p>
               </div>
             </div>
@@ -113,7 +113,7 @@ export function PaninianVastuGrid({ token, vastuAnalytics }: PaninianVastuGridPr
               <span className="text-[10px] font-mono text-amber-400 uppercase tracking-wider">वैदिक ऊर्जा समाधान (Remediation Insights):</span>
               <ul className="mt-1 space-y-1">
                 {vastuAnalytics.remediationInsights.map((ins, i) => (
-                  <li key={i} className="text-xs text-slate-300 flex items-start gap-1.5">
+                  <li key={i} className="text-xs text-text-soft flex items-start gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
                     <span>{ins}</span>
                   </li>
@@ -122,7 +122,7 @@ export function PaninianVastuGrid({ token, vastuAnalytics }: PaninianVastuGridPr
             </div>
           </div>
         ) : (
-          <p className="text-xs text-slate-500 py-4 text-center">वास्तु डेटा लोड हो रहा है...</p>
+          <p className="text-xs text-muted py-4 text-center">वास्तु डेटा लोड हो रहा है...</p>
         )}
       </div>
     </div>

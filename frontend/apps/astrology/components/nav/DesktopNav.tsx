@@ -34,7 +34,7 @@ export default function DesktopNav() {
             'rounded-lg px-3 py-2 text-xs font-medium transition',
             isActive(link.href)
               ? 'bg-accent/15 text-accent'
-              : 'text-slate-300 hover:bg-surface-2 hover:text-foreground'
+              : 'text-text-soft hover:bg-surface-2 hover:text-foreground'
           )}
         >
           {link.label}
@@ -51,7 +51,7 @@ export default function DesktopNav() {
             'inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-medium transition',
             toolsOpen
               ? 'bg-accent/15 text-accent'
-              : 'text-slate-300 hover:bg-surface-2 hover:text-foreground'
+              : 'text-text-soft hover:bg-surface-2 hover:text-foreground'
           )}
         >
           सभी उपकरण
@@ -78,7 +78,7 @@ export default function DesktopNav() {
                       <li key={tool.href}>
                         <Link
                           href={tool.href}
-                          className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-slate-300 transition hover:bg-surface-2 hover:text-foreground"
+                          className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-text-soft transition hover:bg-surface-2 hover:text-foreground"
                         >
                           <tool.icon className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
                           <span className="truncate">{tool.title}</span>

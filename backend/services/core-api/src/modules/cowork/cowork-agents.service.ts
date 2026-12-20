@@ -8,6 +8,7 @@ import { db } from '../../core/db/pool';
 import { listSkills } from './cowork-skills.service';
 import { CoworkAgentRow, CoworkError, VALID_GRAPHS } from './cowork.types';
 import { getAgent, graphForSkills } from './cowork.service';
+import { recordUsage } from './cowork-usage.service';
 
 async function q<T>(text: string, params: unknown[] = []): Promise<T[]> {
   const result = await db.query<T>(text, params);
@@ -24,16 +25,14 @@ interface AgentDefault {
 
 const AGENT_DEFAULTS: AgentDefault[] = [
   {
-    name: 'ज्योतिष विश्लेषक',
+    name: 'दस्तावेज़ सारांश सहायक',
     description:
-      'कुंडली, दशा और ग्रह-गति का समग्र विश्लेषण — जन्म विवरण लेकर पूरा विश्लेषण।',
-    systemSkillName: 'समग्र ज्योतिष विश्लेषण पद्धति',
+      'लंबे दस्तावेज़ पढ़कर मुख्य बिंदु और कार्य-सूची बनाता है — सारांश और अगले कदम निकालिए।',
   },
   {
-    name: 'ज्योतिष गणना सहायक',
+    name: 'ईमेल ड्राफ़्ट सहायक',
     description:
-      'सटीक गणनाएँ — कुंडली चार्ट, कुंडली मिलान, मुहूर्त और पंचांग, गणना इंजन स्क्रिप्टों से।',
-    systemSkillName: 'ज्योतिष गणना इंजन',
+      'प्राप्तकर्ता और मुख्य संदेश से शिष्टाचारी व्यावसायिक ईमेल ड्राफ़्ट तैयार करता है।',
   },
   {
     name: 'सामान्य सहायक',
@@ -113,6 +112,7 @@ export async function createAgent(
      VALUES ($1, $2, $3, $4::jsonb, $5, 'ui') RETURNING *`,
     [userId, input.name, input.description, JSON.stringify(skills), graphId]
   );
+  await recordUsage({ userId, eventType: 'agent_created', agentId: rows[0].id, graphId });
   return rows[0];
 }
 

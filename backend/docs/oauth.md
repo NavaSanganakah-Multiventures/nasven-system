@@ -11,6 +11,7 @@ NASVEN is a sovereign **OpenID Connect 1.0 + OAuth 2.0** identity provider. Ever
 
 First-party public PKCE clients seeded by migration `0066_oidc_provider_core.sql`:
 - `nasven_astrology_web` (`astrology.nasven.com/auth/callback`)
+- `nasven_cowork_web` (`cowork.nasven.com/auth/callback`, migration `0094`)
 - `nasven_yagya_web` (`yagyaashram.com/auth/callback`, `www.yagyaashram.com/auth/callback`)
 - `nasven_admin_web` (`admin.nasven.com/auth/callback`, uses `prompt=login`)
 - `nasven_site_web` (`www.nasven.com/auth/callback`, `nasven.com/auth/callback`)

@@ -68,25 +68,25 @@ export default async function LegalIndexPage(props: { params: Promise<{ lang: La
     <main className="min-h-screen bg-background text-foreground">
       <div className="mx-auto max-w-3xl px-6 py-16">
         <div className="flex items-center justify-between">
-          <Link href={`/${lang}`} className="text-sm text-white/50 transition-colors hover:text-white">
+          <Link href={`/${lang}`} className="text-sm text-foreground/50 transition-colors hover:text-foreground">
             ← {pick(LABELS.back, lang)}
           </Link>
           <LanguageSwitcher currentLang={lang} />
         </div>
 
         <h1 className="mt-8 font-serif text-4xl leading-tight">{pick(LABELS.heading, lang)}</h1>
-        <p className="mt-4 text-white/60">{pick(LABELS.intro, lang)}</p>
+        <p className="mt-4 text-foreground/60">{pick(LABELS.intro, lang)}</p>
 
         <ul className="mt-12 space-y-4">
           {LEGAL_DOCS.map((doc) => (
             <li key={doc.slug}>
               <Link
                 href={`/${lang}/legal/${doc.slug}`}
-                className="block rounded-xl border border-white/10 p-5 transition-colors hover:border-white/30"
+                className="block rounded-xl border border-line p-5 transition-colors hover:border-line-strong"
               >
-                <span className="font-serif text-xl text-white">{pick(doc.title, lang)}</span>
-                <span className="mt-1 block text-sm text-white/60">{pick(doc.summary, lang)}</span>
-                <span className="mt-2 block font-mono text-[11px] uppercase tracking-widest text-white/40">
+                <span className="font-serif text-xl text-foreground">{pick(doc.title, lang)}</span>
+                <span className="mt-1 block text-sm text-foreground/60">{pick(doc.summary, lang)}</span>
+                <span className="mt-2 block font-mono text-[11px] uppercase tracking-widest text-foreground/40">
                   /{lang}/legal/{doc.slug}
                 </span>
               </Link>
@@ -94,7 +94,7 @@ export default async function LegalIndexPage(props: { params: Promise<{ lang: La
           ))}
         </ul>
 
-        <p className="mt-12 border-t border-white/10 pt-8 text-xs leading-relaxed text-white/35">
+        <p className="mt-12 border-t border-line pt-8 text-xs leading-relaxed text-foreground/35">
           {FOOTER_DISCLAIMER}
         </p>
       </div>

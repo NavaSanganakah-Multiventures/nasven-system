@@ -8,10 +8,9 @@
 
 import { Context, Next } from 'hono';
 import { db } from '../../core/db/pool';
-import { CryptoEngine } from '../../core/security/crypto';
-import { checkUserSession } from '../../middlewares/session-guard';
 import { hashApiKey } from './usage.service';
-import { enforceQuota, resolvePlanInfo, tokenFailure } from './astrology-auth.plan';
+import { enforceQuota } from './astrology-auth.plan';
+import { verifyBearerAuth } from './astrology-auth.bearer';
 
 /** Dummy owner used by the public calculation namespace; never a real user. */
 export const GUEST_USER_ID = '00000000-0000-0000-0000-000000000000';
@@ -39,34 +38,9 @@ export async function astrologyAuthMiddleware(c: Context, next: Next) {
   let authCtx: AstrologyAuthContext;
 
   if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.split(' ')[1];
-    try {
-      const payload = CryptoEngine.verifyAccessToken(token);
-      const session = await checkUserSession(payload);
-      if (!session.ok) {
-        return c.json(
-          { success: false, error: { code: session.code, message: session.message } },
-          session.status
-        );
-      }
-      const planInfo = await resolvePlanInfo(payload.userId);
-      if (!planInfo) {
-        return c.json(
-          { success: false, error: { code: 'INVALID_TOKEN', message: 'Unauthorized: user no longer exists' } },
-          401
-        );
-      }
-      authCtx = {
-        userId: payload.userId,
-        orgId: payload.orgId || null,
-        planType: planInfo.planType,
-        apiKeyId: planInfo.apiKeyId,
-        source: 'dashboard',
-        sessionId: payload.sessionId || null,
-      };
-    } catch (error) {
-      return c.json({ success: false, error: tokenFailure(error) }, 401);
-    }
+    const bearer = await verifyBearerAuth(c, authHeader);
+    if (!bearer.ok) return bearer.response;
+    authCtx = bearer.authCtx;
   } else if (apiKey) {
     const keyRes = await db.query<ApiKeyRow>(
       `SELECT ak.id, ak.user_id, ak.status, ak.plan_type
@@ -124,33 +98,9 @@ export async function astrologyUserMiddleware(c: Context, next: Next) {
     );
   }
 
-  try {
-    const payload = CryptoEngine.verifyAccessToken(authHeader.split(' ')[1]);
-    const session = await checkUserSession(payload);
-    if (!session.ok) {
-      return c.json(
-        { success: false, error: { code: session.code, message: session.message } },
-        session.status
-      );
-    }
-    const planInfo = await resolvePlanInfo(payload.userId);
-    if (!planInfo) {
-      return c.json(
-        { success: false, error: { code: 'INVALID_TOKEN', message: 'Unauthorized: user no longer exists' } },
-        401
-      );
-    }
-    c.set('astrologyAuth', {
-      userId: payload.userId,
-      orgId: payload.orgId || null,
-      planType: planInfo.planType,
-      apiKeyId: planInfo.apiKeyId,
-      source: 'dashboard',
-      sessionId: payload.sessionId || null,
-    } as AstrologyAuthContext);
-  } catch (error) {
-    return c.json({ success: false, error: tokenFailure(error) }, 401);
-  }
+  const bearer = await verifyBearerAuth(c, authHeader);
+  if (!bearer.ok) return bearer.response;
+  c.set('astrologyAuth', bearer.authCtx);
 
   await next();
 }

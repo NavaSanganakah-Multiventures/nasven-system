@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: false,
   },
-  transpilePackages: ["motion"],
+  transpilePackages: ["motion", "@nasven/ui"],
   images: {
     unoptimized: true,
   },

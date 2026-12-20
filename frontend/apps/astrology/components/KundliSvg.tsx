@@ -45,7 +45,7 @@ export default function KundliSvg({ input, varga: controlledVarga }: { input: Bi
   }, [input, style, activeVarga, requestKey, result?.key]);
 
   return (
-    <div className="rounded-xl border border-amber-500/20 bg-slate-900/40 p-4">
+    <div className="rounded-xl border border-amber-500/20 bg-surface/40 p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-sm font-semibold text-amber-300">🕉️ कुंडली चक्र</h3>
         <div className="flex flex-wrap gap-2">
@@ -53,7 +53,7 @@ export default function KundliSvg({ input, varga: controlledVarga }: { input: Bi
             aria-label="कुंडली शैली"
             value={style}
             onChange={(e) => setStyle(e.target.value as 'north' | 'south')}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-slate-200"
+            className="rounded-lg border border-line-strong bg-surface px-2 py-1.5 text-xs text-foreground"
           >
             <option value="north">उत्तर भारतीय शैली</option>
             <option value="south">दक्षिण भारतीय शैली</option>
@@ -63,7 +63,7 @@ export default function KundliSvg({ input, varga: controlledVarga }: { input: Bi
               aria-label="वर्ग (Varga)"
               value={varga}
               onChange={(e) => setVarga(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-slate-200"
+              className="rounded-lg border border-line-strong bg-surface px-2 py-1.5 text-xs text-foreground"
             >
               {VARGA_OPTIONS.map((v) => (
                 <option key={v} value={v}>{v}</option>
@@ -74,7 +74,7 @@ export default function KundliSvg({ input, varga: controlledVarga }: { input: Bi
       </div>
 
       {loading ? (
-        <div className="flex h-64 items-center justify-center text-slate-400">
+        <div className="flex h-64 items-center justify-center text-muted">
           <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> कुंडली बन रही है…
         </div>
       ) : svg ? (
@@ -89,7 +89,7 @@ export default function KundliSvg({ input, varga: controlledVarga }: { input: Bi
           </div>
         </div>
       ) : (
-        <div className="flex h-40 items-center justify-center text-sm text-slate-500">{error || 'गणना करने पर कुंडली यहाँ दिखेगी।'}</div>
+        <div className="flex h-40 items-center justify-center text-sm text-muted">{error || 'गणना करने पर कुंडली यहाँ दिखेगी।'}</div>
       )}
     </div>
   );

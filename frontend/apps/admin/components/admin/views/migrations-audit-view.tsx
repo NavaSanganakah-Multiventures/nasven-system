@@ -39,8 +39,8 @@ export function MigrationsAuditView({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-bold text-slate-100 font-serif">डेटाबेस माइग्रेशन एवं स्कीमा ऑडिट</h2>
-          <p className="text-xs text-slate-400">
+          <h2 className="text-lg font-bold text-foreground font-serif">डेटाबेस माइग्रेशन एवं स्कीमा ऑडिट</h2>
+          <p className="text-xs text-muted">
             100% संप्रभु इन-बिल्ट PostgreSQL DDL पाइपलाइन (एटोमिक ट्रांजैक्शन BEGIN...COMMIT)।
           </p>
         </div>
@@ -48,7 +48,7 @@ export function MigrationsAuditView({
         <div className="flex items-center gap-2">
           <button
             onClick={onRefresh}
-            className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs transition cursor-pointer"
+            className="p-2 rounded-xl bg-surface hover:bg-line border border-line text-text-soft text-xs transition cursor-pointer"
             title="रिफ्रेश करें"
           >
             <RefreshCw className="w-4 h-4" />
@@ -58,7 +58,7 @@ export function MigrationsAuditView({
             <button
               onClick={handleApply}
               disabled={isApplying}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-bold text-xs flex items-center gap-2 transition cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-background font-bold text-xs flex items-center gap-2 transition cursor-pointer disabled:opacity-50"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               <span>{isApplying ? 'निष्पादित हो रहा है...' : `लागू करें (${pendingCount} पेंडिंग)`}</span>
@@ -75,33 +75,33 @@ export function MigrationsAuditView({
 
       {/* Summary KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-4 rounded-xl bg-[#080d1a] border border-slate-800/80">
-          <p className="text-[11px] text-slate-400 font-mono">कुल माइग्रेशन फाइल्स</p>
-          <p className="text-2xl font-bold font-mono text-slate-100 tabular-nums mt-1">
+        <div className="p-4 rounded-xl bg-surface border border-line/80">
+          <p className="text-[11px] text-muted font-mono">कुल माइग्रेशन फाइल्स</p>
+          <p className="text-2xl font-bold font-mono text-foreground tabular-nums mt-1">
             {migrationsData?.total || 14}
           </p>
         </div>
 
-        <div className="p-4 rounded-xl bg-[#080d1a] border border-emerald-500/20">
+        <div className="p-4 rounded-xl bg-surface border border-emerald-500/20">
           <p className="text-[11px] text-emerald-400 font-mono">सफलतापूर्वक लागू (Applied)</p>
           <p className="text-2xl font-bold font-mono text-emerald-400 tabular-nums mt-1">
             {appliedCount}
           </p>
         </div>
 
-        <div className="p-4 rounded-xl bg-[#080d1a] border border-slate-800/80">
-          <p className="text-[11px] text-slate-400 font-mono">पेंडिंग (Pending)</p>
-          <p className="text-2xl font-bold font-mono text-slate-100 tabular-nums mt-1">
+        <div className="p-4 rounded-xl bg-surface border border-line/80">
+          <p className="text-[11px] text-muted font-mono">पेंडिंग (Pending)</p>
+          <p className="text-2xl font-bold font-mono text-foreground tabular-nums mt-1">
             {pendingCount}
           </p>
         </div>
       </div>
 
       {/* Migrations Audit Table */}
-      <div className="rounded-2xl bg-[#080d1a] border border-slate-800/80 overflow-hidden shadow-xl">
+      <div className="rounded-2xl bg-surface border border-line/80 overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-300">
-            <thead className="bg-slate-950/80 border-b border-slate-800 text-[11px] font-mono text-slate-400">
+          <table className="w-full text-left text-xs text-text-soft">
+            <thead className="bg-background/80 border-b border-line text-[11px] font-mono text-muted">
               <tr>
                 <th className="py-3 px-4 font-semibold">संस्करण (Version)</th>
                 <th className="py-3 px-4 font-semibold">माइग्रेशन विवरण (Name)</th>
@@ -109,20 +109,20 @@ export function MigrationsAuditView({
                 <th className="py-3 px-4 font-semibold text-right">निष्पादन लेटेंसी</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 font-sans">
+            <tbody className="divide-y divide-line/60 font-sans">
               {migrationsList.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-10 text-center text-slate-500 font-mono text-xs">
+                  <td colSpan={4} className="py-10 text-center text-muted font-mono text-xs">
                     माइग्रेशन रिकॉर्ड्स लोड हो रहे हैं...
                   </td>
                 </tr>
               ) : (
                 migrationsList.map((m) => (
-                  <tr key={m.version} className="hover:bg-slate-900/40 transition">
+                  <tr key={m.version} className="hover:bg-surface/40 transition">
                     <td className="py-3 px-4 font-mono font-bold text-amber-400">
                       {m.version}
                     </td>
-                    <td className="py-3 px-4 font-mono text-slate-200">
+                    <td className="py-3 px-4 font-mono text-foreground">
                       {m.name}.sql
                     </td>
                     <td className="py-3 px-4">
@@ -136,7 +136,7 @@ export function MigrationsAuditView({
                         </span>
                       )}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono text-[11px] text-slate-400 tabular-nums">
+                    <td className="py-3 px-4 text-right font-mono text-[11px] text-muted tabular-nums">
                       {m.executionTimeMs ? `${m.executionTimeMs} ms` : 'सत्यापित'}
                     </td>
                   </tr>

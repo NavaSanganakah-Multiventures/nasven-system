@@ -36,10 +36,10 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-[#080c16] text-slate-100 flex flex-col font-sans selection:bg-amber-500 selection:text-black pb-16 md:pb-0">
+    <div className="min-h-screen bg-background text-foreground flex flex-col font-sans selection:bg-amber-500 selection:text-accent-contrast pb-16 md:pb-0">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-amber-500 focus:text-black focus:text-sm focus:font-bold"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-amber-500 focus:text-accent-contrast focus:text-sm focus:font-bold"
       >
         मुख्य सामग्री पर जाएँ
       </a>

@@ -70,6 +70,49 @@ KEYS = [
     # Gemini fallback adapter (chain position 2). Skipped while the secret is
     # unset; the day GEMINI_API_KEY is added in GitHub it packs automatically.
     "GEMINI_API_KEY",
+    # Cowork LangGraph module (Rule 24): core-api on this (AWS) VPS reaches
+    # the LangGraph service on the Oracle VPS. COWORK_LANGGRAPH_URL is
+    # derived from ORACLE_HOST in the workflows (http://<ORACLE_HOST>:2024);
+    # both are skipped while unset, deploy-cowork.yml links them directly.
+    "COWORK_LANGGRAPH_URL",
+    "COWORK_LANGGRAPH_SECRET",
+    # Cowork: dedicated AI-key encryption secret (env.ts falls back to
+    # JWT_ACCESS_SECRET while this is unset, so AI provider save never 500s).
+    "AI_KEY_ENCRYPTION_SECRET",
+    # Cowork OAuth connectors (core-api on the AWS VPS runs every OAuth
+    # flow; Oracle LangGraph never reads these). GitHub Actions reserves
+    # the GITHUB_ secret prefix, hence COWORK_GITHUB_* names (Rule 24).
+    "ZOHO_BOOKS_CLIENT_ID",
+    "ZOHO_BOOKS_CLIENT_SECRET",
+    "COWORK_ZOHO_REDIRECT_URI",
+    "COWORK_FRONTEND_URL",
+    "GOOGLE_OAUTH_CLIENT_ID",
+    "GOOGLE_OAUTH_CLIENT_SECRET",
+    "COWORK_GOOGLE_REDIRECT_URI",
+    "COWORK_GMAIL_REDIRECT_URI",
+    "COWORK_GOOGLE_DRIVE_REDIRECT_URI",
+    "SLACK_CLIENT_ID",
+    "SLACK_CLIENT_SECRET",
+    "COWORK_SLACK_REDIRECT_URI",
+    "NOTION_CLIENT_ID",
+    "NOTION_CLIENT_SECRET",
+    "COWORK_NOTION_REDIRECT_URI",
+    "COWORK_GITHUB_CLIENT_ID",
+    "COWORK_GITHUB_CLIENT_SECRET",
+    "COWORK_GITHUB_REDIRECT_URI",
+    # Zoho Mail / Zoho Projects OAuth apps (separate Zoho consoles; the
+    # GITHUB_ prefix reservation does not apply, names stay ZOHO_*).
+    "ZOHO_MAIL_CLIENT_ID",
+    "ZOHO_MAIL_CLIENT_SECRET",
+    "COWORK_ZOHO_MAIL_REDIRECT_URI",
+    "ZOHO_PROJECTS_CLIENT_ID",
+    "ZOHO_PROJECTS_CLIENT_SECRET",
+    "COWORK_ZOHO_PROJECTS_REDIRECT_URI",
+    # Self-hosted Vishtuti model server on the Oracle VPS (port 4090). The
+    # core-api VPS reaches it at http://<ORACLE_HOST>:4090/v1; the token is
+    # optional (server may run keyless behind the restricted port).
+    "VISHTUTI_BASE_URL",
+    "VISHTUTI_TOKEN",
 ]
 
 

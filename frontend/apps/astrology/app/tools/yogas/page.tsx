@@ -35,7 +35,7 @@ export default function YogasDoshasToolPage() {
       title="वैदिक योग एवं दोष विश्लेषण"
       subtitle="बृहत्पाराशर होरा शास्त्र के अनुसार पंचमहापुरुष, राजयोग, धनयोग, मांगलिक व कालसर्प दोष की सूक्ष्म जांच।"
     >
-      <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+      <div className="mb-6 rounded-xl border border-line bg-surface/40 p-5">
         <BirthDetailsForm onSubmit={run} loading={loading} />
         {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
       </div>
@@ -43,9 +43,9 @@ export default function YogasDoshasToolPage() {
       {doshasData && (
         <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
           {/* Manglik Analysis */}
-          <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
+          <div className="rounded-xl border border-line bg-surface/50 p-5">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="flex items-center gap-2 font-semibold text-white">
+              <h3 className="flex items-center gap-2 font-semibold text-foreground">
                 <ShieldAlert className="h-5 w-5 text-amber-400" /> मांगलिक (कुज) दोष
               </h3>
               <span
@@ -56,7 +56,7 @@ export default function YogasDoshasToolPage() {
                 {doshasData.manglik.hasManglik ? `सक्रिय (${doshasData.manglik.severity})` : 'दोषमुक्त'}
               </span>
             </div>
-            <p className="text-sm text-slate-300">{doshasData.manglik.effectiveConclusion}</p>
+            <p className="text-sm text-text-soft">{doshasData.manglik.effectiveConclusion}</p>
             {doshasData.manglik.pariharas?.length > 0 && (
               <div className="mt-3 rounded-lg border border-emerald-500/30 bg-emerald-950/20 p-3 text-xs text-emerald-300">
                 <strong className="block font-semibold">शास्त्रीय परिहार:</strong>
@@ -70,9 +70,9 @@ export default function YogasDoshasToolPage() {
           </div>
 
           {/* Kaal Sarp Analysis */}
-          <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
+          <div className="rounded-xl border border-line bg-surface/50 p-5">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="flex items-center gap-2 font-semibold text-white">
+              <h3 className="flex items-center gap-2 font-semibold text-foreground">
                 <AlertTriangle className="h-5 w-5 text-purple-400" /> कालसर्प योग
               </h3>
               <span
@@ -83,7 +83,7 @@ export default function YogasDoshasToolPage() {
                 {doshasData.kaalSarp.hasKaalSarp ? doshasData.kaalSarp.category : 'दोषमुक्त'}
               </span>
             </div>
-            <p className="text-sm text-slate-300">{doshasData.kaalSarp.description}</p>
+            <p className="text-sm text-text-soft">{doshasData.kaalSarp.description}</p>
             {doshasData.kaalSarp.hasKaalSarp && (
               <div className="mt-3 rounded-lg border border-purple-500/30 bg-purple-950/20 p-3 text-xs text-purple-300">
                 <strong className="block font-semibold">शास्त्रीय उपाय:</strong>
@@ -95,9 +95,9 @@ export default function YogasDoshasToolPage() {
       )}
 
       {yogasData && (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-          <div className="mb-4 flex items-center justify-between border-b border-slate-800 pb-3">
-            <h3 className="flex items-center gap-2 text-lg font-semibold text-white">
+        <div className="rounded-xl border border-line bg-surface/40 p-5">
+          <div className="mb-4 flex items-center justify-between border-b border-line pb-3">
+            <h3 className="flex items-center gap-2 text-lg font-semibold text-foreground">
               <Sparkles className="h-5 w-5 text-amber-400" /> पत्रिका में उपस्थित शुभ योग
             </h3>
             <span className="rounded-full bg-amber-500/20 px-3 py-1 text-xs font-medium text-amber-300">
@@ -107,15 +107,15 @@ export default function YogasDoshasToolPage() {
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {yogasData.yogas?.map((y: any, idx: number) => (
-              <div key={idx} className="rounded-lg border border-slate-800/80 bg-slate-950/40 p-4">
+              <div key={idx} className="rounded-lg border border-line/80 bg-background/40 p-4">
                 <div className="mb-2 flex items-center justify-between">
                   <h4 className="font-semibold text-amber-300">{y.name}</h4>
-                  <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] uppercase tracking-wider text-slate-300">
+                  <span className="rounded bg-line px-2 py-0.5 text-[10px] uppercase tracking-wider text-text-soft">
                     {y.category}
                   </span>
                 </div>
-                <p className="mb-2 text-xs text-slate-400">{y.description}</p>
-                <div className="rounded bg-white/[0.02] p-2 text-xs text-slate-200">
+                <p className="mb-2 text-xs text-muted">{y.description}</p>
+                <div className="rounded bg-white/[0.02] p-2 text-xs text-foreground">
                   <strong className="text-emerald-400">फल: </strong>
                   {y.fruits}
                 </div>

@@ -223,10 +223,10 @@ export default function AdminPage() {
 
   if (!isMounted) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-[#060913] text-slate-400">
+      <div className="flex h-screen w-full items-center justify-center bg-background text-muted">
         <div className="flex flex-col items-center gap-3">
           <div className="h-6 w-6 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" />
-          <span className="text-xs font-mono tracking-widest uppercase text-slate-400">
+          <span className="text-xs font-mono tracking-widest uppercase text-muted">
             NASVEN Sovereign Console
           </span>
         </div>
@@ -239,7 +239,7 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="flex h-screen w-full bg-[#060913] text-slate-100 overflow-hidden font-sans selection:bg-amber-500 selection:text-slate-950">
+    <div className="flex h-screen w-full bg-background text-foreground overflow-hidden font-sans selection:bg-amber-500 selection:text-background">
       <AdminSidebar
         activeTab={activeTab}
         onTabChange={setActiveTab}

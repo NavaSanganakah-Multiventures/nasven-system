@@ -50,7 +50,7 @@ export default function Navbar() {
         <div className="flex items-center gap-2">
           <Link
             href="/consult"
-            className="hidden items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-semibold text-black transition hover:bg-amber-400 sm:inline-flex"
+            className="hidden items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-accent-contrast transition hover:bg-accent-strong sm:inline-flex"
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             परामर्श
@@ -69,7 +69,7 @@ export default function Navbar() {
             <div className="hidden items-center gap-2 sm:flex">
               <Link
                 href="/dashboard"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface/70 px-3 py-2 text-xs text-slate-300 transition hover:border-accent/50 hover:text-foreground"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface/70 px-3 py-2 text-xs text-text-soft transition hover:border-accent/50 hover:text-foreground"
               >
                 <User className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
                 <span className="max-w-[110px] truncate">{user?.name || 'डैशबोर्ड'}</span>
@@ -88,7 +88,7 @@ export default function Navbar() {
             <div className="hidden items-center gap-1.5 sm:flex">
               <Link
                 href={loginHref}
-                className="rounded-lg px-2.5 py-2 text-xs text-slate-300 transition hover:text-foreground"
+                className="rounded-lg px-2.5 py-2 text-xs text-text-soft transition hover:text-foreground"
               >
                 लॉगिन
               </Link>
@@ -109,7 +109,7 @@ export default function Navbar() {
             href={isLoggedIn ? '/dashboard' : loginHref}
             aria-label={isLoggedIn ? 'मेरा खाता' : 'लॉगिन करें'}
             title={isLoggedIn ? 'मेरा खाता' : 'लॉगिन करें'}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface/80 px-2.5 py-2 text-xs font-medium text-slate-300 transition hover:border-accent/40 hover:text-foreground sm:hidden"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface/80 px-2.5 py-2 text-xs font-medium text-text-soft transition hover:border-accent/40 hover:text-foreground sm:hidden"
           >
             <User className="h-4 w-4 text-accent" aria-hidden="true" />
             <span>{isLoggedIn ? 'खाता' : 'लॉगिन'}</span>
@@ -121,7 +121,7 @@ export default function Navbar() {
             aria-expanded={mobileOpen}
             aria-controls="mobile-nav"
             aria-label={mobileOpen ? 'नेविगेशन बंद करें' : 'नेविगेशन खोलें'}
-            className="rounded-xl border border-line bg-surface/80 p-2 text-slate-300 transition hover:border-accent/40 hover:text-foreground lg:hidden"
+            className="rounded-xl border border-line bg-surface/80 p-2 text-text-soft transition hover:border-accent/40 hover:text-foreground lg:hidden"
           >
             {mobileOpen ? (
               <X className="h-5 w-5 text-accent" aria-hidden="true" />

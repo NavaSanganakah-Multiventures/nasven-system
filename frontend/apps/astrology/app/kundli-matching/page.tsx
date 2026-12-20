@@ -50,33 +50,33 @@ export default function KundliMatchingPage() {
       />
 
       <section className="space-y-4">
-        <h2 className="text-xl font-bold text-white sm:text-2xl">आठ कूट और उनके अंक</h2>
+        <h2 className="text-xl font-bold text-foreground sm:text-2xl">आठ कूट और उनके अंक</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {KOOTAS.map(([name, body]) => (
-            <div key={name} className="rounded-xl border border-slate-800 bg-slate-900/40 p-4">
+            <div key={name} className="rounded-xl border border-line bg-surface/40 p-4">
               <h3 className="text-sm font-bold text-amber-300">{name}</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-300">{body}</p>
+              <p className="mt-1.5 text-xs leading-relaxed text-text-soft">{body}</p>
             </div>
           ))}
         </div>
       </section>
 
       <section className="rounded-2xl border border-amber-500/25 bg-amber-500/5 p-6 text-center">
-        <h2 className="text-lg font-bold text-white">अंक मिल गए? अब विशेषज्ञ की दृष्टि डालें</h2>
-        <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-300">
+        <h2 className="text-lg font-bold text-foreground">अंक मिल गए? अब विशेषज्ञ की दृष्टि डालें</h2>
+        <p className="mx-auto mt-2 max-w-2xl text-sm text-text-soft">
           गुण-अंक केवल आरंभिक सोपान है। विवाह का निर्णय लेने से पूर्व सत्यापित ज्योतिषी से दोनों
           कुंडलियों का समग्र मिलान — दशा, सप्तम भाव व परिहार — कराएँ।
         </p>
         <div className="mt-4 flex flex-wrap justify-center gap-3">
           <Link
             href="/astrologers?specialty=विवाह%20एवं%20मिलान"
-            className="rounded-xl bg-amber-500 px-5 py-2 text-sm font-bold text-black hover:bg-amber-400"
+            className="rounded-xl bg-accent px-5 py-2 text-sm font-bold text-accent-contrast hover:bg-accent-strong"
           >
             विवाह-विशेषज्ञ ज्योतिषी देखें
           </Link>
           <Link
             href="/tools/matchmaking"
-            className="rounded-xl border border-slate-700 px-5 py-2 text-sm font-semibold text-slate-200 hover:border-amber-500"
+            className="rounded-xl border border-line-strong px-5 py-2 text-sm font-semibold text-foreground hover:border-amber-500"
           >
             मिलान टूल खोलें
           </Link>

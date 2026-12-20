@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node scripts/prepare-standalone.mjs",
+    "build": "next build --webpack && node scripts/prepare-standalone.mjs",
     "start": "node scripts/start.mjs",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@nasven/ui": "file:../../packages/ui",
     "@google/genai": "^3.9.0",
     "@next/env": "^16.5.1",
     "class-variance-authority": "^0.7.1",

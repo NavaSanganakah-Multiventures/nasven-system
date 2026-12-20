@@ -151,3 +151,39 @@ When developing locally or reviewing a specific frontend application without run
 
 1. **Language:** Always communicate with "Sir" (Acharya Pandit Dheerendra Tripathi) respectfully in **Hindi**.
 2. **Code & Schemas:** Write all code, comments, database schemas, `/docs/`, Git branch names, and commit messages strictly in **English**.
+
+---
+
+## 6. Mandatory Frontend Execution Protocol (Rule 25 §4)
+
+Any change under `frontend/` or user-facing `docs/` MUST follow this protocol.
+Work is not complete until every step passes.
+
+**Before writing code, the agent MUST:**
+
+1. Read `DESIGN_ARCHITECTURE.md`, `frontend/DESIGN.md`,
+   `rules/25-ui-design-system.md`, the target app's `MODULE_GUIDE.md`, and the
+   existing `@nasven/ui` tokens/shells/primitives in `frontend/packages/ui`.
+2. Load `.opencode/skills/frontend-ui-engineering` (plus `impeccable`/`oil-ui` for
+   visual polish or redesign, `shadcn`/`oh-my-design` for components/tokens).
+3. Pick the app's shell and reuse it: marketing sites → **Sovereign Portal Shell**
+   (Cloudflare/AWS-clean grid, explicit typography, interactive architecture cards,
+   fast CTA); dashboards/apps → **Karya-Kshetra Workspace Shell** (collapsible left
+   sidebar, top search + `org_id` workspace switcher, data tables, status badges);
+   documentation → **Shastra & Tech Docs Shell** (`frontend/apps/docs`).
+   Shared UI MUST be imported from `@nasven/ui` — never hand-roll a new raw
+   `<button>`/`<table>` or hex color inside an app (Rule 25 §1).
+
+**After writing code, the agent MUST:**
+
+4. Run the touched app's `npx tsc --noEmit` and `npm run lint` (and `npm run build`
+   for app-level changes); fix every error it introduced.
+5. Run repo guards: `npm run ci:check-ui-guards`, `npm run ci:check-cowork-guards`,
+   `npm run test:cowork`, `npm run build:node`, `npm run ci:check-limits`,
+   `npm run ci:check-runtime-purity`,
+   `npx tsx backend/scripts/ci/check-frontend-topology.ts`.
+6. Visually verify with Playwright MCP (repo-root `.mcp.json`):
+   `npx @playwright/mcp@latest` — open the page, check desktop + mobile layouts,
+   keyboard/focus behavior, console errors, and responsive widths
+   (320 / 768 / 1024 / 1440px). GitHub Actions runs the same guards on every
+   push/PR (`.github/workflows/ci.yml`).

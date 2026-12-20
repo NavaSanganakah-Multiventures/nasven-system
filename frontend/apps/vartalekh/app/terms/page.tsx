@@ -3,13 +3,13 @@ import Footer from '@/components/Footer';
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900 font-sans">
-      <header className="border-b border-gray-200 sticky top-0 bg-white/80 backdrop-blur-md z-50">
+    <div className="min-h-screen bg-background text-foreground font-sans">
+      <header className="border-b border-line sticky top-0 bg-surface/80 backdrop-blur-md z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
           <h1 className="text-2xl font-bold tracking-tight font-space">
             <Link href="/">Varta<span className="text-purple-600">Lekh</span></Link>
           </h1>
-          <nav className="hidden md:flex gap-6 font-medium text-sm text-gray-600">
+          <nav className="hidden md:flex gap-6 font-medium text-sm text-text-soft">
             <Link href="/" className="hover:text-purple-600 transition-colors">Home</Link>
             <Link href="/dashboard" className="hover:text-purple-600 transition-colors">Dashboard</Link>
           </nav>
@@ -18,7 +18,7 @@ export default function TermsPage() {
 
       <main className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
         <h1 className="text-4xl font-bold tracking-tight font-space mb-8">Terms of Service</h1>
-        <div className="prose prose-lg text-gray-600">
+        <div className="prose prose-lg text-text-soft">
           <p>Last updated: April 2026</p>
 
           <h2>1. Terms</h2>

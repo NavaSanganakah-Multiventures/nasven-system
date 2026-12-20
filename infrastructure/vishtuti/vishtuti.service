@@ -1,0 +1,19 @@
+[Unit]
+Description=Vishtuti local AI model server (NASVEN Cowork)
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/vishtuti
+Environment=VISHTUTI_MODELS_DIR=/opt/vishtuti/models
+Environment=VISHTUTI_PORT=2025
+EnvironmentFile=/etc/vishtuti.env
+ExecStart=/opt/vishtuti/venv/bin/python /opt/vishtuti/server.py
+Restart=always
+RestartSec=5
+# The 262 MB bf16 checkpoint fits easily on CPU; cap RSS to catch regressions.
+MemoryMax=2G
+
+[Install]
+WantedBy=multi-user.target

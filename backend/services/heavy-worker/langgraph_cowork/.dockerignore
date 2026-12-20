@@ -1,0 +1,10 @@
+# Build context hygiene: secrets and runtime state must never enter an
+# image layer (one future `COPY . .` would otherwise bake .env in).
+.env
+.env.*
+.langgraph_api
+__pycache__
+*.pyc
+.pytest_cache
+.venv
+venv

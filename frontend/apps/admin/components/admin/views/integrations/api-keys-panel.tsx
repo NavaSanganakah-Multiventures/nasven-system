@@ -48,12 +48,12 @@ export function ApiKeysPanel({ token, apiKeys, onRefresh }: ApiKeysPanelProps) {
               <Shield className="w-4 h-4 text-amber-400" />
               नया API Key जनरेट हो चुका है (सुरक्षित कॉपी करें)
             </span>
-            <button onClick={() => setRevealedKey(null)} className="text-slate-400 hover:text-slate-200">
+            <button onClick={() => setRevealedKey(null)} className="text-muted hover:text-foreground">
               ✕
             </button>
           </div>
-          <p className="text-[11px] text-slate-300">यह केवल एक बार दिखेगा। केवल SHA-256 हैश सुरक्षित रखा गया है:</p>
-          <div className="flex items-center gap-2 p-2 rounded-xl bg-slate-950 border border-amber-500/30 font-mono text-amber-200 text-xs">
+          <p className="text-[11px] text-text-soft">यह केवल एक बार दिखेगा। केवल SHA-256 हैश सुरक्षित रखा गया है:</p>
+          <div className="flex items-center gap-2 p-2 rounded-xl bg-background border border-amber-500/30 font-mono text-amber-200 text-xs">
             <span className="flex-1 select-all break-all">{revealedKey}</span>
             <button
               onClick={() => {
@@ -61,7 +61,7 @@ export function ApiKeysPanel({ token, apiKeys, onRefresh }: ApiKeysPanelProps) {
                 setCopied(true);
                 setTimeout(() => setCopied(false), 2000);
               }}
-              className="flex items-center gap-1 px-3 py-1 rounded bg-amber-500 text-slate-950 font-bold text-xs"
+              className="flex items-center gap-1 px-3 py-1 rounded bg-amber-500 text-background font-bold text-xs"
             >
               {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copied ? 'कॉपी हुआ' : 'कॉपी करें'}</span>
@@ -71,10 +71,10 @@ export function ApiKeysPanel({ token, apiKeys, onRefresh }: ApiKeysPanelProps) {
       )}
 
       <div className="flex justify-between items-center">
-        <h3 className="text-sm font-semibold text-slate-200">सक्रिय API कुंजियाँ (Inbound Tokens)</h3>
+        <h3 className="text-sm font-semibold text-foreground">सक्रिय API कुंजियाँ (Inbound Tokens)</h3>
         <button
           onClick={() => setIsCreating(!isCreating)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 transition cursor-pointer"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-background transition cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>नया API Key बनाएँ</span>
@@ -82,20 +82,20 @@ export function ApiKeysPanel({ token, apiKeys, onRefresh }: ApiKeysPanelProps) {
       </div>
 
       {isCreating && (
-        <form onSubmit={handleCreate} className="p-4 rounded-2xl bg-[#0a0f1d] border border-slate-800 space-y-3">
+        <form onSubmit={handleCreate} className="p-4 rounded-2xl bg-surface border border-line space-y-3">
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="की का नाम (उदा. ERP & Zapier Sync)"
             required
-            className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+            className="w-full px-3 py-2 rounded-xl bg-surface border border-line-strong text-xs text-foreground focus:outline-none focus:border-amber-500"
           />
           <div className="flex gap-2">
-            <button type="submit" className="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 font-bold">
+            <button type="submit" className="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-background font-bold">
               जनरेट करें
             </button>
-            <button type="button" onClick={() => setIsCreating(false)} className="px-4 py-2 rounded-xl text-xs text-slate-400 hover:text-slate-200">
+            <button type="button" onClick={() => setIsCreating(false)} className="px-4 py-2 rounded-xl text-xs text-muted hover:text-foreground">
               रद्द करें
             </button>
           </div>
@@ -104,20 +104,20 @@ export function ApiKeysPanel({ token, apiKeys, onRefresh }: ApiKeysPanelProps) {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {apiKeys.map((k) => (
-          <div key={k.id} className="p-4 rounded-2xl bg-[#0a0f1d] border border-slate-800 space-y-2">
+          <div key={k.id} className="p-4 rounded-2xl bg-surface border border-line space-y-2">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-200 text-xs">{k.name}</span>
+              <span className="font-semibold text-foreground text-xs">{k.name}</span>
               <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/20 text-emerald-300">Active</span>
             </div>
-            <p className="text-[11px] font-mono text-slate-400">{k.key_prefix}••••••••</p>
+            <p className="text-[11px] font-mono text-muted">{k.key_prefix}••••••••</p>
             <div className="flex flex-wrap gap-1">
               {k.scopes.map((s, idx) => (
-                <span key={idx} className="px-1.5 py-0.5 rounded bg-slate-800 text-[9px] font-mono text-amber-300">
+                <span key={idx} className="px-1.5 py-0.5 rounded bg-line text-[9px] font-mono text-amber-300">
                   {s}
                 </span>
               ))}
             </div>
-            <div className="pt-2 flex justify-between items-center border-t border-slate-800 text-[10px] text-slate-500">
+            <div className="pt-2 flex justify-between items-center border-t border-line text-[10px] text-muted">
               <span>{new Date(k.created_at).toLocaleDateString()}</span>
               <button onClick={() => handleRevoke(k.id)} className="text-rose-400 hover:text-rose-300 flex items-center gap-1">
                 <Trash2 className="w-3 h-3" />

@@ -143,7 +143,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
       {/* Profile header */}
       <section className="trust-card p-6">
         <div className="flex items-start gap-5">
-          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-red-700 text-3xl font-bold text-white">
+          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-pressed text-3xl font-bold text-accent-contrast">
             {astrologer.display_name.slice(0, 1)}
           </div>
           <div className="flex-1">
@@ -182,7 +182,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
                 key={svc.id}
                 type="button"
                 onClick={() => setSelectedService(svc)}
-                className={`trust-card p-4 text-left ${selectedService?.id === svc.id ? 'border-[var(--accent)] ring-2 ring-orange-200' : ''}`}
+                className={`trust-card p-4 text-left ${selectedService?.id === svc.id ? 'border-[var(--accent)] ring-2 ring-accent-border' : ''}`}
               >
                 <p className="text-sm font-bold">{svc.title}</p>
                 <p className="mt-1 text-xs text-[var(--text-muted)]">{svc.duration_minutes} मिनट</p>
@@ -196,11 +196,12 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
       {/* Date + slot */}
       <section>
         <h2 className="section-title">समय चुनें</h2>
-        <div className="mt-3 rounded-2xl border border-[var(--border)] bg-white p-5">
+        <div className="mt-3 rounded-2xl border border-[var(--border)] bg-surface p-5">
           <label className="block text-sm font-semibold">
             तारीख
             <input
               type="date"
+              aria-label="परामर्श तिथि"
               className="input-field mt-1"
               min={new Date().toISOString().slice(0, 10)}
               value={date}
@@ -215,12 +216,13 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
                   key={s.slot}
                   type="button"
                   disabled={!s.available}
+                  aria-pressed={selectedSlot === s.slot}
                   onClick={() => setSelectedSlot(s.slot)}
                   className={`rounded-lg border px-3 py-1.5 text-sm transition ${
                     !s.available
-                      ? 'cursor-not-allowed border-gray-200 bg-gray-50 text-gray-300 line-through'
+                      ? 'cursor-not-allowed border-line bg-surface-2 text-muted line-through'
                       : selectedSlot === s.slot
-                        ? 'border-[var(--accent)] bg-[var(--accent)] font-bold text-white'
+                        ? 'border-[var(--accent)] bg-[var(--accent)] font-bold text-accent-contrast'
                         : 'border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)]'
                   }`}
                 >
@@ -238,7 +240,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
       {/* Mode + contact */}
       <section>
         <h2 className="section-title">माध्यम व संपर्क</h2>
-        <div className="mt-3 rounded-2xl border border-[var(--border)] bg-white p-5 space-y-4">
+        <div className="mt-3 rounded-2xl border border-[var(--border)] bg-surface p-5 space-y-4">
           <div>
             <p className="mb-2 text-sm font-semibold">परामर्श कैसे लेंगे?</p>
             <div className="flex gap-2">
@@ -253,7 +255,7 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
                   onClick={() => setMode(v)}
                   className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-semibold ${
                     mode === v
-                      ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                      ? 'border-[var(--accent)] bg-[var(--accent)] text-accent-contrast'
                       : 'border-[var(--border)] text-[var(--text)]'
                   }`}
                 >
@@ -263,15 +265,15 @@ export default function AstrologerDetail({ params }: { params: Promise<{ id: str
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <input className="input-field" placeholder="आपका नाम *" value={name} onChange={(e) => setName(e.target.value)} />
-            <input className="input-field" placeholder="फ़ोन / WhatsApp *" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <input className="input-field" aria-label="आपका नाम" placeholder="आपका नाम *" value={name} onChange={(e) => setName(e.target.value)} />
+            <input className="input-field" aria-label="फ़ोन / WhatsApp" inputMode="tel" placeholder="फ़ोन / WhatsApp *" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </div>
-          <select className="input-field" value={topic} onChange={(e) => setTopic(e.target.value)}>
+          <select className="input-field" aria-label="विषय" value={topic} onChange={(e) => setTopic(e.target.value)}>
             {['सामान्य परामर्श', 'कुंडली विश्लेषण', 'विवाह मिलान', 'करियर मार्गदर्शन', 'संतान', 'वास्तु', 'मुहूर्त'].map((t) => (
               <option key={t}>{t}</option>
             ))}
           </select>
-          {bookError && <p className="text-sm text-red-600">{bookError}</p>}
+          {bookError && <p role="alert" className="text-sm text-danger">{bookError}</p>}
           <button
             type="button"
             disabled={!selectedSlot || booking || !name.trim() || !phone.trim()}

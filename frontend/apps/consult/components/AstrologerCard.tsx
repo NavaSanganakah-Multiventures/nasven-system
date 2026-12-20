@@ -9,7 +9,7 @@ export function AstrologerCard({ astrologer }: { astrologer: Astrologer }) {
   return (
     <Link href={`/astrologers/${astrologer.id}`} className="trust-card block p-5">
       <div className="flex items-start gap-4">
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-red-700 text-2xl font-bold text-white">
+        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-pressed text-2xl font-bold text-accent-contrast">
           {initials}
         </div>
         <div className="min-w-0 flex-1">

@@ -161,10 +161,10 @@ const insight = await SovereignAI.synthesize({
       </div>
 
       {/* Navigation */}
-      <nav className="sticky top-0 w-full z-50 glass border-b border-white/10 backdrop-blur-xl">
+      <nav className="sticky top-0 w-full z-50 glass border-b border-line backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 bg-gradient-to-br from-amber-500 to-amber-700 rounded-xl flex items-center justify-center font-serif font-black text-xl text-black shadow-[0_0_25px_rgba(255,153,51,0.4)] border border-amber-300/40">
+            <div className="w-11 h-11 bg-gradient-to-br from-amber-500 to-amber-700 rounded-xl flex items-center justify-center font-serif font-black text-xl text-accent-contrast shadow-[0_0_25px] shadow-primary/40 border border-amber-300/40">
               NS
             </div>
             <div className="flex flex-col">
@@ -209,6 +209,7 @@ const insight = await SovereignAI.synthesize({
         </div>
       </nav>
 
+      <main>
       {/* Hero Section */}
       <section className="relative pt-24 pb-20 px-6 lg:pt-36 lg:pb-32 overflow-hidden">
         {/* Ambient Gradient Glows */}
@@ -222,7 +223,7 @@ const insight = await SovereignAI.synthesize({
             transition={{ duration: 0.8, ease: "easeOut" }}
           >
             {/* Legal Status Verified Badge */}
-            <div className="inline-flex items-center gap-2 mb-8 px-4 py-2 rounded-full border border-primary/30 bg-primary/10 backdrop-blur-md shadow-[0_0_20px_rgba(255,153,51,0.15)]">
+            <div className="inline-flex items-center gap-2 mb-8 px-4 py-2 rounded-full border border-primary/30 bg-primary/10 backdrop-blur-md shadow-[0_0_20px] shadow-primary/15">
               <ShieldCheck className="w-4 h-4 text-primary" />
               <span className="text-xs sm:text-sm font-semibold tracking-wide text-foreground">
                 NAVASANGANAKAH MULTIVENTURES (OPC) PRIVATE LIMITED
@@ -247,7 +248,7 @@ const insight = await SovereignAI.synthesize({
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 max-w-xl mx-auto">
               <Button 
                 size="lg" 
-                className="w-full sm:w-auto h-14 px-8 text-base font-semibold group bg-gradient-to-r from-amber-500 to-primary hover:from-amber-600 hover:to-primary/90 text-black shadow-xl shadow-primary/25"
+                className="w-full sm:w-auto h-14 px-8 text-base font-semibold group bg-gradient-to-r from-amber-500 to-primary hover:from-amber-600 hover:to-primary/90 text-accent-contrast shadow-xl shadow-primary/25"
                 onClick={() => scrollToSection('corporate')}
               >
                 {dict.hero.cta_explore}
@@ -271,7 +272,7 @@ const insight = await SovereignAI.synthesize({
               <Button 
                 size="lg" 
                 variant="outline" 
-                className="w-full sm:w-auto h-14 px-8 text-base glass border-white/15 hover:border-white/30" 
+                className="w-full sm:w-auto h-14 px-8 text-base glass border-line-strong hover:border-line-strong" 
                 onClick={() => scrollToSection('contact')}
               >
                 {dict.hero.cta_contact}
@@ -291,7 +292,7 @@ const insight = await SovereignAI.synthesize({
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.2 + i * 0.1 }}
-                className="glass p-6 rounded-2xl border border-white/10 hover:border-primary/40 transition-all text-center relative overflow-hidden group shadow-lg"
+                className="glass p-6 rounded-2xl border border-line hover:border-primary/40 transition-all text-center relative overflow-hidden group shadow-lg"
               >
                 <div className="absolute top-2 right-2 opacity-10 group-hover:opacity-20 transition-opacity">
                   <IconComponent className="w-12 h-12 text-primary" />
@@ -307,17 +308,17 @@ const insight = await SovereignAI.synthesize({
       </section>
 
       {/* Corporate Identity & Trust Section */}
-      <section id="corporate" className="py-16 px-6 border-y border-white/10 bg-muted/20 relative">
+      <section id="corporate" className="py-16 px-6 border-y border-line bg-muted/20 relative">
         <span id="about" className="absolute -top-24" aria-hidden="true" />
         <div className="max-w-7xl mx-auto">
-          <div className="glass p-8 md:p-12 rounded-3xl border border-amber-500/20 relative overflow-hidden bg-gradient-to-br from-black/80 via-black/60 to-amber-950/20 shadow-2xl">
+          <div className="glass p-8 md:p-12 rounded-3xl border border-amber-500/20 relative overflow-hidden bg-gradient-to-br from-background/80 via-background/60 to-amber-950/20 shadow-2xl">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-8 space-y-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge className="bg-amber-500 text-black font-bold">
+                  <Badge className="bg-amber-500 text-accent-contrast font-bold">
                     Official Corporate Registry
                   </Badge>
-                  <Badge className="bg-emerald-500 text-black font-bold">
+                  <Badge className="bg-emerald-500 text-accent-contrast font-bold">
                     DPIIT Startup India Recognized
                   </Badge>
                   <span className="text-xs font-mono px-2.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 font-semibold">
@@ -382,7 +383,7 @@ const insight = await SovereignAI.synthesize({
                   href="tel:+919669509950" 
                   className="w-full"
                 >
-                  <Button className="w-full h-12 bg-amber-500 hover:bg-amber-600 text-black font-bold gap-2">
+                  <Button className="w-full h-12 bg-amber-500 hover:bg-amber-600 text-accent-contrast font-bold gap-2">
                     <Phone className="w-4 h-4" />
                     Call Helpline (+91 96695 09950)
                   </Button>
@@ -424,7 +425,7 @@ const insight = await SovereignAI.synthesize({
                 href={product.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="glass border border-white/10 rounded-2xl p-6 hover:border-primary/50 transition-all hover:-translate-y-1 group block"
+                className="glass border border-line rounded-2xl p-6 hover:border-primary/50 transition-all hover:-translate-y-1 group block"
               >
                 <div className="flex items-center justify-between gap-3 mb-3">
                   <h3 className="font-serif text-xl font-bold">{product.name}</h3>
@@ -463,7 +464,7 @@ const insight = await SovereignAI.synthesize({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            <Card className="glass border-white/10 hover:border-primary/50 transition-all hover:-translate-y-1 group">
+            <Card className="glass border-line hover:border-primary/50 transition-all hover:-translate-y-1 group">
               <CardHeader>
                 <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                   <Code2 className="w-7 h-7 text-primary" />
@@ -478,7 +479,7 @@ const insight = await SovereignAI.synthesize({
               </CardHeader>
             </Card>
 
-            <Card className="glass border-white/10 hover:border-primary/50 transition-all hover:-translate-y-1 group">
+            <Card className="glass border-line hover:border-primary/50 transition-all hover:-translate-y-1 group">
               <CardHeader>
                 <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                   <Cpu className="w-7 h-7 text-primary" />
@@ -493,7 +494,7 @@ const insight = await SovereignAI.synthesize({
               </CardHeader>
             </Card>
 
-            <Card className="glass border-white/10 hover:border-primary/50 transition-all hover:-translate-y-1 group">
+            <Card className="glass border-line hover:border-primary/50 transition-all hover:-translate-y-1 group">
               <CardHeader>
                 <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                   <Smartphone className="w-7 h-7 text-primary" />
@@ -508,7 +509,7 @@ const insight = await SovereignAI.synthesize({
               </CardHeader>
             </Card>
 
-            <Card className="glass border-white/10 hover:border-primary/50 transition-all hover:-translate-y-1 group">
+            <Card className="glass border-line hover:border-primary/50 transition-all hover:-translate-y-1 group">
               <CardHeader>
                 <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                   <Cloud className="w-7 h-7 text-primary" />
@@ -523,7 +524,7 @@ const insight = await SovereignAI.synthesize({
               </CardHeader>
             </Card>
 
-            <Card className="glass border-white/10 hover:border-primary/50 transition-all hover:-translate-y-1 group">
+            <Card className="glass border-line hover:border-primary/50 transition-all hover:-translate-y-1 group">
               <CardHeader>
                 <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                   <Rocket className="w-7 h-7 text-primary" />
@@ -538,7 +539,7 @@ const insight = await SovereignAI.synthesize({
               </CardHeader>
             </Card>
 
-            <Card className="glass border-white/10 hover:border-primary/50 transition-all hover:-translate-y-1 group">
+            <Card className="glass border-line hover:border-primary/50 transition-all hover:-translate-y-1 group">
               <CardHeader>
                 <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                   <Globe className="w-7 h-7 text-primary" />
@@ -557,14 +558,14 @@ const insight = await SovereignAI.synthesize({
       </section>
 
       {/* Nava Sanskritam Showcase */}
-      <section id="nava-sanskritam" className="py-24 px-6 border-y border-white/5 relative overflow-hidden bg-gradient-to-b from-amber-950/10 via-background to-background">
+      <section id="nava-sanskritam" className="py-24 px-6 border-y border-line relative overflow-hidden bg-gradient-to-b from-amber-950/10 via-background to-background">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
           <motion.div
             initial={{ opacity: 0, x: -40 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
           >
-            <Badge className="bg-gradient-to-r from-amber-500 to-primary text-black font-bold mb-6">
+            <Badge className="bg-gradient-to-r from-amber-500 to-primary text-accent-contrast font-bold mb-6">
               {dict.ns.badge}
             </Badge>
             <h2 className="font-serif text-4xl md:text-6xl font-bold mb-8">
@@ -587,10 +588,10 @@ const insight = await SovereignAI.synthesize({
               ))}
             </ul>
             <div className="flex flex-wrap items-center gap-4">
-              <Button size="lg" className="bg-primary text-black font-bold" onClick={() => scrollToSection('corporate')}>
+              <Button size="lg" className="bg-primary text-accent-contrast font-bold" onClick={() => scrollToSection('corporate')}>
                 {dict.ns.cta}
               </Button>
-              <Button variant="outline" size="lg" className="glass border-white/10" onClick={handleCopyCode}>
+              <Button variant="outline" size="lg" className="glass border-line" onClick={handleCopyCode}>
                 {codeCopied ? (
                   <>
                     <Check className="w-4 h-4 mr-2 text-emerald-400" />
@@ -613,8 +614,8 @@ const insight = await SovereignAI.synthesize({
             className="relative"
           >
             <div className="absolute inset-0 bg-primary/20 blur-3xl rounded-full" />
-            <div className="relative glass rounded-2xl border border-white/15 font-mono text-sm overflow-hidden shadow-2xl">
-              <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-black/40">
+            <div className="relative glass rounded-2xl border border-line-strong font-mono text-sm overflow-hidden shadow-2xl">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-line bg-background/40">
                 <div className="flex items-center gap-2">
                   <div className="w-3 h-3 rounded-full bg-red-500/80" />
                   <div className="w-3 h-3 rounded-full bg-yellow-500/80" />
@@ -629,7 +630,7 @@ const insight = await SovereignAI.synthesize({
                   <span>{codeCopied ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>
-              <pre className="p-6 text-primary overflow-x-auto leading-relaxed bg-black/60">
+              <pre className="p-6 text-primary overflow-x-auto leading-relaxed bg-background/60">
                 <code>{sampleNsCode}</code>
               </pre>
             </div>
@@ -648,7 +649,7 @@ const insight = await SovereignAI.synthesize({
             {dict.ai_demo.description}
           </p>
           
-          <div className="glass p-8 rounded-3xl border border-white/10 text-left shadow-2xl">
+          <div className="glass p-8 rounded-3xl border border-line text-left shadow-2xl">
             <div className="space-y-4">
               <label className="text-sm font-medium">{dict.ai_demo.label}</label>
               <div className="flex flex-col sm:flex-row gap-2">
@@ -662,7 +663,7 @@ const insight = await SovereignAI.synthesize({
                 <Button 
                   onClick={handleGenerate} 
                   disabled={loading || !prompt.trim()}
-                  className="h-12 px-6 bg-primary text-black font-semibold shrink-0"
+                  className="h-12 px-6 bg-primary text-accent-contrast font-semibold shrink-0"
                 >
                   {loading ? dict.ai_demo.btn_generating : dict.ai_demo.btn_generate}
                 </Button>
@@ -675,7 +676,7 @@ const insight = await SovereignAI.synthesize({
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
-                  className="mt-8 p-6 bg-background/70 rounded-2xl border border-white/10 overflow-hidden"
+                  className="mt-8 p-6 bg-background/70 rounded-2xl border border-line overflow-hidden"
                 >
                   <div className="prose prose-invert max-w-none whitespace-pre-wrap text-sm leading-relaxed">
                     {aiResult}
@@ -780,7 +781,7 @@ const insight = await SovereignAI.synthesize({
                 </div>
                 <div className="flex items-center gap-2">
                   <a href="tel:+919669509950">
-                    <Button size="sm" className="bg-primary text-black font-semibold">
+                    <Button size="sm" className="bg-primary text-accent-contrast font-semibold">
                       Call Now
                     </Button>
                   </a>
@@ -848,7 +849,7 @@ const insight = await SovereignAI.synthesize({
           </div>
 
           {/* Contact Form */}
-          <Card className="glass border-white/10 shadow-2xl">
+          <Card className="glass border-line shadow-2xl">
             <CardHeader>
               <CardTitle className="text-2xl font-serif">{dict.contact.form_title}</CardTitle>
               <CardDescription>{dict.contact.form_desc}</CardDescription>
@@ -892,7 +893,7 @@ const insight = await SovereignAI.synthesize({
               <Button 
                 onClick={handleContactSubmit}
                 disabled={contactStatus === 'loading' || !contactName.trim() || !contactEmail.trim() || !contactMessage.trim()}
-                className="w-full h-12 text-base font-semibold bg-gradient-to-r from-amber-500 to-primary text-black"
+                className="w-full h-12 text-base font-semibold bg-gradient-to-r from-amber-500 to-primary text-accent-contrast"
               >
                 {contactStatus === 'loading' ? dict.contact.btn_sending : contactStatus === 'success' ? dict.contact.btn_success : dict.contact.btn_send}
               </Button>
@@ -903,7 +904,7 @@ const insight = await SovereignAI.synthesize({
               )}
               <p className="text-center text-[11px] text-muted-foreground/80">
                 {lang === 'hi' ? 'भेजकर आप हमारी ' : 'By submitting, you agree to our '}
-                <a href={`/${lang}/legal/privacy`} className="text-primary underline-offset-4 hover:underline">
+                <a href={`/${lang}/legal/privacy`} className="text-primary underline underline-offset-4 hover:no-underline">
                   {lang === 'hi' ? 'गोपनीयता नीति' : 'Privacy Policy'}
                 </a>
                 {lang === 'hi' ? ' से सहमत होते हैं।' : '.'}
@@ -913,12 +914,14 @@ const insight = await SovereignAI.synthesize({
         </div>
       </section>
 
+      </main>
+
       {/* Footer */}
-      <footer className="py-16 px-6 border-t border-white/10 bg-black/60 relative">
+      <footer className="py-16 px-6 border-t border-line bg-background/60 relative">
         <div className="max-w-7xl mx-auto space-y-8">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-8 pb-8 border-b border-white/10">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-8 pb-8 border-b border-line">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center font-serif font-bold text-black shadow-[0_0_20px_rgba(255,153,51,0.3)]">
+              <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center font-serif font-bold text-accent-contrast shadow-[0_0_20px] shadow-primary/30">
                 NS
               </div>
               <div>
@@ -928,10 +931,10 @@ const insight = await SovereignAI.synthesize({
             </div>
             
             <div className="flex flex-wrap items-center justify-center gap-2.5 text-xs">
-              <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10 font-mono text-muted-foreground">
+              <span className="px-3 py-1 rounded-full bg-foreground/5 border border-line font-mono text-muted-foreground">
                 CIN: <span className="text-primary font-semibold">U62011MP2026OPC087708</span>
               </span>
-              <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-muted-foreground">
+              <span className="px-3 py-1 rounded-full bg-foreground/5 border border-line text-muted-foreground">
                 {dict.footer.incorp_date || "Inc. Date: 16 October 2026"}
               </span>
               <span className="px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-medium">
@@ -958,7 +961,7 @@ const insight = await SovereignAI.synthesize({
 
           <nav
             aria-label={dict.footer.legal_heading || 'Legal'}
-            className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pb-8 border-b border-white/10 text-xs text-muted-foreground"
+            className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pb-8 border-b border-line text-xs text-muted-foreground"
           >
             {[
               ['terms', dict.footer.legal_terms || 'Terms of Use'],
@@ -978,8 +981,8 @@ const insight = await SovereignAI.synthesize({
             ))}
           </nav>
 
-          <div className="border-b border-white/10 pb-8">
-            <p className="mx-auto max-w-4xl text-center text-[11px] leading-relaxed text-muted-foreground/70">
+          <div className="border-b border-line pb-8">
+            <p className="mx-auto max-w-4xl text-center text-[11px] leading-relaxed text-muted-foreground">
               {GLOBAL_FOOTER_DISCLAIMER}
             </p>
             <p className="mt-3 text-center text-xs">

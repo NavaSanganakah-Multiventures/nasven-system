@@ -7,15 +7,21 @@
 
 import { Context } from 'hono';
 import * as svc from './cowork.service';
+import { sendConversationMessage } from './cowork-langgraph';
 import {
-  deleteLangGraphThread,
-  fetchThreadMessages,
-  sendConversationMessage,
-} from './cowork-langgraph';
-import { streamConversationMessage } from './cowork-stream';
-import { CoworkError } from './cowork.types';
+  streamConversationMessage,
+} from './cowork-stream';
+import { deleteLangGraphThread, fetchThreadMessages, threadMessagesForClient } from './cowork-thread';
+import { CoworkError, type ChatMention } from './cowork.types';
 import { validateContent } from './cowork-validate';
-import { body, fail, ok, param, userId } from './cowork-http';
+import { body, fail, ok, optionalString, param, userId } from './cowork-http';
+import { isAiProvider } from './cowork-ai';
+import { parseChatMentions } from './cowork-chat-context';
+
+function aiProviderOverride(b: Record<string, unknown>): string | undefined {
+  const value = optionalString(b, 'aiProvider', 40);
+  return value && isAiProvider(value) ? value : undefined;
+}
 
 export class CoworkConversationsController {
   public static async createConversation(c: Context) {
@@ -43,25 +49,9 @@ export class CoworkConversationsController {
       const uid = userId(c);
       const conversation = await svc.getConversation(uid, param(c, 'id'));
       const rawMessages = await fetchThreadMessages(conversation).catch(() => [] as unknown[]);
-      const messages = (Array.isArray(rawMessages) ? rawMessages : [])
-        .filter((m) => m && typeof m === 'object')
-        .map((m) => {
-          const msg = m as { type?: string; role?: string; content?: unknown };
-          const role = msg.type === 'ai' || msg.role === 'assistant' ? 'assistant' : 'user';
-          let text = '';
-          if (typeof msg.content === 'string') text = msg.content;
-          else if (Array.isArray(msg.content)) {
-            text = msg.content
-              .map((b) =>
-                b && typeof b === 'object' && 'text' in (b as Record<string, unknown>)
-                  ? String((b as Record<string, unknown>).text ?? '')
-                  : ''
-              )
-              .join('');
-          }
-          return { role, text };
-        })
-        .filter((m) => m.text.trim());
+      // System context snapshots and tool messages are internal prompt
+      // plumbing — never surface them as chat bubbles (see service helper).
+      const messages = threadMessagesForClient(rawMessages);
       return ok(c, { conversation, messages });
     } catch (e) {
       return fail(c, e);
@@ -88,7 +78,7 @@ export class CoworkConversationsController {
       const conversation = await svc.getConversation(uid, param(c, 'id'));
       const b = await body(c);
       const { content, firstText } = validateContent(b.content);
-      const reply = await sendConversationMessage(conversation, content);
+      const reply = await sendConversationMessage(conversation, content, aiProviderOverride(b), parseChatMentions(b.mentions));
       await svc.touchConversation(uid, conversation.id, firstText);
       return ok(c, { reply, conversationId: conversation.id });
     } catch (e) {
@@ -101,6 +91,8 @@ export class CoworkConversationsController {
     let conversation: Awaited<ReturnType<typeof svc.getConversation>>;
     let content: Parameters<typeof streamConversationMessage>[1];
     let firstText: string | undefined;
+    let aiOverride: string | undefined;
+    let mentions: ChatMention[] | undefined;
     try {
       const uid = userId(c);
       conversation = await svc.getConversation(uid, param(c, 'id'));
@@ -108,6 +100,8 @@ export class CoworkConversationsController {
       const validated = validateContent(b.content);
       content = validated.content;
       firstText = validated.firstText;
+      aiOverride = aiProviderOverride(b);
+      mentions = parseChatMentions(b.mentions);
     } catch (e) {
       return fail(c, e);
     }
@@ -115,11 +109,12 @@ export class CoworkConversationsController {
     const iterator = streamConversationMessage(
       conversation,
       content,
-      c.req.raw.signal
+      c.req.raw.signal,
+      aiOverride,
+      mentions
     )[Symbol.asyncIterator]();
     const stream = new ReadableStream<Uint8Array>({
       start: async (controller) => {
-        const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
         const enqueue = (chunk: string): boolean => {
           try {
             controller.enqueue(encoder.encode(chunk));
@@ -131,13 +126,19 @@ export class CoworkConversationsController {
         try {
           // One pending next() at a time; idle 15s windows emit a keep-alive
           // comment frame so proxies/browsers never time the stream out
-          // during long skill runs.
+          // during long skill runs. The ping timer is cleared as soon as
+          // either side wins, so cancelled streams leave no timers behind.
           let pending = iterator.next();
           for (;;) {
+            let pingTimer: ReturnType<typeof setTimeout> | undefined;
+            const ping = new Promise<{ kind: 'ping' }>((resolve) => {
+              pingTimer = setTimeout(() => resolve({ kind: 'ping' }), 15000);
+            });
             const raced = await Promise.race([
               pending.then((v) => ({ kind: 'next' as const, v })),
-              sleep(15000).then(() => ({ kind: 'ping' as const })),
+              ping,
             ]);
+            clearTimeout(pingTimer);
             if (raced.kind === 'ping') {
               if (!enqueue(': ping\n\n')) break;
               continue;
@@ -179,6 +180,7 @@ export class CoworkConversationsController {
         'Content-Type': 'text/event-stream',
         'Cache-Control': 'no-cache',
         Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
       },
     });
   }

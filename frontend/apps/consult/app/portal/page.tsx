@@ -107,8 +107,8 @@ export default function AstrologerPortalPage() {
             disabled={!profile && id !== 'profile'}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
               tab === id
-                ? 'bg-[var(--accent)] text-white'
-                : 'bg-white text-[var(--text-muted)] hover:bg-[var(--accent-light)]'
+                ? 'bg-[var(--accent)] text-accent-contrast'
+                : 'bg-surface text-[var(--text-muted)] hover:bg-[var(--accent-light)]'
             } disabled:cursor-not-allowed disabled:opacity-40`}
           >
             <Icon className="h-3.5 w-3.5" /> {label}

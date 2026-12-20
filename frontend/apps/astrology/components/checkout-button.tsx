@@ -172,7 +172,7 @@ export function CheckoutButton({
   return (
     <div className="space-y-2.5">
       {(bothReady || canRazorpay || canZoho) && !done && (
-        <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-slate-800 bg-slate-950/70 p-1">
+        <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-line bg-background/70 p-1">
           <button
             type="button"
             disabled={!canRazorpay || busy}
@@ -180,7 +180,7 @@ export function CheckoutButton({
             className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
               activeGateway === 'razorpay' && canRazorpay
                 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                : 'text-slate-400 hover:text-slate-200'
+                : 'text-muted hover:text-foreground'
             }`}
           >
             Razorpay
@@ -192,7 +192,7 @@ export function CheckoutButton({
             className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
               activeGateway === 'zoho' && canZoho
                 ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
-                : 'text-slate-400 hover:text-slate-200'
+                : 'text-muted hover:text-foreground'
             }`}
           >
             Zoho Payments
@@ -206,7 +206,7 @@ export function CheckoutButton({
         disabled={busy || done || !anyReady}
         className={
           className ??
-          'w-full rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-black transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer'
+          'w-full rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-contrast transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer'
         }
       >
         {busy ? 'प्रक्रिया जारी है…' : done ? 'भुगतान सफल ✓' : anyReady ? label : 'गेटवे कॉन्फ़िगरेशन शेष'}

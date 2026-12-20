@@ -37,6 +37,7 @@ export default function DashboardPage() {
   const [kCity, setKCity] = useState('New Delhi');
   const [kSaveMsg, setKSaveMsg] = useState('');
   const [kSaveErr, setKSaveErr] = useState('');
+  const [savingK, setSavingK] = useState(false);
   // If the session check hangs (bad connection, blocked storage) the screen
   // must offer a way out instead of an endless "loading" sentence.
   const [slowCheck, setSlowCheck] = useState(false);
@@ -88,6 +89,10 @@ export default function DashboardPage() {
 
   const saveK = async (e: FormEvent) => {
     e.preventDefault();
+    // Guard the double submit: the same person pressing twice (or an Enter
+    // plus a click) used to fire two saves and duplicate the kundli.
+    if (savingK) return;
+    setSavingK(true);
     setKSaveMsg('');
     setKSaveErr('');
     const res = await saveKundli({
@@ -106,6 +111,7 @@ export default function DashboardPage() {
     } else {
       setKSaveErr(res.error?.message || 'कुंडली नहीं सहेजी जा सकी।');
     }
+    setSavingK(false);
   };
 
   const handleDeleteKundli = async (id: string) => {
@@ -140,28 +146,28 @@ export default function DashboardPage() {
   if (isLoggingOut) {
     return (
       <main className="mx-auto max-w-5xl px-4 py-12 text-center">
-        <p className="text-sm text-slate-300">लॉगआउट हो रहा है…</p>
+        <p className="text-sm text-muted">लॉगआउट हो रहा है…</p>
       </main>
     );
   }
   if (!authSettled) {
     return (
       <main className="mx-auto max-w-5xl px-4 py-8">
-        <p className="text-sm text-slate-400">सत्र जाँचा जा रहा है…</p>
+        <p className="text-sm text-muted">सत्र जाँचा जा रहा है…</p>
         {!authSettled && slowCheck ? (
-          <div className="mt-4 space-y-3 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm text-amber-200">
+          <div className="mt-4 space-y-3 rounded-xl border border-accent-border bg-accent-soft p-4 text-sm text-accent">
             <p>सत्र सत्यापन में समय लग रहा है। नेटवर्क धीमा हो सकता है।</p>
             <div className="flex flex-wrap gap-3">
               <a
                 href="/login?next=/dashboard"
-                className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-black hover:bg-amber-400"
+                className="rounded-lg bg-accent-strong px-4 py-2 text-xs font-semibold text-accent-contrast hover:bg-accent"
               >
                 लॉगिन करें
               </a>
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="rounded-lg border border-amber-500/40 px-4 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/10"
+                className="rounded-lg border border-accent-border px-4 py-2 text-xs font-semibold text-accent hover:bg-accent-soft"
               >
                 पुनः लोड करें
               </button>
@@ -178,13 +184,13 @@ export default function DashboardPage() {
     if (!getAccessToken()) {
       return (
         <main className="mx-auto max-w-xl px-4 py-16 text-center">
-          <h1 className="mb-2 text-xl font-bold text-white">लॉगिन आवश्यक है</h1>
-          <p className="mb-6 text-sm text-slate-400">
+          <h1 className="mb-2 text-xl font-bold text-foreground">लॉगिन आवश्यक है</h1>
+          <p className="mb-6 text-sm text-muted">
             डैशबोर्ड देखने के लिए कृपया अपने खाते से लॉगिन करें।
           </p>
           <a
             href="/login?next=/dashboard&reason=login_required"
-            className="inline-block rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-black hover:bg-amber-400"
+            className="inline-block rounded-lg bg-accent-strong px-5 py-2.5 text-sm font-semibold text-accent-contrast hover:bg-accent"
           >
             लॉगिन करें
           </a>
@@ -195,8 +201,8 @@ export default function DashboardPage() {
     // session, explain the situation, offer a retry.
     return (
       <main className="mx-auto max-w-xl px-4 py-16 text-center">
-        <h1 className="mb-2 text-xl font-bold text-white">सत्र सत्यापित नहीं हो सका</h1>
-        <p className="mb-6 text-sm text-slate-400">
+        <h1 className="mb-2 text-xl font-bold text-foreground">सत्र सत्यापित नहीं हो सका</h1>
+        <p className="mb-6 text-sm text-muted">
           आपका लॉगिन सुरक्षित है, पर सर्वर से पुष्टि नहीं हो पाई। नेटवर्क जाँचकर पुनः प्रयास करें।
         </p>
         <div className="flex flex-wrap justify-center gap-3">
@@ -205,13 +211,13 @@ export default function DashboardPage() {
             onClick={() => {
               void refreshUser();
             }}
-            className="rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-400"
+            className="rounded-lg bg-accent-strong px-4 py-2.5 text-sm font-semibold text-accent-contrast hover:bg-accent"
           >
             फिर जाँचें
           </button>
           <a
             href="/login?next=/dashboard"
-            className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-200 hover:border-amber-500"
+            className="rounded-lg border border-line px-4 py-2.5 text-sm font-semibold text-foreground hover:border-accent-strong"
           >
             लॉगिन करें
           </a>
@@ -221,16 +227,16 @@ export default function DashboardPage() {
   }
 
   const inputCls =
-    'w-full rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 outline-none focus:border-amber-500';
+    'w-full rounded-lg border border-line bg-surface/60 px-3 py-2 text-sm text-foreground outline-none focus:border-accent-strong';
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-white">डैशबोर्ड</h1>
+        <h1 className="text-2xl font-bold text-foreground">डैशबोर्ड</h1>
         {me?.user.is_superadmin && (
           <Link
             href="/console"
-            className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/20"
+            className="rounded-lg border border-accent-border bg-accent-soft px-3.5 py-1.5 text-xs font-semibold text-accent hover:bg-accent/15"
           >
             परामर्श प्रबंधन (Admin) →
           </Link>
@@ -238,16 +244,16 @@ export default function DashboardPage() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-slate-400">लोड हो रहा है…</p>
+        <p className="text-sm text-muted">लोड हो रहा है…</p>
       ) : (
         <>
           {!me && (
-            <div className="mb-4 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm text-amber-200">
+            <div className="mb-4 rounded-xl border border-accent-border bg-accent-soft p-4 text-sm text-accent">
               <p>प्रोफ़ाइल जानकारी अभी लोड नहीं हो सकी — आपका लॉगिन सुरक्षित है।</p>
               <button
                 type="button"
                 onClick={() => void retryProfile()}
-                className="mt-2 rounded-lg border border-amber-500/40 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/10"
+                className="mt-2 rounded-lg border border-accent-border px-3 py-1.5 text-xs font-semibold text-accent hover:bg-accent-soft"
               >
                 फिर जाँचें
               </button>
@@ -260,22 +266,22 @@ export default function DashboardPage() {
             onRegenerated={() => void retryProfile()}
           />
 
-          <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-            <h2 className="mb-3 text-sm font-semibold text-amber-300">योजना व उपयोग</h2>
+          <div className="rounded-xl border border-line bg-surface/60 p-4">
+            <h2 className="mb-3 text-sm font-semibold text-accent">योजना व उपयोग</h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
-                <span className="text-slate-400">योजना</span>
-                <span className="font-semibold capitalize text-white">{me?.user.plan}</span>
+                <span className="text-muted">योजना</span>
+                <span className="font-semibold capitalize text-foreground">{me?.user.plan}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">डैशबोर्ड गणनाएँ (इस माह)</span>
-                <span className="text-white">
+                <span className="text-muted">डैशबोर्ड गणनाएँ (इस माह)</span>
+                <span className="text-foreground">
                   {me?.usage.dashboard_calls} / {me?.limits.dashboard}
                 </span>
               </div>
-              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-800">
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-2">
                 <div
-                  className="h-full rounded-full bg-emerald-500"
+                  className="h-full rounded-full bg-ok"
                   style={{
                     width: `${Math.min(100, me ? (me.usage.dashboard_calls / Math.max(1, me.limits.dashboard)) * 100 : 0)}%`,
                   }}
@@ -283,14 +289,14 @@ export default function DashboardPage() {
               </div>
 
               <div className="flex justify-between pt-2">
-                <span className="text-slate-400">API कॉल (इस माह)</span>
-                <span className="text-white">
+                <span className="text-muted">API कॉल (इस माह)</span>
+                <span className="text-foreground">
                   {me?.usage.api_calls} / {me?.limits.api}
                 </span>
               </div>
-              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-800">
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-2">
                 <div
-                  className="h-full rounded-full bg-amber-500"
+                  className="h-full rounded-full bg-accent-strong"
                   style={{
                     width: `${Math.min(100, me ? (me.usage.api_calls / Math.max(1, me.limits.api)) * 100 : 0)}%`,
                   }}
@@ -309,11 +315,11 @@ export default function DashboardPage() {
       )}
 
       {/* Save kundli */}
-      <section className="mt-8 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
-        <h2 className="mb-4 text-lg font-semibold text-white">नई कुंडली सहेजें</h2>
+      <section className="mt-8 rounded-xl border border-line bg-surface/40 p-5">
+        <h2 className="mb-4 text-lg font-semibold text-foreground">नई कुंडली सहेजें</h2>
         <form action="#" onSubmit={saveK} className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <div className="col-span-2 md:col-span-4">
-            <span className="mb-1 block text-xs text-slate-400">जन्म स्थान चुनें (ऑटो अक्षांश/देशांतर हेतु)</span>
+            <span className="mb-1 block text-xs text-muted">जन्म स्थान चुनें (ऑटो अक्षांश/देशांतर हेतु)</span>
             <CitySearchInput
               selectedCityName={kCity}
               onSelect={(c) => {
@@ -325,40 +331,41 @@ export default function DashboardPage() {
             />
           </div>
           <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">नाम</span>
+            <span className="mb-1 block text-xs text-muted">नाम</span>
             <input aria-label="नाम" className={inputCls} value={kName} onChange={(e) => setKName(e.target.value)} required />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">जन्म तिथि</span>
+            <span className="mb-1 block text-xs text-muted">जन्म तिथि</span>
             <input aria-label="जन्म तिथि" type="date" className={inputCls} value={kDob} onChange={(e) => setKDob(e.target.value)} required />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-slate-400">जन्म समय</span>
+            <span className="mb-1 block text-xs text-muted">जन्म समय</span>
             <input aria-label="जन्म समय" type="time" className={inputCls} value={kTob} onChange={(e) => setKTob(e.target.value)} required />
           </label>
           <div className="col-span-2 grid grid-cols-3 gap-2 md:col-span-1">
             <label className="block">
-              <span className="mb-1 block text-xs text-slate-400">अक्षांश</span>
+              <span className="mb-1 block text-xs text-muted">अक्षांश</span>
               <input aria-label="अक्षांश" type="number" step="any" className={inputCls} value={kLat} onChange={(e) => setKLat(Number(e.target.value))} required />
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs text-slate-400">देशांतर</span>
+              <span className="mb-1 block text-xs text-muted">देशांतर</span>
               <input aria-label="देशांतर" type="number" step="any" className={inputCls} value={kLon} onChange={(e) => setKLon(Number(e.target.value))} required />
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs text-slate-400">TZ</span>
+              <span className="mb-1 block text-xs text-muted">TZ</span>
               <input aria-label="समय क्षेत्र (TZ)" type="number" step="any" className={inputCls} value={kTz} onChange={(e) => setKTz(Number(e.target.value))} required />
             </label>
           </div>
           <button
             type="submit"
-            className="col-span-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-amber-400 md:col-span-4"
+            disabled={savingK}
+            className="col-span-2 rounded-lg bg-accent-strong px-4 py-2.5 text-sm font-semibold text-accent-contrast hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60 md:col-span-4"
           >
-            सहेजें
+            {savingK ? 'सहेजा जा रहा है…' : 'सहेजें'}
           </button>
         </form>
-        {kSaveMsg && <p className="mt-3 text-sm text-emerald-400">{kSaveMsg}</p>}
-        {kSaveErr && <p className="mt-3 text-sm text-red-400">{kSaveErr}</p>}
+        <p aria-live="polite" className="mt-3 text-sm text-ok">{kSaveMsg}</p>
+        <p role="alert" className="mt-3 text-sm text-danger">{kSaveErr}</p>
       </section>
 
       <SavedKundlisSection

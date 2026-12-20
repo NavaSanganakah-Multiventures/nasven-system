@@ -50,7 +50,7 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
   return (
     <section 
       id="ecosystem" 
-      className="py-24 sm:py-32 relative border-t border-slate-800/80 bg-[#070b14]"
+      className="py-24 sm:py-32 relative overflow-hidden border-t border-line/80 bg-background"
     >
       {/* Background ambient lighting */}
       <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-[500px] h-[500px] bg-cyan-500/5 blur-[140px] pointer-events-none rounded-full" />
@@ -65,14 +65,14 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
             <span>The Central Hub Grid</span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white tracking-tight">
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-foreground tracking-tight">
             Our Unified{' '}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400">
               Ecosystem
             </span>
           </h2>
 
-          <p className="mt-4 text-base sm:text-lg text-slate-300 leading-relaxed font-normal">
+          <p className="mt-4 text-base sm:text-lg text-text-soft leading-relaxed font-normal">
             Four live products and the computational engines behind them — running on our own infrastructure.
           </p>
 
@@ -93,7 +93,7 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
                 className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer ${
                   filter === tab.id
                     ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/50 shadow-md shadow-cyan-500/20'
-                    : 'bg-slate-900/60 text-slate-400 hover:text-slate-200 border border-slate-800 hover:border-slate-700'
+                    : 'bg-surface/60 text-muted hover:text-foreground border border-line hover:border-line-strong'
                 }`}
               >
                 {tab.label}
@@ -113,7 +113,7 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: idx * 0.1 }}
               whileHover={{ y: -4 }}
-              className="group relative rounded-2xl bg-gradient-to-b from-slate-900/80 to-[#0a101f]/90 border border-slate-800/80 hover:border-cyan-500/50 p-6 sm:p-8 transition-all duration-300 shadow-xl hover:shadow-2xl hover:shadow-cyan-950/30 flex flex-col justify-between"
+              className="group relative rounded-2xl bg-gradient-to-b from-surface/80 to-surface-2/90 border border-line/80 hover:border-cyan-500/50 p-6 sm:p-8 transition-all duration-300 shadow-xl hover:shadow-2xl hover:shadow-cyan-950/30 flex flex-col justify-between"
             >
               {/* Top ambient hover glow */}
               <div className="absolute top-0 right-0 w-32 h-32 bg-cyan-500/0 group-hover:bg-cyan-500/10 blur-2xl rounded-full transition-all duration-500 pointer-events-none" />
@@ -122,14 +122,14 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
                 {/* Header Row: Category Icon & Tag */}
                 <div className="flex items-center justify-between mb-5">
                   <div className="flex items-center gap-3">
-                    <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 group-hover:border-cyan-500/30 transition-colors">
+                    <div className="p-3 rounded-xl bg-background/80 border border-line group-hover:border-cyan-500/30 transition-colors">
                       {getCategoryIcon(project.category)}
                     </div>
                     <div>
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
+                      <span className="text-[11px] font-mono uppercase tracking-wider text-muted">
                         Pillar 0{idx + 1}
                       </span>
-                      <div className="text-xs font-medium text-slate-300">
+                      <div className="text-xs font-medium text-text-soft">
                         {project.subtitle}
                       </div>
                     </div>
@@ -144,19 +144,19 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
                 </div>
 
                 {/* Card Title */}
-                <h3 className="text-xl sm:text-2xl font-bold text-white group-hover:text-cyan-200 transition-colors">
+                <h3 className="text-xl sm:text-2xl font-bold text-foreground group-hover:text-cyan-200 transition-colors">
                   {project.title}
                 </h3>
 
                 {/* Description */}
-                <p className="mt-3 text-sm text-slate-300 leading-relaxed font-normal">
+                <p className="mt-3 text-sm text-text-soft leading-relaxed font-normal">
                   {project.description}
                 </p>
 
                 {/* Feature Bullet Points */}
                 <div className="mt-6 space-y-2.5">
                   {project.features.slice(0, 3).map((feat, fIdx) => (
-                    <div key={fIdx} className="flex items-start gap-2 text-xs sm:text-sm text-slate-300">
+                    <div key={fIdx} className="flex items-start gap-2 text-xs sm:text-sm text-text-soft">
                       <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
                       <span>{feat}</span>
                     </div>
@@ -165,13 +165,13 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
               </div>
 
               {/* Bottom Specs & Action CTA */}
-              <div className="mt-8 pt-6 border-t border-slate-800/80">
+              <div className="mt-8 pt-6 border-t border-line/80">
                 {/* Tech Chips */}
                 <div className="flex flex-wrap gap-1.5 mb-5">
                   {project.techStack.map((tech) => (
                     <span 
                       key={tech}
-                      className="px-2 py-0.5 rounded text-[11px] font-mono bg-slate-950/80 border border-slate-800 text-slate-300"
+                      className="px-2 py-0.5 rounded text-[11px] font-mono bg-background/80 border border-line text-text-soft"
                     >
                       {tech}
                     </span>
@@ -180,7 +180,7 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
 
                 <div className="flex items-center justify-between">
                   <div className="flex flex-col">
-                    <span className="text-[10px] font-mono uppercase text-slate-400">Core Benchmark</span>
+                    <span className="text-[10px] font-mono uppercase text-muted">Core Benchmark</span>
                     <span className="text-xs font-semibold text-cyan-300">{project.metrics}</span>
                   </div>
 
@@ -188,7 +188,7 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
                     id={`inspect-project-${project.id}-btn`}
                     type="button"
                     onClick={() => onSelectProject(project)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800/80 hover:bg-cyan-500/20 text-slate-200 hover:text-cyan-200 text-xs font-medium border border-slate-700/80 hover:border-cyan-500/40 transition-all cursor-pointer group/btn"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-line/80 hover:bg-cyan-500/20 text-foreground hover:text-cyan-200 text-xs font-medium border border-line-strong/80 hover:border-cyan-500/40 transition-all cursor-pointer group/btn"
                   >
                     <span>Architecture Specs</span>
                     <ArrowUpRight className="w-3.5 h-3.5 text-cyan-400 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5 transition-transform" />
@@ -201,18 +201,18 @@ export function Ecosystem({ onSelectProject }: EcosystemProps) {
         </div>
 
         {/* Global Edge Fabric Notice */}
-        <div className="mt-12 p-6 rounded-2xl bg-slate-900/40 border border-slate-800/80 text-center flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="mt-12 p-6 rounded-2xl bg-surface/40 border border-line/80 text-center flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3 text-left">
             <div className="p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-400">
               <Zap className="w-5 h-5" />
             </div>
             <div>
-              <div className="text-sm font-semibold text-white">Universal SSO & Data Mesh Connectivity</div>
-              <div className="text-xs text-slate-400">All four platforms authenticate seamlessly through Nasven Central Identity SSO.</div>
+              <div className="text-sm font-semibold text-foreground">Universal SSO & Data Mesh Connectivity</div>
+              <div className="text-xs text-muted">All four platforms authenticate seamlessly through Nasven Central Identity SSO.</div>
             </div>
           </div>
-          <div className="text-xs font-mono text-slate-400">
-            Unit of: <span className="whitespace-nowrap font-medium text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
+          <div className="text-xs font-mono text-muted">
+            Unit of: <span className="sm:sm:whitespace-nowrap font-medium text-cyan-300">NavaSanganakah Multiventures (OPC) Private Limited</span>
           </div>
         </div>
 

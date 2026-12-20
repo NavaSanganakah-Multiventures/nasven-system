@@ -47,39 +47,39 @@ export default function AccountDeletionPage() {
         <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs text-red-300">
           <Trash2 className="h-3.5 w-3.5" /> NASVEN Jyotish — खाता हटाने का अनुरोध
         </div>
-        <h1 className="text-2xl font-bold text-white sm:text-3xl">
+        <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
           अपना खाता व संबद्ध डेटा हटाएँ
         </h1>
-        <p className="mt-3 text-sm leading-relaxed text-slate-300">
+        <p className="mt-3 text-sm leading-relaxed text-text-soft">
           NASVEN Jyotish (NASVEN Astrology ऐप सहित) का आपका खाता कभी भी हटाने का अनुरोध कर सकते हैं।
           नीचे दिए तीन आसान चरण follow करें — कोई शुल्क नहीं, कोई प्रश्न नहीं।
         </p>
         <a
           href="mailto:info@navasanganakah.com?subject=Account%20Deletion%20Request%20%E2%80%94%20NASVEN%20Jyotish"
-          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-red-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-red-400"
+          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-red-500 px-5 py-2.5 text-sm font-bold text-foreground hover:bg-red-400"
         >
           <Mail className="h-4 w-4" /> अनुरोध ईमेल खोलें
         </a>
       </header>
 
       <section className="space-y-4">
-        <h2 className="text-lg font-bold text-white">अनुरोध कैसे करें (3 चरण)</h2>
+        <h2 className="text-lg font-bold text-foreground">अनुरोध कैसे करें (3 चरण)</h2>
         <div className="space-y-3">
           {steps.map((step) => (
-            <div key={step.title} className="rounded-xl border border-slate-800 bg-slate-900/40 p-4">
+            <div key={step.title} className="rounded-xl border border-line bg-surface/40 p-4">
               <h3 className="text-sm font-bold text-amber-300">{step.title}</h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-300">{step.body}</p>
+              <p className="mt-1.5 text-sm leading-relaxed text-text-soft">{step.body}</p>
             </div>
           ))}
         </div>
       </section>
 
       <section className="space-y-3">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-white">
+        <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
           <FileText className="h-5 w-5 text-red-400" /> क्या-क्या हटाया जाएगा
         </h2>
-        <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-4">
-          <ul className="space-y-1.5 text-sm text-slate-300">
+        <div className="rounded-xl border border-line bg-surface/40 p-4">
+          <ul className="space-y-1.5 text-sm text-text-soft">
             {deletedData.map((item) => (
               <li key={item}>❌ {item}</li>
             ))}
@@ -88,11 +88,11 @@ export default function AccountDeletionPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-white">
+        <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
           <ShieldCheck className="h-5 w-5 text-emerald-400" /> क्या सुरक्षित रहेगा (क़ानूनी आवश्यकता)
         </h2>
-        <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-4">
-          <ul className="space-y-1.5 text-sm text-slate-300">
+        <div className="rounded-xl border border-line bg-surface/40 p-4">
+          <ul className="space-y-1.5 text-sm text-text-soft">
             {retainedData.map((item) => (
               <li key={item}>🔒 {item}</li>
             ))}
@@ -100,8 +100,8 @@ export default function AccountDeletionPage() {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/40 p-5 text-xs text-slate-400">
-        <p className="flex items-center gap-1.5 font-semibold text-slate-300">
+      <section className="rounded-2xl border border-line bg-surface/40 p-5 text-xs text-muted">
+        <p className="flex items-center gap-1.5 font-semibold text-text-soft">
           <Clock className="h-4 w-4 text-amber-400" /> समय-सीमा
         </p>
         <p className="mt-2 leading-relaxed">

@@ -46,3 +46,12 @@ or decrypt.
    dependency); process-provided variables always win.
 2. `.env.example` documents every variable but contains NO real values.
 3. Staging uses `.env.staging` with its own isolated DB/vault.
+
+## 7. Single source: GitHub Actions (Rule 24)
+
+Every production secret value must exist as a GitHub repository secret and
+be registered in Rule 24 before any workflow may reference it. VPS `.env`
+files are written by sync workflows only — never hand-edit a secret into a
+VPS `.env`; change GitHub, re-run sync. Module VPS naming: `VPS_*` (AWS
+primary), `GCP_*` (GCP telephony), `ORACLE_*` (Oracle module host —
+`ORACLE_HOST`, `ORACLE_USERNAME`, `ORACLE_SSH_KEY`).

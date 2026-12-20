@@ -20,12 +20,12 @@ export function MobileQuickBar({ onOpenBooking, onOpenShiksha }: MobileQuickBarP
   };
 
   return (
-    <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#080c16]/95 backdrop-blur-lg border-t border-amber-500/20 px-3 py-1.5 shadow-2xl">
+    <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur-lg border-t border-amber-500/20 px-3 py-1.5 shadow-2xl">
       <div className="flex items-center justify-around max-w-md mx-auto">
         {/* 1. Services */}
         <a
           href="#services"
-          className="flex flex-col items-center gap-0.5 text-slate-400 hover:text-amber-400 py-1 transition"
+          className="flex flex-col items-center gap-0.5 text-muted hover:text-amber-400 py-1 transition"
         >
           <BookOpen className="w-4 h-4" />
           <span className="text-[10px] font-sans font-medium">अनुष्ठान</span>
@@ -34,7 +34,7 @@ export function MobileQuickBar({ onOpenBooking, onOpenShiksha }: MobileQuickBarP
         {/* 2. Panchang */}
         <a
           href="#panchang"
-          className="flex flex-col items-center gap-0.5 text-slate-400 hover:text-amber-400 py-1 transition"
+          className="flex flex-col items-center gap-0.5 text-muted hover:text-amber-400 py-1 transition"
         >
           <Calendar className="w-4 h-4" />
           <span className="text-[10px] font-sans font-medium">पंचांग</span>
@@ -46,7 +46,7 @@ export function MobileQuickBar({ onOpenBooking, onOpenShiksha }: MobileQuickBarP
           className="flex flex-col items-center -mt-5 transition cursor-pointer group"
         >
           <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-orange-600 via-amber-500 to-amber-300 p-0.5 shadow-lg shadow-orange-600/40 group-hover:scale-105 transition">
-            <div className="w-full h-full bg-[#090d19] rounded-full flex items-center justify-center">
+            <div className="w-full h-full bg-surface-2 rounded-full flex items-center justify-center">
               <Flame className="w-6 h-6 text-amber-400 animate-pulse" />
             </div>
           </div>
@@ -56,7 +56,7 @@ export function MobileQuickBar({ onOpenBooking, onOpenShiksha }: MobileQuickBarP
         {/* 4. Shiksha */}
         <button
           onClick={onOpenShiksha}
-          className="flex flex-col items-center gap-0.5 text-slate-400 hover:text-amber-400 py-1 transition cursor-pointer"
+          className="flex flex-col items-center gap-0.5 text-muted hover:text-amber-400 py-1 transition cursor-pointer"
         >
           <HeartHandshake className="w-4 h-4" />
           <span className="text-[10px] font-sans font-medium">शिक्षा</span>
@@ -65,9 +65,9 @@ export function MobileQuickBar({ onOpenBooking, onOpenShiksha }: MobileQuickBarP
         {/* 5. WhatsApp Contact */}
         <button
           onClick={handleWhatsApp}
-          className="flex flex-col items-center gap-0.5 text-slate-400 hover:text-emerald-400 py-1 transition cursor-pointer"
+          className="flex flex-col items-center gap-0.5 text-muted hover:text-ok py-1 transition cursor-pointer"
         >
-          <MessageCircle className="w-4 h-4 text-emerald-400" />
+          <MessageCircle className="w-4 h-4 text-ok" />
           <span className="text-[10px] font-sans font-medium">संपर्क</span>
         </button>
       </div>

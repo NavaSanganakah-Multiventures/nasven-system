@@ -24,6 +24,11 @@ export function applyGenericUpdate(target: Record<string, any>, sql: string, par
     if (isCoalesce && val === null) continue;
     target[m[1].toLowerCase()] = val;
   }
+  // `col = CURRENT_TIMESTAMP` assignments (e.g. the step-up freshness mark on
+  // user_sessions) must be visible to later reads in mock mode, like Postgres.
+  for (const m of setMatch[1].matchAll(/(\w+)\s*=\s*CURRENT_TIMESTAMP\b/gi)) {
+    target[m[1].toLowerCase()] = new Date().toISOString();
+  }
 }
 
 /** Fallback conflict keys when the SQL has `ON CONFLICT` without a target. */

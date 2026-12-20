@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""
+Vishtuti model server (OpenAI-compatible /v1) for NASVEN Cowork.
+
+Serves every installed Vishtuti checkpoint (self-trained LlamaForCausalLM,
+~125-131M params, bf16) from one CPU-only process. Model directory layout
+(written by deploy-vishtuti.yml, versioned and never overwritten):
+
+  /opt/vishtuti/models/<version>/          immutable checkpoint dirs
+  /opt/vishtuti/models/current            -> the newest deployed version
+
+The model id in a request (`model`) is matched against the directory name
+(e.g. "v1.2-master") or a prefix ("master", "vach"); the newest match wins.
+No match -> the current version. Requests load a model lazily and keep a
+bounded cache, so both speech-oriented and text-oriented checkpoints can
+run side by side.
+
+Endpoints:
+  GET  /health
+  GET  /v1/models
+  POST /v1/chat/completions   (stream=true supported, SSE)
+
+Env:
+  VISHTUTI_MODELS_DIR  default /opt/vishtuti/models (or VISHTUTI_MODEL_DIR)
+  VISHTUTI_PORT        default 2025
+  VISHTUTI_TOKEN       optional bearer token (Cowork sends it as api key)
+  VISHTUTI_MAX_TOKENS  generation cap, default 256
+"""
+
+import json
+import os
+import threading
+import time
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+MODELS_DIR = os.environ.get("VISHTUTI_MODELS_DIR") or os.environ.get(
+    "VISHTUTI_MODEL_DIR", "/opt/vishtuti/models"
+)
+PORT = int(os.environ.get("VISHTUTI_PORT", "2025"))
+TOKEN = os.environ.get("VISHTUTI_TOKEN", "")
+MAX_NEW = int(os.environ.get("VISHTUTI_MAX_TOKENS", "256"))
+MAX_LOADED = 3
+
+# ---- model discovery -------------------------------------------------------
+def _version_dirs():
+    """[(version, abs_path)] of real checkpoint dirs (the `current` link is
+    resolved into its target and skipped as a duplicate)."""
+    out = {}
+    try:
+        for name in sorted(os.listdir(MODELS_DIR)):
+            if name.startswith("."):
+                continue
+            path = os.path.join(MODELS_DIR, name)
+            real = os.path.realpath(path)
+            if os.path.isfile(os.path.join(real, "config.json")):
+                out[os.path.basename(real)] = real
+    except FileNotFoundError:
+        pass
+    return sorted(out.items(), key=lambda kv: os.path.getmtime(kv[1]))
+
+
+def resolve_model_id(requested):
+    """Pure: map a requested model id to an installed version name.
+
+    Exact dir name wins; otherwise the newest version whose name contains
+    the requested token (case-insensitive); otherwise the newest version."""
+    versions = [v for v, _ in _version_dirs()]
+    if not versions:
+        return None
+    want = (requested or "").strip().lower()
+    if not want:
+        return versions[-1]
+    for v in versions:
+        if v.lower() == want:
+            return v
+    for v in reversed(versions):
+        if want in v.lower():
+            return v
+    return versions[-1]
+
+
+_loaded = {}  # version -> (tokenizer, model, path)
+_load_lock = threading.Lock()
+_gen_lock = threading.Lock()
+
+
+def _get_model(version):
+    with _load_lock:
+        hit = _loaded.get(version)
+        if hit and hit[2] == dict(_version_dirs()).get(version, hit[2]):
+            return hit
+        path = dict(_version_dirs()).get(version)
+        if not path:
+            raise KeyError(version)
+        print(f"[vishtuti] loading {version} from {path}…", flush=True)
+        t0 = time.time()
+        tok = AutoTokenizer.from_pretrained(path)
+        mdl = AutoModelForCausalLM.from_pretrained(
+            path, torch_dtype=torch.float32, low_cpu_mem_usage=True
+        )
+        mdl.eval()
+        if len(_loaded) >= MAX_LOADED:
+            oldest = next(iter(_loaded))
+            _loaded.pop(oldest, None)
+        _loaded[version] = (tok, mdl, path)
+        print(f"[vishtuti] {version} ready in {time.time() - t0:.1f}s", flush=True)
+        return _loaded[version]
+
+
+def _generate(version, messages, max_tokens, temperature):
+    """Plain completion over a rendered chat transcript (the checkpoints have
+    no chat template: roles are joined as text and the model continues)."""
+    tok, mdl, _ = _get_model(version)
+    parts = []
+    for m in messages:
+        text = m.get("content", "")
+        if isinstance(text, list):
+            text = " ".join(
+                str(b.get("text", "")) for b in text if isinstance(b, dict) and b.get("type") == "text"
+            )
+        parts.append(f"{m.get('role', 'user')}: {text}")
+    prompt = "\n".join(parts) + "\nassistant:"
+    inputs = tok(prompt, return_tensors="pt", truncation=True, max_length=768)
+    with _gen_lock, torch.no_grad():
+        out = mdl.generate(
+            **inputs,
+            max_new_tokens=max(1, min(int(max_tokens or MAX_NEW), 512)),
+            do_sample=float(temperature or 0) > 0,
+            temperature=max(float(temperature or 0), 0.01),
+            pad_token_id=tok.pad_token_id or tok.eos_token_id,
+        )
+    gen = out[0][inputs["input_ids"].shape[1]:]
+    return tok.decode(gen, skip_special_tokens=True).strip()
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, fmt, *args):
+        print(f"[vishtuti] {fmt % args}", flush=True)
+
+    def _auth_ok(self):
+        if not TOKEN:
+            return True
+        return self.headers.get("Authorization", "") == f"Bearer {TOKEN}"
+
+    def _json(self, status, payload):
+        body = json.dumps(payload, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path == "/health":
+            return self._json(200, {"status": "ok", "models": [v for v, _ in _version_dirs()]})
+        if self.path == "/v1/models":
+            if not self._auth_ok():
+                return self._json(401, {"error": {"message": "unauthorized"}})
+            return self._json(200, {
+                "object": "list",
+                "data": [{"id": f"vishtuti-{v}", "object": "model"} for v, _ in _version_dirs()],
+            })
+        self._json(404, {"error": {"message": "not found"}})
+
+    def do_POST(self):
+        if self.path != "/v1/chat/completions":
+            return self._json(404, {"error": {"message": "not found"}})
+        if not self._auth_ok():
+            return self._json(401, {"error": {"message": "unauthorized"}})
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            data = json.loads(self.rfile.read(length) or b"{}")
+            requested = str(data.get("model") or "")
+            version = resolve_model_id(requested)
+            if not version:
+                return self._json(503, {"error": {"message": "no model installed"}})
+            messages = data.get("messages") or []
+            text = _generate(version, messages, data.get("max_tokens"), data.get("temperature"))
+            now = int(time.time())
+            base = {
+                "id": f"chatcmpl-{uuid.uuid4().hex[:24]}",
+                "object": "chat.completion",
+                "created": now,
+                "model": f"vishtuti-{version}",
+            }
+            if data.get("stream"):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Connection", "keep-alive")
+                self.end_headers()
+
+                def chunk(delta, finish=None):
+                    payload = {
+                        **base,
+                        "object": "chat.completion.chunk",
+                        "choices": [{"index": 0, "delta": delta, "finish_reason": finish}],
+                    }
+                    self.wfile.write(f"data: {json.dumps(payload, ensure_ascii=False)}\n\n".encode())
+                    self.wfile.flush()
+
+                chunk({"role": "assistant", "content": ""})
+                for piece in text.split(" ") if text else []:
+                    chunk({"content": piece + " "})
+                chunk({}, "stop")
+                self.wfile.write(b"data: [DONE]\n\n")
+                self.wfile.flush()
+                return
+            return self._json(200, {
+                **base,
+                "choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+            })
+        except Exception as exc:  # never leak internals to the client
+            print(f"[vishtuti] ERROR {type(exc).__name__}", flush=True)
+            self._json(500, {"error": {"message": "generation failed"}})
+
+
+if __name__ == "__main__":
+    print(
+        f"[vishtuti] serving on :{PORT} (auth={'on' if TOKEN else 'off'}, models={[v for v, _ in _version_dirs()]})",
+        flush=True,
+    )
+    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

@@ -55,17 +55,17 @@ export function YagyaFaq() {
   };
 
   return (
-    <section id="faq" className="py-20 bg-[#080c16] relative border-t border-slate-800">
+    <section id="faq" className="py-20 bg-background relative border-t border-line">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
             <HelpCircle className="w-3.5 h-3.5 text-amber-400" />
             <span>जिज्ञासा एवं समाधान</span>
           </div>
-          <h2 className="text-balance font-serif text-3xl sm:text-4xl font-bold text-white tracking-wide">
+          <h2 className="text-balance font-serif text-3xl sm:text-4xl font-bold text-foreground tracking-wide">
             यज्ञ-विज्ञान एवं शास्त्रीय जिज्ञासाएँ
           </h2>
-          <p className="text-xs sm:text-sm text-slate-300">
+          <p className="text-xs sm:text-sm text-soft">
             वैदिक यज्ञ, अनुष्ठान विधि, अग्निवास और ऑनलाइन संकल्प से जुड़े सामान्य प्रश्नों के शास्त्रसम्मत उत्तर।
           </p>
         </div>
@@ -76,19 +76,19 @@ export function YagyaFaq() {
             return (
               <div
                 key={idx}
-                className="rounded-2xl bg-[#090e1c] border border-slate-800 overflow-hidden transition"
+                className="rounded-2xl bg-surface border border-line overflow-hidden transition"
               >
                 <button
                   onClick={() => toggleFaq(idx)}
                   aria-expanded={isOpen}
                   aria-controls={`faq-panel-${idx}`}
-                  className="w-full p-5 text-left flex items-center justify-between gap-4 hover:bg-slate-900/40 transition cursor-pointer"
+                  className="w-full p-5 text-left flex items-center justify-between gap-4 hover:bg-surface/40 transition cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
                       <Flame className="w-4 h-4" />
                     </div>
-                    <span className="font-serif text-sm sm:text-base font-bold text-slate-100">
+                    <span className="font-serif text-sm sm:text-base font-bold text-foreground">
                       {faq.q}
                     </span>
                   </div>
@@ -100,7 +100,7 @@ export function YagyaFaq() {
                 </button>
 
                 {isOpen && (
-                  <div id={`faq-panel-${idx}`} className="px-5 pb-5 pt-1 text-xs sm:text-sm text-slate-300 leading-relaxed font-sans border-t border-slate-800/60 bg-black/20">
+                  <div id={`faq-panel-${idx}`} className="px-5 pb-5 pt-1 text-xs sm:text-sm text-soft leading-relaxed font-sans border-t border-line/60 bg-background/20">
                     <p className="mb-2.5">{faq.a}</p>
                     {faq.ref && (
                       <span className="inline-block px-2.5 py-1 rounded bg-amber-500/10 text-amber-300 text-[10px] font-mono border border-amber-500/20">

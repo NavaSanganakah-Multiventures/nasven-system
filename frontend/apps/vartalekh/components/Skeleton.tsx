@@ -6,15 +6,15 @@
 // data arrives. Pure presentational — safe in client and server trees.
 
 function Bar({ className = '' }: { className?: string }) {
-  return <div className={`animate-pulse rounded bg-gray-200/70 ${className}`} />;
+  return <div className={`animate-pulse rounded bg-line/70 ${className}`} />;
 }
 
 /** Full dashboard shell skeleton: sidebar block + header + content cards. */
 export function DashboardSkeleton({ label = 'लोड हो रहा है…' }: { label?: string }) {
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row" aria-busy="true" aria-label={label}>
+    <div className="min-h-screen bg-background flex flex-col md:flex-row" aria-busy="true" aria-label={label}>
       {/* Sidebar placeholder (desktop) */}
-      <aside className="hidden md:flex w-72 shrink-0 flex-col gap-3 border-r border-gray-100 bg-white p-6">
+      <aside className="hidden md:flex w-72 shrink-0 flex-col gap-3 border-r border-surface-2 bg-surface p-6">
         <Bar className="h-8 w-40" />
         <Bar className="h-3 w-24" />
         <div className="mt-6 space-y-3">
@@ -34,7 +34,7 @@ export function DashboardSkeleton({ label = 'लोड हो रहा है�
           <Bar className="mt-3 h-4 w-96 max-w-full" />
           <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+              <div key={i} className="rounded-3xl border border-surface-2 bg-surface p-6 shadow-sm">
                 <Bar className="h-4 w-24" />
                 <Bar className="mt-4 h-8 w-32" />
                 <Bar className="mt-3 h-3 w-full" />
@@ -42,7 +42,7 @@ export function DashboardSkeleton({ label = 'लोड हो रहा है�
               </div>
             ))}
           </div>
-          <div className="mt-6 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
+          <div className="mt-6 rounded-3xl border border-surface-2 bg-surface p-6 shadow-sm">
             <Bar className="h-5 w-48" />
             <div className="mt-5 space-y-4">
               {Array.from({ length: 4 }).map((_, i) => (
@@ -57,7 +57,7 @@ export function DashboardSkeleton({ label = 'लोड हो रहा है�
               ))}
             </div>
           </div>
-          <p className="mt-8 text-center text-sm font-semibold text-gray-400">{label}</p>
+          <p className="mt-8 text-center text-sm font-semibold text-muted">{label}</p>
         </div>
       </main>
     </div>
@@ -67,8 +67,8 @@ export function DashboardSkeleton({ label = 'लोड हो रहा है�
 /** Editor skeleton: title field + toolbar + writing area. */
 export function EditorSkeleton({ label = 'एडिटर लोड हो रहा है…' }: { label?: string }) {
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row" aria-busy="true" aria-label={label}>
-      <aside className="hidden md:flex w-72 shrink-0 flex-col gap-3 border-r border-gray-100 bg-white p-6">
+    <div className="min-h-screen bg-background flex flex-col md:flex-row" aria-busy="true" aria-label={label}>
+      <aside className="hidden md:flex w-72 shrink-0 flex-col gap-3 border-r border-surface-2 bg-surface p-6">
         <Bar className="h-8 w-40" />
         <div className="mt-6 space-y-3">
           {Array.from({ length: 5 }).map((_, i) => (
@@ -80,8 +80,8 @@ export function EditorSkeleton({ label = 'एडिटर लोड हो र�
         <div className="mx-auto max-w-4xl">
           <Bar className="h-12 w-full" />
           <Bar className="mt-4 h-6 w-56" />
-          <div className="mt-8 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm">
-            <div className="flex gap-2 border-b border-gray-100 pb-4">
+          <div className="mt-8 rounded-3xl border border-surface-2 bg-surface p-6 shadow-sm">
+            <div className="flex gap-2 border-b border-surface-2 pb-4">
               {Array.from({ length: 8 }).map((_, i) => (
                 <Bar key={i} className="h-8 w-10 rounded-lg" />
               ))}
@@ -92,7 +92,7 @@ export function EditorSkeleton({ label = 'एडिटर लोड हो र�
               ))}
             </div>
           </div>
-          <p className="mt-8 text-center text-sm font-semibold text-gray-400">{label}</p>
+          <p className="mt-8 text-center text-sm font-semibold text-muted">{label}</p>
         </div>
       </main>
     </div>
@@ -102,13 +102,13 @@ export function EditorSkeleton({ label = 'एडिटर लोड हो र�
 /** Article page skeleton: hero title + cover + prose lines. */
 export function ArticleSkeleton({ label = 'लेख लोड हो रहा है…' }: { label?: string }) {
   return (
-    <div className="min-h-screen bg-white" aria-busy="true" aria-label={label}>
-      <header className="border-b border-gray-100 bg-gray-50/60 py-16 md:py-24">
+    <div className="min-h-screen bg-surface" aria-busy="true" aria-label={label}>
+      <header className="border-b border-surface-2 bg-background/60 py-16 md:py-24">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
           <Bar className="h-4 w-40" />
           <Bar className="mt-8 h-12 w-3/4" />
           <Bar className="mt-3 h-12 w-1/2" />
-          <div className="mt-10 flex items-center gap-4 border-y border-gray-200/60 py-6">
+          <div className="mt-10 flex items-center gap-4 border-y border-line/60 py-6">
             <Bar className="h-12 w-12 rounded-full" />
             <div className="space-y-2">
               <Bar className="h-4 w-32" />
@@ -125,7 +125,7 @@ export function ArticleSkeleton({ label = 'लेख लोड हो रहा 
             <Bar key={i} className={`h-4 ${i % 4 === 3 ? 'w-5/6' : 'w-full'}`} />
           ))}
         </div>
-        <p className="mt-10 text-center text-sm font-semibold text-gray-400">{label}</p>
+        <p className="mt-10 text-center text-sm font-semibold text-muted">{label}</p>
       </div>
     </div>
   );

@@ -230,8 +230,8 @@ export default function ServiceManager() {
                 onClick={() => toggleMode(mode.value)}
                 className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
                   draft.modes.includes(mode.value)
-                    ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
-                    : 'border-[var(--border)] bg-white text-[var(--text-muted)]'
+                    ? 'border-[var(--accent)] bg-[var(--accent)] text-accent-contrast'
+                    : 'border-[var(--border)] bg-surface text-[var(--text-muted)]'
                 }`}
               >
                 {mode.label}
