@@ -104,7 +104,7 @@ jobs:
             ${{ runner.os }}-gradle-app-
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@835556bdbcaad4a6dc140fd68af2662b10a53df4 # v2
         with:
           flutter-version: '3.50.1'
           channel: stable
@@ -236,7 +236,7 @@ jobs:
           echo "Release tag: $TAG"
 
       - name: Upload to Google Play
-        uses: r0adkll/upload-google-play@v1
+        uses: r0adkll/upload-google-play@eb49699984a39f23558439581660aa6f088acfd6 # v1
         env:
           # main merge -> production; PR -> internal (closed testing).
           TRACK: ${{ github.event_name == 'push' && 'production' || (github.event_name == 'pull_request' && 'internal' || inputs.track) }}
