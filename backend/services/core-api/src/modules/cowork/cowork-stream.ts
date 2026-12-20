@@ -42,11 +42,12 @@ async function lgStreamFetch(
   path: string,
   body: string,
   signal?: AbortSignal,
-  extraHeaders: Record<string, string> = {}
+  extraHeaders: Record<string, string> = {},
+  timeoutMs = 300000
 ): Promise<Response> {
   const base = requireLanggraphBase();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 300000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   signal?.addEventListener('abort', () => controller.abort(), { once: true });
   try {
     return await fetch(`${base}${path}`, {
@@ -92,7 +93,9 @@ export async function* streamConversationMessage(
         stream_mode: ['messages'],
       }),
       signal,
-      aiHeaders
+      aiHeaders,
+      // Self-hosted CPU model: fail fast instead of an endless spinner.
+      aiHeaders['x-cowork-ai-provider'] === 'local_ai' ? 90000 : 300000
     );
     if (res.status === 404 && attempt === 0) {
       // Thread or assistant vanished (service restart) - recreate both once.
