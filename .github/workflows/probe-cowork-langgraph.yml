@@ -17,6 +17,16 @@ on:
         required: true
         default: 'नमस्ते, आप कौन हैं? एक वाक्य में बताइए।'
         type: string
+      provider:
+        description: 'AI provider header (खाली = server default/Gemini fallback)'
+        required: false
+        default: ''
+        type: string
+      model:
+        description: 'AI model header (local_ai: master | vach)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -36,6 +46,8 @@ jobs:
           LANGGRAPH_SECRET: ${{ secrets.COWORK_LANGGRAPH_SECRET }}
           GRAPH: ${{ inputs.graph }}
           MESSAGE: ${{ inputs.message }}
+          PROVIDER: ${{ inputs.provider }}
+          MODEL: ${{ inputs.model }}
         run: |
           set -euo pipefail
           if [ -z "$ORACLE_HOST" ] || [ -z "$ORACLE_KEY" ]; then echo "::error::ORACLE_HOST/ORACLE_SSH_KEY missing"; exit 1; fi
@@ -44,7 +56,7 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -p "$ORACLE_PORT" -H "$ORACLE_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
           ssh -p "$ORACLE_PORT" -i ~/.ssh/id_rsa "$ORACLE_USER@$ORACLE_HOST" \
-            "GRAPH='$GRAPH' MESSAGE='$MESSAGE' LANGGRAPH_SECRET='$LANGGRAPH_SECRET' bash -s" << 'EOF'
+            "GRAPH='$GRAPH' MESSAGE='$MESSAGE' PROVIDER='$PROVIDER' MODEL='$MODEL' LANGGRAPH_SECRET='$LANGGRAPH_SECRET' bash -s" << 'EOF'
           set -e
           echo "== local health"
           curl -s --max-time 5 http://127.0.0.1:2024/ok || true
@@ -64,7 +76,7 @@ jobs:
           print(json.dumps({"assistant_id":sys.argv[1],"input":{"messages":[{"role":"user","content":sys.argv[2]}]}}))
           PY
           )"
-          RES="$(curl -s -m 240 -w '\nHTTP:%{http_code}' -X POST "http://127.0.0.1:2024/threads/$TID/runs/wait" -H "x-cowork-secret: $LANGGRAPH_SECRET" -H 'Content-Type: application/json' -d "$BODY" || true)"
+          RES="$(curl -s -m 240 -w '\nHTTP:%{http_code} TIME:%{time_total}' -X POST "http://127.0.0.1:2024/threads/$TID/runs/wait" -H "x-cowork-secret: $LANGGRAPH_SECRET" -H 'Content-Type: application/json' ${PROVIDER:+-H "x-cowork-ai-provider: $PROVIDER"} ${MODEL:+-H "x-cowork-ai-model: $MODEL"} ${PROVIDER:+ -H "x-cowork-ai-key: local"} -d "$BODY" || true)"
           echo "$RES" | tail -c 3000
           echo
           echo "== provider env names present (values hidden)"
