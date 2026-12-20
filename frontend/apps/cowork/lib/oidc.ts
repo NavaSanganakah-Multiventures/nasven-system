@@ -216,7 +216,8 @@ export async function completeOidcCallback(
       claims.aud !== OIDC_CLIENT_ID ||
       claims.nonce !== tx.nonce ||
       typeof claims.exp !== 'number' ||
-      claims.exp <= now
+      // 30s skew: a slightly fast client clock must not reject a fresh token.
+      claims.exp <= now - 30
     ) {
       clearAuthState();
       return { ok: false, message: 'OpenID id_token सत्यापन विफल रहा।' };
