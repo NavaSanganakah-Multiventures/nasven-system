@@ -10,9 +10,17 @@ const MAX_DOC_CHARS = 100_000;
 const MAX_DOCS = 25;
 
 function capBody(text: string): string {
+  // One empty item (message/file/page with no text) must not fail the whole
+  // batch: callers check the final docs list. NULs and blank bodies -> ''.
   const cleaned = text.replace(/\u0000/g, '').trim();
-  if (!cleaned) throw new CoworkError(400, 'INVALID_INPUT', 'Document empty hai');
   return cleaned.length > MAX_DOC_CHARS ? cleaned.slice(0, MAX_DOC_CHARS) : cleaned;
+}
+
+/** Pushes a document only when the capped body has real text. */
+function pushDoc(docs: ImportedDocument[], title: string, body: string, sourceRef: string): void {
+  const capped = capBody(body);
+  if (!capped) return;
+  docs.push({ title: title.slice(0, 300), body: capped, sourceRef: sourceRef.slice(0, 500) });
 }
 
 const MAX_BYTES = 1_000_000;
@@ -70,7 +78,7 @@ export async function fetchGmailDocuments(userId: string, query = '', max = 20):
     };
     collect(data.payload);
     if (!body && data.snippet) body = data.snippet;
-    docs.push({ title: subject.slice(0, 300), body: capBody(`${from ? `From: ${from}\n` : ''}${date ? `Date: ${date}\n\n` : ''}${body}`), sourceRef: `gmail:${msg.id}`.slice(0, 500) });
+    pushDoc(docs, subject, `${from ? `From: ${from}\n` : ''}${date ? `Date: ${date}\n\n` : ''}${body}`, `gmail:${msg.id}`);
   }
   if (!docs.length) throw new CoworkError(400, 'INVALID_INPUT', 'Gmail mein koi document nahi mila');
   return docs;
@@ -100,7 +108,7 @@ export async function fetchGoogleDriveDocuments(userId: string, query = '', max 
     const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20000) });
     if (!res.ok) continue;
     const text = await readText(res);
-    docs.push({ title: file.name.slice(0, 300), body: capBody(text), sourceRef: `google_drive:${file.id}`.slice(0, 500) });
+    pushDoc(docs, file.name, text, `google_drive:${file.id}`);
   }
   if (!docs.length) throw new CoworkError(400, 'INVALID_INPUT', 'Drive mein koi document nahi mila');
   return docs;
@@ -124,7 +132,7 @@ export async function fetchSlackDocuments(userId: string, channelId = '', max = 
     const hist = (await readJson(histRes)) as any;
     if (!hist.ok) continue;
     const text = (hist.messages ?? []).map((m: any) => `${m.user ?? 'unknown'}: ${m.text ?? ''}`).join('\n');
-    if (text.trim()) docs.push({ title: `Slack #${channel.name}`, body: capBody(text), sourceRef: `slack:${channel.id}`.slice(0, 500) });
+    pushDoc(docs, `Slack #${channel.name}`, text, `slack:${channel.id}`);
     if (docs.length >= MAX_DOCS) break;
   }
   if (!docs.length) throw new CoworkError(400, 'INVALID_INPUT', 'Slack mein koi message nahi mila');
@@ -153,11 +161,7 @@ export async function fetchGitHubDocuments(userId: string, query = '', max = 20)
     const readme = (await readJson(readmeRes)) as { content?: string; encoding?: string };
     if (!readme.content) continue;
     const text = readme.encoding === 'base64' ? Buffer.from(readme.content, 'base64').toString('utf8') : readme.content;
-    docs.push({
-      title: `${repo.full_name ?? repo.name} README`.slice(0, 300),
-      body: capBody(text),
-      sourceRef: `github:${repo.html_url ?? ''}`.slice(0, 500),
-    });
+    pushDoc(docs, `${repo.full_name ?? repo.name} README`, text, `github:${repo.html_url ?? ''}`);
     if (docs.length >= MAX_DOCS) break;
   }
   if (!docs.length) throw new CoworkError(400, 'INVALID_INPUT', 'GitHub mein koi README/document nahi mila');
@@ -187,7 +191,7 @@ export async function fetchNotionDocuments(userId: string, query = '', max = 20)
       const rich = b[b.type]?.rich_text;
       return Array.isArray(rich) ? rich.map((r: any) => r.plain_text).join('') : '';
     }).filter(Boolean).join('\n');
-    docs.push({ title: String(title).slice(0, 300), body: capBody(text || '(empty page)'), sourceRef: `notion:${page.id}`.slice(0, 500) });
+    pushDoc(docs, String(title), text || '(empty page)', `notion:${page.id}`);
   }
   if (!docs.length) throw new CoworkError(400, 'INVALID_INPUT', 'Notion mein koi page nahi mila');
   return docs;
