@@ -182,8 +182,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsLoggedIn(false);
     } finally {
       checksInFlight.current = Math.max(0, checksInFlight.current - 1);
-      if (checksInFlight.current === 0) setIsAuthChecking(false);
-      setIsAuthReady(true);
+      if (checksInFlight.current === 0) {
+        setIsAuthChecking(false);
+        // Ready only when the LAST overlapping check settled (the comment on
+        // isAuthReady says "first", but with overlapping checks a still-running
+        // one must not be gated as finished).
+        setIsAuthReady(true);
+      }
     }
   }, []);
 
